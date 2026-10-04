@@ -323,7 +323,7 @@ overview, and an unidentified slot reads `m?` / `o?`. `/sessions` also carries
 `slot_code`, which is how a client addresses a slot, because a pick can renumber
 identities. Read slots through `speaker_slots.project_slots` / `slot_map` /
 `session_slots` — an outer join. **Never inner-join `session_speakers` to
-`persons`**: it drops the unidentified slot (four sites did, before 013). Maps
+`persons`**: it drops the unidentified slot (five sites did, before 013). Maps
 keyed by `(session_id, slot_code)` (export, clips) stay keyed by slot, as quotes
 are.
 

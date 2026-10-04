@@ -163,7 +163,8 @@ class TestUnidentified:
         assert "m?" in {seg["speaker_code"] for seg in body["segments"]}
 
     def test_the_inner_joins_keep_it(self, tmp_path: Path) -> None:
-        """The four sites that joined ``session_speakers`` to ``persons``."""
+        """The sites that inner-joined ``session_speakers`` to ``persons`` (five,
+        two of them in grounding; the transcript route is covered above)."""
         from bristlenose.server.export_core import _load_speakers
         from bristlenose.server.grounding import resolve_session_speaker_names
         from bristlenose.server.routes.clips_export import _load_speaker_names

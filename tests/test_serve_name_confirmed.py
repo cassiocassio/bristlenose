@@ -75,7 +75,7 @@ class TestMigration:
             # The row below names no real session or person; foreign keys are
             # switched off for the fixture only, as run_migrations itself does.
             conn.connection.dbapi_connection.execute("PRAGMA foreign_keys=OFF")
-            for column in ("state", "evidence", "evidence_name"):
+            for column in ("state", "evidence"):
                 conn.execute(sa.text(f"ALTER TABLE session_speakers DROP COLUMN {column}"))
             for column in ("code", "uuid", "origin", "me"):
                 conn.execute(sa.text(f"ALTER TABLE persons DROP COLUMN {column}"))

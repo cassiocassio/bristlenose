@@ -862,9 +862,8 @@ def _import_speakers(
     study, whether a platform labelled it or the model heard it — or at nobody,
     rendered ``m?``, when nothing named it.
 
-    A re-run never touches a confirmed slot, and leaves a proposed one where it
-    is while its evidence is unchanged — so a researcher's rename of an
-    identity survives — and re-proposes it when the evidence changed. A project
+    A re-run never touches a confirmed slot, and re-proposes a proposed one
+    from this run's evidence (the same evidence finds the same identity). A project
     whose output predates the evidence file keeps whatever its slots hold, and
     its new slots arrive unidentified (owner, 3 Oct 2026: existing projects are
     re-run, not migrated). Each slot takes its session's stats from the same
@@ -928,12 +927,6 @@ def _import_speakers(
             entry = evidence.get(sid, {}).get(code) or {}
             name = (entry.get("full_name") or "").strip()
             kind = entry.get("evidence") or "label"
-            if (
-                sp.person_id is not None
-                and sp.evidence == kind
-                and sp.evidence_name == name
-            ):
-                continue  # same evidence as last time: leave the proposal be
             if not name:
                 left.add(speaker_slots.point(sp, None, state=None, evidence=None))
                 continue
@@ -951,9 +944,7 @@ def _import_speakers(
                 known[key] = person
             elif not person.role_title and entry.get("role"):
                 person.role_title = entry["role"]
-            left.add(speaker_slots.point(
-                sp, person, state=speaker_slots.PROPOSED, evidence=kind, evidence_name=name,
-            ))
+            left.add(speaker_slots.point(sp, person, state=speaker_slots.PROPOSED, evidence=kind))
 
     speaker_slots.release(db, left)
     if project_id is not None:

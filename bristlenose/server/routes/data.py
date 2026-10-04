@@ -424,12 +424,19 @@ def put_session_speaker(
     code. Route C (``docs/design-people.md`` §H H9):
 
     - ``person``: this slot is that identity (same role). Confirmed.
-    - a name on an unidentified slot: someone new, minted and confirmed.
-    - a name on an identified slot: renames that identity, in every session it
-      is in, and confirms this slot.
+    - a name, for a moderator or observer, says who this session's speaker is
+      — never who someone else is:
+        - the name of another identity of that role (the picker's rows):
+          the slot points at it, which keeps its own names;
+        - a new name, on a slot no other session shares: renames it;
+        - a new name otherwise (unidentified, or an identity other sessions
+          share): someone new, minted for this slot.
+      Confirmed, unless ``confirmed`` says otherwise (an undo).
     - ``confirmed``: yes (or no) to the identity the slot holds; 409 on ``m?``.
 
-    Changes only the fields sent. Not written through to ``people.yaml``.
+    A participant's name is its identity's. Changes only the fields sent. Not
+    written through to ``people.yaml``. Where a spelling fix for a moderator
+    in many sessions belongs is Phase 2's to decide (``design-people.md`` H9).
     """
     from bristlenose.server import speaker_slots
 
@@ -468,15 +475,24 @@ def put_session_speaker(
                 sp, target, state=speaker_slots.CONFIRMED, evidence=speaker_slots.PICK,
             ))
             person = target
+        elif named and team:
+            name = data.full_name if data.full_name is not None else data.short_name or ""
+            target = speaker_slots.named(db, project_id, slot.slot_code[:1], name)
+            if target is not None and target is not person:
+                left.add(speaker_slots.point(
+                    sp, target, state=speaker_slots.CONFIRMED, evidence=speaker_slots.PICK,
+                ))
+                person = target
+                data = data.model_copy(update={"full_name": None, "short_name": None})
+            elif person is None or (target is None and speaker_slots.shared(db, sp)):
+                person = Person(origin=speaker_slots.PICK)
+                db.add(person)
+                db.flush()
+                left.add(speaker_slots.point(
+                    sp, person, state=speaker_slots.CONFIRMED, evidence=speaker_slots.PICK,
+                ))
         elif person is None:
-            if not (named and team):
-                raise HTTPException(status_code=409, detail="Nobody is identified here")
-            person = Person(origin=speaker_slots.PICK)
-            db.add(person)
-            db.flush()
-            speaker_slots.point(
-                sp, person, state=speaker_slots.CONFIRMED, evidence=speaker_slots.PICK,
-            )
+            raise HTTPException(status_code=409, detail="Nobody is identified here")
 
         if data.full_name is not None:
             person.full_name = data.full_name

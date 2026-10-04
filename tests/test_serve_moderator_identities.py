@@ -274,7 +274,6 @@ class TestMigration:
             conn.connection.dbapi_connection.execute("PRAGMA foreign_keys=OFF")
             for table, column in (
                 ("session_speakers", "state"), ("session_speakers", "evidence"),
-                ("session_speakers", "evidence_name"),
                 ("persons", "code"), ("persons", "uuid"), ("persons", "origin"),
                 ("persons", "me"),
             ):
@@ -315,3 +314,40 @@ class TestMigration:
         assert all(uuids) and len(set(uuids)) == 2
         assert "name_confirmed" not in columns
         assert version == "013"
+
+
+class TestANameSaysWhoThisSessionsSpeakerIs:
+    """The 0.33.0 picker picks by name. A name on one session's slot must say
+    who *that* speaker is, never rename someone in other sessions."""
+
+    _SHARED = {
+        "s1": {"m1": _entry("Kerri Lee", "platform-name")},
+        "s2": {"m1": _entry("Kerri Lee", "platform-name")},
+        "s3": {"m1": _entry("Martin Storey", "platform-name")},
+    }
+    _THREE = (("s1", "p1", "20"), ("s2", "p2", "21"), ("s3", "p3", "22"))
+
+    def test_a_listed_name_points_the_slot_at_that_person(self, tmp_path: Path) -> None:
+        client = _client(_project(tmp_path, self._SHARED, sessions=self._THREE))
+        client.put("/api/projects/1/sessions/s2/speakers/m1",
+                   json={"full_name": "Martin", "short_name": "Martin"})
+        slots = _slots(client)
+        assert slots[("s2", "m1")]["speaker_code"] == slots[("s3", "m1")]["speaker_code"]
+        assert slots[("s2", "m1")]["full_name"] == "Martin Storey", "the person keeps their names"
+        assert slots[("s1", "m1")]["name"] == "Kerri", "s1 is untouched"
+
+    def test_a_new_name_on_a_shared_person_is_someone_new(self, tmp_path: Path) -> None:
+        client = _client(_project(tmp_path, self._SHARED, sessions=self._THREE))
+        client.put("/api/projects/1/sessions/s2/speakers/m1",
+                   json={"full_name": "Dana Whitfield", "short_name": "Dana"})
+        slots = _slots(client)
+        assert slots[("s1", "m1")]["name"] == "Kerri"
+        assert slots[("s2", "m1")]["name"] == "Dana"
+        assert len({s["speaker_code"] for k, s in slots.items() if k[1] == "m1"}) == 3
+
+    def test_a_new_name_on_a_person_only_here_renames_them(self, tmp_path: Path) -> None:
+        client = _client(_project(tmp_path, self._SHARED, sessions=self._THREE))
+        before = _slots(client)[("s3", "m1")]["speaker_code"]
+        client.put("/api/projects/1/sessions/s3/speakers/m1", json={"short_name": "Marty"})
+        after = _slots(client)[("s3", "m1")]
+        assert (after["speaker_code"], after["name"]) == (before, "Marty")

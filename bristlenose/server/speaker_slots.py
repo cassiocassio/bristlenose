@@ -187,13 +187,33 @@ def release(db: DbSession, person_ids: set[int | None]) -> None:
         db.delete(person)
 
 
-def point(sp: SessionSpeaker, person: Person | None, *, state: str | None,
-          evidence: str | None, evidence_name: str = "") -> int | None:
+def point(
+    sp: SessionSpeaker, person: Person | None, *, state: str | None, evidence: str | None,
+) -> int | None:
     """Point a slot at a person (or at nobody); returns the person it left."""
     old = sp.person_id
     sp.person = person
     sp.person_id = person.id if person is not None else None
     sp.state = state if person is not None else None
     sp.evidence = evidence if person is not None else None
-    sp.evidence_name = evidence_name if person is not None else ""
     return old if old != sp.person_id else None
+
+
+def shared(db: DbSession, sp: SessionSpeaker) -> bool:
+    """Whether another slot points at this slot's person."""
+    if sp.person_id is None:
+        return False
+    return (
+        db.query(SessionSpeaker)
+        .filter(SessionSpeaker.person_id == sp.person_id, SessionSpeaker.id != sp.id)
+        .first()
+    ) is not None
+
+
+def named(db: DbSession, project_id: int, prefix: str, name: str) -> Person | None:
+    """The identity of this role a person means by ``name``: its full name,
+    short name, or the display name the picker lists."""
+    for code, person in identities(db, project_id).items():
+        if code[:1] == prefix and name in {person.full_name, person.short_name}:
+            return person
+    return None

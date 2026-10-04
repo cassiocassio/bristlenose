@@ -337,11 +337,6 @@ class SessionSpeaker(Base):
     #: Why the slot points where it does: ``platform-name``, ``heard``,
     #: ``label``, ``inherited``, ``participant`` or ``pick``.
     evidence: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
-    #: The name that evidence carried ("Kerri Lee" as the platform labelled
-    #: her, "Kerri" as the model heard her). A re-run with the same evidence
-    #: leaves a proposed slot where it is, so renaming an identity does not
-    #: split it on the next import; Phase 2's picker can offer it on a null slot.
-    evidence_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
 
     session: Mapped[Session] = relationship(back_populates="session_speakers")
     person: Mapped[Person | None] = relationship(back_populates="session_speakers")

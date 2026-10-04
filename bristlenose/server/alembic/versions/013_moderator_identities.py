@@ -7,8 +7,7 @@ session, so a transcript's ``m1`` is a *slot*. The slot's identity is
 - ``session_speakers.state`` — ``None`` · ``proposed`` · ``confirmed``. It
   replaces 012's ``name_confirmed``: a confirmed row becomes ``confirmed``,
   every other row ``proposed`` (every existing row has a person).
-- ``session_speakers.evidence`` — why the slot points where it does, and
-  ``evidence_name``, the name that evidence carried.
+- ``session_speakers.evidence`` — why the slot points where it does.
 - ``persons.code`` (the identity's project-wide label, filled by the importer
   on the next start), ``persons.uuid``, ``persons.origin`` and ``persons.me``.
 
@@ -71,9 +70,6 @@ def upgrade() -> None:
             batch_op.alter_column("person_id", existing_type=sa.Integer(), nullable=True)
             batch_op.add_column(sa.Column("state", sa.String(20), nullable=True))
             batch_op.add_column(sa.Column("evidence", sa.String(20), nullable=True))
-            batch_op.add_column(
-                sa.Column("evidence_name", sa.String(200), nullable=False, server_default="")
-            )
         bind.execute(sa.text(
             "UPDATE session_speakers SET state = CASE WHEN "
             + ("name_confirmed" if confirmed else "0")

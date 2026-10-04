@@ -4,16 +4,14 @@ The people file (``people.yaml``) lives in the output directory and tracks
 every participant across pipeline runs.  Computed stats are refreshed on
 each run; human-editable fields (name, role, persona, notes) are preserved.
 
-**Decided 1 Oct 2026, not yet built: the file is retired as a store.**
-Names, identities, the per-session moderator map and name origin move to the
-project database (``session_speakers.person_id`` nullable + ``state`` +
-``evidence``; ``persons`` with a per-project code, uuid, origin and ``me``);
-the pipeline carries evidence in its intermediates and runs the importer at
-the end of every run; a legacy ``people.yaml`` is read once on the first
-import after upgrade, then ignored and never deleted.  Record:
-``docs/design-people.md`` §C2 and §E decision 1 (corrected), work package
-§H H9; drawn in ``docs/mockups/moderator-identity-failure-states.html``
-Part 5b.  Everything in this module describes what ships until H9 lands.
+**Route C Phase 1 (``docs/design-people.md`` §H H9): the serve database no
+longer takes moderators or observers from this file.** Identities and the
+per-session moderator map live in the project database (migration 013,
+``server/speaker_slots.py``), built from ``session-speakers.json`` below, which
+this module writes. Participants are still named from ``people.yaml``; the file
+is retired as a store in Phase 5, with the docs that promise an editable file.
+The CLI's markdown report and the sealed static HTML still read it, ``m1``
+collision and all.
 """
 
 from __future__ import annotations
@@ -159,8 +157,10 @@ def compute_participant_stats(
     on ``session_speakers`` and is ``null`` until a platform label proposes an
     identity or a researcher picks one; the per-session ``m1`` token stays as a
     within-session tag, and this file is retired as a store.  See
-    ``docs/design-people.md`` §E decision 1 (corrected) and §H H9.  Until that
-    lands this function behaves as described above, and
+    ``docs/design-people.md`` §E decision 1 (corrected) and §H H9.  Phase 1
+    built the slot map in the serve database, fed by ``session_speaker_stats``
+    and ``session_speaker_names``; this file keeps the limitation until Phase
+    5 retires it, and
     ``tests/test_people.py::test_multi_session_moderator_codes_collide_and_are_warned``
     pins the limitation, not a desired end state.
     """
@@ -240,7 +240,8 @@ def compute_participant_stats(
             "per code, so the earlier sessions' stats are discarded and one name "
             "covers every session that carries the code. Moderator and observer "
             "codes restart at 1 each session; per-session moderator identity is "
-            "decided but not yet built — see docs/design-people.md, decision 1.",
+            "built in the serve database (route C Phase 1), not in this file — see "
+            "docs/design-people.md §H H9.",
             detail,
         )
 

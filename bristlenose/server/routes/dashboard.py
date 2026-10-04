@@ -443,9 +443,11 @@ def get_dashboard(
 
         session_rows: list[DashboardSessionResponse] = []
         total_duration_s = 0.0
-        # Every word spoken, counted from the transcript as it is now. The
-        # per-speaker words_spoken column is never written, so summing it
-        # gave 0 and the Words card never showed.
+        # Every word spoken, counted from the transcript as it is now — not
+        # from session_speakers.words_spoken. That column was never written
+        # until route C Phase 1 (the importer copies it from
+        # session-speakers.json v2), and it is still absent for output from
+        # before that file, so the read-time count is the one that always works.
         total_words = sum(
             len(text.split())
             for (text,) in db.query(TranscriptSegment.text).filter(

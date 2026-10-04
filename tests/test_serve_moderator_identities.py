@@ -184,7 +184,7 @@ class TestReRun:
     def test_a_confirmed_slot_is_never_touched(self, tmp_path: Path) -> None:
         project = _project(tmp_path, _TWO)
         client = _client(project)
-        client.put("/api/projects/1/sessions/s2/speakers/m2", json={"confirmed": True})
+        client.put("/api/projects/1/sessions/s2/speakers/m1", json={"confirmed": True})
         _write_names(tmp_path, {"s1": _TWO["s1"], "s2": {"m1": _entry("Someone Else", "heard")}})
         _reimport(client, project)
         slot = _slots(client)[("s2", "m1")]
@@ -207,16 +207,21 @@ class TestReRun:
 
 
 class TestPick:
-    def test_the_route_takes_the_code_the_client_was_given(self, tmp_path: Path) -> None:
+    def test_the_route_addresses_the_slot_never_the_identity(self, tmp_path: Path) -> None:
+        """Both are ``mN``; a pick renumbers identities, so a display code held
+        by a stale grid could name a different slot. Only the slot code works."""
         client = _client(_project(tmp_path, _TWO))
         assert client.put(
-            "/api/projects/1/sessions/s2/speakers/m2", json={"short_name": "Kez"},
+            "/api/projects/1/sessions/s2/speakers/m1", json={"short_name": "Kez"},
         ).status_code == 200
         assert _slots(client)[("s2", "m1")]["name"] == "Kez"
+        assert client.put(
+            "/api/projects/1/sessions/s2/speakers/m2", json={"short_name": "No"},
+        ).status_code == 404
 
     def test_picking_a_person_points_the_slot_at_them(self, tmp_path: Path) -> None:
         client = _client(_project(tmp_path, _TWO))
-        resp = client.put("/api/projects/1/sessions/s2/speakers/m2", json={"person": "m1"})
+        resp = client.put("/api/projects/1/sessions/s2/speakers/m1", json={"person": "m1"})
         assert resp.status_code == 200
         slot = _slots(client)[("s2", "m1")]
         assert (slot["speaker_code"], slot["name"], slot["name_confirmed"]) == ("m1", "Martin", True)
@@ -225,7 +230,7 @@ class TestPick:
     def test_a_name_typed_on_an_unknown_slot_makes_someone_new(self, tmp_path: Path) -> None:
         client = _client(_project(tmp_path, {"s1": _TWO["s1"]}))
         resp = client.put(
-            "/api/projects/1/sessions/s2/speakers/m%3F",
+            "/api/projects/1/sessions/s2/speakers/m1",
             json={"full_name": "Kerri Lee", "short_name": "Kerri"},
         )
         assert resp.status_code == 200
@@ -234,12 +239,12 @@ class TestPick:
 
     def test_confirming_an_unknown_slot_is_refused(self, tmp_path: Path) -> None:
         client = _client(_project(tmp_path, {"s1": _TWO["s1"]}))
-        resp = client.put("/api/projects/1/sessions/s2/speakers/m%3F", json={"confirmed": True})
+        resp = client.put("/api/projects/1/sessions/s2/speakers/m1", json={"confirmed": True})
         assert resp.status_code == 409
 
     def test_picking_across_roles_is_refused(self, tmp_path: Path) -> None:
         client = _client(_project(tmp_path, _TWO))
-        resp = client.put("/api/projects/1/sessions/s2/speakers/m2", json={"person": "p1"})
+        resp = client.put("/api/projects/1/sessions/s2/speakers/m1", json={"person": "p1"})
         assert resp.status_code == 409
 
 

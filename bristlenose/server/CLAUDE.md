@@ -334,8 +334,9 @@ distinct name within the study, whether a platform labelled it or the model
 heard it. A re-run never touches a confirmed slot. With no evidence file (output
 from before 3 Oct 2026) existing slots keep what they hold and new ones arrive
 unidentified — `people.yaml` never names a moderator. `PUT
-…/sessions/{sid}/speakers/{code}` takes the code the client was given or the
-slot code: `person` points the slot at an identity; a name says who *this*
+…/sessions/{sid}/speakers/{code}` takes the **slot** code only — never the
+identity code, because both are `mN` and a pick renumbers identities, so a
+stale grid's display code could name a different slot. `person` points the slot at an identity; a name says who *this*
 session's speaker is (an existing identity's name points at it, a new name
 renames an identity no other session shares, otherwise mints someone new). It
 never renames someone in another session.

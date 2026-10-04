@@ -419,9 +419,11 @@ def put_session_speaker(
 ) -> dict[str, str]:
     """Name, confirm or pick one session's speaker.
 
-    ``speaker_code`` is the code the client was given — the identity's
-    (``m2``), or ``m?`` for an unidentified slot — or the transcript's slot
-    code. Route C (``docs/design-people.md`` §H H9):
+    ``speaker_code`` is the **slot** code — the transcript's own token in this
+    session, ``slot_code`` in ``/sessions`` — never the identity's code the
+    routes display. The two namespaces are both ``mN``, and a pick renumbers
+    identities, so accepting either would let a stale display code land on a
+    different slot. Route C (``docs/design-people.md`` §H H9):
 
     - ``person``: this slot is that identity (same role). Confirmed.
     - a name, for a moderator or observer, says who this session's speaker is
@@ -449,16 +451,13 @@ def put_session_speaker(
             .first()
         ) is None:
             raise HTTPException(status_code=404, detail="Session not found")
-        slots = speaker_slots.session_slots(db, project_id, session_id)
-        matches = [s for s in slots if s.code == speaker_code] or [
-            s for s in slots if s.slot_code == speaker_code
-        ]
-        if not matches:
+        slot = next(
+            (s for s in speaker_slots.session_slots(db, project_id, session_id)
+             if s.slot_code == speaker_code),
+            None,
+        )
+        if slot is None:
             raise HTTPException(status_code=404, detail="Speaker not found")
-        if len(matches) > 1:
-            # Two unidentified moderators in one session both read ``m?``.
-            raise HTTPException(status_code=409, detail="Ambiguous speaker; use its slot code")
-        slot = matches[0]
         sp = slot.row
         person = slot.person
         named = data.full_name is not None or data.short_name is not None

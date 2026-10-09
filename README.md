@@ -355,7 +355,7 @@ On Linux, install `python3.12` and `ffmpeg` via your package manager. On Windows
 ```bash
 .venv/bin/python -m pytest tests/    # ~4300 Python tests; frontend has ~1700 Vitest tests (`npm test` in frontend/)
 .venv/bin/ruff check .               # lint
-.venv/bin/mypy bristlenose/          # type check (some third-party SDK errors are expected)
+.venv/bin/mypy bristlenose/          # type check (0 errors; blocking in CI)
 ```
 
 > **If you rename or move the project directory**, the editable install breaks silently

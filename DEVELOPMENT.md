@@ -49,7 +49,7 @@ Done. You can now run the pipeline or the dev server.
 .venv/bin/python -m pytest tests/           # all tests (~1,800)
 .venv/bin/ruff check .                      # lint (entire repo, not just bristlenose/)
 .venv/bin/ruff check --fix .                # lint + auto-fix
-.venv/bin/mypy bristlenose/                 # type check (informational, not gated)
+.venv/bin/mypy bristlenose/                 # type check (blocking in CI at 0 errors)
 
 # Frontend
 cd frontend

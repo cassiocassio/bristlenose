@@ -82,7 +82,7 @@ def measure_mypy() -> int | None:
     cmd = [str(exe)] if exe.exists() else ["mypy"]
     try:
         out = subprocess.run(
-            [*cmd, "bristlenose/", "--ignore-missing-imports"],
+            [*cmd, "bristlenose/"],
             cwd=ROOT, capture_output=True, text=True, timeout=600,
         ).stdout
     except Exception:
@@ -122,7 +122,7 @@ METRICS: dict[str, dict] = {
     },
     "mypy_errors": {
         "measure": measure_mypy,
-        "basis": "mypy bristlenose/ --ignore-missing-imports, 'Found N errors'",
+        "basis": "mypy bristlenose/, 'Found N errors'",
         "why": "gaps.md G3 — soft since it was added, which is how it reached 238",
         # ENVIRONMENT-DEPENDENT, so CI is the authority. pyproject pins `mypy>=1.13`
         # — a floor, not a version — so a fresh CI install resolves whatever is

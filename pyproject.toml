@@ -230,6 +230,29 @@ unfixable = ["F401"]
 python_version = "3.10"
 strict = true
 
+# Untyped imports are excused per module, not globally: a global
+# --ignore-missing-imports also waves through the NEXT untyped dependency
+# without anyone deciding to. Adding a module here is a deliberate edit.
+# mlx/mlx_whisper are absent on Linux (darwin-arm64 markers); _build_info is
+# generated at bundle time and gitignored. yaml and openpyxl have stub
+# packages on PyPI (types-PyYAML, types-openpyxl) — not adopted yet.
+[[tool.mypy.overrides]]
+module = [
+    "bristlenose._build_info",
+    "ctranslate2",
+    "faster_whisper.*",
+    "jsonschema_specifications",
+    "kaldi_native_fbank",
+    "mlx",
+    "mlx_whisper",
+    "onnxruntime",
+    "openpyxl.*",
+    "pysrt",
+    "webvtt",
+    "yaml",
+]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

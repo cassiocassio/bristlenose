@@ -14,7 +14,7 @@ The pipeline runs on the user's own machine; the analysis itself is a **cloud LL
 - `.venv/bin/python -m pytest tests/ -m slow` — the **paid** suite: real LLM calls, ~$0.01/run (a `-m` on the command line overrides `addopts`). Opt in deliberately; it is excluded from CI and ratcheted by `scripts/check-ratchet.py` as coverage given up. With no credit it now **skips** with a "SKIPPED, NOT PASSED" message rather than erroring — a genuine `BAD_REQUEST` still fails
 - `.venv/bin/ruff check bristlenose/` — lint (no global ruff install)
 - `.venv/bin/ruff check --fix bristlenose/` — lint and auto-fix
-- `.venv/bin/mypy bristlenose/ --ignore-missing-imports` — type check. **Blocking in CI since 9 Oct 2026, at 0 errors**; mypy is pinned exactly (`pyproject.toml` dev extra), so a local run on the pinned version matches CI. A new error fails the commit that adds it
+- `.venv/bin/mypy bristlenose/` — type check (untyped imports are excused per module in `pyproject.toml`, never globally). **Blocking in CI since 9 Oct 2026, at 0 errors**; mypy is pinned exactly (`pyproject.toml` dev extra), so a local run on the pinned version matches CI. A new error fails the commit that adds it
 - `cd e2e && npm test` — Playwright E2E tests (layers 1–3: console, links, network; Chromium + WebKit)
 
 ## Key conventions

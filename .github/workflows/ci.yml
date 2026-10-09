@@ -76,7 +76,7 @@ jobs:
           # pyproject's dev extra, so a new mypy release arrives as a Dependabot
           # PR rather than as a red main on unchanged source.
           - gate: mypy
-            run: mypy bristlenose/ --ignore-missing-imports
+            run: mypy bristlenose/
     name: ${{ matrix.gate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

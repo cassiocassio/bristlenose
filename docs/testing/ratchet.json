@@ -11,7 +11,7 @@
   },
   "mypy_errors": {
     "authority": "ci",
-    "basis": "mypy bristlenose/ --ignore-missing-imports, 'Found N errors'",
+    "basis": "mypy bristlenose/, 'Found N errors'",
     "ceiling": 149,
     "measured": {
       "by": "ci",

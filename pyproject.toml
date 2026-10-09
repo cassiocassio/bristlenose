@@ -100,7 +100,12 @@ dev = [
     "pytest-xdist>=3.8",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
-    "mypy>=1.13",
+    # Pinned exactly since 9 Oct 2026, when mypy became a blocking CI gate at 0
+    # errors. A floor let CI resolve whatever was newest, so the count moved with
+    # the toolchain (238 here, 239 there, 3 Sep). Bump through Dependabot, where a
+    # stricter release shows its new errors on the PR. Pinning register:
+    # docs/design-platform-policy.md.
+    "mypy==2.4.0",
     # SECURITY.md names the gitleaks pre-commit hook as a control. It was not
     # declared anywhere, so a rebuilt venv never had it and the claim was false
     # on this machine for an unknown length of time (found 23 Aug 2026). Declared

@@ -254,7 +254,7 @@
           {
             "calls": null,
             "id": "gates",
-            "job_colour": "conditional: ${{ matrix.soft == true }}",
+            "job_colour": "hard",
             "notable_steps": [],
             "runs_on": "ubuntu-latest"
           },

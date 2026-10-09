@@ -70,11 +70,14 @@ jobs:
               VERSION=$(python3 -c "import bristlenose; print(bristlenose.__version__)")
               grep -q "$VERSION" man/bristlenose.1 || {
                 echo "man page does not mention $VERSION"; exit 1; }
+          # Blocking since 9 Oct 2026, when the count reached 0. It was soft
+          # from its first day, under a ratchet from 3 Sep (238 -> 149 -> 0);
+          # the ratchet stays at 0 as a backstop. mypy is pinned exactly in
+          # pyproject's dev extra, so a new mypy release arrives as a Dependabot
+          # PR rather than as a red main on unchanged source.
           - gate: mypy
             run: mypy bristlenose/ --ignore-missing-imports
-            soft: true
     name: ${{ matrix.gate }}
-    continue-on-error: ${{ matrix.soft == true }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Set up Python

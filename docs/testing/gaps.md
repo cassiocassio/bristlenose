@@ -93,7 +93,13 @@ same fix.
 
 ## Tier 2 — the gap hides its own growth
 
-### G3. `mypy` is soft, and has accumulated 238 errors — ⚙️ **ceiling set 3 Sep 2026**
+### G3. `mypy` is soft, and has accumulated 238 errors — ✅ **closed 9 Oct 2026: 0 errors, blocking**
+
+**Closed.** Five parallel sessions took the count from 146 to 0 on 9 Oct 2026
+(`724b969c`..`94a0e076`; three real bugs, all a JSON file assumed to hold an
+object). The `mypy` cell in `ci.yml` is now blocking and mypy is pinned exactly
+(`==2.4.0`), which also closes the toolchain-drift problem below. The ratchet
+entry stays at 0 as a backstop. What follows is the history.
 
 **Evidence:** `mypy bristlenose/ --ignore-missing-imports` → `Found 238 errors in 43 files (checked 156 source files)`.
 

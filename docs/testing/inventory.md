@@ -24,7 +24,7 @@
 - **Default shell:** GitHub default (`bash -e`, **no pipefail**). Piped steps below report the LAST stage's exit status, not the command's — check each is not load-bearing. (This is what hid 16 compile errors behind a green Mac Build, 20 May – 2 Sep 2026.)
   - piped: _Assert the wheel carries the built frontend_
   - piped: _Install the CLI into the venv the gates expect_
-  - `gates` · on `ubuntu-latest` · **conditional: ${{ matrix.soft == true }}**
+  - `gates` · on `ubuntu-latest`
   - `supply-chain` · on `ubuntu-latest`
     - Audit dependencies for known vulnerabilities — step, **soft**
     - Generate Python SBOM — step, **soft**

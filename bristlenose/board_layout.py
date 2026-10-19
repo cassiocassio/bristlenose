@@ -111,6 +111,9 @@ class QuoteCard:
     pauses: Mapping[int, float] | None = None
     #: The session's spoken language, whose `break_rules` the split follows.
     language: str | None = None
+    #: The quote's id in the report (`q-p1-10`: speaker code and second, no name), so a
+    #: board file can say which quote each sticky is. None where there is no report.
+    ref: str | None = None
 
 
 @dataclass

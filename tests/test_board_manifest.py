@@ -63,7 +63,7 @@ _TOP_KEYS = {"format": str, "version": int, "min_reader_version": int, "generato
              "locale": str, "title": str, "sticky_shape": str, "strings": dict,
              "palette": dict, "totals": dict, "frames": list}
 _COLUMN_KEYS = {"label", "count", "quote_count", "colour", "quotes"}
-_QUOTE_KEYS = {"parts", "attribution", "colour", "clip_url"}
+_QUOTE_KEYS = {"parts", "attribution", "colour", "clip_url", "ref"}
 
 
 def test_document_shape_is_the_version_1_contract():
@@ -91,6 +91,7 @@ def test_document_shape_is_the_version_1_contract():
         "attribution": "— P1 · 00:40",
         "colour": "light_yellow",
         "clip_url": None,
+        "ref": None,
     }]
     assert m["strings"] == {"clip": "▶ clip"}
     assert m["sticky_shape"] == "square"  # FigJam's default (owner, 17 Oct 2026)

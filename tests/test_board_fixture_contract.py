@@ -36,7 +36,7 @@ ADDITIVE = _FIXTURES / "figjam-board-v1-additive.json"
 
 def _card(text: str, pid: str, session: str, start: float, link: str | None = None) -> QuoteCard:
     return QuoteCard(text=text, participant_id=pid, session_id=session,
-                     start_timecode=start, link_url=link)
+                     start_timecode=start, link_url=link, ref=f"q-{pid}-{int(start)}")
 
 
 # Long enough to split: a pair (over SPLIT_AT) and a trio (over twice it).

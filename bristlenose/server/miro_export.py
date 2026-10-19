@@ -204,15 +204,17 @@ def build_columns(db: Session, project_id: int, quote_ids: list[str] | None,
     sections: dict[str, Column] = {}
     themes: dict[str, Column] = {}
     for q in quotes:
+        start = _parse_timecode(q.timecode)
         card = QuoteCard(
             text=q.text,
             participant_id=q.participant_code,
             session_id=q.session,
-            start_timecode=_parse_timecode(q.timecode),
+            start_timecode=start,
             sentiment=(q.sentiment or None),
             link_url=_clip_url(clips_base, q),
             pauses=pauses.get(q.quote_id),
             language=languages.get(q.session),
+            ref=f"q-{q.participant_code}-{int(start)}",
         )
         label = (q.section or "").strip()
         if label:

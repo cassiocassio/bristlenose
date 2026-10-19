@@ -256,3 +256,13 @@ def test_a_spreadsheet_still_exports_a_hidden_quote_it_was_asked_for(client: Tes
     assert resp.status_code == 200
     assert len(resp.text.strip().splitlines()) == 2  # the header and the hidden quote
 
+
+# ── finding 13: each quote carries the report's id for it ────────────────────
+
+
+def test_each_quote_names_its_report_id(client: TestClient) -> None:
+    """The id the report uses (`q-p1-10`), so a later plugin can find a sticky again.
+    It is the same id the scope takes, and carries a code, never a name."""
+    doc = client.get(_URL, params={"quote_ids": "q-p1-10,q-p1-46"}).json()
+    assert [q["ref"] for q in _quotes(doc)] == ["q-p1-10", "q-p1-46"]
+

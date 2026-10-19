@@ -110,6 +110,10 @@ def build_manifest(
                     "attribution": attribution(q.participant_id, q.start_timecode),
                     "colour": token,
                     "clip_url": q.link_url,
+                    # The report's id for the quote, so a later plugin can find the
+                    # sticky again (to update a board rather than draw a second).
+                    # Additive: today's plugin ignores it.
+                    "ref": q.ref,
                 })
             out_cols.append({
                 "label": col.label,

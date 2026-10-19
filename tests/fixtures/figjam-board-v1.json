@@ -36,7 +36,8 @@
        ],
        "attribution": "\u2014 P1 \u00b7 00:42",
        "colour": "light_yellow",
-       "clip_url": "https://clips.example/study/s1-p1-42.mp4"
+       "clip_url": "https://clips.example/study/s1-p1-42.mp4",
+       "ref": "q-p1-42"
       },
       {
        "parts": [
@@ -44,7 +45,8 @@
        ],
        "attribution": "\u2014 P2 \u00b7 1:02:05",
        "colour": "light_yellow",
-       "clip_url": null
+       "clip_url": null,
+       "ref": "q-p2-3725"
       },
       {
        "parts": [
@@ -52,7 +54,8 @@
        ],
        "attribution": "\u2014 P3 \u00b7 00:09",
        "colour": "light_yellow",
-       "clip_url": null
+       "clip_url": null,
+       "ref": "q-p3-9"
       }
      ]
     },
@@ -68,7 +71,8 @@
        ],
        "attribution": "\u2014 P4 \u00b7 03:12",
        "colour": "light_yellow",
-       "clip_url": null
+       "clip_url": null,
+       "ref": "q-p4-192"
       },
       {
        "parts": [
@@ -76,7 +80,8 @@
        ],
        "attribution": "\u2014 P5 \u00b7 1:02:03",
        "colour": "light_yellow",
-       "clip_url": null
+       "clip_url": null,
+       "ref": "q-p5-3723"
       }
      ]
     }
@@ -98,7 +103,8 @@
        ],
        "attribution": "\u2014 P1 \u00b7 10:00",
        "colour": "light_yellow",
-       "clip_url": null
+       "clip_url": null,
+       "ref": "q-p1-600"
       },
       {
        "parts": [
@@ -107,7 +113,8 @@
        ],
        "attribution": "\u2014 P2 \u00b7 14:05",
        "colour": "light_yellow",
-       "clip_url": "https://clips.example/study/s2-p2-845.mp4"
+       "clip_url": "https://clips.example/study/s2-p2-845.mp4",
+       "ref": "q-p2-845"
       },
       {
        "parts": [
@@ -117,7 +124,8 @@
        ],
        "attribution": "\u2014 P6 \u00b7 21:50",
        "colour": "light_yellow",
-       "clip_url": null
+       "clip_url": null,
+       "ref": "q-p6-1310"
       }
      ]
     }

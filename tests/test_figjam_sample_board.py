@@ -26,7 +26,8 @@ SAMPLE = Path(__file__).resolve().parents[1] / "figjam-plugin" / "publishing" / 
 
 
 def _q(text: str, pid: str, start: float) -> QuoteCard:
-    return QuoteCard(text=text, participant_id=pid, session_id=f"s{pid[1:]}", start_timecode=start)
+    return QuoteCard(text=text, participant_id=pid, session_id=f"s{pid[1:]}", start_timecode=start,
+                     ref=f"q-{pid}-{int(start)}")
 
 
 # Over SPLIT_AT, so the sample shows a quote breaking into a grouped set.

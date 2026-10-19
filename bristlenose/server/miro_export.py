@@ -191,7 +191,8 @@ def build_columns(db: Session, project_id: int, quote_ids: list[str] | None,
                   clips_base: str = "", locale: str = "en") -> list[Column]:
     """Bucket the project's (optionally scoped) quotes into section/theme columns,
     preserving section display-order (extract_quotes_for_export is pre-sorted)."""
-    quotes = extract_quotes_for_export(db, project_id, quote_ids=quote_ids, anonymise=False)
+    quotes = extract_quotes_for_export(db, project_id, quote_ids=quote_ids, anonymise=False,
+                                       keep_hidden=False)
     if clips_base and not clips_base_ok(clips_base):
         # Said once for the board, not once per quote; the value itself is
         # not echoed (log-injection guard).

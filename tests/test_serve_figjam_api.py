@@ -235,3 +235,24 @@ def test_a_quote_splits_by_the_rules_of_the_language_it_was_spoken_in(
         assert not czech.endswith(" v…") and czech != english
     finally:
         db.close()
+
+
+# ── finding 3: a hidden quote stays off a board however it is asked for ─────
+
+
+def test_a_hidden_quote_named_explicitly_stays_off_the_board(client: TestClient) -> None:
+    """SECURITY.md says hidden quotes are excluded from a board. The app never sends
+    ids to a board, but the API takes them, and a hidden one used to reach it."""
+    client.put("/api/projects/1/hidden", json={"q-p1-10": True})
+    doc = client.get(_URL, params={"quote_ids": "q-p1-10,q-p1-26"}).json()
+    assert [q["attribution"] for q in _quotes(doc)] == ["— P1 · 00:26"]
+    assert (doc["requested"], doc["totals"]["quotes"]) == (2, 1)
+
+
+def test_a_spreadsheet_still_exports_a_hidden_quote_it_was_asked_for(client: TestClient) -> None:
+    """The CSV keeps its documented behaviour: a named quote is exported, hidden or not."""
+    client.put("/api/projects/1/hidden", json={"q-p1-10": True})
+    resp = client.get("/api/projects/1/export/quotes.csv", params={"quote_ids": "q-p1-10"})
+    assert resp.status_code == 200
+    assert len(resp.text.strip().splitlines()) == 2  # the header and the hidden quote
+

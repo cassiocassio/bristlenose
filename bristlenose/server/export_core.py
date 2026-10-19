@@ -152,6 +152,7 @@ def extract_quotes_for_export(
     project_id: int,
     quote_ids: list[str] | None = None,
     anonymise: bool = False,
+    keep_hidden: bool = True,
 ) -> list[ExportableQuote]:
     """Extract quotes as flat export rows.
 
@@ -163,10 +164,16 @@ def extract_quotes_for_export(
         Project to export from.
     quote_ids:
         Optional list of DOM IDs (e.g. ``["q-p1-10", "q-p1-26"]``).
-        When provided, only these quotes are exported (hidden status ignored).
-        When ``None``, all non-hidden quotes are exported.
+        When provided, only these quotes are exported, hidden ones included
+        unless ``keep_hidden`` is False. When ``None``, all non-hidden quotes
+        are exported.
     anonymise:
         When ``True``, ``participant_name`` is set to ``""``.
+    keep_hidden:
+        Whether a hidden quote named in ``quote_ids`` is exported. The
+        spreadsheet keeps it (the researcher named it); a board that goes to
+        another company's service does not, so "hidden quotes are excluded"
+        holds however the board was asked for.
 
     Returns
     -------
@@ -176,6 +183,9 @@ def extract_quotes_for_export(
     # ── Resolve quote rows ─────────────────────────────────────────────
     if quote_ids is not None:
         quotes = _resolve_quote_ids(db, project_id, quote_ids)
+        if not keep_hidden:
+            hidden = _hidden_quote_ids(db, [q.id for q in quotes])
+            quotes = [q for q in quotes if q.id not in hidden]
     else:
         quotes = _load_all_visible(db, project_id)
 
@@ -283,6 +293,17 @@ def _resolve_quote_ids(
             seen.add(q.id)
             quotes.append(q)
     return quotes
+
+
+def _hidden_quote_ids(db: DbSession, quote_db_ids: list[int]) -> set[int]:
+    """The ids among ``quote_db_ids`` that the researcher has hidden."""
+    if not quote_db_ids:
+        return set()
+    rows = db.query(QuoteState.quote_id).filter(
+        QuoteState.quote_id.in_(quote_db_ids),
+        QuoteState.is_hidden == True,  # noqa: E712
+    )
+    return {qid for (qid,) in rows}
 
 
 def _load_all_visible(db: DbSession, project_id: int) -> list[Quote]:

@@ -830,7 +830,7 @@
     "downloading_other": "Board-Datei mit {{count}} Zitaten wird geladen.",
     "saved_one": "Board-Datei gespeichert, mit {{count}} Zitat.",
     "saved_other": "Board-Datei gespeichert, mit {{count}} Zitaten.",
-    "nextSteps": "Dann in der Figma-Desktop-App:",
+    "nextSteps": "Dann in FigJam:",
     "step1": "Öffnen Sie ein FigJam-Board.",
     "step2": "Führen Sie das Plugin „Bristlenose board“ aus.",
     "step3": "Wählen Sie die eben gespeicherte Datei.",

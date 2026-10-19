@@ -917,7 +917,7 @@
     "saved_few": "Soubor tabule uložen, {{count}} citace.",
     "saved_many": "Soubor tabule uložen, {{count}} citace.",
     "saved_other": "Soubor tabule uložen, {{count}} citací.",
-    "nextSteps": "Potom v desktopové aplikaci Figma:",
+    "nextSteps": "Potom ve FigJamu:",
     "step1": "Otevřete tabuli ve FigJamu.",
     "step2": "Spusťte plugin Bristlenose board.",
     "step3": "Vyberte soubor, který jste právě uložili.",

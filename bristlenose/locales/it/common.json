@@ -830,7 +830,7 @@
     "downloading_other": "Download di un file di bacheca con {{count}} citazioni.",
     "saved_one": "File della bacheca salvato, con {{count}} citazione.",
     "saved_other": "File della bacheca salvato, con {{count}} citazioni.",
-    "nextSteps": "Poi, nell’app desktop di Figma:",
+    "nextSteps": "Poi, in FigJam:",
     "step1": "Apri una bacheca di FigJam.",
     "step2": "Esegui il plugin Bristlenose board.",
     "step3": "Scegli il file che hai appena salvato.",

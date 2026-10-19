@@ -171,8 +171,8 @@ function applyZoom(level: number): void {
   try { localStorage.setItem(ZOOM_KEY, String(clamped)); } catch { /* */ }
 }
 
-// Parked behind featureFlags.figjamExport, so it is fetched only when the flag
-// is on — and then after first paint, not with it.
+// Behind featureFlags.figjamExport, so it is fetched only when the flag is on —
+// and then after first paint, not with it.
 const FigJamExportPanel = lazy(() =>
   import("../components/FigJamExportPanel").then((m) => ({ default: m.FigJamExportPanel })),
 );

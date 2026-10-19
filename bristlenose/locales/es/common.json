@@ -830,7 +830,7 @@
     "downloading_other": "Descargando un archivo de tablero con {{count}} citas.",
     "saved_one": "Archivo de tablero guardado, con {{count}} cita.",
     "saved_other": "Archivo de tablero guardado, con {{count}} citas.",
-    "nextSteps": "Después, en la app de escritorio de Figma:",
+    "nextSteps": "Después, en FigJam:",
     "step1": "Abre un tablero de FigJam.",
     "step2": "Ejecuta el complemento Bristlenose board.",
     "step3": "Elige el archivo que acabas de guardar.",

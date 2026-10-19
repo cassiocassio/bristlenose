@@ -105,14 +105,17 @@ struct FigJamSheetTests {
         #expect(!asked)
     }
 
-    @Test("parked: the flag reads off by default")
-    func parkedByDefault() {
+    @Test("launched: the flag reads on by default, and NO parks it")
+    func onByDefault() {
         let defaults = UserDefaults.standard
         let saved = defaults.object(forKey: BristlenoseFlags.figjamExportKey)
         defer {
             if let saved { defaults.set(saved, forKey: BristlenoseFlags.figjamExportKey) }
         }
         defaults.removeObject(forKey: BristlenoseFlags.figjamExportKey)
+        #expect(BristlenoseFlags.figjamExport)
+        defaults.set(false, forKey: BristlenoseFlags.figjamExportKey)
         #expect(!BristlenoseFlags.figjamExport)
+        if saved == nil { defaults.removeObject(forKey: BristlenoseFlags.figjamExportKey) }
     }
 }

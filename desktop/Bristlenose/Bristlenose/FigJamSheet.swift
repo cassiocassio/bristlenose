@@ -14,8 +14,8 @@ import os
 /// quotes (on), sticky shape (square by default on FigJam), and clip links.
 ///
 /// Presentation only: the file is built by `GET /export/figjam-board.json`,
-/// the same route the web panel downloads. Parked behind
-/// `BristlenoseFlags.figjamExport` until the plugin is published.
+/// the same route the web panel downloads. Its entry points are behind
+/// `BristlenoseFlags.figjamExport`, on since the plugin was published.
 
 // MARK: - API
 

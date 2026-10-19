@@ -194,13 +194,17 @@ describe("ExportDropdown", () => {
   });
 
   it("parks Send to FigJam behind its flag", () => {
-    renderDropdown("/report/sessions/", true);
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    expect(screen.queryByTestId("bn-export-figjam")).toBeNull();
+    featureFlags.figjamExport = false;
+    try {
+      renderDropdown("/report/sessions/", true);
+      fireEvent.click(screen.getByRole("button", { name: "Export" }));
+      expect(screen.queryByTestId("bn-export-figjam")).toBeNull();
+    } finally {
+      resetFeatureFlags();
+    }
   });
 
-  it("Send to FigJam calls onSendToFigJam once the flag is on", () => {
-    featureFlags.figjamExport = true;
+  it("Send to FigJam calls onSendToFigJam with the flag on (its shipped state)", () => {
     try {
       const { onSendToFigJam } = renderDropdown("/report/sessions/", true);
       fireEvent.click(screen.getByRole("button", { name: "Export" }));

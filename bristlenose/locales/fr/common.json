@@ -830,7 +830,7 @@
     "downloading_other": "Téléchargement d’un fichier de tableau de {{count}} citations.",
     "saved_one": "Fichier de tableau enregistré, avec {{count}} citation.",
     "saved_other": "Fichier de tableau enregistré, avec {{count}} citations.",
-    "nextSteps": "Ensuite, dans l’app de bureau Figma :",
+    "nextSteps": "Ensuite, dans FigJam :",
     "step1": "Ouvrez un tableau FigJam.",
     "step2": "Lancez le plugin Bristlenose board.",
     "step3": "Choisissez le fichier que vous venez d’enregistrer.",

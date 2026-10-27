@@ -895,7 +895,7 @@ above.
 ### `codex/study-access-poc`
 
 **Kind:** spike — instrument current behaviour and falsify enforced-lock assumptions.
-**Status:** Opt-in Python producer/receiver integration pilot implemented; six-lane review plus compose/William and follow-up fixes completed. Final verification: 8,944 full-suite passes plus353 final focused passes; commit prepared. Automatic publication remains OFF; whole-feature gates remain. No read-only UI or merge approval.
+**Status:** Opt-in Python producer/receiver integration pilot implemented; six-lane review plus compose/William and follow-up fixes completed. Final verification: 8,944 full-suite passes plus353 final focused passes; implementation committed `e23ae0e8a`. Automatic publication remains OFF; whole-feature gates remain. No read-only UI or merge approval.
 **Started:** 26 Oct 2026
 **Worktree:** `/Users/cassio/.codex/worktrees/study-access-poc/bristlenose/` (managed Codex attachment; adapted path, not the legacy `bristlenose_branch …` convention)
 **Remote:** local only; not pushed
@@ -908,4 +908,4 @@ above.
 **Environment:** own Python 3.12 editable venv with explicitly shared main dependency runtime; copied unchanged SPA bundle, no frontend rebuild, no packaged sidecar/native-app setup. See README; not an independent reproducibility environment.
 **Potential conflicts:** Python factory/ORM/importer, routes, stage outputs, jobs and `utils/output_backup.py` now have opt-in adapters. That backup file overlaps main's separate pending R114 recovery guard: preserve both on integration. Main's appearance and other unrelated edits are untouched. Public design/mockup docs are mirrored into the spike commit; canonical working documentation remains on main.
 **Handoff:** main `docs/private/handoffs/study-access-poc.md`; worktree `HANDOFF.md`.
-**Commit state:** reviewed pilot prepared for commit; no push/merge/release implied.
+**Commit state:** reviewed pilot committed `e23ae0e8a`; no push/merge/release implied.

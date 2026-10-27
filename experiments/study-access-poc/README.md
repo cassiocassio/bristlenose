@@ -305,7 +305,7 @@ and ratchet gates pass (43 local mypy errors vs149 CI ceiling; not claimed
 project-wide type-clean). Additional mockup-register gate has18 verified baseline
 omissions unchanged by this work; both study mockups are registered. Native/UI
 untested. No paid calls. Eight implementation findings fixed/rechecked, old13
-feature findings open. Commit prepared; no push/merge/release.
+feature findings open. Implementation committed `e23ae0e8a`; no push/merge/release.
 
 The independent review covered Python primitives/adapters, not the full pending
 native/read-only feature or historical HTML UX. Findings14–21 have regression

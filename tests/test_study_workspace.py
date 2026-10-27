@@ -736,3 +736,69 @@ def test_owned_runner_refuses_reload_before_claiming_workspace(source, tmp_path,
     with pytest.raises(ValueError, match="does not support reload"):
         cli._start_server(workspace.root, port=0, dev=not environment, workspace=workspace)
     assert _tree(workspace.directory) == before
+
+
+def test_actual_saved_edits_publish_and_return_through_two_owned_workspaces(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, first, server = source
+    publication = out / ".bristlenose"
+    original_database = (publication / "bristlenose.db").read_bytes()
+    previous = first
+    for number, edit in enumerate(("office edit", "home return edit"), start=1):
+        workspace = stage_workspace(publication, tmp_path / f"private-{number}", protected_root=project,
+                                     expected_study_id=first.study_id)
+        assert workspace.base == previous
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                if number == 2:
+                    assert client.get("/api/projects/1/edits").json()["q-p1-0"] == "office edit"
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": edit}).status_code == 200
+            completed, _, inventory = publish_report(
+                boundary, publication, machine_id=f"synthetic-{number}",
+                completed_at="2026-10-27T10:00:00Z", previous_checkpoint_id=workspace.base.checkpoint_id,
+                expected_predecessor=workspace.base)
+            assert completed.previous_checkpoint_id == previous.checkpoint_id
+            assert inventory.required <= {f.path for f in completed.files}
+        assert cp.read_record(publication / cp.RECORD_NAME) == completed
+        assert json.loads((workspace.directory / "workspace-lifetime.json").read_bytes())["phase"] == "clean"
+        previous = completed
+    # Publication is a new payload/head, not in-place mutation of the syncing DB.
+    assert (publication / "bristlenose.db").read_bytes() == original_database
+    final = stage_workspace(publication, tmp_path / "final", protected_root=project,
+                             expected_study_id=first.study_id)
+    with sqlite3.connect(final.root / ".bristlenose/bristlenose.db") as db:
+        assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("home return edit",)
+    assert [r.checkpoint_id for r in cp.ancestors(publication, previous)] == [previous.checkpoint_id, previous.previous_checkpoint_id, first.checkpoint_id]
+
+
+@pytest.mark.parametrize("conflict", ["same_id", "newer_head"])
+def test_workspace_publication_refuses_changed_predecessor_and_keeps_local_edits(source, tmp_path, conflict):
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    changed = record.model_copy(update={"machine_name": "Different metadata, same id"})
+    if conflict == "newer_head":
+        import shutil
+
+        changed = record.model_copy(update={"checkpoint_id": str(uuid4()),
+                                            "previous_checkpoint_id": record.checkpoint_id})
+        shutil.copytree(publication / cp.DATA_DIR / record.checkpoint_id,
+                        publication / cp.DATA_DIR / changed.checkpoint_id)
+    cp._replace_record(publication / cp.RECORD_NAME, changed)
+    before = _tree(publication)
+    with own_workspace(workspace) as boundary:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        with _client(app) as client:
+            assert client.patch("/api/projects/1/edits", json={"q-p1-0": "retain on refusal"}).status_code == 200
+        with pytest.raises(cp.CheckpointError, match="predecessor_changed"):
+            publish_report(boundary, publication, machine_id="synthetic",
+                           completed_at="2026-10-27T10:00:00Z", previous_checkpoint_id=record.checkpoint_id,
+                           expected_predecessor=workspace.base)
+    assert _tree(publication) == before
+    with sqlite3.connect(workspace.root / ".bristlenose/bristlenose.db") as db:
+        assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("retain on refusal",)

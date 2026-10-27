@@ -126,6 +126,8 @@ classification does not imply that every cache is safe to expose.
 
 ## Activation gates still open
 
+- Durable publication/controller pickup after explicit edited return remains pending.
+
 - The internal explicit workspace runner owns fixed/dynamic startup through
   teardown. Public/native/default selection and supported activation remain
   pending; native/raw SQL/DBAPI/subprocess writers can bypass the Python boundary.
@@ -362,7 +364,39 @@ could not bind loopback, so their socket failures are not reported as passes.
 Combined runner/serve regressions: **138 passed in30.60s**, including the permitted parent's real socket PATCH/SIGTERM run. Whole-repo Ruff, isolated-cache focused two-module mypy, inventory/policy and ratchet checks pass. Prior9,009 broad tests do not cover this runner delta; no new full-suite claim. Earlier
 whole-suite receipts belong to their dated source scopes, not this runner delta.
 
-Supported native/default activation, policy/media admission, returning completed
-checkpoints to the study, exceptional crash recovery and locked UX/re-entry remain
+Supported native/default activation, policy/media admission, automatic completed-checkpoint publication and durable publication/controller
+pickup, exceptional crash recovery and locked UX/re-entry remain
 pending. Identity-only `create_app` remains a lower-level trusted pilot API and
 must not be activated as an alternative to the owned runner.
+
+## Completed-edit checkpoint return proof — 27 October
+
+Actual owned server/edit integration now proves A→B→C: stage A, save an HTTP
+quote edit, publish B from the sealed private workspace, stage B into a second
+owned workspace, verify/save its edit, publish C, then stage C and verify the
+latest edit and complete predecessor chain. Source mutable DB bytes stay
+unchanged: the new payload/head carry edits; a default legacy server opening the
+old mutable DB is not an activated checkpoint consumer.
+
+`publish(..., expected_predecessor=workspace.base)` and the forwarding
+`publish_report` argument compare the complete predecessor record as well as
+study/id before payload creation. Editing controllers must supply this evidence;
+the optional legacy contract alone is not sufficient for workspace publication.
+The publisher rereads the head inside the local final guard after archive work
+before replacement. Tests preserve a newly delivered head at guard acquisition,
+and preserve saved local edits/all source payloads when either same-id metadata
+changes or a different newer head blocks publication.
+
+Verification:162 checkpoint/producer/workspace/history tests pass in31.82s;
+84 backup/discard/CLI-clean/materialisation tests pass in11.10s. Three review
+lanes (code, silent-failure, security) report no new confirmed defects. Whole
+Ruff and focused two-module mypy pass; repository gates recorded at close-out.
+These are current focused results, not a new whole-suite receipt.
+
+This proves the sequential edited return through existing explicit APIs. It
+adds no automatic shutdown publication, durable per-workspace publication/rebase
+receipt, ambiguity/crash recovery, source DB overwrite, retention compaction,
+policy/media admission, native/default activation or edit grant. Repeated local
+editing after publishing still needs a durable controller pickup contract; do not
+silently reset the base file over unsent work. Sync may still deliver another head
+between the final read and rename; no distributed CAS claim is made.

@@ -419,15 +419,23 @@ def publish(
     run_id: str | None = None, timeout: float = READ_TIMEOUT,
     commit_guard: Callable[[], AbstractContextManager[None]] | None = None,
     validate_capture: Callable[[ReportCheckpoint], None] | None = None,
+    expected_predecessor: ReportCheckpoint | None = None,
 ) -> ReportCheckpoint:
     """Publish a new sealed payload, then replace its record last LOCALLY.
 
     An opt-in staging API, not a generation lock: the caller must own/drain ALL
     relevant producer writers and supply the full inventory. No automatic hooks
     until that boundary is implemented. Media/retention policy is not invented here.
+    Editing callers supply expected_predecessor from their staged base, not just
+    its id. Final head rechecks detect observed changes, not distributed CAS.
     """
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("finite positive timeout required")
+    if expected_predecessor is not None and (
+        expected_predecessor.study_id != study_id
+        or expected_predecessor.checkpoint_id != previous_checkpoint_id
+    ):
+        raise CheckpointError("predecessor_changed")
     root = source_root.resolve(strict=True)
     logical = (database, *reports)
     # Validate all metadata/inventory before writing to the publication destination.
@@ -449,7 +457,8 @@ def publish(
     prior = read_record(head, timeout=timeout) if head.exists() else None
     if prior is not None and prior.study_id != study_id:
         raise CheckpointError("wrong_study")
-    if (prior.checkpoint_id if prior is not None else None) != previous_checkpoint_id:
+    if ((prior.checkpoint_id if prior is not None else None) != previous_checkpoint_id
+            or (expected_predecessor is not None and prior != expected_predecessor)):
         raise CheckpointError("predecessor_changed")
     data_root = publication_dir / DATA_DIR
     if data_root.is_symlink():
@@ -486,6 +495,9 @@ def publish(
             if prior is not None:
                 _archive_record(publication_dir, prior, timeout=timeout)  # Upgrade a legacy head without changing its id.
             _archive_record(publication_dir, record, timeout=timeout)
+            current = read_record(head, timeout=timeout) if head.exists() else None
+            if current != prior:
+                raise CheckpointError("predecessor_changed")
             publication_attempted = True
             _replace_record(head, record)
         return record

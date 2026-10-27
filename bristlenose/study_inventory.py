@@ -159,6 +159,7 @@ def publish_report(
     boundary: ProducerBoundary, publication_dir: Path, *, machine_id: str,
     completed_at: str, previous_checkpoint_id: str | None = None,
     machine_name: str | None = None, run_id: str | None = None,
+    expected_predecessor: cp.ReportCheckpoint | None = None,
 ) -> tuple[cp.ReportCheckpoint, ProducerSeal, ReportInventory]:
     """Drain/fence participating writers, classify ALL output files, then publish.
 
@@ -203,7 +204,7 @@ def publish_report(
                         reports=tuple(sorted(selected.required - {".bristlenose/bristlenose.db"})),
                         completed_at=completed_at, previous_checkpoint_id=previous_checkpoint_id,
                         commit_guard=lambda: boundary.publishing(seal),
-                        validate_capture=validate_capture)
+                        validate_capture=validate_capture, expected_predecessor=expected_predecessor)
     # Comparison detects selected bypass schedules, but is not an OS barrier
     # against noncooperating/native/raw writers between checks.
     return record, seal, selected

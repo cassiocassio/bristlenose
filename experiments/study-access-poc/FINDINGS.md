@@ -1,5 +1,38 @@
 # First POC findings — 27 Oct 2026
 
+## Completed-edit checkpoint return proof — 27 October
+
+Actual owned server/edit integration now proves A→B→C: stage A, save an HTTP
+quote edit, publish B from the sealed private workspace, stage B into a second
+owned workspace, verify/save its edit, publish C, then stage C and verify the
+latest edit and complete predecessor chain. Source mutable DB bytes stay
+unchanged: the new payload/head carry edits; a default legacy server opening the
+old mutable DB is not an activated checkpoint consumer.
+
+`publish(..., expected_predecessor=workspace.base)` and the forwarding
+`publish_report` argument compare the complete predecessor record as well as
+study/id before payload creation. Editing controllers must supply this evidence;
+the optional legacy contract alone is not sufficient for workspace publication.
+The publisher rereads the head inside the local final guard after archive work
+before replacement. Tests preserve a newly delivered head at guard acquisition,
+and preserve saved local edits/all source payloads when either same-id metadata
+changes or a different newer head blocks publication.
+
+Verification:162 checkpoint/producer/workspace/history tests pass in31.82s;
+84 backup/discard/CLI-clean/materialisation tests pass in11.10s. Three review
+lanes (code, silent-failure, security) report no new confirmed defects. Whole
+Ruff and focused two-module mypy pass; repository gates recorded at close-out.
+These are current focused results, not a new whole-suite receipt.
+
+This proves the sequential edited return through existing explicit APIs. It
+adds no automatic shutdown publication, durable per-workspace publication/rebase
+receipt, ambiguity/crash recovery, source DB overwrite, retention compaction,
+policy/media admission, native/default activation or edit grant. Repeated local
+editing after publishing still needs a durable controller pickup contract; do not
+silently reset the base file over unsent work. Sync may still deliver another head
+between the final read and rename; no distributed CAS claim is made.
+
+
 Full free suite:9,009 passed,46 skipped,133 deselected,9 xfailed,474 warnings in675.55s. This run began before the two final retirement concurrency fixes; the final150 focused tests in26.82s cover final source. Independent workspace recheck32 passed. Whole-repo Ruff, focused no-incremental3module mypy, inventory/policy/proofs/ratchet pass;43 mypy errors versus149ceiling, not globally type-clean.
 
 Latest explicit lifetime pilot: machine-private directory exclusion, durable active latch, clean successor actor/epoch fencing and terminal retirement.150 final focused tests pass26.82s; four review findings fixed/rechecked. See current plan/writer inventory and README commands. Default launchers, exceptional crash recovery and lock UI remain gated. The unowned crash witnesses below remain deliberately unsafe counterexamples.

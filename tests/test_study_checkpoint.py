@@ -812,3 +812,24 @@ def test_blocked_ancestor_path_metadata_respects_walk_deadline(source, tmp_path,
     finally:
         release.set()
         assert finished.wait(2)
+
+
+def test_predecessor_arriving_inside_commit_guard_is_preserved(source, tmp_path):
+    from contextlib import contextmanager
+
+    publication, a = publish(source, tmp_path)
+    _, b = publish(source, tmp_path, previous=a.checkpoint_id)
+    cp._replace_record(publication / cp.RECORD_NAME, a)
+
+    @contextmanager
+    def changed_at_guard():
+        cp._replace_record(publication / cp.RECORD_NAME, b)
+        yield
+
+    with pytest.raises(cp.CheckpointError, match="predecessor_changed"):
+        cp.publish(source[0], publication, study_id=source[1], machine_id="synthetic",
+                   database=".bristlenose/bristlenose.db", reports=("transcripts-raw/s1.txt",),
+                   completed_at="2026-10-27T10:00:00Z", previous_checkpoint_id=a.checkpoint_id,
+                   expected_predecessor=a, commit_guard=changed_at_guard)
+    assert cp.read_record(publication / cp.RECORD_NAME) == b
+    assert (publication / cp.DATA_DIR / b.checkpoint_id).is_dir()

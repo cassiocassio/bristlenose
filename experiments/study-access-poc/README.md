@@ -348,3 +348,7 @@ over or clears crashed jobs. Default identity-only factory does not acquire it.
 ## Explicit owned server runner
 
 Internal `_start_server(..., workspace=...)` holds lifetime ownership around both port paths; positive full lifespan receipts prevent false clean close after swallowed server failures.138 combined regressions pass30.60s, including a permitted real socket saved edit and SIGTERM. No public/native/default activation. See current plan runner section.
+
+## Completed-edit return
+
+Real owned A→B→C HTTP edit/publication/staging proof and full-record predecessor refusal are in tests/test_study_workspace.py; final-guard head arrival is in tests/test_study_checkpoint.py.162 core +84 cleanup/materialisation tests pass. No automatic publication, rebase receipt or default consumer activation. See plan return-proof section.

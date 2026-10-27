@@ -34,8 +34,9 @@ reviewed. Explicit private identity and clean-stop edit durability are now teste
 The explicit owned runner now has real socket/edit/clean-shutdown evidence
 (see runner section). Completed edited-checkpoint return now has real owned A→B→C evidence (see
 return proof below). Explicit confirmed-publication pickup now survives clean local restarts (see
-latest section). Next prove source observation/incoming-version and dirty/draft
-handling, current policy/media admission, exceptional recovery and normal re-entry. Do not attach an automatic
+latest section). Explicit source observation now fences owned writers (latest section). Next
+incoming-version/dirty/draft handling, pinned browsing, current policy/media
+admission, exceptional recovery and normal re-entry; automatic observation remains gated. Do not attach an automatic
 completion hook or expand storage infrastructure merely because hashes validate.
 The explicit workspace pilot addresses the private-snapshot identity fork;
 crash/draft durability and public/native/default integration remain package-2 blockers. Earlier dated counts below are historical runs.
@@ -572,7 +573,7 @@ lanes (code, silent-failure, security) report no new confirmed defects. Whole
 Ruff and focused two-module mypy pass; repository gates recorded at close-out.
 These are current focused results, not a new whole-suite receipt.
 
-> These limitations describe the earlier return-proof stage. Explicit confirmed-publication pickup is implemented below; automatic controller/source observation and uncertain-result recovery remain pending.
+> These limitations describe the earlier return-proof stage. Explicit confirmed-publication pickup is implemented below; automatic controller/observation hooks and uncertain-result recovery remain pending.
 
 This proves the sequential edited return through existing explicit APIs. It
 adds no automatic shutdown publication, durable per-workspace publication/rebase
@@ -615,8 +616,46 @@ recorded at close-out. This is focused evidence, not a new whole-suite receipt.
 One confirmed review finding (lost receipt acknowledgement) was fixed and rechecked.
 
 This completes explicit confirmed-publication pickup across clean local lifetimes,
-not an automatic controller. Default/native activation, source observation and
-incoming-version/dirty/draft handling, current policy/media admission, scheduled
+not an automatic controller. Default/native activation, automatic source observation hooks and source payload
+adoption/incoming-version/dirty/draft handling, current policy/media admission, scheduled
 or shutdown publication, exceptional crash/uncertain-result recovery, retention
 and lock/re-entry UX remain gated. A confirmed cursor is provenance, not proof the
 sync folder is latest or permission to overwrite an incoming study.
+
+## Explicit source observation and write fencing — 27 October
+
+`study_workspace_source.py:observe_workspace` now connects existing durable
+announcement memory to an owned workspace. It records valid completion metadata
+before payload arrival, compares against staged/confirmed provenance, and uses
+bounded ancestry from both candidate and expected record. Current or provably
+older delivery retains the existing epoch; it is not a fresh editing grant.
+Multiple skipped self-publications, clean restart and first-observation older
+head cases are covered without timestamps or a second lineage system.
+
+Changed, unresolved, unreadable or invalid source/provenance evidence sets a
+sticky refusal and closes the coordinator epoch, including while long jobs are
+registered. Existing jobs and private saved edits remain; late permits/HTTP PATCH
+refuse. A bounded diagnostic notice retains checkpoint fingerprint and friendly
+machine name when known. Missing/corrupt private provenance is not reconstructed.
+Coordinator/notice write failures still refuse admission and clean restart.
+A newly observed head cannot be forgotten by later stale delivery.
+
+A workspace controller lock serializes explicit observation, publication and
+clean close, preventing an in-flight self-publication from appearing foreign.
+It is separate from short writer coordination; controller entry inside a short
+write refuses rather than invert lock order. Ordinary writes do not hold this
+lock while source files are read.
+
+Verification:261 combined workspace/producer/checkpoint/history/backup/discard/
+materialisation tests pass in43.98s. Code/failure/fresh-eyes/security, compose and
+William reviewed; three findings fixed/rechecked (expected ancestry gaps,
+resolution RuntimeError, failed local provenance read). Focused three-module
+mypy and whole Ruff/gates recorded at close-out. No new whole-suite receipt.
+
+**Remaining:** this is an explicit observation operation, not an automatic poll
+or runtime watcher. No source payload adoption, dirty/draft comparison, current
+policy/media admission, read-only surface, native/default activation or re-entry
+is implemented here. The existing pilot middleware currently refuses ALL HTTP
+requests after fencing; normal browsing still requires the planned pinned read
+surface. Data preservation is not a claim that the desired locked UX is delivered.
+No user-facing cloud-status state or provider-specific API was added.

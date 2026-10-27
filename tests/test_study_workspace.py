@@ -958,3 +958,256 @@ def test_publication_rejects_unowned_coordinator_before_creating_source_state(so
             publish_workspace(workspace, wrong, out / ".bristlenose", machine_id="synthetic",
                                completed_at="2026-10-27T10:00:00Z")
     assert not unexpected.exists()
+
+
+def test_new_source_announcement_fences_old_writes_and_keeps_jobs_and_edits(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    incoming = base.model_copy(update={"checkpoint_id": str(uuid4()), "previous_checkpoint_id": base.checkpoint_id,
+                                       "machine_name": "Home Mac"})
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "keep local edit"}).status_code == 200
+                assert observe_workspace(workspace, boundary, publication).state == "current"
+                permit = boundary.admit()
+                boundary._register_job(permit)
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                # No payload exists for the newly arrived announcement.
+                assert not (publication / cp.DATA_DIR / incoming.checkpoint_id).exists()
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "late overwrite"}).status_code == 409
+                with boundary.operation(permit), pytest.raises(cp.CheckpointError, match="producer_source_changed"):
+                    with boundary.write():
+                        pytest.fail("old permit wrote after source change")
+    with sqlite3.connect(workspace.root / ".bristlenose/bristlenose.db") as db:
+        assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("keep local edit",)
+    with sqlite3.connect(workspace.directory / "producer.db") as db:
+        assert db.execute("SELECT phase FROM producer").fetchone() == ("blocked",)
+        assert db.execute("SELECT count(*) FROM jobs").fetchone() == (1,)
+    lifetime = json.loads((workspace.directory / "workspace-lifetime.json").read_bytes())
+    assert lifetime["source_checkpoint"] == incoming.checkpoint_id
+    assert lifetime["source_machine_name"] == "Home Mac"
+    cp._replace_record(publication / cp.RECORD_NAME, base)  # Late old arrival cannot erase memory.
+    with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
+        with own_workspace(workspace):
+            pytest.fail("rollback cleared source-change fence")
+
+
+def test_known_older_delivery_does_not_fence_confirmed_local_version(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        assert observe_workspace(workspace, boundary, publication).state == "current"
+        completed, seal, _ = publish_workspace(workspace, boundary, publication, machine_id="synthetic",
+                                               completed_at="2026-10-27T10:00:00Z")
+        boundary.reopen(seal)
+        cp._replace_record(publication / cp.RECORD_NAME, base)
+        result = observe_workspace(workspace, boundary, publication)
+        assert result.state == "older" and result.head == base
+        assert boundary.admit().study_id == base.study_id
+        assert completed.previous_checkpoint_id == base.checkpoint_id
+
+
+@pytest.mark.parametrize("failure", ["missing", "invalid", "timeout", "ledger"])
+def test_source_observation_failure_cannot_leave_writable_owner(source, tmp_path, monkeypatch, failure):
+    from bristlenose.study_checkpoint_state import ObservationStore
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            if failure == "missing":
+                (publication / cp.RECORD_NAME).unlink()
+            elif failure == "invalid":
+                (publication / cp.RECORD_NAME).write_text("{")
+            elif failure == "timeout":
+                def timeout(*args, **kwargs):
+                    raise cp.CheckpointError("read_timeout")
+                monkeypatch.setattr(cp, "read_record", timeout)
+            else:
+                def failed_ledger(*args, **kwargs):
+                    raise sqlite3.OperationalError("synthetic full disk")
+                monkeypatch.setattr(ObservationStore, "observe", failed_ledger)
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                observe_workspace(workspace, boundary, publication)
+            with pytest.raises(cp.CheckpointError, match="producer_source_changed"):
+                boundary.admit()
+
+
+def test_source_observation_serializes_with_own_publication_confirmation(source, tmp_path, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    replaced = threading.Event()
+    release = threading.Event()
+    original = cp._replace_record
+
+    def pause_after_head(path, record):
+        original(path, record)
+        if path == publication / cp.RECORD_NAME:
+            replaced.set()
+            assert release.wait(5)
+
+    monkeypatch.setattr(cp, "_replace_record", pause_after_head)
+    executor = ThreadPoolExecutor(max_workers=2)
+    try:
+        with own_workspace(workspace) as boundary:
+            publishing = executor.submit(publish_workspace, workspace, boundary, publication,
+                                          machine_id="synthetic", completed_at="2026-10-27T10:00:00Z")
+            assert replaced.wait(5)
+            observing = executor.submit(observe_workspace, workspace, boundary, publication)
+            release.set()
+            completed = publishing.result(timeout=5)[0]
+            observed = observing.result(timeout=5)
+            assert observed.state == "current" and observed.head == completed
+    finally:
+        release.set()
+        executor.shutdown(wait=True)
+
+
+@pytest.mark.parametrize("restart", [False, True])
+def test_multiple_confirmed_publications_bridge_between_observations(source, tmp_path, restart):
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        assert observe_workspace(workspace, boundary, publication).state == "current"
+        for _ in range(2):
+            completed, seal, _ = publish_workspace(workspace, boundary, publication, machine_id="synthetic",
+                                                   completed_at="2026-10-27T10:00:00Z")
+            boundary.reopen(seal)
+        if not restart:
+            observed = observe_workspace(workspace, boundary, publication)
+            assert observed.state == "current" and observed.head == completed
+    if restart:
+        with own_workspace(workspace) as boundary:
+            observed = observe_workspace(workspace, boundary, publication)
+            assert observed.state == "current" and observed.head == completed
+
+
+@pytest.mark.parametrize("failure", ["symlink_loop", "missing_lifetime", "invalid_lifetime"])
+def test_observation_provenance_and_resolution_errors_immediately_fence(source, tmp_path, failure):
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            if failure == "symlink_loop":
+                loop = project / "loop"
+                loop.symlink_to("loop")
+                publication = loop
+            elif failure == "missing_lifetime":
+                (workspace.directory / "workspace-lifetime.json").unlink()
+            else:
+                (workspace.directory / "workspace-lifetime.json").write_text("{")
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                observe_workspace(workspace, boundary, publication)
+            with pytest.raises(cp.CheckpointError, match="producer_source_changed"):
+                boundary.admit()
+    with sqlite3.connect(workspace.directory / "producer.db") as db:
+        assert db.execute("SELECT phase FROM producer").fetchone() == ("blocked",)
+
+
+def test_workspace_controller_cannot_invert_short_write_lock_order(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        with boundary.operation(), boundary.write():
+            with pytest.raises(cp.CheckpointError, match="producer_control_inside_write"):
+                observe_workspace(workspace, boundary, out / ".bristlenose")
+
+
+def test_first_observation_of_older_head_uses_confirmed_expected_ancestry(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        for _ in range(2):
+            _, seal, _ = publish_workspace(workspace, boundary, publication, machine_id="synthetic",
+                                            completed_at="2026-10-27T10:00:00Z")
+            boundary.reopen(seal)
+        cp._replace_record(publication / cp.RECORD_NAME, base)
+        result = observe_workspace(workspace, boundary, publication)
+        assert result.state == "older" and result.head == base
+        assert boundary.admit().study_id == base.study_id
+
+
+@pytest.mark.parametrize("failure", ["coordinator", "notice_before", "notice_after"])
+def test_observation_fencing_failure_still_refuses_admission(source, tmp_path, monkeypatch, failure):
+    from contextlib import contextmanager
+
+    from bristlenose import study_workspace_owner as owners
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    incoming = base.model_copy(update={"checkpoint_id": str(uuid4()), "previous_checkpoint_id": base.checkpoint_id})
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with owners.own_workspace(workspace) as boundary:
+            cp._replace_record(publication / cp.RECORD_NAME, incoming)
+            if failure == "coordinator":
+                @contextmanager
+                def failed_transaction():
+                    raise sqlite3.OperationalError("synthetic fence failure")
+                    yield
+                monkeypatch.setattr(boundary, "_transaction", failed_transaction)
+            else:
+                store = owners._store
+
+                def failed_notice(workspace, record):
+                    if record.source_block is not None:
+                        if failure == "notice_after":
+                            store(workspace, record)
+                        raise OSError("synthetic notice failure")
+                    store(workspace, record)
+
+                monkeypatch.setattr(owners, "_store", failed_notice)
+            with pytest.raises((OSError, sqlite3.Error), match="synthetic"):
+                observe_workspace(workspace, boundary, publication)
+            with pytest.raises(cp.CheckpointError, match="producer_source_changed"):
+                boundary.admit()
+    with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
+        with owners.own_workspace(workspace):
+            pytest.fail("failed source fence was cleanly reopened")

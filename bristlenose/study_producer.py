@@ -63,6 +63,28 @@ class ProducerBoundary:
         self._exclusive = False
         self._retired = False
         self._publication_uncertain = False
+        self._source_blocked = False
+        self._controller_lock = threading.RLock()
+
+    @contextmanager
+    def workspace_control(self) -> Iterator[None]:
+        """Serialize explicit workspace controllers, never acquire inside a short write."""
+        if str(self.state) in getattr(_local, "holds", {}):
+            raise ProducerBoundaryError("producer_control_inside_write")
+        with self._controller_lock:
+            if self._retired:
+                raise ProducerBoundaryError("producer_retired")
+            yield
+
+    def _block_workspace(self) -> None:
+        """Close admission without waiting for long jobs; preserve their recovery evidence."""
+        self._source_blocked = True  # Fail closed even if durable fencing raises.
+        with self._transaction() as db:
+            _, phase, owner = db.execute("SELECT epoch, phase, owner FROM producer").fetchone()
+            if not self._exclusive or owner != self.actor:
+                raise ProducerBoundaryError("producer_owner_mismatch")
+            if phase != "blocked":
+                db.execute("UPDATE producer SET epoch=epoch+1, phase='blocked', capture=''")
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
@@ -108,6 +130,8 @@ class ProducerBoundary:
             db.close()
 
     def _permit(self, db: sqlite3.Connection, permit: ProducerPermit) -> None:
+        if self._source_blocked:
+            raise ProducerBoundaryError("producer_source_changed")
         if self._publication_uncertain:
             raise ProducerBoundaryError("producer_publication_uncertain")
         if self._retired:
@@ -118,7 +142,11 @@ class ProducerBoundary:
             raise ProducerBoundaryError("producer_permit_stale")
 
     def admit(self) -> ProducerPermit:
+        if self._source_blocked:
+            raise ProducerBoundaryError("producer_source_changed")
         with self._transaction() as db:
+            if self._source_blocked:
+                raise ProducerBoundaryError("producer_source_changed")
             epoch, phase, owner = db.execute("SELECT epoch, phase, owner FROM producer").fetchone()
             if phase != "open" or (owner and owner != self.actor):
                 raise ProducerBoundaryError("producer_closed")

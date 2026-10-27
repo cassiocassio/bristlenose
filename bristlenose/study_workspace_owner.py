@@ -34,6 +34,10 @@ class WorkspaceLifetime(BaseModel):
     actor: str | None = None
     published: cp.ReportCheckpoint | None = None
     publication_pending: bool = False
+    source_block: str | None = Field(default=None, max_length=100)
+    source_checkpoint: str | None = Field(default=None, max_length=36)
+    source_fingerprint: cp.Digest | None = None
+    source_machine_name: str | None = Field(default=None, max_length=200)
 
 
 def _store(workspace: CheckpointWorkspace, record: WorkspaceLifetime) -> None:
@@ -94,7 +98,7 @@ def own_workspace(workspace: CheckpointWorkspace) -> Iterator[ProducerBoundary]:
         # record. Renaming/deleting private storage while owned is unsupported.
         workspace.validate_identity()
         record = _read_lifetime(workspace)
-        if (record.phase == "active" or record.publication_pending
+        if (record.phase == "active" or record.publication_pending or record.source_block is not None
                 or (record.phase == "ready" and any((record.seal, record.actor, record.published)))
                 or (record.phase == "clean" and (record.seal is None
                     or (record.actor is not None and record.actor != record.seal.actor)))):
@@ -107,20 +111,23 @@ def own_workspace(workspace: CheckpointWorkspace) -> Iterator[ProducerBoundary]:
         _store(workspace, active)
         boundary._claim_clean_lifetime(record.seal)
         yield boundary
-        if boundary._publication_uncertain:
-            raise cp.CheckpointError("workspace_publication_pending")
-        try:
-            seal = boundary.owned_seal()
-        except cp.CheckpointError as exc:
-            if exc.reason != "producer_seal_not_owned":
-                raise
-            seal = boundary.seal()  # Refuses active jobs/failed compound writes.
-        with boundary.publishing(seal):
-            current = _active_lifetime(workspace, boundary)
-            if current.publication_pending:
+        with boundary.workspace_control():
+            if boundary._source_blocked:
+                raise cp.CheckpointError("workspace_source_changed")
+            if boundary._publication_uncertain:
                 raise cp.CheckpointError("workspace_publication_pending")
-            _store(workspace, current.model_copy(update={"phase": "clean", "seal": seal}))
-            boundary._retired = True  # Before queued transactions can acquire the coordinator.
+            try:
+                seal = boundary.owned_seal()
+            except cp.CheckpointError as exc:
+                if exc.reason != "producer_seal_not_owned":
+                    raise
+                seal = boundary.seal()  # Refuses active jobs/failed compound writes.
+            with boundary.publishing(seal):
+                current = _active_lifetime(workspace, boundary)
+                if current.publication_pending:
+                    raise cp.CheckpointError("workspace_publication_pending")
+                _store(workspace, current.model_copy(update={"phase": "clean", "seal": seal}))
+                boundary._retired = True  # Before queued transactions can acquire the coordinator.
 
     finally:
         if boundary is not None:
@@ -136,10 +143,12 @@ def _active_lifetime(workspace: CheckpointWorkspace, boundary: ProducerBoundary)
     record = _read_lifetime(workspace)
     if record.phase != "active" or record.actor != boundary.actor:
         raise cp.CheckpointError("workspace_owner_mismatch")
+    if record.source_block is not None:
+        raise cp.CheckpointError("workspace_source_changed")
     return record
 
 
-def publish_workspace(workspace: CheckpointWorkspace, boundary: ProducerBoundary,
+def _publish_workspace(workspace: CheckpointWorkspace, boundary: ProducerBoundary,
                       publication_dir: Path, *, machine_id: str, completed_at: str,
                       machine_name: str | None = None) -> tuple[cp.ReportCheckpoint, ProducerSeal, ReportInventory]:
     """Publish an owned workspace and durably remember its exact acknowledged head.
@@ -179,3 +188,12 @@ def publish_workspace(workspace: CheckpointWorkspace, boundary: ProducerBoundary
         # actor latch also blocks caught failures in the still-running lifetime.
         boundary._publication_uncertain = True
         raise
+
+
+def publish_workspace(workspace: CheckpointWorkspace, boundary: ProducerBoundary,
+                      publication_dir: Path, *, machine_id: str, completed_at: str,
+                      machine_name: str | None = None) -> tuple[cp.ReportCheckpoint, ProducerSeal, ReportInventory]:
+    """Serialize explicit publication with source observation and owner close."""
+    with boundary.workspace_control():
+        return _publish_workspace(workspace, boundary, publication_dir, machine_id=machine_id,
+                                   completed_at=completed_at, machine_name=machine_name)

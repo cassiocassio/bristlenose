@@ -1,5 +1,44 @@
 # First POC findings — 27 Oct 2026
 
+## Explicit source observation and write fencing — 27 October
+
+`study_workspace_source.py:observe_workspace` now connects existing durable
+announcement memory to an owned workspace. It records valid completion metadata
+before payload arrival, compares against staged/confirmed provenance, and uses
+bounded ancestry from both candidate and expected record. Current or provably
+older delivery retains the existing epoch; it is not a fresh editing grant.
+Multiple skipped self-publications, clean restart and first-observation older
+head cases are covered without timestamps or a second lineage system.
+
+Changed, unresolved, unreadable or invalid source/provenance evidence sets a
+sticky refusal and closes the coordinator epoch, including while long jobs are
+registered. Existing jobs and private saved edits remain; late permits/HTTP PATCH
+refuse. A bounded diagnostic notice retains checkpoint fingerprint and friendly
+machine name when known. Missing/corrupt private provenance is not reconstructed.
+Coordinator/notice write failures still refuse admission and clean restart.
+A newly observed head cannot be forgotten by later stale delivery.
+
+A workspace controller lock serializes explicit observation, publication and
+clean close, preventing an in-flight self-publication from appearing foreign.
+It is separate from short writer coordination; controller entry inside a short
+write refuses rather than invert lock order. Ordinary writes do not hold this
+lock while source files are read.
+
+Verification:261 combined workspace/producer/checkpoint/history/backup/discard/
+materialisation tests pass in43.98s. Code/failure/fresh-eyes/security, compose and
+William reviewed; three findings fixed/rechecked (expected ancestry gaps,
+resolution RuntimeError, failed local provenance read). Focused three-module
+mypy and whole Ruff/gates recorded at close-out. No new whole-suite receipt.
+
+**Remaining:** this is an explicit observation operation, not an automatic poll
+or runtime watcher. No source payload adoption, dirty/draft comparison, current
+policy/media admission, read-only surface, native/default activation or re-entry
+is implemented here. The existing pilot middleware currently refuses ALL HTTP
+requests after fencing; normal browsing still requires the planned pinned read
+surface. Data preservation is not a claim that the desired locked UX is delivered.
+No user-facing cloud-status state or provider-specific API was added.
+
+
 ## Durable confirmed-publication pickup — 27 October
 
 The existing private lifetime record now stores the latest confirmed published

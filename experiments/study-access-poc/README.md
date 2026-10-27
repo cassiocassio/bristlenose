@@ -356,3 +356,7 @@ Real owned A→B→C HTTP edit/publication/staging proof and full-record predece
 ## Durable publication pickup
 
 `publish_workspace` stores confirmed cursor/pending evidence in the private lifetime record; same-workspace clean restart/publish and four acknowledgement faults are covered in tests/test_study_workspace.py.244 combined focused tests pass42.41s. No auto controller, uncertain-result recovery or default activation. Latest plan/writer section owns the contract.
+
+## Explicit source observation
+
+Source observation/fencing is tested in tests/test_study_workspace.py: new metadata without payload, kept local edits/jobs, late PATCH refusal, stale/self-publication ancestry and provenance/storage failures.261 combined tests pass43.98s. No automatic watcher, adoption, pinned browsing or default activation; current pilot fence refuses all HTTP. See latest plan/writer section.

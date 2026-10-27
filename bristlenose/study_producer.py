@@ -60,9 +60,13 @@ class ProducerBoundary:
         self.study_id = study_id
         self.actor = str(uuid4())
         self.timeout = timeout
+        self._exclusive = False
+        self._retired = False
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
+        if self._retired:
+            raise ProducerBoundaryError("producer_retired")
         self.state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             fd = open_private(self.state, os.O_CREAT | os.O_EXCL | os.O_RDWR)
@@ -74,6 +78,8 @@ class ProducerBoundary:
         db = sqlite3.connect(self.state, isolation_level=None, timeout=self.timeout)
         try:
             db.execute("BEGIN IMMEDIATE")
+            if self._retired:
+                raise ProducerBoundaryError("producer_retired")
             application = db.execute("PRAGMA application_id").fetchone()[0]
             if application == 0:
                 if db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchone():
@@ -97,17 +103,38 @@ class ProducerBoundary:
             db.close()
 
     def _permit(self, db: sqlite3.Connection, permit: ProducerPermit) -> None:
-        epoch, phase = db.execute("SELECT epoch, phase FROM producer").fetchone()
-        if (phase != "open" or permit.epoch != epoch or permit.actor != self.actor
+        if self._retired:
+            raise ProducerBoundaryError("producer_retired")
+        epoch, phase, owner = db.execute("SELECT epoch, phase, owner FROM producer").fetchone()
+        if (phase != "open" or (owner and owner != self.actor) or permit.epoch != epoch or permit.actor != self.actor
                 or permit.study_id != self.study_id):
             raise ProducerBoundaryError("producer_permit_stale")
 
     def admit(self) -> ProducerPermit:
         with self._transaction() as db:
-            epoch, phase = db.execute("SELECT epoch, phase FROM producer").fetchone()
-            if phase != "open":
+            epoch, phase, owner = db.execute("SELECT epoch, phase, owner FROM producer").fetchone()
+            if phase != "open" or (owner and owner != self.actor):
                 raise ProducerBoundaryError("producer_closed")
             return ProducerPermit(study_id=self.study_id, actor=self.actor, epoch=epoch)
+
+    def _claim_clean_lifetime(self, seal: ProducerSeal | None) -> None:
+        """Consume clean-close evidence while caller holds exclusive workspace ownership.
+
+        Private lifecycle adapter only; never a crash recovery/takeover API.
+        """
+        with self._transaction() as db:
+            row = db.execute("SELECT epoch, phase, capture, owner FROM producer").fetchone()
+            if db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone():
+                raise ProducerBoundaryError("producer_busy")
+            if seal is None:
+                if row != (0, "open", "", ""):
+                    raise ProducerBoundaryError("producer_not_pristine")
+            elif (seal.study_id != self.study_id
+                  or row != (seal.epoch, "sealed", seal.capture, seal.actor)):
+                raise ProducerBoundaryError("producer_seal_stale")
+            db.execute("UPDATE producer SET epoch=epoch+1, phase='open', capture='', owner=?",
+                       (self.actor,))
+        self._exclusive = True
 
     def current_permit(self) -> ProducerPermit:
         current = _current.get()
@@ -176,8 +203,8 @@ class ProducerBoundary:
         # Deletion and failure are one durable transaction. A failed finalizer
         # leaves the registered job busy, never falsely drained.
         with self._transaction() as db:
-            db.execute("DELETE FROM jobs WHERE id=? AND actor=?", (ident, self.actor))
-            if failed:
+            removed = db.execute("DELETE FROM jobs WHERE id=? AND actor=?", (ident, self.actor)).rowcount
+            if failed and removed:
                 db.execute("UPDATE producer SET phase='failed', epoch=epoch+1")
 
     @contextmanager
@@ -234,8 +261,8 @@ class ProducerBoundary:
         if str(self.state) in getattr(_local, "holds", {}):
             raise ProducerBoundaryError("producer_capture_inside_write")
         with self._transaction() as db:
-            epoch, phase = db.execute("SELECT epoch, phase FROM producer").fetchone()
-            if phase != "open":
+            epoch, phase, owner = db.execute("SELECT epoch, phase, owner FROM producer").fetchone()
+            if phase != "open" or (owner and owner != self.actor):
                 raise ProducerBoundaryError("producer_closed")
             if db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone():
                 raise ProducerBoundaryError("producer_busy")
@@ -281,7 +308,8 @@ class ProducerBoundary:
             if (seal.study_id != self.study_id or seal.actor != self.actor
                     or row != (seal.epoch, "sealed", seal.capture, seal.actor)):
                 raise ProducerBoundaryError("producer_seal_stale")
-            db.execute("UPDATE producer SET epoch=epoch+1, phase='open', capture='', owner=''")
+            db.execute("UPDATE producer SET epoch=epoch+1, phase='open', capture='', owner=?",
+                       (self.actor if self._exclusive else "",))
 
 
 def current_boundary() -> ProducerBoundary | None:

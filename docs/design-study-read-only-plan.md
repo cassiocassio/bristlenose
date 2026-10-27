@@ -18,7 +18,8 @@ migration**. Its integration, durability and retention are explicit gates.
 
 The spike contains checkpoint publication/validation, durable announcement memory,
 a shared local producer boundary, explicit server/ORM/route/job adapters and a
-complete output-tree classification. These are opt-in Python integration helpers;
+complete output-tree classification. Explicit local lifetime ownership and clean-
+successor fencing are implemented opt-in. These are Python integration helpers;
 CLI/native/default activation, managed private-store lifecycle, crash recovery
 and read-only UX are not enabled. Explicit private identity and clean-stop edit
 durability now have a tested Python pilot (see below). The [writer inventory](design-study-read-only-writers.md)
@@ -33,7 +34,7 @@ Next prove sealed/crashed-job recovery, managed private-store lifecycle
 and normal contention/re-entry. Do not attach an automatic
 completion hook or expand storage infrastructure merely because hashes validate.
 The explicit workspace pilot addresses the private-snapshot identity fork;
-crash/draft durability and lifecycle remain package-2 acceptance blockers. Earlier dated counts below are historical runs.
+crash/draft durability and supported lifecycle integration remain package-2 blockers. Earlier dated counts below are historical runs.
 
 ## Document map and authority
 
@@ -461,7 +462,7 @@ The short coordinator transaction rolls back on death; it cannot serve as a
 persistent dirty-lifetime marker. A job row protects capture, not admission.
 Do not reset job rows or infer safe reopen from parent PID/lease absence.
 
-**Next implementation contract (not built):** acquire one machine-local private
+**Pre-implementation lifecycle contract (implemented opt-in below; activation still gated):** acquire one machine-local private
 workspace lifetime owner before factory/import writes; durably record active
 before admitting any work; retain active/dirty after crashes or failed shutdown.
 Only mark clean after request admission closes, background jobs are drained or
@@ -480,3 +481,36 @@ clip backend can pass an output path directly to ffmpeg. This is call-site evide
 not proof of an actual escaped Bristlenose child. Lifetime cleanliness must not
 rely on generic parent death; preserve old output and use positive quiescence or
 fresh epoch-scoped child output when implementing exceptional recovery.
+
+## Explicit local lifetime implementation — 27 October
+
+The preceding lifecycle contract now has an opt-in implementation in
+`study_workspace_owner.py`: `own_workspace(workspace)` must enclose the whole
+factory, requests and lifespan shutdown. It holds a nonblocking POSIX directory
+flock, validates the private identity and base-bound lifetime record, persists
+active before claiming the coordinator, and writes clean only after a matching
+producer seal. Fresh staging initializes ready; missing/duplicate/corrupt/active
+records refuse rather than repair. Existing unregistered private copies have no
+automatic migration or clean assumption.
+
+Clean successors consume matching seal evidence under the lock, advance epoch
+and bind the durable open coordinator to their actor. Admission, writes and seal
+respect that actor. The yielded boundary is terminally retired before releasing
+the lifetime lock; queued transactions recheck retirement after obtaining their
+SQLite transaction. A missing old job finalizer cannot taint a new owner.
+Exceptions, busy jobs, tainted compounds, crashes and failed clean-record writes
+leave active evidence. No PID test or automatic job-row deletion is involved.
+
+`tests/test_study_workspace.py` includes actual owned factory/HTTP edit/clean
+restart and independent-process exclusion/kill/refusal, plus metadata failures,
+competing actors, post-close reuse and delayed transaction retirement. Final
+combined workspace/producer/checkpoint/history:150 passed in26.82s. Whole-repo
+Ruff passes. Full free suite:9,009 passed,46 skipped,133 deselected,9 xfailed,474 warnings in675.55s. This run began before the two final retirement concurrency fixes; the final150 focused tests in26.82s cover final source. Independent workspace recheck32 passed. Whole-repo Ruff, focused no-incremental3module mypy, inventory/policy/proofs/ratchet pass;43 mypy errors versus149ceiling, not globally type-clean. Do not conflate
+previous 8,998-pass identity-only evidence with this lifetime delta.
+
+This is explicit lifecycle integration, not default CLI/native activation,
+managed private placement, exceptional crash recovery, full read-only UX or
+re-entry. The lower-level identity-only `create_app(workspace=...)` remains a
+trusted pilot API; it does not itself acquire lifetime ownership. Supported
+activation must use the lifetime around every factory/request/background path;
+that wiring remains a release gate. No existing feature findings1–13 close.

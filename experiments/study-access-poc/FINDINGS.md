@@ -1,5 +1,10 @@
 # First POC findings — 27 Oct 2026
 
+Full free suite:9,009 passed,46 skipped,133 deselected,9 xfailed,474 warnings in675.55s. This run began before the two final retirement concurrency fixes; the final150 focused tests in26.82s cover final source. Independent workspace recheck32 passed. Whole-repo Ruff, focused no-incremental3module mypy, inventory/policy/proofs/ratchet pass;43 mypy errors versus149ceiling, not globally type-clean.
+
+Latest explicit lifetime pilot: machine-private directory exclusion, durable active latch, clean successor actor/epoch fencing and terminal retirement.150 final focused tests pass26.82s; four review findings fixed/rechecked. See current plan/writer inventory and README commands. Default launchers, exceptional crash recovery and lock UI remain gated. The unowned crash witnesses below remain deliberately unsafe counterexamples.
+
+
 ## Crash admission evidence and next lifecycle constraint — 27 October
 
 `experiments/study-access-poc/test_producer_crash_witness.py` uses the real

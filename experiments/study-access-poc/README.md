@@ -4,15 +4,17 @@
 
 The source/test trees now contain checkpoint primitives, durable announcement
 memory, shared local producer coordination, output classification and explicit
-server adapters, plus bounded ancestry and opt-in clean carry. The default application remains unchanged: automatic publication
+server adapters, bounded ancestry/clean carry, explicit private workspace identity
+and opt-in clean lifetime ownership. Crash/child recovery and supported launcher
+integration remain unbuilt. The default application remains unchanged: automatic publication
 is OFF. Six-lane implementation review plus compose/William found eight concrete
 pilot defects; fixes and rechecks are recorded in FINDINGS. This is not a released
 read-only feature or an editable grant.
 
 See [writer inventory](../../docs/design-study-read-only-writers.md) and
 [implementation plan](../../docs/design-study-read-only-plan.md) for proven
-coverage and remaining native/CLI, `--clean`, restart, policy/media and private
-workspace gates. Raw verification/source hashes stay ignored under
+coverage and remaining native/CLI, exceptional restart, policy/media and managed
+workspace-placement gates. Raw verification/source hashes stay ignored under
 `out/package-1/producer-verification.json`.
 
 ```sh
@@ -28,8 +30,8 @@ it is not a feature-safety certificate. No workflow/review receipt was advanced.
 The durable owner design and implementation plan live on main:
 [owner design](/Users/cassio/Code/bristlenose/docs/design-study-read-only.md),
 [implementation plan](/Users/cassio/Code/bristlenose/docs/design-study-read-only-plan.md).
-They are not yet present in this older spike checkout. Use its registered path
-rather than assuming every artifact has already merged to main.
+Public plan/writer docs are now mirrored in this spike; main remains the canonical
+owner of planning. Source helpers have not merged to main.
 
 - [HANDOVER.md](HANDOVER.md): latest single-person iteration and its boundaries.
 - [FINDINGS.md](FINDINGS.md): cumulative measured findings and counterexamples.
@@ -329,3 +331,16 @@ lease with all writers gone; do not reset the coordinator into writable state
 on that evidence alone. Preserve old mutable data for recovery. Existing native
 kill/process-group behavior still needs inspection. No production recovery API,
 private workspace migration or default activation has been added by this witness.
+
+## Latest lifetime and crash witnesses
+
+```sh
+.venv/bin/python -m pytest tests/test_study_workspace.py tests/test_study_producer.py tests/test_study_checkpoint.py tests/test_study_history.py -q
+.venv/bin/python -m pytest experiments/study-access-poc/test_producer_crash_witness.py experiments/study-access-poc/test_restart_witness.py -q
+```
+
+Final focused owner run:150 passed in26.82s. Crash witnesses:3 passed in6.90s.
+The second command exposes unsafe unowned producer crash schedules; passing is
+not recovery approval. Use `own_workspace` around the entire actual factory and
+lifespan for the tested clean-lifetime pilot. It refuses unclean exit, never takes
+over or clears crashed jobs. Default identity-only factory does not acquire it.

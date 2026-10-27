@@ -309,3 +309,253 @@ def test_bad_origin_metadata_never_repairs_private_or_source_data(source, tmp_pa
     with pytest.raises(cp.CheckpointError):
         load_workspace(workspace.directory, expected_study_id=record.study_id)
     assert _tree(workspace.directory) == before
+
+
+def test_owned_factory_clean_restart_retires_old_actor(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    before = _tree(project)
+    with own_workspace(workspace) as old:
+        stale = old.admit()
+        app = server.create_app(project_dir=workspace.root, producer_boundary=old, workspace=workspace)
+        with _client(app) as client:
+            assert client.patch("/api/projects/1/edits", json={"q-p1-0": "owned saved edit"}).status_code == 200
+    with own_workspace(workspace) as current:
+        with pytest.raises(cp.CheckpointError, match="producer_retired"):
+            old.admit()
+        with old.operation(stale), pytest.raises(cp.CheckpointError, match="producer_retired"):
+            with old.write():
+                pytest.fail("retired writer admitted")
+        app = server.create_app(project_dir=workspace.root, producer_boundary=current, workspace=workspace)
+        with _client(app) as client:
+            assert client.get("/api/projects/1/edits").json()["q-p1-0"] == "owned saved edit"
+    assert _tree(project) == before
+
+
+@pytest.mark.parametrize("failure", ["exception", "busy", "tainted"])
+def test_unclean_workspace_never_automatically_reopens(source, tmp_path, failure):
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    with pytest.raises((RuntimeError, cp.CheckpointError)):
+        with own_workspace(workspace) as boundary:
+            if failure == "exception":
+                raise RuntimeError("startup failed")
+            if failure == "busy":
+                boundary._register_job(boundary.admit())
+            else:
+                with boundary.operation(), boundary.write():
+                    boundary.taint()
+    lifetime = workspace.directory / "workspace-lifetime.json"
+    before = lifetime.read_bytes()
+    assert json.loads(before)["phase"] == "active"
+    with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
+        with own_workspace(workspace):
+            pytest.fail("unclean owner admitted")
+    assert lifetime.read_bytes() == before
+
+
+@pytest.mark.parametrize("kill_owner", [False, True])
+def test_real_process_owner_excludes_competitor_and_crash_refuses_reentry(source, tmp_path, kill_owner):
+    import subprocess
+    import sys
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    code = """
+import pathlib,sys,time
+from bristlenose.study_workspace import load_workspace
+from bristlenose.study_workspace_owner import own_workspace
+workspace=load_workspace(pathlib.Path(sys.argv[1]),expected_study_id=sys.argv[2])
+with own_workspace(workspace):
+    print('owned',flush=True)
+    sys.stdin.readline()
+"""
+    child = subprocess.Popen([sys.executable, "-c", code, str(workspace.directory), record.study_id],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, encoding="utf-8")
+    reader = ThreadPoolExecutor(max_workers=1)
+    try:
+        assert child.stdout is not None
+        assert reader.submit(child.stdout.readline).result(timeout=5).strip() == "owned"
+        with pytest.raises(cp.CheckpointError, match="workspace_owned"):
+            with own_workspace(workspace):
+                pytest.fail("second owner admitted")
+        if kill_owner:
+            child.kill()
+        else:
+            assert child.stdin is not None
+            child.stdin.write("close\n")
+            child.stdin.flush()
+        child.wait(timeout=5)
+        if kill_owner:
+            with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
+                with own_workspace(workspace):
+                    pytest.fail("crashed owner reset")
+        else:
+            assert child.returncode == 0
+            with own_workspace(workspace):
+                pass
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=5)
+        reader.shutdown(wait=True)
+        for stream in (child.stdin, child.stdout, child.stderr):
+            if stream is not None:
+                stream.close()
+
+
+def test_competing_boundary_cannot_steal_owned_lifetime_or_taint_it(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    with own_workspace(workspace) as owner:
+        competitor = ProducerBoundary(workspace.root, workspace.directory / "producer.db", record.study_id)
+        with sqlite3.connect(competitor.state) as db:
+            before = db.execute("SELECT * FROM producer").fetchall()
+        with pytest.raises(cp.CheckpointError, match="producer_closed"):
+            competitor.seal()
+        competitor._finish_job("not-a-job", True)
+        assert owner.admit().actor == owner.actor
+        with sqlite3.connect(competitor.state) as db:
+            assert db.execute("SELECT * FROM producer").fetchall() == before
+    for action in (owner.admit, owner.seal, owner.owned_seal):
+        with pytest.raises(cp.CheckpointError, match="producer_retired"):
+            action()
+
+
+def test_failed_clean_record_keeps_workspace_unclean_and_retires_actor(source, tmp_path, monkeypatch):
+    from bristlenose import study_workspace_owner as owners
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    store = owners._store
+
+    def fail(workspace, record):
+        if record.phase == "clean":
+            raise OSError("clean close failed")
+        store(workspace, record)
+
+    monkeypatch.setattr(owners, "_store", fail)
+    with pytest.raises(OSError, match="clean close failed"):
+        with owners.own_workspace(workspace) as owner:
+            seal = owner.seal()
+    with pytest.raises(cp.CheckpointError, match="producer_retired"):
+        owner.reopen(seal)
+    with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
+        with owners.own_workspace(workspace):
+            pytest.fail("failed clean close admitted")
+
+
+@pytest.mark.parametrize("corruption", ["duplicate", "missing", "wrong_base"])
+def test_lifetime_corruption_refuses_without_repair(source, tmp_path, corruption):
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    path = workspace.directory / "workspace-lifetime.json"
+    if corruption == "missing":
+        path.unlink()
+    elif corruption == "duplicate":
+        path.write_text(path.read_text().replace('{', '{"phase":"active",', 1))
+    else:
+        value = json.loads(path.read_text())
+        value["base_fingerprint"] = "0" * 64
+        path.write_text(json.dumps(value))
+    before = _tree(workspace.directory)
+    with pytest.raises((cp.CheckpointError, FileNotFoundError)):
+        with own_workspace(workspace):
+            pytest.fail("corrupt lifetime admitted")
+    assert _tree(workspace.directory) == before
+
+
+def test_retirement_rechecks_after_a_waiting_database_open(source, tmp_path, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    entered = threading.Event()
+    release = threading.Event()
+    connect = sqlite3.connect
+
+    def delayed(*args, **kwargs):
+        if threading.current_thread().name.startswith("old-owner"):
+            entered.set()
+            assert release.wait(5)
+        return connect(*args, **kwargs)
+
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="old-owner")
+    try:
+        with own_workspace(workspace) as owner:
+            seal = owner.seal()
+            monkeypatch.setattr(sqlite3, "connect", delayed)
+            pending = executor.submit(owner.reopen, seal)
+            assert entered.wait(5)
+        # The old transaction passed its first check before retirement.
+        release.set()
+        with pytest.raises(cp.CheckpointError, match="producer_retired"):
+            pending.result(timeout=5)
+        with own_workspace(workspace):
+            pass  # Old queued work did not invalidate the clean-close evidence.
+    finally:
+        release.set()
+        executor.shutdown(wait=True)
+
+
+def test_clean_record_publication_and_retirement_are_one_fenced_interval(source, tmp_path, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bristlenose import study_workspace_owner as owners
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    store = owners._store
+    connect = sqlite3.connect
+    entered = threading.Event()
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="clean-racer")
+    pending = []
+
+    def observed_connect(*args, **kwargs):
+        db = connect(*args, **kwargs)
+        if threading.current_thread().name.startswith("clean-racer"):
+            entered.set()
+        return db
+
+    def interleaved_store(workspace, record):
+        if record.phase == "clean":
+            pending.append(executor.submit(owner.reopen, record.seal))
+            assert entered.wait(5)
+        store(workspace, record)
+
+    monkeypatch.setattr(sqlite3, "connect", observed_connect)
+    monkeypatch.setattr(owners, "_store", interleaved_store)
+    try:
+        with owners.own_workspace(workspace) as owner:
+            pass
+        with pytest.raises(cp.CheckpointError, match="producer_retired"):
+            pending[0].result(timeout=5)
+        monkeypatch.setattr(owners, "_store", store)
+        with owners.own_workspace(workspace):
+            pass
+    finally:
+        executor.shutdown(wait=True)

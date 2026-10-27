@@ -113,7 +113,11 @@ def stage_workspace(publication: Path, directory: Path, *, protected_root: Path,
     cp._replace_record(directory / BASE_RECORD, record)
     origin = WorkspaceOrigin(schema=1, protected_root=str(protected), base_fingerprint=record.fingerprint())
     cp._replace_metadata(directory / ORIGIN_RECORD, origin.model_dump_json(by_alias=True).encode("utf-8"))
-    return load_workspace(directory, expected_study_id=expected_study_id)
+    workspace = load_workspace(directory, expected_study_id=expected_study_id)
+    from bristlenose.study_workspace_owner import _initial_lifetime
+
+    _initial_lifetime(workspace)
+    return workspace
 
 
 def load_workspace(directory: Path, *, expected_study_id: str) -> CheckpointWorkspace:

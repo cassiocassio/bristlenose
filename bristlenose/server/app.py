@@ -440,15 +440,16 @@ def _create_app(
 def create_app(
     project_dir: Path | None = None, dev: bool = False, db_url: str | None = None,
     verbose: bool = False, *, producer_boundary: object | None = None,
+    workspace: object | None = None,
 ) -> FastAPI:
     """Application factory; explicit producer_boundary enables the integration pilot.
 
     No CLI flag or default activation. Full read-only UI/foreign ownership are
     separate work; this adapter proves actual startup/API/job coordination.
     """
-    if producer_boundary is None:
+    if producer_boundary is None and workspace is None:
         return _create_app(project_dir=project_dir, dev=dev, db_url=db_url, verbose=verbose)
-    from contextlib import asynccontextmanager
+    from contextlib import asynccontextmanager, nullcontext
 
     from fastapi.responses import JSONResponse
     from starlette.middleware import Middleware
@@ -469,10 +470,18 @@ def create_app(
         expected = producer_boundary.root / ".bristlenose" / "bristlenose.db"
         if configured.get_backend_name() != "sqlite" or not configured.database or Path(configured.database).resolve() != expected:
             raise ValueError("producer boundary requires the study's canonical database")
+    from bristlenose.study_workspace import CheckpointWorkspace
+
+    if workspace is not None:
+        if not isinstance(workspace, CheckpointWorkspace):
+            raise TypeError("workspace must be CheckpointWorkspace")
+        if workspace.root.resolve() != producer_boundary.root or workspace.base.study_id != producer_boundary.study_id:
+            raise ValueError("workspace must match the producer root and study")
     with producer_boundary.operation():
         with producer_boundary.write():
             try:
-                app = _create_app(project_dir=project_dir, dev=dev, db_url=db_url, verbose=verbose)
+                with workspace._identity_binding() if workspace is not None else nullcontext():
+                    app = _create_app(project_dir=project_dir, dev=dev, db_url=db_url, verbose=verbose)
             except BaseException:
                 producer_boundary.taint()
                 raise

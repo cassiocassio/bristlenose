@@ -331,11 +331,14 @@ def _write_new(path: Path, data: bytes) -> None:
 
 
 def _replace_record(path: Path, record: ReportCheckpoint) -> None:
+    _replace_metadata(path, record.encoded())
+
+
+def _replace_metadata(path: Path, data: bytes) -> None:
     # A refused replace leaves the existing record in place; only our temp is removed.
     fd, temporary = tempfile.mkstemp(prefix=".checkpoint-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as stream:
-            data = record.encoded()
             if len(data) > MAX_RECORD_BYTES:
                 raise CheckpointError("record_too_large")
             stream.write(data)

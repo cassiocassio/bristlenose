@@ -135,7 +135,8 @@ classification does not imply that every cache is safe to expose.
   fencing must not be described as a drained session lifetime.
 - Pin external input versions and enforce current privacy/resource policy in the
   private read surface. No blanket recording copy/hash is proposed.
-- Resolve private snapshot identity reminting and safe re-entry before edit grants.
+- Explicit private identity is tested; prove managed-store lifecycle, crash
+  recovery and safe re-entry before activation.
 
 The final comparison detects tested bypass schedules; it is not an OS fence
 against an uncooperative native writer between checks. Local final publication is
@@ -241,3 +242,28 @@ lease with all writers gone; do not reset the coordinator into writable state
 on that evidence alone. Preserve old mutable data for recovery. Existing native
 kill/process-group behavior still needs inspection. No production recovery API,
 private workspace migration or default activation has been added by this witness.
+
+## Private workspace identity pilot — 27 October
+
+Explicit `stage_workspace` / `load_workspace` and `create_app(workspace=...,
+producer_boundary=...)` preserve the checkpoint StudyUID only for the exact
+validated private root. Ordinary copies still remint. Real server startup,
+HTTP saved edits and clean-stop restart are covered with the original present,
+removed or changed; original source bytes remain untouched. A subprocess audit
+refuses source writes/connections during startup and edit. This is Python audit
+evidence, not a native sandbox proof. DB/WAL/SHM hardlinks are refused.
+
+The private origin record retains the canonical protected boundary and base
+fingerprint; loading does not probe an unavailable original. Staging failure
+removes only its empty owned outer directory, allowing retry. Unexpected contents
+and completed copies survive failure. A current edited DB need not hash to its
+base checkpoint: the base is provenance, not a claim of freshness or edit authority.
+
+Caller-owned private placement/exclusivity, sealed/crashed-job recovery, child
+writers, incoming-version reconciliation, privacy/media admission and retention
+remain gates. This proves clean-stop identity/edit durability, not managed-store
+lifecycle or full re-entry. Default/CLI/native activation remains OFF.
+
+Evidence: `tests/test_study_workspace.py` on the registered spike: **19 passed**;
+combined checkpoint/identity/producer/workspace: **145 passed** in21.62s.
+Full free Python suite: **8,998 passed,46 skipped,133 deselected,9 xfailed,474 warnings** in662.73s. Final focused producer/checkpoint/history/workspace/backup/materialisation: **211 passed** in34.36s. Whole-repo Ruff, focused three-module mypy, inventory/policy/proof and ratchet checks pass (43 mypy errors versus149 ceiling; not globally type-clean). No native/UI validation or default activation.

@@ -1,5 +1,29 @@
 # First POC findings — 27 Oct 2026
 
+## Private workspace identity pilot — 27 October
+
+Full free Python suite: **8,998 passed,46 skipped,133 deselected,9 xfailed,474 warnings** in662.73s. Final focused producer/checkpoint/history/workspace/backup/materialisation: **211 passed** in34.36s. Whole-repo Ruff, focused three-module mypy, inventory/policy/proof and ratchet checks pass (43 mypy errors versus149 ceiling; not globally type-clean). No native/UI validation or default activation.
+
+Explicit `stage_workspace` / `load_workspace` and `create_app(workspace=...,
+producer_boundary=...)` preserve the checkpoint StudyUID only for the exact
+validated private root. Ordinary copies still remint. Real server startup,
+HTTP saved edits and clean-stop restart are covered with the original present,
+removed or changed; original source bytes remain untouched. A subprocess audit
+refuses source writes/connections during startup and edit. This is Python audit
+evidence, not a native sandbox proof. DB/WAL/SHM hardlinks are refused.
+
+The private origin record retains the canonical protected boundary and base
+fingerprint; loading does not probe an unavailable original. Staging failure
+removes only its empty owned outer directory, allowing retry. Unexpected contents
+and completed copies survive failure. A current edited DB need not hash to its
+base checkpoint: the base is provenance, not a claim of freshness or edit authority.
+
+Caller-owned private placement/exclusivity, sealed/crashed-job recovery, child
+writers, incoming-version reconciliation, privacy/media admission and retention
+remain gates. This proves clean-stop identity/edit durability, not managed-store
+lifecycle or full re-entry. Default/CLI/native activation remains OFF.
+
+
 
 ## History and clean continuity — 27 October follow-up
 

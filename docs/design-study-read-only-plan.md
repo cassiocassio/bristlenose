@@ -19,19 +19,21 @@ migration**. Its integration, durability and retention are explicit gates.
 The spike contains checkpoint publication/validation, durable announcement memory,
 a shared local producer boundary, explicit server/ORM/route/job adapters and a
 complete output-tree classification. These are opt-in Python integration helpers;
-CLI/native/default activation, private working storage, identity/restart recovery
-and read-only UX are not enabled. The [writer inventory](design-study-read-only-writers.md)
+CLI/native/default activation, managed private-store lifecycle, crash recovery
+and read-only UX are not enabled. Explicit private identity and clean-stop edit
+durability now have a tested Python pilot (see below). The [writer inventory](design-study-read-only-writers.md)
 records exact coverage. Independent implementation review found eight pilot
 issues; fixes/regressions and final verification are recorded in the spike's
 FINDINGS and private review ledger. This is not completion of package 1 or
 approval of the later stages.
 
 **Next gate:** explicit Python predecessor/payload carry is implemented and
-reviewed. Next prove sealed/crashed-job recovery, private working identity/durability
+reviewed. Explicit private identity and clean-stop edit durability are now tested.
+Next prove sealed/crashed-job recovery, managed private-store lifecycle
 and normal contention/re-entry. Do not attach an automatic
 completion hook or expand storage infrastructure merely because hashes validate.
-The known private-snapshot identity fork and restart/draft durability remain
-package-2 acceptance blockers. Earlier dated counts below are historical runs.
+The explicit workspace pilot addresses the private-snapshot identity fork;
+crash/draft durability and lifecycle remain package-2 acceptance blockers. Earlier dated counts below are historical runs.
 
 ## Document map and authority
 
@@ -418,3 +420,28 @@ lease with all writers gone; do not reset the coordinator into writable state
 on that evidence alone. Preserve old mutable data for recovery. Existing native
 kill/process-group behavior still needs inspection. No production recovery API,
 private workspace migration or default activation has been added by this witness.
+
+## Private workspace identity pilot — 27 October
+
+Explicit `stage_workspace` / `load_workspace` and `create_app(workspace=...,
+producer_boundary=...)` preserve the checkpoint StudyUID only for the exact
+validated private root. Ordinary copies still remint. Real server startup,
+HTTP saved edits and clean-stop restart are covered with the original present,
+removed or changed; original source bytes remain untouched. A subprocess audit
+refuses source writes/connections during startup and edit. This is Python audit
+evidence, not a native sandbox proof. DB/WAL/SHM hardlinks are refused.
+
+The private origin record retains the canonical protected boundary and base
+fingerprint; loading does not probe an unavailable original. Staging failure
+removes only its empty owned outer directory, allowing retry. Unexpected contents
+and completed copies survive failure. A current edited DB need not hash to its
+base checkpoint: the base is provenance, not a claim of freshness or edit authority.
+
+Caller-owned private placement/exclusivity, sealed/crashed-job recovery, child
+writers, incoming-version reconciliation, privacy/media admission and retention
+remain gates. This proves clean-stop identity/edit durability, not managed-store
+lifecycle or full re-entry. Default/CLI/native activation remains OFF.
+
+Evidence: `tests/test_study_workspace.py` on the registered spike: **19 passed**;
+combined checkpoint/identity/producer/workspace: **145 passed** in21.62s.
+Full free Python suite: **8,998 passed,46 skipped,133 deselected,9 xfailed,474 warnings** in662.73s. Final focused producer/checkpoint/history/workspace/backup/materialisation: **211 passed** in34.36s. Whole-repo Ruff, focused three-module mypy, inventory/policy/proof and ratchet checks pass (43 mypy errors versus149 ceiling; not globally type-clean). No native/UI validation or default activation.

@@ -15,8 +15,8 @@ Focused history/checkpoint/producer/backup/materialisation:186passed in26.71s,
 no warnings. Whole-repo Ruff, four-module focused mypy, inventory/policy/proof
 and ratchet gates pass (43local mypy errors versus149ceiling; not globally clean).
 Implementation committed `fca24cfb0`; local only, no push/merge/release. Native/UI
-untested. Earlier interrupted runs are explicitly not passing evidence.. Default activation remainsOFF. Next is restart/crashed-job
-and private workspace identity/durability; not another rewrite of checkpoint or
+untested. Earlier interrupted runs are explicitly not passing evidence.. Default activation remainsOFF. Explicit private identity and clean-stop saved edits are tested. Next is
+restart/crashed-job recovery and managed private-store lifecycle; not another rewrite of checkpoint or
 history primitives. Full limits: design-study-read-only-writers.md/history section.
 
 ## Previous reviewed checkpoint — historical
@@ -41,9 +41,8 @@ untested. No paid calls. Eight implementation findings fixed/rechecked, old13
 feature findings open. Implementation committed `e23ae0e8a`; no push/merge/release.
 
 
-**Undone / next gate:** predecessor/payload carry through `--clean`; sealed owner
-and crashed-job recovery; actual CLI/native admission; private working-store
-identity and restart/draft durability; current policy/media contract; then the
+**Undone / next gate:** sealed owner and crashed-job recovery; actual CLI/native
+admission; managed private-store placement/exclusivity and crash/draft durability; current policy/media contract; then the
 existing lock UX and normal re-entry. Pilot SQLite contention is an explicit
 refusal, not transparent queuing. Review advises proving this boundary before
 adding storage infrastructure. No default activation, migration, new cloud
@@ -93,6 +92,8 @@ the scope; no cloud management/narration, new cloud states or provider-specific
 behaviour. Single-human handover remains the target. No production code changed.
 
 **27 Oct — owner-framed one-person handover iteration:** Accept no fresh human work on the previous Mac after handover; test delayed delivery, not concurrent authors. Managed POC HANDOVER.md records 24 forward + 24 return-delivery schedules using real PATCH/SQLite: home/office curation retained, pending B not cleared by stale A, old grants refused, late old data cannot replace private office edits. Synced-DB replacement control still loses an edit with no new home activity (injected fault, not an observed provider overwrite). Unseen B arriving after office edits A pauses while retaining work; no merge/duplicate flow invented. Native Foundation coordinated reads and current/upload/conflict metadata succeeded on all 3 actual provider canaries. Fresh files were current locally before uploaded; local control lacks cloud metadata. Tests/native scripts under experiments/study-access-poc; raw out/ ignored. Producer stop flag is still assumed, not real all-writer fencing; restart/identity, signed app, 2 physical Macs and non-DB writers remain open. No production changes or findings closed; no commit/push/release.
+
+**27 Oct — private workspace identity pilot (reviewed; 8,998 full /211 focused passes):** Explicit validated private roots now retain StudyUID and saved HTTP edits across clean-stop restart with original present, removed or changed; ordinary copies still remint. Source-write audit and corruption/hardlink/staging retry checks added. See design-study-read-only-plan.md and writer inventory. Managed lifetime/exclusivity, crash/child recovery, current privacy/media and lock/re-entry remain open; no default activation.
 
 **27 Oct — pinned startup POC completed:** `experiments/study-access-poc/pinned_startup.py` now runs real create_app/importer/migrations + watcher lifespan against private full copies of three synthetic studies (completed legacy without DB; warm DB + saved edit, original present/absent at startup). Seven routes × three phases × three scenarios = 63 successful responses, all pinned A despite confirmed source B and source path removal; saved edit preserved, one project row and snapshot-local stored paths. Guarded direct-original startup refused; four source-write canaries refused; source bytes unchanged by server at every checkpoint. IMPORTANT: ordinary copy heuristic reads original marker and remints snapshot identity when original present, retains identity when absent. Private snapshot identity needs explicit design; no production fix applied. Audit refusal is not OS sandbox; scene decoding off, screen text explicitly off, tiny HTML shell, ASGI TestClient not native/socket/visual QA. No live-writer coherent capture or edit fencing/re-entry proof; 13 findings stay open. Details/tests/raw-trace pointers in POC FINDINGS.md/README; supersedes earlier “next experiment is pinned startup” notes. No commit/push/release.
 

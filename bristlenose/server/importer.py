@@ -305,7 +305,10 @@ def _remint_if_a_copy(project: Project, study_id: str, output_dir: Path) -> str 
     copied on the CLI shared its id, and its agent key, with the original.
     """
     from bristlenose import study_marker
+    from bristlenose.study_workspace import preserves_identity
 
+    if preserves_identity(output_dir, study_id):
+        return None  # Explicit validated private workspace, not a Finder copy.
     stored = Path(project.output_dir) if project.output_dir else None
     if stored is None or _same_path(str(stored), output_dir):
         return None

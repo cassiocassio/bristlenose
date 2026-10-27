@@ -313,3 +313,19 @@ proof and rechecks; no old release gate is closed. Continue first with safe
 history/payload carry and restart/identity proof. No automatic publication hook
 or wholesale working-store migration is enabled. Private raw results remain
 ignored; source hashes and commands are in out/package-1/producer-verification.json.
+
+## Restart assumption witness — 27 October
+
+`experiments/study-access-poc/test_restart_witness.py` starts a finite child,
+kills and reaps its parent, then releases a gate. The child atomically writes
+into the old working directory only after that gate. Standalone test passes;
+Bach confirms the passing result proves post-parent-death file publication.
+Startup IPC is bounded, and atomic file replacement avoids observing a partial
+write. This is generic OS evidence, not a demonstrated Bristlenose launcher bug.
+
+Next recovery proof must include child writers/launcher cleanup or fresh epoch-
+scoped output isolation. Do not equate parent-PID absence or a released parent
+lease with all writers gone; do not reset the coordinator into writable state
+on that evidence alone. Preserve old mutable data for recovery. Existing native
+kill/process-group behavior still needs inspection. No production recovery API,
+private workspace migration or default activation has been added by this witness.

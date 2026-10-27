@@ -1,5 +1,10 @@
 # Bristlenose — Where I Left Off
 
+**Restart pickup:** the new finite-child witness proves parent death alone does
+not stop file writers. Include child cleanup or epoch-scoped output isolation
+before recovery grants; do not clear failed/busy state just because a PID exited.
+POC test passes; no production launcher defect or recovery implementation claimed.
+
 **27 Oct — history/carry follow-up, Codex:** bounded immutable parent metadata
 repairs missed-version A→C handover; explicit producer stash/restore/discard now
 preserves the latest complete payload/lineage and refuses destructive rollback.

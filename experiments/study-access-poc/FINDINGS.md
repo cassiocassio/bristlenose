@@ -1,5 +1,16 @@
 # First POC findings — 27 Oct 2026
 
+## Retained core reader verification
+
+Full rerun:9,059 passed,46 skipped,133 deselected,9 xfailed,474 warnings
+in689.21s. This broad run predates the final read-only codebook precedence fix;
+final focused285 tests pass in56.65s, plus12 final retained-reader checks in3.99s.
+The initial full run remains recorded red (9,058pass/1restore-watcher timeout);
+its actual delay remains unestablished despite passing repeated baseline/current
+checks and a controlled baseline reproduction. No test timeout/gate was changed.
+Normal core report handlers now read retained initial checkpoint bytes through immutable SQL, without source bootstrap or background writers. Actual read generation is labelled; working edits remain separate. Query-controlled elaboration, original-folder probe and current/legacy default precedence fixes passed rechecks. Full policy/lens/UI activation remains gated. See plan/writer latest section for storage/performance and boundaries.
+
+
 ## Explicit source observation and write fencing — 27 October
 
 `study_workspace_source.py:observe_workspace` now connects existing durable

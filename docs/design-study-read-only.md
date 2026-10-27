@@ -16,8 +16,11 @@ Duplication, merge, cloud coordination and new project menus are excluded.
 [Implementation plan](design-study-read-only-plan.md) holds the post-POC build
 sequence, file/writer inventory task, acceptance gates and evidence map. This
 file remains the owner design/UX authority. The whole feature remains proposed. An opt-in Python producer/receiver pilot
-is implemented and independently reviewed; automatic publication, private working
-storage, safe restart/re-entry and the user-facing enforced lock remain unbuilt.
+now covers coherent publication, private identity/lifetimes, explicit owned runners
+and source fencing; focused retained-core proof and a full-suite rerun pass (exact source scopes and
+the earlier timing-sensitive failure are recorded in the implementation plan). Automatic
+control, full policy-covered browsing, dirty/draft-safe adoption, native/default
+activation, re-entry and the user-facing enforced lock remain unbuilt.
 See the [writer inventory](design-study-read-only-writers.md) for exact coverage.
 
 - [Reduced v1 visual draft](mockups/multi-mac-v1-guards.html): current review aid;

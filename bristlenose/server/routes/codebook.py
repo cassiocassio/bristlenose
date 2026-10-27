@@ -219,9 +219,14 @@ def get_codebook(project_id: int, request: Request) -> CodebookResponse:
         _check_project(db, project_id)
 
         # Ensure the Uncategorised default group exists and is linked
-        uncategorised = _get_or_create_uncategorised(db)
-        _ensure_project_link(db, project_id, uncategorised.id)
-        db.commit()
+        if getattr(request.app.state, "read_checkpoint", None) is not None:
+            uncategorised = db.query(CodebookGroup).filter_by(name=UNCATEGORISED_GROUP_NAME).first()
+            if uncategorised is None:
+                uncategorised = db.query(CodebookGroup).filter_by(name=_LEGACY_UNGROUPED_NAME).first()
+        else:
+            uncategorised = _get_or_create_uncategorised(db)
+            _ensure_project_link(db, project_id, uncategorised.id)
+            db.commit()
 
         # Get all codebook groups linked to this project
         pcg_rows = (
@@ -287,14 +292,15 @@ def get_codebook(project_id: int, request: Request) -> CodebookResponse:
         # User-created groups first
         for pcg in pcg_rows:
             g = groups_map.get(pcg.codebook_group_id)
-            if not g or g.name == UNCATEGORISED_GROUP_NAME:
+            if not g or g.name == UNCATEGORISED_GROUP_NAME or g is uncategorised:
                 continue
             group_list.append(_build_group(g, pcg.sort_order))
 
         # Uncategorised always last
-        group_list.append(
-            _build_group(uncategorised, 9999, is_default=True),
-        )
+        if uncategorised is not None:
+            group_list.append(
+                _build_group(uncategorised, 9999, is_default=True),
+            )
 
         return CodebookResponse(
             framework_quote_totals={

@@ -360,3 +360,7 @@ Real owned A→B→C HTTP edit/publication/staging proof and full-record predece
 ## Explicit source observation
 
 Source observation/fencing is tested in tests/test_study_workspace.py: new metadata without payload, kept local edits/jobs, late PATCH refusal, stale/self-publication ancestry and provenance/storage failures.261 combined tests pass43.98s. No automatic watcher, adoption, pinned browsing or default activation; current pilot fence refuses all HTTP. See latest plan/writer section.
+
+## Retained core reader
+
+Initial validated report bytes now retained privately at staging; explicit read app uses normal core handlers with immutable SQL and side-effect refusal after source loss/fencing.9,059 broad rerun passes (before final read-branch fix);285 final focused/12 retained checks pass. Earlier full restore timeout preserved in evidence. Current read view can be older than saved working edits. No all-lens policy/UI/switch/re-entry activation; latest plan/writers section is authoritative.

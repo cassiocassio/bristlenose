@@ -94,6 +94,8 @@ def _set_sqlite_pragma(dbapi_connection, connection_record):  # type: ignore[no-
     lock instead of erroring; the writes finish in milliseconds, so contention just
     resolves. Applies to every connection (the event fires on each connect).
     """
+    if getattr(dbapi_connection, "_bristlenose_read_only", False):
+        return  # Validated immutable report connection: never apply writable WAL pragmas.
     cursor = dbapi_connection.cursor()
     # The timeout first: ``journal_mode=WAL`` takes a write lock, and a connection
     # opened while ``init_db`` is creating a replaced database's schema (the

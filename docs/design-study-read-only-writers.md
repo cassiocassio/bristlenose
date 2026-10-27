@@ -127,7 +127,7 @@ classification does not imply that every cache is safe to expose.
 ## Activation gates still open
 
 - Explicit confirmed-publication pickup and source observation/fencing are tested;
-  automatic observation, pinned browsing, incoming-version/dirty/draft handling
+  automatic observation, all-lens/policy-covered browsing, incoming-version/dirty/draft handling
   and uncertain-result recovery remain pending.
 
 - The internal explicit workspace runner owns fixed/dynamic startup through
@@ -474,6 +474,10 @@ William reviewed; three findings fixed/rechecked (expected ancestry gaps,
 resolution RuntimeError, failed local provenance read). Focused three-module
 mypy and whole Ruff/gates recorded at close-out. No new whole-suite receipt.
 
+> The fenced writer still refuses all HTTP. The separate retained core reader
+> is implemented in the following section; this observation-stage limitation
+> is not a claim that retained core browsing is absent.
+
 **Remaining:** this is an explicit observation operation, not an automatic poll
 or runtime watcher. No source payload adoption, dirty/draft comparison, current
 policy/media admission, read-only surface, native/default activation or re-entry
@@ -481,3 +485,58 @@ is implemented here. The existing pilot middleware currently refuses ALL HTTP
 requests after fencing; normal browsing still requires the planned pinned read
 surface. Data preservation is not a claim that the desired locked UX is delivered.
 No user-facing cloud-status state or provider-specific API was added.
+
+## Retained core report browsing — 27 October
+
+Fresh explicit workspace staging now retains a second exact, hash-verified copy
+of its initial validated report, before creating ready-lifetime evidence. It
+copies report payload bytes only, never external recording references. A failed
+retention leaves the completed working copy for investigation, without a ready
+lifetime. There is one initial retained version per workspace; confirmed later
+publications do not yet refresh it. This is opt-in, not a default storage migration.
+
+`server/read_surface.py:create_read_app` uses the normal application/route handlers
+with a validated immutable SQLite binding. It skips restore, migrations, importer,
+watchers, background jobs, admin/dev labs, media mounting and MCP. The database is
+opened mode=ro+immutable, query-only, with SQL write/attach/mutating-pragma refusal.
+A connection marker prevents the normal global WAL initializer running on this
+binding. Loaded Project output paths point only at retained report files, without
+changing the DB. All retained files are hash checked; symlinks/shared inodes refuse.
+
+The explicit core GET contract serves report info/dashboard, sessions, transcripts,
+quotes, codebook, signals and mirrored researcher state. Unknown/side-effect
+requests refuse; the outer existing Host/auth gates remain. Signals elaboration
+query variants also refuse before DB/live generation. Retained sessions with
+recording metadata omit the original-folder action and never resolve that folder.
+Successful read responses identify the ACTUAL retained checkpoint in a header.
+This can be older than the working edits or confirmed cursor; it is not silently
+labelled as current. Working edits remain separate and untouched.
+
+Tests use actual handlers after source fencing/removal; preserved local dirty DB,
+unchanged retained bytes, raw SQL/ATTACH refusal, bad/hash/shared/symlink cache,
+Host/auth, elaboration variants and original-path probe guards are covered.
+285 focused workspace/producer/default serve/codebook/signals regressions pass
+in56.65s;12 final retained checks pass in3.99s. Whole Ruff and seven-module mypy pass. Full rerun:9,059 passed,46 skipped,133 deselected,9 xfailed,474 warnings
+in689.21s. This broad run predates the final read-only codebook precedence fix;
+final focused285 tests pass in56.65s, plus12 final retained-reader checks in3.99s.
+The initial full run remains recorded red (9,058pass/1restore-watcher timeout);
+its actual delay remains unestablished despite passing repeated baseline/current
+checks and a controlled baseline reproduction. No test timeout/gate was changed. Three review findings fixed and
+rechecked; fresh-eyes/security/failure/code pass within this core scope.
+
+Local synthetic performance (3 samples/size; zero-filled DB padding):64.1MiB
+retain/hash/check81–87ms, open/hash/check47–52ms;240.3MiB retain280–371ms,
+open162–174ms. Excludes preceding staging/app creation and does not represent
+slow/remote storage. Existing512MiB payload cap means working+retained copies can
+use approximately1GiB plus control/publication storage. Retention/placement remain
+activation gates; no validation removed to improve these numbers.
+
+**Still unbuilt:** this is core API plus HTML-shell proof, not a rendered all-lens
+UX. Screens, recording playback, agents, downloads/live computation remain closed
+pending explicit policy/capability work. No automatic switch from a fenced writer
+to this reader, latest-published cache refresh, corrupt-working-store restart
+loader, dirty/draft-safe adoption, frontend control disabling/cartouche, native
+integration or re-entry is delivered here. The actual retained generation/age
+still needs the agreed sidebar/popover indication before normal activation.
+
+Retained-reader final review: code/failure/security/fresh-eyes plus compose and William complete; query capability, source-folder probe and default-group precedence fixed/rechecked. No all-lens/native/default activation.

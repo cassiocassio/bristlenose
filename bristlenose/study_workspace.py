@@ -115,7 +115,9 @@ def stage_workspace(publication: Path, directory: Path, *, protected_root: Path,
     cp._replace_metadata(directory / ORIGIN_RECORD, origin.model_dump_json(by_alias=True).encode("utf-8"))
     workspace = load_workspace(directory, expected_study_id=expected_study_id)
     from bristlenose.study_workspace_owner import _initial_lifetime
+    from bristlenose.study_workspace_read import retain_initial_report
 
+    retain_initial_report(workspace)
     _initial_lifetime(workspace)
     return workspace
 

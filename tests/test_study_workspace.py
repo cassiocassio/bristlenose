@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 from uuid import uuid4
 
 import pytest
@@ -56,6 +57,11 @@ def source(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "_STATIC_DIR", static)
     original = server.create_app(project_dir=project)
     server._let_go_of_the_project(original.state.db_factory.kw["bind"], out)
+    with closing(sqlite3.connect(out / ".bristlenose/bristlenose.db")) as db:
+        session_id = db.execute("SELECT id FROM sessions LIMIT 1").fetchone()[0]
+        db.execute("INSERT INTO source_files (session_id, file_type, path, size_bytes) VALUES (?, ?, ?, 0)",
+                   (session_id, "video", str(project / "recordings/interview.mp4")))
+        db.commit()
     producer = ProducerBoundary(out, tmp_path / "source-control/producer.db", study_id)
     record, _, _ = publish_report(producer, out / ".bristlenose", machine_id="synthetic",
                                   completed_at="2026-10-27T10:00:00Z")
@@ -1211,3 +1217,191 @@ def test_observation_fencing_failure_still_refuses_admission(source, tmp_path, m
     with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
         with owners.own_workspace(workspace):
             pytest.fail("failed source fence was cleanly reopened")
+
+
+def test_retained_read_surface_survives_fence_and_missing_source_without_writes(source, tmp_path):
+    from bristlenose.server.read_surface import create_read_app
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "retained dirty work"}).status_code == 200
+            incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                               "previous_checkpoint_id": base.checkpoint_id})
+            cp._replace_record(out / ".bristlenose" / cp.RECORD_NAME, incoming)
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                observe_workspace(workspace, boundary, out / ".bristlenose")
+    project.rename(tmp_path / "source-gone")
+    before = _tree(workspace.directory)
+    read = create_read_app(workspace)
+    with _client(read) as client:
+        for route in ("info", "dashboard", "sessions", "quotes", "people", "tapestry", "transcripts/s1",
+                      "codebook", "signals/sentiment", "signals/codebooks", "edits", "tags", "hidden",
+                      "starred", "deleted-badges", "framework-states", "hidden-tag-groups"):
+            response = client.get("/api/projects/1/" + route)
+            assert response.status_code == 200, (route, response.text)
+            assert response.headers["x-bristlenose-read-checkpoint"] == base.checkpoint_id
+        assert "A: original quote" in client.get("/api/projects/1/quotes").text
+        assert "retained dirty work" not in client.get("/api/projects/1/quotes").text
+        assert client.get("/report/").status_code == 200
+        assert client.get("/api/health").status_code == 200
+        assert read.state.mcp_mounted is False
+        assert not hasattr(read.state, "scene_strips")
+        assert client.patch("/api/projects/1/edits", json={"q-p1-0": "forbidden"}).status_code == 409
+        assert client.post("/api/projects/1/anything", json={}).status_code == 409
+        for path in ("/mcp/", "/media/recording.mp4", "/api/projects/1/screens/still",
+                     "/api/projects/1/signals/elaborations", "/api/projects/1/export"):
+            assert client.get(path).status_code == 409
+        client.cookies.clear()  # /report/ sets the normal valid browser auth cookie.
+        assert client.get("/api/projects/1/quotes", headers={"Authorization": "Bearer wrong"}).status_code == 401
+        assert client.get("/report/", headers={"Host": "evil.example"}).status_code == 400
+    assert _tree(workspace.directory) == before
+    with sqlite3.connect(workspace.root / ".bristlenose/bristlenose.db") as db:
+        assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("retained dirty work",)
+
+
+def test_retained_database_refuses_raw_sql_writes_and_attach(source, tmp_path):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DatabaseError
+
+    from bristlenose.study_workspace_read import open_retained_report
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    before = _tree(workspace.directory / "read-cache")
+    binding = open_retained_report(workspace)
+    destination = tmp_path / "forbidden.db"
+    try:
+        with binding.factory() as db:
+            assert db.execute(text("SELECT text FROM quotes")).fetchone() == ("A: original quote",)
+            assert db.execute(text("PRAGMA query_only")).fetchone() == (1,)
+        for statement in ("UPDATE quotes SET text='forbidden'", "PRAGMA query_only=OFF",
+                          f"ATTACH DATABASE '{destination}' AS forbidden"):
+            with binding.factory() as db, pytest.raises(DatabaseError):
+                db.execute(text(statement))
+                db.commit()
+    finally:
+        binding.engine.dispose()
+    assert not destination.exists()
+    assert _tree(workspace.directory / "read-cache") == before
+
+
+@pytest.mark.parametrize("damage", ["hash", "hardlink", "symlink_root"])
+def test_retained_read_refuses_changed_or_shared_bytes_before_database_open(source, tmp_path, monkeypatch, damage):
+    import os
+
+    from bristlenose.study_workspace_read import open_retained_report
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    cache = workspace.directory / "read-cache"
+    database = cache / "bristlenose-output/.bristlenose/bristlenose.db"
+    if damage == "hash":
+        data = database.read_bytes()
+        database.write_bytes(b"x" + data[1:])
+    elif damage == "hardlink":
+        database.unlink()
+        os.link(workspace.root / ".bristlenose/bristlenose.db", database)
+    else:
+        cache.rename(workspace.directory / "old-cache")
+        cache.symlink_to("old-cache", target_is_directory=True)
+
+    def no_database(*args, **kwargs):
+        pytest.fail("invalid retained bytes reached SQLite")
+
+    monkeypatch.setattr(sqlite3, "connect", no_database)
+    with pytest.raises(cp.CheckpointError):
+        open_retained_report(workspace)
+
+
+@pytest.mark.parametrize("query", ["true", "1", "yes", "on", "TRUE"])
+def test_retained_signals_cannot_start_elaboration_via_query(source, tmp_path, monkeypatch, query):
+    from bristlenose.server.read_surface import create_read_app
+    from bristlenose.server.routes import signals
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    app = create_read_app(workspace)
+
+    async def forbidden(*args, **kwargs):
+        pytest.fail("retained request entered live elaboration")
+        yield
+
+    def no_database(request):
+        pytest.fail("elaboration refusal must happen before data-dependent analysis")
+
+    monkeypatch.setattr(signals, "_elaborate_signals", forbidden)
+    monkeypatch.setattr(signals, "_get_db", no_database)
+    with _client(app) as client:
+        response = client.get(f"/api/projects/1/signals/codebooks?elaborate={query}")
+        assert response.status_code == 409
+        assert response.json()["reason"] == "report_read_only"
+
+
+def test_retained_sessions_never_resolves_original_recording_folder(source, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from bristlenose.server.read_surface import create_read_app
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    original = Path.resolve
+
+    def forbidden(path, *args, **kwargs):
+        if path == project or path.is_relative_to(project):
+            pytest.fail("retained read probed original study")
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "resolve", forbidden)
+    with _client(create_read_app(workspace)) as client:
+        response = client.get("/api/projects/1/sessions")
+        assert response.status_code == 200
+        assert response.json()["sessions"][0]["source_files"]
+        assert response.json()["source_folder_uri"] == ""
+
+
+def test_retained_codebook_preserves_current_default_and_legacy_named_group(source, tmp_path):
+    from bristlenose.server.models import CodebookGroup, ProjectCodebookGroup
+    from bristlenose.server.read_surface import create_read_app
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+
+    project, out, base, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "working", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        with _client(app) as client:
+            with boundary.operation(), app.state.db_factory() as db:
+                # Both names may exist; the current default must win regardless
+                # of row/scan order, while the legacy-named user group stays visible.
+                for existing in db.query(CodebookGroup).filter(
+                    CodebookGroup.name.in_(["Ungrouped", "Uncategorised"]),
+                ).all():
+                    existing.name = "Bootstrap group"
+                db.flush()
+                legacy = CodebookGroup(name="Ungrouped")
+                current = CodebookGroup(name="Uncategorised")
+                db.add_all([legacy, current])
+                db.flush()
+                db.add_all([ProjectCodebookGroup(project_id=1, codebook_group_id=legacy.id, sort_order=0),
+                            ProjectCodebookGroup(project_id=1, codebook_group_id=current.id, sort_order=1)])
+                db.commit()
+            expected = client.get("/api/projects/1/codebook").json()
+        publish_workspace(workspace, boundary, out / ".bristlenose", machine_id="synthetic",
+                           completed_at="2026-10-27T10:00:00Z")
+    receiver = stage_workspace(out / ".bristlenose", tmp_path / "reader", protected_root=project,
+                                expected_study_id=base.study_id)
+    with _client(create_read_app(receiver)) as client:
+        response = client.get("/api/projects/1/codebook")
+        assert response.status_code == 200
+        assert response.json() == expected

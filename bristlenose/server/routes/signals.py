@@ -1051,6 +1051,10 @@ async def get_codebook_analysis(
     codebook entry. User-created groups (framework_id=None) are collected
     into a single "Custom" codebook.
     """
+    if elaborate and getattr(request.app.state, "read_checkpoint", None) is not None:
+        from bristlenose.server.refusal import RefusalError, RefusalReason
+
+        raise RefusalError(409, RefusalReason.REPORT_READ_ONLY, "Report is read only")
     db = _get_db(request)
     try:
         _check_project(db, project_id)

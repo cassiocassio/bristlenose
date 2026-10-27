@@ -9,6 +9,7 @@ FastAPI server (`bristlenose serve`) that serves a React SPA (React Router, path
 ```
 bristlenose/server/
   app.py          — FastAPI factory (create_app), dev-mode HTML injection
+  read_surface.py — explicit retained core GETs; immutable DB, side-effect refusal; not export mode/all-lens activation
   workspace.py    — opt-in owned prepared-app lifetime; requires positive startup/shutdown receipts, no default launcher activation
   db.py           — SQLAlchemy engine, session factory, SQLite with WAL + FK
   models.py       — the ORM tables (count: `grep -c __tablename__ models.py`; history in docs/archive/design-serve-milestone-1.md)
@@ -563,3 +564,7 @@ See `docs/design-dynamic-codebook-builder.md`.
   `docs/archive/design-codebook-island.md`
 - **React migration plan**: `docs/archive/design-reactive-ui.md`
 - **Phase-by-phase walkthrough**: `docs/archive/react-migration-walkthrough.md`
+
+## Retained report pilot
+
+`read_surface.py` uses the normal factory with a validated immutable binding, skipping startup writers. A GET can still spend or write: Signals `elaborate=true` is explicitly refused before DB work. Audit query semantics and filesystem/network effects before enrolling a new read path. Current policy/media and full UI remain gated; see design-study-read-only-plan.md latest retained-reader section.

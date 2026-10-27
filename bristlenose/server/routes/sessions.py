@@ -265,11 +265,12 @@ def get_sessions(
 
         # Source folder URI (from first session's first source file).
         source_folder_uri = ""
-        for sess in sessions:
-            if sess.source_files:
-                p = _Path(sess.source_files[0].path).parent.resolve()
-                source_folder_uri = p.as_uri()
-                break
+        if getattr(request.app.state, "read_checkpoint", None) is None:
+            for sess in sessions:
+                if sess.source_files:
+                    p = _Path(sess.source_files[0].path).parent.resolve()
+                    source_folder_uri = p.as_uri()
+                    break
 
         return SessionsListResponse(
             sessions=rows,

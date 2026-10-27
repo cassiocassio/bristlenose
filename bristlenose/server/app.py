@@ -76,6 +76,7 @@ def _create_app(
     dev: bool = False,
     db_url: str | None = None,
     verbose: bool = False,
+    read_binding: object | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -92,12 +93,20 @@ def _create_app(
     reload.  The CLI stashes ``project_dir`` in ``_BRISTLENOSE_PROJECT_DIR``
     so the factory can recover it.
     """
+    from bristlenose.study_workspace_read import ReadBinding
+
+    if read_binding is not None:
+        if not isinstance(read_binding, ReadBinding):
+            raise TypeError("read_binding must be ReadBinding")
+        project_dir = read_binding.root
+        dev = False
+
     # Recover project_dir, dev, and verbose flags from env when called by uvicorn reload
     if project_dir is None:
         env_dir = os.environ.get("_BRISTLENOSE_PROJECT_DIR")
         if env_dir:
             project_dir = Path(env_dir)
-    if not dev and os.environ.get("_BRISTLENOSE_DEV") == "1":
+    if read_binding is None and not dev and os.environ.get("_BRISTLENOSE_DEV") == "1":
         dev = True
     if not verbose and os.environ.get("_BRISTLENOSE_VERBOSE") == "1":
         verbose = True
@@ -106,12 +115,12 @@ def _create_app(
     # When the _BRISTLENOSE_DEV env var is set, the Vite dev server should be
     # running alongside — use HMR HTML.  When dev=True is passed directly
     # (e.g. from run --dev), use the built bundle with the dev flag injected.
-    hmr = os.environ.get("_BRISTLENOSE_DEV") == "1"
+    hmr = read_binding is None and os.environ.get("_BRISTLENOSE_DEV") == "1"
 
     # Persistent log file — writes to <output_dir>/.bristlenose/bristlenose.log
     # alongside the per-project SQLite DB.  Controlled by BRISTLENOSE_LOG_LEVEL
     # (default INFO).  Terminal verbosity is separate (-v on the CLI).
-    if project_dir is not None:
+    if project_dir is not None and read_binding is None:
         # The log sits beside the database, which is created eagerly under the
         # (possibly future) output folder — so the log is too.
         from bristlenose.logging import setup_logging
@@ -257,19 +266,20 @@ def _create_app(
     app.add_middleware(LoopbackHostMiddleware)
 
     # Per-project DB: derive path from project_dir unless explicitly overridden
-    if db_url is None and project_dir is not None:
+    if read_binding is None and db_url is None and project_dir is not None:
         db_url = db_url_for_project(project_dir)
 
-    engine = get_engine(db_url)
-    init_db(engine)
+    engine = read_binding.engine if read_binding is not None else get_engine(db_url)
+    if read_binding is None:
+        init_db(engine)
     # What the pool is attached to is what is on disk NOW, before anything else
     # runs: read after the startup import, a restore landing during it was
     # recorded as attached while the pool held the tree the restore set aside
     # (lifecycle register row 53).
     attached_at_connect = (
-        _attached_files(project_dir, engine) if project_dir is not None else None
+        _attached_files(project_dir, engine) if project_dir is not None and read_binding is None else None
     )
-    session_factory = create_session_factory(engine)
+    session_factory = read_binding.factory if read_binding is not None else create_session_factory(engine)
 
     # Store session factory, DB URL, and project dir in app state for dependency injection
     app.state.db_factory = session_factory
@@ -316,7 +326,7 @@ def _create_app(
     # Read through the app.state.settings-or-load_settings seam (per
     # server/CLAUDE.md) so an injected settings object is honoured.
     _settings = getattr(app.state, "settings", None) or load_settings()
-    if _settings.experimental_codebook_lab:
+    if read_binding is None and _settings.experimental_codebook_lab:
         from bristlenose.server.routes.dev import (
             build_codebook_lab_html,
             codebook_lab_router,
@@ -331,7 +341,7 @@ def _create_app(
     # Chat lens lab — the cited-question-box experiment (docs/design-chat-lens.md
     # §6). Same shipping shape and page/token pattern as the codebook lab above;
     # disable with BRISTLENOSE_EXPERIMENTAL_CHAT_LENS=0.
-    if _settings.experimental_chat_lens:
+    if read_binding is None and _settings.experimental_chat_lens:
         from bristlenose.server.routes.chat_lens import (
             build_chat_lens_html,
             chat_lens_router,
@@ -349,7 +359,7 @@ def _create_app(
     # can reach /api/dev/run without flipping the whole app into Vite/HMR dev
     # mode. The Release desktop build never sets it, so production stays clean.
     # Heavier dev surfaces (SQLAdmin, playground) stay gated on real `dev`.
-    if dev or os.environ.get("_BRISTLENOSE_DEV_ENDPOINTS") == "1":
+    if read_binding is None and (dev or os.environ.get("_BRISTLENOSE_DEV_ENDPOINTS") == "1"):
         from bristlenose.server.routes.dev import router as dev_router
 
         app.include_router(dev_router)
@@ -359,7 +369,7 @@ def _create_app(
     # set by the desktop host's non-App-Store beta channels so a bundled
     # sidecar can serve a *read-only* /admin from the Debug menu. Never mounted
     # in the App Store build (the env var is never set there).
-    if dev or os.environ.get("_BRISTLENOSE_ADMIN_PANEL") == "1":
+    if read_binding is None and (dev or os.environ.get("_BRISTLENOSE_ADMIN_PANEL") == "1"):
         from sqladmin import Admin as SQLAdmin
 
         from bristlenose.server.admin import register_admin_views
@@ -368,7 +378,7 @@ def _create_app(
         register_admin_views(sqladmin_app, read_only=not dev)
 
     # Import project data into SQLite on startup
-    if project_dir is not None:
+    if project_dir is not None and read_binding is None:
         # Before the import: a completion that reaches the log after this read
         # is the watcher's to import, whenever its task first runs.
         from bristlenose.events import events_path
@@ -399,7 +409,7 @@ def _create_app(
     # Serve media files (video/audio) from the project input directory so the
     # popout player can load them over HTTP instead of file:// URIs.
     # Extension allowlist prevents serving .env, .git, .db, etc.
-    if project_dir is not None:
+    if project_dir is not None and read_binding is None:
         from bristlenose.output_paths import project_input_dir
 
         # The interview folder, whether serve was handed it or its output folder
@@ -426,11 +436,13 @@ def _create_app(
     # opt-in; the endpoint is inert without the token.
     from bristlenose.server.mcp_server import mount_mcp_server
 
-    _mcp_server = mount_mcp_server(app, session_factory)
+    _mcp_server = mount_mcp_server(app, session_factory) if read_binding is None else None
     app.state.mcp_mounted = _mcp_server is not None
     if _mcp_server is not None:
         _compose_mcp_lifespan(app, _mcp_server)
 
+    if read_binding is not None:
+        app.state.read_checkpoint = read_binding.record
     if hmr:
         _print_dev_urls()
 

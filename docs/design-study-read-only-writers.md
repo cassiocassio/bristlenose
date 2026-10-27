@@ -126,8 +126,9 @@ classification does not imply that every cache is safe to expose.
 
 ## Activation gates still open
 
-- CLI/native launchers must actually establish this boundary. Default runtime
-  remains unchanged; native/raw SQL/DBAPI/subprocess writers can bypass it.
+- The internal explicit workspace runner owns fixed/dynamic startup through
+  teardown. Public/native/default selection and supported activation remain
+  pending; native/raw SQL/DBAPI/subprocess writers can bypass the Python boundary.
 - Predecessor/payload carry is now tested in the explicit producer path; native/CLI
   activation and retention/compaction remain open.
 - Establish restart recovery for sealed/failed owners and crashed job rows.
@@ -135,8 +136,8 @@ classification does not imply that every cache is safe to expose.
   fencing must not be described as a drained session lifetime.
 - Pin external input versions and enforce current privacy/resource policy in the
   private read surface. No blanket recording copy/hash is proposed.
-- Explicit identity and local lifetime ownership are tested; prove supported
-  startup/shutdown integration, managed placement, exceptional crash/child
+- Explicit identity, lifetime ownership and internal CLI runner are tested; prove
+  public/native/default integration, managed placement, exceptional crash/child
   recovery and safe re-entry before activation.
 
 The final comparison detects tested bypass schedules; it is not an OS fence
@@ -336,3 +337,32 @@ re-entry. The lower-level identity-only `create_app(workspace=...)` remains a
 trusted pilot API; it does not itself acquire lifetime ownership. Supported
 activation must use the lifetime around every factory/request/background path;
 that wiring remains a release gate. No existing feature findings1–13 close.
+
+## Explicit CLI runner integration — 27 October
+
+The internal `_start_server(..., workspace=...)` now uses
+`server/workspace.py:workspace_application` to own the private workspace before
+factory writes through the complete blocking Uvicorn runner. Both fixed-port and
+kernel-assigned port paths consume that prepared app. No public flag, native
+launch selection or default storage migration is enabled. Dev/reload, including
+inherited dev environment, refuses before claiming the workspace.
+
+A normal Uvicorn return is insufficient: the producer app records positive
+lifespan startup and full teardown completion, reset per entry. The adapter
+requires both receipts before its ownership context can seal and publish clean.
+Missing receipts, startup/teardown failure (including errors Uvicorn logs and
+swallows), or runner exceptions retain active/unclean state.
+
+Tests include prepared fixed runner ownership, both normal-return-without-
+lifespan paths, swallowed real lifespan errors, dev refusal without metadata
+changes, and an actual dynamic loopback server: authenticated PATCH, competing
+owner refusal, SIGTERM, clean close, saved DB edit and unchanged source study.
+The permitted main test run proves real socket behavior; reviewer sandbox runs
+could not bind loopback, so their socket failures are not reported as passes.
+Combined runner/serve regressions: **138 passed in30.60s**, including the permitted parent's real socket PATCH/SIGTERM run. Whole-repo Ruff, isolated-cache focused two-module mypy, inventory/policy and ratchet checks pass. Prior9,009 broad tests do not cover this runner delta; no new full-suite claim. Earlier
+whole-suite receipts belong to their dated source scopes, not this runner delta.
+
+Supported native/default activation, policy/media admission, returning completed
+checkpoints to the study, exceptional crash recovery and locked UX/re-entry remain
+pending. Identity-only `create_app` remains a lower-level trusted pilot API and
+must not be activated as an alternative to the owned runner.

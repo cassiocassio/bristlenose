@@ -27,8 +27,11 @@ from bristlenose.utils.text import count_noun
 if TYPE_CHECKING:  # imported lazily at runtime; mypy still resolves the name
     from collections.abc import Callable
 
+    from fastapi import FastAPI
+
     from bristlenose.config import BristlenoseSettings
     from bristlenose.status import ProjectStatus
+    from bristlenose.study_workspace import CheckpointWorkspace
     from bristlenose.timing import PipelineEvent, TimingEstimator
 
 # Known commands — used by _maybe_inject_run() to detect bare directory arguments
@@ -2209,6 +2212,7 @@ def _start_server(
     open_browser: bool = True,
     dev: bool = False,
     verbose: bool = False,
+    workspace: CheckpointWorkspace | None = None,
 ) -> None:
     """Start the FastAPI server (blocking).  Used by both serve() and run().
 
@@ -2232,8 +2236,6 @@ def _start_server(
       may ``nohup`` and outlive their starting shell; desktop users
       shouldn't have an orphan sidecar after a host crash.
     """
-    import uvicorn
-
     from bristlenose.server.app import create_app
     from bristlenose.server.lifecycle import (
         install_exit_logger,
@@ -2244,21 +2246,33 @@ def _start_server(
     if os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
         install_parent_death_watcher()
 
+    if workspace is not None:
+        from bristlenose.server.workspace import workspace_application
+
+        with workspace_application(project_dir, workspace, dev=dev, verbose=verbose) as prepared:
+            if port == 0:
+                _serve_dynamic_port(project_dir, dev=False, verbose=verbose, app_instance=prepared)
+            else:
+                _serve_fixed_port(prepared, port=port, open_browser=open_browser, verbose=verbose)
+        return
+
     if port == 0:
         _serve_dynamic_port(project_dir, dev=dev, verbose=verbose)
         return
 
+    app_instance = create_app(project_dir=project_dir, dev=dev, verbose=verbose)
+    _serve_fixed_port(app_instance, port=port, open_browser=open_browser, verbose=verbose)
+
+
+def _serve_fixed_port(app_instance: FastAPI, *, port: int, open_browser: bool,
+                      verbose: bool) -> None:
+    import uvicorn
+
     report_url = f"http://127.0.0.1:{port}/report/"
     if open_browser:
         _schedule_browser_open(report_url)
-
-    app_instance = create_app(project_dir=project_dir, dev=dev, verbose=verbose)
-    uvicorn.run(
-        app_instance,
-        host="127.0.0.1",
-        port=port,
-        log_level="info" if verbose else "warning",
-    )
+    uvicorn.run(app_instance, host="127.0.0.1", port=port,
+                log_level="info" if verbose else "warning")
 
 
 def _schedule_browser_open(report_url: str, *, delay_sec: float = 1.0) -> None:
@@ -2338,6 +2352,7 @@ def _serve_dynamic_port(
     *,
     dev: bool,
     verbose: bool,
+    app_instance: FastAPI | None = None,
 ) -> None:
     """Bind to a kernel-assigned port and print it after the socket is ready.
 
@@ -2352,7 +2367,8 @@ def _serve_dynamic_port(
 
     from bristlenose.server.app import create_app
 
-    app_instance = create_app(project_dir=project_dir, dev=dev, verbose=verbose)
+    if app_instance is None:
+        app_instance = create_app(project_dir=project_dir, dev=dev, verbose=verbose)
     config = uvicorn.Config(
         app_instance,
         host="127.0.0.1",

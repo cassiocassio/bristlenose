@@ -494,14 +494,20 @@ def create_app(
 
     app.add_exception_handler(ProducerBoundaryError, refused)
     original = app.router.lifespan_context
+    app.state.producer_lifespan_started = False
+    app.state.producer_lifespan_finished = False
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         # Task/worker admission context only; no lock held for the lifespan.
+        app.state.producer_lifespan_started = False
+        app.state.producer_lifespan_finished = False
         permit = await asyncio.to_thread(producer_boundary.admit)
         with producer_boundary.operation(permit):
             async with original(application):
+                app.state.producer_lifespan_started = True
                 yield
+            app.state.producer_lifespan_finished = True
 
     app.router.lifespan_context = lifespan
     return app

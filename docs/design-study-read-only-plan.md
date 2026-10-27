@@ -19,7 +19,8 @@ migration**. Its integration, durability and retention are explicit gates.
 The spike contains checkpoint publication/validation, durable announcement memory,
 a shared local producer boundary, explicit server/ORM/route/job adapters and a
 complete output-tree classification. Explicit local lifetime ownership and clean-
-successor fencing are implemented opt-in. These are Python integration helpers;
+successor fencing plus the explicit owned CLI runner are implemented opt-in.
+These are Python integration helpers;
 CLI/native/default activation, managed private-store lifecycle, crash recovery
 and read-only UX are not enabled. Explicit private identity and clean-stop edit
 durability now have a tested Python pilot (see below). The [writer inventory](design-study-read-only-writers.md)
@@ -30,11 +31,12 @@ approval of the later stages.
 
 **Next gate:** explicit Python predecessor/payload carry is implemented and
 reviewed. Explicit private identity and clean-stop edit durability are now tested.
-Next prove sealed/crashed-job recovery, managed private-store lifecycle
-and normal contention/re-entry. Do not attach an automatic
+The explicit owned runner now has real socket/edit/clean-shutdown evidence
+(see runner section). Next prove completed edited-checkpoint publication, current
+policy/media admission, exceptional crash recovery and normal re-entry. Do not attach an automatic
 completion hook or expand storage infrastructure merely because hashes validate.
 The explicit workspace pilot addresses the private-snapshot identity fork;
-crash/draft durability and supported lifecycle integration remain package-2 blockers. Earlier dated counts below are historical runs.
+crash/draft durability and public/native/default integration remain package-2 blockers. Earlier dated counts below are historical runs.
 
 ## Document map and authority
 
@@ -514,3 +516,32 @@ re-entry. The lower-level identity-only `create_app(workspace=...)` remains a
 trusted pilot API; it does not itself acquire lifetime ownership. Supported
 activation must use the lifetime around every factory/request/background path;
 that wiring remains a release gate. No existing feature findings1–13 close.
+
+## Explicit CLI runner integration — 27 October
+
+The internal `_start_server(..., workspace=...)` now uses
+`server/workspace.py:workspace_application` to own the private workspace before
+factory writes through the complete blocking Uvicorn runner. Both fixed-port and
+kernel-assigned port paths consume that prepared app. No public flag, native
+launch selection or default storage migration is enabled. Dev/reload, including
+inherited dev environment, refuses before claiming the workspace.
+
+A normal Uvicorn return is insufficient: the producer app records positive
+lifespan startup and full teardown completion, reset per entry. The adapter
+requires both receipts before its ownership context can seal and publish clean.
+Missing receipts, startup/teardown failure (including errors Uvicorn logs and
+swallows), or runner exceptions retain active/unclean state.
+
+Tests include prepared fixed runner ownership, both normal-return-without-
+lifespan paths, swallowed real lifespan errors, dev refusal without metadata
+changes, and an actual dynamic loopback server: authenticated PATCH, competing
+owner refusal, SIGTERM, clean close, saved DB edit and unchanged source study.
+The permitted main test run proves real socket behavior; reviewer sandbox runs
+could not bind loopback, so their socket failures are not reported as passes.
+Combined runner/serve regressions: **138 passed in30.60s**, including the permitted parent's real socket PATCH/SIGTERM run. Whole-repo Ruff, isolated-cache focused two-module mypy, inventory/policy and ratchet checks pass. Prior9,009 broad tests do not cover this runner delta; no new full-suite claim. Earlier
+whole-suite receipts belong to their dated source scopes, not this runner delta.
+
+Supported native/default activation, policy/media admission, returning completed
+checkpoints to the study, exceptional crash recovery and locked UX/re-entry remain
+pending. Identity-only `create_app` remains a lower-level trusted pilot API and
+must not be activated as an alternative to the owned runner.

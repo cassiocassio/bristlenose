@@ -559,3 +559,180 @@ def test_clean_record_publication_and_retirement_are_one_fenced_interval(source,
             pass
     finally:
         executor.shutdown(wait=True)
+
+
+@pytest.mark.parametrize("port", [0, 8150])
+def test_server_runner_requires_completed_lifespan(source, tmp_path, monkeypatch, port):
+    import uvicorn
+
+    from bristlenose import cli
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    if port:
+        monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: None)
+    else:
+        monkeypatch.setattr(cli, "_serve_dynamic_port", lambda *args, **kwargs: None)
+    with pytest.raises(cp.CheckpointError, match="workspace_server_unclean"):
+        cli._start_server(workspace.root, port=port, open_browser=False, workspace=workspace)
+    with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
+        with own_workspace(workspace):
+            pytest.fail("server without completed lifespan marked clean")
+
+
+def test_fixed_server_runner_holds_owner_through_factory_and_shutdown(source, tmp_path, monkeypatch):
+    import uvicorn
+
+    from bristlenose import cli
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+
+    def run(app, **kwargs):
+        assert kwargs["port"] == 8150
+        with pytest.raises(cp.CheckpointError, match="workspace_owned"):
+            with own_workspace(workspace):
+                pytest.fail("runner lost ownership")
+        with _client(app) as client:
+            assert client.patch("/api/projects/1/edits", json={"q-p1-0": "runner saved edit"}).status_code == 200
+
+    monkeypatch.setattr(uvicorn, "run", run)
+    cli._start_server(workspace.root, port=8150, open_browser=False, workspace=workspace)
+    with own_workspace(workspace):
+        pass
+
+
+def test_dynamic_socket_runner_preserves_edit_and_clean_shutdown(source, tmp_path):
+    import os
+    import signal
+    import subprocess
+    import sys
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    before = _tree(project)
+    code = """
+import pathlib,sys
+args=sys.argv[1:]  # CLI shorthand injection intentionally mutates sys.argv on import.
+from bristlenose import cli
+from bristlenose.server import app as server
+from bristlenose.study_workspace import load_workspace
+workspace=load_workspace(pathlib.Path(args[0]),expected_study_id=args[1])
+server._STATIC_DIR=pathlib.Path(args[2])
+cli._print_mcp_connect=lambda port: print('OWNEDPORT:'+str(port),flush=True)
+cli._start_server(workspace.root,port=0,open_browser=False,workspace=workspace)
+"""
+    env = dict(os.environ, _BRISTLENOSE_AUTH_TOKEN="synthetic-owned-server")
+    env.pop("_BRISTLENOSE_HOSTED_BY_DESKTOP", None)
+    child = subprocess.Popen([sys.executable, "-c", code, str(workspace.directory), record.study_id,
+                              str(tmp_path / "static")], env=env, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, text=True, encoding="utf-8")
+    reader = ThreadPoolExecutor(max_workers=1)
+
+    def ready():
+        assert child.stdout is not None
+        for line in child.stdout:
+            if line.startswith("OWNEDPORT:"):
+                return int(line.partition(":")[2])
+        raise AssertionError("server exited before binding: " + (child.stderr.read() if child.stderr else ""))
+
+    try:
+        port = reader.submit(ready).result(timeout=15)
+        url = f"http://127.0.0.1:{port}/api/projects/1/edits"
+        request = urllib.request.Request(url, data=json.dumps({"q-p1-0": "socket saved edit"}).encode(),
+                                         method="PATCH", headers={"Authorization": "Bearer synthetic-owned-server",
+                                                                  "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            assert response.status == 200
+        with pytest.raises(cp.CheckpointError, match="workspace_owned"):
+            with own_workspace(workspace):
+                pytest.fail("live socket server lost ownership")
+        child.send_signal(signal.SIGTERM)
+        child.wait(timeout=15)
+        assert child.returncode == 0, child.stderr.read() if child.stderr else ""
+        assert json.loads((workspace.directory / "workspace-lifetime.json").read_bytes())["phase"] == "clean"
+        with own_workspace(workspace):
+            pass
+        with sqlite3.connect(workspace.root / ".bristlenose/bristlenose.db") as db:
+            assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("socket saved edit",)
+        assert _tree(project) == before
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=5)
+        reader.shutdown(wait=True)
+        for stream in (child.stdout, child.stderr):
+            if stream is not None:
+                stream.close()
+
+
+@pytest.mark.parametrize("phase", ["startup", "shutdown"])
+def test_swallowed_lifespan_error_cannot_publish_clean_lifetime(source, tmp_path, monkeypatch, phase):
+    from contextlib import asynccontextmanager
+
+    import uvicorn
+
+    from bristlenose import cli
+
+    project, out, record, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    create = server._create_app
+
+    def failing_factory(*args, **kwargs):
+        app = create(*args, **kwargs)
+        previous = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def failed_lifespan(application):
+            async with previous(application):
+                if phase == "startup":
+                    raise RuntimeError("synthetic startup failure")
+                yield
+            if phase == "shutdown":
+                raise RuntimeError("synthetic shutdown failure")
+
+        app.router.lifespan_context = failed_lifespan
+        return app
+
+    def swallowed_run(app, **kwargs):
+        try:
+            with _client(app):
+                pass
+        except Exception as exc:
+            import traceback
+
+            # MCP/AnyIO may wrap the original lifespan error in an ExceptionGroup.
+            assert f"synthetic {phase} failure" in "".join(traceback.format_exception(exc))
+        else:
+            pytest.fail("lifespan did not fail")
+
+    monkeypatch.setattr(server, "_create_app", failing_factory)
+    monkeypatch.setattr(uvicorn, "run", swallowed_run)
+    with pytest.raises(cp.CheckpointError, match="workspace_server_unclean"):
+        cli._start_server(workspace.root, port=8150, open_browser=False, workspace=workspace)
+    assert json.loads((workspace.directory / "workspace-lifetime.json").read_bytes())["phase"] == "active"
+
+
+@pytest.mark.parametrize("environment", [False, True])
+def test_owned_runner_refuses_reload_before_claiming_workspace(source, tmp_path, monkeypatch, environment):
+    from bristlenose import cli
+
+    project, out, record, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=record.study_id)
+    if environment:
+        monkeypatch.setenv("_BRISTLENOSE_DEV", "1")
+    before = _tree(workspace.directory)
+    with pytest.raises(ValueError, match="does not support reload"):
+        cli._start_server(workspace.root, port=0, dev=not environment, workspace=workspace)
+    assert _tree(workspace.directory) == before

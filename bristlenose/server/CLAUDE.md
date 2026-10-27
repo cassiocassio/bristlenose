@@ -9,6 +9,7 @@ FastAPI server (`bristlenose serve`) that serves a React SPA (React Router, path
 ```
 bristlenose/server/
   app.py          — FastAPI factory (create_app), dev-mode HTML injection
+  workspace.py    — opt-in owned prepared-app lifetime; requires positive startup/shutdown receipts, no default launcher activation
   db.py           — SQLAlchemy engine, session factory, SQLite with WAL + FK
   models.py       — the ORM tables (count: `grep -c __tablename__ models.py`; history in docs/archive/design-serve-milestone-1.md)
   importer.py     — Pipeline JSON → SQLite on startup (idempotent upsert)

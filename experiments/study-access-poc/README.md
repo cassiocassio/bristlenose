@@ -344,3 +344,7 @@ The second command exposes unsafe unowned producer crash schedules; passing is
 not recovery approval. Use `own_workspace` around the entire actual factory and
 lifespan for the tested clean-lifetime pilot. It refuses unclean exit, never takes
 over or clears crashed jobs. Default identity-only factory does not acquire it.
+
+## Explicit owned server runner
+
+Internal `_start_server(..., workspace=...)` holds lifetime ownership around both port paths; positive full lifespan receipts prevent false clean close after swallowed server failures.138 combined regressions pass30.60s, including a permitted real socket saved edit and SIGTERM. No public/native/default activation. See current plan runner section.

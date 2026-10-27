@@ -17,6 +17,7 @@ from bristlenose.models import (
     ThemeGroup,
     format_timecode,
 )
+from bristlenose.study_producer import producer_write
 from bristlenose.utils.markdown import (
     BOLD,
     DESCRIPTION,
@@ -43,6 +44,7 @@ def _session_sort_key(sid: str) -> tuple[int, str]:
     return (int(m.group()) if m else 0, sid)
 
 
+@producer_write
 def render_markdown(
     screen_clusters: list[ScreenCluster],
     theme_groups: list[ThemeGroup],
@@ -218,6 +220,7 @@ def render_markdown(
     return md_path
 
 
+@producer_write
 def write_intermediate_json(
     data: object,
     filename: str,
@@ -281,6 +284,7 @@ def write_intermediate_json(
     return path
 
 
+@producer_write
 def write_pipeline_metadata(
     output_dir: Path,
     project_name: str,

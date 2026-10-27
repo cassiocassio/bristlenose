@@ -12,6 +12,7 @@ from bristlenose.models import (
     TranscriptSegment,
     format_timecode,
 )
+from bristlenose.study_producer import producer_write
 
 logger = logging.getLogger(__name__)
 
@@ -184,6 +185,7 @@ def merge_transcripts(
 RAW_README_NAME = "README.md"
 
 
+@producer_write
 def write_raw_readme(output_dir: Path) -> None:
     """Write the folder's readme: these files are RAW, and rewritten every run.
 
@@ -199,6 +201,7 @@ def write_raw_readme(output_dir: Path) -> None:
         logger.warning("Could not write %s (%s); the transcripts are unaffected", path, exc)
 
 
+@producer_write
 def write_raw_transcripts(
     transcripts: list[FullTranscript],
     output_dir: Path,
@@ -256,6 +259,7 @@ def write_raw_transcripts(
     return paths
 
 
+@producer_write
 def write_raw_transcripts_md(
     transcripts: list[FullTranscript],
     output_dir: Path,

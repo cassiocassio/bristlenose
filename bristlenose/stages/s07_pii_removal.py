@@ -21,6 +21,7 @@ from bristlenose.models import (
     format_timecode,
 )
 from bristlenose.stages.s06_merge_transcript import _language_header
+from bristlenose.study_producer import producer_write
 from bristlenose.utils.text import count_noun
 
 logger = logging.getLogger(__name__)
@@ -621,6 +622,7 @@ def remove_pii(
     return clean_transcripts, all_redactions
 
 
+@producer_write
 def write_cooked_transcripts(
     transcripts: list[PiiCleanTranscript],
     output_dir: Path,
@@ -680,6 +682,7 @@ def write_cooked_transcripts(
     return paths
 
 
+@producer_write
 def write_cooked_transcripts_md(
     transcripts: list[PiiCleanTranscript],
     output_dir: Path,

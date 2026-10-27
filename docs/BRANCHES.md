@@ -888,3 +888,24 @@ split. Guard: `scripts/git-hooks/pre-push` (CLAUDE.md § Gotchas has the
 pre-commit reasoning; `scripts/test-pre-push.sh` proves it). Locals still
 carrying the tree, never to be pushed: `tower-of-hanoi` and the four branches
 above.
+
+
+## Active spike
+
+### `codex/study-access-poc`
+
+**Kind:** spike — instrument current behaviour and falsify enforced-lock assumptions.
+**Status:** Opt-in Python producer/receiver integration pilot implemented; six-lane review plus compose/William and follow-up fixes completed. Final verification: 8,944 full-suite passes plus353 final focused passes; commit prepared. Automatic publication remains OFF; whole-feature gates remain. No read-only UI or merge approval.
+**Started:** 26 Oct 2026
+**Worktree:** `/Users/cassio/.codex/worktrees/study-access-poc/bristlenose/` (managed Codex attachment; adapted path, not the legacy `bristlenose_branch …` convention)
+**Remote:** local only; not pushed
+
+**What it does:** Replays synthetic state and file delivery, measures real server startup/recovery/PATCH/SQLite/Range paths, compares an explicitly experimental gate/manifest. Separate clean HEAD vs dirty main source provenance. No real study folders linked or model calls.
+
+**Files:** `experiments/study-access-poc/`, `study_checkpoint.py`, `study_checkpoint_state.py`, `study_producer.py`, `study_inventory.py`, `server/producer.py`, Python factory/ORM/route/job/stage adapters, producer/checkpoint tests and companion design docs.
+**Results:** `experiments/study-access-poc/README.md` → `HANDOVER.md` (latest iteration) / `FINDINGS.md` (cumulative); raw reports/traces under gitignored `out/`. Historical provider probes are not integration plans.
+**Design/build:** [owner design](design-study-read-only.md) → [implementation plan](design-study-read-only-plan.md), on main. [Reduced mockup](mockups/multi-mac-v1-guards.html); [full historical mockup](mockups/multi-mac-study.html).
+**Environment:** own Python 3.12 editable venv with explicitly shared main dependency runtime; copied unchanged SPA bundle, no frontend rebuild, no packaged sidecar/native-app setup. See README; not an independent reproducibility environment.
+**Potential conflicts:** Python factory/ORM/importer, routes, stage outputs, jobs and `utils/output_backup.py` now have opt-in adapters. That backup file overlaps main's separate pending R114 recovery guard: preserve both on integration. Main's appearance and other unrelated edits are untouched. Public design/mockup docs are mirrored into the spike commit; canonical working documentation remains on main.
+**Handoff:** main `docs/private/handoffs/study-access-poc.md`; worktree `HANDOFF.md`.
+**Commit state:** reviewed pilot prepared for commit; no push/merge/release implied.

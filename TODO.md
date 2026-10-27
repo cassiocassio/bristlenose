@@ -1,5 +1,85 @@
 # Bristlenose — Where I Left Off
 
+**27 Oct — reviewed producer/receiver pilot, Codex (#179 / R114):**
+The spike now has shared local producer fencing, complete output-tree
+classification, coherent checkpoint capture/validation and durable announcement
+memory, with explicit server/ORM/route/job adapters. Automatic publication stays
+OFF. Six usual-suspects lanes, compose-check, William and fix rechecks found eight
+pilot issues, all repaired with regressions; the original13 whole-feature findings
+remain open. See docs/design-study-read-only-writers.md and the implementation
+plan for the exact boundary. Verification: post-review full free Python suite 8,944 passed, 46 skipped,
+133 deselected, 9 expected failures, 474 warnings (651.80s). Final focused suite
+on the latest fixes: 353 passed without warnings (64.09s); covers 39 producer
+and50 checkpoint cases, importer/WAL/read-policy/codebook/Screens and prior POC.
+The full run began before the last follow-up edits; final focused tests cover
+those edits. Whole-repo Ruff, four-module focused mypy, inventory/policy/proof
+and ratchet gates pass (43 local mypy errors vs149 CI ceiling; not claimed
+project-wide type-clean). Additional mockup-register gate has18 verified baseline
+omissions unchanged by this work; both study mockups are registered. Native/UI
+untested. No paid calls. Eight implementation findings fixed/rechecked, old13
+feature findings open. Commit prepared; no push/merge/release.
+
+
+**Undone / next gate:** predecessor/payload carry through `--clean`; sealed owner
+and crashed-job recovery; actual CLI/native admission; private working-store
+identity and restart/draft durability; current policy/media contract; then the
+existing lock UX and normal re-entry. Pilot SQLite contention is an explicit
+refusal, not transparent queuing. Review advises proving this boundary before
+adding storage infrastructure. No default activation, migration, new cloud
+integration, native/UI validation, merge or release. Main's separate pending
+R114 recovery guard is preserved, not included in this spike's source patch.
+No sprint/store feature is marked shipped. Public design/mockup evidence is
+included in the spike; raw reports/private review remain gitignored.
+
+## Earlier checkpoints — historical
+
+**27 Oct — package-1 checkpoint foundation, Codex:** On codex/study-access-poc,
+new bristlenose/study_checkpoint.py + study_checkpoint_state.py and 48 regression
+cases implement opt-in staged publication/validation and durable local announcement
+memory. Actual receiver passes 24 delivery orders; real HTTP edits/WAL capture,
+restart/independent-process evidence and publication faults tested. Final focused
+run 112 passed, no warnings, 35.96s (48 new +36 existing read/WAL +28 POC); new
+modules configured mypy clean, four touched Python files Ruff clean. Existing
+cloud-materialisation test double fixed to end its fake blocked thread cleanly;
+production fs.py unchanged. Self-review only; no full/native suite or review
+findings closed. docs/design-study-read-only-writers.md inventories canonical
+state/owners. Automatic publication remains OFF: no common run/server/GET/YAML/job
+write boundary, no full required inventory or --clean predecessor carry proved.
+Package 1 NOT complete; no editable grant, storage migration or UI. Raw/hash
+summary in spike out/package-1/verification.json; evidence in FINDINGS.md.
+Main's unrelated changes untouched. Uncommitted; no push/release.
+
+**27 Oct — documentation filing reconciled:** Owner design remains docs/design-study-read-only.md; implementation plan is now docs/design-study-read-only-plan.md (renamed from design-study-handover-v1-build.md to match existing design/plan pairs). Plan includes artifact map, writer/file touchpoints, dependency-ordered checklist, acceptance gates and test entry. Main holds design/plan/mockups; registered POC spike holds experiments/tests/ignored raw outputs. BRANCHES refreshed to 28 checks/24+24 schedules; private canonical handoff and its .claude/plans mirror start with current links/next work, older dated history retained. CLAUDE has one pickup pointer, 100days remains backlog. Existing mockups preserved in docs/mockups as reduced draft vs full historical exploration. No code, UI, workflow receipts, review closure, commit/push/release.
+
+**27 Oct — revised build spec assembled:** docs/design-study-read-only-plan.md
+is the draft post-POC spec: provider-neutral completion/curation checkpoint,
+remembered announcements, bounded validation, staged working isolation and actual
+all-writer enforcement. Evidence: 28 POC checks; 24 forward + 24 return schedules;
+63 read responses in earlier real-startup pilot. Package 1 is real producer/
+receiver integration and capture proof; working-storage pilot, durable identity/
+restart and UX/barrier follow behind explicit gates. No wholesale storage migration
+approved, no cloud-specific integration, no review finding closed. Existing
+read-only owner UX remains canonical. Revised spec not independently reviewed.
+
+**27 Oct — owner cloud-policy correction:** Cloud integration is NOT the task.
+Read docs/design-cloud-files.md (settled 21–22 Oct), design-project-storage.md
+§§1/3 and design-copy-error-surfacing.md §5. Earlier Codex recommendations to
+integrate NSFileCoordinator/upload/download/conflict-status gates were mistaken
+and retracted in POC RESEARCH.md/HANDOVER.md/FINDINGS.md/README.md. Native probes
+remain historical measurements, not a roadmap. Provider-neutral done-file/report
+integrity, reordered/partial/stale file delivery and existing bounded reads are
+the scope; no cloud management/narration, new cloud states or provider-specific
+behaviour. Single-human handover remains the target. No production code changed.
+
+**27 Oct — owner-framed one-person handover iteration:** Accept no fresh human work on the previous Mac after handover; test delayed delivery, not concurrent authors. Managed POC HANDOVER.md records 24 forward + 24 return-delivery schedules using real PATCH/SQLite: home/office curation retained, pending B not cleared by stale A, old grants refused, late old data cannot replace private office edits. Synced-DB replacement control still loses an edit with no new home activity (injected fault, not an observed provider overwrite). Unseen B arriving after office edits A pauses while retaining work; no merge/duplicate flow invented. Native Foundation coordinated reads and current/upload/conflict metadata succeeded on all 3 actual provider canaries. Fresh files were current locally before uploaded; local control lacks cloud metadata. Tests/native scripts under experiments/study-access-poc; raw out/ ignored. Producer stop flag is still assumed, not real all-writer fencing; restart/identity, signed app, 2 physical Macs and non-DB writers remain open. No production changes or findings closed; no commit/push/release.
+
+**27 Oct — pinned startup POC completed:** `experiments/study-access-poc/pinned_startup.py` now runs real create_app/importer/migrations + watcher lifespan against private full copies of three synthetic studies (completed legacy without DB; warm DB + saved edit, original present/absent at startup). Seven routes × three phases × three scenarios = 63 successful responses, all pinned A despite confirmed source B and source path removal; saved edit preserved, one project row and snapshot-local stored paths. Guarded direct-original startup refused; four source-write canaries refused; source bytes unchanged by server at every checkpoint. IMPORTANT: ordinary copy heuristic reads original marker and remints snapshot identity when original present, retains identity when absent. Private snapshot identity needs explicit design; no production fix applied. Audit refusal is not OS sandbox; scene decoding off, screen text explicitly off, tiny HTML shell, ASGI TestClient not native/socket/visual QA. No live-writer coherent capture or edit fencing/re-entry proof; 13 findings stay open. Details/tests/raw-trace pointers in POC FINDINGS.md/README; supersedes earlier “next experiment is pinned startup” notes. No commit/push/release.
+
+**27 Oct — adversarial POC follow-up:** 14 witness checks pass, including reproduced prototype limits: fresh gate accepts previous-instance grant (real PATCH lands), partial action failure stays editable, callback stop deadlocks, other process ignores gate, malformed manifest raises, hash-valid invalid SQLite accepted, valid older generation accepted. Seed179/10k distinct-generation deliveries: 384 complete accepts, 73 regressions. Actual new owned synthetic folders tested on iCloud/Dropbox/OneDrive plus local control: raw DB copy stale; backup current; mode=ro creates SHM; killed writer recovers cleanly; separate reads mix on replacement. 200 replacements/provider and ~33s observation showed no unexpected readback. No remote sync conflict/upload completion proved. Folders retained: Bristlenose-POC-20261027-75b700d9 and -6ef01348 in each provider root. Details/reproduction: managed POC worktree experiments/study-access-poc/FINDINGS.md and README.md. Candidate deliberately not fixed, no production changes; 13 findings remain open. Correction: earlier authority probe mutated one object, not a real restart. No commit/push/release.
+
+**27 Oct — Codex study-access POC:** Local spike `codex/study-access-poc`, managed worktree `/Users/cassio/.codex/worktrees/study-access-poc/bristlenose`. First repeatable laboratory complete: 9 probes/run, JSON state replay, 217 trace events/run, 8 checks passed, explicit Ruff clean. Real startup/recovery/PATCH/SQLite/Range paths separated from experimental gate/manifest. Baseline destructive foreign recovery vs current main guard preservation verified; startup still writes; late intent/worker and mixed media counterexamples reproduced. All 24 delivery permutations checked: 36 marker-only false-ready steps, 72 mixed candidates rejected, 24 final B accepts; SQLite integrity can still be OK during mixture. 10k-quote, 1,314,816-byte DB backup ~2.6–3.2 ms median locally (7 samples each), not whole-study/cloud/media cost. POC's first two-field gate failed same-generation re-entry; access epoch fixed it, with failing-then-passing test evidence. Results/limits in worktree `experiments/study-access-poc/FINDINGS.md`, run instructions in README; raw out/ artifacts gitignored. Main pending R114/appearance changes untouched. Publication, legacy bootstrap, true re-entry, real IPC/sandbox/all writers/native UI still unproved; 13 review findings remain open. POC, registration and notes uncommitted; no push/merge/release.
+
+
 Last updated: 25 Oct 2026. _This file is a capture inbox + session context, not a changelog — `git log` + `CHANGELOG.md` are the unabridged record._
 
 **25 Oct 2026 — Codex checkpoint: true-the-docs for #193/N190 and #92.** Targeted reconciliation of `docs/design-mcp-server.md` (C/mixed) and `docs/design-perf-regression-gate.md` (B), with one independent read-only docs auditor. Corrected the MCP doc's false on-by-default claim, recorded the checked CLI policy and token scope, updated Sessions loading/budget, and preserved dated history. Truing plan/checks: `docs/private/truing-reliability-193-92-2026-10-25.md`. Included in the local commit titled `fix agent messaging and defer sessions loading`; no push, tag or release. Existing unrelated untracked files excluded.
@@ -865,4 +945,3 @@ Bristlenose has ~30 direct + transitive deps across Python, ML, LLM SDKs, and NL
 | `docs/design-sidebar.md` | Dual-sidebar layout (TOC left, Tags right) |
 | `docs/design-windows-port.md` | Windows status: the CLI on Windows, CI, what is unexercised |
 | `docs/design-winget.md` | winget plan (steps 1–6) and its decisions; `docs/release-winget.md` is the per-release procedure |
-

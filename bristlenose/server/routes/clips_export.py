@@ -59,6 +59,7 @@ from bristlenose.server.models import (
     TranscriptSegment,
 )
 from bristlenose.server.models import Session as SessionModel
+from bristlenose.study_producer import producer_job
 from bristlenose.utils.fs import CloudFetchTimeoutError, ensure_materialised
 
 logger = logging.getLogger(__name__)
@@ -510,6 +511,7 @@ def _write_manifest(clips_dir: Path, manifest: dict[str, Any]) -> None:
     os.replace(tmp, clips_dir / _MANIFEST_NAME)
 
 
+@producer_job
 async def _run_clip_extraction(
     project_id: int,
     clips: list[ClipSpec],

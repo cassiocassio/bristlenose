@@ -1,0 +1,174 @@
+---
+status: partial
+updated: 2026-10-27
+last-trued: 2026-10-27
+trued-against: reviewed codex/study-access-poc Python pilot; automatic activation off
+scope: package-1 producer boundary; not proof every syscall/writer is covered
+---
+
+# Study access protection — state and writer inventory
+
+Companion to [owner design](design-study-read-only.md) and
+[implementation plan](design-study-read-only-plan.md). Current code work is in
+`codex/study-access-poc`; main's separate pending R114 recovery guard is not part
+of this new foundation. This matrix records located owners, not an all-writer
+certification. Explicit pilot adapters are wired; default/CLI/native activation and automatic
+checkpoint emission remain OFF. There is no released read-only UX.
+
+## Canonical state and destinations
+
+| State/destination | Located owners | Capture/protection requirement |
+| --- | --- | --- |
+| `.bristlenose/bristlenose.db`, WAL and SHM | `server/db.py`, `server/models.py`, importer, API routes and jobs | Back up committed DB state through SQLite; never treat a raw DB copy or a read-only URI on the source as a private snapshot |
+| Researcher names/roles in DB and `people.yaml` | `server/routes/data.py:patch_people`, `_write_through_people_yaml`; pipeline people output | DB commit and YAML replace are separate; YAML failure currently logs best-effort. Capture must account for both canonical outputs and failure, not certify at the first commit |
+| Speaker recodes and reanalysis pins, `.bristlenose/sessions.json` and carried starts | `session_registry.py`, `pipeline.py`, `server/routes/data.py` | Shared generation boundary across DB and registry publication; pins must not be lost during concurrent import/run saves |
+| Raw/cooked transcripts and intermediate quote/theme/screen/topic/speaker metadata | Pipeline/stage writers; `server/importer.py` readers | Freeze the actual required inventory; file hashes alone cannot tell whether the producer assembled mixed generations |
+| Study identity and beacon | `study_marker.py`, importer `_remint_if_a_copy`, native `StudyMarker.swift` and `ProjectIndex` | Private staging must retain original study identity, not enter the ordinary duplicate-study remint path |
+| Run PID/events/manifest and restore/stash trees | `run_lifecycle.py`, `utils/output_backup.py`, CLI/pipeline | Lifecycle metadata is evidence, not the whole report checkpoint. Carry predecessor/identity evidence across `--clean`, stash, restore and reanalysis; do not fabricate a new root after losing the old head |
+| Current MCP/Screen privacy settings and sensitive cached results | DB settings/grounding, screen jobs/routes/index purge logic | Known current policy must constrain a frozen report; a copied older preference is not permission to re-expose data |
+| Derived scene strips, hover frames and screen-text indexes/stills | `server/scene_strips.py`, `server/screen_text_job.py`, associated routes and caches | Classify as derived state with explicit destinations and retention; a producer does not quiesce simply because analysis ended |
+| Recording bytes and other user inputs | Importer SourceFile paths, media route, pipeline decoders; native copy/import | Reference/pin the correct version, bound needed reads using existing policy; no blanket copy/hash of all large media on each open |
+| Clip/still/export folders | `routes/clips_export.py`, `routes/screens_export.py`, export jobs/helpers | Destination-specific capabilities; do not overwrite protected study output after lock, but do not prohibit safe unrelated exports by HTTP verb alone |
+| Logs, scratch, caches and workspace bookkeeping | startup logging, temp helpers, derived jobs, new checkpoint metadata ledger | Explicit private destinations; no accidental source writes or new uncontrolled PII store. Logs are not part of the report's content hash |
+| New checkpoint record and sealed payloads | opt-in `study_checkpoint.py`; machine-local `study_checkpoint_state.py` | Publisher requires caller-owned coherent staging and inventory; consumer produces a copied version, not an editable grant. Observation state must be outside protected source |
+
+## Writer entry points to integrate
+
+1. **Before server factory setup:** `create_app` can reclaim output, create logs,
+   mkdir/open the DB, initialise schema/migrations, import/cleanup data, mint/remint
+   study identity and reconcile jobs. Deciding access after this sequence is late.
+2. **Importer and event watcher:** whole/progressive imports and reattachment can
+   update DB state without a human API mutation. The existing pool-attachment
+   baseline was deliberately moved before import in recent N133 fixes; preserve
+   that ordering while adding any access decision.
+3. **GET can write:** `routes/codebook.py:get_codebook` ensures the default group
+   and project link, then commits. A read-only HTTP-method allowlist is insufficient.
+4. **Ordinary data routes:** edits/tags/stars/visibility/headings/layouts/framework
+   settings and people recoding all persist state. Some also publish YAML/registry
+   files after DB commits. They need the same generation boundary.
+5. **Codebook and background proposal jobs:** codebook, AutoCode and codebook-builder
+   routes/jobs commit independently. A cancel request is not a commit fence.
+6. **Other lens mutations and exports:** transcript and Screens routes persist
+   edits/layout; export tasks continue after admission and can publish files later.
+7. **CLI lifecycle and restore:** run/analyze/transcribe, stash/restore/reclaim and
+   signal/backstop paths are separate from the report server. Existing settle
+   `_settling` only coordinates settle/reclaim/stash, uses a folder flock where
+   available, and can run unlocked on Windows. It is not the shared report-writer
+   barrier and must not be presented as one.
+8. **Native host:** StudyMarker/ProjectIndex identity/copy handling, CopyMachinery,
+   run/server spawning and availability/bookmark leases are separate owners.
+   Do not infer a remote Mac's state from local PID liveness or an app left open.
+
+A static scan of server/stages plus pipeline, lifecycle, registry, identity and
+output-backup files located **262 candidate mutation calls across 42 files from
+116 scanned files**. The ignored `out/package-1/writer-candidates.json` in the spike
+records those calls. This is a navigation aid: aliases, write helpers, SQL executed
+through other methods, subprocesses and native effects are not a complete census.
+
+## Implemented opt-in producer pilot — 27 October
+
+The spike now includes `study_producer.py`, `study_inventory.py` and
+`server/producer.py` in addition to the checkpoint publisher/receiver and durable
+announcement ledger. Automatic lifecycle publication remains OFF. This is a
+Python integration pilot, not the released all-writer/read-only feature.
+
+| Participating owner | Boundary in the pilot |
+| --- | --- |
+| Explicit `create_app(..., producer_boundary=...)` | Factory setup runs inside admission/write scope before recovery, logging, schema and import; root/database mismatch refused before startup |
+| HTTP routes, including GET that writes | Existing Host/auth middleware stays outside admission; fixed request permit reaches worker threads; ProducerSession fences execute/flush/commit and rolls back refused pending changes |
+| People and speaker routes | Compound scope covers DB plus YAML/registry publication; best-effort YAML failure taints the producer, preventing a false complete checkpoint |
+| Importer, schema, identity, manifests, registry, raw/cooked/render output | Short compound/leaf adapters participate when called inside an explicit operation |
+| Pipeline, AutoCode, codebook builder, clip/still exports | Long jobs register until completion across awaits; they do not hold the short-write lock during model/network work |
+| Scene-strip and screen-text workers; on-demand still cache | Spawning thread copies the operation context; whole passes and on-demand still decoding/cache writes register as jobs |
+| Settle/stash/restore helper | Existing settling scope also takes the local boundary when explicitly configured; predecessor carry is still unresolved |
+
+The boundary uses a separate private SQLite coordination database outside the
+study. Short writers serialize; sealing drains them and refuses active long jobs.
+Epoch changes invalidate admitted old requests/sessions across reopen and across
+processes. Competing SQLite writes in pilot sessions explicitly refuse and roll
+back rather than waiting while holding coordination; ordinary sessions retain
+their five-second timeout, including after pooled pilot connections return.
+This safe refusal is not a completed transparent queuing/retry user flow. Publication checks its seal again under the final local record guard.
+Partial leaf/job failure closes the producer. Clean route validation precedes
+job registration; async registration/finalization runs off the event loop and
+waits for workers even during cancellation. Required role-pin creation and undo
+preparation failures block certification. Failed capture stays sealed; only
+the same live owner can retrieve its seal and explicitly reopen. Crashed jobs
+remain busy: no expiry, forced takeover or restart recovery has been invented.
+
+### Complete output-tree classification
+
+`study_inventory.inventory` classifies every encountered file, rather than
+relying on an example list. It deliberately prunes checkpoint history and temp
+subtrees, recording those subtree exclusions. Unknown internal files refuse
+capture. Directory enumeration errors refuse rather than silently omitting a
+subtree. Required symlinks refuse capture. Categories are:
+
+| Category | Contents and treatment |
+| --- | --- |
+| Database | Canonical DB captured through SQLite backup; WAL/SHM are operational, never copied as independent payload |
+| Report | Study identity/beacon, people YAML, session registry/carried starts, finished manifest, transcripts, session pages, main report HTML/Markdown and intermediate JSON |
+| Resource | Assets allowed by the existing report-serving extension contract; known scene-strip/turn-frame/screen-text resources |
+| Operational | Run metadata, logs, resume manifest, checkpoint record/history, scratch, legacy index alias and OS metadata; excluded |
+| Private | PII summary, LLM diagnostics and hidden asset files; excluded |
+| User file | Other output-folder files and unsupported asset types; classified but excluded |
+| External input reference | SourceFile path/type/recorded size from a private DB backup; recordings/documents are neither fetched nor hashed |
+
+Consumer staging pins the trusted database path and role before durable
+observation; aggregate byte accounting refuses before the next payload write.
+Capture requires completed report lifecycle evidence, seals admission, validates
+JSON syntax/study identity and people YAML using the existing reader, captures
+required files, then rescans the required set and compares current bytes with the
+captured hashes before final record publication. Changed required set/content
+refuses publication. The source stays sealed on either success or failure.
+Resources still need their reader-specific format/current-privacy policy checks;
+classification does not imply that every cache is safe to expose.
+
+## Activation gates still open
+
+- CLI/native launchers must actually establish this boundary. Default runtime
+  remains unchanged; native/raw SQL/DBAPI/subprocess writers can bypass it.
+- Carry predecessor/identity evidence across `--clean`, stash and restore.
+- Establish restart recovery for sealed/failed owners and crashed job rows.
+- Prove pending ORM transaction/flush behavior under contention; method-level
+  fencing must not be described as a drained session lifetime.
+- Pin external input versions and enforce current privacy/resource policy in the
+  private read surface. No blanket recording copy/hash is proposed.
+- Resolve private snapshot identity reminting and safe re-entry before edit grants.
+
+The final comparison detects tested bypass schedules; it is not an OS fence
+against an uncooperative native writer between checks. Local final publication is
+not distributed compare-and-swap. No UI/read-only mode has shipped and none of
+the 13 plan-review findings is closed by these implementation experiments.
+
+## Verification — 27 October
+
+Full free Python run: 8,928 passed, 46 skipped, 133 deselected, 9 expected
+failures and 474 warnings in 648.64 seconds; command exited successfully.
+Final focused run after the last guard/cache changes: 206 passed without warnings
+in 46.53 seconds, including 26 producer cases and existing Screens regressions.
+Ruff is clean across `bristlenose/` and touched tests; the four new integration/
+checkpoint modules pass focused mypy. Self-review only; native app untested.
+See spike `experiments/study-access-poc/FINDINGS.md` and ignored
+`out/package-1/producer-verification.json` for scope and source hashes.
+
+## Reviewed producer pilot close-out — 27 October
+
+Verification: post-review full free Python suite 8,944 passed, 46 skipped,
+133 deselected, 9 expected failures, 474 warnings (651.80s). Final focused suite
+on the latest fixes: 353 passed without warnings (64.09s); covers 39 producer
+and50 checkpoint cases, importer/WAL/read-policy/codebook/Screens and prior POC.
+The full run began before the last follow-up edits; final focused tests cover
+those edits. Whole-repo Ruff, four-module focused mypy, inventory/policy/proof
+and ratchet gates pass (43 local mypy errors vs149 CI ceiling; not claimed
+project-wide type-clean). Additional mockup-register gate has18 verified baseline
+omissions unchanged by this work; both study mockups are registered. Native/UI
+untested. No paid calls. Eight implementation findings fixed/rechecked, old13
+feature findings open. Commit prepared; no push/merge/release.
+
+The independent review covered Python primitives/adapters, not the full pending
+native/read-only feature or historical HTML UX. Findings14–21 have regression
+proof and rechecks; no old release gate is closed. Continue first with safe
+history/payload carry and restart/identity proof. No automatic publication hook
+or wholesale working-store migration is enabled. Private raw results remain
+ignored; source hashes and commands are in out/package-1/producer-verification.json.

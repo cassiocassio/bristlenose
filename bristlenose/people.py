@@ -35,6 +35,7 @@ from bristlenose.models import (
     PersonEntry,
     SpeakerRole,
 )
+from bristlenose.study_producer import producer_write
 from bristlenose.utils.fs import replace_retrying
 
 if TYPE_CHECKING:
@@ -379,6 +380,7 @@ def merge_people(
 # ---------------------------------------------------------------------------
 
 
+@producer_write
 def write_people_file(people: PeopleFile, output_dir: Path) -> Path:
     """Write ``people.yaml`` to *output_dir*.
 
@@ -790,6 +792,7 @@ def session_speaker_stats(
     return result
 
 
+@producer_write
 def write_session_speakers(
     names: dict[str, dict[str, dict[str, str]]],
     output_dir: Path,

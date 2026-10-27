@@ -1,0 +1,351 @@
+---
+status: pending
+updated: 2026-10-27
+last-trued: 2026-10-27
+trued-against: reviewed codex/study-access-poc Python pilot; automatic activation off
+scope: provider-neutral sequential handover; revised after study-access POC
+---
+
+# Study access protection — implementation plan
+
+This is the proposed implementation sequence following the iterated POC, not a
+claim that production handover is implemented or ready to ship. The first package
+below is concrete and buildable. Private writable storage is a proposed safety
+mechanism supported by comparison tests, **not an approved wholesale storage
+migration**. Its integration, durability and retention are explicit gates.
+
+## Package-1 implementation checkpoint — 27 Oct
+
+The spike contains checkpoint publication/validation, durable announcement memory,
+a shared local producer boundary, explicit server/ORM/route/job adapters and a
+complete output-tree classification. These are opt-in Python integration helpers;
+CLI/native/default activation, private working storage, identity/restart recovery
+and read-only UX are not enabled. The [writer inventory](design-study-read-only-writers.md)
+records exact coverage. Independent implementation review found eight pilot
+issues; fixes/regressions and final verification are recorded in the spike's
+FINDINGS and private review ledger. This is not completion of package 1 or
+approval of the later stages.
+
+**Next gate:** finish coherent producer proof, including normal contention and
+recovery, then predecessor carry through `--clean`. Do not attach an automatic
+completion hook or expand storage infrastructure merely because hashes validate.
+The known private-snapshot identity fork and restart/draft durability remain
+package-2 acceptance blockers. Earlier dated counts below are historical runs.
+
+## Document map and authority
+
+- **Owner design and UX:** [design-study-read-only.md](design-study-read-only.md).
+  This plan describes implementation; it does not supersede owner decisions.
+- **Build sequence and acceptance gates:** this file, using the existing
+  `design-<feature>-plan.md` convention (as for Discussion/curation persistence).
+- **Initial complexity and narrowed scenarios:**
+  [design-multi-mac-study.md](design-multi-mac-study.md), retained as design history.
+- **Current reduced v1 visual draft:**
+  [multi-mac-v1-guards.html](mockups/multi-mac-v1-guards.html). Review aid only;
+  some historical comparisons remain and are not accepted release options.
+- **Full N-Mac exploration:** [multi-mac-study.html](mockups/multi-mac-study.html).
+  Historical future-scope exploration, not the v1 build target.
+- **Deferred exceptional duplication:**
+  [design-study-duplication.md](design-study-duplication.md); not part of this build.
+- **POC code, tests and measured results:** `experiments/study-access-poc/` on the
+  registered spike checkout; see [BRANCHES.md](BRANCHES.md#codexstudy-access-poc).
+  It is not yet on main. Do not follow a nonexistent main experiment path or
+  copy the prototype gate into production. README is its entry point; HANDOVER
+  describes the latest iteration; FINDINGS is the cumulative measured record;
+  RESEARCH contains external background and the explicit cloud-policy correction.
+- **Private pickup/review/backlog:** existing `docs/private/handoffs/`,
+  `docs/private/reviews/study-read-only.md`, reliability decision record and
+  `docs/private/100days.md`. Raw reviews remain private. TODO is the current
+  pickup record, not another implementation specification.
+
+In the spike, `HANDOFF.md` → `.claude/plans/study-access-poc.md` remains a pickup
+brief mirrored from the canonical private handoff. It links here; it is not an
+alternative spec. This plan is draft and has not had a new independent review.
+
+## Product boundary
+
+One researcher finishes at home, goes to the office, continues there, and later
+returns home. Assume no further human work starts on the previous Mac after
+handover. An old open instance can still have background work: the implementation
+must fence its relevant writers, rather than interpreting “no human” as “no writes”.
+
+Normal handover has no takeover/ownership confirmation, device limit, version
+browser, merge, Duplicate shortcut or new cloud-management surface. Preserve the
+existing report and all lenses while protection applies. Warning-only is not a
+release. Existing owner decisions in `design-study-read-only.md` govern the status
+line, popover, passive bottom-right lock + Read only cartouche and accessibility.
+
+**Settled cloud policy:** `design-cloud-files.md`, `design-project-storage.md`
+§§1/3, `design-copy-error-surfacing.md` §5. Treat the study as files in a folder.
+Use existing bounded materialisation/read handling for the completion record and
+required files. No new iCloud/FileProvider status integration, upload-complete
+gate, coordinator remedy, cloud progress/advice or provider-specific behaviour.
+Provider test probes are historical observations, not build dependencies.
+
+## The normal flow to build
+
+1. Finish this Mac's analysis/curation checkpoint at an actual writer boundary.
+   Publish a completion record describing exactly those finished contents.
+2. Opening on the next Mac reads available Bristlenose evidence. If it knows a
+   newer checkpoint exists but its contents are incomplete, keep its last
+   coherent report available and prevent changes. Do not diagnose the transport.
+3. Stage copied contents, validate the record/hashes/database/required resources,
+   then admit one complete generation. Normal sequential handover needs no user
+   confirmation when no local edits or drafts conflict.
+4. Protect newly accepted edits against incoming file replacement. The POC's
+   demonstrated mechanism is a private working DB. A check followed by continued
+   editing of the shared syncing DB does not provide that protection.
+5. When this Mac finishes, publish its final saved curation too. A return trip
+   uses the same contract; the protocol is not analysis-only.
+
+“Complete version received” is a justified claim. “Globally latest everywhere”
+is not. A wholly unseen later checkpoint cannot be inferred from silence. The
+single-person assumption bounds expected use, not this information limit.
+
+## Completion record contract
+
+Proposed location: `<output>/.bristlenose/report-checkpoint.json`. This is a new
+contract, not the existing `run_completed` event. Retain existing lifecycle events
+for their present purposes; analysis completion does not order later curation.
+
+| Field | Requirement |
+| --- | --- |
+| `schema` | Strict supported integer format version; unknown formats are not permission to repair or edit |
+| `study_id` | Original study identity; a private working copy must not become a new study |
+| `checkpoint_id` | Unique ID for this finished report/curation checkpoint |
+| `previous_checkpoint_id` | Immediate predecessor or explicit legacy bootstrap; ordering uses ancestry, not clocks |
+| `run_id` | Analysis provenance when available; not a substitute for checkpoint identity |
+| `machine_id`, `machine_name` | Stable opaque producer identity plus optional friendly display name; display name never grants authority |
+| `completed_at` | Human-readable evidence only; no lease, expiry or last-timestamp-wins rule |
+| `files` | Exact required relative paths, sizes and SHA-256 hashes for the published checkpoint |
+
+The POC's `producer_writers_stopped` Boolean is **not** a production safety
+primitive. The producer must actually stop admission and drain/fence relevant
+commits before producing the record. A claimed Boolean cannot prove that work.
+
+Producer sequence:
+
+- Stop accepting relevant writes; let bounded transactions finish or roll them
+  back. Fence delayed requests and worker publication at the actual commit point.
+- Capture SQLite using its backup API, not a naked DB/WAL copy. Capture other
+  canonical report files under the same stable generation boundary.
+- Validate staged output; hash only finished copied bytes. Publish staged content
+  and replace the record locally as the final operation. Handle partial failure
+  without destroying the previous usable report.
+- Treat remote delivery as arbitrarily ordered. “Record written last” is not a
+  claim it arrives last elsewhere. Scope the producer boundary to required report
+  state, not incidental logs, which must not invalidate a checkpoint.
+
+Inventory the real required file set in package 1. DB, transcripts, people/registry,
+quote/theme/screen intermediates and policy-sensitive state must be classified,
+not guessed from the tiny fixture. Derived caches and media require explicit
+roles. Do not mandate duplicating or repeatedly hashing every large recording on
+open; equally, do not silently read changed media as if it belonged to the pinned
+report. Version pinning/unavailable-media behaviour remains an acceptance gate.
+
+## Receiver and mutation contract
+
+Internal states: checking, editable, locking, locked. They are not provider states.
+The displayed generation is explicit and changes only at an admission boundary.
+
+- Before writable logging/DB creation/import/migration/recovery/jobs, decide the
+  permitted destinations. Protected originals receive no automatic repair writes.
+- Read/copy through existing bounded file handling. Reject missing/torn/unsupported
+  records, unsafe paths, hash mismatches and unusable DB/schema. Checksums alone
+  do not establish database validity or cross-file semantic consistency.
+- Persist the newest checkpoint announcement already observed. An older arriving
+  record must not erase that knowledge or unlock an incomplete newer generation.
+- Retain one coherent local reading baseline. Stage candidate bytes independently;
+  never validate a path and later reopen unrelated replacement bytes as the result.
+- Every mutation carries a non-repeating process/authority incarnation plus an
+  access-transition epoch and displayed checkpoint. Validate inside the local
+  commit/publication boundary, not just in the UI or request's early checks.
+- Closing admission precedes draining. Do not run arbitrary callbacks or long I/O
+  while holding a gate mutex; the earlier POC exposed deadlock and partial-write
+  failures. A failure must not leave editing enabled over unknown partial state.
+- Cover supported API, CLI, native and background writers, including filesystem
+  outputs such as people.yaml, exports, derived caches and migrations. A relocated
+  database alone is not the whole write barrier. Destination-specific policy may
+  allow unrelated work; do not blanket-disable every action without classifying it.
+- Persist/restore working generation, dirty edits/drafts and authority state across
+  restart. Existing workspaces must not be treated as disposable caches. The POC
+  currently refuses reuse to preserve bytes; real recovery is not yet implemented.
+
+Private working storage is proposed because it passed the delayed-replacement
+comparison. It must retain the original identity and source relationship, use
+explicit destinations/participant-data retention, and fit current-policy exposure
+rules. The importer currently remints an ordinary copied study when the original
+exists; using that path unchanged is not acceptable for a private workspace.
+
+## Exceptional flow and limits
+
+| Situation | Required behaviour |
+| --- | --- |
+| Newer announcement, incomplete contents | Keep known report; block mutations; clear only from coherent matching evidence |
+| Known older files/record arrive after a verified private generation | Do not overwrite local edits or roll back the remembered generation; no transport narration |
+| Newer complete checkpoint arrives with no local changes/drafts | Stage and validate, switch coherently, invalidate old requests, resume editing |
+| Previously unseen newer checkpoint arrives after local edits | Retain local edits and known report, close mutation admission, do not silently overwrite or merge; exact recovery UX is still a product gate |
+| Unknown/foreign unfinished run or incompatible legacy state | No destructive recovery/takeover. Use known local report or existing cannot-open handling |
+| Read bound fires | Existing ordinary retryable failure, not a new cloud wait/error state |
+| Restart with unsent local work | Resume that work safely; never recreate the private DB over it |
+
+No claim covers deliberate simultaneous offline authors or noncooperating old
+builds. Do not build a revision archive, branch DAG service or automatic merge to
+answer the normal one-person case. Those are future architectural choices.
+
+## Build packages and stop gates
+
+### 1. Real producer/receiver contract — integration pilot in progress
+
+Create focused checkpoint and validation modules; connect the producer to actual
+lifecycle/curation boundaries only after inventorying the writers. Reuse
+`utils/fs.py`, run/machine identity and existing refusal/error conventions. Test
+real DB backup plus actual required file capture with writes admitted before,
+during and after publication. Add bounded-read failures for the done file itself,
+not only media. Persist observed announcement state and test crash/torn updates.
+
+**Gate:** evidence must demonstrate coherent capture, legacy bootstrap, curation
+coverage and no false admission from partial/stale records. The fixture's stopped
+producer assertion is insufficient. If safe capture requires a larger change,
+return its measured cost and smallest alternatives before expanding implementation.
+
+### 2. Small working-storage integration pilot
+
+Run actual serve/import/lifespan and representative mutations against an isolated
+working destination, keeping source study identity and current policy. Prove
+restart/draft durability and returning edits through a final checkpoint. Measure
+storage/capture cost on representative synthetic sizes; bound retention and
+cleanup. Media stays subject to an explicit safe contract, not blanket copying.
+
+**Gate:** no source writes, no identity fork, no lost local edits after restart or
+late delivery, useful normal re-entry. This pilot does not authorise migrating
+all projects or creating a new persistent PII store by default.
+
+### 3. Actual all-writer barrier and existing UX
+
+Wire shared authority through supported processes; trace GET/startup/background
+writers as well as mutation routes. Integrate the existing sidebar/popover and
+shared SPA cartouche after the barrier is real. Preserve pending input/focus
+before controls disable; perform i18n/a11y using established apparatus.
+
+**Release gate:** warning, enforcement, coherent browsing and usable re-entry
+must ship together. No convincing lock badge over an unfenced writer. Resolve or
+explicitly adjudicate the 13 existing review findings; this spec does not close
+any of them. No new usual-suspects pass has reviewed this revision yet.
+
+## Evidence backing this revision
+
+POC branch: `codex/study-access-poc`, managed checkout
+`/Users/cassio/.codex/worktrees/study-access-poc/bristlenose`.
+Evidence is in `experiments/study-access-poc/`, principally HANDOVER.md,
+FINDINGS.md, handover.py and its tests. These are experimental code, not product
+implementation. The final combined POC run passed **28 checks in 23.11 seconds**.
+
+| Evidence | Result | Boundary |
+| --- | --- | --- |
+| One-person home→office delivery | All 24 four-file orders admit complete B, preserve saved home curation and later office edits | Synthetic delayed deliveries; no actual remote provider ordering proved |
+| Sequential return home | All 24 return orders preserve office edits in C | One A→B→C journey, no merging/general history |
+| Record first, then stale record | Pending B remains pending; old A intent refused; fresh B edit succeeds | Experimental policy, not actual production fencing |
+| Late replacement control | Saved edit in synced DB disappears after injected pre-edit replacement and clean reopen | Demonstrates replacement vulnerability; not proof a particular provider overwrites that way |
+| Isolated office DB | Office edit survives late old contents in every tested order | Source identity/restart/all-file writes not integrated |
+| Real startup/read pilot | Three scenarios, 63 successful read responses, original bytes unchanged; saved edit preserved | Real ASGI lifespan/import, synthetic data; decoding disabled; no signed native app |
+| Existing DB copied for startup | Identity reminted with original present, retained with original absent | Exposes unresolved private-snapshot identity contract |
+| Earlier hostile witnesses | Restart grant replay, partial failure, gate deadlock, independent writer, old complete generation, invalid metadata/database | Successful reproduction of limits, not claims those limits are fixed |
+
+The 28 checks include witnesses asserting counterexamples. Green does not certify
+production safety. Earlier real-volume operations and native status probes are
+measurement history only; no provider-specific dependencies are in this spec.
+
+## Next review decision
+
+Review this bounded contract and package-1 tests first. Keep the private-working
+pilot explicitly sized and gated; do not mistake the experiment for approval of
+an immutable revision system or a wholesale storage migration. The remaining
+unseen-newer-after-local-edit UX and durable restart/identity cases must be settled
+before claiming the normal handover is shippable.
+
+## Implementation pickup checklist
+
+Start with owner design, this plan, cloud-file policy, current TODO, private
+review/decision records and the POC README/HANDOVER. Inspect current diffs and
+recent commits for every intended production path before implementing; a handoff
+is context, not permission to override a later code decision.
+
+| Order | Work and expected touchpoints | Done when |
+| --- | --- | --- |
+| 1 | Inventory canonical state/writers: `run_lifecycle.py`, `utils/output_backup.py`, `server/app.py`, `server/event_watcher.py`, `server/importer.py`, `server/db.py`, mutation/export routes and background jobs; native and CLI entry points | Explicit file/destination/writer matrix distinguishes canonical data, derived caches, private scratch and media; no assumed all-writer Boolean |
+| 2 | Implement checkpoint serialization/publication and validation in focused new modules (names/location chosen to match nearby lifecycle helpers); reuse `utils/fs.py` and machine/study identity | Actual producer capture proves coherent bytes and curation, handles failure and legacy baseline; done-file reads are bounded |
+| 3 | Persist observed checkpoint/epoch and staged candidate state | Partial/new then old arrivals cannot regress knowledge; crash/torn updates and unsupported records preserve prior usable state |
+| 4 | Working-storage pilot through `server/app.py`, `server/db.py`, importer and route destination resolution; inspect `study_marker.py` and existing copy-remint code | Actual mutations, startup and shutdown preserve source bytes, original identity and local work across restart; storage/retention cost measured |
+| 5 | Shared mutation admission at real local commit/file-publication boundaries, including supported CLI/native/background paths | Late requests, worker completion and independent-process writes are fenced; failure cannot leave a false editable state; ordinary handover resumes |
+| 6 | Existing native status/popover + shared SPA access state/cartouche; established icons, i18n and accessibility | Real enforcement precedes “locked”; all lenses stay useful, drafts/focus are retained, both sidebar layouts and normal re-entry verified |
+
+Rows are ordered dependencies, not claims every listed file must change. Extend
+existing owners rather than creating parallel lifecycle/identity/error systems.
+Do not invent new context-menu or titlebar controls.
+
+**Repeatable laboratory check (run in the registered POC checkout):**
+
+```sh
+.venv/bin/python -m pytest experiments/study-access-poc/test_probe.py experiments/study-access-poc/test_adversarial.py experiments/study-access-poc/test_pinned_startup.py experiments/study-access-poc/test_handover.py -q
+```
+
+Existing result: 28 passed; not rerun just for this documentation refile. Meaningful
+production regression tests belong under `tests/`, frontend behaviour under the
+existing frontend test tree, native logic under the existing native test target.
+Keep fault-injection tools under `experiments/`; do not move prototype witness
+tests into the shipping suite unchanged or count them as feature acceptance.
+
+For each implementation row record changed paths, actual tests/review scope and
+remaining gates in TODO and the relevant private decision/review records. Run a
+fresh review of the revised plan before treating old plan-review receipts as
+approval of this version. Preserve the existing 13 open findings until explicitly
+resolved or adjudicated. Commit only owned paths; this task has not committed,
+pushed, released, or completed an end-session sign-off.
+
+**27 Oct — shared producer boundary and file inventory, Codex:** The
+`codex/study-access-poc` spike adds opt-in `study_producer.py`, `study_inventory.py`
+and `server/producer.py`. Private local coordination serializes short writers,
+registers long jobs without holding a lock across awaits, fences stale permits
+across local reopen/processes, and protects final record publication. Explicit
+server pilot covers factory startup, HTTP/ORM (including GET writes), people
+DB+YAML/registry, importer, stage outputs, background jobs and settling helpers.
+Every encountered output file is classified; unknown internal files refuse;
+private/operational/user files are excluded. External recordings remain metadata
+references, never blanket-fetched/hashed. See docs/design-study-read-only-writers.md
+for adapter matrix, exact categories and activation gates. Tests include real
+HTTP/YAML compound capture, stale independent process, partial failure, job awaits,
+changed bytes/required set, refused pending flush and outer Host/auth ordering.
+Automatic publication is OFF. Native/raw writers, actual CLI admission,
+--clean predecessor carry, crashed-job/restart recovery, external-media pinning,
+current privacy/cache policy and private snapshot identity remain open. Existing
+13 review findings stay open; self-review only. No UI, cloud integration,
+migration, commit, push or release. Verification: full free Python suite 8,928 passed, 46 skipped, 133 deselected,
+9 xfailed, 474 warnings, 648.64s; final focused producer/checkpoint/read/WAL/POC
+and Screens regressions 206 passed in 46.53s (no warnings). Full suite started
+before the last reviewed guard/cache additions; final focused run covers those
+final edits. Producer suite now 26 cases. Ruff on all bristlenose plus touched
+tests clean; four new integration/checkpoint modules mypy clean; diff whitespace
+clean. Native app not built/tested; independent review not rerun. Source hashes
+and commands/results: spike out/package-1/producer-verification.json (ignored).
+
+## Reviewed producer pilot close-out — 27 October
+
+Verification: post-review full free Python suite 8,944 passed, 46 skipped,
+133 deselected, 9 expected failures, 474 warnings (651.80s). Final focused suite
+on the latest fixes: 353 passed without warnings (64.09s); covers 39 producer
+and50 checkpoint cases, importer/WAL/read-policy/codebook/Screens and prior POC.
+The full run began before the last follow-up edits; final focused tests cover
+those edits. Whole-repo Ruff, four-module focused mypy, inventory/policy/proof
+and ratchet gates pass (43 local mypy errors vs149 CI ceiling; not claimed
+project-wide type-clean). Additional mockup-register gate has18 verified baseline
+omissions unchanged by this work; both study mockups are registered. Native/UI
+untested. No paid calls. Eight implementation findings fixed/rechecked, old13
+feature findings open. Commit prepared; no push/merge/release.
+
+The independent review covered Python primitives/adapters, not the full pending
+native/read-only feature or historical HTML UX. Findings14–21 have regression
+proof and rechecks; no old release gate is closed. Continue first with safe
+history/payload carry and restart/identity proof. No automatic publication hook
+or wholesale working-store migration is enabled. Private raw results remain
+ignored; source hashes and commands are in out/package-1/producer-verification.json.

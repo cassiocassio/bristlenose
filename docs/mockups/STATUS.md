@@ -366,3 +366,10 @@ state is still evidenced, the day is not.
 |---|---|---|
 | `window-master-child-states.html` | 19 Aug 2026 | IMPLEMENTED — master/child window states ship |
 | `window-menu-naming.html` | 19 Aug 2026 | IMPLEMENTED — the Window menu naming shipped |
+
+## multi-Mac study protection
+
+| Mockup | Last edit | Lifecycle |
+|---|---|---|
+| `multi-mac-study.html` | 27 Oct 2026 | PARKED — historical full N-Mac exploration; not the sequential v1 build target |
+| `multi-mac-v1-guards.html` | 27 Oct 2026 | PROPOSED — reduced owner review draft; historical warning-only comparisons are not release authorisation |

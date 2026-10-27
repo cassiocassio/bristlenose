@@ -32,6 +32,7 @@ from bristlenose.server.models import (
     TagPromptDecision,
 )
 from bristlenose.server.routes.data import _quote_dom_id, _resolve_quote
+from bristlenose.study_producer import async_producer_job, producer_job
 
 router = APIRouter(prefix="/api")
 
@@ -254,17 +255,17 @@ async def synthesize(
     finally:
         db.close()
 
-    settings = _load_settings_for(request)
-    draft = await cb.synthesize_prompt(tag_name, examples, settings)  # type: ignore[arg-type]
+    async with async_producer_job():
+        settings = _load_settings_for(request)
+        draft = await cb.synthesize_prompt(tag_name, examples, settings)  # type: ignore[arg-type]
 
-    db = _get_db(request)
-    try:
-        row = _upsert_prompt(db, tag_id, draft, example_count=n)
-        db.commit()
-        return _prompt_out(row)  # type: ignore[return-value]
-    finally:
-        db.close()
-
+        db = _get_db(request)
+        try:
+            row = _upsert_prompt(db, tag_id, draft, example_count=n)
+            db.commit()
+            return _prompt_out(row)  # type: ignore[return-value]
+        finally:
+            db.close()
 
 # ---------------------------------------------------------------------------
 # Edit the prompt directly
@@ -358,22 +359,22 @@ async def find_candidates(
     finally:
         db.close()
 
-    settings = _load_settings_for(request)
-    scan = await cb.find_candidates(
-        tag_name, draft, pool, settings,  # type: ignore[arg-type]
-        min_confidence=body.min_confidence,
-    )
-    out = [
-        CandidateOut(
-            quote_id=dom_by_id.get(c.db_id, ""),
-            text=c.text,
-            confidence=round(c.confidence, 3),
-            rationale=c.rationale,
+    async with async_producer_job():
+        settings = _load_settings_for(request)
+        scan = await cb.find_candidates(
+            tag_name, draft, pool, settings,  # type: ignore[arg-type]
+            min_confidence=body.min_confidence,
         )
-        for c in scan.candidates[: max(0, body.limit)]
-    ]
-    return CandidateScanOut(candidates=out, scanned=scan.scanned, errors=scan.errors)
-
+        out = [
+            CandidateOut(
+                quote_id=dom_by_id.get(c.db_id, ""),
+                text=c.text,
+                confidence=round(c.confidence, 3),
+                rationale=c.rationale,
+            )
+            for c in scan.candidates[: max(0, body.limit)]
+        ]
+        return CandidateScanOut(candidates=out, scanned=scan.scanned, errors=scan.errors)
 
 # ---------------------------------------------------------------------------
 # Decisions — record accept/reject with reasons, apply tags, refine
@@ -382,6 +383,23 @@ async def find_candidates(
 
 @router.post("/projects/{project_id}/codebook/tags/{tag_id}/builder/decisions")
 async def submit_decisions(
+    project_id: int, tag_id: int, request: Request, body: DecisionsRequest,
+) -> DecisionsResponse:
+    """Validate the whole batch before registering its compound mutation job."""
+    for decision in body.decisions:
+        if decision.decision not in ("accept", "reject"):
+            raise HTTPException(status_code=400, detail=f"Bad decision: {decision.decision!r}")
+    db = _get_db(request)
+    try:
+        _check_project(db, project_id)
+        _get_tag(db, tag_id)
+    finally:
+        db.close()
+    return await _submit_decisions(project_id, tag_id, request, body)
+
+
+@producer_job
+async def _submit_decisions(
     project_id: int, tag_id: int, request: Request, body: DecisionsRequest,
 ) -> DecisionsResponse:
     """Record review decisions, apply the tag to accepted quotes, then refine.

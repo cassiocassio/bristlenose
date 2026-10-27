@@ -61,6 +61,7 @@ from bristlenose.server.models import (
 from bristlenose.server.models import (
     Session as SessionModel,
 )
+from bristlenose.study_producer import producer_compound
 from bristlenose.utils.fs import is_os_metadata
 from bristlenose.utils.markdown import REDACTED_SOURCE
 from bristlenose.utils.text import count_noun
@@ -499,6 +500,7 @@ def _find_or_create_project(
     return project, project_dir, output_dir
 
 
+@producer_compound
 def import_project(db: Session, project_dir: Path) -> Project:
     """Import pipeline output into the database.
 
@@ -686,6 +688,7 @@ def import_project(db: Session, project_dir: Path) -> Project:
     return project
 
 
+@producer_compound
 def import_readable_sessions(
     db: Session, project_dir: Path, session_ids: set[str],
     *, run_stamp: datetime | None = None, redacted: bool | None = None,

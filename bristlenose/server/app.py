@@ -71,7 +71,7 @@ _STATIC_DIR = Path(__file__).parent / "static"
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
-def create_app(
+def _create_app(
     project_dir: Path | None = None,
     dev: bool = False,
     db_url: str | None = None,
@@ -434,6 +434,67 @@ def create_app(
     if hmr:
         _print_dev_urls()
 
+    return app
+
+
+def create_app(
+    project_dir: Path | None = None, dev: bool = False, db_url: str | None = None,
+    verbose: bool = False, *, producer_boundary: object | None = None,
+) -> FastAPI:
+    """Application factory; explicit producer_boundary enables the integration pilot.
+
+    No CLI flag or default activation. Full read-only UI/foreign ownership are
+    separate work; this adapter proves actual startup/API/job coordination.
+    """
+    if producer_boundary is None:
+        return _create_app(project_dir=project_dir, dev=dev, db_url=db_url, verbose=verbose)
+    from contextlib import asynccontextmanager
+
+    from fastapi.responses import JSONResponse
+    from starlette.middleware import Middleware
+
+    from bristlenose.server.producer import ProducerRequestMiddleware
+    from bristlenose.study_producer import ProducerBoundary, ProducerBoundaryError
+
+    if not isinstance(producer_boundary, ProducerBoundary):
+        raise TypeError("producer_boundary must be ProducerBoundary")
+    from bristlenose.output_paths import project_output_dir
+
+    if project_dir is None or project_output_dir(project_dir).resolve() != producer_boundary.root:
+        raise ValueError("producer boundary must name the served output folder")
+    if db_url is not None:
+        from sqlalchemy.engine import make_url
+
+        configured = make_url(db_url)
+        expected = producer_boundary.root / ".bristlenose" / "bristlenose.db"
+        if configured.get_backend_name() != "sqlite" or not configured.database or Path(configured.database).resolve() != expected:
+            raise ValueError("producer boundary requires the study's canonical database")
+    with producer_boundary.operation():
+        with producer_boundary.write():
+            try:
+                app = _create_app(project_dir=project_dir, dev=dev, db_url=db_url, verbose=verbose)
+            except BaseException:
+                producer_boundary.taint()
+                raise
+    # Innermost user middleware, preserving the pre-existing auth/Host order.
+    app.user_middleware.append(Middleware(ProducerRequestMiddleware, boundary=producer_boundary))
+
+    async def refused(request: Request, exc: Exception) -> JSONResponse:
+        assert isinstance(exc, ProducerBoundaryError)
+        return JSONResponse({"detail": "Report producer is fenced", "reason": exc.reason}, status_code=409)
+
+    app.add_exception_handler(ProducerBoundaryError, refused)
+    original = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        # Task/worker admission context only; no lock held for the lifespan.
+        permit = await asyncio.to_thread(producer_boundary.admit)
+        with producer_boundary.operation(permit):
+            async with original(application):
+                yield
+
+    app.router.lifespan_context = lifespan
     return app
 
 

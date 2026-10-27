@@ -1,0 +1,419 @@
+# First POC findings — 27 Oct 2026
+
+## Current reviewed implementation checkpoint
+
+The Python producer/receiver pilot is implemented and opt-in; automatic lifecycle
+publication and the full feature remain OFF. See the source writer inventory and
+private review ledger for current scope. Six independent lanes plus compose and
+William found eight concrete pilot defects, repaired and rechecked: harmless
+refusals locking the study, coordinator/ORM inversion, incomplete role pins
+(including undo), async lifecycle stalls/cancellation, late aggregate limit,
+decoy database validation, an overstated test and pooled timeout leakage.
+Verification: post-review full free Python suite 8,944 passed, 46 skipped,
+133 deselected, 9 expected failures, 474 warnings (651.80s). Final focused suite
+on the latest fixes: 353 passed without warnings (64.09s); covers 39 producer
+and50 checkpoint cases, importer/WAL/read-policy/codebook/Screens and prior POC.
+The full run began before the last follow-up edits; final focused tests cover
+those edits. Whole-repo Ruff, four-module focused mypy, inventory/policy/proof
+and ratchet gates pass (43 local mypy errors vs149 CI ceiling; not claimed
+project-wide type-clean). Additional mockup-register gate has18 verified baseline
+omissions unchanged by this work; both study mockups are registered. Native/UI
+untested. No paid calls. Eight implementation findings fixed/rechecked, old13
+feature findings open. Commit prepared; no push/merge/release.
+
+
+The experiments below are chronological evidence, including counterexample
+witnesses. A passing witness is not feature certification. No private working
+migration, restart recovery, native/CLI activation, full lock UX or distributed
+coordination has been implemented. No warning-only release is authorised.
+
+## Settled-policy correction — 27 Oct 2026
+
+The owner reaffirmed the existing cloud-file policy. Canonical sources on main:
+`docs/design-cloud-files.md` (decided 21–22 Oct), `docs/design-project-storage.md`
+§§1/3, and `docs/design-copy-error-surfacing.md` §5. Those decisions govern this
+spike; general vendor documentation and fresh probe results do not reopen them.
+
+The earlier recommendation to integrate cloud upload/download/conflict status or
+NSFileCoordinator as the solution was mistaken and is retracted. Native probes
+are historical observations only, not a production prerequisite or permission to
+add provider-specific behaviour, cloud-state gates or cloud-status UX. The app's
+blocking-read fix is its existing bounded read/materialisation machinery, not a
+new coordinator layer. This correction does not change that machinery.
+
+Continue with a provider-neutral Bristlenose completion/manifest contract: copied
+bytes must match the announced finished generation; stale, missing, malformed or
+partially delivered evidence never authorises destructive recovery or editing.
+Read the done file and required files through the existing bounded read policy.
+Report only observed Bristlenose state through existing status/popover/cartouche
+surfaces. Do not infer or narrate what a sync service is doing. Keep the single-
+human sequential-handover assumption. Cloud drives are test environments for file
+arrival/replacement behaviour, not a new feature to integrate or manage.
+
+
+Local branch `codex/study-access-poc`; baseline `f1b937bba` and current dirty main.
+Both final runs used the same harness SHA-256 `209abb35344b812aa91158b8c65075631499ab64dfc6c0726d7ad3837f762dd4`.
+Nine probes per run; 217 trace events per run. Synthetic data only.
+
+| Question | Observed result | Meaning / limit |
+|---|---|---|
+| Can merely opening invoke writes? | Real empty-study create_app factory changed 4 files and emitted 94 non-SELECT/non-PRAGMA SQL statements | Startup must be intercepted before writable DB/log/marker setup. This is a factory bootstrap observation, not a census of all existing-study opens or lifespan jobs |
+| Does the narrow recovery guard help? | Committed baseline restored old report over remote attempt; current main guard returned `nothing`, preserving every fixture file byte-for-byte | Confirms the specific recovery fix, not a whole write barrier |
+| Can an old edit land on newer data? | Real PATCH handler accepted an A intent after quote content became B; experimental gate refused it with no candidate edit row | Caller generation must reach the actual mutation boundary; no production integration yet |
+| Can an admitted worker publish after a UI-only lock? | Controlled worker wrote via real PATCH when ungated; candidate commit gate refused after stop | Cancelling/hiding UI is not a commit fence. This models a worker, not all actual job lifecycles |
+| Does copying a DB file capture current committed content? | Bare DB copy read A; SQLite backup read B held in WAL | A healthy-looking DB file can be old; backup captures committed DB state, not the entire study |
+| Is a completion marker enough? | Across 24 four-file delivery orders, marker-only rule had 36 false-ready steps. Candidate rejected all 72 mixed steps and accepted 24 final B states | Within the synthetic new-manifest contract. Bristlenose does not currently publish that contract |
+| Can SQLite integrity detect mixed study generations? | Integrity check returned `ok` while the bundle was mixed | DB integrity is not cross-file/generation coherence |
+| Can media change during reading? | Actual Range route returned combined `AAAABBBB` across replacement; serving an independent pinned local file returned `AAAAAAAA` | Demonstrates source-byte pinning need. Not video decoding or a File Provider test |
+| Can old authority be reused after invalidation in one instance? | Experimental gate rejected a grant after mutating authority in the same object | This was not a real restart. The adversarial follow-up below reproduces acceptance after constructing a fresh instance |
+
+## Measurement
+
+10,000 synthetic quote rows; SQLite backup output 1,314,816 bytes.
+Current-guard run: **2.63 ms median**, 3.51 ms max,
+7 local backup samples. Baseline median 3.16 ms.
+All samples are in raw JSON; this is not a statistically supported comparison
+between checkouts and excludes assets, media, concurrent writers and cloud I/O.
+It suggests small DB capture itself is inexpensive on this Mac; it says nothing
+about the cost of a complete coherent study snapshot.
+
+## An assumption the POC disproved in itself
+
+Initial behavioural checks: **1 failed, 6 passed**. The first candidate used
+content generation + authority instance. Locking and reopening the *same*
+generation made an old intent valid again. The test invoked the real PATCH and
+observed the unwanted edit. Added an access-transition epoch, then reran the
+negative controls and positive fresh-intent case. Final checks: **8 passed**.
+No production read-only code was changed.
+
+## Instrumentation limits
+
+Python filesystem audit events + SQL cursor events + final hashes and actual
+DB/HTTP contents are complementary. SQLite's C-level file writes are not all
+visible to Python auditing. No complete syscall or writer census is claimed.
+The two source checkouts and production diff/untracked-source hashes are recorded
+in the reports, rather than pretending dirty main is identical to its HEAD.
+
+Raw reports/traces: `out/head/report.md`, `out/head/report.json`,
+`out/current-guard/report.md`, `out/current-guard/report.json` (gitignored,
+regenerable). The explicit replay file is tracked and can be edited/repeated.
+
+## Decision this supports
+
+Continue the feasibility spike, not the full UI implementation. First integrate
+local snapshot bootstrap and a source-write refusing policy with a real synthetic
+serve/importer lifespan and representative lazy reads, then trace the actual
+writers. The POC establishes useful counterexamples and a validation mechanism;
+it **does not yet prove coherent production publication, completed-legacy
+bootstrap or usable automatic re-entry**. Those remain the architecture gates.
+No finding from usual-suspects is marked resolved by these prototype results.
+
+
+## Adversarial follow-up — 27 Oct 2026
+
+`adversarial.py`, `test_adversarial.py` and `live_providers.py` extend the spike.
+The candidate gate/manifest are deliberately unchanged: these are executable
+counterexamples, not fixes or production safety tests. **14 checks pass** across
+both test files: green includes successful reproduction of unsafe behaviour.
+Explicit Ruff check of the three new files passes. No production/native tests
+or independent review claimed for this follow-up.
+
+| Attack | Observed limit | Consequence for the next prototype |
+| --- | --- | --- |
+| Construct fresh gate, replay previous gate's grant | Accepted; real PATCH wrote `OLD INTENT AFTER RESTART` | A process/authority incarnation must not restart at the same constants. The earlier same-object authority test overstated restart coverage; corrected above |
+| Inject an exception after first write | First file survives, gate remains editable | The mutex is neither rollback nor an error latch. Specify transaction boundaries and failure handling before claiming atomicity |
+| Stop from inside admitted callback | Child entered callback and timed out after 2 s; child killed/reaped | Non-reentrant mutex deadlocks. Lock/drain coordination and callback contracts need proof |
+| Stop parent, start independent writer process | Child gate still writes | Python mutex has no cross-process authority. No CLI/native fencing proof |
+| Hash-valid bytes that are not SQLite | Validator accepts; real SQLite rejects | Validate database/schema and bundle semantics as well as hashes |
+| Replay valid older generation | Accepted | Completeness does not establish freshness, causal order or permission to edit |
+| 283 manifest truncations | All refused | Useful negative control, within this small format only |
+| Right filenames in a list rather than mapping | Unhandled AttributeError | Malformed metadata must produce a locked/unavailable result, not crash the observer |
+| Generation is a list | Accepted | Strict metadata schema still missing |
+| Seed 179, 10,000 A/B/C file deliveries with distinct DB/transcript/media bytes | 384 complete candidates accepted; 73 accepted generation regressions | Hash validation rejects mixtures in this schedule but permits rollback. A/B/C ordering is harness ground truth, not a proposed production ordering algorithm |
+
+The ENOSPC-style failure is injected explicitly; it does not fill a disk. The
+cross-process witness writes a synthetic file, not a product API bypass test.
+The deadlock witness runs only in a bounded owned subprocess. These limitations
+matter: the spike establishes what this primitive cannot promise, not a census
+of every Bristlenose production failure.
+
+### Actual cloud-volume observations
+
+Created **only new synthetic folders** on the actual iCloud, Dropbox and OneDrive
+paths, with ownership markers. Initial run `Bristlenose-POC-20261027-75b700d9`;
+extended crash/observation run `Bristlenose-POC-20261027-6ef01348`. Both are retained
+for inspection, roughly tens of kilobytes each. No existing study was touched,
+no sync settings changed, no real participant data or paid analysis used.
+
+Extended roots:
+
+- `/Users/cassio/Library/Mobile Documents/com~apple~CloudDocs/Bristlenose-POC-20261027-6ef01348`
+- `/Users/cassio/Library/CloudStorage/Dropbox/Bristlenose-POC-20261027-6ef01348`
+- `/Users/cassio/Library/CloudStorage/OneDrive-Personal/Bristlenose-POC-20261027-6ef01348`
+- Local control: `/private/tmp/Bristlenose-POC-20261027-6ef01348`
+
+| Real filesystem operation | iCloud | Dropbox | OneDrive | Local control |
+| --- | --- | --- | --- | --- |
+| Raw DB-only copy after committed WAL update | Stale A | Stale A | Stale A | Stale A |
+| SQLite backup of same live DB | Current B | Current B | Current B | Current B |
+| Open copied DB+WAL with `mode=ro` | Creates `-shm` | Creates `-shm` | Creates `-shm` | Creates `-shm` |
+| Kill child after uncommitted update | Committed value retained, integrity OK | Same | Same | Same |
+| Separate reads across file replacement | Mixed A/B | Mixed A/B | Mixed A/B | Mixed A/B |
+| Held descriptor versus new path open | Old B / new C | Same | Same | Same |
+| 200 atomic replacements / immediate readback | No anomaly | No anomaly | No anomaly | No anomaly |
+| 15 delayed canary samples over ~33 s | No anomaly | No anomaly | No anomaly | No anomaly |
+
+The SQLite shared-memory file appeared even though SQL access was read-only.
+This strengthens the requirement to browse an independent local copy rather
+than assuming SQLite's read-only URI means zero writes to a synced original.
+
+These are **one-machine operations on live FileProvider paths**. Replacement and
+crash events were injected locally by us. No spontaneous remote conflict,
+download eviction, upload completion, offline handover or two-device sync was
+observed/proven. A short quiet observation is not evidence of cloud safety;
+provider behaviour matched the local control during this run.
+
+Raw results: `out/adversarial/report.json`, initial `provider-runs.json`, and
+`out/adversarial/Bristlenose-POC-20261027-6ef01348/provider-runs.json` plus individual
+provider JSONs. Outputs are gitignored. `live_providers.py` is rerunnable and
+creates fresh folders; it refuses to reuse a filesystem probe destination and
+bounds each worker and watched read in a subprocess. It intentionally leaves
+its owned folders, without cleanup traversals over provider roots.
+
+### Next engineering boundary
+
+Do not build the native UI around this primitive yet. First replace its assumed
+authority with a non-repeating incarnation, strict fail-closed snapshot admission,
+a coherent generation/freshness contract and transactional writer fencing. Then
+prove real serve/importer bootstrap against a private local snapshot while the
+original changes. Cross-process authority, legacy bootstrap, production publication
+and usable re-entry remain open; none of the 13 review findings is resolved here.
+
+## Pinned importer/server startup — 27 Oct 2026
+
+The previously named next experiment is now implemented in `pinned_startup.py`,
+with six integration witnesses in `test_pinned_startup.py`. This is real
+`create_app`, `import_project`, DB migrations/reconciliation, event-watcher
+lifespan, authenticated API requests and media Range serving. It is not merely
+the earlier factory smoke test. No production code was changed.
+
+Three wholly synthetic completed studies:
+
+1. Legacy render-complete pipeline manifest, transcripts and quote intermediates,
+   no events log, study marker or existing SQLite DB.
+2. Existing imported SQLite DB, study identity and saved researcher quote edit;
+   original available during snapshot startup.
+3. Same existing-DB setup, but original path absent during snapshot startup.
+
+The fixture is quiescent when copied in full to an independent temporary local
+snapshot. No symlinks/hardlinks to originals are used. The warm DB's connection
+is closed before copying; this experiment does not replace the WAL backup
+requirement or establish coherent capture under a live writer.
+
+Each worker installs a process-wide Python audit refusal for source filesystem
+write attempts and **all SQLite connections to the source**. Outbound socket
+connections are refused. SQLAlchemy cursor events and Python filesystem intents
+are recorded with relative microsecond timestamps. A separate controller changes
+source A into B, then renames the source away, while the server continues running.
+The controller checks source-tree file hashes before/after each server phase and
+shutdown; its own intentional changes are recorded separately. The real watcher
+polls every 50 ms, with a 200 ms async interval in each request phase so it has
+opportunity to react. Worker protocol reads and processes have timeouts.
+
+### Observations
+
+- Direct-control startup on the guarded original is refused on log setup. The
+  original's bytes remain unchanged. This establishes that the guard is active,
+  rather than inferring source safety from an unused path.
+- All three snapshot startups/imports and watcher lifespans complete. Startup
+  writes occur in the snapshot. Cold legacy import creates a usable database.
+- Sessions, quotes, transcript, tapestry, people and report routes answer 200;
+  media Range answers 206. Seven routes × three phases × three scenarios =
+  **63 successful responses**. Response payloads stay identical across phases,
+  including A quote/transcript text, meaningful session/tapestry data and
+  `AAAAAAAA` media, while controller observations confirm source B bytes/text.
+- The warm saved quote edit survives import in both source-availability cases.
+- Exactly one Project row remains; stored project and recording paths are
+  rewritten to the snapshot. Every SQLAlchemy-observed statement targets its DB.
+- Source bytes remain unchanged by the server at all checkpoints, including
+  shutdown. Open-for-write, SQLite, delete and rename canaries are each refused.
+  No request-phase source-byte opens appear in the audit trace.
+- **Important limit: the ordinary copy-identity heuristic still runs.** When the
+  original is present at startup, importer `_remint_if_a_copy` reads its marker
+  and gives the snapshot a new study ID. With the original absent, the snapshot
+  retains the original ID. The private browse snapshot therefore needs an
+  explicit identity contract; it cannot simply be passed off as an ordinary
+  duplicated study. Do not disable normal duplicate-study protection globally.
+
+The startup source-marker read is a remaining original dependency, even though
+no original write occurs. Both outcomes are asserted as counterexamples, not
+silently patched in the experiment. The current heuristic is reasonable for
+actual duplicates; the private-snapshot role is new.
+
+### What remains unproved
+
+The audit policy is **not an OS sandbox**: native/raw syscalls, pre-opened file
+descriptors and uninstrumented operations are outside its guarantee. SQLite C
+writes are not complete Python filesystem events; rejecting source DB opens and
+checking final hashes provide complementary evidence. SQL counts exclude direct
+DBAPI statements not seen by SQLAlchemy's cursor event. Hashes describe file
+bytes/existence, not every metadata change or transient write.
+
+The source-absent phase is a controlled rename on this Mac, not a real volume
+unmount, eviction or remote sync. Scene-strip decoding is switched off, screen
+text explicitly off, and no paid jobs are launched. The background watcher runs;
+media is synthetic bytes, not a decoded video. The HTML shell is a tiny test
+index with the correct SPA root, not a rebuilt or visually tested frontend.
+ASGI TestClient exercises actual lifespan/HTTP routing without binding a socket;
+no signed native app or sandbox grant behaviour is proved. All data is synthetic
+and temporary; these runs do not touch the retained provider-test folders.
+
+There is no implemented user/API read-only mode, cross-process authority fence,
+automatic re-entry or safe live-source publication here. The existing 13 review
+findings remain open. **This narrows the bootstrap uncertainty:** these completed
+fixtures can be imported and browsed from an independent local copy while the
+original changes, and existing curation can survive. It does not certify arbitrary
+legacy studies or tell us how to capture coherent files from a running producer.
+
+Next: define private-snapshot identity and admission separately from ordinary
+copying, then prove coherent capture against a concurrent producer and the actual
+writer fence. Keep the earlier stale-authority/failure/deadlock counterexamples as
+negative controls. Do not begin UI implementation on the strength of 200 responses.
+
+Reproduction and raw traces: `out/pinned-startup/report.json`, per-scenario JSONs
+and worker stderr (gitignored). The trace records actual importer completion and
+watcher start/polls/stop; integration tests check meaningful content and curation,
+not just HTTP status. One initial harness run failed because its synthetic
+QuoteEdit incorrectly supplied `project_id`; corrected to the real quote-keyed
+model before collecting the results. No product change was needed for that.
+
+Self-review correction: the expanded combined run initially reported 19 passed,
+1 failed because the test expected raw quote text in tapestry for the warm DB.
+Tapestry correctly applies the retained researcher edit. The assertion now checks
+that edited A text in the warm cases and raw A in the cold case; this was a test
+expectation error, not a product change. The same baseline-versus-B/absent
+response-equality assertion remains in place.
+
+Final verification: all six pinned-startup integration checks pass after the tapestry assertion correction (15.97 s); the earlier 14 POC/adversarial checks also passed in their last standalone combined run. Expanded combined run before that correction: 19 passed, one test-expectation failure. New script/tests Ruff clean; self-reviewed, no independent reviewer or production/native suite.
+
+## Research follow-up
+
+See RESEARCH.md (27 Oct) for primary-source review of snapshot/manifest publication,
+Git-style parent links, Apple's native file coordination and provider status, and
+SQLite/cloud-drive hazards. Proposed direction: immutable published revisions plus
+a private active DB, rather than checking and continuing to edit a live synced DB.
+This is an unimplemented proposal, not an approved expansion of v1 or closure of
+review findings. It supersedes any implication that hashes plus a quiet interval
+alone make unlocking a live synced DB safe.
+
+## One-person handover iteration — 27 Oct
+
+Owner explicitly narrowed v1 to one human moving between Macs, with no fresh
+work on the previous Mac after handover. HANDOVER.md records the new bounded
+experiment and native provider observations. 24 home→office delivery orders
+preserve existing home curation and office edits; 24 office→home orders preserve
+returned office curation. Pending newer completion cannot be cleared by an older
+record. A completely unseen newer version after local edits still requires a
+protected pause, not silent replacement/merge. A control editing the synced DB
+loses its saved edit after a deliberately injected delayed replacement, even
+without new home activity. This is not a reproduced provider overwrite claim.
+
+Foundation coordinated reads/status queries succeeded on all three actual
+provider folders. Fresh local files reported current before uploaded; observed
+upload transitions differ, not a benchmark. Native metadata is not yet integrated
+into the handover policy. No multi-user/cloud-service/history-store implementation
+or production behaviour change. All-writer quiescence, durable restart/identity,
+unseen-newer UX and signed/two-device tests remain open.
+
+Final verification for this iteration: all four POC test modules together passed
+**28 checks in 23.11 seconds**; the new handover module contributes eight. New
+Python script/tests explicit Ruff clean; git diff whitespace check clean. Native
+Foundation probes compiled and ran on this Mac; no native app/UI suite or
+independent reviewer was run. Both forward and return reports regenerated from
+the final harness. No production code changed; no commit/push/release.
+
+## Package-1 foundation implementation — 27 Oct 2026
+
+Real, opt-in source modules now live in this spike:
+`bristlenose/study_checkpoint.py`, `bristlenose/study_checkpoint_state.py` and
+`tests/test_study_checkpoint.py`. They are not wired into any lifecycle, importer,
+API or UI. See main's docs/design-study-read-only-writers.md for the located writer
+matrix and the actual producer-boundary stop gate. No cloud-status integration.
+
+Implemented: strict UUID/schema/path/size/hash records; SQLite backup including
+committed WAL and saved curation; new payload directory per checkpoint; local
+atomic record replacement with predecessor checks; bounded file reads reusing
+existing materialisation budgets; validation of copied bytes, DB structure,
+foreign keys and study identity; safe staging and no workspace overwrite;
+transactional private announcement memory across restart/independent callers.
+
+A valid announcement is remembered before its payload needs to be present. Later
+old records cannot erase it. A newer announcement learned during a copy also
+refuses stale completion. These are copied-version integrity facts, not edit
+permissions or global freshness. A record's path inventory remains a caller
+contract, not an automatically proven whole-study inventory. Source SQLite backup
+may create/manage SHM: use it only at the producer's owned capture boundary,
+never to open a foreign/protected original.
+
+Checks: **112 passed, no warnings, 35.96 s**: 48 new checkpoint cases, 36 existing
+read-policy/WAL cases, 28 earlier POC cases. New actual receiver tested all 24 file
+arrival orders, plus real HTTP edit capture, independent-process state, invalid
+DBs/metadata, path/symlink refusal, stale announcements, changing heads, capture/
+rename/uncertain-ack faults, existing-workspace preservation and timeouts. Configured
+mypy passes for both new source modules; Ruff passes for all four touched Python
+files. Full project/native UI suites and independent review were not run.
+
+Self-review fixed a Python-3.11-only SQLite serialize call (now backup via owned
+private scratch, compatible with the 3.10 API) and explicitly closed SQLite
+connections. One connection-closure test initially failed because thread-affinity
+checking masked closure; fixed the instrumentation. The first expanded run passed
+112 with a delayed warning from an existing cloud-materialisation test double:
+its 30-second fake open lacked read(). The double now uses a released event and
+ends cleanly; production fs.py is unchanged. Final expanded run has no warning.
+
+Capture failure before final publication removes only that capture's UUID tree.
+If final replacement may have succeeded before its acknowledgement failed, retain
+that payload so a possibly committed record is never left dangling. Old generations
+are not garbage-collected here; real retention is a separate required integration
+policy. File fsync + local atomic rename is not a multi-file/cloud transaction or
+a tested power-loss guarantee. The predecessor check is not CAS between producers.
+
+**Package 1 is not complete:** inventory found startup/import, GET codebook
+seeding, DB→YAML write-through, registry saves and background jobs outside the run
+completion lock. Hooking publication to run_completed would certify an unproved
+boundary. Next: implement/prove the smallest shared producer boundary, required
+file semantic inventory and predecessor carry across --clean, before enabling
+publication. Actual legacy bootstrap, active-workspace/epoch restart, original
+identity, every writer and new UI remain gated. None of the prior 13 findings is
+closed. Private working storage is still a pilot, not an approved migration.
+
+Verification summary and source hashes: ignored `out/package-1/verification.json`.
+Writer navigation aid: ignored `writer-candidates.json` (262 calls, 42/116 files;
+not a complete writer/syscall census). No paid model calls, real studies or new
+provider probes. Changes are uncommitted, not pushed/released. Codex self-review.
+
+**27 Oct — shared producer boundary and file inventory, Codex:** The
+`codex/study-access-poc` spike adds opt-in `study_producer.py`, `study_inventory.py`
+and `server/producer.py`. Private local coordination serializes short writers,
+registers long jobs without holding a lock across awaits, fences stale permits
+across local reopen/processes, and protects final record publication. Explicit
+server pilot covers factory startup, HTTP/ORM (including GET writes), people
+DB+YAML/registry, importer, stage outputs, background jobs and settling helpers.
+Every encountered output file is classified; unknown internal files refuse;
+private/operational/user files are excluded. External recordings remain metadata
+references, never blanket-fetched/hashed. See docs/design-study-read-only-writers.md
+for adapter matrix, exact categories and activation gates. Tests include real
+HTTP/YAML compound capture, stale independent process, partial failure, job awaits,
+changed bytes/required set, refused pending flush and outer Host/auth ordering.
+Automatic publication is OFF. Native/raw writers, actual CLI admission,
+--clean predecessor carry, crashed-job/restart recovery, external-media pinning,
+current privacy/cache policy and private snapshot identity remain open. Existing
+13 review findings stay open; self-review only. No UI, cloud integration,
+migration, commit, push or release. Verification: full free Python suite 8,928 passed, 46 skipped, 133 deselected,
+9 xfailed, 474 warnings, 648.64s; final focused producer/checkpoint/read/WAL/POC
+and Screens regressions 206 passed in 46.53s (no warnings). Full suite started
+before the last reviewed guard/cache additions; final focused run covers those
+final edits. Producer suite now 26 cases. Ruff on all bristlenose plus touched
+tests clean; four new integration/checkpoint modules mypy clean; diff whitespace
+clean. Native app not built/tested; independent review not rerun. Source hashes
+and commands/results: spike out/package-1/producer-verification.json (ignored).

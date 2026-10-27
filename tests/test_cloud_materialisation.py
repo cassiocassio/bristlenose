@@ -149,25 +149,38 @@ class TestEnsureMaterialised:
         f.write_bytes(b"x" * 64)
         _fake_stat(monkeypatch, SF_DATALESS)
 
+        import threading
+
         import bristlenose.utils.fs as fs_mod
+
+        release = threading.Event()
+        finished = threading.Event()
 
         class NeverReturns:
             def __init__(self, *a, **kw):
-                import time
-
-                time.sleep(30)
+                release.wait(5)
 
             def __enter__(self):
                 return self
 
+            def read(self, n):
+                return b"x"
+
             def __exit__(self, *a):
+                finished.set()
                 return False
 
         monkeypatch.setattr(fs_mod, "open", NeverReturns, raising=False)
-        with pytest.raises(CloudFetchTimeoutError) as exc:
-            ensure_materialised(f, timeout=0.2)
-        assert "fetched" in str(exc.value)
-        assert "ffprobe" not in str(exc.value)
+        try:
+            with pytest.raises(CloudFetchTimeoutError) as exc:
+                ensure_materialised(f, timeout=0.2)
+            assert "fetched" in str(exc.value)
+            assert "ffprobe" not in str(exc.value)
+        finally:
+            # End our owned fake kernel wait; no 30-second background worker
+            # or delayed AttributeError leaking into a later unrelated test.
+            release.set()
+            assert finished.wait(2)
 
 
 class TestReadSitesAreGuarded:

@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from bristlenose.llm.failure_classifier import classify_exception
 from bristlenose.server.codebook import CodebookTemplate, TemplateGroup, TemplateTag
+from bristlenose.study_producer import producer_job
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -180,6 +181,7 @@ def build_tag_name_map(
 # ---------------------------------------------------------------------------
 
 
+@producer_job
 async def run_autocode_job(
     db_factory: Callable[[], SASession],
     project_id: int,
@@ -907,6 +909,7 @@ def reconcile_orphaned_jobs(db: SASession, project_id: int | None = None) -> int
     return changed
 
 
+@producer_job
 async def reapply_to_new_quotes(
     db_factory: Callable[[], SASession],
     project_id: int,
@@ -1325,6 +1328,7 @@ def _maintained_framework_ids(db: SASession, project_id: int) -> set[str]:
     return linked - disabled
 
 
+@producer_job
 async def reapply_active_frameworks(
     db_factory: Callable[[], SASession],
     project_id: int,

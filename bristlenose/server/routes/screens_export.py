@@ -39,6 +39,7 @@ from bristlenose.server.routes.screens import (
     screens_enabled,
 )
 from bristlenose.server.scene_strips import video_sessions
+from bristlenose.study_producer import producer_job
 from bristlenose.utils.timecodes import parse_timecode
 
 logger = logging.getLogger(__name__)
@@ -94,6 +95,7 @@ def _remove_previous_export(folder: Path) -> None:
     (folder / export_folder.MANIFEST_NAME).unlink(missing_ok=True)
 
 
+@producer_job
 async def _run(project_id: int, job: dict[str, Any], out_dir: Path, folder: Path,
                shots: list[dict[str, Any]], videos: dict[str, Path]) -> None:
     written: list[str] = []

@@ -36,6 +36,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from bristlenose.study_producer import producer_write
 from bristlenose.utils.fs import replace_retrying
 
 logger = logging.getLogger(__name__)
@@ -109,6 +110,7 @@ def copied_from(output_dir: Path) -> str | None:
     return _valid_id(data.get("copied_from"))
 
 
+@producer_write
 def write(
     output_dir: Path, study_id: str, *, minted_by: str, copied_from: str | None = None,
 ) -> None:

@@ -78,6 +78,7 @@ from bristlenose.models import (
 from bristlenose.refusals import UnusableReason, cloud_fetch_failure
 from bristlenose.refusals import stage_failure as refusal_stage_failure
 from bristlenose.session_registry import SessionRegistry
+from bristlenose.study_producer import producer_job
 from bristlenose.ui_kinds import MessageKind, cli_prefix
 from bristlenose.utils.fs import cloud_fetch_budget, is_os_metadata
 from bristlenose.utils.text import count_noun
@@ -2150,6 +2151,7 @@ class Pipeline:
         return elapsed
 
     @_with_cloud_budget
+    @producer_job
     async def run(
         self, input_dir: Path, output_dir: Path, *, fresh_start: bool = False,
     ) -> PipelineResult:
@@ -4147,6 +4149,7 @@ class Pipeline:
         )
 
     @_with_cloud_budget
+    @producer_job
     async def run_transcription_only(
         self, input_dir: Path, output_dir: Path, *, reuse_transcription: bool = True,
     ) -> PipelineResult:
@@ -4504,6 +4507,7 @@ class Pipeline:
             summary=self._summary,
         )
 
+    @producer_job
     async def run_analysis_only(
         self, transcripts_dir: Path, output_dir: Path
     ) -> PipelineResult:

@@ -45,6 +45,7 @@ from bristlenose.server.models import (
     ThemeQuote,
 )
 from bristlenose.server.models import Session as SessionModel
+from bristlenose.study_producer import producer_compound, taint_current
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -380,6 +381,7 @@ def _write_through_people_yaml(
             Path(tmp_path).unlink(missing_ok=True)
             raise
     except Exception:
+        taint_current()
         logger.warning("Could not write-through to people.yaml", exc_info=True)
 
 
@@ -417,6 +419,7 @@ def get_people(
 
 
 @router.put("/projects/{project_id}/people")
+@producer_compound
 def put_people(
     project_id: int,
     request: Request,
@@ -483,6 +486,7 @@ _ROLE_FOR_KIND = {"moderator": "researcher", "observer": "observer", "participan
 
 
 @router.put("/projects/{project_id}/sessions/{session_id}/speakers/{speaker_code}")
+@producer_compound
 def put_session_speaker(
     project_id: int,
     session_id: str,
@@ -549,9 +553,10 @@ def put_session_speaker(
             raise analysis_running()
         if data.swap_with is not None:
             _swap(db, project_id, session_id, sp, data.swap_with)
-            sync_role_pins(db, project_id, session_id)
+            sync_role_pins(db, project_id, session_id, required=True)
             return {"status": "ok"}
         person = slot.person
+        original_person = person
         named = data.full_name is not None or data.short_name is not None
         left: set[int | None] = set()
         chose = False
@@ -697,13 +702,15 @@ def put_session_speaker(
         speaker_slots.release(db, left)
         speaker_slots.renumber(db, project_id)
         db.commit()
-        sync_role_pins(db, project_id, session_id)
+        sync_role_pins(db, project_id, session_id,
+                       required=recodes or chose or data.clear or original_person is not person)
         return {"status": "ok"}
     finally:
         db.close()
 
 
-def sync_role_pins(db: Session, project_id: int, session_id: str) -> None:
+@producer_compound
+def sync_role_pins(db: Session, project_id: int, session_id: str, *, required: bool = False) -> None:
     """Make the session's re-analysis pins say what its speakers now are (§J7 R3).
 
     A recode into or out of participant leaves the session's quotes from the
@@ -738,6 +745,8 @@ def sync_role_pins(db: Session, project_id: int, session_id: str) -> None:
     try:
         registry = SessionRegistry.load(output_dir)
     except ValueError:
+        if required:
+            taint_current()
         logger.warning("Could not read the session registry; pins were not checked",
                        exc_info=True)
         return
@@ -750,6 +759,7 @@ def sync_role_pins(db: Session, project_id: int, session_id: str) -> None:
                 # A slot the run never named (a speaker split off in serve, a
                 # study from before the registry): no label to pin, so the run
                 # cannot re-read it, and the session stays owed.
+                taint_current()
                 logger.warning("%s: %s has no speaker label in the registry; its role "
                                "was not pinned", session_id, slot.slot_code)
             continue
@@ -771,10 +781,12 @@ def sync_role_pins(db: Session, project_id: int, session_id: str) -> None:
                 # An unreadable transcript (a gone volume, a refusal, bytes that
                 # are not UTF-8): the recode is already in the database, so the
                 # write must not fail on it.
+                taint_current()
                 logger.warning("%s: the transcript could not be read for %s; its role "
                                "was not pinned", session_id, slot.slot_code, exc_info=True)
                 continue
             if not starts:
+                taint_current()
                 logger.warning("%s: no transcript turns for %s; its role was not pinned",
                                session_id, slot.slot_code)
                 continue
@@ -793,6 +805,7 @@ def sync_role_pins(db: Session, project_id: int, session_id: str) -> None:
     try:
         registry.save()
     except OSError:
+        taint_current()
         logger.warning("%s: the session registry could not be written; pins were not saved",
                        session_id, exc_info=True)
 

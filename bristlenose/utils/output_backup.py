@@ -148,6 +148,20 @@ _settle_holds: dict[str, list[int]] = {}
 
 @contextlib.contextmanager
 def _settling(output_dir: Path) -> Iterator[None]:
+    from bristlenose.study_producer import current_boundary
+
+    boundary = current_boundary()
+    if boundary is None:
+        with _settling_legacy(output_dir):
+            yield
+    else:
+        with boundary.write():
+            with _settling_legacy(output_dir):
+                yield
+
+
+@contextlib.contextmanager
+def _settling_legacy(output_dir: Path) -> Iterator[None]:
     """Hold the study folder's settle lock: one settle, reclaim or stash at a time.
 
     After a crash the report server's `reclaim_after_crash` (at app launch) and

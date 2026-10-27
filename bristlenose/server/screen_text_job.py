@@ -24,6 +24,7 @@ job does nothing and the screens routes say why.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import subprocess
 import threading
@@ -44,6 +45,7 @@ from bristlenose.screen_text.index import (
 )
 from bristlenose.server.models import Session as SessionModel
 from bristlenose.server.scene_strips import video_sessions
+from bristlenose.study_producer import producer_job
 from bristlenose.utils.fs import CloudFetchTimeoutError, ensure_materialised
 
 logger = logging.getLogger(__name__)
@@ -108,7 +110,8 @@ class ScreenTextJob:
                 return False
             self.running = True
         try:
-            threading.Thread(target=self._run, daemon=True, name="screen-text").start()
+            context = contextvars.copy_context()
+            threading.Thread(target=lambda: context.run(self._run), daemon=True, name="screen-text").start()
         except RuntimeError:
             with self._flag:
                 self._finish()
@@ -161,6 +164,7 @@ class ScreenTextJob:
             return "not_read"
         return None
 
+    @producer_job
     def _pass(self) -> None:
         self.rate = None
         self._read_seconds = self._read_wall = 0.0

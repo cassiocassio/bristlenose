@@ -69,6 +69,7 @@ from pathlib import Path
 from typing import Any
 
 from bristlenose.models import InputSession
+from bristlenose.study_producer import producer_write
 
 logger = logging.getLogger(__name__)
 
@@ -149,6 +150,7 @@ def starts_by_content(output_dir: Path) -> dict[str, dict[str, str]]:
     }
 
 
+@producer_write
 def write_carried_starts(output_dir: Path, starts: dict[str, dict[str, str]]) -> None:
     if not starts:
         return
@@ -249,6 +251,7 @@ class SessionRegistry:
             carried=carried,
         )
 
+    @producer_write
     def save(self) -> None:
         """Write atomically: a reader never sees half a file."""
         self.path.parent.mkdir(parents=True, exist_ok=True)

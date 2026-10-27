@@ -19,6 +19,7 @@ Kill switch: ``BRISTLENOSE_SCENE_STRIPS=0`` before launching serve.
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 import threading
@@ -31,6 +32,7 @@ from bristlenose.models import VIDEO_EXTENSIONS
 from bristlenose.server.models import Session as SessionModel
 from bristlenose.server.models import SourceFile
 from bristlenose.server.tapestry_turns import all_participant_turns, frames_dir, wanted_frames
+from bristlenose.study_producer import producer_job
 from bristlenose.utils.scene_strip import extract_scene_strips
 from bristlenose.utils.turn_frames import Frame, extract_turn_frames
 
@@ -95,7 +97,8 @@ class SceneStripJob:
                 return False
             self.running = True
         try:
-            threading.Thread(target=self._run, daemon=True, name="scene-strips").start()
+            context = contextvars.copy_context()
+            threading.Thread(target=lambda: context.run(self._run), daemon=True, name="scene-strips").start()
         except RuntimeError:  # can't start new thread: the process limit, not our bug
             with self._flag:
                 self._finish()
@@ -121,6 +124,7 @@ class SceneStripJob:
             with self._flag:
                 self._finish()
 
+    @producer_job
     def _pass(self) -> None:
         """One session at a time, so a run that starts meanwhile gets the machine back."""
         db = self._session_factory()

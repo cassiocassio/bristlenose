@@ -22,6 +22,8 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from bristlenose.study_producer import producer_write
+
 logger = logging.getLogger(__name__)
 
 
@@ -253,6 +255,7 @@ def write_manifest(manifest: PipelineManifest, output_dir: Path) -> None:
     _write_manifest_to(manifest, _manifest_path(output_dir))
 
 
+@producer_write
 def _write_manifest_to(manifest: PipelineManifest, path: Path) -> None:
     from bristlenose.utils.fs import replace_retrying
 

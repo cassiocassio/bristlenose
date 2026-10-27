@@ -1,0 +1,59 @@
+[
+  {
+    "op": "capture",
+    "id": "old-edit"
+  },
+  {
+    "op": "lock"
+  },
+  {
+    "op": "mutate",
+    "id": "old-edit",
+    "text": "synthetic pending result",
+    "expect_candidate": false
+  },
+  {
+    "op": "switch",
+    "generation": "B",
+    "validated_by_harness": true
+  },
+  {
+    "op": "mutate",
+    "id": "old-edit",
+    "text": "synthetic delayed request",
+    "expect_candidate": false
+  },
+  {
+    "op": "capture",
+    "id": "fresh-edit"
+  },
+  {
+    "op": "mutate",
+    "id": "fresh-edit",
+    "text": "synthetic current edit",
+    "expect_candidate": true
+  },
+  {
+    "op": "lock"
+  },
+  {
+    "op": "switch",
+    "generation": "B",
+    "validated_by_harness": true
+  },
+  {
+    "op": "mutate",
+    "id": "fresh-edit",
+    "text": "synthetic pre-lock same-generation intent",
+    "expect_candidate": false
+  },
+  {
+    "op": "authority_loss"
+  },
+  {
+    "op": "mutate",
+    "id": "fresh-edit",
+    "text": "synthetic stale authority",
+    "expect_candidate": false
+  }
+]

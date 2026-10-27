@@ -51,6 +51,7 @@ from bristlenose.server.grounding import quote_dom_id
 from bristlenose.server.models import Project, ScreenArrangement
 from bristlenose.server.scene_strips import video_sessions
 from bristlenose.server.screen_text_job import session_durations
+from bristlenose.study_producer import producer_job_scope, producer_write
 from bristlenose.utils.bundled_binary import binary_command
 from bristlenose.utils.fs import CloudFetchTimeoutError, ensure_materialised
 
@@ -282,6 +283,22 @@ class StillError(Exception):
 
 def render_still(out_dir: Path, session_id: str, video: Path, t: float,
                  crop: tuple[float, float, float, float], w: int | None) -> bytes:
+    # StillError is raised only before a cache write; failed writes independently
+    # taint below even when the existing best-effort cache contract catches them.
+    with producer_job_scope(clean_errors=(StillError,)):
+        return _render_still(out_dir, session_id, video, t, crop, w)
+
+
+@producer_write
+def _cache_still(cache: Path, jpg: bytes) -> None:
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_name(f"{cache.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_bytes(jpg)
+    tmp.replace(cache)
+
+
+def _render_still(out_dir: Path, session_id: str, video: Path, t: float,
+                 crop: tuple[float, float, float, float], w: int | None) -> bytes:
     """One frame of a session's recording, cropped to the page, as JPEG bytes.
 
     ``w`` scales it to that width; None keeps the crop at the recording's own resolution (the
@@ -321,10 +338,7 @@ def render_still(out_dir: Path, session_id: str, video: Path, t: float,
     if not jpg:
         raise StillError("No still")
     try:
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cache.with_name(f"{cache.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-        tmp.write_bytes(jpg)
-        tmp.replace(cache)
+        _cache_still(cache, jpg)
     except OSError:
         pass  # a cache miss next time, not an error now
     return jpg

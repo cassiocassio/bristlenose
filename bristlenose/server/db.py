@@ -11,6 +11,8 @@ from sqlalchemy.engine import URL, Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from bristlenose.study_producer import producer_compound
+
 logger = logging.getLogger(__name__)
 
 _CONFIG_DIR = Path("~/.config/bristlenose").expanduser()
@@ -111,6 +113,14 @@ def _set_sqlite_pragma(dbapi_connection, connection_record):  # type: ignore[no-
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     """Create a sessionmaker bound to the given engine."""
+    from bristlenose.study_producer import current_boundary
+
+    boundary = current_boundary()
+    if boundary is not None:
+        from bristlenose.server.producer import ProducerSession, restore_producer_timeout
+        if not event.contains(engine, "checkin", restore_producer_timeout):
+            event.listen(engine, "checkin", restore_producer_timeout)
+        return sessionmaker(bind=engine, class_=ProducerSession, producer_boundary=boundary)
     return sessionmaker(bind=engine)
 
 
@@ -175,6 +185,7 @@ def run_migrations(engine: Engine) -> None:
                 dbapi.execute("PRAGMA foreign_keys=ON")
 
 
+@producer_compound
 def init_db(engine: Engine) -> None:
     """Create all tables and run migrations. Safe to call repeatedly."""
     from bristlenose.server import models  # noqa: F401 — registers all tables
@@ -183,6 +194,7 @@ def init_db(engine: Engine) -> None:
     run_migrations(engine)
 
 
+@producer_compound
 def ensure_schema(engine: Engine) -> None:
     """Reattach the engine to the file on disk and re-create a lost schema.
 

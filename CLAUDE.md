@@ -489,6 +489,8 @@ The PreferencesFile incident (keyboard-navigation branch, Feb 2026) was caused b
 
 ### Shared Claude / Codex handoffs
 
+- **Study access / ruling #179:** [owner design](docs/design-study-read-only.md) → [implementation plan](docs/design-study-read-only-plan.md) → [writer inventory](docs/design-study-read-only-writers.md). Explicit Python pilot only; automatic publication remains off. Read the current private handoff and review ledger before activation.
+
 - Use the existing records, not a separate agent progress register: `TODO.md` for the current handoff, `docs/private/100days.md` for backlog, and the relevant design/decision doc for owner rulings. Private docs stay gitignored; never force-add them.
 - For each reliability ruling, record its id, owner's scope and deferrals, files changed, exact verification and review scope, and whether work is uncommitted, committed (sha), pushed or released. Name the agent; distinguish self-review from independent review. Leave a one-line release-note candidate in TODO for user-facing changes; `CHANGELOG.md` and README release entries are written at release time, not under an invented Unreleased heading.
 - On pickup, read this guidance, TODO, the relevant decision record and recent git history; inspect the working tree before editing. One agent owns a ruling's edits at a time in the shared checkout. Re-read files before changing them; preserve unrelated edits and stage only owned paths.

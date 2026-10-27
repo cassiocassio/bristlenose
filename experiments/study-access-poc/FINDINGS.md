@@ -1,5 +1,58 @@
 # First POC findings — 27 Oct 2026
 
+
+## History and clean continuity — 27 October follow-up
+
+The explicit Python producer pilot now archives immutable completion metadata at
+`.bristlenose/records/<checkpoint-id>.json` before replacing the head. A legacy
+head is archived unchanged; conflicting meanings of one id refuse publication.
+Receivers remember a newly observed head before loading missing parent records.
+They follow only its named ancestors and never erase unrelated remembered tips.
+
+Metadata traversal is bounded to256records/16MiB and its read deadline includes
+symlink/stat checks and bytes. Read-only workers inherit the run's existing
+materialisation budget; timed-out workers cannot publish/delete/repair files.
+These bounds can refuse long histories: compaction/retention policy remains an
+activation gate, not permission to invent a root or silently drop old evidence.
+
+Under explicit producer configuration, stash carries the current validated
+payload and linked metadata into the fresh output, keeping its UUID. Older
+payloads are not all recopied. The backup stays intact until the destination's
+same captured head, lineage and copied bytes prove it is retained/superseded.
+Missing head plus checkpoint artifacts is uncertainty, not a legacy exemption.
+Restore refuses rolling a published B back to A before any rename. Shared failed-
+tree deletion, PID-suffixed cleanup, spent/discarding cleanup and direct discard
+all preserve continuity; export movement is followed by a final proof before
+irreversible deletion. A failed carry raises and taints the producer rather than
+returning the old ambiguous stash-None result. Ordinary unconfigured paths retain
+legacy behavior.
+
+Six usual-suspects lanes, compose and William reviewed this delta. Three concrete
+findings were fixed and rechecked: missed cleanup/restore paths, mismatched
+ancestry-vs-payload heads, and synchronous read metadata outside the deadline.
+The shared deletion reproof was added after compose found the intervening-export
+variant. Final focused run:186passed in26.71s, no warnings. Final source verification:8,979passed /46skipped /133deselected /9expected
+failures /474warnings in654.17s (full free Python suite, final source, exit0).
+Focused history/checkpoint/producer/backup/materialisation:186passed in26.71s,
+no warnings. Whole-repo Ruff, four-module focused mypy, inventory/policy/proof
+and ratchet gates pass (43local mypy errors versus149ceiling; not globally clean).
+Implementation committed `fca24cfb0`; local only, no push/merge/release. Native/UI
+untested. Earlier interrupted runs are explicitly not passing evidence.
+
+Measured cost: a synthetic64MiB report required134ms settle and two proofs,
+93ms in copying/validation. Both are retained because exports intervene; a test
+corrupting the target during export carry proves the final proof is needed.
+Representative slow-storage/large-study responsiveness remains an activation
+check. Slow-stat reproduction now times out in21ms for20ms budget (formerly320ms).
+Some legacy filesystem metadata/writes in clean itself are still synchronous;
+this is not an OS-wide deadline or a distributed write fence.
+
+Still unbuilt: process/crashed-job recovery, durable isolated working storage and
+identity/re-entry, actual CLI/native admission, current privacy/media contract
+and the approved lock UX. Original13whole-feature findings remain open. Main's
+separate pendingR114guard must be preserved on integration. No provider-specific
+calls, merge, easy Duplicate path, migration or release is enabled.
+
 ## Current reviewed implementation checkpoint
 
 The Python producer/receiver pilot is implemented and opt-in; automatic lifecycle

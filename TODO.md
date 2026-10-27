@@ -1,5 +1,21 @@
 # Bristlenose — Where I Left Off
 
+**27 Oct — history/carry follow-up, Codex:** bounded immutable parent metadata
+repairs missed-version A→C handover; explicit producer stash/restore/discard now
+preserves the latest complete payload/lineage and refuses destructive rollback.
+Six lanes +compose/William; three findings repaired/rechecked. Focused186passes;
+Final source verification:8,979passed /46skipped /133deselected /9expected
+failures /474warnings in654.17s (full free Python suite, final source, exit0).
+Focused history/checkpoint/producer/backup/materialisation:186passed in26.71s,
+no warnings. Whole-repo Ruff, four-module focused mypy, inventory/policy/proof
+and ratchet gates pass (43local mypy errors versus149ceiling; not globally clean).
+Implementation committed `fca24cfb0`; local only, no push/merge/release. Native/UI
+untested. Earlier interrupted runs are explicitly not passing evidence.. Default activation remainsOFF. Next is restart/crashed-job
+and private workspace identity/durability; not another rewrite of checkpoint or
+history primitives. Full limits: design-study-read-only-writers.md/history section.
+
+## Previous reviewed checkpoint — historical
+
 **27 Oct — reviewed producer/receiver pilot, Codex (#179 / R114):**
 The spike now has shared local producer fencing, complete output-tree
 classification, coherent checkpoint capture/validation and durable announcement

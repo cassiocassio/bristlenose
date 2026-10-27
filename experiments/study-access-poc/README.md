@@ -4,7 +4,7 @@
 
 The source/test trees now contain checkpoint primitives, durable announcement
 memory, shared local producer coordination, output classification and explicit
-server adapters. The default application remains unchanged: automatic publication
+server adapters, plus bounded ancestry and opt-in clean carry. The default application remains unchanged: automatic publication
 is OFF. Six-lane implementation review plus compose/William found eight concrete
 pilot defects; fixes and rechecks are recorded in FINDINGS. This is not a released
 read-only feature or an editable grant.
@@ -16,7 +16,7 @@ workspace gates. Raw verification/source hashes stay ignored under
 `out/package-1/producer-verification.json`.
 
 ```sh
-.venv/bin/python -m pytest tests/test_study_producer.py tests/test_study_checkpoint.py tests/test_cloud_materialisation.py tests/test_cloud_files_policy.py tests/test_serve_wal_visibility.py experiments/study-access-poc/test_probe.py experiments/study-access-poc/test_adversarial.py experiments/study-access-poc/test_pinned_startup.py experiments/study-access-poc/test_handover.py -q
+.venv/bin/python -m pytest tests/test_study_history.py tests/test_study_producer.py tests/test_study_checkpoint.py tests/test_cloud_materialisation.py tests/test_cloud_files_policy.py tests/test_serve_wal_visibility.py experiments/study-access-poc/test_probe.py experiments/study-access-poc/test_adversarial.py experiments/study-access-poc/test_pinned_startup.py experiments/study-access-poc/test_handover.py -q
 ```
 
 Final result: 112 passed without warnings. This includes prior failure witnesses;

@@ -62,9 +62,12 @@ class ProducerBoundary:
         self.timeout = timeout
         self._exclusive = False
         self._retired = False
+        self._publication_uncertain = False
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
+        if self._publication_uncertain:
+            raise ProducerBoundaryError("producer_publication_uncertain")
         if self._retired:
             raise ProducerBoundaryError("producer_retired")
         self.state.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -78,6 +81,8 @@ class ProducerBoundary:
         db = sqlite3.connect(self.state, isolation_level=None, timeout=self.timeout)
         try:
             db.execute("BEGIN IMMEDIATE")
+            if self._publication_uncertain:
+                raise ProducerBoundaryError("producer_publication_uncertain")
             if self._retired:
                 raise ProducerBoundaryError("producer_retired")
             application = db.execute("PRAGMA application_id").fetchone()[0]
@@ -103,6 +108,8 @@ class ProducerBoundary:
             db.close()
 
     def _permit(self, db: sqlite3.Connection, permit: ProducerPermit) -> None:
+        if self._publication_uncertain:
+            raise ProducerBoundaryError("producer_publication_uncertain")
         if self._retired:
             raise ProducerBoundaryError("producer_retired")
         epoch, phase, owner = db.execute("SELECT epoch, phase, owner FROM producer").fetchone()

@@ -352,3 +352,7 @@ Internal `_start_server(..., workspace=...)` holds lifetime ownership around bot
 ## Completed-edit return
 
 Real owned A→B→C HTTP edit/publication/staging proof and full-record predecessor refusal are in tests/test_study_workspace.py; final-guard head arrival is in tests/test_study_checkpoint.py.162 core +84 cleanup/materialisation tests pass. No automatic publication, rebase receipt or default consumer activation. See plan return-proof section.
+
+## Durable publication pickup
+
+`publish_workspace` stores confirmed cursor/pending evidence in the private lifetime record; same-workspace clean restart/publish and four acknowledgement faults are covered in tests/test_study_workspace.py.244 combined focused tests pass42.41s. No auto controller, uncertain-result recovery or default activation. Latest plan/writer section owns the contract.

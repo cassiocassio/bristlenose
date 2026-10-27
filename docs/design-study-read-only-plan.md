@@ -33,8 +33,9 @@ approval of the later stages.
 reviewed. Explicit private identity and clean-stop edit durability are now tested.
 The explicit owned runner now has real socket/edit/clean-shutdown evidence
 (see runner section). Completed edited-checkpoint return now has real owned A→B→C evidence (see
-return proof below). Next prove durable publication/controller pickup, current
-policy/media admission, exceptional crash recovery and normal re-entry. Do not attach an automatic
+return proof below). Explicit confirmed-publication pickup now survives clean local restarts (see
+latest section). Next prove source observation/incoming-version and dirty/draft
+handling, current policy/media admission, exceptional recovery and normal re-entry. Do not attach an automatic
 completion hook or expand storage infrastructure merely because hashes validate.
 The explicit workspace pilot addresses the private-snapshot identity fork;
 crash/draft durability and public/native/default integration remain package-2 blockers. Earlier dated counts below are historical runs.
@@ -542,8 +543,8 @@ could not bind loopback, so their socket failures are not reported as passes.
 Combined runner/serve regressions: **138 passed in30.60s**, including the permitted parent's real socket PATCH/SIGTERM run. Whole-repo Ruff, isolated-cache focused two-module mypy, inventory/policy and ratchet checks pass. Prior9,009 broad tests do not cover this runner delta; no new full-suite claim. Earlier
 whole-suite receipts belong to their dated source scopes, not this runner delta.
 
-Supported native/default activation, policy/media admission, automatic completed-checkpoint publication and durable publication/controller
-pickup, exceptional crash recovery and locked UX/re-entry remain
+Supported native/default activation, policy/media admission, automatic completed-checkpoint publication/controller source observation and
+uncertain-result recovery, exceptional crash recovery and locked UX/re-entry remain
 pending. Identity-only `create_app` remains a lower-level trusted pilot API and
 must not be activated as an alternative to the owned runner.
 
@@ -571,6 +572,8 @@ lanes (code, silent-failure, security) report no new confirmed defects. Whole
 Ruff and focused two-module mypy pass; repository gates recorded at close-out.
 These are current focused results, not a new whole-suite receipt.
 
+> These limitations describe the earlier return-proof stage. Explicit confirmed-publication pickup is implemented below; automatic controller/source observation and uncertain-result recovery remain pending.
+
 This proves the sequential edited return through existing explicit APIs. It
 adds no automatic shutdown publication, durable per-workspace publication/rebase
 receipt, ambiguity/crash recovery, source DB overwrite, retention compaction,
@@ -578,3 +581,42 @@ policy/media admission, native/default activation or edit grant. Repeated local
 editing after publishing still needs a durable controller pickup contract; do not
 silently reset the base file over unsent work. Sync may still deliver another head
 between the final read and rename; no distributed CAS claim is made.
+
+## Durable confirmed-publication pickup — 27 October
+
+The existing private lifetime record now stores the latest confirmed published
+checkpoint, its active actor and pending-publication evidence. The immutable
+staged base and origin fingerprint are not rewritten. `publish_workspace` requires
+the actual owned boundary, validates it before coordinator mutation, restricts
+the explicit destination to the registered protected study, and persists pending
+before capture. Publication compares the latest confirmed record (or original
+base for the first publish). Confirmation is stored under the producer seal.
+
+Clean close rereads the active record under the same coordinator fence, retains
+the confirmed checkpoint, and refuses pending results. A sticky actor uncertainty
+latch also fences admission/queued/nested writes and clean close after any error
+from publication, receipt replacement or guard exit. This covers a receipt that
+was successfully replaced before reporting failure: the pending bit may already
+be false, but the durable lifetime stays active and the actor cannot certify clean.
+New ownership refuses active regardless of whether the caller caught the error.
+No attempt is made to infer success or clear uncertainty automatically.
+
+Tests prove repeated saved HTTP edit/publication across clean restarts of the
+SAME workspace, exact predecessor chaining, unchanged base metadata, and receiver
+retrieval of the latest edit. Faults before head replacement, after replacement,
+before receipt and after receipt replacement retain saved edits and refuse clean
+restart. Foreign-head arrival preserves that head and local work. The bounded
+lifetime envelope allows one existing1MiB checkpoint plus4KiB lifecycle metadata,
+while still rejecting an embedded checkpoint above its original1MiB limit.
+
+Final combined workspace/producer/checkpoint/history/backup/discard/materialisation:
+244 passed in42.41s. Whole-repo Ruff and focused three-module mypy/gates are
+recorded at close-out. This is focused evidence, not a new whole-suite receipt.
+One confirmed review finding (lost receipt acknowledgement) was fixed and rechecked.
+
+This completes explicit confirmed-publication pickup across clean local lifetimes,
+not an automatic controller. Default/native activation, source observation and
+incoming-version/dirty/draft handling, current policy/media admission, scheduled
+or shutdown publication, exceptional crash/uncertain-result recovery, retention
+and lock/re-entry UX remain gated. A confirmed cursor is provenance, not proof the
+sync folder is latest or permission to overwrite an incoming study.

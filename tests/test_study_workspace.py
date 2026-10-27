@@ -802,3 +802,159 @@ def test_workspace_publication_refuses_changed_predecessor_and_keeps_local_edits
     assert _tree(publication) == before
     with sqlite3.connect(workspace.root / ".bristlenose/bristlenose.db") as db:
         assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("retain on refusal",)
+
+
+def test_confirmed_publication_survives_clean_restart_without_restaging(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+
+    project, out, first, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=first.study_id)
+    base_bytes = (workspace.directory / "base-checkpoint.json").read_bytes()
+    previous = first
+    for edit in ("first local publish", "second local publish"):
+        workspace = load_workspace(workspace.directory, expected_study_id=first.study_id)
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                if previous != first:
+                    assert client.get("/api/projects/1/edits").json()["q-p1-0"] == "first local publish"
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": edit}).status_code == 200
+            completed, _, _ = publish_workspace(workspace, boundary, publication, machine_id="synthetic",
+                                                 completed_at="2026-10-27T10:00:00Z")
+            assert completed.previous_checkpoint_id == previous.checkpoint_id
+        lifetime = json.loads((workspace.directory / "workspace-lifetime.json").read_bytes())
+        assert lifetime["phase"] == "clean"
+        assert lifetime["publication_pending"] is False
+        assert lifetime["published"]["checkpoint_id"] == completed.checkpoint_id
+        previous = completed
+    assert (workspace.directory / "base-checkpoint.json").read_bytes() == base_bytes
+    assert workspace.base == first
+    assert cp.read_record(publication / cp.RECORD_NAME) == previous
+    staged = stage_workspace(publication, tmp_path / "receiver", protected_root=project,
+                              expected_study_id=first.study_id)
+    with sqlite3.connect(staged.root / ".bristlenose/bristlenose.db") as db:
+        assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("second local publish",)
+
+
+@pytest.mark.parametrize("fault", ["before_head", "after_head", "receipt", "receipt_after"])
+def test_caught_publication_failure_keeps_pending_and_blocks_clean_restart(source, tmp_path, monkeypatch, fault):
+    from bristlenose import study_workspace_owner as owners
+
+    project, out, first, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=first.study_id)
+    replace = cp._replace_record
+    store = owners._store
+
+    def fail_replace(path, record):
+        if path == publication / cp.RECORD_NAME:
+            if fault == "after_head":
+                replace(path, record)
+            raise OSError("synthetic publication failure")
+        return replace(path, record)
+
+    def fail_store(workspace, record):
+        if record.published is not None and not record.publication_pending:
+            if fault == "receipt_after":
+                store(workspace, record)
+            raise OSError("synthetic receipt failure")
+        return store(workspace, record)
+
+    if fault in {"receipt", "receipt_after"}:
+        monkeypatch.setattr(owners, "_store", fail_store)
+    else:
+        monkeypatch.setattr(cp, "_replace_record", fail_replace)
+    with pytest.raises(cp.CheckpointError, match="workspace_publication_pending"):
+        with owners.own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "retain uncertain edit"}).status_code == 200
+            with pytest.raises(OSError, match="synthetic"):
+                owners.publish_workspace(workspace, boundary, publication, machine_id="synthetic",
+                                          completed_at="2026-10-27T10:00:00Z")
+            with pytest.raises(cp.CheckpointError, match="producer_publication_uncertain"):
+                boundary.admit()
+            # A caught error must not let the context publish a clean receipt.
+    lifetime = json.loads((workspace.directory / "workspace-lifetime.json").read_bytes())
+    assert lifetime["phase"] == "active"
+    assert lifetime["publication_pending"] is (fault != "receipt_after")
+    with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
+        with owners.own_workspace(workspace):
+            pytest.fail("uncertain publication restarted writable")
+    with sqlite3.connect(workspace.root / ".bristlenose/bristlenose.db") as db:
+        assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("retain uncertain edit",)
+    head = cp.read_record(publication / cp.RECORD_NAME)
+    if fault == "before_head":
+        assert head == first
+    else:
+        assert head.previous_checkpoint_id == first.checkpoint_id
+        assert (publication / cp.DATA_DIR / head.checkpoint_id).is_dir()
+
+
+def test_lifetime_envelope_preserves_checkpoint_limit(source, tmp_path):
+    from bristlenose import study_workspace_owner as owners
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    # Metadata-only envelope boundary: no giant file/path is materialised.
+    entry = base.files[-1]
+    padding = cp.MAX_RECORD_BYTES - len(base.encoded()) - 32
+    padded = entry.model_copy(update={"path": entry.path + "x" * padding})
+    published = base.model_copy(update={"files": (*base.files[:-1], padded)})
+    published = cp.ReportCheckpoint.model_validate_json(published.encoded())
+    assert cp.MAX_RECORD_BYTES - 64 < len(published.encoded()) <= cp.MAX_RECORD_BYTES
+    lifetime = owners.WorkspaceLifetime(schema=1, base_fingerprint=base.fingerprint(), phase="active",
+                                        actor="synthetic", published=published)
+    assert len(lifetime.model_dump_json().encode()) > cp.MAX_RECORD_BYTES
+    owners._store(workspace, lifetime)
+    assert owners._read_lifetime(workspace).published == published
+    oversized = published.model_copy(update={"files": (*published.files[:-1],
+        padded.model_copy(update={"path": padded.path + "y" * 100}))})
+    owners._store(workspace, lifetime.model_copy(update={"published": oversized}))
+    with pytest.raises(cp.CheckpointError, match="workspace_lifetime_invalid"):
+        owners._read_lifetime(workspace)
+
+
+def test_foreign_head_after_confirmed_publish_keeps_local_edit_and_pending(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+
+    project, out, first, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=first.study_id)
+    with own_workspace(workspace) as boundary:
+        completed, _, _ = publish_workspace(workspace, boundary, publication, machine_id="synthetic",
+                                             completed_at="2026-10-27T10:00:00Z")
+    foreign = completed.model_copy(update={"checkpoint_id": str(uuid4()),
+                                           "previous_checkpoint_id": completed.checkpoint_id})
+    cp._replace_record(publication / cp.RECORD_NAME, foreign)
+    with pytest.raises(cp.CheckpointError, match="workspace_publication_pending"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "retain against foreign"}).status_code == 200
+            with pytest.raises(cp.CheckpointError, match="predecessor_changed"):
+                publish_workspace(workspace, boundary, publication, machine_id="synthetic",
+                                   completed_at="2026-10-27T10:00:00Z")
+    assert cp.read_record(publication / cp.RECORD_NAME) == foreign
+    with sqlite3.connect(workspace.root / ".bristlenose/bristlenose.db") as db:
+        assert db.execute("SELECT edited_text FROM quote_edits").fetchone() == ("retain against foreign",)
+
+
+def test_publication_rejects_unowned_coordinator_before_creating_source_state(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    unexpected = project / "unexpected-coordinator.db"
+    with own_workspace(workspace):
+        wrong = ProducerBoundary(workspace.root, unexpected, base.study_id)
+        with pytest.raises(cp.CheckpointError, match="workspace_owner_mismatch"):
+            publish_workspace(workspace, wrong, out / ".bristlenose", machine_id="synthetic",
+                               completed_at="2026-10-27T10:00:00Z")
+    assert not unexpected.exists()

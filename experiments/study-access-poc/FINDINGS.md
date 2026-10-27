@@ -1,5 +1,45 @@
 # First POC findings — 27 Oct 2026
 
+## Durable confirmed-publication pickup — 27 October
+
+The existing private lifetime record now stores the latest confirmed published
+checkpoint, its active actor and pending-publication evidence. The immutable
+staged base and origin fingerprint are not rewritten. `publish_workspace` requires
+the actual owned boundary, validates it before coordinator mutation, restricts
+the explicit destination to the registered protected study, and persists pending
+before capture. Publication compares the latest confirmed record (or original
+base for the first publish). Confirmation is stored under the producer seal.
+
+Clean close rereads the active record under the same coordinator fence, retains
+the confirmed checkpoint, and refuses pending results. A sticky actor uncertainty
+latch also fences admission/queued/nested writes and clean close after any error
+from publication, receipt replacement or guard exit. This covers a receipt that
+was successfully replaced before reporting failure: the pending bit may already
+be false, but the durable lifetime stays active and the actor cannot certify clean.
+New ownership refuses active regardless of whether the caller caught the error.
+No attempt is made to infer success or clear uncertainty automatically.
+
+Tests prove repeated saved HTTP edit/publication across clean restarts of the
+SAME workspace, exact predecessor chaining, unchanged base metadata, and receiver
+retrieval of the latest edit. Faults before head replacement, after replacement,
+before receipt and after receipt replacement retain saved edits and refuse clean
+restart. Foreign-head arrival preserves that head and local work. The bounded
+lifetime envelope allows one existing1MiB checkpoint plus4KiB lifecycle metadata,
+while still rejecting an embedded checkpoint above its original1MiB limit.
+
+Final combined workspace/producer/checkpoint/history/backup/discard/materialisation:
+244 passed in42.41s. Whole-repo Ruff and focused three-module mypy/gates are
+recorded at close-out. This is focused evidence, not a new whole-suite receipt.
+One confirmed review finding (lost receipt acknowledgement) was fixed and rechecked.
+
+This completes explicit confirmed-publication pickup across clean local lifetimes,
+not an automatic controller. Default/native activation, source observation and
+incoming-version/dirty/draft handling, current policy/media admission, scheduled
+or shutdown publication, exceptional crash/uncertain-result recovery, retention
+and lock/re-entry UX remain gated. A confirmed cursor is provenance, not proof the
+sync folder is latest or permission to overwrite an incoming study.
+
+
 ## Completed-edit checkpoint return proof — 27 October
 
 Actual owned server/edit integration now proves A→B→C: stage A, save an HTTP

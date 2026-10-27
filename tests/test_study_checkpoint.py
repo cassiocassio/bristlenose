@@ -570,7 +570,15 @@ def test_default_reads_keep_existing_run_materialisation_budget(tmp_path, monkey
     monkeypatch.setattr(fs, "is_dataless", lambda p: True)
     monkeypatch.setattr(fs, "cloud_provider_for", lambda p: "synthetic")
     monkeypatch.setattr(fs, "MATERIALISE_TRIPPED_TIMEOUT_SECONDS", 0.05)
-    monkeypatch.setattr(fs.threading, "Thread", StalledFetch)
+    real_thread = threading.Thread
+
+    def fetch_thread(**kwargs):
+        if kwargs.get("name") == "cloud-fetch":
+            return StalledFetch(**kwargs)
+        return real_thread(**kwargs)
+
+    # Stub only the provider fetch, not the checkpoint's enclosing read worker.
+    monkeypatch.setattr(fs.threading, "Thread", fetch_thread)
     with fs.cloud_fetch_budget() as budget:
         budget.trip("synthetic")
         with pytest.raises(fs.CloudFetchTimeoutError):
@@ -621,3 +629,186 @@ def test_aggregate_limit_stops_before_next_payload_write(source, tmp_path, monke
         publish(source, tmp_path)
     assert written == ["bristlenose.db"]
     assert not (tmp_path / "published" / cp.RECORD_NAME).exists()
+
+
+def test_receiver_can_bridge_a_missed_completed_checkpoint(source, tmp_path):
+    publication, first = publish(source, tmp_path)
+    observer = ObservationStore(tmp_path / "private/observed.db", first.study_id)
+    observer.observe(first)
+    _, second = publish(source, tmp_path, previous=first.checkpoint_id)
+    _, third = publish(source, tmp_path, previous=second.checkpoint_id)
+    accepted = receive(publication, tmp_path / "receiver", first.study_id, observer)
+    assert accepted.checkpoint_id == third.checkpoint_id
+
+
+def test_missing_bridge_retains_newer_memory_until_metadata_arrives(source, tmp_path):
+    publication, first = publish(source, tmp_path)
+    observer = ObservationStore(tmp_path / "private/observed.db", first.study_id)
+    observer.observe(first)
+    _, second = publish(source, tmp_path, previous=first.checkpoint_id)
+    _, third = publish(source, tmp_path, previous=second.checkpoint_id)
+    bridge = publication / cp.HISTORY_DIR / (second.checkpoint_id + ".json")
+    saved = bridge.read_bytes()
+    bridge.unlink()
+    with pytest.raises(cp.CheckpointError, match="history_incomplete"):
+        receive(publication, tmp_path / "pending", first.study_id, observer)
+    cp._replace_record(publication / cp.RECORD_NAME, first)
+    with pytest.raises(cp.CheckpointError, match="lineage_unresolved"):
+        receive(publication, tmp_path / "stale", first.study_id, observer)
+    bridge.write_bytes(saved)
+    cp._replace_record(publication / cp.RECORD_NAME, third)
+    assert receive(publication, tmp_path / "caught-up", first.study_id, observer) == third
+
+
+def test_ingesting_ancestors_never_erases_a_real_branch(source, tmp_path):
+    publication, first = publish(source, tmp_path)
+    observer = ObservationStore(tmp_path / "private/observed.db", first.study_id)
+    observer.observe(first)
+    _, second = publish(source, tmp_path, previous=first.checkpoint_id)
+    _, third = publish(source, tmp_path, previous=second.checkpoint_id)
+    branch = first.model_copy(update={"checkpoint_id": str(uuid4()), "previous_checkpoint_id": first.checkpoint_id})
+    observer.observe(branch)
+    with pytest.raises(cp.CheckpointError, match="lineage_unresolved"):
+        receive(publication, tmp_path / "refused", first.study_id, observer)
+    assert not (tmp_path / "refused").exists()
+    with sqlite3.connect(observer.path) as db:
+        assert db.execute("SELECT 1 FROM announcements WHERE id=?", (branch.checkpoint_id,)).fetchone()
+        assert db.execute("SELECT 1 FROM announcements WHERE id=?", (third.checkpoint_id,)).fetchone()
+
+
+@pytest.mark.parametrize("fault", ["wrong_id", "wrong_study", "cycle", "count", "bytes"])
+def test_history_walk_validates_identity_cycles_and_limits(source, tmp_path, monkeypatch, fault):
+    publication, first = publish(source, tmp_path)
+    _, second = publish(source, tmp_path, previous=first.checkpoint_id)
+    _, third = publish(source, tmp_path, previous=second.checkpoint_id)
+    path = publication / cp.HISTORY_DIR / (second.checkpoint_id + ".json")
+    expected = {"wrong_id": "history_identity_changed", "wrong_study": "wrong_study",
+                "cycle": "history_cycle", "count": "history_limit", "bytes": "history_limit"}[fault]
+    if fault == "wrong_id":
+        path.write_bytes(first.encoded())
+    elif fault == "wrong_study":
+        path.write_bytes(second.model_copy(update={"study_id": str(uuid4())}).encoded())
+    elif fault == "cycle":
+        path.write_bytes(second.model_copy(update={"previous_checkpoint_id": third.checkpoint_id}).encoded())
+    elif fault == "count":
+        monkeypatch.setattr(cp, "MAX_HISTORY_RECORDS", 2)
+    else:
+        monkeypatch.setattr(cp, "MAX_HISTORY_BYTES", 1)
+    with pytest.raises(cp.CheckpointError, match=expected):
+        tuple(cp.ancestors(publication, third))
+
+
+def test_failed_archive_write_does_not_replace_existing_head(source, tmp_path, monkeypatch):
+    publication, first = publish(source, tmp_path)
+    head = publication / cp.RECORD_NAME
+    original_head = head.read_bytes()
+    original_payload = snapshot(publication / cp.DATA_DIR / first.checkpoint_id)
+    original = cp._write_new
+
+    def fail(path, data):
+        if path.parent.name == cp.HISTORY_DIR and path.name != first.checkpoint_id + ".json":
+            raise OSError("synthetic archive refusal")
+        return original(path, data)
+
+    monkeypatch.setattr(cp, "_write_new", fail)
+    with pytest.raises(OSError, match="archive refusal"):
+        publish(source, tmp_path, previous=first.checkpoint_id)
+    assert head.read_bytes() == original_head
+    assert snapshot(publication / cp.DATA_DIR / first.checkpoint_id) == original_payload
+
+
+def test_existing_archive_identity_is_never_overwritten(source, tmp_path):
+    publication, first = publish(source, tmp_path)
+    path = publication / cp.HISTORY_DIR / (first.checkpoint_id + ".json")
+    contradiction = first.model_copy(update={"machine_name": "different meaning"}).encoded()
+    path.write_bytes(contradiction)
+    with pytest.raises(cp.CheckpointError, match="history_identity_changed"):
+        publish(source, tmp_path, previous=first.checkpoint_id)
+    assert path.read_bytes() == contradiction
+    assert cp.read_record(publication / cp.RECORD_NAME) == first
+
+
+def test_carry_never_deletes_a_colliding_unowned_scratch(source, tmp_path, monkeypatch):
+    publication, record = publish(source, tmp_path)
+    target = tmp_path / "new-publication"
+    ident = uuid4()
+    monkeypatch.setattr(cp, "uuid4", lambda: ident)
+    collision = target / "temp" / ("checkpoint-carry-" + str(ident))
+    collision.mkdir(parents=True)
+    marker = collision / "unrelated.txt"
+    marker.write_text("preserve")
+    with pytest.raises(FileExistsError):
+        cp.carry_latest(publication, target, expected_study_id=record.study_id,
+                        required_paths=frozenset({".bristlenose/bristlenose.db"}),
+                        protected_root=publication)
+    assert marker.read_text() == "preserve"
+
+
+def test_history_walk_has_an_overall_read_deadline(source, tmp_path, monkeypatch):
+    import time
+
+    publication, first = publish(source, tmp_path)
+    _, second = publish(source, tmp_path, previous=first.checkpoint_id)
+    original = cp.read_record
+
+    def delayed(path, **kwargs):
+        time.sleep(0.025)
+        return original(path, **kwargs)
+
+    monkeypatch.setattr(cp, "read_record", delayed)
+    with pytest.raises(cp.CheckpointError, match="read_timeout"):
+        tuple(cp.ancestors(publication, second, timeout=0.01))
+
+
+def test_blocked_read_metadata_times_out_without_late_side_effects(source, tmp_path, monkeypatch):
+    import time
+    from pathlib import Path
+
+    publication, record = publish(source, tmp_path)
+    entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+    original = Path.lstat
+    selected = publication / cp.HISTORY_DIR / (record.checkpoint_id + ".json")
+
+    def blocked(path, *args, **kwargs):
+        if path == selected:
+            entered.set()
+            assert release.wait(3)
+            finished.set()
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "lstat", blocked)
+    before = time.monotonic()
+    try:
+        with pytest.raises(cp.CheckpointError, match="read_timeout"):
+            cp.read_record(selected, timeout=0.03)
+        assert entered.is_set()
+        assert time.monotonic() - before < 1
+    finally:
+        release.set()
+        assert finished.wait(2)
+
+
+def test_blocked_ancestor_path_metadata_respects_walk_deadline(source, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    publication, first = publish(source, tmp_path)
+    _, second = publish(source, tmp_path, previous=first.checkpoint_id)
+    entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+    original = Path.lstat
+    selected = publication / cp.HISTORY_DIR / (first.checkpoint_id + ".json")
+
+    def blocked(path, *args, **kwargs):
+        if path == selected:
+            entered.set()
+            assert release.wait(3)
+            finished.set()
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "lstat", blocked)
+    try:
+        with pytest.raises(cp.CheckpointError, match="read_timeout"):
+            tuple(cp.ancestors(publication, second, timeout=0.03))
+        assert entered.is_set()
+    finally:
+        release.set()
+        assert finished.wait(2)

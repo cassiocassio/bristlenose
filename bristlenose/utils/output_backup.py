@@ -93,6 +93,7 @@ import logging
 import os
 import re
 import shutil
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -321,6 +322,7 @@ def _stash(output_dir: Path, *, previous_backup_is_spent: bool) -> Path | None:
                 backup,
             )
             return None
+        _preserve_checkpoint(backup, output_dir)
         shutil.rmtree(backup, ignore_errors=True)
         if backup.exists():
             # A partially-suppressed rmtree leaves a non-empty directory, and
@@ -348,9 +350,68 @@ def _stash(output_dir: Path, *, previous_backup_is_spent: bool) -> Path | None:
         )
         return None
 
+    # Explicit pilot only. A failed carry raises and preserves the backup;
+    # returning None here would falsely allow callers to resume without it.
+    _preserve_checkpoint(backup, output_dir)
     logger.info("output_backup: stashed %s -> %s", output_dir, backup)
     return backup
 
+
+
+def _preserve_checkpoint(backup: Path, output_dir: Path) -> None:
+    """Do not discard the only published report during a configured clean."""
+    from bristlenose.study_producer import current_boundary
+
+    boundary = current_boundary()
+    if boundary is None:
+        return
+    from bristlenose import study_checkpoint as checkpoint
+
+    # This guard may be reached from direct discard as well as nested settle.
+    with boundary.write():
+        try:
+            source = backup / ".bristlenose"
+            source_head = checkpoint._path(source, checkpoint.RECORD_NAME)
+            if not source_head.exists():
+                if any(checkpoint._path(source, name).exists()
+                       for name in (checkpoint.DATA_DIR, checkpoint.HISTORY_DIR)):
+                    raise checkpoint.CheckpointError("checkpoint_head_missing")
+                return  # Completed legacy report, no checkpoint contract to carry.
+            prior = checkpoint.read_record(source_head)
+            allowed = {boundary.root, backup_path_for(boundary.root).resolve()}
+            if prior.study_id != boundary.study_id or output_dir.resolve() not in allowed:
+                raise checkpoint.CheckpointError("wrong_study")
+            target = output_dir / ".bristlenose"
+            required = frozenset({".bristlenose/bristlenose.db", ".bristlenose/study.json"})
+            target_head = checkpoint._path(target, checkpoint.RECORD_NAME)
+            if not target_head.exists():
+                if output_dir.resolve() != boundary.root:
+                    raise checkpoint.CheckpointError("restore_checkpoint_conflict")
+                checkpoint.carry_latest(source, target, expected_study_id=boundary.study_id,
+                                        protected_root=backup, required_paths=required)
+                return
+            current = checkpoint.read_record(target_head)
+            if current.study_id != boundary.study_id:
+                raise checkpoint.CheckpointError("wrong_study")
+            chain = tuple(checkpoint.ancestors(target, current))
+            if prior not in chain:
+                raise checkpoint.CheckpointError("predecessor_changed")
+            # A current descendant supersedes the old payload only after its
+            # copied bytes and complete ancestry are actually validated.
+            scratch = boundary.state.parent / f"checkpoint-proof-{uuid.uuid4()}"
+            staged = False
+            try:
+                received = checkpoint.stage(target, scratch, expected_study_id=boundary.study_id,
+                                            protected_root=output_dir, required_paths=required)
+                staged = True
+                if received != current or checkpoint.read_record(target_head) != current:
+                    raise checkpoint.CheckpointError("record_changed")
+            finally:
+                if staged and scratch.exists():
+                    shutil.rmtree(scratch)
+        except BaseException:
+            boundary.taint()
+            raise
 
 def discard(backup: Path | None) -> None:
     """Delete a stashed backup. Called once the run has produced a replacement.
@@ -363,6 +424,10 @@ def discard(backup: Path | None) -> None:
     """
     if backup is None or not backup.exists():
         return
+    from bristlenose.study_producer import current_boundary
+    boundary = current_boundary()
+    if boundary is not None:
+        _preserve_checkpoint(backup, boundary.root)
     try:
         (backup / _SPENT_MARKER).touch()
     except OSError as exc:
@@ -400,8 +465,56 @@ def restore(backup: Path | None, output_dir: Path) -> RestoreOutcome:
         return _restore(backup, output_dir)
 
 
-def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
 
+@contextlib.contextmanager
+def _checkpoint_restore_boundary(backup: Path, output_dir: Path) -> Iterator[None]:
+    """A failed attempt is not permission to roll back a published successor."""
+    from bristlenose.study_producer import current_boundary
+
+    boundary = current_boundary()
+    if boundary is None:
+        yield
+        return
+    from bristlenose import study_checkpoint as checkpoint
+
+    with boundary.write():
+        try:
+            old = checkpoint._path(backup / ".bristlenose", checkpoint.RECORD_NAME)
+            current = checkpoint._path(output_dir / ".bristlenose", checkpoint.RECORD_NAME)
+            prior = checkpoint.read_record(old) if old.exists() else None
+            if prior is not None and prior.study_id != boundary.study_id:
+                raise checkpoint.CheckpointError("wrong_study")
+            if current.exists() and checkpoint.read_record(current) != prior:
+                raise checkpoint.CheckpointError("restore_checkpoint_conflict")
+            if prior is None and any(checkpoint._path(backup / ".bristlenose", name).exists()
+                                     for name in (checkpoint.DATA_DIR, checkpoint.HISTORY_DIR)):
+                raise checkpoint.CheckpointError("checkpoint_head_missing")
+            if prior is not None:
+                scratch = boundary.state.parent / f"checkpoint-restore-proof-{uuid.uuid4()}"
+                staged = False
+                try:
+                    received = checkpoint.stage(
+                        backup / ".bristlenose", scratch, expected_study_id=boundary.study_id,
+                        protected_root=backup,
+                        required_paths=frozenset({".bristlenose/bristlenose.db", ".bristlenose/study.json"}),
+                    )
+                    staged = True
+                    if received != prior or (current.exists() and checkpoint.read_record(current) != prior):
+                        raise checkpoint.CheckpointError("record_changed")
+                finally:
+                    if staged and scratch.exists():
+                        shutil.rmtree(scratch)
+            yield
+        except BaseException:
+            boundary.taint()
+            raise
+
+def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
+    with _checkpoint_restore_boundary(backup, output_dir):
+        return _restore_legacy(backup, output_dir)
+
+
+def _restore_legacy(backup: Path, output_dir: Path) -> RestoreOutcome:
     failed = failed_path_for(output_dir)
     moved_failed = False
     try:
@@ -416,6 +529,7 @@ def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
                 _drop_tree(failed, exports_to=backup)
             if failed.exists():
                 failed = failed.with_name(f"{failed.name}-{os.getpid()}")
+                _preserve_checkpoint(failed, backup)
                 shutil.rmtree(failed, ignore_errors=True)
             output_dir.rename(failed)
             moved_failed = True
@@ -453,10 +567,12 @@ def _drop_tree(tree: Path, *, exports_to: Path) -> None:
     They move into *exports_to* under the run's own date (`carry_exports`).
     If one will not move, the tree is kept for the next run to try again.
     """
+    _preserve_checkpoint(tree, exports_to)
     if not carry_exports(tree, exports_to):
         logger.warning("output_backup: kept %s, which holds an export that would not "
                        "move", tree)
         return
+    _preserve_checkpoint(tree, exports_to)  # Export carry can outlive the initial proof.
     shutil.rmtree(tree, ignore_errors=True)
     if tree.exists():
         logger.warning("output_backup: could not clear %s; the next run removes it", tree)
@@ -668,6 +784,7 @@ def settle(backup: Path | None, output_dir: Path, *, produced: bool = False) -> 
             return RestoreOutcome.NOTHING_TO_DO
         if not (produced or backup_is_replaced(output_dir)):
             return _restore(backup, output_dir)
+        _preserve_checkpoint(backup, output_dir)
         try:
             (backup / _REPLACED_MARKER).touch()
         except OSError as exc:

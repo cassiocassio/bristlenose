@@ -7,6 +7,7 @@ is a complete COPIED version, never a grant to edit the synced original.
 """
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import math
@@ -20,7 +21,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, closing, nullcontext
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -41,6 +42,9 @@ if TYPE_CHECKING:
 
 RECORD_NAME = "report-checkpoint.json"
 DATA_DIR = "checkpoints"
+HISTORY_DIR = "records"
+MAX_HISTORY_RECORDS = 256
+MAX_HISTORY_BYTES = 16 * 1024 * 1024
 MAX_RECORD_BYTES = 1024 * 1024
 MAX_FILE_BYTES = 256 * 1024 * 1024
 MAX_TOTAL_BYTES = 512 * 1024 * 1024
@@ -156,7 +160,8 @@ def _bounded(action: Callable[[], T], timeout: float) -> T:
         except Exception as exc:
             result.put((False, exc))
 
-    threading.Thread(target=work, daemon=True, name="checkpoint-read").start()
+    context = contextvars.copy_context()
+    threading.Thread(target=lambda: context.run(work), daemon=True, name="checkpoint-read").start()
     try:
         okay, value = result.get(timeout=timeout)
     except queue.Empty as exc:
@@ -188,14 +193,20 @@ def read_bytes(path: Path, *, limit: int = MAX_RECORD_BYTES, timeout: float = RE
     """Bounded ordinary-file read; reuse existing placeholder handling unchanged."""
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("finite positive timeout required")
-    started = time.monotonic()
-    _regular(path)
-    if timeout == READ_TIMEOUT:
-        ensure_materialised(path)  # Preserve the caller's existing run budget.
-    else:
-        ensure_materialised(path, timeout=timeout)
+    deadline = time.monotonic() + timeout
 
     def read() -> bytes:
+        # Metadata and placeholder handling can block too. The worker owns only
+        # reads; if it returns late it cannot publish, delete or repair anything.
+        _regular(path)
+        if time.monotonic() >= deadline:
+            raise CheckpointError("read_timeout")
+        if timeout == READ_TIMEOUT:
+            ensure_materialised(path)  # Copy the caller's shared run budget.
+        else:
+            ensure_materialised(path, timeout=max(0.001, deadline - time.monotonic()))
+        if time.monotonic() >= deadline:
+            raise CheckpointError("read_timeout")
         fd = open_private(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
         with os.fdopen(fd, "rb") as stream:
             before = os.fstat(stream.fileno())
@@ -209,7 +220,7 @@ def read_bytes(path: Path, *, limit: int = MAX_RECORD_BYTES, timeout: float = RE
                 raise CheckpointError("file_changed")
             return data
 
-    return _bounded(read, timeout - (time.monotonic() - started))
+    return _bounded(read, timeout)
 
 
 def read_record(path: Path, *, timeout: float = READ_TIMEOUT) -> ReportCheckpoint:
@@ -229,6 +240,86 @@ def read_record(path: Path, *, timeout: float = READ_TIMEOUT) -> ReportCheckpoin
     except (ValueError, ValidationError, RecursionError) as exc:
         raise CheckpointError("invalid_record") from exc
 
+
+
+def _archive_record(publication: Path, record: ReportCheckpoint, *, timeout: float = READ_TIMEOUT) -> None:
+    """Keep immutable ancestry metadata; never overwrite another meaning of an id."""
+    path = _path(publication, f"{HISTORY_DIR}/{record.checkpoint_id}.json")
+    if path.exists():
+        if read_record(path, timeout=timeout) != record:
+            raise CheckpointError("history_identity_changed")
+        return
+    data = record.encoded()
+    if len(data) > MAX_RECORD_BYTES:
+        raise CheckpointError("record_too_large")
+    _write_new(path, data)
+
+
+def ancestors(publication: Path, head: ReportCheckpoint, *, timeout: float = READ_TIMEOUT) -> Iterator[ReportCheckpoint]:
+    """Follow only the named chain, with bounded metadata and no invented root.
+
+    Includes the supplied head. Lazy traversal lets a receiver stop once the
+    bridge to its already remembered evidence is proved. Carry callers consume
+    the whole chain so a missing ancestor cannot be discarded with the backup.
+    """
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("finite positive timeout required")
+    deadline = time.monotonic() + timeout
+    record = head
+    seen: set[str] = set()
+    total = 0
+    while True:
+        if time.monotonic() >= deadline:
+            raise CheckpointError("read_timeout")
+        if record.study_id != head.study_id:
+            raise CheckpointError("wrong_study")
+        if record.checkpoint_id in seen:
+            raise CheckpointError("history_cycle")
+        seen.add(record.checkpoint_id)
+        total += len(record.encoded())
+        if len(seen) > MAX_HISTORY_RECORDS or total > MAX_HISTORY_BYTES:
+            raise CheckpointError("history_limit")
+        yield record
+        parent = record.previous_checkpoint_id
+        if parent is None:
+            return
+        # Contain lstat/symlink checks as well as record bytes. These workers
+        # are read-only even if a stalled filesystem returns after the deadline.
+        def parent_path(parent_id: str = parent) -> Path:
+            return _path(publication, f"{HISTORY_DIR}/{parent_id}.json")
+
+        path = _bounded(parent_path, deadline - time.monotonic())
+        try:
+            record = read_record(path, timeout=max(0.001, deadline - time.monotonic()))
+        except FileNotFoundError as exc:
+            raise CheckpointError("history_incomplete") from exc
+        if record.checkpoint_id != parent:
+            raise CheckpointError("history_identity_changed")
+
+
+def _remember_with_bridges(publication: Path, record: ReportCheckpoint, observer: ObservationStore,
+                           timeout: float) -> None:
+    try:
+        observer.observe(record)  # Remember the head even if bridges are missing.
+        return
+    except CheckpointError as exc:
+        if exc.reason != "lineage_unresolved":
+            raise
+    chain = ancestors(publication, record, timeout=timeout)
+    next(chain)  # Already submitted the captured head, not another head read.
+    for ancestor in chain:
+        try:
+            observer.observe(ancestor)
+        except CheckpointError as exc:
+            if exc.reason not in {"older_checkpoint", "lineage_unresolved"}:
+                raise
+        try:
+            observer.observe(record)
+            return
+        except CheckpointError as exc:
+            if exc.reason != "lineage_unresolved":
+                raise
+    raise CheckpointError("lineage_unresolved")
 
 def _write_new(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -346,7 +437,8 @@ def publish(
     paths = tuple(_path(root, p) for p in logical)
     publication_dir = publication_dir.resolve()
     # Explicitly refuse recursively capturing a previously published payload.
-    if any(p.is_relative_to(publication_dir / DATA_DIR) or p == publication_dir / RECORD_NAME
+    if any(p.is_relative_to(publication_dir / DATA_DIR) or p.is_relative_to(publication_dir / HISTORY_DIR)
+           or p == publication_dir / RECORD_NAME
            for p in paths):
         raise CheckpointError("recursive_inventory")
     publication_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -388,6 +480,9 @@ def publish(
         # write, without holding a coordinator transaction across source reads.
         # This still is NOT distributed compare-and-swap with a sync transport.
         with commit_guard() if commit_guard is not None else nullcontext():
+            if prior is not None:
+                _archive_record(publication_dir, prior, timeout=timeout)  # Upgrade a legacy head without changing its id.
+            _archive_record(publication_dir, record, timeout=timeout)
             publication_attempted = True
             _replace_record(head, record)
         return record
@@ -431,7 +526,7 @@ def stage(
     if database.path != expected_database or expected_database not in required_paths:
         raise CheckpointError("unexpected_database")
     if observer is not None:
-        observer.observe(record)
+        _remember_with_bridges(publication_dir, record, observer, timeout)
     source = _path(publication_dir, f"{DATA_DIR}/{record.checkpoint_id}")
     # A fresh private destination is mandatory; the caller owns its retention.
     resolved = destination.absolute()
@@ -449,8 +544,56 @@ def stage(
         if read_record(record_path, timeout=timeout) != record:
             raise CheckpointError("record_changed")
         if observer is not None:
-            observer.observe(record)  # Refuse a newer announcement learned during copy.
+            _remember_with_bridges(publication_dir, record, observer, timeout)
         return record
     except BaseException:
         shutil.rmtree(destination)
         raise
+
+
+def carry_latest(
+    publication: Path, destination: Path, *, expected_study_id: str,
+    protected_root: Path, required_paths: frozenset[str], timeout: float = READ_TIMEOUT,
+) -> ReportCheckpoint:
+    """Carry the current immutable payload + linked metadata, preserving its id.
+
+    Caller owns the producer boundary and destination. Never copies all old
+    payloads, invents a new root, replaces an occupied publication or deletes
+    the source. Failed/uncertain carries retain their owned evidence; retry and
+    recovery policy are separate from this primitive.
+    """
+    head = read_record(_path(publication, RECORD_NAME), timeout=timeout)
+    if head.study_id != expected_study_id:
+        raise CheckpointError("wrong_study")
+    chain = tuple(ancestors(publication, head, timeout=timeout))
+    protected = protected_root.resolve(strict=True)
+    destination = destination.resolve()
+    if destination.is_relative_to(protected):
+        raise CheckpointError("destination_inside_protected_root")
+    if any(_path(destination, name).exists() for name in (RECORD_NAME, DATA_DIR, HISTORY_DIR)):
+        raise CheckpointError("publication_occupied")
+    destination.mkdir(parents=True, exist_ok=True, mode=0o700)
+    scratch = _path(destination, f"temp/checkpoint-carry-{uuid4()}")
+    staged = False
+    try:
+        copied = stage(publication, scratch, expected_study_id=expected_study_id,
+                       required_paths=required_paths, protected_root=protected_root, timeout=timeout)
+        staged = True
+        if copied != head or tuple(ancestors(publication, head, timeout=timeout)) != chain:
+            raise CheckpointError("history_changed")
+        if read_record(_path(publication, RECORD_NAME), timeout=timeout) != head:
+            raise CheckpointError("record_changed")
+        for record in reversed(chain):
+            _archive_record(destination, record, timeout=timeout)
+        data = _path(destination, DATA_DIR)
+        data.mkdir(mode=0o700)
+        # Same filesystem: the already validated private copy becomes the payload.
+        scratch.rename(_path(data, head.checkpoint_id))
+        if read_record(_path(publication, RECORD_NAME), timeout=timeout) != head:
+            raise CheckpointError("record_changed")
+        _replace_record(_path(destination, RECORD_NAME), head)
+        return head
+    finally:
+        # Only this invocation's exclusively created private staging directory.
+        if staged and scratch.exists():
+            shutil.rmtree(scratch)

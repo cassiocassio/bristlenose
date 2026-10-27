@@ -52,7 +52,7 @@ def _role(path: str) -> str:
         return "database"
     if path in {".bristlenose/pii_summary.txt", ".bristlenose/llm-calls.jsonl"}:
         return "private"
-    if path.startswith((".bristlenose/checkpoints/", ".bristlenose/temp/")):
+    if path.startswith((".bristlenose/checkpoints/", ".bristlenose/records/", ".bristlenose/temp/")):
         return "operational"
     if path.startswith((".bristlenose/bristlenose.db-", ".bristlenose/bristlenose.log")):
         return "operational"
@@ -99,7 +99,7 @@ def inventory(root: Path) -> ReportInventory:
         for name in list(directories):
             path = base / name
             relative = path.relative_to(root).as_posix()
-            if relative in {".bristlenose/checkpoints", ".bristlenose/temp"}:
+            if relative in {".bristlenose/checkpoints", ".bristlenose/records", ".bristlenose/temp"}:
                 entries.append(InventoryEntry(path=relative, role="operational", subtree=True))
                 directories.remove(name)
             elif path.is_symlink():

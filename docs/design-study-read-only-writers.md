@@ -267,3 +267,38 @@ lifecycle or full re-entry. Default/CLI/native activation remains OFF.
 Evidence: `tests/test_study_workspace.py` on the registered spike: **19 passed**;
 combined checkpoint/identity/producer/workspace: **145 passed** in21.62s.
 Full free Python suite: **8,998 passed,46 skipped,133 deselected,9 xfailed,474 warnings** in662.73s. Final focused producer/checkpoint/history/workspace/backup/materialisation: **211 passed** in34.36s. Whole-repo Ruff, focused three-module mypy, inventory/policy/proof and ratchet checks pass (43 mypy errors versus149 ceiling; not globally type-clean). No native/UI validation or default activation.
+
+## Crash admission evidence and next lifecycle constraint — 27 October
+
+`experiments/study-access-poc/test_producer_crash_witness.py` uses the real
+ProducerBoundary in a subprocess. It commits a report DB change, signals that
+commit, and is killed/reaped before the companion YAML write. Both cases leave
+the DB new and YAML old. Without a registered long job, a new boundary currently
+admits and seals this torn compound result. With a registered job, admit still
+succeeds but seal refuses busy. These passing witness tests expose current limits;
+they are not recovery acceptance tests or a new supported activation path.
+Combined with the finite post-parent-death child witness:3 passed in6.90s.
+
+The short coordinator transaction rolls back on death; it cannot serve as a
+persistent dirty-lifetime marker. A job row protects capture, not admission.
+Do not reset job rows or infer safe reopen from parent PID/lease absence.
+
+**Next implementation contract (not built):** acquire one machine-local private
+workspace lifetime owner before factory/import writes; durably record active
+before admitting any work; retain active/dirty after crashes or failed shutdown.
+Only mark clean after request admission closes, background jobs are drained or
+refused, the producer is sealed, and the matching local DB/files are safely
+retained. Bind clean-close evidence to the workspace base, actor and producer
+epoch. A subsequent owner must consume matching clean evidence under exclusivity,
+advance the producer epoch, and keep the retired app/requests fenced. Missing,
+corrupt, stale or active records refuse writable startup; no automatic takeover.
+A failed clean-close write must leave the workspace unclean, not silently unlock.
+This clean-lifetime path must be proved before defining exceptional crash recovery.
+
+Launcher inspection: PipelineRunner Stop signals the process group; app Quit
+signals without escalation. ServeManager contains parent-only SIGKILL paths.
+Scene strips/stills decode to captured stdout then parent-written caches, while
+clip backend can pass an output path directly to ffmpeg. This is call-site evidence,
+not proof of an actual escaped Bristlenose child. Lifetime cleanliness must not
+rely on generic parent death; preserve old output and use positive quiescence or
+fresh epoch-scoped child output when implementing exceptional recovery.

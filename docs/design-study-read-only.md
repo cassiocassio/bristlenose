@@ -372,3 +372,10 @@ Validate Bristlenose's own generation/completion/content facts; do not create
 cloud states, cloud narration, upload-complete gates or provider-specific behaviour.
 The cloud-specific concern here is file arrival/replacement/readability, tested
 without making Bristlenose responsible for the sync service.
+
+
+27 Oct follow-on: saved local curation can now be retained as a separate immutable
+read generation after a proven quiet live actor fence. No busy/failed/crashed
+inference grants it; initial fallback and working data remain intact. See
+[implementation evidence](design-study-read-only-plan.md#quiet-live-fence-preserve-saved-local-curation--27-october).
+Runtime handover/adoption/all-lens policy/UI/re-entry remain activation gates.

@@ -11,7 +11,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import compile_path
 
 from bristlenose.study_workspace import CheckpointWorkspace
-from bristlenose.study_workspace_read import open_retained_report
+from bristlenose.study_workspace_read import LocalReadSnapshot, open_retained_report
 
 # Deliberate read contract. Unknown routes and all methods with side effects
 # refuse before handlers. Media, Screens, agents, exports and live computations
@@ -64,11 +64,11 @@ class ReadSurfaceMiddleware:
         await self.app(scope, receive, labelled)
 
 
-def create_read_app(workspace: CheckpointWorkspace) -> FastAPI:
+def create_read_app(workspace: CheckpointWorkspace, snapshot: LocalReadSnapshot | None = None) -> FastAPI:
     """Use normal report handlers on validated retained bytes; never start writers."""
     from bristlenose.server.app import _create_app
 
-    binding = open_retained_report(workspace)
+    binding = open_retained_report(workspace, snapshot)
     try:
         app = _create_app(read_binding=binding)
         app.user_middleware.append(Middleware(ReadSurfaceMiddleware,

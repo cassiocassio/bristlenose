@@ -674,3 +674,42 @@ lease with all writers gone; do not reset the coordinator into writable state
 on that evidence alone. Preserve old mutable data for recovery. Existing native
 kill/process-group behavior still needs inspection. No production recovery API,
 private workspace migration or default activation has been added by this witness.
+
+
+## Quiet live fence: preserve saved local curation — 27 October
+
+The initial immutable fallback can predate saved local edits. `capture_fenced_report`
+now creates one additional private read generation after the actual live owner
+has fenced admission and proved there are no active jobs. The proof is committed
+under the producer transaction and retained only in that live actor's memory.
+A busy, failed, retired, uncertain or unfinished producer cannot acquire this
+permission; a job finishing later cannot upgrade an unproven fence. This grants
+browsing only, never editing, adoption, remote publication or merge authority.
+
+Capture reuses the complete publication inventory, finished-run checks, SQLite
+backup and hash validation. It never changes the source head, confirmed cursor,
+staged base, working edits or initial fallback. The immutable reader can explicitly
+select this local generation and reports its actual checkpoint in the response
+header. An incomplete capture is preserved and refuses automatic retry/repair.
+This remains an explicit internal operation: no automatic reader switch or UI.
+
+Verification:205 focused workspace/producer/checkpoint/history tests passed in
+40.69s. Final strengthened fault tests:2 passed in1.80s. These inject included-file
+mutation during capture and failure after payload rename before the final marker;
+source, initial fallback and real saved quote edits survive, and retry refuses.
+SQLite backup may create normal empty WAL/SHM sidecars; tests compare logical
+backup bytes and saved SQL data as well as other files. Ruff and five-module mypy
+pass. Usual-suspects code/failure/security/fresh-eyes and test/performance lenses
+found no new production defect. Review requested the two fault proofs; both are
+now covered. Feature-wide findings1–13 remain open. No new full-suite run here;
+the earlier retained-reader full-suite result and its limits remain recorded.
+
+Storage: one local read generation adds at most512MiB of retained payload under
+the existing bound. Working+initial+local payloads can total about1.5GiB, excluding
+control, publication history and transient capture/validation buffers. Copying,
+validation and slow-storage placement remain activation concerns. No new cloud
+provider APIs, paid runs, native UI or two-Mac validation were used.
+
+Next: dirty/draft-safe incoming adoption, all-lens/media/current-policy capability
+work, runtime handover, frontend/native status and enforced controls, and re-entry.
+This slice does not clear those gates or activate the feature by default.

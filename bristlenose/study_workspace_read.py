@@ -17,6 +17,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.pool import NullPool
 
 from bristlenose import study_checkpoint as cp
+from bristlenose.study_producer import ProducerBoundary
 from bristlenose.study_workspace import CheckpointWorkspace
 
 
@@ -50,16 +51,38 @@ class ReadBinding(BaseModel):
     factory: Any
 
 
-def open_retained_report(workspace: CheckpointWorkspace) -> ReadBinding:
-    """Validate retained private bytes, then open only that immutable DB."""
+class LocalReadSnapshot(BaseModel):
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    root: Path
+    record: cp.ReportCheckpoint
+
+
+def open_retained_report(workspace: CheckpointWorkspace,
+                         snapshot: LocalReadSnapshot | None = None) -> ReadBinding:
+    """Validate private snapshot bytes, then open only that immutable DB."""
     directory = workspace.directory.resolve(strict=True)
     if directory.is_relative_to(workspace.protected_root) or workspace.protected_root.is_relative_to(directory):
         raise cp.CheckpointError("workspace_overlaps_source")
-    publication = cp._path(directory, READ_CACHE)
-    record = cp.read_record(cp._path(publication, cp.RECORD_NAME))
-    if record != workspace.base:
-        raise cp.CheckpointError("retained_report_changed")
-    root = cp._path(publication, "bristlenose-output")
+    if snapshot is None:
+        publication = cp._path(directory, READ_CACHE)
+        record = cp.read_record(cp._path(publication, cp.RECORD_NAME))
+        if record != workspace.base:
+            raise cp.CheckpointError("retained_report_changed")
+        root = cp._path(publication, "bristlenose-output")
+    else:
+        try:
+            relative = snapshot.root.relative_to(directory)
+            if len(relative.parts) != 3 or relative.parts[0] != "read-views" or relative.parts[2] != "bristlenose-output":
+                raise ValueError("invalid local read destination")
+            cp._uuid(relative.parts[1])
+        except ValueError as exc:
+            raise cp.CheckpointError("retained_report_destination") from exc
+        root = cp._path(directory, relative.as_posix())
+        record = cp.read_record(cp._path(root.parent, cp.RECORD_NAME))
+        if record != snapshot.record or record.study_id != workspace.base.study_id:
+            raise cp.CheckpointError("retained_report_changed")
+    if next(entry for entry in record.files if entry.kind == "database").path != ".bristlenose/bristlenose.db":
+        raise cp.CheckpointError("unexpected_database")
     for entry in record.files:
         path = cp._path(root, entry.path)
         if cp._regular(path).st_nlink != 1:
@@ -109,3 +132,59 @@ def open_retained_report(workspace: CheckpointWorkspace) -> ReadBinding:
 
     event.listen(factory, "loaded_as_persistent", local_paths)
     return ReadBinding(root=root, record=record, engine=engine, factory=factory)
+
+
+def capture_fenced_report(workspace: CheckpointWorkspace, boundary: ProducerBoundary) -> LocalReadSnapshot:
+    """Capture saved local report state once after a proven quiet live fence.
+
+    This creates only a private read generation. It never updates source heads,
+    confirmed publication, the staged base, editing authority or worker evidence.
+    Busy/failed/retired/unfinished states must use the older retained fallback.
+    """
+    import shutil
+    from datetime import datetime, timezone
+
+    from bristlenose.study_inventory import (
+        _validate_content,
+        inventory,
+        require_finished_report,
+        verify_report_capture,
+    )
+
+    with boundary.workspace_control():
+        if (boundary.root != workspace.root.resolve() or boundary.study_id != workspace.base.study_id
+                or not boundary._exclusive):
+            raise cp.CheckpointError("workspace_owner_mismatch")
+        with boundary.reading_fence() as fence:
+            capture_id = fence.capture
+        parent = cp._path(workspace.directory, "read-views")
+        view = cp._path(parent, capture_id)
+        root = view / "bristlenose-output"
+        if view.exists():
+            # No automatic overwrite/repair of an incomplete previous attempt.
+            record = cp.read_record(cp._path(view, cp.RECORD_NAME))
+            return LocalReadSnapshot(root=root, record=record)
+        require_finished_report(boundary.root)
+        selected = inventory(boundary.root)
+        _validate_content(boundary.root, selected, boundary.study_id)
+        view.mkdir(parents=True, exist_ok=False, mode=0o700)
+        transport = view / "capture"
+
+        def verify(record: cp.ReportCheckpoint) -> None:
+            with boundary.reading_fence():
+                pass
+            require_finished_report(boundary.root)
+            verify_report_capture(boundary.root, selected, record)
+
+        record = cp.publish(boundary.root, transport, study_id=boundary.study_id,
+                            machine_id="local-read", completed_at=datetime.now(timezone.utc).isoformat(),
+                            database=".bristlenose/bristlenose.db",
+                            reports=tuple(sorted(selected.required - {".bristlenose/bristlenose.db"})),
+                            commit_guard=boundary.reading_fence, validate_capture=verify)
+        with boundary.reading_fence():
+            cp._path(transport, f"{cp.DATA_DIR}/{record.checkpoint_id}").rename(root)
+            cp._replace_record(view / cp.RECORD_NAME, record)
+        # This exclusive scratch contains only our metadata after its payload
+        # moves. The returned immutable view and older fallback remain intact.
+        shutil.rmtree(transport)
+        return LocalReadSnapshot(root=root, record=record)

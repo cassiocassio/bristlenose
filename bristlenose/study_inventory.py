@@ -155,6 +155,33 @@ def _validate_content(root: Path, selected: ReportInventory, study_id: str) -> N
                     raise cp.CheckpointError("invalid_people_yaml")
 
 
+def require_finished_report(root: Path) -> None:
+    """Shared lifecycle precondition for publication and local read capture."""
+    from bristlenose.run_condition import RunStateEnum, read_condition
+
+    for name in ("pipeline-events.jsonl", "pipeline-manifest.json"):
+        path = root / ".bristlenose" / name
+        if path.exists():
+            cp.read_bytes(path, limit=cp.MAX_FILE_BYTES)
+    condition = read_condition(root)
+    if condition.report is None or (condition.latest is not None
+                                   and condition.latest.state != RunStateEnum.COMPLETED):
+        raise cp.CheckpointError("report_not_finished")
+
+
+def verify_report_capture(root: Path, selected: ReportInventory, record: cp.ReportCheckpoint) -> None:
+    """Compare the complete required inventory and captured bytes; no authority grant."""
+    current = inventory(root)
+    if current.required != selected.required:
+        raise cp.CheckpointError("inventory_changed")
+    for entry in record.files:
+        path = root / entry.path
+        data = (cp._database_bytes(path, cp.READ_TIMEOUT) if entry.kind == "database"
+                else cp.read_bytes(path, limit=cp.MAX_FILE_BYTES))
+        if len(data) != entry.size or hashlib.sha256(data).hexdigest() != entry.sha256:
+            raise cp.CheckpointError("source_changed_during_capture")
+
+
 def publish_report(
     boundary: ProducerBoundary, publication_dir: Path, *, machine_id: str,
     completed_at: str, previous_checkpoint_id: str | None = None,
@@ -167,36 +194,15 @@ def publish_report(
     reopen with the returned seal. Failed captures need retained local recovery;
     there is no forced takeover, timeout unlock or default application activation.
     """
-    # Lifecycle evidence is a precondition, not a cloud/remote liveness guess.
-    from bristlenose.run_condition import RunStateEnum, read_condition
-
-    def finished() -> None:
-        for name in ("pipeline-events.jsonl", "pipeline-manifest.json"):
-            path = boundary.root / ".bristlenose" / name
-            if path.exists():
-                cp.read_bytes(path, limit=cp.MAX_FILE_BYTES)
-        condition = read_condition(boundary.root)
-        if condition.report is None or (condition.latest is not None
-                                       and condition.latest.state != RunStateEnum.COMPLETED):
-            raise cp.CheckpointError("report_not_finished")
-
-    finished()  # Do not close admission just to discover an unfinished run.
+    require_finished_report(boundary.root)  # Do not close admission just to discover an unfinished run.
     seal = boundary.seal()
-    finished()  # Recheck after fencing to close the local start/capture race.
+    require_finished_report(boundary.root)  # Recheck after fencing to close the local start/capture race.
     selected = inventory(boundary.root)
     _validate_content(boundary.root, selected, boundary.study_id)
     def validate_capture(record: cp.ReportCheckpoint) -> None:
         boundary.require_seal(seal)
-        finished()
-        current = inventory(boundary.root)
-        if current.required != selected.required:
-            raise cp.CheckpointError("inventory_changed")
-        for entry in record.files:
-            path = boundary.root / entry.path
-            data = (cp._database_bytes(path, cp.READ_TIMEOUT) if entry.kind == "database"
-                    else cp.read_bytes(path, limit=cp.MAX_FILE_BYTES))
-            if len(data) != entry.size or hashlib.sha256(data).hexdigest() != entry.sha256:
-                raise cp.CheckpointError("source_changed_during_capture")
+        require_finished_report(boundary.root)
+        verify_report_capture(boundary.root, selected, record)
 
     record = cp.publish(boundary.root, publication_dir, study_id=boundary.study_id,
                         machine_id=machine_id, machine_name=machine_name, run_id=run_id,

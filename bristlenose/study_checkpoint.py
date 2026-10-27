@@ -417,7 +417,7 @@ def publish(
     database: str, reports: tuple[str, ...], completed_at: str,
     previous_checkpoint_id: str | None = None, machine_name: str | None = None,
     run_id: str | None = None, timeout: float = READ_TIMEOUT,
-    commit_guard: Callable[[], AbstractContextManager[None]] | None = None,
+    commit_guard: Callable[[], AbstractContextManager[object]] | None = None,
     validate_capture: Callable[[ReportCheckpoint], None] | None = None,
     expected_predecessor: ReportCheckpoint | None = None,
 ) -> ReportCheckpoint:

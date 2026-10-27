@@ -64,6 +64,7 @@ class ProducerBoundary:
         self._retired = False
         self._publication_uncertain = False
         self._source_blocked = False
+        self._read_fence: ProducerSeal | None = None
         self._controller_lock = threading.RLock()
 
     @contextmanager
@@ -77,14 +78,38 @@ class ProducerBoundary:
             yield
 
     def _block_workspace(self) -> None:
-        """Close admission without waiting for long jobs; preserve their recovery evidence."""
-        self._source_blocked = True  # Fail closed even if durable fencing raises.
+        """Close admission; remember a quiet live-actor fence only after commit."""
+        self._source_blocked = True
+        candidate = self._read_fence
         with self._transaction() as db:
-            _, phase, owner = db.execute("SELECT epoch, phase, owner FROM producer").fetchone()
+            epoch, phase, owner = db.execute("SELECT epoch, phase, owner FROM producer").fetchone()
             if not self._exclusive or owner != self.actor:
                 raise ProducerBoundaryError("producer_owner_mismatch")
             if phase != "blocked":
-                db.execute("UPDATE producer SET epoch=epoch+1, phase='blocked', capture=''")
+                capture = str(uuid4())
+                quiet = phase in {"open", "sealed"} and not db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone()
+                db.execute("UPDATE producer SET epoch=epoch+1, phase='blocked', capture=?", (capture,))
+                candidate = (ProducerSeal(study_id=self.study_id, actor=self.actor,
+                                          epoch=epoch + 1, capture=capture) if quiet else None)
+        self._read_fence = candidate
+
+    @contextmanager
+    def reading_fence(self) -> Iterator[ProducerSeal]:
+        """Prove a healthy live actor drained short writes with no active jobs.
+
+        Never reconstructed from PID death, expiry, a caller flag or disk alone.
+        This can authorise a private read capture, never mutation/re-entry.
+        """
+        fence = self._read_fence
+        if fence is None:
+            raise ProducerBoundaryError("producer_read_fence_unproven")
+        with self._transaction() as db:
+            row = db.execute("SELECT epoch, phase, capture, owner FROM producer").fetchone()
+            if row != (fence.epoch, "blocked", fence.capture, self.actor):
+                raise ProducerBoundaryError("producer_read_fence_stale")
+            if db.execute("SELECT 1 FROM jobs LIMIT 1").fetchone():
+                raise ProducerBoundaryError("producer_busy")
+            yield fence
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:

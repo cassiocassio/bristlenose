@@ -540,3 +540,6 @@ integration or re-entry is delivered here. The actual retained generation/age
 still needs the agreed sidebar/popover indication before normal activation.
 
 Retained-reader final review: code/failure/security/fresh-eyes plus compose and William complete; query capability, source-folder probe and default-group precedence fixed/rechecked. No all-lens/native/default activation.
+
+
+Quiet live fence read capture: memory-only positive proof under the coordinator; no jobs, healthy prior open/sealed phase. Private snapshot publication rechecks exact fence and full inventory; does not reopen any writer. See design-study-read-only-plan.md, 27 Oct quiet-fence evidence.

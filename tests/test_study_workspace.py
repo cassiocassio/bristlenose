@@ -1405,3 +1405,163 @@ def test_retained_codebook_preserves_current_default_and_legacy_named_group(sour
         response = client.get("/api/projects/1/codebook")
         assert response.status_code == 200
         assert response.json() == expected
+
+
+def test_quiet_source_fence_can_preserve_saved_local_changes_in_read_view(source, tmp_path):
+    from bristlenose.server.read_surface import create_read_app
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_read import capture_fenced_report
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    initial = _tree(workspace.directory / "read-cache")
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            with pytest.raises(cp.CheckpointError, match="producer_read_fence_unproven"):
+                capture_fenced_report(workspace, boundary)
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "my saved local work"}).status_code == 200
+            incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                               "previous_checkpoint_id": base.checkpoint_id})
+            cp._replace_record(publication / cp.RECORD_NAME, incoming)
+            source_before = _tree(project)
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                observe_workspace(workspace, boundary, publication)
+            snapshot = capture_fenced_report(workspace, boundary)
+            assert capture_fenced_report(workspace, boundary) == snapshot
+            assert _tree(project) == source_before
+            assert cp.read_record(publication / cp.RECORD_NAME) == incoming
+            with _client(create_read_app(workspace, snapshot)) as client:
+                assert client.get("/api/projects/1/edits").json()["q-p1-0"] == "my saved local work"
+                response = client.get("/api/projects/1/quotes")
+                assert "my saved local work" in response.text
+                assert response.headers["x-bristlenose-read-checkpoint"] == snapshot.record.checkpoint_id
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "forbidden"}).status_code == 409
+    project.rename(tmp_path / "source-gone")
+    before = _tree(snapshot.root)
+    with _client(create_read_app(workspace, snapshot)) as client:
+        assert client.get("/api/projects/1/edits").json()["q-p1-0"] == "my saved local work"
+    assert _tree(snapshot.root) == before
+    assert _tree(workspace.directory / "read-cache") == initial
+    with pytest.raises(cp.CheckpointError, match="producer_retired"):
+        capture_fenced_report(workspace, boundary)
+
+
+@pytest.mark.parametrize("state", ["busy", "failed", "unfinished"])
+def test_uncertain_local_work_uses_old_fallback_not_a_new_read_capture(source, tmp_path, state):
+    from bristlenose.manifest import StageStatus, load_manifest, write_manifest
+    from bristlenose.server.read_surface import create_read_app
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_read import capture_fenced_report
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, _ = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            if state == "busy":
+                job = boundary._register_job(boundary.admit())
+            elif state == "failed":
+                with boundary.operation(), boundary.write():
+                    boundary.taint()
+            else:
+                manifest = load_manifest(workspace.root)
+                assert manifest is not None
+                manifest.stages["render"].status = StageStatus.RUNNING
+                with boundary.operation():
+                    write_manifest(manifest, workspace.root)
+            incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                               "previous_checkpoint_id": base.checkpoint_id})
+            cp._replace_record(publication / cp.RECORD_NAME, incoming)
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                observe_workspace(workspace, boundary, publication)
+            reason = "report_not_finished" if state == "unfinished" else "producer_read_fence_unproven"
+            with pytest.raises(cp.CheckpointError, match=reason):
+                capture_fenced_report(workspace, boundary)
+            if state == "busy":
+                boundary._finish_job(job, False)
+                with pytest.raises(cp.CheckpointError, match="producer_read_fence_unproven"):
+                    capture_fenced_report(workspace, boundary)
+            with _client(create_read_app(workspace)) as client:
+                assert "A: original quote" in client.get("/api/projects/1/quotes").text
+            assert not (workspace.directory / "read-views").exists()
+
+
+@pytest.mark.parametrize("fault", ["capture_changed", "marker_failed"])
+def test_local_read_capture_fault_preserves_working_and_initial_fallback(source, tmp_path, monkeypatch, fault):
+    from bristlenose.server.read_surface import create_read_app
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_read import capture_fenced_report
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    initial = _tree(workspace.directory / "read-cache")
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "saved before fault"}).status_code == 200
+            incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                               "previous_checkpoint_id": base.checkpoint_id})
+            cp._replace_record(publication / cp.RECORD_NAME, incoming)
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                observe_workspace(workspace, boundary, publication)
+            source_before = _tree(project)
+            database = workspace.root / ".bristlenose/bristlenose.db"
+            db_before = cp._database_bytes(database, cp.READ_TIMEOUT)
+            working_before = _tree(workspace.root)
+            changed_paths = []
+            if fault == "capture_changed":
+                original_publish = cp.publish
+
+                def changed(*args, **kwargs):
+                    original_validate = kwargs["validate_capture"]
+
+                    def validate(record):
+                        entry = next(item for item in record.files if item.kind != "database")
+                        changed_paths.append(entry.path)
+                        (workspace.root / entry.path).write_text("changed during capture")
+                        original_validate(record)
+
+                    kwargs["validate_capture"] = validate
+                    return original_publish(*args, **kwargs)
+
+                monkeypatch.setattr(cp, "publish", changed)
+                reason = "source_changed_during_capture"
+            else:
+                original_replace = cp._replace_record
+
+                def fail_marker(path, record):
+                    if path.parent.parent.name == "read-views":
+                        raise OSError("synthetic final marker failure")
+                    return original_replace(path, record)
+
+                monkeypatch.setattr(cp, "_replace_record", fail_marker)
+                reason = "synthetic final marker failure"
+            with pytest.raises((cp.CheckpointError, OSError), match=reason):
+                capture_fenced_report(workspace, boundary)
+            working_after = _tree(workspace.root)
+            assert {k: v for k, v in working_after.items() if k not in changed_paths and not k.endswith((".db-shm", ".db-wal"))} == {
+                k: v for k, v in working_before.items() if k not in changed_paths and not k.endswith((".db-shm", ".db-wal"))
+            }
+            assert cp._database_bytes(database, cp.READ_TIMEOUT) == db_before
+            with closing(sqlite3.connect(database)) as db:
+                assert db.execute("SELECT edited_text FROM quote_edits").fetchall() == [("saved before fault",)]
+            working_after = _tree(workspace.root)
+            # An incomplete attempt must never be silently overwritten/repaired.
+            with pytest.raises((cp.CheckpointError, OSError)):
+                capture_fenced_report(workspace, boundary)
+            assert _tree(workspace.root) == working_after
+            assert _tree(project) == source_before
+            assert _tree(workspace.directory / "read-cache") == initial
+            with _client(create_read_app(workspace)) as client:
+                assert "A: original quote" in client.get("/api/projects/1/quotes").text

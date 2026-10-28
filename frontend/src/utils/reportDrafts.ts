@@ -1,5 +1,7 @@
 /** Recovery only: fixed document, serialized CAS writes, no automatic replay. */
 import { authHeaders, reportGeneration } from "./reportContext";
+import { stopReportRequests } from "./reportTransport";
+import { installReportEditors, type ReportEditorStop } from "./reportEditors";
 
 interface Draft {
   document_id: string;
@@ -17,7 +19,7 @@ export interface ReportFieldCommit {
 
 /** Freeze the accepted text synchronously; storage/intent proof precedes writes. */
 export function captureFieldCommit(field: string | undefined, original: string, text: string): ReportFieldCommit | undefined {
-  if (!reportGeneration || !field) return undefined;
+  if (!reportGeneration || !field || editorsFrozen) return undefined;
   void captureReportDraft(field, original, text);
   return { field, text, saveToken: crypto.randomUUID() };
 }
@@ -38,6 +40,11 @@ const entries = new Map<string, Entry>();
 const pendingSaves = new Map<string, Entry>();
 let queue: Promise<unknown> = Promise.resolve();
 let installed = false;
+let editorsFrozen = false;
+let editorStopAttempted = false;
+let lastEditorStop: ReportEditorStop | undefined;
+let editorCapture: ReturnType<typeof installReportEditors> | undefined;
+const editorFlushes = new WeakMap<ReportDraftFlush, ReportEditorStop>();
 let notify: (error: unknown) => void = () => undefined;
 
 function enqueue<T>(operation: () => Promise<T>): Promise<T> {
@@ -98,6 +105,11 @@ function schedule(entry: Entry): Promise<Receipt> {
 }
 
 export function captureReportDraft(field: string, original: string, text: string): Promise<Receipt | undefined> {
+  if (editorsFrozen) return Promise.resolve(undefined);
+  return captureDraft(field, original, text);
+}
+
+function captureDraft(field: string, original: string, text: string): Promise<Receipt | undefined> {
   if (!reportGeneration || !documentId) return Promise.resolve(undefined);
   let entry = entries.get(field);
   if (!entry || entry.cleared || entry.current.text !== text) {
@@ -144,6 +156,7 @@ interface FieldWrite { field: string; text: string | null }
 async function preserveDraftFields<T>(
   fields: readonly FieldWrite[], write: () => Promise<T>, saveToken?: string,
 ): Promise<T> {
+  if (editorsFrozen) throw editorRefusal("Report editors have stopped");
   // Freeze all captured buffers synchronously. A programmatic undo/revert or
   // an older queued request must never replace newer unsent DOM typing.
   // A separate immutable intent record protects each report write. The live
@@ -213,6 +226,7 @@ export function preserveFieldDraft<T>(
 }
 
 export function discardReportDraft(field: string | undefined): void {
+  if (editorsFrozen) return; // Late cancel/cleanup cannot erase final DOM text.
   const entry = field && entries.get(field);
   if (!entry || entry.cleared) return;
   const revision = entry.current.revision;
@@ -222,7 +236,8 @@ export function discardReportDraft(field: string | undefined): void {
 }
 
 export function hasPendingReportDrafts(): boolean {
-  return [...entries.values(), ...pendingSaves.values()].some((entry) => !entry.cleared);
+  return editorStopAttempted && (!lastEditorStop?.complete || !lastEditorStop.current())
+    || [...entries.values(), ...pendingSaves.values()].some((entry) => !entry.cleared);
 }
 
 /** Evidence for captured buffers only, never permission to reload or edit. */
@@ -279,35 +294,61 @@ export function installReportDraftCapture(onFailure: (error: unknown) => void): 
   if (installed || !reportGeneration) return () => undefined;
   installed = true;
   notify = onFailure;
-  const baselines = new WeakMap<HTMLElement, { field: string; original: string }>();
-  const editable = (event: Event): HTMLElement | null => event.target instanceof Element
-    ? event.target.closest<HTMLElement>('[contenteditable="true"], [contenteditable=""]') : null;
-  const remember = (event: Event) => {
-    const element = editable(event);
-    const field = element?.closest<HTMLElement>("[data-edit-key]")?.dataset.editKey;
-    if (element && field && (event.type === "focusin" || !baselines.has(element))) baselines.set(element, { field, original: element.textContent ?? "" });
-  };
-  document.addEventListener("focusin", remember);
-  document.addEventListener("beforeinput", remember);
-  const input = (event: Event) => {
-    const element = editable(event);
-    const baseline = element && baselines.get(element);
-    if (element && baseline) {
-      void captureReportDraft(baseline.field, baseline.original, element.textContent ?? "");
-    }
-  };
+  editorCapture = installReportEditors({
+    capture: captureReportDraft,
+    captureFinal: captureDraft,
+    original: (field) => {
+      const entry = entries.get(field);
+      return entry && !entry.cleared ? entry.current.original : undefined;
+    },
+    seal: () => { editorsFrozen = true; },
+  });
   const beforeunload = (event: BeforeUnloadEvent) => {
     if (!hasPendingReportDrafts()) return;
     event.preventDefault();
     event.returnValue = "";
   };
-  document.addEventListener("input", input);
   window.addEventListener("beforeunload", beforeunload);
   return () => {
-    document.removeEventListener("focusin", remember);
-    document.removeEventListener("beforeinput", remember);
-    document.removeEventListener("input", input);
+    editorCapture?.dispose();
+    editorCapture = undefined;
     window.removeEventListener("beforeunload", beforeunload);
     installed = false;
   };
+}
+
+
+function editorRefusal(message: string): Error {
+  return Object.assign(new Error(message), { status: 409, reason: "report_editor_unsettled" });
+}
+
+/**
+ * Terminal old-document edit stop plus acknowledged final known DOM buffers.
+ * No blur/commit/reload. Unknown editors or composition refuse replacement.
+ * Caller must separately prove recovery discovery and coherent new-document
+ * adoption, then recheck this evidence at its actual replacement point.
+ */
+export async function stopAndFlushReportEditors(root: HTMLElement): Promise<ReportDraftFlush | undefined> {
+  if (!reportGeneration) return undefined;
+  stopReportRequests();
+  editorStopAttempted = true;
+  lastEditorStop = undefined;
+  if (!editorCapture) throw editorRefusal("Report editor capture unavailable");
+  const stopped = editorCapture.stop(root);
+  lastEditorStop = stopped;
+  const attempts = await Promise.allSettled(stopped.pending);
+  const failure = attempts.find((attempt) => attempt.status === "rejected");
+  if (failure?.status === "rejected") throw failure.reason;
+  if (!stopped.complete || stopped.composing) throw editorRefusal("Report editor snapshot incomplete");
+  const receipt = await flushReportDrafts();
+  if (!receipt || !stopped.current() || !isReportDraftFlushCurrent(receipt)) {
+    throw editorRefusal("Report editor snapshot changed");
+  }
+  editorFlushes.set(receipt, stopped);
+  return receipt;
+}
+
+/** A resolved Promise is not permission to replace a later, changed DOM. */
+export function isReportEditorFlushCurrent(receipt: ReportDraftFlush | undefined): boolean {
+  return !!receipt && editorFlushes.get(receipt)?.current() === true && isReportDraftFlushCurrent(receipt);
 }

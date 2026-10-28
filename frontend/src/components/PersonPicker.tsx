@@ -304,7 +304,7 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
   // Rename in place (§J8.8): the current row's name as a field.
   const [renaming, setRenaming] = useState(() => !!own && personPickerCanRename(slot, own));
   const [renameDraft, setRenameDraft] = useState(() => own?.name ?? "");
-  const renameOriginal = useRef(own?.name ?? "");
+  const [renameOriginal] = useState(own?.name ?? "");
   const renameField = pickerDraftField(recoveryBase, "rename");
   const newField = pickerDraftField(recoveryBase, browsing);
   const renameRef = useRef<HTMLInputElement>(null);
@@ -386,7 +386,7 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
     }
     const choice = personPickerRenamed(slot, renameDraft);
     if (choice) finish(choice, choice.kind === "name"
-      ? captureFieldCommit(renameField, renameOriginal.current, choice.name) : undefined);
+      ? captureFieldCommit(renameField, renameOriginal, choice.name) : undefined);
     else cancelRename();
   };
 
@@ -541,8 +541,9 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
                       aria-describedby={taken !== null ? "bn-picker-taken" : undefined}
                       value={renameDraft}
                       data-edit-key={renameField}
+                      data-edit-original={renameField ? renameOriginal : undefined}
                       onChange={(e) => {
-                        if (renameField) void captureReportDraft(renameField, renameOriginal.current, e.target.value);
+                        if (renameField) void captureReportDraft(renameField, renameOriginal, e.target.value);
                         setRenameDraft(e.target.value); setTaken(null);
                       }}
                       onKeyDown={(e) => {
@@ -615,6 +616,7 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
                 aria-describedby={taken !== null ? "bn-picker-taken" : undefined}
                 value={draft}
                 data-edit-key={newField}
+                data-edit-original={newField ? "" : undefined}
                 onChange={(e) => {
                   if (newField) void captureReportDraft(newField, "", e.target.value);
                   setDraft(e.target.value); setTaken(null);

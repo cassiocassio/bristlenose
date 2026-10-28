@@ -10,6 +10,7 @@
  */
 
 import { useState, useRef, useCallback } from "react";
+import { reportRequestsStopped } from "../utils/reportTransport";
 import { sameWords } from "../utils/sameWords";
 
 // ── Types ────────────────────────────────────────────────────────────────
@@ -93,7 +94,7 @@ export function useCropEdit({
   // ── Enter hybrid edit mode ───────────────────────────────────────────
 
   const enterEditMode = useCallback(() => {
-    if (mode !== "idle") return;
+    if (mode !== "idle" || reportRequestsStopped()) return;
     preEditTextRef.current = currentText;
     const w = currentText.split(/\s+/).filter(Boolean);
     setWords(w);
@@ -105,6 +106,7 @@ export function useCropEdit({
   // ── Re-enter hybrid from crop mode ──────────────────────────────────
 
   const reenterTextEdit = useCallback(() => {
+    if (reportRequestsStopped()) return;
     setMode("hybrid");
   }, []);
 
@@ -112,7 +114,7 @@ export function useCropEdit({
 
   const commitEdit = useCallback(
     (editableEl?: HTMLElement | null) => {
-      if (mode === "idle") return;
+      if (mode === "idle" || reportRequestsStopped()) return;
 
       let newText: string;
       let leftCrop: boolean;
@@ -155,6 +157,7 @@ export function useCropEdit({
   // ── Cancel ──────────────────────────────────────────────────────────
 
   const cancelEdit = useCallback(() => {
+    if (reportRequestsStopped()) return;
     setMode("idle");
     suppressBlurRef.current = false;
     setHasLeftCrop(false);
@@ -166,7 +169,7 @@ export function useCropEdit({
 
   const handleBracketPointerDown = useCallback(
     (side: "start" | "end", e: React.PointerEvent, textSpanEl: HTMLElement) => {
-      if (mode === "idle") return;
+      if (mode === "idle" || reportRequestsStopped()) return;
       e.preventDefault();
       e.stopPropagation();
 

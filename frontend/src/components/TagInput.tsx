@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect, useCallback } from "react";
+import { reportRequestsStopped } from "../utils/reportTransport";
 import { reportGeneration } from "../utils/reportContext";
 import { captureFieldCommit, captureReportDraft, discardReportDraft, type ReportFieldCommit } from "../utils/reportDrafts";
 import { getTagBg, getGroupBg } from "../utils/colours";
@@ -70,10 +71,12 @@ export function TagInput({
   const [recoveryField] = useState(() => reportGeneration && recoveryContext
     ? `${recoveryContext}:tag-input:${crypto.randomUUID()}` : undefined);
   const cancel = useCallback(() => {
+    if (reportRequestsStopped()) return;
     discardReportDraft(recoveryField);
     onCancel();
   }, [recoveryField, onCancel]);
   const commit = useCallback((value: string, reopen = false) => {
+    if (reportRequestsStopped()) return;
     const recovery = captureFieldCommit(recoveryField, "", value);
     const callback = reopen && onCommitAndReopen ? onCommitAndReopen : onCommit;
     if (recovery) callback(value, recovery);
@@ -340,6 +343,7 @@ export function TagInput({
         <input
           ref={inputRef}
           data-edit-key={recoveryField}
+          data-edit-original={recoveryField ? "" : undefined}
           className="tag-input"
           type="text"
           placeholder={placeholder}

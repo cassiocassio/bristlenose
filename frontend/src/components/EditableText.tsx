@@ -1,6 +1,7 @@
 import { useRef, useEffect, useCallback, useState } from "react";
 import { isExportMode } from "../utils/exportData";
 import { discardReportDraft } from "../utils/reportDrafts";
+import { reportRequestsStopped } from "../utils/reportTransport";
 import { reportGeneration } from "../utils/reportContext";
 import { sameWords } from "../utils/sameWords";
 
@@ -77,6 +78,7 @@ export function EditableText({
 
   const finishEdit = useCallback(
     (newText: string) => {
+      if (reportRequestsStopped()) return;
       if (trigger === "click") setInternalEditing(false);
       const unchanged = spacingIsNoEdit
         ? sameWords(newText, value) || sameWords(newText, baseline)
@@ -172,7 +174,7 @@ export function EditableText({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (!isEditing) return;
+      if (!isEditing || reportRequestsStopped()) return;
       if (e.key === "Escape") {
         e.preventDefault();
         if (trigger === "click") setInternalEditing(false);
@@ -190,7 +192,7 @@ export function EditableText({
   );
 
   const handleBlur = useCallback(() => {
-    if (!isEditing) return;
+    if (!isEditing || reportRequestsStopped()) return;
     if (suppressBlurRef?.current) return;
     const newText = ref.current?.textContent?.trim() ?? "";
     finishEdit(newText);
@@ -198,7 +200,7 @@ export function EditableText({
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
-      if (isExportMode()) return; // Read-only in exported reports
+      if (isExportMode() || reportRequestsStopped()) return; // Read-only in exported reports
       if (trigger === "click" && !internalEditing) {
         clickCoordsRef.current = { x: e.clientX, y: e.clientY };
         setInternalEditing(true);

@@ -657,3 +657,64 @@ OPEN; default activation OFF. Logs /tmp/bn-stop-{reviewed-*,final-targeted}.log.
 Initial hook test incorrectly expected no onChanged on numeric refusal; source
 already requests authoritative refresh, corrected test expects2. Not a product
 regression or saved-success proof. No real browser/native/provider test claim.
+
+
+## 28 October — final DOM editor stop and private persistence
+
+`stopAndFlushReportEditors(root)` now composes the sticky report transport stop
+with a terminal editor snapshot and existing private-journal flush. It captures
+actual input/textarea/contenteditable values even without an input event. Scope
+is document-wide to include portaled pickers; the report root must stay connected
+and unchanged as an anchor. Known originals come from captured entries, focus/
+beforeinput baselines, or explicit data-edit-original on enrolled TagInput/
+PersonPicker inputs (including unfocused new-person fields). No original/key is
+invented. Duplicate identities, unknown controls or missing baselines refuse.
+
+Edit event interception and readOnly/contenteditable=false preserve native
+selection/copy paths rather than making the report inert. Raw capture/discard
+and new save preflight are sealed before DOM editability changes; stale timers
+and cleanup cannot overwrite/erase final text. EditableText, TagInput and crop
+helpers also refuse late commit/cancel/entry. Actual pre-stop API acknowledgements
+can still clear only their own intent/revision. An ACK for A cannot erase final
+DOM B; it invalidates earlier revision evidence, requiring a fresh flush.
+
+Composition is tracked independently of DOM membership. Known provisional text
+is persisted but active/just-ended or detached unfinished composition refuses
+final proof. A zero-delay task after compositionend only settles that event's
+input sequence; it is not an active-composition timeout or proof of browser IME
+behavior. Live Safari/WebKit ordering remains an activation gate. Detached
+unfinished composition may conservatively remain refused; no force-finish,
+assumed cancellation or automatic unlock. Such text remains accessible/recoverable.
+
+Evidence is current only while exact nodes/keys/values/editability/root/body and
+private revisions remain current, with no new writable editor or composition.
+Changed/detached/unknown DOM never grants replacement. A failed storage attempt
+may retry its exact journal revision against the same frozen DOM; cached rejected
+promises are not treated as permanent failure. Unknown DOM-only text also keeps
+beforeunload guarded even with no journal entries (not a native-close proof).
+Beforeunload cancellation itself is not proof that a browser displays a dialog.
+
+Verification: final3,829frontend passes+2expectedfail/215files25.41s; builds pass;
+lint0errors51warnings; initial211,768/222,000bytes34chunks.22new direct+actual
+component proofs include DOM-only last text, input/textarea/contenteditable,
+unknown/duplicate/missing original, active/end/orphan composition, known+unknown
+portals, storage503retry, mutated/replaced DOM, copy/select events, old saveACK
+versus newer final text, and real quote/heading/new-code/portaled-person editors.
+The actual quote blur is scheduled BEFORE stop,170ms allowed to pass, then real
+layout unmount must not commit. Removing final-discard guard or crop commit-stop
+guard separately makes the corresponding regression fail (both restored).
+Logs/tmp/bn-editor-{final-*,discard-mutant,cleanup-mutant}.log.
+
+Fresh-eyes, repository-context code/silent-failure/UX/a11y/performance/Bach,
+independent compose and proportion review rechecked final source. Orphan IME and
+unknown-journal unload holes fixed (69–70). A reviewer briefly observed the
+intentional temporary missing-guard mutant; recheck retracted it, not a separate
+source defect. Baseline ref-to-state change avoids a new React render-ref warning.
+
+No production caller/default activation, recovery discovery/UI/retention,
+application-time old-response barrier, coherent replacement, all-lens/current-
+policy/native integration or re-entry grant. Unknown search/feedback/other text
+controls deliberately refuse until ownership/exemptions are audited. Copy event
+proof is synthetic, not live clipboard or native accessibility certification.
+Prior whole-feature1–13 remain OPEN. Existing stale-status and all-lens report
+behavior must not be replaced by a main-content error surface on integration.

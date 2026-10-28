@@ -16,20 +16,18 @@ migration**. Its integration, durability and retention are explicit gates.
 
 ## Current pickup — 28 October
 
-Opt-in producer/source fencing, owned immutable core readers, saved-work
-comparison, fixed request actors and bounded private draft journal/API are built.
-Browser ownership covers quotes/headings/crops, inline names, codebook text,
-person pickers and TagInput. Terminal final-DOM stop and read-only recovery GET
-now have direct/actual-component and cross-language restart proofs (`4fb33f0ff`,
-`d8eec0292`), with no production transition caller. Discovery never adopts or
-replays text and proves no re-entry authority. Latest verification:3,873frontend
-passes+2expectedfail;19targeted Python tests; builds/lint/size gate pass. Exact
-source/log scopes are in the latest evidence sections; older dated notes are
-historical. Next: fixed immutable-view document/response binding and coherent
-whole-document replacement, with recovery UI/ownership/retention and explicit
-text-control inventory. All-lens/media/current-policy/native integration,
-automatic observation/adoption and safe editing re-entry remain OPEN. Defaults
-OFF; no user-facing enforced lock or automatic unlock is delivered.
+Explicit producer/source fences, immutable core readers, bounded recovery,
+terminal editor stop and same-workspace recovery discovery are built opt-in.
+Latest `e34fe2fbd` adds fixed document/view labels and shared lens application
+checks. Real Chromium/WebKit manual reload retains saved private B instead of
+old A, with source unchanged; it does not implement automatic transition or native
+UI. Working0 remains mutable; retained1 is immutable. Descriptor is expected
+context, not proof of all rendered content. Full3,900frontend passes+2expectedfail,
+177selected Python tests and types/builds/lint/budget pass (latest evidence below).
+Next: direct application owners outside useLensRead; recovery UI/ownership/
+retention; coherent automatic document replacement; full controls/current-policy/
+media/native and safe incoming adoption/re-entry. Default activation OFF; original
+whole-feature1–13 remain OPEN. Earlier dated checkpoints are historical.
 
 ## Package-1 implementation checkpoint — 27 Oct
 

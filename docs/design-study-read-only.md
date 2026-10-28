@@ -23,8 +23,10 @@ control, full policy-covered browsing, dirty/draft-safe adoption, native/default
 activation, re-entry and the user-facing enforced lock remain unbuilt.
 The opt-in workspace frontend now covers quote/heading/crop, inline names,
 codebook and picker/tag text with private recovery ownership, final DOM/editor
-stop and read-only same-workspace recovery discovery. Recovery UI/retention,
-coherent replacement and native/default activation remain unbuilt. See the
+stop, read-only same-workspace recovery discovery, fixed view binding and shared
+lens application guards. Controlled Chromium/WebKit manual reload is proven;
+automatic replacement, direct-store coverage, recovery UI/retention and native/
+default activation remain unbuilt. See the
 [writer inventory](design-study-read-only-writers.md) for exact coverage.
 
 - [Recovery disclosure proposal](mockups/multi-mac-draft-recovery.html): new selectable-text disclosure, diagnostic Copy excludes drafts; PROPOSED and visually unverified.

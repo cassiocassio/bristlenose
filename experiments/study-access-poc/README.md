@@ -2,16 +2,15 @@
 
 ## Current implementation checkpoint
 
-28 Oct current: explicit source/producer/retained-reader foundation, fixed document
-context, bounded journal/API, browser text ownership, terminal final DOM/editor
-stop and read-only recovery discovery are implemented. Latest functional commit
-`d8eec0292`; discovery reads older same-workspace documents without adopting them.
-No production transition/default activation. Recovery UI/retention/cross-workspace
-adoption, coherent document replacement/application-time fencing, all-lens/media/
-current-policy/native integration and editing re-entry remain OPEN. Latest plan/
-FINDINGS own exact receipts; earlier package notes are historical. Native picker
-and real browser/WebKit composition/close remain unproved.3,873frontend passes,
-19targeted Python tests, builds/lint/budget pass; not a full Python9k rerun.
+28 Oct current: explicit producer/retained-reader, bounded recovery/editor stop,
+recovery discovery and fixed view/shared-lens application pilot are built. Latest
+`e34fe2fbd`: Chromium and WebKit manually reload working A into retained saved B,
+with source unchanged and positive cleanup. Reproduce with browser_view.py (below).
+No automatic transition/default activation; direct-store application, recovery
+UI/retention/cross-workspace ownership, full controls/policy/media/native and editing
+re-entry remain OPEN. Descriptor is not rendered-view proof. Latest scope:3,900
+frontend passes+2expectedfail,177selected Python,3-file types/builds/lint and size
+gate. Original whole-feature1–13 OPEN; earlier checkpoints below historical.
 
 The source/test trees now contain checkpoint primitives, durable announcement
 memory, shared local producer coordination, output classification and explicit

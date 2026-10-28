@@ -1,35 +1,37 @@
 # Bristlenose — Where I Left Off
 
-**Current recovery-discovery checkpoint — 28 October:** `d8eec0292` reads
-bounded authenticated private recovery GET without adoption/replay/delete. Older
-document generations and same-text buffer/intent remain distinct; malformed,
-unavailable, duplicate-member or incomplete responses are UNKNOWN, never empty.
-Exact tuple coverage is not currentness/replacement permission. Shared fixture
-proves actual GET across two server actors in the same private workspace, journal
-byte-identical/source unchanged. No cross-workspace/base adoption discovery yet.
-Full3,873frontend pass+2expectedfail/216files24.91s;44discovery tests;19Python
-journal/API/restart tests, Ruff and one-file mypy clean; builds/lint0errors51warnings;
-211,768/222,000bytes. First full run had an unhandled React teardown error and is
-NOT green.02e857cfe fixes test-only detached-toast lifecycle while retaining real
-refusal and exact2copy assertions (focused pass after full).71defensive duplicate
-wire and72test lifecycle resolved; fresh/context/proportion/compose final clean.
-Logs/tmp/bn-recovery-{reviewed-*,server-regressions,duplicate-mutant,lifecycle-exact}.log.
-Prior editor stop4fb33f0ff, transportaffd8574c, TagInput0a66f0f15 remain included.
-No dependency link left. DefaultOFF/no production caller/UI/push/merge/release.
+**Current fixed-view checkpoint — 28 October:** `e34fe2fbd` binds owned SPA
+documents to working0 (mutable, no checkpoint) or retained1/pinned checkpoint.
+Client copies metadata once, checks read headers/body completion and shared
+useLensRead application; semantic moderator404 is checked as data. Immutable1
+refuses client report writes but permits matching reads. Mutation ACK/private
+recovery paths retain their separate protections. No automatic transition caller.
+Core actual-browser probe: Chromium+WebKit oldA stays until MANUAL reload, then
+both render saved privateB with one retained checkpoint; original tree unchanged,
+zero external browser requests, owned reader/server/browser close verified. This
+is actual SPA data proof, not a recovery-mock render or native/IME/affordance proof.
+Repro: experiments/study-access-poc/browser_view.py --out NEW-DIRECTORY (existing
+Node24/E2E/browser deps; optional --e2e-root). Final receipt/tmp/bn-view-owned-close-final.
+Fullfrontend3,900pass+2expectedfail/219files27.67s;56focused;177selected Python
+runtime/SPA/auth regressions;3-source-file mypy+Ruff clean; builds/lint0errors51
+warnings;212,307/222,000bytes. Three mutants fail then restored56pass.73semantic
+404,74initialinvalidcontext and75ownedlabcleanup resolved; fresh/context/compose/
+William finalclean. Earlier1–13 OPEN. First probe timeout and wrapperreceiptbug
+are documented failures, not green proof. Source/default activation remains OFF.
 
-Next: fixed immutable-view document/response binding and coherent whole-document
-replacement; recovery disclosure/ownership/retention, cross-workspace adoption
-and explicit text-control inventory must precede activation. Actual browser/
-WebKit IME, native status/popover/cartouche/closing, all-lens/media/current-policy,
-automatic observation and safe editing re-entry remain OPEN. Earlier1–13 remain
-OPEN; discovery alone grants none of them. Existing recovery mock is PROPOSED,
-visually unverified, and blocked mock rendering was not bypassed. User expects
-one-human/provider-neutral handover, metadata in existing sidebar/popover and
-passive lock cartouche; duplication deferred. Source/main unrelated edits kept.
+Next: actual-application audit for direct callbacks/stores outside useLensRead:
+Sessions supplemental tapestry/quality/people, CodebookV2Sidebar, TagSidebar,
+LensSubtitleSync and others. Sessions PRIMARY read already uses shared hook;
+do not redo it on an obsolete assumption. Then recovery disclosure/ownership/
+retention (including cross-workspace adoption), coherent automatic replacement,
+full controls/current-policy/media/native integration and safe editing re-entry.
+View descriptor means expected context, NOT proof a browser displayed every lens;
+server immutable_displayed_checkpoint stays unknown without an actual UI receipt.
+No launcher/native/default activation, push, merge, release, new UI approval or
+whole-feature closure. Dependency link removed; unrelated main source untouched.
 
-**Release-note candidate:** none for the inactive pilot; enforced-lock product
-behavior is not ready for release. Current owner scope remains #179/R114, with
-provider-neutral one-human handover; duplication and automatic merge deferred.
+**Release-note candidate:** none for inactive infrastructure; enforced-lock product
+behavior is not release-ready. One-human/provider-neutral scope; duplication deferred.
 
 ## Previous 27 October pickup — historical
 

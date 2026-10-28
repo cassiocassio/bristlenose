@@ -2635,3 +2635,72 @@ def test_private_recovery_discovery_contract_survives_actor_restart(source, tmp_
     assert actors[0] != actors[1]
     assert all(draft["generation"] not in actors for draft in contract["drafts"])
     assert _tree(project) == source_before
+
+
+def test_fenced_runtime_html_and_responses_bind_one_actual_view(source, tmp_path):
+    import re
+
+    from bristlenose.server.fenced_reads import enable_fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "view-contract", protected_root=project,
+                                 expected_study_id=base.study_id)
+
+    def document_view(response):
+        matches = re.findall(r'window\.__BRISTLENOSE_REPORT_VIEW__ = (\{.*?\})</script>', response.text)
+        assert len(matches) == 1
+        return json.loads(matches[0])
+
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            enable_fenced_reads(app, workspace, boundary)
+            with _client(app) as client:
+                working = client.get("/report/")
+                assert working.status_code == 200
+                assert document_view(working) == {"epoch": 0, "checkpoint": None}
+                assert working.headers.get_list("x-bristlenose-view-epoch") == ["0"]
+                assert "x-bristlenose-read-checkpoint" not in working.headers
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                   "previous_checkpoint_id": base.checkpoint_id})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                source_before = _tree(project)
+                retained = client.get("/report/")
+                assert retained.status_code == 200
+                checkpoint = retained.headers["x-bristlenose-read-checkpoint"]
+                assert document_view(retained) == {"epoch": 1, "checkpoint": checkpoint}
+                assert retained.headers.get_list("x-bristlenose-view-epoch") == ["1"]
+                assert retained.headers.get_list("x-bristlenose-read-checkpoint") == [checkpoint]
+                data = client.get("/api/projects/1/quotes")
+                assert data.headers.get_list("x-bristlenose-view-epoch") == ["1"]
+                assert data.headers.get_list("x-bristlenose-read-checkpoint") == [checkpoint]
+                assert _tree(project) == source_before
+
+
+def test_view_html_uses_app_role_not_current_fence_or_mutable_environment(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+
+    from bristlenose.server import app as server
+
+    app = FastAPI()
+    actor = str(uuid4())
+    app.state.request_generation = actor
+    html = "<html><head></head><body></body></html>"
+    assert server._report_view_html(app, html) == html
+    marker = SimpleNamespace(boundary=SimpleNamespace(_source_blocked=False))
+    app.state.fenced_reads = marker
+    before = server._report_view_html(app, html)
+    assert '"epoch": 0, "checkpoint": null' in before
+    # Pure metadata fixture: no real producer is unfenced or given authority.
+    marker.boundary._source_blocked = True
+    monkeypatch.setenv("_BRISTLENOSE_REPORT_VIEW", "foreign-view")
+    assert server._report_view_html(app, html) == before
+    dev = server._build_dev_html(tmp_path, auth_token="synthetic", request_generation=actor)
+    assert f'window.__BRISTLENOSE_REPORT_GENERATION__ = "{actor}"' in dev

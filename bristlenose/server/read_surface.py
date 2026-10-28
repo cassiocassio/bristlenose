@@ -62,8 +62,10 @@ class ReadSurfaceMiddleware:
 
         async def labelled(message: Any) -> None:
             if message["type"] == "http.response.start":
-                headers = list(message.get("headers", []))
-                headers.append((b"x-bristlenose-read-checkpoint", self.checkpoint_id.encode("ascii")))
+                headers = [(name, value) for name, value in message.get("headers", [])
+                           if name.lower() not in {b"x-bristlenose-view-epoch", b"x-bristlenose-read-checkpoint"}]
+                headers.extend([(b"x-bristlenose-read-checkpoint", self.checkpoint_id.encode("ascii")),
+                                (b"x-bristlenose-view-epoch", b"1")])
                 message = {**message, "headers": headers}
             await send(message)
 

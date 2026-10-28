@@ -385,3 +385,16 @@ no provider volumes or paid LLM work. Measures first fenced core read and concur
 health/access plus warm read. One stress sample is not a latency guarantee; it
 found a real health project-key/admission defect. See latest FINDINGS/plan for the
 red initial run, correction, measured numbers and verification source scopes.
+
+
+## Real browser view-boundary probe — 28 October
+
+`browser_view.py --out /tmp/bn-browser-view-new` runs the actual built SPA on a
+synthetic owned server with Chromium and WebKit; output must not exist. Requires
+Node24 on PATH and existing E2E/browser dependencies (optional `--e2e-root` for
+another checkout). No installs, real study/provider directory or LLM operation.
+The probe verifies old A remains before manual reload, retained B renders with
+one pinned epoch/checkpoint, source tree unchanged, no external browser requests
+and positive owned reader/server/browser cleanup. It does NOT implement or prove
+automatic transition, native UI/IME, all lenses/media, disabled affordances or
+editing re-entry. See the latest FINDINGS/implementation-plan receipt and limits.

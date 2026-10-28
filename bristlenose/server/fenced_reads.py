@@ -194,7 +194,9 @@ class FencedReadMiddleware:
 
         async def labelled(message: Any) -> None:
             if message["type"] == "http.response.start":
-                message = {**message, "headers": [*message.get("headers", []),
+                headers = [(name, value) for name, value in message.get("headers", [])
+                           if name.lower() != b"x-bristlenose-view-epoch"]
+                message = {**message, "headers": [*headers,
                            (b"x-bristlenose-view-epoch", b"1" if fenced else b"0")]}
             await send(message)
 

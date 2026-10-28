@@ -861,6 +861,26 @@ def _build_spa_html(
     return html
 
 
+def _report_view_html(app: FastAPI, html: str) -> str:
+    """Bind a document to its actual app view, never to a later source status.
+
+    The opt-in runtime attaches after HTML construction, so insert at response
+    time. Parent stays working epoch0 even if its in-flight response is late;
+    the separately constructed retained child owns epoch1 + immutable checkpoint.
+    """
+    if app.state.request_generation is None:
+        return html  # Unowned standalone reader remains outside this document contract.
+    checkpoint = getattr(app.state, "read_checkpoint", None)
+    if checkpoint is not None:
+        view = {"epoch": 1, "checkpoint": checkpoint.checkpoint_id}
+    elif getattr(app.state, "fenced_reads", None) is not None:
+        view = {"epoch": 0, "checkpoint": None}
+    else:
+        return html
+    script = "<script>window.__BRISTLENOSE_REPORT_VIEW__ = " + json.dumps(view) + "</script>"
+    return html.replace("</head>", script + "\n</head>", 1)
+
+
 def _spa_response(html: str, auth_token: str) -> HTMLResponse:
     """Return the SPA HTML with the auth cookie attached.
 
@@ -883,7 +903,7 @@ def _spa_response(html: str, auth_token: str) -> HTMLResponse:
     return response
 
 
-def _build_dev_html(output_dir: Path, *, auth_token: str = "") -> str:
+def _build_dev_html(output_dir: Path, *, auth_token: str = "", request_generation: str | None = None) -> str:
     """Build a self-contained dev HTML page with Vite HMR scripts.
 
     No baked HTML reading, no regex surgery.  Includes:
@@ -922,6 +942,8 @@ def _build_dev_html(output_dir: Path, *, auth_token: str = "") -> str:
         "  window.__vite_plugin_react_preamble_installed__ = true\n"
         + (f"  window.__BRISTLENOSE_AUTH_TOKEN__ = {json.dumps(auth_token)}\n"
            if auth_token else "")
+        + (f"  window.__BRISTLENOSE_REPORT_GENERATION__ = {json.dumps(request_generation)}\n"
+           if request_generation is not None else "")
         + "  window.__BRISTLENOSE_DEV__ = true\n"
         "</script>\n"
         f'<script type="module" src="{vite}/@vite/client"></script>\n'
@@ -1033,7 +1055,8 @@ def _mount_dev_report(app: FastAPI, output_dir: Path) -> None:
     reading or regex surgery — React renders everything (header, nav, content,
     footer).  Data comes from API endpoints.
     """
-    dev_html = _build_dev_html(output_dir, auth_token=app.state.auth_token)
+    dev_html = _build_dev_html(output_dir, auth_token=app.state.auth_token,
+                               request_generation=app.state.request_generation)
     resolved_assets = (output_dir / "assets").resolve()
 
     # Live CSS: re-read theme source files on every request (no caching).
@@ -1073,7 +1096,7 @@ def _mount_dev_report(app: FastAPI, output_dir: Path) -> None:
         status_resp = _maybe_status_response(app, output_dir)
         if status_resp is not None:
             return status_resp
-        return _spa_response(dev_html, app.state.auth_token)
+        return _spa_response(_report_view_html(app, dev_html), app.state.auth_token)
 
     # No StaticFiles mount on /report: the catch-all above answers every
     # /report/* path, so one would be unreachable — and unguarded, serving
@@ -1209,7 +1232,7 @@ def _mount_prod_report(app: FastAPI, output_dir: Path, *, dev: bool = False) -> 
         status_resp = _maybe_status_response(app, output_dir)
         if status_resp is not None:
             return status_resp
-        return _spa_response(spa_html, app.state.auth_token)
+        return _spa_response(_report_view_html(app, spa_html), app.state.auth_token)
 
     # No StaticFiles mount on /report: the catch-all above answers every
     # /report/* path, so one would be unreachable — and unguarded, serving

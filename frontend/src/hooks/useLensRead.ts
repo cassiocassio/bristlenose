@@ -1,3 +1,4 @@
+import { reportReadApplicationAllowed, reportRequestsStopped, requireReportReadApplication } from "../utils/reportTransport";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -65,18 +66,20 @@ export function useLensRead<T>({
   const run = useCallback((kind: LensReadKind) => {
     const t = tickets.current;
     const go = (attempt: number) => {
+      if (reportRequestsStopped()) return;
       const ticket = ++t.latest;
       if (kind === "first") t.floor = ticket;
       const stale = () => ticket < t.floor || ticket <= t.applied;
       let reading: Promise<T>;
       try {
+        requireReportReadApplication();
         reading = fns.current.read();
       } catch (e) {
         reading = Promise.reject(e); // a read that throws before its promise fails like one
       }
       reading.then(
         (value) => {
-          if (!live.current || stale()) return;
+          if (!live.current || stale() || !reportReadApplicationAllowed()) return;
           const drawn = t.applied > 0;
           // In the same callback, so React commits the new data and the class together.
           try {
@@ -98,7 +101,7 @@ export function useLensRead<T>({
           }
         },
         (err: unknown) => {
-          if (!live.current) return;
+          if (!live.current || reportRequestsStopped() && t.applied > 0) return;
           console.error(fns.current.label, err);
           if (stale()) return;
           if (kind !== "refresh") {

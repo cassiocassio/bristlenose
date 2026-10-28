@@ -42,7 +42,7 @@ function apiBase(): string {
 
 import { authHeaders, reportGeneration, reportGenerationUrl } from "./reportContext";
 export { authHeaders, reportGenerationUrl } from "./reportContext";
-import { reportFetch } from "./reportTransport";
+import { reportFetch, requireReportReadApplication, reportReadApplicationAllowed, requireReportReadResponse } from "./reportTransport";
 import { preserveEditDrafts, preserveFieldDraft, type ReportFieldCommit } from "./reportDrafts";
 
 // ---------------------------------------------------------------------------
@@ -113,7 +113,9 @@ export async function apiGetText(
   if (isExportMode()) throw new Error(`Export mode: no server for ${path}`);
   const resp = await reportFetch(`${apiBase()}${path}`, { headers: authHeaders() });
   if (!resp.ok) throw await httpError("GET", path, resp);
-  return { text: await resp.text(), language: resp.headers.get("Content-Language") };
+  const text = await resp.text();
+  requireReportReadApplication();
+  return { text, language: resp.headers.get("Content-Language") };
 }
 
 /** `timeoutMs`: a read that has not answered by then fails (an AbortController and a timer,
@@ -133,7 +135,9 @@ export async function apiGet<T>(path: string, timeoutMs?: number): Promise<T> {
     const init = abort ? { headers: authHeaders(), signal: abort.signal } : { headers: authHeaders() };
     const resp = await reportFetch(`${apiBase()}${path}`, init);
     if (!resp.ok) throw await httpError("GET", path, resp);
-    return (await resp.json()) as T;
+    const value = (await resp.json()) as T;
+    requireReportReadApplication();
+    return value;
   } finally {
     clearTimeout(timer);
   }
@@ -529,9 +533,14 @@ export async function getModeratorQuestion(
     `${apiBase()}${path}`,
     { headers: authHeaders() },
   );
-  if (resp.status === 404) return null;
+  if (resp.status === 404) {
+    requireReportReadResponse(resp); // "No question" is data, not an error path.
+    return null;
+  }
   if (!resp.ok) throw new Error(`GET moderator-question ${resp.status}`);
-  return resp.json() as Promise<ModeratorQuestionResponse>;
+  const value = (await resp.json()) as ModeratorQuestionResponse;
+  requireReportReadApplication();
+  return value;
 }
 
 // ---------------------------------------------------------------------------
@@ -803,6 +812,10 @@ export async function streamElaborations(
         else if (line.startsWith("data:")) data += line.slice(5).trim();
       }
       if (name === "elaboration" && data) {
+        if (!reportReadApplicationAllowed()) {
+          void reader.cancel().catch(() => undefined);
+          return;
+        }
         try {
           onItem(JSON.parse(data) as StreamedElaboration);
         } catch {

@@ -1834,3 +1834,85 @@ reviews clean after fixes.71duplicate-wire validation and72test-lifecycle follow
 resolved. Earlier whole-feature1–13 remain OPEN. Defaults OFF, no production
 caller or new approved popover/copy. Recovery disclosure proposal remains visually
 unverified; no alternate browser/mock rendering workaround was attempted.
+
+
+## 28 October — fixed view binding and shared lens application boundary
+
+Owned runtime SPA HTML now declares its actual app view: working epoch0/null,
+or retained epoch1/checkpointUUID. Declaration happens at response time because
+the explicit runtime attaches after HTML construction; a delayed parent answer
+still declares0, never guesses its later child's state. Production and main HMR
+SPA paths include context. Unowned standalone reader/prototype contexts remain
+outside this browser contract. ReadSurface labels1/checkpoint; the outer runtime
+replaces epoch labels rather than duplicating them. Real responses have one label
+of each kind. Auth/fixed actor admission remains separate and authoritative.
+
+`reportContext` copies/validates explicit metadata once. Absence is the legacy
+opt-out; malformed presence is refusal, never an opt-out. Successful report GETs
+must match the document's exact epoch/checkpoint before body parsing. An unread
+mismatch is cancelled and stops old-document dispatch. Epoch1 non-GET report
+requests refuse locally without stopping pinned browsing; this matches the core
+server pilot contract, not proof that every GET is passive or every native write
+is covered. Already-dispatched mutation ACKs retain their earned cleanup path.
+Private control/recovery stays separate. No automatic reload or transition caller.
+
+JSON/text/moderator bodies recheck after await. Moderator404 is semantic data
+(null), so it explicitly validates view labels too; skipping all non-OK responses
+would silently accept another view's "no question" (73). Stream callbacks check
+at each actual item, including two frames in one chunk. `useLensRead` checks before
+read and at application/error/retry boundaries; an already-resolved value cannot
+reach its drawn lens after stop. Malformed initial context reaches the existing
+first-read error path instead of silent loading (74, red→green regression).
+Direct callbacks/stores outside this owner, prototypes, native messages and media
+remain an explicit inventory/activation gate. This is not all-client certification.
+
+Actual browser experiment: Chromium and WebKit render A in working documents.
+An authenticated private edit saves B without changing the full original source
+tree. After a synthetic source announcement/fence, both OLD documents still show
+A. Manual reload creates retained documents; both render saved private B and
+exactly match the same immutable checkpoint/epoch1. Original source tree remains
+unchanged by retained browsing. No page exceptions/external browser requests;
+reader prepared/closed/teardown receipts true. This tests real SPA/server paths,
+not a mockup, and proves neither automatic handover nor disabled edit affordances,
+native WebView/IME, playback, every lens or re-entry. Desktop rendering profile is
+used; no font-network dependency. No provider folders or LLM operation requested.
+
+Reproduce with existing Node24, Python dev and E2E/browser dependencies:
+
+```sh
+.venv/bin/python experiments/study-access-poc/browser_view.py --out /tmp/bn-browser-view-new
+```
+
+Output directory must be new. `--e2e-root /path/to/another/checkout/e2e` reuses
+installed dependencies; no installation/default launcher activation. Lab always
+seeds a disposable synthetic study, binds an ephemeral loopback port, guards
+server identity, owns/closes both headless browsers and server, and removes its
+synthetic working data after retaining receipts. It never accepts a real study.
+Browser ownership is registered before context/page startup; all close attempts
+run, and exceptional Python termination has bounded terminate→kill fallback (75).
+Positive closure is not a guarantee for every OS/process failure or editing re-entry.
+
+Verification:3,900frontend pass+2expectedfail/219files27.67s;56focused;177selected
+Python runtime/SPA/auth regressions; Ruff clean; mypy app/fenced_reads/read_surface
+3files clean; both builds/lint0errors51warnings. Initial212,307/222,000bytes34chunks.
+Three separate mutants (epoch, semantic404, application check) fail expected tests;
+restored56focused pass. Full suite/build completed BEFORE mutations and source
+was restored byte-for-byte. Final generic browser lab exit0 in
+/tmp/bn-view-owned-close-final/{result,closed}.json; both engines oldA→retainedB,
+source unchanged, zero external browser requests. Source/full logs
+/tmp/bn-view-final-*.log; targeted /tmp/bn-view-restored-targeted.log; Python
+/tmp/bn-view-server-regressions.log. Earlier single-browser timeout used an unused
+_DESKTOP env spelling; correct BRISTLENOSE_PLATFORM=desktop removes the CDN font.
+Exact first-timeout cause was not captured, so font causality is inferred. First
+repro wrapper failed only writing a shadowed output variable after browser checks;
+corrected rerun and final cleanup rerun pass. Failed logs retained, not green proofs.
+No recovery mock was rendered or its blocked visual workflow bypassed.
+
+Fresh/context/proportion and independent compose reviews clean after73–75 fixes.
+Original whole-feature1–13 remain OPEN. Default activation OFF; no released lock,
+push, merge or new UI approval. A coherent whole-document replacement still needs
+recovery visibility/retention/ownership, full controls/policy/media/native support
+and safe incoming adoption/re-entry. Direct-store audit starts with supplementary
+Sessions tapestry/quality/people callbacks, CodebookV2Sidebar, TagSidebar and
+LensSubtitleSync. Sessions PRIMARY read already uses useLensRead; do not refactor
+it based on an obsolete assumption that its machinery is wholly separate.

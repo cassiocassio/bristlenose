@@ -128,7 +128,7 @@ it("refuses the actual codebook elaboration public API and normalized redirect p
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it("does not claim to fence a read result already in flight", async () => {
+it("refuses a read whose response arrives after the document stop", async () => {
   let release!: () => void;
   const body = new Promise<Response>((resolve) => { release = () => resolve(answer({ generation: "old" })); });
   vi.mocked(fetch).mockImplementationOnce(() => body);
@@ -137,7 +137,7 @@ it("does not claim to fence a read result already in flight", async () => {
   expect(fetch).toHaveBeenCalledOnce();
   (await import("./reportTransport")).stopReportRequests();
   release();
-  await expect(reading).resolves.toEqual({ generation: "old" });
+  await expect(reading).rejects.toMatchObject({ reason: "report_transition_stopped" });
   await expect(apiGet("/quotes")).rejects.toMatchObject({ reason: "report_transition_stopped" });
-  // An application-time barrier is still needed before this result reaches stores.
+  // Already-resolved values still need an owner-side application check.
 });

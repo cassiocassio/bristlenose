@@ -895,17 +895,17 @@ above.
 ### `codex/study-access-poc`
 
 **Kind:** spike — instrument current behaviour and falsify enforced-lock assumptions.
-**Status:** Producer/receiver and bounded history/clean-carry pilots reviewed; latest source `fca24cfb0`. Final full suite8,979passes; history-focused186passes. Automatic publication OFF; restart/private-workspace/activation gates remain. No released read-only UX.
+**Status:** Reviewed opt-in producer/receiver, private lifetime/runner, retained read, keyed draft recovery and access facts; latest source `f20d39256`. Full free Python9,141passes; current frontend3,727broad+38finalproof passes (source scopes in plan). Default activation OFF; recovery UI/all-lens/native/runtime/re-entry gates remain. No released enforced lock.
 **Started:** 26 Oct 2026
 **Worktree:** `/Users/cassio/.codex/worktrees/study-access-poc/bristlenose/` (managed Codex attachment; adapted path, not the legacy `bristlenose_branch …` convention)
 **Remote:** local only; not pushed
 
-**What it does:** Replays synthetic state and file delivery, measures real server startup/recovery/PATCH/SQLite/Range paths, compares an explicitly experimental gate/manifest. Separate clean HEAD vs dirty main source provenance. No real study folders linked or model calls.
+**What it does:** Instruments/falsifies sequential-Mac assumptions and builds explicit safe publication, private working/read copies, producer admission, saved-work comparison, fixed request context and keyed text recovery. Separate clean HEAD vs dirty main provenance. No new real-cloud/model experiments in the latest slices.
 
-**Files:** `experiments/study-access-poc/`, `study_checkpoint.py`, `study_checkpoint_state.py`, `study_producer.py`, `study_inventory.py`, `server/producer.py`, Python factory/ORM/route/job/stage adapters, producer/checkpoint tests and companion design docs.
-**Results:** `experiments/study-access-poc/README.md` → `HANDOVER.md` (latest iteration) / `FINDINGS.md` (cumulative); raw reports/traces under gitignored `out/`. Historical provider probes are not integration plans.
-**Design/build:** [owner design](design-study-read-only.md) → [implementation plan](design-study-read-only-plan.md), on main. [Reduced mockup](mockups/multi-mac-v1-guards.html); [full historical mockup](mockups/multi-mac-study.html).
-**Environment:** own Python 3.12 editable venv with explicitly shared main dependency runtime; copied unchanged SPA bundle, no frontend rebuild, no packaged sidecar/native-app setup. See README; not an independent reproducibility environment.
+**Files:** `experiments/study-access-poc/`, checkpoint/producer/inventory and `study_workspace*.py`, `server/producer.py` + `server/workspace*.py`, factory/ORM/route/job/stage adapters, frontend `reportContext.ts`/`reportDrafts.ts` + keyed editors and tests, companion plans/mocks.
+**Results:** `experiments/study-access-poc/README.md` → current implementation plan / cumulative `FINDINGS.md`; `HANDOVER.md` retains earlier POC framing. Raw reports/receipts under gitignored `out/`. Historical provider probes are not integration plans.
+**Design/build:** [Owner design](design-study-read-only.md) → [implementation plan](design-study-read-only-plan.md). [Reduced mock](mockups/multi-mac-v1-guards.html), [full historical mock](mockups/multi-mac-study.html), [recovery disclosure](mockups/multi-mac-draft-recovery.html) (PROPOSED/visually unverified).
+**Environment:** Own Python3.12 editable venv with explicitly shared main dependency runtime. Served/export SPA rebuilt with Node24 and reused main frontend dependencies (temporary link removed). No packaged sidecar/native-app setup; not an independent reproducibility environment.
 **Potential conflicts:** Python factory/ORM/importer, routes, stage outputs, jobs and `utils/output_backup.py` now have opt-in adapters. That backup file overlaps main's separate pending R114 recovery guard: preserve both on integration. Main's appearance and other unrelated edits are untouched. Public design/mockup docs are mirrored into the spike commit; canonical working documentation remains on main.
 **Handoff:** main `docs/private/handoffs/study-access-poc.md`; worktree `HANDOFF.md`.
-**Commit state:** producer `e23ae0e8a`; history/carry `fca24cfb0`; documentation follow-ups local. No push/merge/release.
+**Commit state:** Keyed recovery `0dda854a3`; unchanged memberships `3544d3b0c`; access facts `f20d39256`; proposed recovery mock `2258647e0`. Earlier foundations/receipts in the handoff and git history. Local only; no push/merge/release.

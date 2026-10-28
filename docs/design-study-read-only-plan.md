@@ -1316,3 +1316,38 @@ capture API also refuses its same uncertain-cleared revision instead of returnin
 a stale PUT receipt. A genuinely new revision can advance from the retained stamp.
 Final logs: `/tmp/bn-draft-flush-releaseproof-{full,build,lint,budget}.log`;
 `/tmp/bn-draft-flush-final-recapture.log`. No test called this permission to reset.
+
+
+### Editor transition inventory — 28 October static audit (not coverage proof)
+
+A first React-source search found53 syntactic matches, including false positives
+and development controls. Searching only `contentEditable=` missed QuoteCard's
+boolean JSX prop and TranscriptPage's spread prop. Do not use that count as an
+inventory of all writes, and do not globally disable every input/contenteditable.
+The legacy JS, standalone chat/settings pages and native surfaces still need their
+own enumeration. This table records inspected source, not behavior verification.
+
+| Surface | Current recovery boundary | Required transition treatment |
+| --- | --- | --- |
+| QuoteGroup title/description, QuoteCard text | Stable edit keys; DOM input capture plus explicit crop callbacks | Final DOM/composition snapshot and capture ordering still needed before reset; keep selection/copy |
+| SessionsTable speaker name (`EditableText`, around1137) | No edit key; `onNameCommit`, no known-buffer enrollment | Stable session+speaker identity, original text and exact save/cancel receipt enrollment; do not silently discard |
+| CodebookAuthoring tag name, group subtitle/name (around258/354/573) | Three unkeyed EditableText call sites | Enroll with correct code/group identity and independent API save semantics; existing quote edit-key parser is not a general field protocol |
+| PersonPicker existing/new name inputs (around516/585) | Local React draft state; no recovery key | Preserve original/typed name with intended operation and identity; pending new person may have no server ID |
+| TagInput text (around317) | Local input; proposal/assignment behavior is separate from quote text | Decide/traverse exact commit semantics before enrollment; never replay tag creation automatically |
+| TranscriptPage body (spread `contentEditable:true`, around1055) | Selectable caret host; raw words already refuse ordinary typing/cut/paste/drop | Keep cross-paragraph selection/copy/navigation. Refuse split/join/reassignment mutations under lock; do not treat entire recording as an unsent draft |
+| SearchBox, TagSidebar search, Sessions zoom slider | Browsing controls | Keep usable; ordinary input presence does not mean report mutation |
+| TagRow checkbox, CodebookV2Sidebar switch | Must trace exact selection vs persistence handlers | Do not infer mutation from checkbox appearance; separate browse filters from report writes |
+| Settings appearance/locale/subtitle controls | Local preference paths; not study text | Preserve existing preference policy; not automatically blocked or journalled as analysis |
+| Export/Miro/FigJam forms, Feedback textarea | Independent form drafts and side effects | Enumerate pending text/tasks and supported-route policy before root reset; current server reader refuses unsupported export/media/agent paths |
+| Screens/Discussion view choices; development VisualDiff/ResponsivePlayground | View/development controls | Keep distinct from report curation; development-only surfaces are not release coverage |
+
+Recommended next implementation order: first add a generic exact-field recovery
+write adapter, preserving current quote semantics; then enroll speaker/codebook
+text with commit/cancel tests against their actual API receipts. Existing
+`preserveEditDrafts` derives quote/heading keys and must not be reused by inventing
+`:title` suffixes for unrelated fields. Next snapshot/stop active keyed editors
+without committing on blur, handle composition, and prove unknown active editors
+block reset. Only then couple durable known buffers and recovery reload discovery
+to a coherent browser reset. No global input-disable patch or auto-reload follows
+from this audit. Current server mutation fence remains the authoritative write
+refusal; UI enrollment must keep truthful content and normal browsing intact.

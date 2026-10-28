@@ -273,3 +273,10 @@ predecessor: server retains stamps after deletion; never reset it to null or
 recreate the cleared revision. Mock/server protocol and lost-ack/typing-during-clear
 regressions are essential. See latest implementation plan evidence before enabling
 any transition. No new UI/default activation.
+
+Transition inventory gotcha: TranscriptPage's `contentEditable:true` is a selection/
+caret host with raw typing refused; preserve cross-paragraph copy. Boolean JSX and
+spread contentEditable evade `contentEditable=` searches. Sessions speaker names,
+CodebookAuthoring tag/group text and PersonPicker inputs are not in current recovery
+coverage. Do not invent quote-key suffixes for them; generic exact-field write
+receipts are the next adapter. See plan's editor table, not a grep count, for limits.

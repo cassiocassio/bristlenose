@@ -1162,3 +1162,11 @@ capture API also refuses its same uncertain-cleared revision instead of returnin
 a stale PUT receipt. A genuinely new revision can advance from the retained stamp.
 Final logs: `/tmp/bn-draft-flush-releaseproof-{full,build,lint,budget}.log`;
 `/tmp/bn-draft-flush-final-recapture.log`. No test called this permission to reset.
+
+
+28 October next-boundary static audit: implementation plan now records inspected
+React text surfaces, unkeyed speaker/codebook/person/tag fields and transcript
+selection-host exception.53syntacticmatches is not coverage proof; boolean/spread
+props and legacy/native/standalone paths need separate audit. Next generic exact-
+field recovery adapter precedes enrollment; no fake quote-key reuse/global disable
+or auto-reload. This is planning evidence, not delivered UI/read-only coverage.

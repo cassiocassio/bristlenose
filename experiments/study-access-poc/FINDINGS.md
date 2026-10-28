@@ -1700,4 +1700,3 @@ reader still refuses condition/last-run routes; their supported snapshot/control
 policy remains part of the unfinished capability work. Next audit: Sessions
 supplemental reads, sidebars, subtitle bridge and remaining direct stores.
 Logs:/tmp/bn-polling-{focused,full,build,lint,budget}.log.
-

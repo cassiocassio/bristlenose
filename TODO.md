@@ -1,6 +1,6 @@
 # Bristlenose — Where I Left Off
 
-## Background report pollers — 28 October
+## Background report pollers — 28 October (`4af34bc34`)
 
 ConditionStore and LastRunStore now use the fixed-view report transport and
 recheck after JSON parsing before applying data, refreshing lenses, announcing

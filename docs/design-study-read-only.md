@@ -13,6 +13,10 @@ Duplication, merge, cloud coordination and new project menus are excluded.
 
 ## Delivery reset — 28 October, owner request + William review
 
+**Long-term planning authority:** `docs/private/100days.md` in the main checkout.
+This document preserves design and evidence; consult 100days for current priority,
+deferral and restart decisions. Update 100days first when those decisions change.
+
 The next delivery is now [the minimal safety sequence](design-study-recovery-guard.md):
 (1) independently land machine-owned automatic recovery, (2) refuse ordinary
 writer startup for foreign/uncertain unfinished activity, (3) optional immutable

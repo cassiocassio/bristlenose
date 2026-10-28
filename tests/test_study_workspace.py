@@ -1565,3 +1565,109 @@ def test_local_read_capture_fault_preserves_working_and_initial_fallback(source,
             assert _tree(workspace.directory / "read-cache") == initial
             with _client(create_read_app(workspace)) as client:
                 assert "A: original quote" in client.get("/api/projects/1/quotes").text
+
+
+@pytest.mark.parametrize("change", ["none", "quote", "privacy", "created_at", "file", "schema"])
+def test_frozen_local_change_comparison_ignores_only_import_bookkeeping(source, tmp_path, change):
+    from bristlenose.study_workspace_changes import compare_local_report
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_read import capture_fenced_report
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    # First real startup relocates paths and reimports timestamps. A clean restart
+    # must not create a new baseline that can erase knowledge of saved edits.
+    with own_workspace(workspace) as boundary:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        with _client(app) as client:
+            if change == "quote":
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "saved local change"}).status_code == 200
+        if change in {"privacy", "created_at", "schema"}:
+            with boundary.operation(), boundary.write(), closing(sqlite3.connect(
+                workspace.root / ".bristlenose/bristlenose.db",
+            )) as db:
+                if change == "privacy":
+                    db.execute("UPDATE projects SET mcp_anonymise=1")
+                elif change == "created_at":
+                    db.execute("UPDATE projects SET created_at='2026-01-01 00:00:00'")
+                else:
+                    db.execute("CREATE TABLE future_curation (id INTEGER PRIMARY KEY, text TEXT)")
+                db.commit()
+        if change == "file":
+            with boundary.operation(), boundary.write():
+                (workspace.root / "transcripts-raw/s1.txt").write_text("changed transcript")
+    workspace = load_workspace(workspace.directory, expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                assert client.get("/api/projects/1/info").status_code == 200
+            incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                               "previous_checkpoint_id": base.checkpoint_id})
+            cp._replace_record(publication / cp.RECORD_NAME, incoming)
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                observe_workspace(workspace, boundary, publication)
+            snapshot = capture_fenced_report(workspace, boundary)
+            before = _tree(workspace.directory)
+            source_before = _tree(project)
+            result = compare_local_report(workspace, snapshot)
+            assert result.changed == (change != "none")
+            assert result.database_changed == (change in {"quote", "privacy", "created_at", "file", "schema"})
+            if change == "file":
+                assert "transcripts-raw/s1.txt" in result.changed_files
+            assert _tree(workspace.directory) == before
+            assert _tree(project) == source_before
+
+
+@pytest.mark.parametrize("change", ["update", "delete", "insert", "file_delete", "file_insert"])
+def test_local_comparison_includes_unfamiliar_saved_rows_and_complete_files(source, tmp_path, change):
+    from bristlenose.study_workspace_changes import compare_local_report
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_read import capture_fenced_report
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, original, server = source
+    with closing(sqlite3.connect(out / ".bristlenose/bristlenose.db")) as db:
+        db.execute("CREATE TABLE future_curation (id INTEGER PRIMARY KEY, value BLOB)")
+        db.execute("INSERT INTO future_curation VALUES (1, ?)", (b"saved initial data",))
+        db.commit()
+    producer = ProducerBoundary(out, tmp_path / "future-producer.db", original.study_id)
+    base, _, _ = publish_report(producer, out / ".bristlenose", machine_id="synthetic",
+                                completed_at="2026-10-27T11:00:00Z",
+                                previous_checkpoint_id=original.checkpoint_id, expected_predecessor=original)
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                assert client.get("/api/projects/1/info").status_code == 200
+            with boundary.operation(), boundary.write():
+                if change.startswith("file_"):
+                    if change == "file_delete":
+                        (workspace.root / "transcripts-raw/s1.txt").unlink()
+                    else:
+                        (workspace.root / "transcripts-raw/new.txt").write_text("new data")
+                else:
+                    with closing(sqlite3.connect(workspace.root / ".bristlenose/bristlenose.db")) as db:
+                        if change == "update":
+                            db.execute("UPDATE future_curation SET value=?", (b"edited data",))
+                        elif change == "delete":
+                            db.execute("DELETE FROM future_curation")
+                        else:
+                            db.execute("INSERT INTO future_curation VALUES (2, ?)", (b"extra data",))
+                        db.commit()
+            incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                               "previous_checkpoint_id": base.checkpoint_id})
+            cp._replace_record(publication / cp.RECORD_NAME, incoming)
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                observe_workspace(workspace, boundary, publication)
+            snapshot = capture_fenced_report(workspace, boundary)
+            result = compare_local_report(workspace, snapshot)
+            assert result.changed
+            assert result.database_changed == (not change.startswith("file_"))
+            assert bool(result.changed_files) == change.startswith("file_")

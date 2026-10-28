@@ -543,3 +543,6 @@ Retained-reader final review: code/failure/security/fresh-eyes plus compose and 
 
 
 Quiet live fence read capture: memory-only positive proof under the coordinator; no jobs, healthy prior open/sealed phase. Private snapshot publication rechecks exact fence and full inventory; does not reopen any writer. See design-study-read-only-plan.md, 27 Oct quiet-fence evidence.
+
+
+Saved-work comparison (28 Oct): `study_workspace_changes.py` reads validated immutable initial/local generations only; narrow importer bookkeeping omissions, every other schema/table/column/required file compared. No baseline reset, draft knowledge or editing grant. See plan evidence.

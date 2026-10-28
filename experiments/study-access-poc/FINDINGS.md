@@ -713,3 +713,46 @@ provider APIs, paid runs, native UI or two-Mac validation were used.
 Next: dirty/draft-safe incoming adoption, all-lens/media/current-policy capability
 work, runtime handover, frontend/native status and enforced controls, and re-entry.
 This slice does not clear those gates or activate the feature by default.
+
+
+## Saved-work comparison before handover — 28 October
+
+The no-edit real factory/lifespan probe (`/tmp/bn-handover-baseline-probe.log`)
+proved that binary DB comparison is insufficient: startup changes projects'
+input/output paths and imported_at, quotes' last_imported_at and screen_clusters'
+last_imported_at. It changed no researcher input in that fixture, yet SQLite
+backup bytes differed. The permanent restart tests reproduce that behaviour;
+the temporary diagnostic dump is synthetic and is not a production log format.
+
+`study_workspace_changes.compare_local_report` now compares two validated immutable
+private generations against the original durable staged baseline. It compares all
+required non-DB file paths/kinds/sizes/hashes, SQLite schema objects, application_id
+and user_version, and all rows/columns in every table. Only relocated project
+input/output paths and the explicit projects/quotes/screen_clusters/theme_groups
+import timestamps are omitted. Created timestamps, privacy, identities and unknown
+future tables/columns remain included. SQL rows are streamed in deterministic
+binary column order; SQLite may still sort the full projected table. Validation,
+errors and engine cleanup remain fail-closed; an error never means unchanged.
+
+This is SAVED-WORK EVIDENCE, not adoption or editing permission. It cannot know
+about unsent drafts, stop an old browser, prove a new source current, or switch a
+runtime. It never resets the baseline on restart and never modifies source or
+working files. Already-published local edits remain conservatively changed against
+the original base pending a separately proved acknowledged-baseline policy. No
+client, default launcher or native app calls it yet.
+
+Verification:211 workspace/producer/checkpoint/history regressions pass in41.86s
+before the final five test additions; final11 comparator cases pass in4.68s.
+Cases include actual startup+clean restart, saved quote edits across restart,
+privacy, created_at, transcript changes, changed schema, and same-schema unfamiliar
+BLOB row update/delete/insert plus required-file insertion/deletion. Private/source
+byte preservation is asserted. Ruff and one-module mypy pass. Usual-suspects
+code/failure/security/fresh-eyes/test/performance reviews find no new production
+bug; requested test strengthening is now covered. Prior feature-wide findings1–13
+remain open. Full suite is not rerun for this unactivated module. Comparing full
+snapshots and sorting tables has no realistic slow-storage measurement yet; that
+remains an activation concern, with no default activation or editing grant.
+
+Next handover work still requires draft retention/client generation identity,
+validated incoming source/lineage, safe runtime switch and old-request invalidation.
+All-lens/media/current-policy/native status and enforced controls remain open.

@@ -1052,3 +1052,54 @@ failed-child reuse guard and its additional during-lifetime test. Final targeted
 runtime source: 11 passed, 123 deselected in 4.16s. Five-module focused mypy and
 Ruff for changed server modules/workspace tests pass; git diff --check passes.
 No paid calls, provider-folder experiment, native build or browser activation.
+
+
+### Local latency probe and health identity correction — 28 October
+
+The first timing attempt uncovered an actual regression in `ed512920c`: health
+still returned200, but its lazy project-key decoration opened a ProducerSession
+without admission, logged `producer_unadmitted` and returned a null key. Do not
+count status200 as discovery-contract proof. Explicit workspace startup now primes
+the existing canonical key under its admitted identity binding. Health uses that
+per-app cache after a fence; failed startup decoration stays explicitly unknown,
+with no later unadmitted database retry. Ordinary health's lazy behavior is unchanged.
+Regression tests trap and COUNT database calls, including the unavailable-key case
+(the helper catches exceptions, so a raising trap alone was not sufficient proof).
+Discovery nonce stays stable; health never prepares a retained view.
+
+`experiments/study-access-poc/runtime_latency.py` is a disposable, local-only timing
+harness, bounded to10,000 synthetic quotes. It measures the first fenced core GET,
+concurrent health/access requests, then a warm GET. It deliberately has no provider
+folder activity or LLM invocation. It does NOT instrument source-write absence:
+that proof belongs to the separate actual-runtime regression with byte comparisons.
+Original experiment failed its response-shape assertion after revealing the health
+log; that red log is `/tmp/bn-runtime-measure.log`, not a successful timing receipt.
+
+One fixed-source run (single sample per size, warm filesystem, this machine):
+
+| Synthetic quotes | DB bytes | First fenced GET | Concurrent health | Concurrent access | Warm GET |
+| --- | ---: | ---: | ---: | ---: | ---: |
+|100|352,256|178.64ms|41.90ms|163.36ms|7.58ms|
+|10,000|6,979,584|754.90ms|42.73ms|310.61ms|407.46ms|
+
+The large response was8,285,902bytes. This is a stress case, not a real-study
+benchmark or cloud guarantee. Access facts serialize behind preparation's short
+coordination ownership; health avoids that database/lock path. Real large caches,
+cold/network-backed filesystem behavior, report size limits and native rendering
+remain unmeasured. Don't infer a latency budget from these samples. Final harness
+also smoke-runs100quotes after retention/format cleanup; exact receipts in `/tmp`.
+
+Reproduce from repository root with the worktree environment:
+`.venv/bin/python experiments/study-access-poc/runtime_latency.py --quotes 100 10000 --out /tmp/bn-runtime-latency.json`.
+
+Health follow-up validation: shared server/auth/Host/MCP/Swift-contract tests
+231passed in20.90s (before final negative-cache guard); final workspace runtime
+13proofs cover that guard and zero-database-attempt assertions. Scoped Ruff and
+two-module mypy pass. The earlier9,151full suite predates this health correction;
+do not describe it as a full rerun of the final source.
+
+The browser plan review also adds three mandatory requirements: guard at DATA
+APPLICATION time (not only resolved helper delivery), explicitly choose a coherent
+whole-document reload or report-root reset, and block any reload/reset while the
+latest recovery text cannot be durably retained. Pending save receipts remain
+separate from UI delivery. No auto-reload or transition UI is implemented here.

@@ -366,3 +366,13 @@ Source observation/fencing is tested in tests/test_study_workspace.py: new metad
 ## Retained core reader
 
 Initial validated report bytes now retained privately at staging; explicit read app uses normal core handlers with immutable SQL and side-effect refusal after source loss/fencing.9,059 broad rerun passes (before final read-branch fix);285 final focused/12 retained checks pass. Earlier full restore timeout preserved in evidence. Current read view can be older than saved working edits. No all-lens policy/UI/switch/re-entry activation; latest plan/writers section is authoritative.
+
+
+### Explicit runtime latency probe (28 October)
+
+`runtime_latency.py --quotes 100 10000 --out /tmp/bn-runtime-latency.json` runs from
+the repository root with the worktree Python. Disposable synthetic studies only;
+no provider volumes or paid LLM work. Measures first fenced core read and concurrent
+health/access plus warm read. One stress sample is not a latency guarantee; it
+found a real health project-key/admission defect. See latest FINDINGS/plan for the
+red initial run, correction, measured numbers and verification source scopes.

@@ -6,7 +6,7 @@ import logging
 import os
 import time
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, FastAPI, Request
 
 from bristlenose import __version__
 
@@ -73,12 +73,12 @@ def build_health_payload(*, dev: bool = False) -> dict[str, object]:
     }
 
 
-def _project_key_or_none(request: Request) -> str | None:
-    """This serve's project key, or None before a project is loaded."""
-    cached: str | None = getattr(request.app.state, "project_key", None)
-    if cached is not None:
+def cache_project_key(app: FastAPI) -> str | None:
+    """Cache this serve's key while its database is admitted, if a project exists."""
+    cached: str | None = getattr(app.state, "project_key", None)
+    if cached is not None or getattr(app.state, "health_project_key_fixed", False):
         return cached
-    factory = getattr(request.app.state, "db_factory", None)
+    factory = getattr(app.state, "db_factory", None)
     if factory is None:
         return None
     try:
@@ -95,13 +95,18 @@ def _project_key_or_none(request: Request) -> str | None:
             if project is None:
                 return None
             key = _project_key(project)
-            request.app.state.project_key = key   # invariant for this serve
+            app.state.project_key = key   # invariant for this serve
             return key
         finally:
             db.close()
     except Exception:  # health must never fail on a decoration
         logger.exception("health_project_key_failed")
         return None
+
+
+def _project_key_or_none(request: Request) -> str | None:
+    """This serve's project key, or None before a project is loaded."""
+    return cache_project_key(request.app)
 
 
 @router.get("/health")

@@ -501,6 +501,16 @@ def create_app(
                 with workspace._identity_binding() if workspace is not None else nullcontext():
                     app = _create_app(project_dir=project_dir, dev=dev, db_url=db_url, verbose=verbose,
                                       request_generation=producer_boundary.actor if workspace is not None else None)
+                    if workspace is not None:
+                        from bristlenose.server.routes.health import cache_project_key
+
+                        # Health stays reachable without writer admission after a
+                        # fence. Prime its stable decoration while startup still
+                        # owns the admitted database; health must not reopen it.
+                        cache_project_key(app)
+                        # An unavailable decoration stays unknown rather than
+                        # retrying the working database outside admission.
+                        app.state.health_project_key_fixed = True
             except BaseException:
                 producer_boundary.taint()
                 raise

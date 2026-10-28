@@ -2559,3 +2559,48 @@ def test_fenced_runtime_labels_late_old_read_for_future_browser_response_guard(s
                     # mandatory; labels alone do not discard old UI callbacks.
                 finally:
                     release.set()
+
+
+@pytest.mark.parametrize("identity_unavailable", [False, True])
+def test_workspace_health_keeps_cached_project_key_without_database_admission(source, tmp_path, monkeypatch, identity_unavailable):
+    from bristlenose.server.fenced_reads import enable_fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            from bristlenose.server.routes import health
+
+            with monkeypatch.context() as startup:
+                if identity_unavailable:
+                    startup.setattr(health, "cache_project_key", lambda app: None)
+                app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            runtime = enable_fenced_reads(app, workspace, boundary)
+            expected = getattr(app.state, "project_key", None)
+            if identity_unavailable:
+                assert expected is None
+            else:
+                assert isinstance(expected, str) and expected
+            with _client(app) as client:
+                database_calls = []
+
+                def forbidden_factory():
+                    database_calls.append(True)
+                    raise AssertionError("health must not open the working database")
+                monkeypatch.setattr(app.state, "db_factory", forbidden_factory)
+                before = client.get("/api/health").json()
+                assert before["mcp"]["project_key"] == expected
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                   "previous_checkpoint_id": base.checkpoint_id})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                after = client.get("/api/health").json()
+                assert after["mcp"]["project_key"] == expected
+                assert after["mcp"]["instance_id"] == before["mcp"]["instance_id"]
+                assert database_calls == []
+                assert runtime.task is None

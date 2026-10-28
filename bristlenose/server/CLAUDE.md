@@ -582,3 +582,9 @@ shutdown cancellation must wait for its owned drain. Never reuse a failed child.
 Selected reader != browser-displayed view; epoch labels alone do not discard late
 responses. No default/native/all-lens activation or re-entry. Latest proofs/limits:
 `docs/design-study-read-only-plan.md` explicit-runtime section.
+
+Workspace health must keep its cached project key after admission closes. Explicit
+startup primes the canonical health helper and fixes even an unavailable result;
+do not let health quietly open ProducerSession outside admission. Test BOTH status
+and key/nonce, and count attempted factory calls (the helper catches exceptions).
+Timing experiment and exact source-scoped receipts are in the implementation plan.

@@ -26,6 +26,7 @@
 
 import { useSyncExternalStore } from "react";
 import { authHeaders } from "../utils/api";
+import { reportFetch, reportReadApplicationAllowed } from "../utils/reportTransport";
 import { isExportMode } from "../utils/exportData";
 import { postLensAvailability } from "../shims/bridge";
 import { bumpRefreshKey } from "./LastRunStore";
@@ -76,14 +77,14 @@ function readLenses(raw: unknown): Lenses {
 const sameLenses = (a: Lenses, b: Lenses) => LENS_IDS.every((id) => a[id] === b[id]);
 
 async function pollOnce(): Promise<void> {
-  if (inFlight || activeProjectId === null || isHidden()) return;
+  if (inFlight || activeProjectId === null || isHidden() || !reportReadApplicationAllowed()) return;
   const projectId = activeProjectId;
   inFlight = true;
   try {
-    const resp = await fetch(`/api/projects/${projectId}/condition`, { headers: authHeaders() });
+    const resp = await reportFetch(`/api/projects/${projectId}/condition`, { headers: authHeaders() });
     if (!resp.ok) return; // 401 from a serve restarted under the page, 404 with no project: silent
     const body = (await resp.json()) as { data_version?: unknown; lenses?: unknown };
-    if (activeProjectId !== projectId) return; // switched mid-flight
+    if (activeProjectId !== projectId || !reportReadApplicationAllowed()) return; // switched mid-flight
 
     const version = typeof body.data_version === "number" ? body.data_version : null;
     const lenses = readLenses(body.lenses);
@@ -109,7 +110,7 @@ async function pollOnce(): Promise<void> {
 }
 
 function scheduleNextTick(): void {
-  if (pollTimer !== null) return;
+  if (pollTimer !== null || !reportReadApplicationAllowed()) return;
   pollTimer = setTimeout(async () => {
     pollTimer = null;
     await pollOnce();
@@ -132,7 +133,7 @@ function handleVisibilityChange(): void {
 
 /** Start polling for `projectId`. Idempotent per project; a new project resets. */
 export function startConditionPolling(projectId: string): void {
-  if (isExportMode()) return;
+  if (isExportMode() || !reportReadApplicationAllowed()) return;
   if (activeProjectId === projectId) return;
   activeProjectId = projectId;
   postedOnce = false;

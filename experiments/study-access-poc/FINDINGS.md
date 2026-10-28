@@ -1682,3 +1682,22 @@ and safe incoming adoption/re-entry. Direct-store audit starts with supplementar
 Sessions tapestry/quality/people callbacks, CodebookV2Sidebar, TagSidebar and
 LensSubtitleSync. Sessions PRIMARY read already uses useLensRead; do not refactor
 it based on an obsolete assumption that its machinery is wholly separate.
+
+## Background report pollers — 28 October
+
+ConditionStore and LastRunStore now use the fixed-view report transport and
+recheck after JSON parsing before applying data, refreshing lenses, announcing
+completion or posting lens availability to the native host. A sticky stop also
+prevents project resets, visibility resume and further timer scheduling. Already
+queued native messages are not revoked by this browser-side guard.
+
+Four focused regressions exercise delayed body parsing and mismatched view labels
+for both pollers. Existing polling lifecycle tests remain green:27 focused tests.
+Full frontend:3,904 passed plus2 expected failures/220files24.37s. Served/export
+builds pass; lint0errors/51warnings;212,335/222,000bytes. Fresh independent review clean. No new read-only route capability,
+automatic transition, launcher or default activation is provided. The retained
+reader still refuses condition/last-run routes; their supported snapshot/control
+policy remains part of the unfinished capability work. Next audit: Sessions
+supplemental reads, sidebars, subtitle bridge and remaining direct stores.
+Logs:/tmp/bn-polling-{focused,full,build,lint,budget}.log.
+

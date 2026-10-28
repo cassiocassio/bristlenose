@@ -39,6 +39,7 @@
 
 import { useSyncExternalStore } from "react";
 import { authHeaders } from "../utils/api";
+import { reportFetch, reportReadApplicationAllowed } from "../utils/reportTransport";
 import { announce } from "../utils/announce";
 import { isExportMode } from "../utils/exportData";
 import i18n from "../i18n";
@@ -101,7 +102,7 @@ function isHidden(): boolean {
 }
 
 async function pollOnce(): Promise<void> {
-  if (inFlight) return; // previous tick still resolving
+  if (inFlight || !reportReadApplicationAllowed()) return; // previous tick still resolving
   if (activeProjectId === null) return;
   if (isHidden()) {
     // Hidden before the baseline landed: give it up, so the first answer once shown bumps.
@@ -112,7 +113,7 @@ async function pollOnce(): Promise<void> {
   const projectId = activeProjectId;
   inFlight = true;
   try {
-    const resp = await fetch(`/api/projects/${projectId}/last-run`, {
+    const resp = await reportFetch(`/api/projects/${projectId}/last-run`, {
       headers: authHeaders(),
     });
     if (resp.status === 401) {
@@ -123,7 +124,7 @@ async function pollOnce(): Promise<void> {
     const body = (await resp.json()) as LastRunInfo | null;
 
     // Project switched mid-flight — discard.
-    if (activeProjectId !== projectId) return;
+    if (activeProjectId !== projectId || !reportReadApplicationAllowed()) return;
 
     const baseline = baselinePending;
     baselinePending = false;
@@ -162,7 +163,7 @@ async function pollOnce(): Promise<void> {
 }
 
 function scheduleNextTick(): void {
-  if (pollTimer !== null) return;
+  if (pollTimer !== null || !reportReadApplicationAllowed()) return;
   pollTimer = setTimeout(async () => {
     pollTimer = null;
     await pollOnce();
@@ -201,7 +202,7 @@ function installVisibilityListener(): void {
 export function startLastRunPolling(projectId: string): void {
   // An exported report is a static snapshot with no server to poll — polling
   // would raise a file:// fetch error on every tick.
-  if (isExportMode()) return;
+  if (isExportMode() || !reportReadApplicationAllowed()) return;
   if (activeProjectId === projectId) return;
 
   activeProjectId = projectId;

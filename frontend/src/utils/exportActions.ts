@@ -22,7 +22,7 @@
  */
 
 import type { TFunction } from "i18next";
-import { startClipExtraction, startScreensExport } from "./api";
+import { reportGenerationUrl, startClipExtraction, startScreensExport } from "./api";
 import { addJob, getJobs, newJobId, removeJob } from "../contexts/ActivityStore";
 import { toast } from "./toast";
 import { getSubtitlePrefs } from "./subtitlePrefs";
@@ -138,7 +138,7 @@ export function saveQuotesSpreadsheet(
   });
   if (anonymise) params.set("anonymise", "true");
   const a = document.createElement("a");
-  a.href = `/api/projects/${projectId}/export/quotes.${format}?${params.toString()}`;
+  a.href = reportGenerationUrl(`/api/projects/${projectId}/export/quotes.${format}?${params.toString()}`);
   a.download = "";
   document.body.appendChild(a);
   a.click();

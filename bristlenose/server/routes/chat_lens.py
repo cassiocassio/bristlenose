@@ -129,7 +129,7 @@ async def chat_lens_ask(request: Request, body: _AskRequest) -> dict[str, object
     }
 
 
-def build_chat_lens_html(auth_token: str = "") -> str:
+def build_chat_lens_html(auth_token: str = "", generation: str | None = None) -> str:
     """Return the bare chat-lens experiment page.
 
     Served at ``/chat-lens`` (outside ``/api`` so a plain browser navigation
@@ -137,7 +137,7 @@ def build_chat_lens_html(auth_token: str = "") -> str:
     the page's own fetch() calls authenticate against ``/api/dev``.
     """
     token_js = json.dumps(auth_token)
-    return _CHAT_LENS_HTML.replace("__TOKEN__", token_js)
+    return _CHAT_LENS_HTML.replace("__TOKEN__", token_js).replace("__GENERATION__", json.dumps(generation))
 
 
 _CHAT_LENS_HTML = r"""<!doctype html>
@@ -229,6 +229,8 @@ _CHAT_LENS_HTML = r"""<!doctype html>
 <script>
 const TOKEN = __TOKEN__;
 const H = { "Content-Type": "application/json", "Authorization": "Bearer " + TOKEN };
+const GENERATION = __GENERATION__;
+if (GENERATION) H["X-Bristlenose-Report-Generation"] = GENERATION;
 const $ = id => document.getElementById(id);
 const log = (x) => { $("log").textContent = (typeof x === "string" ? x : JSON.stringify(x, null, 2)); };
 function esc(s){ return (""+(s??"")).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }

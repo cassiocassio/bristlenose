@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { reportGenerationUrl } from "../utils/api";
 import { Dialog } from "./Dialog";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { useProjectId } from "../hooks/useProjectId";
@@ -58,7 +59,7 @@ export function ExportDialog({ open, onClose, initialAnonymise = false }: Export
     params.set("locale", exportLocale);
     const url = `/api/projects/${projectId}/export?${params.toString()}`;
     const a = document.createElement("a");
-    a.href = url;
+    a.href = reportGenerationUrl(url);
     a.download = "";  // hint download intent; server's Content-Disposition wins
     document.body.appendChild(a);
     a.click();

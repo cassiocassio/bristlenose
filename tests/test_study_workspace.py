@@ -74,7 +74,11 @@ def _app(workspace, server):
 
 
 def _client(app):
-    return TestClient(app, base_url="http://127.0.0.1", headers={"Authorization": "Bearer " + app.state.auth_token})
+    headers = {"Authorization": "Bearer " + app.state.auth_token}
+    generation = getattr(app.state, "request_generation", None)
+    if generation is not None:
+        headers["X-Bristlenose-Report-Generation"] = generation
+    return TestClient(app, base_url="http://127.0.0.1", headers=headers)
 
 
 @pytest.mark.parametrize("source_state", ["present", "gone", "changed"])
@@ -201,7 +205,7 @@ workspace=load_workspace(private,expected_study_id=sys.argv[4])
 server._STATIC_DIR=static
 boundary=ProducerBoundary(workspace.root,private/'producer.db',workspace.base.study_id)
 app=server.create_app(project_dir=workspace.root,producer_boundary=boundary,workspace=workspace)
-with TestClient(app,base_url='http://127.0.0.1',headers={'Authorization':'Bearer '+app.state.auth_token}) as client:
+with TestClient(app,base_url='http://127.0.0.1',headers={'Authorization':'Bearer '+app.state.auth_token,'X-Bristlenose-Report-Generation':app.state.request_generation}) as client:
     assert client.get('/api/projects/1/quotes').status_code==200
     assert client.patch('/api/projects/1/edits',json={'q-p1-0':'guarded private edit'}).status_code==200
 assert not any(e['kind']=='source_refused' for e in guard.events)
@@ -653,10 +657,17 @@ cli._start_server(workspace.root,port=0,open_browser=False,workspace=workspace)
 
     try:
         port = reader.submit(ready).result(timeout=15)
+        import re
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/report/", timeout=5) as response:
+            match = re.search(r'__BRISTLENOSE_REPORT_GENERATION__ = "([a-f0-9-]+)"', response.read().decode())
+        assert match is not None
+        generation = match.group(1)
         url = f"http://127.0.0.1:{port}/api/projects/1/edits"
         request = urllib.request.Request(url, data=json.dumps({"q-p1-0": "socket saved edit"}).encode(),
                                          method="PATCH", headers={"Authorization": "Bearer synthetic-owned-server",
-                                                                  "Content-Type": "application/json"})
+                                                                  "Content-Type": "application/json",
+                                                                  "X-Bristlenose-Report-Generation": generation})
         with urllib.request.urlopen(request, timeout=5) as response:
             assert response.status == 200
         with pytest.raises(cp.CheckpointError, match="workspace_owned"):
@@ -1671,3 +1682,46 @@ def test_local_comparison_includes_unfamiliar_saved_rows_and_complete_files(sour
             assert result.changed
             assert result.database_changed == (not change.startswith("file_"))
             assert bool(result.changed_files) == change.startswith("file_")
+
+
+def test_previous_report_document_cannot_write_after_clean_workspace_restart(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, base, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        old_generation = app.state.request_generation
+        with _client(app) as client:
+            html = client.get("/report/").text
+            assert f'window.__BRISTLENOSE_REPORT_GENERATION__ = "{old_generation}"' in html
+            assert client.patch("/api/projects/1/edits", json={"q-p1-0": "saved first lifetime"}).status_code == 200
+    workspace = load_workspace(workspace.directory, expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        assert app.state.request_generation != old_generation
+        with _client(app) as client:
+            old_headers = {"X-Bristlenose-Report-Generation": old_generation}
+            late = client.patch("/api/projects/1/edits", json={"q-p1-0": "late old-window save"}, headers=old_headers)
+            assert late.status_code == 409
+            assert late.json()["reason"] == "report_generation_changed"
+            assert client.get("/api/projects/1/edits", headers=old_headers).status_code == 409
+            assert client.get("/api/projects/1/edits").json()["q-p1-0"] == "saved first lifetime"
+            assert client.patch("/api/projects/1/edits", json={"q-p1-0": "fresh window save"}).status_code == 200
+            # Valid authentication alone cannot accidentally acquire the new
+            # context; duplicate generation headers are ambiguous and refuse.
+            client.headers.pop("X-Bristlenose-Report-Generation")
+            assert client.get("/api/projects/1/edits").status_code == 409
+            assert client.get("/api/health").status_code == 200
+            current_generation = app.state.request_generation
+            download = "/api/projects/1/export/quotes.csv"
+            assert client.get(download + "?bn_generation=" + current_generation).status_code == 200
+            assert client.get(download + "?bn_generation=" + old_generation).status_code == 409
+            assert client.get(download + "?bn_generation=" + current_generation + "&bn_generation=" + current_generation).status_code == 409
+            assert client.get(download + "?bn_generation=" + current_generation, headers=old_headers).status_code == 409
+            duplicate = [("X-Bristlenose-Report-Generation", app.state.request_generation)] * 2
+            assert client.get("/api/projects/1/edits", headers=duplicate).status_code == 409
+            assert client.get("/api/projects/1/edits", headers={
+                "X-Bristlenose-Report-Generation": app.state.request_generation,
+            }).json()["q-p1-0"] == "fresh window save"

@@ -25,6 +25,7 @@ import { isEmbedded } from "../utils/embedded";
 import { dt } from "../utils/platformTranslation";
 import { PALETTES, isPalette, readSavedPalette, type Palette } from "../utils/bootPalette";
 import { LOCALE_LABELS } from "../i18n/localeLabels";
+import { authHeaders } from "../utils/api";
 import { isExportMode } from "../utils/exportData";
 import { setSubtitlePref, useSubtitlePrefs } from "../utils/subtitlePrefs";
 
@@ -645,11 +646,6 @@ function collapseProvider(rows: ModelAvailability[]): {
   return { collapsed: false, rep: rows[0] };
 }
 
-function authToken(): string | undefined {
-  return (window as unknown as Record<string, unknown>)
-    .__BRISTLENOSE_AUTH_TOKEN__ as string | undefined;
-}
-
 function PipelineSection() {
   const { t } = useTranslation("settings");
   const [data, setData] = useState<PipelineViewResponse | null>(null);
@@ -657,9 +653,7 @@ function PipelineSection() {
 
   useEffect(() => {
     let cancelled = false;
-    const token = authToken();
-    const headers: Record<string, string> = {};
-    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const headers = authHeaders();
     fetch("/api/pipeline", { headers })
       .then((res) => {
         if (!res.ok) throw new Error(`GET /api/pipeline ${res.status}`);

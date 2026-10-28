@@ -546,3 +546,6 @@ Quiet live fence read capture: memory-only positive proof under the coordinator;
 
 
 Saved-work comparison (28 Oct): `study_workspace_changes.py` reads validated immutable initial/local generations only; narrow importer bookkeeping omissions, every other schema/table/column/required file compared. No baseline reset, draft knowledge or editing grant. See plan evidence.
+
+
+28 Oct document context: workspace API admission checks fixed actor generation (header or generation-bound download query) before permit creation; exact GET/HEAD health discovery exempt. Frontend captures generation once per loaded module/document. Native direct calls and response/draft/asset fencing remain gates; see plan evidence.

@@ -71,9 +71,10 @@ class ProducerSession(Session):
 
 class ProducerRequestMiddleware:
     """Inner pilot middleware; the app's existing Host/auth gates stay outermost."""
-    def __init__(self, app: Any, boundary: ProducerBoundary) -> None:
+    def __init__(self, app: Any, boundary: ProducerBoundary, generation: str | None = None) -> None:
         self.app = app
         self.boundary = boundary
+        self.generation = generation
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         import asyncio
@@ -83,6 +84,24 @@ class ProducerRequestMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        if (self.generation is not None and scope.get("path", "").startswith("/api/")
+                and not (scope.get("path") == "/api/health" and scope["method"] in {"GET", "HEAD"})):
+            supplied = [value for name, value in scope.get("headers", [])
+                        if name.lower() == b"x-bristlenose-report-generation"]
+            from urllib.parse import parse_qsl
+
+            try:
+                query = parse_qsl(scope.get("query_string", b"").decode("ascii"),
+                                  keep_blank_values=True, max_num_fields=256)
+                navigation = [value.encode("utf-8") for key, value in query if key == "bn_generation"]
+            except (ValueError, UnicodeError):
+                navigation = [b"invalid", b"query"]
+            expected = [self.generation.encode("ascii")]
+            if (not supplied and not navigation) or (supplied and supplied != expected) or (navigation and navigation != expected):
+                response = JSONResponse({"detail": "This report window is no longer current",
+                                         "reason": "report_generation_changed"}, status_code=409)
+                await response(scope, receive, send)
+                return
         try:
             permit = await asyncio.to_thread(self.boundary.admit)
         except ProducerBoundaryError as exc:

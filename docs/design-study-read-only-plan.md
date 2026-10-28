@@ -800,3 +800,48 @@ remains an activation concern, with no default activation or editing grant.
 Next handover work still requires draft retention/client generation identity,
 validated incoming source/lineage, safe runtime switch and old-request invalidation.
 All-lens/media/current-policy/native status and enforced controls remain open.
+
+
+## Fixed report-document generation — 28 October
+
+Explicit workspace writer apps now inject their actor generation into the report
+HTML. The shared frontend API module captures it once for that document; delayed
+callbacks cannot acquire a replacement server's generation from mutable global
+state. Normal API requests carry a header; browser-managed report/CSV/XLSX/FigJam
+download links carry the same fixed value as `bn_generation`. Settings' direct
+Pipeline fetch and standalone experimental chat/codebook pages also carry it.
+
+The inner producer middleware requires exactly one current value in each supplied
+header/query channel, rejects missing/stale/duplicate/conflicting values before
+producer admission, and retains existing outer Host/auth handling. Only exact
+GET/HEAD /api/health is exempt, preserving unauthenticated discovery/embedded
+readiness. No blanket GET exemption: lazy writers/download generators still need
+context. Ordinary source apps and retained reader apps do not enable this pilot
+guard; exports without workspace context retain their existing URL contract.
+
+Tests cover actual owned clean restart with the same localhost credential:
+previous-document PATCH/GET refuse, saved edits survive, current edits work, and
+actual CSV download accepts current URL context and refuses stale, duplicated or
+conflicting context. The real dynamic-socket runner now obtains context from its
+served HTML rather than knowing a private actor out of band. Frontend tests keep
+an old callback/module after a replacement module loads and verify old request
+headers AND old navigation URLs retain old identity. This protects request
+admission, not late response application, drafts, asset versioning or adoption.
+
+Verification:168 workspace/producer/chat tests pass in45.60s;153 ordinary serving,
+auth/Host/export/FigJam tests pass in17.22s. Full frontend:206files,3705passed,
+2expectedfail in21.45s. Served+export production builds pass; existing export
+large-chunk warning remains. Bundle gate unchanged:207,921bytes of222,000,
+14,079bytes headroom. Four-module mypy and Ruff pass; frontend lint passes with
+52warnings/0errors (existing allowed ceiling69). Initial frontend invocation had
+no installed worktree dependencies; reused main's installed packages temporarily,
+without package/lockfile change. Initial Python regression used a nonexistent
+filename and ran no tests; corrected command produced the results above.
+
+Usual-suspects code/failure/security/fresh-eyes and testing review found one new
+compatibility defect (Finding37): unadapted fresh download/direct-fetch callers.
+Caller inventory and generation-bound navigation fixed it; both lanes rechecked.
+No new bypass found. Prior feature-wide findings1–13 remain open. Native direct
+HTTP clients, unsupported workspace dev/reload surfaces, response/asset generation,
+unsent draft recovery, all-lens policy, runtime switch and re-entry remain gates.
+There is no automatic adoption, unlock, native/default activation or release here.

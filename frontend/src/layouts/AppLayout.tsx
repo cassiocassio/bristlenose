@@ -56,6 +56,7 @@ import { toggleFocusMode, useFocusMode } from "../contexts/FocusModeStore";
 import { useSubtitlePrefs } from "../utils/subtitlePrefs";
 import { getPlayerOpen, getPlayerPlaying } from "../contexts/PlayerContext";
 import {
+  reportGenerationUrl,
   cancelAutoCode,
   cancelClipExtraction,
   cancelScreensExport,
@@ -220,7 +221,7 @@ function AppShell() {
       if (anonymise) params.set("anonymise", "true");
       params.set("locale", resolveBrowserLang(i18n.language) ?? "en");
       const a = document.createElement("a");
-      a.href = `/api/projects/${projectId}/export?${params.toString()}`;
+      a.href = reportGenerationUrl(`/api/projects/${projectId}/export?${params.toString()}`);
       a.download = "";
       document.body.appendChild(a);
       a.click();

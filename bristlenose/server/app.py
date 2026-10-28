@@ -77,6 +77,7 @@ def _create_app(
     db_url: str | None = None,
     verbose: bool = False,
     read_binding: object | None = None,
+    request_generation: str | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -190,6 +191,7 @@ def _create_app(
     auth_token = os.environ.get("_BRISTLENOSE_AUTH_TOKEN") or secrets.token_urlsafe(32)
     os.environ["_BRISTLENOSE_AUTH_TOKEN"] = auth_token
     app.state.auth_token = auth_token
+    app.state.request_generation = request_generation
     # MCP-scoped token: the one credential that deliberately leaves the
     # trust boundary (the Connect Agent sheet puts it in another vendor's
     # config file). When the host injects one, /mcp validates against it
@@ -336,7 +338,7 @@ def _create_app(
 
         @app.get("/codebook-lab", include_in_schema=False)
         def _codebook_lab() -> HTMLResponse:
-            return HTMLResponse(build_codebook_lab_html(app.state.auth_token))
+            return HTMLResponse(build_codebook_lab_html(app.state.auth_token, app.state.request_generation))
 
     # Chat lens lab — the cited-question-box experiment (docs/design-chat-lens.md
     # §6). Same shipping shape and page/token pattern as the codebook lab above;
@@ -351,7 +353,7 @@ def _create_app(
 
         @app.get("/chat-lens", include_in_schema=False)
         def _chat_lens() -> HTMLResponse:
-            return HTMLResponse(build_chat_lens_html(app.state.auth_token))
+            return HTMLResponse(build_chat_lens_html(app.state.auth_token, app.state.request_generation))
 
     # Dev API router (/api/dev/*, incl. the Run Inspector). Mounted under
     # `serve --dev` OR when `_BRISTLENOSE_DEV_ENDPOINTS=1` — the latter is set
@@ -493,12 +495,14 @@ def create_app(
         with producer_boundary.write():
             try:
                 with workspace._identity_binding() if workspace is not None else nullcontext():
-                    app = _create_app(project_dir=project_dir, dev=dev, db_url=db_url, verbose=verbose)
+                    app = _create_app(project_dir=project_dir, dev=dev, db_url=db_url, verbose=verbose,
+                                      request_generation=producer_boundary.actor if workspace is not None else None)
             except BaseException:
                 producer_boundary.taint()
                 raise
     # Innermost user middleware, preserving the pre-existing auth/Host order.
-    app.user_middleware.append(Middleware(ProducerRequestMiddleware, boundary=producer_boundary))
+    app.user_middleware.append(Middleware(ProducerRequestMiddleware, boundary=producer_boundary,
+                                             generation=app.state.request_generation))
 
     async def refused(request: Request, exc: Exception) -> JSONResponse:
         assert isinstance(exc, ProducerBoundaryError)
@@ -790,7 +794,7 @@ def _html_root_attrs() -> str:
 
 
 def _build_spa_html(
-    output_dir: Path, *, dev: bool = False, auth_token: str = ""
+    output_dir: Path, *, dev: bool = False, auth_token: str = "", request_generation: str | None = None
 ) -> str:
     """Read the Vite-built index.html and prepare it for serving.
 
@@ -824,6 +828,12 @@ def _build_spa_html(
             f" = {json.dumps(auth_token)}</script>"
         )
         html = html.replace("</head>", f"{token_script}\n</head>")
+    if request_generation is not None:
+        generation_script = (
+            "<script>window.__BRISTLENOSE_REPORT_GENERATION__"
+            f" = {json.dumps(request_generation)}</script>"
+        )
+        html = html.replace("</head>", f"{generation_script}\n</head>")
     # Dev flag — enables responsive playground without Vite HMR
     if dev:
         dev_script = "<script>window.__BRISTLENOSE_DEV__ = true</script>"
@@ -1132,7 +1142,8 @@ def _mount_prod_report(app: FastAPI, output_dir: Path, *, dev: bool = False) -> 
 
         return
 
-    spa_html = _build_spa_html(output_dir, dev=dev, auth_token=app.state.auth_token)
+    spa_html = _build_spa_html(output_dir, dev=dev, auth_token=app.state.auth_token,
+                               request_generation=app.state.request_generation)
     resolved_assets = (output_dir / "assets").resolve()
 
     @app.get("/report")

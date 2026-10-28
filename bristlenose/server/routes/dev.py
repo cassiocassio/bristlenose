@@ -671,7 +671,7 @@ async def codebook_lab_candidates(
     }
 
 
-def build_codebook_lab_html(auth_token: str = "") -> str:
+def build_codebook_lab_html(auth_token: str = "", generation: str | None = None) -> str:
     """Return the bare codebook-lab experiment page (dev-only, ugly on purpose).
 
     Served at ``/codebook-lab`` (outside ``/api`` so a plain browser navigation
@@ -680,7 +680,7 @@ def build_codebook_lab_html(auth_token: str = "") -> str:
     """
     token_js = json.dumps(auth_token)
     return (
-        _CODEBOOK_LAB_HTML.replace("__TOKEN__", token_js)
+        _CODEBOOK_LAB_HTML.replace("__TOKEN__", token_js).replace("__GENERATION__", json.dumps(generation))
     )
 
 
@@ -776,6 +776,8 @@ _CODEBOOK_LAB_HTML = r"""<!doctype html>
 <script>
 const TOKEN = __TOKEN__;
 const H = { "Content-Type": "application/json", "Authorization": "Bearer " + TOKEN };
+const GENERATION = __GENERATION__;
+if (GENERATION) H["X-Bristlenose-Report-Generation"] = GENERATION;
 const $ = id => document.getElementById(id);
 const log = (x) => { $("log").textContent = (typeof x === "string" ? x : JSON.stringify(x, null, 2)); };
 function setBusy(b){ document.querySelectorAll("button").forEach(x=>x.disabled=b); }

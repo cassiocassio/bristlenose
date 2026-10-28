@@ -1057,14 +1057,18 @@ describe("TranscriptPage — new data while it is open (progressive lenses)", ()
   });
 
   it("scrolls to the link again on a later visit by it", async () => {
-    mockedGetTranscript.mockResolvedValue(mockData);
+    mockedGetTranscript.mockResolvedValue(mockData)
+      .mockResolvedValueOnce(mockData)
+      .mockResolvedValueOnce({ ...mockData, session_id: "s2", session_number: 2 });
     window.location.hash = "#t-26";
     const view = render(<TranscriptPage projectId="1" sessionId="s1" />);
     await waitFor(() => expect(scrolledInto).toContain("t-26"));
     window.location.hash = "";
     view.rerender(<TranscriptPage projectId="1" sessionId="s2" />);
     await waitFor(() => expect(mockedGetTranscript).toHaveBeenCalledTimes(2));
-    await new Promise((r) => setTimeout(r, 20));
+    // A called read is not a rendered session. Wait for the intervening
+    // session to land before returning, rather than relying on a 20ms sleep.
+    await waitFor(() => expect(screen.getByTestId("session-label").textContent).toContain("Session 2"));
     window.location.hash = "#t-26";
     view.rerender(<TranscriptPage projectId="1" sessionId="s1" />);
     await waitFor(() => expect(scrolledInto.filter((id) => id === "t-26")).toHaveLength(2));

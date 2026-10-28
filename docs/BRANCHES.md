@@ -915,3 +915,6 @@ above.
 
 
 28 October transport checkpoint: `affd8574c` holds old-document utils/api dispatch at explicit sticky transition stop; no production caller, private recovery/status separate, in-flight read application remains an OPEN gate. Full3,806pass+2expectedfail; final14targeted; builds/lint0errors51warnings;210,611/222,000bytes. Defaults OFF; final editor capture/stop, recovery UI/retention, coherent replacement/native/re-entry remain OPEN. Main canonical handoff and100days§9 current.
+
+
+28 October editor-stop checkpoint: `4fb33f0ff` final DOM/portal capture, terminal edit/capture/discard stop, conservative IME/unknown refusal and pending-work warning; no production caller/default activation.3,829frontend passes+2expectedfail, builds/lint0errors51warnings,211,768/222,000bytes. Recovery discovery/UI/retention, coherent replacement/old-response application, native/all-lens/adoption/re-entry remain OPEN. Canonical main handoff/100days§9 current.

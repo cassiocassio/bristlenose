@@ -102,6 +102,14 @@ class ProducerRequestMiddleware:
                                          "reason": "report_generation_changed"}, status_code=409)
                 await response(scope, receive, send)
                 return
+        if self.generation is not None:
+            from bristlenose.server.workspace_drafts import DRAFT_PATH
+
+            if scope.get("path") == DRAFT_PATH and scope["method"] in {"GET", "PUT", "DELETE"}:
+                # Generation and outer auth/Host checks have already passed.
+                # This route writes only private recovery storage, not reports.
+                await self.app(scope, receive, send)
+                return
         try:
             permit = await asyncio.to_thread(self.boundary.admit)
         except ProducerBoundaryError as exc:

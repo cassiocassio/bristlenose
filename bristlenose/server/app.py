@@ -500,6 +500,10 @@ def create_app(
             except BaseException:
                 producer_boundary.taint()
                 raise
+    if workspace is not None:
+        from bristlenose.server.workspace_drafts import attach_workspace_drafts
+
+        attach_workspace_drafts(app, workspace, producer_boundary)
     # Innermost user middleware, preserving the pre-existing auth/Host order.
     app.user_middleware.append(Middleware(ProducerRequestMiddleware, boundary=producer_boundary,
                                              generation=app.state.request_generation))

@@ -552,3 +552,6 @@ Saved-work comparison (28 Oct): `study_workspace_changes.py` reads validated imm
 
 
 28 Oct private recovery destination: `study_workspace_drafts.py` writes only bounded journal/lock/initialization metadata beside registered private workspace, never report/source/publication. Revision receipts prevent stale clear/replay. No HTTP/editor integration yet; future UI must not claim draft retention before actual writes/acks and recovery policy. See plan evidence.
+
+
+28 Oct recovery API exception: exact GET/PUT/DELETE /api/workspace/drafts may write bounded private journal while report actor is source-blocked; auth/Host/document-generation remain mandatory, all report routes retain producer gate. Actual journal work is serialized with normal owner retirement and refuses retired actors. No reader/native/default mount yet; see plan evidence.

@@ -1884,3 +1884,154 @@ def test_first_workspace_draft_storage_failure_can_retry_buffered_text(source, t
     monkeypatch.setattr(cp, "_replace_metadata", replace)
     WorkspaceDrafts(workspace).put(draft, expected_revision=None)
     assert journal.read() == (draft,)
+
+
+def test_private_draft_api_remains_available_when_report_writes_are_fenced(source, tmp_path):
+    from bristlenose.study_workspace_drafts import RecoveryDraft
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            draft = RecoveryDraft(document_id=str(uuid4()), generation=boundary.actor, field="q-p1-0:text",
+                                  revision=str(uuid4()), original="A: original quote", text="unsent words")
+            with _client(app) as client:
+                assert client.put("/api/workspace/drafts", json={"draft": draft.model_dump()}).status_code == 200
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                   "previous_checkpoint_id": base.checkpoint_id})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                source_before = _tree(project)
+                # Existing HTTP diagnostics append only to the private working
+                # operational log; report data itself must remain unchanged.
+                report_before = {k: v for k, v in _tree(workspace.root).items()
+                                 if k != ".bristlenose/bristlenose.log"}
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "forbidden"}).status_code == 409
+                newer = draft.model_copy(update={"revision": str(uuid4()), "text": "later unsent typing"})
+                body = {"draft": newer.model_dump(), "expected_revision": draft.revision}
+                assert client.put("/api/workspace/drafts", json=body).status_code == 200
+                assert client.get("/api/workspace/drafts").json()["drafts"] == [newer.model_dump()]
+                old_ack = {"document_id": draft.document_id, "field": draft.field, "revision": draft.revision}
+                assert client.request("DELETE", "/api/workspace/drafts", json=old_ack).json() == {"removed": False}
+                assert client.post("/api/workspace/drafts", json=body).status_code == 409
+                assert _tree(project) == source_before
+                assert {k: v for k, v in _tree(workspace.root).items()
+                        if k != ".bristlenose/bristlenose.log"} == report_before
+                # Recovery is still the authenticated current document surface.
+                assert client.get("/api/workspace/drafts", headers={"Host": "evil.example"}).status_code == 400
+                client.cookies.clear()
+                assert client.get("/api/workspace/drafts", headers={"Authorization": "Bearer wrong"}).status_code == 401
+                assert client.get("/api/workspace/drafts", headers={
+                    "X-Bristlenose-Report-Generation": str(uuid4()),
+                }).status_code == 409
+
+
+def test_private_draft_api_bounds_payload_and_refuses_body_generation_and_corruption(source, tmp_path):
+    from bristlenose.study_workspace_drafts import RecoveryDraft
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, base, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        draft = RecoveryDraft(document_id=str(uuid4()), generation=boundary.actor, field="quote",
+                              revision=str(uuid4()), original="before", text="unsent private text")
+        with _client(app) as client:
+            wrong = draft.model_copy(update={"generation": str(uuid4())})
+            assert client.put("/api/workspace/drafts", json={"draft": wrong.model_dump()}).status_code == 409
+            assert client.put("/api/workspace/drafts", content=b"x" * (cp.MAX_RECORD_BYTES + 1)).status_code == 409
+            assert client.put("/api/workspace/drafts", content=b'{"draft":null,"draft":null}').status_code == 409
+            assert client.put("/api/workspace/drafts", json={"draft": draft.model_dump()}).status_code == 200
+            invalid = {"draft": draft.model_dump(), "expected_revision": "not-a-uuid"}
+            assert client.put("/api/workspace/drafts", json=invalid).status_code == 409
+            for field in ("document_id", "revision"):
+                ack = {"document_id": draft.document_id, "field": draft.field, "revision": draft.revision}
+                ack[field] = "not-a-uuid"
+                assert client.request("DELETE", "/api/workspace/drafts", json=ack).status_code == 409
+            journal = workspace.directory / "workspace-drafts.json"
+            journal.write_bytes(b"corrupt recovery data")
+            response = client.get("/api/workspace/drafts")
+            assert response.status_code == 409
+            assert "unsent private text" not in response.text
+            assert journal.read_bytes() == b"corrupt recovery data"
+
+
+
+def test_retired_workspace_app_cannot_change_private_draft_evidence(source, tmp_path):
+    from bristlenose.study_workspace_drafts import RecoveryDraft
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, base, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        draft = RecoveryDraft(document_id=str(uuid4()), generation=boundary.actor, field="quote",
+                              revision=str(uuid4()), original="before", text="recoverable typing")
+        with _client(app) as client:
+            assert client.put("/api/workspace/drafts", json={"draft": draft.model_dump()}).status_code == 200
+    journal = workspace.directory / "workspace-drafts.json"
+    before = journal.read_bytes()
+    # Deliberately retain the old ASGI app without starting another lifespan:
+    # this models a callback that survived teardown, not a new writable open.
+    old_client = _client(app)
+    try:
+        response = old_client.request("DELETE", "/api/workspace/drafts", json={
+            "document_id": draft.document_id, "field": draft.field, "revision": draft.revision,
+        })
+        assert response.status_code == 409
+        assert response.json()["reason"] == "producer_retired"
+        assert old_client.put("/api/workspace/drafts", json={"draft": draft.model_dump()}).status_code == 409
+    finally:
+        old_client.close()
+    assert journal.read_bytes() == before
+
+
+
+def test_draft_body_delayed_past_owner_retirement_cannot_store(source, tmp_path):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bristlenose.study_workspace_drafts import RecoveryDraft
+    from bristlenose.study_workspace_owner import own_workspace
+
+    project, out, base, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    entered, release = threading.Event(), threading.Event()
+    owner = own_workspace(workspace)
+    boundary = owner.__enter__()
+    app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+    client = _client(app)
+    draft = RecoveryDraft(document_id=str(uuid4()), generation=boundary.actor, field="quote",
+                          revision=str(uuid4()), original="before", text="delayed typing")
+    encoded = json.dumps({"draft": draft.model_dump()}).encode()
+
+    def body():
+        entered.set()
+        assert release.wait(timeout=10)
+        yield encoded
+
+    executor = ThreadPoolExecutor(max_workers=1)
+    try:
+        pending = executor.submit(client.put, "/api/workspace/drafts", content=body())
+        assert entered.wait(timeout=10)
+        owner.__exit__(None, None, None)
+        release.set()
+        response = pending.result(timeout=10)
+        assert response.status_code == 409
+        assert response.json()["reason"] == "producer_retired"
+        assert not (workspace.directory / "workspace-drafts.json").exists()
+    finally:
+        release.set()
+        executor.shutdown(wait=True)
+        client.close()
+        if not boundary._retired:
+            owner.__exit__(None, None, None)

@@ -852,3 +852,45 @@ Next: wire active edits and actual save acknowledgements to this journal without
 false Saved announcements; preserve failed drafts and focus; expose a truthful
 pending-draft gate before refresh. Then complete response/runtime generation
 handover, all-lens/policy coverage, native status/cartouche and safe re-entry.
+
+
+## Recovery API through a report fence — 28 October
+
+The explicit workspace writer app now mounts GET/PUT/DELETE /api/workspace/drafts,
+backed solely by its registered private journal. Existing outer auth/Host checks
+and fixed document-generation admission apply. Only this exact path and those
+methods bypass report-producer admission, allowing recovery storage after a source
+fence without changing the report. POST/unknown paths still refuse. This is not
+an editing grant and no endpoint replays or applies text to a report.
+
+Bodies are streamed with a1MiB cap, strict fields/canonical UUIDs, duplicate-key
+refusal and input-hidden validation. PUT body actor must match the app's actor.
+GET returns authenticated pending recovery drafts; DELETE is an exact-revision
+acknowledgement/discard operation, not proof that a report save succeeded. Corrupt
+state and CAS mismatches return stable refusal; storage errors return503 without
+participant text/validation details. No normal-source app or retained-reader app
+mounts this pilot route yet.
+
+Actual journal work runs in a worker under workspace_control, checking retirement
+inside the worker, not only before body read/scheduling. Normal clean close waits
+for that controller; a late body or retained old app cannot change evidence after
+retirement. Exceptional shutdown continues to retain active/unclean evidence;
+complete cancellation/thread recovery there is not proved or claimed.
+
+Verification:232workspace/producer/auth/Host regressions pass in50.49s before
+final UUID/lifecycle changes;4final API cases pass in2.92s against final code.
+They exercise actual source fencing while recovery PUT/GET/old-revision DELETE
+work, report mutation refusal, wrong Host/auth/header/body generation, oversized/
+duplicate/malformed IDs, corrupt journal preservation, retained old app and a
+request body delayed across actual normal owner retirement. Protected source and
+report data remain byte-identical. Existing private HTTP operational log appends
+are explicitly excluded from report-data equality (initial test caught that log
+change); no source-log write was excluded. Ruff and3modulemypy pass.
+
+Review found40(malformed UUID escapes as500) and41(retired actor journal access);
+canonical request validators and worker-side lifecycle serialization fix them.
+Fresh-eyes independently observed retired app409. No default/native activation,
+UI draft capture, response generation handling, reader handover or unlock is
+claimed. Existing feature-wide findings1–13 remain open. Next wire real DOM edits,
+serialized persistence/retry and exact confirmed-save acknowledgements, then
+truthful recovery and pending-draft refresh gate in the agreed status framework.

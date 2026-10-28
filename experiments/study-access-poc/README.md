@@ -2,7 +2,16 @@
 
 ## Current implementation checkpoint
 
-28 Oct current: source fencing, immutable core/local-curation reads, saved-work comparison, request generation and private draft journal/API plus keyed quote/heading/crop capture are implemented opt-in. An explicit server-only fenced-reader runtime is now implemented, with owned child shutdown and response epoch labels; no launcher enables it. Recovery UI, non-keyed edits, draft-aware adoption, browser response/store transitions, all-lens/current-policy/native integration and safe re-entry remain unbuilt. Default activation stays OFF. See the latest plan/FINDINGS sections for exact source/test scopes; the earlier package evidence below is historical.
+28 Oct current: explicit source fencing, immutable core/local-curation reads,
+saved-work comparison, fixed request context and private draft journal/API are
+implemented opt-in. Recovery captures quote/heading/crop text, inline Sessions
+names and the3codebook text editors; exact-field writes retain independent intents
+and require actual receipts. The server-only fenced reader owns its lifetime,
+with dispatch epoch labels; no launcher enables it. Picker/new-tag input capture,
+DOM/composition barriers, recovery discovery/UI/retention, browser response/store
+transition, all-lens/current-policy/native integration and safe re-entry remain
+unbuilt. Default activation OFF. Latest plan/FINDINGS own exact source/test scopes;
+the earlier package evidence below is historical.
 
 The source/test trees now contain checkpoint primitives, durable announcement
 memory, shared local producer coordination, output classification and explicit

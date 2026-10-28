@@ -561,3 +561,16 @@ Saved-work comparison (28 Oct): `study_workspace_changes.py` reads validated imm
 
 
 28 Oct status facts: exact GET /api/workspace/access bypasses report admission only after auth/Host/document context; it can establish an actual fence for provenance/recorded uncertainty, and reads private recovery without exposing text. Temporary healthy seal remains checking. No re-entry grant or immutable-view claim; working base/confirmed/announced data stay separate. Importer reconciliation preserves unchanged link identity/time while retaining deletion/researcher/pin rules. See plan/full-suite evidence.
+
+
+28 Oct frontend recovery coverage: exact field/token enrollment now includes
+inline Sessions names and codebook tag/group name/subtitle, alongside quote/
+heading/crop buffers. Immediate immutable intent and bounded validated API receipts
+protect acknowledged clears. Known-buffer flush is not whole-page reset permission;
+picker/new-tag text, final DOM/composition capture, recovery discovery/UI/retention
+and coherent response/store transitions remain gates. These are private journal
+writes plus existing report APIs, no new source destination. API statusok certifies
+its existing route contract, not atomicity of historical best-effort auxiliary
+writes (notably name write-through YAML). No default/native/re-entry activation.
+Latest exact verification in implementation plan/FINDINGS. Earlier dated entries
+are checkpoint history, not current claims that all editor integration is absent.

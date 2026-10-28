@@ -1663,3 +1663,52 @@ OPEN; default activation OFF. Logs /tmp/bn-stop-{reviewed-*,final-targeted}.log.
 Initial hook test incorrectly expected no onChanged on numeric refusal; source
 already requests authoritative refresh, corrected test expects2. Not a product
 regression or saved-success proof. No real browser/native/provider test claim.
+
+
+### Next editor boundary — implementation contract (not built)
+
+Audit evidence: QuoteCard's layout cleanup calls commitEdit while the DOM is
+still present; EditableText and TagInput can commit on blur; PersonPicker and
+TagInput capture controlled input values directly, whereas current document
+capture only watches keyed contenteditables. Therefore neither blur nor unmount
+is a safe way to stop editors, and flushReportDrafts alone is insufficient.
+
+Implement a single per-document terminal editor-stop operation, composed with
+stopReportRequests BEFORE editor teardown. It must capture actual DOM values
+using existing field identities and trustworthy original baselines (value for
+input/textarea, textContent for contenteditable), including a final value with no
+input event. Keep roots/nodes/identities in currentness evidence; a new editor,
+changed value, removed/replaced root or changed private revision invalidates it
+at the actual replacement point. Unknown writable text controls refuse the
+operation; do not invent a field/original or silently ignore them. Search and
+other non-report controls need explicit ownership/inventory before an exemption.
+
+Active IME composition must not be force-committed by blur or treated as final.
+Track composition while the capture service is installed. Persist known
+provisional text conservatively, but refuse replacement until composition is
+finished and a fresh final snapshot succeeds. A timeout is refusal, not evidence
+of completion. Browser/WebKit composition ordering remains an integration proof.
+
+Stop edit events before changing DOM editability, avoiding React blur/Enter/
+Escape handlers, timers and layout cleanup. Preserve native selection/copy;
+blanket inert/disabled content is not the intended retained browsing experience.
+Capture event interception is only a temporary old-document boundary; steady
+read-only controls/cartouche remain a separate integration step. New report
+requests are already held, but late callbacks must also be unable to discard or
+overwrite the final recovery snapshot. Actual pre-stop save ACKs must still be
+able to clear only their matching revision; do not retain stale text falsely or
+abort an earned ACK. Final stop must be sticky until document replacement.
+
+Failure keeps the old report and recovery evidence, with transport still held;
+no automatic unlock, report-write replay or reload. This terminal failure path
+needs the existing sidebar/popover coordinator, not a new report error surface.
+Recovery discovery/retention is required before any automatic replacement.
+
+Required direct proofs: DOM-only last keystroke; input+textarea+contenteditable;
+provisional composition and compositionend; unknown editor/baseline refusal;
+blur/Enter/Escape/layout cleanup cannot save/discard final text; copy still works;
+typing/new editor/root replacement during persistence invalidates evidence;
+storage failure/lost clear refuses; old valid saveACK/newer snapshot race; original
+non-workspace/export documents unchanged. Actual component tests must include
+QuoteCard crop cleanup, codebook and PersonPicker/TagInput rather than only DOM
+fixtures. No production stop or replacement activation on these tests alone.

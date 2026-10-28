@@ -3,6 +3,10 @@ import { afterEach, expect, it, vi } from "vitest";
 vi.hoisted(() => {
   (window as unknown as Record<string, unknown>).__BRISTLENOSE_REPORT_GENERATION__ = "e44127a3-604e-41ec-a6c5-22cebb3c67f9";
 });
+// This test owns refusal classification, not the detached toast root/timers.
+vi.mock("../utils/toast", () => ({ toast: vi.fn() }));
+import i18n from "../i18n";
+import { toast } from "../utils/toast";
 import { useCodebookAuthoring } from "./useCodebookAuthoring";
 import { stopReportRequests } from "../utils/reportTransport";
 import { captureFieldCommit, captureReportDraft } from "../utils/reportDrafts";
@@ -32,8 +36,13 @@ it("does not call stopped code creation/rename a duplicate-name conflict", async
   await act(async () => {
     result.current.groupProps.onRenameTag(group.tags[0], "Renamed", "rename-token");
     result.current.groupProps.onCreateTag("Created", group.id, creation);
+    await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(2));
   });
-  await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(2));
+  expect(error).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(toast).mock.calls).toEqual([
+    [i18n.t("sync.saveRefused"), 4000],
+    [i18n.t("sync.saveRefused"), 4000],
+  ]);
   expect(result.current.nameClash).toBeNull();
   expect(changed).toHaveBeenCalledTimes(2); // Existing failure path requests an authoritative refresh.
   expect(stored.get(field)).toBe("Renamed");

@@ -14,6 +14,7 @@ interface Entry {
   persisted?: string;
   attempt?: { draft: Draft; expected_revision: string | null };
   cleared: boolean;
+  uncertainClear?: string;
   scheduled?: Promise<Receipt>;
 }
 interface Receipt { field: string; revision: string }
@@ -47,6 +48,7 @@ async function request(method: "PUT" | "DELETE", body: unknown): Promise<Record<
 }
 
 async function persist(entry: Entry, draft: Draft): Promise<Receipt> {
+  if (entry.uncertainClear === draft.revision) throw new Error("Recovery clear acknowledgement uncertain");
   // An uncertain PUT must retry the exact same revision before advancing.
   // Retrying with a fresh revision could overwrite newer text or fail its CAS.
   if (entry.attempt) {
@@ -105,9 +107,15 @@ async function acknowledge(receipt: Receipt): Promise<void> {
   await enqueue(async () => {
     const entry = entries.get(receipt.field) ?? pendingSaves.get(receipt.field);
     if (!entry) return;
+    // A DELETE can commit and lose its acknowledgement. Keep its target
+    // uncertain until confirmed; persisted PUT evidence alone is then stale.
+    if (entry.current.revision === receipt.revision) entry.uncertainClear = receipt.revision;
     const answer = await request("DELETE", {
       document_id: documentId, field: receipt.field, revision: receipt.revision,
     });
+    // Keep persisted as the CAS predecessor: the journal retains a cleared
+    // stamp even after deleting the text. It is not active durability evidence.
+    if (answer.removed === true && entry.uncertainClear === receipt.revision) entry.uncertainClear = undefined;
     // False includes an old save racing newer typing. Never clear the newer
     // local buffer or silently infer that absent server state means saved.
     if (answer.removed === true && entry.current.revision === receipt.revision) {
@@ -178,6 +186,55 @@ export function discardReportDraft(field: string | undefined): void {
 
 export function hasPendingReportDrafts(): boolean {
   return [...entries.values(), ...pendingSaves.values()].some((entry) => !entry.cleared);
+}
+
+/** Evidence for captured buffers only, never permission to reload or edit. */
+export interface ReportDraftFlush {
+  readonly documentId: string;
+  readonly revisions: readonly Readonly<Receipt>[];
+}
+
+function activeDraftEntries(): Entry[] {
+  return [...entries.values(), ...pendingSaves.values()].filter((entry) => !entry.cleared);
+}
+
+/**
+ * Persist known buffers and pending-save intents without replaying report writes.
+ * The caller must separately capture/stop editors and handle unknown journals and
+ * reload discovery. New typing invalidates the returned evidence immediately.
+ */
+export async function flushReportDrafts(): Promise<ReportDraftFlush | undefined> {
+  if (!reportGeneration || !documentId) return undefined;
+  while (true) {
+    if (activeDraftEntries().some((entry) => entry.uncertainClear === entry.current.revision)) {
+      throw new Error("Recovery clear acknowledgement uncertain");
+    }
+    const dirty = activeDraftEntries().filter((entry) => entry.attempt || entry.persisted !== entry.current.revision);
+    // Wait for every selected attempt, including failures. A rejected flush must
+    // not leave its own queued writes running unobserved behind an early reject.
+    const results = await Promise.allSettled(dirty.map((entry) => schedule(entry)));
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure?.status === "rejected") throw failure.reason;
+    const active = activeDraftEntries();
+    if (active.some((entry) => entry.uncertainClear === entry.current.revision)) {
+      throw new Error("Recovery clear acknowledgement uncertain");
+    }
+    if (active.some((entry) => entry.attempt || entry.persisted !== entry.current.revision)) continue;
+    return Object.freeze({ documentId, revisions: Object.freeze(active.map((entry) => Object.freeze({
+      field: entry.current.field, revision: entry.current.revision,
+    }))) });
+  }
+}
+
+/** Check again at the point of use; a resolved Promise is not a lasting barrier. */
+export function isReportDraftFlushCurrent(receipt: ReportDraftFlush | undefined): boolean {
+  if (!receipt || !documentId || receipt.documentId !== documentId) return false;
+  const active = activeDraftEntries();
+  if (active.length !== receipt.revisions.length) return false;
+  const revisions = new Map(receipt.revisions.map((value) => [value.field, value.revision]));
+  return active.every((entry) => !entry.attempt && entry.uncertainClear !== entry.current.revision
+    && entry.persisted === entry.current.revision
+    && revisions.get(entry.current.field) === entry.current.revision);
 }
 
 /** Covers the existing keyed quote editor and inline title/description fields. */

@@ -263,3 +263,13 @@ a renderer that ignores it. Serve the probe from a real http origin. Record:
 ## Opt-in study workspace recovery pilot (28 Oct)
 
 `utils/reportContext.ts` freezes document generation; `utils/reportDrafts.ts` captures keyed quote/headings and active crop text to `/api/workspace/drafts` only when that bootstrap exists. Keep current typing separate from immutable pending-save intent, retry uncertain revisions exactly, and clear only exact validated acknowledgements. EditableText Saved for supported keys uses commit tokens, never text equality. Non-keyed editors/reload/recovery UI/native/default activation are not delivered. See `docs/design-study-read-only-plan.md` latest evidence and private handoff before changing these boundaries.
+
+
+Recovery barrier pilot: `flushReportDrafts` persists KNOWN buffers/intents only;
+its revision receipt must pass `isReportDraftFlushCurrent` at point of use. No
+DOM scan/editor stop/reload/reset grant. Unknown DELETE outcome invalidates PUT
+durability evidence for its target revision. Keep the cleared revision as CAS
+predecessor: server retains stamps after deletion; never reset it to null or
+recreate the cleared revision. Mock/server protocol and lost-ack/typing-during-clear
+regressions are essential. See latest implementation plan evidence before enabling
+any transition. No new UI/default activation.

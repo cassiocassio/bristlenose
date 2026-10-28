@@ -18,6 +18,7 @@ function server(_url: unknown, init: RequestInit = {}): Response {
     const draft = body.draft as Draft;
     const prior = active.get(draft.field);
     if (prior?.revision === draft.revision) return answer({ revision: draft.revision });
+    if (!prior && versions.get(draft.field) === draft.revision) return answer({}, 409);
     if ((versions.get(draft.field) ?? null) !== body.expected_revision) return answer({}, 409);
     versions.set(draft.field, draft.revision);
     active.set(draft.field, draft);
@@ -256,4 +257,197 @@ it("refuses intent capacity before creating unobserved save promises during a st
   expect(write).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(129));
   expect(drafts.hasPendingReportDrafts()).toBe(true);
+});
+
+
+it("flushes failed typing with its exact uncertain revision without replaying a report save", async () => {
+  const drafts = await import("./reportDrafts");
+  let first = true;
+  vi.stubGlobal("fetch", vi.fn(async (...args: Parameters<typeof server>) => {
+    const response = server(...args);
+    if (first) { first = false; throw new TypeError("lost receipt"); }
+    return response;
+  }));
+  await expect(drafts.captureReportDraft("quote:text", "original", "typed")).rejects.toThrow("lost receipt");
+  const receipt = await drafts.flushReportDrafts();
+  expect(calls).toHaveLength(2);
+  expect((calls[0].body.draft as Draft).revision).toBe((calls[1].body.draft as Draft).revision);
+  expect(active.get("quote:text")?.text).toBe("typed");
+  expect(receipt?.revisions).toEqual([{ field: "quote:text", revision: active.get("quote:text")?.revision }]);
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(true);
+  expect(drafts.hasPendingReportDrafts()).toBe(true); // Durable recovery is not a report save.
+  expect(JSON.stringify(receipt)).not.toContain("typed");
+});
+
+it("includes typing arriving while flush waits and invalidates evidence after later typing", async () => {
+  const drafts = await import("./reportDrafts");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let started!: () => void;
+  const began = new Promise<void>((resolve) => { started = resolve; });
+  let block = true;
+  vi.stubGlobal("fetch", vi.fn(async (...args: Parameters<typeof server>) => {
+    if (block) { block = false; started(); await gate; }
+    return server(...args);
+  }));
+  const capture = drafts.captureReportDraft("quote:text", "original", "first");
+  await began;
+  const flushing = drafts.flushReportDrafts();
+  const newer = drafts.captureReportDraft("quote:text", "original", "latest during flush");
+  const another = drafts.captureReportDraft("heading:title", "heading", "new heading");
+  release();
+  await Promise.all([capture, newer, another]);
+  const receipt = await flushing;
+  expect(active.get("quote:text")?.text).toBe("latest during flush");
+  expect(receipt?.revisions).toHaveLength(2);
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(true);
+  const next = drafts.captureReportDraft("quote:text", "original", "typed after flush");
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(false);
+  await next;
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(false);
+});
+
+it("retains independent pending save intent while flushing later typing without replay", async () => {
+  const drafts = await import("./reportDrafts");
+  await drafts.captureReportDraft("q-p1-0:text", "original", "save A");
+  const write = vi.fn(async () => { throw new TypeError("report receipt lost"); });
+  await expect(drafts.preserveEditDrafts({ "q-p1-0": "save A" }, write)).rejects.toThrow("report receipt lost");
+  await drafts.captureReportDraft("q-p1-0:text", "original", "new unsent B");
+  const receipt = await drafts.flushReportDrafts();
+  expect(write).toHaveBeenCalledOnce();
+  expect(receipt?.revisions).toHaveLength(2);
+  expect([...active.values()].map((draft) => draft.text).sort()).toEqual(["new unsent B", "save A"]);
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(true);
+});
+
+it("waits for the whole selected flush before rejecting and retains every draft", async () => {
+  const drafts = await import("./reportDrafts");
+  vi.stubGlobal("fetch", vi.fn(async () => answer({}, 503)));
+  await expect(drafts.captureReportDraft("first", "before", "one")).rejects.toThrow();
+  await expect(drafts.captureReportDraft("second", "before", "two")).rejects.toThrow();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let secondStarted!: () => void;
+  const began = new Promise<void>((resolve) => { secondStarted = resolve; });
+  vi.stubGlobal("fetch", vi.fn(async (...args: Parameters<typeof server>) => {
+    const body = JSON.parse(args[1]?.body as string) as { draft: Draft };
+    if (body.draft.field === "first") return answer({}, 503);
+    secondStarted(); await gate;
+    return server(...args);
+  }));
+  let settled = false;
+  const flush = drafts.flushReportDrafts();
+  void flush.then(() => { settled = true; }, () => { settled = true; });
+  await began;
+  expect(settled).toBe(false);
+  release();
+  await expect(flush).rejects.toThrow("refused");
+  expect(drafts.hasPendingReportDrafts()).toBe(true);
+  expect(active.get("second")?.text).toBe("two");
+  vi.stubGlobal("fetch", vi.fn(async (...args: Parameters<typeof server>) => server(...args)));
+  const receipt = await drafts.flushReportDrafts();
+  expect(active.get("first")?.text).toBe("one");
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(true);
+});
+
+it("leaves ordinary documents inert and never claims they have a recovery barrier", async () => {
+  delete reportWindow.__BRISTLENOSE_REPORT_GENERATION__;
+  const drafts = await import("./reportDrafts");
+  expect(await drafts.flushReportDrafts()).toBeUndefined();
+  expect(drafts.isReportDraftFlushCurrent(undefined)).toBe(false);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+
+it("never calls a lost DELETE acknowledgement durable or recreates its cleared revision", async () => {
+  const drafts = await import("./reportDrafts");
+  await drafts.captureReportDraft("q-p1-0:text", "original", "A");
+  const receipt = await drafts.flushReportDrafts();
+  vi.stubGlobal("fetch", vi.fn(async (...args: Parameters<typeof server>) => {
+    const result = server(...args);
+    if (args[1]?.method === "DELETE") throw new TypeError("lost after committed delete");
+    return result;
+  }));
+  const write = vi.fn(async () => undefined);
+  await drafts.preserveEditDrafts({ "q-p1-0": "A" }, write);
+  expect(write).toHaveBeenCalledOnce();
+  expect(active.size).toBe(0);
+  expect(drafts.hasPendingReportDrafts()).toBe(true);
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(false);
+  const puts = calls.filter((call) => call.method === "PUT").length;
+  await expect(drafts.captureReportDraft("q-p1-0:text", "original", "A")).rejects.toThrow("clear acknowledgement uncertain");
+  await expect(drafts.flushReportDrafts()).rejects.toThrow("clear acknowledgement uncertain");
+  expect(calls.filter((call) => call.method === "PUT")).toHaveLength(puts);
+});
+
+it("invalidates a flush while its current revision is being cleared", async () => {
+  const drafts = await import("./reportDrafts");
+  await drafts.captureReportDraft("quote:text", "original", "A");
+  const receipt = await drafts.flushReportDrafts();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let started!: () => void;
+  const began = new Promise<void>((resolve) => { started = resolve; });
+  vi.stubGlobal("fetch", vi.fn(async (...args: Parameters<typeof server>) => {
+    const result = server(...args);
+    if (args[1]?.method === "DELETE") { started(); await gate; }
+    return result;
+  }));
+  drafts.discardReportDraft("quote:text");
+  await began;
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(false);
+  await expect(drafts.flushReportDrafts()).rejects.toThrow("clear acknowledgement uncertain");
+  release();
+  await vi.waitFor(() => expect(drafts.hasPendingReportDrafts()).toBe(false));
+});
+
+
+it("persists newer typing against the cleared predecessor after confirmed older cleanup", async () => {
+  const drafts = await import("./reportDrafts");
+  await drafts.captureReportDraft("quote:text", "original", "A");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let started!: () => void;
+  const began = new Promise<void>((resolve) => { started = resolve; });
+  let paused = false;
+  vi.stubGlobal("fetch", vi.fn(async (...args: Parameters<typeof server>) => {
+    const result = server(...args);
+    if (args[1]?.method === "DELETE" && !paused) { paused = true; started(); await gate; }
+    return result;
+  }));
+  drafts.discardReportDraft("quote:text");
+  await began;
+  const typing = drafts.captureReportDraft("quote:text", "original", "B during cleanup");
+  release();
+  await typing;
+  const receipt = await drafts.flushReportDrafts();
+  expect(active.get("quote:text")?.text).toBe("B during cleanup");
+  expect(calls[calls.length - 1].body.expected_revision).toBe((calls[0].body.draft as Draft).revision);
+  expect(drafts.isReportDraftFlushCurrent(receipt)).toBe(true);
+});
+
+
+it("keeps B clear uncertainty when delayed A cleanup later answers false", async () => {
+  const drafts = await import("./reportDrafts");
+  await drafts.captureReportDraft("q-p1-0:text", "original", "A");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let started!: () => void;
+  const began = new Promise<void>((resolve) => { started = resolve; });
+  const save = drafts.preserveEditDrafts({ "q-p1-0": "A" }, async () => { started(); await gate; });
+  await began;
+  await drafts.captureReportDraft("q-p1-0:text", "original", "B");
+  const revisionB = active.get("q-p1-0:text")?.revision;
+  vi.stubGlobal("fetch", vi.fn(async (...args: Parameters<typeof server>) => {
+    const response = server(...args);
+    const body = JSON.parse(args[1]?.body as string) as { revision?: string };
+    if (args[1]?.method === "DELETE" && body.revision === revisionB) throw new TypeError("B clear response lost");
+    return response;
+  }));
+  drafts.discardReportDraft("q-p1-0:text");
+  await vi.waitFor(() => expect(active.has("q-p1-0:text")).toBe(false));
+  await expect(drafts.flushReportDrafts()).rejects.toThrow("clear acknowledgement uncertain");
+  release(); await save;
+  expect(active.size).toBe(0);
+  await expect(drafts.flushReportDrafts()).rejects.toThrow("clear acknowledgement uncertain");
 });

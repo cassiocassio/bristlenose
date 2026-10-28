@@ -1103,3 +1103,62 @@ APPLICATION time (not only resolved helper delivery), explicitly choose a cohere
 whole-document reload or report-root reset, and block any reload/reset while the
 latest recovery text cannot be durably retained. Pending save receipts remain
 separate from UI delivery. No auto-reload or transition UI is implemented here.
+
+
+## Captured-buffer persistence barrier — 28 October
+
+`reportDrafts.flushReportDrafts()` now waits for known recovery buffers and
+independent pending-save intents, resampling changes that arrive during the wait.
+It reuses serialized CAS/exact uncertain-revision retry; it does not replay report
+writes, clear drafts, load other documents or reset the page. All selected attempts
+settle before a failure is returned. Failure preserves RAM/journal evidence.
+Returned immutable evidence contains document/field/revision identities, not
+original/edited participant text. `isReportDraftFlushCurrent` rechecks at use time;
+later typing or added/removed buffers invalidates it.
+
+Independent review found a lost-DELETE-acknowledgement hole: a successful PUT is
+not evidence that a revision remains in the journal after a later uncertain clear.
+Track the clear target BEFORE sending DELETE. Pending/lost/malformed or ambiguous
+current-revision clears invalidate existing evidence and refuse a new flush. Do
+not resurrect the cleared revision. Conservative refusal remains until an actual
+new capture/confirmed state supplies evidence; there is no reconciliation UI here.
+The marker is revision-specific: an old exact clear cannot erase a newer revision.
+
+A first attempted correction incorrectly reset the CAS predecessor to null and
+changed the mock to drop revision history. Review caught the mismatch with the
+real server: `WorkspaceDrafts.put` accepts a previous ACTIVE record OR a CLEARED
+stamp as predecessor. Keep that revision after confirmed cleanup. The mock now
+retains cleared versions and refuses resurrection, and a regression types B while
+DeleteA is waiting, then requires B to name predecessorA. Existing Python journal
+regression around test_study_workspace.py:1772 is the matching server contract.
+
+Scope remains deliberately explicit: this does not scan the DOM for final input,
+stop composition/untracked editors, inspect other documents/corrupt storage, provide
+reload discovery/recovery UI, invalidate report-store data or grant reset/editing.
+It proves acknowledged durability of KNOWN buffers at an instant, not whole-page
+safety. Caller must capture/stop editors, handle unknown recovery and recheck at
+application/reset time; no production reset path calls it yet. Beforeunload stays
+conservative for pending work, including already durable recovery text.
+
+Verification on final protocol-corrected source:27 focused recovery tests (919ms),
+then3,737 frontend passes plus2 expected failures (208files,22.52s). Served/exported
+TypeScript/Vite builds pass; changed-file eslint has no findings. Initial-download
+budget209,425/222,000bytes passes. First root npm build invocation was invalid
+(no root package), and an intermediate build caught unsupported Array.at in a test;
+corrected invocation/array indexing passes. Intermediate green mock tests did not
+prove the tombstone contract; only final corrected receipts support that claim.
+
+Code/parsimony and independent fresh review applied. Findings55 (uncertain-clear
+false evidence) and56 (introduced predecessor mismatch) are corrected/rechecked;
+compose/William formal adjudication skipped for fewer than3 code-change findings.
+Prior whole-feature1–13 remain open. No browser/native/default activation, cloud
+provider work, paid model calls or safe re-entry claim.
+
+The final composed regression also covers saveA waiting, type/cancelB, DeleteB
+committing but losing its reply, then A succeeding and old DeleteA returningfalse.
+An older ACK must neither overwrite nor clear B uncertainty. Set uncertainty only
+for the current target; clear it only on a matching confirmed removal. The existing
+capture API also refuses its same uncertain-cleared revision instead of returning
+a stale PUT receipt. A genuinely new revision can advance from the retained stamp.
+Final logs: `/tmp/bn-draft-flush-releaseproof-{full,build,lint,budget}.log`;
+`/tmp/bn-draft-flush-final-recapture.log`. No test called this permission to reset.

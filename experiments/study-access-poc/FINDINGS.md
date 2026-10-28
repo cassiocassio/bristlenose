@@ -1009,3 +1009,46 @@ base classification,52no-op membership churn are fixed; prior1–13 remain open.
 Next reachable recovery UI/reload discovery and pending-draft refresh gate,
 non-keyed editors/retention, response/runtime/all-lens/current-policy/native
 integration and safe re-entry. Default activation remains OFF.
+
+
+## Explicit fenced-reader runtime — 28 October implementation evidence
+
+`server/fenced_reads.py:enable_fenced_reads` now installs an explicit, server-only
+owned-reader transition. No CLI/default/native launcher calls it. Outer Host/auth
+and the same fixed document-generation gate apply before snapshot preparation;
+unsupported paths/mutations refuse without preparing a reader. Existing health
+GET/HEAD discovery, access facts and private recovery controls remain on the parent.
+The child retains the original credential, discovery nonce and HTML document context,
+independent of later environment changes; it registers no second handshake cleanup.
+
+One shared owned task prepares the selected immutable view and enters/exits the
+child lifespan in the same task (including ContextVar cleanup). Quiet-live capture
+preserves saved curation; busy or failed capture selects a validated initial view.
+Corrupt fallback returns503. A failed reader is terminal for that actor. Request
+cancellation cannot cancel shared preparation. A separate owned shutdown drain
+waits through outer cancellation and marks aborted teardown conservatively; it
+never grants a writable successor. Abrupt process/loop death remains unproved.
+
+Access facts distinguish selected reader checkpoint/status from a checkpoint
+actually displayed by a browser (still unknown). Epoch0/1 labels describe dispatch;
+a regression deliberately lets an old epoch0 response finish after the epoch1
+reader is ready. Browser rejection of that late response remains mandatory.
+No source adoption, re-entry, automatic observation, recovery UI, all-lens/media
+policy or native activation is implied.
+
+Final targeted runtime proofs:11passed/123deselected in4.16s
+(`/tmp/bn-fenced-runtime-final-owned-proof.log`). Five changed server modules pass
+focused mypy; Ruff passes those modules plus the workspace tests. Code and fresh
+review rechecked the shutdown cancellation correction. One implementation finding
+(53), so compose/William are omitted under the usual-suspects small-change rule.
+Full Python run is separately recorded below when complete; it began before the
+last failed-child reuse guard and its additional targeted test.
+
+
+Runtime broad verification receipt — 28 October: full FREE Python suite
+9,151 passed, 8 skipped, 133 deselected, 9 xfailed, 474 warnings in 717.79s
+(`/tmp/bn-fenced-runtime-full.log`, session49882). It started before the final
+failed-child reuse guard and its additional during-lifetime test. Final targeted
+runtime source: 11 passed, 123 deselected in 4.16s. Five-module focused mypy and
+Ruff for changed server modules/workspace tests pass; git diff --check passes.
+No paid calls, provider-folder experiment, native build or browser activation.

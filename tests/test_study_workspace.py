@@ -2163,3 +2163,399 @@ def test_no_edit_import_preserves_pipeline_membership_ids_and_timestamps(source)
     with closing(sqlite3.connect(database)) as db:
         for table in ("cluster_quotes", "theme_quotes"):
             assert db.execute(f"SELECT * FROM {table} ORDER BY id").fetchall() == before[table]
+
+
+def test_explicit_fenced_runtime_keeps_saved_core_report_and_recovery_reachable(source, tmp_path, monkeypatch):
+    from bristlenose.server.fenced_reads import enable_fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            runtime = enable_fenced_reads(app, workspace, boundary)
+            token, instance = app.state.auth_token, app.state.mcp_instance_id
+            with _client(app) as client:
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "saved private curation"}).status_code == 200
+                assert client.get("/api/projects/1/quotes").headers["x-bristlenose-view-epoch"] == "0"
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                   "previous_checkpoint_id": base.checkpoint_id})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                source_before, report_before = _tree(project), _tree(workspace.root)
+                monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "different-environment-credential")
+                assert client.get("/api/health").status_code == 200
+                assert runtime.task is None  # Health never prepares/copies.
+                assert client.get("/api/health", headers={"Authorization": "Bearer wrong"}).status_code == 200
+                assert client.get("/api/projects/1/quotes", headers={"Host": "evil.example"}).status_code == 400
+                client.cookies.clear()
+                assert client.get("/api/projects/1/quotes", headers={"Authorization": "Bearer wrong"}).status_code == 401
+                assert client.get("/api/projects/1/quotes", headers={"X-Bristlenose-Report-Generation": str(uuid4())}).status_code == 409
+                generation = client.headers.pop("X-Bristlenose-Report-Generation")
+                assert client.get("/api/projects/1/quotes").status_code == 409
+                client.headers["X-Bristlenose-Report-Generation"] = generation
+                assert client.get("/api/projects/1/export").status_code == 409
+                assert client.get("/media/not-a-recording").status_code == 409
+                assert runtime.task is None
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "forbidden"}).status_code == 409
+                assert runtime.task is None
+                response = client.get("/api/projects/1/quotes")
+                assert response.status_code == 200
+                assert "saved private curation" in response.text
+                assert response.headers["x-bristlenose-view-epoch"] == "1"
+                checkpoint = response.headers["x-bristlenose-read-checkpoint"]
+                assert runtime.reader.state.auth_token == token
+                assert runtime.reader.state.mcp_instance_id == instance
+                html = client.get("/report/").text
+                assert token in html and "different-environment-credential" not in html
+                assert boundary.actor in html
+                facts = client.get("/api/workspace/access").json()
+                assert facts["write_state"] == "fenced"
+                assert facts["immutable_displayed_checkpoint"] is None
+                assert facts["retained_reader"] == {"checkpoint": checkpoint, "selection": "local", "notice": None}
+                assert facts["retained_reader_status"] == "ready"
+                assert client.get("/api/workspace/drafts").status_code == 200
+                assert client.get("/api/projects/1/sessions").status_code == 200
+                assert client.get("/api/projects/1/transcripts/s1").status_code == 200
+                assert _tree(project) == source_before
+                assert {k: v for k, v in _tree(workspace.root).items() if k != ".bristlenose/bristlenose.log"} == {
+                    k: v for k, v in report_before.items() if k != ".bristlenose/bristlenose.log"
+                }
+            assert runtime.closed and runtime.teardown_ok
+            assert app.state.producer_lifespan_finished
+
+
+@pytest.mark.parametrize("state", ["busy", "corrupt_cache"])
+def test_explicit_fenced_runtime_initial_fallback_and_invalid_cache_refusal(source, tmp_path, state):
+    from bristlenose.server.fenced_reads import enable_fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            runtime = enable_fenced_reads(app, workspace, boundary)
+            with _client(app) as client:
+                boundary._register_job(boundary.admit())  # Retain unresolved worker evidence.
+                if state == "corrupt_cache":
+                    (workspace.directory / "read-cache/bristlenose-output/transcripts-raw/s1.txt").write_text("corrupt")
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                   "previous_checkpoint_id": base.checkpoint_id})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                response = client.get("/api/projects/1/quotes")
+                task = runtime.task
+                if state == "busy":
+                    assert response.status_code == 200
+                    assert response.headers["x-bristlenose-read-checkpoint"] == base.checkpoint_id
+                    assert client.get("/api/workspace/access").json()["retained_reader"]["selection"] == "initial"
+                else:
+                    assert response.status_code == 503
+                    assert client.get("/api/projects/1/quotes").status_code == 503
+                    assert runtime.task is task  # Failed preparation is terminal, not repeated.
+                    assert client.get("/api/workspace/access").json()["retained_reader_status"] == "unavailable"
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "forbidden"}).status_code == 409
+
+
+
+def test_explicit_fenced_runtime_concurrent_reads_prepare_once(source, tmp_path, monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bristlenose.server import fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    entered, release = threading.Event(), threading.Event()
+    create = fenced_reads.create_read_app
+    count = 0
+
+    def paused(*args, **kwargs):
+        nonlocal count
+        count += 1
+        entered.set()
+        assert release.wait(timeout=10)
+        return create(*args, **kwargs)
+
+    monkeypatch.setattr(fenced_reads, "create_read_app", paused)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            runtime = fenced_reads.enable_fenced_reads(app, workspace, boundary)
+            with _client(app) as client, ThreadPoolExecutor(max_workers=4) as pool:
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                   "previous_checkpoint_id": base.checkpoint_id})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                pending = [pool.submit(client.get, "/api/projects/1/quotes") for _ in range(4)]
+                try:
+                    assert entered.wait(timeout=10)
+                    release.set()
+                    replies = [future.result(timeout=15) for future in pending]
+                    assert all(reply.status_code == 200 for reply in replies)
+                    assert len({reply.headers["x-bristlenose-read-checkpoint"] for reply in replies}) == 1
+                    assert count == 1
+                finally:
+                    release.set()
+            assert runtime.teardown_ok
+
+
+def test_fenced_reader_child_has_no_new_hosted_process_registration(source, tmp_path, monkeypatch, capsys):
+    from bristlenose.server.fenced_reads import enable_fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            enable_fenced_reads(app, workspace, boundary)
+            with _client(app) as client:
+                monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+                from bristlenose.server import lifecycle
+
+                def unexpected(*args, **kwargs):
+                    raise AssertionError("Child must not register process cleanup")
+
+                monkeypatch.setattr(lifecycle, "install_handshake_cleanup", unexpected)
+                capsys.readouterr()
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                   "previous_checkpoint_id": base.checkpoint_id})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                assert client.get("/api/projects/1/quotes").status_code == 200
+                assert "[bristlenose] auth-token:" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("failure", ["start", "exit", "during"])
+def test_fenced_reader_child_lifecycle_failure_cannot_claim_clean_shutdown(source, tmp_path, monkeypatch, failure):
+    from contextlib import asynccontextmanager
+    from contextvars import ContextVar
+
+    from bristlenose.server import fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    create = fenced_reads.create_read_app
+    events = []
+    child_context = ContextVar("child-lifespan-context", default=None)
+
+    def child(*args, **kwargs):
+        app = create(*args, **kwargs)
+        original = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def broken(application):
+            token = child_context.set("owned")
+            try:
+                async with original(application):
+                    try:
+                        events.append("entered")
+                        if failure == "start":
+                            raise RuntimeError("synthetic child start")
+                        yield
+                        raise RuntimeError("synthetic child exit")
+                    finally:
+                        events.append("exited")
+            finally:
+                child_context.reset(token)
+
+        app.router.lifespan_context = broken
+        return app
+
+    monkeypatch.setattr(fenced_reads, "create_read_app", child)
+    reason = "synthetic child exit" if failure != "start" else "workspace_source_changed"
+    with pytest.raises(BaseException) as captured:
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            runtime = fenced_reads.enable_fenced_reads(app, workspace, boundary)
+            with _client(app) as client:
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                   "previous_checkpoint_id": base.checkpoint_id})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                response = client.get("/api/projects/1/quotes")
+                assert response.status_code == (503 if failure == "start" else 200)
+                if failure == "during":
+                    assert client.portal is not None
+                    client.portal.call(runtime.stop.set)
+
+                    async def failed_child():
+                        with pytest.raises(RuntimeError, match="synthetic child exit"):
+                            await runtime.task
+
+                    client.portal.call(failed_child)
+                    assert client.get("/api/projects/1/quotes").status_code == 503
+                    assert runtime.status == "unavailable"
+    def leaves(error):
+        nested = getattr(error, "exceptions", None)
+        return [item for child in nested for item in leaves(child)] if nested is not None else [error]
+
+    errors = leaves(captured.value)
+    assert len(errors) == 1
+    assert isinstance(errors[0], RuntimeError) and str(errors[0]) == reason
+    assert events == ["entered", "exited"]
+    assert app.state.producer_lifespan_finished == (failure == "start")
+    assert runtime.teardown_ok == (failure == "start")
+    with pytest.raises(cp.CheckpointError, match="workspace_unclean"):
+        with own_workspace(workspace):
+            pytest.fail("Child failure/source fence cannot grant a writable successor")
+
+
+@pytest.mark.parametrize("cancel_shutdown", [False, True])
+def test_cancelled_fenced_request_does_not_detach_reader_preparation_from_shutdown(source, tmp_path, monkeypatch, cancel_shutdown):
+    import asyncio
+    import threading
+
+    import httpx
+
+    from bristlenose.server import fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    entered, release = threading.Event(), threading.Event()
+    create = fenced_reads.create_read_app
+
+    def paused(*args, **kwargs):
+        entered.set()
+        assert release.wait(timeout=15)
+        return create(*args, **kwargs)
+
+    monkeypatch.setattr(fenced_reads, "create_read_app", paused)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            runtime = fenced_reads.enable_fenced_reads(app, workspace, boundary)
+
+            async def scenario():
+                ready, stop = asyncio.Event(), asyncio.Event()
+
+                async def lifetime():
+                    async with app.router.lifespan_context(app):
+                        ready.set()
+                        await stop.wait()
+
+                life = asyncio.create_task(lifetime())
+                try:
+                    await asyncio.wait_for(ready.wait(), 10)
+                    incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                       "previous_checkpoint_id": base.checkpoint_id})
+                    cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                        observe_workspace(workspace, boundary, publication)
+                    headers = {"Authorization": "Bearer " + app.state.auth_token,
+                               "X-Bristlenose-Report-Generation": boundary.actor}
+                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                                  base_url="http://127.0.0.1", headers=headers) as client:
+                        request = asyncio.create_task(client.get("/api/projects/1/quotes"))
+                        assert await asyncio.to_thread(entered.wait, 10)
+                        request.cancel()
+                        with pytest.raises(asyncio.CancelledError):
+                            await request
+                        assert runtime.task is not None and not runtime.task.cancelled()
+                        stop.set()
+
+                        async def closing():
+                            while not runtime.closing:
+                                await asyncio.sleep(0)
+
+                        await asyncio.wait_for(closing(), 10)
+                        assert not life.done()
+                        assert not app.state.producer_lifespan_finished
+                        if cancel_shutdown:
+                            life.cancel()
+                            await asyncio.sleep(0)
+                            assert not life.done()
+                        release.set()
+                    if cancel_shutdown:
+                        with pytest.raises(asyncio.CancelledError):
+                            await asyncio.wait_for(asyncio.shield(life), 15)
+                    else:
+                        await asyncio.wait_for(asyncio.shield(life), 15)
+                    assert runtime.closed and runtime.teardown_ok
+                    assert app.state.producer_lifespan_finished == (not cancel_shutdown)
+                finally:
+                    release.set()
+                    stop.set()
+                    try:
+                        await asyncio.wait_for(asyncio.shield(life), 15)
+                    except asyncio.CancelledError:
+                        if not cancel_shutdown:
+                            raise
+
+            asyncio.run(scenario())
+
+
+def test_fenced_runtime_labels_late_old_read_for_future_browser_response_guard(source, tmp_path):
+    import asyncio
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from bristlenose.server.fenced_reads import enable_fenced_reads
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    entered, release = threading.Event(), threading.Event()
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+
+            @app.get("/api/projects/1/slow-working-read")
+            async def old_read():
+                entered.set()
+                assert await asyncio.to_thread(release.wait, 10)
+                return {"old_working_response": True}
+
+            enable_fenced_reads(app, workspace, boundary)
+            with _client(app) as client, ThreadPoolExecutor(max_workers=1) as pool:
+                old = pool.submit(client.get, "/api/projects/1/slow-working-read")
+                try:
+                    assert entered.wait(timeout=10)
+                    incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                                                       "previous_checkpoint_id": base.checkpoint_id})
+                    cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                        observe_workspace(workspace, boundary, publication)
+                    current = client.get("/api/projects/1/quotes")
+                    assert current.status_code == 200
+                    assert current.headers["x-bristlenose-view-epoch"] == "1"
+                    release.set()
+                    stale = old.result(timeout=10)
+                    assert stale.status_code == 200
+                    assert stale.headers["x-bristlenose-view-epoch"] == "0"
+                    # This is evidence WHY browser response invalidation remains
+                    # mandatory; labels alone do not discard old UI callbacks.
+                finally:
+                    release.set()

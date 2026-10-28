@@ -1093,3 +1093,116 @@ compose review found the control/copy separation consistent with existing frames
 no HTTP/alternate-browser/rendering workaround was attempted. This is not evidence
 of pixel accuracy, wrapping, actual clipboard behavior, accessibility or native
 layout. Keep the lifecycle marker PROPOSED/unverified until separately reviewed.
+
+
+## Next bounded runtime integration — 28 October (working build spec)
+
+Target the already-owned running actor: an explicit helper installs an inner
+fenced-read dispatcher BEFORE ProducerRequestMiddleware and AFTER existing outer
+Host/auth middleware. It is not enabled by CLI/default/native launchers. Healthy
+requests keep the existing writer. Exact status/recovery control endpoints keep
+their writer-side actor/context checks after a source fence. Other fenced report
+requests use one validated private reader, preserving the original credential,
+process discovery identity and document context. Unauthorized/foreign-Host requests
+must not trigger expensive snapshot preparation.
+
+On first fenced report request, a tracked/shielded lazy task attempts a quiet-live
+local snapshot; busy/failed/unproven/unfinished or failed local capture selects
+the validated initial fallback, recording that conservative selection. Invalid
+fallback never becomes a blank successful report. One child reader lifespan is
+owned by the parent app; normal shutdown waits for tracked preparation, closes
+reader resources, then completes parent teardown. No detached task or new write
+grant. Request cancellation cannot cancel the shared preparation. Exceptional
+process death/restart recovery remains unproved and preserves existing unclean
+lifetime evidence.
+
+A response label records working epoch0 versus fenced epoch1, plus the retained
+checkpoint on reader responses. This labels requests; it does NOT prove a browser
+has discarded late old responses. Browser response-generation handling, active
+editor/focus transition, all-lens/media/current-policy and native integration are
+activation gates. Do not enable a browser switch/default flag on server tests
+alone. Retained view selection must be exposed honestly in access facts; working
+base/confirmed/announced/displayed generations remain distinct. Reader fallback
+may exclude saved local work, whose working bytes and recovery records are kept.
+
+Required proofs: real source fence+coreGETs+refusedPATCH, latest saved local text
+when quiet versus old initial fallback when busy/failed, unchanged source/working
+bytes, status/recovery still reachable, stable auth/discovery/HTML context despite
+environment changes, concurrent first requests prepare once, cancellation and
+positive parent/child shutdown, cache corruption refusal and no unauthorized
+preparation. This is a server integration step, not v1 completion or re-entry.
+
+
+## Explicit fenced-reader runtime — 28 October implementation evidence
+
+`server/fenced_reads.py:enable_fenced_reads` now installs an explicit, server-only
+owned-reader transition. No CLI/default/native launcher calls it. Outer Host/auth
+and the same fixed document-generation gate apply before snapshot preparation;
+unsupported paths/mutations refuse without preparing a reader. Existing health
+GET/HEAD discovery, access facts and private recovery controls remain on the parent.
+The child retains the original credential, discovery nonce and HTML document context,
+independent of later environment changes; it registers no second handshake cleanup.
+
+One shared owned task prepares the selected immutable view and enters/exits the
+child lifespan in the same task (including ContextVar cleanup). Quiet-live capture
+preserves saved curation; busy or failed capture selects a validated initial view.
+Corrupt fallback returns503. A failed reader is terminal for that actor. Request
+cancellation cannot cancel shared preparation. A separate owned shutdown drain
+waits through outer cancellation and marks aborted teardown conservatively; it
+never grants a writable successor. Abrupt process/loop death remains unproved.
+
+Access facts distinguish selected reader checkpoint/status from a checkpoint
+actually displayed by a browser (still unknown). Epoch0/1 labels describe dispatch;
+a regression deliberately lets an old epoch0 response finish after the epoch1
+reader is ready. Browser rejection of that late response remains mandatory.
+No source adoption, re-entry, automatic observation, recovery UI, all-lens/media
+policy or native activation is implied.
+
+Final targeted runtime proofs:11passed/123deselected in4.16s
+(`/tmp/bn-fenced-runtime-final-owned-proof.log`). Five changed server modules pass
+focused mypy; Ruff passes those modules plus the workspace tests. Code and fresh
+review rechecked the shutdown cancellation correction. One implementation finding
+(53), so compose/William are omitted under the usual-suspects small-change rule.
+Full Python run is separately recorded below when complete; it began before the
+last failed-child reuse guard and its additional targeted test.
+
+
+### Next boundary: browser responses and state (not implemented)
+
+The runtime's delayed-read regression is the concrete starting test: a working
+request starts, the source fence selects a reader, then the old request finishes.
+The client must reject the old result even if its body finishes parsing after a
+newer response. Checking only before `response.json()` is insufficient. Conversely,
+a successful write acknowledged before a fence must not lose its recovery record
+merely because the UI is transitioning: data delivery and durable save receipts
+need distinct handling.
+
+Inventory `utils/api.ts` generic JSON/text helpers, moderator-question direct
+fetch, Signals streams and direct settings/chat calls before claiming coverage.
+Recovery journal/control requests must retain their independent private-write
+semantics. Reject missing/malformed epoch labels only under explicit owned-runtime
+activation; ordinary served/exported reports must retain existing behavior.
+The document actor and immutable-view epoch are different identities.
+
+A monotonic client transition must notify mounted stores and active editors,
+preserve typed text through the recovery path, and invalidate/refetch supported
+lenses as one selected view. Discarding late data alone leaves previously loaded
+working rows beside reader rows. Existing optimistic writes can also complete
+late; do not replay them or infer save success from a refetch. A read-only
+cartouche cannot be presented as enforcement until these paths are covered.
+
+Required bounded proofs: late headers, late body parsing, failed/absent headers,
+concurrent first reader results, old optimistic acknowledgement, pending/failed
+recovery, component unmount and ordinary/export behavior. All-lens/media policy,
+actual browser/native rendering and incoming coherent-version adoption remain
+separate gates. Avoid global fetch monkeypatching: enroll explicit request paths
+and record uncovered surfaces until they are refused or implemented.
+
+
+Runtime broad verification receipt — 28 October: full FREE Python suite
+9,151 passed, 8 skipped, 133 deselected, 9 xfailed, 474 warnings in 717.79s
+(`/tmp/bn-fenced-runtime-full.log`, session49882). It started before the final
+failed-child reuse guard and its additional during-lifetime test. Final targeted
+runtime source: 11 passed, 123 deselected in 4.16s. Five-module focused mypy and
+Ruff for changed server modules/workspace tests pass; git diff --check passes.
+No paid calls, provider-folder experiment, native build or browser activation.

@@ -78,6 +78,7 @@ def _create_app(
     verbose: bool = False,
     read_binding: object | None = None,
     request_generation: str | None = None,
+    auth_token_override: str | None = None,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -188,8 +189,11 @@ def _create_app(
     # Defence-in-depth: stops opportunistic local-process API scraping.
     # Not an authentication boundary — see SECURITY.md.
     # Recover existing token on uvicorn reload, or generate a fresh one.
-    auth_token = os.environ.get("_BRISTLENOSE_AUTH_TOKEN") or secrets.token_urlsafe(32)
-    os.environ["_BRISTLENOSE_AUTH_TOKEN"] = auth_token
+    auth_token = auth_token_override if auth_token_override is not None else (
+        os.environ.get("_BRISTLENOSE_AUTH_TOKEN") or secrets.token_urlsafe(32)
+    )
+    if auth_token_override is None:
+        os.environ["_BRISTLENOSE_AUTH_TOKEN"] = auth_token
     app.state.auth_token = auth_token
     app.state.request_generation = request_generation
     # MCP-scoped token: the one credential that deliberately leaves the
@@ -214,7 +218,7 @@ def _create_app(
     # Gated on the host env var: only a desktop host ever writes one, and
     # the gate keeps test-suite create_app churn from stacking atexit
     # handlers. Symmetric with install_parent_death_watcher's gate in cli.
-    if os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
+    if read_binding is None and os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
         from bristlenose.server.lifecycle import install_handshake_cleanup
 
         install_handshake_cleanup(app.state.mcp_instance_id)
@@ -222,7 +226,7 @@ def _create_app(
     # has the token before transitioning to .running. Only for the desktop
     # host, its one reader: a CLI serve would otherwise leave the bearer in
     # terminal scrollback and any log its stdout is piped to.
-    if os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
+    if read_binding is None and os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
         print(f"[bristlenose] auth-token: {auth_token}", flush=True)
 
     # Cache-Control: no-store on /api/projects/* — defence-in-depth for the

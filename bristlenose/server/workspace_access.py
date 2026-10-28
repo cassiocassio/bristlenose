@@ -18,6 +18,16 @@ from bristlenose.study_workspace_drafts import WorkspaceDrafts
 ACCESS_PATH = "/api/workspace/access"
 
 
+ReaderStatus = Literal["not_requested", "preparing", "ready", "unavailable"]
+
+
+class RetainedReaderFacts(BaseModel):
+    model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
+    checkpoint: str
+    selection: Literal["initial", "local"]
+    notice: str | None = None
+
+
 class WorkspaceAccess(BaseModel):
     model_config = ConfigDict(frozen=True, strict=True, extra="forbid")
     schema_version: Literal[1] = 1
@@ -34,10 +44,14 @@ class WorkspaceAccess(BaseModel):
     # checkpoint as the immutable version currently displayed by a browser.
     immutable_displayed_checkpoint: None = None
     recovery_pending: Literal["yes", "no", "unknown"]
+    retained_reader: RetainedReaderFacts | None = None
+    retained_reader_status: ReaderStatus = "not_requested"
     reentry_supported: Literal[False] = False
 
 
-def workspace_access(workspace: CheckpointWorkspace, boundary: ProducerBoundary) -> WorkspaceAccess:
+def workspace_access(workspace: CheckpointWorkspace, boundary: ProducerBoundary, *,
+                     retained_reader: RetainedReaderFacts | None = None,
+                     retained_reader_status: ReaderStatus = "not_requested") -> WorkspaceAccess:
     """Serialize facts with observation, draft work and normal owner shutdown.
 
     Unreadable private provenance closes this actor before returning uncertainty.
@@ -95,7 +109,7 @@ def workspace_access(workspace: CheckpointWorkspace, boundary: ProducerBoundary)
             confirmed_source_checkpoint=(lifetime.published or workspace.base).checkpoint_id if lifetime else None,
             announced_checkpoint=lifetime.source_checkpoint if lifetime else None,
             announced_machine_name=lifetime.source_machine_name if lifetime else None,
-            recovery_pending=recovery,
+            recovery_pending=recovery, retained_reader=retained_reader, retained_reader_status=retained_reader_status,
         )
 
 
@@ -103,7 +117,10 @@ def attach_workspace_access(app: FastAPI, workspace: CheckpointWorkspace, bounda
     @app.get(ACCESS_PATH, include_in_schema=False)
     async def access() -> JSONResponse:
         try:
-            facts = await asyncio.to_thread(workspace_access, workspace, boundary)
+            facts = await asyncio.to_thread(workspace_access, workspace, boundary,
+                                            retained_reader=getattr(app.state, "retained_reader_facts", None),
+                                            retained_reader_status=(app.state.fenced_reads.status
+                                                if getattr(app.state, "fenced_reads", None) is not None else "not_requested"))
             return JSONResponse(facts.model_dump())
         except cp.CheckpointError as exc:
             return JSONResponse({"detail": "Workspace access unavailable", "reason": exc.reason}, status_code=409)

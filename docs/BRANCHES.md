@@ -895,7 +895,7 @@ above.
 ### `codex/study-access-poc`
 
 **Kind:** spike — instrument current behaviour and falsify enforced-lock assumptions.
-**Status:** Reviewed opt-in producer/receiver, private lifetime/runner, retained read, keyed draft recovery and access facts; latest source `f20d39256`. Full free Python9,141passes; current frontend3,727broad+38finalproof passes (source scopes in plan). Default activation OFF; recovery UI/all-lens/native/runtime/re-entry gates remain. No released enforced lock.
+**Status:** Reviewed opt-in producer/receiver, private lifetime/runner, retained read, keyed draft recovery and access facts. Explicit server-only fenced-reader runtime adds owned child shutdown and dispatch epoch labels; launchers do not enable it. Runtime full free Python: 9,151 passed; final 11 focused proofs cover the later failed-child guard. Focused mypy/Ruff clean; exact source scopes in plan/FINDINGS. Default activation OFF; browser response/store transition, recovery UI/all-lens/native/re-entry gates remain. No released enforced lock.
 **Started:** 26 Oct 2026
 **Worktree:** `/Users/cassio/.codex/worktrees/study-access-poc/bristlenose/` (managed Codex attachment; adapted path, not the legacy `bristlenose_branch …` convention)
 **Remote:** local only; not pushed

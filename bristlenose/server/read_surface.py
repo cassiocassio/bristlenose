@@ -31,11 +31,21 @@ READ_PROJECT_PATHS = frozenset({
 })
 
 
+_READ_PATTERNS = tuple(compile_path(path)[0] for path in READ_PROJECT_PATHS)
+
+
+def read_request_allowed(scope: Any) -> bool:
+    path = scope.get("path", "")
+    return bool(scope["type"] == "http" and scope["method"] in {"GET", "HEAD"} and (
+        path == "/api/health" or path in {"/report", "/"}
+        or path.startswith(("/report/", "/static/"))
+        or any(pattern.fullmatch(path) for pattern in _READ_PATTERNS)))
+
+
 class ReadSurfaceMiddleware:
     def __init__(self, app: Any, checkpoint_id: str) -> None:
         self.app = app
         self.checkpoint_id = checkpoint_id
-        self.paths = [compile_path(path)[0] for path in READ_PROJECT_PATHS]
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -44,11 +54,7 @@ class ReadSurfaceMiddleware:
             else:
                 await self.app(scope, receive, send)
             return
-        path = scope.get("path", "")
-        allowed = (scope["method"] in {"GET", "HEAD"} and (
-            path == "/api/health" or path in {"/report", "/"}
-            or path.startswith(("/report/", "/static/"))
-            or any(pattern.fullmatch(path) for pattern in self.paths)))
+        allowed = read_request_allowed(scope)
         if not allowed:
             response = JSONResponse({"detail": "Report is read only", "reason": "report_read_only"}, status_code=409)
             await response(scope, receive, send)
@@ -64,13 +70,15 @@ class ReadSurfaceMiddleware:
         await self.app(scope, receive, labelled)
 
 
-def create_read_app(workspace: CheckpointWorkspace, snapshot: LocalReadSnapshot | None = None) -> FastAPI:
+def create_read_app(workspace: CheckpointWorkspace, snapshot: LocalReadSnapshot | None = None, *,
+                    auth_token: str | None = None, request_generation: str | None = None) -> FastAPI:
     """Use normal report handlers on validated retained bytes; never start writers."""
     from bristlenose.server.app import _create_app
 
     binding = open_retained_report(workspace, snapshot)
     try:
-        app = _create_app(read_binding=binding)
+        app = _create_app(read_binding=binding, auth_token_override=auth_token, request_generation=request_generation)
+        app.state.retained_binding = binding
         app.user_middleware.append(Middleware(ReadSurfaceMiddleware,
                                                checkpoint_id=binding.record.checkpoint_id))
     except BaseException:

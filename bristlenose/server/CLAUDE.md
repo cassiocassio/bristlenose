@@ -571,3 +571,14 @@ See `docs/design-dynamic-codebook-builder.md`.
 
 
 Workspace pilot pickup (28 Oct): `workspace_access.py` exposes serialized facts only, behind auth/Host/fixed context. Do not derive enforcement from display reason strings or call the working base a displayed immutable generation. Recovery unknown is not empty; recorded uncertainty/provenance failure establishes a real sticky fence. Importer now reconciles pipeline membership sets instead of replacing unchanged joins (IDs/timestamps must survive no-edit import). Default/native activation and re-entry remain unbuilt. See design-study-read-only-plan.md.
+
+
+Explicit fenced-reader pilot (28 Oct): `fenced_reads.enable_fenced_reads` is server-only,
+not called by launchers. Order: outer Host/auth, inner fenced dispatch, writer
+admission. Health discovery/access/private recovery controls stay on the parent;
+unsupported fenced paths refuse before snapshot work. Preserve captured credential,
+nonce and actor in child HTML/API context. One owned task enters/exits child lifespan;
+shutdown cancellation must wait for its owned drain. Never reuse a failed child.
+Selected reader != browser-displayed view; epoch labels alone do not discard late
+responses. No default/native/all-lens activation or re-entry. Latest proofs/limits:
+`docs/design-study-read-only-plan.md` explicit-runtime section.

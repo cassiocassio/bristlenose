@@ -2,15 +2,16 @@
 
 ## Current implementation checkpoint
 
-28 Oct current: opt-in source fence, immutable retained reads, saved-work comparison,
-fixed document context, private journal/API and owned server reader are implemented.
-Recovery enrolls quote/heading/crop, inline Sessions names, codebook text and browser
-person-picker names; per-opening picker identity distinguishes cancel from unmount.
-TagInput, final DOM/composition capture, recovery discovery/UI/retention, coherent
-browser response/store reset, all-lens/current-policy/native integration and safe
-re-entry remain unbuilt. Native picker typing remains uncovered. No launcher
-activates the runtime; default OFF. Latest plan/FINDINGS own exact source/test
-scopes, and earlier package evidence below is historical.
+28 Oct current: explicit source/producer/retained-reader foundation, fixed document
+context, bounded journal/API, browser text ownership, terminal final DOM/editor
+stop and read-only recovery discovery are implemented. Latest functional commit
+`d8eec0292`; discovery reads older same-workspace documents without adopting them.
+No production transition/default activation. Recovery UI/retention/cross-workspace
+adoption, coherent document replacement/application-time fencing, all-lens/media/
+current-policy/native integration and editing re-entry remain OPEN. Latest plan/
+FINDINGS own exact receipts; earlier package notes are historical. Native picker
+and real browser/WebKit composition/close remain unproved.3,873frontend passes,
+19targeted Python tests, builds/lint/budget pass; not a full Python9k rerun.
 
 The source/test trees now contain checkpoint primitives, durable announcement
 memory, shared local producer coordination, output classification and explicit
@@ -384,12 +385,3 @@ no provider volumes or paid LLM work. Measures first fenced core read and concur
 health/access plus warm read. One stress sample is not a latency guarantee; it
 found a real health project-key/admission defect. See latest FINDINGS/plan for the
 red initial run, correction, measured numbers and verification source scopes.
-
-
-28 October #179 pickup: `0a66f0f15` adds browser TagInput/new-code/quote-tag recovery; 3,793 frontend passes, builds/lint and210,550/222,000byte gate. Review63–65 resolved. Defaults OFF; DOM/composition, recovery discovery/retention, coherent reset/native/all-lens/adoption/re-entry remain OPEN. Canonical current pickup: docs/private/handoffs/study-access-poc.md (main checkout); implementation evidence in docs/design-study-read-only-plan.md.
-
-
-28 October transport checkpoint: `affd8574c` holds old-document utils/api dispatch at explicit sticky transition stop; no production caller, private recovery/status separate, in-flight read application remains an OPEN gate. Full3,806pass+2expectedfail; final14targeted; builds/lint0errors51warnings;210,611/222,000bytes. Defaults OFF; final editor capture/stop, recovery UI/retention, coherent replacement/native/re-entry remain OPEN. Main canonical handoff and100days§9 current.
-
-
-28 October editor-stop checkpoint: `4fb33f0ff` final DOM/portal capture, terminal edit/capture/discard stop, conservative IME/unknown refusal and pending-work warning; no production caller/default activation.3,829frontend passes+2expectedfail, builds/lint0errors51warnings,211,768/222,000bytes. Recovery discovery/UI/retention, coherent replacement/old-response application, native/all-lens/adoption/re-entry remain OPEN. Canonical main handoff/100days§9 current.

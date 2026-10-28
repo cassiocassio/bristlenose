@@ -1,5 +1,38 @@
 # Bristlenose — Where I Left Off
 
+**Current recovery-discovery checkpoint — 28 October:** `d8eec0292` reads
+bounded authenticated private recovery GET without adoption/replay/delete. Older
+document generations and same-text buffer/intent remain distinct; malformed,
+unavailable, duplicate-member or incomplete responses are UNKNOWN, never empty.
+Exact tuple coverage is not currentness/replacement permission. Shared fixture
+proves actual GET across two server actors in the same private workspace, journal
+byte-identical/source unchanged. No cross-workspace/base adoption discovery yet.
+Full3,873frontend pass+2expectedfail/216files24.91s;44discovery tests;19Python
+journal/API/restart tests, Ruff and one-file mypy clean; builds/lint0errors51warnings;
+211,768/222,000bytes. First full run had an unhandled React teardown error and is
+NOT green.02e857cfe fixes test-only detached-toast lifecycle while retaining real
+refusal and exact2copy assertions (focused pass after full).71defensive duplicate
+wire and72test lifecycle resolved; fresh/context/proportion/compose final clean.
+Logs/tmp/bn-recovery-{reviewed-*,server-regressions,duplicate-mutant,lifecycle-exact}.log.
+Prior editor stop4fb33f0ff, transportaffd8574c, TagInput0a66f0f15 remain included.
+No dependency link left. DefaultOFF/no production caller/UI/push/merge/release.
+
+Next: fixed immutable-view document/response binding and coherent whole-document
+replacement; recovery disclosure/ownership/retention, cross-workspace adoption
+and explicit text-control inventory must precede activation. Actual browser/
+WebKit IME, native status/popover/cartouche/closing, all-lens/media/current-policy,
+automatic observation and safe editing re-entry remain OPEN. Earlier1–13 remain
+OPEN; discovery alone grants none of them. Existing recovery mock is PROPOSED,
+visually unverified, and blocked mock rendering was not bypassed. User expects
+one-human/provider-neutral handover, metadata in existing sidebar/popover and
+passive lock cartouche; duplication deferred. Source/main unrelated edits kept.
+
+**Release-note candidate:** none for the inactive pilot; enforced-lock product
+behavior is not ready for release. Current owner scope remains #179/R114, with
+provider-neutral one-human handover; duplication and automatic merge deferred.
+
+## Previous 27 October pickup — historical
+
 **Restart pickup:** the new finite-child witness proves parent death alone does
 not stop file writers. Include child cleanup or epoch-scoped output isolation
 before recovery grants; do not clear failed/busy state just because a PID exited.

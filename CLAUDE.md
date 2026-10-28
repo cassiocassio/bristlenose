@@ -489,7 +489,7 @@ The PreferencesFile incident (keyboard-navigation branch, Feb 2026) was caused b
 
 ### Shared Claude / Codex handoffs
 
-- **Study access / ruling #179 pickup:** [owner design](docs/design-study-read-only.md) → [implementation plan](docs/design-study-read-only-plan.md) → [writer inventory](docs/design-study-read-only-writers.md). Explicit Python producer/read pilot and frontend recovery enrollment (quotes, inline Sessions names, codebook text and browser person-picker names); automatic/default/native activation remains off. Current private handoff/review ledger own exact proofs and remaining input/UI/adoption gates; the branch handoff is context, not a second spec.
+- **Study access / ruling #179 current pickup (28 Oct):** `d8eec0292` adds bounded private recovery discovery; `4fb33f0ff` final DOM/editor stop; `affd8574c` old-document transport hold. Explicit pilot only, defaults OFF/no production transition caller.3,873frontend passes+2expectedfail;19targeted Python tests; builds/lint and211,768/222,000byte gate pass. Recovery UI/ownership/retention, coherent replacement/old-response application, native/all-lens/current-policy and safe adoption/re-entry remain OPEN. Main private handoff and100days§9 own exact current receipts; owner design → implementation plan → writer inventory own scope. Historical checkpoints stay in plan/FINDINGS, not current-status instructions.
 
 - Use the existing records, not a separate agent progress register: `TODO.md` for the current handoff, `docs/private/100days.md` for backlog, and the relevant design/decision doc for owner rulings. Private docs stay gitignored; never force-add them.
 - For each reliability ruling, record its id, owner's scope and deferrals, files changed, exact verification and review scope, and whether work is uncommitted, committed (sha), pushed or released. Name the agent; distinguish self-review from independent review. Leave a one-line release-note candidate in TODO for user-facing changes; `CHANGELOG.md` and README release entries are written at release time, not under an invented Unreleased heading.
@@ -510,12 +510,3 @@ When the user signals end of session, **run `/end-session`** — the skill handl
 - **`v0.26.0` was tagged and abandoned**; treat it as a version that never existed.
 
 React migration complete; bundled-sidecar desktop is the primary distribution path; the CLI ships on PyPI, Homebrew, Snap and Fedora Copr; the static render is a sealed byproduct.
-
-
-28 October #179 pickup: `0a66f0f15` adds browser TagInput/new-code/quote-tag recovery; 3,793 frontend passes, builds/lint and210,550/222,000byte gate. Review63–65 resolved. Defaults OFF; DOM/composition, recovery discovery/retention, coherent reset/native/all-lens/adoption/re-entry remain OPEN. Canonical current pickup: docs/private/handoffs/study-access-poc.md (main checkout); implementation evidence in docs/design-study-read-only-plan.md.
-
-
-28 October transport checkpoint: `affd8574c` holds old-document utils/api dispatch at explicit sticky transition stop; no production caller, private recovery/status separate, in-flight read application remains an OPEN gate. Full3,806pass+2expectedfail; final14targeted; builds/lint0errors51warnings;210,611/222,000bytes. Defaults OFF; final editor capture/stop, recovery UI/retention, coherent replacement/native/re-entry remain OPEN. Main canonical handoff and100days§9 current.
-
-
-28 October editor-stop checkpoint: `4fb33f0ff` final DOM/portal capture, terminal edit/capture/discard stop, conservative IME/unknown refusal and pending-work warning; no production caller/default activation.3,829frontend passes+2expectedfail, builds/lint0errors51warnings,211,768/222,000bytes. Recovery discovery/UI/retention, coherent replacement/old-response application, native/all-lens/adoption/re-entry remain OPEN. Canonical main handoff/100days§9 current.

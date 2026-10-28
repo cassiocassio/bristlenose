@@ -21,9 +21,11 @@ and source fencing; focused retained-core proof and a full-suite rerun pass (exa
 the earlier timing-sensitive failure are recorded in the implementation plan). Automatic
 control, full policy-covered browsing, dirty/draft-safe adoption, native/default
 activation, re-entry and the user-facing enforced lock remain unbuilt.
-The opt-in workspace frontend now captures keyed quote/heading/crop recovery text
-and exact pending save intent in a private journal; recovery UI, reload discovery
-and non-keyed editors remain unbuilt. See the [writer inventory](design-study-read-only-writers.md) for exact coverage.
+The opt-in workspace frontend now covers quote/heading/crop, inline names,
+codebook and picker/tag text with private recovery ownership, final DOM/editor
+stop and read-only same-workspace recovery discovery. Recovery UI/retention,
+coherent replacement and native/default activation remain unbuilt. See the
+[writer inventory](design-study-read-only-writers.md) for exact coverage.
 
 - [Recovery disclosure proposal](mockups/multi-mac-draft-recovery.html): new selectable-text disclosure, diagnostic Copy excludes drafts; PROPOSED and visually unverified.
 - [Reduced v1 visual draft](mockups/multi-mac-v1-guards.html): current review aid;

@@ -16,16 +16,20 @@ migration**. Its integration, durability and retention are explicit gates.
 
 ## Current pickup — 28 October
 
-Opt-in source fencing, retained core/local-curation reads, saved-work comparison,
-fixed request generations and bounded private draft journal/API are implemented.
-Owned status facts now distinguish actual fencing, temporary checking and unknown
-recovery; unchanged imports preserve pipeline membership IDs/timestamps.
-The workspace frontend now captures keyed quote/title/description and active crop
-text, protects pending save intent, and clears only exact confirmed revisions.
-See the latest evidence sections; earlier dated package notes are historical.
-Next: explicit recovery UI/reload discovery, non-keyed editors, pending-draft
-refresh gate, response/runtime handover and all-lens/current-policy/native controls.
-No automatic observation/adoption, default activation or safe unlock is delivered.
+Opt-in producer/source fencing, owned immutable core readers, saved-work
+comparison, fixed request actors and bounded private draft journal/API are built.
+Browser ownership covers quotes/headings/crops, inline names, codebook text,
+person pickers and TagInput. Terminal final-DOM stop and read-only recovery GET
+now have direct/actual-component and cross-language restart proofs (`4fb33f0ff`,
+`d8eec0292`), with no production transition caller. Discovery never adopts or
+replays text and proves no re-entry authority. Latest verification:3,873frontend
+passes+2expectedfail;19targeted Python tests; builds/lint/size gate pass. Exact
+source/log scopes are in the latest evidence sections; older dated notes are
+historical. Next: fixed immutable-view document/response binding and coherent
+whole-document replacement, with recovery UI/ownership/retention and explicit
+text-control inventory. All-lens/media/current-policy/native integration,
+automatic observation/adoption and safe editing re-entry remain OPEN. Defaults
+OFF; no user-facing enforced lock or automatic unlock is delivered.
 
 ## Package-1 implementation checkpoint — 27 Oct
 

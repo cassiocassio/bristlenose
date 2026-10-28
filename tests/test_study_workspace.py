@@ -1725,3 +1725,162 @@ def test_previous_report_document_cannot_write_after_clean_workspace_restart(sou
             assert client.get("/api/projects/1/edits", headers={
                 "X-Bristlenose-Report-Generation": app.state.request_generation,
             }).json()["q-p1-0"] == "fresh window save"
+
+
+def test_workspace_draft_revisions_survive_restart_without_touching_report(source, tmp_path):
+    from bristlenose.study_workspace_drafts import RecoveryDraft, WorkspaceDrafts
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    source_before, report_before = _tree(project), _tree(workspace.root)
+    draft = RecoveryDraft(document_id=str(uuid4()), generation=str(uuid4()), field="q-p1-0:text",
+                          revision=str(uuid4()), original="A: original quote", text="unsaved ⌘ words\n")
+    journal = WorkspaceDrafts(workspace)
+    assert journal.read() == ()
+    journal.put(draft, expected_revision=None)
+    journal.put(draft, expected_revision=None)  # Exact uncertain-result retry.
+    newer = draft.model_copy(update={"revision": str(uuid4()), "text": "newer typing"})
+    journal.put(newer, expected_revision=draft.revision)
+    assert not journal.acknowledge(draft.document_id, draft.field, revision=draft.revision)
+    with pytest.raises(cp.CheckpointError, match="workspace_draft_revision_changed"):
+        journal.put(draft, expected_revision=draft.revision)
+    reloaded = WorkspaceDrafts(load_workspace(workspace.directory, expected_study_id=base.study_id))
+    assert reloaded.read() == (newer,)
+    # Separate interpreter, not just a new Python object; stdout contains only
+    # synthetic revision metadata, never a production participant-text log.
+    import subprocess
+    import sys
+
+    code = """
+import pathlib,sys
+from bristlenose.study_workspace import load_workspace
+from bristlenose.study_workspace_drafts import WorkspaceDrafts
+workspace=load_workspace(pathlib.Path(sys.argv[1]),expected_study_id=sys.argv[2])
+assert WorkspaceDrafts(workspace).read()[0].revision == sys.argv[3]
+"""
+    subprocess.run([sys.executable, "-c", code, str(workspace.directory), base.study_id, newer.revision], check=True)
+    assert reloaded.acknowledge(newer.document_id, newer.field, revision=newer.revision)
+    assert reloaded.read() == ()
+    assert b"newer typing" not in (workspace.directory / "workspace-drafts.json").read_bytes()
+    # Clearing is durable: a delayed initial request cannot resurrect text.
+    with pytest.raises(cp.CheckpointError, match="workspace_draft_revision_changed"):
+        reloaded.put(draft, expected_revision=None)
+    with pytest.raises(cp.CheckpointError, match="workspace_draft_revision_cleared"):
+        reloaded.put(newer, expected_revision=draft.revision)
+    next_edit = newer.model_copy(update={"revision": str(uuid4()), "original": "newer typing", "text": "next edit"})
+    reloaded.put(next_edit, expected_revision=newer.revision)
+    assert not reloaded.acknowledge(newer.document_id, newer.field, revision=newer.revision)
+    assert reloaded.read() == (next_edit,)
+    assert _tree(project) == source_before
+    assert _tree(workspace.root) == report_before
+
+
+@pytest.mark.parametrize("fault", ["replace", "corrupt", "hardlink", "symlink", "full", "busy", "byte_limit", "missing"])
+def test_workspace_drafts_refuse_faults_without_erasing_existing_work(source, tmp_path, monkeypatch, fault):
+    import os
+
+    from bristlenose import study_workspace_drafts as drafts
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    journal = drafts.WorkspaceDrafts(workspace)
+    original = drafts.RecoveryDraft(document_id=str(uuid4()), generation=str(uuid4()), field="quote",
+                                    revision=str(uuid4()), original="before", text="saved recovery text")
+    journal.put(original, expected_revision=None)
+    path = workspace.directory / "workspace-drafts.json"
+    initial = path.read_bytes()
+    if fault == "replace":
+        def fail(*args, **kwargs):
+            raise OSError("synthetic draft storage failure")
+        monkeypatch.setattr(cp, "_replace_metadata", fail)
+    elif fault == "corrupt":
+        path.write_bytes(b'{"schema":1,"schema":1}')
+    elif fault in {"hardlink", "symlink"}:
+        path.unlink()
+        external = tmp_path / "external-draft.json"
+        external.write_bytes(initial)
+        if fault == "hardlink":
+            os.link(external, path)
+        else:
+            path.symlink_to(external)
+    elif fault == "full":
+        monkeypatch.setattr(drafts, "MAX_DRAFTS", 1)
+    if fault == "byte_limit":
+        monkeypatch.setattr(drafts, "MAX_DRAFT_BYTES", len(initial) + 10)
+    replacement = original.model_copy(update={"field": "another", "revision": str(uuid4())})
+    before_attempt = path.read_bytes()
+    if fault == "missing":
+        path.unlink()
+        with pytest.raises(cp.CheckpointError, match="workspace_drafts_missing"):
+            journal.read()
+        with pytest.raises(cp.CheckpointError, match="workspace_drafts_missing"):
+            journal.put(replacement, expected_revision=None)
+        assert not path.exists()
+        return
+    if fault == "busy":
+        with journal._locked(), pytest.raises(cp.CheckpointError, match="workspace_drafts_busy"):
+            drafts.WorkspaceDrafts(workspace).put(replacement, expected_revision=None)
+    else:
+        with pytest.raises((cp.CheckpointError, OSError)):
+            journal.put(replacement, expected_revision=None)
+    assert path.read_bytes() == before_attempt
+    if fault in {"hardlink", "symlink"}:
+        assert external.read_bytes() == initial
+
+
+
+def test_workspace_draft_uncertain_replace_can_retry_without_erasing_new_text(source, tmp_path, monkeypatch):
+    from bristlenose.study_workspace_drafts import RecoveryDraft, WorkspaceDrafts
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    journal = WorkspaceDrafts(workspace)
+    original = RecoveryDraft(document_id=str(uuid4()), generation=str(uuid4()), field="quote",
+                              revision=str(uuid4()), original="before", text="first typing")
+    journal.put(original, expected_revision=None)
+    replacement = original.model_copy(update={"revision": str(uuid4()), "text": "latest typing"})
+    replace = cp._replace_metadata
+
+    def uncertain(*args, **kwargs):
+        replace(*args, **kwargs)
+        raise OSError("synthetic error after successful replacement")
+
+    monkeypatch.setattr(cp, "_replace_metadata", uncertain)
+    with pytest.raises(OSError, match="after successful replacement"):
+        journal.put(replacement, expected_revision=original.revision)
+    assert WorkspaceDrafts(workspace).read() == (replacement,)
+    journal.put(replacement, expected_revision=original.revision)
+    assert journal.read() == (replacement,)
+
+
+
+@pytest.mark.parametrize("fail_on", [1, 2, 3])
+def test_first_workspace_draft_storage_failure_can_retry_buffered_text(source, tmp_path, monkeypatch, fail_on):
+    from bristlenose.study_workspace_drafts import RecoveryDraft, WorkspaceDrafts
+
+    project, out, base, _ = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    journal = WorkspaceDrafts(workspace)
+    draft = RecoveryDraft(document_id=str(uuid4()), generation=str(uuid4()), field="quote",
+                          revision=str(uuid4()), original="before", text="buffered first edit")
+    replace = cp._replace_metadata
+    calls = 0
+
+    def failing(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == fail_on:
+            raise OSError("synthetic first storage failure")
+        replace(*args, **kwargs)
+
+    monkeypatch.setattr(cp, "_replace_metadata", failing)
+    with pytest.raises(OSError, match="first storage failure"):
+        journal.put(draft, expected_revision=None)
+    assert journal.read() == ()
+    monkeypatch.setattr(cp, "_replace_metadata", replace)
+    WorkspaceDrafts(workspace).put(draft, expected_revision=None)
+    assert journal.read() == (draft,)

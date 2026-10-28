@@ -845,3 +845,54 @@ No new bypass found. Prior feature-wide findings1–13 remain open. Native direc
 HTTP clients, unsupported workspace dev/reload surfaces, response/asset generation,
 unsent draft recovery, all-lens policy, runtime switch and re-entry remain gates.
 There is no automatic adoption, unlock, native/default activation or release here.
+
+
+## Private draft recovery journal — 28 October
+
+Tracing the real editor found that active EditableText typing lives only in the
+DOM, while QuotesContext can roll back a failed save after the editor closes.
+`study_workspace_drafts.py` now supplies the bounded private storage prerequisite;
+**no HTTP/frontend editor calls it yet**, so typing-through-lock, draft focus,
+UI recovery and safe handover are explicitly NOT delivered by this slice.
+
+RecoveryDraft binds opaque document ID, actor generation, field, original text,
+new text and revision. A put requires the exact prior revision; exact retries of
+an active revision are idempotent. A save/discard acknowledgement removes only
+that exact revision. Metadata-only cleared receipts prevent late initial requests
+from resurrecting acknowledged/discarded text. A subsequent edit must advance
+from that receipt; future clients must retain its predecessor or use a fresh
+document ID on reload. read() returns active drafts only, never replay commands.
+Nothing here proves a report save or grants editing/adoption authority.
+
+Storage is intentionally beside the registered private workspace's saved working
+copy, outside source/report/publication inventory, not in global browser storage.
+It shares that workspace's retention lifecycle; no automatic expiry, cloud copy,
+logging of participant text or report replay. Explicit limits:128active drafts,
+4096document/field keys including cleared receipts,1MiB total encoded journal,
+65536characters per original/new text. The byte limit also bounds Unicode payloads.
+Full/invalid/ambiguous storage refuses rather than evicts unsaved work. Receipts
+retain IDs/revisions only, not original/text. Validation diagnostics hide inputs.
+
+A stable local nonblocking file lock serializes cooperating instances. Atomic
+private replacement preserves existing recovery data on failure. Initialization
+writes an empty valid journal, then an atomic started marker, then first payload:
+failures at any first-write step can retry buffered text; an initialized missing
+journal refuses instead of appearing empty. Corrupt/duplicate-key/wrong-generation,
+symlink/shared-file state refuses. No PID, age or remote timing clears this state.
+This proves process restart handling, not sudden power-loss durability or an
+unbuilt UI recovery/cleanup policy. The API has no default/native activation.
+
+Verification:211workspace/producer/checkpoint regressions pass in45.71s before
+final initialization refinements;13 final journal cases pass in3.79s. Tests cover
+separate-interpreter read, exact uncertain-replace retry, new typing vs old ack,
+cleared-draft resurrection, metadata-only clear, all3first-initialization failure
+windows, byte/count caps, busy lock, corrupt/missing data and symlink/hardlink
+refusal, plus unchanged report/source bytes. Final Ruff and one-module mypy pass.
+No full suite/native/UI/two-Mac test is implied. Usual-suspects code/failure/
+security/testing and fresh-eyes found38(stale resurrection) and39(first-write
+retry failure); both fixes are tested. Existing feature findings1–13 remain open.
+
+Next: wire active edits and actual save acknowledgements to this journal without
+false Saved announcements; preserve failed drafts and focus; expose a truthful
+pending-draft gate before refresh. Then complete response/runtime generation
+handover, all-lens/policy coverage, native status/cartouche and safe re-entry.

@@ -549,3 +549,6 @@ Saved-work comparison (28 Oct): `study_workspace_changes.py` reads validated imm
 
 
 28 Oct document context: workspace API admission checks fixed actor generation (header or generation-bound download query) before permit creation; exact GET/HEAD health discovery exempt. Frontend captures generation once per loaded module/document. Native direct calls and response/draft/asset fencing remain gates; see plan evidence.
+
+
+28 Oct private recovery destination: `study_workspace_drafts.py` writes only bounded journal/lock/initialization metadata beside registered private workspace, never report/source/publication. Revision receipts prevent stale clear/replay. No HTTP/editor integration yet; future UI must not claim draft retention before actual writes/acks and recovery policy. See plan evidence.

@@ -1351,3 +1351,46 @@ block reset. Only then couple durable known buffers and recovery reload discover
 to a coherent browser reset. No global input-disable patch or auto-reload follows
 from this audit. Current server mutation fence remains the authoritative write
 refusal; UI enrollment must keep truthful content and normal browsing intact.
+
+
+## Exact-field recovery write adapter — 28 October
+
+`preserveFieldDraft<T>(field,text,write,saveToken)` now protects an exact enrolled
+non-quote field and returns the real write callback's result. It shares the
+existing private intent/CAS/acknowledgement worker with `preserveEditDrafts`;
+quote/heading key mapping remains solely in the established quote wrapper.
+Workspace calls without active captured original text refuse before the callback.
+Ordinary documents keep the existing no-recovery path. Missing capture is never
+replaced by guessing an original value from the proposed new text.
+
+Tests cover exact speaker field identity (no invented `:text` suffix), typed result
+and exact saved-event token, missing capture refusal, API validation failure with
+retained live text/intent, later typing during a delayed save, and ordinary mode.
+The worker still creates a separate pending-save intent before a real report write
+and clears only exact confirmed revisions. This is an adapter, not UI enrollment:
+a future callback MUST validate the actual API acknowledgement, not a resolved
+optimistic dispatch/fire-and-forget operation. No caller currently uses it.
+
+Further inspected enrollment boundary: SessionsTable.renameSlot draws an
+optimistic name then calls `nameSpeaker`. That utility owns one serialized undo/
+redo queue, rollback and PartlyWritten handling. Participant naming may write
+`/people` THEN its session confirmation; moderator/observer uses a single slot
+write. Merely wrapping a component callback would miss rollback when recovery
+preflight refuses and could falsely clear recovery after a partial write. Put
+recovery enrollment at the owned forward-write boundary, carry exact field/token
+through the inline name commit, validate both actual acknowledgements and keep
+undo/redo semantics. Picker new-person/role changes remain a separate operation
+inventory; do not enroll them by inference from a text suffix or pretend this
+adapter captures their local input.
+
+Code/parsimony and fresh reviews rechecked the extraction and new adapter with
+no findings. Formal compose/William skipped (zero new findings). This does not
+satisfy editor capture/reset or any browser/native/default activation gate.
+Verification receipt follows below; prior feature findings1–13 remain OPEN.
+
+Exact-field adapter verification:32 focused recovery tests922ms, fullfrontend
+3,742passed+2expectedfailures across208files22.37s. Final TypeScript served/export
+builds pass, changed-file eslint clean, initial-download209,430/222,000bytes passes.
+Logs `/tmp/bn-exactfield-{focused,full,build,lint,tsc,budget}.log`.
+No Python source changed in this slice, no new Python/full-native/cloud/model test
+claim. Temporary shared frontend dependency link removed before commit.

@@ -126,15 +126,16 @@ async function acknowledge(receipt: Receipt): Promise<void> {
   });
 }
 
-export async function preserveEditDrafts(
-  data: Record<string, string | null>, write: () => Promise<void>, saveToken?: string,
-): Promise<void> {
+interface FieldWrite { field: string; text: string | null }
+
+async function preserveDraftFields<T>(
+  fields: readonly FieldWrite[], write: () => Promise<T>, saveToken?: string,
+): Promise<T> {
   // Freeze all captured buffers synchronously. A programmatic undo/revert or
   // an older queued request must never replace newer unsent DOM typing.
   // A separate immutable intent record protects each report write. The live
   // field can then be edited/cancelled independently while that write waits.
-  const candidates = Object.entries(data).flatMap(([key, text]) => {
-    const field = key.endsWith(":title") || key.endsWith(":desc") ? key : `${key}:text`;
+  const candidates = fields.flatMap(({ field, text }) => {
     const entry = entries.get(field);
     return entry && text !== null ? [{ field, entry, text }] : [];
   });
@@ -143,8 +144,7 @@ export async function preserveEditDrafts(
     notify(error);
     throw error; // Existing typing remains recoverable; never evict to save.
   }
-  const snapshots = Object.entries(data).map(([key, text]) => {
-    const field = key.endsWith(":title") || key.endsWith(":desc") ? key : `${key}:text`;
+  const snapshots = fields.map(({ field, text }) => {
     const entry = entries.get(field);
     if (!entry || entry.cleared) return Promise.resolve(undefined);
     const target = entry.current;
@@ -162,9 +162,8 @@ export async function preserveEditDrafts(
   const protectedIntents = intents.map((intent) => schedule(intent));
   const receipts = (await Promise.all(snapshots)).filter((value): value is Receipt => value !== undefined);
   const intentReceipts = await Promise.all(protectedIntents);
-  await write(); // Refusal/unresolved quote retains every recovery revision.
-  for (const [key, text] of Object.entries(data)) {
-    const field = key.endsWith(":title") || key.endsWith(":desc") ? key : `${key}:text`;
+  const result = await write(); // Refusal retains every recovery revision.
+  for (const { field, text } of fields) {
     document.dispatchEvent(new CustomEvent("bn:report-edit-saved", { detail: { field, text, saveToken } }));
   }
   // Saving the report succeeded even if recovery cleanup fails. Retain its
@@ -173,6 +172,31 @@ export async function preserveEditDrafts(
     try { await acknowledge(receipt); }
     catch { /* keep the recoverable entry; no report replay or silent clear */ }
   }
+  return result;
+}
+
+/** Existing quote/heading API keys keep their established field mapping. */
+export function preserveEditDrafts(
+  data: Record<string, string | null>, write: () => Promise<void>, saveToken?: string,
+): Promise<void> {
+  return preserveDraftFields(Object.entries(data).map(([key, text]) => ({
+    field: key.endsWith(":title") || key.endsWith(":desc") ? key : `${key}:text`, text,
+  })), write, saveToken);
+}
+
+/**
+ * Exact-field adapter for enrolled non-quote editors. The caller's write must
+ * resolve only after validating its actual API acknowledgement, not optimistic
+ * state or a fire-and-forget dispatch. Missing capture refuses workspace writes.
+ */
+export function preserveFieldDraft<T>(
+  field: string, text: string, write: () => Promise<T>, saveToken?: string,
+): Promise<T> {
+  const entry = entries.get(field);
+  if (reportGeneration && (!entry || entry.cleared)) {
+    return Promise.reject(new Error("Recovery field not captured"));
+  }
+  return preserveDraftFields([{ field, text }], write, saveToken);
 }
 
 export function discardReportDraft(field: string | undefined): void {

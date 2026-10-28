@@ -451,3 +451,68 @@ it("keeps B clear uncertainty when delayed A cleanup later answers false", async
   expect(active.size).toBe(0);
   await expect(drafts.flushReportDrafts()).rejects.toThrow("clear acknowledgement uncertain");
 });
+
+
+it("protects an exact speaker-name field and returns the validated write result", async () => {
+  const drafts = await import("./reportDrafts");
+  const field = "session:s1:speaker:m1:full_name";
+  await drafts.captureReportDraft(field, "Old name", "New name");
+  const saved = vi.fn();
+  document.addEventListener("bn:report-edit-saved", saved);
+  try {
+    const result = await drafts.preserveFieldDraft(field, "New name", async () => {
+      expect(active.get(field)?.text).toBe("New name");
+      expect([...active.keys()].some((key) => key.startsWith(`${field}:save:`))).toBe(true);
+      return { speaker: "m1", confirmed: true };
+    }, "exact-commit-token");
+    expect(result).toEqual({ speaker: "m1", confirmed: true });
+    expect(saved).toHaveBeenCalledOnce();
+    expect((saved.mock.calls[0][0] as CustomEvent).detail).toEqual({ field, text: "New name", saveToken: "exact-commit-token" });
+    expect(calls.some((call) => (call.body.draft as Draft | undefined)?.field === `${field}:text`)).toBe(false);
+    expect(active.size).toBe(0);
+  } finally { document.removeEventListener("bn:report-edit-saved", saved); }
+});
+
+it("refuses an enrolled exact-field write without a captured original buffer", async () => {
+  const drafts = await import("./reportDrafts");
+  const write = vi.fn(async () => undefined);
+  await expect(drafts.preserveFieldDraft("code:7:name", "name", write)).rejects.toThrow("not captured");
+  expect(write).not.toHaveBeenCalled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("keeps generic field text and intent after API acknowledgement validation refuses", async () => {
+  const drafts = await import("./reportDrafts");
+  const field = "code-group:3:name";
+  await drafts.captureReportDraft(field, "Before", "After");
+  await expect(drafts.preserveFieldDraft(field, "After", async () => {
+    throw new Error("identity mismatch in acknowledgement");
+  })).rejects.toThrow("identity mismatch");
+  expect([...active.values()].map((value) => value.text)).toEqual(["After", "After"]);
+  expect(calls.filter((call) => call.method === "DELETE")).toHaveLength(0);
+});
+
+it("lets a delayed exact-field write finish without clearing subsequent typing", async () => {
+  const drafts = await import("./reportDrafts");
+  const field = "session:s1:speaker:m1:full_name";
+  await drafts.captureReportDraft(field, "Before", "A");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let started!: () => void;
+  const began = new Promise<void>((resolve) => { started = resolve; });
+  const save = drafts.preserveFieldDraft(field, "A", async () => { started(); await gate; return "acknowledged-A"; });
+  await began;
+  await drafts.captureReportDraft(field, "Before", "B");
+  release();
+  expect(await save).toBe("acknowledged-A");
+  expect(active.get(field)?.text).toBe("B");
+  expect(drafts.isReportDraftFlushCurrent(await drafts.flushReportDrafts())).toBe(true);
+});
+
+it("keeps exact-field callbacks ordinary outside the workspace pilot", async () => {
+  delete reportWindow.__BRISTLENOSE_REPORT_GENERATION__;
+  const drafts = await import("./reportDrafts");
+  const result = await drafts.preserveFieldDraft("speaker:name", "name", async () => 42);
+  expect(result).toBe(42);
+  expect(fetch).not.toHaveBeenCalled();
+});

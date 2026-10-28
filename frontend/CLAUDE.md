@@ -280,3 +280,10 @@ spread contentEditable evade `contentEditable=` searches. Sessions speaker names
 CodebookAuthoring tag/group text and PersonPicker inputs are not in current recovery
 coverage. Do not invent quote-key suffixes for them; generic exact-field write
 receipts are the next adapter. See plan's editor table, not a grep count, for limits.
+
+Exact-field adapter is now `preserveFieldDraft<T>`; it requires active workspace
+capture and returns the validated write callback result. Quote key mapping stays
+in preserveEditDrafts, no fake suffixes. It has no UI callers yet. Speaker enrollment
+must live at nameSpeaker's owned forward-write boundary to retain undo/rollback
+and two-request participant PartlyWritten semantics; component optimistic state
+is not acknowledgement. See latest plan for exact next boundary and tests.

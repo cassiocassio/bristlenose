@@ -90,7 +90,8 @@ def attach_workspace_drafts(app: FastAPI, workspace: CheckpointWorkspace, bounda
         try:
             if request.method == "GET":
                 drafts = await run(journal.read)
-                return JSONResponse({"drafts": [draft.model_dump() for draft in drafts]})
+                return JSONResponse({"drafts": [draft.model_dump() for draft in drafts]},
+                                    headers={"Cache-Control": "no-store"})
             if request.method == "PUT":
                 body = await _body(request, _Put)
                 if body.draft.generation != generation:

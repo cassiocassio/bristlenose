@@ -2604,3 +2604,34 @@ def test_workspace_health_keeps_cached_project_key_without_database_admission(so
                 assert after["mcp"]["instance_id"] == before["mcp"]["instance_id"]
                 assert database_calls == []
                 assert runtime.task is None
+
+
+def test_private_recovery_discovery_contract_survives_actor_restart(source, tmp_path):
+    """The real API returns earlier documents verbatim; reads never adopt them."""
+    from pathlib import Path
+
+    from bristlenose.study_workspace_drafts import RecoveryDraft, WorkspaceDrafts
+
+    project, out, base, server = source
+    source_before = _tree(project)
+    contract = json.loads((Path(__file__).parent / "fixtures/workspace-recovery-contract.json").read_text())
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "recovery-contract",
+                                 protected_root=project, expected_study_id=base.study_id)
+    journal = WorkspaceDrafts(workspace)
+    for draft in contract["drafts"]:
+        journal.put(RecoveryDraft.model_validate(draft), expected_revision=None)
+    before = (workspace.directory / "workspace-drafts.json").read_bytes()
+    actors = []
+    for _ in range(2):
+        app = _app(workspace, server)
+        actors.append(app.state.request_generation)
+        with _client(app) as client:
+            response = client.get("/api/workspace/drafts")
+            assert response.status_code == 200
+            assert response.headers["cache-control"] == "no-store"
+            assert response.headers["content-type"] == "application/json"
+            assert response.json() == contract
+        assert (workspace.directory / "workspace-drafts.json").read_bytes() == before
+    assert actors[0] != actors[1]
+    assert all(draft["generation"] not in actors for draft in contract["drafts"])
+    assert _tree(project) == source_before

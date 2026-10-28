@@ -1773,3 +1773,60 @@ controls deliberately refuse until ownership/exemptions are audited. Copy event
 proof is synthetic, not live clipboard or native accessibility certification.
 Prior whole-feature1–13 remain OPEN. Existing stale-status and all-lens report
 behavior must not be replaced by a main-content error surface on integration.
+
+
+## 28 October — read-only recovery discovery across document restart
+
+`reportRecovery.readReportRecovery()` reads exact private GET/workspace/drafts
+with fixed document actor headers, no-store and redirect refusal. It remains
+available after old report transport stops. It validates the complete200JSON
+response before exposing any record:1MiB decompressed streaming UTF8 bound,
+10-second fetch/body abort, canonical IDs,128records, exact fields, unique
+(document_id,field), Python-compatible codepoint bounds and well-formed Unicode.
+Outputs are frozen. Older document/generation records and separate same-text
+buffer/save-intent records remain intact. No filtering, adoption, replay, delete,
+report writes or automatic UI mounting. Empty is valid only after successful
+complete validation; all failed/unavailable/malformed reads reject as unknown.
+
+Fresh review found native JSON.parse discards duplicate members and could turn
+{"drafts":[record],"drafts":[]} into apparent empty recovery. After native syntax
+validation, a bounded nonrecursive lexical pass compares decoded object keys,
+skips complete escaped strings and rejects duplicates/discarded invalid nested
+objects. The contract only contains envelope + draft objects. The actual Python
+JSONResponse cannot emit this fault; this is defensive client contract enforcement,
+not a demonstrated backend serializer defect. Four raw duplicate regressions fail
+when the guard call is removed; restored guard and quoted-key-like text test pass.
+Errors do not include participant content. GET responses now carry no-store too.
+
+`recoveryCoversReportFlush` proves exact document/generation/field/revision record
+coverage only. It does NOT prove currentness, discovery UI visibility, lifecycle
+ownership/retention, new report coherence or reload/re-entry permission. An old
+read may immediately become stale; caller must separately recheck final editor
+and private revision evidence at use. Cross-workspace/base adoption discovery is
+not provided by this endpoint: it reads the current registered private workspace.
+
+A shared tests/fixtures/workspace-recovery-contract.json pins real Python GET and
+TypeScript parsing. The actual API reads its older-generation records through two
+successive server actors, byte-identical journal and unchanged source. TS module/
+document restart discovers retained text without importing it into active draft
+state, and no replay/clear requests. This proves same-workspace restart discovery,
+not real browser visibility, source-change adoption or native recovery UI.
+
+Verification:44focused discovery tests;19Python draft/API/restart regressions;
+Ruff clean; mypy workspace_drafts1file clean. Fullfrontend3,873pass+2expectedfail/
+216files24.91s, both builds/lint0errors51warnings,211,768/222,000bytes34chunks.
+Then a stricter two-toast-copy assertion passes its focused test; source unchanged.
+First full run had all assertions pass but one unhandled React window teardown
+error and is NOT a green receipt (/tmp/bn-recovery-final-full.log). Existing
+codebook transition test used a detached real toast root;02e857cfe mocks only
+that rendering boundary, keeps real refusal/copy selection, waits both handlers
+inside act and asserts both messages. This avoids outstanding test UI work;
+timing-specific root causation remains an inference, not an isolated repro.
+Final green log /tmp/bn-recovery-reviewed-full.log; duplicate guard mutant log
+/tmp/bn-recovery-duplicate-mutant.log. No paid/provider/native/browser runs.
+
+Fresh/context security/silent-failure/perf/Bach/proportion and independent compose
+reviews clean after fixes.71duplicate-wire validation and72test-lifecycle follow-up
+resolved. Earlier whole-feature1–13 remain OPEN. Defaults OFF, no production
+caller or new approved popover/copy. Recovery disclosure proposal remains visually
+unverified; no alternate browser/mock rendering workaround was attempted.

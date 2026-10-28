@@ -42,6 +42,7 @@ function apiBase(): string {
 
 import { authHeaders, reportGeneration, reportGenerationUrl } from "./reportContext";
 export { authHeaders, reportGenerationUrl } from "./reportContext";
+import { reportFetch } from "./reportTransport";
 import { preserveEditDrafts, preserveFieldDraft, type ReportFieldCommit } from "./reportDrafts";
 
 // ---------------------------------------------------------------------------
@@ -110,7 +111,7 @@ export async function apiGetText(
   path: string,
 ): Promise<{ text: string; language: string | null }> {
   if (isExportMode()) throw new Error(`Export mode: no server for ${path}`);
-  const resp = await fetch(`${apiBase()}${path}`, { headers: authHeaders() });
+  const resp = await reportFetch(`${apiBase()}${path}`, { headers: authHeaders() });
   if (!resp.ok) throw await httpError("GET", path, resp);
   return { text: await resp.text(), language: resp.headers.get("Content-Language") };
 }
@@ -130,7 +131,7 @@ export async function apiGet<T>(path: string, timeoutMs?: number): Promise<T> {
   const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : undefined;
   try {
     const init = abort ? { headers: authHeaders(), signal: abort.signal } : { headers: authHeaders() };
-    const resp = await fetch(`${apiBase()}${path}`, init);
+    const resp = await reportFetch(`${apiBase()}${path}`, init);
     if (!resp.ok) throw await httpError("GET", path, resp);
     return (await resp.json()) as T;
   } finally {
@@ -139,7 +140,7 @@ export async function apiGet<T>(path: string, timeoutMs?: number): Promise<T> {
 }
 
 async function apiPost<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const resp = await fetch(`${apiBase()}${path}`, {
+  const resp = await reportFetch(`${apiBase()}${path}`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
@@ -176,7 +177,7 @@ export function deleteParagraphEdit(sessionId: string, id: number): Promise<void
 }
 
 async function apiPatch(path: string, body: unknown): Promise<void> {
-  const resp = await fetch(`${apiBase()}${path}`, {
+  const resp = await reportFetch(`${apiBase()}${path}`, {
     method: "PATCH",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
@@ -185,7 +186,7 @@ async function apiPatch(path: string, body: unknown): Promise<void> {
 }
 
 async function apiDelete(path: string): Promise<void> {
-  const resp = await fetch(`${apiBase()}${path}`, {
+  const resp = await reportFetch(`${apiBase()}${path}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
@@ -193,7 +194,7 @@ async function apiDelete(path: string): Promise<void> {
 }
 
 async function apiDeleteJson<T>(path: string): Promise<T> {
-  const resp = await fetch(`${apiBase()}${path}`, {
+  const resp = await reportFetch(`${apiBase()}${path}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
@@ -233,7 +234,7 @@ function sendWrite(
   const acknowledgementAbort = requireAcknowledgement ? new AbortController() : null;
   const acknowledgementTimer = acknowledgementAbort
     ? setTimeout(() => acknowledgementAbort.abort(), 10000) : undefined;
-  return fetch(`${apiBase()}${path}`, {
+  return reportFetch(`${apiBase()}${path}`, {
     method,
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
@@ -454,7 +455,7 @@ export function putFrameworkStates(
   states: Record<string, boolean>,
 ): Promise<FrameworkStatesPutResult> {
   if (isExportMode()) return Promise.resolve({ status: "ok", catchUp: [] });
-  return fetch(`${apiBase()}/framework-states`, {
+  return reportFetch(`${apiBase()}/framework-states`, {
     method: "PUT",
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(states),
@@ -524,7 +525,7 @@ export async function getModeratorQuestion(
     // (a legitimate 404, not a coverage gap) — resolve to null, no fetch.
     return resolveFromExport<ModeratorQuestionResponse>(path) ?? null;
   }
-  const resp = await globalThis.fetch(
+  const resp = await reportFetch(
     `${apiBase()}${path}`,
     { headers: authHeaders() },
   );
@@ -772,7 +773,7 @@ export async function streamElaborations(
 ): Promise<void> {
   if (isExportMode()) return;
 
-  const resp = await fetch(`${apiBase()}/signals/elaborations`, {
+  const resp = await reportFetch(`${apiBase()}/signals/elaborations`, {
     headers: authHeaders({ Accept: "text/event-stream" }),
     signal,
   });

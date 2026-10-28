@@ -1440,3 +1440,45 @@ recovery discovery/UI/retention, browser application-time response barrier and
 coherent store reset, native integration, incoming adoption and safe re-entry
 remain activation gates. Default runtime stays off; no native/provider/merge or
 full-feature completion claim. No new source filesystem destination.
+
+
+## 28 October — old-document report transport stop
+
+`reportTransport.stopReportRequests()` is a sticky per-workspace-document latch.
+Every utils/api fetch now checks it at actual dispatch. Work queued before stop
+refuses afterward; no transient status can unlock the document. Private recovery
+uses its separate bounded transport and may still persist/clear acknowledged
+work. Health/control discovery outside utils/api is not globally intercepted.
+There is deliberately no production caller or activation in this commit.
+
+Review disproved a method-only stop: GET/signals/codebooks?elaborate=true starts
+LLM/cache work and GET/codebook may create/migrate/link rows on a working server.
+Hold ALL old-document helper requests rather than enumerate allegedly harmless
+GETs. Retained-view browsing must belong to a fresh coherent document; this is a
+transition prerequisite, not the steady-state read-only browser implementation.
+The server remains the actual all-writer authority; external feedback/native/
+other direct transports are not certified by a helper wrapper.
+
+A refusal carries409 + stable report_transition_stopped reason. Plain409 meant
+"duplicate code name" to existing handlers; actual hook tests now prove stopped
+rename/create preserve raw+submitted intent without opening that dialog. Its
+existing failure path requests refresh (onChanged); transition integration must
+keep the known report visible rather than let refused refresh replace content.
+
+Already dispatched requests are not aborted: an actual save ACK may still clear
+only its protected private recovery. Conversely, an old GET result can resolve
+after stop (explicit regression). Application-time response/store fencing is
+still required. This does not stop DOM typing, composition, blur/layout cleanup,
+native writes, or establish replacement/retention/re-entry permission. Next:
+synchronous editor stop plus final DOM capture, unresolved composition refusal,
+unknown-editor refusal, recovery discovery and coherent whole-document reset.
+
+Verification:3,806 frontend passes+2expected failures/213files25.07s; served/export
+builds, lint0errors51warnings,210,611/222,000byte initial34chunks. Then added an
+explicit late-read limitation regression:14targeted pass (no source changes).
+Fresh/code review, independent compose and William all checked final boundaries;
+findings66–68 resolved by the transport design and reason. Earlier1–13 remain
+OPEN; default activation OFF. Logs /tmp/bn-stop-{reviewed-*,final-targeted}.log.
+Initial hook test incorrectly expected no onChanged on numeric refusal; source
+already requests authoritative refresh, corrected test expects2. Not a product
+regression or saved-success proof. No real browser/native/provider test claim.

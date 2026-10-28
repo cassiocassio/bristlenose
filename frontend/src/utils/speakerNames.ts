@@ -19,7 +19,8 @@
  * still in flight lands after it rather than racing it.
  */
 
-import { getPeople, isSessionScopedCode, sendPut, toastSaveFailed } from "./api";
+import { getPeople, isSessionScopedCode, sendPut, sendPutAcknowledged, toastSaveFailed } from "./api";
+import { preserveFieldDraft } from "./reportDrafts";
 import { isExportMode } from "./exportData";
 import { dropUndo, pushUndo } from "../contexts/UndoStore";
 import { postProjectAction } from "../shims/bridge";
@@ -83,14 +84,16 @@ async function writeSlot(
   code: string,
   state: SpeakerNameState,
   other: SpeakerNameState,
+  requireAcknowledgement = false,
 ): Promise<void> {
+  const put = requireAcknowledgement ? sendPutAcknowledged : sendPut;
   if (viaSlot(code, state, other)) {
     // One request carries the whole state: the person, their names (a
     // spelling fix wherever they appear) and the flag; nobody is `clear`.
     // A participant carries no uuid, so back to participant names the role
     // alone, and the server points the slot at the participant it held.
     const kind = state.kind ? { kind: state.kind } : {};
-    await sendPut(
+    await put(
       slotPath(sessionId, code),
       state.person
         ? {
@@ -111,26 +114,26 @@ async function writeSlot(
   // Fresh, not the caller's copy: by the time an undo runs, other
   // participants may have been renamed, and only this one is going back.
   // A read says nothing when it fails (sendPut toasts, apiGet does not).
-  const people = await getPeople().catch((err: unknown) => {
+  const people = await (requireAcknowledgement ? getPeople(10000) : getPeople()).catch((err: unknown) => {
     toastSaveFailed(err);
     throw err;
   });
   const entry = people[code] ?? { full_name: "", short_name: "", role: "" };
   const full_name = state.full_name ?? entry.full_name;
   if (entry.full_name !== full_name || entry.short_name !== state.short_name) {
-    await sendPut("/people", {
+    await put("/people", {
       ...people,
       [code]: { ...entry, full_name, short_name: state.short_name },
     });
     // The name has changed on the server whatever the flag's write does.
-    await sendPut(slotPath(sessionId, code), { confirmed: state.confirmed }).catch(
+    await put(slotPath(sessionId, code), { confirmed: state.confirmed }).catch(
       (err: unknown) => {
         throw new PartlyWritten(err);
       },
     );
     return;
   }
-  await sendPut(slotPath(sessionId, code), { confirmed: state.confirmed });
+  await put(slotPath(sessionId, code), { confirmed: state.confirmed });
 }
 
 /** A participant's write whose name landed and whose flag did not. */
@@ -175,6 +178,12 @@ export interface NameSpeakerArgs {
   code: string;
   before: SpeakerNameState;
   after: SpeakerNameState;
+  recovery?: { field: string; text: string; saveToken: string };
+}
+
+/** Stable address in this document; recovery never replays it onto another view. */
+export function speakerNameDraftField(sessionId: string, code: string): string {
+  return `speaker:${encodeURIComponent(sessionId)}:${encodeURIComponent(code)}:short_name`;
 }
 
 /**
@@ -182,12 +191,39 @@ export interface NameSpeakerArgs {
  * changes. Resolves when the forward write has landed; rejects when it failed,
  * which the write has already said, so a caller may catch and ignore it.
  */
-export function nameSpeaker({ sessionId, code, before, after }: NameSpeakerArgs): Promise<void> {
+export function nameSpeaker({ sessionId, code, before, after, recovery }: NameSpeakerArgs): Promise<void> {
   if (isExportMode() || sameState(before, after)) return Promise.resolve();
   // The caller has drawn `after` already (the Sessions grid does); a write
   // that fails puts it back.
   const acted = moved(sessionId, code);
-  const done = enqueue(() => writeSlot(sessionId, code, after, before)).catch((err: unknown) => {
+  // Reserve queue order synchronously, but reserve the recovery intent NOW,
+  // not after an unrelated speaker write finishes. Later cancel cannot erase it.
+  let operation: Promise<void>;
+  if (!recovery) {
+    operation = enqueue(() => writeSlot(sessionId, code, after, before));
+  } else {
+    let allow!: () => void;
+    let refuse!: (error: unknown) => void;
+    let writing = false;
+    const prepared = new Promise<void>((resolve, reject) => { allow = resolve; refuse = reject; });
+    // Preflight may refuse while an older job still owns the queue. Observe
+    // that rejection now; the reserved job must still receive it when reached.
+    void prepared.catch(() => undefined);
+    const queued = enqueue(async () => {
+      await prepared;
+      writing = true;
+      await writeSlot(sessionId, code, after, before, true);
+    });
+    operation = preserveFieldDraft(recovery.field, recovery.text, () => {
+      allow();
+      return queued;
+    }, recovery.saveToken).catch((err: unknown) => {
+      refuse(err); // Releases the reserved queue position if protection refused.
+      if (!writing) toastSaveFailed(err);
+      throw err;
+    });
+  }
+  const done = operation.catch((err: unknown) => {
     putBack(sessionId, code, acted, before);
     throw err;
   });

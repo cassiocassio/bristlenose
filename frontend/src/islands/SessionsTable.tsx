@@ -38,7 +38,7 @@ import {
   type PeopleChangedDetail,
   type SpeakerNameState,
 } from "../utils/peopleChanged";
-import { nameSpeaker, speakerWritesSettled, swapSpeakers } from "../utils/speakerNames";
+import { nameSpeaker, speakerNameDraftField, speakerWritesSettled, swapSpeakers } from "../utils/speakerNames";
 import {
   hasNativePersonPicker,
   knownPeopleOf,
@@ -406,7 +406,8 @@ export function SessionsTable({
   /** Every way a name changes here — the inline editor, either picker — ends
    *  in one undoable write (docs/design-people.md §B10). */
   const renameSlot = useCallback(
-    (sessionId: string, code: string, change: (before: SpeakerNameState) => SpeakerNameState) => {
+    (sessionId: string, code: string, change: (before: SpeakerNameState) => SpeakerNameState,
+      recovery?: { field: string; text: string; saveToken: string }) => {
       // An export has no server: suppress the visible half too, or the change
       // would show and then silently revert on reload.
       if (isExportMode()) return;
@@ -415,7 +416,7 @@ export function SessionsTable({
       const after = change(before);
       drawSlot(sessionId, code, after);
       // A failed write has said why and put the slot back (nameSpeaker).
-      void nameSpeaker({ sessionId, code, before, after }).catch(() => undefined);
+      void nameSpeaker({ sessionId, code, before, after, recovery }).catch(() => undefined);
     },
     [slotState, drawSlot],
   );
@@ -463,7 +464,7 @@ export function SessionsTable({
   // appear. On an unknown moderator or observer there is nobody to fix, so it
   // is someone new (§J8, answer 2).
   const handleNameCommit = useCallback(
-    (sessionId: string, speakerCode: string, newName: string) => {
+    (sessionId: string, speakerCode: string, newName: string, saveToken?: string) => {
       setEditingKey(null);
       const found = rowsFor(sessionId, speakerCode);
       if (found) {
@@ -483,6 +484,7 @@ export function SessionsTable({
               confirmed: true,
             }
           : { ...before, short_name: newName, confirmed: true },
+        saveToken ? { field: speakerNameDraftField(sessionId, speakerCode), text: newName, saveToken } : undefined,
       );
     },
     [renameSlot, rowsFor, refuseTaken],
@@ -898,7 +900,7 @@ function SessionRow({
   editingKey: string | null;
   onEditStart: (key: string) => void;
   onCancelEdit: () => void;
-  onNameCommit: (sessionId: string, code: string, newName: string) => void;
+  onNameCommit: (sessionId: string, code: string, newName: string, saveToken?: string) => void;
   pickerKey: string | null;
   knownPeople: Record<PickerRole, PersonPickerRow[]>;
   onPickerOpen: (sessionId: string, slot: PersonPickerSlot, anchor: HTMLElement) => void;
@@ -1139,7 +1141,8 @@ function SessionRow({
                   originalValue={sp.name}
                   trigger="external"
                   isEditing={isEditing}
-                  onCommit={(newName) => onNameCommit(session_id, slotOf(sp), newName)}
+                  onCommit={(newName, saveToken) => onNameCommit(session_id, slotOf(sp), newName, saveToken)}
+                  data-edit-key={speakerNameDraftField(session_id, slotOf(sp))}
                   onCancel={() => onCancelEdit()}
                   className={`bn-speaker-editable-name bn-speaker-name-full${proposed ? " proposed" : ""}`}
                   placeholder={speakerRolePlaceholder(sp.speaker_code, t)}

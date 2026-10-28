@@ -287,3 +287,12 @@ in preserveEditDrafts, no fake suffixes. It has no UI callers yet. Speaker enrol
 must live at nameSpeaker's owned forward-write boundary to retain undo/rollback
 and two-request participant PartlyWritten semantics; component optimistic state
 is not acknowledgement. See latest plan for exact next boundary and tests.
+
+Inline Sessions name recovery is now enrolled ONLY when its exact commit token
+is carried to nameSpeaker. Reserve intent immediately AND speaker queue position
+synchronously; preflight must not wait behind an unrelated name write. Deferred
+prepared rejection needs an immediate observer before its queued await begins.
+Enrolled names validate statusok ACKs with bounded fetch/body; participant people
+read is bounded too. Retain partial-write recovery/undo. Picker/native/role-choice
+paths and CodebookAuthoring remain separate, uncovered. No default lock activation.
+See plan's inline-name section for proofs and three composed review findings.

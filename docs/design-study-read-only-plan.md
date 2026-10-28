@@ -1394,3 +1394,73 @@ builds pass, changed-file eslint clean, initial-download209,430/222,000bytes pas
 Logs `/tmp/bn-exactfield-{focused,full,build,lint,tsc,budget}.log`.
 No Python source changed in this slice, no new Python/full-native/cloud/model test
 claim. Temporary shared frontend dependency link removed before commit.
+
+
+## Inline Sessions name recovery enrollment — 28 October
+
+The inline Sessions name EditableText now has a session+slot exact field identity
+and carries its commit token through renameSlot/nameSpeaker. Only this inline
+text path enrolls; picker/native/new-person/role-choice entry without that token
+keeps its prior path and is NOT covered by this work. No default lock activation.
+
+Recovery protection lives at the owned forward-write boundary. Reserve a speaker
+queue position synchronously, but invoke preserveFieldDraft immediately so its
+immutable save intent exists BEFORE waiting for an unrelated speaker write.
+A local prepared signal releases that reserved position after protection; refusing
+preflight rejects/releases it, follows existing optimistic rollback/dropUndo and
+reports failure. Observe prepared rejection immediately, even while a prior job
+prevents its worker awaiting it. No detached rejection or reordered undo.
+
+For enrolled forward writes `sendPutAcknowledged` requires explicit JSON
+`status:"ok"` in addition to HTTP success. A10second AbortController covers request
+and body parsing. Participant rename first reads people with the existing apiGet
+10second timeout, then validates BOTH the people-map write and session-confirmation
+write. Moderator/observer uses its existing single slot write. Partial participant
+failure retains recovery and the established PartlyWritten undo semantics. Missing/
+invalid/lost acknowledgement never emits Saved or clears recovery. Ordinary paths
+keep prior behavior. This is not automatic retry/replay or a whole-operation10s
+budget: each enrolled network step is bounded, and non-enrolled legacy paths still
+need separate audit. Final active editor/composition reset handling remains unbuilt.
+
+Independent review found/fixed:
+
+-57 HIGH: protection inside speaker queue allowed prior-write wait, commitA,
+  type/cancelB to erase A before its intent existed. Immediate intent reservation
+  plus synchronous queue reservation protect text AND preserve undo order.
+-58 MEDIUM: consuming an unbounded ACK body stalled the queue. Bound fetch/body;
+  timeout preserves uncertain recovery and allows later explicit work.
+-59 MEDIUM: prepared could reject before its queued await began. Immediate observer
+  plus retained queued rejection handles blocked-prior/preflight-failure correctly.
+
+Code/fresh recheck, independent compose check and formal William adjudication
+complete. William:3real,0edge,0speculative, all fixes proportionate. Compose also
+noted the inherited people-map prerequisite read; enrolled path now uses its
+existing timeout, with a dedicated stalled-read regression and recheck.
+
+Proofs include actual inline capture/token/Saved and Escape cancel, recovery
+failure before API/rollback, invalid200ACK retention, both participant requests,
+partial second-write failure, prior-job wait plus commitA/type/cancelB, immediate
+undo during preflight, stalled ACK body then next name, failed preflight while
+prior job blocks, and stalled people read then next name. These are jsdom/mocked
+HTTP integration proofs, not native/WebKit or real-server transport verification.
+Existing Python name routes return the validated status contract (routes/data.py).
+
+Initial6integration cases passed; review-expanded run180pass/1canceltestfailure
+was red because the mock reset its journal while reusing this document's s1
+cleared predecessor. Isolate UI session IDs consistently, preserving mock tombstone
+semantics. Initial TypeScript caught numeric projectId in test; corrected to the
+existing string prop. Neither red receipt is final coverage.
+
+Final focused183tests across5files4.47s; full/build/budget receipt follows below.
+Prior whole-feature1–13 OPEN. Codebook/person-picker text, final DOM/composition
+snapshot, recovery discovery/UI/retention, coherent browser reset, all-lens/media/
+current-policy/native activation, automatic observation and coherent re-entry
+remain gates. This does not complete the read-only feature.
+
+Inline Sessions enrollment final receipt:3,754frontendpassed+2expectedfailures,
+209files22.60s (`/tmp/bn-speaker-final-full.log`).183focusedpassed4.47s
+(`/tmp/bn-speaker-final3-focused.log`). Final TypeScript served/exported builds
+pass453/418ms Vite stages; changed-file eslint clean. Initial-download209,541/
+222,000bytes passes. Logs `/tmp/bn-speaker-final-{build,lint2}.log` and
+`/tmp/bn-speaker-budget.log`. No Python/native/provider/paid-model test claim.
+Temporary dependency link removed before commit; no push/merge/release.

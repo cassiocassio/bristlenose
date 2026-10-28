@@ -216,18 +216,27 @@ export function sendPut(path: string, body: unknown): Promise<void> {
   return sendWrite("PUT", path, body);
 }
 
+/** Enrolled workspace writes require the route's explicit status acknowledgement. */
+export function sendPutAcknowledged(path: string, body: unknown): Promise<void> {
+  return sendWrite("PUT", path, body, undefined, true);
+}
+
 function sendWrite(
   method: "PUT" | "PATCH",
   path: string,
   body: unknown,
   signal?: AbortSignal,
+  requireAcknowledgement = false,
 ): Promise<void> {
   if (isExportMode()) return Promise.resolve(); // No server in export mode
+  const acknowledgementAbort = requireAcknowledgement ? new AbortController() : null;
+  const acknowledgementTimer = acknowledgementAbort
+    ? setTimeout(() => acknowledgementAbort.abort(), 10000) : undefined;
   return fetch(`${apiBase()}${path}`, {
     method,
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
-    signal,
+    signal: acknowledgementAbort?.signal ?? signal,
   })
     .then(async (resp) => {
       // fetch only rejects on a network-layer failure — a 401/403/5xx *resolves*
@@ -235,6 +244,10 @@ function sendWrite(
       // background sync is fully silent (DB never written, UI diverges on reload —
       // the dropped-auth-token masquerade). Surface it so it's at least greppable.
       if (!resp.ok) throw await httpError(method, path, resp);
+      if (requireAcknowledgement) {
+        const answer = await resp.json() as { status?: unknown } | null;
+        if (!answer || answer.status !== "ok") throw new Error("Report save acknowledgement invalid");
+      }
       if (method === "PATCH") {
         // A curation PATCH names back the quotes it could not place (a re-run
         // removed them). Nothing was written for those: refuse, so the store
@@ -268,7 +281,8 @@ function sendWrite(
       // one-at-a-time, so a burst during an outage collapses to a single message.
       toastSaveFailed(err);
       throw err;
-    });
+    })
+    .finally(() => { clearTimeout(acknowledgementTimer); });
 }
 
 /**
@@ -435,8 +449,8 @@ export interface PersonData {
   role: string;
 }
 
-export function getPeople(): Promise<Record<string, PersonData>> {
-  return apiGet<Record<string, PersonData>>("/people");
+export function getPeople(timeoutMs?: number): Promise<Record<string, PersonData>> {
+  return apiGet<Record<string, PersonData>>("/people", timeoutMs);
 }
 
 export function putPeople(data: Record<string, PersonData>): void {

@@ -373,3 +373,5 @@ state is still evidenced, the day is not.
 |---|---|---|
 | `multi-mac-study.html` | 27 Oct 2026 | PARKED — historical full N-Mac exploration; not the sequential v1 build target |
 | `multi-mac-v1-guards.html` | 27 Oct 2026 | PROPOSED — reduced owner review draft; historical warning-only comparisons are not release authorisation |
+
+| `multi-mac-draft-recovery.html` | 28 Oct 2026 | PROPOSED — recovery disclosure/copy separation; browser blocked local-file visual verification; not shipped or approved |

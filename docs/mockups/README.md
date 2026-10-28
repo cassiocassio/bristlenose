@@ -78,3 +78,6 @@ If you link the theme, link the four token files first —
 `tokens.css`, `tokens-typography.css`, `tokens-desktop.css`,
 `colors/palette-default.css` — and expect to re-check after any theme
 reorganisation. Inlining is safer for anything meant to survive as a record.
+
+
+28 Oct study access: `multi-mac-draft-recovery.html` is PROPOSED/visually unverified; selectable recovery text remains separate from ordinary diagnostic Copy. See owner design and implementation plan; full/reduced earlier mockups are retained.

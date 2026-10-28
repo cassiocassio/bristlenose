@@ -25,6 +25,7 @@ The opt-in workspace frontend now captures keyed quote/heading/crop recovery tex
 and exact pending save intent in a private journal; recovery UI, reload discovery
 and non-keyed editors remain unbuilt. See the [writer inventory](design-study-read-only-writers.md) for exact coverage.
 
+- [Recovery disclosure proposal](mockups/multi-mac-draft-recovery.html): new selectable-text disclosure, diagnostic Copy excludes drafts; PROPOSED and visually unverified.
 - [Reduced v1 visual draft](mockups/multi-mac-v1-guards.html): current review aid;
   historical warning-only comparisons do not authorise a warning-only release.
 - [Initial full N-Mac mockup](mockups/multi-mac-study.html) and

@@ -1066,3 +1066,30 @@ base classification,52no-op membership churn are fixed; prior1–13 remain open.
 Next reachable recovery UI/reload discovery and pending-draft refresh gate,
 non-keyed editors/retention, response/runtime/all-lens/current-policy/native
 integration and safe re-entry. Default activation remains OFF.
+
+
+## Recovery disclosure proposal — 28 October (not visually verified)
+
+[Recovery popover mockup](mockups/multi-mac-draft-recovery.html) is a separate
+PROPOSED artifact, not a replacement for the retained full/reduced Mac mocks or
+owner approval. It uses current theme snapshots and the existing native-preview
+shell: source specifies360pt/content height/320pt ceiling, fixed header, scrolling
+body, ordinary diagnostic Copy and passive report lock cartouche. New disclosure
+shows selectable recovery text; it has no Apply/Reopen/Unlock/Duplicate action row
+and performs no replay. Main report content remains report content. English copy
+is explicitly proposed outside the artifact, with a string plan for owner review.
+
+Ordinary diagnostic Copy excludes draft text to avoid accidental participant
+text disclosure in support reports. Recovery text requires explicit text selection/
+copy. Scenarios distinguish journal-acknowledged storage, current-window-only
+buffer, unknown journal, and unknown journal plus known RAM text (known text must
+not disappear merely because storage is uncertain). Field labels need trusted
+metadata or a generic label; no guessed match in a changed report. Record grouping,
+retention and actual native/SPA integration remain gates.
+
+Static HTML unique-ID/no-external-resource and Node syntax checks pass. Code/
+compose review found the control/copy separation consistent with existing frames.
+**Visual verification is NOT done:** browser security rejected the file:// URL;
+no HTTP/alternate-browser/rendering workaround was attempted. This is not evidence
+of pixel accuracy, wrapping, actual clipboard behavior, accessibility or native
+layout. Keep the lifecycle marker PROPOSED/unverified until separately reviewed.

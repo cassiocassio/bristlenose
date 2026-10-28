@@ -12,6 +12,7 @@
  * the whole map; see "Curation writes" in utils/api.ts).
  */
 
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
 import { discardReportDraft, type ReportFieldCommit } from "../utils/reportDrafts";
 import { useSyncExternalStore } from "react";
 import type {
@@ -227,6 +228,7 @@ export function initFromQuotes(
   replace = false,
   uncategorised?: QuoteResponse[],
 ): void {
+  if (!reportReadApplicationAllowed()) return;
   quotesLoads += 1;
   setState((prev) => {
     const base = replace
@@ -322,6 +324,7 @@ export function initHeadingEdits(
   sections: SectionResponse[],
   themes: ThemeResponse[],
 ): void {
+  if (!reportReadApplicationAllowed()) return;
   setState((prev) => {
     const edits = { ...prev.edits };
     for (const s of sections) {

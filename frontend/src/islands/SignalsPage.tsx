@@ -12,6 +12,7 @@
  * the vanilla JS analysis.js so all styling carries over.
  */
 
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge, Metric, PersonBadge, SectionHeading } from "../components";
@@ -1059,19 +1060,20 @@ export function SignalsPage({ projectId }: SignalsPageProps) {
   );
   useEffect(() => {
     // Already have baked data from window global — skip API fetch
-    if (window.BRISTLENOSE_ANALYSIS) return;
+    if (window.BRISTLENOSE_ANALYSIS || !reportReadApplicationAllowed()) return;
     apiGet<SentimentSignalsData>("/signals/sentiment")
       .then((data) => {
-        if (data.signals.length > 0) setSentimentData(data);
+        if (reportReadApplicationAllowed() && data.signals.length > 0) setSentimentData(data);
       })
       .catch(() => {});
   }, [projectId]);
 
   // Fetch per-codebook tag analysis from API
   useEffect(() => {
+    if (!reportReadApplicationAllowed()) return;
     getCodebookSignals()
-      .then((data) => { setCbData(data); setTagLoaded(true); })
-      .catch((err: Error) => { setTagError(err.message); setTagLoaded(true); });
+      .then((data) => { if (reportReadApplicationAllowed()) { setCbData(data); setTagLoaded(true); } })
+      .catch((err: Error) => { if (reportReadApplicationAllowed()) { setTagError(err.message); setTagLoaded(true); } });
   }, [projectId]);
 
   // Findings stream in, card by card, over the cards already on screen.
@@ -1088,9 +1090,10 @@ export function SignalsPage({ projectId }: SignalsPageProps) {
   // placeholder would sit there for ever.
   const [elaborationsIn, setElaborationsIn] = useState(false);
   useEffect(() => {
-    if (!tagLoaded) return;
+    if (!tagLoaded || !reportReadApplicationAllowed()) return;
     const ac = new AbortController();
     streamElaborations((e) => {
+      if (!reportReadApplicationAllowed()) return;
       setCbData((prev) => {
         if (!prev) return prev;
         // Patch in place by key, which is byte-identical to the server's
@@ -1111,7 +1114,7 @@ export function SignalsPage({ projectId }: SignalsPageProps) {
       });
     }, ac.signal)
       .catch(() => {})          // a failed stream is non-fatal: cards stay nameless
-      .finally(() => { if (!ac.signal.aborted) setElaborationsIn(true); });
+      .finally(() => { if (!ac.signal.aborted && reportReadApplicationAllowed()) setElaborationsIn(true); });
     return () => ac.abort();
   }, [projectId, tagLoaded]);
 

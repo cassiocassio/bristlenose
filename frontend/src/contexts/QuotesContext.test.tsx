@@ -1018,3 +1018,23 @@ describe("filterStateOf", () => {
     expect(filterStateOf(getQuotesSnapshot())).not.toBe(second);
   });
 });
+
+vi.mock("../utils/reportTransport", () => ({ reportReadApplicationAllowed: vi.fn(() => true) }));
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
+import { quotesLoadCount } from "./QuotesContext";
+beforeEach(() => vi.mocked(reportReadApplicationAllowed).mockReturnValue(true));
+afterEach(() => vi.mocked(reportReadApplicationAllowed).mockReturnValue(true));
+
+it("refuses stopped quote/floor/heading adoption without freezing search", () => {
+  resetStore();
+  initFromQuotes([makeQuote({ text: "retained" })]);
+  const before = getQuotesSnapshot();
+  const loads = quotesLoadCount();
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(false);
+  initFromQuotes([makeQuote({ text: "late" })], true, [makeQuote({ dom_id: "floor" })]);
+  initHeadingEdits([{ cluster_id: 1, edited_label: "late title" }] as SectionResponse[], []);
+  expect(getQuotesSnapshot()).toBe(before);
+  expect(quotesLoadCount()).toBe(loads);
+  setSearchQuery("retained");
+  expect(getQuotesSnapshot().searchQuery).toBe("retained");
+});

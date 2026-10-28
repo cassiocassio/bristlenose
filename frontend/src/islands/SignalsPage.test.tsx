@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { SignalsPage } from "./SignalsPage";
 import type { CodebookSignalsListResponse, SentimentSignalsData } from "../utils/types";
 import { resetSignalStore } from "../contexts/SignalStore";
@@ -1194,4 +1194,47 @@ describe("the headline while a finding is still being written", () => {
     );
     expect(screen.getAllByTestId("bn-signal-card")[0]).not.toHaveAttribute("aria-busy");
   });
+});
+
+vi.mock("../utils/reportTransport", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../utils/reportTransport")>(),
+  reportReadApplicationAllowed: vi.fn(() => true),
+}));
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
+import * as api from "../utils/api";
+beforeEach(() => vi.mocked(reportReadApplicationAllowed).mockReturnValue(true));
+
+it.each(["success", "failure"])("does not adopt a late Signals %s after stopping", async (outcome) => {
+  let resolve!: (value: CodebookSignalsListResponse) => void;
+  let reject!: (reason: Error) => void;
+  vi.spyOn(api, "apiGet").mockResolvedValue({ signals: [] });
+  const read = vi.spyOn(api, "getCodebookSignals").mockReturnValue(new Promise((yes, no) => { resolve = yes; reject = no; }));
+  const stream = vi.spyOn(api, "streamElaborations").mockResolvedValue();
+  const view = render(<SignalsPage projectId="1" />);
+  const before = view.container.innerHTML;
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(false);
+  await act(async () => { if (outcome === "success") resolve(mockCbData); else reject(new Error("late failure")); });
+  expect(view.container.innerHTML).toBe(before);
+  expect(stream).not.toHaveBeenCalled();
+  view.rerender(<SignalsPage projectId="2" />);
+  expect(read).toHaveBeenCalledOnce();
+});
+
+it("ignores late streamed findings and completion after stopping", async () => {
+  vi.spyOn(api, "apiGet").mockResolvedValue({ signals: [] });
+  vi.spyOn(api, "getCodebookSignals").mockResolvedValue(mockCbData);
+  let event!: Parameters<typeof api.streamElaborations>[0];
+  let finish!: () => void;
+  vi.spyOn(api, "streamElaborations").mockImplementation((handler) => {
+    event = handler; return new Promise((resolve) => { finish = resolve; });
+  });
+  const view = render(<SignalsPage projectId="1" />);
+  await waitFor(() => expect(event).toBeDefined());
+  const before = view.container.innerHTML;
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(false);
+  await act(async () => {
+    event({ key: "section|Checkout|Pain points", signal_name: "late finding", pattern: "late", elaboration: "late" });
+    finish();
+  });
+  expect(view.container.innerHTML).toBe(before);
 });

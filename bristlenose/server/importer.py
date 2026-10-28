@@ -2273,18 +2273,15 @@ def _import_quotes_from_clusters(
                 "display_order", cluster.display_order
             )
             cluster.last_imported_at = now
-            # Rebuild the pipeline membership from scratch: the pipeline's
-            # assignment for a reused cluster is *exactly* this run's incoming
-            # set.  Without this, a quote reassigned to another section keeps its
-            # old join and appears in two sections (quote exclusivity).
-            # Researcher-assigned joins (assigned_by != "pipeline") are untouched,
-            # and a stranded pinned quote keeps its last join so it stays visible.
-            rebuild = db.query(ClusterQuote).filter_by(
-                cluster_id=cluster.id, assigned_by="pipeline"
-            )
-            if strand_ids:
-                rebuild = rebuild.filter(ClusterQuote.quote_id.notin_(strand_ids))
-            rebuild.delete(synchronize_session="fetch")
+            # Reconcile the exact incoming membership without recreating
+            # unchanged joins: their IDs/timestamps are durable state, and a
+            # no-edit open must not look like new analysis. Drop obsolete
+            # pipeline links; preserve researcher placements and stranded pins.
+            keep = {q.id for q in incoming_quotes[i] if q.id not in researcher_section_ids} | strand_ids
+            previous = db.query(ClusterQuote).filter_by(cluster_id=cluster.id, assigned_by="pipeline").all()
+            for membership in previous:
+                if membership.quote_id not in keep:
+                    db.delete(membership)
         else:
             cluster = ScreenCluster(
                 project_id=project.id,
@@ -2415,13 +2412,13 @@ def _import_quotes_from_themes(
             theme.theme_label = label
             theme.description = theme_data.get("description", theme.description)
             theme.last_imported_at = now
-            # Rebuild pipeline membership from scratch (see clusters above).
-            rebuild = db.query(ThemeQuote).filter_by(
-                theme_id=theme.id, assigned_by="pipeline"
-            )
-            if strand_ids:
-                rebuild = rebuild.filter(ThemeQuote.quote_id.notin_(strand_ids))
-            rebuild.delete(synchronize_session="fetch")
+            # Preserve unchanged joins as for sections; delete only pipeline
+            # memberships absent from this input (except stranded pinned work).
+            keep = {q.id for q in incoming_quotes[i] if q.id not in researcher_theme_ids} | strand_ids
+            previous = db.query(ThemeQuote).filter_by(theme_id=theme.id, assigned_by="pipeline").all()
+            for membership in previous:
+                if membership.quote_id not in keep:
+                    db.delete(membership)
         else:
             theme = ThemeGroup(
                 project_id=project.id,
@@ -3051,8 +3048,8 @@ def _cleanup_stale_data(
 
     # --- Clean stale pipeline join rows ----------------------------------
     # Reassignment (a surviving quote moving between sections/themes) is now
-    # handled at import time, where a reused cluster/theme rebuilds its pipeline
-    # membership from scratch (see _import_quotes_from_clusters).  This is a
+    # handled at import time, where a reused cluster/theme reconciles its pipeline
+    # membership with the incoming set (see _import_quotes_from_clusters).  This is a
     # defensive belt: drop any pipeline join whose quote no longer exists.
     surviving_clusters = (
         db.query(ScreenCluster)

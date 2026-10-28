@@ -2035,3 +2035,27 @@ def test_draft_body_delayed_past_owner_retirement_cannot_store(source, tmp_path)
         client.close()
         if not boundary._retired:
             owner.__exit__(None, None, None)
+
+
+def test_no_edit_import_preserves_pipeline_membership_ids_and_timestamps(source):
+    project, out, _, server = source
+    intermediate = out / ".bristlenose/intermediate"
+    quote = json.loads((intermediate / "screen_clusters.json").read_text())[0]["quotes"][0]
+    (intermediate / "theme_groups.json").write_text(json.dumps([
+        {"theme_label": "Synthetic theme", "description": "", "quotes": [quote]},
+    ]))
+    first = server.create_app(project_dir=project)
+    server._let_go_of_the_project(first.state.db_factory.kw["bind"], out)
+    database = out / ".bristlenose/bristlenose.db"
+    before = {}
+    with closing(sqlite3.connect(database)) as db:
+        for table in ("cluster_quotes", "theme_quotes"):
+            db.execute(f"UPDATE {table} SET assigned_at='2001-01-01 00:00:00' WHERE assigned_by='pipeline'")
+            before[table] = db.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
+            assert before[table]
+        db.commit()
+    second = server.create_app(project_dir=project)
+    server._let_go_of_the_project(second.state.db_factory.kw["bind"], out)
+    with closing(sqlite3.connect(database)) as db:
+        for table in ("cluster_quotes", "theme_quotes"):
+            assert db.execute(f"SELECT * FROM {table} ORDER BY id").fetchall() == before[table]

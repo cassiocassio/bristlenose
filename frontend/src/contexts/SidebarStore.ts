@@ -19,6 +19,7 @@
 import { useSyncExternalStore } from "react";
 import { getFrameworkStates, getHiddenTagGroups, patchHiddenTagGroups } from "../utils/api";
 import type { TagFilterState } from "../utils/filter";
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
 import { storePref } from "../utils/nativePrefs";
 
 // ── Constants ─────────────────────────────────────────────────────────────
@@ -591,13 +592,13 @@ export function setTagsWidth(width: number): void {
  * first caller wins, and a failed read lets a later mount retry.
  */
 export function hydrateHiddenTagGroups(): void {
-  if (hiddenTagGroupsHydrated) return;
+  if (hiddenTagGroupsHydrated || !reportReadApplicationAllowed()) return;
   hiddenTagGroupsHydrated = true;
   const touched = new Set<string>();
   hiddenGroupsTouched = touched;
   getHiddenTagGroups()
     .then((groupNames) => {
-      if (hiddenGroupsTouched !== touched) return; // the store was reset meanwhile
+      if (hiddenGroupsTouched !== touched || !reportReadApplicationAllowed()) return; // the store was reset meanwhile
       hiddenGroupsTouched = null;
       const server = new Set(groupNames);
       // What the server holds beneath the unanswered writes, unless one has
@@ -615,7 +616,7 @@ export function hydrateHiddenTagGroups(): void {
       });
     })
     .catch(() => {
-      if (hiddenGroupsTouched !== touched) return;
+      if (hiddenGroupsTouched !== touched || !reportReadApplicationAllowed()) return;
       hiddenGroupsTouched = null;
       hiddenTagGroupsHydrated = false;
     });
@@ -701,12 +702,12 @@ export function setTagGroupsHidden(groupNames: string[], hidden: boolean): void 
  * report-wide badge hide) — the first caller wins.
  */
 export function hydrateFrameworkStates(): void {
-  if (frameworkStatesHydrated) return;
+  if (frameworkStatesHydrated || !reportReadApplicationAllowed()) return;
   frameworkStatesHydrated = true;
   const genAtFetch = frameworkEditGeneration;
   getFrameworkStates()
     .then((states) => {
-      if (!states) return;
+      if (!states || !reportReadApplicationAllowed()) return;
       // A local toggle landed while this GET was in flight → its result is stale;
       // discard it rather than clobber the user's just-made (and PUT-persisted)
       // choice.
@@ -720,6 +721,7 @@ export function hydrateFrameworkStates(): void {
     })
     .catch(() => {
       // Allow a later mount to retry if the first fetch failed.
+      if (!reportReadApplicationAllowed()) return;
       frameworkStatesHydrated = false;
     });
 }

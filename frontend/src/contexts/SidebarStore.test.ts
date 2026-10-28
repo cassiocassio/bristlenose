@@ -56,10 +56,14 @@ import {
   putFrameworkStates,
 } from "../utils/api";
 
+vi.mock("../utils/reportTransport", () => ({ reportReadApplicationAllowed: vi.fn(() => true) }));
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
+
 // Standalone mock for the setTagFilter callback passed to solo functions.
 const mockSetTagFilter = vi.fn();
 
 beforeEach(() => {
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(true);
   resetSidebarStore();
   localStorage.clear();
   vi.clearAllMocks();
@@ -1063,3 +1067,24 @@ function snapshot() {
   const { result } = renderHook(() => useSidebarStore());
   return result.current;
 }
+
+
+it("does not hydrate groups/frameworks from late answers after a report stop", async () => {
+  let groups!: (value: string[]) => void;
+  let frameworks!: (value: Record<string, boolean>) => void;
+  vi.mocked(getHiddenTagGroups).mockReturnValueOnce(new Promise((resolve) => { groups = resolve; }));
+  vi.mocked(getFrameworkStates).mockReturnValueOnce(new Promise((resolve) => { frameworks = resolve; }));
+  const { result } = renderHook(() => useSidebarStore());
+  hydrateHiddenTagGroups(); hydrateFrameworkStates();
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(false);
+  await act(async () => { groups(["late group"]); frameworks({ late: false }); });
+  expect(result.current.hiddenTagGroups.size).toBe(0);
+  expect(result.current.disabledFrameworks.size).toBe(0);
+  // Stopping applies to server data, not browsing geometry.
+  act(() => setTagsWidth(300));
+  expect(result.current.tagsWidth).toBe(300);
+  resetSidebarStore();
+  hydrateHiddenTagGroups(); hydrateFrameworkStates();
+  expect(getHiddenTagGroups).toHaveBeenCalledOnce();
+  expect(getFrameworkStates).toHaveBeenCalledOnce();
+});

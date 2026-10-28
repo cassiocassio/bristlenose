@@ -6,6 +6,7 @@ import { filterStateOf, useQuotesStore } from "../contexts/QuotesContext";
 import { useLocaleStore } from "../i18n/LocaleStore";
 import { postLensSubtitle, postQuotesFilter } from "../shims/bridge";
 import { tokensToWire } from "../utils/searchBridge";
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
 import { getCodebook } from "../utils/api";
 import { isEmbedded } from "../utils/embedded";
 import { filterQuotes } from "../utils/filter";
@@ -65,9 +66,10 @@ export function LensSubtitleSync(): null {
   useEffect(() => {
     let cancelled = false;
     const load = () => {
+      if (!reportReadApplicationAllowed()) return;
       getCodebook()
         .then((c) => {
-          if (!cancelled) setCodebook(c);
+          if (!cancelled && reportReadApplicationAllowed()) setCodebook(c);
         })
         .catch(() => {});
     };
@@ -80,6 +82,7 @@ export function LensSubtitleSync(): null {
   }, [onCodebook]);
 
   useEffect(() => {
+    if (!reportReadApplicationAllowed()) return;
     let subtitle = "";
     if (tab === "quotes") {
       const visible = filterQuotes(store.quotes, filterStateOf(store)).length;

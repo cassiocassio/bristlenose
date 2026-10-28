@@ -1932,3 +1932,20 @@ reader still refuses condition/last-run routes; their supported snapshot/control
 policy remains part of the unfinished capability work. Next audit: Sessions
 supplemental reads, sidebars, subtitle bridge and remaining direct stores.
 Logs:/tmp/bn-polling-{focused,full,build,lint,budget}.log.
+
+## Sidebar hydration and subtitle stop — 28 October
+
+SidebarStore rejects post-stop server group/framework hydration, including the
+failed-read retry state, without freezing local widths/open state or altering
+mutation ACK bookkeeping. LensSubtitleSync guards codebook dispatch, late read
+adoption and route/store-triggered title/native subtitle/filter posts. Previously
+queued native bridge messages still require the separate native generation gate.
+
+Independent fresh review clean.114focused tests pass; final test explicitly checks
+positive native subtitle posting then absence of subtitle/filter posts after stop
+and route change. Full frontend3,906pass+2expectedfail/220files23.90s (before the
+final bridge-assertion addition; final114focused rerun passes). Served/export
+builds pass; lint0errors/51warnings;212,378/222,000bytes. No activation, editing
+re-entry, read-only affordance or every-client certification. Next direct reads:
+Sessions supplemental data, CodebookV2Sidebar, TagSidebar and remaining stores.
+Logs:/tmp/bn-sidebar-stop-{full,final-focused,build,lint,final-types}.log.

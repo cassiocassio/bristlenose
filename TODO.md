@@ -1,5 +1,12 @@
 # Bristlenose — Where I Left Off
 
+**Latest sidebar follow-up — 28 October:** server sidebar hydration and
+subtitle/title/native metadata publication now respect the sticky document stop.
+Local panel geometry remains usable.114focused pass;3,906fullfrontend pass plus
+2expected failures; fresh review clean. Source/default activation remains OFF.
+Next: Sessions supplemental reads, CodebookV2Sidebar, TagSidebar and direct stores.
+Details/limits: design-study-read-only-plan.md, latest sidebar section.
+
 ## Background report pollers — 28 October (`4af34bc34`)
 
 ConditionStore and LastRunStore now use the fixed-view report transport and

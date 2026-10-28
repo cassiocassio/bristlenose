@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, waitFor, act } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { LensSubtitleSync, tabFromPath } from "./LensSubtitleSync";
@@ -11,6 +11,17 @@ import type { QuoteResponse } from "../utils/types";
 vi.mock("../utils/api", () => ({
   getCodebook: vi.fn().mockResolvedValue({ groups: [], ungrouped: [], all_tag_names: [] }),
 }));
+
+vi.mock("../utils/reportTransport", () => ({ reportReadApplicationAllowed: vi.fn(() => true) }));
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
+vi.mock("../utils/embedded", () => ({ isEmbedded: vi.fn(() => false) }));
+import { isEmbedded } from "../utils/embedded";
+import * as bridge from "../shims/bridge";
+afterEach(() => {
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(true);
+  vi.mocked(isEmbedded).mockReturnValue(false);
+  vi.restoreAllMocks();
+});
 
 /**
  * The tag this returns is matched against the Swift `Tab` rawValue before the
@@ -121,4 +132,30 @@ describe("the Codebook subtitle after a tag made elsewhere", () => {
 
     await waitFor(() => expect(document.title).toBe(codebookSubtitle(1, 2)));
   });
+});
+
+
+it("keeps the displayed title and refuses event refetch after a report stop", async () => {
+  vi.mocked(isEmbedded).mockReturnValue(true);
+  const subtitlePost = vi.spyOn(bridge, "postLensSubtitle").mockImplementation(() => {});
+  const filterPost = vi.spyOn(bridge, "postQuotesFilter").mockImplementation(() => {});
+  let release!: (value: never) => void;
+  vi.mocked(getCodebook).mockClear();
+  vi.mocked(getCodebook).mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
+  const nav: { go: (to: string) => void } = { go: () => {} };
+  function Nav() { nav.go = useNavigate(); return null; }
+  render(<MemoryRouter initialEntries={["/report/codebook"]}><LensSubtitleSync /><Nav /></MemoryRouter>);
+  const title = document.title;
+  expect(subtitlePost).toHaveBeenCalled();
+  subtitlePost.mockClear(); filterPost.mockClear();
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(false);
+  await act(async () => { release({ groups: [], ungrouped: [], all_tag_names: ["late"] } as never); });
+  expect(document.title).toBe(title);
+  act(() => window.dispatchEvent(new Event("codebook-changed")));
+  expect(getCodebook).toHaveBeenCalledOnce();
+  document.title = "retained title";
+  act(() => nav.go("/report/quotes"));
+  expect(document.title).toBe("retained title");
+  expect(subtitlePost).not.toHaveBeenCalled();
+  expect(filterPost).not.toHaveBeenCalled();
 });

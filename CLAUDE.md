@@ -513,3 +513,6 @@ React migration complete; bundled-sidecar desktop is the primary distribution pa
 
 
 28 October #179 pickup: `0a66f0f15` adds browser TagInput/new-code/quote-tag recovery; 3,793 frontend passes, builds/lint and210,550/222,000byte gate. Review63–65 resolved. Defaults OFF; DOM/composition, recovery discovery/retention, coherent reset/native/all-lens/adoption/re-entry remain OPEN. Canonical current pickup: docs/private/handoffs/study-access-poc.md (main checkout); implementation evidence in docs/design-study-read-only-plan.md.
+
+
+28 October transport checkpoint: `affd8574c` holds old-document utils/api dispatch at explicit sticky transition stop; no production caller, private recovery/status separate, in-flight read application remains an OPEN gate. Full3,806pass+2expectedfail; final14targeted; builds/lint0errors51warnings;210,611/222,000bytes. Defaults OFF; final editor capture/stop, recovery UI/retention, coherent replacement/native/re-entry remain OPEN. Main canonical handoff and100days§9 current.

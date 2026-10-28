@@ -912,3 +912,6 @@ above.
 
 
 28 October study-access-poc checkpoint: `0a66f0f15` TagInput recovery,3,793passes+2expectedfail, builds/lint51warnings/0errors,210,550/222,000bytes. Defaults off; full transition/native/re-entry gates remain.
+
+
+28 October transport checkpoint: `affd8574c` holds old-document utils/api dispatch at explicit sticky transition stop; no production caller, private recovery/status separate, in-flight read application remains an OPEN gate. Full3,806pass+2expectedfail; final14targeted; builds/lint0errors51warnings;210,611/222,000bytes. Defaults OFF; final editor capture/stop, recovery UI/retention, coherent replacement/native/re-entry remain OPEN. Main canonical handoff and100days§9 current.

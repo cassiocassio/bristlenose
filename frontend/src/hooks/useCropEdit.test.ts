@@ -155,3 +155,27 @@ describe("useCropEdit", () => {
     expect(result.current.cropEnd).toBe(1);
   });
 });
+
+it("retains active crop text before committing a report edit", () => {
+  const onDraft = vi.fn(); const onCommit = vi.fn(); const onCancel = vi.fn();
+  const { result } = renderHook(() => useCropEdit({
+    currentText: "one two three", originalText: "one two three", onDraft, onCommit, onCancel,
+  }));
+  act(() => result.current.enterEditMode());
+  const span = document.createElement("span");
+  for (let i = 0; i < 3; i++) {
+    const word = document.createElement("span"); word.className = "crop-word"; word.dataset.i = String(i);
+    word.getBoundingClientRect = () => new DOMRect(i * 10, 0, 10, 20);
+    span.append(word);
+  }
+  const down = { clientX: 100, preventDefault: () => undefined, stopPropagation: () => undefined };
+  act(() => result.current.handleBracketPointerDown("end", down as unknown as React.PointerEvent, span));
+  act(() => {
+    document.dispatchEvent(new MouseEvent("pointermove", { clientX: 15, clientY: 10 }));
+    document.dispatchEvent(new MouseEvent("pointerup"));
+  });
+  expect(onDraft).toHaveBeenCalledWith("one two");
+  expect(onCommit).not.toHaveBeenCalled();
+  act(() => result.current.cancelEdit());
+  expect(onCancel).toHaveBeenCalled();
+});

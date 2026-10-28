@@ -1,5 +1,7 @@
 import { useRef, useEffect, useCallback, useState } from "react";
 import { isExportMode } from "../utils/exportData";
+import { discardReportDraft } from "../utils/reportDrafts";
+import { reportGeneration } from "../utils/reportContext";
 import { sameWords } from "../utils/sameWords";
 
 const srOnlyStyle: React.CSSProperties = {
@@ -19,7 +21,7 @@ interface EditableTextProps {
   originalValue?: string;
   isEditing?: boolean;
   committed?: boolean;
-  onCommit: (newValue: string) => void;
+  onCommit: (newValue: string, saveToken?: string) => void;
   onCancel: () => void;
   trigger?: "external" | "click";
   as?: "span" | "p";
@@ -64,6 +66,7 @@ export function EditableText({
   spacingIsNoEdit = false,
 }: EditableTextProps) {
   const ref = useRef<HTMLElement>(null);
+  const awaitingSave = useRef<{ text: string; token: string } | null>(null);
   const [internalEditing, setInternalEditing] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const clickCoordsRef = useRef<{ x: number; y: number } | null>(null);
@@ -79,19 +82,45 @@ export function EditableText({
         ? sameWords(newText, value) || sameWords(newText, baseline)
         : newText === baseline;
       if (!unchanged) {
-        setAnnouncement("Saved");
-        onCommit(newText);
+        if (reportGeneration && editKey) {
+          const token = crypto.randomUUID();
+          awaitingSave.current = { text: newText, token };
+          setAnnouncement("");
+          onCommit(newText, token);
+        } else {
+          setAnnouncement("Saved");
+          onCommit(newText);
+        }
       } else {
+        awaitingSave.current = null;
         setAnnouncement("Cancelled");
+        discardReportDraft(editKey);
         onCancel();
       }
     },
-    [trigger, baseline, value, spacingIsNoEdit, onCommit, onCancel],
+    [trigger, baseline, value, spacingIsNoEdit, onCommit, onCancel, editKey],
   );
+
+  useEffect(() => {
+    if (!reportGeneration || !editKey) return;
+    const saved = (event: Event) => {
+      const detail = (event as CustomEvent<{ field: string; text: string | null; saveToken?: string }>).detail;
+      if (detail?.field === editKey && awaitingSave.current !== null
+          && detail.text === awaitingSave.current.text && detail.saveToken === awaitingSave.current.token) {
+        awaitingSave.current = null;
+        setAnnouncement("Saved");
+      }
+    };
+    document.addEventListener("bn:report-edit-saved", saved);
+    return () => document.removeEventListener("bn:report-edit-saved", saved);
+  }, [editKey]);
 
   // Announce edit mode entry to screen readers.
   useEffect(() => {
-    if (isEditing) setAnnouncement("Editing");
+    if (isEditing) {
+      awaitingSave.current = null;
+      setAnnouncement("Editing");
+    }
   }, [isEditing]);
 
   // When entering edit mode: focus, set text content, place caret.
@@ -147,7 +176,9 @@ export function EditableText({
       if (e.key === "Escape") {
         e.preventDefault();
         if (trigger === "click") setInternalEditing(false);
+        awaitingSave.current = null;
         setAnnouncement("Cancelled");
+        discardReportDraft(editKey);
         onCancel();
       } else if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
@@ -155,7 +186,7 @@ export function EditableText({
         finishEdit(newText);
       }
     },
-    [isEditing, trigger, onCancel, finishEdit],
+    [isEditing, trigger, onCancel, finishEdit, editKey],
   );
 
   const handleBlur = useCallback(() => {

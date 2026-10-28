@@ -40,26 +40,9 @@ function apiBase(): string {
   ) || "/api/projects/1";
 }
 
-// Capture once when this document loads. A delayed save from an older document
-// must never acquire a replacement report's generation from a mutable accessor.
-const reportGeneration = (window as unknown as Record<string, unknown>)
-  .__BRISTLENOSE_REPORT_GENERATION__ as string | undefined;
-
-/** Build headers with auth token and the document's fixed report generation. */
-export function authHeaders(extra?: Record<string, string>): Record<string, string> {
-  const token = (window as unknown as Record<string, unknown>)
-    .__BRISTLENOSE_AUTH_TOKEN__ as string | undefined;
-  const headers: Record<string, string> = { ...extra };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  if (reportGeneration) headers["X-Bristlenose-Report-Generation"] = reportGeneration;
-  return headers;
-}
-
-/** Bind browser-handled API downloads to this document too (no custom headers). */
-export function reportGenerationUrl(url: string): string {
-  if (!reportGeneration) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}bn_generation=${encodeURIComponent(reportGeneration)}`;
-}
+import { authHeaders, reportGeneration, reportGenerationUrl } from "./reportContext";
+export { authHeaders, reportGenerationUrl } from "./reportContext";
+import { preserveEditDrafts } from "./reportDrafts";
 
 // ---------------------------------------------------------------------------
 // Generic request helpers
@@ -258,10 +241,16 @@ function sendWrite(
         // takes them back rather than drawing a change that never saved.
         // The server committed (200); an unreadable answer only loses the
         // "unresolved" list, so it counts as placed, and says so in the log.
+        const strictRecoveryReceipt = !!reportGeneration && path === "/edits";
         const answer = (await resp.json().catch((e: unknown) => {
+          if (strictRecoveryReceipt) throw new Error("Report save acknowledgement unreadable");
           console.warn(`${method} ${path}: answer unreadable, taken as placed`, e);
           return null;
         })) as { unresolved?: unknown } | null;
+        if (strictRecoveryReceipt && (
+          !answer || (answer as { status?: unknown }).status !== "ok"
+          || !Array.isArray(answer.unresolved) || !answer.unresolved.every((id: unknown) => typeof id === "string")
+        )) throw new Error("Report save acknowledgement invalid");
         const unresolved = Array.isArray(answer?.unresolved) ? (answer.unresolved as string[]) : [];
         if (unresolved.length > 0) {
           throw Object.assign(new Error(`${method} ${path}: no such quote`), {
@@ -366,8 +355,9 @@ export function patchStarred(data: Record<string, boolean>): Promise<void> {
 }
 
 /** Text sets an edit; `null` clears it (the quote or heading reads as the pipeline's). */
-export function patchEdits(data: Record<string, string | null>): Promise<void> {
-  return queuedPatch("/edits", data);
+export function patchEdits(data: Record<string, string | null>, saveToken?: string): Promise<void> {
+  if (!reportGeneration) return queuedPatch("/edits", data);
+  return preserveEditDrafts(data, () => queuedPatch("/edits", data), saveToken);
 }
 
 export function patchTags(data: Record<string, CurationDelta>): Promise<void> {

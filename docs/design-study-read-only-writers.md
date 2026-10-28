@@ -1,8 +1,8 @@
 ---
 status: partial
-updated: 2026-10-27
-last-trued: 2026-10-27
-trued-against: reviewed codex/study-access-poc Python pilot; automatic activation off
+updated: 2026-10-28
+last-trued: 2026-10-28
+trued-against: reviewed opt-in workspace producer/read/draft integration; automatic activation off
 scope: package-1 producer boundary; not proof every syscall/writer is covered
 ---
 
@@ -555,3 +555,6 @@ Saved-work comparison (28 Oct): `study_workspace_changes.py` reads validated imm
 
 
 28 Oct recovery API exception: exact GET/PUT/DELETE /api/workspace/drafts may write bounded private journal while report actor is source-blocked; auth/Host/document-generation remain mandatory, all report routes retain producer gate. Actual journal work is serialized with normal owner retirement and refuses retired actors. No reader/native/default mount yet; see plan evidence.
+
+
+28 Oct keyed-editor destinations: focus/input capture plus explicit crop/cancel callbacks write private recovery only. Exact saveToken and validated PATCH receipt gate clears; separate field:save:UUID intent survives later active-buffer cancellation. Coalesced input/10s transport bound, pending-intent cap128, no replay. Non-keyed editors, cleanup policy, native closing/reload recovery and draft-aware refresh remain gates. See plan evidence.

@@ -1,7 +1,7 @@
 ---
 status: pending
-last-trued: 2026-10-27
-trued-against: owner UX plus opt-in Python producer pilot; no released read-only implementation
+last-trued: 2026-10-28
+trued-against: owner UX plus opt-in workspace/editor-recovery pilot; no released lock
 ---
 
 # Study access protection — enforced lock v1
@@ -11,7 +11,7 @@ trued-against: owner UX plus opt-in Python producer pilot; no released read-only
 access cartouche, as one shippable capability. **No warning-only release.**
 Duplication, merge, cloud coordination and new project menus are excluded.
 
-## Implementation and supporting artifacts — 27 Oct
+## Implementation and supporting artifacts — 28 Oct
 
 [Implementation plan](design-study-read-only-plan.md) holds the post-POC build
 sequence, file/writer inventory task, acceptance gates and evidence map. This
@@ -21,7 +21,9 @@ and source fencing; focused retained-core proof and a full-suite rerun pass (exa
 the earlier timing-sensitive failure are recorded in the implementation plan). Automatic
 control, full policy-covered browsing, dirty/draft-safe adoption, native/default
 activation, re-entry and the user-facing enforced lock remain unbuilt.
-See the [writer inventory](design-study-read-only-writers.md) for exact coverage.
+The opt-in workspace frontend now captures keyed quote/heading/crop recovery text
+and exact pending save intent in a private journal; recovery UI, reload discovery
+and non-keyed editors remain unbuilt. See the [writer inventory](design-study-read-only-writers.md) for exact coverage.
 
 - [Reduced v1 visual draft](mockups/multi-mac-v1-guards.html): current review aid;
   historical warning-only comparisons do not authorise a warning-only release.

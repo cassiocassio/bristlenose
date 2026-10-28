@@ -4,6 +4,8 @@ import { router } from "./router";
 import { isExportMode } from "./utils/exportData";
 import { redirectHashToPathname } from "./utils/hashRedirect";
 import { applySavedZoom } from "./utils/zoom";
+import { installReportDraftCapture } from "./utils/reportDrafts";
+import { toastSaveFailed } from "./utils/api";
 
 // Initialise i18next — must be imported before any component that uses useTranslation.
 import { desktopEnReady } from "./i18n";
@@ -28,6 +30,8 @@ applySavedZoom();
 // When #bn-app-root exists, mount the full React Router app.
 // In serve mode: browser router (pathname routes).
 // In export mode: hash router (file:// has no server for History API).
+
+installReportDraftCapture(toastSaveFailed);
 
 const appRoot = document.getElementById("bn-app-root");
 if (appRoot) {

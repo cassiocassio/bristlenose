@@ -2,6 +2,8 @@
 
 ## Current implementation checkpoint
 
+28 Oct current: source fencing, immutable core/local-curation reads, saved-work comparison, request generation and private draft journal/API plus keyed quote/heading/crop capture are implemented opt-in. Recovery UI, non-keyed edits, draft-aware adoption, all-lens/current-policy/runtime/native integration and safe re-entry remain unbuilt. Default activation stays OFF. See the latest plan/FINDINGS sections for exact source/test scopes; the earlier package evidence below is historical.
+
 The source/test trees now contain checkpoint primitives, durable announcement
 memory, shared local producer coordination, output classification and explicit
 server adapters, bounded ancestry/clean carry, explicit private workspace identity

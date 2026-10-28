@@ -1,3 +1,4 @@
+import { captureReportDraft, discardReportDraft } from "../utils/reportDrafts";
 /**
  * QuoteCard — single quote card composition.
  *
@@ -225,20 +226,26 @@ export function QuoteCard({
 
   const handleCropCommit = useCallback(
     (newText: string) => {
+      void captureReportDraft(`${domId}:text`, displayText, newText);
       onEditCommit(domId, newText);
     },
-    [domId, onEditCommit],
+    [domId, onEditCommit, displayText],
   );
 
   const handleCropCancel = useCallback(() => {
-    // No-op — just exit edit mode.
-  }, []);
+    discardReportDraft(`${domId}:text`);
+  }, [domId]);
+
+  const handleCropDraft = useCallback((text: string) => {
+    void captureReportDraft(`${domId}:text`, displayText, text);
+  }, [domId, displayText]);
 
   const crop = useCropEdit({
     currentText: displayText,
     originalText: quote.text,
     onCommit: handleCropCommit,
     onCancel: handleCropCancel,
+    onDraft: handleCropDraft,
   });
 
   // ── Bracket delayed entrance ────────────────────────────────────────

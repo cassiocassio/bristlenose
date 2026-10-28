@@ -1,8 +1,8 @@
 ---
 status: pending
-updated: 2026-10-27
-last-trued: 2026-10-27
-trued-against: reviewed codex/study-access-poc Python pilot; automatic activation off
+updated: 2026-10-28
+last-trued: 2026-10-28
+trued-against: reviewed opt-in workspace producer/read/draft integration; automatic activation off
 scope: provider-neutral sequential handover; revised after study-access POC
 ---
 
@@ -13,6 +13,17 @@ claim that production handover is implemented or ready to ship. The first packag
 below is concrete and buildable. Private writable storage is a proposed safety
 mechanism supported by comparison tests, **not an approved wholesale storage
 migration**. Its integration, durability and retention are explicit gates.
+
+## Current pickup — 28 October
+
+Opt-in source fencing, retained core/local-curation reads, saved-work comparison,
+fixed request generations and bounded private draft journal/API are implemented.
+The workspace frontend now captures keyed quote/title/description and active crop
+text, protects pending save intent, and clears only exact confirmed revisions.
+See the latest evidence sections; earlier dated package notes are historical.
+Next: explicit recovery UI/reload discovery, non-keyed editors, pending-draft
+refresh gate, response/runtime handover and all-lens/current-policy/native controls.
+No automatic observation/adoption, default activation or safe unlock is delivered.
 
 ## Package-1 implementation checkpoint — 27 Oct
 
@@ -938,3 +949,65 @@ UI draft capture, response generation handling, reader handover or unlock is
 claimed. Existing feature-wide findings1–13 remain open. Next wire real DOM edits,
 serialized persistence/retry and exact confirmed-save acknowledgements, then
 truthful recovery and pending-draft refresh gate in the agreed status framework.
+
+
+## Keyed editor recovery capture and exact save intent — 28 October
+
+The workspace frontend now captures keyed contenteditable quote text and section/
+theme titles/descriptions into the authenticated private journal. Active bracket
+crop changes and computed crop commits have explicit recovery callbacks. Actual
+Escape/no-op cancellation calls exact revision disposal from the real editor,
+including quote handlers that stop event propagation. Non-keyed name/codebook/
+other editors are NOT yet covered; their existing Saved feedback is preserved.
+
+`reportContext.ts` holds the fixed document generation without coupling recovery
+back through its API caller. One scheduled worker per field keeps the in-flight/
+uncertain attempt plus latest unsent text, coalescing intermediate keystrokes.
+Requests abort after10s; uncertain PUTs retry the exact revision before advancing.
+A1000input delayed-response test emits2PUTs, not1001. A browser beforeunload guard
+warns while recovery work remains pending; this is not native-close, abrupt-kill
+or unacknowledged-last-keystroke durability. Text acknowledged by the server is
+covered by the existing process-restart journal tests.
+
+A report save first freezes/persists recovery, then issues its actual PATCH.
+Strict workspace edit receipts require status=ok and a valid unresolved list;
+unreadable/malformed200 answers retain drafts instead of certifying success.
+Programmatic undo/revert or older request text never overwrites newer live typing.
+Separate immutable `field:save:UUID` journal records protect unconfirmed report-save
+intents: cancelling later B cannot delete earlier pending A if A then fails.
+Only confirmed report saves acknowledge their intent and exact matching input
+revision. Failed recovery cleanup retains pending evidence without falsely
+rolling back a confirmed report save. There is no automatic replay/merge.
+
+Pending-save capacity128 and field-key length are checked before scheduling save
+promises; refusal never evicts existing work or issues an unprotected report write.
+Acknowledged RAM buffers discard their original/text. Server128active/4096key/1MiB
+limits still apply, including intent receipts; receipt/failed-intent cleanup and
+long-session capacity/retention remain activation gates, not hidden auto-deletion.
+One text gesture adds private-journal round trips; slow-store/real-browser latency
+is not established by unit tests. No global browser participant-data cache added.
+
+For supported keyed inline text, Saved waits for the exact commit token propagated
+through store/API and confirmed receipt. A delayed first A in A→B→A cannot announce
+the later A. Untracked codebook-style editors keep their existing path. English
+existing announcements are reused; no new project chrome/cartouche is enabled.
+
+Verification:full frontend208files,3727passed+2expectedfail in21.74s before final
+capacity-preflight ordering change; final38focused recovery/widget/crop proofs
+pass in1.17s. Final served/export builds and bundle gate pass209,398/222,000bytes
+(12,602headroom), gate unchanged. Full lint52warnings/0errors passes; final changed-file lint8warnings/0errors
+passes after the last preflight reorder. Real React
+cases cover no-op blur, quote Escape propagation, exact Saved tokens and unkeyed
+feedback; active crop callback, uncertain timeout retry, refused/malformed save,
+cleanup failure and A-pending/B-cancel/A-fails are explicit regressions. Build
+caught test Array.at target mismatch; replaced with indexed access. No broad
+Python rerun for this frontend-only slice; prior draft API/store receipts remain
+scoped. No real-browser/native/all-lens handover run is claimed.
+
+Usual-suspects code/failure/security/testing/UX-accessibility lenses, independent
+fresh-eyes, composed interaction review and William completed. Composition found
+the pending-A cancellation loss and capacity-path rejected promises; fixed and
+rechecked. William found the mechanisms proportionate to demonstrated loss cases.
+Feature-wide1–13 remain open. This delivers capture/storage for the named editors,
+NOT recovery UI, reload discovery, retained-reader integration, native/default
+activation, all operation controls, coherent runtime switch or safe re-entry.

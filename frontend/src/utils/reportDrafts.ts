@@ -1,0 +1,219 @@
+/** Recovery only: fixed document, serialized CAS writes, no automatic replay. */
+import { authHeaders, reportGeneration } from "./reportContext";
+
+interface Draft {
+  document_id: string;
+  generation: string;
+  field: string;
+  revision: string;
+  original: string;
+  text: string;
+}
+interface Entry {
+  current: Draft;
+  persisted?: string;
+  attempt?: { draft: Draft; expected_revision: string | null };
+  cleared: boolean;
+  scheduled?: Promise<Receipt>;
+}
+interface Receipt { field: string; revision: string }
+
+const documentId = reportGeneration ? crypto.randomUUID() : undefined;
+const entries = new Map<string, Entry>();
+// An unconfirmed report save survives cancellation of a later editing buffer.
+const pendingSaves = new Map<string, Entry>();
+let queue: Promise<unknown> = Promise.resolve();
+let installed = false;
+let notify: (error: unknown) => void = () => undefined;
+
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = queue.then(operation, operation);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+async function request(method: "PUT" | "DELETE", body: unknown): Promise<Record<string, unknown>> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 10000);
+  try {
+    const response = await fetch("/api/workspace/drafts", {
+      method, headers: authHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(body), signal: abort.signal,
+    });
+    if (!response.ok) {
+      throw Object.assign(new Error("Recovery draft request refused"), { status: response.status });
+    }
+    return await response.json() as Record<string, unknown>;
+  } finally { clearTimeout(timer); }
+}
+
+async function persist(entry: Entry, draft: Draft): Promise<Receipt> {
+  // An uncertain PUT must retry the exact same revision before advancing.
+  // Retrying with a fresh revision could overwrite newer text or fail its CAS.
+  if (entry.attempt) {
+    const answer = await request("PUT", entry.attempt);
+    if (answer.revision !== entry.attempt.draft.revision) throw new Error("Recovery revision mismatch");
+    entry.persisted = entry.attempt.draft.revision;
+    entry.attempt = undefined;
+  }
+  if (entry.persisted !== draft.revision) {
+    entry.attempt = { draft, expected_revision: entry.persisted ?? null };
+    const answer = await request("PUT", entry.attempt);
+    if (answer.revision !== draft.revision) throw new Error("Recovery revision mismatch");
+    entry.persisted = draft.revision;
+    entry.attempt = undefined;
+  }
+  return { field: draft.field, revision: draft.revision };
+}
+
+function schedule(entry: Entry): Promise<Receipt> {
+  if (entry.scheduled) return entry.scheduled;
+  const result = enqueue(async () => {
+    let receipt: Receipt;
+    do {
+      receipt = await persist(entry, entry.current);
+    } while (!entry.cleared && entry.persisted !== entry.current.revision);
+    return receipt;
+  });
+  entry.scheduled = result;
+  void result.then(() => { entry.scheduled = undefined; }, (error: unknown) => {
+    entry.scheduled = undefined;
+    notify(error);
+  });
+  return result;
+}
+
+export function captureReportDraft(field: string, original: string, text: string): Promise<Receipt | undefined> {
+  if (!reportGeneration || !documentId) return Promise.resolve(undefined);
+  let entry = entries.get(field);
+  if (!entry || entry.cleared || entry.current.text !== text) {
+    const draft: Draft = {
+      document_id: documentId, generation: reportGeneration, field, revision: crypto.randomUUID(),
+      original: entry && !entry.cleared ? entry.current.original : original, text,
+    };
+    if (entry) {
+      entry.current = draft;
+      entry.cleared = false;
+    } else {
+      entry = { current: draft, cleared: false };
+      entries.set(field, entry);
+    }
+  }
+  return schedule(entry);
+}
+
+async function acknowledge(receipt: Receipt): Promise<void> {
+  await enqueue(async () => {
+    const entry = entries.get(receipt.field) ?? pendingSaves.get(receipt.field);
+    if (!entry) return;
+    const answer = await request("DELETE", {
+      document_id: documentId, field: receipt.field, revision: receipt.revision,
+    });
+    // False includes an old save racing newer typing. Never clear the newer
+    // local buffer or silently infer that absent server state means saved.
+    if (answer.removed === true && entry.current.revision === receipt.revision) {
+      entry.cleared = true;
+      entry.current = { ...entry.current, original: "", text: "" };
+      pendingSaves.delete(receipt.field);
+    }
+  });
+}
+
+export async function preserveEditDrafts(
+  data: Record<string, string | null>, write: () => Promise<void>, saveToken?: string,
+): Promise<void> {
+  // Freeze all captured buffers synchronously. A programmatic undo/revert or
+  // an older queued request must never replace newer unsent DOM typing.
+  // A separate immutable intent record protects each report write. The live
+  // field can then be edited/cancelled independently while that write waits.
+  const candidates = Object.entries(data).flatMap(([key, text]) => {
+    const field = key.endsWith(":title") || key.endsWith(":desc") ? key : `${key}:text`;
+    const entry = entries.get(field);
+    return entry && text !== null ? [{ field, entry, text }] : [];
+  });
+  if (pendingSaves.size + candidates.length > 128 || candidates.some(({ field }) => field.length + 42 > 256)) {
+    const error = Object.assign(new Error("Recovery intent capacity exceeded"), { status: 409 });
+    notify(error);
+    throw error; // Existing typing remains recoverable; never evict to save.
+  }
+  const snapshots = Object.entries(data).map(([key, text]) => {
+    const field = key.endsWith(":title") || key.endsWith(":desc") ? key : `${key}:text`;
+    const entry = entries.get(field);
+    if (!entry || entry.cleared) return Promise.resolve(undefined);
+    const target = entry.current;
+    const matches = text !== null && target.text.trim() === text.trim();
+    return schedule(entry).then((receipt) => matches && receipt.revision === target.revision ? receipt : undefined);
+  });
+  const intents = candidates.map(({ field, entry, text }) => {
+    const intentField = `${field}:save:${crypto.randomUUID()}`;
+    const intent: Entry = { current: {
+      ...entry.current, field: intentField, text, revision: crypto.randomUUID(),
+    }, cleared: false };
+    pendingSaves.set(intentField, intent);
+    return intent;
+  });
+  const protectedIntents = intents.map((intent) => schedule(intent));
+  const receipts = (await Promise.all(snapshots)).filter((value): value is Receipt => value !== undefined);
+  const intentReceipts = await Promise.all(protectedIntents);
+  await write(); // Refusal/unresolved quote retains every recovery revision.
+  for (const [key, text] of Object.entries(data)) {
+    const field = key.endsWith(":title") || key.endsWith(":desc") ? key : `${key}:text`;
+    document.dispatchEvent(new CustomEvent("bn:report-edit-saved", { detail: { field, text, saveToken } }));
+  }
+  // Saving the report succeeded even if recovery cleanup fails. Retain its
+  // evidence and warning rather than falsely rolling the saved report back.
+  for (const receipt of [...intentReceipts, ...receipts]) {
+    try { await acknowledge(receipt); }
+    catch { /* keep the recoverable entry; no report replay or silent clear */ }
+  }
+}
+
+export function discardReportDraft(field: string | undefined): void {
+  const entry = field && entries.get(field);
+  if (!entry || entry.cleared) return;
+  const revision = entry.current.revision;
+  void schedule(entry).then((receipt) => {
+    if (receipt.revision === revision) return acknowledge(receipt);
+  }).catch(notify);
+}
+
+export function hasPendingReportDrafts(): boolean {
+  return [...entries.values(), ...pendingSaves.values()].some((entry) => !entry.cleared);
+}
+
+/** Covers the existing keyed quote editor and inline title/description fields. */
+export function installReportDraftCapture(onFailure: (error: unknown) => void): () => void {
+  if (installed || !reportGeneration) return () => undefined;
+  installed = true;
+  notify = onFailure;
+  const baselines = new WeakMap<HTMLElement, { field: string; original: string }>();
+  const editable = (event: Event): HTMLElement | null => event.target instanceof Element
+    ? event.target.closest<HTMLElement>('[contenteditable="true"], [contenteditable=""]') : null;
+  const remember = (event: Event) => {
+    const element = editable(event);
+    const field = element?.closest<HTMLElement>("[data-edit-key]")?.dataset.editKey;
+    if (element && field && (event.type === "focusin" || !baselines.has(element))) baselines.set(element, { field, original: element.textContent ?? "" });
+  };
+  document.addEventListener("focusin", remember);
+  document.addEventListener("beforeinput", remember);
+  const input = (event: Event) => {
+    const element = editable(event);
+    const baseline = element && baselines.get(element);
+    if (element && baseline) {
+      void captureReportDraft(baseline.field, baseline.original, element.textContent ?? "");
+    }
+  };
+  const beforeunload = (event: BeforeUnloadEvent) => {
+    if (!hasPendingReportDrafts()) return;
+    event.preventDefault();
+    event.returnValue = "";
+  };
+  document.addEventListener("input", input);
+  window.addEventListener("beforeunload", beforeunload);
+  return () => {
+    document.removeEventListener("focusin", remember);
+    document.removeEventListener("beforeinput", remember);
+    document.removeEventListener("input", input);
+    window.removeEventListener("beforeunload", beforeunload);
+    installed = false;
+  };
+}

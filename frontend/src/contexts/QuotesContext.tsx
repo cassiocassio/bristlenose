@@ -814,7 +814,7 @@ function editAction(key: string): string {
  * value — absent meaning "never edited", which the undo restores by removing
  * the key, so the quote or heading falls back to the pipeline's text.
  */
-function setEdit(key: string, text: string | undefined, record: boolean): Promise<Landed> {
+function setEdit(key: string, text: string | undefined, record: boolean, saveToken?: string): Promise<Landed> {
   // Read-only in an exported report — mutations have no server to persist to,
   // and a control that responds then silently discards on reload is a lie.
   if (isExportMode()) return LANDED;
@@ -826,7 +826,8 @@ function setEdit(key: string, text: string | undefined, record: boolean): Promis
     else edits[key] = text;
     return { ...prev, edits };
   });
-  const written = send(patchEdits({ [key]: text ?? null }), [
+  const delta = { [key]: text ?? null };
+  const written = send(saveToken ? patchEdits(delta, saveToken) : patchEdits(delta), [
     { key: `edits:${key}`, id: key, before: withEdit(key, before), after: withEdit(key, text) },
   ]);
   if (record) {
@@ -850,8 +851,8 @@ export function commitEdit(domId: string, newText: string): void {
  * shared edits map, one PATCH of that key.  `headingKey` is the durable-id key
  * (`section-cluster-{id}:title`, `theme-group-{id}:desc`).
  */
-export function commitHeadingEdit(headingKey: string, newText: string): void {
-  void setEdit(headingKey, newText, true);
+export function commitHeadingEdit(headingKey: string, newText: string, saveToken?: string): void {
+  void setEdit(headingKey, newText, true, saveToken);
 }
 
 export function addTag(domId: string, tag: TagResponse): void {

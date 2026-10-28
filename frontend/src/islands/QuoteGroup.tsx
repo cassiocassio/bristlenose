@@ -757,19 +757,19 @@ export function QuoteGroup({
   // ── Heading/description handlers ──────────────────────────────────────
 
   const handleHeadingCommit = useCallback(
-    (newText: string) => {
+    (newText: string, saveToken?: string) => {
       setIsEditingHeading(false);
       // Keyed on the durable id (not the label) so the rename survives label
       // drift; committed through the store so the full edits map is sent.
-      commitHeadingEdit(`${editKeyBase}:title`, newText);
+      commitHeadingEdit(`${editKeyBase}:title`, newText, saveToken);
     },
     [editKeyBase],
   );
 
   const handleDescCommit = useCallback(
-    (newText: string) => {
+    (newText: string, saveToken?: string) => {
       setIsEditingDesc(false);
-      commitHeadingEdit(`${editKeyBase}:desc`, newText);
+      commitHeadingEdit(`${editKeyBase}:desc`, newText, saveToken);
     },
     [editKeyBase],
   );

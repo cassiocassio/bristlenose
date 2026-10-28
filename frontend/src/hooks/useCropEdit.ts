@@ -25,6 +25,8 @@ export interface UseCropEditOptions {
   onCommit: (text: string) => void;
   /** Called when the user cancels (Escape). */
   onCancel: () => void;
+  /** Recovery text for an active bracket drag; never a report commit. */
+  onDraft?: (text: string) => void;
 }
 
 export interface UseCropEditReturn {
@@ -71,6 +73,7 @@ export function useCropEdit({
   originalText: _originalText,
   onCommit,
   onCancel,
+  onDraft,
 }: UseCropEditOptions): UseCropEditReturn {
   // _originalText reserved for future re-expansion; undo is handled by QuoteCard
   void _originalText;
@@ -258,6 +261,7 @@ export function useCropEdit({
           if (newStart !== localStart) {
             localStart = newStart;
             setCropStart(newStart);
+            onDraft?.(snapshotWords.slice(localStart, localEnd).join(" "));
           }
         } else {
           const newEnd = Math.min(
@@ -267,6 +271,7 @@ export function useCropEdit({
           if (newEnd !== localEnd) {
             localEnd = newEnd;
             setCropEnd(newEnd);
+            onDraft?.(snapshotWords.slice(localStart, localEnd).join(" "));
           }
         }
       };
@@ -294,7 +299,7 @@ export function useCropEdit({
       document.addEventListener("pointermove", onMove);
       document.addEventListener("pointerup", onUp);
     },
-    [mode, words, cropStart, cropEnd],
+    [mode, words, cropStart, cropEnd, onDraft],
   );
 
   return {

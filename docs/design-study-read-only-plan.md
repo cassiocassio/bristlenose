@@ -1589,3 +1589,35 @@ rerun final proofs/build instead of ignoring compiler. Logs/tmp/bn-picker-final-
 {full,build}.log, picker-full-lint.log and picker-budget.log. No native/WebKit/
 real-server/provider/paid-model verification claim. Dependency link removed before
 commit. Default runtime/native activation, whole-page reset and re-entry stay OFF.
+
+
+## 28 October — browser new-code and quote-tag recovery
+
+TagInput now has an exact per-mount private recovery field in enrolled report
+contexts. Raw typing and accepted suggestions are captured; submission freezes
+accepted text and a separate save intent before actual API dispatch. Codebook
+creation validates a bounded POST entity acknowledgement. Quote tags require a
+valid status/unresolved receipt; partial or unreadable receipts retain recovery.
+Both QuoteGroup and shared Screens/Discussion quote hosts forward ownership.
+Explicit cancellation discards only its own field; unmount retains it.
+
+Curation queues reserve ordering synchronously before recovery preflight and
+also serialize acknowledged cleanup, so refused preflight or delayed cleanup
+cannot release subsequent writes/undo early. No report-write replay. A selected
+same-tag assignment still unanswered causes the new enrolled gesture to refuse
+before changing any target, using existing save-refused copy and retaining text.
+Confirmed duplicate no-ops can clear their own field.
+
+Review found and fixed rapid Tab entry's existing ref-only key (state now
+remounts immediately), stale delayed blur overwriting refocused typing (cancel
+on focus/cleanup), and mixed-selection optimistic duplicate clearance (refuse
+whole new gesture). The blur regression fails with focus cancellation removed.
+New-code stalled-body test covers the 10-second POST timeout and retained text.
+Fresh-eyes and independent composition review found no further concrete defect.
+Final verification and commit identity are in the private pickup/review ledger.
+
+This extends browser editor coverage only. Final DOM/composition capture,
+recovery discovery/UI/retention, browser application-time response barrier and
+coherent store reset, native integration, incoming adoption and safe re-entry
+remain activation gates. Default runtime stays off; no native/provider/merge or
+full-feature completion claim. No new source filesystem destination.

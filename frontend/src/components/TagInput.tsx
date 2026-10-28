@@ -1,4 +1,6 @@
 import { useState, useRef, useMemo, useEffect, useCallback } from "react";
+import { reportGeneration } from "../utils/reportContext";
+import { captureFieldCommit, captureReportDraft, discardReportDraft, type ReportFieldCommit } from "../utils/reportDrafts";
 import { getTagBg, getGroupBg } from "../utils/colours";
 import { Icon } from "./Icon";
 
@@ -28,6 +30,8 @@ interface SuggestRow {
 interface TagInputProps {
   /** All known tag names for auto-suggest (flat list — backward compat). */
   vocabulary: string[];
+  /** Enrolled parent context; each mounting gets a separate draft identity. */
+  recoveryContext?: string;
   /** Structured vocabulary with group metadata. When provided, takes precedence over vocabulary. */
   groupedVocabulary?: TagVocabularyGroup[];
   /** Tags to exclude from suggestions (already on this target). */
@@ -35,11 +39,11 @@ interface TagInputProps {
   /** Lowercased tag names whose codebook groups are currently hidden (eye-toggled off). */
   hiddenTags?: Set<string>;
   /** Called when user commits a tag (Enter, suggestion click, blur with non-empty). */
-  onCommit: (tagName: string) => void;
+  onCommit: (tagName: string, recovery?: ReportFieldCommit) => void;
   /** Called when user cancels (Escape, blur with empty). */
   onCancel: () => void;
   /** Called on Tab commit — consumer handles unmount→remount for rapid entry. */
-  onCommitAndReopen?: (tagName: string) => void;
+  onCommitAndReopen?: (tagName: string, recovery?: ReportFieldCommit) => void;
   /** Placeholder text. */
   placeholder?: string;
   /** Maximum suggestions shown in dropdown. */
@@ -50,6 +54,7 @@ interface TagInputProps {
 
 export function TagInput({
   vocabulary,
+  recoveryContext,
   groupedVocabulary,
   exclude,
   hiddenTags,
@@ -62,17 +67,32 @@ export function TagInput({
   "data-testid": testId,
 }: TagInputProps) {
   const [inputValue, setInputValue] = useState("");
+  const [recoveryField] = useState(() => reportGeneration && recoveryContext
+    ? `${recoveryContext}:tag-input:${crypto.randomUUID()}` : undefined);
+  const cancel = useCallback(() => {
+    discardReportDraft(recoveryField);
+    onCancel();
+  }, [recoveryField, onCancel]);
+  const commit = useCallback((value: string, reopen = false) => {
+    const recovery = captureFieldCommit(recoveryField, "", value);
+    const callback = reopen && onCommitAndReopen ? onCommitAndReopen : onCommit;
+    if (recovery) callback(value, recovery);
+    else callback(value);
+  }, [recoveryField, onCommit, onCommitAndReopen]);
   const [suggestIndex, setSuggestIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const boxRef = useRef<HTMLSpanElement>(null);
   const sizerRef = useRef<HTMLSpanElement>(null);
   const mountedRef = useRef(true);
 
   // Auto-focus on mount.
   useEffect(() => {
+    mountedRef.current = true;
     inputRef.current?.focus();
     return () => {
       mountedRef.current = false;
+      clearTimeout(blurTimer.current);
     };
   }, []);
 
@@ -231,6 +251,7 @@ export function TagInput({
       if (e.key === "ArrowRight" && ghostText) {
         e.preventDefault();
         const accepted = inputValue.trim() + ghostText;
+        if (recoveryField) void captureReportDraft(recoveryField, "", accepted);
         setInputValue(accepted);
         setSuggestIndex(-1);
       } else if (e.key === "ArrowDown" && selCount > 0) {
@@ -258,54 +279,56 @@ export function TagInput({
         e.stopPropagation();
         const val = resolveValue();
         if (val) {
-          onCommit(val);
+          commit(val);
         } else {
-          onCancel();
+          cancel();
         }
       } else if (e.key === "Tab") {
         e.preventDefault();
         const val = resolveValue();
         if (val) {
           if (onCommitAndReopen) {
-            onCommitAndReopen(val);
+            commit(val, true);
           } else {
-            onCommit(val);
+            commit(val);
           }
         } else {
-          onCancel();
+          cancel();
         }
       } else if (e.key === "Escape") {
         e.preventDefault();
-        onCancel();
+        cancel();
       }
     },
-    [selectableIndices, ghostText, inputValue, resolveValue, onCommit, onCancel, onCommitAndReopen],
+    [selectableIndices, ghostText, inputValue, resolveValue, commit, cancel, onCommitAndReopen, recoveryField],
   );
 
   const handleBlur = useCallback(() => {
-    setTimeout(() => {
+    clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => {
       if (!mountedRef.current) return;
       const val = inputValue.trim();
       if (val) {
-        onCommit(val);
+        commit(val);
       } else {
-        onCancel();
+        cancel();
       }
     }, 150);
-  }, [inputValue, onCommit, onCancel]);
+  }, [inputValue, commit, cancel]);
 
   const handleSuggestionClick = useCallback(
     (name: string) => (e: React.MouseEvent) => {
       e.preventDefault();
-      onCommit(name);
+      commit(name);
     },
-    [onCommit],
+    [commit],
   );
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    if (recoveryField) void captureReportDraft(recoveryField, "", e.target.value);
     setInputValue(e.target.value);
     setSuggestIndex(-1);
-  }, []);
+  }, [recoveryField]);
 
   const classes = ["tag-input-wrap", className].filter(Boolean).join(" ");
 
@@ -316,6 +339,7 @@ export function TagInput({
       <span className="tag-input-box" ref={boxRef}>
         <input
           ref={inputRef}
+          data-edit-key={recoveryField}
           className="tag-input"
           type="text"
           placeholder={placeholder}
@@ -323,6 +347,7 @@ export function TagInput({
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}
+          onFocus={() => clearTimeout(blurTimer.current)}
         />
         <span className="tag-ghost-layer">
           <span className="tag-ghost-spacer">{inputValue}</span>

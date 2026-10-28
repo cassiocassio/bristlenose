@@ -15,6 +15,7 @@
  * cannot drift apart.
  */
 
+import type { ReportFieldCommit } from "../utils/reportDrafts";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CounterItem } from "../components/Counter";
 import type { TagVocabularyGroup } from "../components/TagInput";
@@ -186,16 +187,18 @@ export function useQuoteCards(host: ReportQuotes, scope: string[]) {
     [targets, selectedIds, clearSelection],
   );
   const onTagAdd = useCallback(
-    (domId: string, name: string) => {
+    (domId: string, name: string, recovery?: ReportFieldCommit) => {
       const info = tagInfo[name.toLowerCase()];
       const group = info?.group ?? "Uncategorised";
-      addTagToQuotes(targets(domId), {
+      const tag = {
         name,
         codebook_group: group,
         colour_set: info?.colour_set ?? "",
         colour_index: info?.colour_index ?? 0,
-        source: "human",
-      });
+        source: "human" as const,
+      };
+      if (recovery) addTagToQuotes(targets(domId), tag, true, recovery);
+      else addTagToQuotes(targets(domId), tag);
       // As on the Quotes lens: a tag picked from an eye-hidden group un-hides the group, or the
       // badge would vanish the moment it was added (QuoteGroup.handleTagAdd).
       if (hiddenTagGroups.has(group)) toggleTagGroupHidden(group);

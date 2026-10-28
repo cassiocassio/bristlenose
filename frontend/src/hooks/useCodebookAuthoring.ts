@@ -21,7 +21,7 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { preserveFieldDraft } from "../utils/reportDrafts";
+import { preserveFieldDraft, type ReportFieldCommit } from "../utils/reportDrafts";
 import { groupDraftField, tagNameDraftField } from "../utils/codebookRecovery";
 import i18n from "../i18n";
 import {
@@ -174,12 +174,21 @@ export function useCodebookAuthoring({ groups, onChanged }: Options): CodebookAu
   // --- Tag mutations ---
 
   const onCreateTag = useCallback(
-    (name: string, groupId: number) => {
-      createCodebookTag(name, groupId)
-        .then(onChanged)
-        .catch(tagNameFailed(name));
+    (name: string, groupId: number, recovery?: ReportFieldCommit) => {
+      if (!recovery) {
+        createCodebookTag(name, groupId).then(onChanged).catch(tagNameFailed(name));
+        return;
+      }
+      let writing = false;
+      void preserveFieldDraft(recovery.field, recovery.text, () => {
+        writing = true;
+        return createCodebookTag(name, groupId, true);
+      }, recovery.saveToken).then(onChanged).catch((err: unknown) => {
+        if (writing) tagNameFailed(name)(err);
+        else failed(err);
+      });
     },
-    [onChanged, tagNameFailed],
+    [onChanged, tagNameFailed, failed],
   );
 
   const onDeleteTag = useCallback(

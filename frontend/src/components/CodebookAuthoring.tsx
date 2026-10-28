@@ -41,7 +41,7 @@ import { EditableText } from "./EditableText";
 import { MicroBar } from "./MicroBar";
 import { TagInput } from "./TagInput";
 import { getBarColour, getGroupBg, getTagBg } from "../utils/colours";
-import { discardReportDraft } from "../utils/reportDrafts";
+import { discardReportDraft, type ReportFieldCommit } from "../utils/reportDrafts";
 import { groupDraftField, tagNameDraftField } from "../utils/codebookRecovery";
 import { isExportMode } from "../utils/exportData";
 import { requestSoloTag } from "../contexts/SidebarStore";
@@ -311,7 +311,7 @@ export function TagRow({
 export interface CodebookGroupHandlers {
   onUpdateGroup: (groupId: number, fields: { name?: string; subtitle?: string }, saveToken?: string) => void;
   onDeleteGroup: (group: CodebookGroupResponse) => void;
-  onCreateTag: (name: string, groupId: number) => void;
+  onCreateTag: (name: string, groupId: number, recovery?: ReportFieldCommit) => void;
   onDeleteTag: (tag: CodebookTagResponse) => void;
   onRenameTag: (tag: CodebookTagResponse, newName: string, saveToken?: string) => void;
   onDragStart: (tag: CodebookTagResponse, groupId: number) => void;
@@ -410,7 +410,7 @@ export function CodebookGroupColumn({
   const [confirmingTag, setConfirmingTag] = useState<CodebookTagResponse | null>(null);
   const [isAddingTag, setIsAddingTag] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
-  const tagInputKey = useRef(0);
+  const [tagInputKey, setTagInputKey] = useState(0);
   const dragOverCount = useRef(0);
 
   // Translate built-in group labels (sentiment + uncategorised)
@@ -455,18 +455,24 @@ export function CodebookGroupColumn({
   );
 
   const handleTagCommit = useCallback(
-    (name: string) => {
+    (name: string, recovery?: ReportFieldCommit) => {
       setIsAddingTag(false);
-      if (name.trim()) onCreateTag(name.trim(), group.id);
+      if (name.trim()) {
+        if (recovery) onCreateTag(name.trim(), group.id, recovery);
+        else onCreateTag(name.trim(), group.id);
+      }
     },
     [group.id, onCreateTag],
   );
 
   const handleTagCommitAndReopen = useCallback(
-    (name: string) => {
-      if (name.trim()) onCreateTag(name.trim(), group.id);
+    (name: string, recovery?: ReportFieldCommit) => {
+      if (name.trim()) {
+        if (recovery) onCreateTag(name.trim(), group.id, recovery);
+        else onCreateTag(name.trim(), group.id);
+      }
       // Increment key to force TagInput remount (fresh empty input)
-      tagInputKey.current++;
+      setTagInputKey((key) => key + 1);
       setIsAddingTag(true);
     },
     [group.id, onCreateTag],
@@ -673,7 +679,8 @@ export function CodebookGroupColumn({
       {!isFramework && (isAddingTag ? (
         <div className="tag-add-row">
           <TagInput
-            key={tagInputKey.current}
+            key={tagInputKey}
+            recoveryContext={`codebook:group:${group.id}`}
             vocabulary={[]}
             exclude={allTagNames}
             onCommit={handleTagCommit}

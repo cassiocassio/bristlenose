@@ -516,3 +516,34 @@ it("keeps exact-field callbacks ordinary outside the workspace pilot", async () 
   expect(result).toBe(42);
   expect(fetch).not.toHaveBeenCalled();
 });
+
+
+it("keeps an immediate null undo behind the text edit whose recovery intent is waiting", async () => {
+  const drafts = await import("./reportDrafts");
+  const api = await import("./api");
+  await drafts.captureReportDraft("q-p1-0:text", "Before", "A");
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let started!: () => void;
+  const began = new Promise<void>((resolve) => { started = resolve; });
+  const bodies: unknown[] = [];
+  let paused = false;
+  vi.stubGlobal("fetch", vi.fn(async (url: unknown, init: RequestInit = {}) => {
+    if (String(url) === "/api/workspace/drafts") {
+      const body = JSON.parse(init.body as string);
+      if (init.method === "PUT" && body.draft.field.includes(":save:") && !paused) {
+        paused = true; started(); await gate;
+      }
+      return server(url, init);
+    }
+    bodies.push(JSON.parse(init.body as string));
+    return answer({ status: "ok", unresolved: [] });
+  }));
+  const forward = api.patchEdits({ "q-p1-0": "A" });
+  await began;
+  const undo = api.patchEdits({ "q-p1-0": null });
+  // The user can issue undo while the first protection request is in flight.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  release(); await Promise.all([forward, undo]);
+  expect(bodies).toEqual([{ "q-p1-0": "A" }, { "q-p1-0": null }]);
+});

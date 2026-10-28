@@ -1,4 +1,4 @@
-import { captureReportDraft, discardReportDraft } from "../utils/reportDrafts";
+import { captureReportDraft, discardReportDraft, type ReportFieldCommit } from "../utils/reportDrafts";
 /**
  * QuoteCard — single quote card composition.
  *
@@ -113,7 +113,7 @@ interface QuoteCardProps {
   onToggleStar: (domId: string, newState: boolean) => void;
   onToggleHide: (domId: string, newState: boolean) => void;
   onEditCommit: (domId: string, newText: string) => void;
-  onTagAdd: (domId: string, tagName: string) => void;
+  onTagAdd: (domId: string, tagName: string, recovery?: ReportFieldCommit) => void;
   onTagRemove: (domId: string, tagName: string) => void;
   onBadgeDelete: (domId: string, sentiment: string) => void;
   onBadgeRestore: (domId: string) => void;
@@ -458,18 +458,20 @@ export function QuoteCard({
   // ── Tag handlers ────────────────────────────────────────────────────
 
   const handleTagCommit = useCallback(
-    (tagName: string) => {
+    (tagName: string, recovery?: ReportFieldCommit) => {
       if (disabledTagNames?.has(tagName.toLowerCase())) return;
       setIsTagInputOpen(false);
-      onTagAdd(domId, tagName);
+      if (recovery) onTagAdd(domId, tagName, recovery);
+      else onTagAdd(domId, tagName);
     },
     [domId, onTagAdd, disabledTagNames],
   );
 
   const handleTagCommitAndReopen = useCallback(
-    (tagName: string) => {
+    (tagName: string, recovery?: ReportFieldCommit) => {
       if (disabledTagNames?.has(tagName.toLowerCase())) return;
-      onTagAdd(domId, tagName);
+      if (recovery) onTagAdd(domId, tagName, recovery);
+      else onTagAdd(domId, tagName);
       setIsTagInputOpen(false);
       requestAnimationFrame(() => setIsTagInputOpen(true));
     },
@@ -812,6 +814,7 @@ export function QuoteCard({
             ))}
             {isTagInputOpen ? (
               <TagInput
+                recoveryContext={`quote:${domId}`}
                 vocabulary={tagVocabulary}
                 groupedVocabulary={groupedVocabulary}
                 exclude={existingTagNames}

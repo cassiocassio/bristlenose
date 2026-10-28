@@ -6,7 +6,7 @@ vi.hoisted(() => {
 import { CodebookGroupColumn } from "../components/CodebookAuthoring";
 import { resetCodebookFocus, sendCodebookCommand } from "../contexts/CodebookFocusStore";
 import { groupDraftField, tagNameDraftField } from "../utils/codebookRecovery";
-import { captureReportDraft, installReportDraftCapture } from "../utils/reportDrafts";
+import { captureFieldCommit, captureReportDraft, installReportDraftCapture } from "../utils/reportDrafts";
 import type { CodebookGroupResponse } from "../utils/types";
 import { useCodebookAuthoring } from "./useCodebookAuthoring";
 
@@ -44,6 +44,19 @@ beforeEach(() => {
       const removed = active.get(body.field)?.revision === body.revision;
       if (removed) active.delete(body.field);
       return response({ removed });
+    }
+    if (init.method === "POST" && String(url).endsWith("/codebook/tags")) {
+      expect(active.size).toBeGreaterThanOrEqual(2);
+      const body = JSON.parse(init.body as string);
+      writes.push({ path: String(url), body });
+      if (mode === "invalid") return response({ status: "ok" });
+      if (mode === "name409") return response({ detail: "Tag name already exists" }, 409);
+      if (mode === "stalled") return { ok: true, json: () => {
+        beganBody?.(); return new Promise((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(new DOMException("Timed out", "AbortError")), { once: true });
+        });
+      } } as Response;
+      return response({ id: ++serial, name: body.name.trim(), count: 0, colour_index: 0 });
     }
     if (init.method === "PATCH") {
       expect(active.size).toBeGreaterThanOrEqual(2);
@@ -169,3 +182,66 @@ it.each([["", "Enter"], ["   ", "Enter"], ["", "blur"], ["   ", "blur"]] as cons
     expect(screen.getByText("Before tag")).toBeTruthy();
   },
 );
+
+
+it("protects a real new-code input until the returned code identity is validated", async () => {
+  render(<Harness />);
+  fireEvent.click(document.querySelector<HTMLElement>('.tag-add-row[role="button"]')!);
+  const input = document.querySelector<HTMLInputElement>(".tag-input")!;
+  const field = input.dataset.editKey!;
+  fireEvent.change(input, { target: { value: "New research code" } });
+  await waitFor(() => expect(active.get(field)?.text).toBe("New research code"));
+  expect(active.get(field)?.original).toBe("");
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(changed).toHaveBeenCalledOnce());
+  await waitFor(() => expect(active.size).toBe(0));
+  expect(writes).toEqual([{ path: "/api/projects/1/codebook/tags", body: { name: "New research code", group_id: group.id } }]);
+});
+
+it("retains new-code text when200 body does not identify the created code", async () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  render(<Harness />);
+  fireEvent.click(document.querySelector<HTMLElement>('.tag-add-row[role="button"]')!);
+  const input = document.querySelector<HTMLInputElement>(".tag-input")!;
+  const field = input.dataset.editKey!;
+  fireEvent.change(input, { target: { value: "Unconfirmed code" } });
+  await waitFor(() => expect(active.get(field)?.text).toBe("Unconfirmed code"));
+  mode = "invalid"; fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(logged).toHaveBeenCalledWith("Codebook edit failed:", expect.any(Error)));
+  expect(active.size).toBe(2);
+  expect(changed).not.toHaveBeenCalled();
+});
+
+it("keeps rapid new-code A distinct from cancelling the reopened empty input", async () => {
+  render(<Harness />);
+  fireEvent.click(document.querySelector<HTMLElement>('.tag-add-row[role="button"]')!);
+  const input = document.querySelector<HTMLInputElement>(".tag-input")!;
+  const field = input.dataset.editKey!;
+  fireEvent.change(input, { target: { value: "Rapid code" } });
+  await waitFor(() => expect(active.get(field)?.text).toBe("Rapid code"));
+  mode = "invalid"; fireEvent.keyDown(input, { key: "Tab" });
+  await waitFor(() => expect(writes).toHaveLength(1));
+  const next = document.querySelector<HTMLInputElement>(".tag-input")!;
+  expect(next.dataset.editKey).not.toBe(field);
+  fireEvent.keyDown(next, { key: "Escape" });
+  await waitFor(() => expect(document.querySelector(".tag-input")).toBeNull());
+  expect(active.get(field)?.text).toBe("Rapid code");
+});
+
+
+it("bounds a stalled new-code POST body without losing submitted text", async () => {
+  vi.useFakeTimers();
+  const field = `codebook:group:${group.id}:tag-input:timeout`;
+  const commit = captureFieldCommit(field, "", "Waiting code")!;
+  const { result } = renderHook(() => useCodebookAuthoring({ groups: [group], onChanged: changed }));
+  const began = new Promise<void>((resolve) => { beganBody = resolve; });
+  mode = "stalled";
+  act(() => result.current.groupProps.onCreateTag("Waiting code", group.id, commit));
+  await began;
+  await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+  expect(writes[0].body).toEqual({ name: "Waiting code", group_id: group.id });
+  expect(active.get(field)?.text).toBe("Waiting code");
+  expect(active.size).toBe(2);
+  expect(writes).toHaveLength(1);
+  expect(changed).not.toHaveBeenCalled();
+});

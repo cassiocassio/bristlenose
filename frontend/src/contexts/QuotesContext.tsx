@@ -12,6 +12,7 @@
  * the whole map; see "Curation writes" in utils/api.ts).
  */
 
+import { discardReportDraft, type ReportFieldCommit } from "../utils/reportDrafts";
 import { useSyncExternalStore } from "react";
 import type {
   TagResponse,
@@ -868,12 +869,12 @@ export function addTag(domId: string, tag: TagResponse): void {
  * Case-insensitive duplicates are skipped (the single source of truth for
  * that rule — manual adds, quick-apply and the sidebar all come through here).
  */
-export function addTagToQuotes(domIds: string[], tag: TagResponse, record = true): void {
-  void writeTagAdd(domIds, tag, record);
+export function addTagToQuotes(domIds: string[], tag: TagResponse, record = true, recovery?: ReportFieldCommit): void {
+  void writeTagAdd(domIds, tag, record, recovery);
 }
 
 /** `addTagToQuotes`, resolving with what landed. */
-function writeTagAdd(domIds: string[], tag: TagResponse, record = true): Promise<Landed> {
+function writeTagAdd(domIds: string[], tag: TagResponse, record = true, recovery?: ReportFieldCommit): Promise<Landed> {
   // Read-only in an exported report — mutations have no server to persist to,
   // and a control that responds then silently discards on reload is a lie.
   if (isExportMode()) return LANDED;
@@ -881,14 +882,25 @@ function writeTagAdd(domIds: string[], tag: TagResponse, record = true): Promise
   const targets = [...new Set(domIds)].filter(
     (id) => !(state.tags[id] || []).some((t) => t.name.toLowerCase() === lower),
   );
-  if (targets.length === 0) return LANDED;
+  if (recovery && domIds.some((id) => unsettled.has(`tags:${id}:${lower}`))) {
+    // A mixed selection can hide an unanswered optimistic duplicate. Refuse
+    // this new gesture rather than clear its recovery after only a subset saves.
+    toastSaveFailed(Object.assign(new Error("An earlier tag save is still unanswered"), { status: 409 }));
+    return LANDED;
+  }
+  if (targets.length === 0) {
+    // A confirmed local no-op needs no recovery. Pending optimistic tags are
+    // not confirmation: keep the text rather than guess what their write did.
+    if (recovery && domIds.length > 0) discardReportDraft(recovery.field);
+    return LANDED;
+  }
   setState((prev) => {
     const tags = { ...prev.tags };
     for (const id of targets) tags[id] = [...(tags[id] || []), tag];
     return { ...prev, tags };
   });
   const written = send(
-    patchTags(each(targets, { add: [tag.name] })),
+    recovery ? patchTags(each(targets, { add: [tag.name] }), recovery) : patchTags(each(targets, { add: [tag.name] })),
     targets.map((id) => tagChange(id, tag, Infinity, true)),
   );
   lastUsedTag = tag;

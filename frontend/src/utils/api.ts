@@ -42,7 +42,7 @@ function apiBase(): string {
 
 import { authHeaders, reportGeneration, reportGenerationUrl } from "./reportContext";
 export { authHeaders, reportGenerationUrl } from "./reportContext";
-import { preserveEditDrafts } from "./reportDrafts";
+import { preserveEditDrafts, preserveFieldDraft, type ReportFieldCommit } from "./reportDrafts";
 
 // ---------------------------------------------------------------------------
 // Generic request helpers
@@ -256,7 +256,7 @@ function sendWrite(
         // takes them back rather than drawing a change that never saved.
         // The server committed (200); an unreadable answer only loses the
         // "unresolved" list, so it counts as placed, and says so in the log.
-        const strictRecoveryReceipt = !!reportGeneration && path === "/edits";
+        const strictRecoveryReceipt = !!reportGeneration && (path === "/edits" || path === "/tags");
         const answer = (await resp.json().catch((e: unknown) => {
           if (strictRecoveryReceipt) throw new Error("Report save acknowledgement unreadable");
           console.warn(`${method} ${path}: answer unreadable, taken as placed`, e);
@@ -355,12 +355,39 @@ function timedPatch(path: string, body: unknown): Promise<void> {
   return sendWrite("PATCH", path, body, abort.signal).finally(() => clearTimeout(timer));
 }
 
-function queuedPatch(path: string, body: unknown): Promise<void> {
-  const next = (writeQueues.get(path) ?? Promise.resolve()).then(() => timedPatch(path, body));
-  // A failed write has already said why; the queue must outlive it, or every
-  // later write to the path would be skipped.
+function queuedPatch(
+  path: string, body: unknown, protect?: (write: () => Promise<void>) => Promise<void>,
+): Promise<void> {
+  let allow!: () => void;
+  let refuse!: (error: unknown) => void;
+  let writing = false;
+  const prepared = protect ? new Promise<void>((resolve, reject) => { allow = resolve; refuse = reject; }) : undefined;
+  void prepared?.catch(() => undefined);
+  // Reserve API order now, even while recovery preflight is still waiting.
+  const next = (writeQueues.get(path) ?? Promise.resolve()).then(async () => {
+    if (prepared) await prepared;
+    writing = true;
+    return timedPatch(path, body);
+  });
   writeQueues.set(path, next.catch(() => undefined));
-  return next;
+  if (!protect) return next;
+  const fail = (err: unknown): Promise<never> => {
+    refuse(err);
+    if (!writing) toastSaveFailed(err);
+    return Promise.reject(err);
+  };
+  let protectedWrite: Promise<void>;
+  try {
+    protectedWrite = protect(() => { allow(); return next; }).catch(fail);
+  } catch (err) { protectedWrite = fail(err); }
+  // Store acknowledgements must finish in this order too. Recovery cleanup
+  // cannot let a later failed undo answer before its successful forward edit.
+  const ordered = Promise.allSettled([next, protectedWrite]).then(([reserved, outcome]) => {
+    if (outcome.status === "rejected") throw outcome.reason;
+    if (reserved.status === "rejected") throw reserved.reason;
+  });
+  writeQueues.set(path, ordered.catch(() => undefined));
+  return ordered;
 }
 
 export function patchHidden(data: Record<string, boolean>): Promise<void> {
@@ -374,11 +401,13 @@ export function patchStarred(data: Record<string, boolean>): Promise<void> {
 /** Text sets an edit; `null` clears it (the quote or heading reads as the pipeline's). */
 export function patchEdits(data: Record<string, string | null>, saveToken?: string): Promise<void> {
   if (!reportGeneration) return queuedPatch("/edits", data);
-  return preserveEditDrafts(data, () => queuedPatch("/edits", data), saveToken);
+  return queuedPatch("/edits", data, (write) => preserveEditDrafts(data, write, saveToken));
 }
 
-export function patchTags(data: Record<string, CurationDelta>): Promise<void> {
-  return queuedPatch("/tags", data);
+export function patchTags(data: Record<string, CurationDelta>, recovery?: ReportFieldCommit): Promise<void> {
+  return recovery
+    ? queuedPatch("/tags", data, (write) => preserveFieldDraft(recovery.field, recovery.text, write, recovery.saveToken))
+    : queuedPatch("/tags", data);
 }
 
 export function patchDeletedBadges(data: Record<string, CurationDelta>): Promise<void> {
@@ -537,13 +566,19 @@ export function deleteCodebookGroup(groupId: number): Promise<void> {
 }
 
 export function createCodebookTag(
-  name: string,
-  groupId: number,
+  name: string, groupId: number, acknowledged = false,
 ): Promise<CodebookTagResponse> {
-  return apiPost<CodebookTagResponse>("/codebook/tags", {
-    name,
-    group_id: groupId,
-  });
+  const body = { name, group_id: groupId };
+  if (!acknowledged) return apiPost<CodebookTagResponse>("/codebook/tags", body);
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 10000);
+  return apiPost<CodebookTagResponse>("/codebook/tags", body, abort.signal).then((tag) => {
+    if (!tag || !Number.isInteger(tag.id) || tag.id < 1 || tag.name !== name.trim()
+        || tag.count !== 0 || !Number.isInteger(tag.colour_index) || tag.colour_index < 0) {
+      throw new Error("New code acknowledgement invalid");
+    }
+    return tag;
+  }).finally(() => clearTimeout(timer));
 }
 
 export function updateCodebookTag(

@@ -8,6 +8,7 @@
  * heading edits, moderator questions, and counter dropdown.
  */
 
+import type { ReportFieldCommit } from "../utils/reportDrafts";
 import { useState, useCallback, useRef, useMemo, useReducer, useLayoutEffect, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Counter, EditableText } from "../components";
@@ -567,7 +568,7 @@ export function QuoteGroup({
   );
 
   const handleTagAdd = useCallback(
-    (domId: string, tagName: string) => {
+    (domId: string, tagName: string, recovery?: ReportFieldCommit) => {
       const ci = tagColourMap[tagName];
       const gi = tagGroupMap[tagName.toLowerCase()];
       const groupName = gi?.group ?? "Uncategorised";
@@ -585,7 +586,8 @@ export function QuoteGroup({
         : [domId];
 
       // One write and one undo entry for the whole selection.
-      addTagToQuotes(targets, tagPayload);
+      if (recovery) addTagToQuotes(targets, tagPayload, true, recovery);
+      else addTagToQuotes(targets, tagPayload);
       for (const id of targets) {
         // Flash animation — visual confirmation on all tag adds (Decision 7).
         const flashKey = `${id}:${tagName}`;

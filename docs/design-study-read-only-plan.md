@@ -1949,3 +1949,23 @@ builds pass; lint0errors/51warnings;212,378/222,000bytes. No activation, editing
 re-entry, read-only affordance or every-client certification. Next direct reads:
 Sessions supplemental data, CodebookV2Sidebar, TagSidebar and remaining stores.
 Logs:/tmp/bn-sidebar-stop-{full,final-focused,build,lint,final-types}.log.
+
+## Supplemental Sessions and navigator reads — 28 October
+
+Sessions supplemental tapestry/quality/people reads check document application
+permission, strip polling checks before dispatch, and post-speaker-write view
+refresh checks after the acknowledged-write queue settles. The queue itself is
+unchanged. CodebookV2Sidebar guards dispatch, Promise.all success and error-view
+application. TagSidebar guards mount/event codebook reads and project-name
+application, sharing one cancelled mount/event lifetime. No write ACK or local
+browsing preference was globally frozen.
+
+Fresh review clean;122focused tests pass. Three independently removed application
+guards (people, tag book, navigator book) each caused the matching DOM assertion
+to fail; sources restored byte-for-byte and122focused rerun green. Fullfrontend:
+3,909passed+2expectedfail/220files25.22s. Served/export builds pass; lint0errors/
+51warnings;212,400/222,000bytes. Logs:/tmp/bn-supplemental-*.log. Tests prove
+bounded callback behavior, not queued React/native commit cancellation or full
+read-only UX. Default activation OFF; no automatic replacement/re-entry provided.
+Next audit: direct global data adoption (SignalStore, screensCount, QuotesContext)
+and remaining view callbacks before transition-controller integration.

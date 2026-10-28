@@ -1681,3 +1681,26 @@ describe("SessionsTable — a recoded session (§J7 R3)", () => {
     expect(asked.some((url) => url.includes("/reanalyse"))).toBe(false);
   });
 });
+
+vi.mock("../utils/reportTransport", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../utils/reportTransport")>(),
+  reportReadApplicationAllowed: vi.fn(() => true),
+}));
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
+beforeEach(() => vi.mocked(reportReadApplicationAllowed).mockReturnValue(true));
+
+it("does not apply supplemental people data parsed after stopping", async () => {
+  let release!: (value: unknown) => void;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (String(url).includes("/sessions")) return { ok: true, json: async () => sessionsResponse } as Response;
+    if (String(url).includes("/people")) return { ok: true, json: () => new Promise((resolve) => { release = resolve; }) } as Response;
+    return { ok: false, status: 404, json: async () => ({}) } as Response;
+  });
+  const view = render(<SessionsTable projectId="1" />);
+  await screen.findByText("#1");
+  await waitFor(() => expect(release).toBeDefined());
+  const before = view.container.innerHTML;
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(false);
+  await act(async () => { release(peopleResponse); });
+  expect(view.container.innerHTML).toBe(before);
+});

@@ -558,3 +558,23 @@ describe("buildBooks", () => {
     expect(byId(rows, "nielsen").title).toBe("nielsen");
   });
 });
+
+vi.mock("../utils/reportTransport", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../utils/reportTransport")>(),
+  reportReadApplicationAllowed: vi.fn(() => true),
+}));
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
+beforeEach(() => vi.mocked(reportReadApplicationAllowed).mockReturnValue(true));
+
+it("does not adopt late navigator reads or refetch after stopping", async () => {
+  let release!: (value: CodebookResponse) => void;
+  vi.mocked(getCodebook).mockClear();
+  vi.mocked(getCodebook).mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
+  const view = renderSidebar();
+  const before = view.container.innerHTML;
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(false);
+  await act(async () => { release(codebook); });
+  expect(view.container.innerHTML).toBe(before);
+  act(() => window.dispatchEvent(new Event("codebook-changed")));
+  expect(getCodebook).toHaveBeenCalledOnce();
+});

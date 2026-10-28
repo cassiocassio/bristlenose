@@ -1,3 +1,4 @@
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
 /**
  * SessionsTable — React island that replaces the Jinja2 sessions table.
  *
@@ -262,6 +263,7 @@ export function SessionsTable({
     void Promise.resolve()
       .then(speakerWritesSettled)
       .then(() => {
+        if (!reportReadApplicationAllowed()) return;
         setReloadKey((k) => k + 1);
         reloadSessions();
       });
@@ -269,6 +271,7 @@ export function SessionsTable({
 
   // The layers under the grid, read with it.
   useEffect(() => {
+    if (!reportReadApplicationAllowed()) return;
 
     // Degraded, not broken: /sessions already carries the server-resolved
     // display name, so a failure here costs the full-name tooltip and the
@@ -281,9 +284,10 @@ export function SessionsTable({
     let stripPoll: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     const fetchTapestry = (attempt: number) => {
+      if (cancelled || !reportReadApplicationAllowed()) return;
       apiGet<TapestryResponse>("/tapestry")
         .then((json) => {
-          if (cancelled) return;
+          if (cancelled || !reportReadApplicationAllowed()) return;
           // Built here, not in the updater: a bad body then lands in the catch below, not in render.
           const next = Object.fromEntries(json.sessions.map((ts) => [ts.session_id, ts]));
           // Every refetch — a session imported during a run, a speaker write, a strip poll —
@@ -300,12 +304,12 @@ export function SessionsTable({
 
     if (diagnosticsEnabled()) {
       apiGet<{ sessions: Record<string, TranscriptionQuality> }>("/transcription-quality")
-        .then((json) => { if (!cancelled) setQuality(json.sessions ?? {}); })
+        .then((json) => { if (!cancelled && reportReadApplicationAllowed()) setQuality(json.sessions ?? {}); })
         .catch((err) => console.warn("SessionsTable: /transcription-quality failed", err));
     }
 
     getPeople()
-      .then(setPeopleMap)
+      .then((people) => { if (!cancelled && reportReadApplicationAllowed()) setPeopleMap(people); })
       .catch((err) =>
         console.warn(
           "SessionsTable: /people failed; names fall back to /sessions",

@@ -1,62 +1,24 @@
 # Bristlenose — Where I Left Off
 
-**Latest sidebar follow-up — 28 October:** server sidebar hydration and
-subtitle/title/native metadata publication now respect the sticky document stop.
-Local panel geometry remains usable.114focused pass;3,906fullfrontend pass plus
-2expected failures; fresh review clean. Source/default activation remains OFF.
-Next: Sessions supplemental reads, CodebookV2Sidebar, TagSidebar and direct stores.
-Details/limits: design-study-read-only-plan.md, latest sidebar section.
+**Current pickup — 28 October:** owned report documents carry a fixed working0
+or immutable1/checkpoint view (`e34fe2fbd`). Shared lens/API response and body
+application checks are in place. Background condition/run pollers (`4af34bc34`),
+sidebar hydration/native subtitle publication (`3a69e4105`), and latest Sessions
+supplemental/codebook/tag navigator reads now respect the sticky document stop.
+Latest verification:3,909frontend pass+2expectedfail;122focused; three deliberate
+application-guard removals fail matching tests then restored122pass. Builds/lint
+pass;212,400/222,000bytes; scoped fresh reviews clean. Details/evidence are in
+latest design-study-read-only-plan.md and experiments/FINDINGS sections.
 
-## Background report pollers — 28 October (`4af34bc34`)
-
-ConditionStore and LastRunStore now use the fixed-view report transport and
-recheck after JSON parsing before applying data, refreshing lenses, announcing
-completion or posting lens availability to the native host. A sticky stop also
-prevents project resets, visibility resume and further timer scheduling. Already
-queued native messages are not revoked by this browser-side guard.
-
-Four focused regressions exercise delayed body parsing and mismatched view labels
-for both pollers. Existing polling lifecycle tests remain green:27 focused tests.
-Full frontend:3,904 passed plus2 expected failures/220files24.37s. Served/export
-builds pass; lint0errors/51warnings;212,335/222,000bytes. Fresh independent review clean. No new read-only route capability,
-automatic transition, launcher or default activation is provided. The retained
-reader still refuses condition/last-run routes; their supported snapshot/control
-policy remains part of the unfinished capability work. Next audit: Sessions
-supplemental reads, sidebars, subtitle bridge and remaining direct stores.
-Logs:/tmp/bn-polling-{focused,full,build,lint,budget}.log.
-
-**Current fixed-view checkpoint — 28 October:** `e34fe2fbd` binds owned SPA
-documents to working0 (mutable, no checkpoint) or retained1/pinned checkpoint.
-Client copies metadata once, checks read headers/body completion and shared
-useLensRead application; semantic moderator404 is checked as data. Immutable1
-refuses client report writes but permits matching reads. Mutation ACK/private
-recovery paths retain their separate protections. No automatic transition caller.
-Core actual-browser probe: Chromium+WebKit oldA stays until MANUAL reload, then
-both render saved privateB with one retained checkpoint; original tree unchanged,
-zero external browser requests, owned reader/server/browser close verified. This
-is actual SPA data proof, not a recovery-mock render or native/IME/affordance proof.
-Repro: experiments/study-access-poc/browser_view.py --out NEW-DIRECTORY (existing
-Node24/E2E/browser deps; optional --e2e-root). Final receipt/tmp/bn-view-owned-close-final.
-Fullfrontend3,900pass+2expectedfail/219files27.67s;56focused;177selected Python
-runtime/SPA/auth regressions;3-source-file mypy+Ruff clean; builds/lint0errors51
-warnings;212,307/222,000bytes. Three mutants fail then restored56pass.73semantic
-404,74initialinvalidcontext and75ownedlabcleanup resolved; fresh/context/compose/
-William finalclean. Earlier1–13 OPEN. First probe timeout and wrapperreceiptbug
-are documented failures, not green proof. Source/default activation remains OFF.
-
-Next: actual-application audit for direct callbacks/stores outside useLensRead:
-Sessions supplemental tapestry/quality/people, CodebookV2Sidebar, TagSidebar,
-LensSubtitleSync and others. Sessions PRIMARY read already uses shared hook;
-do not redo it on an obsolete assumption. Then recovery disclosure/ownership/
-retention (including cross-workspace adoption), coherent automatic replacement,
-full controls/current-policy/media/native integration and safe editing re-entry.
-View descriptor means expected context, NOT proof a browser displayed every lens;
-server immutable_displayed_checkpoint stays unknown without an actual UI receipt.
-No launcher/native/default activation, push, merge, release, new UI approval or
-whole-feature closure. Dependency link removed; unrelated main source untouched.
-
-**Release-note candidate:** none for inactive infrastructure; enforced-lock product
-behavior is not release-ready. One-human/provider-neutral scope; duplication deferred.
+Actual Chromium/WebKit SPA experiment previously proves oldA until MANUAL reload,
+then saved privateB/pinned checkpoint, source unchanged; it does not prove native
+UX, automatic handover or recovery mock rendering. No replacement caller exists.
+Remaining: direct stores/callbacks, text-control ownership, recovery disclosure/
+retention and cross-workspace discovery, coherent automatic document replacement,
+full lens/media/current-policy controls, native status/cartouche/bridge epochs,
+source watcher/launcher, legacy bootstrap and safe editing re-entry. Earlier
+review requirements1–13 remain OPEN. Feature/default activation OFF. No push,
+merge or release. Original canonical source remains untouched.
 
 ## Previous 27 October pickup — historical
 

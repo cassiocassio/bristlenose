@@ -1,3 +1,4 @@
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
 /**
  * CodebookV2Sidebar — codebook navigation for the v2 lens, in the standard
  * left sidebar.
@@ -245,6 +246,7 @@ export function CodebookV2Sidebar() {
   // switch that did not save, or two toggles answered out of order, the
   // badges agree with the server.
   const load = useCallback(() => {
+    if (!reportReadApplicationAllowed()) return;
     // One pass. `/codebook/templates` is SERVER_ONLY, so it is absent from an
     // export — tolerated separately (Q14): unavailable offline is not the same
     // as broken, and the navigator must still list what the reader has.
@@ -257,12 +259,14 @@ export function CodebookV2Sidebar() {
       apiGet<{ project_name: string }>("/info").catch(() => null),
     ])
       .then(([codebook, templates, states, info]) => {
+        if (!reportReadApplicationAllowed()) return;
         const built = buildBooks(codebook, templates, states, info?.project_name ?? "");
         setBooks(built);
         adoptFrameworkDisabled(new Set(disabledIds(built)));
       })
       // A read that fails keeps what is shown (none, on a first load).
       .catch((err: unknown) => {
+        if (!reportReadApplicationAllowed()) return;
         console.error("Codebook navigator read failed:", err);
         setBooks((prev) => prev ?? []);
       });

@@ -1,3 +1,4 @@
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
 /**
  * TagSidebar — tag filter tree for the Quotes tab right sidebar.
  *
@@ -291,17 +292,28 @@ export function TagSidebar() {
   // Flashing sidebar tags (same Set+timeout pattern as QuoteGroup)
   const [flashingSidebarTags, setFlashingSidebarTags] = useState<Set<string>>(new Set());
 
-  // Fetch codebook
+  // Fetch on mount and when autocode changes tags; neither a late result nor
+  // a later event may update a stopped document.
   useEffect(() => {
-    getCodebook().then(setCodebook).catch(() => {});
+    let cancelled = false;
+    const load = () => {
+      if (cancelled || !reportReadApplicationAllowed()) return;
+      getCodebook().then((book) => {
+        if (!cancelled && reportReadApplicationAllowed()) setCodebook(book);
+      }).catch(() => {});
+    };
+    load();
+    document.addEventListener("bn:tags-changed", load);
+    return () => { cancelled = true; document.removeEventListener("bn:tags-changed", load); };
   }, []);
 
   // Fetch project name to title the floor codebook "<project> tags" (same /info
   // pattern as CodebookSidebar / Header). Falls back to the generic label until it
   // loads or in the static (non-serve) render.
   useEffect(() => {
+    if (!reportReadApplicationAllowed()) return;
     apiGet<{ project_name: string }>("/info")
-      .then((info) => setProjectName(info.project_name))
+      .then((info) => { if (reportReadApplicationAllowed()) setProjectName(info.project_name); })
       .catch(() => {});
   }, []);
 
@@ -316,15 +328,6 @@ export function TagSidebar() {
   // Guarded in the store — a no-op if another consumer already hydrated it.
   useEffect(() => {
     hydrateFrameworkStates();
-  }, []);
-
-  // Re-fetch on autocode tag changes
-  useEffect(() => {
-    const handler = () => {
-      getCodebook().then(setCodebook).catch(() => {});
-    };
-    document.addEventListener("bn:tags-changed", handler);
-    return () => document.removeEventListener("bn:tags-changed", handler);
   }, []);
 
   // ── Derived data ────────────────────────────────────────────────────

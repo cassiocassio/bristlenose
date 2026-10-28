@@ -339,3 +339,28 @@ describe("TagSidebar", () => {
     expect(store.result.current.hiddenTagGroups.has("Behaviour")).toBe(true);
   });
 });
+
+vi.mock("../utils/reportTransport", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../utils/reportTransport")>(),
+  reportReadApplicationAllowed: vi.fn(() => true),
+}));
+import { reportReadApplicationAllowed } from "../utils/reportTransport";
+beforeEach(() => vi.mocked(reportReadApplicationAllowed).mockReturnValue(true));
+
+it("does not adopt late tag/name reads or refetch after stopping", async () => {
+  resetStore(); resetSidebarStore();
+  let releaseBook!: (value: CodebookResponse) => void;
+  let releaseInfo!: (value: { project_name: string }) => void;
+  vi.mocked(getCodebook).mockClear();
+  vi.mocked(getCodebook).mockReturnValueOnce(new Promise((resolve) => { releaseBook = resolve; }));
+  vi.mocked(apiGet).mockReturnValueOnce(new Promise((resolve) => { releaseInfo = resolve; }));
+  vi.mocked(getHiddenTagGroups).mockResolvedValue([]);
+  vi.mocked(getFrameworkStates).mockResolvedValue({});
+  const view = render(<TagSidebar />);
+  const before = view.container.innerHTML;
+  vi.mocked(reportReadApplicationAllowed).mockReturnValue(false);
+  await act(async () => { releaseBook(withDefaultGroup([tag("late tag")])); releaseInfo({ project_name: "Late project" }); });
+  expect(view.container.innerHTML).toBe(before);
+  act(() => document.dispatchEvent(new Event("bn:tags-changed")));
+  expect(getCodebook).toHaveBeenCalledOnce();
+});

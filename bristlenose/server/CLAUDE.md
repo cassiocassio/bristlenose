@@ -568,3 +568,6 @@ See `docs/design-dynamic-codebook-builder.md`.
 ## Retained report pilot
 
 `read_surface.py` uses the normal factory with a validated immutable binding, skipping startup writers. A GET can still spend or write: Signals `elaborate=true` is explicitly refused before DB work. Audit query semantics and filesystem/network effects before enrolling a new read path. Current policy/media and full UI remain gated; see design-study-read-only-plan.md latest retained-reader section.
+
+
+Workspace pilot pickup (28 Oct): `workspace_access.py` exposes serialized facts only, behind auth/Host/fixed context. Do not derive enforcement from display reason strings or call the working base a displayed immutable generation. Recovery unknown is not empty; recorded uncertainty/provenance failure establishes a real sticky fence. Importer now reconciles pipeline membership sets instead of replacing unchanged joins (IDs/timestamps must survive no-edit import). Default/native activation and re-entry remain unbuilt. See design-study-read-only-plan.md.

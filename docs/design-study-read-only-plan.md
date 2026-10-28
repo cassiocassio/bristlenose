@@ -18,6 +18,8 @@ migration**. Its integration, durability and retention are explicit gates.
 
 Opt-in source fencing, retained core/local-curation reads, saved-work comparison,
 fixed request generations and bounded private draft journal/API are implemented.
+Owned status facts now distinguish actual fencing, temporary checking and unknown
+recovery; unchanged imports preserve pipeline membership IDs/timestamps.
 The workspace frontend now captures keyed quote/title/description and active crop
 text, protects pending save intent, and clears only exact confirmed revisions.
 See the latest evidence sections; earlier dated package notes are historical.
@@ -1011,3 +1013,56 @@ rechecked. William found the mechanisms proportionate to demonstrated loss cases
 Feature-wide1–13 remain open. This delivers capture/storage for the named editors,
 NOT recovery UI, reload discovery, retained-reader integration, native/default
 activation, all operation controls, coherent runtime switch or safe re-entry.
+
+
+## Access facts and stable no-edit import — 28 October
+
+The owned workspace app now exposes GET /api/workspace/access behind existing
+Host/auth/fixed-generation checks. Facts serialize with controller operations:
+actual write admission is writable, checking (temporary producer pause), or fenced.
+A healthy publication seal stays checking and can use its existing explicit
+reopen API; a status read does not turn it into a permanent lock. Failed base/
+origin/lifetime provenance and recorded source/publication uncertainty establish
+actual sticky refusal before a lock is reported. This decision uses structured
+flags, never the display reason string. The producer-unavailable reason collision
+is covered by an actual-app regression. Journal corruption alone is recovery
+unknown, never empty. No status response grants adoption or re-entry.
+
+The working base, last acknowledged source checkpoint and merely announced
+checkpoint/device name are separate fields. Working edits mean the base cannot
+be called the currently displayed immutable report: immutable_displayed_checkpoint
+remains null for this writer app. report_requests_admitted is admission only, not
+proof all lenses/media are available; after a source fence this writer refuses
+report HTTP requests. A retained-reader/controller switch is still unbuilt.
+recovery_pending=yes means retained recovery records exist, not proof every
+record is unsaved (confirmed saves can leave cleanup evidence). No draft text
+appears in this metadata response. No polling/native/popover consumer is wired.
+
+A broad regression exposed real startup churn, not test flakiness: preserved DBs
+showed cluster_quotes.assigned_at changing across00:54:50→51 on no-edit reopen.
+The importer deleted/recreated pipeline memberships, so dirty comparison correctly
+saw a changed value. Fix3544d3b0c preserves unchanged cluster/theme join IDs and
+timestamps while deleting obsolete pipeline links, respecting researcher placement
+and stranded pins. ORM deletion avoids a giant SQL NOT IN parameter list. The
+forced2001timestamp/ID regression covers both join kinds without clock luck;
+existing curation movement/exclusivity tests remain in the full run. No additional
+columns were ignored and no dirty-comparison gate weakened.
+
+Verification:initial access-focused238passed/1dirty-nonefailure in48.45s remains
+recorded red; first fix-focused218passed39.29s. Final full FREE Python suite:
+9141passed,8skipped,133deselected,9xfailed,474warnings in735.20s. Full suite used
+final functional source; only stale importer comment wording changed afterward.
+Ruff and scoped3API-module mypy pass. Four-module local mypy reports a missing
+PyYAML stub at an existing importer import; alternate main-interpreter invocation
+reports68errors across23files, not a clean receipt. No dependencies/type policy
+were changed to hide these. Configured project ratchet passes with43mypyerrors
+against CI149ceiling. Source/host/auth, source-fence, origin corruption, unknown
+recovery, reason collision and temporary seal semantics are covered. No paid
+calls, cloud-provider experiments, native/app-store build or all-lens UI claim.
+
+Code/failure/security/testing and independent fresh-eyes reviewed the status and
+importer changes; composition and William rechecked.50reason collision,51origin/
+base classification,52no-op membership churn are fixed; prior1–13 remain open.
+Next reachable recovery UI/reload discovery and pending-draft refresh gate,
+non-keyed editors/retention, response/runtime/all-lens/current-policy/native
+integration and safe re-entry. Default activation remains OFF.

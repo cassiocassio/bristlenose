@@ -103,9 +103,11 @@ class ProducerRequestMiddleware:
                 await response(scope, receive, send)
                 return
         if self.generation is not None:
+            from bristlenose.server.workspace_access import ACCESS_PATH
             from bristlenose.server.workspace_drafts import DRAFT_PATH
 
-            if scope.get("path") == DRAFT_PATH and scope["method"] in {"GET", "PUT", "DELETE"}:
+            if ((scope.get("path") == DRAFT_PATH and scope["method"] in {"GET", "PUT", "DELETE"})
+                    or (scope.get("path") == ACCESS_PATH and scope["method"] == "GET")):
                 # Generation and outer auth/Host checks have already passed.
                 # This route writes only private recovery storage, not reports.
                 await self.app(scope, receive, send)

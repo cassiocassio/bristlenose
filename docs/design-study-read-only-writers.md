@@ -558,3 +558,6 @@ Saved-work comparison (28 Oct): `study_workspace_changes.py` reads validated imm
 
 
 28 Oct keyed-editor destinations: focus/input capture plus explicit crop/cancel callbacks write private recovery only. Exact saveToken and validated PATCH receipt gate clears; separate field:save:UUID intent survives later active-buffer cancellation. Coalesced input/10s transport bound, pending-intent cap128, no replay. Non-keyed editors, cleanup policy, native closing/reload recovery and draft-aware refresh remain gates. See plan evidence.
+
+
+28 Oct status facts: exact GET /api/workspace/access bypasses report admission only after auth/Host/document context; it can establish an actual fence for provenance/recorded uncertainty, and reads private recovery without exposing text. Temporary healthy seal remains checking. No re-entry grant or immutable-view claim; working base/confirmed/announced data stay separate. Importer reconciliation preserves unchanged link identity/time while retaining deletion/researcher/pin rules. See plan/full-suite evidence.

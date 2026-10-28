@@ -2037,6 +2037,110 @@ def test_draft_body_delayed_past_owner_retirement_cannot_store(source, tmp_path)
             owner.__exit__(None, None, None)
 
 
+def test_workspace_access_reports_actual_fence_and_unicode_machine_without_draft_text(source, tmp_path):
+    from bristlenose.study_workspace_drafts import RecoveryDraft
+    from bristlenose.study_workspace_owner import own_workspace
+    from bristlenose.study_workspace_source import observe_workspace
+
+    project, out, base, server = source
+    publication = out / ".bristlenose"
+    workspace = stage_workspace(publication, tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+        with own_workspace(workspace) as boundary:
+            app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+            with _client(app) as client:
+                initial = client.get("/api/workspace/access")
+                assert initial.status_code == 200
+                assert initial.json()["write_state"] == "writable"
+                assert initial.json()["recovery_pending"] == "no"
+                assert initial.json()["immutable_displayed_checkpoint"] is None
+                assert initial.json()["reentry_supported"] is False
+                draft = RecoveryDraft(document_id=str(uuid4()), generation=boundary.actor, field="quote",
+                                      revision=str(uuid4()), original="before", text="private unsent participant words")
+                assert client.put("/api/workspace/drafts", json={"draft": draft.model_dump()}).status_code == 200
+                assert client.get("/api/workspace/access").json()["recovery_pending"] == "yes"
+                incoming = base.model_copy(update={"checkpoint_id": str(uuid4()),
+                    "previous_checkpoint_id": base.checkpoint_id, "machine_name": "Cassio’s Mac Studio"})
+                cp._replace_record(publication / cp.RECORD_NAME, incoming)
+                with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                    observe_workspace(workspace, boundary, publication)
+                facts = client.get("/api/workspace/access")
+                assert facts.status_code == 200
+                body = facts.json()
+                assert body["write_state"] == "fenced"
+                assert not body["report_requests_admitted"]
+                assert body["announced_machine_name"] == "Cassio’s Mac Studio"
+                assert body["announced_checkpoint"] == incoming.checkpoint_id
+                assert body["confirmed_source_checkpoint"] == base.checkpoint_id
+                assert "private unsent participant words" not in facts.text
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "refused"}).status_code == 409
+                assert client.post("/api/workspace/access").status_code == 409
+
+
+@pytest.mark.parametrize("fault", ["recovery_corrupt", "provenance_corrupt", "publication_pending", "reason_collision", "origin_corrupt"])
+def test_workspace_access_unknown_never_certifies_empty_or_false_lock(source, tmp_path, fault):
+    from bristlenose import study_workspace_owner as owner
+
+    project, out, base, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    manager = owner.own_workspace(workspace)
+    boundary = manager.__enter__()
+    try:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        with _client(app) as client:
+            if fault == "recovery_corrupt":
+                (workspace.directory / "workspace-drafts.json").write_bytes(b"corrupt private text")
+            elif fault == "origin_corrupt":
+                (workspace.directory / "workspace-origin.json").write_bytes(b"corrupt origin")
+            elif fault == "provenance_corrupt":
+                (workspace.directory / owner.LIFETIME_RECORD).write_bytes(b"corrupt lifetime")
+            else:
+                lifetime = owner._read_lifetime(workspace)
+                updates = {"source_block": "producer_unavailable"} if fault == "reason_collision" else {"publication_pending": True}
+                owner._store(workspace, lifetime.model_copy(update=updates))
+            response = client.get("/api/workspace/access")
+            assert response.status_code == 200
+            body = response.json()
+            assert not body["reentry_supported"]
+            assert body["immutable_displayed_checkpoint"] is None
+            if fault == "recovery_corrupt":
+                assert body["recovery_pending"] == "unknown"
+                assert "corrupt private text" not in response.text
+            else:
+                assert body["write_state"] == "fenced"
+                assert boundary._source_blocked
+                assert client.patch("/api/projects/1/edits", json={"q-p1-0": "refused"}).status_code == 409
+    finally:
+        if fault == "recovery_corrupt":
+            manager.__exit__(None, None, None)
+        else:
+            with pytest.raises(cp.CheckpointError, match="workspace_source_changed"):
+                manager.__exit__(None, None, None)
+
+
+
+def test_workspace_access_does_not_turn_healthy_publication_seal_into_permanent_lock(source, tmp_path):
+    from bristlenose.study_workspace_owner import own_workspace, publish_workspace
+
+    project, out, base, server = source
+    workspace = stage_workspace(out / ".bristlenose", tmp_path / "owned", protected_root=project,
+                                 expected_study_id=base.study_id)
+    with own_workspace(workspace) as boundary:
+        app = server.create_app(project_dir=workspace.root, producer_boundary=boundary, workspace=workspace)
+        with _client(app) as client:
+            record, seal, _ = publish_workspace(workspace, boundary, out / ".bristlenose", machine_id="synthetic",
+                                                completed_at="2026-10-28T01:00:00Z")
+            facts = client.get("/api/workspace/access").json()
+            assert facts["write_state"] == "checking"
+            assert facts["confirmed_source_checkpoint"] == record.checkpoint_id
+            assert not boundary._source_blocked
+            boundary.reopen(seal)
+            assert client.get("/api/workspace/access").json()["write_state"] == "writable"
+
+
+
 def test_no_edit_import_preserves_pipeline_membership_ids_and_timestamps(source):
     project, out, _, server = source
     intermediate = out / ".bristlenose/intermediate"

@@ -384,3 +384,6 @@ no provider volumes or paid LLM work. Measures first fenced core read and concur
 health/access plus warm read. One stress sample is not a latency guarantee; it
 found a real health project-key/admission defect. See latest FINDINGS/plan for the
 red initial run, correction, measured numbers and verification source scopes.
+
+
+28 October #179 pickup: `0a66f0f15` adds browser TagInput/new-code/quote-tag recovery; 3,793 frontend passes, builds/lint and210,550/222,000byte gate. Review63–65 resolved. Defaults OFF; DOM/composition, recovery discovery/retention, coherent reset/native/all-lens/adoption/re-entry remain OPEN. Canonical current pickup: docs/private/handoffs/study-access-poc.md (main checkout); implementation evidence in docs/design-study-read-only-plan.md.

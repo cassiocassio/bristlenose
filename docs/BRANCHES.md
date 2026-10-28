@@ -895,7 +895,7 @@ above.
 ### `codex/study-access-poc`
 
 **Kind:** spike — instrument current behaviour and falsify enforced-lock assumptions.
-**Status:** Reviewed opt-in producer/read/lifetime foundation and recovery for quotes, headings, crops, inline names, codebook text and browser picker names (`ed5963bea`). Final frontend3,778 passes; builds/lint52warnings and210177/222000byte gate pass. Python9,151 broad receipt predates health follow-up; later scopes in plan. Default activation OFF; TagInput/composition, recovery discovery/UI, coherent browser reset/all-lens/media/native/re-entry gates OPEN. No released enforced lock.
+**Status:** Reviewed opt-in producer/read/lifetime foundation and recovery for quotes, headings, crops, inline names, codebook text and browser picker names (`ed5963bea`). Final frontend3,778 passes; builds/lint52warnings and210177/222000byte gate pass. Python9,151 broad receipt predates health follow-up; later scopes in plan. Default activation OFF; DOM/composition, recovery discovery/UI, coherent browser reset/all-lens/media/native/re-entry gates OPEN. No released enforced lock.
 **Started:** 26 Oct 2026
 **Worktree:** `/Users/cassio/.codex/worktrees/study-access-poc/bristlenose/` (managed Codex attachment; adapted path, not the legacy `bristlenose_branch …` convention)
 **Remote:** local only; not pushed
@@ -908,4 +908,7 @@ above.
 **Environment:** Own Python3.12 editable venv with explicitly shared main dependency runtime. Served/export SPA rebuilt with Node24 and reused main frontend dependencies (temporary link removed). No packaged sidecar/native-app setup; not an independent reproducibility environment.
 **Potential conflicts:** Python factory/ORM/importer, routes, stage outputs, jobs and `utils/output_backup.py` now have opt-in adapters. That backup file overlaps main's separate pending R114 recovery guard: preserve both on integration. Main's appearance and other unrelated edits are untouched. Public design/mockup docs are mirrored into the spike commit; canonical working documentation remains on main.
 **Handoff:** main `docs/private/handoffs/study-access-poc.md`; worktree `HANDOFF.md`.
-**Commit state:** Browser picker `ed5963bea`; codebook `b57ce6696`; transcript test `8f4d4994b`; inline names `cb9721288`; exact adapter `dcb5d5fc9`; flush `25b7faa92`; runtime `ed512920c`; health `1240dc2e7`. Exact earlier proofs/foundations in handoff/history. Local only; no push/merge/release.
+**Commit state:** TagInput `0a66f0f15`; browser picker `ed5963bea`; codebook `b57ce6696`; transcript test `8f4d4994b`; inline names `cb9721288`; exact adapter `dcb5d5fc9`; flush `25b7faa92`; runtime `ed512920c`; health `1240dc2e7`. Exact earlier proofs/foundations in handoff/history. Local only; no push/merge/release.
+
+
+28 October study-access-poc checkpoint: `0a66f0f15` TagInput recovery,3,793passes+2expectedfail, builds/lint51warnings/0errors,210,550/222,000bytes. Defaults off; full transition/native/re-entry gates remain.

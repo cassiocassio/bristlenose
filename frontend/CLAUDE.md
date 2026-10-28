@@ -313,3 +313,6 @@ notcancel. Scope radio may call onScope for currentvalue: discard only on real
 scopechange (62regression has a failing mutation proof). SharedReportFieldCommit
 freezes acceptedtext before queuewait; nativeSwift picker and TagInput remain
 uncovered. No final DOM/composition/reload/native close or activation claim.
+
+
+28 October #179 pickup: `0a66f0f15` adds browser TagInput/new-code/quote-tag recovery; 3,793 frontend passes, builds/lint and210,550/222,000byte gate. Review63–65 resolved. Defaults OFF; DOM/composition, recovery discovery/retention, coherent reset/native/all-lens/adoption/re-entry remain OPEN. Canonical current pickup: docs/private/handoffs/study-access-poc.md (main checkout); implementation evidence in docs/design-study-read-only-plan.md.

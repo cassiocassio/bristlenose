@@ -510,3 +510,6 @@ When the user signals end of session, **run `/end-session`** — the skill handl
 - **`v0.26.0` was tagged and abandoned**; treat it as a version that never existed.
 
 React migration complete; bundled-sidecar desktop is the primary distribution path; the CLI ships on PyPI, Homebrew, Snap and Fedora Copr; the static render is a sealed byproduct.
+
+
+28 October #179 pickup: `0a66f0f15` adds browser TagInput/new-code/quote-tag recovery; 3,793 frontend passes, builds/lint and210,550/222,000byte gate. Review63–65 resolved. Defaults OFF; DOM/composition, recovery discovery/retention, coherent reset/native/all-lens/adoption/re-entry remain OPEN. Canonical current pickup: docs/private/handoffs/study-access-poc.md (main checkout); implementation evidence in docs/design-study-read-only-plan.md.

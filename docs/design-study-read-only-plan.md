@@ -14,6 +14,21 @@ below is concrete and buildable. Private writable storage is a proposed safety
 mechanism supported by comparison tests, **not an approved wholesale storage
 migration**. Its integration, durability and retention are explicit gates.
 
+## Delivery reset — 28 October, owner request + William review
+
+The next delivery is now [the minimal safety sequence](design-study-recovery-guard.md):
+(1) independently land machine-owned automatic recovery, (2) refuse ordinary
+writer startup for foreign/uncertain unfinished activity, (3) optional immutable
+reader that remains read-only for its lifetime. This supersedes the earlier
+requirement to finish seamless transition/re-entry and all-lens parity before
+shipping any useful protection. It does not permit warning-only enforcement.
+
+The rest of this document preserves the larger design and measured evidence,
+not the prerequisites for the minimal patch. Park private writable migration,
+automatic publication/pickup/adoption, unfinished-text recovery UI, automatic
+replacement and editing re-entry in 100days. No prototype deletion. Reassess
+review1–13 when the corresponding capability is selected; parked is not resolved.
+
 ## Current pickup — 28 October
 
 Explicit producer/source fences, immutable core readers, bounded recovery,
@@ -1969,3 +1984,24 @@ bounded callback behavior, not queued React/native commit cancellation or full
 read-only UX. Default activation OFF; no automatic replacement/re-entry provided.
 Next audit: direct global data adoption (SignalStore, screensCount, QuotesContext)
 and remaining view callbacks before transition-controller integration.
+
+## Incoming quote and Signals adoption — 28 October
+
+QuotesContext guards initFromQuotes (including floor and quotesLoadCount) and
+initHeadingEdits before applying incoming report data. Search/local selection
+and earned mutation ACK bookkeeping remain separate. SignalsPage checks before
+fetch/stream dispatch and at late sentiment/codebook success/error, each streamed
+finding and stream-finally application. SignalStore and screensCount deliberately
+remain usable: they project local browsing into the sidebar/subtitle and are not
+the network adoption boundary. Freezing them would break normal locked browsing.
+
+121focused tests pass: stopped quote/floor/heading/load-counter adoption, retained
+search use, late Signals success/failure, stream findings/completion and project
+refetch. Fullfrontend3,913passed+2expectedfail/220files25.35s; served/export builds
+pass; lint0errors/51warnings;212,409/222,000bytes. Logs:/tmp/bn-global-adoption-*.log.
+Independent bounded review clean in fallback lane after fresh-lane capacity failure.
+Owner now requests a whole-plan William simplification review; no further expansion
+of this architecture pending that review.
+This is not automatic transition or full all-client protection. Next: transcript
+reads, Screens data/arrangement imports, search/native callbacks and controller
+composition. Default activation remains OFF.

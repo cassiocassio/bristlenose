@@ -11,6 +11,21 @@ trued-against: owner UX plus opt-in workspace/editor-recovery pilot; no released
 access cartouche, as one shippable capability. **No warning-only release.**
 Duplication, merge, cloud coordination and new project menus are excluded.
 
+## Delivery reset — 28 October, owner request + William review
+
+The next delivery is now [the minimal safety sequence](design-study-recovery-guard.md):
+(1) independently land machine-owned automatic recovery, (2) refuse ordinary
+writer startup for foreign/uncertain unfinished activity, (3) optional immutable
+reader that remains read-only for its lifetime. This supersedes the earlier
+requirement to finish seamless transition/re-entry and all-lens parity before
+shipping any useful protection. It does not permit warning-only enforcement.
+
+The rest of this document preserves the larger design and measured evidence,
+not the prerequisites for the minimal patch. Park private writable migration,
+automatic publication/pickup/adoption, unfinished-text recovery UI, automatic
+replacement and editing re-entry in 100days. No prototype deletion. Reassess
+review1–13 when the corresponding capability is selected; parked is not resolved.
+
 ## Implementation and supporting artifacts — 28 Oct
 
 [Implementation plan](design-study-read-only-plan.md) holds the post-POC build

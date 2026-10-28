@@ -1737,3 +1737,22 @@ bounded callback behavior, not queued React/native commit cancellation or full
 read-only UX. Default activation OFF; no automatic replacement/re-entry provided.
 Next audit: direct global data adoption (SignalStore, screensCount, QuotesContext)
 and remaining view callbacks before transition-controller integration.
+
+## Incoming quote and Signals adoption — 28 October
+
+QuotesContext guards initFromQuotes (including floor and quotesLoadCount) and
+initHeadingEdits before applying incoming report data. Search/local selection
+and earned mutation ACK bookkeeping remain separate. SignalsPage checks before
+fetch/stream dispatch and at late sentiment/codebook success/error, each streamed
+finding and stream-finally application. SignalStore and screensCount deliberately
+remain usable: they project local browsing into the sidebar/subtitle and are not
+the network adoption boundary. Freezing them would break normal locked browsing.
+
+121focused tests pass: stopped quote/floor/heading/load-counter adoption, retained
+search use, late Signals success/failure, stream findings/completion and project
+refetch. Fullfrontend3,913passed+2expectedfail/220files25.35s; served/export builds
+pass; lint0errors/51warnings;212,409/222,000bytes. Logs:/tmp/bn-global-adoption-*.log.
+Independent bounded review clean in fallback lane after fresh-lane capacity failure.
+This is not automatic transition or full all-client protection. Next: transcript
+reads, Screens data/arrangement imports, search/native callbacks and controller
+composition. Default activation remains OFF.

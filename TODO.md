@@ -1,11 +1,18 @@
 # Bristlenose — Where I Left Off
 
+**DELIVERY RESET:** full prototype parked, preserved for future100days work.
+Continue minimal safety on `codex/study-recovery-guard`, not this branch. See
+`docs/design-study-recovery-guard.md` and main100days R114 current/future items.
+No more callback/controller expansion here without a newly selected capability.
+
 **Current pickup — 28 October:** owned report documents carry a fixed working0
 or immutable1/checkpoint view (`e34fe2fbd`). Shared lens/API response and body
 application checks are in place. Background condition/run pollers (`4af34bc34`),
 sidebar hydration/native subtitle publication (`3a69e4105`), and latest Sessions
 supplemental/codebook/tag navigator reads now respect the sticky document stop.
-Latest verification:3,909frontend pass+2expectedfail;122focused; three deliberate
+Incoming quote/floor/heading and Signals fetch/stream adoption now also guarded.
+Local signal/count projections stay usable. Latest verification:3,913frontend
+pass+2expectedfail;121focused for latest slice; prior three deliberate
 application-guard removals fail matching tests then restored122pass. Builds/lint
 pass;212,400/222,000bytes; scoped fresh reviews clean. Details/evidence are in
 latest design-study-read-only-plan.md and experiments/FINDINGS sections.
@@ -13,7 +20,9 @@ latest design-study-read-only-plan.md and experiments/FINDINGS sections.
 Actual Chromium/WebKit SPA experiment previously proves oldA until MANUAL reload,
 then saved privateB/pinned checkpoint, source unchanged; it does not prove native
 UX, automatic handover or recovery mock rendering. No replacement caller exists.
-Remaining: direct stores/callbacks, text-control ownership, recovery disclosure/
+Latest bounded implementation review clean (fallback William lane). Whole-plan
+William simplification review requested by owner; stop expanding old architecture.
+Remaining: transcript/Screens/search callbacks, text-control ownership, recovery disclosure/
 retention and cross-workspace discovery, coherent automatic document replacement,
 full lens/media/current-policy controls, native status/cartouche/bridge epochs,
 source watcher/launcher, legacy bootstrap and safe editing re-entry. Earlier

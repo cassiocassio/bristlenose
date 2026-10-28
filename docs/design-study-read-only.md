@@ -13,6 +13,10 @@ Duplication, merge, cloud coordination and new project menus are excluded.
 
 ## Delivery reset — 28 October, owner request + William review
 
+**UX approval gate (owner):** completely mock up, review and obtain explicit
+owner approval for any UX change before implementing/activating it. Fit existing
+patterns; invent no new UX features. Historical mocks do not approve new flows.
+
 **Long-term planning authority:** `docs/private/100days.md` in the main checkout.
 This document preserves design and evidence; consult 100days for current priority,
 deferral and restart decisions. Update 100days first when those decisions change.

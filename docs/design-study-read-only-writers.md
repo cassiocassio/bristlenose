@@ -574,3 +574,12 @@ its existing route contract, not atomicity of historical best-effort auxiliary
 writes (notably name write-through YAML). No default/native/re-entry activation.
 Latest exact verification in implementation plan/FINDINGS. Earlier dated entries
 are checkpoint history, not current claims that all editor integration is absent.
+
+
+28 Oct browser picker coverage: both browser parents pass exact opening-scoped
+text/token to the owned speaker queue. Per-opening cancellation never means
+unmount; submitted text waits for route ACK. A current scope click is a no-op,
+not draft discard (62mutation proof). New-role names have empty originals.
+Native Swift picker, TagInput, composition/reset/reload discovery/retention remain
+activation gates. Opening UUIDs use existing bounded journal keys with refusal,
+not eviction. No new source/report destination; default runtime remains off.

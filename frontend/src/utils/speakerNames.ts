@@ -20,7 +20,7 @@
  */
 
 import { getPeople, isSessionScopedCode, sendPut, sendPutAcknowledged, toastSaveFailed } from "./api";
-import { preserveFieldDraft } from "./reportDrafts";
+import { preserveFieldDraft, type ReportFieldCommit } from "./reportDrafts";
 import { isExportMode } from "./exportData";
 import { dropUndo, pushUndo } from "../contexts/UndoStore";
 import { postProjectAction } from "../shims/bridge";
@@ -178,7 +178,7 @@ export interface NameSpeakerArgs {
   code: string;
   before: SpeakerNameState;
   after: SpeakerNameState;
-  recovery?: { field: string; text: string; saveToken: string };
+  recovery?: ReportFieldCommit;
 }
 
 /** Stable address in this document; recovery never replays it onto another view. */

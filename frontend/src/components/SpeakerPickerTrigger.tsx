@@ -13,6 +13,7 @@
 import { Suspense, lazy, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { discardPickerDrafts, personPickerDraftBase } from "../utils/personPickerRecovery";
 import { PersonBadge } from "./PersonBadge";
 import { isExportMode } from "../utils/exportData";
 import { isEmbedded } from "../utils/embedded";
@@ -52,6 +53,11 @@ export function SpeakerPickerTrigger({
 }: SpeakerPickerTriggerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<SpeakerPickContext | null>(null);
+  const [recoveryBase, setRecoveryBase] = useState<string | undefined>();
+  const closePicker = (keepDraft?: string) => {
+    discardPickerDrafts(recoveryBase, keepDraft);
+    setOpen(null); setRecoveryBase(undefined);
+  };
   // Sticky across the transcript's badges (paragraphScope), read on open.
   const [onParagraph, setOnParagraph] = useState(false);
   const scopeFor = (ctx: SpeakerPickContext) =>
@@ -77,7 +83,7 @@ export function SpeakerPickerTrigger({
   const onClick = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     if (open) {
-      setOpen(null);
+      closePicker();
       return;
     }
     const anchor = e.currentTarget;
@@ -103,6 +109,7 @@ export function SpeakerPickerTrigger({
           anchor,
         );
       } else {
+        setRecoveryBase(personPickerDraftBase(ctx.sessionId, ctx.slotCode));
         setOpen(ctx);
       }
     });
@@ -130,8 +137,9 @@ export function SpeakerPickerTrigger({
             swap={open.swap}
             scope={scopeFor(open)}
             t={t}
-            onChoose={(choice) => applySpeakerChoice(open, choice)}
-            onClose={() => setOpen(null)}
+            recoveryBase={recoveryBase}
+            onChoose={(choice, recovery) => applySpeakerChoice(open, choice, recovery)}
+            onClose={closePicker}
           />
         </Suspense>
       )}

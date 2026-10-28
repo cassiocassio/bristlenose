@@ -1,12 +1,14 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.hoisted(() => {
   (window as unknown as Record<string, unknown>).__BRISTLENOSE_REPORT_GENERATION__ = "e44127a3-604e-41ec-a6c5-22cebb3c67f9";
 });
+import { SpeakerPickerTrigger } from "../components/SpeakerPickerTrigger";
 import { SessionsTable } from "../islands/SessionsTable";
 import { getUndoState, resetUndoStore, undo } from "../contexts/UndoStore";
 import { captureReportDraft, installReportDraftCapture } from "./reportDrafts";
+import { resetParagraphScope } from "./paragraphScope";
 import { nameSpeaker, resetSpeakerNameQueue, speakerNameDraftField, type SpeakerNameState } from "./speakerNames";
 
 type Draft = { field: string; revision: string; text: string };
@@ -62,7 +64,7 @@ beforeEach(() => {
     return response({}, 404);
   }));
 });
-afterEach(() => { cleanup(); stop(); resetUndoStore(); resetSpeakerNameQueue(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); stop(); resetUndoStore(); resetSpeakerNameQueue(); resetParagraphScope(); vi.unstubAllGlobals(); });
 
 async function captured(code = "m1") {
   const sessionId = `test${++count}`;
@@ -302,4 +304,158 @@ it("bounds the enrolled participant prerequisite read and releases later name wo
     expect(reportWrites.some((path) => path.includes(`/sessions/${first.sessionId}/speakers/`))).toBe(false);
     expect(reportWrites.some((path) => path.includes(`/sessions/${next.sessionId}/speakers/`))).toBe(true);
   } finally { vi.useRealTimers(); }
+});
+
+
+async function openSessionPicker(code = "p1", kind = "rename"): Promise<HTMLInputElement> {
+  fireEvent.click(await screen.findByTestId(`bn-picker-trigger-${code}`));
+  await waitFor(() => expect(document.querySelector(`.bn-person-picker input[data-edit-key$=":${kind}"]`)).not.toBeNull());
+  return document.querySelector<HTMLInputElement>(`.bn-person-picker input[data-edit-key$=":${kind}"]`)!;
+}
+async function typePicker(input: HTMLInputElement, text: string): Promise<string> {
+  const field = input.dataset.editKey!;
+  fireEvent.change(input, { target: { value: text } });
+  await waitFor(() => expect(active.get(field)?.text).toBe(text));
+  return field;
+}
+
+it("protects a real Sessions picker rename and validates both participant writes", async () => {
+  render(<MemoryRouter><SessionsTable projectId="1" /></MemoryRouter>);
+  const input = await openSessionPicker();
+  const field = await typePicker(input, "Picker name");
+  const captured = vi.mocked(fetch).mock.calls.find(([url, init]) => String(url) === "/api/workspace/drafts" && init?.method === "PUT"
+    && JSON.parse(init.body as string).draft.field === field);
+  expect(JSON.parse(captured?.[1]?.body as string).draft.original).toBe("Alice");
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(reportWrites).toHaveLength(2));
+  await waitFor(() => expect(active.size).toBe(0));
+  expect(screen.getByTestId("bn-name-p1").textContent).toBe("Picker name");
+  expect(field).toMatch(/^person-picker:.*:rename$/);
+});
+
+it.each(["Escape", "badge"])("cancels picker text on explicit %s without report writes", async (finish) => {
+  render(<MemoryRouter><SessionsTable projectId="1" /></MemoryRouter>);
+  const input = await openSessionPicker();
+  await typePicker(input, "Cancelled picker name");
+  if (finish === "badge") fireEvent.click(screen.getByTestId("bn-picker-trigger-p1"));
+  else fireEvent.keyDown(input, { key: "Escape" });
+  await waitFor(() => expect(active.size).toBe(0));
+  expect(reportWrites).toEqual([]);
+});
+
+it("retains picker text on unmount rather than interpreting transition as cancel", async () => {
+  const view = render(<MemoryRouter><SessionsTable projectId="1" /></MemoryRouter>);
+  const input = await openSessionPicker();
+  const field = await typePicker(input, "Keep across transition");
+  view.unmount();
+  expect(active.get(field)?.text).toBe("Keep across transition");
+  expect(reportWrites).toEqual([]);
+});
+
+it("does not clear a previous failed picker submission when a fresh opening is cancelled", async () => {
+  render(<MemoryRouter><SessionsTable projectId="1" /></MemoryRouter>);
+  const input = await openSessionPicker();
+  const oldField = await typePicker(input, "Failed picker name");
+  mode = "invalid"; fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(reportWrites).toHaveLength(1));
+  await waitFor(() => expect(screen.getByTestId("bn-name-p1").textContent).toBe("Alice"));
+  expect(active.size).toBe(2);
+  mode = "ok";
+  const reopened = await openSessionPicker();
+  expect(reopened.dataset.editKey).not.toBe(oldField);
+  fireEvent.keyDown(reopened, { key: "Escape" });
+  await waitFor(() => expect(document.querySelector(".bn-person-picker")).toBeNull());
+  expect(active.get(oldField)?.text).toBe("Failed picker name");
+  expect(active.size).toBe(2);
+});
+
+it("protects a newly typed moderator name and original empty field", async () => {
+  sessions.sessions[0].speakers.push({ speaker_code: "m1", name: "", short_name: "", full_name: "", role: "researcher" });
+  try {
+    render(<MemoryRouter><SessionsTable projectId="1" /></MemoryRouter>);
+    const input = await openSessionPicker("m1", "moderator");
+    const field = await typePicker(input, "New moderator");
+    const captured = vi.mocked(fetch).mock.calls.find(([url, init]) => String(url) === "/api/workspace/drafts" && init?.method === "PUT"
+      && JSON.parse(init.body as string).draft.field === field);
+    expect(JSON.parse(captured?.[1]?.body as string).draft.original).toBe("");
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(reportWrites).toHaveLength(1));
+    await waitFor(() => expect(active.size).toBe(0));
+    const call = vi.mocked(fetch).mock.calls.find(([url, init]) => init?.method === "PUT" && String(url).endsWith("/speakers/m1"));
+    expect(JSON.parse(call?.[1]?.body as string)).toMatchObject({ create: true, full_name: "New moderator", short_name: "New moderator" });
+  } finally { sessions.sessions[0].speakers.pop(); }
+});
+
+it("protects the shared dashboard/transcript picker through its actual speaker context", async () => {
+  render(<SpeakerPickerTrigger sessionId={sessions.sessions[0].session_id} code="p1" role="participant" name="Alice" />);
+  fireEvent.click(document.querySelector<HTMLButtonElement>(".bn-person-picker-trigger")!);
+  await waitFor(() => expect(document.querySelector('.bn-person-picker input[data-edit-key$=":rename"]')).not.toBeNull());
+  const input = document.querySelector<HTMLInputElement>('.bn-person-picker input[data-edit-key$=":rename"]')!;
+  await typePicker(input, "From transcript picker");
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(reportWrites).toHaveLength(2));
+  await waitFor(() => expect(active.size).toBe(0));
+});
+
+
+it("clears only the explicit picker opening on outside dismissal", async () => {
+  render(<MemoryRouter><SessionsTable projectId="1" /></MemoryRouter>);
+  const input = await openSessionPicker();
+  await typePicker(input, "Dismissed outside");
+  fireEvent.mouseDown(document.body);
+  await waitFor(() => expect(active.size).toBe(0));
+  expect(reportWrites).toEqual([]);
+});
+
+it("cancels rename text on Tab without submitting a speaker write", async () => {
+  render(<MemoryRouter><SessionsTable projectId="1" /></MemoryRouter>);
+  const input = await openSessionPicker();
+  await typePicker(input, "Abandoned rename");
+  fireEvent.keyDown(input, { key: "Tab" });
+  await waitFor(() => expect(active.size).toBe(0));
+  expect(reportWrites).toEqual([]);
+});
+
+it("keeps roles separate and clears abandoned text when browsing another role", async () => {
+  render(<MemoryRouter><SessionsTable projectId="1" /></MemoryRouter>);
+  const input = await openSessionPicker();
+  const field = await typePicker(input, "Abandoned participant rename");
+  fireEvent.click(screen.getByRole("radio", { name: "Moderator" }));
+  await waitFor(() => expect(active.has(field)).toBe(false));
+  const next = document.querySelector<HTMLInputElement>('.bn-person-picker input[data-edit-key$=":moderator"]')!;
+  expect(next).not.toBeNull();
+  const moderatorField = await typePicker(next, "New role draft");
+  expect(moderatorField).not.toBe(field);
+  fireEvent.keyDown(next, { key: "Escape" });
+  await waitFor(() => expect(active.size).toBe(0));
+  expect(reportWrites).toEqual([]);
+});
+
+it("cancels session-name typing when explicitly switching to paragraph scope", async () => {
+  render(<SpeakerPickerTrigger sessionId={sessions.sessions[0].session_id} code="p1" role="participant" name="Alice"
+    paragraph={{ position: 0, verify: "first words" }} />);
+  fireEvent.click(document.querySelector<HTMLButtonElement>(".bn-person-picker-trigger")!);
+  await waitFor(() => expect(document.querySelector('.bn-person-picker input[data-edit-key$=":rename"]')).not.toBeNull());
+  const input = document.querySelector<HTMLInputElement>('.bn-person-picker input[data-edit-key$=":rename"]')!;
+  await typePicker(input, "Abandoned session name");
+  fireEvent.click(screen.getByRole("radio", { name: "Paragraph" }));
+  await waitFor(() => expect(active.size).toBe(0));
+  expect(reportWrites).toEqual([]);
+  expect(document.querySelector('.bn-person-picker input[data-edit-key]')).toBeNull();
+});
+
+
+it("retains visible picker text when the already-selected Session scope is clicked", async () => {
+  const view = render(<SpeakerPickerTrigger sessionId={sessions.sessions[0].session_id} code="p1" role="participant" name="Alice"
+    paragraph={{ position: 0, verify: "first words" }} />);
+  fireEvent.click(document.querySelector<HTMLButtonElement>(".bn-person-picker-trigger")!);
+  await waitFor(() => expect(document.querySelector('.bn-person-picker input[data-edit-key$=":rename"]')).not.toBeNull());
+  const input = document.querySelector<HTMLInputElement>('.bn-person-picker input[data-edit-key$=":rename"]')!;
+  const field = await typePicker(input, "Keep after scope no-op");
+  await act(async () => { fireEvent.click(screen.getByRole("radio", { name: /^Session$/ })); });
+  expect(input.value).toBe("Keep after scope no-op");
+  expect(active.get(field)?.text).toBe("Keep after scope no-op");
+  view.unmount();
+  expect(active.get(field)?.text).toBe("Keep after scope no-op");
+  expect(reportWrites).toEqual([]);
 });

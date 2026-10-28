@@ -23,6 +23,7 @@ import {
   type PickerSessionSpeaker,
   type PickerRole,
 } from "./personPicker";
+import type { ReportFieldCommit } from "./reportDrafts";
 import { nameSpeaker, speakerWritesSettled, swapSpeakers } from "./speakerNames";
 import { toast } from "./toast";
 import type { SessionsListResponse, SpeakerResponse } from "./types";
@@ -222,7 +223,7 @@ export async function loadSpeakerContext(sessionId: string, code: string): Promi
 
 /** Apply a choice to a speaker read by `loadSpeakerContext`, undoably, and
  *  tell the page when it has landed. */
-export function applySpeakerChoice(ctx: SpeakerPickContext, choice: PersonPickerChoice): void {
+export function applySpeakerChoice(ctx: SpeakerPickContext, choice: PersonPickerChoice, recovery?: ReportFieldCommit): void {
   if (isExportMode()) return;
   if (choice.kind === "swap") {
     void swapSpeakers(ctx.sessionId, ctx.slotCode, choice.slot).catch(() => undefined);
@@ -238,7 +239,7 @@ export function applySpeakerChoice(ctx: SpeakerPickContext, choice: PersonPicker
     }
   }
   const after = stateAfter(choice, ctx.before);
-  void nameSpeaker({ sessionId: ctx.sessionId, code: ctx.slotCode, before: ctx.before, after })
+  void nameSpeaker({ sessionId: ctx.sessionId, code: ctx.slotCode, before: ctx.before, after, recovery })
     .then(announceSpeakersWritten)
     .catch(() => undefined);
 }

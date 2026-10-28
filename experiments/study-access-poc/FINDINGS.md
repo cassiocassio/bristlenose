@@ -1351,3 +1351,60 @@ broad red remains recorded; its timing cause is an inference, not a proven root
 cause. The test's observable precondition is stronger without changing production
 navigation. Source and test hardening use separate commits. No default activation,
 provider experiment, paid call, Python/native/full-browser test or release claim.
+
+
+## Browser person-picker recovery — 28 October
+
+The Sessions picker and shared dashboard/transcript picker now enroll typed rename
+and new-person names. Each opening receives a unique private field base carrying
+session/slot context plus an openingUUID; rename and new-role inputs have distinct
+fields. `ReportFieldCommit`/`captureFieldCommit` freeze accepted text synchronously
+and forward its exact field/token through both real parents to the existing
+protected speaker write queue. New-person text starts with an empty original;
+rename records the displayed opening name. No action is replayed from recovery.
+
+Unique opening identity prevents cancelling a new opening from clearing an earlier
+failed submission for that same speaker. Explicit close/Escape/outside/badge/pencil
+cancels only current-opening buffers, excluding submitted text awaiting actual ACK.
+Role browsing and abandoning rename by Tab cancel the corresponding buffer. A real
+Session→Paragraph scope change cancels name input; component/lens unmount alone is
+NOT cancellation and retains known text. No effect cleanup silently deletes it.
+Standalone/native pickers without an enrolled base keep existing behavior. Native
+Swift picker typing is still uncovered and is an activation gate.
+
+Reviewfinding62 HIGH: scope header invokes onScope even when its already-selected
+Session option is clicked. Unconditional discard deleted the recovery record while
+text stayed visible, so later unmount could lose it. Guard cancellation with an
+actual scope change (`paragraph !== scope.paragraph`). The exact real-parent
+regression types, clicks current Session, checks visible text+record, then unmounts
+and checks retention. Fixed test passes; removing ONLY the guard makes it fail at
+record-presence assertion. Source was restored after mutation, verified before
+further tests. Logs/tmp/bn-picker-scope-{fixed,mutant}.log record the0/1exit results.
+
+Coverage includes both actual parents, existing-name commit and new moderator
+creation, correct originals, two-request participant ACKs, Escape/badge/outside/Tab,
+role separation, actual scope change, scope no-op, unmount retention and failed-
+submission/reopen cancellation. Initial19integration tests +193existing tests pass;
+final focused205tests across6files4.53s. These are jsdom/mocked HTTP proofs, not
+native/WebKit/real-server proof or a final DOM/composition-stop mechanism.
+
+The openingUUID increases bounded journal-key use: existing128active/4096key and
+byte/text limits still refuse rather than evict. Retention/reload discovery remains
+required before activation; this slice adds no cleanup policy, reset authority or
+native close/drain promise. TagInput/new-code/quote-tag text and final composition
+capture, recovery UI, coherent browser/store reset, media/current policy and safe
+re-entry remain gates. No global input disable, new UX words or default activation.
+
+Code/parsimony and independent fresh review clean after62; formal compose/William
+skipped (<3findings). Prior feature1–13 OPEN. Full/build/lint/budget receipt follows.
+
+Browser picker final receipt:3,778frontendpassed+2expectedfailures across210files
+22.74s (`/tmp/bn-picker-final-full.log`). Final focused205passed across6files
+(`/tmp/bn-picker-final3-focused.log`); final served/exported TypeScript/Vite builds
+pass536/435ms. Full configured lint52warnings/0errors passes; no new warning count.
+Initial-download210,177/222,000bytes (34initial chunks) passes. First build caught
+an unsupported test-only getByRole exact option; use an anchored name regex and
+rerun final proofs/build instead of ignoring compiler. Logs/tmp/bn-picker-final-
+{full,build}.log, picker-full-lint.log and picker-budget.log. No native/WebKit/
+real-server/provider/paid-model verification claim. Dependency link removed before
+commit. Default runtime/native activation, whole-page reset and re-entry stay OFF.

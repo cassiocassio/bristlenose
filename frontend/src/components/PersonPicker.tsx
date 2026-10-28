@@ -22,6 +22,8 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
+import { captureFieldCommit, captureReportDraft, discardReportDraft, type ReportFieldCommit } from "../utils/reportDrafts";
+import { discardPickerDrafts, pickerDraftField } from "../utils/personPickerRecovery";
 import { PersonBadge } from "./PersonBadge";
 import { Icon } from "./Icon";
 import type { TFunction } from "i18next";
@@ -73,8 +75,11 @@ interface PersonPickerProps {
    *  from this session's speakers; on Session it is the picker as everywhere
    *  else. */
   scope?: PickerScope;
-  onChoose: (choice: PersonPickerChoice) => void;
-  onClose: () => void;
+  /** Supplied by enrolled browser parents, unique to this opening. */
+  recoveryBase?: string;
+  onChoose: (choice: PersonPickerChoice, recovery?: ReportFieldCommit) => void;
+  /** Explicit close cancels this opening except submitted text awaiting ACK. */
+  onClose: (keepDraft?: string) => void;
 }
 
 export interface PickerScope {
@@ -271,7 +276,7 @@ function ParagraphPicker({ slot, labels, onClose, scope }: PersonPickerProps & {
   );
 }
 
-function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, swap, scope }: PersonPickerProps) {
+function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, swap, scope, recoveryBase }: PersonPickerProps) {
   // The role being looked at. A segment click only browses (§J8.10): nothing
   // is written until a name is chosen under it.
   const [browsing, setBrowsing] = useState<PickerRole>(slot.role);
@@ -299,6 +304,9 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
   // Rename in place (§J8.8): the current row's name as a field.
   const [renaming, setRenaming] = useState(() => !!own && personPickerCanRename(slot, own));
   const [renameDraft, setRenameDraft] = useState(() => own?.name ?? "");
+  const renameOriginal = useRef(own?.name ?? "");
+  const renameField = pickerDraftField(recoveryBase, "rename");
+  const newField = pickerDraftField(recoveryBase, browsing);
   const renameRef = useRef<HTMLInputElement>(null);
   const newCode = personPickerNewCode(
     browsing === slot.role ? slot : { ...slot, role: browsing, code: "p?" },
@@ -334,10 +342,14 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
       ?.querySelector<HTMLElement>(".bn-person-picker-trigger")
       ?.focus();
 
-  const finish = (choice: PersonPickerChoice | null) => {
-    if (choice) onChoose(choice);
+  const finish = (choice: PersonPickerChoice | null, recovery?: ReportFieldCommit) => {
+    if (choice) {
+      if (recovery) onChoose(choice, recovery);
+      else onChoose(choice);
+    }
     returnFocus();
-    onClose();
+    if (recovery) onClose(recovery.field);
+    else onClose();
   };
 
   useEffect(() => {
@@ -373,11 +385,13 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
       return;
     }
     const choice = personPickerRenamed(slot, renameDraft);
-    if (choice) finish(choice);
+    if (choice) finish(choice, choice.kind === "name"
+      ? captureFieldCommit(renameField, renameOriginal.current, choice.name) : undefined);
     else cancelRename();
   };
 
   const cancelRename = () => {
+    discardReportDraft(renameField);
     setRenaming(false);
     setTaken(null);
     if (own) itemRefs.current[keyOf(own)]?.focus();
@@ -385,6 +399,7 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
 
   /** Leave the name field for the list, as Tab or an arrow does. */
   const leaveRename = (delta: number) => {
+    discardReportDraft(renameField);
     setRenaming(false);
     setTaken(null);
     if (!own) return;
@@ -400,7 +415,9 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
       setTaken(clash);
       return;
     }
-    finish(personPickerTyped(slot, draft, browsing));
+    const choice = personPickerTyped(slot, draft, browsing);
+    finish(choice, choice && (choice.kind === "name" || choice.kind === "new")
+      ? captureFieldCommit(newField, "", choice.name) : undefined);
   };
 
   const dismiss = () => {
@@ -453,6 +470,7 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
   const open = personPickerRolesOpen(slot);
   const browse = (role: PickerRole) => {
     if (role === browsing) return;
+    discardPickerDrafts(recoveryBase);
     setBrowsing(role);
     setDraft("");
     setTaken(null);
@@ -470,7 +488,10 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
       tabIndex={-1}
       onKeyDown={onListKey}
     >
-      {scope && <ScopeHead scope={scope} labels={labels} onEscape={dismiss} />}
+      {scope && <ScopeHead scope={{ ...scope, onScope: (paragraph) => {
+        if (paragraph !== scope.paragraph) discardPickerDrafts(recoveryBase);
+        scope.onScope(paragraph);
+      } }} labels={labels} onEscape={dismiss} />}
       <li className="bn-picker-head" role="none">
         <span className="dimension-toggle" role="radiogroup" aria-label={labels.roleGroup}>
           {PICKER_ROLES.map((r) => (
@@ -519,7 +540,11 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
                       aria-invalid={taken !== null}
                       aria-describedby={taken !== null ? "bn-picker-taken" : undefined}
                       value={renameDraft}
-                      onChange={(e) => { setRenameDraft(e.target.value); setTaken(null); }}
+                      data-edit-key={renameField}
+                      onChange={(e) => {
+                        if (renameField) void captureReportDraft(renameField, renameOriginal.current, e.target.value);
+                        setRenameDraft(e.target.value); setTaken(null);
+                      }}
                       onKeyDown={(e) => {
                         const handled = () => { e.preventDefault(); e.stopPropagation(); };
                         if (e.key === "Enter") { handled(); submitRename(); }
@@ -589,7 +614,11 @@ function SessionPicker({ slot, known, knownByRole, labels, onChoose, onClose, sw
                 aria-invalid={taken !== null}
                 aria-describedby={taken !== null ? "bn-picker-taken" : undefined}
                 value={draft}
-                onChange={(e) => { setDraft(e.target.value); setTaken(null); }}
+                data-edit-key={newField}
+                onChange={(e) => {
+                  if (newField) void captureReportDraft(newField, "", e.target.value);
+                  setDraft(e.target.value); setTaken(null);
+                }}
                 onFocus={() => setSelected(NEW)}
                 onKeyDown={(e) => {
                   const handled = () => { e.preventDefault(); e.stopPropagation(); };

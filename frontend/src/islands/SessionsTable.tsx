@@ -38,6 +38,8 @@ import {
   type PeopleChangedDetail,
   type SpeakerNameState,
 } from "../utils/peopleChanged";
+import type { ReportFieldCommit } from "../utils/reportDrafts";
+import { discardPickerDrafts, personPickerDraftBase } from "../utils/personPickerRecovery";
 import { nameSpeaker, speakerNameDraftField, speakerWritesSettled, swapSpeakers } from "../utils/speakerNames";
 import {
   hasNativePersonPicker,
@@ -206,6 +208,12 @@ export function SessionsTable({
   const [editingKey, setEditingKey] = useState<string | null>(null);
   // `${session}:${code}` of the speaker whose web picker is open.
   const [pickerKey, setPickerKey] = useState<string | null>(null);
+  const [pickerRecoveryBase, setPickerRecoveryBase] = useState<string | undefined>();
+  const closePicker = (keepDraft?: string) => {
+    discardPickerDrafts(pickerRecoveryBase, keepDraft);
+    setPickerRecoveryBase(undefined);
+    setPickerKey(null);
+  };
 
   // The timeline slice under each row (GET /tapestry). Absent → no disclosure.
   const [tapestry, setTapestry] = useState<Record<string, TapestrySession> | null>(null);
@@ -407,7 +415,7 @@ export function SessionsTable({
    *  in one undoable write (docs/design-people.md §B10). */
   const renameSlot = useCallback(
     (sessionId: string, code: string, change: (before: SpeakerNameState) => SpeakerNameState,
-      recovery?: { field: string; text: string; saveToken: string }) => {
+      recovery?: ReportFieldCommit) => {
       // An export has no server: suppress the visible half too, or the change
       // would show and then silently revert on reload.
       if (isExportMode()) return;
@@ -464,7 +472,7 @@ export function SessionsTable({
   // appear. On an unknown moderator or observer there is nobody to fix, so it
   // is someone new (§J8, answer 2).
   const handleNameCommit = useCallback(
-    (sessionId: string, speakerCode: string, newName: string, saveToken?: string) => {
+    (sessionId: string, speakerCode: string, newName: string, saveToken?: string, recovery?: ReportFieldCommit) => {
       setEditingKey(null);
       const found = rowsFor(sessionId, speakerCode);
       if (found) {
@@ -484,7 +492,7 @@ export function SessionsTable({
               confirmed: true,
             }
           : { ...before, short_name: newName, confirmed: true },
-        saveToken ? { field: speakerNameDraftField(sessionId, speakerCode), text: newName, saveToken } : undefined,
+        recovery ?? (saveToken ? { field: speakerNameDraftField(sessionId, speakerCode), text: newName, saveToken } : undefined),
       );
     },
     [renameSlot, rowsFor, refuseTaken],
@@ -494,9 +502,9 @@ export function SessionsTable({
   // means is the shared rule (stateAfter); a participant's typed name goes the
   // pencil's way, which refuses a taken one.
   const applyPickerChoice = useCallback(
-    (sessionId: string, speakerCode: string, choice: PersonPickerChoice) => {
+    (sessionId: string, speakerCode: string, choice: PersonPickerChoice, recovery?: ReportFieldCommit) => {
       if (choice.kind === "name") {
-        handleNameCommit(sessionId, speakerCode, choice.name);
+        handleNameCommit(sessionId, speakerCode, choice.name, undefined, recovery);
         return;
       }
       if (choice.kind === "swap") {
@@ -505,7 +513,7 @@ export function SessionsTable({
         void swapSpeakers(sessionId, speakerCode, choice.slot).catch(() => undefined);
         return;
       }
-      renameSlot(sessionId, speakerCode, (before) => stateAfter(choice, before));
+      renameSlot(sessionId, speakerCode, (before) => stateAfter(choice, before), recovery);
     },
     [renameSlot, handleNameCommit],
   );
@@ -578,7 +586,12 @@ export function SessionsTable({
       // A second click on the badge closes it, as a menu button does.
       const key = `${sessionId}:${slot.code}`;
       setEditingKey(null);
-      setPickerKey((open) => (open === key ? null : key));
+      if (pickerKey === key) closePicker();
+      else {
+        discardPickerDrafts(pickerRecoveryBase);
+        setPickerRecoveryBase(personPickerDraftBase(sessionId, slot.code));
+        setPickerKey(key);
+      }
     }
   };
 
@@ -798,7 +811,7 @@ export function SessionsTable({
             peopleMap={peopleMap}
             editingKey={editingKey}
             onEditStart={(key) => {
-              setPickerKey(null);
+              closePicker();
               setEditingKey(key);
             }}
             onCancelEdit={() => setEditingKey(null)}
@@ -806,7 +819,8 @@ export function SessionsTable({
             pickerKey={pickerKey}
             knownPeople={knownPeople}
             onPickerOpen={openPicker}
-            onPickerClose={() => setPickerKey(null)}
+            pickerRecoveryBase={pickerRecoveryBase}
+            onPickerClose={closePicker}
             onPickerChoose={applyPickerChoice}
           />,
           open && ts ? (
@@ -881,6 +895,7 @@ function SessionRow({
   onCancelEdit,
   onNameCommit,
   pickerKey,
+  pickerRecoveryBase,
   knownPeople,
   onPickerOpen,
   onPickerClose,
@@ -904,8 +919,9 @@ function SessionRow({
   pickerKey: string | null;
   knownPeople: Record<PickerRole, PersonPickerRow[]>;
   onPickerOpen: (sessionId: string, slot: PersonPickerSlot, anchor: HTMLElement) => void;
-  onPickerClose: () => void;
-  onPickerChoose: (sessionId: string, code: string, choice: PersonPickerChoice) => void;
+  pickerRecoveryBase?: string;
+  onPickerClose: (keepDraft?: string) => void;
+  onPickerChoose: (sessionId: string, code: string, choice: PersonPickerChoice, recovery?: ReportFieldCommit) => void;
 }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -1195,7 +1211,8 @@ function SessionRow({
                     knownByRole={knownPeople}
                     swap={swapPartnerOf(speakers, sp)}
                     t={t}
-                    onChoose={(choice) => onPickerChoose(session_id, slotOf(sp), choice)}
+                    recoveryBase={pickerRecoveryBase}
+                    onChoose={(choice, recovery) => onPickerChoose(session_id, slotOf(sp), choice, recovery)}
                     onClose={onPickerClose}
                   />
                 </Suspense>

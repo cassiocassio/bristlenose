@@ -9,6 +9,19 @@ interface Draft {
   original: string;
   text: string;
 }
+export interface ReportFieldCommit {
+  field: string;
+  text: string;
+  saveToken: string;
+}
+
+/** Freeze the accepted text synchronously; storage/intent proof precedes writes. */
+export function captureFieldCommit(field: string | undefined, original: string, text: string): ReportFieldCommit | undefined {
+  if (!reportGeneration || !field) return undefined;
+  void captureReportDraft(field, original, text);
+  return { field, text, saveToken: crypto.randomUUID() };
+}
+
 interface Entry {
   current: Draft;
   persisted?: string;

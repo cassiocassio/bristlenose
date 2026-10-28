@@ -305,3 +305,11 @@ empty subtitle original must be empty, never placeholder. New-code TagInput,
 picker/native text and other non-text mutations remain separate capture gates.
 Transcript revisit test now waits for visible Session2, not20ms after readcalled;
 keep exact two-scroll expectation. No production navigation changed.
+
+Browser person-picker text is now enrolled through both actual parents. Each
+opening owns UUID-scoped rename/new-role buffers; never clear a prior opening's
+failed submission. Explicit close preserves submittedfield until ACK, unmount is
+notcancel. Scope radio may call onScope for currentvalue: discard only on real
+scopechange (62regression has a failing mutation proof). SharedReportFieldCommit
+freezes acceptedtext before queuewait; nativeSwift picker and TagInput remain
+uncovered. No final DOM/composition/reload/native close or activation claim.

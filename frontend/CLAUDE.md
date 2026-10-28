@@ -296,3 +296,12 @@ Enrolled names validate statusok ACKs with bounded fetch/body; participant peopl
 read is bounded too. Retain partial-write recovery/undo. Picker/native/role-choice
 paths and CodebookAuthoring remain separate, uncovered. No default lock activation.
 See plan's inline-name section for proofs and three composed review findings.
+
+Codebook tag/group-name/subtitle recovery now uses shared codebookRecovery exact
+keys and commit tokens to the owned hook. Enrolled PATCH uses bounded statusok
+ACK once (don't parse quote unresolved body again); hook owns clash/toast UX.
+Recovery409 is not duplicate-name409. Rejected empty tag names discard exactdraft;
+empty subtitle original must be empty, never placeholder. New-code TagInput,
+picker/native text and other non-text mutations remain separate capture gates.
+Transcript revisit test now waits for visible Session2, not20ms after readcalled;
+keep exact two-scroll expectation. No production navigation changed.

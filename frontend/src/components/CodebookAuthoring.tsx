@@ -41,6 +41,8 @@ import { EditableText } from "./EditableText";
 import { MicroBar } from "./MicroBar";
 import { TagInput } from "./TagInput";
 import { getBarColour, getGroupBg, getTagBg } from "../utils/colours";
+import { discardReportDraft } from "../utils/reportDrafts";
+import { groupDraftField, tagNameDraftField } from "../utils/codebookRecovery";
 import { isExportMode } from "../utils/exportData";
 import { requestSoloTag } from "../contexts/SidebarStore";
 import {
@@ -132,7 +134,7 @@ interface TagRowProps {
   groupId: number;
   groupCaps: GroupCapabilities;
   onRequestDelete: (tag: CodebookTagResponse) => void;
-  onRenameTag: (tag: CodebookTagResponse, newName: string) => void;
+  onRenameTag: (tag: CodebookTagResponse, newName: string, saveToken?: string) => void;
   onDragStart: (tag: CodebookTagResponse, groupId: number) => void;
   onDragEnd: () => void;
   onMergeDrop: (targetTag: CodebookTagResponse) => void;
@@ -261,9 +263,11 @@ export function TagRow({
             isEditing={true}
             trigger="external"
             className="badge tag-edit-inline"
-            onCommit={(newName) => {
+            data-edit-key={tagNameDraftField(tag.id)}
+            onCommit={(newName, saveToken) => {
               setIsEditing(false);
-              if (newName && newName !== tag.name) onRenameTag(tag, newName);
+              if (newName && newName !== tag.name) onRenameTag(tag, newName, saveToken);
+              else discardReportDraft(tagNameDraftField(tag.id));
             }}
             onCancel={() => setIsEditing(false)}
           />
@@ -305,11 +309,11 @@ export function TagRow({
  * to prevent would grow back one prop at a time.
  */
 export interface CodebookGroupHandlers {
-  onUpdateGroup: (groupId: number, fields: { name?: string; subtitle?: string }) => void;
+  onUpdateGroup: (groupId: number, fields: { name?: string; subtitle?: string }, saveToken?: string) => void;
   onDeleteGroup: (group: CodebookGroupResponse) => void;
   onCreateTag: (name: string, groupId: number) => void;
   onDeleteTag: (tag: CodebookTagResponse) => void;
-  onRenameTag: (tag: CodebookTagResponse, newName: string) => void;
+  onRenameTag: (tag: CodebookTagResponse, newName: string, saveToken?: string) => void;
   onDragStart: (tag: CodebookTagResponse, groupId: number) => void;
   onDragEnd: () => void;
   onDropTag: (groupId: number) => void;
@@ -335,9 +339,11 @@ interface CodebookGroupColumnProps extends CodebookGroupHandlers {
 export function GroupSubtitle({
   subtitle,
   onCommit,
+  editKey,
 }: {
   subtitle: string;
-  onCommit: (text: string) => void;
+  onCommit: (text: string, saveToken?: string) => void;
+  editKey?: string;
 }) {
   const { t } = useTranslation();
   const isEmpty = !subtitle;
@@ -357,9 +363,10 @@ export function GroupSubtitle({
         isEditing={isEditing}
         trigger="external"
         className={className}
-        onCommit={(text) => {
+        data-edit-key={editKey}
+        onCommit={(text, saveToken) => {
           setIsEditing(false);
-          onCommit(text);
+          onCommit(text, saveToken);
         }}
         onCancel={() => setIsEditing(false)}
       />
@@ -576,9 +583,10 @@ export function CodebookGroupColumn({
                   isEditing={true}
                   trigger="external"
                   className="group-title-text"
-                  onCommit={(text) => {
+                  data-edit-key={groupDraftField(group.id, "name")}
+                  onCommit={(text, saveToken) => {
                     setIsRenaming(false);
-                    onUpdateGroup(group.id, { name: text });
+                    onUpdateGroup(group.id, { name: text }, saveToken);
                   }}
                   onCancel={() => setIsRenaming(false)}
                 />
@@ -600,7 +608,8 @@ export function CodebookGroupColumn({
           ) : (
             <GroupSubtitle
               subtitle={group.subtitle}
-              onCommit={(text) => onUpdateGroup(group.id, { subtitle: text })}
+              editKey={groupDraftField(group.id, "subtitle")}
+              onCommit={(text, saveToken) => onUpdateGroup(group.id, { subtitle: text }, saveToken)}
             />
           )}
         </div>

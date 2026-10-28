@@ -21,6 +21,8 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { preserveFieldDraft } from "../utils/reportDrafts";
+import { groupDraftField, tagNameDraftField } from "../utils/codebookRecovery";
 import i18n from "../i18n";
 import {
   createCodebookGroup,
@@ -129,7 +131,7 @@ export function useCodebookAuthoring({ groups, onChanged }: Options): CodebookAu
   // --- Group mutations ---
 
   const onUpdateGroup = useCallback(
-    (groupId: number, fields: { name?: string; subtitle?: string }) => {
+    (groupId: number, fields: { name?: string; subtitle?: string }, saveToken?: string) => {
       // A rename to a name another group already holds is refused, Finder-style:
       // no write, a dialog naming the clash, and the title snaps back to what it
       // was (the display always renders the stored name). "Uncategorised" is a
@@ -141,9 +143,15 @@ export function useCodebookAuthoring({ groups, onChanged }: Options): CodebookAu
         setNameClash(fields.name);
         return;
       }
-      updateCodebookGroup(groupId, fields)
-        .then(onChanged)
-        .catch(failed);
+      if (!saveToken) {
+        updateCodebookGroup(groupId, fields).then(onChanged).catch(failed);
+        return;
+      }
+      const field = fields.name !== undefined && fields.subtitle === undefined ? "name"
+        : fields.subtitle !== undefined && fields.name === undefined ? "subtitle" : null;
+      if (!field) { failed(new Error("Recovery group field ambiguous")); return; }
+      void preserveFieldDraft(groupDraftField(groupId, field), fields[field]!,
+        () => updateCodebookGroup(groupId, fields, true), saveToken).then(onChanged).catch(failed);
     },
     [groups, onChanged, failed],
   );
@@ -184,12 +192,22 @@ export function useCodebookAuthoring({ groups, onChanged }: Options): CodebookAu
   );
 
   const onRenameTag = useCallback(
-    (tag: CodebookTagResponse, newName: string) => {
-      updateCodebookTag(tag.id, { name: newName })
-        .then(onChanged)
-        .catch(tagNameFailed(newName));
+    (tag: CodebookTagResponse, newName: string, saveToken?: string) => {
+      if (!saveToken) {
+        updateCodebookTag(tag.id, { name: newName }).then(onChanged).catch(tagNameFailed(newName));
+        return;
+      }
+      let writing = false;
+      void preserveFieldDraft(tagNameDraftField(tag.id), newName, () => {
+        writing = true;
+        return updateCodebookTag(tag.id, { name: newName }, true);
+      }, saveToken).then(onChanged).catch((err: unknown) => {
+        // Recovery capacity/CAS409 is not the API's duplicate-name409.
+        if (writing) tagNameFailed(newName)(err);
+        else failed(err);
+      });
     },
-    [onChanged, tagNameFailed],
+    [onChanged, tagNameFailed, failed],
   );
 
   // --- Drag and drop ---

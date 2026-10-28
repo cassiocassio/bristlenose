@@ -218,7 +218,7 @@ export function sendPut(path: string, body: unknown): Promise<void> {
 
 /** Enrolled workspace writes require the route's explicit status acknowledgement. */
 export function sendPutAcknowledged(path: string, body: unknown): Promise<void> {
-  return sendWrite("PUT", path, body, undefined, true);
+  return sendWrite("PUT", path, body, undefined, { requireAcknowledgement: true });
 }
 
 function sendWrite(
@@ -226,8 +226,9 @@ function sendWrite(
   path: string,
   body: unknown,
   signal?: AbortSignal,
-  requireAcknowledgement = false,
+  options?: { requireAcknowledgement?: boolean; reportFailure?: boolean },
 ): Promise<void> {
+  const requireAcknowledgement = options?.requireAcknowledgement ?? false;
   if (isExportMode()) return Promise.resolve(); // No server in export mode
   const acknowledgementAbort = requireAcknowledgement ? new AbortController() : null;
   const acknowledgementTimer = acknowledgementAbort
@@ -247,6 +248,7 @@ function sendWrite(
       if (requireAcknowledgement) {
         const answer = await resp.json() as { status?: unknown } | null;
         if (!answer || answer.status !== "ok") throw new Error("Report save acknowledgement invalid");
+        return; // Explicit status contract; curation's unresolved list is separate.
       }
       if (method === "PATCH") {
         // A curation PATCH names back the quotes it could not place (a re-run
@@ -274,6 +276,7 @@ function sendWrite(
       }
     })
     .catch((err) => {
+      if (options?.reportFailure === false) throw err;
       console.error(`${method} ${path} failed:`, err);
       // A failed background sync is otherwise invisible until reload silently
       // reverts the change. One toast covers every view-toggle consumer
@@ -522,8 +525,11 @@ export function createCodebookGroup(
 export function updateCodebookGroup(
   groupId: number,
   fields: { name?: string; subtitle?: string; colour_set?: string; order?: number },
+  acknowledged = false,
 ): Promise<void> {
-  return apiPatch(`/codebook/groups/${groupId}`, fields);
+  const path = `/codebook/groups/${groupId}`;
+  return acknowledged ? sendWrite("PATCH", path, fields, undefined, { requireAcknowledgement: true, reportFailure: false })
+    : apiPatch(path, fields);
 }
 
 export function deleteCodebookGroup(groupId: number): Promise<void> {
@@ -543,8 +549,11 @@ export function createCodebookTag(
 export function updateCodebookTag(
   tagId: number,
   fields: { name?: string; group_id?: number },
+  acknowledged = false,
 ): Promise<void> {
-  return apiPatch(`/codebook/tags/${tagId}`, fields);
+  const path = `/codebook/tags/${tagId}`;
+  return acknowledged ? sendWrite("PATCH", path, fields, undefined, { requireAcknowledgement: true, reportFailure: false })
+    : apiPatch(path, fields);
 }
 
 export function deleteCodebookTag(tagId: number): Promise<void> {

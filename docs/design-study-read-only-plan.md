@@ -1464,3 +1464,71 @@ pass453/418ms Vite stages; changed-file eslint clean. Initial-download209,541/
 222,000bytes passes. Logs `/tmp/bn-speaker-final-{build,lint2}.log` and
 `/tmp/bn-speaker-budget.log`. No Python/native/provider/paid-model test claim.
 Temporary dependency link removed before commit; no push/merge/release.
+
+
+## Codebook inline text recovery — 28 October
+
+The shared CodebookAuthoring components now enroll existing tag-name, group-name
+and group-subtitle editors with exact field identities and commit tokens. Fields
+are defined once in utils/codebookRecovery.ts and used by rendering and the owned
+useCodebookAuthoring mutation handler. There is no codebook undo/write queue to
+reuse; protection reserves its immutable intent immediately around the actual API
+call. New-code TagInput text, merge/move/create/delete controls and picker/native
+text are not enrolled by this change. No new UI surface or lock activation.
+
+Group/tag update APIs can explicitly require bounded JSON statusok acknowledgements.
+They reuse sendWrite's existing10s request/body deadline; strict status parsing
+returns before the quote-curation unresolved-list parser, avoiding a second body
+read. Named options separate acknowledgement validation from failure presentation.
+Codebook errors stay owned by its existing hook: a real tag API409 retains the
+name-clash dialog, while recovery storage/capacity/CAS409 is a save failure rather
+than a duplicate name. Speaker acknowledgement behavior and legacy call paths stay
+covered by regression tests. Group client-side name clashes retain existing UX.
+
+A review found the rejected-empty tag branch had become a recovery no-op gap:
+empty/whitespace commit closed the editor without API write or draft discard.
+It now explicitly discards that exact field, matching the existing rejected-edit
+semantics. Four real UI tests cover empty/whitespace crossed with Enter/blur;
+valid failed edits continue retaining text and immutable intent. Empty subtitle
+capture stores an empty original, never the translated placeholder.
+
+Real component+hook+HTTP tests cover all3editors, explicit success receipts,
+invalid200body retention, genuine tag409 versus recovery409, empty subtitle/cancel,
+rejected-empty tag and stalled PATCH body. Invalid-ACK evidence waits for the
+actual failure callback rather than merely observing a started request. These
+are jsdom/mocked HTTP proofs, not native/WebKit or real-server browser behavior.
+Code/fresh/parsimony reviews clean after finding60 fix; formal compose/William
+skipped (fewer than3findings). Prior whole-feature1–13 remain OPEN.
+
+Intermediate TypeScript rejected an overly broad vi.fn return type in the new
+fixture; use Mock<()=>void>. Static lint caught a new missing callback dependency,
+which is fixed. Changed-source lint now has only the existing render-time ref
+warning in CodebookAuthoring; full warning ratchet is recorded with final receipt.
+No compiler/lint assertion was disabled. No Python/native/paid/provider test claim.
+
+### Transcript revisit test: observable state replaces timing guess
+
+First broad codebook run:3,765passed,1failed,2expectedfailures across210files24.54s.
+The failure was the unchanged TranscriptPage revisit assertion (1scroll vs2).
+Its API module is entirely mocked, and its20ms sleep only followed read invocation,
+not completion/render of session2. Original exact test passed in isolation114ms;
+that does not erase the broad red result. The test now supplies actual session2
+identity/number and waits for the visible Session2 label before navigating back.
+It retains the exact two-scroll assertion. No production navigation code changed.
+This strengthens the scenario's precondition instead of extending a sleep/timeout
+or accepting one scroll. Focused7files191tests pass after this correction.
+
+This is test hardening discovered during verification, not evidence that codebook
+changes caused a production navigation bug. Keep its separate commit/provenance.
+Final full/build/budget receipt follows; field capture, recovery discovery and
+whole-page reset/re-entry gates remain open.
+
+Codebook final receipt:3,766frontendpassed+2expectedfailures across210files24.46s
+(`/tmp/bn-codebook-final-full.log`). Final focused191passed3.56s across7files.
+Served/exported TypeScript/Vite builds pass600/523ms; configured lint passes with
+52warnings/0errors, unchanged warning count. Initial-download209,646/222,000bytes
+passes. Logs/tmp/bn-codebook-final-{full,build,full-lint,budget}.log. The original
+broad red remains recorded; its timing cause is an inference, not a proven root
+cause. The test's observable precondition is stronger without changing production
+navigation. Source and test hardening use separate commits. No default activation,
+provider experiment, paid call, Python/native/full-browser test or release claim.

@@ -121,6 +121,9 @@ struct ProviderNotSetUpTests {
         for detail in [
             "No OpenAI API key", "No Azure API key", "No Google Gemini API key",
             "No Azure endpoint", "No Azure deployment name",
+            // Older CLI installs and a stale bundled sidecar still say "Azure OpenAI".
+            "No Azure OpenAI API key", "No Azure OpenAI endpoint",
+            "No Azure OpenAI deployment name",
         ] {
             let lines = ["Checking your setup", " ✗ API key         \(detail)"]
             #expect(PipelineRunner.categoriseFailure(lines: lines, exitStatus: 1)

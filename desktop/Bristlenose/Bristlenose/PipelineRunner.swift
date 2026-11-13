@@ -3318,7 +3318,7 @@ var args = ["run", project.path, "--no-serve"]
         // only ever the failure.
         if matches(
             tail,
-            #"no (anthropic|openai|azure|google gemini) api key|no azure (endpoint|deployment name)|no ai provider configured"#
+            #"no (anthropic|openai|azure(?: openai)?|google gemini) api key|no azure(?: openai)? (endpoint|deployment name)|no ai provider configured"#
         ) {
             return .providerNotSetUp
         }

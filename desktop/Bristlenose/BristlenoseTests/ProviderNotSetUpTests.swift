@@ -119,8 +119,8 @@ struct ProviderNotSetUpTests {
     @Test("Each provider's missing-key and Azure's missing-config rows")
     func everyProvidersMissingRow() {
         for detail in [
-            "No OpenAI API key", "No Azure OpenAI API key", "No Google Gemini API key",
-            "No Azure OpenAI endpoint", "No Azure OpenAI deployment name",
+            "No OpenAI API key", "No Azure API key", "No Google Gemini API key",
+            "No Azure endpoint", "No Azure deployment name",
         ] {
             let lines = ["Checking your setup", " ✗ API key         \(detail)"]
             #expect(PipelineRunner.categoriseFailure(lines: lines, exitStatus: 1)

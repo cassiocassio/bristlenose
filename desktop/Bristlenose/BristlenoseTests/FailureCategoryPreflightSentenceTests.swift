@@ -25,7 +25,7 @@ struct FailureCategoryPreflightSentenceTests {
           arguments: [
               ("Claude", LLMProvider.claude),
               ("ChatGPT", .chatGPT),
-              ("Azure OpenAI", .azure),
+              ("Azure", .azure),
               ("Gemini", .gemini),
           ])
     func rateLimitRefusalIsQuota(name: String, provider: LLMProvider) {

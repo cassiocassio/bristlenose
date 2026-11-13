@@ -19,7 +19,7 @@ enum LLMProvider: String, CaseIterable, Identifiable {
         case .claude: "Claude"
         case .chatGPT: "ChatGPT"
         case .gemini: "Gemini"
-        case .azure: "Azure OpenAI"
+        case .azure: "Azure"
         case .ollama: "Ollama"
         }
     }

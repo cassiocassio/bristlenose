@@ -21,7 +21,7 @@ struct LLMProviderTests {
         #expect(LLMProvider.claude.displayName == "Claude")
         #expect(LLMProvider.chatGPT.displayName == "ChatGPT")
         #expect(LLMProvider.gemini.displayName == "Gemini")
-        #expect(LLMProvider.azure.displayName == "Azure OpenAI")
+        #expect(LLMProvider.azure.displayName == "Azure")
         #expect(LLMProvider.ollama.displayName == "Ollama")
     }
 

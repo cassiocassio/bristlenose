@@ -67,13 +67,10 @@ enum LLMValidator {
                 // of its own to add (and so no new copy in 21 locales).
                 return (.notSetUp, nil)
             }
-            // Reject schemeless input early with a friendly message rather
-            // than letting URLSession fail with "unsupported URL scheme."
-            if let scheme = URLComponents(string: endpoint)?.scheme?.lowercased(),
-               scheme == "https" || scheme == "http"
-            {
-                // ok
-            } else {
+            // Reject schemeless, `http` and userinfo input early with a friendly message rather
+            // than letting URLSession fail with "unsupported URL scheme." The key is sent only
+            // over https, to the host the researcher named (design-azure-connection §12).
+            if azureOrigin(endpoint) == nil {
                 return (
                     .invalid,
                     .keyed(Self.V + "azureEndpointScheme",
@@ -145,6 +142,32 @@ enum LLMValidator {
         return URLSession(configuration: config)
     }
 
+    /// The host and port of an Azure endpoint, or nil when the key may not be sent to it: not
+    /// `https`, no host, or carrying userinfo (`https://contoso.openai.azure.com@evil/`, whose real
+    /// host is `evil`). Anything pasted after the host (a path, a query) is dropped: the request
+    /// URL is rebuilt from scheme, host and port only.
+    static func azureOrigin(_ endpoint: String) -> (host: String, port: Int?)? {
+        let trimmed = endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let parts = URLComponents(string: trimmed),
+              parts.scheme?.lowercased() == "https",
+              parts.user == nil, parts.password == nil,
+              let host = parts.host, !host.isEmpty
+        else { return nil }
+        return (host, parts.port)
+    }
+
+    private static func azureCheckURL(
+        origin: (host: String, port: Int?), escapedDeployment: String, apiVersion: String
+    ) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = origin.host
+        parts.port = origin.port
+        parts.percentEncodedPath = "/openai/deployments/\(escapedDeployment)/chat/completions"
+        parts.queryItems = [URLQueryItem(name: "api-version", value: apiVersion)]
+        return parts.url
+    }
+
     static func buildRequest(
         provider: LLMProvider,
         key: String,
@@ -180,19 +203,15 @@ enum LLMValidator {
 
         case .azure:
             guard let cfg = azureConfig else { throw URLError(.badURL) }
-            let trimmedEndpoint = cfg.endpoint
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            guard let origin = azureOrigin(cfg.endpoint) else { throw URLError(.badURL) }
             let apiVersion = cfg.apiVersion.isEmpty ? "2024-10-21" : cfg.apiVersion
             let deployment = cfg.deployment.trimmingCharacters(in: .whitespacesAndNewlines)
             guard
                 !deployment.isEmpty,
                 let escaped = deployment.addingPercentEncoding(
                     withAllowedCharacters: CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))),
-                let url = URL(
-                    string:
-                        "\(trimmedEndpoint)/openai/deployments/\(escaped)/chat/completions?api-version=\(apiVersion)"
-                )
+                let url = azureCheckURL(
+                    origin: origin, escapedDeployment: escaped, apiVersion: apiVersion)
             else { throw URLError(.badURL) }
             // One paid call, one token. A 401 is the key and a 404 is the deployment or endpoint.
             // A 400 (a reasoning deployment refusing `max_tokens`, or a wrong API version) falls to

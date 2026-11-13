@@ -247,7 +247,7 @@
       "reasons": {
         "no_anthropic_key": "Claude API anahtarı ayarlanmadı",
         "no_openai_key": "ChatGPT API anahtarı ayarlanmadı",
-        "no_azure_key": "Azure OpenAI anahtarı ayarlanmadı",
+        "no_azure_key": "Azure anahtarı ayarlanmadı",
         "no_azure_endpoint": "Azure uç noktası ayarlanmadı",
         "no_azure_deployment": "Azure dağıtımı ayarlanmadı",
         "no_google_key": "Gemini API anahtarı ayarlanmadı",

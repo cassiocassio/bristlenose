@@ -247,7 +247,7 @@
     "reasons": {
       "no_anthropic_key": "není nastaven API klíč Claude",
       "no_openai_key": "není nastaven API klíč ChatGPT",
-      "no_azure_key": "není nastaven klíč Azure OpenAI",
+      "no_azure_key": "není nastaven klíč Azure",
       "no_azure_endpoint": "koncový bod Azure není nastaven",
       "no_azure_deployment": "nasazení Azure není nastaveno",
       "no_google_key": "není nastaven API klíč Gemini",

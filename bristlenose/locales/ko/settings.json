@@ -247,7 +247,7 @@
       "reasons": {
         "no_anthropic_key": "Claude API \ud0a4\uac00 \uc124\uc815\ub418\uc9c0 \uc54a\uc74c",
         "no_openai_key": "ChatGPT API \ud0a4\uac00 \uc124\uc815\ub418\uc9c0 \uc54a\uc74c",
-        "no_azure_key": "Azure OpenAI \ud0a4\uac00 \uc124\uc815\ub418\uc9c0 \uc54a\uc74c",
+        "no_azure_key": "Azure \ud0a4\uac00 \uc124\uc815\ub418\uc9c0 \uc54a\uc74c",
         "no_azure_endpoint": "Azure \uc5d4\ub4dc\ud3ec\uc778\ud2b8\uac00 \uc124\uc815\ub418\uc9c0 \uc54a\uc74c",
         "no_azure_deployment": "Azure \ubc30\ud3ec\uac00 \uc124\uc815\ub418\uc9c0 \uc54a\uc74c",
         "no_google_key": "Gemini API \ud0a4\uac00 \uc124\uc815\ub418\uc9c0 \uc54a\uc74c",

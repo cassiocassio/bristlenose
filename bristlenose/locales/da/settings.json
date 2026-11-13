@@ -247,7 +247,7 @@
       "reasons": {
         "no_anthropic_key": "ingen Claude API-nøgle angivet",
         "no_openai_key": "ingen ChatGPT API-nøgle angivet",
-        "no_azure_key": "ingen Azure OpenAI-nøgle angivet",
+        "no_azure_key": "ingen Azure-nøgle angivet",
         "no_azure_endpoint": "Azure-endpoint ikke angivet",
         "no_azure_deployment": "Azure-udrulning ikke angivet",
         "no_google_key": "ingen Gemini API-nøgle angivet",

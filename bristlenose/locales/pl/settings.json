@@ -247,7 +247,7 @@
       "reasons": {
         "no_anthropic_key": "nie ustawiono klucza API Claude",
         "no_openai_key": "nie ustawiono klucza API ChatGPT",
-        "no_azure_key": "nie ustawiono klucza Azure OpenAI",
+        "no_azure_key": "nie ustawiono klucza Azure",
         "no_azure_endpoint": "nie ustawiono punktu końcowego Azure",
         "no_azure_deployment": "nie ustawiono wdrożenia Azure",
         "no_google_key": "nie ustawiono klucza API Gemini",

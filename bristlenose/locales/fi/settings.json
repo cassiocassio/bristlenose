@@ -247,7 +247,7 @@
     "reasons": {
       "no_anthropic_key": "Claude-API-avainta ei ole asetettu",
       "no_openai_key": "ChatGPT-API-avainta ei ole asetettu",
-      "no_azure_key": "Azure OpenAI -avainta ei ole asetettu",
+      "no_azure_key": "Azure-avainta ei ole asetettu",
       "no_azure_endpoint": "Azure-päätepistettä ei ole asetettu",
       "no_azure_deployment": "Azure-käyttöönottoa ei ole asetettu",
       "no_google_key": "Gemini-API-avainta ei ole asetettu",

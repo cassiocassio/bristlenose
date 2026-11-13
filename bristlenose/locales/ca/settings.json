@@ -247,7 +247,7 @@
       "reasons": {
         "no_anthropic_key": "no s'ha definit cap clau API del Claude",
         "no_openai_key": "no s'ha definit cap clau API del ChatGPT",
-        "no_azure_key": "no s'ha definit cap clau d'Azure OpenAI",
+        "no_azure_key": "no s'ha definit cap clau d'Azure",
         "no_azure_endpoint": "no s'ha definit el punt final d'Azure",
         "no_azure_deployment": "no s'ha definit el desplegament d'Azure",
         "no_google_key": "no s'ha definit cap clau API del Gemini",

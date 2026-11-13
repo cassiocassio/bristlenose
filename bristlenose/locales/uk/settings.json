@@ -247,7 +247,7 @@
       "reasons": {
         "no_anthropic_key": "ключ API Claude не задано",
         "no_openai_key": "ключ API ChatGPT не задано",
-        "no_azure_key": "ключ Azure OpenAI не задано",
+        "no_azure_key": "ключ Azure не задано",
         "no_azure_endpoint": "кінцеву точку Azure не задано",
         "no_azure_deployment": "розгортання Azure не задано",
         "no_google_key": "ключ API Gemini не задано",

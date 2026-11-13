@@ -247,7 +247,7 @@
       "reasons": {
         "no_anthropic_key": "kein Claude-API-Schl\u00fcssel gesetzt",
         "no_openai_key": "kein ChatGPT-API-Schl\u00fcssel gesetzt",
-        "no_azure_key": "kein Azure-OpenAI-Schl\u00fcssel gesetzt",
+        "no_azure_key": "kein Azure-Schl\u00fcssel gesetzt",
         "no_azure_endpoint": "Azure-Endpoint nicht gesetzt",
         "no_azure_deployment": "Azure-Deployment nicht gesetzt",
         "no_google_key": "kein Gemini-API-Schl\u00fcssel gesetzt",

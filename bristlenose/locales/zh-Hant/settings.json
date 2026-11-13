@@ -247,7 +247,7 @@
       "reasons": {
         "no_anthropic_key": "未設定 Claude API 金鑰",
         "no_openai_key": "未設定 ChatGPT API 金鑰",
-        "no_azure_key": "未設定 Azure OpenAI 金鑰",
+        "no_azure_key": "未設定 Azure 金鑰",
         "no_azure_endpoint": "未設定 Azure 端點",
         "no_azure_deployment": "未設定 Azure 部署",
         "no_google_key": "未設定 Gemini API 金鑰",

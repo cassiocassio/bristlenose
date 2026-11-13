@@ -76,7 +76,7 @@ Fixed taxonomy. Do not add new categories without research justification.
 | **Bristlenose** | BRISTLENOSE, bristlenose (in prose) | — | Product brand. Lowercase only in code identifiers and file paths. |
 | **Claude** | Anthropic | `"anthropic"` | Researchers know products, not companies. "Anthropic" is fine in developer docs and code. |
 | **ChatGPT** | OpenAI | `"openai"` | Same reasoning. "OpenAI" is the company, "ChatGPT" is what researchers signed up for. |
-| **Azure OpenAI** | Azure, Microsoft AI | `"azure"` | The full product name. Researchers using it know it's Azure-specific. |
+| **Azure** | Azure OpenAI (as our label), Microsoft AI | `"azure"` | What IT and the key both say; promises no model (a Foundry deployment can be any). "Azure OpenAI Service" stays only where it names Microsoft's own product. |
 | **Gemini** | Google, Google AI | `"gemini"` | Product name. |
 | **Ollama** | Local, local models (as a proper noun) | `"ollama"` / `"local"` | "Ollama" when referring to the tool. "Local models" or "local (Ollama)" when describing the mode. |
 | **any-llm** | AnyLLM, Any-LLM, any_llm, anyllm (in prose) | `"anyllm"` | Mozilla AI's library, lowercase as its makers write it, also at the start of a sentence. Name it only where the thing meant is the library (the provider option, install, credit). An account, a key or a bill belongs to the provider behind it: "Mistral rejected the key", never "any-llm rejected the key". |

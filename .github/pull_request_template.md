@@ -19,7 +19,7 @@
 <!-- Anything an existing user, script or saved project will see differently: CLI flags, output files, report layout, config. Write "None" if none. -->
 
 ## Testing
-<!-- What you ran, and what you could not. Name the gaps plainly (e.g. "no Azure OpenAI account, so that provider is untested"). -->
+<!-- What you ran, and what you could not. Name the gaps plainly (e.g. "no Azure account, so that provider is untested"). -->
 
 ## Checklist
 <!-- If this checklist is deleted from the PR submission it will be closed -->

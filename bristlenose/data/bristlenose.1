@@ -60,7 +60,7 @@ bristlenose \- user-research transcription and quote extraction engine
 .B bristlenose
 processes user-research interview recordings into structured, themed, timestamped
 quotes. It transcribes audio on your machine using Whisper, then extracts and
-enriches quotes via an LLM \(em Claude, ChatGPT, Azure OpenAI or Gemini in the
+enriches quotes via an LLM \(em Claude, ChatGPT, Azure or Gemini in the
 cloud, Mistral, OpenRouter and others through any-llm, or a local model via
 Ollama \(em groups them by screen and theme, and renders a browsable HTML
 report you own as a file.
@@ -435,19 +435,19 @@ ChatGPT API key.
 .TP
 .B BRISTLENOSE_GOOGLE_API_KEY
 Gemini API key.
-.SS Azure OpenAI settings
+.SS Azure settings
 .TP
 .B BRISTLENOSE_AZURE_API_KEY
-Azure OpenAI API key (from the Azure portal).
+Azure API key (from the Azure portal).
 .TP
 .B BRISTLENOSE_AZURE_ENDPOINT
-Azure OpenAI endpoint URL (e.g. \fBhttps://my-resource.openai.azure.com/\fR).
+Azure endpoint URL (e.g. \fBhttps://my-resource.openai.azure.com/\fR).
 .TP
 .B BRISTLENOSE_AZURE_DEPLOYMENT
-Azure OpenAI deployment name (defined in the Azure portal, not a model name).
+Azure deployment name (defined in the Azure portal, not a model name).
 .TP
 .B BRISTLENOSE_AZURE_API_VERSION
-Azure OpenAI API version. Default: \fB2024-10-21\fR.
+Azure API version. Default: \fB2024-10-21\fR.
 .SS LLM settings
 .TP
 .B BRISTLENOSE_LLM_PROVIDER
@@ -637,7 +637,7 @@ bristlenose transcribe interviews
 .fi
 .RE
 .PP
-Use Azure OpenAI (enterprise):
+Use Azure (enterprise):
 .PP
 .RS
 .nf

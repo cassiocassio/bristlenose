@@ -300,7 +300,7 @@ pipx install bristlenose
 
 ## Set up your AI provider
 
-Bristlenose uses AI to analyse your transcripts. Use whichever provider you already have an API key for — see [Getting an API key](README.md#getting-an-api-key) in the README for full details including Azure OpenAI and Gemini.
+Bristlenose uses AI to analyse your transcripts. Use whichever provider you already have an API key for — see [Getting an API key](README.md#getting-an-api-key) in the README for full details including Azure and Gemini.
 
 ### Cloud providers (Claude, ChatGPT, or Gemini)
 

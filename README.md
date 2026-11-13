@@ -18,7 +18,7 @@ You can tag and star quotes to organise them. It auto-tags with sentiment analys
 
 Filter your quotes, and export via CSV to your boards in Miro, Figjam, Mural or Lucidspark, or spreadsheet - for further analysis.   
 
-Bristlenose transcribes on your machine and sends the transcripts to a frontier model for the thematic analysis — Claude, ChatGPT, Gemini, or Azure OpenAI. That is the everyday path, and you'll want an API key for it. Running the analysis on a local model instead is supported through Ollama (a separate install), but it is slower and wants a capable machine. For commercial work, check your org's policies on public LLM use.
+Bristlenose transcribes on your machine and sends the transcripts to a frontier model for the thematic analysis — Claude, ChatGPT, Gemini, or Azure. That is the everyday path, and you'll want an API key for it. Running the analysis on a local model instead is supported through Ollama (a separate install), but it is slower and wants a capable machine. For commercial work, check your org's policies on public LLM use.
 
 Expect about $0.40 per hour of interview audio with Claude — provider costs vary.
 
@@ -66,7 +66,7 @@ The report includes:
 
 ## Install
 
-For LLM analysis, you can use **Claude**, **ChatGPT**, **Azure OpenAI**, **Gemini**, or **Local AI** (free, via [Ollama](https://ollama.com)), or, on the command line, reach **Mistral**, **OpenRouter** and others through [any-llm](https://github.com/mozilla-ai/any-llm) — see [Getting an API key](#getting-an-api-key) below.
+For LLM analysis, you can use **Claude**, **ChatGPT**, **Azure**, **Gemini**, or **Local AI** (free, via [Ollama](https://ollama.com)), or, on the command line, reach **Mistral**, **OpenRouter** and others through [any-llm](https://github.com/mozilla-ai/any-llm) — see [Getting an API key](#getting-an-api-key) below.
 
 ### macOS (desktop app) — easiest
 
@@ -148,7 +148,7 @@ Configuring makes ChatGPT your current provider. To pick it for a single run wit
 bristlenose run interviews -o results/ --llm chatgpt
 ```
 
-### Option C: Azure OpenAI (enterprise)
+### Option C: Azure (enterprise)
 
 If your organisation has a Microsoft Azure contract that includes Azure OpenAI Service:
 
@@ -203,7 +203,7 @@ If it isn't installed, `configure any-llm` prints the command for your install. 
 
 | I want to use | How |
 |---|---|
-| Claude, ChatGPT, Gemini, Azure OpenAI | Options A–D: `bristlenose configure claude` (or `chatgpt`, `gemini`, `azure`) |
+| Claude, ChatGPT, Gemini, Azure | Options A–D: `bristlenose configure claude` (or `chatgpt`, `gemini`, `azure`) |
 | A local model with Ollama | Option E: `bristlenose configure local` |
 | Mistral | Model `mistral:mistral-large-latest`; key from [console.mistral.ai](https://console.mistral.ai). Mistral's free plan allows no API requests: add credit first (a €10 top-up was enough) |
 | DeepSeek | Model `deepseek:deepseek-v4-pro` or the cheaper `deepseek:deepseek-flash`; key from [platform.deepseek.com](https://platform.deepseek.com), after a top-up ($2 minimum) |
@@ -356,7 +356,7 @@ Priorities may shift. If something is missing that matters to you, [open an issu
 
 **Help us test** -- we'd love feedback from people using bristlenose with:
 - **Gemini** -- the least-exercised of the cloud providers
-- **Azure OpenAI** -- enterprise deployments
+- **Azure** -- enterprise deployments
 - **Windows** -- the pipeline works but hasn't been widely tested
 - **Linux** -- pipx works today; the Snap ships on the edge channel (`snap install bristlenose --edge`), and Fedora has a Copr (`dnf copr enable cassiocassio/bristlenose`)
 

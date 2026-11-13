@@ -452,7 +452,7 @@ def _validate_azure(
     *,
     params: dict[str, Any] | None = None,
 ) -> ValidationResult:
-    """Exercise the Azure OpenAI deployment with the run's own chat-completion request.
+    """Exercise the Azure deployment with the run's own chat-completion request.
 
     Shares the openai SDK; differs from OpenAI in needing endpoint URL,
     deployment name (distinct from model id), and api version. The

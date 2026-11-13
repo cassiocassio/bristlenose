@@ -77,30 +77,30 @@ PROVIDERS: dict[str, ProviderSpec] = {
     ),
     "azure": ProviderSpec(
         name="azure",
-        display_name="Azure OpenAI",
+        display_name="Azure",
         aliases=["azure-openai"],
         config_fields=[
             ConfigField(
                 "endpoint",
                 "BRISTLENOSE_AZURE_ENDPOINT",
-                "Azure OpenAI endpoint URL",
+                "Azure endpoint URL",
                 secret=False,
             ),
             ConfigField(
                 "api_key",
                 "BRISTLENOSE_AZURE_API_KEY",
-                "Azure OpenAI API key",
+                "Azure API key",
             ),
             ConfigField(
                 "deployment",
                 "BRISTLENOSE_AZURE_DEPLOYMENT",
-                "Azure OpenAI deployment name",
+                "Azure deployment name",
                 secret=False,
             ),
             ConfigField(
                 "api_version",
                 "BRISTLENOSE_AZURE_API_VERSION",
-                "Azure OpenAI API version",
+                "Azure API version",
                 secret=False,
                 required=False,
                 default="2024-10-21",

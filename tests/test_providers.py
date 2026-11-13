@@ -49,7 +49,7 @@ class TestProviderSpec:
     def test_azure_spec(self) -> None:
         spec = PROVIDERS["azure"]
         assert spec.name == "azure"
-        assert spec.display_name == "Azure OpenAI"
+        assert spec.display_name == "Azure"
         assert "azure-openai" in spec.aliases
         assert spec.default_model == ""  # Azure uses deployment names
         assert spec.sdk_module == "openai"

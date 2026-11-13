@@ -104,7 +104,7 @@ class BackendOption(BaseModel):
     """A provider endpoint — an API namespace. Holds models.
 
     `id` is the stable identifier. `display` is the English label as it appears
-    in the React/CLI surface; product names (Claude, ChatGPT, Azure OpenAI,
+    in the React/CLI surface; product names (Claude, ChatGPT, Azure,
     Gemini, MLX Whisper, faster-whisper, Apple FM) stay verbatim across locales.
     Translation-qualifier labels (e.g. "Local (Ollama)" → "Lokal (Ollama)")
     resolve via `display_key` if set.
@@ -177,7 +177,7 @@ _LLM_BACKENDS: list[BackendOption] = [
     ),
     BackendOption(
         id="azure",
-        display="Azure OpenAI",
+        display="Azure",
         requires=[
             Requirement(
                 kind="api_key",

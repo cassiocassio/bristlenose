@@ -64,13 +64,13 @@ _BILLING: dict[str, ProviderBilling] = {
         ),
     ),
     "azure": ProviderBilling(
-        display_name="Azure OpenAI",
+        display_name="Azure",
         console_url="https://portal.azure.com/",
         keys_url="https://portal.azure.com/",
         billing_url="https://portal.azure.com/",
         minimum_usd=0.0,
         minimum_note=(
-            "Azure OpenAI is billed through your Azure subscription, not a "
+            "Azure is billed through your Azure subscription, not a "
             "credit balance. Check usage and quotas in the Azure portal."
         ),
     ),
@@ -190,7 +190,7 @@ def recovery_message(
             message=safe_message,
         )
 
-    # Note: Azure never produces ``billing_empty`` — Azure OpenAI is billed
+    # Note: Azure never produces ``billing_empty`` — Azure is billed
     # through the Azure subscription, not a credit pool (the validator
     # routes 429s to ``rate_limit`` unconditionally). The mapping is kept
     # complete for symmetry; the Azure branch is unreachable in practice.

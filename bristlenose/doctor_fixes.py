@@ -335,7 +335,7 @@ def _new_terminal_note() -> str:
 
 def _fix_api_key_missing_azure(_method: str) -> str:
     return (
-        "bristlenose needs Azure OpenAI credentials to analyse transcripts.\n"
+        "bristlenose needs Azure credentials to analyse transcripts.\n"
         "From your Azure portal, set these environment variables:\n\n"
         + _set_env_line("BRISTLENOSE_AZURE_ENDPOINT", "https://your-resource.openai.azure.com/")
         + "\n"
@@ -353,7 +353,7 @@ def _fix_api_key_missing_azure(_method: str) -> str:
 
 def _fix_api_key_invalid_azure(_method: str) -> str:
     return (
-        "Your Azure OpenAI credentials were rejected. Check:\n\n"
+        "Your Azure credentials were rejected. Check:\n\n"
         "  1. API key is correct (Azure portal > your OpenAI resource > Keys)\n"
         "  2. Endpoint URL matches your resource (https://NAME.openai.azure.com/)\n"
         "  3. Deployment name exists in your resource\n\n"

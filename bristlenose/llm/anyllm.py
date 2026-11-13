@@ -46,7 +46,7 @@ NATIVE_PREFIXES: dict[str, tuple[str, str]] = {
     "anthropic": ("claude", "Claude"),
     "openai": ("chatgpt", "ChatGPT"),
     "gemini": ("gemini", "Gemini"),
-    "azureopenai": ("azure", "Azure OpenAI"),
+    "azureopenai": ("azure", "Azure"),
     "ollama": ("local", "Ollama"),
 }
 

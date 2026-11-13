@@ -32,7 +32,7 @@ TIMING_FILENAME = "timing.json"
 PROVIDER_NAMES = {
     "anthropic": "Claude",
     "openai": "ChatGPT",
-    "azure": "Azure OpenAI",
+    "azure": "Azure",
     "google": "Gemini",
     "gemini": "Gemini",
     "ollama": "Local",

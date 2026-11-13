@@ -569,21 +569,21 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail="No Azure OpenAI endpoint",
+                detail="No Azure endpoint",
                 fix_key="api_key_missing_azure",
             )
         if not key:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail="No Azure OpenAI API key",
+                detail="No Azure API key",
                 fix_key="api_key_missing_azure",
             )
         if not deployment:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail="No Azure OpenAI deployment name",
+                detail="No Azure deployment name",
                 fix_key="api_key_missing_azure",
             )
 
@@ -603,7 +603,7 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.FAIL,
                 label="API key",
-                detail=f"Azure OpenAI rejected ({err})",
+                detail=f"Azure rejected ({err})",
                 # A refused request is no credential fault: the provider's words
                 # in the detail are the fix, and "check your key" would mislead.
                 fix_key="" if err.startswith(_AZURE_REFUSED) else "api_key_invalid_azure",
@@ -612,12 +612,12 @@ def check_api_key(settings: BristlenoseSettings) -> CheckResult:
             return CheckResult(
                 status=CheckStatus.OK,
                 label="API key",
-                detail=f"Azure OpenAI ({masked}){source_label} (could not validate: {err})",
+                detail=f"Azure ({masked}){source_label} (could not validate: {err})",
             )
         return CheckResult(
             status=CheckStatus.OK,
             label="API key",
-            detail=f"Azure OpenAI ({masked}){source_label}",
+            detail=f"Azure ({masked}){source_label}",
         )
 
     if provider == "google":
@@ -2134,7 +2134,7 @@ def _validate_azure_key(
     *,
     params: dict[str, Any] | None = None,
 ) -> tuple[bool | None, str]:
-    """Validate Azure OpenAI credentials with the run's own request.
+    """Validate Azure credentials with the run's own request.
 
     The one paid call this check makes carries the parameters every pipeline
     call carries (``request_params``, as the run's preflight sends them), with

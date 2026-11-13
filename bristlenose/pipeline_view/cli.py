@@ -36,7 +36,7 @@ console = Console()
 _REASON_TEXT: dict[str, str] = {
     "pipeline.reasons.no_anthropic_key": "no Claude API key set",
     "pipeline.reasons.no_openai_key": "no ChatGPT API key set",
-    "pipeline.reasons.no_azure_key": "no Azure OpenAI key set",
+    "pipeline.reasons.no_azure_key": "no Azure key set",
     "pipeline.reasons.no_azure_endpoint": "Azure endpoint not set",
     "pipeline.reasons.no_azure_deployment": "Azure deployment not set",
     "pipeline.reasons.no_google_key": "no Gemini API key set",

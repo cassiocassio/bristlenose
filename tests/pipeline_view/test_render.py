@@ -73,7 +73,7 @@ def test_azure_uses_deployment_not_model_id() -> None:
     view = build_pipeline_view(settings)
     quote_extraction = next(s for s in view.catalogue if s.id == "quote_extraction")
     assert "my-gpt-4o-deployment" in quote_extraction.chosen
-    assert "Azure OpenAI" in quote_extraction.chosen
+    assert "Azure" in quote_extraction.chosen
 
 
 def test_anonymisation_off_by_default() -> None:

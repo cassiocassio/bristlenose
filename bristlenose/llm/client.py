@@ -594,7 +594,7 @@ class LLMUsageTracker:
 class LLMClient:
     """Unified interface for LLM calls with Pydantic-validated structured output.
 
-    Supports Claude (Anthropic), ChatGPT (OpenAI), Azure OpenAI, Gemini (Google),
+    Supports Claude (Anthropic), ChatGPT (OpenAI), Azure, Gemini (Google),
     and Local (Ollama) as providers.
     """
 
@@ -683,18 +683,18 @@ class LLMClient:
         if self.provider == "azure":
             if not self.settings.azure_endpoint:
                 raise ValueError(
-                    "Azure OpenAI endpoint not set. "
+                    "Azure endpoint not set. "
                     "Set BRISTLENOSE_AZURE_ENDPOINT to your resource URL "
                     "(e.g. https://my-resource.openai.azure.com/)."
                 )
             if not self.settings.azure_api_key:
                 raise ValueError(
-                    "Azure OpenAI API key not set. "
+                    "Azure API key not set. "
                     "Set BRISTLENOSE_AZURE_API_KEY from your Azure portal."
                 )
             if not self.settings.azure_deployment:
                 raise ValueError(
-                    "Azure OpenAI deployment name not set. "
+                    "Azure deployment name not set. "
                     "Set BRISTLENOSE_AZURE_DEPLOYMENT to your model deployment name."
                 )
         if self.provider == "google" and not self.settings.google_api_key:
@@ -1262,7 +1262,7 @@ class LLMClient:
         input_chars: int,
         t0: float,
     ) -> T:
-        """Call Azure OpenAI API with JSON mode for structured output."""
+        """Call Azure API with JSON mode for structured output."""
         import openai
 
         client = self._ensure_azure_client()
@@ -1275,7 +1275,7 @@ class LLMClient:
         )
 
         logger.info(
-            "Calling Azure OpenAI API: deployment=%s", self.settings.azure_deployment
+            "Calling Azure API: deployment=%s", self.settings.azure_deployment
         )
 
         request_model = self.settings.azure_deployment or ""
@@ -1404,7 +1404,7 @@ class LLMClient:
                 ),
             )
 
-        declined = _declined(response.choices[0], "Azure OpenAI")
+        declined = _declined(response.choices[0], "Azure")
         self._record_call(
             request_model=request_model, response_model=response_model_str,
             input_chars=input_chars, elapsed_ms=elapsed_ms,
@@ -1417,7 +1417,7 @@ class LLMClient:
             raise declined
         content = response.choices[0].message.content
         if content is None:
-            raise RuntimeError("Empty response from Azure OpenAI")
+            raise RuntimeError("Empty response from Azure")
 
         # Nulls are how a defaulted field says "nothing here" under strict
         # mode, which requires every property. Dropping them lets Pydantic

@@ -3433,7 +3433,7 @@ def configure(
     # Azure needs additional config beyond the API key
     if canonical == "azure":
         console.print()
-        console.print("[dim]Azure OpenAI also needs endpoint and deployment name.[/dim]")
+        console.print("[dim]Azure also needs endpoint and deployment name.[/dim]")
         console.print("[dim]Add to .env or environment:[/dim]")
         console.print()
         console.print("  BRISTLENOSE_AZURE_ENDPOINT=https://your-resource.openai.azure.com/")
@@ -3748,9 +3748,9 @@ def _help_config() -> None:
     console.print("  [bold]API keys[/bold] (you only need one)")
     console.print("  BRISTLENOSE_ANTHROPIC_API_KEY    Claude API key (from console.anthropic.com)")
     console.print("  BRISTLENOSE_OPENAI_API_KEY       ChatGPT API key (from platform.openai.com)")
-    console.print("  BRISTLENOSE_AZURE_API_KEY        Azure OpenAI API key (from Azure portal)")
-    console.print("  BRISTLENOSE_AZURE_ENDPOINT       Azure OpenAI endpoint URL")
-    console.print("  BRISTLENOSE_AZURE_DEPLOYMENT     Azure OpenAI deployment name")
+    console.print("  BRISTLENOSE_AZURE_API_KEY        Azure API key (from Azure portal)")
+    console.print("  BRISTLENOSE_AZURE_ENDPOINT       Azure endpoint URL")
+    console.print("  BRISTLENOSE_AZURE_DEPLOYMENT     Azure deployment name")
     console.print("  BRISTLENOSE_GOOGLE_API_KEY       Gemini API key (from aistudio.google.com)")
     console.print()
     console.print("  [bold]LLM[/bold]")

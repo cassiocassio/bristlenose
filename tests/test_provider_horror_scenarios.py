@@ -974,7 +974,7 @@ class TestEdgeCases:
 
 
 # ---------------------------------------------------------------------------
-# Scenario: Azure OpenAI partial configuration
+# Scenario: Azure partial configuration
 # ---------------------------------------------------------------------------
 
 
@@ -1029,7 +1029,7 @@ class TestAzurePartialConfig:
         with patch("bristlenose.doctor._validate_azure_key", return_value=(True, "")):
             result = check_api_key(settings)
         assert result.status == CheckStatus.OK
-        assert "Azure OpenAI" in result.detail
+        assert "Azure" in result.detail
 
     def test_azure_invalid_key(self) -> None:
         """Azure returns 401 for bad credentials."""

@@ -243,7 +243,7 @@ _NAMES_PROVIDER = frozenset(
 _PROVIDER_NAME: dict[str, str] = {
     "anthropic": "Claude",
     "openai": "ChatGPT",
-    "azure": "Azure OpenAI",
+    "azure": "Azure",
     "google": "Gemini",
     "local": "Ollama",
 }

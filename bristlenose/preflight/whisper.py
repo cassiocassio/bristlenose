@@ -655,6 +655,9 @@ def preflight_whisper(
             t("preflight.whisper.aborted_no_fetch", repo_id=repo_id)
         )
 
+    if host_owns_download():
+        raise WhisperPreflightAbortedError(_host_owns_refusal(repo_id))
+
     _print_banner(console, repo_id, state)
 
     # The Mac app is already fetching this model in the background (it starts
@@ -763,6 +766,21 @@ def _server_total_bytes(repo_id: str, *, log_failure: bool = True) -> int:
 #: The Mac app's own download job sets this on a run it starts while that job
 #: runs (``WhisperDownloadModel.whisperFetchEnvironment``).
 _HOST_FETCH_PID_ENV = "_BRISTLENOSE_WHISPER_FETCH_PID"
+#: Set to ``1`` by the Mac app when the host (Background Assets) owns delivery of the
+#: model. Python then never fetches from the Hub: no second 1.6 GB download when a run
+#: starts while the OS is still downloading (SPIKE; the message is not a locale key yet).
+_HOST_OWNS_ENV = "_BRISTLENOSE_WHISPER_HOST_OWNS"
+
+
+def host_owns_download() -> bool:
+    return os.environ.get(_HOST_OWNS_ENV) == "1"
+
+
+def _host_owns_refusal(repo_id: str) -> str:
+    return (
+        f"The model {repo_id} is being delivered by the app and is not ready yet. "
+        "This run will not download it separately."
+    )
 #: How long a wait that cannot see the app's job sees no bytes move before it
 #: stops trusting it (only when the process cannot be asked: see
 #: :func:`_host_fetch_alive`).
@@ -1011,6 +1029,8 @@ def fetch_with_progress_lines(
         out(f"@download-start {repo_id} 0")
         out("@download-done 0")
         return
+    if host_owns_download():
+        raise PreflightAbortedError(_host_owns_refusal(repo_id))
     discard_stale_partials(repo_id)
     ensure_disk_room(repo_id)
     total = _server_total_bytes(repo_id)

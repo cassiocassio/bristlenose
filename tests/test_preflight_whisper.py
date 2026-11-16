@@ -809,3 +809,46 @@ class TestLocalModelDir:
         src = inspect.getsource(s05_transcribe)
         assert "local_model_dir(settings)" in src
         assert 'model_name = str(host_dir)' in src
+
+
+class TestHostOwnsDownload:
+    """_BRISTLENOSE_WHISPER_HOST_OWNS=1: the host delivers the model; Python never fetches."""
+
+    def _run(self, monkeypatch, entry):
+        monkeypatch.setenv("_BRISTLENOSE_WHISPER_HOST_OWNS", "1")
+        monkeypatch.delenv("BRISTLENOSE_WHISPER_MODEL_DIR", raising=False)
+        with patch("bristlenose.preflight.whisper.cache_state", return_value="missing"), patch(
+            "bristlenose.preflight.whisper._resolve_repo_id",
+            return_value="mlx-community/whisper-large-v3-turbo",
+        ), _on_backend("mlx"), patch("bristlenose.utils.hardware.detect_hardware"), patch(
+            "bristlenose.utils.package_install.ensure_hf_model"
+        ) as fetch:
+            with pytest.raises(WhisperPreflightAbortedError, match="delivered by the app"):
+                entry()
+        fetch.assert_not_called()
+
+    def test_preflight_refuses_rather_than_fetching(self, monkeypatch):
+        self._run(monkeypatch, lambda: preflight_whisper(
+            settings=_settings(), console=Console(force_terminal=False, width=80),
+            status=None, allow_fetch=True,
+        ))
+
+    def test_doctor_fetch_path_refuses_rather_than_fetching(self, monkeypatch):
+        from bristlenose.preflight.whisper import fetch_with_progress_lines
+
+        self._run(monkeypatch, lambda: fetch_with_progress_lines(_settings(), lambda _l: None))
+
+    def test_unset_still_fetches(self, monkeypatch):
+        monkeypatch.delenv("_BRISTLENOSE_WHISPER_HOST_OWNS", raising=False)
+        monkeypatch.delenv("_BRISTLENOSE_WHISPER_FETCH_PID", raising=False)
+        with patch("bristlenose.preflight.whisper.cache_state", return_value="missing"), patch(
+            "bristlenose.preflight.whisper._resolve_repo_id",
+            return_value="mlx-community/whisper-large-v3-turbo",
+        ), patch("bristlenose.preflight.whisper.ensure_disk_room"), patch(
+            "bristlenose.preflight.whisper.discard_stale_partials"
+        ), patch("bristlenose.utils.package_install.ensure_hf_model", return_value="/x") as fetch:
+            preflight_whisper(
+                settings=_settings(), console=Console(force_terminal=False, width=80),
+                status=None, allow_fetch=True,
+            )
+        fetch.assert_called_once()

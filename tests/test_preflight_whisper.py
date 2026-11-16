@@ -724,3 +724,88 @@ def test_cache_root_is_huggingface_hubs_own(env: dict[str, str], tmp_path):
         return os.path.normcase(os.path.normpath(p))
 
     assert same(ours) == same(theirs)
+
+
+# ---------------------------------------------------------------------------
+# Host-delivered model directory (Background Assets spike)
+# ---------------------------------------------------------------------------
+
+
+def _pack(tmp_path, *, config=True, weights="weights.safetensors"):
+    d = tmp_path / "large-v3-turbo"
+    d.mkdir()
+    if config:
+        (d / "config.json").write_text("{}", encoding="utf-8")
+    if weights:
+        (d / weights).write_bytes(b"x" * 10)
+    return d
+
+
+class TestLocalModelDir:
+    def test_valid_pack_is_returned_for_name_and_alias(self, tmp_path, monkeypatch):
+        from bristlenose.preflight.whisper import local_model_dir
+
+        d = _pack(tmp_path)
+        monkeypatch.setenv("BRISTLENOSE_WHISPER_MODEL_DIR", str(tmp_path))
+        with _on_backend("mlx"), patch("bristlenose.utils.hardware.detect_hardware"):
+            assert local_model_dir(_settings(whisper_model="large-v3-turbo")) == d
+            assert local_model_dir(_settings(whisper_model="turbo")) == d
+
+    def test_unset_env_or_other_model_is_none(self, tmp_path, monkeypatch):
+        from bristlenose.preflight.whisper import local_model_dir
+
+        _pack(tmp_path)
+        with _on_backend("mlx"), patch("bristlenose.utils.hardware.detect_hardware"):
+            monkeypatch.delenv("BRISTLENOSE_WHISPER_MODEL_DIR", raising=False)
+            assert local_model_dir(_settings()) is None
+            monkeypatch.setenv("BRISTLENOSE_WHISPER_MODEL_DIR", str(tmp_path))
+            assert local_model_dir(_settings(whisper_model="small")) is None
+            assert local_model_dir(_settings(whisper_model="org/custom")) is None
+
+    @pytest.mark.parametrize("kw", [{"config": False}, {"weights": None}])
+    def test_half_delivered_pack_is_absent_not_a_crash(self, tmp_path, monkeypatch, kw):
+        from bristlenose.preflight.whisper import local_model_dir, whisper_status_line
+
+        _pack(tmp_path, **kw)
+        monkeypatch.setenv("BRISTLENOSE_WHISPER_MODEL_DIR", str(tmp_path))
+        with _on_backend("mlx"), patch("bristlenose.utils.hardware.detect_hardware"), patch(
+            "bristlenose.preflight.whisper.cache_state", return_value="missing"
+        ):
+            assert local_model_dir(_settings()) is None
+            assert " missing " in whisper_status_line(_settings())
+
+    def test_faster_whisper_backend_ignores_it(self, tmp_path, monkeypatch):
+        from bristlenose.preflight.whisper import local_model_dir
+
+        _pack(tmp_path)
+        monkeypatch.setenv("BRISTLENOSE_WHISPER_MODEL_DIR", str(tmp_path))
+        with _on_backend("faster-whisper"), patch("bristlenose.utils.hardware.detect_hardware"):
+            assert local_model_dir(_settings()) is None
+
+    def test_status_line_and_fetch_and_on_disk_use_it(self, tmp_path, monkeypatch):
+        from bristlenose.preflight.whisper import fetch_with_progress_lines, whisper_status_line
+        from bristlenose.stages.s05_transcribe import whisper_is_on_disk
+
+        _pack(tmp_path)
+        monkeypatch.setenv("BRISTLENOSE_WHISPER_MODEL_DIR", str(tmp_path))
+        lines: list[str] = []
+        with _on_backend("mlx"), patch("bristlenose.utils.hardware.detect_hardware"), patch(
+            "bristlenose.preflight.whisper.cache_state", return_value="missing"
+        ), patch("bristlenose.utils.package_install.ensure_hf_model") as fetch:
+            assert whisper_status_line(_settings()) == (
+                "@whisper-status cached mlx-community/whisper-large-v3-turbo 12"
+            )
+            assert whisper_is_on_disk(_settings()) is True
+            fetch_with_progress_lines(_settings(), lines.append)
+        fetch.assert_not_called()
+        assert lines[-1] == "@download-done 0"
+
+    def test_mlx_gets_the_directory_as_path_or_hf_repo(self, tmp_path, monkeypatch):
+        """The caller, not only the helper: transcribe_mlx must pass the directory."""
+        import inspect
+
+        from bristlenose.stages import s05_transcribe
+
+        src = inspect.getsource(s05_transcribe)
+        assert "local_model_dir(settings)" in src
+        assert 'model_name = str(host_dir)' in src

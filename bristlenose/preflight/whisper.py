@@ -197,6 +197,35 @@ def unknown_model_message(settings: BristlenoseSettings) -> str | None:
     return " ".join(parts)
 
 
+def local_model_dir(settings: BristlenoseSettings) -> Path | None:
+    """The host-delivered model directory for this run, else ``None`` (SPIKE).
+
+    The one resolver for a model the Mac app delivered outside the Hugging Face
+    cache (Background Assets). Honoured only on the MLX path: faster-whisper
+    resolves ``BRISTLENOSE_WHISPER_MODEL_DIR`` itself. The directory is
+    ``<BRISTLENOSE_WHISPER_MODEL_DIR>/<canonical name>``, canonical meaning the
+    longest key of the MLX table that points at the same repo (``turbo`` and
+    ``large-v3-turbo`` both live in ``large-v3-turbo/``). Valid only when
+    ``config.json`` and a weights file are both there: a half-delivered pack is
+    absent, never a crash.
+    """
+    base = os.environ.get("BRISTLENOSE_WHISPER_MODEL_DIR")
+    if not base or _active_backend(settings) != "mlx":
+        return None
+    from bristlenose.stages.s05_transcribe import MLX_REPO_FOR_MODEL
+
+    repo = MLX_REPO_FOR_MODEL.get(settings.whisper_model)
+    if repo is None:
+        return None
+    canonical = max((k for k, v in MLX_REPO_FOR_MODEL.items() if v == repo), key=len)
+    candidate = Path(base) / canonical
+    if not (candidate / "config.json").is_file():
+        return None
+    if not any((candidate / w).is_file() for w in ("weights.safetensors", "weights.npz")):
+        return None
+    return candidate
+
+
 def _hf_cache_root() -> Path:
     """Resolve the active HF Hub cache root, exactly as huggingface_hub does.
 
@@ -831,6 +860,9 @@ def whisper_status_line(settings: BristlenoseSettings) -> str:
     0 when nothing is there.
     """
     repo_id = _resolve_repo_id(settings)
+    if (host_dir := local_model_dir(settings)) is not None:
+        size = sum(f.stat().st_size for f in host_dir.iterdir() if f.is_file())
+        return f"@whisper-status cached {repo_id} {size}"
     state = cache_state(repo_id)
     size = _bytes_on_disk(repo_id) if state == "cached" else 0
     return f"@whisper-status {state} {repo_id} {size}"
@@ -975,7 +1007,7 @@ def fetch_with_progress_lines(
         raise PreflightAbortedError(refusal)
     repo_id = _resolve_repo_id(settings)
     t0 = clock()
-    if cache_state(repo_id) == "cached":
+    if local_model_dir(settings) is not None or cache_state(repo_id) == "cached":
         out(f"@download-start {repo_id} 0")
         out("@download-done 0")
         return

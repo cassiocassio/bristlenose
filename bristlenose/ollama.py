@@ -23,16 +23,19 @@ logger = logging.getLogger(__name__)
 #
 # Models known to work well with structured output, in preference order.
 # Based on Ollama's structured output documentation.
+#
+# Gemma 4 E4B is the default since 28 Nov 2026 (owner's decision): Llama 3.2 3B,
+# the default before, did not produce a usable report on a real study
+# (experiments/ollama-quality/). E4B is about a 9.5 GB download on Apple silicon
+# (Ollama's MLX build) and 6.6 GB elsewhere, and used 10-12 GB at a 32k context.
 PREFERRED_MODELS = [
-    "llama3.2:3b",  # Default — 2 GB download, ~4 GB RAM, good for most laptops
-    "llama3.2",  # Alias for latest llama3.2
-    "llama3.2:1b",  # Smaller, for constrained environments
+    "gemma4:e4b",  # Default; the prefix match also finds any other gemma4 tag
     "llama3.1:8b",  # Larger, better quality
     "mistral:7b",  # Good alternative
     "qwen2.5:7b",  # Good multilingual support
 ]
 
-DEFAULT_MODEL = "llama3.2:3b"
+DEFAULT_MODEL = "gemma4:e4b"
 OLLAMA_API_URL = "http://localhost:11434"
 INSTALL_SCRIPT_URL = "https://ollama.com/install.sh"
 
@@ -135,7 +138,7 @@ def check_ollama() -> OllamaStatus:
 
             # Look for suitable models in priority order
             for preferred in PREFERRED_MODELS:
-                # Check for exact match or prefix match (llama3.2 matches llama3.2:3b)
+                # Check for exact match or prefix match (gemma4:e4b matches gemma4:26b)
                 for model in available:
                     if model == preferred or model.startswith(preferred.split(":")[0] + ":"):
                         return OllamaStatus(

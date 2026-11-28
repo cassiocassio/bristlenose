@@ -940,7 +940,7 @@
       "ollamaURLInvalid": "L\u2019URL Ollama n\u2019est pas valide.",
       "ollamaNoResponse": "Aucune r\u00e9ponse d\u2019Ollama.",
       "ollamaHTTPError": "Ollama a renvoy\u00e9 HTTP {{status}}. Le serveur est-il en cours d\u2019ex\u00e9cution\u00a0?",
-      "ollamaNoModels": "Ollama est joignable mais aucun mod\u00e8le n\u2019est t\u00e9l\u00e9charg\u00e9. Ex\u00e9cutez `ollama pull llama3.2:3b` pour en ajouter un.",
+      "ollamaNoModels": "Ollama est joignable mais aucun mod\u00e8le n\u2019est t\u00e9l\u00e9charg\u00e9. Ex\u00e9cutez `ollama pull gemma4:e4b` pour en ajouter un.",
       "ollamaUnreachable": "Ollama n\u2019est pas joignable \u00e0 {{url}}. Lancez-le avec `ollama serve` ou ouvrez l\u2019app Ollama.",
       "ollamaProbeFailed": "La v\u00e9rification d\u2019Ollama a \u00e9chou\u00e9."
     },

@@ -940,7 +940,7 @@
       "ollamaURLInvalid": "Die Ollama-URL ist nicht g\u00fcltig.",
       "ollamaNoResponse": "Keine Antwort von Ollama.",
       "ollamaHTTPError": "Ollama hat HTTP {{status}} zur\u00fcckgegeben. L\u00e4uft der Server?",
-      "ollamaNoModels": "Ollama ist erreichbar, hat aber keine Modelle geladen. F\u00fchren Sie `ollama pull llama3.2:3b` aus, um eines hinzuzuf\u00fcgen.",
+      "ollamaNoModels": "Ollama ist erreichbar, hat aber keine Modelle geladen. F\u00fchren Sie `ollama pull gemma4:e4b` aus, um eines hinzuzuf\u00fcgen.",
       "ollamaUnreachable": "Ollama ist unter {{url}} nicht erreichbar. Starten Sie es mit `ollama serve` oder \u00f6ffnen Sie die Ollama-App.",
       "ollamaProbeFailed": "Die Ollama-Pr\u00fcfung ist fehlgeschlagen."
     },

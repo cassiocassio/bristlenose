@@ -940,7 +940,7 @@
       "ollamaURLInvalid": "Ollama-URL-en er ikke gyldig.",
       "ollamaNoResponse": "Ingen svar fra Ollama.",
       "ollamaHTTPError": "Ollama returnerte HTTP {{status}}. Kj\u00f8rer serveren?",
-      "ollamaNoModels": "Ollama er tilgjengelig, men ingen modeller er lastet ned. Kj\u00f8r `ollama pull llama3.2:3b` for \u00e5 legge til en.",
+      "ollamaNoModels": "Ollama er tilgjengelig, men ingen modeller er lastet ned. Kj\u00f8r `ollama pull gemma4:e4b` for \u00e5 legge til en.",
       "ollamaUnreachable": "Ollama er ikke tilgjengelig p\u00e5 {{url}}. Start den med `ollama serve`, eller \u00e5pne Ollama-appen.",
       "ollamaProbeFailed": "Ollama-sjekken mislyktes."
     },

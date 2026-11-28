@@ -912,7 +912,7 @@
       "ollamaURLInvalid": "Ollama \u7684 URL \u7121\u6548\u3002",
       "ollamaNoResponse": "Ollama \u6c92\u6709\u56de\u61c9\u3002",
       "ollamaHTTPError": "Ollama \u56de\u50b3 HTTP {{status}}\u3002\u4f3a\u670d\u5668\u6b63\u5728\u57f7\u884c\u55ce\uff1f",
-      "ollamaNoModels": "\u53ef\u4ee5\u9023\u7dda\u5230 Ollama\uff0c\u4f46\u5c1a\u672a\u4e0b\u8f09\u4efb\u4f55\u6a21\u578b\u3002\u8acb\u57f7\u884c `ollama pull llama3.2:3b` \u4f86\u65b0\u589e\u3002",
+      "ollamaNoModels": "\u53ef\u4ee5\u9023\u7dda\u5230 Ollama\uff0c\u4f46\u5c1a\u672a\u4e0b\u8f09\u4efb\u4f55\u6a21\u578b\u3002\u8acb\u57f7\u884c `ollama pull gemma4:e4b` \u4f86\u65b0\u589e\u3002",
       "ollamaUnreachable": "\u7121\u6cd5\u5728 {{url}} \u9023\u7dda\u5230 Ollama\u3002\u8acb\u4ee5 `ollama serve` \u555f\u52d5\uff0c\u6216\u958b\u555f Ollama \u7a0b\u5f0f\u3002",
       "ollamaProbeFailed": "Ollama \u6aa2\u67e5\u5931\u6557\u3002"
     },

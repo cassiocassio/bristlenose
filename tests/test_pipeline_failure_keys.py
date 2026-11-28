@@ -200,7 +200,7 @@ def test_swift_english_matches_the_en_locale() -> None:
 #: that does not exist. `check-locales.py` validates `{{vars}}` and cannot see
 #: these.
 _VERBATIM_COMMANDS = {
-    "ollamaNoModels": "`ollama pull llama3.2:3b`",
+    "ollamaNoModels": "`ollama pull gemma4:e4b`",
     "ollamaUnreachable": "`ollama serve`",
 }
 

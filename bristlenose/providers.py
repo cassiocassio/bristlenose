@@ -152,10 +152,10 @@ PROVIDERS: dict[str, ProviderSpec] = {
                 "Model name",
                 secret=False,
                 required=False,
-                default="llama3.2:3b",
+                default="gemma4:e4b",
             ),
         ],
-        default_model="llama3.2:3b",
+        default_model="gemma4:e4b",
         sdk_module="openai",  # Ollama is OpenAI-compatible
         pricing_url="",  # Free
     ),

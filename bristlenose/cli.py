@@ -766,7 +766,12 @@ def _setup_local_provider() -> str | None:
         _say(MessageKind.WARNING, "Ollama is running but no suitable model found.")
         console.print()
 
-        if Confirm.ask(f"Download {DEFAULT_MODEL} (2 GB)?", default=True):
+        import platform
+
+        # Apple silicon gets Ollama's MLX build of Gemma 4 E4B; others the GGUF.
+        apple = sys.platform == "darwin" and platform.machine() == "arm64"
+        size = "9.5 GB" if apple else "6.6 GB"
+        if Confirm.ask(f"Download {DEFAULT_MODEL} ({size})?", default=True):
             console.print()
             if pull_model(DEFAULT_MODEL):
                 console.print()
@@ -797,7 +802,7 @@ def _use_local_model(found: str, available: list[str]) -> str:
     An interim model picker: fix, don't grow (docs/design-pluggable-llm-routing.md §Interim model pickers).
 
     The configured model (``BRISTLENOSE_LOCAL_MODEL``, default
-    ``llama3.2:3b``) is kept when Ollama has it. Otherwise ``found`` is saved
+    ``gemma4:e4b``) is kept when Ollama has it. Otherwise ``found`` is saved
     to the user-level config, beside the current provider — before this,
     setup said "Using local AI (<found>)" and saved nothing, so the next run
     asked for the default and was refused because it was not installed.

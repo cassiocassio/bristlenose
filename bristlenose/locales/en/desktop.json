@@ -945,7 +945,7 @@
       "ollamaURLInvalid": "The Ollama URL is not valid.",
       "ollamaNoResponse": "No response from Ollama.",
       "ollamaHTTPError": "Ollama returned HTTP {{status}}. Is the server running?",
-      "ollamaNoModels": "Ollama is reachable but has no models pulled. Run `ollama pull llama3.2:3b` to add one.",
+      "ollamaNoModels": "Ollama is reachable but has no models pulled. Run `ollama pull gemma4:e4b` to add one.",
       "ollamaUnreachable": "Ollama isn\u2019t reachable at {{url}}. Start it with `ollama serve` or open the Ollama app.",
       "ollamaProbeFailed": "The Ollama check failed."
     },

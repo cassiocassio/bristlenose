@@ -940,7 +940,7 @@
       "ollamaURLInvalid": "L\u2019URL d\u2019Ollama no \u00e9s v\u00e0lid.",
       "ollamaNoResponse": "Cap resposta d\u2019Ollama.",
       "ollamaHTTPError": "Ollama ha retornat HTTP {{status}}. El servidor s\u2019est\u00e0 executant?",
-      "ollamaNoModels": "Ollama \u00e9s accessible per\u00f2 no t\u00e9 cap model baixat. Executa `ollama pull llama3.2:3b` per afegir-ne un.",
+      "ollamaNoModels": "Ollama \u00e9s accessible per\u00f2 no t\u00e9 cap model baixat. Executa `ollama pull gemma4:e4b` per afegir-ne un.",
       "ollamaUnreachable": "Ollama no \u00e9s accessible a {{url}}. Inicia\u2019l amb `ollama serve` o obre l\u2019app Ollama.",
       "ollamaProbeFailed": "Ha fallat la comprovaci\u00f3 d\u2019Ollama."
     },

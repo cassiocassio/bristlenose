@@ -2293,7 +2293,6 @@ class Pipeline:
 
         from bristlenose.llm.client import LLMClient
         from bristlenose.stages.s01_ingest import ingest, split_left_alone
-        from bristlenose.stages.s02_extract_audio import extract_audio_for_sessions
         from bristlenose.stages.s06_merge_transcript import (
             merge_transcripts,
             sentence_paragraph_sessions,
@@ -2549,7 +2548,7 @@ class Pipeline:
                 if _ss_path.exists() else set()
             )
             _to_decode = [s for s in sessions if s.session_id not in _cached_before_decode]
-            await extract_audio_for_sessions(_to_decode, temp_dir)
+            await self._extract_audio_or_abandon(_to_decode, temp_dir)
             if _any_recording(sessions):  # a transcript-only folder has no audio to extract
                 _print_step(
                     f"Extracted audio from {count_noun(len(_to_decode), 'session')}"
@@ -4332,7 +4331,6 @@ class Pipeline:
         from collections import Counter
 
         from bristlenose.stages.s01_ingest import ingest, split_left_alone
-        from bristlenose.stages.s02_extract_audio import extract_audio_for_sessions
         from bristlenose.stages.s05b_identify_speakers import identify_speaker_roles_heuristic
         from bristlenose.stages.s06_merge_transcript import (
             merge_transcripts,
@@ -4453,7 +4451,7 @@ class Pipeline:
             t0 = time.perf_counter()
             temp_dir = output_dir / ".bristlenose" / "temp"
             temp_dir.mkdir(parents=True, exist_ok=True)
-            await extract_audio_for_sessions(_remaining, temp_dir)
+            await self._extract_audio_or_abandon(_remaining, temp_dir)
             if _any_recording(sessions):  # a transcript-only folder has no audio to extract
                 _print_step(
                     f"Extracted audio from {count_noun(len(_remaining), 'session')}"
@@ -4724,6 +4722,9 @@ class Pipeline:
         _file_hashes: dict[str, str] = {}
         clean_transcripts = load_transcripts_from_dir(
             transcripts_dir, skipped=declined, file_hashes=_file_hashes,
+            # The record beside the transcripts names their speaker labels, as
+            # the serve importer reads it (transcripts_dir.parent there too).
+            labels_from=transcripts_dir.parent,
         )
         # A project `run` has analysed: what this writes over the files its
         # manifest vouches for, it records there, per session, against the
@@ -5097,6 +5098,38 @@ class Pipeline:
             summary=self._summary,
         )
 
+    async def _extract_audio_or_abandon(
+        self, sessions: list[InputSession], temp_dir: Path
+    ) -> None:
+        """Stage 2, with a media toolchain that will not run reported as a clean stop.
+
+        ``AudioToolError`` is fail-loud by design (stages/gotchas.md): a broken
+        FFmpeg must never read as "no audio". Raised bare it reached the terminal
+        as a Python traceback that named the recording as if the file were at
+        fault (an Intel Mac whose Homebrew FFmpeg lost a library, 28 Nov 2026).
+        The Cause says only what is true of the toolchain: the exception's text
+        names the recording, often after a participant, and the Cause is written
+        to ``pipeline-events.jsonl``. The full text goes to the local log.
+        """
+        from bristlenose.stages.s02_extract_audio import extract_audio_for_sessions
+        from bristlenose.utils.audio import AudioToolError
+
+        try:
+            await extract_audio_for_sessions(sessions, temp_dir)
+        except AudioToolError as exc:
+            logger.error("stage 2: the media toolchain failed to run: %s", exc)
+            raise PipelineAbandonedError(
+                cause=Cause(
+                    category=CauseCategoryEnum.MISSING_BINARY,
+                    message=(
+                        "FFmpeg or ffprobe is installed but failed to run. "
+                        "Run `bristlenose doctor` to see why."
+                    ),
+                    stage="s02_extract_audio",
+                ),
+                summary=self._summary,
+            ) from exc
+
     async def _ensure_audio(self, sessions: list[InputSession], temp_dir: Path) -> None:
         """Decode the audio of any session stage 2 skipped that is about to be
         transcribed or voiced after all.
@@ -5107,8 +5140,6 @@ class Pipeline:
         judged unusable (``InputFile.error`` set) is not retried, and a session
         read from a transcript file never needs audio.
         """
-        from bristlenose.stages.s02_extract_audio import extract_audio_for_sessions
-
         pending = [
             s for s in sessions
             if s.audio_path is None
@@ -5119,7 +5150,7 @@ class Pipeline:
             )
         ]
         if pending:
-            await extract_audio_for_sessions(pending, temp_dir)
+            await self._extract_audio_or_abandon(pending, temp_dir)
 
     def _record_ingest_outcome(
         self,
@@ -5816,6 +5847,7 @@ def load_transcripts_from_dir(
     transcripts_dir: Path,
     skipped: list[SkippedFile] | None = None,
     file_hashes: dict[str, str] | None = None,
+    labels_from: Path | None = None,
 ) -> list[PiiCleanTranscript]:
     """Load transcript .txt files from a directory into PiiCleanTranscript objects.
 
@@ -5841,6 +5873,15 @@ def load_transcripts_from_dir(
     hash, which is how `analyze` records what it analysed (decision #58). A
     session two files claim (a copy beside its original, header unchanged) gets
     no hash: both are loaded as before, and nothing vouches for the pair.
+
+    *labels_from*, when given, is the output folder whose record names each
+    session's speaker labels (``speaker_labels.session_speaker_labels``). The
+    writer puts a line's label after its code, ``[00:55] [p1] (Speaker A) Um…``;
+    a recorded label is then moved out of the words into ``speaker_label``, so
+    it never reaches a prompt as speech (27 Nov 2026: a local model copied
+    "(Speaker A)" into 58 of 105 quotes' ``verbatim_excerpt``). Anything else in
+    a leading bracket, "(laughs)", stays the transcript's own. Without it, the
+    label stays in the text, as before.
     """
     import re
     from datetime import datetime, timezone
@@ -5968,6 +6009,20 @@ def load_transcripts_from_dir(
         if not participant_id:
             # Legacy fallback: if session_id is a p-code, use it
             participant_id = session_id if session_id.startswith("p") else ""
+
+        if segments and labels_from is not None:
+            from bristlenose.speaker_labels import session_speaker_labels, split_speaker_label
+
+            # After the loop: the session id may come from the file name, last.
+            labels = session_speaker_labels(labels_from, session_id)
+            for seg in segments:
+                label, words = split_speaker_label(seg.text, labels)
+                if label is not None:
+                    seg.speaker_label = label
+                    # A label the inaudible check above could not see past
+                    # ("(Robert (Bob) Smith) [inaudible]") leaves the token.
+                    seg.inaudible = words == INAUDIBLE_TOKEN
+                    seg.text = "" if seg.inaudible else words
 
         if segments:
             if file_hashes is not None:

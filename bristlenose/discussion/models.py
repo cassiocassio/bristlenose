@@ -16,9 +16,9 @@ anonymiser already handles — never from ``/people``.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator
 
 RECORD_VERSION = 1
 
@@ -66,14 +66,38 @@ class TurnLabelOut(BaseModel):
     role: Literal["opening", "core", "closing"] = "core"
     terse: str = ""
 
+    # A JSON null in an optional field means "none", not a failed label: read it as
+    # the field's default. Measured 28 Nov 2026 (d-classify-v11): gemma4:e4b wrote
+    # `section_id: null` 88 times, and one session lost all 57 labels to it where
+    # reading null as "" kept 54.
+    @field_validator("item_id", "section_id", "cluster", mode="before")
+    @classmethod
+    def _null_is_empty(cls, v: object) -> object:
+        return "" if v is None else v
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def _null_role_is_core(cls, v: object) -> object:
+        return "core" if v is None else v
+
     @field_validator("terse", mode="before")
     @classmethod
     def _terse(cls, v: object) -> object:
-        return _clip(v, 30)
+        return "" if v is None else _clip(v, 30)
 
 
 class SessionLabelsOut(BaseModel):
+    # One label outside the enum must not cost the session its other 63: on the
+    # last attempt `salvage_items` keeps the labels that validate (most of them,
+    # or none), and a turn left without one is "unclassified", never chat
+    # (stage.py). Measured 27 Nov 2026 on gemma4:e4b without a grammar: 1 bad
+    # kind of 29 and 1 of 64 failed whole sessions after 3 attempts.
+    salvage_field: ClassVar[str] = "labels"
+
     labels: list[TurnLabelOut]
+
+    # How many labels `salvage_items` left out; 0 when the reply validated whole.
+    _dropped_items: int = PrivateAttr(default=0)
 
 
 class TopicOut(BaseModel):

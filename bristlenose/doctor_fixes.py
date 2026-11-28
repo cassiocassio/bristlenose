@@ -238,11 +238,37 @@ def _fix_backend_import_fail(method: str) -> str:
             "--upgrade ctranslate2 faster-whisper\n\n"
             "If that doesn't help: github.com/cassiocassio/bristlenose/issues"
         )
+    from bristlenose.utils.install_channel import install_channel, uv_python_flag
+
+    if install_channel() == "uv":
+        # Both are core dependencies: rebuilding the tool env restores them.
+        return (
+            "Transcription backend failed to load.\n\n"
+            "  uv tool install --reinstall bristlenose " + uv_python_flag() + "\n\n"
+            "If that doesn't help: github.com/cassiocassio/bristlenose/issues"
+        )
     return (
         "Transcription backend failed to load.\n\n"
         "  pipx inject bristlenose ctranslate2 faster-whisper\n\n"
         "If you used a venv, activate it first then: pip install ctranslate2 faster-whisper\n\n"
         "If that doesn't help: github.com/cassiocassio/bristlenose/issues"
+    )
+
+
+def _fix_msvc_runtime_missing(method: str) -> str:
+    """Windows without the Visual C++ runtime: Microsoft's installer, once.
+
+    Reinstalling Bristlenose cannot help, which is what the generic
+    backend hint used to say. The architecture is the Python's, not the
+    machine's: an x64 Python on Windows on Arm needs the x64 runtime.
+    """
+    del method
+    arch = "arm64" if "(ARM64)" in sys.version else "x64"
+    return (
+        "Windows is missing the Microsoft Visual C++ runtime, which transcription,\n"
+        "PII redaction and the voice pass need. Install it from Microsoft (it asks\n"
+        "for administrator rights once), then open a new terminal:\n\n"
+        f"  https://aka.ms/vs/17/release/vc_redist.{arch}.exe"
     )
 
 
@@ -402,6 +428,12 @@ def _fix_spacy_model_missing(method: str) -> str:
         return _pii_model_in_user_cache()
     if method == "winget":
         return _PII_NOT_IN_WINDOWS_INSTALLER
+    from bristlenose.stages.s07_pii_removal import spacy_model_needs_user_cache
+
+    if spacy_model_needs_user_cache():
+        # A uv install has no pip, so `spacy download` cannot work there;
+        # stage 7 fetches into the user cache instead, as on the snap.
+        return _pii_model_in_user_cache()
     if method == "brew":
         return (
             "PII redaction needs a spaCy language model.\n\n"
@@ -444,6 +476,16 @@ def _fix_presidio_missing(method: str) -> str:
             "presidio-analyzer presidio-anonymizer\n\n"
             "Then re-run. Or drop --redact-pii if you don't need it."
         )
+    from bristlenose.utils.install_channel import install_channel, uv_python_flag
+
+    if install_channel() == "uv":
+        # A core dependency missing from a uv tool env is a damaged install;
+        # rebuilding it restores everything the package declares.
+        return (
+            "PII redaction requires presidio-analyzer, which should have come\n"
+            "with Bristlenose. Rebuild the install:\n\n"
+            "  uv tool install --reinstall bristlenose " + uv_python_flag()
+        )
     return (
         "PII redaction requires presidio-analyzer.\n\n"
         "  pipx inject bristlenose presidio-analyzer presidio-anonymizer\n\n"
@@ -456,10 +498,20 @@ def get_mlx_install_command() -> tuple[list[str], str]:
     """Get the pip command to install MLX.
 
     Uses ``sys.executable`` so the command targets the same Python that is
-    running bristlenose (correct for brew, pipx, and plain-venv installs).
+    running bristlenose (correct for brew, pipx, and plain-venv installs). A
+    uv install has no pip, so there uv installs into this same Python instead.
 
     Returns ``(command_list, display_string)``.
     """
+    import shutil
+
+    from bristlenose.utils.install_channel import pip_available
+
+    uv = None if pip_available() else shutil.which("uv")
+    if uv is not None:
+        cmd = [uv, "pip", "install", "--python", sys.executable, "mlx", "mlx-whisper"]
+        display = f"uv pip install --python {sys.executable} mlx mlx-whisper"
+        return cmd, display
     cmd = [sys.executable, "-m", "pip", "install", "mlx", "mlx-whisper"]
     display = f"{sys.executable} -m pip install mlx mlx-whisper"
     return cmd, display
@@ -510,6 +562,14 @@ def _fix_mlx_not_installed(method: str) -> str:
             "Apple Silicon detected but MLX not installed. Transcription will\n"
             "use CPU (works fine, GPU is faster).\n\n"
             "  $(brew --prefix bristlenose)/libexec/bin/python -m pip install mlx mlx-whisper"
+        )
+    from bristlenose.utils.install_channel import add_extra_command, install_channel
+
+    if install_channel() == "uv":
+        return (
+            "Apple Silicon detected but MLX not installed. Transcription will\n"
+            "use CPU (works fine, GPU is faster).\n\n"
+            f"  {add_extra_command('apple')}"
         )
     return (
         "Apple Silicon detected but MLX not installed. Transcription will\n"
@@ -658,18 +718,19 @@ def _fix_serve_deps_missing(method: str) -> str:
             "`bristlenose serve` needs packages missing from this install.\n\n"
             "  brew upgrade cassiocassio/bristlenose/bristlenose"
         )
-    # pip / pipx / uv. pipx and uv tool venvs are recognisable from
-    # sys.prefix; suggest the command that rebuilds that venv in place.
-    prefix = sys.prefix.replace("\\", "/")
-    if "pipx" in prefix:
+    # pip / pipx / uv: suggest the command that rebuilds that venv in place.
+    from bristlenose.utils.install_channel import install_channel, uv_python_flag
+
+    channel = install_channel()
+    if channel == "pipx":
         return (
             "`bristlenose serve` needs packages missing from this install.\n\n"
             "  pipx reinstall bristlenose"
         )
-    if "/uv/tools/" in prefix:
+    if channel == "uv":
         return (
             "`bristlenose serve` needs packages missing from this install.\n\n"
-            "  uv tool install --reinstall bristlenose"
+            "  uv tool install --reinstall bristlenose " + uv_python_flag()
         )
     return (
         "`bristlenose serve` needs packages missing from this install.\n\n"
@@ -737,6 +798,7 @@ _FIX_TABLE: dict[str, Callable[[str], str]] = {
     "ffmpeg_will_not_run": _fix_ffmpeg_will_not_run,
     "ffprobe_missing": _fix_ffprobe_missing,
     "backend_import_fail": _fix_backend_import_fail,
+    "msvc_runtime_missing": _fix_msvc_runtime_missing,
     "mlx_cannot_start": _fix_mlx_cannot_start,
     "api_key_missing_anthropic": _fix_api_key_missing_anthropic,
     "api_key_missing_openai": _fix_api_key_missing_openai,

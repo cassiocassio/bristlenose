@@ -22,10 +22,11 @@ struct ServeManagerRestartTests {
 
     /// A child standing in for a sidecar, adopted as the manager's fronted
     /// process with its exit wired to `handleTermination`.
-    private func adopt(_ script: String, into m: ServeManager) throws -> Process {
+    private func adopt(_ script: String, into m: ServeManager, stdout: Pipe? = nil) throws -> Process {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", script]
+        if let stdout { p.standardOutput = stdout }
         p.terminationHandler = { [weak m] proc in
             let id = ObjectIdentifier(proc)
             let status = proc.terminationStatus
@@ -36,14 +37,31 @@ struct ServeManagerRestartTests {
         return p
     }
 
+    /// A child that ignores what `Process.interrupt()` sends, adopted only
+    /// once it says its trap is set. A fixed sleep stood in for that: 200 ms
+    /// was not always enough on a loaded 3-core runner, the SIGINT landed
+    /// first and killed the child, and the precondition below each caller
+    /// failed (Mac Build, macos-26, 27 Nov 2026).
+    private func adoptArmed(into m: ServeManager) async throws -> Process {
+        let out = Pipe()
+        let p = try adopt(
+            "trap '' INT TERM HUP; echo armed; while :; do sleep 0.1; done", into: m, stdout: out
+        )
+        // Ends at "armed", or at EOF if the shell died first, which the
+        // callers' preconditions then report.
+        for try await line in out.fileHandleForReading.bytes.lines where line == "armed" { break }
+        return p
+    }
+
     private func wait(_ ms: Int) async {
         try? await Task.sleep(for: .milliseconds(ms))
     }
 
     /// Wait, with a deadline, until `condition` holds. Under a full suite the
-    /// main actor is shared, so "after N ms" is not "after the Task ran".
-    private func waitUntil(_ condition: () -> Bool) async {
-        for _ in 0..<300 where !condition() {
+    /// main actor is shared, so "after N ms" is not "after the Task ran". The
+    /// deadline only bounds a broken run: a passing one ends at the event.
+    private func waitUntil(seconds: Int = 3, _ condition: () -> Bool) async {
+        for _ in 0..<(seconds * 100) where !condition() {
             try? await Task.sleep(for: .milliseconds(10))
         }
     }
@@ -88,15 +106,14 @@ struct ServeManagerRestartTests {
 
     /// …and one that lands while the restart awaits teardown. The child
     /// ignores what `Process.interrupt()` sends, so `shutdown` sits in its wait
-    /// for the full timeout before SIGKILL. It must be given time to install
-    /// its trap: the restart's Task runs within milliseconds, and a SIGINT that
-    /// lands first kills the child, closes the window, and lets this test pass
-    /// vacuously. The precondition below is what catches that.
+    /// for the full timeout before SIGKILL. It must have installed its trap
+    /// first (`adoptArmed`): the restart's Task runs within milliseconds, and a
+    /// SIGINT that lands first kills the child, closes the window, and lets this
+    /// test pass vacuously. The precondition below is what catches that.
     @Test func aRestartSupersededMidTeardownLeavesTheNewServe() async throws {
         let m = manager()
-        let p = try adopt("trap '' INT TERM HUP; while :; do sleep 0.1; done", into: m)
+        let p = try await adoptArmed(into: m)
         defer { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
-        await wait(200)  // until the shell has installed its trap
         m.instance.state = .running(port: Self.port)
         m.instance.currentProjectPath = "/p/a"
 
@@ -107,7 +124,12 @@ struct ServeManagerRestartTests {
         #expect(m.instance.process == nil, "precondition: the restart has begun its teardown")
         #expect(p.isRunning, "precondition: the teardown is still waiting on the child")
         m.start(projectPath: "/p/b")
-        await wait(2_600)  // past the 2 s timeout and the SIGKILL grace
+        // The restart's Task clears `restartPending` as it ends, after its 2 s
+        // timeout, the SIGKILL and its generation check. A fixed 2.6 s stood in
+        // for that and lost under a full local suite (28 Nov 2026).
+        await waitUntil(seconds: 30) { !m.restartPending }
+        #expect(!m.restartPending, "the superseded restart never finished")
+        await waitUntil(seconds: 30) { !p.isRunning }
 
         #expect(!p.isRunning)
         #expect(m.currentProjectPath == "/p/b", "the superseded restart restarted the old path")
@@ -120,18 +142,21 @@ struct ServeManagerRestartTests {
     /// nothing showed or tracked.
     @Test func aRestartStoppedMidTeardownStaysStopped() async throws {
         let m = manager()
-        let p = try adopt("trap '' INT TERM HUP; while :; do sleep 0.1; done", into: m)
+        let p = try await adoptArmed(into: m)
         defer { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
-        await wait(200)  // until the shell has installed its trap
         m.instance.state = .running(port: Self.port)
         m.instance.currentProjectPath = "/p/a"
 
         m.restartIfRunning()
         await waitUntil { m.instance.process == nil }
         #expect(m.instance.process == nil, "precondition: the restart has begun its teardown")
+        #expect(p.isRunning, "precondition: the teardown is still waiting on the child")
         m.stop()
-        await waitUntil { !p.isRunning }  // the restart's 2 s timeout, then SIGKILL
-        await wait(300)  // and whatever the restart does after its teardown
+        // The restart's 2 s timeout, then SIGKILL, then whatever it does after
+        // its teardown: its Task clears `restartPending` as it ends.
+        await waitUntil(seconds: 30) { !m.restartPending }
+        #expect(!m.restartPending, "the stopped restart never finished")
+        await waitUntil(seconds: 30) { !p.isRunning }
 
         #expect(!p.isRunning)
         #expect(m.state == .idle, "a stopped serve was restarted")
@@ -145,9 +170,8 @@ struct ServeManagerRestartTests {
     /// is the mark: no PUT goes out after it.
     @Test func noAgentScopePutGoesToAServeBeingTornDown() async throws {
         let m = ServeManager(resolvedMode: .success(.devSidecar(path: URL(fileURLWithPath: "/bin/sh"))))
-        let p = try adopt("trap '' INT TERM HUP; while :; do sleep 0.1; done", into: m)
+        let p = try await adoptArmed(into: m)
         defer { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
-        await wait(200)  // until the shell has installed its trap
         m.instance.state = .running(port: Self.port)
         #expect(m.agentScopeURL != nil, "precondition: a live serve takes the PUT")
 

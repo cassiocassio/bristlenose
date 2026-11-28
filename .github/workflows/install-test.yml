@@ -209,6 +209,81 @@ jobs:
           bristlenose --version
           if ($LASTEXITCODE -ne 0) { throw 'bristlenose --version failed' }
 
+  # ── Linux and macOS: uv tool install from source ────────────────
+  # The website's "Install with uv" section: Astral's installer, then
+  # `uv tool install --python 3.14` (uv's own default, 3.15, has no
+  # onnxruntime wheel). A uv tool env has no pip, so the job also checks that
+  # stage 7 takes the user-cache route for the PII model rather than
+  # `spacy download` (docs/design-uv-install-route.md §3).
+
+  uv:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install FFmpeg
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          else
+            brew install ffmpeg
+          fi
+
+      - name: Install uv with Astral's installer
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install bristlenose via uv
+        run: uv tool install --python 3.14 .
+
+      - name: Verify CLI
+        run: bristlenose --version
+
+      - name: The tool env has no pip, and stage 7 knows it
+        run: |
+          py="$(uv tool dir)/bristlenose/bin/python"
+          if "$py" -m pip --version; then
+            echo "::error::the uv tool env has pip; the pip-less paths are untested"
+            exit 1
+          fi
+          "$py" -c 'from bristlenose.stages.s07_pii_removal import spacy_model_needs_user_cache as f; assert f(), "a pip-less install would run spacy download"'
+
+      # No other job runs FFmpeg and Whisper on real audio: full-run's fixtures
+      # are VTT transcripts. A clip spoken by the OS (espeak-ng, say) needs no
+      # binary in the repo and no participant's voice; the tiny model keeps it
+      # under two minutes. Proven locally on x86_64 Linux and macOS, 28 Nov 2026.
+      - name: Transcribe a synthetic clip (FFmpeg and Whisper on real audio)
+        run: |
+          clip="$RUNNER_TEMP/clip"
+          mkdir -p "$clip"
+          line="Thanks for joining. Could you tell me how you checked out last time? I could not find the checkout button, so I gave up and called the shop instead."
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y espeak-ng
+            espeak-ng -s 150 -w "$clip/interview.wav" "$line"
+          else
+            say -o "$clip/interview.wav" --data-format=LEI16@16000 "$line"
+          fi
+          bristlenose transcribe "$clip" -w tiny
+          t="$clip/bristlenose-output/transcripts-raw/s1.txt"
+          if ! test -s "$t"; then
+            echo "::error::transcribe wrote no transcript"
+            exit 1
+          fi
+          if ! grep -iE "checkout|check out|button" "$t"; then
+            echo "::error::the transcript does not hold the spoken words"
+            cat "$t"
+            exit 1
+          fi
+
+      - name: Run doctor (no API key expected; anything else must pass)
+        run: bash scripts/check-doctor-install.sh
+
   macos-pip:
     runs-on: macos-latest
     timeout-minutes: 15

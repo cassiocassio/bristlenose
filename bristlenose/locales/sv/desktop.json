@@ -731,8 +731,8 @@
           "link": "Videoklipp"
         },
         "shareReport": {
-          "text": "Dela en enda frist\u00e5ende HTML-fil \u2013 ingen installation kr\u00e4vs.",
-          "more": "Vem som helst kan \u00f6ppna den i en webbl\u00e4sare; anonymisera namn och platser f\u00f6rst om du vill.",
+          "text": "Dela en enda frist\u00e5ende HTML-fil.",
+          "more": "\u00d6ppnas i valfri webbl\u00e4sare; anonymisera f\u00f6rst om du vill.",
           "link": "Dela en rapport"
         },
         "sendToMiro": {
@@ -787,7 +787,7 @@
         },
         "privacy": {
           "text": "Se exakt vad AI:n ser, och vad som aldrig l\u00e4mnar din Mac.",
-          "more": "Inspelningar och filer stannar lokalt; bara transkriptionstext g\u00e5r till din leverant\u00f6r.",
+          "more": "Inspelningar stannar lokalt; din leverant\u00f6r f\u00e5r transkriptionstexten, och din intervjuguide om du l\u00e4gger till en.",
           "link": "Integritet"
         },
         "configuration": {
@@ -896,28 +896,29 @@
     "intro": "De flesta inställningar finns i inställningsfönstret (⌘,). Miljövariabelnamn visas nedan för avancerad konfiguration."
   },
   "aiConsent": {
-    "title": "AI-driven analys",
-    "intro": "Bristlenose använder AI för att analysera dina intervjutranskriptioner. När du använder en molnleverantör skickas transkriptionsdata till den leverantörens servrar för bearbetning.",
-    "notUsedForTraining": "Dina data används inte för att träna AI-modeller. Se varje leverantörs villkor för deras policy för datalagring.",
-    "sentToCloudLabel": "Skickas till din valda molnleverantör",
-    "sentItem1": "Bearbetade intervjutranskriptioner (med redigering av personuppgifter tillämpad först, om aktiverat)",
+    "title": "AI-analys",
+    "intro": "Bristlenose använder AI för att analysera dina intervjutranskriptioner. När du använder en molnleverantör skickas transkriptionerna till den leverantörens servrar för bearbetning.",
+    "notUsedForTraining": "Bristlenose tränar inte AI-modeller på dina data. Det kan en leverantör göra. Om och hur länge den sparar dina data avgörs av ditt avtal med den.",
+    "sentToCloudLabel": "Skickas",
+    "sentItem1": "Intervjutranskriptioner, inklusive namn och personuppgifter som finns i dem",
     "sentItem2": "Talarkoder och tidkoder",
-    "sentItem3": "Analysbegäranden (ämnessegmentering, citatextrahering, temagruppering)",
-    "sentSummary": "Data som skickas till molnleverantör: bearbetade transkriptioner, talarkoder och analysbegäranden",
-    "agentAccess": "Om du sl\u00e5r p\u00e5 agent\u00e5tkomst f\u00f6r ett projekt skickas de citat som en agent l\u00e4ser \u2014 och, om inte anonymisering \u00e4r p\u00e5slagen, deltagarnamnen bredvid dem samt dina \u00e4ndringar och taggar \u2014 till agentens leverant\u00f6r varje g\u00e5ng du st\u00e4ller en fr\u00e5ga. Ett annat f\u00f6retag, med egna villkor. Avst\u00e4ngt som standard och st\u00e4lls in per projekt.",
-    "staysLocalLabel": "Stannar alltid på din enhet",
-    "localItem1": "Rå ljud- och videoinspelningar",
-    "localItem2": "Deltagarnamn, kontaktuppgifter och personuppgifter \u2014 om du inte sl\u00e5r p\u00e5 agent\u00e5tkomst",
-    "localItem3": "Dina \u00e4ndringar, taggar och rapportanpassningar \u2014 om du inte sl\u00e5r p\u00e5 agent\u00e5tkomst",
-    "localSummary": "Data som stannar på din enhet: inspelningar, personliga uppgifter och dina ändringar",
-    "providersIntro": "Molnleverantörer som kan bearbeta dina data:",
-    "researcherResponsibility": "Informera deltagarna om att deras intervjudata kan bearbetas av AI-tjänster från tredje part, enligt gällande krav.",
+    "sentItem3": "Analysbegäranden (t.ex. för att hitta ämnen, citat och teman)",
+    "sentItem4": "Intervjuguider",
+    "sentSummary": "Data som skickas till molnleverantör: transkriptioner med de namn som finns i dem, talarkoder, din intervjuguide om du lägger till en, och analysbegäranden",
+    "agentAccess": "Om du slår på agentåtkomst för ett projekt *skickas* de citat som en agent läser, och, om inte anonymisering är påslagen, deltagarnamnen bredvid dem samt dina ändringar och taggar till agentens leverantör varje gång du ställer en fråga till den. Ett annat företag, med egna villkor. Avstängt som standard och ställs in per projekt.",
+    "staysLocalLabel": "Skickas aldrig",
+    "localItem1": "Ljud- och videoinspelningar",
+    "localItem3": "Dina ändringar, taggar och rapportanpassningar",
+    "localSummary": "Data som aldrig skickas till din AI-leverantör: inspelningar samt dina ändringar, taggar och rapportanpassningar",
+    "providersIntro": "Leverantörer som stöds",
+    "researcherResponsibility": "Berätta för deltagarna, enligt gällande krav, att AI-tjänster från tredje part kan bearbeta deras intervjudata.",
+    "hostsNote": "Modeller kommer från Apple, Hugging Face, GitHub och, om du använder Ollama, Ollamas bibliotek. Rapporter läser in ett typsnitt från Google Fonts. Var och en ser din IP-adress; ingen tar emot något från din studie.",
+    "privacyLink": "Integritetspolicy",
     "continue": "Fortsätt",
-    "useOllama": "Använd Ollama-modell på enheten",
-    "ollamaDownloadSize": "~%@ hämtning",
     "done": "Klar",
     "countsChoice": "Skicka analysdata",
-    "countsExplain": "Versionsinformation, hur ofta du öppnar Bristlenose och om du prenumererar. Inget id. Inget från dina projekt. Ändra i Inställningar."
+    "countsDetails": "Detaljer.",
+    "countsExplain": "Hur ofta du öppnar Bristlenose, version och om du prenumererar. Inget användar-id. Inget från dina projekt. Ändra i Inställningar."
   },
   "llmSettings": {
     "validation": {
@@ -952,6 +953,8 @@
     "serverSection": "Server",
     "serverURL": "URL",
     "modelSection": "Modell",
+    "groupCloud": "AI-leverantörer i molnet",
+    "groupOnDevice": "AI på enheten",
     "customModelOption": "Anpassad…",
     "customModelPlaceholder": "Anpassat modellnamn",
     "concurrencyLabel": "Samtidighet",
@@ -1371,7 +1374,7 @@
     "stop": "Stoppa",
     "causeDisk": "Den här Macen har inte tillräckligt med ledigt utrymme.",
     "causeNetwork": "Anslutningen bröts och kom inte tillbaka.",
-    "causeCertificate": "Nätverkets säkerhetscertifikat godkändes inte.",
+    "causeCertificate": "Nätverkets säkerhetscertifikat var inte betrott.",
     "askTitle": "Vill du hämta talmodellen Whisper?",
     "askBody": "Cirka {{size}}. Den hjälper vid dåligt ljud och när folk pratar i mun på varandra. Du kan hämta den senare i Inställningar.",
     "askDownload": "Hämta",
@@ -1382,8 +1385,8 @@
     "lowDiskBody": "Bristlenose rekommenderar {{floor}} ledigt utrymme. Talmodellen Whisper behöver {{size}}. Frigör lite utrymme och ladda sedan ned den i inställningarna för Transkription.",
     "transcriptionSettings": "Inställningar för Transkription…",
     "causeNetworkTitle": "Anslutningen bröts",
-    "causeCertificateTitle": "Nätverket är inte godkänt",
-    "causeCertificateHint": "Nätverkets säkerhetscertifikat är inte godkänt, vilket ofta beror på en brandvägg på företaget eller en inloggningssida för ett offentligt Wi-Fi-nätverk. Anslut till ett annat nätverk eller be ditt IT-team att tillåta den här nedladdningen."
+    "causeCertificateTitle": "Nätverket är inte betrott",
+    "causeCertificateHint": "Nätverkets säkerhetscertifikat är inte betrott, vilket ofta beror på en brandvägg på företaget eller en inloggningssida för ett offentligt Wi-Fi-nätverk. Anslut till ett annat nätverk eller be ditt IT-team att tillåta den här nedladdningen."
   },
   "studyStartup": {
     "foreignTitle": "Startad på en annan Mac",

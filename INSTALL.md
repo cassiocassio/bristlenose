@@ -67,7 +67,7 @@ If you prefer not to use Homebrew:
 
    If you don't have Homebrew, download FFmpeg from [ffmpeg.org/download.html](https://ffmpeg.org/download.html).
 
-> If you use [uv](https://docs.astral.sh/uv/): `uv tool install bristlenose`
+> If you use [uv](https://docs.astral.sh/uv/): `uv tool install --python 3.12 bristlenose`. Pin the Python: part of the transcription engine has no build for uv's own default (3.15), and on an Intel Mac nothing after 3.12 works on macOS 11 or 12, or after 3.13 on later releases.
 
 ---
 
@@ -93,11 +93,13 @@ It installs, for you alone and without administrator rights:
 
 Then it runs `bristlenose doctor`, which checks FFmpeg, transcription and your AI provider. The first install takes a few minutes. When it finishes, `bristlenose` works in the same window and in new ones. Run the same line again later to upgrade.
 
+On a newly set-up PC, doctor may say Windows is missing the **Microsoft Visual C++ runtime**, which transcription needs. Install it from Microsoft ([vc_redist.x64.exe](https://aka.ms/vs/17/release/vc_redist.x64.exe); it asks for administrator rights once), then open a new terminal.
+
 The "Whisper model" line in doctor says *not cached* until your first transcription, which downloads the speech-recognition model (about 1.6 GB) once.
 
 If it stops, it says why in one red sentence. On a work computer, the usual cause is a proxy, a firewall or a company policy: the steps below do the same thing one at a time, and show which part is blocked.
 
-> **Windows on Arm** (Snapdragon laptops, Surface Pro X / 11): the same line works. Bristlenose runs on the x64 build of Python, under emulation; the native Arm build can't install one of its transcription libraries yet.
+> **Windows on Arm** (Snapdragon laptops, Surface Pro X / 11): the line above works, and picks the x64 build of Python by itself. Bristlenose runs on that build under emulation; the Arm build of Python can't install one of its transcription libraries. In any `uv tool install` command of your own, write `--python cpython-3.13-windows-x86_64-none` where this page says `--python 3.13`, so it works whichever build of uv you have.
 
 **Optional: the voice pass**, which tells speakers apart by their voices as well as their words:
 
@@ -294,7 +296,7 @@ Install Python 3.10+, pipx, and FFmpeg using your distribution's package manager
 pipx install bristlenose
 ```
 
-> If you use [uv](https://docs.astral.sh/uv/): `uv tool install bristlenose`
+> If you use [uv](https://docs.astral.sh/uv/): `uv tool install --python 3.14 bristlenose` (uv's own default, Python 3.15, has no build of part of the transcription engine)
 
 ---
 

@@ -113,6 +113,26 @@ def main() -> None:
             flips = [c for c in allc if 0 < sum(c in x for x in ms) < len(ms)]
             res[f"{m}_flips"] = len(flips)
             res[f"{m}_flips_per_session"] = {s: sum(1 for _, ss in flips if ss == s) for s in sessions}
+            # The relaxed stability clause (owner, 28 Nov 2026) counts TURNS, not
+            # cells: the turns labelled planned with a flipped cell's item in some
+            # runs but not all. One such turn usually moves two cells (it leaves
+            # one item's dot and joins another's). A turn is "stable" when its
+            # kind+item agrees in at least 2 of the model's runs.
+            sts = [runs[(m, r)] for r in RUNS if (m, r) in runs]
+            flipset = set(flips)
+            movers: dict[str, list] = {s: [] for s in sessions}
+            for s in sessions:
+                labs = [{lb["turn_id"]: (lb["kind"], lb.get("item_id") if lb["kind"] == "planned" else "")
+                         for lb in (st.get(s, {}).get("labels") or [])} for st in sts]
+                for tid in sorted(set().union(*labs)):
+                    vals = [lb.get(tid) for lb in labs]
+                    hit = {v[1] for v in vals if v and v[0] == "planned" and (v[1], s) in flipset}
+                    if hit and len(set(vals)) > 1:
+                        top = Counter(vals).most_common(1)[0][1]
+                        movers[s].append({"turn": tid, "labels": [list(v) if v else None for v in vals],
+                                          "stable_2_of_3": top * 2 > len(vals)})
+            res[f"{m}_flip_turns_per_session"] = {s: len(v) for s, v in movers.items()}
+            res[f"{m}_flip_turns"] = {s: v for s, v in movers.items() if v}
             res[f"{m}_runs"] = len(ms)
             res[f"{m}_pairwise_cell_diff"] = [len(a ^ b) for a, b in itertools.combinations(ms, 2)]
         res["modal_pair_diff"] = {f"{x}|{y}": len(modal[x] ^ modal[y])

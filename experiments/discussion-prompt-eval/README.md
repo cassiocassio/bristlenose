@@ -256,8 +256,15 @@ What does differ:
 
 **Declared rule.**
 - **Stability clause:** both models fail it as written. Claude has 2 asked-status flips
-  in each of two Talismanic sessions, ChatGPT 2 in one; each flip is a single borderline
-  turn.
+  in each of two Talismanic sessions, ChatGPT 2 in one.
+- **Stability clause, relaxed after the data (owner's call, 28 Nov 2026):** it now counts
+  turns, not cells. A turn flips when its runs disagree on whether it asks an item whose dot
+  changes; its label is stable when 2 of the 3 runs agree. OK allows at most one flipping
+  turn per session, and that turn must be stable; more than one is No. Both models still
+  fail. The failing sessions hold 2 flipping turns each (Claude, s2 and s3) and 3 (ChatGPT,
+  s2), every one of them stable on 2 of 3 runs. `outcomes.py` writes these as
+  `<model>_flip_turns_per_session` and `<model>_flip_turns`. An earlier note here said each
+  flip was a single turn; that was wrong.
 - **Error-rate clauses:** these wait for the owner's blind adjudication.
 - **On the rule as it stands, the two are level.** Nothing in the labels yet shows which
   model is more correct. Everything else here is exploratory.

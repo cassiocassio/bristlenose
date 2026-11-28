@@ -94,6 +94,52 @@ class TestFlattenSchemaForGemini:
         assert "title" not in result
         assert "title" not in result["properties"]["name"]
 
+    def test_keeps_a_property_named_title(self) -> None:
+        """A field called ``title`` is data, not an annotation: it stays, with its
+        own title annotation stripped, and ``required`` still matches."""
+        schema = {
+            "title": "Section",
+            "type": "object",
+            "properties": {
+                "title": {"title": "Title", "type": "string"},
+                "kind": {"title": "Kind", "type": "string"},
+            },
+            "required": ["title"],
+        }
+        result = _flatten_schema_for_gemini(schema)
+        assert "title" not in result
+        assert result["properties"]["title"] == {"type": "string"}
+        assert "title" not in result["properties"]["kind"]
+        assert result["required"] == ["title"]
+
+    def test_every_discussion_response_schema_defines_what_it_requires(self) -> None:
+        """Gemini refuses a schema whose ``required`` names a property it lacks; the
+        guide parse (``SpineOut``, sections with a ``title`` field) hit exactly that."""
+        from bristlenose.discussion.models import (
+            ConsolidateOut,
+            RouteBatchOut,
+            SessionLabelsOut,
+            SpineOut,
+        )
+
+        def objects(node: object) -> list[dict]:
+            found: list[dict] = []
+            if isinstance(node, dict):
+                if node.get("type") == "object":
+                    found.append(node)
+                for v in node.values():
+                    found += objects(v)
+            elif isinstance(node, list):
+                for v in node:
+                    found += objects(v)
+            return found
+
+        for model in (SpineOut, SessionLabelsOut, ConsolidateOut, RouteBatchOut):
+            flat = _flatten_schema_for_gemini(model.model_json_schema())
+            for obj in objects(flat):
+                missing = set(obj.get("required", [])) - set(obj.get("properties", {}))
+                assert not missing, (model.__name__, missing)
+
     def test_does_not_mutate_original(self) -> None:
         """Original schema is not modified."""
         schema = {

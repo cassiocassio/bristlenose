@@ -32,7 +32,7 @@ from collections import Counter
 from pathlib import Path
 
 RUNS = ("v100", "v100b", "v100c")
-MODELS = ("claude", "chatgpt")
+MODELS = ("claude", "chatgpt", "gemini")
 GUIDED = ("talismanic", "synthetic-gold", "lefoll", "nn")
 
 
@@ -115,7 +115,9 @@ def main() -> None:
             res[f"{m}_flips_per_session"] = {s: sum(1 for _, ss in flips if ss == s) for s in sessions}
             res[f"{m}_runs"] = len(ms)
             res[f"{m}_pairwise_cell_diff"] = [len(a ^ b) for a, b in itertools.combinations(ms, 2)]
-        if len(modal) == 2:
+        res["modal_pair_diff"] = {f"{x}|{y}": len(modal[x] ^ modal[y])
+                                  for x, y in itertools.combinations(modal, 2)}
+        if "claude" in modal and "chatgpt" in modal:
             a, b = modal["claude"], modal["chatgpt"]
             res["modal_cells"] = {"claude": len(a), "chatgpt": len(b), "both": len(a & b),
                                   "claude_only": sorted(f"{i}@{s}" for i, s in a - b),
@@ -159,7 +161,9 @@ def main() -> None:
                     "frozen_items_in_instruction_sections": sorted(covered - shown),
                     "parse_items_unmatched": sum(1 for v in to_frozen.values() if v is None),
                     "asked_cells_mapped": len(mapped), "asked_cells_visible": len(visible),
-                    "vs_own_frozen_modal": {"missed": len(ref - mapped), "extra": len(mapped - ref)},
+                    # None when this model has no run on the frozen spine to compare with
+                    "vs_own_frozen_modal": ({"missed": len(ref - mapped), "extra": len(mapped - ref)}
+                                            if m in modal else None),
                     "kinds": dict(kinds(st))}
         res["e2e"] = e2e
         # downstream: what consolidate + route made of each run's labels (same provider)
@@ -212,7 +216,7 @@ def main() -> None:
         if "modal_cells" in r:
             mc = r["modal_cells"]
             print(f"  modal asked: claude {mc['claude']} chatgpt {mc['chatgpt']} both {mc['both']} | "
-                  f"between-run pairwise diffs {r['between_pairwise_cell_diff']}")
+                  f"between-run pairwise diffs {r['between_pairwise_cell_diff']} | modal pair diffs {r['modal_pair_diff']}")
         if "vs_gold" in r:
             print(f"  gold cells {r['gold_cells']}: " + ", ".join(f"{k} −{v['missed']}/+{v['extra']}"
                                                               for k, v in r["vs_gold"].items()))
@@ -220,8 +224,9 @@ def main() -> None:
             print(f"  e2e {k:22s} parse {v['parse_items']} items {v['parse_sections']} | missing "
                   f"{len(v['frozen_items_missing_from_parse'])} in-instruction "
                   f"{len(v['frozen_items_in_instruction_sections'])} | asked mapped {v['asked_cells_mapped']} "
-                  f"visible {v['asked_cells_visible']} | vs own frozen modal −{v['vs_own_frozen_modal']['missed']}"
-                  f"/+{v['vs_own_frozen_modal']['extra']} | kinds {v['kinds']}")
+                  f"visible {v['asked_cells_visible']} | vs own frozen modal "
+                  + (f"−{v['vs_own_frozen_modal']['missed']}/+{v['vs_own_frozen_modal']['extra']}"
+                     if v["vs_own_frozen_modal"] else "n/a (no frozen-spine run)") + f" | kinds {v['kinds']}")
 
 
 if __name__ == "__main__":

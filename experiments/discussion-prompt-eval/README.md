@@ -119,8 +119,10 @@ the product changed.
   product sends it) and ChatGPT (`gpt-5.6-terra`, no temperature, so the API default
   of 1, as the product sends it), three runs each through the stage's own `_classify`
   on frozen inputs. Each model's own repeats are its noise floor; agreement between
-  models means something only against both floors. Gemini was planned as a third
-  rater, but the stored key was refused (401), so there is none.
+  models means something only against both floors. Gemini (`gemini-3.8-flash`, 0.1)
+  joined late as a smaller third rater: three runs on Talismanic and the Food shop,
+  one on Le Foll (it thinks at length: a 57-turn session took 5 minutes and 35k output
+  tokens). Its guide parse cannot run (a product bug, below).
 - **Decision rule declared before any data** (plan review, 28 Nov). Per model, on
   Talismanic, its modal label over 3 runs. Error rates are estimated from the owner's
   blind adjudication, weighted back to every turn:
@@ -198,9 +200,9 @@ the product changed.
 These are aggregate numbers only. Turn-level detail and examples are in the maintainer's
 private verdict page, `discussion-crossmodel.verdict.html`.
 
-Spend: see the verdict page for the final per-provider total (Claude $3.88 and ChatGPT
-$3.26 before the Gemini arms; rater runs, end-to-end runs, downstream runs and parse
-gates). The $10 cap held.
+Spend: $9.15 in all (Claude $3.88, ChatGPT $3.26, Gemini $2.02), covering rater runs,
+end-to-end runs, downstream runs and parse gates. The $10 cap held. Gemini cost more than
+estimated because its thinking varies: one 16-turn session took 62k output tokens.
 
 **Kind agreement, guided studies.** Each cell is mean pairwise percent and κ.
 
@@ -278,5 +280,20 @@ Changes made after the review:
 path then hit a product bug: `_flatten_schema_for_gemini` in `bristlenose/llm/client.py`
 strips every key named `title`, including the `title` property of `SpineSectionOut`. So
 `required: ["title"]` names a property that is gone, Gemini answers 400, and every Gemini
-guide parse fails. Gemini's classify step is unaffected and was measured on Talismanic,
-the Food shop and Le Foll.
+guide parse fails. Gemini's classify step is unaffected. The bug was fixed on `main` in `1d6159e70` (not
+released; releases 0.33.0 to 0.48.0 have it), and the parse then ran live: 3 parses of
+every guide.
+
+**Gemini as a third rater** (frozen spine: 2 runs on Talismanic, 1 on the Food shop;
+end to end on its own parse of Talismanic and Le Foll):
+- Talismanic kind agreement: 92% with itself, 79% with Claude, 80% with ChatGPT.
+- Where exactly one of the three models disagrees with the other two on Talismanic
+  (modal kind and target): Claude alone 20 turns, ChatGPT alone 18, Gemini alone 6;
+  all three agree on 87 of 134. So neither Claude nor ChatGPT is the consistent
+  outlier on the real guided study.
+- Food shop: ChatGPT alone 8, Gemini 2, Claude 1. Gemini's modal kind is right 84% of
+  the time against the gold; its guide item or section is right 97%.
+- Its NN parse matches ChatGPT's: all six lead questions become section titles, in
+  every parse. It never typed a guide as `instruction`. Its Le Foll parse (one section
+  of questions, 10 of 11 found) gives end to end the same 59 asked cells as the hand
+  spine.

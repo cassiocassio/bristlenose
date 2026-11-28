@@ -88,7 +88,14 @@ def extract_thumbnail(
     """
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    hwaccel = ["-hwaccel", "videotoolbox"] if platform.system() == "Darwin" else []
+    # Hardware decode on macOS, then software if that fails. An FFmpeg built
+    # without VideoToolbox (a source build with --disable-autodetect, found on
+    # a native Intel Mac walk, 28 Nov 2026) exits 244 with "No device
+    # available for decoder" on every thumbnail. Audio extraction never trips
+    # this, because -vn means no video decoder is opened.
+    attempts: list[list[str]] = [[]]
+    if platform.system() == "Darwin":
+        attempts.insert(0, ["-hwaccel", "videotoolbox"])
 
     try:
         # Fetch first if this is a cloud placeholder, so the download doesn't
@@ -102,27 +109,30 @@ def extract_thumbnail(
         return None
 
     try:
-        result = subprocess.run(
-            [
-                binary_command("ffmpeg"),
-                *hwaccel,
-                "-ss", str(timestamp),
-                "-i", str(video_path),
-                "-frames:v", "1",
-                "-vf", f"scale={width}:-1",
-                "-q:v", str(quality),
-                "-y",
-                str(output_path),
-            ],
-            capture_output=True,
-            text=True, encoding="utf-8", errors="replace",
-            timeout=30,
-        )
-        if result.returncode != 0:
+        for hwaccel in attempts:
+            result = subprocess.run(
+                [
+                    binary_command("ffmpeg"),
+                    *hwaccel,
+                    "-ss", str(timestamp),
+                    "-i", str(video_path),
+                    "-frames:v", "1",
+                    "-vf", f"scale={width}:-1",
+                    "-q:v", str(quality),
+                    "-y",
+                    str(output_path),
+                ],
+                capture_output=True,
+                text=True, encoding="utf-8", errors="replace",
+                timeout=30,
+            )
+            if result.returncode == 0:
+                break
+        else:
             logger.warning(
                 "Thumbnail extraction failed for %s: %s",
                 video_path.name,
-                result.stderr[:200],
+                result.stderr.strip()[-200:],
             )
             return None
     except (subprocess.TimeoutExpired, FileNotFoundError) as exc:

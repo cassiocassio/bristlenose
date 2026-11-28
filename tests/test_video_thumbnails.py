@@ -252,6 +252,59 @@ class TestExtractThumbnail:
         assert result == output
         assert output.parent.exists()
 
+    def test_an_ffmpeg_without_videotoolbox_still_makes_a_thumbnail(
+        self, tmp_path: Path
+    ) -> None:
+        """On a Mac, a failed hardware decode is retried in software.
+
+        An FFmpeg built without VideoToolbox exits 244 on ``-hwaccel
+        videotoolbox`` before decoding a frame (native Intel Mac walk,
+        28 Nov 2026); every thumbnail went missing.
+        """
+        output = tmp_path / "thumb.jpg"
+        calls: list[list[str]] = []
+
+        def _fake_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            calls.append(cmd)
+            if "-hwaccel" in cmd:
+                return subprocess.CompletedProcess(
+                    cmd, 244, "", "No device available for decoder: device type "
+                    "videotoolbox needed for codec h264."
+                )
+            Path(cmd[-1]).write_bytes(b"\xff\xd8fake-jpeg")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with patch("bristlenose.utils.video.platform.system", return_value="Darwin"), \
+                patch("bristlenose.utils.video.subprocess.run", side_effect=_fake_run):
+            result = extract_thumbnail(Path("/fake/video.mp4"), output, 30.0)
+
+        assert result == output
+        assert ["-hwaccel" in c for c in calls] == [True, False]
+
+    def test_off_the_mac_ffmpeg_runs_once_without_hwaccel(self, tmp_path: Path) -> None:
+        output = tmp_path / "thumb.jpg"
+        mock_result = subprocess.CompletedProcess([], 1, "", "Error: something broke")
+
+        with patch("bristlenose.utils.video.platform.system", return_value="Linux"), \
+                patch(
+                    "bristlenose.utils.video.subprocess.run", return_value=mock_result
+                ) as run:
+            assert extract_thumbnail(Path("/fake/video.mp4"), output, 30.0) is None
+
+        assert run.call_count == 1
+        assert "-hwaccel" not in run.call_args.args[0]
+
+    def test_a_failure_logs_ffmpegs_last_words_not_its_banner(
+        self, tmp_path: Path, caplog
+    ) -> None:
+        banner = "ffmpeg version 7.1 Copyright (c) 2000-2024 the FFmpeg developers\n" * 5
+        mock_result = subprocess.CompletedProcess([], 1, "", banner + "Invalid data found\n")
+
+        with patch("bristlenose.utils.video.subprocess.run", return_value=mock_result):
+            extract_thumbnail(Path("/fake/video.mp4"), tmp_path / "t.jpg", 30.0)
+
+        assert "Invalid data found" in caplog.text
+
     def test_empty_output_returns_none(self, tmp_path: Path) -> None:
         """FFmpeg succeeds but produces empty file — returns None."""
         output = tmp_path / "thumb.jpg"

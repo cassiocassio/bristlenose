@@ -330,25 +330,27 @@ extension Notification.Name {
 
 /// Curated Ollama models with sizes + RAM tiers. The list is local
 /// (we know what models exist + their costs without needing Ollama
-/// installed or running). Mirrors `docs/design-gemma4-local-models.md`
-/// LOCAL_MODEL_RAM but trimmed to four — one per RAM tier — to keep
-/// the picker tight.
+/// installed or running). One model per memory tier, as the owner set them
+/// on 28 Nov 2026 from nine models measured on Bristlenose's own task
+/// (`docs/research/local-models-2026-11.md` § "Nine models measured"):
+/// 16 GB `gemma4:e4b`, 32 and 64 GB `gemma4:26b`, and no local model on
+/// 8 GB, where a cloud provider is the answer.
 struct OllamaModel: Identifiable, Hashable {
     var id: String { tag }
     let tag: String
     let displayName: String
+    /// Download size on a current Mac, in decimal GB (the registry's figure
+    /// for the build Ollama 0.40+ pulls on Apple silicon). Drives the row's
+    /// "N GB download" line and the low-disk advisory.
     let weightsGB: Double
     let minRAMGB: Double
 
     /// Quality tier shown as the picker's descriptor word (§9.1). Semantic
-    /// only — the pill maps each case to localised copy. The two large
-    /// models share `.best`; their RAM qualifier (`needs N GB`) tells them
-    /// apart on a Mac that can't run either.
-    enum Tier { case smallest, balanced, best }
+    /// only — the pill maps each case to localised copy.
+    enum Tier { case balanced, best }
 
     var tier: Tier {
         switch tag {
-        case "llama3.2:3b": .smallest
         case "gemma4:e4b": .balanced
         default: .best
         }
@@ -359,10 +361,23 @@ enum OllamaCatalog {
     static let curated: [OllamaModel] = [
         // Order: small → large. The greyed unfit rows still appear so
         // the user can see what's possible at higher tiers.
-        OllamaModel(tag: "llama3.2:3b",  displayName: "Llama 3.2 3B", weightsGB: 2,  minRAMGB: 4),
-        OllamaModel(tag: "gemma4:e4b",   displayName: "Gemma 4 E4B",  weightsGB: 3,  minRAMGB: 8),
-        OllamaModel(tag: "gemma4:26b",   displayName: "Gemma 4 26B",  weightsGB: 16, minRAMGB: 24),
-        OllamaModel(tag: "gemma4:31b",   displayName: "Gemma 4 31B",  weightsGB: 20, minRAMGB: 32),
+        //
+        // Sizes are the registry's (research note, § "What a Mac pulls"):
+        // E4B's MLX build is 9.46 GB (its GGUF 6.6), not the 3 GB this said;
+        // 26B is 18.3 GB MLX / 18.7 GGUF, quoted as 19. Floors are the tier
+        // floors: E4B held 10 GB at a 32k context (`ollama ps`, measured), too
+        // much for an 8 GB Mac; 26B held 16–18 GB, too much for 24 GB.
+        //
+        // Llama 3.2 3B left on 28 Nov 2026 (owner): even at 32k its output was
+        // not usable (repeated quotes, every timecode 0:00, three interviews
+        // abandoned). Gemma 4 31B left too: it needs ~27 GB at 32k, over a
+        // 32 GB Mac's 26.8 GB GPU limit; it has the family's worst record of
+        // looping under a JSON schema (10 of 10 runs); it was not among the
+        // nine measured; and 26B is the owner's pick at 64 GB, so listing it
+        // under the "Best" word would claim what no run has shown. Either
+        // tag can still be typed through Custom….
+        OllamaModel(tag: "gemma4:e4b",   displayName: "Gemma 4 E4B",  weightsGB: 9.5, minRAMGB: 16),
+        OllamaModel(tag: "gemma4:26b",   displayName: "Gemma 4 26B",  weightsGB: 19,  minRAMGB: 32),
     ]
 
     /// System RAM in GB. Reads `ProcessInfo.processInfo.physicalMemory`
@@ -371,12 +386,10 @@ enum OllamaCatalog {
         Double(ProcessInfo.processInfo.physicalMemory) / 1_000_000_000
     }
 
-    /// Best-fit recommendation for the user's hardware. Threshold of
-    /// `>= 15` rather than `>= 16` — `physicalMemory` reports slightly
-    /// less than the advertised RAM tier (e.g. ~15.5 GB for a "16 GB"
-    /// Mac), and we don't want a 16 GB machine to fall back to the
-    /// floor model. Mirrors the waterfall in
-    /// `docs/design-gemma4-local-models.md`.
+    /// Best-fit recommendation for the user's hardware: the tier pick
+    /// `tagForRAM` names, or the DEBUG override. Below the 16 GB floor the
+    /// tag it returns is one `fits` dims, so the picker labels nothing
+    /// "Recommended" on an 8 GB Mac.
     static func recommendedTag(forRAMGB ramGB: Double = systemRAMGB) -> String {
         #if DEBUG
         // QA convenience: override the RAM-aware pick with a tiny model so the
@@ -395,27 +408,29 @@ enum OllamaCatalog {
     }
 
     /// Pure RAM → tag waterfall — the testable core of `recommendedTag`,
-    /// with no environment reads or DEBUG override. Boundaries are deliberate:
-    /// `>= 15` (not 16) and `>= 35` / `>= 47` carry the comfort margin above
-    /// each model's `minRAMGB` floor, and `physicalMemory` under-reports the
-    /// advertised tier. Unit-pinned in `OllamaCatalogTests`.
+    /// with no environment reads or DEBUG override. The owner's tiers
+    /// (28 Nov 2026): 32 GB and up → 26B (64 and 128 GB too), 16 GB → E4B.
+    /// Under 16 GB it still names E4B, as the row the picker starts on, and
+    /// `fits` dims that row: no local model is recommended on an 8 GB Mac.
+    ///
+    /// `ramGB` is `physicalMemory` in decimal GB, which reads a "16 GB" Mac
+    /// as 17.18 and a "32 GB" one as 34.36 (the RAM is GiB). The threshold is
+    /// 26B's own `minRAMGB`, so the recommendation can never be a dimmed row
+    /// on a Mac where something fits; a 24 GB Mac (25.77) stays on E4B.
+    /// Unit-pinned in `OllamaCatalogTests`.
     static func tagForRAM(_ ramGB: Double) -> String {
-        if ramGB >= 47 { return "gemma4:31b" }
-        if ramGB >= 35 { return "gemma4:26b" }
-        if ramGB >= 15 { return "gemma4:e4b" }
-        return "llama3.2:3b"
+        if ramGB >= 32 { return "gemma4:26b" }
+        return "gemma4:e4b"
     }
 
     /// True if this model fits in the given RAM tier. Drives grey-out
     /// in the Set up sheet's picker.
     ///
     /// `minRAMGB` is the floor — total system RAM, with OS + foreground
-    /// apps + Bristlenose itself already factored in (Llama 3.2 3B
-    /// `minRAMGB: 4` = ~2 GB weights + ~2 GB everything else). Don't
-    /// subtract additional headroom here — that double-counts and locks
-    /// the smallest Mac tier out of every model. `recommendedTag`
-    /// thresholds (15 / 35 / 47) carry the comfort margin above this
-    /// floor.
+    /// apps + Bristlenose itself already factored in. Don't subtract
+    /// additional headroom here — that double-counts. Since 28 Nov 2026 the
+    /// floors are the owner's tier floors (16 for E4B, 32 for 26B), so an
+    /// 8 GB Mac sees every row dimmed with what it needs.
     static func fits(_ model: OllamaModel, ramGB: Double = systemRAMGB) -> Bool {
         ramGB >= model.minRAMGB
     }

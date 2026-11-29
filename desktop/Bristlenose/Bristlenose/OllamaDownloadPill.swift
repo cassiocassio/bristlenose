@@ -384,6 +384,16 @@ struct OllamaModelPicker: View {
         !OllamaCatalog.fits(m, ramGB: ramGB)
     }
 
+    /// Whether "Use …" may commit `tag`: not when it is a dimmed row (owner,
+    /// 29 Nov 2026: "Don't give them a pickable choice that will fail"). That
+    /// is every row on an 8 GB Mac, where the picker opens on the dimmed E4B,
+    /// and a saved model too big for this Mac. A tag outside the catalogue
+    /// has no known size, so it stays usable.
+    nonisolated static func canUse(_ tag: String, ramGB: Double = OllamaCatalog.systemRAMGB) -> Bool {
+        guard let m = OllamaCatalog.model(for: tag) else { return true }
+        return !isDimmed(m, ramGB: ramGB)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(i18n.t("desktop.ollamaSetup.chooseTitle"))
@@ -437,6 +447,7 @@ struct OllamaModelPicker: View {
                     onCommit()
                 }
                 .keyboardShortcut(.defaultAction)
+                .disabled(!Self.canUse(selectedTag))
             }
 
             if selectedTagInstalled {
@@ -548,8 +559,6 @@ struct OllamaModelPicker: View {
                 line = line + qualifier(needs, color: .red)
             } else if m.tag == OllamaCatalog.recommendedTag() {
                 line = line + qualifier(i18n.t("desktop.ollamaSetup.tagRecommended"))
-            } else if m.tier == .smallest {
-                line = line + qualifier(i18n.t("desktop.ollamaSetup.tagFastest"))
             }
         }
         return line
@@ -574,7 +583,6 @@ struct OllamaModelPicker: View {
 
     private func tierWord(_ tier: OllamaModel.Tier) -> String {
         switch tier {
-        case .smallest: return i18n.t("desktop.ollamaSetup.tagSmallest")
         case .balanced: return i18n.t("desktop.ollamaSetup.tagBalanced")
         case .best: return i18n.t("desktop.ollamaSetup.tagBest")
         }

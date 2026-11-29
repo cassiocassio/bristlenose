@@ -4,50 +4,61 @@ import Testing
 /// Pure-function coverage for the on-device model catalogue. These encode
 /// behavioural contracts a user would notice — the RAM→model recommendation,
 /// which rows are selectable, and when the low-disk advisory fires — and pin
-/// the deliberate, easy-to-regress boundaries (notably `>= 15`, not 16).
+/// the owner's tiers of 28 Nov 2026: 8 GB no local model, 16 GB `gemma4:e4b`,
+/// 32 GB and up `gemma4:26b`.
 ///
 /// All functions under test are env-free pure cores, so they're deterministic
 /// regardless of the run scheme's `BRISTLENOSE_DEBUG_OLLAMA_TAG` override.
 @Suite("Ollama catalog")
 struct OllamaCatalogTests {
 
+    /// `physicalMemory` in decimal GB for a Mac sold as `gb` (the RAM is GiB).
+    private func mac(_ gb: Double) -> Double { gb * 1.073741824 }
+
     // MARK: - recommendedTag waterfall (tagForRAM core)
 
-    @Test func tagForRAM_topTier_47AndAbove() {
-        #expect(OllamaCatalog.tagForRAM(47) == "gemma4:31b")
-        #expect(OllamaCatalog.tagForRAM(64) == "gemma4:31b")
-        #expect(OllamaCatalog.tagForRAM(128) == "gemma4:31b")
+    @Test func tagForRAM_32GBAndUp_is26b() {
+        #expect(OllamaCatalog.tagForRAM(32) == "gemma4:26b")
+        #expect(OllamaCatalog.tagForRAM(mac(32)) == "gemma4:26b")
+        #expect(OllamaCatalog.tagForRAM(mac(36)) == "gemma4:26b")
+        #expect(OllamaCatalog.tagForRAM(mac(48)) == "gemma4:26b")
+        #expect(OllamaCatalog.tagForRAM(mac(64)) == "gemma4:26b")
+        #expect(OllamaCatalog.tagForRAM(mac(128)) == "gemma4:26b")
     }
 
-    @Test func tagForRAM_justBelow47_dropsTo26b() {
-        #expect(OllamaCatalog.tagForRAM(46.9) == "gemma4:26b")
+    @Test func tagForRAM_justBelow32_isE4b() {
+        #expect(OllamaCatalog.tagForRAM(31.9) == "gemma4:e4b")
+        #expect(OllamaCatalog.tagForRAM(mac(24)) == "gemma4:e4b")
+        #expect(OllamaCatalog.tagForRAM(mac(16)) == "gemma4:e4b")
     }
 
-    @Test func tagForRAM_midTier_35to47() {
-        #expect(OllamaCatalog.tagForRAM(35) == "gemma4:26b")
-        #expect(OllamaCatalog.tagForRAM(36) == "gemma4:26b")
+    /// The pick is always a row that fits, wherever any row fits: the
+    /// threshold is 26B's own floor, so "Recommended" never lands on a dimmed
+    /// row on a 16–31 GB Mac and never misses the bigger model at 32.
+    @Test func tagForRAM_picksTheLargestRowThatFits() {
+        for ram in [16.0, mac(16), 20, mac(24), 31.9, 32, mac(32), mac(64), mac(128)] {
+            #expect(OllamaCatalog.tagForRAM(ram) == OllamaCatalog.largestSelectable(forRAMGB: ram)?.tag,
+                    "at \(ram) GB")
+        }
     }
 
-    @Test func tagForRAM_justBelow35_dropsToE4b() {
-        #expect(OllamaCatalog.tagForRAM(34.9) == "gemma4:e4b")
+    /// 8 GB: no local recommendation (owner, 28 Nov 2026). `tagForRAM` still
+    /// names E4B as the row the picker opens on, and that row is dimmed, so
+    /// the picker shows "needs 16 GB" in place of "Recommended".
+    @Test func tagForRAM_under16_namesARowThatIsDimmed() {
+        for ram in [0.0, 4, 8, mac(8), 15.9] {
+            let tag = OllamaCatalog.tagForRAM(ram)
+            #expect(tag == "gemma4:e4b")
+            #expect(!OllamaCatalog.fits(OllamaCatalog.model(for: tag)!, ramGB: ram), "at \(ram) GB")
+            #expect(OllamaCatalog.largestSelectable(forRAMGB: ram) == nil, "at \(ram) GB")
+        }
     }
 
-    /// The load-bearing boundary: a "16 GB" Mac whose `physicalMemory` reports
-    /// ~15.x must still get e4b, not the llama floor. `>= 15`, never 16.
-    @Test func tagForRAM_fifteenIsTheFloorForE4b() {
-        #expect(OllamaCatalog.tagForRAM(15) == "gemma4:e4b")
-        #expect(OllamaCatalog.tagForRAM(15.5) == "gemma4:e4b")  // typical "16 GB" Mac
-        #expect(OllamaCatalog.tagForRAM(32) == "gemma4:e4b")    // 32 < 35 → still e4b
-    }
-
-    @Test func tagForRAM_justBelow15_fallsToLlama() {
-        #expect(OllamaCatalog.tagForRAM(14.9) == "llama3.2:3b")
-    }
-
-    @Test func tagForRAM_lowRAM_floorsAtLlama() {
-        #expect(OllamaCatalog.tagForRAM(4) == "llama3.2:3b")
-        #expect(OllamaCatalog.tagForRAM(8) == "llama3.2:3b")
-        #expect(OllamaCatalog.tagForRAM(0) == "llama3.2:3b")
+    /// Llama 3.2 3B and Gemma 4 31B left the picker on 28 Nov 2026.
+    @Test func curated_isE4bThen26b() {
+        #expect(OllamaCatalog.curated.map(\.tag) == ["gemma4:e4b", "gemma4:26b"])
+        #expect(OllamaCatalog.model(for: "llama3.2:3b") == nil)
+        #expect(OllamaCatalog.model(for: "gemma4:31b") == nil)
     }
 
     // MARK: - fits (selectable rows)
@@ -69,42 +80,42 @@ struct OllamaCatalogTests {
     // MARK: - largestSelectable (drives the low-disk advisory target)
 
     @Test func largestSelectable_picksBiggestWeightsThatFits() {
-        #expect(OllamaCatalog.largestSelectable(forRAMGB: 4)?.tag == "llama3.2:3b")
-        #expect(OllamaCatalog.largestSelectable(forRAMGB: 8)?.tag == "gemma4:e4b")
-        #expect(OllamaCatalog.largestSelectable(forRAMGB: 24)?.tag == "gemma4:26b")
-        #expect(OllamaCatalog.largestSelectable(forRAMGB: 32)?.tag == "gemma4:31b")
-        #expect(OllamaCatalog.largestSelectable(forRAMGB: 64)?.tag == "gemma4:31b")
+        #expect(OllamaCatalog.largestSelectable(forRAMGB: 16)?.tag == "gemma4:e4b")
+        #expect(OllamaCatalog.largestSelectable(forRAMGB: mac(24))?.tag == "gemma4:e4b")
+        #expect(OllamaCatalog.largestSelectable(forRAMGB: 32)?.tag == "gemma4:26b")
+        #expect(OllamaCatalog.largestSelectable(forRAMGB: mac(64))?.tag == "gemma4:26b")
     }
 
     @Test func largestSelectable_noModelFits_isNil() {
-        #expect(OllamaCatalog.largestSelectable(forRAMGB: 2) == nil)
+        #expect(OllamaCatalog.largestSelectable(forRAMGB: mac(8)) == nil)
     }
 
     // MARK: - isLowDisk (advisory only)
 
     @Test func isLowDisk_freeBelowLargest_warns() {
-        // 32 GB Mac → largest selectable is 31b (20 GB weights). 19 GB free → warn.
-        #expect(OllamaCatalog.isLowDisk(freeBytes: 19_000_000_000, ramGB: 32))
+        // 32 GB Mac → largest selectable is 26b (19 GB download). 18 GB free → warn.
+        #expect(OllamaCatalog.isLowDisk(freeBytes: 18_000_000_000, ramGB: mac(32)))
     }
 
     @Test func isLowDisk_freeAboveLargest_doesNotWarn() {
-        // 21 GB free clears the 20 GB threshold.
-        #expect(!OllamaCatalog.isLowDisk(freeBytes: 21_000_000_000, ramGB: 32))
+        // 20 GB free clears the 19 GB threshold.
+        #expect(!OllamaCatalog.isLowDisk(freeBytes: 20_000_000_000, ramGB: mac(32)))
     }
 
     @Test func isLowDisk_smallerMacUsesSmallerThreshold() {
-        // 8 GB Mac → largest selectable is e4b (3 GB weights). 2 GB free → warn,
-        // 4 GB free → fine. Confirms the threshold tracks the *selectable* model,
-        // not a fixed figure.
-        #expect(OllamaCatalog.isLowDisk(freeBytes: 2_000_000_000, ramGB: 8))
-        #expect(!OllamaCatalog.isLowDisk(freeBytes: 4_000_000_000, ramGB: 8))
+        // 16 GB Mac → largest selectable is e4b (9.5 GB download). 9 GB free →
+        // warn, 10 GB free → fine. Confirms the threshold tracks the
+        // *selectable* model, not a fixed figure.
+        #expect(OllamaCatalog.isLowDisk(freeBytes: 9_000_000_000, ramGB: mac(16)))
+        #expect(!OllamaCatalog.isLowDisk(freeBytes: 10_000_000_000, ramGB: mac(16)))
     }
 
     @Test func isLowDisk_unknownFreeSpace_doesNotCryWolf() {
-        #expect(!OllamaCatalog.isLowDisk(freeBytes: nil, ramGB: 32))
+        #expect(!OllamaCatalog.isLowDisk(freeBytes: nil, ramGB: mac(32)))
     }
 
     @Test func isLowDisk_noSelectableModel_doesNotWarn() {
-        #expect(!OllamaCatalog.isLowDisk(freeBytes: 0, ramGB: 2))
+        // An 8 GB Mac can select nothing, so there is no download to warn about.
+        #expect(!OllamaCatalog.isLowDisk(freeBytes: 0, ramGB: mac(8)))
     }
 }

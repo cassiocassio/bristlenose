@@ -6,6 +6,7 @@ trued-against: HEAD@first-run on 2026-04-30
 
 ## Changelog
 
+- _2026-11-29_ — The owner's tiers of 28 Nov 2026 shipped (card b-submitbuild), from nine models measured on Bristlenose's task (`docs/research/local-models-2026-11.md` § "Nine models measured"): 8 GB a cloud provider, 16 GB `gemma4:e4b`, 32 and 64 GB `gemma4:26b`. `OllamaCatalog.curated` is now two models; Llama 3.2 3B and Gemma 4 31B left the picker and the Pipeline view, and the CLI default became `gemma4:e4b` (`8ae4dd42f`). See § "Shipped tiers (28 Nov 2026)". Everything below that section is the April research and plan, kept as written.
 - _2026-04-30_ — Trued against Beat 3b shipped reality. Curated 4-model subset shipped in the macOS desktop via `OllamaCatalog` (commit `07ee058`); `OllamaSetupSheet.swift` runs the first-run install + model-pull flow. Empirical thresholds and the no-headroom-subtraction invariant added below; original pre-ship tiers preserved as research baseline.
 
 # Design: Hardware-Aware Gemma 4 Local Model Recommendations
@@ -28,9 +29,31 @@ _13 Apr 2026 — research & plan, partially shipped 30 Apr 2026 (desktop only)._
 > so it — not this doc — is the intended destination for this knowledge; the
 > remaining work is making Swift read it rather than mirror it. Step 1 of that
 > path is done; steps 2–4 are in the session notes, deliberately parked until
-> after TestFlight.
+> after TestFlight. _(Since 29 Nov 2026 both carry the same two tags, and 26B's 32 GB floor; E4B has its 16 GB floor in Swift only, as the floor model always has. `tests/pipeline_view/test_models.py::test_local_models_mirror_the_mac_picker` holds them together.)_
 
-> **Status (`mixed`):** The desktop macOS path has shipped a curated subset (`llama3.2:3b`, `gemma4:e4b`, `gemma4:26b`, `gemma4:31b`) wired into `OllamaCatalog` (`LLMProvider.swift:264-312`) and surfaced through `OllamaSetupSheet.swift`. `gemma4:e2b` was dropped from the curated list — `e4b` covers the entry tier. The CLI hardware-aware flow described in §Implementation plan is **not yet shipped**; CLI users still get `llama3.2:3b` as the default.
+> **Status (`mixed`), 29 Nov 2026:** the curated list is `gemma4:e4b` and `gemma4:26b`, the CLI default is `gemma4:e4b`, and the tiers are the owner's (§ "Shipped tiers (28 Nov 2026)"). The CLI is still not hardware-aware: one fixed default.
+>
+> **Status as of 30 Apr 2026 (superseded):** The desktop macOS path has shipped a curated subset (`llama3.2:3b`, `gemma4:e4b`, `gemma4:26b`, `gemma4:31b`) wired into `OllamaCatalog` (`LLMProvider.swift:264-312`) and surfaced through `OllamaSetupSheet.swift`. `gemma4:e2b` was dropped from the curated list — `e4b` covers the entry tier. The CLI hardware-aware flow described in §Implementation plan is **not yet shipped**; CLI users still get `llama3.2:3b` as the default.
+
+## Shipped tiers (28 Nov 2026)
+
+The owner's decisions, from nine models run on three public test sessions with the fixed local client (32k context, `think: false`, plain-text fallback on the MLX 501). Measured on one M2 Max 32 GB, Ollama 0.40.18.
+
+| Mac memory | Model | Download on a Mac | In memory at 32k | Picker |
+|---|---|---|---|---|
+| 8 GB | none: use a cloud provider | | | every row dimmed, "needs N GB"; "Use …" disabled |
+| 16 GB | `gemma4:e4b`, other large apps closed | 9.5 GB (MLX; 6.6 GB GGUF) | 10–12 GB (`ollama ps`) | Recommended |
+| 24 GB | `gemma4:e4b` | | | Recommended; 26B dimmed |
+| 32 GB and 64 GB | `gemma4:26b` | 18.3 GB MLX, 18.7 GGUF, quoted as 19 | 16–18 GB (`ollama ps`) | Recommended |
+| 128 GB | docs only: "With 128 GB you can run models such as Qwen 3.5 122B; at that size you'll want to compare a few on your own interviews before trusting one." | | | 26B Recommended |
+
+- **Code:** `OllamaCatalog.curated` holds E4B (`minRAMGB: 16`) and 26B (`minRAMGB: 32`). `tagForRAM` is `≥ 32 → 26b, else e4b`; under 16 GB the E4B row it names is dimmed by `fits`, so nothing local is labelled Recommended. `ramGB` is `physicalMemory` in decimal GB, so a 16 GB Mac reads 17.18 and a 32 GB Mac 34.36: the floors need no trim. The Pipeline view's `local` backend mirrors the two (E4B carries no `min_ram_gb`, as the floor model always has). Its quality cells were Llama's and went with it; E4B is unrated.
+- **Llama 3.2 3B left** the picker, the Pipeline view and the CLI default: even at 32k its output was not usable (repeated quotes, every timecode 0:00, three interviews abandoned).
+- **Gemma 4 31B left** the picker and the Pipeline view: about 27 GB at 32k, over a 32 GB Mac's 26.8 GB GPU limit; the worst loop record of the family under a JSON schema (10 of 10 runs); not among the nine measured; and 26B is the 64 GB pick. It can still be typed through Custom….
+- **The 26B download.** The research note's tier table gives 16 GB; its registry table and the decision page give 18.3 (MLX) and 18.7 (GGUF). The app quotes 19, the research note's figure for users.
+- **Not changed in this build:** quote extraction's 570 s per-call limit (`_PASS_DEADLINE_S`), which is what keeps Qwen 3.8 27B off every tier.
+- **The 8 GB picker (owner, 29 Nov 2026: "Just disable the button. Dont give them a pickable choice that will fail."):** the picker opens on the dimmed E4B row, and its default "Use …" button is disabled whenever the selected row is dimmed (`OllamaModelPicker.canUse`), on 8 GB and for a saved model too big for the Mac. A tag typed through Custom… has no known size and stays usable. The low-disk advisory is silent there, since no row is selectable. With Ollama active and no stored model, `LLMProvider.defaultModel` still hands the sidecar `gemma4:e4b` on 8 GB; that path has no picker and is unchanged.
+- **Also open:** a user who had stored `llama3.2:3b` or `gemma4:31b` keeps it; the Model row shows it in the existing Custom… field, and nothing suggests the tier pick. On a 32 GB Linux host `bristlenose pipeline` may list 26B as unavailable (MemTotal reads a little under 32 GiB); the CLI's default is fixed at E4B, so nothing runs differently.
 
 ## Problem
 
@@ -84,9 +107,9 @@ Bristlenose uses `response_format={"type": "json_object"}` via Ollama's OpenAI-c
 
 **Gap at 24 GB:** No good Gemma 4 fit — E4B is capable but small, 26B causes swapping. Options: (a) recommend E4B at this tier too, (b) keep `qwen2.5:7b` or `llama3.1:8b` as the 24 GB recommendation, (c) test whether 26B works at `llm_concurrency=1`. Decision deferred to implementation.
 
-> **Shipped thresholds (desktop, 30 Apr 2026):** `OllamaCatalog.recommendedTag(forRAMGB:)` waterfall uses `>= 47 / >= 35 / >= 15 / default` — one GB below the design above on each tier. Reason: `ProcessInfo.processInfo.physicalMemory` reports slightly less than the advertised RAM tier (a "16 GB" Mac reports ~15.5 GB). Without the trim, a 16 GB Mac would fall back to the floor model. See `LLMProvider.swift:286-291`.
+> **Shipped thresholds (desktop, 30 Apr 2026; superseded 28 Nov 2026):** `OllamaCatalog.recommendedTag(forRAMGB:)` waterfall uses `>= 47 / >= 35 / >= 15 / default` — one GB below the design above on each tier. Reason: `ProcessInfo.processInfo.physicalMemory` reports slightly less than the advertised RAM tier (a "16 GB" Mac reports ~15.5 GB). Without the trim, a 16 GB Mac would fall back to the floor model. See `LLMProvider.swift:286-291`.
 
-> **Invariant: `fits()` is `ramGB >= minRAMGB`, no headroom subtraction.** `minRAMGB` in the curated catalog is total-system-RAM with OS + apps + Bristlenose itself already factored in (e.g. Llama 3.2 3B `minRAMGB: 4` = ~2 GB weights + ~2 GB everything else). Subtracting additional headroom in `fits()` double-counts and locks the entry-tier 8 GB Mac out of every model. The `recommendedTag` thresholds carry the comfort margin above this floor; `fits()` is the can-it-run-at-all gate. Burned in by the `dbd54ec` → `06e8351` revert pair after a brief experiment with 8 GB headroom subtraction. See `LLMProvider.swift:296-302`.
+> **Invariant (the rule still holds; its April rationale does not): `fits()` is `ramGB >= minRAMGB`, no headroom subtraction.** Since 28 Nov 2026 an 8 GB Mac is meant to have every model dimmed: the 16 and 32 GB floors do that, and subtracting headroom on top would still double-count. The April text follows. `minRAMGB` in the curated catalog is total-system-RAM with OS + apps + Bristlenose itself already factored in (e.g. Llama 3.2 3B `minRAMGB: 4` = ~2 GB weights + ~2 GB everything else). Subtracting additional headroom in `fits()` double-counts and locks the entry-tier 8 GB Mac out of every model. The `recommendedTag` thresholds carry the comfort margin above this floor; `fits()` is the can-it-run-at-all gate. Burned in by the `dbd54ec` → `06e8351` revert pair after a brief experiment with 8 GB headroom subtraction. See `LLMProvider.swift:296-302`.
 
 ## Implementation plan
 

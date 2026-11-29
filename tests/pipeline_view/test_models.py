@@ -124,3 +124,33 @@ def test_build_llm_summary_function_does_not_exist() -> None:
         "_build_llm_summary was removed in v2 — per-stage rendering replaces "
         "the summary card. Don't bring it back."
     )
+
+
+def _swift_ollama_catalogue() -> dict[str, float]:
+    """`OllamaCatalog.curated` read from Swift: tag → `minRAMGB`."""
+    src = _SWIFT_PROVIDER.read_text(encoding="utf-8")
+    rows = re.findall(
+        r'OllamaModel\(tag: "([^"]+)",.*?minRAMGB: ([0-9.]+)\)', src
+    )
+    assert rows, f"parsed zero OllamaModel rows in {_SWIFT_PROVIDER}"
+    return {tag: float(ram) for tag, ram in rows}
+
+
+def test_local_models_mirror_the_mac_picker() -> None:
+    """The Pipeline view's `local` models are the Mac picker's, with its floors.
+
+    The catalogue comment says the two are kept in step by hand; this is the
+    hand. Since 28 Nov 2026 the tiers are the owner's (16 GB E4B, 32 GB 26B).
+    The one sanctioned difference: the default (floor) model carries no
+    `min_ram_gb` here, because `host.memory_gb` can be None and a floor would
+    hide the default on the hosts we know least about.
+    """
+    swift = _swift_ollama_catalogue()
+    local = next(b for b in _LLM_BACKENDS if b.id == "local")
+    assert [m.id for m in local.models] == list(swift)
+    for m in local.models:
+        floors = [r.value for r in m.requires if r.kind == "min_ram_gb"]
+        if m.default:
+            assert floors == [], f"{m.id} is the default and must carry no RAM floor"
+        else:
+            assert floors == [swift[m.id]], f"{m.id}: catalogue {floors}, Swift {swift[m.id]}"

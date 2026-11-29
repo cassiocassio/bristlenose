@@ -1991,7 +1991,8 @@ class LLMClient:
         raise RuntimeError(
             f"Local model failed to produce valid JSON after {max_retries} attempts. "
             f"Last error: {failure_summary(last_error) if last_error is not None else None}. "
-            f"Try a larger model (BRISTLENOSE_LOCAL_MODEL=llama3.1:8b) or use a cloud API (--llm claude)."
+            f"Try a larger model (BRISTLENOSE_LOCAL_MODEL=gemma4:26b, with 32 GB of memory) "
+            f"or use a cloud API (--llm claude)."
         )
 
     def _ensure_local_client(self) -> openai.AsyncOpenAI:

@@ -46,7 +46,7 @@ def _settings(**overrides: object) -> BristlenoseSettings:
         "whisper_backend": "auto",
         "whisper_model": "large-v3-turbo",
         "pii_enabled": False,
-        "local_model": "llama3.2:3b",
+        "local_model": "gemma4:e4b",
     }
     defaults.update(overrides)
     return BristlenoseSettings(**defaults)  # type: ignore[arg-type]
@@ -292,28 +292,31 @@ def test_quality_fields_populate_from_catalogue() -> None:
     assert apple.recommended is False
 
 
-def test_local_quality_splits_structural_vs_synthesis() -> None:
-    """The v2 split that deleted llm_summary: Local is good for structural
-    stages (speaker/topic), marginal for synthesis stages (quote/cluster/theme).
+def test_the_local_default_is_catalogued_and_unrated() -> None:
+    """The local default is Gemma 4 E4B (owner, 28 Nov 2026), catalogued, not
+    synthesised, and unrated on every LLM stage: the ratings the table carried
+    were Llama 3.2 3B's, and nobody has made the editorial call for E4B. Absence
+    is information — the row renders "untested", not a borrowed rating.
     """
     settings = _settings(llm_provider="local")
-    patches = _patched_host(ollama_running=True, ollama_models=["llama3.2:3b"])
+    patches = _patched_host(ollama_running=True, ollama_models=["gemma4:e4b"])
     view = _run_with_patches(patches, lambda: build_pipeline_view(settings))
 
-    def _local_quality(stage_id: str) -> str | None:
+    for stage_id in (
+        "speaker_identification",
+        "topic_segmentation",
+        "quote_extraction",
+        "quote_clustering",
+        "thematic_grouping",
+    ):
         stage = next(s for s in view.catalogue if s.id == stage_id)
         row = next(
             r
             for r in stage.alternatives
-            if r.provider_id == "local" and r.model_id == "llama3.2:3b"
+            if r.provider_id == "local" and r.model_id == "gemma4:e4b"
         )
-        return row.quality
-
-    assert _local_quality("speaker_identification") == "good"
-    assert _local_quality("topic_segmentation") == "good"
-    assert _local_quality("quote_extraction") == "marginal"
-    assert _local_quality("quote_clustering") == "marginal"
-    assert _local_quality("thematic_grouping") == "marginal"
+        assert not row.synthesised, stage_id
+        assert row.quality is None, stage_id
 
 
 def test_pulled_ollama_models_synthesise_rows() -> None:
@@ -328,7 +331,9 @@ def test_pulled_ollama_models_synthesise_rows() -> None:
     quote = next(s for s in view.catalogue if s.id == "quote_extraction")
     local_rows = [r for r in quote.alternatives if r.provider_id == "local"]
     synthesised = [r for r in local_rows if r.synthesised]
-    assert {r.model_id for r in synthesised} == {"mistral:7b", "qwen2.5:14b"}
+    # Llama 3.2 3B left the catalogue on 28 Nov 2026, so a pulled copy is
+    # synthesised like any other uncatalogued model.
+    assert {r.model_id for r in synthesised} == {"llama3.2:3b", "mistral:7b", "qwen2.5:14b"}
     for row in synthesised:
         assert row.quality is None  # uncatalogued → untested
 

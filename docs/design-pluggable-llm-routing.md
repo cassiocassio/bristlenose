@@ -99,11 +99,11 @@ fails if one loses it, so the list below and the code stay in step.
 | `bristlenose/cli.py` `_use_local_model` | which local model `configure local` saves (installed vs found) | the resolver |
 | `bristlenose/utils/hardware.py` `recommended_whisper_backend`, `recommended_whisper_model` | Whisper backend by chip + MLX; model size by RAM | catalogue transcription `BackendOption` + eligibility |
 | `bristlenose/stages/s05_transcribe.py` `_resolve_backend`, `MLX_REPO_FOR_MODEL` | `auto` → mlx / faster-whisper; short name → mlx-community repo | catalogue transcription `ModelOption.id` |
-| `desktop/…/LLMProvider.swift` `defaultModel`, `availableModels`, `OllamaCatalog` (`curated`, `recommendedTag`, `tagForRAM`) | desktop picker lists; the Ollama default by RAM (≥47 → 31b, ≥35 → 26b, ≥15 → e4b, else llama3.2:3b) | catalogue, read rather than mirrored |
+| `desktop/…/LLMProvider.swift` `defaultModel`, `availableModels`, `OllamaCatalog` (`curated`, `recommendedTag`, `tagForRAM`) | desktop picker lists; the Ollama default by RAM (≥32 → 26b, else e4b, which `fits` dims under 16 GB; owner's tiers, 28 Nov 2026) | catalogue, read rather than mirrored |
 | `desktop/…/TranscriptionSettingsView.swift` `@AppStorage("whisperModel")` | desktop Whisper default | catalogue |
 
 The catalogue (`bristlenose/pipeline_view/catalogue.py` + `eligibility.py`) is
-not on this list: it is the **destination**. It already carries the curated four
+not on this list: it is the **destination**. It already carries the curated
 local models with their RAM floors, mirrored from `OllamaCatalog` and kept in
 step by hand; making the others read it is the resolver's job, not a side quest.
 
@@ -164,10 +164,10 @@ Every row below is a site that must be hand-edited when a model retires or a fac
 **E · Local (Ollama) model selection** — added 11 Oct 2026; six definitions, see [§Interim model pickers](#interim-model-pickers-fix-dont-grow)
 | Site | Holds | Defer to |
 |---|---|---|
-| `config.py` `local_model` · `providers.py` local `ConfigField` | default `llama3.2:3b` | catalogue `local` default |
-| `ollama.py` `PREFERRED_MODELS` / `DEFAULT_MODEL` | CLI "suitable model" list (no Gemma) | catalogue `local` models |
-| `LLMProvider.swift` `OllamaCatalog` | curated four + RAM ladder | catalogue + eligibility |
-| `pipeline_view/catalogue.py` `local` `BackendOption` | the curated four, mirrored from Swift | **THE home** |
+| `config.py` `local_model` · `providers.py` local `ConfigField` | default `gemma4:e4b` (`llama3.2:3b` until 28 Nov 2026) | catalogue `local` default |
+| `ollama.py` `PREFERRED_MODELS` / `DEFAULT_MODEL` | CLI "suitable model" list, `gemma4:e4b` first | catalogue `local` models |
+| `LLMProvider.swift` `OllamaCatalog` | curated two (E4B, 26B) + RAM ladder | catalogue + eligibility |
+| `pipeline_view/catalogue.py` `local` `BackendOption` | the curated two, mirrored from Swift | **THE home** |
 
 The transcription rows make the point sharpest: the model is resolved from a hardcoded map in *stage code* (`_mlx_model_name`), not from the catalogue — so a host-aware, bundled, or quality-rated choice is impossible, and on Apple Silicon it silently forces a 1.5 GB `large-v3-turbo` HuggingFace download (the 5 Jun failure). Wiring transcription model choice through the catalogue — whose transcription `BackendOption.models` is empty today — is the same fix as the LLM tier, not a separate effort.
 

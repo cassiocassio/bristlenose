@@ -172,7 +172,7 @@ procurement; under-listing would be a compliance risk.
 | `jsonschema-specifications` | 2025.9.1 | MIT | <https://github.com/python-jsonschema/jsonschema-specifications> |
 | `kaldi_native_fbank` | 1.23.3 | Apache-2.0 | <https://github.com/csukuangfj/kaldi-native-fbank> |
 | `llvmlite` | 0.50.0 | BSD-2-Clause AND Apache-2.0 WITH LLVM-exception | <http://llvmlite.readthedocs.io> |
-| `lxml` | 6.2.0 | BSD-3-Clause | <https://lxml.de/> |
+| `lxml` | 6.2.1 | BSD-3-Clause | <https://lxml.de/> |
 | `Mako` | 1.4.3 | MIT | <https://www.makotemplates.org/> |
 | `markdown-it-py` | 4.3.0 | MIT License | <https://github.com/executablebooks/markdown-it-py> |
 | `MarkupSafe` | 3.0.4 | BSD-3-Clause | <https://github.com/pallets/markupsafe/> |

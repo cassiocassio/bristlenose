@@ -36,7 +36,7 @@ struct CloudImportWindowHost: View {
     /// obviously not the user's data.
     @ViewBuilder
     private var fixtureBanner: some View {
-        if let scenario = coordinator.fixtureScenario {
+        if let scenario = coordinator.fixtureScenario, scenario.showsSampleBanner {
             HStack(spacing: 6) {
                 Image(systemName: "testtube.2")
                 Text("Sample data — \(scenario.menuTitle)")

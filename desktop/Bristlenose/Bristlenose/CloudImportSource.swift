@@ -211,8 +211,20 @@ enum CloudImportScenario: String, CaseIterable, Identifiable {
     /// `CloudFetchFailure` sentences, and the in-flight bar and Queued — so
     /// the column can be judged by eye in any language. Titles name the state.
     case everyStatus
+    /// The App Store screenshot: a fictional researcher's two weeks on the
+    /// fictional Danish furniture study (Opholdsstue), eight interviews and
+    /// three internal meetings to leave unticked. Every name and address is
+    /// invented and on `.example`; nothing here is the maintainer's account.
+    case storeScreenshot
 
     var id: String { rawValue }
+
+    /// The orange "Sample data" band is what stops a realistic fixture being
+    /// mistaken for the user's data, so every scenario shows it except the one
+    /// whose whole purpose is a clean capture for the store listing. That one
+    /// is reachable only from the Diagnostics menu, which the App Store build
+    /// does not have, and its menu title says what it is for.
+    var showsSampleBanner: Bool { self != .storeScreenshot }
 
     /// Menu titles. English-only on purpose: this is a Diagnostics surface, and
     /// the project's rule is that debug harnesses do not consume translator
@@ -232,6 +244,7 @@ enum CloudImportScenario: String, CaseIterable, Identifiable {
         case .partialFailure:              return "Partial Failure After Fetch"
         case .listingFailed:               return "Listing Failed (no pages)"
         case .everyStatus:                 return "Every Status (one row each)"
+        case .storeScreenshot:             return "Danish Furniture Study (App Store screenshot)"
         }
     }
 }
@@ -281,6 +294,7 @@ final class FixtureCloudSource: CloudImportSource {
     /// that always showed a consumer address would exercise the wrong sentence.
     var accountEmail: String? {
         guard signedIn, scenario != .signInIncomplete else { return nil }
+        if scenario == .storeScreenshot { return StoreScreenshot.researcher.email }
         guard scenario == .personalAccountNoRecordings else {
             return "martin@stmarystrust.example"
         }
@@ -410,7 +424,7 @@ final class FixtureCloudSource: CloudImportSource {
         let domain = accountTier.organisationDomain
         var out: [CloudImportRow.Attendee] = [
             CloudImportRow.Attendee(
-                displayName: "Martin Storey",
+                displayName: scenario == .storeScreenshot ? StoreScreenshot.researcher.name : "Martin Storey",
                 email: accountEmail,
                 isSelf: true,
                 isOrganiser: true,
@@ -459,7 +473,8 @@ final class FixtureCloudSource: CloudImportSource {
         local: ImportRowState = .notImported,
         video: ArtifactAvailability = .available,
         transcript: TranscriptAvailability = .available,
-        organiser: CloudImportRow.Attendee? = nil
+        organiser: CloudImportRow.Attendee? = nil,
+        guests: [(name: String, email: String)]? = nil
     ) -> CloudImportRow {
         let scheduled = day(daysAgo, hour: hour, minute: minute)
         // No recording, no record-button moment. The dash in the Recorded
@@ -484,7 +499,7 @@ final class FixtureCloudSource: CloudImportSource {
             expiresAt: platform.hasPerFileExpiry
                 ? Calendar.current.date(byAdding: .day, value: max(2, 60 - daysAgo), to: now)
                 : nil,
-            attendees: participants(people),
+            attendees: guests.map(attendees(with:)) ?? participants(people),
             localState: local,
             video: video,
             roster: .available,
@@ -616,6 +631,69 @@ final class FixtureCloudSource: CloudImportSource {
         return out
     }
 
+    /// The researcher plus the named people on one call, instead of the
+    /// generic pool: the store screenshot needs each interview to be with
+    /// the person its title names.
+    private func attendees(with guests: [(name: String, email: String)]) -> [CloudImportRow.Attendee] {
+        let domain = accountTier.organisationDomain
+        let me = CloudImportRow.Attendee(displayName: StoreScreenshot.researcher.name, email: accountEmail,
+                                         isSelf: true, isOrganiser: true, isExternal: false)
+        return [me] + guests.map { g in
+            CloudImportRow.Attendee(displayName: g.name, email: g.email,
+                                    isExternal: domain.map { !g.email.hasSuffix("@\($0)") } ?? true)
+        }
+    }
+
+    /// Calendar days back to the `n`th weekday before `now` (1 = the last one),
+    /// so the screenshot's interviews never land on a Saturday whatever day it
+    /// is taken.
+    private func weekdaysAgo(_ n: Int) -> Int {
+        let cal = Calendar.current
+        var back = 0, found = 0
+        while found < n {
+            back += 1
+            let d = cal.date(byAdding: .day, value: -back, to: now) ?? now
+            if !cal.isDateInWeekend(d) { found += 1 }
+        }
+        return back
+    }
+
+    /// Two weeks of the Opholdsstue study: eight interviews, each with the
+    /// participant its title names, and three internal meetings (kick-off,
+    /// debrief, weekly sync) that the researcher leaves unticked. Sizes are a
+    /// Teams 1080p recording's, about 0.4 GB an hour.
+    private func storeScreenshotRows() -> [CloudImportRow] {
+        let p = StoreScreenshot.participants, team = StoreScreenshot.team
+        func interview(_ i: Int, weekday: Int, hour: Int, minute: Int = 0, minutes: Int) -> CloudImportRow {
+            let who = p[i]
+            return row(id: "evt-int\(i + 1)", title: "Opholdsstue interview — \(who.name)",
+                       daysAgo: weekdaysAgo(weekday), hour: hour, minute: minute, minutes: minutes,
+                       gigabytes: Double(minutes) / 60 * 0.42, guests: [who])
+        }
+        func internalMeeting(_ id: String, _ title: String, weekday: Int, hour: Int, minute: Int = 0,
+                             minutes: Int, with people: Int) -> CloudImportRow {
+            row(id: id, title: title, daysAgo: weekdaysAgo(weekday), hour: hour, minute: minute,
+                minutes: minutes, gigabytes: Double(minutes) / 60 * 0.42, lateBy: 1,
+                guests: Array(team.prefix(people)))
+        }
+        return [
+            interview(7, weekday: 1, hour: 14, minutes: 52),
+            interview(6, weekday: 1, hour: 10, minutes: 47),
+            interview(5, weekday: 2, hour: 13, minute: 30, minutes: 58),
+            internalMeeting("evt-sync", "Weekly sync — Opholdsstue research", weekday: 3, hour: 10,
+                            minutes: 28, with: 4),
+            interview(4, weekday: 4, hour: 15, minutes: 44),
+            internalMeeting("evt-debrief", "Interview debrief — first four", weekday: 6, hour: 14,
+                            minutes: 41, with: 3),
+            interview(3, weekday: 6, hour: 10, minute: 30, minutes: 55),
+            interview(2, weekday: 7, hour: 11, minutes: 49),
+            interview(1, weekday: 8, hour: 13, minutes: 61),
+            interview(0, weekday: 9, hour: 10, minutes: 50),
+            internalMeeting("evt-kickoff", "Research kick-off — Opholdsstue", weekday: 10, hour: 9,
+                            minute: 30, minutes: 45, with: 5),
+        ]
+    }
+
     private func rows() -> [CloudImportRow] {
         switch scenario {
         case .signedOut, .signInIncomplete, .loading, .emptyWindow, .listingFailed:
@@ -623,6 +701,9 @@ final class FixtureCloudSource: CloudImportSource {
 
         case .everyStatus:
             return everyStatusRows()
+
+        case .storeScreenshot:
+            return storeScreenshotRows()
 
         case .personalAccountNoRecordings:
             // The trap this scenario exists for: a full, convincing calendar
@@ -760,4 +841,29 @@ final class FixtureCloudSource: CloudImportSource {
                                   outcome: .exhausted)
         }
     }
+}
+
+/// The invented people of the App Store screenshot's Teams listing. All on
+/// `.example`, which is reserved and can never be anyone's real address. The
+/// researcher works in-house at the fictional shop; participants use personal
+/// addresses, so the listing marks them external, as Teams would.
+enum StoreScreenshot {
+    static let researcher = (name: "Signe Holm", email: "signe.holm@opholdsstue.example")
+    static let participants: [(name: String, email: String)] = [
+        ("Mads Kjær", "mads.kjaer@mail.example"),
+        ("Ida Nørgaard", "ida.norgaard@mail.example"),
+        ("Freja Lund", "freja.lund@mail.example"),
+        ("Emil Bach", "emil.bach@mail.example"),
+        ("Sofie Krogh", "sofie.krogh@mail.example"),
+        ("Lars Vinther", "lars.vinther@mail.example"),
+        ("Anne Dam", "anne.dam@mail.example"),
+        ("Jonas Skov", "jonas.skov@mail.example"),
+    ]
+    static let team: [(name: String, email: String)] = [
+        ("Kasper Thomsen", "kasper.thomsen@opholdsstue.example"),
+        ("Maja Friis", "maja.friis@opholdsstue.example"),
+        ("Nikolaj Brandt", "nikolaj.brandt@opholdsstue.example"),
+        ("Karen Holt", "karen.holt@opholdsstue.example"),
+        ("Theis Mortensen", "theis.mortensen@opholdsstue.example"),
+    ]
 }

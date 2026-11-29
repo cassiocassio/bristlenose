@@ -6,7 +6,7 @@ swapped, and records every attempt's raw reply before validation, so a
 first-attempt failure the salvage hides is still counted.
 
     .venv/bin/python experiments/discussion-prompt-eval/run_arm.py \
-        EVAL_DIR ARM_NAME --prompt 1.1.0 --llm anthropic [--model M] [--studies a,b]
+        EVAL_DIR ARM_NAME --prompt 1.1.0 --llm anthropic [--model M] [--studies a,b] [--cap 9.5]
 
 Sessions run one at a time. A local arm refuses to start while another
 ``bristlenose analyze`` is running on this Mac (ollama-catalog's measurements).
@@ -29,11 +29,31 @@ import bristlenose.llm.prompts as prompts_mod
 from bristlenose.config import load_settings
 from bristlenose.discussion import structure as st
 from bristlenose.llm.client import LLMClient
+from bristlenose.llm.pricing import PRICING
 
 HERE = Path(__file__).resolve().parent
 NAME = "discussion-classify-turns"
-# Sonnet 4.6 list price per million tokens (price table 2026-11-16 in llm-calls.jsonl)
-PRICE = {"claude-sonnet-4-6": (3.0, 15.0)}
+# List prices per million tokens: the product's own table (version
+# PRICE_TABLE_VERSION). Reasoning and thinking tokens are in the client's
+# output count for ChatGPT and Gemini, so they are priced too.
+PRICE = PRICING
+
+
+def spent(eval_dir: Path) -> float:
+    """What this folder's runs have spent: every session record with a ``run_at``
+    stamp, in arms and downstream runs. Arms copied in from an earlier study
+    carry no stamp, so their (already spent) cost does not count against the cap."""
+    total = 0.0
+    for p in eval_dir.glob("*.json"):
+        if not p.name.startswith(("arm-", "downstream-", "parse-gate-")):
+            continue
+        data = json.loads(p.read_text(encoding="utf-8"))
+        for sess in data.get("studies", {}).values():
+            if "cost_usd" in sess:  # parse-gate: one record per provider
+                total += sess["cost_usd"] if sess.get("run_at") else 0
+                continue
+            total += sum(r.get("cost_usd", 0) for r in sess.values() if r.get("run_at"))
+    return total
 
 RAW: list[dict] = []
 
@@ -71,8 +91,15 @@ def install_recorders() -> None:
             RAW.append({"via": provider, "data": copy.deepcopy(data)})
         return orig_repair(data, response_model, provider=provider, model=model)
 
+    orig_drop_nulls = client_mod.drop_nulls
+
+    def drop_nulls(data):  # ChatGPT/Azure: strict schema, validated with no repair step
+        RAW.append({"via": "openai", "data": copy.deepcopy(data)})
+        return orig_drop_nulls(data)
+
     client_mod._local_json = local_json
     client_mod._validate_repairing = repairing
+    client_mod.drop_nulls = drop_nulls
 
 
 def other_analyze_running() -> bool:
@@ -125,6 +152,8 @@ async def run(args: argparse.Namespace) -> None:
     settings = load_settings(**kw)
     client = LLMClient(settings)
     model = args.model or settings.llm_model
+    if args.llm != "local" and model not in PRICE:
+        sys.exit(f"{model}: no list price, so the spend cap cannot be kept")
 
     out_path = eval_dir / f"arm-{args.arm}.json"
     result = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else {
@@ -142,6 +171,9 @@ async def run(args: argparse.Namespace) -> None:
         for sid, ts in inp["sessions"].items():
             if sid in done and not args.redo:
                 continue
+            if args.llm != "local" and spent(eval_dir) >= args.cap:
+                print(f"spend cap ${args.cap:.2f} reached (${spent(eval_dir):.3f}); stopping", flush=True)
+                break
             if args.llm == "local":
                 wait_for_quiet(Path(args.done_flag) if args.done_flag else None,
                                eval_dir / ".ollama-quiet")
@@ -149,7 +181,8 @@ async def run(args: argparse.Namespace) -> None:
             RAW.clear()
             tin0, tout0 = client.tracker.input_tokens, client.tracker.output_tokens
             t0 = time.perf_counter()
-            rec: dict[str, object] = {"n_turns": len(turns)}
+            rec: dict[str, object] = {"n_turns": len(turns),
+                                      "run_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
             try:
                 labels, dropped = await stage._classify(client, spine, turns)
                 rec["labels"] = [lb.__dict__ for lb in labels]
@@ -185,6 +218,8 @@ def main() -> None:
     ap.add_argument("--model", default="")
     ap.add_argument("--studies", default="")
     ap.add_argument("--redo", action="store_true")
+    ap.add_argument("--cap", type=float, default=9.5,
+                    help="stop before a cloud session once the folder's recorded spend reaches this (USD)")
     ap.add_argument("--done-flag", default="", help="a file whose presence means the other queue is done")
     args = ap.parse_args()
     if args.llm == "local" and other_analyze_running():

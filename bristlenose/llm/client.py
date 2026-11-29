@@ -65,15 +65,21 @@ def _flatten_schema_for_gemini(schema: dict[str, Any]) -> dict[str, Any]:
     2. Converts ``anyOf``-with-null (``[{"type": "string"}, {"type": "null"}]``)
        to the non-null branch (Gemini returns "" instead of null).
     3. Removes the top-level ``$defs`` key after inlining.
-    4. Strips ``title`` keys (Gemini ignores them, but they bloat the schema).
+    4. Strips ``title`` annotations (Gemini ignores them, but they bloat the schema),
+       never a PROPERTY named ``title``: dropping that left it in ``required``
+       and Gemini refused the whole schema (the guide parse, 28 Nov 2026).
 
     The returned schema is a deep copy — the original is not modified.
     """
     schema = copy.deepcopy(schema)
     defs = schema.pop("$defs", {})
 
-    def _resolve(node: object) -> object:
-        """Recursively resolve $ref pointers and simplify anyOf-with-null."""
+    def _resolve(node: object, property_map: bool = False) -> object:
+        """Recursively resolve $ref pointers and simplify anyOf-with-null.
+
+        ``property_map`` is True for the value of a ``properties`` key, whose keys
+        are field names, not schema keywords.
+        """
         if isinstance(node, dict):
             # Resolve $ref
             if "$ref" in node:
@@ -100,10 +106,14 @@ def _flatten_schema_for_gemini(schema: dict[str, Any]) -> dict[str, Any]:
                     merged.pop("default", None)  # remove null default
                     return merged
 
-            # Recurse into all dict values
+            # Recurse into all dict values. In a properties map every key is a
+            # field name and stays; elsewhere "title" is an annotation and goes.
+            if property_map:
+                return {k: _resolve(v) for k, v in node.items()}
             return {
-                k: _resolve(v) for k, v in node.items()
-                if k != "title"  # strip title keys
+                k: _resolve(v, property_map=(k == "properties"))
+                for k, v in node.items()
+                if k != "title"
             }
 
         if isinstance(node, list):

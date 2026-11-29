@@ -2,9 +2,9 @@
 
 All notable changes to Bristlenose are documented here. See also the [README](README.md) for the latest releases.
 
-**0.49.0** — _27 Nov 2026_
+**0.49.0** — _30 Nov 2026_
 
-The Mac app checks once a day for news from bristlenose.app, with analytics you can turn on. The subscription sheet is steadier, Whisper download failures say what to do, and the bundled FFmpeg is now an LGPL build.
+The Mac app checks once a day for news from bristlenose.app, with analytics you can turn on. Local models are matched to your Mac's memory and work on current Ollama, Gemini reads your discussion guide again, the subscription sheet is steadier, and the bundled FFmpeg is now an LGPL build.
 
 **New**
 
@@ -18,9 +18,26 @@ The Mac app checks once a day for news from bristlenose.app, with analytics you 
 - **Analyse with no network reads as a network failure,** not "Something went wrong".
 - **Codebooks are called by their own names everywhere,** the exported report's codebook page included.
 - **Proposed names and tentative tags draw a dotted outline.**
+- **The Mac app's local models match your Mac's memory:** Gemma 4 E4B with 16 GB, Gemma 4 26B with 32 GB or more. On an 8 GB Mac a cloud provider is the way to go, and a model that won't fit can't be chosen. The download sizes shown are now the real ones, 9.5 GB and 19 GB.
+- **The default local model on the command line is Gemma 4 E4B,** not Llama 3.2 3B, which didn't produce a usable report on real interviews. Run `ollama pull gemma4:e4b`, or set `BRISTLENOSE_LOCAL_MODEL=llama3.2:3b` to keep the old one.
+- **Ollama setup is in Settings ▸ LLM Provider,** and the AI & Privacy sheet now names the discussion guide and the services the app talks to. You'll see it once more.
+- **The Miro and FigJam sheets** pick colours with plain choices, and Escape and Cancel close them.
+- **Installing with uv works:** PII redaction's first run and the MLX fix no longer need pip, and every install hint names the right command.
+- **On Windows, `bristlenose doctor` says when the Visual C++ runtime is missing.**
+- **A provider's error is shown in its own words** more often.
+- **The Whisper download's messages are in your language,** and German uses *Sie* throughout.
 
 **Fixed**
 
+- **Local analysis failed within seconds on current Ollama** with Gemma 4 E4B. It works now, with a 32k context window, so a long interview fits.
+- **With Gemini, a discussion guide was never read,** so the Discussion tab showed no guide structure. This affected 0.33.0 to 0.48.0.
+- **A second press of Export Report could cancel an export in progress** on macOS 26. The second press now does nothing.
+- **One malformed turn label from a local model cost a session its Discussion structure.** The good labels are kept.
+- **Quotes from `bristlenose analyze` could start with a speaker label** such as "(Speaker A)". Run `bristlenose analyze` on the study again to clear it.
+- **With no network, Settings said a key it had never checked was fine.**
+- **The subscription sheet's links broke mid-word** in some languages, and Try Again and Restore Purchases now say when the App Store can't be reached.
+- **A broken FFmpeg stopped the run with a traceback.** It now stops with a message, and `bristlenose doctor` checks ffprobe too.
+- **Thumbnails failed with a Mac FFmpeg built without VideoToolbox.** They fall back to software decoding.
 - **The subscription sheet flashed on and off.** It now stays put, shows the store-unavailable screen when the plan can't load, and a purchase that went through no longer reports that it failed.
 - **A study held back by the subscription was dropped.** It now starts once you subscribe, after the study you start yourself.
 - **An exported HTML report included hidden quotes.** It leaves them out, as every other export does.

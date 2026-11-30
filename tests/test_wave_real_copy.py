@@ -21,17 +21,19 @@ PRIVATE = Path.home() / "Code" / "bristlenose" / "docs" / "private"
 REAL = PRIVATE / "100days.md"
 EXTRACTOR = PRIVATE / "backlog-viz" / "mockups" / "extract.py"
 pytestmark = pytest.mark.skipif(not REAL.exists(), reason="the real backlog is only on the owner's Mac")
+_AT_START = REAL.read_bytes() if REAL.exists() else b""
 INDEP_MARK = re.compile(rb" \xe2\x9a\x91w[0-9]{1,6}(?:\xe2\x80\xba|\xe2\x9c\x93)?(?=\r?$)", re.M)
 
 
 @pytest.fixture(scope="module")
 def original() -> bytes:
-    return REAL.read_bytes()
+    """The real file as it stood when this run began, with any marker already on it taken out: the owner uses the wave on
+    it too, so a marker in it is normal and must not redden the suite."""
+    return INDEP_MARK.sub(b"", _AT_START)
 
 
 def test_the_real_file_is_the_shape_the_plan_assumed(original):
     assert original.endswith(b"\n") and b"\r" not in original and not original.startswith(b"\xef\xbb\xbf")
-    assert INDEP_MARK.search(original) is None and b"\xe2\x9a\x91" not in original
 
 
 def test_wave_lib_and_the_atlas_extractor_agree_on_every_item(original):
@@ -131,4 +133,4 @@ def test_the_same_run_through_the_safe_writer_on_a_copy_keeps_the_rule(original,
 
 
 def test_the_real_file_was_not_touched_by_any_of_this(original):
-    assert REAL.read_bytes() == original
+    assert REAL.read_bytes() == _AT_START

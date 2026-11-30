@@ -247,7 +247,14 @@ def folder_ok(page_dir: Path = PAGE_DIR) -> bool:
 
 def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path | None = None):
     trusted = trusted_hashes()
-    wave_key = wave_api.ensure_key(page_dir) if backlog is not None and page_dir.is_dir() and folder_ok(page_dir) else None
+    wave_key = None
+    if backlog is not None:
+        try:
+            wave_key = wave_api.ensure_key(page_dir) if page_dir.is_dir() and folder_ok(page_dir) else None
+        except OSError:
+            wave_key = None
+        if wave_key is None:
+            print("home-serve: the wave is OFF (the home folder is missing, not private, or its key cannot be written)", file=sys.stderr)
     backups = backup_dir or wave_api.wave_io.DEFAULT_BACKUP_DIR
 
     class Handler(BaseHTTPRequestHandler):
@@ -397,6 +404,7 @@ def main() -> int:
     try:
         env = os.environ.get("BN_WAVE_FILE")           # the wave is off unless a file is named: first a copy, later the real one
         srv = make_server(backlog=Path(env) if env else None)
+        print(f"home-serve: wave {'on, writing ' + env if env else 'off'}", flush=True)
     except OSError as e:
         print(f"home-serve: cannot listen on {HOST}:{PORT}: {e}", file=sys.stderr)
         return 1

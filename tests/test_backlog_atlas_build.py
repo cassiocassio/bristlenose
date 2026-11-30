@@ -112,3 +112,49 @@ def test_wave_state_and_hash_attach_only_when_every_item_lines_up():
     # one item more or different on either side: nobody gets a hash
     for bad in (items[:1], [items[0], {"title": "Two", "excerpt": "- **Other** x", "status": "open"}]):
         assert all("h" not in i for i in json.loads(ab.attach_wave(json.dumps({"items": bad}), log))["items"])
+
+
+EXTRACT_LINES = '''
+import json
+from datetime import date
+from pathlib import Path
+HERE = Path(__file__).parent
+PRIV = HERE.parent.parent
+def main():
+    lines = [ln for ln in (PRIV / "100days.md").read_text(encoding="utf-8").splitlines() if ln.startswith("- ")]
+    items = [{"id": "b%d" % i, "title": ln[2:], "excerpt": ln, "status": "open", "len": len(ln)} for i, ln in enumerate(lines)]
+    (HERE / "atlas-data.json").write_text(json.dumps({"items": items, "today": "2026-12-01"}), encoding="utf-8")
+'''
+
+
+def _wave_private(tmp_path, lines):
+    p = tmp_path / "wprivate"
+    (p / "backlog-viz" / "mockups").mkdir(parents=True)
+    (p / "backlog-viz" / "mockups" / "extract.py").write_text(EXTRACT_LINES, encoding="utf-8")
+    (p / "backlog-viz" / "mockups" / "atlas-mockups.template.html").write_text(TEMPLATE, encoding="utf-8")
+    (p / "100days.md").write_bytes(lines)
+    return p
+
+
+def _table_data(out):
+    html = (out / "backlog.html").read_text(encoding="utf-8")
+    return json.loads(html.split('id="data">')[1].split("</script>")[0])
+
+
+def test_the_build_puts_the_hash_and_wave_state_in_the_table_it_writes(tmp_path):
+    """The caller, not only the helper: unhooking attach_wave from build() once left every page flagless, silently."""
+    private = _wave_private(tmp_path, b"## 2. Broken\n\n- **One** first\n- **Two** second " + FLAG_BYTES + b"w1\xe2\x9c\x93\n")
+    out = tmp_path / "out"
+    assert ab.build(private, out, today=date(2026, 12, 1)) == 0
+    data = _table_data(out)
+    one, two = data["items"]
+    assert len(one["h"]) == 64 and one["w"] is None
+    assert (two["w"], two["card"], two["status"], two["status0"]) == ("done", 1, "done", "open") and "wave" not in data
+
+
+def test_when_the_items_do_not_line_up_the_page_is_told_so_and_no_item_gets_a_hash(tmp_path):
+    private = _wave_private(tmp_path, b"- **One** first\n- **Two** line\xe2\x80\xa8separator inside\n")   # U+2028: splitlines() splits, we do not
+    out = tmp_path / "out"
+    assert ab.build(private, out, today=date(2026, 12, 1)) == 0
+    data = _table_data(out)
+    assert data["wave"] == "off" and all("h" not in i for i in data["items"])

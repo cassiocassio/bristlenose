@@ -310,3 +310,25 @@ def test_unsending_everything_gives_back_the_original(data):
     for b in wl.board(cur):
         cur = wl.unsend(cur, b["card"])
     assert cur == data
+
+
+# ---- what the Fable review found (30 Nov 2026)
+
+def test_a_number_with_a_leading_zero_or_zero_is_not_a_marker_so_the_round_trip_stays_exact():
+    for tail in (b"\xe2\x9a\x91w007", b"\xe2\x9a\x91w0"):
+        d = b"- **A** one " + tail + b"\n"
+        assert wl.items(d)[0].marker is None
+        assert wl.strip_markers(d) == d
+
+
+def test_a_second_marker_is_never_added_to_a_line_that_already_has_one_not_quite_at_the_end():
+    d = b"- **A** one \xe2\x9a\x91w3 \n"                       # a trailing space after the marker: easy hand slip
+    with pytest.raises(wl.Refusal) as e:
+        wl.send(d, wl.items(d)[0].clean)
+    assert e.value.code == "marker_moved"
+
+
+def test_a_huge_number_in_prose_does_not_stop_every_later_send():
+    d = b"- **A** mentions \xe2\x9a\x91w999999 in a sentence\n- **B** plain\n"
+    out = wl.send(d, b"- **B** plain")
+    assert wl.items(out)[1].marker is not None and wl.items(out)[1].marker.card == 1

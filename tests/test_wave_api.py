@@ -44,6 +44,8 @@ H2 = api.item_hash(b"- **Two** \xe2\x80\x94 second")
     b'{"op":"unsend","card":1} {"op":"unsend","card":2}', b'{"op":"unsend","card":1}x',
     b'\xff\xfe{"op":"unsend","card":1}', b'{"op":"unsend","card":' + b"9" * 5000 + b"}",
     b"[" * 5000, b'{"op":"unsend","card":1,"state":"todo"}',
+    b'{"op":"unsend","card":1}', b'{"op":"state","card":1,"state":"todo"}',                    # no hash: refused, a card number alone is not enough
+    b'{"op":"unsend","card":1,"h":"abc"}', b'{"op":"unsend","card":1,"h":5}',
 ])
 def test_the_parser_refuses_everything_that_is_not_exactly_a_command(body):
     with pytest.raises(wl.Refusal) as e:
@@ -53,8 +55,8 @@ def test_the_parser_refuses_everything_that_is_not_exactly_a_command(body):
 
 def test_the_parser_accepts_the_three_commands():
     assert api.parse(json.dumps({"op": "send", "h": H1}).encode()) == {"op": "send", "h": H1}
-    assert api.parse(b'{"op":"state","card":3,"state":"doing"}') == {"op": "state", "card": 3, "state": "doing"}
-    assert api.parse(b'{"op":"unsend","card":999999}') == {"op": "unsend", "card": 999999}
+    assert api.parse(json.dumps({"op": "state", "card": 3, "h": H1, "state": "doing"}).encode()) == {"op": "state", "card": 3, "h": H1, "state": "doing"}
+    assert api.parse(json.dumps({"op": "unsend", "card": 999999, "h": H1}).encode()) == {"op": "unsend", "card": 999999, "h": H1}
 
 
 # ---- over the socket
@@ -125,9 +127,9 @@ def test_a_send_writes_one_marker_and_a_backup_and_nothing_else(stack):
     assert status == 200 and out == {"ok": True, "changed": True, "card": 1, "state": "todo"}
     assert log.read_bytes() == BODY.replace(b"first\n", b"first " + FLAG + b"w1\n")
     assert [p.read_bytes() for p in (tmp / "backups").iterdir()] == [BODY]
-    status, out, _ = post(srv, d, {"op": "state", "card": 1, "state": "doing"})
+    status, out, _ = post(srv, d, {"op": "state", "card": 1, "h": H1, "state": "doing"})
     assert status == 200 and out["state"] == "doing" and log.read_bytes().count(FLAG + b"w1" + "›".encode()) == 1
-    assert post(srv, d, {"op": "unsend", "card": 1})[0] == 200 and log.read_bytes() == BODY
+    assert post(srv, d, {"op": "unsend", "card": 1, "h": H1})[0] == 200 and log.read_bytes() == BODY
 
 
 def test_two_identical_lines_are_refused_not_guessed(stack):
@@ -139,7 +141,7 @@ def test_two_identical_lines_are_refused_not_guessed(stack):
 def test_an_unknown_hash_or_card_is_refused(stack):
     srv, d, log, _ = stack
     assert post(srv, d, {"op": "send", "h": "0" * 64})[1]["code"] == "no_such_item"
-    assert post(srv, d, {"op": "state", "card": 7, "state": "done"})[1]["code"] == "no_such_card"
+    assert post(srv, d, {"op": "state", "card": 7, "h": H1, "state": "done"})[1]["code"] == "no_such_card"
     assert log.read_bytes() == BODY
 
 
@@ -317,14 +319,100 @@ def test_the_whole_item_can_be_read_by_hash_with_its_lines_and_no_marker(stack):
     assert status == 200 and out["text"] == "- **One** — first\n  more under it\n  and more" and "⚑" not in out["text"]
 
 
-@pytest.mark.parametrize("q", ["", "?h=", "?h=abc", "?h=" + "A" * 64, "?x=" + "a" * 64, "?h=" + "a" * 64 + "&h=" + "a" * 64, "?h=" + "0" * 64])
-def test_the_text_route_refuses_anything_but_one_known_hash(stack, q):
+@pytest.mark.parametrize("q,want", [
+    ("", 400), ("?h=", 400), ("?h=abc", 400), ("?h=" + "A" * 64, 400), ("?x=" + "a" * 64, 400),
+    ("?h=" + "a" * 64 + "&h=" + "a" * 64, 400), ("?h=" + "0" * 64, 404)])
+def test_the_text_route_refuses_anything_but_one_known_hash(stack, q, want):
     srv, d, *_ = stack
     status, out = get_json(srv, d, "/api/wave/text" + q)
-    assert status in (400, 404) and out["ok"] is False and "first" not in json.dumps(out)
+    assert status == want and out["ok"] is False and "first" not in json.dumps(out)
 
 
 def test_the_text_route_needs_the_key_and_refuses_two_identical_lines(stack):
     srv, d, *_ = stack
     assert get_json(srv, d, f"/api/wave/text?h={H1}", key=False)[0] == 403
     assert get_json(srv, d, f"/api/wave/text?h={H2}")[0] == 409
+
+
+# ---- what the Fable review found (30 Nov 2026)
+
+def test_a_stale_page_cannot_change_the_item_that_took_over_its_card_number(stack):
+    """Card numbers are reused: X is card 1, X is taken out, Y becomes card 1. A tab that still thinks card 1 is X must be refused."""
+    srv, d, log, _ = stack
+    log.write_bytes(b"## 2. Broken\n\n### Must\n\n- **Xa** one\n- **Yb** two\n")
+    hx, hy = api.item_hash(b"- **Xa** one"), api.item_hash(b"- **Yb** two")
+    assert post(srv, d, {"op": "send", "h": hx})[1]["card"] == 1
+    assert post(srv, d, {"op": "unsend", "card": 1, "h": hx})[0] == 200
+    assert post(srv, d, {"op": "send", "h": hy})[1]["card"] == 1                  # the number is reused
+    before = log.read_bytes()
+    for req in ({"op": "unsend", "card": 1, "h": hx}, {"op": "state", "card": 1, "h": hx, "state": "done"}):
+        status, out, _ = post(srv, d, req)
+        assert (status, out["code"]) == (409, "marker_moved") and log.read_bytes() == before
+
+
+def test_the_size_cap_is_what_stops_a_padded_command(stack):
+    srv, d, log, _ = stack
+    cmd = json.dumps({"op": "send", "h": H1}).encode()
+    padded = cmd + b" " * (4097 - len(cmd))                        # valid JSON, true Content-Length, one byte over the cap
+    status, out, _ = post(srv, d, padded)
+    assert status == 400 and log.read_bytes() == BODY
+    assert post(srv, d, cmd + b" " * (4096 - len(cmd)))[0] == 200      # exactly at the cap is fine
+
+
+@pytest.mark.parametrize("origin,ok", [
+    ("http://localhost:%P%", True), ("http://127.0.0.1:%P%", True), ("http://localhost:%P%.evil.example", False),
+    ("http://127.0.0.1:%P%x", False), ("https://localhost:%P%", False), ("http://localhost:%P%/", False), (None, False), ("", False)])
+def test_origin_ok_names_this_server_exactly(origin, ok):
+    port = 8686
+    assert hs.origin_ok(origin.replace("%P%", str(port)) if origin else origin, port) is ok
+
+
+def test_a_group_writable_folder_turns_the_wave_off_and_mints_no_key(tmp_path):
+    d = tmp_path / "home"
+    d.mkdir()
+    d.chmod(0o770)
+    log = tmp_path / "100days.md"
+    log.write_bytes(BODY)
+    srv = hs.make_server(0, d, backlog=log, backup_dir=tmp_path / "bk")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        status, *_ = raw(srv, f"POST /api/wave HTTP/1.1\r\nHost: localhost:{srv.server_port}\r\nContent-Length: 2\r\n\r\n{{}}".encode())
+        assert status == 503 and not (d / "wave.key").exists()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_a_symlinked_key_file_is_replaced_not_trusted(tmp_path):
+    d = tmp_path / "h"
+    d.mkdir(mode=0o700)
+    elsewhere = tmp_path / "other.key"
+    elsewhere.write_text("a" * 64, encoding="ascii")
+    elsewhere.chmod(0o600)
+    (d / "wave.key").symlink_to(elsewhere)
+    k = api.ensure_key(d)
+    assert k != "a" * 64 and not (d / "wave.key").is_symlink() and elsewhere.read_text(encoding="ascii") == "a" * 64
+
+
+def test_the_real_template_and_the_real_policy_agree():
+    """Every other policy test uses a toy template. If the real page's script and the trusted set part, the page is dead."""
+    template = (ROOT / "scripts" / "backlog-table.template.html").read_bytes()
+    page = template.replace(b"/*DATA*/", b'{"items":[],"today":"2026-01-01"}')
+    mine = set(hs.script_hashes(page))
+    assert mine and mine <= hs.trusted_hashes()
+    assert b'name="bn-wave"' in hs.with_wave_key(page, "k" * 64)
+    assert "script-src 'sha256-" in hs.write_csp(page, hs.trusted_hashes())
+
+
+def test_the_text_of_an_item_stops_where_its_own_lines_stop(stack):
+    srv, d, log, _ = stack
+    log.write_bytes(b"## 2. Broken\n\n### Must\n\n- **One** first\n  under it\n\nA loose paragraph that is not the item\n- **Two** next\n")
+    status, out = get_json(srv, d, f"/api/wave/text?h={api.item_hash(b'- **One** first')}")
+    assert status == 200 and out["text"] == "- **One** first\n  under it" and out["truncated"] is False
+
+
+def test_a_very_long_item_says_it_was_cut(stack):
+    srv, d, log, _ = stack
+    log.write_bytes(b"- **Big** first\n" + b"  " + b"x" * 30000 + b"\n")
+    status, out = get_json(srv, d, f"/api/wave/text?h={api.item_hash(b'- **Big** first')}")
+    assert status == 200 and out["truncated"] is True and len(out["text"]) <= api.MAX_TEXT

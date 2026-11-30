@@ -77,7 +77,8 @@ tr.read .more{all:unset;cursor:pointer;color:var(--accent);margin-left:8px}
   var KEYM = document.querySelector('meta[name="bn-wave"]'), KEY = KEYM ? KEYM.content : "";
   var SEEN = {};
   ITEMS.forEach(function (d) { if (d.h) SEEN[d.h] = (SEEN[d.h] || 0) + 1; });
-  function isDone(d) { return !!DONE[d.status] || d.w === "done"; }
+  function isDone(d) { return !!DONE[d.status0 || d.status] || d.w === "done"; }       // status0: before the build read a done mark in
+  var seq = 0;                                            // counts what the person has done; an older overlay answer must not undo it
   var WORDS = {
     ambiguous: "Two items have exactly the same first line, so I can't tell which one you mean. Change one of them in 100days.md.",
     file_changed: "100days.md changed while I was writing, so nothing was written. Try again.",
@@ -85,7 +86,9 @@ tr.read .more{all:unset;cursor:pointer;color:var(--accent);margin-left:8px}
     no_such_card: "That card is no longer in the wave file. Nothing was written.",
     marker_moved: "That item's marker has moved. Nothing was written.",
     done_locked: "A done item stays put. Move it back to to do on the board first.",
-    wave_off: "The wave isn't switched on for this copy of the file."
+    wave_off: "The wave isn't switched on for this copy of the file.",
+    file_changed_late: "Another program saved 100days.md at the same moment. Its version is kept in the backups folder (a file named LATE). Check the file.",
+    hard_linked: "100days.md has more than one name on disk, so I won't rewrite it."
   };
   function say(text, reload) {
     var m = el("msg"); m.textContent = text; m.hidden = !text;
@@ -98,25 +101,31 @@ tr.read .more{all:unset;cursor:pointer;color:var(--accent);margin-left:8px}
   }
   function overlay() {
     if (!KEY) return;
+    var mine = seq;
     api("GET").then(function (r) {
-      if (!r.ok) return;
+      if (!r.ok) { say("Flags are as of when this page was built: I couldn't read the file's current state."); return; }
+      if (mine !== seq) return;
       var by = {}; r.board.forEach(function (b) { by[b.h] = b; });
       ITEMS.forEach(function (d) {
         if (!d.h || SEEN[d.h] > 1) return;
         var b = by[d.h]; d.w = b ? b.state : null; d.card = b ? b.card : null;
       });
       draw();
-    }).catch(function () {});
+    }).catch(function () { say("Flags are as of when this page was built: I can't reach the home server."); });
   }
   function toggle(d, btn) {
-    if (!KEY || !d.h || d.w === "done") return;
-    btn.disabled = true; say("");
-    var req = d.w ? { op: "unsend", card: d.card } : { op: "send", h: d.h };
+    if (!KEY || !d.h || d.w === "done" || d.busy) return;
+    d.busy = true; seq++; btn.disabled = true; say("");
+    var req = d.w ? { op: "unsend", card: d.card, h: d.h } : { op: "send", h: d.h };
     api("POST", req).then(function (r) {
+      d.busy = false; seq++;
       if (r.ok) { if (req.op === "unsend") { d.w = null; d.card = null; } else { d.w = r.state; d.card = r.card; } }
       else say(WORDS[r.code] || "That didn't work (" + r.code + "). Nothing was written.", r.code === "no_such_item" || r.code === "no_such_card" || r.code === "marker_moved");
       draw();
-    }).catch(function () { say("I can't reach the home server. Nothing was written."); draw(); });
+      if (!r.ok) overlay();                               // show what the file really says, not what we expected
+    }).catch(function () {
+      d.busy = false; seq++; say("I can't tell whether that was written. Showing what the file says now."); draw(); overlay();
+    });
   }
   var NS = "http://www.w3.org/2000/svg";
   function flagIcon() {
@@ -179,7 +188,7 @@ tr.read .more{all:unset;cursor:pointer;color:var(--accent);margin-left:8px}
       if (KEY && d.h && d.w === "done") {
         var tk = document.createElement("span"); tk.className = "tick"; tk.setAttribute("role", "img"); tk.setAttribute("aria-label", "Done in the wave"); tk.appendChild(tickIcon()); wc.appendChild(tk);
       } else if (KEY && d.h && SEEN[d.h] === 1) {
-        var fb = document.createElement("button"); fb.type = "button"; fb.className = "flag" + (d.w ? " on" : "");
+        var fb = document.createElement("button"); fb.type = "button"; fb.className = "flag" + (d.w ? " on" : ""); fb.disabled = !!d.busy;
         fb.setAttribute("aria-label", d.w === "doing" ? "In the wave, in progress. Take out of the wave" : d.w ? "In the wave, to do. Take out of the wave" : "Send to the wave");
         fb.appendChild(flagIcon());
         if (d.w === "doing") { var dot = document.createElement("span"); dot.className = "dot"; fb.appendChild(dot); }
@@ -199,7 +208,7 @@ tr.read .more{all:unset;cursor:pointer;color:var(--accent);margin-left:8px}
       if (d.open) {
         var rt = document.createElement("tr"); rt.className = "read"; var rc = document.createElement("td"); rc.colSpan = COLS.length;
         rc.textContent = d.full || d.excerpt || d.title; rt.appendChild(rc);
-        if (KEY && d.h && SEEN[d.h] === 1 && !d.full && d.len > (d.excerpt || "").length) {
+        if (KEY && d.h && SEEN[d.h] === 1 && !d.full && d.len > 600) {
           var mb = document.createElement("button"); mb.type = "button"; mb.className = "more"; mb.textContent = "Show the rest";
           mb.addEventListener("click", function () {
             fetch("/api/wave/text?h=" + d.h, { headers: { "X-Bn-Wave": KEY }, cache: "no-store" }).then(function (r) { return r.json(); })
@@ -216,6 +225,7 @@ tr.read .more{all:unset;cursor:pointer;color:var(--accent);margin-left:8px}
   }
   ["q", "cat", "pri", "open"].forEach(function (id) { el(id).addEventListener(id === "q" ? "input" : "change", draw); });
   draw();
+  if (DATA.wave === "off") say("Flags are off: the backlog's items didn't line up with the table's when this page was built. Rebuild it, or tell the maintainer.");
   overlay();
 })();
 </script>

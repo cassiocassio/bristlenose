@@ -38,10 +38,10 @@ MAX_ITEM_LINE_BYTES = 16 * 1024           # the longest real first line is about
 MAX_CARD = 999_999
 
 # A marker at the very end of the content (before an optional CR): one space, the flag, w, digits, optional state mark.
-_END = re.compile(rb" " + re.escape(FLAG) + rb"w([0-9]{1,6})(" + re.escape(DOING) + rb"|" + re.escape(DONE) + rb")?\Z")
+_END = re.compile(rb" " + re.escape(FLAG) + rb"w([1-9][0-9]{0,5})(" + re.escape(DOING) + rb"|" + re.escape(DONE) + rb")?\Z")
 # The same shape anywhere: used to number new cards past every id already in the file, and to notice a marker that has
 # been moved by hand.
-_ANY = re.compile(re.escape(FLAG) + rb"w([0-9]{1,6})")
+_ANY = re.compile(re.escape(FLAG) + rb"w([1-9][0-9]{0,5})")
 
 
 class Refusal(Exception):  # noqa: N818 - a refusal is a result the caller shows, not an error
@@ -121,8 +121,11 @@ def check_input(data: bytes) -> None:
 
 
 def _next_card(data: bytes) -> int:
-    ids = [int(m.group(1)) for m in _ANY.finditer(data)]
+    ids = [int(m.group(1)) for m in _ANY.finditer(data)]          # past every number in the file, a moved marker's included
     n = (max(ids) if ids else 0) + 1
+    if n > MAX_CARD:                                              # a stray huge number in prose must not stop every send
+        real = [it.marker.card for it in items(data) if it.marker is not None]
+        n = (max(real) if real else 0) + 1
     if n > MAX_CARD:
         raise Refusal("card_numbers_exhausted")
     return n
@@ -172,6 +175,8 @@ def send(data: bytes, key: bytes) -> bytes:
     content = _line_content(data, it.index)
     if len(content) > MAX_ITEM_LINE_BYTES:
         raise Refusal("line_too_long")
+    if _ANY.search(content):
+        raise Refusal("marker_moved")           # a marker-like mark elsewhere on the line (a hand slip): never add a second
     card = _next_card(data)
     out = _replace_line(data, it.index, content + b" " + FLAG + b"w" + str(card).encode("ascii"))
     _verify(data, out)

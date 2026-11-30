@@ -855,7 +855,10 @@ def _no_test_writes_backups_into_the_owners_folder(tmp_path_factory, monkeypatch
     real backup folder (found 30 Nov 2026). A test that wants the default folder sets it itself."""
     import sys
 
-    mod = sys.modules.get("wave_io")
-    if mod is not None:
-        monkeypatch.setattr(mod, "DEFAULT_BACKUP_DIR", tmp_path_factory.mktemp("wave-backups"))
+    scripts = str(Path(__file__).resolve().parent.parent / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import wave_io
+
+    monkeypatch.setattr(wave_io, "DEFAULT_BACKUP_DIR", tmp_path_factory.mktemp("wave-backups"))
     yield

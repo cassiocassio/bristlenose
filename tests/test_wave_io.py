@@ -249,7 +249,10 @@ def test_prune_keeps_the_newest_and_the_newest_per_london_day_and_only_touches_i
     left = {p.name for p in b.iterdir()}
     assert day_old.name in left                                           # the newest of an older day survives
     assert all(f.name in left for f in foreign)
-    assert sum(n.startswith("100days-2026") for n in left) < wio.KEEP_NEWEST + 20 + 1
+    kept = {p.name for p in made[: wio.KEEP_NEWEST]}
+    assert kept <= left                                                   # the newest KEEP_NEWEST are all still there
+    assert made[-1].name in left                                          # and so is the oldest of that day: the file before the day's first write
+    assert sum(n.startswith("100days-2026") for n in left) == wio.KEEP_NEWEST + 1 + 1     # + the oldest of the day + the older day's
 
 
 def test_a_day_is_a_london_day(tmp_path):
@@ -281,3 +284,90 @@ def test_threads_hammering_one_file_lose_no_update_and_keep_every_other_byte(doc
     assert wl.strip_markers(final) == big
     cards = [b["card"] for b in wl.board(final)]
     assert sorted(cards) == list(range(1, 61))                           # 60 items, 60 distinct cards, nothing lost
+
+
+# ---- what the Fable review found (30 Nov 2026) ------------------------------------------------------------------------
+
+def test_a_file_name_that_matches_the_pattern_but_is_no_date_does_not_stop_every_write(doc, tmp_path):
+    b = tmp_path / "backups"
+    b.mkdir()
+    odd = b / "100days-20261399T999999Z-deadbeef.md"
+    odd.write_bytes(b"x")
+    assert w(doc, send(0), tmp_path).changed and odd.exists()
+
+
+def test_the_backup_just_taken_is_never_the_one_pruned(doc, tmp_path):
+    b = tmp_path / "backups"
+    b.mkdir()
+    now = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+    for i in range(wio.KEEP_NEWEST + 5):               # fifty-five backups stamped LATER than now (a clock stepped back)
+        ts = now + timedelta(hours=1, minutes=i)
+        (b / f"100days-{ts:%Y%m%dT%H%M%S}Z-{i:08x}.md").write_bytes(b"x")
+    r = wio.safe_write(doc, send(0), backup_dir=b, forbid=REAL, now=now)
+    assert r.backup.exists() and r.backup.read_bytes() == BODY
+
+
+def test_the_first_backup_of_a_day_survives_a_day_of_clicks(doc, tmp_path):
+    """Hand edits made overnight exist only in the backup taken before the day's first write: it must not be pruned."""
+    b = tmp_path / "backups"
+    now = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+    first = wio.safe_write(doc, send(0), backup_dir=b, forbid=REAL, now=now).backup
+    for i in range(wio.KEEP_NEWEST + 5):
+        t = now + timedelta(minutes=i + 1)
+        wio.safe_write(doc, lambda d, i=i: wl.set_state(d, 1, "doing" if i % 2 == 0 else "todo"), backup_dir=b, forbid=REAL, now=t)
+    assert first.exists() and first.read_bytes() == BODY
+
+
+def test_a_program_that_wrote_into_the_old_file_after_our_replace_is_not_lost_silently(doc, tmp_path, monkeypatch):
+    """An editor with the file open appends after we replaced it: its bytes go to the old, unnamed file. They are saved."""
+    theirs = open(doc, "r+b")                         # their open descriptor, from before our write
+    real_replace = os.replace
+
+    def replace_then_they_write(src, dst):
+        real_replace(src, dst)
+        if Path(dst) == doc:                          # not the backup's own rename
+            theirs.seek(0, 2)
+            theirs.write(b"- their late line\n")
+            theirs.flush()
+    monkeypatch.setattr(wio.os, "replace", replace_then_they_write)
+    try:
+        with pytest.raises(wl.Refusal) as e:
+            w(doc, send(0), tmp_path)
+    finally:
+        theirs.close()
+    assert e.value.code == "file_changed_late"
+    rescue = [p for p in (tmp_path / "backups").iterdir() if "LATE" in p.name]
+    assert len(rescue) == 1 and rescue[0].read_bytes() == BODY + b"- their late line\n"
+    assert wio._BACKUP_NAME.match(rescue[0].name) is None            # the pruner never counts or deletes it
+
+
+def test_a_file_with_two_names_is_refused_not_split(doc, tmp_path):
+    os.link(doc, tmp_path / "second-name.md")
+    with pytest.raises(wl.Refusal) as e:
+        w(doc, send(0), tmp_path)
+    assert e.value.code == "hard_linked" and doc.read_bytes() == BODY
+
+
+def test_two_processes_writing_one_file_lose_nothing(tmp_path):
+    """The server and the board sync are separate processes: each flags half the items at once, retrying a refusal."""
+    import subprocess
+    items = b"".join(b"- **Item %02d** text\n" % i for i in range(40))
+    p = tmp_path / "100days.md"
+    p.write_bytes(items)
+    code = (
+        "import sys; sys.path.insert(0, __SCRIPTS__)\n"
+        "import wave_io as wio, wave_lib as wl\n"
+        "from pathlib import Path\n"
+        "path, parity, bk = Path(sys.argv[1]), int(sys.argv[2]), Path(sys.argv[3])\n"
+        "for i in range(parity, 40, 2):\n"
+        "    key = b'- **Item %02d** text' % i\n"
+        "    while True:\n"
+        "        try:\n"
+        "            wio.safe_write(path, lambda d: wl.send(d, key), backup_dir=bk); break\n"
+        "        except wl.Refusal as e:\n"
+        "            assert e.code == 'file_changed', e.code\n").replace("__SCRIPTS__", repr(str(ROOT / "scripts")))
+    procs = [subprocess.Popen([sys.executable, "-c", code, str(p), str(k), str(tmp_path / "bk")]) for k in (0, 1)]
+    assert [pr.wait(timeout=120) for pr in procs] == [0, 0]
+    out = p.read_bytes()
+    cards = sorted(it.marker.card for it in wl.items(out))
+    assert cards == list(range(1, 41)) and wl.strip_markers(out) == items

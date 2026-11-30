@@ -737,4 +737,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except wave_io.Refusal as e:                  # the safe writer said no: say so plainly, and exit non-zero for the caller
+        print(f"nothing more was written to 100days.md: {e.code}. Run it again.", file=sys.stderr)
+        sys.exit(1)

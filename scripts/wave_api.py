@@ -4,8 +4,11 @@ to destruction without a server; scripts/home-serve.py does the HTTP checks (hos
 What may be asked (anything else is refused, never guessed at):
 
     {"op": "send",   "h": "<64 hex: sha256 of the item's first line with its marker removed>"}
-    {"op": "state",  "card": N, "state": "todo" | "doing" | "done"}
-    {"op": "unsend", "card": N}
+    {"op": "state",  "card": N, "h": "<64 hex>", "state": "todo" | "doing" | "done"}
+    {"op": "unsend", "card": N, "h": "<64 hex>"}
+
+A card number is reused once it is free, so a stale page's number can name a different item by now: state and unsend
+therefore also carry the hash of the item the page believes it is changing, and are refused when the card holds another.
 
 The page never sends text. An item is named by the hash of its identity line, the server finds it in the file itself, and
 every answer is built here from numbers and fixed words. A refusal is a short code, never a piece of the file.
@@ -20,6 +23,7 @@ import os
 import re
 import secrets
 import stat
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -95,10 +99,11 @@ def parse(body: bytes) -> dict:
 
     if op == "send" and set(obj) == {"op", "h"} and isinstance(obj["h"], str) and _HEX64.match(obj["h"]):
         return {"op": "send", "h": obj["h"]}
-    if op == "state" and set(obj) == {"op", "card", "state"} and obj["state"] in wl.STATES:
-        return {"op": "state", "card": card_of(), "state": obj["state"]}
-    if op == "unsend" and set(obj) == {"op", "card"}:
-        return {"op": "unsend", "card": card_of()}
+    hash_ok = isinstance(obj.get("h"), str) and _HEX64.match(obj["h"])
+    if op == "state" and set(obj) == {"op", "card", "h", "state"} and obj["state"] in wl.STATES and hash_ok:
+        return {"op": "state", "card": card_of(), "h": obj["h"], "state": obj["state"]}
+    if op == "unsend" and set(obj) == {"op", "card", "h"} and hash_ok:
+        return {"op": "unsend", "card": card_of(), "h": obj["h"]}
     raise wl.Refusal("bad_request")
 
 
@@ -111,7 +116,8 @@ def board(path: Path) -> tuple[int, dict]:
                   for it in wl.items(data) if it.marker is not None]
     except wl.Refusal as e:
         return _STATUS.get(e.code, 409), {"ok": False, "code": e.code}
-    except Exception:  # noqa: BLE001 - a fixed code, never the reason
+    except Exception as e:  # noqa: BLE001 - a fixed code, never the reason
+        print(f"wave: {type(e).__name__}", file=sys.stderr)
         return 500, {"ok": False, "code": "internal"}
     return 200, {"ok": True, "board": marked}
 
@@ -136,15 +142,17 @@ def text(path: Path, h: str) -> tuple[int, dict]:
         out = [found[0].clean]
         for ln in lines[found[0].index + 1:]:
             c, _eol = wl._eol(ln)
-            if c.startswith(b"#") or wl._is_item(c):
+            if c.strip() and not c[:1].isspace():         # the item's own lines are indented; the next block is not
                 break
             out.append(c)
-        body = b"\n".join(out).rstrip(b"\n")[:MAX_TEXT].decode("utf-8", "ignore")
+        full = b"\n".join(out).rstrip(b"\n")
+        body = full[:MAX_TEXT].decode("utf-8", "ignore")
     except wl.Refusal as e:
         return _STATUS.get(e.code, 409), {"ok": False, "code": e.code}
-    except Exception:  # noqa: BLE001 - a fixed code, never the reason
+    except Exception as e:  # noqa: BLE001 - a fixed code, never the reason
+        print(f"wave: {type(e).__name__}", file=sys.stderr)
         return 500, {"ok": False, "code": "internal"}
-    return 200, {"ok": True, "text": body}
+    return 200, {"ok": True, "text": body, "truncated": len(full) > MAX_TEXT}
 
 
 def apply(path: Path, body: bytes, *, backup_dir: Path, now: datetime | None = None) -> tuple[int, dict]:
@@ -165,6 +173,9 @@ def apply(path: Path, body: bytes, *, backup_dir: Path, now: datetime | None = N
                     raise wl.Refusal("internal_changed_lines")
                 out["card"], out["state"] = again[0].marker.card, again[0].marker.state
                 return new
+            holder = [it for it in wl.items(data) if it.marker is not None and it.marker.card == cmd["card"]]
+            if len(holder) == 1 and item_hash(holder[0].clean) != cmd["h"]:
+                raise wl.Refusal("marker_moved")          # the card now holds a different item than the page thinks
             if cmd["op"] == "state":
                 out["state"] = cmd["state"]
                 return wl.set_state(data, cmd["card"], cmd["state"])
@@ -175,5 +186,6 @@ def apply(path: Path, body: bytes, *, backup_dir: Path, now: datetime | None = N
         return 200, {"ok": True, "changed": res.changed, **out}
     except wl.Refusal as e:
         return _STATUS.get(e.code, 409 if not e.code.startswith("internal") else 500), {"ok": False, "code": e.code}
-    except Exception:  # noqa: BLE001 - whatever went wrong, the answer is a fixed code and nothing from the file
+    except Exception as e:  # noqa: BLE001 - whatever went wrong, the answer is a fixed code and nothing from the file
+        print(f"wave: {type(e).__name__}", file=sys.stderr)           # the type only, so a stuck 500 can be traced
         return 500, {"ok": False, "code": "internal"}

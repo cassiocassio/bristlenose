@@ -54,6 +54,7 @@ def attach_wave(data: str, backlog: bytes) -> str:
         ok = False
     if not ok:
         print("atlas: wave flags off (the backlog's items do not line up with the extractor's)", file=sys.stderr)
+        obj["wave"] = "off"                       # the page says so, instead of the flags quietly not being there
     for i, it in enumerate(items):
         for k in ("title", "excerpt"):
             if isinstance(it.get(k), str):
@@ -63,6 +64,7 @@ def attach_wave(data: str, backlog: bytes) -> str:
             it["h"] = wave_api.item_hash(f.clean)
             it["w"] = f.marker.state if f.marker else None
             it["card"] = f.marker.card if f.marker else None
+            it["status0"] = it.get("status")          # before a done mark changes it: the page undoes a done by moving the card back
             if it["w"] == "done":
                 it["status"] = "done"
     return json.dumps(obj, ensure_ascii=False)

@@ -676,7 +676,8 @@ def read_expiries(config_list: list, out_dir: Path, now: float | None = None) ->
         try:
             d = datetime.strptime(item["date"], "%Y-%m-%d").replace(tzinfo=timezone.utc)
             rows.append({"what": str(item["what"]), "epoch": d.timestamp() + 86399,
-                         "link": safe_link(item.get("link")) or _EXPIRY_LINKS.get(str(item["what"]))})
+                         "link": safe_link(item.get("link")) or _EXPIRY_LINKS.get(str(item["what"])),
+                         "lead": _small_int(item.get("lead_days"), 14), "fix": _short(item.get("fix"))})
         except (KeyError, TypeError, ValueError):
             rows.append({"what": str(item.get("what", "?")) if isinstance(item, dict) else "?", "epoch": None})
     _kind, st = host_state(out_dir)
@@ -685,17 +686,84 @@ def read_expiries(config_list: list, out_dir: Path, now: float | None = None) ->
         news = st["last_good"]["data"].get("news_expires_epoch") or None
         kw = {"stateless": False, "as_of": float(st["last_good"]["fetched_at"]), "as_of_label": "read", "max_age": 36 * 3600,
               "refreshable": _pull_refreshable(st, now)}
-    rows.append({"what": "News file (re-sign and redeploy)", "epoch": news, "link": safe_link("https://bristlenose.app/app/news")})
+    rows.append({"what": "News file (re-sign and redeploy)", "epoch": news, "link": safe_link("https://bristlenose.app/app/news"),
+                 "lead": 14, "fix": "re-sign and redeploy"})
     rows.sort(key=lambda r: (r["epoch"] is None, r["epoch"] or 0))
     return panel(pid, title, body=[{"kind": "expiries", "rows": rows}],
                  facts=["After the news file expires every installed app ignores it."],
                  src="Dates from the private config; the news file's expiry from the last host read.", **kw)
 
 
+def _small_int(v, default: int) -> int:
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 365 else default
+
+
+def _short(v) -> str:
+    return v.strip()[:80] if isinstance(v, str) else ""
+
+
 _EXPIRY_LINKS = {
     "Copr token": "https://copr.fedorainfracloud.org/coprs/",
     "Mac App Store certificate and profile": "https://developer.apple.com/account/resources/certificates/list",
 }
+
+
+# ---- the "need to know" box: built from the other panels and the owner's own lists -----------------------
+
+def _panel(panels: list[dict], pid: str) -> dict | None:
+    return next((p for p in panels if p.get("id") == pid), None)
+
+
+def read_needs(panels: list[dict], needs_cfg: dict | None, now: float) -> dict:
+    """The box that says what to do today. A line is here only if a person is waiting, a clock is running,
+    something is stuck, or a decision is owed; a number that merely moved stays in its own panel.
+    It draws on the panels already read (so it is as old as the oldest of them, and says so) and on the
+    owner's own lists in the config: `waiting` ({what, since}), `reminders` ({date, text}) and
+    `not_checked` (things this page cannot see). What it cannot check, it says it cannot check."""
+    cfg = needs_cfg if isinstance(needs_cfg, dict) else {}
+    waiting, stuck, quiet = [], [], []
+    for w in cfg.get("waiting", []) if isinstance(cfg.get("waiting"), list) else []:
+        try:
+            since = datetime.strptime(w["since"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+            waiting.append({"text": _short(w["what"]), "since": since, "link": safe_link(w.get("link"))})
+        except (KeyError, TypeError, ValueError):
+            continue
+    tests = _panel(panels, "tests")
+    for b in (tests or {}).get("body", []):
+        for pill in b.get("items", []) if b.get("kind") == "pills" else []:
+            if pill.get("tone") == "bad" and str(pill.get("text", "")).startswith("CI on main"):
+                stuck.append({"text": "CI on main is red", "hot": True, "link": safe_link(f"{GH}/actions/workflows/ci.yml")})
+    rel = _panel(panels, "release")
+    if rel and any("not verified" in str(f) for f in rel.get("facts", [])):
+        first = next((b.get("text") for b in rel.get("body", []) if b.get("kind") == "text"), "")
+        ver = str(first).split(" ")[0] if first else "the release"
+        stuck.append({"text": f"{ver}: channels not verified", "hot": True, "link": next((b.get("link") for b in rel.get("body", []) if b.get("kind") == "text"), None)})
+    bugs = _panel(panels, "bugs")
+    for b in (bugs or {}).get("body", []):
+        for k in b.get("items", []) if b.get("kind") == "kpis" else []:
+            if "design decision" in str(k.get("l", "")) and isinstance(k.get("n"), int) and k["n"] > 0:
+                stuck.append({"text": f"{k['n']} bugs wait on a design decision", "hot": False, "link": bugs.get("link")})
+    for r in cfg.get("reminders", []) if isinstance(cfg.get("reminders"), list) else []:
+        try:
+            due = datetime.strptime(r["date"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        except (KeyError, TypeError, ValueError):
+            continue
+        if due <= now + 86399:
+            stuck.insert(0, {"text": "Decision owed: " + _short(r.get("text")), "hot": True, "since": due, "link": safe_link(r.get("link"))})
+    exp = _panel(panels, "expiries")
+    clocks = []
+    for row in next((b.get("rows", []) for b in (exp or {}).get("body", []) if b.get("kind") == "expiries"), []):
+        if isinstance(row.get("epoch"), (int, float)):
+            clocks.append({k: row.get(k) for k in ("what", "epoch", "link", "lead", "fix")})
+    fb = _panel(panels, "feedback")
+    if fb and fb.get("status") == "ok" and fb.get("facts"):
+        quiet.append("Feedback: " + str(fb["facts"][0]))
+    ages = [p["as_of"] for p in panels if isinstance(p.get("as_of"), (int, float))]
+    body = [{"kind": "need", "waiting": waiting, "stuck": stuck, "clocks": clocks, "quiet": quiet,
+             "not_checked": [_short(x) for x in cfg.get("not_checked", []) if isinstance(x, str)][:8]}]
+    return panel("need", "Need to know", span=2, body=body, as_of=min(ages) if ages else None, as_of_label="oldest source",
+                 max_age=24 * 3600, stateless=not ages, refreshable=True,
+                 src="Built from the other panels and the lists in the config. Marked \u25b2 only when you can act today.")
 
 
 # ---- panel 2: website visitors (a link only) ------------------------------------------------

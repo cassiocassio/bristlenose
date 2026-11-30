@@ -110,6 +110,7 @@ def load_config(path: Path | None = None, home: Path | None = None) -> dict:
     return {"website_repo": pathval("website_repo", home / "Code" / "bristlenose-website"),
             "counts_dir": pathval("counts_dir", home / "bristlenose-counts"),
             "host_alias": alias, "expiries": expiries,
+            "needs": raw.get("needs") if isinstance(raw.get("needs"), dict) else {},
             "private": ROOT / "docs" / "private", "out": OUT_DIR}
 
 
@@ -246,6 +247,12 @@ def current_version() -> str | None:
 
 
 def read_panels(cfg: dict) -> list[dict]:
+    panels = read_other_panels(cfg)
+    need = guarded("need", "Need to know", lambda: hl.read_needs(panels, cfg.get("needs"), time.time()))
+    return [need, *panels]
+
+
+def read_other_panels(cfg: dict) -> list[dict]:
     out = cfg["out"]
     host_on = cfg.get("host_alias") is not None
     return [

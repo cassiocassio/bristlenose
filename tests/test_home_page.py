@@ -135,3 +135,23 @@ def test_the_page_run_in_jsdom_shows_what_a_person_would_see(tmp_path):
         pytest.skip("jsdom is absent: " + r.stderr.strip())
     assert r.returncode == 0, r.stdout + r.stderr
     assert "0 failed" in r.stdout, r.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_need_box_run_in_jsdom_marks_a_clock_only_inside_its_lead_time(tmp_path):
+    day = 86400
+    box = hl.panel("need", "Need to know", span=2, as_of=NOW - 60, max_age=day, body=[{
+        "kind": "need",
+        "waiting": [{"text": "App Review: build 7297", "since": NOW - day - 60, "link": None}],
+        "stuck": [{"text": "<img src=x onerror=alert(1)>", "hot": True, "link": "https://evil.example/x"}],
+        "clocks": [{"what": "inside", "epoch": NOW + 29 * day + 600, "lead": 30, "fix": "rebuild", "link": "https://github.com/cassiocassio/bristlenose/actions"},
+                   {"what": "outside", "epoch": NOW + 39 * day + 600, "lead": 14, "fix": "", "link": None},
+                   {"what": "past", "epoch": NOW - 3600, "lead": 14, "fix": "", "link": None}],
+        "quiet": [], "not_checked": ["DreamHost mail"]}])
+    f = tmp_path / "home.html"
+    f.write_text(hl.build_page([box], NOW), encoding="utf-8")
+    r = subprocess.run(["node", str(ROOT / "tests" / "home_need_dom.js"), str(f)], capture_output=True, text=True,
+                       timeout=120, env=dict(os.environ, HOME_NOW_S=str(NOW)))
+    if r.returncode == 3:
+        pytest.skip("jsdom is absent: " + r.stderr.strip())
+    assert r.returncode == 0, r.stdout + r.stderr

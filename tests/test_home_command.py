@@ -302,7 +302,7 @@ def test_a_reader_that_raises_or_exits_becomes_one_unknown_panel_not_the_end_of_
 
 # ---- a whole run ----------------------------------------------------------------------------------------------
 
-PANEL_ORDER = ["installs", "visitors", "release", "tests", "bugs", "feedback", "launch", "expiries", "host"]
+PANEL_ORDER = ["need", "installs", "visitors", "release", "tests", "bugs", "feedback", "launch", "expiries", "host"]
 
 
 def offline_run(tmp_path, monkeypatch):
@@ -321,7 +321,7 @@ def offline_run(tmp_path, monkeypatch):
     return calls, tmp_path / "out" / "home.html"
 
 
-def test_an_offline_run_writes_the_nine_panels_in_order_private_and_runs_no_network_job(tmp_path, monkeypatch):
+def test_an_offline_run_writes_the_need_box_and_nine_panels_in_order_private_and_runs_no_network_job(tmp_path, monkeypatch):
     calls, target = offline_run(tmp_path, monkeypatch)
     page = target.read_text(encoding="utf-8")
     if os.name == "posix":   # Windows has no owner-only mode bits to assert

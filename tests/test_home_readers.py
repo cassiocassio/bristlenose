@@ -327,7 +327,7 @@ def test_expiries_rows_sorted_news_row_from_the_host_and_a_bad_date_stays_listed
 
 def test_expiries_without_a_host_read_keeps_the_news_row_as_unknown(tmp_path):
     rows = hl.read_expiries([], tmp_path)["body"][0]["rows"]
-    assert rows == [{"what": "News file (re-sign and redeploy)", "epoch": None, "link": "https://bristlenose.app/app/news"}]
+    assert rows == [{"what": "News file (re-sign and redeploy)", "epoch": None, "link": "https://bristlenose.app/app/news", "lead": 14, "fix": "re-sign and redeploy"}]
 
 
 def test_visitors_is_a_link_with_no_state_and_no_data():
@@ -442,7 +442,7 @@ def test_host_shows_a_bad_pill_when_the_news_endpoint_answers_badly_and_says_so_
 def test_the_news_expiry_is_unknown_when_the_last_host_read_failed(tmp_path):
     put_host(tmp_path, error="timeout")
     p = hl.read_expiries([], tmp_path)
-    assert p["body"][0]["rows"] == [{"what": "News file (re-sign and redeploy)", "epoch": None, "link": "https://bristlenose.app/app/news"}] and p["stateless"] is True
+    assert p["body"][0]["rows"] == [{"what": "News file (re-sign and redeploy)", "epoch": None, "link": "https://bristlenose.app/app/news", "lead": 14, "fix": "re-sign and redeploy"}] and p["stateless"] is True
 
 
 def test_running_home_again_is_only_offered_when_the_pull_itself_is_old(tmp_path):
@@ -516,3 +516,52 @@ def test_installs_headline_number_is_not_a_second_link_to_the_title_page(tmp_pat
     write(tmp_path / "c" / "dashboard.html", "<html>")
     p = hl.read_installs(WEBSITE, tmp_path / "c")
     assert p["link"] and all("link" not in k for k in p["body"][0]["items"])
+
+
+# ---- the need-to-know box -----------------------------------------------------------------------------------
+
+def _ok_panels():
+    return [
+        {"id": "tests", "as_of": 1000.0, "body": [{"kind": "pills", "items": [
+            {"text": "pytest: 1 passed", "tone": "ok"}, {"text": "CI on main: failure (abc1234, push)", "tone": "bad"}]}]},
+        {"id": "release", "as_of": 900.0, "facts": ["Channels not verified for 0.49.0: no verify batch is recorded for this run."],
+         "body": [{"kind": "text", "text": "0.49.0 \u00b7 completed", "link": "https://github.com/cassiocassio/bristlenose/releases/tag/v0.49.0"}]},
+        {"id": "bugs", "as_of": 800.0, "link": None, "body": [{"kind": "kpis", "items": [{"n": 15, "l": "waiting on a design decision"}]}]},
+        {"id": "expiries", "as_of": 950.0, "body": [{"kind": "expiries", "rows": [
+            {"what": "A", "epoch": 5000.0, "link": None, "lead": 30, "fix": "renew"}, {"what": "B", "epoch": None}]}]},
+        {"id": "feedback", "status": "ok", "as_of": 990.0, "facts": ["2 negative, 1 positive, all versions together"], "body": []},
+    ]
+
+
+def test_the_need_box_lists_only_what_a_person_can_act_on():
+    p = hl.read_needs(_ok_panels(), {"waiting": [{"what": "App Review: build 7297", "since": "2026-11-29"}],
+                                    "reminders": [{"date": "2026-11-30", "text": "sidebar go or no-go"}, {"date": "2099-01-01", "text": "later"}],
+                                    "not_checked": ["DreamHost mail"]}, now=1795996800)   # 30 Nov 2026
+    b = p["body"][0]
+    assert p["id"] == "need" and p["span"] == 2
+    texts = [r["text"] for r in b["stuck"]]
+    assert texts[0] == "Decision owed: sidebar go or no-go" and "later" not in " ".join(texts)     # a future reminder is not owed yet
+    assert "CI on main is red" in texts and "0.49.0: channels not verified" in texts and "15 bugs wait on a design decision" in texts
+    assert [c["what"] for c in b["clocks"]] == ["A"]                                              # a row with no date is not a clock
+    assert b["waiting"][0]["text"].startswith("App Review") and b["not_checked"] == ["DreamHost mail"]
+    assert b["quiet"] == ["Feedback: 2 negative, 1 positive, all versions together"]
+    assert p["as_of"] == 800.0 and p["as_of_label"] == "oldest source"                           # as old as its oldest source
+
+
+def test_the_need_box_is_calm_and_still_says_what_it_cannot_check_when_nothing_is_wrong():
+    p = hl.read_needs([{"id": "tests", "as_of": 5.0, "body": [{"kind": "pills", "items": [{"text": "CI on main: success (a)", "tone": "ok"}]}]}],
+                      {"not_checked": ["DreamHost mail"]}, now=1.0)
+    b = p["body"][0]
+    assert b["waiting"] == [] and b["stuck"] == [] and b["not_checked"] == ["DreamHost mail"]
+
+
+def test_a_malformed_need_config_is_ignored_not_a_crash():
+    for bad in (None, "x", [], {"waiting": "x", "reminders": [{"date": "nope"}, 3], "not_checked": [1, None]}):
+        p = hl.read_needs([], bad, now=1.0)
+        assert p["body"][0]["waiting"] == [] and p["body"][0]["stuck"] == [] and p["body"][0]["not_checked"] == []
+    assert hl.read_needs([], {}, now=1.0)["status"] != "unknown"
+
+
+def test_a_hostile_link_in_the_need_config_is_dropped():
+    p = hl.read_needs([], {"waiting": [{"what": "x", "since": "2026-11-29", "link": "https://evil.example/"}]}, now=1.0)
+    assert p["body"][0]["waiting"][0]["link"] is None

@@ -181,7 +181,47 @@
       else d.textContent = b.label + ": none";
       return d;
     },
-    text: function (b) { return linked(el("div", null, b.text), b.link); }
+    text: function (b) { return linked(el("div", null, b.text), b.link); },
+    need: function (b) {          /* the box that says what to do today; every figure on it is worked out from the clock */
+      var w = el("div", "need");
+      function section(head, rows) {
+        var s = el("section", "nsec"); s.setAttribute("aria-label", head); s.appendChild(el("h3", null, head));
+        var ul = el("ul", "nrows"); rows.forEach(function (r) { ul.appendChild(r); }); s.appendChild(ul); w.appendChild(s);
+      }
+      function marker() {
+        var f = document.createDocumentFragment(), m = el("span", "mk", "\u25b2 "); m.setAttribute("aria-hidden", "true"); m.hidden = true;
+        var v = el("span", "vh", "Needs action: "); v.hidden = true; f.appendChild(m); f.appendChild(v); return f;
+      }
+      function textRow(r) {
+        var li = el("li", "nr"), t = el("span", "t");
+        if (r.hot) { t.className = "t hot"; var m = el("span", "mk", "\u25b2 "); m.setAttribute("aria-hidden", "true"); var v = el("span", "vh", "Needs action: "); t.appendChild(m); t.appendChild(v); }
+        t.appendChild(linked(el("span", null, r.text), r.link)); li.appendChild(t);
+        if (typeof r.since === "number" && isFinite(r.since)) { var a = el("span", "a"); a.setAttribute("data-since", String(r.since)); li.appendChild(a); }
+        return li;
+      }
+      if ((b.waiting || []).length) section("Waiting on a person", b.waiting.map(textRow));
+      if ((b.stuck || []).length) section("Stuck or owed", b.stuck.map(textRow));
+      var clocks = (b.clocks || []).filter(function (c) { return typeof c.epoch === "number" && isFinite(c.epoch); });
+      if (clocks.length) {
+        section("Clocks", clocks.map(function (c) {
+          var li = el("li", "nc"), t = el("span", "t");
+          t.appendChild(marker()); t.appendChild(linked(el("span", null, c.what), c.link));
+          if (c.fix) t.appendChild(el("span", "w", " \u00b7 " + c.fix));
+          var bar = el("span", "nbar"); bar.setAttribute("aria-hidden", "true");
+          var ld = el("i", "ld"); ld.style.width = Math.min(100, num(c.lead, 14)) + "%"; bar.appendChild(ld);
+          bar.appendChild(el("i", "dt"));
+          var a = el("span", "a"); li.setAttribute("data-epoch", String(c.epoch)); li.setAttribute("data-lead", String(num(c.lead, 14)));
+          li.appendChild(t); li.appendChild(bar); li.appendChild(a); return li;
+        }));
+        w.appendChild(el("p", "ncap", "Each bar is the next 100 days; the shaded part is the time the fix needs. \u25b2 means inside that time."));
+      }
+      var foot = el("div", "nfoot");
+      (b.quiet || []).forEach(function (q) { var p = el("p"); p.appendChild(el("b", null, "Quiet: ")); p.appendChild(document.createTextNode(q)); foot.appendChild(p); });
+      if ((b.not_checked || []).length) { var p2 = el("p"); p2.appendChild(el("b", null, "Not checked: ")); p2.appendChild(document.createTextNode(b.not_checked.join(", "))); foot.appendChild(p2); }
+      if (!(b.waiting || []).length && !(b.stuck || []).length) w.insertBefore(el("p", "ncalm", "Nothing is waiting on you."), w.firstChild);
+      w.appendChild(foot);
+      return w;
+    }
   };
 
   function paintAges(nowMs) {
@@ -199,6 +239,18 @@
         td.appendChild(document.createTextNode(left < 0 ? "expired" : left + " · soon"));
       } else { td.textContent = String(left); }
     });
+  }
+
+  function paintNeed(nowMs) {
+    document.querySelectorAll("li.nc[data-epoch]").forEach(function (li) {
+      var left = Math.floor((Number(li.getAttribute("data-epoch")) * 1000 - nowMs) / 86400000), lead = Number(li.getAttribute("data-lead"));
+      var hot = left <= lead;
+      li.className = "nc" + (hot ? " hot" : "");
+      li.querySelectorAll(".mk, .vh").forEach(function (n) { n.hidden = !hot; });
+      li.querySelector(".a").textContent = left < 0 ? "expired" : left + " days";
+      var dt = li.querySelector(".dt"); dt.style.left = Math.max(0, Math.min(100, left)) + "%";
+    });
+    document.querySelectorAll("[data-since]").forEach(function (a) { a.textContent = H.ago(nowMs / 1000 - Number(a.getAttribute("data-since"))); });
   }
 
   function buildPanel(p) {
@@ -263,6 +315,7 @@
     document.getElementById("stale24").hidden = !pa.stale;
     paintExpiries(now);
     paintAges(now);
+    paintNeed(now);
   }
 
   build();

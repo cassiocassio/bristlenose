@@ -104,16 +104,30 @@ struct ServeManagerRestartTests {
         #expect(m.state == .running(port: Self.port))
     }
 
+    /// The teardown's wait for a child that ignores the interrupt, held open
+    /// until the test lets go. With the shipped 2 s the wait closed before a
+    /// test held on a busy 3-core runner could look at it, and the
+    /// preconditions below failed (mac-build 46071507714, 29 Nov 2026). The
+    /// test ends it itself with `release`, after its look, standing in for the
+    /// SIGKILL at the timeout (pinned on its own by
+    /// `aChildThatIgnoresTheInterruptIsKilledAtTheTimeout`).
+    private static let heldOpen: Duration = .seconds(3600)
+
+    private func release(_ p: Process) {
+        if p.isRunning { kill(p.processIdentifier, SIGKILL) }
+    }
+
     /// …and one that lands while the restart awaits teardown. The child
     /// ignores what `Process.interrupt()` sends, so `shutdown` sits in its wait
-    /// for the full timeout before SIGKILL. It must have installed its trap
-    /// first (`adoptArmed`): the restart's Task runs within milliseconds, and a
+    /// until the timeout. It must have installed its trap first
+    /// (`adoptArmed`): the restart's Task runs within milliseconds, and a
     /// SIGINT that lands first kills the child, closes the window, and lets this
     /// test pass vacuously. The precondition below is what catches that.
     @Test func aRestartSupersededMidTeardownLeavesTheNewServe() async throws {
         let m = manager()
+        m.setRestartTeardownTimeoutForTest(Self.heldOpen)
         let p = try await adoptArmed(into: m)
-        defer { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
+        defer { release(p) }
         m.instance.state = .running(port: Self.port)
         m.instance.currentProjectPath = "/p/a"
 
@@ -124,14 +138,13 @@ struct ServeManagerRestartTests {
         #expect(m.instance.process == nil, "precondition: the restart has begun its teardown")
         #expect(p.isRunning, "precondition: the teardown is still waiting on the child")
         m.start(projectPath: "/p/b")
-        // The restart's Task clears `restartPending` as it ends, after its 2 s
-        // timeout, the SIGKILL and its generation check. A fixed 2.6 s stood in
-        // for that and lost under a full local suite (28 Nov 2026).
+        release(p)
+        // The restart's Task clears `restartPending` as it ends, after the
+        // child's exit and its generation check. A fixed 2.6 s stood in for
+        // that and lost under a full local suite (28 Nov 2026).
         await waitUntil(seconds: 30) { !m.restartPending }
         #expect(!m.restartPending, "the superseded restart never finished")
-        await waitUntil(seconds: 30) { !p.isRunning }
 
-        #expect(!p.isRunning)
         #expect(m.currentProjectPath == "/p/b", "the superseded restart restarted the old path")
         #expect(m.state == .running(port: Self.port))
     }
@@ -142,8 +155,9 @@ struct ServeManagerRestartTests {
     /// nothing showed or tracked.
     @Test func aRestartStoppedMidTeardownStaysStopped() async throws {
         let m = manager()
+        m.setRestartTeardownTimeoutForTest(Self.heldOpen)
         let p = try await adoptArmed(into: m)
-        defer { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
+        defer { release(p) }
         m.instance.state = .running(port: Self.port)
         m.instance.currentProjectPath = "/p/a"
 
@@ -152,13 +166,12 @@ struct ServeManagerRestartTests {
         #expect(m.instance.process == nil, "precondition: the restart has begun its teardown")
         #expect(p.isRunning, "precondition: the teardown is still waiting on the child")
         m.stop()
-        // The restart's 2 s timeout, then SIGKILL, then whatever it does after
-        // its teardown: its Task clears `restartPending` as it ends.
+        release(p)
+        // The child's exit, then whatever the restart does after its teardown:
+        // its Task clears `restartPending` as it ends.
         await waitUntil(seconds: 30) { !m.restartPending }
         #expect(!m.restartPending, "the stopped restart never finished")
-        await waitUntil(seconds: 30) { !p.isRunning }
 
-        #expect(!p.isRunning)
         #expect(m.state == .idle, "a stopped serve was restarted")
     }
 
@@ -171,7 +184,7 @@ struct ServeManagerRestartTests {
     @Test func noAgentScopePutGoesToAServeBeingTornDown() async throws {
         let m = ServeManager(resolvedMode: .success(.devSidecar(path: URL(fileURLWithPath: "/bin/sh"))))
         let p = try await adoptArmed(into: m)
-        defer { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
+        defer { release(p) }
         m.instance.state = .running(port: Self.port)
         #expect(m.agentScopeURL != nil, "precondition: a live serve takes the PUT")
 
@@ -180,7 +193,7 @@ struct ServeManagerRestartTests {
         var begun = false
         let teardown = Task {
             begun = true
-            await m.shutdown(timeout: .seconds(1))
+            await m.shutdown(timeout: Self.heldOpen)
         }
         await waitUntil { begun }
         await wait(50)  // it is now in the poll loop
@@ -188,7 +201,25 @@ struct ServeManagerRestartTests {
         #expect(p.isRunning, "precondition: the teardown is still waiting on the child")
         #expect(m.state == .running(port: Self.port), "precondition: it still reads as running")
         #expect(m.agentScopeURL == nil, "a serve being torn down still took the agent-scope PUT")
+        release(p)
         await teardown.value
+    }
+
+    /// The escalation the tests above stand in for: a child that ignores the
+    /// interrupt is SIGKILLed when the teardown's timeout runs out. Nothing
+    /// here races the timeout: the verdict waits for `shutdown` to return.
+    @Test func aChildThatIgnoresTheInterruptIsKilledAtTheTimeout() async throws {
+        let m = manager()
+        let p = try await adoptArmed(into: m)
+        defer { release(p) }
+        m.instance.state = .running(port: Self.port)
+        #expect(p.isRunning, "precondition: an armed child to tear down")
+
+        await m.shutdown(timeout: .milliseconds(200))
+        await waitUntil(seconds: 30) { !p.isRunning }
+
+        #expect(!p.isRunning, "a child that ignored the interrupt outlived the teardown")
+        #expect(m.state == .idle)
     }
 
     /// An external server has no process of ours and is never going away.

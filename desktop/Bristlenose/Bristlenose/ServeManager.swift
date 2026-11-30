@@ -285,6 +285,14 @@ final class ServeManager: ObservableObject {
     /// state is then `.starting`) or the restart was superseded.
     private(set) var restartPending = false
 
+    /// How long a restart's teardown waits for the old serve to exit before
+    /// SIGKILL. Nothing in the app changes it.
+    private(set) var restartTeardownTimeout: Duration = .seconds(2)
+
+    /// Test seam: a test that must look at a restart's teardown while it waits
+    /// sets this long, so the look never races the kill.
+    func setRestartTeardownTimeoutForTest(_ timeout: Duration) { restartTeardownTimeout = timeout }
+
     /// Test seam: a real serve learns its key from `/api/health`.
     func setProjectKeyForTest(_ key: String?) { projectKey = key }
 
@@ -1033,7 +1041,7 @@ final class ServeManager: ObservableObject {
         Task { @MainActor in
             defer { restartPending = false }
             guard generation == myGeneration else { return }
-            await shutdown(timeout: .seconds(2))
+            await shutdown(timeout: restartTeardownTimeout)
             guard generation == myGeneration else {
                 log.info("restart superseded mid-teardown — leaving the serve to the new owner")
                 return

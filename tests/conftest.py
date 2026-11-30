@@ -861,4 +861,5 @@ def _no_test_writes_backups_into_the_owners_folder(tmp_path_factory, monkeypatch
     import wave_io
 
     monkeypatch.setattr(wave_io, "DEFAULT_BACKUP_DIR", tmp_path_factory.mktemp("wave-backups"))
+    monkeypatch.setattr(wave_io, "LATE_WAIT_SECONDS", 0.02)       # the real wait is a quarter of a second per write
     yield

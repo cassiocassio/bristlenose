@@ -53,6 +53,14 @@ DEFAULT_BACKUP_DIR = Path.home() / "bristlenose-home" / "backups" / "100days"   
 KEEP_NEWEST = 50                 # backups kept regardless of age
 KEEP_DAYS = 60                   # and the newest of each London day this far back
 STALE_TEMP_SECONDS = 3600
+LOCK_WAIT_SECONDS = 15           # a hung writer must not hold every other one for ever
+LATE_WAIT_SECONDS = 0.25         # how long after the swap we look for a save that was still in flight into the old file
+
+
+def backup_dir_for(path: Path) -> Path:
+    """Backups of one file live in a folder of their own, so a trial copy's writes can never push the real file's out."""
+    key = hashlib.sha256(os.path.realpath(str(path)).encode("utf-8", "surrogateescape")).hexdigest()[:8]
+    return DEFAULT_BACKUP_DIR / f"for-{key}"
 
 
 @dataclass(frozen=True)
@@ -256,7 +264,15 @@ def _file_lock(backup_dir: Path):
     lock_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd = os.open(lock_dir / ".wave.lock", os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise Refusal("busy") from None
+                time.sleep(0.05)
         yield
     finally:
         os.close(fd)                                      # closing releases the lock
@@ -275,23 +291,30 @@ def _write(path, mutate, data, st, rfd, backup_dir, now, max_delta) -> Written:
     prune_backups(backup_dir, now, keep_also=backup)
     mode = stat.S_IMODE(st.st_mode)
     tmp = path.parent / f".{path.name}.{os.getpid()}.{threading.get_ident()}.wave.tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
-        with os.fdopen(fd, "wb") as fh:
-            if hasattr(os, "fchmod"):
-                os.fchmod(fh.fileno(), mode)
-            fh.write(new)
-            fh.flush()
-            _fsync(fh.fileno())
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    except OSError:
+        raise Refusal("write_failed") from None          # a read-only folder, a full disk: said plainly, nothing written
+    try:
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                if hasattr(os, "fchmod"):
+                    os.fchmod(fh.fileno(), mode)
+                fh.write(new)
+                fh.flush()
+                _fsync(fh.fileno())
+        except OSError:
+            raise Refusal("write_failed") from None
         again, st2 = _read(path)                                              # the last look before the swap
         if again != data or _sig(st2) != _sig(st):
             raise Refusal("file_changed")
-        os.replace(tmp, path)
+        try:
+            os.replace(tmp, path)                                             # a locked file (uchg) fails here, with the old one intact
+        except OSError:
+            raise Refusal("write_failed") from None
         late = _late_write(rfd, data)
         if late is not None:
-            rescue = backup_dir / f"100days-LATE-{now.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{_sha(late)[:8]}.md"
-            rescue.write_bytes(late)
-            raise Refusal("file_changed_late")
+            raise Refusal(_save_late(backup_dir, late, now))
     except BaseException:
         try:
             tmp.unlink()
@@ -302,11 +325,28 @@ def _write(path, mutate, data, st, rfd, backup_dir, now, max_delta) -> Written:
     return Written(True, _sha(data), _sha(new), backup)
 
 
+def _save_late(backup_dir: Path, late: bytes, now: datetime) -> str:
+    """Keep the bytes a program wrote into the old file after our read. 0600, never over an existing file, flushed.
+    The code says whether they are safe: if even this fails, say so, because the marker is written and those bytes are not."""
+    name = f"100days-LATE-{now.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{_sha(late)[:8]}.md"
+    try:
+        fd = os.open(backup_dir / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(late)
+            fh.flush()
+            _fsync(fh.fileno())
+    except FileExistsError:
+        return "file_changed_late"                       # the same bytes were already kept
+    except OSError:
+        return "file_changed_late_lost"
+    return "file_changed_late"
+
+
 def _late_write(rfd: int, data: bytes) -> bytes | None:
     """After the replace, read the old file again through the descriptor we first read it with. A program that had it
     open for writing and wrote after our read has written into this old file, which no longer has a name: those bytes
     are returned so they can be saved. None when it is what we read."""
-    time.sleep(0.02)                                      # let an editor that was mid-save finish its write
+    time.sleep(LATE_WAIT_SECONDS)                         # let an editor that was mid-save finish its write
     try:
         os.lseek(rfd, 0, os.SEEK_SET)
         chunks, total = [], 0
@@ -343,5 +383,5 @@ def rewrite(path: Path, transform: Callable[[str], tuple[str, int]], *, backup_d
         new, n[0] = transform(data.decode("utf-8"))
         return new.encode("utf-8")
 
-    safe_write(Path(path), mutate, backup_dir=backup_dir or DEFAULT_BACKUP_DIR, max_delta=None)
+    safe_write(Path(path), mutate, backup_dir=backup_dir or backup_dir_for(path), max_delta=None)
     return n[0]

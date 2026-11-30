@@ -67,7 +67,7 @@ HEADERS = {
 # Another dashboard is a different page with its own scripts. It may run, but it may not send anything
 # anywhere, be framed, or post a form: a report built from the host's logs is partly strangers' text.
 DASHBOARD_CSP = "connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
-# The table page may send wave commands back to this server, and nothing else: it may call only its own origin, and only
+# The table and board pages may send wave commands back to this server, and nothing else: it may call only its own origin, and only
 # the scripts that are in this repo's own template (hashed from the template file, never from the page as served) may run,
 # so text from a stranger that reaches the page is not script and cannot use the key the page holds.
 WRITE_KEYS = ("bugs", "wave")
@@ -110,8 +110,8 @@ def trusted_hashes(templates: tuple[Path, ...] | None = None) -> frozenset[str]:
     for t in templates or (TABLE_TEMPLATE, WAVE_TEMPLATE):
         try:
             out |= set(script_hashes(t.read_bytes()))
-        except OSError:
-            pass
+        except OSError as e:
+            print(f"home-serve: cannot read the page template {t.name} ({type(e).__name__}); its page will not be trusted", file=sys.stderr)
     return frozenset(out)
 
 
@@ -132,6 +132,18 @@ def with_wave_key(body: bytes, key: str) -> bytes:
         m = None                                      # a head after the body is not the head: no key
     tag = f'<meta name="bn-wave" content="{key}">'.encode("ascii")
     return body[:m.end()] + tag + body[m.end():] if m else body
+
+
+STALE_NOTE = (b'<p style="font:14px/1.5 -apple-system,system-ui,sans-serif;margin:16px;padding:8px 12px;'
+              b'border:1px solid #8e6a00;background:#fff;color:#161616">This page was built from an older copy of the page '
+              b'template than this server has, so its buttons are switched off. Run <code>scripts/home.py</code> to rebuild it, '
+              b'then reload.</p>')
+
+
+def with_stale_note(body: bytes) -> bytes:
+    """Plain text straight after <body>, so a page whose script is not trusted says why instead of showing nothing."""
+    m = re.search(rb"<body[^>]*>", body, re.I)
+    return body[:m.end()] + STALE_NOTE + body[m.end():] if m else STALE_NOTE + body
 
 
 def origin_ok(origin: str | None, port: int) -> bool:
@@ -250,7 +262,6 @@ def folder_ok(page_dir: Path = PAGE_DIR) -> bool:
 
 
 def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path | None = None):
-    trusted = trusted_hashes()
     wave_key = None
     if backlog is not None:
         try:
@@ -259,7 +270,7 @@ def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path |
             wave_key = None
         if wave_key is None:
             print("home-serve: the wave is OFF (the home folder is missing, not private, or its key cannot be written)", file=sys.stderr)
-    backups = backup_dir or wave_api.wave_io.DEFAULT_BACKUP_DIR
+    backups = backup_dir or (wave_api.wave_io.backup_dir_for(backlog) if backlog is not None else wave_api.wave_io.DEFAULT_BACKUP_DIR)
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "home"
@@ -302,10 +313,25 @@ def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path |
                 else:
                     page = with_nav(body, path[3:], available_keys(page_dir))
                     csp = SANDBOX_CSP if path[3:] in SANDBOXED else DASHBOARD_CSP
-                    if wave_key and path[3:] in WRITE_KEYS:
-                        page = with_wave_key(page, wave_key)
-                        csp = write_csp(page, trusted)
-                    self._send(200, page, head_only, extra={"Content-Security-Policy": csp})
+                    # A page that can open a write page in a window must not share its browsing-context group with it.
+                    extra = {"Cross-Origin-Opener-Policy": "unsafe-none"}
+                    if path[3:] in WRITE_KEYS:
+                        extra["Cross-Origin-Opener-Policy"] = "same-origin"
+                        fetch_dest = self.headers.get("Sec-Fetch-Dest")
+                        if fetch_dest is not None and fetch_dest != "document":
+                            # fetch() from another page on this origin could read the key out of the markup: only a page load gets it
+                            self._plain(403, "open this page in the browser, not from a script\n", head_only)
+                            return
+                        if wave_key:
+                            trusted = trusted_hashes()       # each time: a template edited since the server started is not a blank page
+                            mine = script_hashes(page)
+                            if mine and all(x in trusted for x in mine):
+                                page = with_wave_key(page, wave_key)
+                            else:
+                                page = with_stale_note(page)
+                            csp = write_csp(page, trusted)
+                    extra["Content-Security-Policy"] = csp
+                    self._send(200, page, head_only, extra=extra)
                 return
             if path in (WAVE_PATH, WAVE_PATH + "/text"):
                 self._wave_get(head_only, path)
@@ -353,7 +379,7 @@ def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path |
                 self._json(400, {"ok": False, "code": "bad_request"})
                 return
             n = h.get("Content-Length", "")
-            if not n.isascii() or not n.isdigit() or not 0 < int(n) <= MAX_BODY:
+            if not n.isascii() or not n.isdigit() or len(n) > 6 or not 0 < int(n) <= MAX_BODY:
                 self._json(400, {"ok": False, "code": "bad_request"})
                 return
             body = self.rfile.read(int(n))

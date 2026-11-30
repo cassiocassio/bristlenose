@@ -223,7 +223,7 @@ def strip_markers(data: bytes) -> bytes:
 
 
 def board(data: bytes) -> list[dict]:
-    """The wave as the file says it, in file order: [{card, state, title_bytes_index}]. Text is never copied out here;
+    """The wave as the file says it, in file order: [{card, state, index}]. Text is never copied out here;
     the caller derives a display title from the item itself with the marker removed."""
     out = []
     for it in items(data):

@@ -35,7 +35,7 @@ _HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
 _STATUS = {
     "bad_request": 400, "forbidden": 403, "no_such_card": 404, "no_such_item": 404,
     "ambiguous": 409, "duplicate_card": 409, "marker_moved": 409, "file_changed": 409, "done_locked": 409,
-    "wave_off": 503, "file_missing": 503,
+    "wave_off": 503, "file_missing": 503, "busy": 503, "write_failed": 500, "file_changed_late_lost": 500,
 }
 
 

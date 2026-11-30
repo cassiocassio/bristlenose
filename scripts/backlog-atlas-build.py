@@ -5,9 +5,10 @@
 
 Nothing is designed here. The atlas is the owner's existing one (backlog-viz/mockups: extract.py reads the backlog and
 writes the data, atlas-mockups.template.html draws it). This script only re-runs that extractor as of today, in a scratch
-folder so none of the owner's files is touched, puts the data into the template, and writes <out>/atlas.html and <out>/backlog.html (the sortable, filterable table the Bugs tab opens; 0600,
-atomically). The page's own date note is updated to today; its flow panels use invented series and say so on the page.
-Exit 0 and a new file, or non-zero and the previous atlas.html left exactly as it was.
+folder so none of the owner's files is touched, puts the data into the template, and writes <out>/atlas.html, <out>/backlog.html (the sortable, filterable table the Bugs tab opens) and <out>/wave.html (the
+Wave tab), each 0600 and replaced atomically. The page's own date note is updated to today; its flow panels use invented
+series and say so on the page. Exit 0 and new files, or non-zero before any of the three is touched; only a failure of the
+disk in the middle of the three replaces can leave them from different builds, and the next build puts that right.
 """
 
 from __future__ import annotations
@@ -37,7 +38,9 @@ def write_private(dest: Path, text: str) -> None:
     os.replace(str(tmp), str(dest))
 
 
-MARKER_TEXT = re.compile(r"\s?\u2691w\d+[\u203a\u2713]?")
+# Only a marker the library would read (one space, at the very end), or the cut-off start of one, comes out of the words
+# shown. Anything looser would hide a hand-made slip exactly where the owner would see it.
+MARKER_TEXT = re.compile(r" \u2691(?:w[0-9]{0,6}[\u203a\u2713]?)?\Z")
 
 
 def attach_wave(data: str, backlog: bytes) -> str:
@@ -70,6 +73,45 @@ def attach_wave(data: str, backlog: bytes) -> str:
     return json.dumps(obj, ensure_ascii=False)
 
 
+def _s(v: object, cap: int = 400) -> str:
+    """Text for the page whatever the tracker held: a string, cut to length, with nothing that cannot be written as UTF-8."""
+    return (v if isinstance(v, str) else "")[:cap].encode("utf-8", "replace").decode("utf-8")
+
+
+def _launch(src: Path) -> dict | None:
+    """Wave 0 from the launch tracker: every field checked for its type. A missing file is no history; a file that is
+    there and wrong says so on stderr and on the page, and never stops the other pages from refreshing."""
+    try:
+        raw = src.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError):
+        return {"error": True}
+    try:
+        launch = json.loads(raw)
+        sessions = {k: _s(v.get("name")) for k, v in launch["sessions"].items() if isinstance(v, dict)} \
+            if isinstance(launch.get("sessions"), dict) else {}
+        items = []
+        for i in launch["items"]:
+            if not isinstance(i, dict):
+                continue
+            links = i.get("links") if isinstance(i.get("links"), list) else []
+            deps = i.get("deps") if isinstance(i.get("deps"), list) else []
+            sess = i.get("session")
+            note = _s(i.get("note"), 4001)
+            items.append({"id": _s(i.get("id"), 80), "ws": _s(i.get("ws"), 120), "title": _s(i.get("title")),
+                          "who": _s(i.get("who"), 120), "status": _s(i.get("status"), 20), "size": _s(i.get("size"), 20),
+                          "deps": [_s(d, 80) for d in deps if isinstance(d, str)],
+                          "links": [{"label": _s(link.get("label"), 120)} for link in links if isinstance(link, dict)],
+                          "session": sessions.get(sess) if isinstance(sess, str) else None,
+                          "note": note[:4000], "cut": len(note) > 4000})
+        wss = launch.get("workstreams")
+        return {"workstreams": [_s(w, 120) for w in wss if isinstance(w, str)] if isinstance(wss, list) else [], "items": items}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        print("atlas: the launch tracker data is not in the shape expected; Wave 0 is left out", file=sys.stderr)
+        return {"error": True}
+
+
 def wave_data(data: str, private: Path) -> str:
     """What the Wave page needs: every item's hash, words and state (so a card sent after the page was built can still be
     drawn), and Wave 0, the App Store launch tracker's cards, as read-only history. Nothing else from the backlog."""
@@ -79,19 +121,9 @@ def wave_data(data: str, private: Path) -> str:
                  "today": obj.get("today")}
     if obj.get("wave") == "off":
         out["wave"] = "off"
-    src = private / "app-store-launch" / "launch-tracker.data.json"
-    try:
-        launch = json.loads(src.read_text(encoding="utf-8"))
-        sessions = {k: v.get("name") for k, v in launch.get("sessions", {}).items() if isinstance(v, dict)}
-        out["launch"] = {
-            "workstreams": launch.get("workstreams", []),
-            "items": [{"id": i.get("id"), "ws": i.get("ws"), "title": i.get("title"), "who": i.get("who"),
-                       "status": i.get("status"), "size": i.get("size"), "deps": i.get("deps") or [],
-                       "links": [{"label": link.get("label")} for link in i.get("links") or []],
-                       "session": sessions.get(i.get("session")), "note": (i.get("note") or "")[:4000]}
-                      for i in launch.get("items", [])]}
-    except (OSError, ValueError, AttributeError):
-        pass                                          # no launch history here: the page says "No earlier waves"
+    launch = _launch(private / "app-store-launch" / "launch-tracker.data.json")
+    if launch is not None:
+        out["launch"] = launch
     return json.dumps(out, ensure_ascii=False)
 
 
@@ -133,7 +165,9 @@ def build(private: Path, out: Path, today: date | None = None) -> int:
             print("atlas: the wave template has no single data slot", file=sys.stderr)
             return 4
         board = board.replace("/*DATA*/", wave_data(data, private).replace("<", "\\u003c"), 1)
-        write_private(out / "backlog.html", table)       # the table first: if the atlas write then fails, neither page is half-new
+        for page in (table, board, html):
+            page.encode("utf-8")                                  # a character that cannot be written stops the build here, before any file is touched
+        write_private(out / "backlog.html", table)
         write_private(out / "wave.html", board)
         write_private(out / "atlas.html", html)
         return 0

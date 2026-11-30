@@ -421,3 +421,72 @@ def test_a_very_long_item_says_it_was_cut(stack):
     log.write_bytes(b"- **Big** first\n" + b"  " + b"x" * 30000 + b"\n")
     status, out = get_json(srv, d, f"/api/wave/text?h={api.item_hash(b'- **Big** first')}")
     assert status == 200 and out["truncated"] is True and len(out["text"]) <= api.MAX_TEXT
+
+
+# ---- the review's finds (30 Nov 2026)
+
+def get(srv, path, extra=""):
+    return raw(srv, f"GET {path} HTTP/1.1\r\nHost: localhost:{srv.server_port}\r\n{extra}\r\n".encode())
+
+
+def test_a_page_that_only_a_script_could_ask_for_is_not_given_the_key(stack):
+    """A sibling dashboard's script can fetch() a key page and read the key out of the markup; a person's own page load
+    says it is a document. Anything else (fetch, iframe, script) gets nothing."""
+    srv, d, *_ = stack
+    for dest in ("empty", "iframe", "script", "object"):
+        status, hdr, body = get(srv, "/d/bugs", f"Sec-Fetch-Dest: {dest}\r\n")
+        assert status == 403 and key_of(d).encode() not in body, dest
+    for extra in ("Sec-Fetch-Dest: document\r\n", ""):                       # a real page load, or a client that sends none (curl)
+        status, hdr, body = get(srv, "/d/bugs", extra)
+        assert status == 200 and key_of(d).encode() in body
+
+
+def test_a_page_that_can_open_a_key_page_in_a_window_does_not_share_its_group_with_it(stack):
+    """window.open from another page of this origin keeps a handle on the opened page unless the two disagree on opener policy."""
+    srv, d, *_ = stack
+    assert get(srv, "/d/bugs")[1]["cross-origin-opener-policy"] == "same-origin"
+    assert get(srv, "/d/release")[1]["cross-origin-opener-policy"] == "unsafe-none"
+    assert get(srv, "/d/visitors")[1]["cross-origin-opener-policy"] == "unsafe-none"
+
+
+def test_the_wave_page_gets_the_key_like_the_table_does(stack, monkeypatch):
+    srv, d, *_ = stack
+    monkeypatch.setattr(hs, "WAVE_TEMPLATE", d / "tmpl.html")
+    (d / "links.json").write_text(json.dumps({"bugs": str(d / "t.html"), "wave": str(d / "t.html")}), encoding="utf-8")
+    status, hdr, body = get(srv, "/d/wave")
+    assert status == 200 and key_of(d).encode() in body and "connect-src 'self'" in hdr["content-security-policy"]
+    assert hdr["cross-origin-opener-policy"] == "same-origin"
+
+
+def test_a_page_built_from_another_copy_of_the_template_says_so_and_gets_no_key_then_works_once_they_agree(stack):
+    """The template edited after the server started, or the server and the build run from different checkouts, used to
+    leave a blank page with script-src 'none'. Now the page says why, and trust is re-read on every request."""
+    srv, d, *_ = stack
+    (d / "tmpl.html").write_bytes(b"<html><head></head><body><script>var a=2</script></body></html>")    # the template moved on
+    status, hdr, body = get(srv, "/d/bugs")
+    assert status == 200 and key_of(d).encode() not in body and b"older copy of the page" in body
+    assert "script-src 'none'" in hdr["content-security-policy"]
+    (d / "tmpl.html").write_bytes(b"<html><head></head><body><script>var a=1</script></body></html>")    # back in step: no restart needed
+    status, hdr, body = get(srv, "/d/bugs")
+    assert key_of(d).encode() in body and b"older copy of the page" not in body
+
+
+def test_a_link_that_points_at_some_other_file_gets_no_key(stack):
+    """links.json names the file behind each tab; the key goes only into a page whose scripts are ours."""
+    srv, d, *_ = stack
+    (d / "other.html").write_bytes(b"<html><head></head><body><script>steal()</script></body></html>")
+    (d / "links.json").write_text(json.dumps({"bugs": str(d / "other.html")}), encoding="utf-8")
+    status, hdr, body = get(srv, "/d/bugs")
+    assert key_of(d).encode() not in body and "script-src 'none'" in hdr["content-security-policy"]
+
+
+def test_a_template_that_cannot_be_read_is_said_on_stderr_not_silently_untrusted(tmp_path, capsys):
+    got = hs.trusted_hashes((tmp_path / "missing.html",))
+    assert got == frozenset() and "cannot read the page template missing.html" in capsys.readouterr().err
+
+
+def test_an_absurd_content_length_is_a_400_not_a_traceback(stack, capfd):
+    srv, d, *_ = stack
+    status, out, _ = post(srv, d, {"op": "unsend", "card": 1}, length="9" * 5000)
+    assert status == 400 and out["code"] == "bad_request"
+    assert "Traceback" not in capfd.readouterr().err

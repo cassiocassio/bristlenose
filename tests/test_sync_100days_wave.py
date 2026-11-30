@@ -76,7 +76,7 @@ def test_striking_an_item_keeps_its_marker_and_changes_nothing_else(doc):
 def test_an_unchanged_file_is_not_rewritten_and_leaves_no_backup(doc, tmp_path):
     before = doc.stat().st_mtime_ns
     assert sync.sync_done_to_doc([], str(doc), apply=True) == 0
-    assert doc.stat().st_mtime_ns == before and not (tmp_path / "backups").exists()
+    assert doc.stat().st_mtime_ns == before and not wio.backup_dir_for(doc).exists()
 
 
 def test_a_marker_added_after_the_sync_looked_is_not_erased_by_the_sync_writing(doc):
@@ -92,7 +92,7 @@ def test_a_marker_added_after_the_sync_looked_is_not_erased_by_the_sync_writing(
 def test_the_sync_writes_a_backup_of_what_it_overwrote(doc, tmp_path):
     board = [{"normalized": sync.normalize("Terms of service"), "status": "Done"}]
     sync.sync_done_to_doc(board, str(doc), apply=True)
-    backups = list((tmp_path / "backups").iterdir())
+    backups = list(wio.backup_dir_for(doc).iterdir())
     assert len(backups) == 1 and backups[0].read_bytes() == DOC
 
 
@@ -115,3 +115,31 @@ def test_a_bulk_strike_is_not_blocked_by_the_marker_size_guard(tmp_path, monkeyp
     board = [{"normalized": sync.normalize(f"Item {i:03d}"), "status": "Done"} for i in range(80)]
     assert sync.sync_done_to_doc(board, str(p), apply=True) == 80
     assert p.read_bytes().count(b"~~") == 160
+
+
+# ---- the other sync script (mark-done), which had no test at all
+
+spec2 = importlib.util.spec_from_file_location("sync_mark_done_for_wave", ROOT / "scripts" / "sync-100days-mark-done.py")
+mark_done = importlib.util.module_from_spec(spec2)
+sys.modules["sync_mark_done_for_wave"] = mark_done
+spec2.loader.exec_module(mark_done)
+
+
+def test_mark_done_strikes_through_the_item_keeps_its_marker_and_writes_one_backup(doc, monkeypatch):
+    marked = mark_all(doc)
+    monkeypatch.setattr(mark_done, "FILE", str(doc))
+    n = mark_done.strike_in_doc({"Terms of service"}, apply=True)
+    after = doc.read_bytes()
+    assert n == 1 and b"**~~Terms of service~~**" in after
+    assert wl.strip_markers(after).replace(b"~~", b"") == wl.strip_markers(marked)        # only the strike changed
+    marker_before = [i.marker for i in wl.items(marked)]
+    assert [i.marker for i in wl.items(after)] == marker_before                           # every marker survived, same cards
+    backups = list(wio.backup_dir_for(doc).iterdir())
+    assert len(backups) == 1 and backups[0].read_bytes() == marked
+
+
+def test_mark_done_without_apply_writes_nothing(doc, monkeypatch):
+    monkeypatch.setattr(mark_done, "FILE", str(doc))
+    before = doc.read_bytes()
+    assert mark_done.strike_in_doc({"Terms of service"}, apply=False) == 1
+    assert doc.read_bytes() == before and not wio.backup_dir_for(doc).exists()

@@ -112,11 +112,16 @@ def test_a_missing_file_is_refused(tmp_path):
     assert e.value.code == "file_missing"
 
 
-@pytest.mark.skipif(not REAL.exists(), reason="the real backlog is only on the owner's Mac")
-def test_the_guard_refuses_the_real_file_and_a_hard_link_to_it(tmp_path):
+def test_the_guard_refuses_the_file_it_is_told_to_protect_and_a_hard_link_to_it(doc, tmp_path):
+    """On a stand-in file, never the owner's real one: a regression in the guard must not write their backlog."""
     with pytest.raises(wl.Refusal) as e:
-        wio.safe_write(REAL, send(0), backup_dir=tmp_path / "b", forbid=REAL)
-    assert e.value.code == "forbidden_target"
+        wio.safe_write(doc, send(0), backup_dir=tmp_path / "b", forbid=doc)
+    assert e.value.code == "forbidden_target" and doc.read_bytes() == BODY
+    link = tmp_path / "other-name.md"
+    os.link(doc, link)
+    with pytest.raises(wl.Refusal) as e:
+        wio.safe_write(link, send(0), backup_dir=tmp_path / "b", forbid=doc)
+    assert e.value.code == "forbidden_target" and doc.read_bytes() == BODY
 
 
 def test_a_change_that_is_not_a_marker_sized_edit_is_refused(doc, tmp_path):
@@ -196,8 +201,9 @@ def test_a_full_disk_while_writing_leaves_the_original_and_no_temp(doc, tmp_path
             raise OSError(errno.ENOSPC, "No space left on device")
         return real_fsync(fd)
     monkeypatch.setattr(os, "fsync", fsync)
-    with pytest.raises(OSError):
+    with pytest.raises(wl.Refusal) as e:                      # said plainly, not as a crash the page can only call "internal"
         w(doc, send(0), tmp_path)
+    assert e.value.code == "write_failed"
     assert doc.read_bytes() == BODY and not list(doc.parent.glob(".100days.md.*.wave.tmp"))
 
 
@@ -371,3 +377,98 @@ def test_two_processes_writing_one_file_lose_nothing(tmp_path):
     out = p.read_bytes()
     cards = sorted(it.marker.card for it in wl.items(out))
     assert cards == list(range(1, 41)) and wl.strip_markers(out) == items
+
+
+# ---- the review's finds (30 Nov 2026) -------------------------------------------------------------------------------
+
+def test_a_second_writer_that_cannot_get_the_lock_in_time_is_told_busy_and_writes_nothing(doc, tmp_path, monkeypatch):
+    import fcntl
+    monkeypatch.setattr(wio, "LOCK_WAIT_SECONDS", 0.2)
+    lock_dir = (tmp_path / "backups").parent
+    lock_dir.mkdir(exist_ok=True)
+    holder = os.open(lock_dir / ".wave.lock", os.O_RDWR | os.O_CREAT, 0o600)       # another process holds the lock
+    fcntl.flock(holder, fcntl.LOCK_EX)
+    try:
+        with pytest.raises(wl.Refusal) as e:
+            w(doc, send(0), tmp_path)
+    finally:
+        os.close(holder)
+    assert e.value.code == "busy" and doc.read_bytes() == BODY
+
+
+@pytest.mark.parametrize("fail_at", ["open", "replace"])
+def test_a_locked_or_unwritable_file_is_a_plain_refusal_not_a_crash(doc, tmp_path, monkeypatch, fail_at):
+    if fail_at == "replace":
+        def nope(src, dst):
+            if Path(dst) == doc:
+                raise PermissionError(1, "Operation not permitted")
+            return os.rename(src, dst)
+        monkeypatch.setattr(wio.os, "replace", nope)
+    else:
+        real_open = os.open
+
+        def no_temp(path, flags, *a, **k):
+            if str(path).endswith(".wave.tmp"):
+                raise OSError(errno.EROFS, "Read-only file system")
+            return real_open(path, flags, *a, **k)
+        monkeypatch.setattr(wio.os, "open", no_temp)
+    with pytest.raises(wl.Refusal) as e:
+        w(doc, send(0), tmp_path)
+    assert e.value.code == "write_failed" and doc.read_bytes() == BODY and not list(doc.parent.glob(".100days.md.*.wave.tmp"))
+
+
+def _late_writer(doc, monkeypatch):
+    theirs = open(doc, "r+b")
+    real_replace = os.replace
+
+    def replace_then_they_write(src, dst):
+        real_replace(src, dst)
+        if Path(dst) == doc:
+            theirs.seek(0, 2)
+            theirs.write(b"- their late line\n")
+            theirs.flush()
+    monkeypatch.setattr(wio.os, "replace", replace_then_they_write)
+    return theirs
+
+
+def test_the_rescue_file_is_private_and_a_failure_to_keep_it_is_said_not_hidden(doc, tmp_path, monkeypatch):
+    theirs = _late_writer(doc, monkeypatch)
+    try:
+        with pytest.raises(wl.Refusal) as e:
+            w(doc, send(0), tmp_path)
+    finally:
+        theirs.close()
+    assert e.value.code == "file_changed_late"
+    (rescue,) = [p for p in (tmp_path / "backups").iterdir() if "LATE" in p.name]
+    assert stat.S_IMODE(rescue.stat().st_mode) == 0o600
+
+
+def test_when_the_rescue_file_cannot_be_written_the_answer_says_the_marker_is_written_and_the_bytes_are_not(doc, tmp_path, monkeypatch):
+    theirs = _late_writer(doc, monkeypatch)
+    real_open = os.open
+
+    def no_late(path, flags, *a, **k):
+        if "LATE" in str(path):
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return real_open(path, flags, *a, **k)
+    monkeypatch.setattr(wio.os, "open", no_late)
+    try:
+        with pytest.raises(wl.Refusal) as e:
+            w(doc, send(0), tmp_path)
+    finally:
+        theirs.close()
+    assert e.value.code == "file_changed_late_lost"
+    assert b"\xe2\x9a\x91w1" in doc.read_bytes()                           # the marker did land: the page must not say "nothing was written"
+
+
+def test_each_file_has_its_own_backup_folder_so_a_trial_copy_cannot_push_the_real_ones_out(tmp_path):
+    a, b = tmp_path / "a" / "100days.md", tmp_path / "b" / "100days.md"
+    for f in (a, b):
+        f.parent.mkdir()
+        f.write_bytes(BODY)
+    assert wio.backup_dir_for(a) != wio.backup_dir_for(b) and wio.backup_dir_for(a) == wio.backup_dir_for(a)
+    assert wio.backup_dir_for(a).parent == wio.DEFAULT_BACKUP_DIR
+
+
+def test_the_autouse_redirect_keeps_tests_out_of_the_owners_backup_folder():
+    assert Path.home() / "bristlenose-home" not in wio.DEFAULT_BACKUP_DIR.parents and wio.DEFAULT_BACKUP_DIR != Path.home() / "bristlenose-home" / "backups" / "100days"

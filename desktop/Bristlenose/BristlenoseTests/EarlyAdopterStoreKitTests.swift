@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Security
 import StoreKit
@@ -40,16 +41,21 @@ enum StoreKitTestHost {
     }
 }
 
-// OFF since 29 Nov 2026 (owner): red on every signed run on the maintainer's Mac (two
-// build-dmg runs for 0.49.0, the same five cases as 0.48.0's build-all), because the test
-// store's backdated renewals from one case keep landing in the next. The purchase path itself
-// was proven by hand in a TestFlight build with a real account (sandbox trial, 29 Nov). The
-// `.dmg` never reaches StoreKit (`SubscriptionStore.make` is nil off the App Store channel);
-// its 30-day expiry is `AlphaBuildTests`. The date rule stays pinned by
-// `SubscriptionAccessTests`. Turn this back on once the carry-over is fixed.
+// OFF since 29 Nov 2026 (owner). Not carry-over between cases, as first thought. On a Mac where
+// a copy of app.bristlenose with an App Store receipt (the TestFlight install) is registered
+// with LaunchServices, storekitagent resolves the bundle to the Sandbox store and drops every
+// update the local test store sends ("No client for app.bristlenose in [XcodeTest]. Skipping."
+// in the unified log). The store still takes the purchases, but `Transaction.all` reads a cache
+// that never refreshes, so every case reads an empty history. Measured 30 Nov 2026: red with
+// the copy registered, green with it unregistered (`lsregister -u`), red again re-registered.
+// Each case now stops on one line that says so (`requireTheStoreSyncs`). It stays off because
+// the maintainer's Mac keeps the TestFlight copy installed; the purchase path was proven by
+// hand in that TestFlight build (sandbox trial, 29 Nov). The `.dmg` never reaches StoreKit
+// (`SubscriptionStore.make` is nil off the App Store channel); its 30-day expiry is
+// `AlphaBuildTests`. The date rule stays pinned by `SubscriptionAccessTests`.
 @MainActor
 @Suite("Early adopters against the local StoreKit test store", .serialized,
-       .disabled("test-store renewals carry over between cases on a signed local run (29 Nov 2026)"),
+       .disabled("a registered TestFlight/App Store copy of app.bristlenose stops the test store syncing on this Mac (30 Nov 2026); owner decides how to run it by 14 Dec 2026"),
        .enabled(if: StoreKitTestHost.isTeamSigned,
                 "StoreKit's test store needs a team-signed host; this run is unsigned"))
 struct EarlyAdopterStoreKitTests {
@@ -70,12 +76,71 @@ struct EarlyAdopterStoreKitTests {
 
     private func ago(_ days: Double) -> Date { Date().addingTimeInterval(-days * day) }
 
-    /// Start from a history that is empty and STAYS empty. A `.renewUntilNow` purchase makes
-    /// StoreKit's test store write its backdated renewals a beat at a time, after the call
-    /// returns, so an earlier case's renewals keep landing after this case's
-    /// `clearTransactions()` (25 Nov 2026: 4 of 6 solo runs read a previous case's 300-day
-    /// run; waiting for one empty read did not help). Clear, and clear again whenever a late
-    /// renewal shows up, until the history has read empty for half a second running.
+    /// Every case starts here: first prove the test store's purchases reach `Transaction.all`
+    /// on this Mac, then start from an empty history.
+    private func start() async throws {
+        try await requireTheStoreSyncs()
+        await clean()
+    }
+
+    /// StoreKit's test store keeps the transactions, but `Transaction.all` reads
+    /// `storekitagent`'s per-app cache, which each test-store purchase refreshes through a
+    /// sync push. When the agent drops that push (`No client for app.bristlenose in
+    /// [XcodeTest]. Skipping.` in the unified log), the cache never changes and every case
+    /// here reads an empty history: on 29 and 30 Nov 2026 that failed five or six cases at
+    /// once, each looking like a store bug. So buy once, and stop the case on one line if
+    /// the purchase never shows up.
+    private func requireTheStoreSyncs() async throws {
+        // Read once first. The first read after a case clears the store syncs the whole cache
+        // ("initial" in the log), and a purchase made before it shows up even when every
+        // update is being dropped: the probe passed in exactly that state until it read first.
+        _ = await SubscriptionStore.history()
+        let probe = try await session.buyProduct(identifier: id)
+        let deadline = Date().addingTimeInterval(Self.syncBudget)
+        var listed = false
+        repeat {
+            for await result in Transaction.all {
+                if case .verified(let t) = result, t.id == probe.id { listed = true }
+            }
+            if listed { break }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        } while Date() < deadline
+        try #require(listed, """
+            StoreKit's test store took a purchase, but Transaction.all did not list it within \
+            \(Self.syncBudget) s (it takes under 0.2 s when the store syncs). storekitagent is \
+            most likely dropping the test store's updates for app.bristlenose: look for "No \
+            client for app.bristlenose in [XcodeTest]" in log show --last 5m --predicate \
+            'subsystem == "com.apple.storekit"'. Known cause (30 Nov 2026): a TestFlight or App \
+            Store copy of app.bristlenose registered with LaunchServices; with it registered \
+            the agent reports the bundle's server as Sandbox and drops the updates. \
+            \(Self.receiptedCopies()) Unregister it for the run with lsregister -u <path> \
+            (/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/\
+            Support/lsregister) and put it back afterwards with lsregister -f -R <path>, which \
+            also re-registers its extensions.
+            """)
+    }
+
+    /// Registered copies of this app that carry an App Store receipt, named for the message.
+    private static func receiptedCopies() -> String {
+        let copies = NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "app.bristlenose")
+            .filter { FileManager.default.fileExists(atPath: $0.appendingPathComponent(
+                "Contents/_MASReceipt/receipt").path) }
+            .map(\.path)
+        return copies.isEmpty ? "No receipted copy was visible from the test host." :
+            "Registered copies with a receipt: \(copies.joined(separator: ", "))."
+    }
+
+    /// How long a purchase may take to reach `Transaction.all` when the store syncs: 19 to
+    /// 161 ms over three healthy runs at a load average of 27 (30 Nov 2026), so 3 s is
+    /// about twenty times the worst seen.
+    static let syncBudget: TimeInterval = 3
+
+    /// Start from a history that is empty and STAYS empty: clears the probe's purchase, and
+    /// anything an earlier case left. On 25 Nov 2026, 4 of 6 solo runs read a previous case's
+    /// 300-day run after `clearTransactions()`; that was not reproduced on 30 Nov, when the
+    /// agent emptied its cache in the same step as the delete, and its cause is unproven.
+    /// Clear, and clear again whenever a stale row shows up, until the history has read empty
+    /// for half a second running.
     private func clean() async {
         var quietSince: Date?
         for _ in 0..<100 {
@@ -102,14 +167,13 @@ struct EarlyAdopterStoreKitTests {
         return t
     }
 
-    /// `.renewUntilNow` writes its backdated renewals a beat at a time after the
-    /// purchase returns, and a history read in between has a gap that reads as
-    /// a lapse (25 Nov 2026: `continuousEarlyAdopter` failed 1 run in 3 on it).
-    /// Wait until a period runs past now, which only the last renewal does,
-    /// and no renewal has arrived for half a second: reaching today alone
-    /// still failed 1 run in 6, the one with other suites running alongside
-    /// (26 Nov 2026), which a store writing its renewals out of order would
-    /// leave behind.
+    /// The store writes a `.renewUntilNow` run in full before the purchase returns, but
+    /// `Transaction.all` reads storekitagent's cache, which catches up through one push per
+    /// transaction, so a read in between can show part of the run, with a gap that reads as a
+    /// lapse (25 Nov 2026: `continuousEarlyAdopter` failed 1 run in 3 on it). Wait until a
+    /// period runs past now, which only the last renewal does, and the count has held for half
+    /// a second: reaching today alone still failed 1 run in 6 with other suites running
+    /// alongside (26 Nov 2026). Healthy, the cache catches up in under 0.2 s (30 Nov).
     private func renewalsReachToday() async {
         var count = -1
         var quietSince: Date?
@@ -141,7 +205,7 @@ struct EarlyAdopterStoreKitTests {
 
     @Test("the store's history holds every renewal of a long subscription")
     func historyHasTheRenewals() async throws {
-        await clean()
+        try await start()
         try await buy(daysAgo: 200, .renewUntilNow)
         let history = await SubscriptionStore.history()
         // A one-week trial, then about six monthly periods.
@@ -151,7 +215,7 @@ struct EarlyAdopterStoreKitTests {
 
     @Test("subscribed since before the deal ended: an early adopter, dated from the first purchase")
     func continuousEarlyAdopter() async throws {
-        await clean()
+        try await start()
         try await buy(daysAgo: 300, .renewUntilNow)
         let history = await SubscriptionStore.history().sorted { $0.start < $1.start }
         let since = SubscriptionAccess.earlyAdopterSince(state: .subscribed(expires: nil),
@@ -162,14 +226,14 @@ struct EarlyAdopterStoreKitTests {
 
     @Test("subscribed only after the deal ended: no star")
     func newcomer() async throws {
-        await clean()
+        try await start()
         try await buy(daysAgo: 20, .renewUntilNow)
         #expect(await since(dealEndedDaysAgo: 100) == nil)
     }
 
     @Test("a 30-day lapse keeps the run, so the star stays")
     func shortLapse() async throws {
-        await clean()
+        try await start()
         // A one-week trial, then cancelled: expires about 193 days ago.
         try await buy(daysAgo: 200, .cancelImmediately)
         try await buy(daysAgo: 163, .renewUntilNow)
@@ -178,7 +242,7 @@ struct EarlyAdopterStoreKitTests {
 
     @Test("a 90-day lapse breaks the run: they came back after the deal, so no star")
     func longLapse() async throws {
-        await clean()
+        try await start()
         try await buy(daysAgo: 300, .cancelImmediately)
         try await buy(daysAgo: 200, .renewUntilNow)
         #expect(await since(dealEndedDaysAgo: 250) == nil)
@@ -191,7 +255,7 @@ struct EarlyAdopterStoreKitTests {
     /// that simply dropped refunds would also have passed.)
     @Test("a refunded purchase is not part of the history")
     func refundIsLeftOut() async throws {
-        await clean()
+        try await start()
         try await buy(daysAgo: 100, .cancelImmediately)
         let refunded = try await buy(daysAgo: 3, .cancelImmediately)
         try session.refundTransaction(identifier: UInt(refunded.id))
@@ -200,7 +264,7 @@ struct EarlyAdopterStoreKitTests {
     }
 
     /// Whether `Transaction.all` lists this transaction as revoked, allowing
-    /// the test store a moment to write the refund.
+    /// storekitagent's cache a moment to catch up with the refund.
     private func revoked(_ id: UInt64) async -> Bool {
         for _ in 0..<20 {
             for await result in Transaction.all {
@@ -225,7 +289,7 @@ struct EarlyAdopterStoreKitTests {
 
     @Test("a newcomer sees the product, a one-week free trial, and is not subscribed")
     func newcomerSeesTheOffer() async throws {
-        await clean()
+        try await start()
         let store = try await appStoreStore()
         #expect(store.product != nil)
         #expect(store.state == .notSubscribed)
@@ -255,7 +319,7 @@ struct EarlyAdopterStoreKitTests {
     /// had just paid that it failed.
     @Test("a finished purchase reads as subscribed, so a buyer is never told it failed")
     func purchaseIsSeen() async throws {
-        await clean()
+        try await start()
         let store = try await appStoreStore()
         let t = try await session.buyProduct(identifier: id)
         await t.finish()

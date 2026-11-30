@@ -51,6 +51,36 @@ def test_a_write_changes_the_file_and_makes_a_verified_backup_of_the_bytes_befor
     assert r.backup.parent == tmp_path / "backups"
 
 
+def test_a_backup_that_did_not_come_out_whole_stops_the_write_and_leaves_the_file_and_no_backup(doc, tmp_path, monkeypatch):
+    """The mutation check found nothing failing when the backup check was removed: a disk that loses a byte must stop us."""
+    real_fdopen = os.fdopen
+
+    class Short:
+        def __init__(self, fh):
+            self._fh = fh
+
+        def __enter__(self):
+            self._fh.__enter__()
+            return self
+
+        def __exit__(self, *a):
+            return self._fh.__exit__(*a)
+
+        def write(self, b):
+            return self._fh.write(b[:-1])             # the disk drops the last byte
+
+        def __getattr__(self, name):
+            return getattr(self._fh, name)
+
+    monkeypatch.setattr(wio.os, "fdopen", lambda fd, mode="r", *a, **k: Short(real_fdopen(fd, mode, *a, **k)))
+    with pytest.raises(wl.Refusal) as e:
+        w(doc, send(0), tmp_path)
+    assert e.value.code == "backup_failed"
+    assert doc.read_bytes() == BODY
+    backups = tmp_path / "backups"
+    assert not backups.exists() or list(backups.iterdir()) == []
+
+
 def test_an_operation_that_changes_nothing_writes_and_backs_up_nothing(doc, tmp_path):
     first = w(doc, send(0), tmp_path)
     before = sorted((tmp_path / "backups").iterdir())

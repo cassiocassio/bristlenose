@@ -849,7 +849,7 @@
     "preparing": "보드 파일을 준비하는 중…",
     "downloading_other": "인용 {{count}}개가 담긴 보드 파일을 다운로드하는 중입니다.",
     "saved_other": "보드 파일을 저장했습니다(인용 {{count}}개).",
-    "nextSteps": "그다음 Figma 데스크톱 앱에서:",
+    "nextSteps": "그다음 FigJam에서:",
     "step1": "FigJam 보드를 엽니다.",
     "step2": "Bristlenose 플러그인을 실행합니다.",
     "step3": "방금 저장한 파일을 선택합니다.",

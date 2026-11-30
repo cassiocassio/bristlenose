@@ -868,7 +868,7 @@
     "preparing": "ボードファイルを準備しています…",
     "downloading_other": "発言{{count}}件のボードファイルをダウンロードしています。",
     "saved_other": "ボードファイルを保存しました（発言{{count}}件）。",
-    "nextSteps": "次に、Figmaのデスクトップアプリで：",
+    "nextSteps": "次に、FigJamで：",
     "step1": "FigJamのボードを開きます。",
     "step2": "Bristlenoseプラグインを実行します。",
     "step3": "保存したファイルを選びます。",

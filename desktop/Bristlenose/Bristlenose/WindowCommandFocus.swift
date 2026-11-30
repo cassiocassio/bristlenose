@@ -45,7 +45,7 @@ enum WindowCommand: Equatable {
     case showAIConsent
     /// Quotes ▸ Send to Miro…
     case showMiro
-    /// Quotes ▸ Send to FigJam… (parked: `BristlenoseFlags.figjamExport`)
+    /// Quotes ▸ Send to FigJam… (behind `BristlenoseFlags.figjamExport`)
     case showFigJam
     /// View ▸ Switch Session (⌘⌥L on the Sessions lens).
     case showSessionsSwitcher

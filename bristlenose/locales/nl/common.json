@@ -895,7 +895,7 @@
     "downloading_other": "Bordbestand met {{count}} citaten wordt gedownload.",
     "saved_one": "Bordbestand bewaard, met {{count}} citaat.",
     "saved_other": "Bordbestand bewaard, met {{count}} citaten.",
-    "nextSteps": "Daarna in de Figma-desktopapp:",
+    "nextSteps": "Daarna in FigJam:",
     "step1": "Open een FigJam-bord.",
     "step2": "Voer de plug-in Bristlenose uit.",
     "step3": "Kies het bestand dat je net hebt bewaard.",

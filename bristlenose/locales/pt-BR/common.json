@@ -895,7 +895,7 @@
     "downloading_other": "Baixando um arquivo de quadro com {{count}} citações.",
     "saved_one": "Arquivo do quadro salvo, com {{count}} citação.",
     "saved_other": "Arquivo do quadro salvo, com {{count}} citações.",
-    "nextSteps": "Depois, no app do Figma para desktop:",
+    "nextSteps": "Depois, no FigJam:",
     "step1": "Abra um quadro do FigJam.",
     "step2": "Execute o plugin Bristlenose.",
     "step3": "Escolha o arquivo que você acabou de salvar.",

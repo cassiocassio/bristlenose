@@ -52,7 +52,7 @@ function isScreensTab(pathname: string): boolean {
 interface ExportDropdownProps {
   onExportReport: () => void;
   onSendToMiro: () => void;
-  /** Absent, or parked behind `featureFlags.figjamExport`, and the row is not shown. */
+  /** Absent, or `featureFlags.figjamExport` off, and the row is not shown. */
   onSendToFigJam?: () => void;
 }
 

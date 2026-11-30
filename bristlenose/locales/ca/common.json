@@ -895,7 +895,7 @@
     "downloading_other": "S'està baixant un fitxer de tauler amb {{count}} cites.",
     "saved_one": "S'ha desat el fitxer del tauler, amb {{count}} cita.",
     "saved_other": "S'ha desat el fitxer del tauler, amb {{count}} cites.",
-    "nextSteps": "Després, a l'aplicació d'escriptori del Figma:",
+    "nextSteps": "Després, a FigJam:",
     "step1": "Obre un tauler del FigJam.",
     "step2": "Executa el connector Bristlenose.",
     "step3": "Tria el fitxer que acabes de desar.",

@@ -114,10 +114,10 @@ export interface FeatureFlags {
    * "Send to FigJam…" in the Export menu: the board file the Bristlenose
    * FigJam plugin opens (`FigJamExportPanel`).
    *
-   * Parked 17 Oct 2026 until the plugin is published in Figma Community — a
+   * Parked 17 Oct 2026 until the plugin was published in Figma Community — a
    * menu row whose last step is "run a plugin you can't install" is a dead
-   * affordance. The download route, the panel and their tests are live; flip
-   * this when the plugin is approved. Design doc:
+   * affordance. On since the plugin was approved; set it false to park the
+   * row again. Design doc:
    * `docs/design-board-integrations.md` § Weekend build.
    */
   figjamExport: boolean;
@@ -159,7 +159,7 @@ const DEFAULTS: FeatureFlags = {
   speakerSwap: false,
   sceneNotches: false,
   screensQuoteCount: false,
-  figjamExport: false,
+  figjamExport: true,
   boardClipLinks: false,
   signalAlternateReadings: false,
 };

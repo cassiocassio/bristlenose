@@ -895,7 +895,7 @@
     "downloading_other": "{{count}} alıntılı bir pano dosyası indiriliyor.",
     "saved_one": "Pano dosyası kaydedildi ({{count}} alıntı).",
     "saved_other": "Pano dosyası kaydedildi ({{count}} alıntı).",
-    "nextSteps": "Ardından Figma masaüstü uygulamasında:",
+    "nextSteps": "Ardından FigJam'de:",
     "step1": "Bir FigJam panosu açın.",
     "step2": "Bristlenose eklentisini çalıştırın.",
     "step3": "Az önce kaydettiğiniz dosyayı seçin.",

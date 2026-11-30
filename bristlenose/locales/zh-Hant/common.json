@@ -849,7 +849,7 @@
     "preparing": "正在準備看板檔案⋯",
     "downloading_other": "正在下載含 {{count}} 則引述的看板檔案。",
     "saved_other": "已儲存看板檔案（{{count}} 則引述）。",
-    "nextSteps": "接著，在 Figma 桌面 App 中：",
+    "nextSteps": "接著，在 FigJam 中：",
     "step1": "開啟一個 FigJam 看板。",
     "step2": "執行 Bristlenose 外掛程式。",
     "step3": "選擇剛剛儲存的檔案。",

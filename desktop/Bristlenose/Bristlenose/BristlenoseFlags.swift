@@ -31,16 +31,15 @@ enum BristlenoseFlags {
     }
 
     /// Offer **Send to FigJam…** in the Quotes menu and the export popover.
-    /// **Default off** — parked 17 Oct 2026 until the Bristlenose plugin
-    /// is published in Figma Community: a row whose last step is "run a plugin
-    /// you can't install" is a dead affordance. The sheet (`FigJamSheet`) and
-    /// the download route it calls build and run regardless; this hides the
+    /// **Default on** since the Bristlenose board plugin was published in Figma
+    /// Community (parked from 17 Oct 2026 until then: a row whose last step is
+    /// "run a plugin you can't install" is a dead affordance). This hides the
     /// entry points only. The SPA's twin is `featureFlags.figjamExport`.
     ///
-    /// Flip with: `defaults write app.bristlenose BristlenoseFigJamExport -bool YES`
+    /// Park it again with: `defaults write app.bristlenose BristlenoseFigJamExport -bool NO`
     static let figjamExportKey = "BristlenoseFigJamExport"
     static var figjamExport: Bool {
-        UserDefaults.standard.bool(forKey: figjamExportKey)
+        UserDefaults.standard.object(forKey: figjamExportKey) as? Bool ?? true
     }
 
     /// Offer **Link quotes to clips** in both board sheets (Miro and FigJam).

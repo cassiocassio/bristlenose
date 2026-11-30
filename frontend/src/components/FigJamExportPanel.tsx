@@ -12,7 +12,7 @@
  * owner, 17 Oct 2026), "break long quotes" (ticked), the sticky shape (square
  * by default on FigJam), and clip links (parked: `featureFlags.boardClipLinks`).
  *
- * Parked behind `featureFlags.figjamExport` until the plugin is published.
+ * Behind `featureFlags.figjamExport`, on since the plugin was published.
  *
  * @module FigJamExportPanel
  */

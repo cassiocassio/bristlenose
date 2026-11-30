@@ -898,7 +898,7 @@
     "downloading_other": "Downloading a board file with {{count}} quotes.",
     "saved_one": "Board file saved, with {{count}} quote.",
     "saved_other": "Board file saved, with {{count}} quotes.",
-    "nextSteps": "Then, in the Figma desktop app:",
+    "nextSteps": "Then, in FigJam:",
     "step1": "Open a FigJam board.",
     "step2": "Run the Bristlenose plugin.",
     "step3": "Choose the file you just saved.",

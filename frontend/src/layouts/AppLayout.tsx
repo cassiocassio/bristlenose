@@ -166,8 +166,8 @@ function buildCsvString(
   return [header.join(","), ...rows].join("\n");
 }
 
-// Parked behind featureFlags.figjamExport, so it is fetched only when the flag
-// is on — and then after first paint, not with it.
+// Behind featureFlags.figjamExport, so it is fetched only when the flag is on —
+// and then after first paint, not with it.
 const FigJamExportPanel = lazy(() =>
   import("../components/FigJamExportPanel").then((m) => ({ default: m.FigJamExportPanel })),
 );

@@ -1239,7 +1239,7 @@ struct ContentView: View {
             }
         }
         // Send to FigJam (native) — a board file for the plugin; needs a live
-        // serve like the Miro sheet. Parked: `BristlenoseFlags.figjamExport`.
+        // serve like the Miro sheet. Behind `BristlenoseFlags.figjamExport` (on).
         .sheet(isPresented: $showingFigJamSheet) {
             if let port = serveManager?.runningPort {
                 FigJamSheet(
@@ -4433,7 +4433,7 @@ struct ExportMenuButton: View {
     /// the `.showMiroSheet` broadcast it used to post — this button is in one
     /// window's toolbar, and the sheet belongs to that window.
     let onMiro: () -> Void
-    /// Present the FigJam sheet, which `ContentView` owns. Parked behind
+    /// Present the FigJam sheet, which `ContentView` owns. Behind
     /// `BristlenoseFlags.figjamExport`; the row is absent while it is off.
     let onFigJam: () -> Void
 

@@ -67,6 +67,26 @@ or the averages will slowly describe how fast the maintainer answers questions.
 
 ---
 
+## 0.49.0 — 29 Nov 2026 · Tier 1 (minor — local models matched to the Mac's memory and working on current Ollama; Gemini reads the discussion guide again; the App Store submission build)
+
+**What shipped.** 230 commits since 0.48.0. Tag `v0.49.0` on `22f586f0f`, pushed 23:54 GMT. Run overnight by a Claude session on the owner's instruction ("Yes, run it all"), straight after the Mac App Store submission (29 Nov, ~22:20, 0.49.0 (7297), Waiting for Review). Run as `release.sh run 0.49.0 --bump minor --skip build-all --skip testflight`: the store build 7297 was built, gated and uploaded by hand earlier that evening and is the one under review, so neither step had anything to add. The CHANGELOG carries the date 30 Nov, the day PyPI publishes.
+
+**Builds and gates — every stop.**
+1. `ready` NOT READY: strict CI red on `test (3.14, macos-latest)`, `test_an_open_that_hangs_is_given_up_on_not_waited_for` at 28 s against `< 10` on a loaded runner (green in the nightly). The preflight's `main mac-build` row was red at `3e692877`. Three re-runs of `build (macos-26)` failed on three different single Swift tests (SidebarFitHarness s07, PipelineRunnerQueue, and earlier StandbySidecar). That runner has failed one rotating timing test on every push since 26 Nov. Pushing `main` (the release's own first act) turned the row into a warning. Not waived on Swift: build-dmg runs the whole suite locally.
+2. Working tree: the owner's two uncommitted edits (`.claude/launch.json`, the Store scheme) were copied to a private folder, reset for the run, and put back after the tag (byte-identical to the saved patch).
+3. build-dmg ✗ ×2: `EarlyAdopterStoreKitTests`, the same five cases each time (renewals never settled; `refundIsLeftOut` lost its refund), despite 0.48.0's re-clear fix (b9c9c6b78). The owner turned the suite off (22f586f0f, `.disabled` with a dated reason, not deleted). Reasoning: the `.dmg` never reaches StoreKit (`SubscriptionStore.make` is nil off the App Store channel), its 30-day expiry is `AlphaBuildTests`, and the purchase path had been proven by hand in a TestFlight build with a real account that afternoon.
+4. Strict CI on 22f586f0 ✗: `frontend-lint-type-test`, `KeylineLab.test.tsx` timed out at 5 s (1.3 s locally, green on the previous strict run). The failed job re-ran green. The full `npm audit` in that job reported 9 high advisories (ws, zod); it is the soft, informational step, and the `--omit=dev` audit was clean.
+
+**Run times (measured, GMT, 29 Nov).** preflight 168 s · build-dmg 964 s (third attempt) · strict CI dispatched ~22:36, attempt 2 green 23:48 · dmg upload 316 s (`Bristlenose-0.49.0.dmg`, sha256 `18aab3de…`; 0.46.0 reaped) · tag push 2 s at 23:54 · Snap edge dispatched.
+
+**Tricky things.**
+- **A suite marked fixed can come back red on the same machine.** 0.48.0's half-second re-clear was 8 of 8 green then; tonight it was 0 of 2. Treat the StoreKit test store's backdated renewals as unreliable on a signed local run until proven otherwise over many runs.
+- **The macos-26 Mac Build runner is a lottery.** Five different single tests across five runs. A rerun is not evidence; build-dmg's local run is.
+
+**Owed.** Turn `EarlyAdopterStoreKitTests` back on once the carry-over is solved. The macos-26 rotating timing reds (x-standby-flake card). The frontend dev-dependency advisories (ws, zod). `copr-cli` not installed (token unverified, 86 days left). Website redeploy with 0.49.0 (`main` at `81d722f` carries the Azure key line; `w-ollama` held for this release).
+
+---
+
 ## 0.48.0 — 25 Nov 2026 · Tier 1, all but TestFlight (minor — AutoCode tags as it works; the tag sidebar's AutoCode overview and the review pane; quotes keep their paragraphs; one passage, one quote)
 
 **What shipped.** 150-odd commits since 0.47.0 (CHANGELOG: 5 New, 10 Improved). Tag `v0.48.0` on `8f6bbf414`. Run overnight by a Claude session on the owner's instruction ("cut a release tonight", given before bed with four rulings: 0.48.0 minor; draft and publish the changelog; commit unclaimed work if its tests pass; waive preflight rows that fail for an outside cause, never red tests or a dirty tree). **Eight of nine channels; TestFlight stays on 0.47.0 (6923).** The `.dmg` followed at 04:50, after the StoreKit suite below was fixed, built from the tag plus that test-only commit.

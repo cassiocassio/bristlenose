@@ -72,7 +72,7 @@ def test_a_script_end_tag_inside_an_item_cannot_end_the_data_block(private, tmp_
     out = tmp_path / "out"
     assert ab.build(private, out, today=date(2026, 12, 1)) == 0
     html = (out / "atlas.html").read_text(encoding="utf-8")
-    assert html.count("</script>") == 1 and "<\\/script>" in html
+    assert html.count("</script>") == 1 and "<\\/script>" not in html and "\\u003c/script>" in html
     assert json.loads(html.split("const DATA = ")[1].split(";</script>")[0])["items"][0]["title"] == "x </script><b>y"
 
 

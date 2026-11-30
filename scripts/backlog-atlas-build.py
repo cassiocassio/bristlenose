@@ -59,12 +59,12 @@ def build(private: Path, out: Path, today: date | None = None) -> int:
             print("atlas: the template has no single data slot", file=sys.stderr)
             return 4
         html = DATE_NOTE.sub(lambda m: f"{m.group(1)}{today.day} {today.strftime('%b %Y')}{m.group(2)}", html, count=1)
-        html = html.replace("/*DATA*/", data.replace("</", "<\\/"), 1)          # a </script> inside an item cannot end the block
+        html = html.replace("/*DATA*/", data.replace("<", "\\u003c"), 1)          # no < in the data at all (\u003c is the same character in JSON): nothing inside an item can end or confuse the block
         table = (Path(__file__).resolve().parent / "backlog-table.template.html").read_text(encoding="utf-8")
         if table.count("/*DATA*/") != 1:
             print("atlas: the table template has no single data slot", file=sys.stderr)
             return 4
-        table = table.replace("/*DATA*/", data.replace("</", "<\\/"), 1)
+        table = table.replace("/*DATA*/", data.replace("<", "\\u003c"), 1)
         write_private(out / "backlog.html", table)       # the table first: if the atlas write then fails, neither page is half-new
         write_private(out / "atlas.html", html)
         return 0

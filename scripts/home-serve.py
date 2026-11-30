@@ -3,9 +3,13 @@
 
     python3 scripts/home-serve.py            # http://localhost:8686/
 
-What it is: one file server that can hand out exactly one file, ~/bristlenose-home/home.html
-(written by scripts/home.py), and nothing else. It never runs a job, never reads a request
-body, and has no write route.
+What it is: one file server that hands out the dashboards home.py writes into ~/bristlenose-home, and nothing
+else. It never runs a job. It has exactly one write route, POST /api/wave, which can add, move or remove the wave
+marker on a line of the backlog and do nothing else; it exists only when BN_WAVE_FILE names the file, and is otherwise
+refused (503). It needs this server's own Origin, a per-install secret header, a small exact JSON body, and goes through
+scripts/wave_io.py, which backs up and refuses rather than overwrite. Every other method and path stays refused.
+The secret is a CSRF token, not a password: the page that holds it is served to any local client that sets a Host header,
+so another program on this Mac can read it and write the same markers. What it stops is a web page on the internet.
 
 Why it is safe to leave running (each rule has a test in tests/test_home_serve.py):
 - It binds 127.0.0.1 only, never 0.0.0.0 and never ::, so nothing off this Mac can connect.
@@ -27,13 +31,18 @@ you can already read the file), TLS (nothing leaves this Mac), logging of reques
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import re
 import stat
 import sys
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wave_api  # noqa: E402
 
 PORT = 8686
 HOST = "127.0.0.1"
@@ -58,6 +67,19 @@ HEADERS = {
 # Another dashboard is a different page with its own scripts. It may run, but it may not send anything
 # anywhere, be framed, or post a form: a report built from the host's logs is partly strangers' text.
 DASHBOARD_CSP = "connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+# The table page may send wave commands back to this server, and nothing else: it may call only its own origin, and only
+# the scripts that are in this repo's own template (hashed from the template file, never from the page as served) may run,
+# so text from a stranger that reaches the page is not script and cannot use the key the page holds.
+WRITE_KEYS = ("bugs",)
+TABLE_TEMPLATE = Path(__file__).resolve().parent / "backlog-table.template.html"
+# The dashboard built from strangers' text (the host's logs) gets an opaque origin: whatever runs there cannot open a
+# write page and read the key out of it, because the two no longer share an origin.
+SANDBOXED = ("visitors",)
+SANDBOX_CSP = DASHBOARD_CSP + "; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
+WAVE_PATH = "/api/wave"
+MAX_BODY = 4096
+JSON_HEADERS = {"Content-Type": "application/json; charset=utf-8"}
+_SCRIPT = re.compile(rb"<script\b([^>]*)>(.*?)</script\s*>", re.I | re.S)
 
 NOT_BUILT = (b"<!doctype html><html><head><meta charset=utf-8><title>Not built yet</title></head><body>"
              b"<p style=\"font:14px/1.5 -apple-system,system-ui,sans-serif;margin:2em auto;max-width:36em;padding:0 16px\">"
@@ -69,6 +91,48 @@ WAITING = (
     "<p style=\"font:16px system-ui;margin:3em auto;max-width:34em\">No home page yet. "
     "Run <code>scripts/home.py</code> once, then reload.</p>"
 )
+
+
+def script_hashes(body: bytes) -> list[str]:
+    """CSP hash sources of the page's inline scripts that would run (a src script or a JSON data block does not count)."""
+    out = []
+    for attrs, text in _SCRIPT.findall(body):
+        if re.search(rb"\bsrc\s*=", attrs) or re.search(rb"type\s*=\s*[\"']?application/json", attrs, re.I):
+            continue
+        out.append("'sha256-" + base64.b64encode(hashlib.sha256(text).digest()).decode("ascii") + "'")
+    return out
+
+
+def trusted_hashes(template: Path | None = None) -> frozenset[str]:
+    """The scripts we wrote: hashed from the template in this repo, not from anything a build put in the page."""
+    try:
+        return frozenset(script_hashes((template or TABLE_TEMPLATE).read_bytes()))
+    except OSError:
+        return frozenset()
+
+
+def write_csp(body: bytes, trusted: frozenset[str]) -> str:
+    """A write page's policy: its own origin for connect, and only the scripts that are in the trusted set. A script in
+    the page that is not (one a stranger got in) simply does not run."""
+    ok = [h for h in script_hashes(body) if h in trusted]
+    src = " ".join(dict.fromkeys(ok)) or "'none'"
+    return (f"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; script-src {src}; "
+            "object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
+
+
+def with_wave_key(body: bytes, key: str) -> bytes:
+    """The secret goes into the page at the moment it is served, in a meta tag (data, not script), never into a file."""
+    m = re.search(rb"<head(?=[\s>])[^>]*>", body, re.I)
+    b = re.search(rb"<body\b", body, re.I)
+    if m and b and b.start() < m.start():
+        m = None                                      # a head after the body is not the head: no key
+    tag = f'<meta name="bn-wave" content="{key}">'.encode("ascii")
+    return body[:m.end()] + tag + body[m.end():] if m else body
+
+
+def origin_ok(origin: str | None, port: int) -> bool:
+    """A browser always sends Origin on a cross-site POST. It must be present and be this server's own, port included."""
+    return bool(origin) and origin in (f"http://localhost:{port}", f"http://127.0.0.1:{port}")
 
 
 def host_ok(host_header: str | None, port: int) -> bool:
@@ -181,7 +245,11 @@ def folder_ok(page_dir: Path = PAGE_DIR) -> bool:
     return stat.S_ISDIR(st.st_mode) and not (st.st_mode & (stat.S_IWGRP | stat.S_IWOTH))
 
 
-def make_handler(page_dir: Path):
+def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path | None = None):
+    trusted = trusted_hashes()
+    wave_key = wave_api.ensure_key(page_dir) if backlog is not None and page_dir.is_dir() and folder_ok(page_dir) else None
+    backups = backup_dir or wave_api.wave_io.DEFAULT_BACKUP_DIR
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "home"
         sys_version = ""
@@ -221,7 +289,15 @@ def make_handler(page_dir: Path):
                 if body is None:
                     self._send(404, with_nav(NOT_BUILT.replace(b"__NAME__", dict(TABS)[path[3:]].encode()), path[3:], set()), head_only)
                 else:
-                    self._send(200, with_nav(body, path[3:], available_keys(page_dir)), head_only, extra={"Content-Security-Policy": DASHBOARD_CSP})
+                    page = with_nav(body, path[3:], available_keys(page_dir))
+                    csp = SANDBOX_CSP if path[3:] in SANDBOXED else DASHBOARD_CSP
+                    if wave_key and path[3:] in WRITE_KEYS:
+                        page = with_wave_key(page, wave_key)
+                        csp = write_csp(page, trusted)
+                    self._send(200, page, head_only, extra={"Content-Security-Policy": csp})
+                return
+            if path == WAVE_PATH:
+                self._wave_get(head_only)
                 return
             if path not in PATHS:
                 self._plain(404, "not found\n", head_only)
@@ -231,6 +307,51 @@ def make_handler(page_dir: Path):
                 self._send(503, WAITING.encode("utf-8"), head_only)
                 return
             self._send(200, with_nav(body, "home", available_keys(page_dir)), head_only)
+
+        def _json(self, code: int, obj: dict, head_only: bool = False) -> None:
+            self._send(code, json.dumps(obj).encode("ascii"), head_only, extra=JSON_HEADERS)
+
+        def _wave_get(self, head_only: bool) -> None:
+            if not wave_key:
+                self._json(503, {"ok": False, "code": "wave_off"}, head_only)
+                return
+            if not origin_ok(self.headers.get("Origin"), self.server.server_port) and self.headers.get("Origin") is not None \
+                    or not wave_api.key_ok(self.headers.get("X-Bn-Wave"), wave_key):
+                self._json(403, {"ok": False, "code": "forbidden"}, head_only)
+                return
+            code, obj = wave_api.board(backlog)
+            self._json(code, obj, head_only)
+
+        def _wave_post(self) -> None:
+            h = self.headers
+            if not host_ok(h.get("Host"), self.server.server_port):
+                self._plain(421, "wrong host\n")
+                return
+            if not wave_key:
+                self._json(503, {"ok": False, "code": "wave_off"})
+                return
+            if not origin_ok(h.get("Origin"), self.server.server_port) or not wave_api.key_ok(h.get("X-Bn-Wave"), wave_key):
+                self._json(403, {"ok": False, "code": "forbidden"})
+                return
+            if h.get("Transfer-Encoding") is not None or h.get("Content-Type") != "application/json":
+                self._json(400, {"ok": False, "code": "bad_request"})
+                return
+            n = h.get("Content-Length", "")
+            if not n.isascii() or not n.isdigit() or not 0 < int(n) <= MAX_BODY:
+                self._json(400, {"ok": False, "code": "bad_request"})
+                return
+            body = self.rfile.read(int(n))
+            if len(body) != int(n):
+                self._json(400, {"ok": False, "code": "bad_request"})
+                return
+            code, obj = wave_api.apply(backlog, body, backup_dir=backups)
+            self._json(code, obj)
+
+        def do_POST(self) -> None:
+            if self.path.split("?", 1)[0] == WAVE_PATH:
+                self._wave_post()
+            else:
+                self._refuse()
 
         def do_GET(self) -> None:
             self._serve(False)
@@ -247,8 +368,7 @@ def make_handler(page_dir: Path):
                     self.send_header(k, v)
             self.end_headers()
 
-        do_POST = _refuse  # noqa: N815 -- http.server dispatches on these exact names
-        do_PUT = _refuse  # noqa: N815
+        do_PUT = _refuse  # noqa: N815 -- http.server dispatches on these exact names
         do_DELETE = _refuse  # noqa: N815
         do_PATCH = _refuse  # noqa: N815
         do_OPTIONS = _refuse  # noqa: N815
@@ -256,9 +376,13 @@ def make_handler(page_dir: Path):
     return Handler
 
 
-def make_server(port: int = PORT, page_dir: Path = PAGE_DIR, host: str = HOST) -> HTTPServer:
-    """host is a parameter only so a test can ask for port 0 on loopback; the default is the rule."""
-    return HTTPServer((host, port), make_handler(page_dir))
+def make_server(port: int = PORT, page_dir: Path = PAGE_DIR, host: str = HOST, backlog: Path | None = None,
+                backup_dir: Path | None = None) -> ThreadingHTTPServer:
+    """host is a parameter only so a test can ask for port 0 on loopback; the default is the rule. `backlog` is the
+    file the wave may change: None means the wave is off and nothing here can write anything."""
+    srv = ThreadingHTTPServer((host, port), make_handler(page_dir, backlog, backup_dir))
+    srv.daemon_threads = True                        # a slow client holds its own thread, not the only one
+    return srv
 
 
 def main() -> int:
@@ -266,7 +390,8 @@ def main() -> int:
         print(__doc__)
         return 0 if sys.argv[1] in ("-h", "--help") else 2
     try:
-        srv = make_server()
+        env = os.environ.get("BN_WAVE_FILE")           # the wave is off unless a file is named: first a copy, later the real one
+        srv = make_server(backlog=Path(env) if env else None)
     except OSError as e:
         print(f"home-serve: cannot listen on {HOST}:{PORT}: {e}", file=sys.stderr)
         return 1

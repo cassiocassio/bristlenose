@@ -1,0 +1,148 @@
+"""The wave endpoint's brain: a request body in, a status and a small JSON answer out. No sockets here, so it can be tested
+to destruction without a server; scripts/home-serve.py does the HTTP checks (host, origin, secret, size) and calls this.
+
+What may be asked (anything else is refused, never guessed at):
+
+    {"op": "send",   "h": "<64 hex: sha256 of the item's first line with its marker removed>"}
+    {"op": "state",  "card": N, "state": "todo" | "doing" | "done"}
+    {"op": "unsend", "card": N}
+
+The page never sends text. An item is named by the hash of its identity line, the server finds it in the file itself, and
+every answer is built here from numbers and fixed words. A refusal is a short code, never a piece of the file.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import stat
+from datetime import datetime
+from pathlib import Path
+
+import wave_io
+import wave_lib as wl
+
+KEY_NAME = "wave.key"
+_HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
+_STATUS = {
+    "bad_request": 400, "forbidden": 403, "no_such_card": 404, "no_such_item": 404,
+    "ambiguous": 409, "duplicate_card": 409, "marker_moved": 409, "file_changed": 409, "done_locked": 409,
+    "wave_off": 503, "file_missing": 503,
+}
+
+
+def item_hash(clean: bytes) -> str:
+    return hashlib.sha256(clean).hexdigest()
+
+
+def ensure_key(page_dir: Path) -> str:
+    """The per-install secret the page must send. Created once, 0600, never a symlink; a bad file is replaced."""
+    target = page_dir / KEY_NAME
+    try:
+        st = os.lstat(target)
+        if stat.S_ISREG(st.st_mode) and not (st.st_mode & 0o077) and st.st_size == 64:
+            val = target.read_text(encoding="ascii")
+            if _HEX64.match(val):
+                return val
+    except (OSError, UnicodeDecodeError):
+        pass
+    val = secrets.token_hex(32)
+    tmp = page_dir / f".{KEY_NAME}.{os.getpid()}.tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w", encoding="ascii") as fh:
+        fh.write(val)
+    os.replace(tmp, target)
+    return val
+
+
+def key_ok(sent: str | None, expected: str) -> bool:
+    return bool(sent) and hmac.compare_digest(sent.encode("utf-8", "replace"), expected.encode("ascii"))
+
+
+def _no_duplicates(pairs):
+    d = {}
+    for k, v in pairs:
+        if k in d:
+            raise ValueError("duplicate key")
+        d[k] = v
+    return d
+
+
+def _bad_constant(_name):
+    raise ValueError("not a number")
+
+
+def parse(body: bytes) -> dict:
+    """A request body as a validated command, or Refusal('bad_request'). Strict on purpose: unknown keys, a bool for a
+    number, a negative or fractional number, a repeated key, NaN, extra text after the JSON: all refused."""
+    try:
+        obj = json.loads(body.decode("utf-8"), object_pairs_hook=_no_duplicates, parse_constant=_bad_constant)
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        raise wl.Refusal("bad_request") from None
+    if not isinstance(obj, dict):
+        raise wl.Refusal("bad_request")
+    op = obj.get("op")
+
+    def card_of() -> int:
+        c = obj.get("card")
+        if type(c) is not int or not 1 <= c <= wl.MAX_CARD:
+            raise wl.Refusal("bad_request")
+        return c
+
+    if op == "send" and set(obj) == {"op", "h"} and isinstance(obj["h"], str) and _HEX64.match(obj["h"]):
+        return {"op": "send", "h": obj["h"]}
+    if op == "state" and set(obj) == {"op", "card", "state"} and obj["state"] in wl.STATES:
+        return {"op": "state", "card": card_of(), "state": obj["state"]}
+    if op == "unsend" and set(obj) == {"op", "card"}:
+        return {"op": "unsend", "card": card_of()}
+    raise wl.Refusal("bad_request")
+
+
+def board(path: Path) -> tuple[int, dict]:
+    """The wave as the file says it: for each marked item its card, state and hash. No text from the file."""
+    try:
+        data, _ = wave_io._read(Path(path))
+        wl.check_input(data)
+        marked = [{"card": it.marker.card, "state": it.marker.state, "h": item_hash(it.clean)}
+                  for it in wl.items(data) if it.marker is not None]
+    except wl.Refusal as e:
+        return _STATUS.get(e.code, 409), {"ok": False, "code": e.code}
+    except Exception:  # noqa: BLE001 - a fixed code, never the reason
+        return 500, {"ok": False, "code": "internal"}
+    return 200, {"ok": True, "board": marked}
+
+
+def apply(path: Path, body: bytes, *, backup_dir: Path, now: datetime | None = None) -> tuple[int, dict]:
+    try:
+        cmd = parse(body)
+        out: dict = {"card": cmd.get("card")}
+
+        def mutate(data: bytes) -> bytes:
+            if cmd["op"] == "send":
+                found = [it for it in wl.items(data) if item_hash(it.clean) == cmd["h"]]
+                if not found:
+                    raise wl.Refusal("no_such_item")
+                if len(found) > 1:
+                    raise wl.Refusal("ambiguous")
+                new = wl.send(data, found[0].clean)
+                again = [it for it in wl.items(new) if it.clean == found[0].clean and it.marker is not None]
+                if len(again) != 1:
+                    raise wl.Refusal("internal_changed_lines")
+                out["card"], out["state"] = again[0].marker.card, again[0].marker.state
+                return new
+            if cmd["op"] == "state":
+                out["state"] = cmd["state"]
+                return wl.set_state(data, cmd["card"], cmd["state"])
+            out["state"] = None
+            return wl.unsend(data, cmd["card"])
+
+        res = wave_io.safe_write(Path(path), mutate, backup_dir=backup_dir, now=now)
+        return 200, {"ok": True, "changed": res.changed, **out}
+    except wl.Refusal as e:
+        return _STATUS.get(e.code, 409 if not e.code.startswith("internal") else 500), {"ok": False, "code": e.code}
+    except Exception:  # noqa: BLE001 - whatever went wrong, the answer is a fixed code and nothing from the file
+        return 500, {"ok": False, "code": "internal"}

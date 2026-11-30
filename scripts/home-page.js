@@ -94,7 +94,7 @@
       var top = Math.max.apply(null, [1].concat(pts.map(function (p) { return num(p.all); })));
       var x = function (i) { return L + i * (W - L - R) / Math.max(1, pts.length - 1); };
       var y = function (v) { return T + (Hh - T - B) * (1 - v / top); };
-      var s = svg("svg", { viewBox: "0 0 " + W + " " + Hh, role: "img", "aria-label": b.aria || "" });
+      var s = svg("svg", { viewBox: "0 0 " + W + " " + Hh, width: W, height: Hh, role: "img", "aria-label": b.aria || "" });
       [0, 0.5, 1].forEach(function (f) { s.appendChild(svg("line", { "class": "gl", x1: L, x2: W - R, y1: y(top * f), y2: y(top * f) })); });
       function path(vals, base) {
         if (!vals.length) return "";
@@ -110,14 +110,19 @@
       s.appendChild(svgText(0, y(top) + 3, Math.round(top))); s.appendChild(svgText(0, y(0) + 3, "0"));
       s.appendChild(svgText(L, Hh - 4, b.first_label || "")); s.appendChild(svgText(W - R, Hh - 4, b.last_label || "", "end"));
       var w = el("div"); w.appendChild(s);
-      w.appendChild(el("div", "m", "■ opted in (lower)  ■ not opted in (upper) · the black line is the opted-in edge"));
+      var leg = el("div", "m");               /* the legend keys the series colours, so it is drawn in them */
+      [["--s-b", "opted in (lower)"], ["--s-a", "not opted in (upper)"]].forEach(function (k) {
+        var sw = el("span", null, "\u25a0 "); sw.style.color = "var(" + k[0] + ")"; leg.appendChild(sw); leg.appendChild(document.createTextNode(k[1] + "  "));
+      });
+      leg.appendChild(document.createTextNode("\u00b7 the outline is the opted-in edge"));
+      w.appendChild(leg);
       return w;
     },
     line: function (b) {          /* one series, optional straight-line plan */
-      var W = 400, Hh = 120, L = 26, R = 6, T = 8, B = 22, pts = b.points || [], top = Math.max(1, num(b.top, 1));
+      var W = 300, Hh = 120, L = 26, R = 6, T = 8, B = 22, pts = b.points || [], top = Math.max(1, num(b.top, 1));
       var x = function (i) { return L + i * (W - L - R) / Math.max(1, pts.length - 1); };
       var y = function (v) { return T + (Hh - T - B) * (1 - v / top); };
-      var s = svg("svg", { viewBox: "0 0 " + W + " " + Hh, role: "img", "aria-label": b.aria || "" });
+      var s = svg("svg", { viewBox: "0 0 " + W + " " + Hh, width: W, height: Hh, role: "img", "aria-label": b.aria || "" });
       [0, 0.5, 1].forEach(function (f) { s.appendChild(svg("line", { "class": "gl", x1: L, x2: W - R, y1: y(top * f), y2: y(top * f) })); });
       if (b.plan && pts.length > 1) s.appendChild(svg("path", { d: "M" + x(0) + " " + y(top) + " L" + x(pts.length - 1) + " " + y(0), stroke: "var(--mute)", "stroke-dasharray": "3 4", fill: "none" }));
       if (pts.length) s.appendChild(svg("path", { d: "M" + pts.map(function (v, i) { return x(i).toFixed(1) + " " + y(num(v)).toFixed(1); }).join(" L"), stroke: "var(--s-open)", "stroke-width": "2", fill: "none" }));
@@ -127,7 +132,7 @@
     },
     bars: function (b) {          /* a histogram with the counts printed on the bars */
       var items = b.items || [], W = 300, Hh = 120, top = Math.max.apply(null, [1].concat(items.map(function (i) { return num(i.n); })));
-      var s = svg("svg", { viewBox: "0 0 " + W + " " + Hh, role: "img", "aria-label": b.aria || "" });
+      var s = svg("svg", { viewBox: "0 0 " + W + " " + Hh, width: W, height: Hh, role: "img", "aria-label": b.aria || "" });
       s.appendChild(svg("line", { "class": "gl", x1: 10, x2: W - 10, y1: 94, y2: 94 }));
       var bw = 40, gap = (W - 20 - items.length * bw) / Math.max(1, items.length - 1);
       items.forEach(function (it, i) {
@@ -141,7 +146,7 @@
     stations: function (b) {
       var d = el("div", "line"); d.setAttribute("role", "img"); d.setAttribute("aria-label", b.aria || "");
       (b.items || []).forEach(function (st) {
-        var s = el("div", "st " + (st.state === "ok" ? "ok" : st.state === "bad" ? "bad" : ""));
+        var s = el("div", "st " + (st.state === "ok" ? "ok" : st.state === "bad" ? "bad" : st.note === "skipped" ? "skip" : st.note === "could not look" ? "unknown" : ""));
         s.appendChild(document.createElement("i")); s.appendChild(linked(el("b", null, st.name), st.link));
         if (st.note) s.appendChild(el("small", null, st.note));
         d.appendChild(s);

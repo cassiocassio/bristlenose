@@ -1,0 +1,102 @@
+/* home-theme-carbon.css: the home page's own look. IBM Carbon's neutral ramps and layout rules (Apache-2.0; the
+   Carbon "Gray 10" and "Gray 100" themes) with Radix Colors' status hues (MIT), chosen because Radix gives every
+   state a pair that clears 4.5:1 as text in both themes. The release board keeps scripts/board-tokens.css; this file
+   is inlined AFTER it, in the home page only, and redefines the same token names, so nothing in the page changes
+   but its look. Two renderings of one vocabulary, as in the board's tokens: system preference, with the toggle as an
+   override. Fonts: IBM Plex is used when installed (it is not embedded: the page's CSP allows no font fetch), then the
+   system stack, so SF Pro on a Mac. Status is never colour alone: every state also has a shape or a word (see the page). Contrast is
+   computed, not asserted: tests/test_home_theme.py holds the pairs below. */
+:root{
+  --bg:#f4f4f4; --panel:#ffffff; --panel-2:#f4f4f4;
+  --ink:#161616; --ink-2:#393939; --mute:#525252;
+  --rule:#e0e0e0; --rule2:#c6c6c6; --soft:#e0e0e0;
+  --ok:#1d7a51;      --ok-bg:#e6f6eb;      --ok-bd:#a8d5b1;
+  --warn:#8f5700;    --warn-bg:#fff7c2;    --warn-bd:#e6c84a;
+  --bad:#ce2c31;     --bad-bg:#feebec;     --bad-bd:#f4a9aa;
+  --unknown:#5e5e5e; --unknown-bg:#f0f0f0; --unknown-bd:#6f6f6f;
+  --skip:#8d8d8d;    --skip-bg:#f4f4f4;    --skip-bd:#c6c6c6;
+  --now:#0f62fe; --now-rgb:15,98,254;      --now-bg:#edf5ff;     --now-bd:#a6c8ff;
+  --hatch:repeating-linear-gradient(135deg,#f4f4f4 0 4px,#fff 4px 8px);
+  --s-a:#1192e8; --s-b:#6929c4; --s-open:#9f1853;
+  --font:"IBM Plex Sans",-apple-system,"SF Pro Text",system-ui,sans-serif;
+  --mono:"IBM Plex Mono","SF Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#161616; --panel:#262626; --panel-2:#2f2f2f;
+    --ink:#f4f4f4; --ink-2:#c6c6c6; --mute:#a8a8a8;
+    --rule:#393939; --rule2:#525252; --soft:#393939;
+    --ok:#3dd68c;      --ok-bg:#10301f;      --ok-bd:#1f6a43;
+    --warn:#ffca16;    --warn-bg:#3a2f00;    --warn-bd:#7a6200;
+    --bad:#ff9592;     --bad-bg:#3b1219;     --bad-bd:#8a3037;
+    --unknown:#b4b4b4; --unknown-bg:#2f2f2f; --unknown-bd:#8d8d8d;
+    --skip:#6f6f6f;    --skip-bg:#2f2f2f;    --skip-bd:#525252;
+    --now:#78a9ff; --now-rgb:120,169,255;    --now-bg:#0b2455;     --now-bd:#0043ce;
+    --hatch:repeating-linear-gradient(135deg,#2f2f2f 0 4px,#262626 4px 8px);
+    --s-a:#4589ff; --s-b:#a56eff; --s-open:#ff7eb6}
+}
+:root[data-theme="dark"]{
+    --bg:#161616; --panel:#262626; --panel-2:#2f2f2f;
+    --ink:#f4f4f4; --ink-2:#c6c6c6; --mute:#a8a8a8;
+    --rule:#393939; --rule2:#525252; --soft:#393939;
+    --ok:#3dd68c;      --ok-bg:#10301f;      --ok-bd:#1f6a43;
+    --warn:#ffca16;    --warn-bg:#3a2f00;    --warn-bd:#7a6200;
+    --bad:#ff9592;     --bad-bg:#3b1219;     --bad-bd:#8a3037;
+    --unknown:#b4b4b4; --unknown-bg:#2f2f2f; --unknown-bd:#8d8d8d;
+    --skip:#6f6f6f;    --skip-bg:#2f2f2f;    --skip-bd:#525252;
+    --now:#78a9ff; --now-rgb:120,169,255;    --now-bg:#0b2455;     --now-bd:#0043ce;
+    --hatch:repeating-linear-gradient(135deg,#2f2f2f 0 4px,#262626 4px 8px);
+    --s-a:#4589ff; --s-b:#a56eff; --s-open:#ff7eb6}
+
+/* Carbon's layout: tiles that touch, separated by a 1px rule, square corners, sentence-case headings.
+   Type: 12px for everything small (Carbon's floor), 14px for titles. */
+html,body{font-size:12px;line-height:1.33;letter-spacing:.32px}
+.top{border-radius:0;border:0;border-bottom:1px solid var(--rule2);background:var(--panel)}
+.screen{gap:1px;padding:0}
+.grid{gap:1px;background:transparent}
+.panel{border:0;border-radius:0;outline:1px solid var(--rule);padding:12px 16px 12px}
+.panel[data-state="old"]{box-shadow:inset 3px 0 0 var(--warn)} .panel[data-state="unknown"]{box-shadow:inset 3px 0 0 var(--unknown)}
+.cap{font:600 14px var(--font);letter-spacing:.16px;text-transform:none;color:var(--ink)}
+.panel:first-child .cap{font-size:14px}                       /* the template sizes the need box title down; the theme sizes it back */
+.panel div.cap{font:400 12px var(--font);letter-spacing:.32px;color:var(--mute)}
+.cap a{border-bottom:1px solid var(--rule2)}
+.nsec>h3{text-transform:none;font:400 12px var(--font);letter-spacing:.32px;color:var(--mute)}
+.m,.fresh,.kpi .l,.src,th,table,.st b,.st small,.pill,.rt,code,.why,.need .a,.ncap,.nfoot,.msgs,.cap{letter-spacing:.32px}
+.m,.fresh,.kpi .l,.src,th,.st b,.st small,.pill,.rt,code,.why,.need .a,.ncap,.nfoot,table{font-size:12px}
+.kpi .n{font:300 32px/1.1 var(--font);font-variant-numeric:tabular-nums;letter-spacing:0}
+.kpi .l{color:var(--mute)}
+.pill{border-radius:24px;padding:1px 8px;display:inline-block;margin:0 4px 4px 0;white-space:normal}
+.top .pill{margin:0}
+.pill.unknown{border-style:dashed}
+.banner{border-radius:0}
+a:focus-visible,.msgs summary:focus-visible{outline:2px solid var(--now);outline-offset:1px;border-radius:0}
+/* charts: a fixed height, so the labels stay readable instead of scaling with the box */
+svg{width:auto;height:auto;max-width:100%;align-self:flex-start}
+svg text{font:12px var(--mono)}
+.bar i+i{border-left:1px solid var(--panel)}
+[data-id="feedback"] svg rect{fill:var(--ink-2)}
+/* stations: a solid disc is ok, a square is not ok, a dashed ring is skipped or not checked, a plain hollow ring has no state yet */
+.st.bad i{border-radius:0}
+.st.skip i,.st.unknown i{border:0;background:radial-gradient(circle,var(--panel) 0 4px,transparent 4.5px),repeating-conic-gradient(var(--mute) 0 30deg,var(--panel) 0 60deg)}
+.st{min-width:72px} .st small{white-space:nowrap}
+/* clocks: the shaded span is the time the fix needs, outlined so it reads without colour */
+.nbar .ld{background:var(--panel-2);border:1px solid var(--mute);border-bottom:0;border-right-width:1px}
+.nc.hot .nbar .ld{background:var(--warn-bg);border-color:var(--warn)}
+.nbar .dt{border-radius:0}
+.rt{border-radius:24px}
+
+/* the type floor holds everywhere, ▲ and ? included */
+.need,.msgs,.msgs summary,.msgs .mfull,.need .mk,.why::before,.why.unknown::before{font-size:12px}
+/* expiry table: numbers never wrap */
+td,th{white-space:nowrap} td:first-child{white-space:normal}
+.nsec{grid-template-columns:128px 1fr}
+.nr:has(.hot) .a{color:var(--warn)}
+.bar{margin:4px 0}
+/* wide screens: the installs chart beside its numbers, so no dead band to the right of it */
+@media(min-width:921px){
+  [data-id="installs"]{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:24px;align-content:start}
+  [data-id="installs"]>.ph,[data-id="installs"]>.why,[data-id="installs"]>.src{grid-column:1/-1}
+  [data-id="installs"]>.kpis{grid-column:2;grid-row:2}
+  [data-id="installs"]>div:nth-child(3){grid-column:1;grid-row:2/4}
+  [data-id="installs"]>div:nth-child(4){grid-column:2;grid-row:3;align-self:start}
+  [data-id="expiries"]{grid-column:span 2}
+}

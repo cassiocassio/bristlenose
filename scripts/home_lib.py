@@ -146,13 +146,14 @@ def build_page(panels: list[dict], built_at: float) -> str:
     csp = (f"default-src 'none'; script-src '{_hash(fresh_js)}' '{_hash(page_js)}'; style-src 'unsafe-inline'; "
            "img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'")
     model = {"built_at": built_at, "panels": panels}
-    slots = ("__CSP__", "__BOARD_TOKENS__", "__HOME_DATA__", "__HOME_FRESHNESS_JS__", "__HOME_PAGE_JS__")
+    slots = ("__CSP__", "__BOARD_TOKENS__", "__HOME_THEME__", "__HOME_DATA__", "__HOME_FRESHNESS_JS__", "__HOME_PAGE_JS__")
     for slot in slots:
         if tpl.count(slot) != 1:
             raise RuntimeError(f"the template must carry {slot} exactly once")
     # The data goes in LAST: whatever a stranger typed into it is never searched for a slot name.
     out = tpl.replace("__CSP__", csp, 1)
     out = out.replace("__BOARD_TOKENS__", rb.board_tokens(), 1)
+    out = out.replace("__HOME_THEME__", (HERE / "home-theme-carbon.css").read_text(encoding="utf-8"), 1)
     out = out.replace("__HOME_FRESHNESS_JS__", fresh_js, 1)
     out = out.replace("__HOME_PAGE_JS__", page_js, 1)
     return out.replace("__HOME_DATA__", rb.inline_json(model), 1)

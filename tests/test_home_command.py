@@ -396,3 +396,21 @@ def test_only_a_ci_run_url_on_our_own_repo_survives_into_the_pill_link(tmp_path)
     assert w["link"] == "https://github.com/cassiocassio/bristlenose/issues"
     calm = hl.read_needs([], {}, 1.0, {"as_of": 1.0, "open": 3, "new_7d": 0, "untriaged": 0, "newest_epoch": 100})["body"][0]["waiting"][0]
     assert calm["hot"] is False and "untriaged" not in calm["text"]
+
+
+def test_the_private_docs_folder_can_be_pointed_at_in_the_config_and_a_bad_value_is_dropped(tmp_path):
+    f = tmp_path / "c.json"
+    f.write_text(json.dumps({"private_dir": "~/Code/bristlenose/docs/private"}), encoding="utf-8")
+    assert home.load_config(f, home=tmp_path)["private"] == tmp_path / "Code" / "bristlenose" / "docs" / "private"
+    f.write_text(json.dumps({"private_dir": "../../etc; rm"}), encoding="utf-8")
+    assert home.load_config(f, home=tmp_path)["private"] == home.ROOT / "docs" / "private"
+
+
+def test_the_100_days_atlas_is_registered_as_a_dashboard_when_it_exists(tmp_path, monkeypatch):
+    atlas = tmp_path / "private" / "backlog-viz" / "mockups" / "atlas-mockups.html"
+    atlas.parent.mkdir(parents=True)
+    atlas.write_text("<html>atlas</html>", encoding="utf-8")
+    hl.LOCAL_LINKS.clear()
+    assert hl.file_link(atlas, "days") == "http://localhost:8686/d/days" and hl.LOCAL_LINKS["days"] == str(atlas.resolve())
+    hl.LOCAL_LINKS.clear()
+    assert hl.file_link(tmp_path / "nope.html", "days") is None and "days" not in hl.LOCAL_LINKS

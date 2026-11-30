@@ -51,7 +51,7 @@ def raw(srv, request: str) -> bytes:
 
 def strip_nav(body: bytes) -> bytes:
     """The page as it was before the server added the tab bar."""
-    return re.sub(rb"<style>html\{padding-top.*?</nav>", b"", body, count=1, flags=re.S)
+    return re.sub(rb"<style>html\{padding-top.*?</div>", b"", body, count=1, flags=re.S)
 
 
 def get(srv, path="/", host=None, method="GET"):
@@ -243,7 +243,7 @@ def test_every_dashboard_gets_the_tab_bar_with_its_own_tab_marked_and_the_rest_u
     _, _, body = get(srv, "/d/release")
     text = body.decode("utf-8")
     assert text.count('aria-current="page"') == 1 and 'href="/d/release" aria-current="page"' in text
-    assert 'href="/"' in text and 'href="/d/counts"' in text and "/d/bugs" not in text            # only dashboards that exist get a tab
+    assert 'href="/"' in text and 'href="/d/counts"' in text and 'href="/d/bugs"' in text and 'href="/d/visitors"' in text   # every tab, always: none comes or goes
     assert text.index("<body class=x>") < text.index("bn-nav") < text.index("<h1>release</h1>")  # straight after body, page otherwise intact
     assert text.endswith("<h1>release</h1></body></html>")
 
@@ -297,7 +297,7 @@ def test_the_other_places_are_fixed_https_urls_on_our_own_accounts_and_never_fro
     for label, href in hs.PLACES:
         assert href.startswith(("https://github.com/cassiocassio/", "https://appstoreconnect.apple.com/apps/6790750936", "https://bristlenose.app/")), label
     out = hs.nav_html("home", {"<script>x</script>"}).decode("utf-8")
-    assert "<script>" not in out and out.count("<nav") == 1 and 'aria-label="Dashboards and other places"' in out
+    assert "<script>" not in out and out.count('role="navigation"') == 1 and "<nav" not in out and 'aria-label="Dashboards and other places"' in out
 
 
 def test_the_bar_is_fixed_and_looks_the_same_on_every_page_whatever_the_page_does():
@@ -313,3 +313,19 @@ def test_the_current_tab_is_marked_without_changing_its_width_so_no_tab_moves(se
     _linked(srv, d, tmp, monkeypatch, ("counts", "release"))
     css = hs.nav_html("release", {"counts", "release"}).decode("utf-8")
     assert "a[aria-current=page]{border-bottom-color:" in css and "font-weight:600;border-bottom" not in css
+
+
+def test_every_tab_is_there_even_when_no_dashboard_has_been_built(served):
+    srv, *_ = served
+    text = get(srv, "/")[2].decode("utf-8")
+    for key, label in hs.TABS:
+        assert f'href="/d/{key}"' in text and f">{label}</a>" in text, key
+
+
+def test_a_tab_whose_dashboard_is_not_built_opens_a_page_that_says_so_with_the_bar_still_on_it(served):
+    srv, *_ = served
+    status, _, body = get(srv, "/d/visitors")
+    text = body.decode("utf-8")
+    assert status == 404 and "has not been built yet" in text and "Visitors" in text
+    assert 'aria-current="page"' in text and text.count("bn-nav") >= 2           # the bar is there and marks this tab
+    assert "/Users/" not in text                                                  # it names no path

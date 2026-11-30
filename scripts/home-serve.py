@@ -40,7 +40,7 @@ HOST = "127.0.0.1"
 PAGE_DIR = Path.home() / "bristlenose-home"
 PAGE_NAME = "home.html"
 PATHS = ("/", "/home.html")
-KEYS = ("counts", "release", "bugs", "launch", "visitors")      # the dashboards the page links to: /d/<key>; same list as LOCAL_KEYS in home_lib.py
+KEYS = ("counts", "release", "bugs", "launch", "visitors", "days")      # the dashboards the page links to: /d/<key>; same list as LOCAL_KEYS in home_lib.py
 LINKS_NAME = "links.json"                           # written by home.py: key -> absolute .html path
 MAX_BYTES = 8 * 1024 * 1024
 
@@ -58,6 +58,11 @@ HEADERS = {
 # Another dashboard is a different page with its own scripts. It may run, but it may not send anything
 # anywhere, be framed, or post a form: a report built from the host's logs is partly strangers' text.
 DASHBOARD_CSP = "connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+
+NOT_BUILT = (b"<!doctype html><html><head><meta charset=utf-8><title>Not built yet</title></head><body>"
+             b"<p style=\"font:14px/1.5 -apple-system,system-ui,sans-serif;margin:2em auto;max-width:36em;padding:0 16px\">"
+             b"The <b>__NAME__</b> dashboard has not been built yet. It is made by <code>scripts/home.py</code>"
+             b" (the hourly refresh runs it), from the data that dashboard reads.</p></body></html>")
 
 WAITING = (
     "<!doctype html><meta charset=utf-8><title>Bristlenose home</title>"
@@ -113,7 +118,7 @@ def read_linked(key: str, page_dir: Path = PAGE_DIR) -> bytes | None:
         return None
 
 
-TABS = (("counts", "Installs"), ("visitors", "Visitors"), ("release", "Release"), ("bugs", "Bugs"), ("launch", "Launch"))
+TABS = (("counts", "Installs"), ("visitors", "Visitors"), ("release", "Release"), ("bugs", "Bugs"), ("launch", "Launch"), ("days", "100 days"))
 
 
 # Other places the owner works from: fixed here, never taken from a file or a request. They open in a new tab.
@@ -123,12 +128,12 @@ PLACES = (("GitHub", "https://github.com/cassiocassio/bristlenose"),
           ("Website", "https://bristlenose.app/"))
 
 
-def nav_html(current: str, available: set[str]) -> bytes:
+def nav_html(current: str, available: set[str] | None = None) -> bytes:
     """One strip across the top of every dashboard this server hands out: this Mac's dashboards on the left
     (Home always, the rest when they exist), other places on the right. It is added here, not in each dashboard,
     because the dashboards are made by different scripts. Fixed strings only: nothing from a file or a request goes
     into it. Colours come from the page's own theme variables when it has them, and fall back to neutral greys."""
-    items = [("home", "Home", "/")] + [(k, label, f"/d/{k}") for k, label in TABS if k in available]
+    items = [("home", "Home", "/")] + [(k, label, f"/d/{k}") for k, label in TABS]          # every tab, always: tabs that come and go would move
     links = "".join(
         f'<a href="{href}"' + (' aria-current="page"' if k == current else "") + f">{label}</a>"
         for k, label, href in items)
@@ -153,7 +158,7 @@ def nav_html(current: str, available: set[str]) -> bytes:
         ".bn-nav .bn-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}"
         "@media(prefers-color-scheme:dark){.bn-nav{background:#262626;color:#f4f4f4;border-bottom-color:#525252}"
         ".bn-nav a[aria-current=page]{border-bottom-color:#78a9ff}.bn-nav a:focus-visible{outline-color:#78a9ff}.bn-nav .bn-out{color:#a8a8a8}}</style>"
-        f'<nav class="bn-nav" aria-label="Dashboards and other places"><span class="bn-brand">Bristlenose</span>{links}{places}</nav>').encode()
+        f'<div class="bn-nav" role="navigation" aria-label="Dashboards and other places"><span class="bn-brand">Bristlenose</span>{links}{places}</div>').encode()
 
 
 def with_nav(body: bytes, current: str, available: set[str]) -> bytes:
@@ -214,7 +219,7 @@ def make_handler(page_dir: Path):
             if path.startswith("/d/") and path[3:] in KEYS:
                 body = read_linked(path[3:], page_dir) if folder_ok(page_dir) else None
                 if body is None:
-                    self._plain(404, "that dashboard has not been built yet\n", head_only)
+                    self._send(404, with_nav(NOT_BUILT.replace(b"__NAME__", dict(TABS)[path[3:]].encode()), path[3:], set()), head_only)
                 else:
                     self._send(200, with_nav(body, path[3:], available_keys(page_dir)), head_only, extra={"Content-Security-Policy": DASHBOARD_CSP})
                 return

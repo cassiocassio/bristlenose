@@ -72,7 +72,7 @@ EXTERNAL_PREFIXES = (
 )
 GH = "https://github.com/cassiocassio/bristlenose"
 HOME_PORT = 8686                      # scripts/home-serve.py PORT; a test pins the two together
-LOCAL_KEYS = ("counts", "release", "bugs", "launch", "visitors")
+LOCAL_KEYS = ("counts", "release", "bugs", "launch", "visitors", "days")
 LOCAL_LINKS: dict[str, str] = {}      # key -> absolute .html path; home.py writes it to links.json for the server
 
 

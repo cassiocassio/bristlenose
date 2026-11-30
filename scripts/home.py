@@ -119,7 +119,7 @@ def load_config(path: Path | None = None, home: Path | None = None) -> dict:
             "counts_dir": pathval("counts_dir", home / "bristlenose-counts"),
             "host_alias": alias, "expiries": expiries,
             "needs": raw.get("needs") if isinstance(raw.get("needs"), dict) else {},
-            "private": ROOT / "docs" / "private", "out": OUT_DIR}
+            "private": pathval("private_dir", ROOT / "docs" / "private"), "out": OUT_DIR}
 
 
 # ---- jobs ----------------------------------------------------------------------------------------
@@ -335,6 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     page = hl.build_page(read_panels(cfg), time.time())
     target = cfg["out"] / "home.html"
     hl.atomic_write(target, page)
+    hl.file_link(cfg["private"] / "backlog-viz" / "mockups" / "atlas-mockups.html", "days")     # the existing 100-days backlog atlas, as it stands
     hl.atomic_write(cfg["out"] / "links.json", json.dumps(hl.LOCAL_LINKS))     # the server serves only these, by fixed key
     print(f"home: wrote {target}")
     if not no_open and sys.platform == "darwin":

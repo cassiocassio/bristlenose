@@ -94,3 +94,21 @@ def test_missing_sources_are_a_clean_exit_not_a_crash(tmp_path):
 
 def test_it_takes_exactly_the_two_arguments_and_nothing_else():
     assert ab.main([]) == 2 and ab.main(["--private", "x"]) == 2 and ab.main(["--out", "a", "--private", "b"]) == 2
+
+
+FLAG_BYTES = "⚑".encode()
+
+
+def test_wave_state_and_hash_attach_only_when_every_item_lines_up():
+    import wave_api
+    log = b"## 2. Broken\n\n### Must\n\n- **One** first " + FLAG_BYTES + b"w1\xe2\x80\xba\n- **Two** second\n"
+    items = [{"title": "One ⚑w1›", "excerpt": "- **One** first ⚑w1›", "status": "open"},
+             {"title": "Two", "excerpt": "- **Two** second", "status": "open"}]
+    out = json.loads(ab.attach_wave(json.dumps({"items": items}), log))["items"]
+    assert (out[0]["w"], out[0]["card"], out[1]["w"]) == ("doing", 1, None)
+    assert out[0]["h"] == wave_api.item_hash(b"- **One** first") and "⚑" not in out[0]["title"] + out[0]["excerpt"]
+    done = json.loads(ab.attach_wave(json.dumps({"items": items[:1]}), log.replace(b"\xe2\x80\xba", b"\xe2\x9c\x93").split(b"- **Two**")[0]))
+    assert done["items"][0]["status"] == "done"
+    # one item more or different on either side: nobody gets a hash
+    for bad in (items[:1], [items[0], {"title": "Two", "excerpt": "- **Other** x", "status": "open"}]):
+        assert all("h" not in i for i in json.loads(ab.attach_wave(json.dumps({"items": bad}), log))["items"])

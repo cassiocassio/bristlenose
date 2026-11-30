@@ -22,6 +22,10 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wave_api  # noqa: E402
+import wave_lib  # noqa: E402
+
 DATE_NOTE = re.compile(r"(<code>100days\.md</code> \()\d{1,2} [A-Z][a-z]{2} \d{4}(\))")
 
 
@@ -31,6 +35,37 @@ def write_private(dest: Path, text: str) -> None:
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write(text)
     os.replace(str(tmp), str(dest))
+
+
+MARKER_TEXT = re.compile(r"\s?\u2691w\d+[\u203a\u2713]?")
+
+
+def attach_wave(data: str, backlog: bytes) -> str:
+    """Give each item its wave state and the hash the server knows it by, and take the marker out of the words shown.
+    The extractor and the wave library each split the file their own way: every item must line up (same count, same first
+    line) or no item gets a hash, and the table stays read-only. Never matched by guesswork."""
+    obj = json.loads(data)
+    items = obj.get("items", [])
+    try:
+        found = wave_lib.items(backlog)
+        ok = len(found) == len(items) and all(
+            str(it.get("excerpt", "")).startswith(f.clean.decode("utf-8")[:550]) for it, f in zip(items, found, strict=True))
+    except (wave_lib.Refusal, UnicodeDecodeError):
+        ok = False
+    if not ok:
+        print("atlas: wave flags off (the backlog's items do not line up with the extractor's)", file=sys.stderr)
+    for i, it in enumerate(items):
+        for k in ("title", "excerpt"):
+            if isinstance(it.get(k), str):
+                it[k] = MARKER_TEXT.sub("", it[k])
+        if ok:
+            f = found[i]
+            it["h"] = wave_api.item_hash(f.clean)
+            it["w"] = f.marker.state if f.marker else None
+            it["card"] = f.marker.card if f.marker else None
+            if it["w"] == "done":
+                it["status"] = "done"
+    return json.dumps(obj, ensure_ascii=False)
 
 
 def build(private: Path, out: Path, today: date | None = None) -> int:
@@ -54,6 +89,7 @@ def build(private: Path, out: Path, today: date | None = None) -> int:
         if not json.loads(data).get("items"):
             print("atlas: the backlog parsed to no items; keeping the previous atlas", file=sys.stderr)
             return 3
+        data = attach_wave(data, (private / "100days.md").read_bytes())
         html = template.read_text(encoding="utf-8")
         if html.count("/*DATA*/") != 1:
             print("atlas: the template has no single data slot", file=sys.stderr)

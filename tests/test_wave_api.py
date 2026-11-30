@@ -301,3 +301,30 @@ def test_a_slow_client_does_not_stop_the_next_request(stack):
     with socket.create_connection(("127.0.0.1", srv.server_port), timeout=5) as slow:
         slow.sendall(b"GET / HTTP/1.1\r\nHo")                         # never finishes its headers
         assert raw(srv, f"GET / HTTP/1.1\r\nHost: localhost:{srv.server_port}\r\n\r\n".encode())[0] == 200
+
+
+def get_json(srv, d, path, key=True):
+    h = f"GET {path} HTTP/1.1\r\nHost: localhost:{srv.server_port}\r\n" + (f"X-Bn-Wave: {key_of(d)}\r\n" if key else "") + "\r\n"
+    status, _, body = raw(srv, h.encode())
+    return status, json.loads(body)
+
+
+def test_the_whole_item_can_be_read_by_hash_with_its_lines_and_no_marker(stack):
+    srv, d, log, _ = stack
+    log.write_bytes(BODY.replace(b"first\n", b"first\n  more under it\n  and more\n"))
+    post(srv, d, {"op": "send", "h": H1})
+    status, out = get_json(srv, d, f"/api/wave/text?h={H1}")
+    assert status == 200 and out["text"] == "- **One** — first\n  more under it\n  and more" and "⚑" not in out["text"]
+
+
+@pytest.mark.parametrize("q", ["", "?h=", "?h=abc", "?h=" + "A" * 64, "?x=" + "a" * 64, "?h=" + "a" * 64 + "&h=" + "a" * 64, "?h=" + "0" * 64])
+def test_the_text_route_refuses_anything_but_one_known_hash(stack, q):
+    srv, d, *_ = stack
+    status, out = get_json(srv, d, "/api/wave/text" + q)
+    assert status in (400, 404) and out["ok"] is False and "first" not in json.dumps(out)
+
+
+def test_the_text_route_needs_the_key_and_refuses_two_identical_lines(stack):
+    srv, d, *_ = stack
+    assert get_json(srv, d, f"/api/wave/text?h={H1}", key=False)[0] == 403
+    assert get_json(srv, d, f"/api/wave/text?h={H2}")[0] == 409

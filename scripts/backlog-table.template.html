@@ -29,6 +29,25 @@ td.t{max-width:560px}
 .done{color:var(--muted);text-decoration:line-through}
 .must{font-weight:600}
 .empty{padding:16px;color:var(--muted)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+td.w,th.w{width:36px;padding-right:0;text-align:center}
+.flag{all:unset;cursor:pointer;display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;border-radius:2px;color:var(--ink);position:relative}
+.flag svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;opacity:0}
+tr:hover .flag svg,tr:focus-within .flag svg,.flag:focus-visible svg{opacity:.5}
+.flag.on svg{fill:currentColor;opacity:1}
+.flag:hover svg{opacity:1}
+.flag:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.flag[disabled]{cursor:progress;opacity:.5}
+.flag .dot{position:absolute;right:1px;bottom:2px;width:7px;height:7px;border-radius:50%;background:#198038;box-shadow:0 0 0 2px var(--panel)}
+@media (prefers-color-scheme:dark){.flag .dot{background:#42be65}}
+.tick{display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;color:var(--muted)}
+.lnk{all:unset;cursor:pointer}
+.lnk:hover{text-decoration:underline}
+.lnk:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+tr.read td{background:var(--bg);white-space:pre-wrap;color:var(--ink);font-size:13px;max-width:none}
+tr.read .more{all:unset;cursor:pointer;color:var(--accent);margin-left:8px}
+#msg{margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);background:var(--panel);font-size:13px}
+#msg button{all:unset;cursor:pointer;color:var(--accent);margin-left:8px}
 </style>
 </head>
 <body>
@@ -42,6 +61,7 @@ td.t{max-width:560px}
   <label><input type="checkbox" id="open" checked> Open only</label>
   <span class="count" id="count" aria-live="polite"></span>
 </div>
+<p id="msg" role="status" hidden></p>
 <div class="wrap"><table id="t"><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><div class="empty" id="empty" hidden>Nothing matches.</div></div>
 </main>
 <script type="application/json" id="data">/*DATA*/</script>
@@ -52,8 +72,61 @@ td.t{max-width:560px}
   var TODAY = new Date(DATA.today), ITEMS = DATA.items;
   var PRI = ["Must", "Should", "Could", "Won't", "Icebox", "none"];
   var DONE = { done: 1, "done-prose": 1 };
-  var COLS = [["title", "Item", ""], ["cat", "Category", ""], ["mos", "Priority", ""], ["status", "Status", ""], ["days", "Days since", "n"], ["len", "Written", "n"]];
+  var COLS = [["wave", "Wave", "w"], ["title", "Item", ""], ["cat", "Category", ""], ["mos", "Priority", ""], ["status", "Status", ""], ["days", "Days since", "n"], ["len", "Written", "n"]];
   var sort = { k: "days", dir: -1 };
+  var KEYM = document.querySelector('meta[name="bn-wave"]'), KEY = KEYM ? KEYM.content : "";
+  var SEEN = {};
+  ITEMS.forEach(function (d) { if (d.h) SEEN[d.h] = (SEEN[d.h] || 0) + 1; });
+  function isDone(d) { return !!DONE[d.status] || d.w === "done"; }
+  var WORDS = {
+    ambiguous: "Two items have exactly the same first line, so I can't tell which one you mean. Change one of them in 100days.md.",
+    file_changed: "100days.md changed while I was writing, so nothing was written. Try again.",
+    no_such_item: "That item has moved or changed since this page was built. Nothing was written.",
+    no_such_card: "That card is no longer in the wave file. Nothing was written.",
+    marker_moved: "That item's marker has moved. Nothing was written.",
+    done_locked: "A done item stays put. Move it back to to do on the board first.",
+    wave_off: "The wave isn't switched on for this copy of the file."
+  };
+  function say(text, reload) {
+    var m = el("msg"); m.textContent = text; m.hidden = !text;
+    if (text && reload) { var b = document.createElement("button"); b.type = "button"; b.textContent = "Reload the page"; b.addEventListener("click", function () { location.reload(); }); m.appendChild(b); }
+  }
+  function api(method, body) {
+    var h = { "X-Bn-Wave": KEY }; if (body) h["Content-Type"] = "application/json";
+    return fetch("/api/wave", { method: method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: "no-store" })
+      .then(function (r) { return r.json(); });
+  }
+  function overlay() {
+    if (!KEY) return;
+    api("GET").then(function (r) {
+      if (!r.ok) return;
+      var by = {}; r.board.forEach(function (b) { by[b.h] = b; });
+      ITEMS.forEach(function (d) {
+        if (!d.h || SEEN[d.h] > 1) return;
+        var b = by[d.h]; d.w = b ? b.state : null; d.card = b ? b.card : null;
+      });
+      draw();
+    }).catch(function () {});
+  }
+  function toggle(d, btn) {
+    if (!KEY || !d.h || d.w === "done") return;
+    btn.disabled = true; say("");
+    var req = d.w ? { op: "unsend", card: d.card } : { op: "send", h: d.h };
+    api("POST", req).then(function (r) {
+      if (r.ok) { if (req.op === "unsend") { d.w = null; d.card = null; } else { d.w = r.state; d.card = r.card; } }
+      else say(WORDS[r.code] || "That didn't work (" + r.code + "). Nothing was written.", r.code === "no_such_item" || r.code === "no_such_card" || r.code === "marker_moved");
+      draw();
+    }).catch(function () { say("I can't reach the home server. Nothing was written."); draw(); });
+  }
+  var NS = "http://www.w3.org/2000/svg";
+  function flagIcon() {
+    var svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true");
+    var p = document.createElementNS(NS, "path"); p.setAttribute("d", "M3.5 14.5V1.5M3.5 2.5h9l-2.2 3 2.2 3h-9"); svg.appendChild(p); return svg;
+  }
+  function tickIcon() {
+    var svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); svg.style.width = "16px"; svg.style.height = "16px";
+    var p = document.createElementNS(NS, "path"); p.setAttribute("d", "M3 8.5l3.2 3.2L13 4.8"); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", "1.6"); svg.appendChild(p); return svg;
+  }
   var DEFAULT_CAT = "2. Broken";
   function el(id) { return document.getElementById(id); }
   function days(iso) { return iso ? Math.round((TODAY - new Date(iso)) / 864e5) : null; }
@@ -75,6 +148,7 @@ td.t{max-width:560px}
   COLS.forEach(function (c) {
     var th = document.createElement("th"); if (c[2]) th.className = c[2];
     var b = document.createElement("button"); b.type = "button"; b.dataset.k = c[0]; th.appendChild(b); head.appendChild(th);
+    if (c[0] === "wave") { b.disabled = true; b.className = "vh"; return; }
     b.addEventListener("click", function () {
       sort = { k: c[0], dir: sort.k === c[0] ? -sort.dir : (c[2] ? -1 : 1) }; draw();
     });
@@ -83,8 +157,9 @@ td.t{max-width:560px}
   function draw() {
     var q = el("q").value.trim().toLowerCase(), cat = el("cat").value, pri = el("pri").value, open = el("open").checked;
     var rows = ITEMS.filter(function (d) {
-      return (!open || !DONE[d.status]) && (!cat || d.cat === cat) && (!pri || d.mos === pri) && (!q || d.title.toLowerCase().indexOf(q) >= 0);
+      return (!cat || d.cat === cat) && (!pri || d.mos === pri) && (!q || d.title.toLowerCase().indexOf(q) >= 0);
     });
+    rows = rows.filter(function (d) { return !open || !isDone(d); });
     rows.sort(function (a, b) {
       var va = rank(a, sort.k), vb = rank(b, sort.k);
       if (va == null) return 1; if (vb == null) return -1;
@@ -93,24 +168,55 @@ td.t{max-width:560px}
     COLS.forEach(function (c, i) {
       var th = head.children[i], on = sort.k === c[0];
       th.setAttribute("aria-sort", on ? (sort.dir > 0 ? "ascending" : "descending") : "none");
+      if (c[0] === "wave") { th.firstChild.textContent = "Wave"; return; }
       th.firstChild.textContent = c[1] + (on ? (sort.dir > 0 ? " ↑" : " ↓") : "");
     });
     var body = el("body"); body.textContent = "";
     rows.slice(0, 500).forEach(function (d) {
       var tr = document.createElement("tr");
       function td(text, cls) { var x = document.createElement("td"); x.textContent = text; if (cls) x.className = cls; tr.appendChild(x); return x; }
-      td(d.title, "t" + (DONE[d.status] ? " done" : "") + (d.mos === "Must" ? " must" : ""));
+      var wc = td("", "w");
+      if (KEY && d.h && d.w === "done") {
+        var tk = document.createElement("span"); tk.className = "tick"; tk.setAttribute("role", "img"); tk.setAttribute("aria-label", "Done in the wave"); tk.appendChild(tickIcon()); wc.appendChild(tk);
+      } else if (KEY && d.h && SEEN[d.h] === 1) {
+        var fb = document.createElement("button"); fb.type = "button"; fb.className = "flag" + (d.w ? " on" : "");
+        fb.setAttribute("aria-label", d.w === "doing" ? "In the wave, in progress. Take out of the wave" : d.w ? "In the wave, to do. Take out of the wave" : "Send to the wave");
+        fb.appendChild(flagIcon());
+        if (d.w === "doing") { var dot = document.createElement("span"); dot.className = "dot"; fb.appendChild(dot); }
+        fb.addEventListener("click", function () { toggle(d, fb); });
+        wc.appendChild(fb);
+      }
+      var tt = td("", "t" + (isDone(d) ? " done" : "") + (d.mos === "Must" ? " must" : ""));
+      var lk = document.createElement("button"); lk.type = "button"; lk.className = "lnk"; lk.textContent = d.title;
+      lk.setAttribute("aria-expanded", d.open ? "true" : "false");
+      lk.addEventListener("click", function () { d.open = !d.open; draw(); });
+      tt.appendChild(lk);
       td(d.cat.replace(/^\d+a?\. /, ""));
       td(d.mos); td(d.status);
       td(d.days == null ? "—" : String(d.days), "n");
       td(String(d.len), "n");
       body.appendChild(tr);
+      if (d.open) {
+        var rt = document.createElement("tr"); rt.className = "read"; var rc = document.createElement("td"); rc.colSpan = COLS.length;
+        rc.textContent = d.full || d.excerpt || d.title; rt.appendChild(rc);
+        if (KEY && d.h && SEEN[d.h] === 1 && !d.full && d.len > (d.excerpt || "").length) {
+          var mb = document.createElement("button"); mb.type = "button"; mb.className = "more"; mb.textContent = "Show the rest";
+          mb.addEventListener("click", function () {
+            fetch("/api/wave/text?h=" + d.h, { headers: { "X-Bn-Wave": KEY }, cache: "no-store" }).then(function (r) { return r.json(); })
+              .then(function (r) { if (r.ok) { d.full = r.text; draw(); } else say("I couldn't read the rest of that item. Reload the page."); })
+              .catch(function () { say("I can't reach the home server."); });
+          });
+          rc.appendChild(mb);
+        }
+        body.appendChild(rt);
+      }
     });
     el("empty").hidden = rows.length > 0;
     el("count").textContent = rows.length > 500 ? "500 of " + rows.length + " shown" : rows.length + " of " + ITEMS.length + " items";
   }
   ["q", "cat", "pri", "open"].forEach(function (id) { el(id).addEventListener(id === "q" ? "input" : "change", draw); });
   draw();
+  overlay();
 })();
 </script>
 </body>

@@ -116,6 +116,37 @@ def board(path: Path) -> tuple[int, dict]:
     return 200, {"ok": True, "board": marked}
 
 
+MAX_TEXT = 20_000
+
+
+def text(path: Path, h: str) -> tuple[int, dict]:
+    """The whole of one item as written (its first line without the marker, and the lines under it), for the table's
+    click-to-read row. Found by hash, never by a name from the request; refused if the hash is not exactly one item."""
+    if not isinstance(h, str) or not _HEX64.match(h):
+        return 400, {"ok": False, "code": "bad_request"}
+    try:
+        data, _ = wave_io._read(Path(path))
+        wl.check_input(data)
+        found = [it for it in wl.items(data) if item_hash(it.clean) == h]
+        if not found:
+            return 404, {"ok": False, "code": "no_such_item"}
+        if len(found) > 1:
+            return 409, {"ok": False, "code": "ambiguous"}
+        lines = wl._split(data)
+        out = [found[0].clean]
+        for ln in lines[found[0].index + 1:]:
+            c, _eol = wl._eol(ln)
+            if c.startswith(b"#") or wl._is_item(c):
+                break
+            out.append(c)
+        body = b"\n".join(out).rstrip(b"\n")[:MAX_TEXT].decode("utf-8", "ignore")
+    except wl.Refusal as e:
+        return _STATUS.get(e.code, 409), {"ok": False, "code": e.code}
+    except Exception:  # noqa: BLE001 - a fixed code, never the reason
+        return 500, {"ok": False, "code": "internal"}
+    return 200, {"ok": True, "text": body}
+
+
 def apply(path: Path, body: bytes, *, backup_dir: Path, now: datetime | None = None) -> tuple[int, dict]:
     try:
         cmd = parse(body)

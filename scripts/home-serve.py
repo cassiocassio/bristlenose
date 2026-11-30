@@ -296,8 +296,8 @@ def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path |
                         csp = write_csp(page, trusted)
                     self._send(200, page, head_only, extra={"Content-Security-Policy": csp})
                 return
-            if path == WAVE_PATH:
-                self._wave_get(head_only)
+            if path in (WAVE_PATH, WAVE_PATH + "/text"):
+                self._wave_get(head_only, path)
                 return
             if path not in PATHS:
                 self._plain(404, "not found\n", head_only)
@@ -311,7 +311,7 @@ def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path |
         def _json(self, code: int, obj: dict, head_only: bool = False) -> None:
             self._send(code, json.dumps(obj).encode("ascii"), head_only, extra=JSON_HEADERS)
 
-        def _wave_get(self, head_only: bool) -> None:
+        def _wave_get(self, head_only: bool, path: str = WAVE_PATH) -> None:
             if not wave_key:
                 self._json(503, {"ok": False, "code": "wave_off"}, head_only)
                 return
@@ -319,7 +319,12 @@ def make_handler(page_dir: Path, backlog: Path | None = None, backup_dir: Path |
                     or not wave_api.key_ok(self.headers.get("X-Bn-Wave"), wave_key):
                 self._json(403, {"ok": False, "code": "forbidden"}, head_only)
                 return
-            code, obj = wave_api.board(backlog)
+            if path == WAVE_PATH:
+                code, obj = wave_api.board(backlog)
+            else:
+                q = self.path.split("?", 1)[1].split("#", 1)[0] if "?" in self.path else ""
+                m = re.fullmatch(r"h=([0-9a-f]{64})", q)
+                code, obj = wave_api.text(backlog, m.group(1) if m else "")
             self._json(code, obj, head_only)
 
         def _wave_post(self) -> None:

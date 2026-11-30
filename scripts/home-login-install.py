@@ -29,7 +29,7 @@ SERVE, REFRESH = "com.cassio.bristlenose-home-serve", "com.cassio.bristlenose-ho
 
 
 def python() -> str:
-    for cand in (REPO / ".venv" / "bin" / "python", Path("/Users/cassio/Code/bristlenose/.venv/bin/python")):
+    for cand in (Path("/opt/homebrew/bin/python3"), Path("/usr/bin/python3")):   # stdlib only: no venv, no .pth files
         if cand.exists():
             return str(cand.absolute())
     return sys.executable
@@ -41,7 +41,7 @@ def plists() -> dict[str, dict]:
     return {
         SERVE: {
             "Label": SERVE,
-            "ProgramArguments": [py, str(REPO / "scripts" / "home-serve.py")],
+            "ProgramArguments": [py, "-I", str(REPO / "scripts" / "home-serve.py")],
             "RunAtLoad": True,
             "KeepAlive": True,
             "ThrottleInterval": 30,

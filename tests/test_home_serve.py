@@ -168,7 +168,41 @@ def test_the_login_agents_are_per_user_and_run_only_the_two_scripts():
     p = li.plists()
     assert set(p) == {li.SERVE, li.REFRESH}
     serve, refresh = p[li.SERVE]["ProgramArguments"], p[li.REFRESH]["ProgramArguments"]
-    assert serve[1].endswith("scripts/home-serve.py") and len(serve) == 2        # no flags, no shell
+    assert serve[1] == "-I" and serve[2].endswith("scripts/home-serve.py") and len(serve) == 3   # isolated, stdlib python: no venv, no shell
     assert refresh[1].endswith("scripts/home.py") and refresh[2:] == ["--no-open"]
     assert p[li.SERVE]["KeepAlive"] is True and p[li.REFRESH]["StartInterval"] == 3600
     assert str(li.AGENTS).endswith("Library/LaunchAgents")                        # per user: no /Library, no root
+
+
+def test_the_server_port_and_dashboard_keys_agree_with_the_page_builder():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import home_lib as hl
+    assert hl.HOME_PORT == hs.PORT and tuple(hl.LOCAL_KEYS) == tuple(hs.KEYS)
+
+
+def test_a_linked_dashboard_is_served_by_fixed_key_and_nothing_else(served, monkeypatch):
+    srv, d, tmp = served
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp))
+    board = tmp / "board.html"
+    board.write_bytes(b"<p>board")
+    import json
+    (d / "links.json").write_text(json.dumps({"release": str(board), "bugs": "/etc/hosts", "counts": str(tmp / "secret.txt")}), encoding="utf-8")
+    assert get(srv, "/d/release")[0:3:2] == (200, b"<p>board")
+    for path in ("/d/bugs", "/d/counts", "/d/launch", "/d/nope", "/d/../secret.txt", "/d/release/x", "/d/"):
+        status, _, body = get(srv, path)
+        assert status == 404 and b"secret" not in body and body != b"<p>board", path
+
+
+def test_a_linked_symlink_or_outside_home_file_is_refused(served, monkeypatch):
+    srv, d, tmp = served
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp))
+    import json
+    real = tmp / "real.html"
+    real.write_bytes(b"<p>real")
+    link = tmp / "link.html"
+    link.symlink_to(real)
+    (d / "links.json").write_text(json.dumps({"release": str(link)}), encoding="utf-8")
+    assert get(srv, "/d/release")[0] == 404
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp / "elsewhere"))
+    (d / "links.json").write_text(json.dumps({"release": str(real)}), encoding="utf-8")
+    assert get(srv, "/d/release")[0] == 404

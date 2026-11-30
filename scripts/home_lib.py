@@ -59,9 +59,27 @@ def release_board():
 
 # ---- links -----------------------------------------------------------------
 
+# The only outside places a link may go: fixed prefixes written here, never taken from data. Mirrored
+# in home-page.js (EXTERNAL_PREFIXES); tests/test_home_page.py fails if the two lists part.
+EXTERNAL_PREFIXES = (
+    "https://github.com/cassiocassio/",
+    "https://pypi.org/project/bristlenose/",
+    "https://snapcraft.io/bristlenose",
+    "https://copr.fedorainfracloud.org/coprs/",
+    "https://appstoreconnect.apple.com/apps/6790750936",
+    "https://developer.apple.com/account",
+    "https://bristlenose.app/",
+)
+GH = "https://github.com/cassiocassio/bristlenose"
+HOME_PORT = 8686                      # scripts/home-serve.py PORT; a test pins the two together
+LOCAL_KEYS = ("counts", "release", "bugs", "launch")
+LOCAL_LINKS: dict[str, str] = {}      # key -> absolute .html path; home.py writes it to links.json for the server
+
+
 def safe_link(url: str | None) -> str | None:
-    """A `file:` URL, or `http://localhost|127.0.0.1[:port]/...`. Anything else is not a link.
-    The page applies the same rule again; this is the first of two checks."""
+    """A `file:` URL, `http://localhost|127.0.0.1[:port]/...`, or an https URL that starts with one of
+    EXTERNAL_PREFIXES. Anything else is not a link. The page applies the same rule again; this is the
+    first of two checks."""
     if not url:
         return None
     try:
@@ -72,12 +90,21 @@ def safe_link(url: str | None) -> str | None:
         return url
     if u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1") and not u.username:
         return url
+    if u.scheme == "https" and not u.username and u.port is None and url.startswith(EXTERNAL_PREFIXES):
+        return url
     return None
 
 
-def file_link(path: Path | str) -> str | None:
+def file_link(path: Path | str, key: str | None = None) -> str | None:
+    """A link to a local dashboard file. With a key it goes through the home server (Safari will not
+    follow a link from an http page to a file: URL), and is registered for links.json."""
     p = Path(path)
-    return p.resolve().as_uri() if p.exists() else None
+    if not p.exists():
+        return None
+    if key in LOCAL_KEYS:
+        LOCAL_LINKS[key] = str(p.resolve())
+        return f"http://localhost:{HOME_PORT}/d/{key}"
+    return p.resolve().as_uri()
 
 
 # ---- the panel skeleton -----------------------------------------------------
@@ -157,7 +184,7 @@ def read_installs(website_repo: Path, counts_dir: Path, now: float | None = None
         d = mod.load(counts_dir)
     except (SystemExit, Exception):  # noqa: BLE001 - a borrowed script's SystemExit must not end the run
         return unknown(pid, title, "unexpected", **common)
-    link = file_link(counts_dir / "dashboard.html")
+    link = file_link(counts_dir / "dashboard.html", "counts")
     if "counts.csv" in d.missing or "heartbeat" in d.missing:
         return nodata(pid, title, link=link, **common)
     if d.heartbeat is None:
@@ -276,7 +303,7 @@ def read_release(out_dir: Path, current_version: str | None = None) -> dict:
     common = {"span": 2, "as_of_label": "run", "max_age": 30 * 86400, "refreshable": False,
               "src": "The release board's own model (no network). Open the board for the run picker and replay."}
     model = read_json(Path(out_dir) / "release" / "board.json")
-    link = file_link(Path(out_dir) / "release" / "board.html")
+    link = file_link(Path(out_dir) / "release" / "board.html", "release")
     if model is None:
         return nodata(pid, title, link=link, **common)
     try:
@@ -314,7 +341,13 @@ def read_release(out_dir: Path, current_version: str | None = None) -> dict:
         facts.append(f"{verified} of {len(cards)} channels verified (the rest are not ok, skipped or could not be looked at).")
     if current_version and current_version != version:
         facts.append(f"This board is for {version}; the current version is {current_version}.")
-    body = [{"kind": "text", "text": f"{version} \u00b7 {phase}"},
+    station_links = {"pypi": "https://pypi.org/project/bristlenose/", "github": f"{GH}/releases/tag/v{version}",
+                     "homebrew": "https://github.com/cassiocassio/homebrew-bristlenose", "snap": "https://snapcraft.io/bristlenose",
+                     "testflight": "https://appstoreconnect.apple.com/apps/6790750936/testflight"}
+    for s_ in stations:
+        if s_["name"] in station_links:
+            s_["link"] = safe_link(station_links[s_["name"]])
+    body = [{"kind": "text", "text": f"{version} \u00b7 {phase}", "link": safe_link(f"{GH}/releases/tag/v{version}")},
             {"kind": "stations", "items": stations,
              "aria": "Release channels: " + ", ".join(f"{s_['name']} {s_.get('note') or s_['state'] or 'not verified'}" for s_ in stations)}]
     return panel(pid, title, link=link, as_of=as_of, body=body, facts=facts, **common)
@@ -411,7 +444,9 @@ def read_tests(live_file: Path, out_dir: Path, head_commit_epoch=_UNSET) -> dict
         c = ci["conclusion"]
         tone = "ok" if c == "success" else "bad" if c == "failure" else ""
         event = ci.get("event")
-        pills.append({"text": f"CI on main: {c} ({ci['headSha'][:7]}{', ' + event if isinstance(event, str) and event else ''})", "tone": tone})
+        ci_url = safe_link(ci.get("url") if isinstance(ci.get("url"), str) else None) or f"{GH}/actions/workflows/ci.yml"
+        pills.append({"text": f"CI on main: {c} ({ci['headSha'][:7]}{', ' + event if isinstance(event, str) and event else ''})", "tone": tone,
+                      "link": safe_link(ci_url)})
         ci_epoch = iso_z_to_epoch(ci["createdAt"])
         body.append({"kind": "age", "label": "CI run", "epoch": ci_epoch})
     if head_commit_epoch is None:
@@ -445,7 +480,7 @@ def read_bugs(campaign_dir: Path) -> dict:
     common = {"span": 2, "as_of_label": "changed", "max_age": 3 * 86400, "refreshable": False,
               "src": "Reads bug-campaign/state.json. Dashed grey: the straight-line plan."}
     f = Path(campaign_dir) / "state.json"
-    link = file_link(Path(campaign_dir) / "campaign.html")
+    link = file_link(Path(campaign_dir) / "campaign.html", "bugs")
     state = read_json(f)
     if state is None:
         return nodata(pid, title, link=link, **common)
@@ -479,7 +514,7 @@ def read_launch(launch_dir: Path) -> dict:
     common = {"as_of_label": "changed", "max_age": 7 * 86400, "refreshable": False,
               "src": "launch-tracker.data.json. The rejection-checklist items are on the tracker page, not counted here."}
     f = Path(launch_dir) / "launch-tracker.data.json"
-    link = file_link(Path(launch_dir) / "launch-tracker.html")
+    link = file_link(Path(launch_dir) / "launch-tracker.html", "launch")
     data = read_json(f)
     if data is None:
         return nodata(pid, title, link=link, **common)
@@ -640,7 +675,8 @@ def read_expiries(config_list: list, out_dir: Path, now: float | None = None) ->
     for item in config_list if isinstance(config_list, list) else []:
         try:
             d = datetime.strptime(item["date"], "%Y-%m-%d").replace(tzinfo=timezone.utc)
-            rows.append({"what": str(item["what"]), "epoch": d.timestamp() + 86399})
+            rows.append({"what": str(item["what"]), "epoch": d.timestamp() + 86399,
+                         "link": safe_link(item.get("link")) or _EXPIRY_LINKS.get(str(item["what"]))})
         except (KeyError, TypeError, ValueError):
             rows.append({"what": str(item.get("what", "?")) if isinstance(item, dict) else "?", "epoch": None})
     _kind, st = host_state(out_dir)
@@ -649,11 +685,17 @@ def read_expiries(config_list: list, out_dir: Path, now: float | None = None) ->
         news = st["last_good"]["data"].get("news_expires_epoch") or None
         kw = {"stateless": False, "as_of": float(st["last_good"]["fetched_at"]), "as_of_label": "read", "max_age": 36 * 3600,
               "refreshable": _pull_refreshable(st, now)}
-    rows.append({"what": "News file (re-sign and redeploy)", "epoch": news})
+    rows.append({"what": "News file (re-sign and redeploy)", "epoch": news, "link": safe_link("https://bristlenose.app/app/news")})
     rows.sort(key=lambda r: (r["epoch"] is None, r["epoch"] or 0))
     return panel(pid, title, body=[{"kind": "expiries", "rows": rows}],
                  facts=["After the news file expires every installed app ignores it."],
                  src="Dates from the private config; the news file's expiry from the last host read.", **kw)
+
+
+_EXPIRY_LINKS = {
+    "Copr token": "https://copr.fedorainfracloud.org/coprs/",
+    "Mac App Store certificate and profile": "https://developer.apple.com/account/resources/certificates/list",
+}
 
 
 # ---- panel 2: website visitors (a link only) ------------------------------------------------

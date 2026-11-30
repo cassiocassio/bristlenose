@@ -26,6 +26,7 @@ you can already read the file), TLS (nothing leaves this Mac), logging of reques
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 import sys
@@ -37,6 +38,8 @@ HOST = "127.0.0.1"
 PAGE_DIR = Path.home() / "bristlenose-home"
 PAGE_NAME = "home.html"
 PATHS = ("/", "/home.html")
+KEYS = ("counts", "release", "bugs", "launch")      # the dashboards the page links to: /d/<key>; same list as LOCAL_KEYS in home_lib.py
+LINKS_NAME = "links.json"                           # written by home.py: key -> absolute .html path
 MAX_BYTES = 8 * 1024 * 1024
 
 HEADERS = {
@@ -77,6 +80,30 @@ def read_page(page_dir: Path = PAGE_DIR) -> bytes | None:
         with open(str(target), "rb") as fh:
             return fh.read(MAX_BYTES + 1)
     except OSError:
+        return None
+
+
+def read_linked(key: str, page_dir: Path = PAGE_DIR) -> bytes | None:
+    """The dashboard file home.py registered under this fixed key, or None. The request never names a
+    path: it names one of KEYS, and the path comes from links.json in the private folder. Refused if
+    it is not a regular .html file (a symlink is refused), is outside the home folder, or is too big."""
+    if key not in KEYS:
+        return None
+    try:
+        with open(str(page_dir / LINKS_NAME), "rb") as fh:
+            table = json.loads(fh.read(65536))
+        raw = table[key]
+        target = Path(raw)
+        if not isinstance(raw, str) or not target.is_absolute() or target.suffix != ".html":
+            return None
+        if Path.home() not in target.parents:
+            return None
+        st = os.lstat(str(target))
+        if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_BYTES:
+            return None
+        with open(str(target), "rb") as fh:
+            return fh.read(MAX_BYTES + 1)
+    except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
@@ -123,6 +150,13 @@ def make_handler(page_dir: Path):
                 self._plain(421, "wrong host\n", head_only)
                 return
             path = self.path.split("?", 1)[0].split("#", 1)[0]
+            if path.startswith("/d/") and path[3:] in KEYS:
+                body = read_linked(path[3:], page_dir) if folder_ok(page_dir) else None
+                if body is None:
+                    self._plain(404, "that dashboard has not been built yet\n", head_only)
+                else:
+                    self._send(200, body, head_only)
+                return
             if path not in PATHS:
                 self._plain(404, "not found\n", head_only)
                 return

@@ -30,14 +30,35 @@
   }
   function num(x, d) { return typeof x === "number" && isFinite(x) ? x : (d || 0); }
 
-  /* A link is made only for file: and localhost URLs. Anything else is shown as plain text. */
+  /* A link is made only for file: and localhost URLs, and https URLs that start with one of these fixed
+     prefixes (the same list as EXTERNAL_PREFIXES in home_lib.py; a test keeps them equal). Anything else
+     is shown as plain text. */
+  var EXTERNAL_PREFIXES = [
+    "https://github.com/cassiocassio/",
+    "https://pypi.org/project/bristlenose/",
+    "https://snapcraft.io/bristlenose",
+    "https://copr.fedorainfracloud.org/coprs/",
+    "https://appstoreconnect.apple.com/apps/6790750936",
+    "https://developer.apple.com/account",
+    "https://bristlenose.app/"
+  ];
   function safeHref(u) {
     try {
-      var x = new URL(String(u));
+      var s = String(u), x = new URL(s);
       if (x.protocol === "file:") return x.href;
       if (x.protocol === "http:" && (x.hostname === "localhost" || x.hostname === "127.0.0.1")) return x.href;
+      if (x.protocol === "https:" && !x.username && !x.port && EXTERNAL_PREFIXES.some(function (pre) { return s.indexOf(pre) === 0; })) return x.href;
     } catch (e) { /* not a URL */ }
     return null;
+  }
+  /* A node with this text that is a link when the data gave a safe one. Outside links get noopener. */
+  function linked(node, link) {
+    var href = link ? safeHref(link) : null;
+    if (!href) return node;
+    var a = el("a", null, node.textContent); a.href = href;
+    if (href.indexOf("https:") === 0) a.rel = "noopener noreferrer";
+    node.textContent = ""; node.appendChild(a);
+    return node;
   }
 
   var UTC_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });   // a date-only expiry is a UTC date: London time would roll 23:59 UTC over to the next day in summer
@@ -121,7 +142,7 @@
       var d = el("div", "line"); d.setAttribute("role", "img"); d.setAttribute("aria-label", b.aria || "");
       (b.items || []).forEach(function (st) {
         var s = el("div", "st " + (st.state === "ok" ? "ok" : st.state === "bad" ? "bad" : ""));
-        s.appendChild(document.createElement("i")); s.appendChild(el("b", null, st.name));
+        s.appendChild(document.createElement("i")); s.appendChild(linked(el("b", null, st.name), st.link));
         if (st.note) s.appendChild(el("small", null, st.note));
         d.appendChild(s);
       });
@@ -129,7 +150,7 @@
     },
     pills: function (b) {
       var d = el("div");
-      (b.items || []).forEach(function (p) { d.appendChild(el("span", "pill " + (p.tone || ""), p.text)); d.appendChild(document.createTextNode(" ")); });
+      (b.items || []).forEach(function (p) { d.appendChild(linked(el("span", "pill " + (p.tone || ""), p.text), p.link)); d.appendChild(document.createTextNode(" ")); });
       return d;
     },
     progress: function (b) {
@@ -144,7 +165,7 @@
       ["What", "Date", "Days left"].forEach(function (h) { var th = el("th", null, h); th.scope = "col"; hr.appendChild(th); });
       t.appendChild(hr);
       (b.rows || []).forEach(function (r) {
-        var tr = document.createElement("tr"), what = el("td", null, r.what), date = el("td"), days = el("td", "n");
+        var tr = document.createElement("tr"), what = linked(el("td", null, r.what), r.link), date = el("td"), days = el("td", "n");
         if (typeof r.epoch === "number" && isFinite(r.epoch)) {
           date.textContent = UTC_DATE.format(new Date(r.epoch * 1000));
           days.setAttribute("data-epoch", String(r.epoch));
@@ -160,7 +181,7 @@
       else d.textContent = b.label + ": none";
       return d;
     },
-    text: function (b) { return el("div", null, b.text); }
+    text: function (b) { return linked(el("div", null, b.text), b.link); }
   };
 
   function paintAges(nowMs) {

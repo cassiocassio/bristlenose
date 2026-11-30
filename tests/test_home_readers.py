@@ -75,7 +75,7 @@ def test_release_link_exists_only_when_the_board_page_does(tmp_path):
     write(tmp_path / "release" / "board.json", json.dumps(board()))
     assert hl.read_release(tmp_path)["link"] is None
     write(tmp_path / "release" / "board.html", "<html>")
-    assert hl.read_release(tmp_path)["link"].startswith("file://")
+    assert hl.read_release(tmp_path)["link"] == "http://localhost:8686/d/release"   # through the home server: Safari will not follow http to file:
 
 
 # ---- tests and CI ----------------------------------------------------------------------------------
@@ -327,7 +327,7 @@ def test_expiries_rows_sorted_news_row_from_the_host_and_a_bad_date_stays_listed
 
 def test_expiries_without_a_host_read_keeps_the_news_row_as_unknown(tmp_path):
     rows = hl.read_expiries([], tmp_path)["body"][0]["rows"]
-    assert rows == [{"what": "News file (re-sign and redeploy)", "epoch": None}]
+    assert rows == [{"what": "News file (re-sign and redeploy)", "epoch": None, "link": "https://bristlenose.app/app/news"}]
 
 
 def test_visitors_is_a_link_with_no_state_and_no_data():
@@ -442,7 +442,7 @@ def test_host_shows_a_bad_pill_when_the_news_endpoint_answers_badly_and_says_so_
 def test_the_news_expiry_is_unknown_when_the_last_host_read_failed(tmp_path):
     put_host(tmp_path, error="timeout")
     p = hl.read_expiries([], tmp_path)
-    assert p["body"][0]["rows"] == [{"what": "News file (re-sign and redeploy)", "epoch": None}] and p["stateless"] is True
+    assert p["body"][0]["rows"] == [{"what": "News file (re-sign and redeploy)", "epoch": None, "link": "https://bristlenose.app/app/news"}] and p["stateless"] is True
 
 
 def test_running_home_again_is_only_offered_when_the_pull_itself_is_old(tmp_path):

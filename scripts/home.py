@@ -280,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     page = hl.build_page(read_panels(cfg), time.time())
     target = cfg["out"] / "home.html"
     hl.atomic_write(target, page)
+    hl.atomic_write(cfg["out"] / "links.json", json.dumps(hl.LOCAL_LINKS))     # the server serves only these, by fixed key
     print(f"home: wrote {target}")
     if not no_open and sys.platform == "darwin":
         run(["open", str(target)], 10)

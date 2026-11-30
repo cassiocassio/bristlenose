@@ -89,11 +89,21 @@ def test_no_dom_sinks_in_the_template_the_scripts_or_the_built_page():
 
 @pytest.mark.parametrize("url,ok", [
     ("file:///Users/x/dashboard.html", True), ("http://localhost:8210/_local/visitors.html", True),
-    ("http://127.0.0.1:8210/", True), ("https://bristlenose.app/", False), ("javascript:alert(1)", False),
+    ("http://127.0.0.1:8210/", True), ("https://bristlenose.app/", True), ("javascript:alert(1)", False),
+    ("https://github.com/cassiocassio/bristlenose/actions", True), ("https://github.com/someone-else/x", False),
+    ("https://github.com.evil.example/cassiocassio/", False), ("https://bristlenose.app.evil.example/", False),
+    ("https://bristlenose.app:444/", False), ("https://user@bristlenose.app/", False), ("https://evil.example/", False),
+    ("http://bristlenose.app/", False),
     ("http://localhost.evil.com/", False), ("http://user@localhost/", False), ("file://host/etc/passwd", False),
     ("data:text/html,<script>", False), ("", False), (None, False)])
 def test_only_file_and_localhost_urls_become_links(url, ok):
     assert (hl.safe_link(url) is not None) == ok
+
+
+def test_the_outside_link_list_is_the_same_in_python_and_javascript():
+    js = (ROOT / "scripts" / "home-page.js").read_text(encoding="utf-8")
+    block = re.search(r"var EXTERNAL_PREFIXES = \[(.*?)\];", js, re.S).group(1)
+    assert tuple(re.findall(r'"([^"]+)"', block)) == hl.EXTERNAL_PREFIXES
 
 
 def test_panel_itself_drops_an_unsafe_link_before_the_page_ever_sees_it():

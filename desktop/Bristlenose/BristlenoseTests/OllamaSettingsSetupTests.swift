@@ -173,13 +173,26 @@ import Testing
         OllamaModelPicker.isDimmed(OllamaCatalog.model(for: tag)!, ramGB: ram)
     }
 
+    /// 8 GB: every row dimmed (owner, 28 Nov 2026: use a cloud provider).
     @Test func thePickerDimsWhatThisMacsMemoryCannotRun() {
-        #expect(!dimmed("llama3.2:3b", ram8))
-        #expect(!dimmed("gemma4:e4b", ram8))
+        #expect(dimmed("gemma4:e4b", ram8))
         #expect(dimmed("gemma4:26b", ram8))
-        #expect(dimmed("gemma4:31b", ram16))
+        #expect(!dimmed("gemma4:e4b", ram16))
+        #expect(dimmed("gemma4:26b", ram16))
         #expect(!dimmed("gemma4:26b", ram32))
-        #expect(!dimmed("gemma4:31b", ram32))
+    }
+
+    /// "Use …" is off for a dimmed row (owner, 29 Nov 2026): on 8 GB nothing
+    /// can be used, on 16 GB a saved 26B cannot, and a tag outside the
+    /// catalogue (typed through Custom…) has no known size, so it can.
+    @Test func useIsOffForARowThisMacCannotRun() {
+        #expect(!OllamaModelPicker.canUse("gemma4:e4b", ramGB: ram8))
+        #expect(!OllamaModelPicker.canUse("gemma4:26b", ramGB: ram8))
+        #expect(!OllamaModelPicker.canUse(OllamaCatalog.tagForRAM(ram8), ramGB: ram8))
+        #expect(OllamaModelPicker.canUse("gemma4:e4b", ramGB: ram16))
+        #expect(!OllamaModelPicker.canUse("gemma4:26b", ramGB: ram16))
+        #expect(OllamaModelPicker.canUse("gemma4:26b", ramGB: ram32))
+        #expect(OllamaModelPicker.canUse("llama3.2:3b", ramGB: ram8))
     }
 
     // MARK: - The disclosure's footnote

@@ -215,7 +215,7 @@ extension FailureMessage {
         "desktop.llmSettings.validation.ollamaURLInvalid": "The Ollama URL is not valid.",
         "desktop.llmSettings.validation.ollamaNoResponse": "No response from Ollama.",
         "desktop.llmSettings.validation.ollamaHTTPError": "Ollama returned HTTP {{status}}. Is the server running?",
-        "desktop.llmSettings.validation.ollamaNoModels": "Ollama is reachable but has no models pulled. Run `ollama pull llama3.2:3b` to add one.",
+        "desktop.llmSettings.validation.ollamaNoModels": "Ollama is reachable but has no models pulled. Run `ollama pull gemma4:e4b` to add one.",
         "desktop.llmSettings.validation.ollamaUnreachable": "Ollama isn’t reachable at {{url}}. Start it with `ollama serve` or open the Ollama app.",
         "desktop.llmSettings.validation.ollamaProbeFailed": "The Ollama check failed.",
     ]

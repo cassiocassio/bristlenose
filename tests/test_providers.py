@@ -60,7 +60,7 @@ class TestProviderSpec:
         assert spec.name == "local"
         assert spec.display_name == "Local (Ollama)"
         assert "ollama" in spec.aliases
-        assert spec.default_model == "llama3.2:3b"
+        assert spec.default_model == "gemma4:e4b"
         assert spec.sdk_module == "openai"  # Ollama is OpenAI-compatible
         assert spec.pricing_url == ""  # Free
 
@@ -138,7 +138,7 @@ class TestConfigProviderAliases:
     def test_local_settings_defaults(self) -> None:
         settings = load_settings(llm_provider="local")
         assert settings.local_url == "http://localhost:11434/v1"
-        assert settings.local_model == "llama3.2:3b"
+        assert settings.local_model == "gemma4:e4b"
 
 
 # ---------------------------------------------------------------------------
@@ -172,8 +172,8 @@ class TestOllamaHelpers:
         mock_response = MagicMock()
         mock_response.read.return_value = json.dumps({
             "models": [
-                {"name": "llama3.2:3b"},
                 {"name": "mistral:7b"},
+                {"name": "gemma4:e4b"},
             ]
         }).encode()
         mock_response.__enter__ = lambda self: self
@@ -184,8 +184,8 @@ class TestOllamaHelpers:
 
         assert status.is_running is True
         assert status.has_suitable_model is True
-        assert status.recommended_model == "llama3.2:3b"
-        assert "llama3.2:3b" in status.message
+        assert status.recommended_model == "gemma4:e4b"  # preferred, though listed second
+        assert "gemma4:e4b" in status.message
 
     def test_check_ollama_running_no_suitable_model(self) -> None:
         import json

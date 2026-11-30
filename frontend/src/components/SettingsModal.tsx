@@ -100,7 +100,7 @@ const CONFIG_DATA: SettingCategory[] = [
       { labelKey: "configReference.settings.llm.azureDeployment", envVar: "BRISTLENOSE_AZURE_DEPLOYMENT", default: "(not set)", file: ".env", filePath: "bristlenose/config.py" },
       { labelKey: "configReference.settings.llm.azureApiVersion", envVar: "BRISTLENOSE_AZURE_API_VERSION", default: "2024-10-21", file: ".env", filePath: "bristlenose/config.py" },
       { labelKey: "configReference.settings.llm.ollamaUrl", envVar: "BRISTLENOSE_LOCAL_URL", default: "http://localhost:11434/v1", file: ".env", filePath: "bristlenose/config.py" },
-      { labelKey: "configReference.settings.llm.ollamaModel", envVar: "BRISTLENOSE_LOCAL_MODEL", default: "llama3.2:3b", file: ".env", filePath: "bristlenose/config.py" },
+      { labelKey: "configReference.settings.llm.ollamaModel", envVar: "BRISTLENOSE_LOCAL_MODEL", default: "gemma4:e4b", file: ".env", filePath: "bristlenose/config.py" },
       { labelKey: "configReference.settings.llm.anyllmModel", envVar: "BRISTLENOSE_ANYLLM_MODEL", default: "(not set)", file: ".env", filePath: "bristlenose/config.py" },
     ],
   },

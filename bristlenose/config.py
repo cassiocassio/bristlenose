@@ -170,7 +170,7 @@ class BristlenoseSettings(BaseSettings):
     # Local LLM (Ollama). `local_model` and the Whisper defaults below are
     # interim model pickers: fix, don't grow (docs/design-pluggable-llm-routing.md §Interim model pickers).
     local_url: str = "http://localhost:11434/v1"
-    local_model: str = "llama3.2:3b"
+    local_model: str = "gemma4:e4b"
 
     # any-llm: the model as provider:model (mistral:mistral-large-latest). No
     # default — like Azure's deployment, the user names it. The key is the

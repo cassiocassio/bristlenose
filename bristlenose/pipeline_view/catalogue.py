@@ -69,7 +69,7 @@ class ModelOption(BaseModel):
     """One specific model within a provider — the actual dispatch unit.
 
     `id` is the string the provider's API accepts unchanged
-    ("claude-sonnet-4-6", "gpt-5.6-terra", "llama3.2:3b"). BN treats it as
+    ("claude-sonnet-4-6", "gpt-5.6-terra", "gemma4:e4b"). BN treats it as
     opaque — provider-specific id conventions differ; we don't normalise.
 
     **Every cloud id here must be one `providers.py` or the macOS picker
@@ -229,34 +229,30 @@ _LLM_BACKENDS: list[BackendOption] = [
             ),
         ],
         models=[
-            # Mirrors the curated four in `OllamaCatalog` (desktop
+            # Mirrors the curated list in `OllamaCatalog` (desktop
             # `LLMProvider.swift`) — same tags, same RAM floors. Kept in step
             # with the picker deliberately: the Pipeline view is a projection of
             # what the desktop offers, so a model here that isn't there (or vice
             # versa) is drift, not a feature. See
             # `docs/design-gemma4-local-models.md`.
             #
-            # llama3.2:3b carries NO `min_ram_gb` on purpose. `host.memory_gb`
-            # is None when detection fails, and the predicate is
-            # `is not None and >= value` — so a RAM requirement on the floor
-            # model would make the fallback vanish on exactly the hosts we know
-            # least about. Swift's `minRAMGB: 4` is a can-it-run gate against a
-            # value it always has (`ProcessInfo.physicalMemory`); we don't.
+            # One model per memory tier since 28 Nov 2026 (owner, from nine
+            # models measured on Bristlenose's task:
+            # `docs/research/local-models-2026-11.md`): 16 GB E4B, 32 GB and up
+            # 26B, 8 GB a cloud provider. Llama 3.2 3B and Gemma 4 31B left.
+            #
+            # gemma4:e4b, the default and the floor model, carries NO
+            # `min_ram_gb` on purpose. `host.memory_gb` is None when detection
+            # fails, and the predicate is `is not None and >= value` — so a RAM
+            # requirement on the floor model would make the default vanish on
+            # exactly the hosts we know least about. Swift's `minRAMGB: 16` is a
+            # can-it-run gate against a value it always has
+            # (`ProcessInfo.physicalMemory`); we don't. So an 8 GB host lists it
+            # here, as it is the CLI's fixed default there too. It is unrated in
+            # `_LLM_QUALITY`: the ratings there were Llama's, and nobody has made
+            # the editorial call for E4B.
             ModelOption(
-                id="llama3.2:3b", display="llama3.2 3B", publisher="Meta", default=True
-            ),
-            ModelOption(
-                id="gemma4:e4b",
-                display="Gemma 4 E4B",
-                publisher="Google",
-                requires=[
-                    Requirement(
-                        kind="min_ram_gb",
-                        value=8,
-                        reason_key="pipeline.reasons.insufficient_ram",
-                        action_key=None,  # structural — you can't add RAM
-                    ),
-                ],
+                id="gemma4:e4b", display="Gemma 4 E4B", publisher="Google", default=True
             ),
             ModelOption(
                 id="gemma4:26b",
@@ -265,22 +261,9 @@ _LLM_BACKENDS: list[BackendOption] = [
                 requires=[
                     Requirement(
                         kind="min_ram_gb",
-                        value=24,
-                        reason_key="pipeline.reasons.insufficient_ram",
-                        action_key=None,
-                    ),
-                ],
-            ),
-            ModelOption(
-                id="gemma4:31b",
-                display="Gemma 4 31B",
-                publisher="Google",
-                requires=[
-                    Requirement(
-                        kind="min_ram_gb",
                         value=32,
                         reason_key="pipeline.reasons.insufficient_ram",
-                        action_key=None,
+                        action_key=None,  # structural — you can't add RAM
                     ),
                 ],
             ),
@@ -643,11 +626,6 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("speaker_identification", "openai", "gpt-5.6-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("speaker_identification", "local", "llama3.2:3b"): QualityRating(
-        rating="good",
-        note_key="pipeline.quality.local_speaker_id_acceptable",
-        source="community",
-    ),
     # ── topic_segmentation — structural; similar profile to speaker_id ──
     ("topic_segmentation", "claude", "claude-sonnet-4-6"): QualityRating(
         rating="excellent", source="editorial", default=True, recommended=True
@@ -657,11 +635,6 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ),
     ("topic_segmentation", "openai", "gpt-5.6-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
-    ),
-    ("topic_segmentation", "local", "llama3.2:3b"): QualityRating(
-        rating="good",
-        note_key="pipeline.quality.local_topic_segmentation_acceptable",
-        source="community",
     ),
     # ── quote_extraction — high-stakes; longest prompts, smallest-model risk ──
     ("quote_extraction", "claude", "claude-sonnet-4-6"): QualityRating(
@@ -673,11 +646,6 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("quote_extraction", "openai", "gpt-5.6-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("quote_extraction", "local", "llama3.2:3b"): QualityRating(
-        rating="marginal",
-        note_key="pipeline.quality.local_quote_extraction_miss_rate",
-        source="community",
-    ),
     # ── quote_clustering — high-stakes; nuance matters ──
     ("quote_clustering", "claude", "claude-sonnet-4-6"): QualityRating(
         rating="excellent", source="editorial", default=True, recommended=True
@@ -687,11 +655,6 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ),
     ("quote_clustering", "openai", "gpt-5.6-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
-    ),
-    ("quote_clustering", "local", "llama3.2:3b"): QualityRating(
-        rating="marginal",
-        note_key="pipeline.quality.local_quote_clustering_drift",
-        source="community",
     ),
     # ── thematic_grouping — high-stakes synthesis; small-model drift highest ──
     ("thematic_grouping", "claude", "claude-sonnet-4-6"): QualityRating(
@@ -703,11 +666,6 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("thematic_grouping", "openai", "gpt-5.6-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("thematic_grouping", "local", "llama3.2:3b"): QualityRating(
-        rating="marginal",
-        note_key="pipeline.quality.local_thematic_grouping_drift",
-        source="community",
-    ),
     # ── discussion — cross-session synthesis like thematic grouping; the same
     # editorial class judgement, and the same small-model caution ──
     ("discussion", "claude", "claude-sonnet-4-6"): QualityRating(
@@ -718,11 +676,6 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ),
     ("discussion", "openai", "gpt-5.6-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
-    ),
-    ("discussion", "local", "llama3.2:3b"): QualityRating(
-        rating="marginal",
-        note_key="pipeline.quality.local_thematic_grouping_drift",
-        source="community",
     ),
 }
 

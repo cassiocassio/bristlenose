@@ -34,7 +34,7 @@ def _settings(**overrides: object) -> BristlenoseSettings:
         "whisper_backend": "auto",
         "whisper_model": "large-v3-turbo",
         "pii_enabled": False,
-        "local_model": "llama3.2:3b",
+        "local_model": "gemma4:e4b",
         "azure_deployment": "",
     }
     defaults.update(overrides)
@@ -47,7 +47,7 @@ def _settings(**overrides: object) -> BristlenoseSettings:
         ("anthropic", "claude-sonnet-4-6", "Claude · claude-sonnet-4-6"),
         ("openai", "gpt-5.6-terra", "ChatGPT · gpt-5.6-terra"),
         ("google", "gemini-1.5-pro", "Gemini · gemini-1.5-pro"),
-        ("local", "llama3.2:3b", "Local (Ollama) · llama3.2:3b"),
+        ("local", "gemma4:e4b", "Local (Ollama) · gemma4:e4b"),
     ],
 )
 def test_llm_stage_chosen_matches_provider(
@@ -56,7 +56,7 @@ def test_llm_stage_chosen_matches_provider(
     settings = _settings(
         llm_provider=provider,
         llm_model=model,
-        local_model="llama3.2:3b",
+        local_model="gemma4:e4b",
     )
     view = build_pipeline_view(settings)
     quote_extraction = next(s for s in view.catalogue if s.id == "quote_extraction")

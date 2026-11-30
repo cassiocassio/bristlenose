@@ -149,7 +149,7 @@ procurement; under-listing would be a compliance risk.
 | `docstring_parser` | 0.18.0 | MIT License | <https://github.com/rr-/docstring_parser> |
 | `et_xmlfile` | 2.0.0 | MIT License | <https://foss.heptapod.net/openpyxl/et_xmlfile> |
 | `fastapi` | 0.165.0 | MIT | <https://github.com/fastapi/fastapi> |
-| `filelock` | 4.3.1 | MIT | <https://github.com/tox-dev/filelock> |
+| `filelock` | 4.3.2 | MIT | <https://github.com/tox-dev/filelock> |
 | `flatbuffers` | 25.12.19 | Apache Software License | <https://google.github.io/flatbuffers/> |
 | `fsspec` | 2026.9.0 | BSD-3-Clause | <https://github.com/fsspec/filesystem_spec> |
 | `google-auth` | 2.63.1 | Apache Software License | <https://github.com/googleapis/google-cloud-python/tree/main/packages/google-auth> |
@@ -172,7 +172,7 @@ procurement; under-listing would be a compliance risk.
 | `jsonschema-specifications` | 2025.9.1 | MIT | <https://github.com/python-jsonschema/jsonschema-specifications> |
 | `kaldi_native_fbank` | 1.23.3 | Apache-2.0 | <https://github.com/csukuangfj/kaldi-native-fbank> |
 | `llvmlite` | 0.50.0 | BSD-2-Clause AND Apache-2.0 WITH LLVM-exception | <http://llvmlite.readthedocs.io> |
-| `lxml` | 6.2.0 | BSD-3-Clause | <https://lxml.de/> |
+| `lxml` | 6.2.1 | BSD-3-Clause | <https://lxml.de/> |
 | `Mako` | 1.4.3 | MIT | <https://www.makotemplates.org/> |
 | `markdown-it-py` | 4.3.0 | MIT License | <https://github.com/executablebooks/markdown-it-py> |
 | `MarkupSafe` | 3.0.4 | BSD-3-Clause | <https://github.com/pallets/markupsafe/> |
@@ -221,7 +221,7 @@ procurement; under-listing would be a compliance risk.
 | `rpds-py` | 2026.9.1 | MIT | <https://github.com/crate-py/rpds> |
 | `scipy` | 1.18.1 | BSD License | <https://scipy.org/> |
 | `shellingham` | 1.5.4 | ISC License (ISCL) | <https://github.com/sarugaku/shellingham> |
-| `smart_open` | 10.0.0 | MIT | <https://github.com/piskvorky/smart_open> |
+| `smart_open` | 10.0.1 | MIT | <https://github.com/piskvorky/smart_open> |
 | `sniffio` | 1.3.1 | Apache Software License; MIT License | <https://github.com/python-trio/sniffio> |
 | `spacy-legacy` | 3.0.12 | MIT License | <https://spacy.io> |
 | `spacy-loggers` | 1.0.5 | MIT | <https://github.com/explosion/spacy-loggers> |
@@ -242,7 +242,7 @@ procurement; under-listing would be a compliance risk.
 | `typer` | 0.29.3 | MIT | <https://github.com/fastapi/typer> |
 | `typing_extensions` | 4.16.0 | PSF-2.0 | <https://github.com/python/typing_extensions> |
 | `urllib3` | 2.8.0 | MIT | <https://github.com/urllib3/urllib3/blob/main/CHANGES.rst> |
-| `uvicorn` | 0.54.0 | BSD-3-Clause | <https://uvicorn.dev/> |
+| `uvicorn` | 0.55.0 | BSD-3-Clause | <https://uvicorn.dev/> |
 | `uvloop` | 0.23.0 | Apache Software License; MIT License | — |
 | `wasabi` | 1.1.3 | MIT | <https://github.com/explosion/wasabi> |
 | `watchfiles` | 1.3.0 | MIT License | <https://github.com/samuelcolvin/watchfiles> |

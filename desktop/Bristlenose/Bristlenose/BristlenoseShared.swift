@@ -337,7 +337,7 @@ enum BristlenoseShared {
             // cosmetic and execution reads `local_model`. Route the resolved
             // model to the axis the active provider actually reads, or the
             // user's Ollama model choice is silently ignored and the pipeline
-            // falls back to the `local_model` default (llama3.2:3b).
+            // falls back to the `local_model` default (gemma4:e4b).
             if provider == "local" {
                 env["BRISTLENOSE_LOCAL_MODEL"] = model
             } else {

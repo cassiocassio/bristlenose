@@ -13,6 +13,7 @@ _Written 18 Apr 2026 as Track C C0 spike output; updated through C3 (21 Apr 2026
 
 ## Changelog
 
+- _2026-11-28_ — §Resource resolution records the §2.5.2 boundary the owner approved: Whisper weights, the voice model and the PII pack are data, not code; installing code refuses inside the app. Anchors: `bristlenose/utils/package_install.py` `installs_forbidden()`, `tests/test_hosted_installers_refused.py`.
 - _2026-11-27_ — the `fetch-ffmpeg.sh` bullet and the final verification battery name the licence gate, `check-ffmpeg-licence.sh` (`799d1a88b`). Anchor: `desktop/scripts/build-all.sh` gate g.
 - _2026-11-26_ — trued for the LGPL FFmpeg (`--topic ffmpeg`): the `fetch-ffmpeg.sh` bullet and §C5 now describe our own build from six pinned source tarballs (`build-ffmpeg-lgpl.sh`) instead of martin-riedl.de's GPL download; the grandchild-entitlements bullet marked landed; the CVE cadence names the statically linked libraries; the privacy-manifest re-audit trigger marked as fired. Anchors: `desktop/scripts/build-ffmpeg-lgpl.sh`, `THIRD-PARTY-BINARIES.md`.
 - _2026-10-13_ — trued up: the 28 Apr "entire supervisor path survives the sandbox" claim corrected (orphan attach exec'd `/bin/ps` until 12 Oct 2026); the untested-under-sandbox list and the first open question marked answered; the renamed-folder measurement recorded. Anchors: `ac1415fc`, `desktop/CLAUDE.md` renamed-folder entry.
@@ -478,6 +479,8 @@ Per `design-modularity.md`, single-source lookup functions live in the Python co
 - **Auth token** — server prints once at startup; Swift greps the token out of the sidecar's stdout. C1 may add structured-stdout (JSON line for handshake) if scraping proves fragile.
 
 All four patterns are "Swift resolves via platform API, passes via env var, Python reads env." That's the no-fork principle from `design-modularity.md`.
+
+**What the app downloads is data, never code (App Store §2.5.2; owner, 28 Nov 2026).** The Whisper weights, the voice model and the PII pack are data, not code, under guideline 2.5.2. They are weights read by libraries already in the signed bundle: no Python, no wheel, no executable. Today two of them download inside the app: the Whisper weights from Hugging Face (`hf_hub_download`, see §C5) and the voice model, TitaNet-small ONNX, hash-pinned and fetched on first use into the container (`stages/s05b_voice.py`). The PII pack, `en_core_web_lg`, has no Mac acquirer yet ([design-redact-pii.md](design-redact-pii.md)); the line covers it when one lands. Installing code is the other side of the line, and it refuses: every brew, pip, `spacy download` and `curl | sh` shellout raises `HostedInstallRefusedError` when `_BRISTLENOSE_HOSTED_BY_DESKTOP=1` (`installs_forbidden()` in `utils/package_install.py`, 26 Nov 2026). `tests/test_hosted_installers_refused.py` pins both answers, and its AST sweep fails on any new unguarded installer command in `bristlenose/`. A future download that is not plain data, such as a wheel, a `.so` or a script, crosses the line and needs its own ruling.
 
 ## Credential flow (C3, Apr 2026)
 

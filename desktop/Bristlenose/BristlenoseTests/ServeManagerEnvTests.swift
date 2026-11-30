@@ -441,8 +441,8 @@ struct ServeManagerEnvTests {
     /// NOT cloud `llm_model` (BRISTLENOSE_LLM_MODEL) — see bristlenose/config.py.
     /// The resolved model must land on the local axis, or the user's picked
     /// Ollama model is silently dropped and the pipeline falls back to the
-    /// `local_model` default (llama3.2:3b), which is too small for structured
-    /// output and 100%-fails topic segmentation.
+    /// `local_model` default (llama3.2:3b in Jun 2026, which was too small for
+    /// structured output and 100%-failed topic segmentation).
     @Test func overlayPreferences_local_provider_routes_model_to_local_axis() {
         withIsolatedDefaults { defaults in
             defaults.set("local", forKey: "activeProvider")

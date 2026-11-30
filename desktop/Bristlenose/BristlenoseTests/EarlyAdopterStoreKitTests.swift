@@ -40,8 +40,16 @@ enum StoreKitTestHost {
     }
 }
 
+// OFF since 29 Nov 2026 (owner): red on every signed run on the maintainer's Mac (two
+// build-dmg runs for 0.49.0, the same five cases as 0.48.0's build-all), because the test
+// store's backdated renewals from one case keep landing in the next. The purchase path itself
+// was proven by hand in a TestFlight build with a real account (sandbox trial, 29 Nov). The
+// `.dmg` never reaches StoreKit (`SubscriptionStore.make` is nil off the App Store channel);
+// its 30-day expiry is `AlphaBuildTests`. The date rule stays pinned by
+// `SubscriptionAccessTests`. Turn this back on once the carry-over is fixed.
 @MainActor
 @Suite("Early adopters against the local StoreKit test store", .serialized,
+       .disabled("test-store renewals carry over between cases on a signed local run (29 Nov 2026)"),
        .enabled(if: StoreKitTestHost.isTeamSigned,
                 "StoreKit's test store needs a team-signed host; this run is unsigned"))
 struct EarlyAdopterStoreKitTests {

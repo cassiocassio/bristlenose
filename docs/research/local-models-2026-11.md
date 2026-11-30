@@ -1,6 +1,6 @@
 # Local models for each memory size, November 2026: fix the context window and the Mac build first (27 Nov 2026)
 
-_Research note, 27 Nov 2026. A proposal only: the app's `OllamaCatalog` (`desktop/Bristlenose/Bristlenose/LLMProvider.swift`), the CLI default (`local_model` in `bristlenose/config.py`) and the website's set-up page are unchanged until the maintainer decides. Scope: on-device analysis under Ollama for the Bristlenose Mac app and the CLI on macOS and Linux. Ollama v0.40.18 (24 Nov 2026) is the latest stable release; the registry and memory measurements were taken on v0.20.7, and the Bristlenose analysis runs in § "Measured on the Bristlenose task" on v0.40.18. Revised the same day when those runs came in, and again on 28 Nov 2026 with nine models measured._
+_Research note, 27 Nov 2026. **Decided by the maintainer on 28 Nov 2026:** the tiers in the update below are adopted for the app's `OllamaCatalog` (`desktop/Bristlenose/Bristlenose/LLMProvider.swift`) and the docs; 16 GB gets `gemma4:e4b`; Llama 3.2 3B leaves the picker, and the CLI default (`local_model` in `bristlenose/config.py`) becomes `gemma4:e4b`; scaling the 570 s quote-extraction deadline for local models waits until after the App Store submission. The code change is made separately; this note records the evidence. Scope: on-device analysis under Ollama for the Bristlenose Mac app and the CLI on macOS and Linux. Ollama v0.40.18 (24 Nov 2026) is the latest stable release; the registry and memory measurements were taken on v0.20.7, and the Bristlenose analysis runs in § "Measured on the Bristlenose task" on v0.40.18. Revised the same day when those runs came in, and again on 28 Nov 2026 with nine models measured._
 
 **Update, 28 Nov 2026.** Nine models have now been run on the Bristlenose task with the fixed client (§ "Nine models measured, and one model per tier"), and they settle one model per tier:
 - **8 GB:** use a cloud provider.
@@ -781,7 +781,7 @@ Quote extraction stops any single call after 570 seconds (`_PASS_DEADLINE_S` in 
 - **Sessions in the field are longer.** The test sessions are 18–38 minutes, and a 60–90 minute interview gives every pass more to write.
 - **The clock counts the queue.** Bristlenose sends three sessions at once. On llama.cpp, Ollama serves one at a time (§ "Three concurrent requests run one at a time"), so a pass's 570 s includes its wait behind the others (Inf, from the call log's timing). That probably explains some of the Bonsai and Muse cuts at depth 0. It doesn't explain the 27B's on MLX, where the deeper passes ran after the queue had cleared.
 
-So under today's client the 27B is not offered on any tier. If the limit scaled with the provider, or were lifted for local models, Qwen 3.8 27B would become the quality pick on 32 GB Max chips and on 64 GB. It gave 133 quotes, all exact, and 10 themes against Claude's 8 (M). That change is for the client's owner to decide; this note only reports it.
+So under today's client the 27B is not offered on any tier. If the limit scaled with the provider, or were lifted for local models, Qwen 3.8 27B would become the quality pick on 32 GB Max chips and on 64 GB. It gave 133 quotes, all exact, and 10 themes against Claude's 8 (M). The maintainer decided on 28 Nov 2026 that this change waits until after the App Store submission.
 
 ### What each tier rests on
 
@@ -792,7 +792,7 @@ So under today's client the 27B is not offered on any tier. If the limit scaled 
 - **16 GB: `gemma4:e4b`.** The fastest run and among the cleanest: 99 of 103 quotes exact and none invented. The discussion stage passed after 4 retries.
   - **Compared with 27 Nov:** on `4d041f0ef` the same model gave 43 exact quotes, 47 joined and 15 altered, with a "(Speaker A)" prefix. The client fixes since then account for the change (M, two runs).
   - **The risk is memory.** It held 10 GB at 32k (M). The GPU allows that, at about 11.5–13.4 GB, but RAM doesn't once a browser is open: the table in § "Memory left for the model on each Mac" leaves about 6–8 GB, so the Mac would swap (Inf). The model is for a run with the browser and other large apps closed, which suits an overnight run.
-  - **The fork:** Qwen 3.5 4B (4.5 GB) fits alongside a browser, but finds about half the quotes. This is the one tier where the owner has a real choice.
+  - **The fork:** Qwen 3.5 4B (4.5 GB) fits alongside a browser, but finds about half the quotes. The maintainer chose `gemma4:e4b` on 28 Nov 2026.
   - **Confidence:** high on quality, moderate on fit.
 - **32 GB: `gemma4:26b`.** A mixture-of-experts model with about 4B active parameters, so it runs at small-model speed. It made no deadline cuts: the longest pass was 460 s for a whole 38-minute session (M).
   - It gave fewer themes and sections than Claude (5 themes against 8, and 8 sections against 13), tied with Muse Glimmer for the most sections of any local model. 89 of 96 quotes were exact, and its 4 altered quotes are mostly the same cross-turn joins that Claude's altered quotes are.

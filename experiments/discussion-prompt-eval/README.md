@@ -265,7 +265,11 @@ What does differ:
   s2), every one of them stable on 2 of 3 runs. `outcomes.py` writes these as
   `<model>_flip_turns_per_session` and `<model>_flip_turns`. An earlier note here said each
   flip was a single turn; that was wrong.
+- **Owner ruling (28 Nov 2026): "Stop here".** The relaxed rule stands, and "no" for both
+  is the intended reading. Both cloud models vary on 2–3 turns per session between runs.
 - **Error-rate clauses:** these wait for the owner's blind adjudication.
+- **Prompt follow-ups** (guide parse; kind and role in classify) wait until after
+  submission (owner, 29 Nov 2026), with the adjudication answers as their yardstick.
 - **On the rule as it stands, the two are level.** Nothing in the labels yet shows which
   model is more correct. Everything else here is exploratory.
 

@@ -223,7 +223,7 @@ struct LLMValidatorTests {
     @Test("shellCommands extracts backtick commands; empty for plain messages")
     func shellCommandsExtraction() {
         #expect(LLMValidator.shellCommands(
-            in: "Run `ollama pull llama3.2:3b` to add one.") == ["ollama pull llama3.2:3b"])
+            in: "Run `ollama pull gemma4:e4b` to add one.") == ["ollama pull gemma4:e4b"])
         #expect(LLMValidator.shellCommands(
             in: "Start it with `ollama serve` or open the Ollama app.") == ["ollama serve"])
         #expect(LLMValidator.shellCommands(

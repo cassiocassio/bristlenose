@@ -255,7 +255,7 @@ class TestConfigureLocalRemembersTheModel:
 
     def test_an_installed_configured_model_is_kept(self, tmp_path: Path, monkeypatch) -> None:
         self._setup(tmp_path, monkeypatch,
-                    self._status(["mistral:7b", "llama3.2:3b"], "llama3.2:3b"))
+                    self._status(["mistral:7b", "gemma4:e4b"], "gemma4:e4b"))
         assert "BRISTLENOSE_LOCAL_MODEL" not in self._stored(tmp_path)
 
     def test_a_pulled_default_becomes_the_model(self, tmp_path: Path, monkeypatch) -> None:
@@ -264,7 +264,7 @@ class TestConfigureLocalRemembersTheModel:
                 patch("bristlenose.ollama.pull_model", return_value=True), \
                 patch("bristlenose.config.load_settings", return_value=configured):
             self._setup(tmp_path, monkeypatch, self._status([], None))
-        assert "BRISTLENOSE_LOCAL_MODEL=llama3.2:3b" in self._stored(tmp_path)
+        assert "BRISTLENOSE_LOCAL_MODEL=gemma4:e4b" in self._stored(tmp_path)
 
 
 # ---------------------------------------------------------------------------

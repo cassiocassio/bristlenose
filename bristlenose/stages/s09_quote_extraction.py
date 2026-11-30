@@ -77,6 +77,11 @@ _SPLIT_MAX_DEPTH = 3
 # spine (chunks run in order and one failure ends the session): 4 × 570 s ≈ 38
 # minutes, not 70.
 _PASS_DEADLINE_S = 570.0
+# Not for a local model (owner, 30 Nov 2026): it has no SDK timeout to stay
+# under, and splitting a slow session only queues more calls behind Ollama's
+# one slot. The client's own backstop bounds each local call
+# (llm.client._LOCAL_CALL_BACKSTOP_S).
+_NO_PASS_DEADLINE_PROVIDERS = frozenset({"local"})
 _SPLIT_OVERLAP_FRACTION = 0.1  # 10% boundary overlap absorbs cross-seam quotes
 _BOUNDARY_MIDDLE_FRACTION = 0.2  # eligible topic boundaries sit in middle 60%
 
@@ -550,13 +555,16 @@ async def _extract_with_split(
     (``extract_quotes._process``) — never released between sub-calls, so
     depth-N chains don't concurrently hammer the API.
     """
+    deadline = (
+        None if llm_client.provider in _NO_PASS_DEADLINE_PROVIDERS else _PASS_DEADLINE_S
+    )
     try:
         quotes = await asyncio.wait_for(
             _extract_one_pass(
                 transcript, topic_map, llm_client, min_quote_words, dropped,
                 unrecognised_sentiments,
             ),
-            timeout=_PASS_DEADLINE_S,
+            timeout=deadline,
         )
     except asyncio.TimeoutError:
         logger.warning(

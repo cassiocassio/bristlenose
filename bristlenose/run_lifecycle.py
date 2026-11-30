@@ -826,6 +826,15 @@ def _build_cause(
             # not the network, and "check your connection" would send the
             # researcher the wrong way. The built-in providers keep NETWORK.
             category = CauseCategoryEnum.UNKNOWN
+    if provider == "local":
+        from bristlenose.llm.client import LocalCallTimeoutError
+
+        if isinstance(exc, LocalCallTimeoutError):
+            # Ollama answered nothing for an hour on one request: a slow model
+            # or a busy Mac, not the network (option 1B, owner 30 Nov 2026).
+            # The CLI names it from the class in the message; the Mac says
+            # "Something went wrong during analysis."
+            category = CauseCategoryEnum.UNKNOWN
     model_host: str | None = None
     if provider == "anyllm" and category in (
         CauseCategoryEnum.QUOTA,

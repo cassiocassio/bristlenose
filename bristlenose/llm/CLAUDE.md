@@ -133,11 +133,12 @@ If the default is too low for a workload (very long transcripts with many quotes
 - `google.genai.errors.APIError.details` is the WHOLE response JSON, not the details array.
 - google-genai sends with NO timeout and NEVER retries unless asked
 
-**Local (Ollama)** (7) — [full entries](gotchas.md#local-ollama)
+**Local (Ollama)** (8) — [full entries](gotchas.md#local-ollama)
 
 - Local LLM uses OpenAI SDK — on Ollama's native `/api/chat` (the window), `/v1` for any other server, decided by `GET /api/version`.
 - Ollama's MLX runner can refuse structured output: ask in plain text and validate ourselves.
 - No test reaches a real Ollama (`conftest.py::no_real_ollama`).
+- A local generation call has no read timeout, only an hour's backstop (owner, 30 Nov 2026).
 - Local model retry logic — `_analyze_local()` retries a reply that doesn't parse or validate up to 3…
 - Ollama in schema mode almost never returns a shape-invalid reply, so the last-attempt salvage is unreachable from a…
 - `_needs_provider_prompt()` checks Ollama status — for local provider, it calls…

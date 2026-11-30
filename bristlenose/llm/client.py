@@ -395,6 +395,17 @@ _ANTHROPIC_TIMEOUT_S = 600.0
 # was already past s09's 570 s pass deadline. The preflight reads this too.
 _GEMINI_TIMEOUT_S = 600.0
 
+# A local model has no network to lose, and the SDK's 600 s read timeout made a
+# slow one look like a lost connection: the SDK re-sent the whole job twice and
+# the run failed after 30 minutes as "Couldn't reach Ollama" (owner, 30 Nov
+# 2026). So a local generation call has no read timeout, only this wall-clock
+# backstop, after which it fails once, never re-sent, as LocalCallTimeoutError.
+# The hour includes any time the request waited in Ollama's queue behind other
+# sessions' calls. Connecting keeps a short timeout: a stopped Ollama refuses
+# at once.
+_LOCAL_CALL_BACKSTOP_S = 3600.0
+_LOCAL_CONNECT_TIMEOUT_S = 5.0
+
 
 def request_params(
     provider: str, model: str, max_tokens: int, temperature: float
@@ -545,6 +556,17 @@ def is_ollama_version(payload: object) -> bool:
 # SDK default and its own JSON-parse retry loop. Gemini's SDK never retries
 # unless asked; it is given the same budget as attempts (R30).
 _CLOUD_MAX_RETRIES = 6
+
+
+class LocalCallTimeoutError(RuntimeError):
+    """One local model call ran past ``_LOCAL_CALL_BACKSTOP_S``.
+
+    Bristlenose-authored text, no model output. Typed so ``_build_cause`` can
+    tell a slow local model from a server that never answered: the word
+    "timeout" alone would file it as a network failure. Not a ``TimeoutError``:
+    on Python 3.11+ that is ``asyncio.TimeoutError``, which s09 reads as its own
+    pass deadline, and it would split the session and re-ask (measured).
+    """
 
 
 class TruncatedResponseError(RuntimeError):
@@ -1740,6 +1762,10 @@ class LLMClient:
             {"role": "user", "content": user_prompt},
         ]
         messages = base_messages
+        # No read timeout: _LOCAL_CALL_BACKSTOP_S bounds the call instead.
+        import openai
+
+        local_timeout = openai.Timeout(None, connect=_LOCAL_CONNECT_TIMEOUT_S)
 
         async def call_native(plain: bool) -> _LocalReply:
             # Ollama's own API: the only one that takes the context window.
@@ -1751,6 +1777,7 @@ class LLMClient:
             )
             reply = await self._ensure_ollama_client().post(
                 "/api/chat", cast_to=object, body=body,
+                options={"timeout": local_timeout},
             )
             return _native_reply(reply)
 
@@ -1761,6 +1788,7 @@ class LLMClient:
                 temperature=params["temperature"],
                 response_format=fmt,
                 messages=messages,
+                timeout=local_timeout,
             )
             return _openai_reply(response)
 
@@ -1821,7 +1849,15 @@ class LLMClient:
             attempts_used = attempt + 1
             try:
                 try:
-                    response = await call()
+                    try:
+                        response = await asyncio.wait_for(
+                            call(), timeout=_LOCAL_CALL_BACKSTOP_S,
+                        )
+                    except asyncio.TimeoutError:
+                        raise LocalCallTimeoutError(
+                            f"local model call timeout: ran past "
+                            f"{_LOCAL_CALL_BACKSTOP_S:.0f} s"
+                        ) from None
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:

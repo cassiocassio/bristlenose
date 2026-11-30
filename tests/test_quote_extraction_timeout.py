@@ -164,8 +164,14 @@ class _Endpoint:
         self.jobs.append(tuple(markers))
         read_timeout = request.extensions["timeout"]["read"]
         needed = len(markers) * _SECONDS_PER_SEGMENT
-        if self.black_hole or (read_timeout is not None and needed > read_timeout):
-            await asyncio.sleep(read_timeout if read_timeout is not None else 10**9)
+        # A black hole swallows the jobs, not the local client's /api/version probe
+        # (no transcript in it), so the probe is answered and the job is what hangs.
+        if (self.black_hole and markers) or (
+            read_timeout is not None and needed > read_timeout
+        ):
+            # With no read timeout (a local model), "never" is four hours: past the
+            # client's one-hour backstop, and finite, so a run without one ends.
+            await asyncio.sleep(read_timeout if read_timeout is not None else 4 * 3600)
             raise httpx2.ReadTimeout("no bytes before the read timeout", request=request)
         await asyncio.sleep(needed)
         quotes = _quotes_for(markers, self.timed)
@@ -254,6 +260,10 @@ def test_a_long_dense_session_is_split_not_failed(monkeypatch, provider) -> None
     assert len(endpoint.jobs) == len(set(endpoint.jobs)), endpoint.jobs
     # One cut-short attempt plus two halves: well inside the old 70 minutes.
     assert secs < 30 * 60, secs
+    if provider == "local":
+        # No deadline for a local model (owner, 30 Nov 2026): the one call runs
+        # to the end, unsplit. The empty job is the client's /api/version probe.
+        assert [job for job in endpoint.jobs if job] == [tuple(range(len(transcript.segments)))]
 
 
 def test_a_two_hour_dense_session_is_split_not_failed(monkeypatch) -> None:
@@ -344,3 +354,63 @@ def test_an_overrun_that_cannot_be_split_is_still_a_timeout(monkeypatch) -> None
     assert outcome.succeeded == 0
     assert outcome.failed[0].cause.category == CauseCategoryEnum.NETWORK
     assert len(endpoint.jobs) == 1
+
+
+def test_a_local_model_that_never_answers_stops_at_the_backstop_as_slow_not_network(
+    monkeypatch, tmp_path,
+) -> None:
+    """Owner, 30 Nov 2026: lift the 570 s limit for local, keep a 1-hour backstop, and 1B.
+
+    Before: the pass deadline cut a slow local model at 570 s, and the SDK's 600 s
+    read timeout re-sent a whole job twice; either way the researcher read "Couldn't
+    reach Local (Ollama). Check your network connection." Now the request carries no
+    read timeout, the call is given an hour, then fails once (production retries,
+    never re-sent, never split) as a slow model, and the CLI says so.
+    """
+    from bristlenose import cli
+    from bristlenose.llm import client as llm_client_module
+
+    transcript = _transcript(94)
+    endpoint = _Endpoint("local", black_hole=True)
+
+    quotes, outcome, secs = _run(monkeypatch, "local", transcript, endpoint)
+
+    assert quotes == []
+    assert outcome.succeeded == 0
+    assert len(outcome.failed) == 1
+    cause = outcome.failed[0].cause
+    assert cause.category == CauseCategoryEnum.UNKNOWN
+    assert "LocalCallTimeoutError" in cause.message
+    assert [job for job in endpoint.jobs if job] == [tuple(range(len(transcript.segments)))]
+    backstop = llm_client_module._LOCAL_CALL_BACKSTOP_S
+    assert backstop <= secs <= backstop + 60, secs
+
+    lines: list[str] = []
+    monkeypatch.setattr(cli.console, "print", lambda *a, **k: lines.append(" ".join(map(str, a))))
+    monkeypatch.setattr(cli, "_say", lambda kind, text: lines.append(text))
+    cli._print_pipeline_failure(cause, tmp_path / "interviews", _settings("local"))
+    banner = "\n".join(lines)
+    assert "Ollama took over an hour on one request." in banner
+    assert "The model was llama3.2." in banner
+    assert "bristlenose use <provider>" in banner
+    assert "Couldn't reach" not in banner
+    assert "network" not in banner
+
+
+def test_a_cloud_timeout_is_still_a_network_failure_with_the_local_class_unused(tmp_path) -> None:
+    """1B moves only the local backstop: the same class on a cloud provider stays NETWORK."""
+    from bristlenose.llm.client import LocalCallTimeoutError
+    from bristlenose.run_lifecycle import _build_cause
+
+    exc = LocalCallTimeoutError("local model call timeout: ran past 3600 s")
+    assert _build_cause(exc, stage="quote_extraction", provider="anthropic").category == (
+        CauseCategoryEnum.NETWORK
+    )
+    assert _build_cause(exc, stage="topic_segmentation", provider="local").category == (
+        CauseCategoryEnum.UNKNOWN
+    )
+    # A plain timeout on local is not the backstop and keeps NETWORK.
+    plain = TimeoutError("connection timeout")
+    assert _build_cause(plain, stage="quote_extraction", provider="local").category == (
+        CauseCategoryEnum.NETWORK
+    )

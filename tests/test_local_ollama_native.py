@@ -275,8 +275,12 @@ async def test_a_server_that_is_not_ollama_keeps_the_v1_request() -> None:
     assert sent == []
     assert client._local_native is False
     kwargs = create.await_args_list[0].kwargs
-    # Exactly the request it got before: no window, no thinking switch.
-    assert set(kwargs) == {"model", "max_tokens", "temperature", "response_format", "messages"}
+    # The request it got before (no window, no thinking switch), plus no read timeout:
+    # a slow local model is bounded by the client's backstop instead (30 Nov 2026).
+    assert set(kwargs) == {
+        "model", "max_tokens", "temperature", "response_format", "messages", "timeout",
+    }
+    assert kwargs["timeout"].read is None
     assert kwargs["response_format"]["type"] == "json_schema"
 
 
@@ -441,3 +445,37 @@ async def test_a_kind_outside_the_enum_costs_that_turn_never_its_meaning(
             assert result._dropped_items == 1
             assert "repair=dropped 1 of 3 items | fields=kind" in caplog.text
     assert ["format" in b for b in sent] == [True, False, False, False]
+
+
+@pytest.mark.asyncio
+async def test_the_native_call_has_no_read_timeout_and_the_backstop_bounds_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Owner, 30 Nov 2026: no 600 s read timeout on a local generation call (the SDK
+    re-sent the job twice on it and the run said "Couldn't reach Ollama"), and one
+    call past the backstop fails once, at the SDK's production retries, never re-sent."""
+    from bristlenose.llm import client as client_module
+    from bristlenose.llm.client import LocalCallTimeoutError
+
+    read_timeouts: list[object] = []
+    chats = 0
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal chats
+        if request.url.path == "/api/version":
+            return httpx.Response(200, json={"version": "0.40.18"})
+        chats += 1
+        read_timeouts.append(request.extensions["timeout"]["read"])
+        await asyncio.sleep(1.0)  # longer than the backstop below
+        return _answer(GOOD)
+
+    monkeypatch.setattr(client_module, "_LOCAL_CALL_BACKSTOP_S", 0.05)
+    client = LLMClient(_settings())
+    client._ollama_client = openai.AsyncOpenAI(
+        base_url="http://localhost:11434", api_key="ollama", max_retries=2,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle)),
+    )
+    with pytest.raises(LocalCallTimeoutError):
+        await _analyze(client)
+    assert read_timeouts == [None]
+    assert chats == 1

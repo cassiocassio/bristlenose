@@ -1315,6 +1315,26 @@ def _print_pipeline_failure(
         CauseCategoryEnum.MISSING_INPUT,
     ):
         _say(MessageKind.ERROR, escape(message) or "Required component missing.")
+    elif (
+        provider_key == "local"
+        and category == CauseCategoryEnum.UNKNOWN
+        and "LocalCallTimeoutError" in message
+    ):
+        # _build_cause names the class in the message; it is bristlenose's own
+        # text, never the model's (option 1B, owner 30 Nov 2026).
+        from bristlenose.config import wire_model
+
+        _say(MessageKind.ERROR, "Ollama took over an hour on one request.")
+        console.print(
+            f"  The model was {escape(wire_model(settings, 'local'))}. Close other apps, "
+            "or use a cloud provider",
+            highlight=False,
+        )
+        console.print(
+            f"  ([bold]bristlenose use <provider>[/bold]), then run  [bold]{retry_cmd}[/bold]"
+            "  again.",
+            highlight=False,
+        )
     else:
         # Provider error text can land here; through a gateway any model host
         # writes it, and Rich would render its [link=…] markup.

@@ -233,6 +233,45 @@ passed=$(grep -oE "' passed on" "$TEST_LOG" | wc -l | tr -d ' ')
 failed=$(grep -oE "' failed on" "$TEST_LOG" | wc -l | tr -d ' ')
 set -e
 
+# Skipped tests, by suite, on every run, green or red, quiet or not. "N passed"
+# alone hid a whole suite switched off with `.disabled` (EarlyAdopterStoreKitTests,
+# 29 Nov 2026) and one switched off by a condition that read false. One line per
+# suite (nested suites keep their full path; a test with no suite is "(no suite)"):
+# how many of its cases were skipped, and the first reason Swift Testing recorded.
+# Best effort for the reason: the names come from the log, which is enough alone.
+set +e
+skipped_total=$(grep -oE "Test case '[^']+' skipped on" "$TEST_LOG" | wc -l | tr -d ' ')
+skipped_suites=$(grep -oE "Test case '[^']+' skipped on" "$TEST_LOG" \
+  | sed -E "s/^Test case '(.*)' skipped on$/\1/" \
+  | awk '{ i = match($0, /\/[^\/]*$/); print (i ? substr($0, 1, i - 1) : "(no suite)") }' \
+  | sort | uniq -c)
+set -e
+if [ -n "$skipped_suites" ]; then
+  reasons=""
+  if [ -d "$RESULT_BUNDLE" ] && command -v python3 >/dev/null 2>&1; then
+    reasons=$(xcrun xcresulttool get test-results tests --path "$RESULT_BUNDLE" --compact 2>/dev/null \
+      | python3 -c 'import json,sys
+seen = {}
+def walk(n):
+    if n.get("nodeType") == "Test Case" and n.get("result") == "Skipped":
+        ident = n.get("nodeIdentifier", "")
+        suite = ident.rsplit("/", 1)[0] if "/" in ident else "(no suite)"
+        for c in n.get("children", []):
+            if c.get("nodeType") == "Skip Message" and suite not in seen:
+                reason = c.get("name", "").replace("Test skipped: ", "", 1)
+                seen[suite] = "no reason recorded" if reason == "Test skipped" else reason
+    for c in n.get("children", []): walk(c)
+for t in json.load(sys.stdin).get("testNodes", []): walk(t)
+for s, r in seen.items(): print("%s\t%s" % (s, r))' 2>/dev/null) || reasons=""
+  fi
+  echo "skipped, not run ($skipped_total in all):"
+  while read -r n suite; do
+    reason=$(awk -F'\t' -v s="$suite" '$1 == s { print $2; exit }' <<< "$reasons")
+    cases="cases"; [ "$n" -eq 1 ] && cases="case"
+    echo "  $suite ($n $cases)${reason:+: $reason}"
+  done <<< "$skipped_suites"
+fi
+
 if [ "$failed" -gt 0 ]; then
   echo "SWIFT SUITE RED — $failed failed, $passed passed" >&2
   grep -E "' failed on" "$TEST_LOG" >&2 || true

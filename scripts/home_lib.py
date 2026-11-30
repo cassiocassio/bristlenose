@@ -72,7 +72,7 @@ EXTERNAL_PREFIXES = (
 )
 GH = "https://github.com/cassiocassio/bristlenose"
 HOME_PORT = 8686                      # scripts/home-serve.py PORT; a test pins the two together
-LOCAL_KEYS = ("counts", "release", "bugs", "launch")
+LOCAL_KEYS = ("counts", "release", "bugs", "launch", "visitors")
 LOCAL_LINKS: dict[str, str] = {}      # key -> absolute .html path; home.py writes it to links.json for the server
 
 
@@ -402,6 +402,7 @@ def read_tests(live_file: Path, out_dir: Path, head_commit_epoch=_UNSET) -> dict
     `head_commit_epoch`: omit it to skip the commit comparison; None means git could not be read."""
     pid, title = "tests", "Tests and CI"
     common = {"as_of_label": "run", "max_age": 24 * 3600, "refreshable": False,
+              "link": safe_link(f"{GH}/actions/workflows/ci.yml"), "link_note": "Opens the CI workflow on GitHub",
               "src": "The last complete pytest run (the live results file) and the newest completed CI run on main."}
     cache = Path(out_dir) / "tests.json"
     live_m = mtime(live_file)
@@ -444,7 +445,8 @@ def read_tests(live_file: Path, out_dir: Path, head_commit_epoch=_UNSET) -> dict
         c = ci["conclusion"]
         tone = "ok" if c == "success" else "bad" if c == "failure" else ""
         event = ci.get("event")
-        ci_url = safe_link(ci.get("url") if isinstance(ci.get("url"), str) else None) or f"{GH}/actions/workflows/ci.yml"
+        run_url = ci.get("url") if isinstance(ci.get("url"), str) and ci["url"].startswith(f"{GH}/actions/runs/") else None
+        ci_url = safe_link(run_url) or f"{GH}/actions/workflows/ci.yml"
         pills.append({"text": f"CI on main: {c} ({ci['headSha'][:7]}{', ' + event if isinstance(event, str) and event else ''})", "tone": tone,
                       "link": safe_link(ci_url)})
         ci_epoch = iso_z_to_epoch(ci["createdAt"])
@@ -755,7 +757,17 @@ def _panel(panels: list[dict], pid: str) -> dict | None:
     return next((p for p in panels if p.get("id") == pid), None)
 
 
-def read_needs(panels: list[dict], needs_cfg: dict | None, now: float) -> dict:
+def read_issues(out_dir: Path) -> dict | None:
+    """issues.json: {as_of, open, newest_epoch}. Counts only; an issue's title is a stranger's text and is not kept."""
+    d = read_json(Path(out_dir) / "issues.json")
+    if (isinstance(d, dict) and all(isinstance(d.get(k), int) and not isinstance(d.get(k), bool) and d[k] >= 0
+                                    for k in ("open", "newest_epoch", "new_7d", "untriaged"))
+            and isinstance(d.get("as_of"), (int, float)) and d["as_of"] == d["as_of"]):
+        return d
+    return None
+
+
+def read_needs(panels: list[dict], needs_cfg: dict | None, now: float, issues: dict | None = None) -> dict:
     """The box that says what to do today. A line is here only if a person is waiting, a clock is running,
     something is stuck, or a decision is owed; a number that merely moved stays in its own panel.
     It draws on the panels already read (so it is as old as the oldest of them, and says so) and on the
@@ -769,6 +781,13 @@ def read_needs(panels: list[dict], needs_cfg: dict | None, now: float) -> dict:
             waiting.append({"text": _short(w["what"]), "since": since, "link": safe_link(w.get("link"))})
         except (KeyError, TypeError, ValueError):
             continue
+    if issues and issues["open"] > 0:
+        n, u, w = issues["open"], issues["untriaged"], issues["new_7d"]
+        extra = ", ".join(x for x in (f"{u} untriaged" if u else "", f"{w} new this week" if w else "") if x)
+        waiting.append({"text": f"{n} open GitHub {'issue' if n == 1 else 'issues'}" + (f": {extra}" if extra else ""), "hot": u > 0,
+                        "since": float(issues["newest_epoch"]) or None, "link": safe_link(f"{GH}/issues")})
+    elif issues:
+        quiet.append("GitHub issues: none open")
     tests = _panel(panels, "tests")
     for b in (tests or {}).get("body", []):
         for pill in b.get("items", []) if b.get("kind") == "pills" else []:
@@ -841,6 +860,10 @@ def read_visitors(out_dir: Path | None = None, port: int = 8210) -> dict:
     The report's own filters apply: browsers only, bots and the owner's own visits dropped."""
     link = f"http://localhost:{port}/_local/visitors.html"
     note = "Opens the full GoAccess report (needs the website's docs-site server; logs in to the host)"
+    if out_dir:
+        saved_report = file_link(Path(out_dir) / "visitors.html", "visitors")           # the daily pull, served by the home server
+        if saved_report:
+            link, note = saved_report, "Opens the full GoAccess report as pulled (addresses shortened by the report itself)"
     saved = read_json(Path(out_dir) / "visitors.json") if out_dir else None
     if (not isinstance(saved, dict) or not isinstance(saved.get("as_of"), (int, float)) or saved["as_of"] != saved["as_of"]
             or not all(isinstance(saved.get(k), int) and not isinstance(saved.get(k), bool) for k in ("unique", "valid", "dropped", "dmg"))

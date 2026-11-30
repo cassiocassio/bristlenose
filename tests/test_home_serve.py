@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import socket
 import stat
 import sys
@@ -48,6 +49,11 @@ def raw(srv, request: str) -> bytes:
             out += chunk
 
 
+def strip_nav(body: bytes) -> bytes:
+    """The page as it was before the server added the tab bar."""
+    return re.sub(rb"<style>\.bn-nav.*?</nav>", b"", body, count=1, flags=re.S)
+
+
 def get(srv, path="/", host=None, method="GET"):
     host = f"localhost:{srv.server_port}" if host is None else host
     head = f"{method} {path} HTTP/1.1\r\n" + (f"Host: {host}\r\n" if host else "") + "\r\n"
@@ -67,7 +73,7 @@ def test_the_page_is_served_at_both_paths_with_the_safety_headers(served):
     srv, *_ = served
     for p in ("/", "/home.html", "/?x=1"):
         status, header, body = get(srv, p)
-        assert status == 200 and body == PAGE
+        assert status == 200 and strip_nav(body) == PAGE
         for need in ("cache-control: no-store", "x-content-type-options: nosniff", "referrer-policy: no-referrer",
                      "x-frame-options: deny", "frame-ancestors 'none'", "cross-origin-resource-policy: same-origin"):
             assert need in header, (p, need)
@@ -76,7 +82,7 @@ def test_the_page_is_served_at_both_paths_with_the_safety_headers(served):
 def test_a_new_file_shows_on_the_next_request(served):
     srv, d, _ = served
     (d / "home.html").write_bytes(b"<p>second")
-    assert get(srv)[2] == b"<p>second"
+    assert strip_nav(get(srv)[2]) == b"<p>second"
 
 
 @pytest.mark.parametrize("host", ["evil.example", "evil.example:1", "localhost", "localhost:1", "127.0.0.1.evil.example",
@@ -110,7 +116,7 @@ def test_only_get_and_head_are_allowed(served, method):
 def test_head_has_headers_and_no_body(served):
     srv, *_ = served
     status, header, body = get(srv, "/", method="HEAD")
-    assert status == 200 and body == b"" and f"content-length: {len(PAGE)}" in header
+    assert status == 200 and body == b"" and int(re.search(r"content-length: (\d+)", header).group(1)) > len(PAGE)   # the tab bar is part of what a GET would send
 
 
 def test_a_missing_page_says_what_to_run_and_serves_nothing_else(served):
@@ -158,7 +164,7 @@ def test_the_built_page_and_a_real_one_are_served_unchanged(served):
     real = (b"<!doctype html><meta http-equiv=Content-Security-Policy content=\"default-src 'none'\">"
             b"<script>1</script>")
     (d / "home.html").write_bytes(real)
-    assert get(srv)[2] == real
+    assert strip_nav(get(srv)[2]) == real
 
 
 def test_the_login_agents_are_per_user_and_run_only_the_two_scripts():
@@ -187,7 +193,8 @@ def test_a_linked_dashboard_is_served_by_fixed_key_and_nothing_else(served, monk
     board.write_bytes(b"<p>board")
     import json
     (d / "links.json").write_text(json.dumps({"release": str(board), "bugs": "/etc/hosts", "counts": str(tmp / "secret.txt")}), encoding="utf-8")
-    assert get(srv, "/d/release")[0:3:2] == (200, b"<p>board")
+    status, _, body = get(srv, "/d/release")
+    assert status == 200 and strip_nav(body) == b"<p>board"
     for path in ("/d/bugs", "/d/counts", "/d/launch", "/d/nope", "/d/../secret.txt", "/d/release/x", "/d/"):
         status, _, body = get(srv, path)
         assert status == 404 and b"secret" not in body and body != b"<p>board", path
@@ -206,3 +213,60 @@ def test_a_linked_symlink_or_outside_home_file_is_refused(served, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp / "elsewhere"))
     (d / "links.json").write_text(json.dumps({"release": str(real)}), encoding="utf-8")
     assert get(srv, "/d/release")[0] == 404
+
+
+def test_a_linked_dashboard_cannot_send_anything_anywhere(served, monkeypatch):
+    srv, d, tmp = served
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp))
+    import json
+    page = tmp / "visitors.html"
+    page.write_bytes(b"<p>report")
+    (d / "links.json").write_text(json.dumps({"visitors": str(page)}), encoding="utf-8")
+    status, header, _ = get(srv, "/d/visitors")
+    assert status == 200 and "connect-src 'none'" in header and "form-action 'none'" in header and "frame-ancestors 'none'" in header
+
+
+def _linked(srv, d, tmp, monkeypatch, keys):
+    import json
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp))
+    table = {}
+    for k in keys:
+        f = tmp / f"{k}.html"
+        f.write_bytes(b"<!doctype html><html><body class=x><h1>" + k.encode() + b"</h1></body></html>")
+        table[k] = str(f)
+    (d / "links.json").write_text(json.dumps(table), encoding="utf-8")
+
+
+def test_every_dashboard_gets_the_tab_bar_with_its_own_tab_marked_and_the_rest_unchanged(served, monkeypatch):
+    srv, d, tmp = served
+    _linked(srv, d, tmp, monkeypatch, ("counts", "release"))
+    _, _, body = get(srv, "/d/release")
+    text = body.decode("utf-8")
+    assert text.count('aria-current="page"') == 1 and 'href="/d/release" aria-current="page"' in text
+    assert 'href="/"' in text and 'href="/d/counts"' in text and "/d/bugs" not in text            # only dashboards that exist get a tab
+    assert text.index("<body class=x>") < text.index("bn-nav") < text.index("<h1>release</h1>")  # straight after body, page otherwise intact
+    assert text.endswith("<h1>release</h1></body></html>")
+
+
+def test_home_gets_the_bar_with_home_marked(served, monkeypatch):
+    srv, d, tmp = served
+    _linked(srv, d, tmp, monkeypatch, ("bugs",))
+    (d / "home.html").write_bytes(b"<!doctype html><html><body><main>home</main></body></html>")
+    text = get(srv, "/")[2].decode("utf-8")
+    assert 'href="/" aria-current="page"' in text and 'href="/d/bugs"' in text and text.endswith("<main>home</main></body></html>")
+
+
+def test_a_page_with_no_body_tag_still_gets_the_bar_first_and_keeps_every_byte(served, monkeypatch):
+    srv, d, tmp = served
+    import json
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp))
+    f = tmp / "release.html"
+    f.write_bytes(b"<p>plain fragment")
+    (d / "links.json").write_text(json.dumps({"release": str(f)}), encoding="utf-8")
+    body = get(srv, "/d/release")[2]
+    assert body.startswith(b"<style>.bn-nav") and body.endswith(b"<p>plain fragment")
+
+
+def test_the_tab_bar_is_fixed_text_nothing_from_a_file_goes_into_it():
+    out = hs.nav_html("release", {"counts", "<script>alert(1)</script>"}).decode("utf-8")
+    assert "<script>" not in out and "alert" not in out

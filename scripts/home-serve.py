@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -38,7 +39,7 @@ HOST = "127.0.0.1"
 PAGE_DIR = Path.home() / "bristlenose-home"
 PAGE_NAME = "home.html"
 PATHS = ("/", "/home.html")
-KEYS = ("counts", "release", "bugs", "launch")      # the dashboards the page links to: /d/<key>; same list as LOCAL_KEYS in home_lib.py
+KEYS = ("counts", "release", "bugs", "launch", "visitors")      # the dashboards the page links to: /d/<key>; same list as LOCAL_KEYS in home_lib.py
 LINKS_NAME = "links.json"                           # written by home.py: key -> absolute .html path
 MAX_BYTES = 8 * 1024 * 1024
 
@@ -52,6 +53,10 @@ HEADERS = {
     "Cross-Origin-Resource-Policy": "same-origin",
     "Cross-Origin-Opener-Policy": "same-origin",
 }
+
+# Another dashboard is a different page with its own scripts. It may run, but it may not send anything
+# anywhere, be framed, or post a form: a report built from the host's logs is partly strangers' text.
+DASHBOARD_CSP = "connect-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
 
 WAITING = (
     "<!doctype html><meta charset=utf-8><title>Bristlenose home</title>"
@@ -107,6 +112,39 @@ def read_linked(key: str, page_dir: Path = PAGE_DIR) -> bytes | None:
         return None
 
 
+TABS = (("counts", "Installs"), ("visitors", "Visitors"), ("release", "Release"), ("bugs", "Bugs"), ("launch", "Launch"))
+
+
+def nav_html(current: str, available: set[str]) -> bytes:
+    """One strip across the top of every dashboard this server hands out, so a person always knows where
+    they are and can get back to Home. It is added here, not in each dashboard, because the dashboards are
+    made by different scripts. Fixed strings only: nothing from a file or a request goes into it."""
+    items = [("home", "Home", "/")] + [(k, label, f"/d/{k}") for k, label in TABS if k in available]
+    links = "".join(
+        f'<a href="{href}"' + (' aria-current="page" style="font-weight:600;border-bottom:2px solid currentColor"' if k == current else "") + f">{label}</a>"
+        for k, label, href in items)
+    return (
+        "<style>.bn-nav{position:sticky;top:0;z-index:2147483647;display:flex;gap:2px;align-items:center;padding:0 12px;"
+        "background:#f4f4f2;color:#1d1d1f;border-bottom:1px solid #cfcfcc;font:13px/1 -apple-system,system-ui,sans-serif}"
+        ".bn-nav a{color:inherit;text-decoration:none;padding:11px 12px 9px;border-bottom:2px solid transparent}"
+        ".bn-nav a:hover{border-bottom-color:currentColor}.bn-nav a:focus-visible{outline:2px solid #2a78d6;outline-offset:-2px}"
+        ".bn-nav span{margin-right:12px;font-weight:600;opacity:.6}"
+        "@media(prefers-color-scheme:dark){.bn-nav{background:#1c1c1e;color:#f2f2f7;border-bottom-color:#3a3a3c}}</style>"
+        f'<nav class="bn-nav" aria-label="Dashboards"><span>Bristlenose</span>{links}</nav>').encode()
+
+
+def with_nav(body: bytes, current: str, available: set[str]) -> bytes:
+    """The nav goes straight after <body ...>; a page with no body tag gets it first. Never changes a byte of the rest."""
+    nav = nav_html(current, available)
+    m = re.search(rb"<body[^>]*>", body[:65536], re.I)
+    return body[:m.end()] + nav + body[m.end():] if m else nav + body
+
+
+def available_keys(page_dir: Path = PAGE_DIR) -> set[str]:
+    """The dashboards that exist right now: the keys in links.json whose file is there."""
+    return {k for k in KEYS if read_linked(k, page_dir) is not None}
+
+
 def folder_ok(page_dir: Path = PAGE_DIR) -> bool:
     try:
         st = os.lstat(str(page_dir))
@@ -125,9 +163,9 @@ def make_handler(page_dir: Path):
         def log_message(self, *args):                # no request log: paths are not secrets, but quiet
             pass
 
-        def _send(self, code: int, body: bytes, head_only: bool = False) -> None:
+        def _send(self, code: int, body: bytes, head_only: bool = False, extra: dict | None = None) -> None:
             self.send_response(code)
-            for k, v in HEADERS.items():
+            for k, v in {**HEADERS, **(extra or {})}.items():
                 self.send_header(k, v)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -155,7 +193,7 @@ def make_handler(page_dir: Path):
                 if body is None:
                     self._plain(404, "that dashboard has not been built yet\n", head_only)
                 else:
-                    self._send(200, body, head_only)
+                    self._send(200, with_nav(body, path[3:], available_keys(page_dir)), head_only, extra={"Content-Security-Policy": DASHBOARD_CSP})
                 return
             if path not in PATHS:
                 self._plain(404, "not found\n", head_only)
@@ -164,7 +202,7 @@ def make_handler(page_dir: Path):
             if body is None:
                 self._send(503, WAITING.encode("utf-8"), head_only)
                 return
-            self._send(200, body, head_only)
+            self._send(200, with_nav(body, "home", available_keys(page_dir)), head_only)
 
         def do_GET(self) -> None:
             self._serve(False)

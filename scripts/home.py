@@ -158,9 +158,11 @@ def job_argv(cfg: dict) -> dict:
         "counts": {"argv": [str(web / "scripts" / "counts-refresh.sh"), "--no-open"],
                    "net": True, "timeout": 120, "fresh_for": 6 * 3600},
         "ci": {"argv": ["gh", "run", "list", "-R", GH_REPO, "--workflow", "ci.yml", "--branch", "main", "--limit", "5",
-                        "--json", "conclusion,status,createdAt,headSha,event"],
+                        "--json", "conclusion,status,createdAt,headSha,event,url"],
                "net": True, "timeout": 20, "fresh_for": 900},
     }
+    jobs["issues"] = {"argv": ["gh", "issue", "list", "-R", GH_REPO, "--state", "open", "--limit", "100", "--json", "createdAt,labels,assignees"],
+                      "net": True, "timeout": 20, "fresh_for": 3600}
     if cfg.get("host_alias"):
         jobs["visitors"] = {"argv": [str(web / "scripts" / "visitors.sh"), "--stdout"],
                             "net": True, "timeout": 120, "fresh_for": 20 * 3600}
@@ -203,26 +205,47 @@ def record_ci(out: Path, status: str, stdout: bytes) -> None:
         return
     if not isinstance(rows, list):
         return
-    keep = [{k: r.get(k) for k in ("conclusion", "status", "createdAt", "headSha", "event")}
+    keep = [{k: r.get(k) for k in ("conclusion", "status", "createdAt", "headSha", "event", "url")}
             for r in rows if isinstance(r, dict) and r.get("event") != "pull_request"]
     if keep:
         hl.atomic_write(out / "ci.json", json.dumps({"runs": keep}))
 
 
-def record_visitors(out: Path, status: str, stdout: bytes, now: float) -> None:
-    """visitors.json keeps the summary (a few counts) and drops the report itself. A report that is not
-    one leaves the old file alone: a bad read must not turn last week's counts into none."""
+def record_issues(out: Path, status: str, stdout: bytes, now: float) -> None:
+    """issues.json keeps a count and the newest creation time. No titles, no authors: strangers type those."""
     if status != "ok":
         return
-    summary = hl.summarise_visitors(stdout.decode("utf-8", "replace"))
+    try:
+        rows = json.loads(stdout.decode("utf-8", "replace"))
+    except ValueError:
+        return
+    if not isinstance(rows, list):
+        return
+    rows = [r for r in rows if isinstance(r, dict)]
+    epochs = [e for e in (hl.iso_z_to_epoch(r.get("createdAt")) for r in rows) if e is not None]
+    untriaged = sum(1 for r in rows if not r.get("labels") and not r.get("assignees"))      # nobody has labelled or taken it
+    hl.atomic_write(out / "issues.json", json.dumps({"as_of": now, "open": len(rows), "untriaged": untriaged,
+                                                     "new_7d": sum(1 for e in epochs if now - e <= 7 * 86400),
+                                                     "newest_epoch": int(max(epochs)) if epochs else 0}))
+
+
+def record_visitors(out: Path, status: str, stdout: bytes, now: float) -> None:
+    """visitors.json keeps the summary (a few counts); visitors.html keeps the report so the panel can open it.
+    A report that is not one leaves both files alone: a bad read must not turn last week's counts into none."""
+    if status != "ok":
+        return
+    report = stdout.decode("utf-8", "replace")
+    summary = hl.summarise_visitors(report)
     if summary is not None:
+        hl.atomic_write(out / "visitors.html", report)        # the report itself (the script zeroes each address's last part), served at /d/visitors
         hl.atomic_write(out / "visitors.json", json.dumps({**summary, "as_of": now}))
 
 
 def run_jobs(cfg: dict, offline: bool, now: float, say=print) -> None:
     out = cfg["out"]
     marks = {"release": out / "release" / "board.json", "counts": cfg["counts_dir"] / "heartbeat",
-             "ci": out / "ci.json", "host": out / "host.json", "visitors": out / "visitors.json"}
+             "ci": out / "ci.json", "host": out / "host.json", "visitors": out / "visitors.json",
+             "issues": out / "issues.json"}
     hs = hl.read_host_state(out)
     host_mark = hs["last_good"]["fetched_at"] if hs and hs["last_good"] else None   # a failed read must not stop the next retry
     for name, job in job_argv(cfg).items():
@@ -237,6 +260,8 @@ def run_jobs(cfg: dict, offline: bool, now: float, say=print) -> None:
             record_ci(out, status, stdout)
         elif name == "visitors":
             record_visitors(out, status, stdout, now)
+        elif name == "issues":
+            record_issues(out, status, stdout, now)
         if name == "release" and (out / "release").is_dir():
             os.chmod(str(out / "release"), 0o700)
         say(f"  {name}: {status}")
@@ -269,7 +294,7 @@ def current_version() -> str | None:
 
 def read_panels(cfg: dict) -> list[dict]:
     panels = read_other_panels(cfg)
-    need = guarded("need", "Need to know", lambda: hl.read_needs(panels, cfg.get("needs"), time.time()))
+    need = guarded("need", "Need to know", lambda: hl.read_needs(panels, cfg.get("needs"), time.time(), hl.read_issues(cfg["out"])))
     feedback = [p for p in panels if p.get("id") == "feedback"]       # beside the need box: the other place a person is waiting
     return [need, *feedback, *(p for p in panels if p.get("id") != "feedback")]
 

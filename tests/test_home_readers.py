@@ -640,3 +640,10 @@ def test_without_a_good_visitors_file_the_panel_is_the_old_link(tmp_path, saved)
         write(tmp_path / "visitors.json", json.dumps(saved))
     p = hl.read_visitors(tmp_path)
     assert p["stateless"] is True and p["body"][0]["kind"] == "text"
+
+
+def test_the_visitors_panel_opens_the_saved_report_through_the_home_server_when_there_is_one(tmp_path):
+    write(tmp_path / "visitors.json", json.dumps({**hl.summarise_visitors(_report()), "as_of": NOW - 600}))
+    assert hl.read_visitors(tmp_path)["link"] == "http://localhost:8210/_local/visitors.html"          # no saved report: the old link
+    write(tmp_path / "visitors.html", "<html>report</html>")
+    assert hl.read_visitors(tmp_path)["link"] == "http://localhost:8686/d/visitors"

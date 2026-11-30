@@ -21,6 +21,10 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # so the sibling module imports however this is run
+import wave_io  # noqa: E402 - the one safe way to write 100days.md (scripts/wave_io.py)
 
 PROJECT_ID = "PVT_kwHOAEYXlM4BORbY"
 STATUS_FIELD_ID = "PVTSSF_lAHOAEYXlM4BORbYzg9Becg"
@@ -103,12 +107,15 @@ _ITEM_WITH_DESC_RE = re.compile(
     r"\s*[—–-]\s*"       # em dash, en dash, or hyphen separator
     r"(.*)"              # description
 )
+# A wave marker (scripts/wave_lib.py) may end an item's first line: ` ⚑w3`, ` ⚑w3›`, ` ⚑w3✓`. It is not part of the
+# title or the description, and an item with no description must still match with one on the end.
+_WAVE_MARKER_RE = re.compile(r"\s*\u2691w[0-9]{1,6}[\u203a\u2713]?\s*$")
 _ITEM_NO_DESC_RE = re.compile(
     r"^\s*-\s+"
     + _SPRINT_RE
     + r"\*\*(~~)?"
     r"(.+?)"
-    r"(~~)?\*\*\s*$"
+    r"(~~)?\*\*(?:\s*\u2691w[0-9]{1,6}[\u203a\u2713]?)?\s*$"
 )
 _LINE_RE = re.compile(
     r"^(\s*- )"            # prefix: "- "
@@ -213,7 +220,7 @@ def parse_doc(filepath: str = FILE) -> list[dict]:
         if m:
             sprint_num = m.group(1)
             title = m.group(3).replace("~~", "").strip()
-            description = m.group(5).strip()
+            description = _WAVE_MARKER_RE.sub("", m.group(5)).strip()
             items.append({
                 "kind": current_kind,
                 "priority": current_priority,
@@ -370,44 +377,43 @@ def sync_done_to_doc(board_items: list[dict], filepath: str = FILE, apply: bool 
     """Board → doc: strike through Done items, un-strike un-Done items."""
     done_normalized = {item["normalized"] for item in board_items if item["status"] == "Done"}
 
+    def transform(text: str) -> tuple[str, int]:
+        changes = 0
+        new_lines = []
+
+        for line in wave_io.lines_of(text):
+            m = _LINE_RE.match(line)
+            if not m:
+                new_lines.append(line)
+                continue
+
+            prefix = m.group(1)
+            sprint_tag = m.group(2) or ""
+            had_strike = bool(m.group(4))
+            title = m.group(5).replace("~~", "").strip()
+            rest = m.group(8)
+            eol = "\n" if line.endswith("\n") else ""      # a last line with no newline stays without one
+
+            is_done = normalize(title) in done_normalized
+
+            if is_done and not had_strike:
+                new_lines.append(f"{prefix}{sprint_tag}**~~{title}~~**{rest}{eol}")
+                changes += 1
+                print(f"  + STRIKE: {title}")
+            elif not is_done and had_strike:
+                new_lines.append(f"{prefix}{sprint_tag}**{title}**{rest}{eol}")
+                changes += 1
+                print(f"  - UNSTRIKE: {title}")
+            else:
+                new_lines.append(line)
+        return "".join(new_lines), changes
+
+    if apply:
+        # Inside the safe writer: freshly read under a lock, backed up, checked again before the swap. A change made by
+        # anyone else since this script started is never written back over.
+        return wave_io.rewrite(Path(filepath), transform)
     with open(filepath, encoding="utf-8") as f:
-        lines = f.readlines()
-
-    changes = 0
-    new_lines = []
-
-    for line in lines:
-        m = _LINE_RE.match(line)
-        if not m:
-            new_lines.append(line)
-            continue
-
-        prefix = m.group(1)
-        sprint_tag = m.group(2) or ""
-        had_strike = bool(m.group(4))
-        title = m.group(5).replace("~~", "").strip()
-        rest = m.group(8)
-
-        is_done = normalize(title) in done_normalized
-
-        if is_done and not had_strike:
-            new_line = f"{prefix}{sprint_tag}**~~{title}~~**{rest}\n"
-            changes += 1
-            print(f"  + STRIKE: {title}")
-            new_lines.append(new_line)
-        elif not is_done and had_strike:
-            new_line = f"{prefix}{sprint_tag}**{title}**{rest}\n"
-            changes += 1
-            print(f"  - UNSTRIKE: {title}")
-            new_lines.append(new_line)
-        else:
-            new_lines.append(line)
-
-    if apply and changes > 0:
-        with open(filepath, "w", encoding="utf-8") as f:
-            f.writelines(new_lines)
-
-    return changes
+        return transform(f.read())[1]
 
 
 # A line struck BY HAND: `- ~~**T**…`, `- [S1] ~~**T**…`, `- ~~[S4] **T**…`.
@@ -610,31 +616,33 @@ def mark_done(terms: list[str], apply: bool = False) -> None:
     all_titles = {m["title"] for m in matches}
     normalized_titles = {normalize(t) for t in all_titles}
 
+    def strike_transform(text: str, quiet: bool = False) -> tuple[str, int]:
+        changes = 0
+        new_lines = []
+        for line in wave_io.lines_of(text):
+            m = _LINE_RE.match(line)
+            if not m:
+                new_lines.append(line)
+                continue
+
+            sprint_tag = m.group(2) or ""
+            had_strike = bool(m.group(4))
+            title = m.group(5).replace("~~", "").strip()
+
+            if normalize(title) in normalized_titles and not had_strike:
+                prefix = m.group(1)
+                rest = m.group(8)
+                eol = "\n" if line.endswith("\n") else ""
+                new_lines.append(f"{prefix}{sprint_tag}**~~{title}~~**{rest}{eol}")
+                changes += 1
+                if not quiet:
+                    print(f"  STRIKE: {title}")
+            else:
+                new_lines.append(line)
+        return "".join(new_lines), changes
+
     with open(FILE, encoding="utf-8") as f:
-        lines = f.readlines()
-
-    doc_changes = 0
-    new_lines = []
-
-    for line in lines:
-        m = _LINE_RE.match(line)
-        if not m:
-            new_lines.append(line)
-            continue
-
-        sprint_tag = m.group(2) or ""
-        had_strike = bool(m.group(4))
-        title = m.group(5).replace("~~", "").strip()
-
-        if normalize(title) in normalized_titles and not had_strike:
-            prefix = m.group(1)
-            rest = m.group(8)
-            new_line = f"{prefix}{sprint_tag}**~~{title}~~**{rest}\n"
-            doc_changes += 1
-            print(f"  STRIKE: {title}")
-            new_lines.append(new_line)
-        else:
-            new_lines.append(line)
+        doc_changes = strike_transform(f.read())[1]
 
     if not apply:
         if to_update or doc_changes:
@@ -644,9 +652,9 @@ def mark_done(terms: list[str], apply: bool = False) -> None:
 
     # Write doc
     if doc_changes > 0:
-        with open(FILE, "w", encoding="utf-8") as f:
-            f.writelines(new_lines)
-        print(f"\n  Applied {doc_changes} strikethrough(s) to {FILE}")
+        # the safe writer: re-read under a lock, backed up, checked again before the swap
+        applied = wave_io.rewrite(Path(FILE), lambda t: strike_transform(t, quiet=True))
+        print(f"\n  Applied {applied} strikethrough(s) to {FILE}")
 
     # Move cards to Done
     if to_update:

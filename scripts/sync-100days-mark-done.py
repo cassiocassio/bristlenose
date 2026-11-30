@@ -16,6 +16,10 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # so the sibling module imports however this is run
+import wave_io  # noqa: E402 - the one safe way to write 100days.md (scripts/wave_io.py)
 
 PROJECT_ID = "PVT_kwHOAEYXlM4BORbY"
 STATUS_FIELD_ID = "PVTSSF_lAHOAEYXlM4BORbYzg9Becg"
@@ -145,12 +149,6 @@ def strike_in_doc(titles: set[str], apply: bool) -> int:
     """Add strikethrough to matching items in 100days.md."""
     normalized_titles = {normalize(t) for t in titles}
 
-    with open(FILE) as f:
-        lines = f.readlines()
-
-    changes = 0
-    new_lines = []
-
     item_re = re.compile(
         r"^(\s*- )"            # prefix: "- "
         r"(\[S\d+\]\s+)?"     # optional sprint tag
@@ -163,29 +161,37 @@ def strike_in_doc(titles: set[str], apply: bool) -> int:
         r"$"
     )
 
-    for line in lines:
-        m = item_re.match(line)
-        if not m:
-            new_lines.append(line)
-            continue
+    def transform(text: str, quiet: bool = False) -> tuple[str, int]:
+        n = 0
+        new_lines = []
+        for line in wave_io.lines_of(text):
+            m = item_re.match(line)
+            if not m:
+                new_lines.append(line)
+                continue
 
-        sprint_tag = m.group(2) or ""
-        had_strike = bool(m.group(4))
-        title = m.group(5).replace("~~", "").strip()
+            sprint_tag = m.group(2) or ""
+            had_strike = bool(m.group(4))
+            title = m.group(5).replace("~~", "").strip()
 
-        if normalize(title) in normalized_titles and not had_strike:
-            prefix = m.group(1)
-            rest = m.group(8)
-            new_line = f"{prefix}{sprint_tag}**~~{title}~~**{rest}\n"
-            changes += 1
-            print(f"  STRIKE: {title}")
-            new_lines.append(new_line)
-        else:
-            new_lines.append(line)
+            if normalize(title) in normalized_titles and not had_strike:
+                prefix = m.group(1)
+                rest = m.group(8)
+                eol = "\n" if line.endswith("\n") else ""
+                new_lines.append(f"{prefix}{sprint_tag}**~~{title}~~**{rest}{eol}")
+                n += 1
+                if not quiet:
+                    print(f"  STRIKE: {title}")
+            else:
+                new_lines.append(line)
+        return "".join(new_lines), n
+
+    with open(FILE, encoding="utf-8") as f:
+        changes = transform(f.read())[1]
 
     if apply and changes > 0:
-        with open(FILE, "w") as f:
-            f.writelines(new_lines)
+        # the safe writer: re-read under a lock, backed up, checked again before the swap
+        changes = wave_io.rewrite(Path(FILE), lambda t: transform(t, quiet=True))
         print(f"\n  Applied {changes} strikethrough(s) to {FILE}")
     elif changes > 0:
         print(f"\n  {changes} strikethrough(s) to apply. Run with --apply to write.")

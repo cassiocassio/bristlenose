@@ -352,6 +352,32 @@ struct SidebarFitRig {
         await settle()
     }
 
+    /// Waits, by looks rather than a clock, until a toggle has come to rest:
+    /// AppKit shows `collapsed` and SwiftUI's binding has followed it. For a
+    /// scenario whose next step needs the toggle finished, not merely sent
+    /// (s07: the researcher's hide, THEN the window changes). `appKitToggle`'s
+    /// fixed settle stays as it is, because other scenarios land their next
+    /// step mid-animation on purpose (s11, s12, s22–s24). The hide animation
+    /// runs on the main thread, and the binding follows only when it ends: a
+    /// 409 ms main-thread stall on a 3-core runner stretched it past the 0.7 s
+    /// settle, the resize read the binding still showing, and the hide was
+    /// recorded as the app's own collapse (mac-build 46302635300, 29 Nov 2026).
+    /// A wait that runs out is a recorded failure, never a quiet pass: a binding
+    /// that never follows AppKit is the regression these scenarios exist for.
+    func untilAtRest(collapsed: Bool, looks: Int = 1_000,
+                     sourceLocation: SourceLocation = #_sourceLocation) async {
+        let atRest = { self.appKitCollapsed == collapsed && self.inAgreement }
+        var left = looks
+        while !atRest(), left > 0 {
+            left -= 1
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        if !atRest() {
+            Issue.record("the toggle never came to rest at collapsed=\(collapsed): \(truth)",
+                         sourceLocation: sourceLocation)
+        }
+    }
+
     /// What ContentView's menu does: write the binding.
     func bindingToggle() async {
         probe.visibility = SidebarToggle.next(probe.visibility)
@@ -550,6 +576,7 @@ struct SidebarFitRig {
         let rig = await SidebarFitRig(width: 1400)
         defer { rig.close() }
         await rig.appKitToggle()                      // researcher hides it
+        await rig.untilAtRest(collapsed: true)
         await rig.resize(to: 1000)
         await rig.resize(to: 1700)
         rig.dump("s07 user-hidden, 1400 → 1000 → 1700")
@@ -563,6 +590,7 @@ struct SidebarFitRig {
         defer { rig.close() }
         await rig.resize(to: 1000)
         await rig.appKitToggle()
+        await rig.untilAtRest(collapsed: false)       // the researcher's show, finished
         await rig.resize(to: 1010)                    // nudge
         rig.dump("s08 shown at 1000, nudged to 1010")
         #expect(rig.appKitCollapsed == true, "next resize should take it again")

@@ -483,7 +483,7 @@ struct PipelineRunnerQueueTests {
     /// recorded as a spawn records it — whose group the seam says it leads.
     /// Every signal goes through the recorder, so none reaches this process.
     private func attachedOrphan(
-        path: String? = nil, providerLine: String? = nil,
+        path: String? = nil, providerLine: String? = nil, pidFile: PIDFileBox? = nil,
         noteRunSucceeded: @escaping @MainActor (LLMProvider) -> Void = { _ in },
         manifestRead: @escaping @Sendable (URL) async -> PipelineState = {
             await PipelineRunner.parseManifest(at: $0)
@@ -518,6 +518,11 @@ struct PipelineRunnerQueueTests {
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let start = try #require(EventLogReader.procStartTime(pid: getpid()))
         try Data("\(getpid())\n\(start)\n\(providerLine ?? "")".utf8).write(to: url, options: .atomic)
+        // Armed before the scan: the attach and the first poll run without
+        // waiting for this test, so a probe armed after this returns can miss
+        // a run the poll has already called over (mac-build 46302635300, 29 Nov
+        // 2026: an end read nothing counted, "no end read was slowed").
+        pidFile?.url = url
         runner.scan(project: p)
         // Attached, the row reads `.running` until a poll calls the run over,
         // which can come before a held main actor lets this look: 4 of 13 CI
@@ -1052,11 +1057,11 @@ struct PipelineRunnerQueueTests {
         var noted: [LLMProvider] = []
         let (runner, p, _, url) = try await attachedOrphan(
             path: root.path, providerLine: "openai",
+            pidFile: pidFile,
             noteRunSucceeded: { noted.append($0) },
             manifestRead: Self.slowAtEnd(reads, pidFile: pidFile),
             endStateTimeout: .milliseconds(50)
         )
-        pidFile.url = url
         defer { try? FileManager.default.removeItem(at: url) }
 
         Self.writeFinishedRun(at: root.path, runId: "orphan-run", tokens: 300)
@@ -1258,14 +1263,13 @@ struct PipelineRunnerQueueTests {
         let endReads = ReadLog()
         let pidFile = PIDFileBox()
         let (runner, _, _, url) = try await attachedOrphan(
-            path: root.path, providerLine: "openai",
+            path: root.path, providerLine: "openai", pidFile: pidFile,
             noteRunSucceeded: { noted.append($0) },
             manifestRead: slowEnd
                 ? Self.slowAtEnd(endReads, pidFile: pidFile)
                 : { await PipelineRunner.parseManifest(at: $0) },
             endStateTimeout: slowEnd ? .milliseconds(50) : .seconds(5)
         )
-        pidFile.url = url
         defer { try? FileManager.default.removeItem(at: url) }
 
         // The poll reads ready (the earlier run's) and calls the run over.

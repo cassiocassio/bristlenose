@@ -51,7 +51,7 @@ def raw(srv, request: str) -> bytes:
 
 def strip_nav(body: bytes) -> bytes:
     """The page as it was before the server added the tab bar."""
-    return re.sub(rb"<style>\.bn-nav.*?</nav>", b"", body, count=1, flags=re.S)
+    return re.sub(rb"<style>html\{padding-top.*?</nav>", b"", body, count=1, flags=re.S)
 
 
 def get(srv, path="/", host=None, method="GET"):
@@ -264,7 +264,7 @@ def test_a_page_with_no_body_tag_still_gets_the_bar_first_and_keeps_every_byte(s
     f.write_bytes(b"<p>plain fragment")
     (d / "links.json").write_text(json.dumps({"release": str(f)}), encoding="utf-8")
     body = get(srv, "/d/release")[2]
-    assert body.startswith(b"<style>.bn-nav") and body.endswith(b"<p>plain fragment")
+    assert body.startswith(b"<style>html{padding-top") and body.endswith(b"<p>plain fragment")
 
 
 def test_the_tab_bar_is_fixed_text_nothing_from_a_file_goes_into_it():
@@ -300,6 +300,16 @@ def test_the_other_places_are_fixed_https_urls_on_our_own_accounts_and_never_fro
     assert "<script>" not in out and out.count("<nav") == 1 and 'aria-label="Dashboards and other places"' in out
 
 
-def test_the_bar_takes_its_colours_from_the_page_theme_with_neutral_fallbacks():
+def test_the_bar_is_fixed_and_looks_the_same_on_every_page_whatever_the_page_does():
     css = hs.nav_html("home", set()).decode("utf-8")
-    assert "background:var(--panel,#f4f4f2)" in css and "var(--now," in css and "prefers-color-scheme:dark" in css
+    assert "position:fixed;top:0;left:0;right:0;height:37px" in css          # out of the page's flow: a padded body cannot move it
+    assert "html{padding-top:37px!important" in css                          # the page below it starts at the same place everywhere
+    assert "var(--" not in css.split("</style>")[0].replace("var(--", "", 0) or "var(--" not in css   # no dependence on a page's own variables
+    assert "flex-wrap:nowrap" in css and "prefers-color-scheme:dark" in css
+
+
+def test_the_current_tab_is_marked_without_changing_its_width_so_no_tab_moves(served, monkeypatch):
+    srv, d, tmp = served
+    _linked(srv, d, tmp, monkeypatch, ("counts", "release"))
+    css = hs.nav_html("release", {"counts", "release"}).decode("utf-8")
+    assert "a[aria-current=page]{border-bottom-color:" in css and "font-weight:600;border-bottom" not in css

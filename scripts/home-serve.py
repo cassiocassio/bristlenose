@@ -136,17 +136,23 @@ def nav_html(current: str, available: set[str]) -> bytes:
         f'<a class="bn-out" href="{href}" target="_blank" rel="noopener noreferrer">{label}<span aria-hidden="true"> &#8599;</span>'
         f'<span class="bn-vh"> (opens in a new tab)</span></a>' for label, href in PLACES)
     return (
-        "<style>.bn-nav{position:sticky;top:0;z-index:2147483647;display:flex;flex-wrap:wrap;gap:0 2px;align-items:center;padding:0 12px;"
-        "background:var(--panel,#f4f4f2);color:var(--ink,#1d1d1f);border-bottom:1px solid var(--rule2,#cfcfcc);"
-        "font:12px/1 var(--font,-apple-system,system-ui,sans-serif);letter-spacing:.32px}"
-        ".bn-nav a{color:inherit;text-decoration:none;padding:12px 10px 10px;border-bottom:2px solid transparent}"
-        ".bn-nav a[aria-current=page]{font-weight:600;border-bottom-color:var(--now,currentColor)}"
-        ".bn-nav a:hover{border-bottom-color:currentColor}.bn-nav a:focus-visible{outline:2px solid var(--now,#2a78d6);outline-offset:1px}"
-        ".bn-nav .bn-brand{margin-right:10px;font-weight:600;opacity:.65}"
-        ".bn-nav .bn-out{color:var(--mute,#5b5b60)}.bn-nav .bn-out:first-of-type{margin-left:auto}"
+        # Fixed to the viewport and independent of the page it is added to, so the tabs sit at exactly the same place on
+        # every dashboard (one of them pads its body, which moved a flowing bar). html gets the bar's height as padding.
+        # Hard-coded colours and font, not the page's variables, so the bar looks the same on every page too.
+        "<style>html{padding-top:37px!important;scroll-padding-top:37px}"
+        ".bn-nav{position:fixed;top:0;left:0;right:0;height:37px;box-sizing:border-box;z-index:2147483647;display:flex;flex-wrap:nowrap;"
+        "overflow-x:auto;gap:0 2px;align-items:stretch;padding:0 12px;margin:0;background:#f4f4f4;color:#161616;border-bottom:1px solid #c6c6c6;"
+        "font:12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:.32px}"
+        ".bn-nav a,.bn-nav .bn-brand{display:flex;align-items:center;white-space:nowrap;padding:0 10px;border-bottom:2px solid transparent;"
+        "color:inherit;text-decoration:none;margin:0}"
+        ".bn-nav a[aria-current=page]{border-bottom-color:#0f62fe}"            # the current tab is marked by its rule, never by weight: bold would widen it and move the tabs after it
+
+        ".bn-nav a:hover{border-bottom-color:currentColor}.bn-nav a:focus-visible{outline:2px solid #0f62fe;outline-offset:-2px}"
+        ".bn-nav .bn-brand{font-weight:600;opacity:.65;margin-right:6px}"
+        ".bn-nav .bn-out{color:#525252}.bn-nav .bn-out:first-of-type{margin-left:auto}"
         ".bn-nav .bn-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}"
-        "@media(prefers-color-scheme:dark){.bn-nav{background:var(--panel,#1c1c1e);color:var(--ink,#f2f2f7);border-bottom-color:var(--rule2,#3a3a3c)}"
-        ".bn-nav .bn-out{color:var(--mute,#a1a1a6)}}</style>"
+        "@media(prefers-color-scheme:dark){.bn-nav{background:#262626;color:#f4f4f4;border-bottom-color:#525252}"
+        ".bn-nav a[aria-current=page]{border-bottom-color:#78a9ff}.bn-nav a:focus-visible{outline-color:#78a9ff}.bn-nav .bn-out{color:#a8a8a8}}</style>"
         f'<nav class="bn-nav" aria-label="Dashboards and other places"><span class="bn-brand">Bristlenose</span>{links}{places}</nav>').encode()
 
 

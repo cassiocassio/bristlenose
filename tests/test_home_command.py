@@ -27,14 +27,14 @@ NOW = 1795737600
 
 def cfg(tmp_path, alias="dreamhost"):
     return {"website_repo": tmp_path / "web", "counts_dir": tmp_path / "counts", "host_alias": alias,
-            "expiries": [], "private": tmp_path / "private", "out": tmp_path / "out"}
+            "expiries": [], "private": tmp_path / "private", "out": tmp_path / "out", "release_root": tmp_path / "rel"}
 
 
 # ---- the allowlist ------------------------------------------------------------------------------
 
 def test_every_job_is_a_list_of_strings_with_no_shell_in_it(tmp_path):
     jobs = home.job_argv(cfg(tmp_path))
-    assert set(jobs) == {"release", "counts", "ci", "host", "visitors", "issues"}
+    assert set(jobs) == {"release", "counts", "ci", "host", "visitors", "issues", "atlas"}
     for name, j in jobs.items():
         assert isinstance(j["argv"], list) and all(isinstance(a, str) for a in j["argv"]), name
         assert j["argv"][0] not in ("sh", "bash", "zsh", "/bin/sh", "/bin/bash"), name
@@ -414,3 +414,22 @@ def test_the_100_days_atlas_is_registered_as_a_dashboard_when_it_exists(tmp_path
     assert hl.file_link(atlas, "days") == "http://localhost:8686/d/days" and hl.LOCAL_LINKS["days"] == str(atlas.resolve())
     hl.LOCAL_LINKS.clear()
     assert hl.file_link(tmp_path / "nope.html", "days") is None and "days" not in hl.LOCAL_LINKS
+
+
+def test_the_release_job_reads_the_checkout_where_releases_run_not_the_clone_the_agent_runs_from(tmp_path):
+    argv = home.job_argv(cfg(tmp_path))["release"]["argv"]
+    assert argv[argv.index("--root") + 1] == str(tmp_path / "rel")
+
+
+def test_release_root_is_a_config_setting_that_falls_back_to_this_checkout(tmp_path):
+    f = tmp_path / "c.json"
+    f.write_text(json.dumps({"release_root": "~/Code/bristlenose"}), encoding="utf-8")
+    assert home.load_config(f, home=tmp_path)["release_root"] == tmp_path / "Code" / "bristlenose"
+    f.write_text(json.dumps({}), encoding="utf-8")
+    assert home.load_config(f, home=tmp_path)["release_root"] == home.ROOT
+
+
+def test_the_atlas_job_is_a_fixed_argv_that_needs_no_network(tmp_path):
+    job = home.job_argv(cfg(tmp_path))["atlas"]
+    assert job["net"] is False and job["fresh_for"] == 20 * 3600
+    assert job["argv"][1].endswith("backlog-atlas-build.py") and job["argv"][2:] == ["--private", str(tmp_path / "private"), "--out", str(tmp_path / "out")]

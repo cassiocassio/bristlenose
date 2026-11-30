@@ -119,7 +119,8 @@ def load_config(path: Path | None = None, home: Path | None = None) -> dict:
             "counts_dir": pathval("counts_dir", home / "bristlenose-counts"),
             "host_alias": alias, "expiries": expiries,
             "needs": raw.get("needs") if isinstance(raw.get("needs"), dict) else {},
-            "private": pathval("private_dir", ROOT / "docs" / "private"), "out": OUT_DIR}
+            "private": pathval("private_dir", ROOT / "docs" / "private"), "out": OUT_DIR,
+            "release_root": pathval("release_root", ROOT)}              # the checkout where releases run: it holds .release/
 
 
 # ---- jobs ----------------------------------------------------------------------------------------
@@ -154,7 +155,7 @@ def job_argv(cfg: dict) -> dict:
     """Every job, by name. The allowlist test reads this."""
     web = cfg["website_repo"]
     jobs = {
-        "release": {"argv": [sys.executable, str(HERE / "release-board.py"), "--out", str(cfg["out"] / "release")],
+        "release": {"argv": [sys.executable, str(HERE / "release-board.py"), "--root", str(cfg["release_root"]), "--out", str(cfg["out"] / "release")],
                     "net": False, "timeout": 120, "fresh_for": 0},
         "counts": {"argv": [str(web / "scripts" / "counts-refresh.sh"), "--no-open"],
                    "net": True, "timeout": 120, "fresh_for": 6 * 3600},
@@ -162,6 +163,8 @@ def job_argv(cfg: dict) -> dict:
                         "--json", "conclusion,status,createdAt,headSha,event,url"],
                "net": True, "timeout": 20, "fresh_for": 900},
     }
+    jobs["atlas"] = {"argv": [sys.executable, str(HERE / "backlog-atlas-build.py"), "--private", str(cfg["private"]), "--out", str(cfg["out"])],
+                     "net": False, "timeout": 120, "fresh_for": 20 * 3600}
     jobs["issues"] = {"argv": ["gh", "issue", "list", "-R", GH_REPO, "--state", "open", "--limit", "100", "--json", "createdAt,labels,assignees"],
                       "net": True, "timeout": 20, "fresh_for": 3600}
     if cfg.get("host_alias"):
@@ -246,7 +249,7 @@ def run_jobs(cfg: dict, offline: bool, now: float, say=print) -> None:
     out = cfg["out"]
     marks = {"release": out / "release" / "board.json", "counts": cfg["counts_dir"] / "heartbeat",
              "ci": out / "ci.json", "host": out / "host.json", "visitors": out / "visitors.json",
-             "issues": out / "issues.json"}
+             "issues": out / "issues.json", "atlas": out / "atlas.html"}
     hs = hl.read_host_state(out)
     host_mark = hs["last_good"]["fetched_at"] if hs and hs["last_good"] else None   # a failed read must not stop the next retry
     for name, job in job_argv(cfg).items():
@@ -335,7 +338,8 @@ def main(argv: list[str] | None = None) -> int:
     page = hl.build_page(read_panels(cfg), time.time())
     target = cfg["out"] / "home.html"
     hl.atomic_write(target, page)
-    hl.file_link(cfg["private"] / "backlog-viz" / "mockups" / "atlas-mockups.html", "days")     # the existing 100-days backlog atlas, as it stands
+    fresh_atlas = cfg["out"] / "atlas.html"                                  # rebuilt daily by the atlas job; the owner's own copy is the fallback
+    hl.file_link(fresh_atlas if fresh_atlas.exists() else cfg["private"] / "backlog-viz" / "mockups" / "atlas-mockups.html", "days")
     hl.atomic_write(cfg["out"] / "links.json", json.dumps(hl.LOCAL_LINKS))     # the server serves only these, by fixed key
     print(f"home: wrote {target}")
     if not no_open and sys.platform == "darwin":

@@ -63,6 +63,7 @@ REMOTE_PY = (
     "except Exception:\n"
     " pass\n"
     "c={k:0 for k in (\"hate\",\"dislike\",\"neutral\",\"like\",\"love\",\"other\",\"total\",\"problems\",\"newest_epoch\")}\n"
+    "ms=[]\n"
     "try:\n"
     " f=open(h+\"/bristlenose.app/data/feedback.csv\",encoding=\"utf-8\",errors=\"replace\")\n"
     "except FileNotFoundError:\n"
@@ -72,6 +73,9 @@ REMOTE_PY = (
     " c[v if v in (\"hate\",\"dislike\",\"neutral\",\"like\",\"love\") else \"other\"]+=1\n"
     " c[\"total\"]+=1\n"
     " c[\"problems\"]+=1 if row.get(\"kind\")==\"problem\" else 0\n"
+    " m=\" \".join((row.get(\"message\") or \"\").split())[:300]\n"
+    " if m:\n"
+    "  ms.append(((row.get(\"time\") or \"\")[:19],v,row.get(\"kind\") or \"\",(row.get(\"version\") or \"\")[:20],m))\n"
     " try:\n"
     "  c[\"newest_epoch\"]=max(c[\"newest_epoch\"],calendar.timegm(time.strptime((row.get(\"time\") or \"\")[:19],\"%Y-%m-%d %H:%M:%S\")))\n"
     " except ValueError:\n"
@@ -79,6 +83,9 @@ REMOTE_PY = (
     "print(\"heartbeat_epoch=%d\"%hb());print(\"news_status=%d\"%st);print(\"news_expires_epoch=%d\"%ex)\n"
     "for k in (\"hate\",\"dislike\",\"neutral\",\"like\",\"love\",\"other\",\"total\",\"problems\",\"newest_epoch\"):\n"
     " print(\"%s=%d\"%(k,c[k]))\n"
+    "ms.sort(reverse=True)\n"
+    "for t,v,k,ver,m in ms[:8]:\n"
+    " print(\"m=\"+json.dumps([t,v,k,ver,m]))\n"
 )
 REMOTE_CMD = "python3 -I -c '" + REMOTE_PY + "'"       # -I: no user site-packages or PYTHON* variables on a shared account
 assert "'" not in REMOTE_PY
@@ -155,6 +162,8 @@ def job_argv(cfg: dict) -> dict:
                "net": True, "timeout": 20, "fresh_for": 900},
     }
     if cfg.get("host_alias"):
+        jobs["visitors"] = {"argv": [str(web / "scripts" / "visitors.sh"), "--stdout"],
+                            "net": True, "timeout": 120, "fresh_for": 20 * 3600}
         jobs["host"] = {"argv": ["ssh", *SSH_OPTIONS, cfg["host_alias"], REMOTE_CMD],
                         "net": True, "timeout": 40, "fresh_for": 3600}
     return jobs
@@ -200,10 +209,20 @@ def record_ci(out: Path, status: str, stdout: bytes) -> None:
         hl.atomic_write(out / "ci.json", json.dumps({"runs": keep}))
 
 
+def record_visitors(out: Path, status: str, stdout: bytes, now: float) -> None:
+    """visitors.json keeps the summary (a few counts) and drops the report itself. A report that is not
+    one leaves the old file alone: a bad read must not turn last week's counts into none."""
+    if status != "ok":
+        return
+    summary = hl.summarise_visitors(stdout.decode("utf-8", "replace"))
+    if summary is not None:
+        hl.atomic_write(out / "visitors.json", json.dumps({**summary, "as_of": now}))
+
+
 def run_jobs(cfg: dict, offline: bool, now: float, say=print) -> None:
     out = cfg["out"]
     marks = {"release": out / "release" / "board.json", "counts": cfg["counts_dir"] / "heartbeat",
-             "ci": out / "ci.json", "host": out / "host.json"}
+             "ci": out / "ci.json", "host": out / "host.json", "visitors": out / "visitors.json"}
     hs = hl.read_host_state(out)
     host_mark = hs["last_good"]["fetched_at"] if hs and hs["last_good"] else None   # a failed read must not stop the next retry
     for name, job in job_argv(cfg).items():
@@ -216,6 +235,8 @@ def run_jobs(cfg: dict, offline: bool, now: float, say=print) -> None:
             record_host(out, status, stdout, now)
         elif name == "ci":
             record_ci(out, status, stdout)
+        elif name == "visitors":
+            record_visitors(out, status, stdout, now)
         if name == "release" and (out / "release").is_dir():
             os.chmod(str(out / "release"), 0o700)
         say(f"  {name}: {status}")
@@ -257,7 +278,7 @@ def read_other_panels(cfg: dict) -> list[dict]:
     host_on = cfg.get("host_alias") is not None
     return [
         guarded("installs", "Installs calling home", lambda: hl.read_installs(cfg["website_repo"], cfg["counts_dir"])),
-        guarded("visitors", "Website visitors", hl.read_visitors),
+        guarded("visitors", "Website visitors", lambda: hl.read_visitors(out)),
         guarded("release", "Release", lambda: hl.read_release(out, current_version())),
         guarded("tests", "Tests and CI", lambda: hl.read_tests(PYTEST_LIVE, out, head_commit_epoch())),
         guarded("bugs", "Bug campaign", lambda: hl.read_bugs(cfg["private"] / "bug-campaign")),

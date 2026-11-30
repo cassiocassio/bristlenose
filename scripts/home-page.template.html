@@ -68,6 +68,11 @@ __BOARD_TOKENS__
   .why.unknown{color:var(--unknown)} .why.unknown::before{content:"?  ";content:"?  " / "";font-size:10px;vertical-align:0}
   .src{font-size:10px;color:var(--mute);padding-top:2px}
   code{font:10px var(--mono)}
+  .msgs{display:grid;gap:3px;font-size:11.5px} .msgs details{border-top:1px solid var(--rule);padding:3px 0}
+  .msgs summary{cursor:pointer;list-style-position:inside} .msgs summary:focus-visible{outline:2px solid var(--now);outline-offset:2px}
+  .msgs .mfull{white-space:pre-wrap;overflow-wrap:anywhere;padding:3px 0 2px 14px;color:var(--ink)}
+  .rt{font:10px var(--mono);padding:0 5px;border-radius:8px;border:1px solid var(--rule2);color:var(--mute)}
+  .rt-neg{color:var(--bad);border-color:var(--bad-bd);background:var(--bad-bg)} .rt-pos{color:var(--ok);border-color:var(--ok-bd);background:var(--ok-bg)}
   /* the need-to-know box (specimens: docs/private/mockups/home-needs-attention-v2.html) */
   .panel:first-child{border-color:var(--rule2)} .panel:first-child .cap{font-size:11px}
   .need{display:grid;gap:10px;font-size:12.5px}

@@ -546,17 +546,51 @@ def parse_host_output(text: str) -> dict | None:
     """The host's `key=value` lines, strictly: at most 4 KB, known keys only, values plain ASCII digits.
     Anything else is None, and the caller records 'unexpected' - the text itself, which a compromised
     host could shape, is never kept or shown."""
-    if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > 4096:
+    if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > 16384:
         return None
     out = {}
+    messages = []
     for line in text.splitlines():
         if not line.strip():
             continue
         k, sep, v = line.partition("=")
+        if sep and k == "m":                                   # one written message: a JSON list, checked field by field
+            msg = _parse_message(v)
+            if msg is None or len(messages) >= 8:
+                return None
+            messages.append(msg)
+            continue
         if not sep or k not in HOST_KEYS or k in out or not _INT.fullmatch(v):
             return None
         out[k] = int(v)
-    return out if all(k in out for k in HOST_KEYS) else None
+    if not all(k in out for k in HOST_KEYS):
+        return None
+    out["messages"] = messages
+    return out
+
+
+_MSG_TIME = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
+
+
+def _parse_message(raw: str) -> dict | None:
+    """One feedback message as the host printed it: [time, rating, kind, version, text]. The text is a
+    stranger's; it is kept as plain text only (control characters dropped, 300 characters at most)."""
+    try:
+        t, rating, kind, version, text = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    if not all(isinstance(x, str) for x in (t, rating, kind, version, text)) or not _MSG_TIME.match(t):
+        return None
+    try:
+        epoch = datetime.strptime(t, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return None
+    clean = "".join(ch for ch in text if ch.isprintable())[:300].strip()
+    if not clean:
+        return None
+    return {"epoch": epoch, "rating": rating if rating in RATINGS else "other",
+            "kind": kind if kind in ("feedback", "problem") else "other",
+            "version": version if _VERSION.match(version) else "", "text": clean}
 
 
 def host_state(out_dir: Path) -> tuple[str, dict | None]:
@@ -633,10 +667,11 @@ RATINGS = ("hate", "dislike", "neutral", "like", "love")
 
 
 def read_feedback(out_dir: Path, configured: bool = True, now: float | None = None) -> dict:
-    """Counts computed on the host: messages never reach this Mac. Zero ratings is NO DATA."""
+    """Counts computed on the host, plus the last eight written messages (truncated; the page opens each
+    on click). The messages are people's own words: they are text only, never markup. Zero ratings is NO DATA."""
     pid, title = "feedback", "User feedback"
     common = {"as_of_label": "pulled", "max_age": 36 * 3600, "refreshable": True,
-              "src": "Rating counts from the host's feedback file. The messages stay on the host."}
+              "src": "Counts and the last eight written messages, read from the host's feedback file and kept here as text only."}
     early, st = _host_gate(pid, title, out_dir, configured, common)
     if early:
         return early
@@ -655,6 +690,12 @@ def read_feedback(out_dir: Path, configured: bool = True, now: float | None = No
             {"kind": "bars", "items": items,
              "aria": "Ratings: " + ", ".join(f"{i['l']} {i['n']}" for i in items)},
             {"kind": "age", "label": "Latest rating", "epoch": d["newest_epoch"] or None}]
+    msgs = d.get("messages") if isinstance(d.get("messages"), list) else []
+    if msgs:
+        body.append({"kind": "messages", "items": [
+            {"epoch": m["epoch"], "rating": m["rating"], "problem": m["kind"] == "problem", "version": m["version"],
+             "text": m["text"], "short": (m["text"][:90].rstrip() + "\u2026") if len(m["text"]) > 90 else m["text"]}
+            for m in msgs if isinstance(m, dict)]})
     facts = [f"{neg} negative, {pos} positive, all versions together"]
     p = panel(pid, title, as_of=float(lg["fetched_at"]), body=body, facts=facts, **common)
     if err:
@@ -768,8 +809,55 @@ def read_needs(panels: list[dict], needs_cfg: dict | None, now: float) -> dict:
 
 # ---- panel 2: website visitors (a link only) ------------------------------------------------
 
-def read_visitors(port: int = 8210) -> dict:
-    return panel("visitors", "Website visitors", stateless=True, link=f"http://localhost:{port}/_local/visitors.html",
-                 link_note="Opens the GoAccess report; logs in to the host each time",
-                 body=[{"kind": "text", "text": "Opens the visitors report (needs the website's docs-site server running)."}],
-                 facts=["Every look logs in to the host, so this page never opens it by itself."])
+def summarise_visitors(report_html: str) -> dict | None:
+    """The few numbers the panel shows, taken from the JSON a GoAccess report embeds (`var json_data=`).
+    Nothing else is kept: no addresses, no paths, no user agents. None when the report is not one."""
+    marker = "var json_data="
+    i = report_html.find(marker)
+    if i < 0:
+        return None
+    try:
+        data, _ = json.JSONDecoder().raw_decode(report_html[i + len(marker):])
+        g = data["general"]
+        days = []
+        for r in data["visitors"]["data"]:
+            day = datetime.strptime(r["data"], "%Y%m%d")
+            days.append((day, int(r["visitors"]["count"])))
+        days.sort()
+        dmg = 0
+        for r in data.get("static_requests", {}).get("data", []):
+            if re.fullmatch(r"/dmg/Bristlenose[-0-9.]*\.dmg", str(r.get("data", "")).split("?", 1)[0]):
+                dmg += int(r["visitors"]["count"])
+        return {"unique": int(g["unique_visitors"]), "valid": int(g["valid_requests"]), "dropped": int(g["excluded_hits"]),
+                "start": days[0][0].strftime("%Y-%m-%d") if days else None, "end": days[-1][0].strftime("%Y-%m-%d") if days else None,
+                "daily": [n for _, n in days], "dmg": dmg}
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+
+
+def read_visitors(out_dir: Path | None = None, port: int = 8210) -> dict:
+    """Website visitors, as a mini version of the visitors report. The numbers come from `visitors.json`
+    (summarise_visitors, written by the visitors job); without it the panel is the link it used to be.
+    The report's own filters apply: browsers only, bots and the owner's own visits dropped."""
+    link = f"http://localhost:{port}/_local/visitors.html"
+    note = "Opens the full GoAccess report (needs the website's docs-site server; logs in to the host)"
+    saved = read_json(Path(out_dir) / "visitors.json") if out_dir else None
+    if (not isinstance(saved, dict) or not isinstance(saved.get("as_of"), (int, float)) or saved["as_of"] != saved["as_of"]
+            or not all(isinstance(saved.get(k), int) and not isinstance(saved.get(k), bool) for k in ("unique", "valid", "dropped", "dmg"))
+            or not isinstance(saved.get("daily"), list) or not all(isinstance(n, int) and n >= 0 for n in saved["daily"])):
+        return panel("visitors", "Website visitors", stateless=True, link=link, link_note=note,
+                     body=[{"kind": "text", "text": "No visitor counts have been pulled yet."}],
+                     facts=["The next refresh pulls them from the host once a day."])
+    daily, top = saved["daily"], max([1] + saved["daily"])
+    span = f"{saved.get('start')} to {saved.get('end')}" if saved.get("start") and saved.get("end") else "the logged week"
+    body = [{"kind": "kpis", "items": [
+                {"n": saved["unique"], "l": "visitors, real browsers"},
+                {"n": saved["dmg"], "l": "downloaded the .dmg"},
+                {"n": saved["dropped"], "l": "hits dropped (bots, you)"}]},
+            {"kind": "line", "points": daily, "top": top, "plan": False,
+             "first_label": saved.get("start") or "", "last_label": saved.get("end") or "",
+             "aria": f"Visitors per day, {span}: " + ", ".join(str(n) for n in daily)}]
+    return panel("visitors", "Website visitors", link=link, link_note=note, as_of=float(saved["as_of"]), as_of_label="pulled",
+                 max_age=36 * 3600, refreshable=True, body=body,
+                 facts=[f"{span}. The host keeps about a week of logs, so this is the most the page can ever show."],
+                 src="Counted from the host's access logs by the website's visitors script; only these totals are kept here.")

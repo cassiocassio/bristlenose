@@ -182,6 +182,23 @@
       return d;
     },
     text: function (b) { return linked(el("div", null, b.text), b.link); },
+    messages: function (b) {      /* the last written feedback messages: a stranger's words, so text only; each opens on click */
+      var w = el("div", "msgs");
+      w.appendChild(el("div", "cap", "Latest written feedback (click to read)"));
+      (b.items || []).slice(0, 8).forEach(function (m) {
+        var d = document.createElement("details"), s = document.createElement("summary");
+        var r = String(m.rating || "other");
+        s.appendChild(el("span", "rt rt-" + (r === "hate" || r === "dislike" ? "neg" : r === "like" || r === "love" ? "pos" : "mid"), (m.problem ? "problem" : r)));
+        if (typeof m.epoch === "number" && isFinite(m.epoch)) s.appendChild(el("span", "m", " " + UTC_DATE.format(new Date(m.epoch * 1000)) + " "));
+        s.appendChild(document.createTextNode(String(m.short || m.text || "")));
+        d.appendChild(s);
+        var full = el("div", "mfull", String(m.text || ""));
+        d.appendChild(full);
+        if (m.version) d.appendChild(el("div", "m", "version " + m.version));
+        w.appendChild(d);
+      });
+      return w;
+    },
     need: function (b) {          /* the box that says what to do today; every figure on it is worked out from the clock */
       var w = el("div", "need");
       function section(head, rows) {

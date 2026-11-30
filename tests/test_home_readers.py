@@ -249,7 +249,7 @@ def host_text(**over):
 
 
 def test_host_output_parsed_strictly():
-    assert hl.parse_host_output(host_text()) == GOOD
+    assert hl.parse_host_output(host_text()) == {**GOOD, "messages": []}
     assert hl.parse_host_output(host_text() + "evil=1\n") is None                 # unknown key
     assert hl.parse_host_output(host_text() + "hate=3\n") is None                  # duplicate
     assert hl.parse_host_output(host_text().replace("hate=1", "hate=two")) is None   # not digits
@@ -565,3 +565,78 @@ def test_a_malformed_need_config_is_ignored_not_a_crash():
 def test_a_hostile_link_in_the_need_config_is_dropped():
     p = hl.read_needs([], {"waiting": [{"what": "x", "since": "2026-11-29", "link": "https://evil.example/"}]}, now=1.0)
     assert p["body"][0]["waiting"][0]["link"] is None
+
+
+# ---- the last written feedback messages ----------------------------------------------------------------------
+
+def _msg(t="2026-11-20 10:00:00", r="dislike", k="feedback", v="0.48.0", x="the export button did nothing"):
+    return "m=" + json.dumps([t, r, k, v, x])
+
+
+def test_written_messages_are_parsed_field_by_field_and_kept_as_plain_text():
+    d = hl.parse_host_output(host_text() + "\n" + _msg() + "\n" + _msg(x="<img src=x onerror=alert(1)>\x07 hello", k="problem", r="weird"))
+    assert [m["text"] for m in d["messages"]] == ["the export button did nothing", "<img src=x onerror=alert(1)> hello"]
+    assert d["messages"][1]["kind"] == "problem" and d["messages"][1]["rating"] == "other"
+
+
+@pytest.mark.parametrize("bad", ["m=not json", "m=[1,2,3,4,5]", "m=" + json.dumps(["yesterday", "hate", "feedback", "0.1.0", "x"]),
+                                 "m=" + json.dumps(["2026-11-20 10:00:00", "hate", "feedback", "0.1.0", "   "]), "m=[]"])
+def test_a_malformed_message_line_fails_the_whole_read(bad):
+    assert hl.parse_host_output(host_text() + "\n" + bad) is None
+
+
+def test_more_than_eight_messages_fail_the_read_and_the_text_is_capped():
+    assert hl.parse_host_output(host_text() + "\n" + "\n".join(_msg() for _ in range(9))) is None
+    d = hl.parse_host_output(host_text() + "\n" + _msg(x="y" * 500))
+    assert len(d["messages"][0]["text"]) == 300
+
+
+def test_the_feedback_panel_carries_short_and_full_text_for_each_message(tmp_path):
+    put_host(tmp_path, data={**GOOD, "messages": [
+        {"epoch": 1.0, "rating": "hate", "kind": "problem", "version": "0.48.0", "text": "z" * 200},
+        {"epoch": 2.0, "rating": "love", "kind": "feedback", "version": "", "text": "short one"}]})
+    p = hl.read_feedback(tmp_path, True, NOW)
+    items = next(b["items"] for b in p["body"] if b["kind"] == "messages")
+    assert items[0]["short"] == "z" * 90 + "\u2026" and items[0]["text"] == "z" * 200 and items[0]["problem"] is True
+    assert items[1]["short"] == "short one"
+
+
+# ---- website visitors, as a mini version of the report ------------------------------------------------------------
+
+def _report(**g):
+    data = {"general": {"unique_visitors": 30, "valid_requests": 356, "excluded_hits": 769, **g},
+            "visitors": {"data": [{"data": "20261129", "visitors": {"count": 2}}, {"data": "20261126", "visitors": {"count": 12}},
+                                  {"data": "20261127", "visitors": {"count": 2}}]},
+            "static_requests": {"data": [{"data": "/dmg/Bristlenose.dmg", "visitors": {"count": 4}},
+                                         {"data": "/dmg/Bristlenose-0.49.0.dmg?x=1", "visitors": {"count": 2}},
+                                         {"data": "/favicon.ico", "visitors": {"count": 17}}]}}
+    return "<html><script>var json_data=" + json.dumps(data) + ";\n</script>10.0.0.1 secret-agent</html>"
+
+
+def test_the_visitor_summary_keeps_only_counts_and_sorts_the_days():
+    s = hl.summarise_visitors(_report())
+    assert s == {"unique": 30, "valid": 356, "dropped": 769, "start": "2026-11-26", "end": "2026-11-29", "daily": [12, 2, 2], "dmg": 6}
+    assert "10.0.0.1" not in json.dumps(s) and "secret-agent" not in json.dumps(s)
+
+
+@pytest.mark.parametrize("bad", ["", "<html>no data</html>", "var json_data={\"general\": {}}", "var json_data=[1,2]"])
+def test_a_report_that_is_not_a_report_gives_no_summary(bad):
+    assert hl.summarise_visitors(bad) is None
+
+
+def test_the_visitors_panel_is_kpis_and_a_daily_line_with_its_own_age(tmp_path):
+    write(tmp_path / "visitors.json", json.dumps({**hl.summarise_visitors(_report()), "as_of": NOW - 600}))
+    p = hl.read_visitors(tmp_path)
+    kinds = [b["kind"] for b in p["body"]]
+    assert kinds == ["kpis", "line"] and p["as_of"] == NOW - 600 and p["stateless"] is False and p["status"] == "ok"
+    assert [k["n"] for k in p["body"][0]["items"]] == [30, 6, 769]
+    assert p["body"][1]["points"] == [12, 2, 2]
+
+
+@pytest.mark.parametrize("saved", [None, "x", {"as_of": 1}, {"as_of": NOW, "unique": True, "valid": 1, "dropped": 1, "dmg": 1, "daily": []},
+                                   {"as_of": NOW, "unique": 1, "valid": 1, "dropped": 1, "dmg": 1, "daily": ["a"]}])
+def test_without_a_good_visitors_file_the_panel_is_the_old_link(tmp_path, saved):
+    if saved is not None:
+        write(tmp_path / "visitors.json", json.dumps(saved))
+    p = hl.read_visitors(tmp_path)
+    assert p["stateless"] is True and p["body"][0]["kind"] == "text"

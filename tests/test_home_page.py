@@ -155,3 +155,18 @@ def test_the_need_box_run_in_jsdom_marks_a_clock_only_inside_its_lead_time(tmp_p
     if r.returncode == 3:
         pytest.skip("jsdom is absent: " + r.stderr.strip())
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_written_feedback_in_jsdom_is_text_only_clickable_and_capped_at_eight(tmp_path):
+    items = [{"epoch": NOW - 100 * i, "rating": "hate", "problem": i == 0, "version": "0.48.0", "text": "z" * 200,
+              "short": "z" * 90 + "\u2026"} for i in range(10)]
+    items[1]["text"] = items[1]["short"] = "<img src=x onerror=alert(1)>"
+    box = hl.panel("feedback", "User feedback", as_of=NOW - 60, max_age=86400, body=[{"kind": "messages", "items": items}])
+    f = tmp_path / "home.html"
+    f.write_text(hl.build_page([box], NOW), encoding="utf-8")
+    r = subprocess.run(["node", str(ROOT / "tests" / "home_msgs_dom.js"), str(f)], capture_output=True, text=True,
+                       timeout=120, env=dict(os.environ, HOME_NOW_S=str(NOW)))
+    if r.returncode == 3:
+        pytest.skip("jsdom is absent: " + r.stderr.strip())
+    assert r.returncode == 0, r.stdout + r.stderr

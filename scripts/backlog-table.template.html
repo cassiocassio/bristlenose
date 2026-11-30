@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>100 days: the table</title>
+<style>
+:root{--bg:#f4f4f4;--panel:#fff;--ink:#161616;--muted:#525252;--line:#e0e0e0;--accent:#0f62fe;--hover:#e8e8e8}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--panel:#262626;--ink:#f4f4f4;--muted:#a8a8a8;--line:#393939;--accent:#78a9ff;--hover:#333}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--muted);font-size:12px;margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 12px}
+.bar label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:12px}
+input[type=search],select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:6px 8px;min-height:32px}
+input[type=search]{min-width:220px}
+.count{margin-left:auto;color:var(--muted);font-size:12px}
+.wrap{background:var(--panel);border:1px solid var(--line);overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+th{position:sticky;top:0;background:var(--panel);font-weight:600;white-space:nowrap}
+th button{all:unset;cursor:pointer;font-weight:600;color:var(--ink)}
+th button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:hover td{background:var(--hover)}
+td.t{max-width:560px}
+.done{color:var(--muted);text-decoration:line-through}
+.must{font-weight:600}
+.empty{padding:16px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>100 days: the table</h1>
+<p class="sub" id="sub"></p>
+<div class="bar">
+  <label>Find <input type="search" id="q" placeholder="words in the item" autocomplete="off"></label>
+  <label>Category <select id="cat"></select></label>
+  <label>Priority <select id="pri"></select></label>
+  <label><input type="checkbox" id="open" checked> Open only</label>
+  <span class="count" id="count" aria-live="polite"></span>
+</div>
+<div class="wrap"><table id="t"><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table><div class="empty" id="empty" hidden>Nothing matches.</div></div>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("data").textContent);
+  var TODAY = new Date(DATA.today), ITEMS = DATA.items;
+  var PRI = ["Must", "Should", "Could", "Won't", "Icebox", "none"];
+  var DONE = { done: 1, "done-prose": 1 };
+  var COLS = [["title", "Item", ""], ["cat", "Category", ""], ["mos", "Priority", ""], ["status", "Status", ""], ["days", "Days since", "n"], ["len", "Written", "n"]];
+  var sort = { k: "days", dir: -1 };
+  var DEFAULT_CAT = "2. Broken";
+  function el(id) { return document.getElementById(id); }
+  function days(iso) { return iso ? Math.round((TODAY - new Date(iso)) / 864e5) : null; }
+  ITEMS.forEach(function (d) { d.days = days(d.last); });
+  var cats = Array.from(new Set(ITEMS.map(function (d) { return d.cat; }))).sort(function (a, b) {
+    function n(s) { var m = s.match(/^(\d+)(a?)/); return m ? +m[1] + (m[2] ? 0.5 : 0) : 100; }
+    return n(a) - n(b) || a.localeCompare(b);
+  });
+  function fill(sel, values, all, chosen) {
+    [all].concat(values).forEach(function (v, i) {
+      var o = document.createElement("option"); o.value = i ? v : ""; o.textContent = v; sel.appendChild(o);
+    });
+    sel.value = chosen || "";
+  }
+  fill(el("cat"), cats, "All categories", cats.indexOf(DEFAULT_CAT) >= 0 ? DEFAULT_CAT : "");
+  fill(el("pri"), PRI, "Any priority", "");
+  el("sub").textContent = "From the backlog as of " + DATA.today + ". Click a heading to sort. Open only hides done and done-by-inference items.";
+  var head = el("head");
+  COLS.forEach(function (c) {
+    var th = document.createElement("th"); if (c[2]) th.className = c[2];
+    var b = document.createElement("button"); b.type = "button"; b.dataset.k = c[0]; th.appendChild(b); head.appendChild(th);
+    b.addEventListener("click", function () {
+      sort = { k: c[0], dir: sort.k === c[0] ? -sort.dir : (c[2] ? -1 : 1) }; draw();
+    });
+  });
+  function rank(d, k) { return k === "mos" ? PRI.indexOf(d.mos) : d[k]; }
+  function draw() {
+    var q = el("q").value.trim().toLowerCase(), cat = el("cat").value, pri = el("pri").value, open = el("open").checked;
+    var rows = ITEMS.filter(function (d) {
+      return (!open || !DONE[d.status]) && (!cat || d.cat === cat) && (!pri || d.mos === pri) && (!q || d.title.toLowerCase().indexOf(q) >= 0);
+    });
+    rows.sort(function (a, b) {
+      var va = rank(a, sort.k), vb = rank(b, sort.k);
+      if (va == null) return 1; if (vb == null) return -1;
+      return (va > vb ? 1 : va < vb ? -1 : 0) * sort.dir;
+    });
+    COLS.forEach(function (c, i) {
+      var th = head.children[i], on = sort.k === c[0];
+      th.setAttribute("aria-sort", on ? (sort.dir > 0 ? "ascending" : "descending") : "none");
+      th.firstChild.textContent = c[1] + (on ? (sort.dir > 0 ? " ↑" : " ↓") : "");
+    });
+    var body = el("body"); body.textContent = "";
+    rows.slice(0, 500).forEach(function (d) {
+      var tr = document.createElement("tr");
+      function td(text, cls) { var x = document.createElement("td"); x.textContent = text; if (cls) x.className = cls; tr.appendChild(x); return x; }
+      td(d.title, "t" + (DONE[d.status] ? " done" : "") + (d.mos === "Must" ? " must" : ""));
+      td(d.cat.replace(/^\d+a?\. /, ""));
+      td(d.mos); td(d.status);
+      td(d.days == null ? "—" : String(d.days), "n");
+      td(String(d.len), "n");
+      body.appendChild(tr);
+    });
+    el("empty").hidden = rows.length > 0;
+    el("count").textContent = rows.length > 500 ? "500 of " + rows.length + " shown" : rows.length + " of " + ITEMS.length + " items";
+  }
+  ["q", "cat", "pri", "open"].forEach(function (id) { el(id).addEventListener(id === "q" ? "input" : "change", draw); });
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -5,7 +5,7 @@
 
 Nothing is designed here. The atlas is the owner's existing one (backlog-viz/mockups: extract.py reads the backlog and
 writes the data, atlas-mockups.template.html draws it). This script only re-runs that extractor as of today, in a scratch
-folder so none of the owner's files is touched, puts the data into the template, and writes <out>/atlas.html (0600,
+folder so none of the owner's files is touched, puts the data into the template, and writes <out>/atlas.html and <out>/backlog.html (the sortable, filterable table the Bugs tab opens; 0600,
 atomically). The page's own date note is updated to today; its flow panels use invented series and say so on the page.
 Exit 0 and a new file, or non-zero and the previous atlas.html left exactly as it was.
 """
@@ -23,6 +23,14 @@ from datetime import date
 from pathlib import Path
 
 DATE_NOTE = re.compile(r"(<code>100days\.md</code> \()\d{1,2} [A-Z][a-z]{2} \d{4}(\))")
+
+
+def write_private(dest: Path, text: str) -> None:
+    tmp = dest.parent / f".{dest.name}.{os.getpid()}.tmp"
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(str(tmp), str(dest))
 
 
 def build(private: Path, out: Path, today: date | None = None) -> int:
@@ -52,11 +60,13 @@ def build(private: Path, out: Path, today: date | None = None) -> int:
             return 4
         html = DATE_NOTE.sub(lambda m: f"{m.group(1)}{today.day} {today.strftime('%b %Y')}{m.group(2)}", html, count=1)
         html = html.replace("/*DATA*/", data.replace("</", "<\\/"), 1)          # a </script> inside an item cannot end the block
-        tmp = out / f".atlas.{os.getpid()}.tmp"
-        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(html)
-        os.replace(str(tmp), str(out / "atlas.html"))
+        table = (Path(__file__).resolve().parent / "backlog-table.template.html").read_text(encoding="utf-8")
+        if table.count("/*DATA*/") != 1:
+            print("atlas: the table template has no single data slot", file=sys.stderr)
+            return 4
+        table = table.replace("/*DATA*/", data.replace("</", "<\\/"), 1)
+        write_private(out / "backlog.html", table)       # the table first: if the atlas write then fails, neither page is half-new
+        write_private(out / "atlas.html", html)
         return 0
     except Exception as e:  # noqa: BLE001 - any failure leaves the previous file alone and says why on one line
         print(f"atlas: {type(e).__name__}", file=sys.stderr)

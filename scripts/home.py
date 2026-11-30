@@ -340,6 +340,8 @@ def main(argv: list[str] | None = None) -> int:
     hl.atomic_write(target, page)
     fresh_atlas = cfg["out"] / "atlas.html"                                  # rebuilt daily by the atlas job; the owner's own copy is the fallback
     hl.file_link(fresh_atlas if fresh_atlas.exists() else cfg["private"] / "backlog-viz" / "mockups" / "atlas-mockups.html", "days")
+    if (cfg["out"] / "backlog.html").exists():                               # the Bugs tab: the backlog as a sortable table, not the finished campaign page
+        hl.file_link(cfg["out"] / "backlog.html", "bugs")
     hl.atomic_write(cfg["out"] / "links.json", json.dumps(hl.LOCAL_LINKS))     # the server serves only these, by fixed key
     print(f"home: wrote {target}")
     if not no_open and sys.platform == "darwin":

@@ -56,7 +56,16 @@ def test_the_output_is_private_and_nothing_of_the_owners_is_touched(private, tmp
     assert ab.build(private, out, today=date(2026, 12, 1)) == 0
     assert stat.S_IMODE((out / "atlas.html").stat().st_mode) == 0o600
     assert {p: p.read_bytes() for p in private.rglob("*") if p.is_file()} == before          # even the scratch data file is not left in their folder
-    assert not [p for p in out.iterdir() if p.name != "atlas.html"]                           # and no scratch folder is left in ours
+    assert stat.S_IMODE((out / "backlog.html").stat().st_mode) == 0o600
+    assert sorted(p.name for p in out.iterdir()) == ["atlas.html", "backlog.html"]            # and no scratch folder is left in ours
+
+
+def test_the_bugs_table_carries_the_data_once_and_renders_only_text(private, tmp_path):
+    out = tmp_path / "out"
+    assert ab.build(private, out, today=date(2026, 12, 1)) == 0
+    html = (out / "backlog.html").read_text(encoding="utf-8")
+    assert "/*DATA*/" not in html and html.count('id="data"') == 1
+    assert "innerHTML" not in html and "insertAdjacentHTML" not in html and "document.write" not in html   # items are the owner's words: text nodes only
 
 
 def test_a_script_end_tag_inside_an_item_cannot_end_the_data_block(private, tmp_path):

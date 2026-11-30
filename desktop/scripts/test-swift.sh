@@ -96,6 +96,16 @@ tree_fingerprint() {
   } | "${SHA256[@]}" | cut -c1-64
 }
 
+# test-storekit.sh unregisters the App Store/TestFlight copy of the app for its run
+# and lists it here until it has put it back. A run killed outright (SIGKILL) leaves
+# it out until the lane runs again, so say so wherever the Swift suite runs.
+SK_MARKER="${BN_STOREKIT_MARKER:-$HOME/.cache/bristlenose/storekit-lane-unregistered.txt}"
+if [ -s "$SK_MARKER" ]; then
+  echo "warning: a test-storekit.sh run left these unregistered from LaunchServices:" >&2
+  sed 's/^/  /' "$SK_MARKER" >&2
+  echo "  run desktop/scripts/test-storekit.sh (it puts them back first), or lsregister -f -R <path>" >&2
+fi
+
 if [ "$GREEN_HERE" -eq 1 ]; then
   [ -n "${BN_RELEASE_RUN:-}" ] || exit 1
   [ -f "$STAMP" ] || exit 1

@@ -164,6 +164,7 @@ Two scripts, two certificates, two channels. Neither covers the other.
 | script | step | phase | gate | skippable |
 |---|---|---|---|---|
 | `build-all.sh` | 1c | Verify | Swift unit suite | yes |
+| `build-all.sh` | 1d | Verify | StoreKit suite | yes |
 | `build-all.sh` | 2 | Build | Sidecar — fetch · build · sign | no |
 | `build-all.sh` | 2a | Verify | Bundle self-test | no |
 | `build-all.sh` | 2b | Build | Supply-chain inventory | yes |

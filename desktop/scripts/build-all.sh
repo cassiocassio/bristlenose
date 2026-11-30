@@ -8,6 +8,7 @@
 # Chain (bailing on any non-zero exit):
 #   1. Pre-flight — identities, profiles, notarytool credentials.
 #   1c. test-swift.sh — BristlenoseTests (skipped on ad-hoc).
+#   1d. test-storekit.sh — EarlyAdopterStoreKitTests, own lane (skipped on ad-hoc).
 #   2. Parallel:   fetch-ffmpeg.sh  &&  build-sidecar.sh
 #   3. sign-ffmpeg.sh (bundled static FFmpeg + ffprobe)
 #   4. sign-sidecar.sh (PyInstaller bundle; parallel inner loop)
@@ -329,6 +330,43 @@ else
         exit 1
     fi
     bn_step_ok 1c elapsed=$((SECONDS-_bn_t1c)) detail="BristlenoseTests green"
+fi
+
+# ------------------------------------------------------------
+# 1d. StoreKit suite (EarlyAdopterStoreKitTests), in its own lane
+# ------------------------------------------------------------
+# The one suite that reads StoreKit's local test store. It cannot run in 1c on a
+# Mac with the TestFlight/App Store copy registered: storekitagent then drops the
+# test store's updates (30 Nov 2026). test-storekit.sh unregisters that copy for
+# the run and registers it again on exit. This build is the one that ships
+# StoreKit; build-dmg.sh does not call it, because the .dmg never reaches StoreKit.
+# Same skips as 1c: ad-hoc builds, and SKIP_SWIFT_TESTS=1.
+if [ "$SIGN_IDENTITY" = "-" ]; then
+    bn_step_skip 1d phase=Verify name="StoreKit suite" \
+        detail="ad-hoc build — StoreKit's test store needs a team-signed host"
+elif [ "${SKIP_SWIFT_TESTS:-0}" = "1" ]; then
+    bn_step_skip 1d phase=Verify name="StoreKit suite" \
+        detail="SKIP_SWIFT_TESTS=1 — gate deliberately bypassed"
+else
+    bn_step_start 1d Verify "StoreKit suite" \
+        narrative="EarlyAdopterStoreKitTests, with any TestFlight/App Store copy unregistered for the run."
+    _bn_t1d=$SECONDS
+    _sk_rc=0
+    "$SCRIPT_DIR/test-storekit.sh" --quiet || _sk_rc=$?
+    if [ "$_sk_rc" -ne 0 ]; then
+        case "$_sk_rc" in
+            1) _sk_why="StoreKit suite red, skipped, or nothing ran" ;;
+            3) _sk_why="the test bundle failed to build" ;;
+            4) _sk_why="suite ran, but a TestFlight/App Store copy was NOT registered again (paths above)" ;;
+            *) _sk_why="could not set up the run (exit $_sk_rc)" ;;
+        esac
+        bn_step_fail 1d detail="$_sk_why"
+        bn_done fail
+        echo "error: StoreKit suite did not pass — see above." >&2
+        echo "       reproduce: desktop/scripts/test-storekit.sh" >&2
+        exit 1
+    fi
+    bn_step_ok 1d elapsed=$((SECONDS-_bn_t1d)) detail="EarlyAdopterStoreKitTests green"
 fi
 
 # ------------------------------------------------------------

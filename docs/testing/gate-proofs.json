@@ -106,6 +106,11 @@
       "how": "CI: un-regenerated real drift went red, ruff green above it",
       "observed": "2026-09-03"
     },
+    "test-storekit": {
+      "evidence": "tests/test_storekit_lane.py (11 cases) runs the script with stand-ins for lsregister (which reads its stdin, as a real tool may), the LaunchServices listing, pkill and xcodebuild, with two receipted copies and one dev build. Eleven one-change mutations, each watched red: the EXIT trap removed (9 fail), the BN_STOREKIT_LANE switch not passed to the test host (5), a skipped case not counted red (1, the partial-skip case, added after this mutation first survived), the crash-marker restore at start skipped (1), a failed re-register reported as success (1), every copy unregistered rather than only receipted ones (1), SIGPIPE not ignored (1, stdout piped to a reader that exits), xcodebuild run in the foreground so TERM waits for it (1), a lister failure read as an empty list (1), lsregister -u and -f -R left reading the loop's stdin (8 and 1). The last five came from a Fable review. The script is new and only this session edits it, so each mutation was undone by writing back the saved copy, cmp-identical, 11 passed. Not covered by the stand-ins: that the real lsregister and storekitagent behave as measured on 30 Nov; that rests on the live runs recorded in the release log",
+      "how": "mutated desktop/scripts/test-storekit.sh locally under PYTHONDONTWRITEBYTECODE=1 and ran tests/test_storekit_lane.py against each",
+      "observed": "2026-11-30"
+    },
     "test-swift": {
       "evidence": "run=failure, step 'Build and test'=failure, log carried 'SWIFT SUITE RED \u2014 1 failed, 1415 passed' and named TabLeftPanelTests/everyCaseIsDecided(). Local proof had existed since 3 Sep; this is the first time the CI step itself was watched fail.",
       "how": "CI: a deliberately wrong assertion pushed on b59c6460; mac-build run 33858069777",
@@ -122,6 +127,10 @@
     "gen-test-inventory": {
       "note": "Not named check-*, but --check is a hard CI gate.",
       "path": "scripts/gen-test-inventory.py"
+    },
+    "test-storekit": {
+      "note": "Not named check-*, but it is the only run of EarlyAdopterStoreKitTests, which the general suite skips: build-all.sh 1d.",
+      "path": "desktop/scripts/test-storekit.sh"
     },
     "test-swift": {
       "note": "Not named check-*, but it is the Swift suite's only entry point, called from mac-build.yml, build-all.sh 1c, build-dmg.sh 1b and /end-session.",

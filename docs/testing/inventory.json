@@ -58,6 +58,13 @@
         "script": "build-all.sh"
       },
       {
+        "can_skip": true,
+        "id": "1d",
+        "name": "StoreKit suite",
+        "phase": "Verify",
+        "script": "build-all.sh"
+      },
+      {
         "can_skip": false,
         "id": "2",
         "name": "Sidecar \u2014 fetch \u00b7 build \u00b7 sign",

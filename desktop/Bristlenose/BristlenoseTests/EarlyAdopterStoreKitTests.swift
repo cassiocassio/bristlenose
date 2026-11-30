@@ -41,21 +41,27 @@ enum StoreKitTestHost {
     }
 }
 
-// OFF since 29 Nov 2026 (owner). Not carry-over between cases, as first thought. On a Mac where
-// a copy of app.bristlenose with an App Store receipt (the TestFlight install) is registered
-// with LaunchServices, storekitagent resolves the bundle to the Sandbox store and drops every
-// update the local test store sends ("No client for app.bristlenose in [XcodeTest]. Skipping."
-// in the unified log). The store still takes the purchases, but `Transaction.all` reads a cache
-// that never refreshes, so every case reads an empty history. Measured 30 Nov 2026: red with
-// the copy registered, green with it unregistered (`lsregister -u`), red again re-registered.
-// Each case now stops on one line that says so (`requireTheStoreSyncs`). It stays off because
-// the maintainer's Mac keeps the TestFlight copy installed; the purchase path was proven by
-// hand in that TestFlight build (sandbox trial, 29 Nov). The `.dmg` never reaches StoreKit
-// (`SubscriptionStore.make` is nil off the App Store channel); its 30-day expiry is
-// `AlphaBuildTests`. The date rule stays pinned by `SubscriptionAccessTests`.
+// Out of the general suite since 29 Nov 2026 (owner). Not carry-over between cases, as first
+// thought. On a Mac where a copy of app.bristlenose with an App Store receipt (the TestFlight
+// install) is registered with LaunchServices, storekitagent resolves the bundle to the Sandbox
+// store and drops every update the local test store sends ("No client for app.bristlenose in
+// [XcodeTest]. Skipping." in the unified log). The store still takes the purchases, but
+// `Transaction.all` reads a cache that never refreshes, so every case reads an empty history.
+// Measured 30 Nov 2026: red with the copy registered, green with it unregistered
+// (`lsregister -u`), red again re-registered. Each case stops on one line that says so
+// (`requireTheStoreSyncs`).
+//
+// So the suite runs in a lane of its own, `desktop/scripts/test-storekit.sh` (build-all.sh
+// step 1d, the App Store path): it unregisters those copies for the run, restarts
+// storekitagent, sets BN_STOREKIT_LANE=1 for the switch below, and registers them again on
+// exit. The general suite (test-swift.sh) skips it, because the maintainer's Mac keeps the
+// TestFlight copy installed. The `.dmg` never reaches StoreKit (`SubscriptionStore.make` is
+// nil off the App Store channel); its 30-day expiry is `AlphaBuildTests`. The date rule stays
+// pinned by `SubscriptionAccessTests`.
 @MainActor
 @Suite("Early adopters against the local StoreKit test store", .serialized,
-       .disabled("a registered TestFlight/App Store copy of app.bristlenose stops the test store syncing on this Mac (30 Nov 2026); owner decides how to run it by 14 Dec 2026"),
+       .enabled(if: ProcessInfo.processInfo.environment["BN_STOREKIT_LANE"] == "1",
+                "runs in desktop/scripts/test-storekit.sh, which unregisters the App Store/TestFlight copy that stops the test store syncing"),
        .enabled(if: StoreKitTestHost.isTeamSigned,
                 "StoreKit's test store needs a team-signed host; this run is unsigned"))
 struct EarlyAdopterStoreKitTests {
@@ -113,10 +119,9 @@ struct EarlyAdopterStoreKitTests {
             'subsystem == "com.apple.storekit"'. Known cause (30 Nov 2026): a TestFlight or App \
             Store copy of app.bristlenose registered with LaunchServices; with it registered \
             the agent reports the bundle's server as Sandbox and drops the updates. \
-            \(Self.receiptedCopies()) Unregister it for the run with lsregister -u <path> \
-            (/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/\
-            Support/lsregister) and put it back afterwards with lsregister -f -R <path>, which \
-            also re-registers its extensions.
+            \(Self.receiptedCopies()) Run this suite with desktop/scripts/test-storekit.sh, \
+            which unregisters such copies for the run and registers them again afterwards; if \
+            it did, something registered one again mid-run (opening the app does that).
             """)
     }
 

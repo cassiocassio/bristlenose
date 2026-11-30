@@ -211,6 +211,7 @@ build-all.sh ──────────────── App Store / TestFl
   ├─ check-appearance-seam.sh          (step 1)
   ├─ check-window-surfaces.sh, check-menu-routing.sh, check-deployment-floors.sh   (step 1)
   ├─ test-swift.sh                     (step 1c)
+  ├─ test-storekit.sh                  (step 1d; unregisters any TestFlight/App Store copy for the run)
   ├─ check-bundle-manifest.sh          (before the slow build)
   ├─ ensure-sidecar.sh
   │    ├─ fetch-ffmpeg.sh ─── build-ffmpeg-lgpl.sh   (only on a cache miss)
@@ -306,6 +307,7 @@ safe to hand a stranger”, so there's no second implementation to drift.
 | `reset-app-state.sh` | "Clean-ish profile" reset for UX walkthroughs; calls the above. |
 | `test-ensure-sidecar.sh` | Build-gating and orchestrator decisions, via `--dry-run` + controlled stamp state, including the `--keep-venv` guard (local only: it needs a resolved `.venv-sidecar`). |
 | `test-swift.sh` | The Swift suite with an honest verdict (counts `' failed on`, checks xcodebuild's own status). In a release run a green verdict writes a receipt (run, commit, whole-tree fingerprint) that `--green-here` answers from. Its receipt logic is tested end to end by `scripts/test-dmg-lane.sh`. |
+| `test-storekit.sh` | `EarlyAdopterStoreKitTests` alone, the one suite that reads StoreKit's local test store. A registered TestFlight/App Store copy of `app.bristlenose` makes storekitagent drop the test store's updates, so it unregisters each such copy (`lsregister -u`), restarts storekitagent, runs the suite with `BN_STOREKIT_LANE=1`, and registers them again on exit (`-f -R`); a crashed run's copies are put back at the next start. The general suite skips it. A skipped case is red here. |
 | `check-release-archive.sh [appstore\|developer-id\|both]` | Archives the **Release** configuration unsigned, App Store and Developer-ID (`DEVELOPER_ID_BETA`), which Mac Build (Debug) never compiles. Run by `.github/workflows/mac-release-archive.yml` on desktop pushes. Cannot rehearse signing. |
 | `test-upload-dmg.sh` | The publish path's decisions — the swap decision (incl. empty-vs-empty, where a bare equality test reads two *failed measurements* as a match), retention, the unconfigured refusal, and the shippability gate proven against a real notarised artefact. |
 

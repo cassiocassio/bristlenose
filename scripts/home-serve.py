@@ -116,22 +116,38 @@ def read_linked(key: str, page_dir: Path = PAGE_DIR) -> bytes | None:
 TABS = (("counts", "Installs"), ("visitors", "Visitors"), ("release", "Release"), ("bugs", "Bugs"), ("launch", "Launch"))
 
 
+# Other places the owner works from: fixed here, never taken from a file or a request. They open in a new tab.
+PLACES = (("GitHub", "https://github.com/cassiocassio/bristlenose"),
+          ("CI runs", "https://github.com/cassiocassio/bristlenose/actions"),
+          ("App Store Connect", "https://appstoreconnect.apple.com/apps/6790750936"),
+          ("Website", "https://bristlenose.app/"))
+
+
 def nav_html(current: str, available: set[str]) -> bytes:
-    """One strip across the top of every dashboard this server hands out, so a person always knows where
-    they are and can get back to Home. It is added here, not in each dashboard, because the dashboards are
-    made by different scripts. Fixed strings only: nothing from a file or a request goes into it."""
+    """One strip across the top of every dashboard this server hands out: this Mac's dashboards on the left
+    (Home always, the rest when they exist), other places on the right. It is added here, not in each dashboard,
+    because the dashboards are made by different scripts. Fixed strings only: nothing from a file or a request goes
+    into it. Colours come from the page's own theme variables when it has them, and fall back to neutral greys."""
     items = [("home", "Home", "/")] + [(k, label, f"/d/{k}") for k, label in TABS if k in available]
     links = "".join(
-        f'<a href="{href}"' + (' aria-current="page" style="font-weight:600;border-bottom:2px solid currentColor"' if k == current else "") + f">{label}</a>"
+        f'<a href="{href}"' + (' aria-current="page"' if k == current else "") + f">{label}</a>"
         for k, label, href in items)
+    places = "".join(
+        f'<a class="bn-out" href="{href}" target="_blank" rel="noopener noreferrer">{label}<span aria-hidden="true"> &#8599;</span>'
+        f'<span class="bn-vh"> (opens in a new tab)</span></a>' for label, href in PLACES)
     return (
-        "<style>.bn-nav{position:sticky;top:0;z-index:2147483647;display:flex;gap:2px;align-items:center;padding:0 12px;"
-        "background:#f4f4f2;color:#1d1d1f;border-bottom:1px solid #cfcfcc;font:13px/1 -apple-system,system-ui,sans-serif}"
-        ".bn-nav a{color:inherit;text-decoration:none;padding:11px 12px 9px;border-bottom:2px solid transparent}"
-        ".bn-nav a:hover{border-bottom-color:currentColor}.bn-nav a:focus-visible{outline:2px solid #2a78d6;outline-offset:-2px}"
-        ".bn-nav span{margin-right:12px;font-weight:600;opacity:.6}"
-        "@media(prefers-color-scheme:dark){.bn-nav{background:#1c1c1e;color:#f2f2f7;border-bottom-color:#3a3a3c}}</style>"
-        f'<nav class="bn-nav" aria-label="Dashboards"><span>Bristlenose</span>{links}</nav>').encode()
+        "<style>.bn-nav{position:sticky;top:0;z-index:2147483647;display:flex;flex-wrap:wrap;gap:0 2px;align-items:center;padding:0 12px;"
+        "background:var(--panel,#f4f4f2);color:var(--ink,#1d1d1f);border-bottom:1px solid var(--rule2,#cfcfcc);"
+        "font:12px/1 var(--font,-apple-system,system-ui,sans-serif);letter-spacing:.32px}"
+        ".bn-nav a{color:inherit;text-decoration:none;padding:12px 10px 10px;border-bottom:2px solid transparent}"
+        ".bn-nav a[aria-current=page]{font-weight:600;border-bottom-color:var(--now,currentColor)}"
+        ".bn-nav a:hover{border-bottom-color:currentColor}.bn-nav a:focus-visible{outline:2px solid var(--now,#2a78d6);outline-offset:1px}"
+        ".bn-nav .bn-brand{margin-right:10px;font-weight:600;opacity:.65}"
+        ".bn-nav .bn-out{color:var(--mute,#5b5b60)}.bn-nav .bn-out:first-of-type{margin-left:auto}"
+        ".bn-nav .bn-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}"
+        "@media(prefers-color-scheme:dark){.bn-nav{background:var(--panel,#1c1c1e);color:var(--ink,#f2f2f7);border-bottom-color:var(--rule2,#3a3a3c)}"
+        ".bn-nav .bn-out{color:var(--mute,#a1a1a6)}}</style>"
+        f'<nav class="bn-nav" aria-label="Dashboards and other places"><span class="bn-brand">Bristlenose</span>{links}{places}</nav>').encode()
 
 
 def with_nav(body: bytes, current: str, available: set[str]) -> bytes:

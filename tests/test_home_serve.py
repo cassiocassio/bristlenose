@@ -281,3 +281,25 @@ def test_the_tab_bar_goes_after_the_doctype_even_when_the_body_tag_is_far_down(s
     (d / "links.json").write_text(json.dumps({"visitors": str(f)}), encoding="utf-8")
     text = get(srv, "/d/visitors")[2]
     assert text.startswith(b"<!DOCTYPE html>") and text.index(b"<body>") < text.index(b"bn-nav") < text.index(b"<p>report</p>")
+
+
+def test_every_page_carries_the_same_fixed_list_of_other_places_in_new_tabs(served, monkeypatch):
+    srv, d, tmp = served
+    _linked(srv, d, tmp, monkeypatch, ("release",))
+    for path in ("/", "/d/release"):
+        text = get(srv, path)[2].decode("utf-8")
+        for label, href in hs.PLACES:
+            assert f'href="{href}" target="_blank" rel="noopener noreferrer">{label}' in text, (path, label)
+        assert text.count('class="bn-out"') == len(hs.PLACES)
+
+
+def test_the_other_places_are_fixed_https_urls_on_our_own_accounts_and_never_from_data():
+    for label, href in hs.PLACES:
+        assert href.startswith(("https://github.com/cassiocassio/", "https://appstoreconnect.apple.com/apps/6790750936", "https://bristlenose.app/")), label
+    out = hs.nav_html("home", {"<script>x</script>"}).decode("utf-8")
+    assert "<script>" not in out and out.count("<nav") == 1 and 'aria-label="Dashboards and other places"' in out
+
+
+def test_the_bar_takes_its_colours_from_the_page_theme_with_neutral_fallbacks():
+    css = hs.nav_html("home", set()).decode("utf-8")
+    assert "background:var(--panel,#f4f4f2)" in css and "var(--now," in css and "prefers-color-scheme:dark" in css

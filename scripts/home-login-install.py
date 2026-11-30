@@ -10,7 +10,9 @@ Two LaunchAgents, both per-user (no admin, no root, nothing system-wide):
   com.cassio.bristlenose-home-refresh  runs scripts/home.py --no-open at login and every hour; the command
                                        itself skips any job whose data is still fresh
 
-Both run with the repo's own venv python and write their output to ~/bristlenose-home/*.log (0600).
+Both run with Homebrew's python3 (stdlib only) from the checkout the installer is run in, so run it from the
+main checkout. They write their output to ~/bristlenose-home/*.log (launchd creates these with the default
+mode; the folder is 0700).
 """
 
 from __future__ import annotations

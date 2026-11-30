@@ -176,15 +176,15 @@ def read_installs(website_repo: Path, counts_dir: Path, now: float | None = None
     common = {"span": 2, "as_of_label": "counted", "max_age": _BEAT_OK, "refreshable": True,
               "src": "Totals the host counted, pulled by counts-refresh.sh. Only opted-in installs are described; "
                      "the rest are a count."}
+    link = file_link(counts_dir / "dashboard.html", "counts")        # first, so every early return below still has its tab
     try:
         mod = _dashboard_module(website_repo)
     except (ImportError, OSError, SyntaxError):
-        return nodata(pid, title, error=ERR["missing_tool"], **common)
+        return nodata(pid, title, link=link, error=ERR["missing_tool"], **common)
     try:
         d = mod.load(counts_dir)
     except (SystemExit, Exception):  # noqa: BLE001 - a borrowed script's SystemExit must not end the run
-        return unknown(pid, title, "unexpected", **common)
-    link = file_link(counts_dir / "dashboard.html", "counts")
+        return unknown(pid, title, "unexpected", link=link, **common)
     if "counts.csv" in d.missing or "heartbeat" in d.missing:
         return nodata(pid, title, link=link, **common)
     if d.heartbeat is None:
@@ -443,7 +443,7 @@ def read_tests(live_file: Path, out_dir: Path, head_commit_epoch=_UNSET) -> dict
         facts.append("CI status has not been read.")
     else:
         c = ci["conclusion"]
-        tone = "ok" if c == "success" else "bad" if c == "failure" else ""
+        tone = "ok" if c == "success" else "bad" if c in ("failure", "timed_out", "startup_failure") else ""   # cancelled: a newer push replaced it
         event = ci.get("event")
         run_url = ci.get("url") if isinstance(ci.get("url"), str) and ci["url"].startswith(f"{GH}/actions/runs/") else None
         ci_url = safe_link(run_url) or f"{GH}/actions/workflows/ci.yml"
@@ -545,10 +545,10 @@ _PULL_FRESH = 3600           # a host read newer than this was just made: runnin
 
 
 def parse_host_output(text: str) -> dict | None:
-    """The host's `key=value` lines, strictly: at most 4 KB, known keys only, values plain ASCII digits.
+    """The host's `key=value` lines, strictly: at most 64 KB, known keys only, values plain ASCII digits.
     Anything else is None, and the caller records 'unexpected' - the text itself, which a compromised
     host could shape, is never kept or shown."""
-    if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > 16384:
+    if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > 65536:
         return None
     out = {}
     messages = []
@@ -558,9 +558,10 @@ def parse_host_output(text: str) -> dict | None:
         k, sep, v = line.partition("=")
         if sep and k == "m":                                   # one written message: a JSON list, checked field by field
             msg = _parse_message(v)
-            if msg is None or len(messages) >= 8:
-                return None
-            messages.append(msg)
+            if len(messages) >= 8:
+                return None                                    # the host never prints more than eight: this is not our host
+            if msg is not None:                                # one empty or odd message must not cost the whole read
+                messages.append(msg)
             continue
         if not sep or k not in HOST_KEYS or k in out or not _INT.fullmatch(v):
             return None
@@ -808,7 +809,7 @@ def read_needs(panels: list[dict], needs_cfg: dict | None, now: float, issues: d
             due = datetime.strptime(r["date"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
         except (KeyError, TypeError, ValueError):
             continue
-        if due <= now + 86399:
+        if due <= now:
             stuck.insert(0, {"text": "Decision owed: " + _short(r.get("text")), "hot": True, "since": due, "link": safe_link(r.get("link"))})
     exp = _panel(panels, "expiries")
     clocks = []
@@ -818,12 +819,10 @@ def read_needs(panels: list[dict], needs_cfg: dict | None, now: float, issues: d
     fb = _panel(panels, "feedback")
     if fb and fb.get("status") == "ok" and fb.get("facts"):
         quiet.append("Feedback: " + str(fb["facts"][0]))
-    ages = [p["as_of"] for p in panels if isinstance(p.get("as_of"), (int, float))]
     body = [{"kind": "need", "waiting": waiting, "stuck": stuck, "clocks": clocks, "quiet": quiet,
              "not_checked": [_short(x) for x in cfg.get("not_checked", []) if isinstance(x, str)][:8]}]
-    return panel("need", "Need to know", span=2, body=body, as_of=min(ages) if ages else None, as_of_label="oldest source",
-                 max_age=24 * 3600, stateless=not ages, refreshable=True,
-                 src="Built from the other panels and the lists in the config. Marked \u25b2 only when you can act today.")
+    return panel("need", "Need to know", span=2, body=body, stateless=True,
+                 src="Built from the other panels, each of which shows its own age, and the lists in the config. Marked \u25b2 only when you can act today.")
 
 
 # ---- panel 2: website visitors (a link only) ------------------------------------------------
@@ -850,7 +849,7 @@ def summarise_visitors(report_html: str) -> dict | None:
         return {"unique": int(g["unique_visitors"]), "valid": int(g["valid_requests"]), "dropped": int(g["excluded_hits"]),
                 "start": days[0][0].strftime("%Y-%m-%d") if days else None, "end": days[-1][0].strftime("%Y-%m-%d") if days else None,
                 "daily": [n for _, n in days], "dmg": dmg}
-    except (KeyError, TypeError, ValueError, IndexError):
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError):
         return None
 
 

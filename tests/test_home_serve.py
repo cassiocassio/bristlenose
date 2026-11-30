@@ -270,3 +270,14 @@ def test_a_page_with_no_body_tag_still_gets_the_bar_first_and_keeps_every_byte(s
 def test_the_tab_bar_is_fixed_text_nothing_from_a_file_goes_into_it():
     out = hs.nav_html("release", {"counts", "<script>alert(1)</script>"}).decode("utf-8")
     assert "<script>" not in out and "alert" not in out
+
+
+def test_the_tab_bar_goes_after_the_doctype_even_when_the_body_tag_is_far_down(served, monkeypatch):
+    srv, d, tmp = served
+    import json
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp))
+    f = tmp / "visitors.html"
+    f.write_bytes(b"<!DOCTYPE html><html><head><style>" + b"x" * 200000 + b"</style></head><body><p>report</p></body></html>")
+    (d / "links.json").write_text(json.dumps({"visitors": str(f)}), encoding="utf-8")
+    text = get(srv, "/d/visitors")[2]
+    assert text.startswith(b"<!DOCTYPE html>") and text.index(b"<body>") < text.index(b"bn-nav") < text.index(b"<p>report</p>")

@@ -8,8 +8,9 @@ the clock how old each panel is; this command only makes the data under it fresh
 docs/private/design-home-dashboard.md. Standard library only.
 
 Every job is a fixed argv list built in this file: never a shell, never built from the page or from
-data. A job that fails never touches a panel's time: the last good file keeps its own age and the
-panel says it could not ask.
+data. A job that fails never touches a panel's time: the last good file keeps its own age, so the
+panel turns "old" at its own limit. Only the host read also records the failure itself ("could not ask");
+the others print it to the terminal and the log.
 
   --offline   skip every job that touches the network (scp, ssh, gh); read what is already on disk
   --no-open   write the page, do not open it
@@ -40,8 +41,8 @@ PYTEST_LIVE = Path.home() / ".cache" / "bristlenose" / "pytest-live.txt"
 _SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
 
 # The one remote command: a literal, with nothing interpolated into it. It runs python3 on the host and
-# prints key=value lines (digits only): the counts heartbeat, what the live /app/news answers and its
-# expiry, and the feedback RATING COUNTS. The messages are never printed, so they never leave the host.
+# prints key=value lines: the counts heartbeat, what the live /app/news answers and its expiry, the feedback
+# RATING COUNTS, and the last eight written feedback messages (one JSON line each, cut to 300 characters).
 # No single quote may appear inside it (it is wrapped in single quotes for the remote shell).
 REMOTE_PY = (
     "import calendar,csv,json,os,time,base64,urllib.error,urllib.request\n"

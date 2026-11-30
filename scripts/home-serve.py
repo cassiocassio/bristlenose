@@ -12,13 +12,14 @@ Why it is safe to leave running (each rule has a test in tests/test_home_serve.p
 - It answers only requests whose Host header is localhost or 127.0.0.1 on its own port, so a web
   page on the internet cannot reach it through DNS rebinding (the browser sends the attacker's
   name as Host).
-- GET and HEAD only; any other method is refused. The only paths are / and /home.html; there is no
-  directory listing, no path is ever joined to the request, so there is no traversal to attempt.
+- GET and HEAD only; any other method is refused. The only paths are /, /home.html and /d/<key> for the
+  five fixed dashboard keys; there is no directory listing, and no part of the request is ever joined to a
+  path (a key names a file in links.json, which home.py writes), so there is no traversal to attempt.
 - The file is read fresh on every request, so a new home.py run shows on the next reload. It is
   refused if it is a symlink or not a regular file.
 - Responses carry no-store, nosniff, no-referrer, frame-ancestors none and same-origin resource
   headers. The page's own Content-Security-Policy (a meta tag naming its two scripts) still applies.
-- It exits rather than serving from a folder that is group- or world-writable.
+- It answers "no home page yet" rather than serving from a folder that is group- or world-writable.
 
 Not here by design: auth (the Host check and loopback bind are the boundary; any program running as
 you can already read the file), TLS (nothing leaves this Mac), logging of requests.
@@ -136,7 +137,7 @@ def nav_html(current: str, available: set[str]) -> bytes:
 def with_nav(body: bytes, current: str, available: set[str]) -> bytes:
     """The nav goes straight after <body ...>; a page with no body tag gets it first. Never changes a byte of the rest."""
     nav = nav_html(current, available)
-    m = re.search(rb"<body[^>]*>", body[:65536], re.I)
+    m = re.search(rb"<body[^>]*>", body, re.I)
     return body[:m.end()] + nav + body[m.end():] if m else nav + body
 
 

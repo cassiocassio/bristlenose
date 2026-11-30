@@ -177,12 +177,13 @@ def test_ci_event_none_is_left_out_not_printed(tmp_path):
     assert "None" not in hl.read_tests(live, tmp_path / "out")["body"][0]["items"][1]["text"]
 
 
-def test_ci_cancelled_is_neither_green_nor_red_and_a_failure_is_red(tmp_path):
+def test_ci_cancelled_is_neither_green_nor_red_and_every_kind_of_failure_is_red(tmp_path):
     live = write(tmp_path / "live.txt", FINISHED + "\n", NOW)
     write(tmp_path / "o" / "ci.json", ci_runs(run("cancelled")))
     assert hl.read_tests(live, tmp_path / "o")["body"][0]["items"][1]["tone"] == ""
-    write(tmp_path / "o" / "ci.json", ci_runs(run("failure")))
-    assert hl.read_tests(live, tmp_path / "o")["body"][0]["items"][1]["tone"] == "bad"
+    for why in ("failure", "timed_out", "startup_failure"):
+        write(tmp_path / "o" / "ci.json", ci_runs(run(why)))
+        assert hl.read_tests(live, tmp_path / "o")["body"][0]["items"][1]["tone"] == "bad", why
 
 
 def test_ci_not_read_is_said_not_assumed_green(tmp_path):
@@ -545,7 +546,7 @@ def test_the_need_box_lists_only_what_a_person_can_act_on():
     assert [c["what"] for c in b["clocks"]] == ["A"]                                              # a row with no date is not a clock
     assert b["waiting"][0]["text"].startswith("App Review") and b["not_checked"] == ["DreamHost mail"]
     assert b["quiet"] == ["Feedback: 2 negative, 1 positive, all versions together"]
-    assert p["as_of"] == 800.0 and p["as_of_label"] == "oldest source"                           # as old as its oldest source
+    assert p["stateless"] is True and p["as_of"] is None          # it makes no age claim: every panel it draws on shows its own
 
 
 def test_the_need_box_is_calm_and_still_says_what_it_cannot_check_when_nothing_is_wrong():
@@ -580,9 +581,17 @@ def test_written_messages_are_parsed_field_by_field_and_kept_as_plain_text():
 
 
 @pytest.mark.parametrize("bad", ["m=not json", "m=[1,2,3,4,5]", "m=" + json.dumps(["yesterday", "hate", "feedback", "0.1.0", "x"]),
-                                 "m=" + json.dumps(["2026-11-20 10:00:00", "hate", "feedback", "0.1.0", "   "]), "m=[]"])
-def test_a_malformed_message_line_fails_the_whole_read(bad):
-    assert hl.parse_host_output(host_text() + "\n" + bad) is None
+                                 "m=" + json.dumps(["2026-11-20 10:00:00", "hate", "feedback", "0.1.0", "   "]),
+                                 "m=" + json.dumps(["2026-11-20 10:00:00", "hate", "feedback", "0.1.0", "\u200b\ufeff"]), "m=[]"])
+def test_a_bad_message_is_skipped_and_never_costs_the_counts_or_the_news_clock(bad):
+    d = hl.parse_host_output(host_text() + "\n" + _msg() + "\n" + bad)
+    assert d is not None and [m["text"] for m in d["messages"]] == ["the export button did nothing"]
+    assert d["total"] == GOOD["total"] and d["news_expires_epoch"] == GOOD["news_expires_epoch"]
+
+
+def test_eight_messages_of_emoji_still_fit_the_cap():
+    d = hl.parse_host_output(host_text() + "\n" + "\n".join(_msg(x="\U0001F600" * 300) for _ in range(8)))
+    assert d is not None and len(d["messages"]) == 8
 
 
 def test_more_than_eight_messages_fail_the_read_and_the_text_is_capped():
@@ -647,3 +656,10 @@ def test_the_visitors_panel_opens_the_saved_report_through_the_home_server_when_
     assert hl.read_visitors(tmp_path)["link"] == "http://localhost:8210/_local/visitors.html"          # no saved report: the old link
     write(tmp_path / "visitors.html", "<html>report</html>")
     assert hl.read_visitors(tmp_path)["link"] == "http://localhost:8686/d/visitors"
+
+
+def test_a_reminder_is_due_on_its_own_date_and_not_the_evening_before():
+    day = 1796083200                                   # 1 Dec 2026 00:00 UTC
+    for now, due in ((day - 1, False), (day, True), (day + 3600, True)):
+        p = hl.read_needs([], {"reminders": [{"date": "2026-12-01", "text": "go or no-go"}]}, float(now))
+        assert bool(p["body"][0]["stuck"]) is due, now

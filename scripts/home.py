@@ -270,7 +270,8 @@ def current_version() -> str | None:
 def read_panels(cfg: dict) -> list[dict]:
     panels = read_other_panels(cfg)
     need = guarded("need", "Need to know", lambda: hl.read_needs(panels, cfg.get("needs"), time.time()))
-    return [need, *panels]
+    feedback = [p for p in panels if p.get("id") == "feedback"]       # beside the need box: the other place a person is waiting
+    return [need, *feedback, *(p for p in panels if p.get("id") != "feedback")]
 
 
 def read_other_panels(cfg: dict) -> list[dict]:

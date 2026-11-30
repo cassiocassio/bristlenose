@@ -303,7 +303,7 @@ def test_a_reader_that_raises_or_exits_becomes_one_unknown_panel_not_the_end_of_
 
 # ---- a whole run ----------------------------------------------------------------------------------------------
 
-PANEL_ORDER = ["need", "installs", "visitors", "release", "tests", "bugs", "feedback", "launch", "expiries", "host"]
+PANEL_ORDER = ["need", "feedback", "installs", "visitors", "release", "tests", "bugs", "launch", "expiries", "host"]
 
 
 def offline_run(tmp_path, monkeypatch):

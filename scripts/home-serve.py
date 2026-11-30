@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Serve the home page to this Mac only, so Safari can use it as a homepage.
+
+    python3 scripts/home-serve.py            # http://localhost:8686/
+
+What it is: one file server that can hand out exactly one file, ~/bristlenose-home/home.html
+(written by scripts/home.py), and nothing else. It never runs a job, never reads a request
+body, and has no write route.
+
+Why it is safe to leave running (each rule has a test in tests/test_home_serve.py):
+- It binds 127.0.0.1 only, never 0.0.0.0 and never ::, so nothing off this Mac can connect.
+- It answers only requests whose Host header is localhost or 127.0.0.1 on its own port, so a web
+  page on the internet cannot reach it through DNS rebinding (the browser sends the attacker's
+  name as Host).
+- GET and HEAD only; any other method is refused. The only paths are / and /home.html; there is no
+  directory listing, no path is ever joined to the request, so there is no traversal to attempt.
+- The file is read fresh on every request, so a new home.py run shows on the next reload. It is
+  refused if it is a symlink or not a regular file.
+- Responses carry no-store, nosniff, no-referrer, frame-ancestors none and same-origin resource
+  headers. The page's own Content-Security-Policy (a meta tag naming its two scripts) still applies.
+- It exits rather than serving from a folder that is group- or world-writable.
+
+Not here by design: auth (the Host check and loopback bind are the boundary; any program running as
+you can already read the file), TLS (nothing leaves this Mac), logging of requests.
+"""
+
+from __future__ import annotations
+
+import os
+import stat
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+PORT = 8686
+HOST = "127.0.0.1"
+PAGE_DIR = Path.home() / "bristlenose-home"
+PAGE_NAME = "home.html"
+PATHS = ("/", "/home.html")
+MAX_BYTES = 8 * 1024 * 1024
+
+HEADERS = {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+WAITING = (
+    "<!doctype html><meta charset=utf-8><title>Bristlenose home</title>"
+    "<p style=\"font:16px system-ui;margin:3em auto;max-width:34em\">No home page yet. "
+    "Run <code>scripts/home.py</code> once, then reload.</p>"
+)
+
+
+def host_ok(host_header: str | None, port: int) -> bool:
+    """Only this machine's own names, on this server's port. A missing Host is refused."""
+    if not host_header:
+        return False
+    return host_header.strip().lower() in (f"localhost:{port}", f"127.0.0.1:{port}")
+
+
+def read_page(page_dir: Path = PAGE_DIR) -> bytes | None:
+    """The page bytes, or None when there is nothing safe to serve."""
+    target = page_dir / PAGE_NAME
+    try:
+        st = os.lstat(str(target))                  # lstat: a symlink is refused, not followed
+    except OSError:
+        return None
+    if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_BYTES:
+        return None
+    try:
+        with open(str(target), "rb") as fh:
+            return fh.read(MAX_BYTES + 1)
+    except OSError:
+        return None
+
+
+def folder_ok(page_dir: Path = PAGE_DIR) -> bool:
+    try:
+        st = os.lstat(str(page_dir))
+    except OSError:
+        return True                                  # not there yet: serve the waiting note
+    return stat.S_ISDIR(st.st_mode) and not (st.st_mode & (stat.S_IWGRP | stat.S_IWOTH))
+
+
+def make_handler(page_dir: Path):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "home"
+        sys_version = ""
+        protocol_version = "HTTP/1.0"
+        timeout = 10                                 # a client that stalls cannot hold the one thread
+
+        def log_message(self, *args):                # no request log: paths are not secrets, but quiet
+            pass
+
+        def _send(self, code: int, body: bytes, head_only: bool = False) -> None:
+            self.send_response(code)
+            for k, v in HEADERS.items():
+                self.send_header(k, v)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if not head_only:
+                self.wfile.write(body)
+
+        def _plain(self, code: int, text: str, head_only: bool = False) -> None:
+            self.send_response(code)
+            for k, v in HEADERS.items():
+                self.send_header(k, v)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            data = text.encode("utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            if not head_only:
+                self.wfile.write(data)
+
+        def _serve(self, head_only: bool) -> None:
+            if not host_ok(self.headers.get("Host"), self.server.server_port):
+                self._plain(421, "wrong host\n", head_only)
+                return
+            path = self.path.split("?", 1)[0].split("#", 1)[0]
+            if path not in PATHS:
+                self._plain(404, "not found\n", head_only)
+                return
+            body = read_page(page_dir) if folder_ok(page_dir) else None
+            if body is None:
+                self._send(503, WAITING.encode("utf-8"), head_only)
+                return
+            self._send(200, body, head_only)
+
+        def do_GET(self) -> None:
+            self._serve(False)
+
+        def do_HEAD(self) -> None:
+            self._serve(True)
+
+        def _refuse(self) -> None:
+            self.send_response(405)
+            self.send_header("Allow", "GET, HEAD")
+            self.send_header("Content-Length", "0")
+            for k, v in HEADERS.items():
+                if k != "Content-Type":
+                    self.send_header(k, v)
+            self.end_headers()
+
+        do_POST = _refuse  # noqa: N815 -- http.server dispatches on these exact names
+        do_PUT = _refuse  # noqa: N815
+        do_DELETE = _refuse  # noqa: N815
+        do_PATCH = _refuse  # noqa: N815
+        do_OPTIONS = _refuse  # noqa: N815
+
+    return Handler
+
+
+def make_server(port: int = PORT, page_dir: Path = PAGE_DIR, host: str = HOST) -> HTTPServer:
+    """host is a parameter only so a test can ask for port 0 on loopback; the default is the rule."""
+    return HTTPServer((host, port), make_handler(page_dir))
+
+
+def main() -> int:
+    if len(sys.argv) > 1:
+        print(__doc__)
+        return 0 if sys.argv[1] in ("-h", "--help") else 2
+    try:
+        srv = make_server()
+    except OSError as e:
+        print(f"home-serve: cannot listen on {HOST}:{PORT}: {e}", file=sys.stderr)
+        return 1
+    print(f"home-serve: http://localhost:{PORT}/  (this Mac only)", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

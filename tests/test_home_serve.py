@@ -1,0 +1,174 @@
+"""scripts/home-serve.py: one file, this Mac only. Each safety rule in its docstring has a test here."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import socket
+import stat
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("home_serve", ROOT / "scripts" / "home-serve.py")
+hs = importlib.util.module_from_spec(spec)
+sys.modules["home_serve"] = hs
+spec.loader.exec_module(hs)
+
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="home runs on the maintainer's Mac")
+
+PAGE = b"<!doctype html><title>x</title><p>hello"
+
+
+@pytest.fixture()
+def served(tmp_path):
+    d = tmp_path / "bristlenose-home"
+    d.mkdir(mode=0o700)
+    (d / "home.html").write_bytes(PAGE)
+    (tmp_path / "secret.txt").write_text("secret", encoding="utf-8")
+    srv = hs.make_server(0, d)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    yield srv, d, tmp_path
+    srv.shutdown()
+    srv.server_close()
+
+
+def raw(srv, request: str) -> bytes:
+    with socket.create_connection(("127.0.0.1", srv.server_port), timeout=5) as s:
+        s.sendall(request.encode("ascii"))
+        out = b""
+        while True:
+            chunk = s.recv(65536)
+            if not chunk:
+                return out
+            out += chunk
+
+
+def get(srv, path="/", host=None, method="GET"):
+    host = f"localhost:{srv.server_port}" if host is None else host
+    head = f"{method} {path} HTTP/1.1\r\n" + (f"Host: {host}\r\n" if host else "") + "\r\n"
+    out = raw(srv, head)
+    status = int(out.split(b" ", 2)[1])
+    header, _, body = out.partition(b"\r\n\r\n")
+    return status, header.decode("latin-1").lower(), body
+
+
+def test_it_listens_on_loopback_only(served):
+    srv, *_ = served
+    assert srv.server_address[0] == "127.0.0.1"
+    assert hs.HOST == "127.0.0.1"                       # the default a real launch uses
+
+
+def test_the_page_is_served_at_both_paths_with_the_safety_headers(served):
+    srv, *_ = served
+    for p in ("/", "/home.html", "/?x=1"):
+        status, header, body = get(srv, p)
+        assert status == 200 and body == PAGE
+        for need in ("cache-control: no-store", "x-content-type-options: nosniff", "referrer-policy: no-referrer",
+                     "x-frame-options: deny", "frame-ancestors 'none'", "cross-origin-resource-policy: same-origin"):
+            assert need in header, (p, need)
+
+
+def test_a_new_file_shows_on_the_next_request(served):
+    srv, d, _ = served
+    (d / "home.html").write_bytes(b"<p>second")
+    assert get(srv)[2] == b"<p>second"
+
+
+@pytest.mark.parametrize("host", ["evil.example", "evil.example:1", "localhost", "localhost:1", "127.0.0.1.evil.example",
+                                  "[::1]:8686", ""])
+def test_a_foreign_or_missing_host_is_refused_dns_rebinding(served, host):
+    srv, *_ = served
+    status, _, body = get(srv, "/", host=host)
+    assert status == 421 and PAGE not in body
+
+
+def test_the_loopback_ip_as_host_is_allowed(served):
+    srv, *_ = served
+    assert get(srv, "/", host=f"127.0.0.1:{srv.server_port}")[0] == 200
+    assert get(srv, "/", host=f"LOCALHOST:{srv.server_port}")[0] == 200
+
+
+@pytest.mark.parametrize("path", ["/secret.txt", "/../secret.txt", "/%2e%2e/secret.txt", "/home.html/",
+                                  "/home.html%00.txt", "/etc/passwd", "/.", "/index.html"])
+def test_no_other_path_serves_anything(served, path):
+    srv, *_ = served
+    status, _, body = get(srv, path)
+    assert status == 404 and b"secret" not in body and PAGE not in body
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
+def test_only_get_and_head_are_allowed(served, method):
+    srv, *_ = served
+    assert get(srv, "/", method=method)[0] == 405
+
+
+def test_head_has_headers_and_no_body(served):
+    srv, *_ = served
+    status, header, body = get(srv, "/", method="HEAD")
+    assert status == 200 and body == b"" and f"content-length: {len(PAGE)}" in header
+
+
+def test_a_missing_page_says_what_to_run_and_serves_nothing_else(served):
+    srv, d, _ = served
+    (d / "home.html").unlink()
+    status, _, body = get(srv)
+    assert status == 503 and b"scripts/home.py" in body
+
+
+def test_a_symlink_in_place_of_the_page_is_not_followed(served):
+    srv, d, tmp = served
+    (d / "home.html").unlink()
+    (d / "home.html").symlink_to(tmp / "secret.txt")
+    status, _, body = get(srv)
+    assert status == 503 and b"secret" not in body
+
+
+def test_a_group_or_world_writable_folder_is_not_served(served):
+    srv, d, _ = served
+    os.chmod(str(d), 0o770)
+    assert get(srv)[0] == 503
+    os.chmod(str(d), stat.S_IRWXU)
+    assert get(srv)[0] == 200
+
+
+def test_an_oversize_page_is_refused(served, monkeypatch):
+    srv, *_ = served
+    monkeypatch.setattr(hs, "MAX_BYTES", 5)
+    assert get(srv)[0] == 503
+
+
+def test_a_stalled_client_does_not_hold_the_server(served):
+    srv, *_ = served
+    s = socket.create_connection(("127.0.0.1", srv.server_port), timeout=5)
+    s.sendall(b"GET / HTTP/1.1\r\nHost: x")                  # never finishes the request
+    try:
+        assert hs.make_handler(Path("/nonexistent")).timeout <= 10
+    finally:
+        s.close()
+
+
+def test_the_built_page_and_a_real_one_are_served_unchanged(served):
+    """The server must not rewrite the page: its CSP hashes are over its own bytes."""
+    srv, d, _ = served
+    real = (b"<!doctype html><meta http-equiv=Content-Security-Policy content=\"default-src 'none'\">"
+            b"<script>1</script>")
+    (d / "home.html").write_bytes(real)
+    assert get(srv)[2] == real
+
+
+def test_the_login_agents_are_per_user_and_run_only_the_two_scripts():
+    spec2 = importlib.util.spec_from_file_location("home_login_install", ROOT / "scripts" / "home-login-install.py")
+    li = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(li)
+    p = li.plists()
+    assert set(p) == {li.SERVE, li.REFRESH}
+    serve, refresh = p[li.SERVE]["ProgramArguments"], p[li.REFRESH]["ProgramArguments"]
+    assert serve[1].endswith("scripts/home-serve.py") and len(serve) == 2        # no flags, no shell
+    assert refresh[1].endswith("scripts/home.py") and refresh[2:] == ["--no-open"]
+    assert p[li.SERVE]["KeepAlive"] is True and p[li.REFRESH]["StartInterval"] == 3600
+    assert str(li.AGENTS).endswith("Library/LaunchAgents")                        # per user: no /Library, no root

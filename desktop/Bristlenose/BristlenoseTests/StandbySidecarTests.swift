@@ -7,12 +7,24 @@ import Testing
 
 private let sh = URL(fileURLWithPath: "/bin/sh")
 
-/// Poll `condition` on the main actor until it holds or `seconds` pass.
+/// How many looks, 25 ms apart, a wait for something that must happen may take: 60 s of
+/// looking on an idle Mac. Looks, not seconds (`PipelineRunnerQueueTests.patienceLooks`): a
+/// standby's ready line reaches `phase` only through the main actor, which the full suite
+/// holds for seconds at a time on a 3-core runner, so a clock is spent while the test cannot
+/// look. An 8 s deadline lost at 13.3 s (mac-build, df330cbbd, 29 Nov 2026) and a 30 s one at
+/// 39.5 s (27 Nov). The budget is also generous as a clock, because a `/bin/sh` stand-in once
+/// took 16 s to reach its ready line on the runner (7 Nov). A standby that never gets there
+/// still fails, once the looks run out. Not more: a standby that never comes up fails every
+/// one of the file's ~17 waits on it in turn, and that must still finish inside the CI job's
+/// 30 minutes, or the run ends with no result bundle.
+private let standbyLooks = 2_400
+
+/// Poll `condition` on the main actor until it holds or `looks` run out.
 @MainActor
-private func waitUntil(_ seconds: Double = 8, _ condition: () -> Bool) async -> Bool {
-    let deadline = ContinuousClock.now + .seconds(seconds)
-    while ContinuousClock.now < deadline {
-        if condition() { return true }
+private func waitUntil(looks: Int = standbyLooks, _ condition: () -> Bool) async -> Bool {
+    var left = looks
+    while !condition(), left > 0 {
+        left -= 1
         try? await Task.sleep(for: .milliseconds(25))
     }
     return condition()
@@ -197,7 +209,7 @@ private func makeSidecar(_ args: [String], leased: [String] = ["/studies/a"],
         try s.start()
         #expect(await waitUntil { s.phase == .ready })
         s.stop()
-        #expect(await waitUntil(6) { !s.process.isRunning })
+        #expect(await waitUntil { !s.process.isRunning })
         #expect(s.phase == .dead)
     }
 
@@ -337,9 +349,9 @@ private func makeSidecar(_ args: [String], leased: [String] = ["/studies/a"],
                     arguments: cooperative(writingClaimTo: out, extraBeforeReady: "echo early-noise;"))
         p.startIfWanted()
         guard let s = p.current else { return nil }
-        // A hang bound, not a speed claim: the macos-26 runner took 16 s to get a `/bin/sh`
-        // stand-in to its ready line under load (7 Nov 2026), and an 8 s wait read that as "none".
-        guard await waitUntil(30, { s.phase == .ready }) else { return nil }
+        // A hang bound, not a speed claim (`standbyLooks`): the macos-26 runner took 16 s to
+        // get a `/bin/sh` stand-in to its ready line under load (7 Nov 2026).
+        guard await waitUntil({ s.phase == .ready }) else { return nil }
         return (p, s, out)
     }
 
@@ -454,7 +466,7 @@ private func makeSidecar(_ args: [String], leased: [String] = ["/studies/a"],
         m.standbyPool = pool
         m.mcpTokenResolver = { _, _ in "t" }
         m.start(projectPath: "/studies/a")
-        #expect(await waitUntil(3) { if case .failed = m.state { return true } else { return false } })
+        #expect(await waitUntil { if case .failed = m.state { return true } else { return false } })
         pool.shutdown()
     }
 

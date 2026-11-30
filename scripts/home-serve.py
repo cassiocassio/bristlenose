@@ -49,7 +49,7 @@ HOST = "127.0.0.1"
 PAGE_DIR = Path.home() / "bristlenose-home"
 PAGE_NAME = "home.html"
 PATHS = ("/", "/home.html")
-KEYS = ("counts", "release", "bugs", "launch", "visitors", "days")      # the dashboards the page links to: /d/<key>; same list as LOCAL_KEYS in home_lib.py
+KEYS = ("counts", "release", "bugs", "wave", "launch", "visitors", "days")      # the dashboards the page links to: /d/<key>; same list as LOCAL_KEYS in home_lib.py
 LINKS_NAME = "links.json"                           # written by home.py: key -> absolute .html path
 MAX_BYTES = 8 * 1024 * 1024
 
@@ -70,8 +70,9 @@ DASHBOARD_CSP = "connect-src 'none'; form-action 'none'; frame-ancestors 'none';
 # The table page may send wave commands back to this server, and nothing else: it may call only its own origin, and only
 # the scripts that are in this repo's own template (hashed from the template file, never from the page as served) may run,
 # so text from a stranger that reaches the page is not script and cannot use the key the page holds.
-WRITE_KEYS = ("bugs",)
+WRITE_KEYS = ("bugs", "wave")
 TABLE_TEMPLATE = Path(__file__).resolve().parent / "backlog-table.template.html"
+WAVE_TEMPLATE = Path(__file__).resolve().parent / "wave-board.template.html"
 # The dashboard built from strangers' text (the host's logs) gets an opaque origin: whatever runs there cannot open a
 # write page and read the key out of it, because the two no longer share an origin.
 SANDBOXED = ("visitors",)
@@ -103,12 +104,15 @@ def script_hashes(body: bytes) -> list[str]:
     return out
 
 
-def trusted_hashes(template: Path | None = None) -> frozenset[str]:
-    """The scripts we wrote: hashed from the template in this repo, not from anything a build put in the page."""
-    try:
-        return frozenset(script_hashes((template or TABLE_TEMPLATE).read_bytes()))
-    except OSError:
-        return frozenset()
+def trusted_hashes(templates: tuple[Path, ...] | None = None) -> frozenset[str]:
+    """The scripts we wrote: hashed from the templates in this repo, not from anything a build put in the page."""
+    out: set[str] = set()
+    for t in templates or (TABLE_TEMPLATE, WAVE_TEMPLATE):
+        try:
+            out |= set(script_hashes(t.read_bytes()))
+        except OSError:
+            pass
+    return frozenset(out)
 
 
 def write_csp(body: bytes, trusted: frozenset[str]) -> str:
@@ -182,7 +186,7 @@ def read_linked(key: str, page_dir: Path = PAGE_DIR) -> bytes | None:
         return None
 
 
-TABS = (("counts", "Installs"), ("visitors", "Visitors"), ("release", "Release"), ("bugs", "Bugs"), ("launch", "Launch"), ("days", "100 days"))
+TABS = (("counts", "Installs"), ("visitors", "Visitors"), ("release", "Release"), ("bugs", "Bugs"), ("wave", "Wave"), ("launch", "Launch"), ("days", "100 days"))
 
 
 # Other places the owner works from: fixed here, never taken from a file or a request. They open in a new tab.

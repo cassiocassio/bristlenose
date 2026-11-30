@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The wave</title>
+<style>
+:root{--bg:#f4f4f4;--panel:#fff;--ink:#161616;--muted:#525252;--line:#e0e0e0;--accent:#0f62fe;--hover:#e8e8e8;--ok:#198038;--warn:#8e6a00}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--panel:#262626;--ink:#f4f4f4;--muted:#a8a8a8;--line:#393939;--accent:#78a9ff;--hover:#333;--ok:#42be65;--warn:#f1c21b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px 16px 64px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+h2{font-size:14px;font-weight:600;margin:32px 0 8px}
+.sub{color:var(--muted);font-size:12px;margin:0 0 12px}
+#msg,.nudge{margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--panel);font-size:13px}
+#msg button{all:unset;cursor:pointer;color:var(--accent);margin-left:8px;text-decoration:underline}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+.col{background:var(--panel);border:1px solid var(--line)}
+.col h3{margin:0;padding:8px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.g{display:inline-flex;gap:6px;align-items:center;position:relative}
+.g svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.g.todo,.g.doing{color:var(--accent)}.g.todo svg,.g.doing svg{fill:currentColor}
+.g .lab{color:var(--muted)}
+.g .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);margin-left:-9px;margin-top:-9px;margin-right:3px}
+.card{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.card:last-child{border-bottom:0}
+.row{display:flex;gap:8px;align-items:baseline}
+.t{flex:1;all:unset;cursor:pointer;flex:1}
+.t:hover{text-decoration:underline}
+.t:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.s{color:var(--muted);font-size:12px;white-space:nowrap}
+.card.done .t{color:var(--muted);text-decoration:line-through}
+.card.open{background:var(--hover)}
+.body{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.body dl{margin:0}.body dt{float:left;clear:left;width:64px}.body dd{margin:0 0 4px 64px;color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0 0}
+.acts button,.more{all:unset;cursor:pointer;color:var(--accent);font-size:12px;text-decoration:underline}
+.acts button[disabled]{cursor:progress;opacity:.5}
+.acts button:focus-visible,.more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.text{white-space:pre-wrap;margin:8px 0 0;color:var(--ink);font-size:12px}
+.empty{padding:16px 12px;color:var(--muted);font-size:13px}
+.empty a{color:var(--accent)}
+details.w0{background:var(--panel);border:1px solid var(--line)}
+details.w0>summary{cursor:pointer;padding:8px 12px;font-size:13px;list-style:none}
+details.w0>summary::-webkit-details-marker{display:none}
+details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ws{padding:0 12px 12px}
+.ws h4{margin:12px 0 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.w0row{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:13px}
+.w0row .t{cursor:pointer}
+.w0row.done .t{color:var(--muted)}
+.w0row .wait{color:var(--warn);font-size:12px}
+.w0note{margin:2px 0 6px 22px;font-size:12px;color:var(--muted);white-space:pre-wrap}
+.ic{width:14px;flex:none;display:inline-flex;align-items:center;color:var(--muted)}
+.ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.ic.todo,.ic.doing{color:var(--accent)}.ic.todo svg,.ic.doing svg{fill:currentColor}
+</style>
+</head>
+<body>
+<main>
+<h1>The wave</h1>
+<p class="sub" id="sub"></p>
+<p id="msg" role="status" hidden></p>
+<p class="nudge" id="nudge" hidden></p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="f" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8.2l-1.7 3 1.7 3H3.5"/></symbol>
+  <symbol id="tk" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+</svg>
+<div class="cols" id="cols"></div>
+<h2>Earlier</h2>
+<div id="w0"></div>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("data").textContent);
+  var ITEMS = DATA.items || [], BY = {}, seq = 0, busy = {}, openCard = {};
+  ITEMS.forEach(function (d) { BY[d.h] = d; });
+  var KEYM = document.querySelector('meta[name="bn-wave"]'), KEY = KEYM ? KEYM.content : "";
+  var CARDS = ITEMS.filter(function (d) { return d.w; }).map(function (d) { return { h: d.h, card: d.card, state: d.w }; });
+  var COLS = [["todo", "To do", "Nothing waiting."], ["doing", "In progress", "Nothing in progress."], ["done", "Done", "Nothing done yet."]];
+  var CAP = 12;
+  var WORDS = {
+    ambiguous: "Two items have exactly the same first line, so I can't tell which one you mean. Change one of them in 100days.md.",
+    file_changed: "100days.md changed while I was writing, so nothing was written. Try again.",
+    no_such_item: "That item has moved or changed since this page was built. Nothing was written.",
+    no_such_card: "That card is no longer in the wave file. Nothing was written.",
+    marker_moved: "That card now belongs to a different item. Nothing was written.",
+    done_locked: "A done item stays put. Move it back to to do first.",
+    wave_off: "The wave isn't switched on for this copy of the file.",
+    file_changed_late: "Another program saved 100days.md at the same moment. Its version is kept in the backups folder (a file named LATE). Check the file.",
+    hard_linked: "100days.md has more than one name on disk, so I won't rewrite it."
+  };
+  var NS = "http://www.w3.org/2000/svg";
+  function el(id) { return document.getElementById(id); }
+  function h(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function icon(id) {
+    var s = document.createElementNS(NS, "svg"); s.setAttribute("aria-hidden", "true");
+    var u = document.createElementNS(NS, "use"); u.setAttribute("href", "#" + id); s.appendChild(u); return s;
+  }
+  function glyph(state, withLabel) {
+    var g = h("span", "g " + state);
+    g.appendChild(icon(state === "done" ? "tk" : "f"));
+    if (state === "doing") g.appendChild(h("i", "dot"));
+    if (withLabel) g.appendChild(h("span", "lab", withLabel));
+    return g;
+  }
+  function say(text, reload) {
+    var m = el("msg"); m.textContent = text; m.hidden = !text;
+    if (text && reload) { var b = h("button", "", "Reload the page"); b.type = "button"; b.addEventListener("click", function () { location.reload(); }); m.appendChild(b); }
+  }
+  function api(method, path, body) {
+    var hd = { "X-Bn-Wave": KEY }; if (body) hd["Content-Type"] = "application/json";
+    return fetch(path, { method: method, headers: hd, body: body ? JSON.stringify(body) : undefined, cache: "no-store" }).then(function (r) { return r.json(); });
+  }
+  function titleOfText(t) { var m = t.match(/\*\*(.+?)\*\*/); return (m ? m[1] : t.replace(/^- /, "")).replace(/~~/g, "").trim().slice(0, 110); }
+  function overlay() {
+    if (!KEY) return;
+    var mine = seq;
+    api("GET", "/api/wave").then(function (r) {
+      if (!r.ok) { say("The cards are as of when this page was built: I couldn't read the file's current state."); return; }
+      if (mine !== seq) return;
+      CARDS = r.board.map(function (b) { return { h: b.h, card: b.card, state: b.state }; });
+      CARDS.forEach(function (c) {
+        if (BY[c.h]) return;
+        BY[c.h] = { h: c.h, title: "(added since this page was built)", cat: "", mos: "none", last: null };
+        api("GET", "/api/wave/text?h=" + c.h).then(function (t) { if (t.ok) { BY[c.h].title = titleOfText(t.text); draw(); } }).catch(function () {});
+      });
+      draw();
+    }).catch(function () { say("The cards are as of when this page was built: I can't reach the home server."); });
+  }
+  function move(c, state) {
+    if (!KEY || busy[c.h] || c.state === state) return;
+    busy[c.h] = true; seq++; say(""); draw();
+    var req = state === "out" ? { op: "unsend", card: c.card, h: c.h } : { op: "state", card: c.card, h: c.h, state: state };
+    api("POST", "/api/wave", req).then(function (r) {
+      busy[c.h] = false; seq++;
+      if (r.ok) {
+        if (state === "out") CARDS = CARDS.filter(function (x) { return x.h !== c.h; }); else c.state = state;
+      } else say(WORDS[r.code] || "That didn't work (" + r.code + "). Nothing was written.", r.code === "no_such_item" || r.code === "no_such_card" || r.code === "marker_moved");
+      draw();
+      if (!r.ok) overlay();
+    }).catch(function () {
+      busy[c.h] = false; seq++; say("I can't tell whether that was written. Showing what the file says now."); draw(); overlay();
+    });
+  }
+  function card(c) {
+    var d = BY[c.h] || { title: "(unknown)", mos: "none" };
+    var e = h("div", "card" + (c.state === "done" ? " done" : "") + (openCard[c.h] ? " open" : ""));
+    var row = h("div", "row");
+    var t = h("button", "t", d.title); t.type = "button"; t.setAttribute("aria-expanded", openCard[c.h] ? "true" : "false");
+    t.addEventListener("click", function () { openCard[c.h] = !openCard[c.h]; draw(); });
+    row.appendChild(t);
+    if (d.mos && d.mos !== "none") row.appendChild(h("span", "s", d.mos));
+    e.appendChild(row);
+    if (openCard[c.h]) {
+      var body = h("div", "body"), dl = h("dl");
+      function add(k, v) { dl.appendChild(h("dt", "", k)); dl.appendChild(h("dd", "", v)); }
+      if (d.cat) add("Source", "100 days, " + d.cat.replace(/^\d+a?\. /, ""));
+      if (d.last) add("Mentioned", d.last);
+      body.appendChild(dl);
+      var acts = h("div", "acts");
+      if (KEY) {
+        COLS.forEach(function (col) {
+          if (col[0] === c.state) return;
+          var b = h("button", "", "Move to " + col[1].toLowerCase()); b.type = "button"; b.disabled = !!busy[c.h];
+          b.addEventListener("click", function () { move(c, col[0]); }); acts.appendChild(b);
+        });
+        if (c.state !== "done") {
+          var o = h("button", "", "Take out of the wave"); o.type = "button"; o.disabled = !!busy[c.h];
+          o.addEventListener("click", function () { move(c, "out"); }); acts.appendChild(o);
+        }
+      }
+      var rd = h("button", "", d.full ? "Hide the whole item" : "Read the whole item"); rd.type = "button";
+      rd.addEventListener("click", function () {
+        if (d.full) { d.full = null; draw(); return; }
+        if (!KEY) { say("This page is a saved copy, so it can't fetch the item. Open it from the home server."); return; }
+        api("GET", "/api/wave/text?h=" + c.h).then(function (r) { if (r.ok) { d.full = r.text + (r.truncated ? "\n(cut: the item is longer than this shows)" : ""); draw(); } else say("I couldn't read that item. Reload the page.", true); })
+          .catch(function () { say("I can't reach the home server."); });
+      });
+      acts.appendChild(rd);
+      body.appendChild(acts);
+      if (d.full) body.appendChild(h("div", "text", d.full));
+      e.appendChild(body);
+    }
+    return e;
+  }
+  function draw() {
+    var cols = el("cols"); cols.textContent = "";
+    COLS.forEach(function (col) {
+      var mine = CARDS.filter(function (c) { return c.state === col[0]; });
+      var sec = h("section", "col"); sec.setAttribute("aria-label", col[1]);
+      var hd = h("h3"); hd.appendChild(glyph(col[0], col[1])); hd.appendChild(h("span", "", String(mine.length))); sec.appendChild(hd);
+      if (!mine.length) sec.appendChild(h("div", "empty", col[2]));
+      mine.forEach(function (c) { sec.appendChild(card(c)); });
+      cols.appendChild(sec);
+    });
+    var open = CARDS.filter(function (c) { return c.state !== "done"; }).length;
+    el("sub").textContent = CARDS.length ? open + " open, " + (CARDS.length - open) + " done. Cards live in 100days.md as a marker at the end of the item's line; this page only reads and moves them." : "";
+    var n = el("nudge"); n.hidden = open <= CAP; if (open > CAP) n.textContent = "The wave is getting long: " + open + " open cards. Nothing is blocked; this is only a nudge to cut.";
+    if (!CARDS.length) {
+      var none = h("div", "empty"); none.appendChild(h("b", "", "No wave yet.")); none.appendChild(document.createElement("br"));
+      none.appendChild(document.createTextNode("Send items here with the flag in the "));
+      var a = h("a", "", "Bugs table"); a.href = "/d/bugs"; none.appendChild(a); none.appendChild(document.createTextNode("."));
+      cols.textContent = ""; cols.style.display = "block"; var box = h("div", "col"); box.appendChild(none); cols.appendChild(box);
+    } else cols.style.display = "";
+  }
+  /* Wave 0: the App Store launch tracker's cards, kept as history. Read only. */
+  function launch() {
+    var L = DATA.launch, root = el("w0");
+    if (!L || !L.items || !L.items.length) { root.appendChild(h("p", "sub", "No earlier waves.")); return; }
+    var by = {}; L.items.forEach(function (i) { by[i.id] = i; });
+    var cnt = { done: 0, doing: 0, todo: 0 }; L.items.forEach(function (i) { cnt[i.status] = (cnt[i.status] || 0) + 1; });
+    var det = h("details", "w0"), sum = h("summary", "", "Wave 0: the App Store launch. " + cnt.done + " done, " + cnt.doing + " in progress, " + cnt.todo + " to do.");
+    det.appendChild(sum);
+    var wrap = h("div", "ws");
+    (L.workstreams || []).forEach(function (ws) {
+      var mine = L.items.filter(function (i) { return i.ws === ws; }); if (!mine.length) return;
+      wrap.appendChild(h("h4", "", ws));
+      mine.forEach(function (i) {
+        var r = h("div", "w0row " + i.status), ic = h("span", "ic " + i.status);
+        ic.appendChild(icon(i.status === "done" ? "tk" : "f")); r.appendChild(ic);
+        var t = h("button", "t", i.title); t.type = "button"; r.appendChild(t);
+        if (i.size) r.appendChild(h("span", "s", i.size));
+        var waiting = (i.deps || []).filter(function (d) { return by[d] && by[d].status !== "done"; }).length;
+        if (i.status !== "done" && waiting) r.appendChild(h("span", "wait", "waiting on " + waiting));
+        wrap.appendChild(r);
+        var note = null;
+        t.addEventListener("click", function () {
+          if (note) { note.remove(); note = null; return; }
+          var bits = [];
+          if (i.who) bits.push("Who: " + i.who);
+          if (i.session) bits.push("Session: " + i.session);
+          if (i.links && i.links.length) bits.push("Links: " + i.links.map(function (l) { return l.label; }).join(", "));
+          if (i.note) bits.push(i.note);
+          note = h("div", "w0note", bits.join("\n")); r.after(note);
+        });
+      });
+    });
+    det.appendChild(wrap); root.appendChild(det);
+  }
+  if (DATA.wave === "off") say("The wave is off: the backlog's items didn't line up with the table's when this page was built. Rebuild the page, or tell the maintainer.");
+  else if (!KEY) say("This page is a saved copy, so cards can't be moved. Open it from the home server.");
+  draw(); launch(); overlay();
+})();
+</script>
+</body>
+</html>

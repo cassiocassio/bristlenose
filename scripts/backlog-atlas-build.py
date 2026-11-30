@@ -70,6 +70,31 @@ def attach_wave(data: str, backlog: bytes) -> str:
     return json.dumps(obj, ensure_ascii=False)
 
 
+def wave_data(data: str, private: Path) -> str:
+    """What the Wave page needs: every item's hash, words and state (so a card sent after the page was built can still be
+    drawn), and Wave 0, the App Store launch tracker's cards, as read-only history. Nothing else from the backlog."""
+    obj = json.loads(data)
+    keep = ("h", "title", "cat", "mos", "last", "w", "card")
+    out: dict = {"items": [{k: it.get(k) for k in keep} for it in obj.get("items", []) if it.get("h")],
+                 "today": obj.get("today")}
+    if obj.get("wave") == "off":
+        out["wave"] = "off"
+    src = private / "app-store-launch" / "launch-tracker.data.json"
+    try:
+        launch = json.loads(src.read_text(encoding="utf-8"))
+        sessions = {k: v.get("name") for k, v in launch.get("sessions", {}).items() if isinstance(v, dict)}
+        out["launch"] = {
+            "workstreams": launch.get("workstreams", []),
+            "items": [{"id": i.get("id"), "ws": i.get("ws"), "title": i.get("title"), "who": i.get("who"),
+                       "status": i.get("status"), "size": i.get("size"), "deps": i.get("deps") or [],
+                       "links": [{"label": link.get("label")} for link in i.get("links") or []],
+                       "session": sessions.get(i.get("session")), "note": (i.get("note") or "")[:4000]}
+                      for i in launch.get("items", [])]}
+    except (OSError, ValueError, AttributeError):
+        pass                                          # no launch history here: the page says "No earlier waves"
+    return json.dumps(out, ensure_ascii=False)
+
+
 def build(private: Path, out: Path, today: date | None = None) -> int:
     today = today or date.today()
     src = private / "backlog-viz" / "mockups"
@@ -103,7 +128,13 @@ def build(private: Path, out: Path, today: date | None = None) -> int:
             print("atlas: the table template has no single data slot", file=sys.stderr)
             return 4
         table = table.replace("/*DATA*/", data.replace("<", "\\u003c"), 1)
+        board = (Path(__file__).resolve().parent / "wave-board.template.html").read_text(encoding="utf-8")
+        if board.count("/*DATA*/") != 1:
+            print("atlas: the wave template has no single data slot", file=sys.stderr)
+            return 4
+        board = board.replace("/*DATA*/", wave_data(data, private).replace("<", "\\u003c"), 1)
         write_private(out / "backlog.html", table)       # the table first: if the atlas write then fails, neither page is half-new
+        write_private(out / "wave.html", board)
         write_private(out / "atlas.html", html)
         return 0
     except Exception as e:  # noqa: BLE001 - any failure leaves the previous file alone and says why on one line

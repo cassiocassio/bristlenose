@@ -394,14 +394,19 @@ def test_a_symlinked_key_file_is_replaced_not_trusted(tmp_path):
     assert k != "a" * 64 and not (d / "wave.key").is_symlink() and elsewhere.read_text(encoding="ascii") == "a" * 64
 
 
-def test_the_real_template_and_the_real_policy_agree():
-    """Every other policy test uses a toy template. If the real page's script and the trusted set part, the page is dead."""
-    template = (ROOT / "scripts" / "backlog-table.template.html").read_bytes()
+@pytest.mark.parametrize("name", ["backlog-table.template.html", "wave-board.template.html"])
+def test_the_real_templates_and_the_real_policy_agree(name):
+    """Every other policy test uses a toy template. If a real page's script and the trusted set part, the page is dead."""
+    template = (ROOT / "scripts" / name).read_bytes()
     page = template.replace(b"/*DATA*/", b'{"items":[],"today":"2026-01-01"}')
     mine = set(hs.script_hashes(page))
     assert mine and mine <= hs.trusted_hashes()
     assert b'name="bn-wave"' in hs.with_wave_key(page, "k" * 64)
     assert "script-src 'sha256-" in hs.write_csp(page, hs.trusted_hashes())
+
+
+def test_both_pages_that_may_write_are_write_pages_and_no_other_is():
+    assert hs.WRITE_KEYS == ("bugs", "wave")
 
 
 def test_the_text_of_an_item_stops_where_its_own_lines_stop(stack):

@@ -57,7 +57,8 @@ def test_the_output_is_private_and_nothing_of_the_owners_is_touched(private, tmp
     assert stat.S_IMODE((out / "atlas.html").stat().st_mode) == 0o600
     assert {p: p.read_bytes() for p in private.rglob("*") if p.is_file()} == before          # even the scratch data file is not left in their folder
     assert stat.S_IMODE((out / "backlog.html").stat().st_mode) == 0o600
-    assert sorted(p.name for p in out.iterdir()) == ["atlas.html", "backlog.html"]            # and no scratch folder is left in ours
+    assert stat.S_IMODE((out / "wave.html").stat().st_mode) == 0o600
+    assert sorted(p.name for p in out.iterdir()) == ["atlas.html", "backlog.html", "wave.html"]       # and no scratch folder is left in ours
 
 
 def test_the_bugs_table_carries_the_data_once_and_renders_only_text(private, tmp_path):
@@ -158,3 +159,37 @@ def test_when_the_items_do_not_line_up_the_page_is_told_so_and_no_item_gets_a_ha
     assert ab.build(private, out, today=date(2026, 12, 1)) == 0
     data = _table_data(out)
     assert data["wave"] == "off" and all("h" not in i for i in data["items"])
+
+
+def _wave_page_data(out):
+    html = (out / "wave.html").read_text(encoding="utf-8")
+    assert html.count('id="data">') == 1 and "<script>" in html
+    return json.loads(html.split('id="data">')[1].split("</script>")[0])
+
+
+def test_the_wave_page_carries_each_items_hash_and_state_and_the_launch_cards_as_history(tmp_path):
+    private = _wave_private(tmp_path, b"## 2. Broken\n\n- **One** first\n- **Two** second " + FLAG_BYTES + b"w1\n")
+    launch = private / "app-store-launch"
+    launch.mkdir()
+    (launch / "launch-tracker.data.json").write_text(json.dumps({
+        "workstreams": ["Decisions"], "sessions": {"orch": {"id": "local_x", "name": "App store submission work"}},
+        "items": [{"id": "a", "ws": "Decisions", "title": "Pick stores", "who": "owner", "status": "done", "size": "S", "deps": [],
+                   "links": [{"label": "pricing", "path": "docs/private/pricing.md"}], "session": "orch", "note": "n" * 5000},
+                  {"id": "b", "ws": "Decisions", "title": "Upload", "status": "todo", "deps": ["a"]}]}), encoding="utf-8")
+    out = tmp_path / "out"
+    assert ab.build(private, out, today=date(2026, 12, 1)) == 0
+    data = _wave_page_data(out)
+    one, two = data["items"]
+    assert len(one["h"]) == 64 and one["w"] is None and (two["w"], two["card"]) == ("todo", 1)
+    assert "excerpt" not in one and "len" not in one                                   # only what the page draws
+    a, b = data["launch"]["items"]
+    assert a["session"] == "App store submission work" and len(a["note"]) == 4000 and a["links"] == [{"label": "pricing"}]
+    assert b["deps"] == ["a"] and data["launch"]["workstreams"] == ["Decisions"]
+
+
+def test_the_wave_page_without_a_launch_tracker_still_builds_and_without_alignment_says_off(tmp_path):
+    out = tmp_path / "out"
+    private = _wave_private(tmp_path, b"- **One** first\n- **Two** line\xe2\x80\xa8separator inside\n")
+    assert ab.build(private, out, today=date(2026, 12, 1)) == 0
+    data = _wave_page_data(out)
+    assert data["wave"] == "off" and data["items"] == [] and "launch" not in data

@@ -342,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
     hl.file_link(fresh_atlas if fresh_atlas.exists() else cfg["private"] / "backlog-viz" / "mockups" / "atlas-mockups.html", "days")
     if (cfg["out"] / "backlog.html").exists():                               # the Bugs tab: the backlog as a sortable table, not the finished campaign page
         hl.file_link(cfg["out"] / "backlog.html", "bugs")
+    if (cfg["out"] / "wave.html").exists():                                  # the Wave tab: the near-term board, read from the markers in the backlog
+        hl.file_link(cfg["out"] / "wave.html", "wave")
     hl.atomic_write(cfg["out"] / "links.json", json.dumps(hl.LOCAL_LINKS))     # the server serves only these, by fixed key
     print(f"home: wrote {target}")
     if not no_open and sys.platform == "darwin":

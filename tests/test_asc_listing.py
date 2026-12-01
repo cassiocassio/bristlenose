@@ -690,3 +690,196 @@ def test_apply_writes_only_to_the_version_named(tmp_path, monkeypatch, capsys):
 def test_the_command_line_push_cannot_reach_the_network():
     # The shape of the 1 Dec near miss: the real entry point, --apply, no fake.
     assert asc.main(["push", "--apply"]) == 1
+
+
+# ---------------------------------------------------------------------------- shots
+
+
+class FakeShots(FakeASC):
+    """FakeASC plus screenshot sets: reservations split each file into two parts, and
+    processing ends in `final` (COMPLETE unless a test says otherwise)."""
+
+    def __init__(self, final="COMPLETE", **kw):
+        super().__init__(**kw)
+        self.ver["de-DE"] = ("V-de", {"description": "B", "keywords": "x,y"})
+        self.sets: dict[str, dict] = {}  # set id -> {"vl": id, "shots": [shot ids]}
+        self.shots: dict[str, dict] = {}
+        self.final = final
+        self.puts: list[tuple[str, bytes]] = []
+
+    def get(self, path):
+        if path.endswith("/appScreenshotSets"):
+            vl = path.split("/")[3]
+            return {
+                "data": [
+                    {"id": k, "attributes": {"screenshotDisplayType": "APP_DESKTOP"}}
+                    for k, v in self.sets.items()
+                    if v["vl"] == vl
+                ]
+            }
+        if path.startswith("/v1/appScreenshotSets/"):
+            sid = path.split("/")[3]
+            return {
+                "data": [{"id": x, "attributes": self.shots[x]} for x in self.sets[sid]["shots"]]
+            }
+        if path.startswith("/v1/appScreenshots/"):
+            return {"data": {"attributes": self.shots[path.split("/")[3]]}}
+        return super().get(path)
+
+    def send(self, method, path, body):
+        self.sent.append((method, path, body))
+        a = body["data"].get("attributes", {})
+        if path == "/v1/appScreenshotSets":
+            sid = f"SET{len(self.sets)}"
+            vl = body["data"]["relationships"]["appStoreVersionLocalization"]["data"]["id"]
+            self.sets[sid] = {"vl": vl, "shots": []}
+            return {"data": {"id": sid}}
+        if path == "/v1/appScreenshots":
+            shot = f"SHOT{len(self.shots)}"
+            sid = body["data"]["relationships"]["appScreenshotSet"]["data"]["id"]
+            self.sets[sid]["shots"].append(shot)
+            half = a["fileSize"] // 2
+            ops = [
+                {
+                    "method": "PUT",
+                    "url": f"https://blob/{shot}/1",
+                    "offset": 0,
+                    "length": half,
+                    "requestHeaders": [{"name": "Content-Type", "value": "image/png"}],
+                },
+                {
+                    "method": "PUT",
+                    "url": f"https://blob/{shot}/2",
+                    "offset": half,
+                    "length": a["fileSize"] - half,
+                    "requestHeaders": [],
+                },
+            ]
+            self.shots[shot] = {
+                "fileName": a["fileName"],
+                "sourceFileChecksum": None,
+                "assetDeliveryState": {"state": "AWAITING_UPLOAD", "errors": []},
+            }
+            return {"data": {"id": shot, "attributes": {"uploadOperations": ops}}}
+        if path.startswith("/v1/appScreenshots/") and method == "PATCH":
+            shot = self.shots[path.split("/")[3]]
+            shot["sourceFileChecksum"] = a["sourceFileChecksum"]
+            shot["assetDeliveryState"] = {"state": self.final, "errors": []}
+            return {}
+        return super().send(method, path, body)
+
+    def put(self, method, url, headers, data):
+        self.puts.append((url, data))
+
+
+def shots_setup(tmp_path, monkeypatch, fake, locales=("de-DE",), frames=3):
+    monkeypatch.setattr(asc, "conf", lambda: {"BRISTLENOSE_ASC_APPLE_ID": "APP"})
+    shots = tmp_path / "shots"
+    for loc in (*locales, "en-GB"):
+        (shots / loc).mkdir(parents=True)
+        for n in range(1, frames + 1):
+            (shots / loc / f"{n:02d}-frame-{loc}.png").write_bytes(f"png-{loc}-{n}".encode() * 7)
+    return shots
+
+
+def run_shots(fake, shots, tmp_path, **kw):
+    return asc.cmd_shots(
+        shots,
+        kw.pop("only", None),
+        kw.pop("apply", False),
+        api=fake,
+        put=fake.put,
+        live=tmp_path / "live",
+        **kw,
+    )
+
+
+def test_shots_dry_run_uploads_nothing(tmp_path, monkeypatch, capsys):
+    fake = FakeShots()
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    assert run_shots(fake, shots, tmp_path) == 0
+    assert fake.sent == [] and fake.puts == []
+    out = capsys.readouterr().out
+    assert "UPLOAD de-DE    new set: 3 frames" in out and "en-GB" not in out.split("version")[1]
+
+
+def test_shots_upload_every_part_commit_with_md5_and_keep_order(tmp_path, monkeypatch, capsys):
+    import hashlib
+
+    fake = FakeShots()
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    monkeypatch.setattr(asc.time, "sleep", lambda s: None)
+    assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 0
+    files = sorted((shots / "de-DE").glob("*.png"))
+    size = len(files[0].read_bytes())
+    assert [(u.rsplit("/", 2)[1], len(b)) for u, b in fake.puts][:2] == [
+        ("SHOT0", size // 2),
+        ("SHOT0", size - size // 2),
+    ]
+    for i, f in enumerate(files):  # the two parts put back together are the file, byte for byte
+        assert b"".join(b for u, b in fake.puts if f"/SHOT{i}/" in u) == f.read_bytes()
+        assert (
+            fake.shots[f"SHOT{i}"]["sourceFileChecksum"] == hashlib.md5(f.read_bytes()).hexdigest()
+        )
+    assert [fake.shots[s]["fileName"] for s in fake.sets["SET0"]["shots"]] == [
+        f.name for f in files
+    ]
+    assert fake.sets["SET0"]["vl"] == "V-de"
+    assert "every one reached COMPLETE in order" in capsys.readouterr().out
+    assert list((tmp_path / "snapshots").glob("shots-*.json"))
+
+
+def test_shots_never_replace_existing_screenshots(tmp_path, monkeypatch, capsys):
+    fake = FakeShots()
+    fake.sets["OLD"] = {"vl": "V-de", "shots": ["S-old"]}
+    fake.shots["S-old"] = {
+        "fileName": "someone-elses.png",
+        "sourceFileChecksum": "x",
+        "assetDeliveryState": {"state": "COMPLETE"},
+    }
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 1
+    assert fake.sent == [] and fake.puts == []
+    assert "needs a delete, which this tool never does" in capsys.readouterr().out
+
+
+def test_shots_already_there_are_skipped(tmp_path, monkeypatch, capsys):
+    fake = FakeShots()
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    monkeypatch.setattr(asc.time, "sleep", lambda s: None)
+    assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 0
+    n = len(fake.sent)
+    assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 0
+    assert len(fake.sent) == n
+    assert "already holds these frames" in capsys.readouterr().out
+
+
+def test_shots_need_the_text_pushed_first(tmp_path, monkeypatch, capsys):
+    fake = FakeShots()
+    shots = shots_setup(tmp_path, monkeypatch, fake, locales=("ja",))
+    assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 1
+    assert fake.sent == []
+    assert "push the text first" in capsys.readouterr().out
+
+
+def test_shots_only_while_the_version_is_editable(tmp_path, monkeypatch, capsys):
+    fake = FakeShots(version_state="WAITING_FOR_REVIEW")
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 1
+    assert fake.sent == []
+
+
+def test_shots_apply_needs_the_version_named(tmp_path, monkeypatch, capsys):
+    fake = FakeShots()
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    assert run_shots(fake, shots, tmp_path, apply=True) == 1
+    assert run_shots(fake, shots, tmp_path, apply=True, version="0.49.0") == 1
+    assert fake.sent == []
+
+
+def test_a_frame_apple_fails_to_process_is_reported(tmp_path, monkeypatch, capsys):
+    fake = FakeShots(final="FAILED")
+    shots = shots_setup(tmp_path, monkeypatch, fake)
+    monkeypatch.setattr(asc.time, "sleep", lambda s: None)
+    assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 1
+    assert "FAILED" in capsys.readouterr().out

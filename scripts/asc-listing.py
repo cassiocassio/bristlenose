@@ -13,6 +13,9 @@ Usage:
   scripts/asc-listing.py push   [--dir DIR] [--live DIR] [--only LOCALE] [--subscriptions]
                                 [--apply --version X.Y.Z]       dry run by default; --apply writes
                                                                 to the version you name, no other
+  scripts/asc-listing.py shots  [--shots DIR] [--only LOCALE] [--apply --version X.Y.Z]
+                                                                upload submission-screenshots/<locale>/
+                                                                as each locale's Mac screenshot set
 
 push writes on top of the last pull only (it stops if the version or any live field changed
 since), refuses what App Store Connect's version state forbids (in review: promotional text
@@ -875,6 +878,244 @@ def cmd_push(
     return 0
 
 
+# ---------------------------------------------------------------------------- shots
+
+SHOTS = LISTING.parent / "submission-screenshots"
+DISPLAY = "APP_DESKTOP"  # Mac App Store screenshots
+Putter = Callable[[str, str, list, bytes], None]  # (method, url, headers, data)
+
+
+def _http_put(method: str, url: str, headers: list, data: bytes) -> None:
+    """Upload one part to Apple's blob store. The URL is signed and time-limited: no JWT."""
+    req = urllib.request.Request(url, data=data, method=method)
+    for h in headers:
+        req.add_header(h["name"], h["value"])
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        resp.read()
+
+
+def local_shots(shots: Path, loc: str) -> list[Path]:
+    return sorted((shots / loc).glob("[0-9][0-9]-*.png"))
+
+
+def plan_shots(
+    api, snap: dict, shots: Path, locs: list[str]
+) -> tuple[list[dict], list[str], list[str]]:
+    """Per locale: upload the frames into a new Mac screenshot set, skip a locale whose set
+    already holds exactly these files, refuse anything that would need a delete."""
+    plans, refused, skipped = [], [], []
+    ids = snap.get("ids", {})
+    if snap["version"]["state"] not in EDITABLE:
+        v = snap["version"]
+        return (
+            [],
+            [
+                f"screenshots can only change while {v['versionString']} is editable "
+                f"(it is {v['state']})"
+            ],
+            [],
+        )
+    for loc in locs:
+        files = local_shots(shots, loc)
+        if not files:
+            continue
+        if len(files) > 10:
+            refused.append(f"{loc}: {len(files)} frames; the store takes at most 10")
+            continue
+        vl = ids.get(loc, {}).get("versionLocalization")
+        if not vl:
+            refused.append(
+                f"{loc}: no version localization on App Store Connect yet: push the text first"
+            )
+            continue
+        sets = api.get(f"/v1/appStoreVersionLocalizations/{vl}/appScreenshotSets")["data"]
+        mac = [x for x in sets if x["attributes"].get("screenshotDisplayType") == DISPLAY]
+        if mac:
+            have = api.get(f"/v1/appScreenshotSets/{mac[0]['id']}/appScreenshots")["data"]
+            names = [x["attributes"].get("fileName") for x in have]
+            sums = [x["attributes"].get("sourceFileChecksum") for x in have]
+            want = [f.name for f in files]
+            md5s = [hashlib.md5(f.read_bytes()).hexdigest() for f in files]
+            if names == want and sums == md5s:
+                skipped.append(loc)
+            elif not have:
+                plans.append({"locale": loc, "set": mac[0]["id"], "vl": vl, "files": files})
+            else:
+                refused.append(
+                    f"{loc}: its Mac screenshot set already holds {len(have)} other screenshot(s); "
+                    "replacing them needs a delete, which this tool never does (remove them in "
+                    "App Store Connect first)"
+                )
+            continue
+        plans.append({"locale": loc, "set": None, "vl": vl, "files": files})
+    return plans, refused, skipped
+
+
+def upload_set(api, put: Putter, plan: dict, sleep=None, wait_s: int = 300) -> list[str]:
+    """Create the set if needed, then reserve, upload, commit and confirm each frame in
+    order. Returns problems (empty when every frame reached COMPLETE)."""
+    set_id = plan["set"]
+    if set_id is None:
+        body = {
+            "data": {
+                "type": "appScreenshotSets",
+                "attributes": {"screenshotDisplayType": DISPLAY},
+                "relationships": {
+                    "appStoreVersionLocalization": {
+                        "data": {"type": "appStoreVersionLocalizations", "id": plan["vl"]}
+                    }
+                },
+            }
+        }
+        set_id = api.send("POST", "/v1/appScreenshotSets", body)["data"]["id"]
+    shot_ids = []
+    for f in plan["files"]:
+        data = f.read_bytes()
+        body = {
+            "data": {
+                "type": "appScreenshots",
+                "attributes": {"fileName": f.name, "fileSize": len(data)},
+                "relationships": {
+                    "appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}
+                },
+            }
+        }
+        res = api.send("POST", "/v1/appScreenshots", body)["data"]
+        for op in res["attributes"]["uploadOperations"]:
+            part = data[op["offset"] : op["offset"] + op["length"]]
+            put(op["method"], op["url"], op.get("requestHeaders", []), part)
+        commit = {
+            "data": {
+                "type": "appScreenshots",
+                "id": res["id"],
+                "attributes": {
+                    "uploaded": True,
+                    "sourceFileChecksum": hashlib.md5(data).hexdigest(),
+                },
+            }
+        }
+        api.send("PATCH", f"/v1/appScreenshots/{res['id']}", commit)
+        shot_ids.append((res["id"], f.name))
+    # Processing is asynchronous: wait for every frame to reach a final state.
+    problems, waited = [], 0
+    pending = dict(shot_ids)
+    while pending and waited <= wait_s:
+        for sid in list(pending):
+            st = api.get(f"/v1/appScreenshots/{sid}")["data"]["attributes"]["assetDeliveryState"]
+            if st["state"] == "COMPLETE":
+                del pending[sid]
+            elif st["state"] == "FAILED":
+                problems.append(f"{plan['locale']} {pending.pop(sid)}: FAILED {st.get('errors')}")
+        if pending:
+            (sleep or time.sleep)(5)
+            waited += 5
+    problems += [
+        f"{plan['locale']} {n}: still processing after {wait_s}s" for n in pending.values()
+    ]
+    got = [
+        x["attributes"].get("fileName")
+        for x in api.get(f"/v1/appScreenshotSets/{set_id}/appScreenshots")["data"]
+    ]
+    if got != [f.name for f in plan["files"]]:
+        problems.append(f"{plan['locale']}: order on App Store Connect is {got}")
+    return problems
+
+
+def cmd_shots(
+    shots: Path,
+    only: str | None,
+    apply: bool,
+    version: str | None = None,
+    api=None,
+    put: Putter | None = None,
+    live: Path | None = None,
+) -> int:
+    """Upload each locale's frames from submission-screenshots/<locale>/ as its Mac set.
+
+    Dry run by default; --apply --version X.Y.Z uploads to that version only. en-GB (the
+    submitted set) and locales without frames are left alone; nothing is ever deleted."""
+    c = conf()
+    if api is None:
+        need = ("BRISTLENOSE_ASC_KEY_ID", "BRISTLENOSE_ASC_ISSUER_ID", "BRISTLENOSE_ASC_APPLE_ID")
+        if any(not c.get(k) for k in need):
+            print("shots: App Store Connect key not configured: cannot look")
+            return 3
+        kf = Path.home() / ".private_keys" / f"AuthKey_{c['BRISTLENOSE_ASC_KEY_ID']}.p8"
+        api = Api(c["BRISTLENOSE_ASC_KEY_ID"], c["BRISTLENOSE_ASC_ISSUER_ID"], kf)
+    put = put or _http_put
+    try:
+        _, snap = fetch(api.get, c.get("BRISTLENOSE_ASC_APPLE_ID", "APP"))
+    except (urllib.error.HTTPError, urllib.error.URLError) as e:
+        print(f"shots: could not read App Store Connect ({e}): cannot look")
+        return 3
+    locs = (
+        sorted(
+            p.name
+            for p in shots.iterdir()
+            if p.is_dir() and p.name != "en-GB" and (not only or p.name == only)
+        )
+        if shots.exists()
+        else []
+    )
+    plans, refused, skipped = plan_shots(api, snap, shots, locs)
+    v = snap["version"]
+    print(f"version {v['versionString']} {v['state']}")
+    for pl in plans:
+        how = "new set" if pl["set"] is None else "empty set"
+        print(f"  UPLOAD {pl['locale']:8} {how}: {len(pl['files'])} frames")
+    for loc in skipped:
+        print(f"  same   {loc:8} already holds these frames")
+    for r in refused:
+        print(f"  REFUSED {r}")
+    if refused:
+        print(f"\n{len(refused)} refused: nothing was uploaded.")
+        return 1
+    if not plans:
+        print("\nnothing to upload")
+        return 0
+    n = sum(len(pl["files"]) for pl in plans)
+    if not apply:
+        print(
+            f"\n{n} frame(s) in {len(plans)} locale(s) planned. Dry run: nothing was uploaded. "
+            f"To upload: --apply --version {v['versionString']}"
+        )
+        return 0
+    if version != v["versionString"]:
+        print(
+            f"\nshots: --apply uploads to {v['versionString']} ({v['state']}); name it to confirm: "
+            f"--apply --version {v['versionString']}. Nothing was uploaded."
+        )
+        return 1
+    receipt = {
+        "version": v,
+        "locales": [],
+        "problems": [],
+        "when": dt.datetime.now().isoformat(timespec="seconds"),
+    }
+    out_dir = (live or DEFAULT_LIVE).parent / "snapshots"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"shots-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+    for pl in plans:
+        try:
+            probs = upload_set(api, put, pl)
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")[:300] if hasattr(e, "read") else ""
+            probs = [f"{pl['locale']}: HTTP {e.code} {detail}"]
+        receipt["locales"].append(
+            {"locale": pl["locale"], "frames": [f.name for f in pl["files"]], "problems": probs}
+        )
+        receipt["problems"] += probs
+        print(f"  {pl['locale']:8} {'ok' if not probs else 'PROBLEM: ' + '; '.join(probs)}")
+        if probs:
+            break
+    out.write_text(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if receipt["problems"]:
+        print(f"\nstopped: {len(receipt['problems'])} problem(s). receipt: {out}")
+        return 1
+    print(f"\nuploaded {n} frames; every one reached COMPLETE in order. receipt: {out}")
+    return 0
+
+
 # ---------------------------------------------------------------------------- main
 
 
@@ -910,6 +1151,14 @@ def main(argv: list[str]) -> int:
         stamp_sources(Path(d), loc, fields)
         print(f"{loc}: recorded the reference hash for {', '.join(fields)}")
         return 0
+    if cmd == "shots":
+        return cmd_shots(
+            Path(opt("--shots", str(SHOTS))),
+            only,
+            apply="--apply" in rest,
+            version=opt("--version", None),
+            live=Path(live),
+        )
     if cmd == "push":
         return cmd_push(
             Path(d),

@@ -119,7 +119,7 @@ def test_the_request_is_strict():
         f'{{"op":"size","card":3,"h":"{H}","size":"M","x":1}}',
         f'{{"op":"size","card":true,"h":"{H}","size":"M"}}',
         f'{{"op":"size","card":0,"h":"{H}","size":"M"}}',
-        f'{{"op":"size","card":3,"h":"zz","size":"M"}}',
+        '{"op":"size","card":3,"h":"zz","size":"M"}',
         f'{{"op":"size","card":3,"h":"{H}","size":["M"]}}',
         f'{{"op":"size","card":3,"h":"{H}","size":"M","size":"S"}}',
     ):

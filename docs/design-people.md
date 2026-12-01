@@ -21,6 +21,8 @@ predate all of it — `get_people` / `put_people` in `server/routes/data.py`,
 
 ## Changelog
 
+- _2026-12-01_ — **§L Stage 1 ruled and built: an empty speaker is not shown, the no-op New moderator is left out, and the row is plain (P1 + P4 + P6).** The owner said "Yes, Stage 1" and accepted owner calls 1 and 2 as proposed: letters count the speakers shown, numbers every slot with a person, and P1 reaches every empty team slot. Recorded in §L5. §L7 says how it was built and where that differs from §L4: hidden speakers travel in `/sessions`' own `empty_speakers` list rather than behind a flag on every reader; `/people` and the agent's name map leave a fully hidden moderator out; P4 crosses the bridge as one optional key (`scope.newModerator`, contract v9). P2 stays proposed.
+- _2026-11-30_ — **§L added: the moderator lifecycle, diagnosed, with proposals (nothing built or ruled).** The owner reported moderators that are easy to make from a transcript paragraph and impossible to remove or to name as they are made. The cause is two sound rulings meeting: §K6's "named afterwards from the paragraph's badge" (6 Oct) assumed the badge opened on Session, and the 14 Nov ruling made it open on Paragraph, which has no name field, so the *New moderator* row became the only name-shaped thing in reach and every click left an empty slot that nothing removes. This contradicts §B9 ("create and name in one action"). §L maps the slot's states and events, lists seven gaps, and proposes P1–P6. The recommendation is staged: P1 + P4 + P6 first, then P2. The section was revised after two Fable review rounds. Pointers were added, original text kept, at §I5 (`Not a Speaker`), §J8.3 (the open interim) and §K6 (the New moderator row). Mockup: `mockups/moderator-lifecycle-proposals.html`.
 - _2026-11-19_ — **§K6 trued against the picker as it ships.** The 14 Nov incident was two recodes that left a session's roles exchanged, not the parked swap act; §K6 said "read as a swap" and is corrected in place. Also in §K6 since 15 Nov: a paragraph's badge opens on Paragraph every time (`70612b161`), on the other speaker in a two-person session (`f4f445eef`), and the ruling that a discounted quote stays visible greyed (not built). The importer no longer writes the run's name for a moderator's tag onto a participant it now holds (`a2586e50b`).
 - _2026-11-15_ — **Trued against the 11 Nov ruling and N130.** Dated pointers, original text kept, at §0 (the `full_name` row and the `people.yaml` row), §C1 (the `cleared` rows), §C2 ("retired as a store"), §C5 and §H1. (1) **Hand-editing `people.yaml` is no longer a supported path** (owner, 11 Nov 2026): names are made and edited in the Sessions grid and the report's rename box; the CLI-era merge rules that assume a human edits the file (the importer's "empty fields only, browser edits win", `auto_populate_names`' "never overwrites user edits") are legacy assumptions. (2) A typed name is a **confirmed** slot and the pipeline writes only `proposed`; only confirmed names count as the researcher's work (N130, `curation_counts.py` `RENAMED_SPEAKERS_SQL`), so a Re-analyse that re-reads the same Zoom or Teams labels loses nothing. (3) A participant rename in the report writes `short_name` only, so `full_name` can be empty after a researcher names someone; either field counts.
 - _2026-10-08_ — **Trued to 0.35.0 and the work after it.** The intro, §I's status, §J7's
@@ -2567,6 +2569,8 @@ Four mechanical constraints, each verified against the tree:
   per-person, it performs the role-suggestion decision 2 forbids, and a set whose
   only true name is its definition should not be labelled. See the §B4 spec.
 - **`Not a Speaker`** — what happens to the code's turns, and whether it confirms.
+  *(30 Nov 2026: §L settles it for a speaker with no turns. P1 stops drawing them; P3 is the
+  explicit item, offered only there. It stays open for a speaker who has turns.)*
   Two agents specified two different items and neither §B nor §C settles it. It
   is the one place the lexical rule is genuinely ambiguous: the item names a
   speaker, but removing one has to do *something* with their words.
@@ -3035,6 +3039,9 @@ people as unique and roles as per-session is the People lens's long-term goal.
    - **Open:** what the picker lists before the lens exists, when a person no longer
      appears in any session. The brief's call 5 releases such a moderator; the owner did not
      rule on that interim.
+   - *(30 Nov 2026: §L proposes the speaker-level half of this interim. A speaker with no
+     paragraphs is not shown and is not deleted (P1). The person stays a known colleague.
+     Deleting a person still waits for the People lens.)*
 
 4. **`people.yaml`** can be dropped whenever the architecture makes it sensible. It is no
    longer tied to Phase 5.
@@ -3584,7 +3591,9 @@ reads which paragraphs a quote overlaps, but only in sessions where a paragraph 
   It offers no rename (a name is the person's, everywhere) and no ✕. Under Moderator its last
   row is **New moderator** (owner, 6 Oct 2026): an unknown moderator the move makes, for a
   call collapsed into one voice, named afterwards from the paragraph's badge like any
-  unknown speaker. A
+  unknown speaker. *(30 Nov 2026: since the 14 Nov ruling below, that badge opens on
+  Paragraph, which has no name field, so "named afterwards" no longer takes one click and the
+  row loops. See §L, which proposes making this row the name field, P2.)* A
   paragraph's badge **opens on Paragraph, every time** (owner, 14 Nov 2026, reversing the
   6 Oct default of Session with a sticky switch): in a transcript the act is "this one was
   the other speaker" (§B3), and a whole-speaker act, a recode among them, is a deliberate
@@ -3686,3 +3695,396 @@ closes the picker and an arrow keeps focus on the words.
 7. `EvidenceOut` is a set subclass so every caller kept working; `bool(out)` no longer means
    "nothing is excluded" (`evidence_quotes` checks `.quotes` too). A dataclass would break
    callers loudly now instead.
+
+## §L — Moderator lifecycle: make, name, un-make (PROPOSALS 30 Nov 2026; STAGE 1 RULED AND BUILT 1 Dec 2026)
+
+**Status (1 Dec 2026): Stage 1 (P1 + P4 + P6) ruled by the owner ("Yes, Stage 1") and built,
+with owner calls 1 and 2 accepted as proposed; see §L5 for the rulings and §L7 for how it was
+built. P2 (Stage 2), P3 and P5 remain proposals.** Before that, 30 Nov: proposals only.
+Interactive mockup, shipped CSS and
+strings, every proposal switchable and the report replayed click by click:
+[`mockups/moderator-lifecycle-proposals.html`](mockups/moderator-lifecycle-proposals.html)
+(regenerate its CSS with the `.gen.py` beside it). The work went in this order:
+1. Two independent passes reached the same diagnosis (L1): one by Fable, given the code and
+   the report but not the other's conclusions.
+2. Fable reviewed the drafts twice, once for correctness against the code and once for the
+   researcher's experience. Both rounds changed P1's mechanism and P2's details, and the text
+   below is the revised version.
+
+Raw review output stays in the session, per the house rule.
+
+**The owner's report.** In a transcript it is easy to make new moderators from a paragraph's
+badge, and impossible to get rid of one made by mistake. The new row does not let you name
+the moderator as you make it, though it looks as if it should. The Sessions grid names them
+(the popover or the pencil), but it cannot remove a surplus one either. The session's header
+ended up reading *Moderators mA?, mB?, mC?, m1 Martin Storey, and mE?*, and only `mA?` and
+`mE?` had lanes in the timeline.
+
+### L1 · Diagnosis: two sound rulings, and a gap between them
+
+1. **6 Oct (§K6).** Paragraph's last row under Moderator is *New moderator*: "an unknown
+   moderator the move makes… **named afterwards from the paragraph's badge** like any unknown
+   speaker." On 6 Oct the badge opened on **Session**, where the name field is, so naming
+   afterwards took one click.
+2. **14 Nov (§K6).** A paragraph's badge "opens on Paragraph, every time". Paragraph has no
+   name field and no rename, by design.
+3. **Together.** The researcher makes a moderator and clicks its badge to name it. It opens
+   on Paragraph. The only name-shaped row there is *m? New moderator*. It borrows the field's
+   placeholder string (`sessions.picker.newModerator`) and sits where the field sits in
+   Session, but it is a menu item (`PersonPicker.tsx:255-272`;
+   `PersonPickerPopover.swift:553-556`). Clicking it mints *another* slot and moves the
+   paragraph onto it. The slot it moved off is left with no paragraphs. Repeat, and you get
+   the report's header exactly. The mockup's walkthrough reproduces it click for click.
+4. **This contradicts §B9.** "Create and name in one action… a nameless `p7` is a second
+   chore" (§B9, "A speaker the system has never noticed must be creatable"). §K6 built the
+   nameless version, which was defensible only while naming was one click away.
+5. **Why nothing removes the leftovers.** These are four mechanisms, each correct alone:
+   - Only one path ever drops a slot: `_drop_unused_slot`, called when the edit that *made*
+     the slot is undone (`routes/transcript.py:571-581`). A later move that empties it
+     drops nothing.
+   - The undo stack ends with the page (§B10). After a reload no act reaches the edit.
+   - Re-import drops an unconfirmed moderator slot the transcript no longer uses, then
+     replays the edit log. The `token = 1` move makes the slot again, and the later move
+     empties it again (`importer.py:1608-1614`, `transcript_layout.py:294-299`).
+   - A slot someone named is `confirmed`. Undo (`:578`) and the importer (`:1611`) both keep
+     it, so a named moderator moved off their only paragraph stays forever. That is
+     "m1 Martin Storey" in the report: listed, named, no lane.
+6. **Letters.** `lettered` letters a slot by its place among *all* that role's slots
+   (`speaker_slots.py:88-101`). That is why the survivor reads `mE?`, and why there are gaps
+   in the letters (`D` is held by the named, empty slot).
+
+### L2 · The slot as a state machine (moderator and observer slots)
+
+Rows are events, columns are a slot's states. **Bold** cells are the gaps. A slot is also
+*empty* or not (no paragraph is credited to it). Emptiness is orthogonal to the state, and
+§K6 introduced it.
+
+| Event ↓ / state → | heard, unknown | minted, unknown | proposed | confirmed | cleared |
+|---|---|---|---|---|---|
+| Paragraph: move to another speaker | moves; may empty | moves; **may empty, then stays** | moves | moves; **empty and kept for ever** | moves |
+| Paragraph: *New moderator* | mints a new slot | **mints another; the old one is left empty** | mints | mints; **old one empty, kept** | mints |
+| Session: pick a person | confirmed | confirmed | confirmed | re-pointed | confirmed |
+| Session: type a new name | confirmed | confirmed | confirmed | re-pointed to someone new | confirmed |
+| Session: rename (click the name; grid pencil) | — | — | confirms the new spelling | renames the person everywhere | — |
+| ✕ *Not {{name}}* | — | — | cleared | cleared; **the slot stays** | — |
+| ⌘Z of the move that made the slot | — | dropped if empty | — | **kept** (`:578`) | dropped if empty |
+| Reload | — | **undo gone: no way back** | — | **same** | **same** |
+| Re-import | kept | dropped, then **re-made by replay** | kept | kept | kept if heard; a minted one is re-made, unknown |
+| Re-analyse | ghost-dropped if no longer heard | as re-import; refused if the code is heard now | — | kept | as re-import |
+| **Remove this speaker** | **no act** | **no act** | **no act** | **no act** (person deletion waits for the People lens, §J8.3) | **no act** |
+
+### L3 · Gaps and unmet needs found
+
+- **G1 · No way to un-make a speaker.** The L1.5 mechanisms make every empty slot
+  permanent. The researcher's need is plain: "I made that by mistake, take it away."
+- **G2 · No naming at creation** under Paragraph (L1.1-4), against §B9.
+- **G3 · An affordance that lies.** The *New moderator* row looks like the field and is
+  not one. In a session of one moderator and one participant, Paragraph opens on the
+  participant (§K6), so the row is a segment click away. The researcher has to hunt for it,
+  and then it does not do what it looks like.
+- **G4 · A named moderator with no paragraphs keeps claiming the session.** They stay in the
+  header and the grid, and "Moderated by …" stays above the Sessions table. Nothing in the
+  transcript supports that any more.
+- **G5 · Letters with holes** (`mA?`, `mE?`), the side effect of G1 and the all-slots
+  lettering.
+- **G6 · Parity.** Paragraph rows draw an unknown speaker as a bare code on the web and as
+  `mA? Moderator` on the Mac. One of the two is a drift; the mockup draws the web.
+- **G7 · §K6 open 3 compounds G1.** A refused move is silent, so a researcher who retries
+  can mint twice.
+
+### L4 · Proposals
+
+Each is the smallest change that closes the gap it names. They combine. The mockup has a
+switch for each and presets for the combinations.
+
+**P1 · An empty speaker is not shown.** This applies to display reads only. A moderator or
+observer slot that no paragraph of its session is credited to is **not drawn** in:
+- the transcript header;
+- the Sessions grid and its "Moderated by";
+- the dashboard;
+- the agent tools (MCP).
+
+Nothing is deleted and **no write changes**.
+
+- *Not a filter in `project_slots`.* `/sessions`, the dashboard and the dev page iterate
+  `sess.session_speakers` and index `slot_map` with no guard (`routes/sessions.py:173-174`,
+  `routes/dashboard.py:474-475`, `routes/dev.py:192-195`), so a slot missing from the map
+  would 500 them. Mint, replay, redo and undo must see every slot (`transcript_layout.py:262`,
+  `:288-291`; `routes/transcript.py:577`). So must the slot PUT, the swap and the pin sync
+  (`routes/data.py:597-603`, `:828`, `:896-900`).
+- *Instead, a flag.* `Slot` gains `shown: bool`, computed in `project_slots` from one grouped
+  paragraph count. The wire carries it on `/sessions`' speakers and the transcript payload's
+  speakers. Each display reader skips `shown: false`:
+  - Python: the "Moderated by" list (`routes/sessions.py:165-166`), the dashboard, and the
+    agent's session roster (`grounding.py:543` `session_team`, `:565`; `mcp_server.py:322-345`);
+  - web: the grid (`SessionsTable.tsx`), the transcript's roles line, and the Paragraph
+    scope's speakers.
+- *The export carries no hidden name.* An export calls the live handlers
+  (`routes/export.py:601-672`), so `shown: false` rows would travel in the JSON with their
+  names. Drop them in `export.py` beside `_drop_hidden_quotes`, with a sweep test like
+  `test_export_hidden_quotes.py`.
+- *A named speaker with no paragraphs stays a move target.* They are hidden from the header,
+  the grid and "Moderated by", but Paragraph's list still offers them. A named, empty speaker
+  is a real place to put a paragraph back, not a no-op. So a paragraph moved off Ana by
+  mistake goes back in one click, even after a reload, and no second slot is made. An
+  unnamed empty speaker is offered nowhere: it was only ever a code.
+- *Identity reads stay unfiltered, deliberately.*
+  - `label_taken` and `speakerPicking.knownPeopleOf` (`speakerPicking.ts:53-78`) keep reading
+    every row. `knownPeopleOf` must not take the grid's skip, so the hidden "Ana Ruiz" stays a
+    known colleague: she still blocks a second "Ana Ruiz" (§J8.11), and "Pick them…" points at
+    someone in the list.
+  - Validity sets stay unfiltered too (`mcp_server.py:659`, `:799`).
+- *Codes: numbers stay put, letters tidy.* Numbers are still derived over every slot with a
+  person, so a named, empty speaker keeps her number and nothing renumbers across the study.
+  Letters are derived over the unknowns shown, so `mA?`, `mE?` reads `mA?`, `mB?`. A hidden
+  unknown carries `m?` and must never be matched by code. `loadSpeakerContext`'s `find`
+  (`speakerPicking.ts:211`), `ParagraphPicker`'s current-row match (`PersonPicker.tsx:151`,
+  `:238`) and the Mac's paragraph match (`PersonPickerPopover.swift` `choose`) match among
+  shown rows only, or they would open the hidden slot's picker (review round 2, B2).
+- *Undo is free.* An undo, or a later move back, credits a paragraph to the slot again, and
+  it is shown again with its name. Replay and re-import need no change. The person is kept,
+  as `release()` already keeps people (§J8.10).
+- *Guard:* only in a session that has paragraphs. Slots and paragraphs come from the same
+  file and regex (`importer.py:1224`, `:1548`), and split and join keep the speaker, so a
+  pipeline slot always starts with a paragraph. The guard covers a failed transcript import.
+  `renumber` inside `_import_speakers` runs before replay (`importer.py:621-625`); the later
+  `renumber` (`:664`) sees the replayed paragraphs.
+- *Readers left alone on purpose:*
+  - `routes/quotes.py:553-561` (`has_moderator`, project-wide).
+  - `curation_counts.py:42-46`, `:161-164` and the Swift mirror `CurationCountsReader.swift`:
+    a hidden confirmed name is still the researcher's work, and the Re-analyse warning
+    should count it.
+  - `export_core.py:396-406` and `routes/clips_export.py:114-124` (keyed lookups).
+  - `SourceFilesReader.swift:263-275` (a recode is not an emptying).
+  - The Mac's own sessions read (`SessionsAPI.swift:255-268`), which keeps participants
+    only.
+  - `people.yaml`, which has no interaction: slot writes are not written through
+    (`routes/data.py:581`).
+- *Why it is Bristlenose's own pattern.* Evidence is already filtered on read
+  (`evidence_out`), and a person with no session is already hidden rather than deleted
+  (`release()`).
+- *Cost:*
+  - `shown` on `Slot`, one count query and one wire field;
+  - about eight display readers (Python and web) and three code matches;
+  - the export drop;
+  - tests, including a write to a hidden slot and the export sweep;
+  - no strings, no bridge change, and no Swift UI beyond the paragraph match.
+
+  It tidies the owner's existing project on its next read.
+- *Observers.* §F S13 does not rule that a speaker without speech cannot exist. It records
+  that a silent observer cannot be represented today, and defers it. If S13 is ever built, a
+  present-but-silent observer needs an explicit presence flag that exempts it from P1.
+
+**P1-alt · Delete on write (Fable's first idea).** After every move, undo, slot PUT and
+replay, delete a slot that a move made, that holds no paragraph, and that nobody confirmed.
+Let ✕ on a named, empty slot clear it, so the sweep takes it. It covers less than P1:
+- a named slot stays until ✕;
+- an undo after the ✕ cannot bring the slot back;
+- it adds four call sites;
+- a pipeline-heard slot emptied by moves is not covered.
+
+It is kept as the alternative because it leaves no hidden rows in the table.
+
+**P2 · Name it as you make it.** Paragraph's *New moderator* row becomes the field the
+Session scope already draws (`PersonPicker.tsx:576-606`; the Mac's
+`PickerRowView.nameField`, `PersonPickerPopover.swift:1119`).
+- *What it reads and does.*
+  - The code reads `m?` while the field is empty, and the number the person will take once a
+    name is typed. That flip is the only cue that an empty Return means "unknown".
+  - Return with a name sends one reassign carrying `name`. The server mints the slot, refuses
+    a taken name before recording anything (§J8.11), and points the slot at a new person,
+    `confirmed`.
+  - Return on an empty field keeps today's act, an unknown moderator, for the collapsed call
+    (§K6).
+- *Keys (round 2, S5).* The danger is the original bug by keyboard: Return on an empty field
+  that has focus. So:
+  - Paragraph keeps real focus on the likeliest row, as now (`PersonPicker.tsx:156-171`), and
+    Return there moves the paragraph.
+  - The field takes focus only when entered: ArrowDown from the last row, or a click.
+  - ArrowUp leaves it (as Session's field does, `:601`; Swift `:990`). Escape closes.
+  - Left and Right switch roles only outside the field; `:195` must skip `INPUT`, as `:422`
+    does.
+  - Paragraph has no type-to-jump today, so nothing is lost.
+- *Undo, redo, replay.*
+  - The edit is recorded with `token = 2`, "made and named". The column is already an
+    integer, so no migration is needed.
+  - `_drop_unused_slot` drops a `token = 2` slot even though it is `confirmed`, because the
+    name came with the edit.
+  - **Every `token == 1` test becomes `token in (1, 2)`**: `transcript_layout.py:315` (replay's
+    `creates`) and `routes/transcript.py:634` (undo's `made`). Otherwise: name the slot, ✕
+    it, move the paragraph off, and re-import. The importer drops the now-unconfirmed slot,
+    and the replay of the token-2 edit fails with "no such speaker". Replay re-makes the slot
+    unnamed, the name having been cleared. Add a test for clear-then-re-import.
+  - Redo re-sends the uuid the first write returned, as §J8.12's redo of a new person does.
+    A bare name would make a second person of the same name: after the undo nobody points at
+    her, so `label_taken` does not see her (`speaker_slots.py:289-308`). Retyping the name by
+    hand after an undo does make a second `Person` row; accept it and say so.
+- *The refusal must happen before the picker closes.* A refused reassign is swallowed today
+  (`SpeakerPickerTrigger.tsx:66-67`; §K6 open 3). So `ParagraphPicker` makes the same client
+  check `SessionPicker` makes (`PersonPicker.tsx:400-406`), and `/reassign` gains the server
+  check (`label_taken` is called only at `routes/data.py:745` today).
+- *Cost:*
+  - server: about 40 lines of Python;
+  - web: markup reused, plus the client pre-check and the keys;
+  - Mac: the field reused, with `PersonPickerPick(kind: .paragraph, newRole:)` at `:556`;
+  - bridge: a contract bump both ways (`tests/fixtures/person-picker-bridge-contract.json`,
+    v9 → v10). The request carries the next free code for the field's badge; the reply
+    carries `name`;
+  - no new strings.
+
+  It restores §B9, and amends §K6's "named afterwards".
+
+**P3 · `Not a speaker`, explicit (alternative to P1).** This is the spec's own unbuilt verb
+(§B3, §I2), offered only on a speaker with no paragraphs. §B3 rule 4 forbids a no-op, and
+with no turns there is nothing to decide about turns, which settles §I5's open question for
+this case. It sits at the foot of the Session-scope picker opened from the header or the
+grid. It removes the slot and keeps the person; ⌘Z restores it.
+- *Cost:* one new string in 21 locales, a route, a bridge kind and a native row.
+- *Round 2's verdict:* it is not better for trust. It turns the appliance's job into a chore
+  for each leftover, and it leaves the junk on screen until the researcher acts. It stays the
+  alternative for an owner who wants removal to be an act rather than a consequence.
+
+**P4 · Never offer a no-op New moderator.** Do not offer the row when the paragraph's own
+speaker is an unknown moderator with only this paragraph. A new unknown made from that
+unknown changes nothing but the code (§B3 rule 4), and this is the click that loops.
+- *Cost:* the web already has the page's paragraphs; the Mac needs a per-speaker count in
+  the scope payload.
+- *Under P2* it means "an empty Return does nothing here". Typing a name is not a no-op, so
+  the field stays.
+
+**P5 · An unknown speaker's badge opens on Session (alternative to P2).** This restores the
+6 Oct path for unknowns only, and needs no server change. The mockup shows why it is not the
+recommendation. Under Session the name goes to the *whole* speaker, so every `m1` paragraph
+becomes Ana, which is not what "this paragraph is a second moderator" means. It also
+half-reverses the 14 Nov ruling, against the incident that prompted it.
+
+**P6 · The row stops looking like a field (CSS and markup only).** Today the row borrows
+`bn-picker-new` and the `unnamed` placeholder style (`PersonPicker.tsx:255-272`), so it
+impersonates Session's field. Draw it as an ordinary menu row, "New moderator", with no code
+badge. No locale change. *Rejected alongside it:* making *New moderator* open the new
+speaker's Session picker (round 2, I3). It costs two undo entries and a popover that reopens
+itself, and undoing the move after naming still hits the confirmed keep.
+
+### L5 · Recommendation, and what the owner accepts with it
+
+**Two stages.**
+1. **Stage 1: P1 + P4 + P6.** No strings, no bridge bump, no `/reassign` change. It clears
+   every surplus speaker, including the ones already in the owner's project, stops the loop
+   at its source, and stops the row lying. It leaves G2: naming still happens under Session.
+2. **Stage 2: P2.** It restores create-and-name (§B9), with the `token in (1, 2)` fix, the
+   keys, the client pre-check and bridge v10. Under P2, P4 becomes "an empty Return does
+   nothing here", and P6 is replaced by the field.
+
+**Ruled 1 Dec 2026 (owner, in the App Store resubmission session): "Yes, Stage 1".** Stage 1
+is built for the next store build, because the undeletable moderators are a daily annoyance.
+Owner calls 1 and 2 below are accepted as proposed. Calls 3 and 4 belong to Stage 2 and stay
+open.
+
+Owner calls:
+1. **Letters count the speakers shown; numbers stay counted over every slot with a person.**
+   *Accepted 1 Dec 2026.*
+   This revises the first draft, which moved both. The letters lose their holes (`mA?`, `mB?`).
+   Numbers never move because a speaker emptied, so TODO "Speaker acts" cause 3 (codes
+   renumber on a write) gains no new trigger here. This amends §J8.9's "naming `mA?` leaves
+   `mB?` as it was" for emptying only: an unknown's letter can change when the researcher's
+   own act empties another unknown. *Switchable in the mockup.*
+2. **P1's reach: every empty team slot, or only those a move made?** *Proposed: every one.*
+   *Accepted 1 Dec 2026: every one.* A
+   pipeline-heard moderator whose every paragraph was moved to the participant is no more a
+   speaker than a minted one. This **reverses part of §J7's ghost rule for display.** The
+   importer keeps a confirmed slot the run no longer hears, because "their yes is not the
+   pipeline's to take back" (`importer.py:1602-1614`). Under P1 that slot is kept, still
+   confirmed, and not shown, since it has no words, though Paragraph still offers it. If a
+   later run hears it, it returns with its name. *Switchable.*
+3. **A taken name typed under Paragraph** (a colleague who moderated another session). Keep
+   the refusal (§J8.11: a typed name is never a pick). Under P1 the person is in Session's
+   list, but not in Paragraph's, which lists this session's speakers. The alternative, an
+   exact match becoming a pick, strains bridge v3. *Not in the mockup.*
+4. **An empty Return under P2 makes an unknown moderator.** *Proposed: yes,* for the
+   collapsed call where nobody knows the name yet, made safe by the keys above. *Switchable.*
+
+Edge cases named, to accept:
+- Hidden slots stay in the table. They are harmless rows, and they are what makes undo work.
+- Minted codes stay retired in the registry (`_reserve_code`), so the next minted slot is
+  `m6` internally. Only derived codes are shown.
+- A session whose only moderator is hidden loses "Moderated by" for that session. That is
+  correct, and it is G4 fixed.
+- An agent's session roster leaves hidden speakers out, the same as the page.
+- The number P2's field shows is a preview. A new moderator in an earlier session can take a
+  lower number by first appearance (`speaker_slots.py:175-190`). The single-session mockup
+  cannot show this.
+
+### L6 · Where this touches the rest of the spec, when accepted
+
+- §K6: "named afterwards from the paragraph's badge" becomes "named as it is made (§L, P2)".
+- §J8.3's open interim: an empty speaker is hidden, not deleted. Deleting a *person* still
+  waits for the People lens.
+- §I5 `Not a Speaker`: settled for a speaker with no paragraphs (P3 or P1). It stays open
+  for a speaker who has paragraphs, where *All of mB?'s Turns Are ▸* (§B3) is the act that
+  would empty them first.
+- `TODO.md` "Speaker acts": cause 3 ("display codes renumber on a write") gains no new trigger
+  under owner call 1 as proposed.
+
+
+### L7 · Stage 1 as built (1 Dec 2026)
+
+What differs from §L4's text, and why. Each change came out of the plan review, the
+implementation review, or both.
+
+- **The hidden speakers travel in their own list, not behind a flag every reader must
+  check.** §L4 proposed a `shown` flag on the wire and a skip in each display reader. More web
+  readers of `/sessions` `speakers` exist than §L4 counted: the sidebar's session shape, the
+  discussion loader, `useSessionSpeakerNames`, the swap partner and the session selector. Each
+  would have had to remember the skip. So `/sessions` puts the hidden ones in
+  `SessionResponse.empty_speakers`. `speakers` holds only the speakers drawn, and every existing
+  reader is right without an edit. Only two readers open the second list:
+  - `knownPeopleOf` reads the drawn rows of every session first, then the hidden ones. A
+    hidden "Ana" is still offered and still blocks a second "Ana" (§J8.11), and a rename the
+    grid draws before it re-reads wins over a hidden row's older spelling.
+  - `loadSpeakerContext` builds the Paragraph targets. A named hidden speaker is offered,
+    unless the same person already has a drawn row in the session (same person and role means
+    the same code, and two rows would both tick). An unnamed hidden speaker is never offered.
+    The badge's own speaker is matched among the drawn rows only, so a hidden bare `m?` is
+    never opened.
+  - An offered hidden speaker carries `empty: true` and is not counted when deciding where
+    Paragraph opens (`paragraphDefaultSpeaker`, Swift `paragraphStart`). A session of one
+    participant, one drawn moderator and a hidden "Ana" still opens on the moderator.
+- **Server side, the flag is `Slot.shown`, with `Slot.paragraphs` beside it**
+  (`speaker_slots.project_slots`). One grouped count is read beside the slot query, never
+  joined into it. P1's "empty" is a count of 0, and P4's "only this one" is 1 on an unknown
+  moderator. Because both read one number they cannot disagree. An `[inaudible]` gap counts as
+  a paragraph: it is somebody's turn. **A participant's tag recoded as a moderator or observer
+  (§J7 R2) is never hidden.** Its session owes a re-analysis and the recode is undone from its
+  badge, so hiding it would leave the grid flagging a debt with nothing on screen to settle it
+  (implementation review). Readers that filter at source are:
+  - the transcript header (`get_transcript` `speakers`);
+  - the dashboard's session rows;
+  - "Moderated by" (`moderator_names` / `observer_names`);
+  - `grounding.session_team` / `resolve_session_speaker_names`, and the MCP session roster.
+    The roster's "loose tag" check still counts every slot.
+- **`GET /people` and the agent's flat name map leave a fully hidden moderator out**
+  (`speaker_slots.shown_identities`). Both are lists of people: the Quotes search offers
+  `/people`, and an export embeds it. `identities()` stays whole, so `label_taken` still sees
+  the hidden name. `put_people` writes participants only, so a missing team code there
+  deletes nothing.
+- **Export:** `_drop_empty_speakers` empties `empty_speakers`. Every other payload already
+  leaves them out at source. `tests/test_empty_speakers_hidden.py` sweeps the whole embed for a
+  hidden name.
+- **P4 crosses the bridge as one additive key.** `scope.newModerator: false` is sent only when
+  false. When it is absent, the row is drawn, so an older build reads it as before. A session
+  speaker may likewise carry `empty: true`. The contract stays at version 9 with a dated note,
+  and v10 is still reserved for P2.
+  `/sessions` speakers carry `paragraphs`, and P4 is decided once, on the web
+  (`paragraphOffersNewModerator`).
+- **P6 on the Mac** draws the row with a blank lead and a plain label, with no `m?` badge,
+  matching the web row and the mockup. A `plus` symbol was considered and rejected: it would
+  re-suggest "create and name", the misreading P6 removes.
+- **Behaviour changes to know about.**
+  - In a session whose only other moderator is hidden, the swap (§J7 call 4) is offered
+    again, because the session reads as one participant and one moderator.
+  - A confirmed slot the importer keeps when its tag goes (§J7 ghost rule) is now kept and not
+    shown. Its test reads `empty_speakers` (owner call 2).
+  - Two letter tests that made a slot with no paragraph now give it a line.
+- §L5's "no bridge change" and "no Swift UI beyond the paragraph match" read too narrowly:
+  Stage 1 adds the one optional key and the plain row on the Mac. The paragraph match itself
+  needed no Swift change, because the web filters the targets before they cross.

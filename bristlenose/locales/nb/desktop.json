@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Send sitater rett til en **Miro**-tavle.",
-          "more": "De lander som lapper, klare til å klynges og affinitetskartlegges (eksperimentelt).",
+          "more": "De lander som lapper, klare til å klynges og affinitetskartlegges.",
           "link": "Send til Miro"
         },
         "connectAgent": {

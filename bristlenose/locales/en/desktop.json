@@ -742,7 +742,7 @@
         },
         "sendToMiro": {
           "text": "Send quotes straight to a **Miro** board.",
-          "more": "They land as sticky notes, ready to cluster and affinity-map (experimental).",
+          "more": "They land as sticky notes, ready to cluster and affinity-map.",
           "link": "Send to Miro"
         },
         "connectAgent": {

@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Envoyez vos verbatim sur un tableau **Miro**.",
-          "more": "Ils arrivent en pense-bêtes, prêts à regrouper en carte d’affinités (expérimental).",
+          "more": "Ils arrivent en pense-bêtes, prêts à regrouper en carte d’affinités.",
           "link": "Envoyer vers Miro"
         },
         "connectAgent": {

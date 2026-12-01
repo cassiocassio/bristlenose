@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Send citater direkte til et **Miro**-board.",
-          "more": "De lander som klistermærker, klar til clustering og affinity-mapping (eksperimentelt).",
+          "more": "De lander som klistermærker, klar til clustering og affinity-mapping.",
           "link": "Send til Miro"
         },
         "connectAgent": {

@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "L\u00e4het\u00e4 sitaatit suoraan **Miro**-taululle.",
-          "more": "Ne asettuvat tarroiksi, valmiina ryhmittelyyn ja affiniteettikarttaan (kokeellinen).",
+          "more": "Ne asettuvat tarroiksi, valmiina ryhmittelyyn ja affiniteettikarttaan.",
           "link": "L\u00e4het\u00e4 Miroon"
         },
         "connectAgent": {

@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Envia les cites a un tauler de **Miro**.",
-          "more": "Hi arriben com a notes adhesives, a punt per agrupar en mapes d'afinitat (experimental).",
+          "more": "Hi arriben com a notes adhesives, a punt per agrupar en mapes d'afinitat.",
           "link": "Envia a Miro"
         },
         "connectAgent": {

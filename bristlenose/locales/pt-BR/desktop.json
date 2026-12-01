@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Envie citações direto para um quadro do **Miro**.",
-          "more": "Chegam como notas adesivas, prontas para agrupar em mapas de afinidade (experimental).",
+          "more": "Chegam como notas adesivas, prontas para agrupar em mapas de afinidade.",
           "link": "Enviar ao Miro"
         },
         "connectAgent": {

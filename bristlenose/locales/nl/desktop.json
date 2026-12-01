@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Stuur citaten direct naar een **Miro**-bord.",
-          "more": "Ze landen als plaknotities, klaar om te clusteren en affinity-mappen (experimenteel).",
+          "more": "Ze landen als plaknotities, klaar om te clusteren en affinity-mappen.",
           "link": "Stuur naar Miro"
         },
         "connectAgent": {

@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Invia le citazioni a una bacheca **Miro**.",
-          "more": "Arrivano come post-it, pronte da raggruppare in mappe di affinità (sperimentale).",
+          "more": "Arrivano come post-it, pronte da raggruppare in mappe di affinità.",
           "link": "Invia a Miro"
         },
         "connectAgent": {

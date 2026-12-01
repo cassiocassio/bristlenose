@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Zitate direkt auf ein **Miro**-Board senden.",
-          "more": "Sie landen als Haftnotizen, bereit zum Clustern und Affinity-Mapping (experimentell).",
+          "more": "Sie landen als Haftnotizen, bereit zum Clustern und Affinity-Mapping.",
           "link": "An Miro senden"
         },
         "connectAgent": {

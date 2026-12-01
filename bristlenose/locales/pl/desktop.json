@@ -793,7 +793,7 @@
         },
         "sendToMiro": {
           "text": "Wyślij cytaty prosto na tablicę **Miro**.",
-          "more": "Trafiają tam jako karteczki, gotowe do grupowania i mapowania powiązań (eksperymentalne).",
+          "more": "Trafiają tam jako karteczki, gotowe do grupowania i mapowania powiązań.",
           "link": "Wyślij do Miro"
         },
         "connectAgent": {

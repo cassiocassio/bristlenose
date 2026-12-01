@@ -737,7 +737,7 @@
         },
         "sendToMiro": {
           "text": "Skicka citat direkt till en **Miro**-tavla.",
-          "more": "De hamnar som lappar, redo att klustras och affinitetsmappas (experimentellt).",
+          "more": "De hamnar som lappar, redo att klustras och affinitetsmappas.",
           "link": "Skicka till Miro"
         },
         "connectAgent": {

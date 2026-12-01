@@ -1,0 +1,50 @@
+/* Tag sidebar lab: the rules a variant adds to the shipped theme.
+
+   Everything a variant changes is in this file and nowhere else, scoped to the
+   lab column that shows it (`.bn-tsl-col[data-…]`), so the "As is" column is the
+   theme exactly as it ships. To move a variant into the product, take its rules
+   into organisms/sidebar-tags.css with the scope replaced by `.tag-sidebar`; the
+   lab page prints them that way. Values are the shipped ones or tokens: nothing
+   here invents a number. */
+
+/* ── No TOTAL row: the keyline that sat above it separates the groups ──
+   (TagGroupCard hideTotal; the keyline is .group-total-row's border-top.) */
+
+/* Flush: the groups of a codebook become one column of tinted bands, a keyline
+   between each. The column keeps the shipped inset (tag-filter.css margin) on
+   its outside edges and the shipped radius on its outer corners. */
+.bn-tsl-col[data-separation="flush"] .codebook-body .tag-filter-group {
+    margin-top: 0;
+    margin-bottom: 0;
+    border-radius: 0;
+}
+
+.bn-tsl-col[data-separation="flush"] .codebook-body .tag-filter-group + .tag-filter-group {
+    border-top: 1px solid var(--bn-colour-border);
+}
+
+.bn-tsl-col[data-separation="flush"] .codebook-body .tag-filter-group:first-child {
+    margin-top: 0.25rem;
+    border-top-left-radius: var(--bn-radius-sm);
+    border-top-right-radius: var(--bn-radius-sm);
+}
+
+.bn-tsl-col[data-separation="flush"] .codebook-body .tag-filter-group:last-child {
+    margin-bottom: 0.25rem;
+    border-bottom-left-radius: var(--bn-radius-sm);
+    border-bottom-right-radius: var(--bn-radius-sm);
+}
+
+/* Gaps kept: each group stays its own panel, and the keyline closes its rows
+   where the TOTAL row's keyline was (its margin-top, its border). */
+.bn-tsl-col[data-separation="gaps"] .tag-filter-group-tags {
+    margin-bottom: var(--bn-space-xs);
+    padding-bottom: var(--bn-space-xs);
+    border-bottom: 1px solid var(--bn-colour-border);
+}
+
+/* ── Bar track width (handle) ──
+   Shipped: .tag-bar-track { width: 2rem } in organisms/codebook-panel.css. */
+.bn-tsl-col[data-track] .tag-bar-track {
+    width: var(--bn-tsl-track, 2rem);
+}

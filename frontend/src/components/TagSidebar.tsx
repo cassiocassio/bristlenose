@@ -55,9 +55,8 @@ const selectTagSidebarState = (s: SidebarState) => ({
   pendingSoloTag: s.pendingSoloTag,
   disabledFrameworks: s.disabledFrameworks,
 });
-import { EyeToggle } from "./EyeToggle";
+import { CodebookDisclosure } from "./CodebookDisclosure";
 import { TagGroupCard } from "./TagGroupCard";
-import { Icon } from "./Icon";
 import { TagOverview } from "./TagOverview";
 import { SENTIMENT_ID, plainCounts } from "../utils/tagOverview";
 import type { OverviewBook } from "../utils/tagOverview";
@@ -276,14 +275,6 @@ export function mergePendingTags(
     ],
   };
   return { ...codebook, groups };
-}
-
-// ── Chevron icon ──────────────────────────────────────────────────────────
-
-function ChevronIcon() {
-  return (
-    <Icon name="disclose" px={14} decorative className="codebook-disclosure" />
-  );
 }
 
 // ── Tag lookup helper ─────────────────────────────────────────────────────
@@ -755,51 +746,36 @@ export function TagSidebar() {
           const isFrameworkHidden = hiddenFrameworks.has(fw.id);
 
           return (
-            <details
+            <CodebookDisclosure
               key={fw.id}
-              className={`codebook-framework${isFrameworkHidden ? " eye-hidden" : ""}`}
-              open
+              title={fw.title}
+              author={fw.author}
+              hidden={isFrameworkHidden}
+              onToggleEye={(e) => handleToggleFrameworkEye(fw, e)}
             >
-              <summary>
-                <ChevronIcon />
-                <div className="codebook-info">
-                  <div className="codebook-title">{fw.title}</div>
-                  {fw.author && <div className="codebook-author">{fw.author}</div>}
-                </div>
-                <EyeToggle
-                  open={!isFrameworkHidden}
-                  onClick={(e) => handleToggleFrameworkEye(fw, e)}
-                  className="codebook-eye"
-                  aria-label={isFrameworkHidden ? t("tags.showFramework", { framework: fw.title }) : t("tags.hideFramework", { framework: fw.title })}
+              {matchingGroups.map((group) => (
+                <TagGroupCard
+                  key={group.id}
+                  name={group.name}
+                  subtitle={group.subtitle}
+                  colourSet={group.colour_set}
+                  tags={search || showUsedOnly ? group.tags.filter(tagPassesFilters) : group.tags}
+                  groupBg={getGroupBg(group.colour_set)}
+                  tagCounts={tagCounts}
+                  tentativeCounts={tentativeCounts}
+                  uncheckedSet={uncheckedSet}
+                  clearAll={tagFilter.clearAll}
+                  onToggleTag={handleToggleTag}
+                  onToggleEye={() => toggleTagGroupHidden(group.name)}
+                  hideGroupHeader={fw.groups.length === 1}
+                  onAssign={handleSidebarAssign}
+                  assignActive={assignActive}
+                  flashingTags={sidebarFlashing}
+                  onSoloClick={handleSoloClick}
+                  soloTag={soloTag}
                 />
-              </summary>
-              {!isFrameworkHidden && (
-                <div className="codebook-body">
-                  {matchingGroups.map((group) => (
-                    <TagGroupCard
-                      key={group.id}
-                      name={group.name}
-                      subtitle={group.subtitle}
-                      colourSet={group.colour_set}
-                      tags={search || showUsedOnly ? group.tags.filter(tagPassesFilters) : group.tags}
-                      groupBg={getGroupBg(group.colour_set)}
-                      tagCounts={tagCounts}
-                      tentativeCounts={tentativeCounts}
-                      uncheckedSet={uncheckedSet}
-                      clearAll={tagFilter.clearAll}
-                      onToggleTag={handleToggleTag}
-                      onToggleEye={() => toggleTagGroupHidden(group.name)}
-                      hideGroupHeader={fw.groups.length === 1}
-                      onAssign={handleSidebarAssign}
-                      assignActive={assignActive}
-                      flashingTags={sidebarFlashing}
-                      onSoloClick={handleSoloClick}
-                      soloTag={soloTag}
-                    />
-                  ))}
-                </div>
-              )}
-            </details>
+              ))}
+            </CodebookDisclosure>
           );
         })}
       </div>

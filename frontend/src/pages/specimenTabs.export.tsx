@@ -2,7 +2,8 @@ import { Navigate } from "react-router-dom";
 
 /**
  * Export-build stand-in for the dev specimen pages (`SpecimenTab`,
- * `PickerSpecimenTab`, `TagSpecimenTab`, `StyleGuideTab`, `KeylineLabTab`).
+ * `PickerSpecimenTab`, `TagSpecimenTab`, `StyleGuideTab`, `KeylineLabTab`,
+ * `TagSidebarLabTab`).
  *
  * `vite.export.config.ts` aliases each of those modules to this file, so the specimen
  * islands and their fixtures never enter the exported report's module graph
@@ -27,5 +28,9 @@ export function StyleGuideTab() {
 }
 
 export function KeylineLabTab() {
+  return <Navigate to="/report/" replace />;
+}
+
+export function TagSidebarLabTab() {
   return <Navigate to="/report/" replace />;
 }

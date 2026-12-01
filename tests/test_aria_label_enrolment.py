@@ -73,6 +73,8 @@ _DEV_ONLY = frozenset({
     "islands/TagSpecimen.tsx",
     "islands/StyleGuide.tsx",
     "islands/KeylineLab.tsx",
+    # The tag sidebar lab is routed only in a Vite dev build (router.tsx).
+    "islands/TagSidebarLab.tsx",
     # A style-guide story: its "Checkout" names the fixture's example section.
     "islands/styleGuide/organisms/SignalCard.stories.tsx",
 })

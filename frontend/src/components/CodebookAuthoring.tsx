@@ -329,6 +329,9 @@ export interface CodebookGroupHandlers {
 interface CodebookGroupColumnProps extends CodebookGroupHandlers {
   group: CodebookGroupResponse;
   allTagNames: string[];
+  /** The count a full bar stands for, when the caller scales several groups alike. Omitted:
+   *  this group's own largest count (accepted and pending). */
+  maxCount?: number;
 }
 
 // Placeholder key — resolved at render time via t().
@@ -405,6 +408,7 @@ export function CodebookGroupColumn({
   onDragEnd,
   onDropTag,
   onMergeDrop,
+  maxCount: sharedMax,
 }: CodebookGroupColumnProps) {
   const { t } = useTranslation();
   const te = useTranslation("enums").t;
@@ -426,7 +430,7 @@ export function CodebookGroupColumn({
     : isUncategorised ? t("codebook.uncategorisedSubtitle")
     : group.subtitle;
 
-  const maxCount = Math.max(1, ...group.tags.map((tg) => tg.count + (tg.tentative_count ?? 0)));
+  const maxCount = sharedMax ?? Math.max(1, ...group.tags.map((tg) => tg.count + (tg.tentative_count ?? 0)));
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();

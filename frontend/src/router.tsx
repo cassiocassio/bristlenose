@@ -21,6 +21,7 @@ import { PickerSpecimenTab } from "./pages/PickerSpecimenTab";
 import { TagSpecimenTab } from "./pages/TagSpecimenTab";
 import { StyleGuideTab } from "./pages/StyleGuideTab";
 import { KeylineLabTab } from "./pages/KeylineLabTab";
+import { TagSidebarLabTab } from "./pages/TagSidebarLabTab";
 import { DiscussionTab } from "./pages/DiscussionTab";
 import { ScreensTab } from "./pages/ScreensTab";
 import { isExportMode } from "./utils/exportData";
@@ -78,6 +79,12 @@ export const routes = [
           // Tune the tentative tag's keyline on the shipped components, retuning the
           // shipped tokens and rules while open (islands/KeylineLab.tsx). Same terms as Specimen.
           { path: "keyline-lab", element: <KeylineLabTab /> },
+          // Try tag sidebar designs on the shipped components and fixture counts, the
+          // variants' CSS scoped to their columns (islands/TagSidebarLab.tsx). Unlike the
+          // specimens, registered only in a Vite dev build (`serve --dev`): a playground for
+          // trying things that may be wrong, it never ships, and a production build drops it
+          // whole, so its lazy chunk costs the first paint nothing (bundle budget, 30 Nov 2026).
+          ...(import.meta.env.DEV ? [{ path: "tag-sidebar-lab", element: <TagSidebarLabTab /> }] : []),
           // Discussion lens — the researcher's guide merged with what was asked
           // (docs/design-discussion-lens-plan.md). Lazy-loaded when visited.
           { path: "discussion", element: <DiscussionTab /> },

@@ -1,0 +1,71 @@
+/* Tag sidebar lab page chrome: the frame AROUND the sidebars, never in them.
+   Every rule here lays out the lab (handles, columns, captions, readouts); none
+   reaches inside a .tag-sidebar or a codebook card, so what a sidebar shows is
+   the shipped theme plus variants.css. Tokens only. Dev-only surface. */
+
+.bn-tsl {
+    padding-bottom: var(--bn-space-2xl);
+    font-size: var(--bn-text-label);
+    line-height: var(--bn-text-label-lh);
+}
+
+.bn-tsl-note {
+    color: var(--bn-colour-muted);
+    font-size: var(--bn-text-caption);
+    line-height: var(--bn-text-caption-lh);
+    max-width: 48rem;
+}
+
+.bn-tsl-handles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bn-space-sm) var(--bn-space-lg);
+    margin: var(--bn-space-md) 0 var(--bn-space-lg);
+    padding: var(--bn-space-sm) var(--bn-space-md);
+    border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-sm);
+}
+
+.bn-tsl-handle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bn-space-sm);
+}
+
+.bn-tsl-handle output {
+    font-variant-numeric: tabular-nums;
+}
+
+.bn-tsl-columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bn-space-lg);
+    align-items: flex-start;
+}
+
+.bn-tsl-col {
+    margin: 0;
+}
+
+.bn-tsl-col > figcaption {
+    margin-bottom: var(--bn-space-sm);
+}
+
+.bn-tsl-col-title {
+    font-weight: var(--bn-weight-emphasis);
+}
+
+.bn-tsl-section {
+    margin-top: var(--bn-space-xl);
+}
+
+.bn-tsl-css {
+    font-family: var(--bn-font-mono);
+    font-size: var(--bn-text-caption);
+    line-height: var(--bn-text-caption-lh);
+    white-space: pre-wrap;
+    padding: var(--bn-space-md);
+    border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-sm);
+    max-width: 60rem;
+}

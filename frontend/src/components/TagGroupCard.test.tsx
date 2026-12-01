@@ -38,6 +38,59 @@ describe("TagGroupCard total", () => {
     const { container } = renderCard({}, { "jargon barrier": 4, "risky default": 2 });
     expect(container.querySelector(".group-total-row")).not.toBeInTheDocument();
   });
+
+  it("leaves the total row out when the caller asks", () => {
+    const { container } = render(
+      <TagGroupCard
+        name="Norman"
+        subtitle=""
+        colourSet="ux"
+        tags={TAGS}
+        groupBg="#fff"
+        tagCounts={{ "jargon barrier": 1, "risky default": 2 }}
+        uncheckedSet={new Set()}
+        clearAll={false}
+        onToggleTag={vi.fn()}
+        hideTotal
+      />,
+    );
+    expect(container.querySelector(".tag-row")).toBeInTheDocument();
+    expect(container.querySelector(".group-total-row")).not.toBeInTheDocument();
+  });
+});
+
+describe("TagGroupCard bar scale", () => {
+  beforeEach(() => {
+    resetSidebarStore();
+  });
+
+  const widths = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>(".tag-micro-bar")].map((b) => b.style.width);
+
+  // Shipped rule: the group's longest bar fills the track.
+  it("scales to the group's own largest count by default", () => {
+    const { container } = renderCard({ "jargon barrier": 1, "risky default": 2 });
+    expect(widths(container)).toEqual(["50%", "100%"]);
+  });
+
+  // One quote the same width in every group that shares the count.
+  it("scales to the count the caller passes", () => {
+    const { container } = render(
+      <TagGroupCard
+        name="Norman"
+        subtitle=""
+        colourSet="ux"
+        tags={TAGS}
+        groupBg="#fff"
+        tagCounts={{ "jargon barrier": 1, "risky default": 2 }}
+        uncheckedSet={new Set()}
+        clearAll={false}
+        onToggleTag={vi.fn()}
+        maxCount={10}
+      />,
+    );
+    expect(widths(container)).toEqual(["10%", "20%"]);
+  });
 });
 
 describe("TagGroupCard bar colours", () => {

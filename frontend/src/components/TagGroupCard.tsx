@@ -49,6 +49,12 @@ interface TagGroupCardProps {
   onSoloClick?: (tagName: string) => void;
   /** Lowercase name of the currently solo'd tag (for highlight). */
   soloTag?: string | null;
+  /** The count a full bar stands for, when the caller scales several groups alike (one
+   *  pixel width per quote across them). Omitted: this group's own largest count, so its
+   *  longest bar fills the track. */
+  maxCount?: number;
+  /** Leave out the TOTAL row. */
+  hideTotal?: boolean;
 }
 
 export function TagGroupCard({
@@ -69,6 +75,8 @@ export function TagGroupCard({
   flashingTags,
   onSoloClick,
   soloTag,
+  maxCount: sharedMax,
+  hideTotal,
 }: TagGroupCardProps) {
   const { t } = useTranslation();
   const hiddenTagGroups = useSidebarSelector(selectHiddenTagGroups);
@@ -81,8 +89,9 @@ export function TagGroupCard({
     onToggleEye?.();
   }, [onToggleEye]);
 
-  // Max count across tags in this group (for micro-bar scaling, including tentative)
-  const maxCount = useMemo(
+  // Max count across tags in this group (for micro-bar scaling, including tentative),
+  // unless the caller scales several groups to one shared count.
+  const groupMax = useMemo(
     () => Math.max(0, ...tags.map((tag) => {
       const accepted = tagCounts[tag.name.toLowerCase()] ?? 0;
       const tentative = tentativeCounts?.[tag.name.toLowerCase()] ?? 0;
@@ -90,6 +99,7 @@ export function TagGroupCard({
     })),
     [tags, tagCounts, tentativeCounts],
   );
+  const maxCount = sharedMax ?? groupMax;
 
   // Group total (sum of visible tag counts)
   const groupTotal = useMemo(
@@ -144,7 +154,7 @@ export function TagGroupCard({
               );
             })}
           </div>
-          {tags.length > 1 && groupTotal > 0 && (
+          {!hideTotal && tags.length > 1 && groupTotal > 0 && (
             <div className="group-total-row">
               <span className="group-total-label">{t("tags.total")}</span>
               <span className="group-total-count">{groupTotal}</span>

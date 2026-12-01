@@ -86,6 +86,8 @@ If any nested binary is single-arch (the mlx stack ships arm64-only), the whole 
 
 The bundled FastAPI/uvicorn report server bound to `127.0.0.1` still needs `com.apple.security.network.server` on the **host** — macOS treats `bind()` as a server operation regardless of address. Without it the sidecar dies at startup with `Sandbox: deny(1) network-bind`.
 
+**But App Review's automated pass cannot see that use, and rejects for it (2.4.5, build 7297, 1 Dec 2026):** "includes the com.apple.security.network.server entitlement but does not appear to have matching functionality". The scan reads the host executable, and the host never binds: the listener lives in the `inherit` child. Removing the key is wrong (the report dies). The answer is to justify it **before** submission, in App Review Information ▸ Notes, and in a Resolution Center reply if it is flagged anyway: which binary listens (path inside the bundle), that it binds `127.0.0.1` only, that it gets the key through `inherit`, what breaks without it (`deny network-bind`), and where the reviewer sees it working. The general rule: **every entitlement whose use lives in a child process, rather than in the host binary, needs a sentence in the review notes**, or the scanner reads it as unused.
+
 ### 9. Runtime sandbox self-inflicted wounds (these crash on the *user's* machine, = §2.1)
 
 The sandbox strips the environment your dev machine had. Audit for:
@@ -202,6 +204,15 @@ Run `codesign -d --entitlements - "$APP"`:
 - `@rpath` resolves inside the bundle
 - No references to private frameworks (`/System/Library/PrivateFrameworks/` → 2.5.1 rejection)
 - No `dlopen` of anything outside the bundle
+- **No undocumented Accelerate BLAS/LAPACK imports** (2.5.1, build 7297, 1 Dec 2026). Scientific wheels bind BLAS straight to Accelerate. The `$NEWLAPACK` names (`_sgemm$NEWLAPACK`, `…$NEWLAPACK$ILP64`) and `cblas_*` are the public interface and passed. The **plain** names (`_sgemm`, `_caxpy`, `_izamax`) and the Fortran helpers (`_dcabs1_`, `_lsame_`, `_xerbla_array__`) were rejected as non-public. In 7297 all 43 came from scipy (40 from `scipy/sparse/linalg/_dsolve/_superlu`). Check every Mach-O, and treat any result other than MLX's public `_BNNS*` calls as a finding:
+  ```bash
+  find "$APP" -type f \( -name '*.so' -o -name '*.dylib' -o -perm -u+x \) -print0 |
+    while IFS= read -r -d '' f; do
+      nm -m "$f" 2>/dev/null | grep '(undefined).*(from Accelerate)' | grep -v '\$' | sed "s|^|$f: |"
+    done
+  ```
+  (Not `xargs -I`: BSD xargs caps the substituted command at 255 bytes, and bundle paths overflow it.)
+  The fix is to drop the module (a wheel nobody imports at runtime), never to "update the library" as Apple's boilerplate suggests: the plain names are how those wheels are built.
 
 ## How you report
 
@@ -234,7 +245,7 @@ Cite the **exact section number** on every finding. Reviewers do this, so you do
 - No competitor names in keywords (gets §2.3.7'd)
 
 ### §2.5.1 — Non-public APIs
-- Private symbols from system frameworks? Rejected — and ASC's scan reads **every** Mach-O, so a vendored wheel's `.so`/`.dylib` that imports an unused private AppKit or Foundation symbol fails the upload as surely as your own call. Every C symbol carries a leading `_` in Mach-O, so the underscore proves nothing: list each bundled library's imports from Apple frameworks (`nm -u -m "$lib" | grep -E 'from (AppKit|Foundation|CoreFoundation)'`) and check them against the public SDK headers. Prune a stack the app never uses (a GUI toolkit carried in by the interpreter is the usual one) rather than calling it dead code.
+- Private symbols from system frameworks? Rejected — and ASC's scan reads **every** Mach-O, so a vendored wheel's `.so`/`.dylib` that imports an unused private AppKit or Foundation symbol fails the upload as surely as your own call. Every C symbol carries a leading `_` in Mach-O, so the underscore proves nothing: list each bundled library's imports from Apple frameworks (`nm -u -m "$lib" | grep -E 'from (AppKit|Foundation|CoreFoundation|Accelerate)'`) and check them against the public SDK headers. Accelerate is the one that has actually bitten: plain BLAS names from scipy rejected build 7297 (BOT § Mach-O sanity has the check). Prune a stack the app never uses (a GUI toolkit carried in by the interpreter is the usual one) rather than calling it dead code.
 - Private frameworks linked? Rejected.
 - `NSTask`, `Process`, `system()` calls executing things outside the bundle? Rejected.
 - Method swizzling on Foundation/AppKit internals? Risky — flag.
@@ -498,6 +509,11 @@ Ground truth from getting Bristlenose (a sandboxed macOS app wrapping a PyInstal
 - Missing `LSApplicationCategoryType` → hard reject. Set `public.app-category.productivity` via build settings.
 - Nested executable without `com.apple.security.app-sandbox` → "App sandbox not enabled" naming the binary. Sidecar + ffmpeg + ffprobe each need `app-sandbox`+`inherit`.
 - Framework main Mach-O (`Python`, no extension) signed without `--identifier` → "Invalid Code Signature Identifier". Sign with `--identifier` = `CFBundleIdentifier`.
+
+**App Review automated pass (after a clean upload, before any human looks; arrives as an "automated message" in Resolution Center, so local checks and ASC processing both passed):**
+- 0.49.0 build 7297, 1 Dec 2026, 2.5.1: 43 plain BLAS/LAPACK symbols imported from Accelerate by scipy extension modules. Fixed by dropping scipy from the sidecar (`bf997b4e7`). Check: BOT § Mach-O sanity.
+- Same build, 2.4.5: `network.server` "does not appear to have matching functionality", because the listener lives in the `inherit` child, not the host. The key is needed; answered with a review-notes justification (§8).
+- Lesson for both: the automated pass scans every Mach-O for symbols, and judges entitlements against the host binary only. Run the Accelerate check and write the child-process entitlement notes before every submission, not after a rejection.
 
 **Deterministic config gates (fix in Release build settings before uploading):**
 - Non-sandboxed Release → `ITMS-90296`. Mirror Debug: `ENABLE_APP_SANDBOX=YES` + network/file settings in the Release config.

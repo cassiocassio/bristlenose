@@ -323,3 +323,27 @@ def test_a_compound_sharing_only_its_first_element_is_not_a_duplicate():
     assert not any(
         "shares a stem" in m for _, m in asc.check_locale("da", da, REF, CFG, {}, [], False)
     )
+
+
+def test_an_alias_with_its_own_keywords_still_takes_its_urls_from_its_source(tmp_path):
+    d = tree(tmp_path, {"en-GB": {**REF, "support_url": "https://x/s"}}, aliases={"en-US": "en-GB"})
+    (d / "en-US").mkdir()
+    (d / "en-US" / "keywords.txt").write_text("interview,synthesis,insights\n", encoding="utf-8")
+    got = asc.resolved(d)["en-US"]
+    assert got["keywords"] == "interview,synthesis,insights"
+    assert got["support_url"] == "https://x/s"
+
+
+def test_changing_the_reference_keywords_does_not_stale_a_translation(tmp_path, capsys):
+    d = tree(tmp_path, {"en-GB": REF, "de-DE": DE})
+    # A translation stamped before keywords stopped being tracked still holds their hash.
+    src = json.loads((d / "de-DE" / "source.json").read_text(encoding="utf-8"))
+    src["keywords"] = asc.sha(REF["keywords"])
+    (d / "de-DE" / "source.json").write_text(json.dumps(src), encoding="utf-8")
+    (d / "en-GB" / "keywords.txt").write_text("interview,usability,UXR\n", encoding="utf-8")
+    assert asc.cmd_status(d) == 0
+    assert not any(
+        "stale" in m
+        for _, m in asc.check_locale("de", DE, {**REF, "keywords": "x,y,z"}, CFG, src, [], False)
+    )
+    assert "stale" not in capsys.readouterr().out

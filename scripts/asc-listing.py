@@ -74,6 +74,10 @@ FIELDS = [
     "subscription_description",
 ]
 SHARED_URLS = ["privacy_url", "support_url", "marketing_url"]
+# Fields translated from the reference, so a change there makes the translation stale.
+# Keywords are not among them: each market's set is researched, not translated, and a
+# change to the English keywords says nothing about the Japanese ones.
+TRANSLATED = [k for k in FIELDS if k not in ("keywords", *SHARED_URLS)]
 REQUIRED = ["name", "subtitle", "description", "keywords"]  # the two that never fall back
 # + name/subtitle, which a locale must carry to be created at all
 CHAR_LIMITS = {
@@ -123,11 +127,14 @@ def resolved(d: Path) -> dict[str, dict[str, str]]:
     # The URLs are the same pages in every locale: carry the reference's into any locale
     # that has none, rather than rely on App Store Connect's fallback for a new locale.
     ref = out.get(load_json(d / "listing.json", {}).get("reference", "en-GB"), {})
-    for fields in out.values():
+    aliases = load_json(d / "aliases.json", {})
+    for loc, fields in out.items():
+        if loc in aliases:
+            continue  # an alias takes its URLs from its source, below
         for k in SHARED_URLS:
             if k in ref and k not in fields:
                 fields[k] = ref[k]
-    for alias, src in load_json(d / "aliases.json", {}).items():
+    for alias, src in aliases.items():
         own = out.get(alias, {})
         bad = sorted(set(own) - {"keywords"})
         if bad:
@@ -223,9 +230,9 @@ def check_locale(
 
     if not is_ref:
         for k, h in source.items():
-            if k in ref and sha(ref[k]) != h:
+            if k in TRANSLATED and k in ref and sha(ref[k]) != h:
                 fail(f"{k} is stale: the reference changed after it was translated")
-        for k in ("name", "subtitle", "description", "keywords", "promotional_text"):
+        for k in ("name", "subtitle", "description", "promotional_text"):
             if k in f and k not in source and k in ref and f[k] != ref[k]:
                 warn(f"{k} has no source hash: cannot tell when it goes stale")
         paras = {p.strip() for p in ref_desc.split("\n\n") if len(p.strip()) > 40}
@@ -318,7 +325,7 @@ def cmd_status(d: Path) -> int:
         if loc == refloc:
             continue
         src = load_json(d / loc / "source.json", {})
-        bad = [k for k, h in src.items() if k in ref and sha(ref[k]) != h]
+        bad = [k for k, h in src.items() if k in TRANSLATED and k in ref and sha(ref[k]) != h]
         missing = [k for k in REQUIRED if not (d / loc / f"{k}.txt").exists()]
         state = "stale: " + ", ".join(bad) if bad else "current"
         if missing:
@@ -335,8 +342,10 @@ def stamp_sources(d: Path, loc: str, fields: list[str]) -> None:
     p = d / loc / "source.json"
     src = load_json(p, {})
     for k in fields:
-        if k in ref:
+        if k in TRANSLATED and k in ref:
             src[k] = sha(ref[k])
+    for k in [k for k in src if k not in TRANSLATED]:
+        del src[k]
     p.write_text(json.dumps(src, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 

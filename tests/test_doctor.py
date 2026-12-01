@@ -2852,6 +2852,56 @@ def test_voice_hint_names_a_command_that_can_work_here(monkeypatch, platform, ve
     assert voice_install_hint().startswith(hint)
 
 
+class TestBundlePresidio:
+    """Presidio's recogniser YAML must load in the bundle (`check_bundle_presidio`).
+
+    The frozen sidecar lacked it until 1 Dec 2026, and PII redaction failed in every
+    Mac build with FileNotFoundError.
+    """
+
+    def test_passes_in_an_installed_env(self) -> None:
+        pytest.importorskip("presidio_analyzer")
+        from bristlenose.doctor import check_bundle_presidio
+
+        r = check_bundle_presidio()
+        assert r.status == CheckStatus.OK and "recognisers" in r.detail
+
+    def test_is_in_the_bundle_integrity_report(self) -> None:
+        assert "Bundle: PII recognisers" in [r.label for r in run_bundle_integrity().results]
+
+    def test_fails_when_the_conf_yaml_is_missing(self, tmp_path: Path) -> None:
+        # The shipped failure, reproduced: Presidio's source with no conf/ beside it.
+        presidio = pytest.importorskip("presidio_analyzer")
+        import shutil
+
+        from bristlenose.doctor import check_bundle_presidio
+
+        copy = tmp_path / "presidio_analyzer"
+        shutil.copytree(Path(presidio.__file__).parent, copy)
+        shutil.rmtree(copy / "conf")
+        saved = {k: v for k, v in sys.modules.items() if k.split(".")[0] == "presidio_analyzer"}
+        for k in saved:
+            del sys.modules[k]
+        sys.path.insert(0, str(tmp_path))
+        try:
+            r = check_bundle_presidio()
+        finally:
+            sys.path.remove(str(tmp_path))
+            for k in [k for k in sys.modules if k.split(".")[0] == "presidio_analyzer"]:
+                del sys.modules[k]
+            sys.modules.update(saved)
+        assert r.status == CheckStatus.FAIL
+        assert "default_recognizers.yaml" in r.detail
+
+    def test_missing_presidio_fails_only_in_a_frozen_bundle(self) -> None:
+        from bristlenose.doctor import check_bundle_presidio
+
+        with patch("importlib.util.find_spec", return_value=None):
+            assert check_bundle_presidio().status == CheckStatus.OK
+            with patch.object(sys, "frozen", True, create=True):
+                assert check_bundle_presidio().status == CheckStatus.FAIL
+
+
 class TestBundleBudoux:
     """BudouX's models are package data the spec must collect (`check_bundle_budoux`)."""
 

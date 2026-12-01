@@ -21,6 +21,7 @@ import os
 
 from PyInstaller.utils.hooks import (
     collect_all,
+    collect_data_files,
     collect_dynamic_libs,
     collect_submodules,
     copy_metadata,
@@ -93,6 +94,19 @@ _JSONSCHEMA_DATAS, _JSONSCHEMA_BINARIES, _JSONSCHEMA_HIDDEN = collect_all("jsons
 # whose licences/LICENSE is the Apache-2.0 text the licence requires us to ship.
 _BUDOUX_DATAS, _BUDOUX_BINARIES, _BUDOUX_HIDDEN = collect_all("budoux")
 
+# Presidio (PII redaction, stage 7) builds its recogniser registry from
+# `presidio_analyzer/conf/default_recognizers.yaml`, which it opens as
+# `Path(__file__).parent / "../conf"` from inside `recognizer_registry/`. Two
+# things must be on disk for that path to resolve: the YAML (data files) and
+# the `recognizer_registry/` directory the `..` walks out of, which exists only
+# if the package's source is collected beside the PYZ (module_collection_mode
+# below; a POSIX path cannot `..` out of a directory that is not there). Without
+# both, every redacted run failed at pii_removal with FileNotFoundError, in
+# every Mac build until 1 Dec 2026. `doctor --self-test`'s
+# check_bundle_presidio builds the registry in the frozen bundle, so this
+# cannot regress silently. ~0.7 MB of source.
+_PRESIDIO_DATAS = collect_data_files("presidio_analyzer")
+
 # The voice pass (bristlenose/stages/s05b_voice.py, the `voice` extra) runs
 # TitaNet through the `onnxruntime` package and computes its features with
 # `kaldi_native_fbank`. NOT sherpa-onnx: its published wheels statically link
@@ -143,6 +157,7 @@ a = Analysis(
         *_JSONSCHEMA_SPEC_DATAS,
         *_JSONSCHEMA_DATAS,
         *_BUDOUX_DATAS,
+        *_PRESIDIO_DATAS,
         *_VOICE_NOTICES,
         # starlette is pure Python, so PyInstaller bytecompiles it into the
         # archive and leaves no dist-info in _internal/ — which meant the
@@ -375,6 +390,9 @@ a = Analysis(
     # Hit 16 May 2026 on the multi-project-folder-watcher acceptance walk.
     module_collection_mode={
         "inflect": "pyz+py",
+        # Presidio opens its conf/ through `<subpackage>/../conf`; the source
+        # files make the subpackage directories exist (see _PRESIDIO_DATAS).
+        "presidio_analyzer": "pyz+py",
     },
 )
 

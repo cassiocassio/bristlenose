@@ -1794,6 +1794,53 @@ def check_bundle_budoux() -> CheckResult:
     )
 
 
+def check_bundle_presidio() -> CheckResult:
+    """Presidio builds its recogniser registry from its own YAML (third-party package data).
+
+    PII redaction failed in every Mac app build until 1 Dec 2026 with
+    ``FileNotFoundError``: Presidio opens ``conf/default_recognizers.yaml`` as
+    ``Path(__file__).parent / "../conf"`` from ``recognizer_registry/``, and the
+    frozen bundle had neither the YAML nor that directory on disk (the code
+    lives in the PYZ). This builds the same registry ``AnalyzerEngine`` builds,
+    without the spaCy weights, which are not bundled (they arrive after install).
+
+    Absence is legal outside the app bundle: the PII extra is optional.
+    """
+    import importlib.util
+    import sys
+
+    label = "Bundle: PII recognisers"
+    if importlib.util.find_spec("presidio_analyzer") is None:
+        if getattr(sys, "frozen", False):
+            return CheckResult(
+                status=CheckStatus.FAIL, label=label,
+                detail="presidio_analyzer missing from the bundle (keep it in the spec)",
+                fix_key="bundle_dir_missing",
+            )
+        return CheckResult(status=CheckStatus.OK, label=label,
+                           detail="PII extra not installed (legal outside the app bundle)")
+    try:
+        from presidio_analyzer.recognizer_registry import RecognizerRegistryProvider
+
+        registry = RecognizerRegistryProvider().create_recognizer_registry()
+        count = len(list(registry.recognizers))
+    except Exception as exc:  # FileNotFoundError when conf/ is not on disk
+        return CheckResult(
+            status=CheckStatus.FAIL, label=label,
+            detail=(
+                "Presidio's recogniser config will not load (keep presidio_analyzer's "
+                f"conf/ and its package directories on disk in the spec): {exc}"
+            ),
+            fix_key="bundle_dir_missing",
+        )
+    if count == 0:
+        return CheckResult(status=CheckStatus.FAIL, label=label,
+                           detail="Presidio built an empty recogniser registry",
+                           fix_key="bundle_dir_missing")
+    return CheckResult(status=CheckStatus.OK, label=label,
+                       detail=f"Presidio registry builds from its YAML ({count} recognisers)")
+
+
 def check_bundle_mcp() -> CheckResult:
     """MCP server + its lazily-loaded schema data (third-party package data).
 
@@ -2050,6 +2097,7 @@ def run_bundle_integrity() -> DoctorReport:
         check_bundle_admin_panel(),
         check_bundle_mcp(),
         check_bundle_budoux(),
+        check_bundle_presidio(),
         check_bundle_voice(),
         check_bundle_transcription(),
     ])

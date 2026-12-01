@@ -158,10 +158,10 @@ procurement; under-listing would be a compliance risk.
 | `h11` | 0.16.0 | MIT License | <https://github.com/python-hyper/h11> |
 | `hf-xet` | 1.8.0 | Apache-2.0 | <https://github.com/huggingface/xet-core> |
 | `httpcore` | 1.0.9 | BSD-3-Clause | <https://www.encode.io/httpcore/> |
-| `httpcore2` | 2.16.2 | BSD-3-Clause | <https://github.com/pydantic/httpx2> |
+| `httpcore2` | 2.17.0 | BSD-3-Clause | <https://github.com/pydantic/httpx2> |
 | `httptools` | 0.9.0 | MIT | <https://github.com/MagicStack/httptools> |
 | `httpx` | 0.29.0 | BSD-3-Clause | <https://github.com/encode/httpx> |
-| `httpx2` | 2.16.2 | BSD-3-Clause | <https://github.com/pydantic/httpx2> |
+| `httpx2` | 2.17.0 | BSD-3-Clause | <https://github.com/pydantic/httpx2> |
 | `huggingface_hub` | 1.33.0 | Apache Software License | <https://github.com/huggingface/huggingface_hub> |
 | `idna` | 3.20 | BSD-3-Clause | <https://github.com/kjd/idna> |
 | `inflect` | 7.6.0 | MIT | <https://github.com/jaraco/inflect> |
@@ -171,7 +171,6 @@ procurement; under-listing would be a compliance risk.
 | `jsonschema` | 4.26.0 | MIT | <https://github.com/python-jsonschema/jsonschema> |
 | `jsonschema-specifications` | 2025.9.1 | MIT | <https://github.com/python-jsonschema/jsonschema-specifications> |
 | `kaldi_native_fbank` | 1.23.3 | Apache-2.0 | <https://github.com/csukuangfj/kaldi-native-fbank> |
-| `llvmlite` | 0.50.0 | BSD-2-Clause AND Apache-2.0 WITH LLVM-exception | <http://llvmlite.readthedocs.io> |
 | `lxml` | 6.2.1 | BSD-3-Clause | <https://lxml.de/> |
 | `Mako` | 1.4.3 | MIT | <https://www.makotemplates.org/> |
 | `markdown-it-py` | 4.3.0 | MIT License | <https://github.com/executablebooks/markdown-it-py> |
@@ -186,10 +185,9 @@ procurement; under-listing would be a compliance risk.
 | `mpmath` | 1.3.0 | BSD License | <http://mpmath.org/> |
 | `murmurhash` | 1.0.16 | MIT License | <https://github.com/explosion/murmurhash> |
 | `networkx` | 3.7 | BSD-3-Clause | <https://networkx.org/> |
-| `numba` | 0.68.1 | BSD License | <https://numba.pydata.org> |
 | `numpy` | 2.4.6 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | <https://numpy.org> |
 | `onnxruntime` | 1.32.0 | MIT License | <https://onnxruntime.ai> |
-| `openai` | 3.60.0 | Apache-2.0 | <https://github.com/openai/openai-python> |
+| `openai` | 3.61.0 | Apache-2.0 | <https://github.com/openai/openai-python> |
 | `openpyxl` | 3.1.5 | MIT License | <https://openpyxl.readthedocs.io> |
 | `opentelemetry-api` | 1.45.2 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api> |
 | `packaging` | 26.4 | Apache-2.0 OR BSD-2-Clause | <https://github.com/pypa/packaging> |
@@ -214,12 +212,11 @@ procurement; under-listing would be a compliance risk.
 | `python-multipart` | 0.0.34 | Apache-2.0 | <https://github.com/Kludex/python-multipart> |
 | `PyYAML` | 6.0.4 | MIT License | <https://pyyaml.org/> |
 | `referencing` | 0.37.0 | MIT | <https://github.com/python-jsonschema/referencing> |
-| `regex` | 2026.11.25 | Apache-2.0 AND CNRI-Python | <https://github.com/mrabarnett/mrab-regex> |
+| `regex` | 2026.11.30 | Apache-2.0 AND CNRI-Python | <https://github.com/mrabarnett/mrab-regex> |
 | `requests` | 2.34.2 | Apache Software License | <https://github.com/psf/requests> |
 | `requests-file` | 3.0.1 | Apache Software License | <https://codeberg.org/dashea/requests-file> |
 | `rich` | 15.0.0 | MIT License | <https://github.com/Textualize/rich> |
 | `rpds-py` | 2026.9.1 | MIT | <https://github.com/crate-py/rpds> |
-| `scipy` | 1.18.1 | BSD License | <https://scipy.org/> |
 | `shellingham` | 1.5.4 | ISC License (ISCL) | <https://github.com/sarugaku/shellingham> |
 | `smart_open` | 10.0.1 | MIT | <https://github.com/piskvorky/smart_open> |
 | `sniffio` | 1.3.1 | Apache Software License; MIT License | <https://github.com/python-trio/sniffio> |

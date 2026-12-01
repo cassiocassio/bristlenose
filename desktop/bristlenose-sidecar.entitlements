@@ -41,6 +41,14 @@ numba-free alternative (exclude numba, lose mlx-whisper word-level timestamps
 → breaks deep-linked transcript timecodes) was considered and rejected as a
 worse trade; revisit only if Review pushes back.
 
+UPDATE 1 Dec 2026: the sidecar no longer bundles numba, llvmlite or scipy.
+Word timestamps are kept: bristlenose/utils/word_alignment.py does the same DTW
+and median filter in numpy, bit for bit (tests/test_word_alignment.py; identical
+words, times and probabilities on real recordings). So nothing above still needs
+JIT. The two keys are LEFT IN until the owner decides: removing them needs a
+signed-build walk, and whether anything else (MLX) maps executable memory has
+not been tested without them.
+
 Stale (Apr 2026, serve-only — kept for the audit trail):
   cs.allow-unsigned-executable-memory: CPython 3.12 has no W+X.
   cs.allow-jit: ctranslate2 excluded, MLX uses Metal GPU not CPU JIT.
@@ -74,8 +82,9 @@ app only — never here (they'd trip the _libsecinit_appsandbox abort under inhe
     <key>com.apple.security.cs.disable-library-validation</key>
     <true/>
     <!-- Run-path transcription: numba/llvmlite JIT. See header comment +
-         crash analysis (7 Jun 2026). Without these the sidecar SIGKILLs at
-         the transcription stage under Hardened Runtime. -->
+         crash analysis (7 Jun 2026). Without these the sidecar SIGKILLed at
+         the transcription stage under Hardened Runtime. numba is no longer
+         bundled (1 Dec 2026, header UPDATE); kept until the owner decides. -->
     <key>com.apple.security.cs.allow-jit</key>
     <true/>
     <key>com.apple.security.cs.allow-unsigned-executable-memory</key>

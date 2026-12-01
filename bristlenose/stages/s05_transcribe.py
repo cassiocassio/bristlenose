@@ -456,6 +456,11 @@ def _install_style_prompt_hook() -> bool:
     if "ok" in _hook_state:
         return _hook_state["ok"]
     try:
+        # Through the shim, so the sidecar (no numba, no scipy) can import it whatever
+        # order stage 5 runs in.
+        from bristlenose.utils import word_alignment
+
+        word_alignment.import_mlx_whisper()
         module = importlib.import_module("mlx_whisper.transcribe")
         original = module.DecodingOptions
         if getattr(original, "_bristlenose_style_prompt", False):
@@ -1358,7 +1363,12 @@ def _init_mlx_backend(
     Returns:
         A function(audio_path, settings) -> list[TranscriptSegment]
     """
-    import mlx_whisper
+    # Through the shim, never a bare import: the Mac sidecar ships without numba,
+    # llvmlite and scipy, which mlx_whisper.timing imports at module level, and the
+    # shim swaps in the numpy word alignment (bristlenose/utils/word_alignment.py).
+    from bristlenose.utils import word_alignment
+
+    mlx_whisper = word_alignment.import_mlx_whisper()
 
     # huggingface_hub is now imported (transitive dep of mlx_whisper).
     # Programmatically disable its download progress bars — the env var

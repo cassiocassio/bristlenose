@@ -322,11 +322,18 @@ a = Analysis(
         # `import torch` at top level. mlx_whisper doesn't use the mixin
         # (only snapshot_download), so it's another dead torch caller.
         "huggingface_hub.hub_mixin",
-        # S3 step 2: scipy probes torch on import via the array-API-compat
-        # shim. mlx_whisper doesn't ask scipy to operate on torch tensors
-        # (it uses MLX arrays exclusively), so the whole .torch subpackage
-        # is dead under our usage. Keeps the rest of scipy intact.
-        "scipy._lib.array_api_compat.torch",
+        # numba, llvmlite and scipy (1 Dec 2026): ~156 MB, of which
+        # libllvmlite.dylib is 123 MB. Their one runtime importer was
+        # mlx_whisper/timing.py (word-timing DTW and a median filter);
+        # bristlenose/utils/word_alignment.py replaces both in numpy, bit for bit
+        # (tests/test_word_alignment.py), and stage 5 imports mlx_whisper only
+        # through its import_mlx_whisper(), which stands in for the two modules
+        # during that one import. All three named: `excludes` drops a named
+        # module, not its dependencies. (Until then scipy shipped, minus
+        # scipy._lib.array_api_compat.torch, an import edge to torch.)
+        "numba",
+        "llvmlite",
+        "scipy",
         # S3 step 3, revised 4 Oct 2026: onnxruntime itself now ships, for
         # the voice pass. Only the parts it never loads stay out — and
         # `onnxruntime.transformers` is the one that matters, because its
@@ -341,7 +348,8 @@ a = Analysis(
         # the only remaining torch importers in the modulegraph are
         # functorch.* (torch's own internal cycle, gone with torch) and
         # scipy._lib.array_api_compat.common._helpers (a generic helper
-        # that probes torch via try/except — safe under MLX-only). Mac
+        # that probes torch via try/except — safe under MLX-only; scipy
+        # itself is excluded since 1 Dec 2026, above). Mac
         # transcription path is MLX (mlx_whisper); torch has no load-
         # bearing role at runtime per design-modularity.md "Mac is
         # MLX-only".

@@ -362,6 +362,14 @@ mkdir -p "$A/Contents/Resources/models/small.en"; printf 'weights\n' > "$A/Conte
 sign_app "$A" "$ENTS"
 reject_case "bundled model folder" "✗.*bundled model.*Contents/Resources/models present" "$D"
 
+# --- a plain BLAS name imported from Accelerate (App Review rejected 7297 for 43) -
+# A dylib calling cblas_sgemm without ACCELERATE_NEW_LAPACK imports the plain name.
+D=$WORK/a1; mkdir -p "$D"; A=$(build_app "$D")
+printf '#include <Accelerate/Accelerate.h>\nvoid f(float*a){cblas_sgemm(CblasRowMajor,CblasNoTrans,CblasNoTrans,1,1,1,1,a,1,a,1,0,a,1);}\n' > "$WORK/blas.c"
+cc -Wno-deprecated-declarations -dynamiclib -framework Accelerate -o "$A/Contents/Resources/bristlenose-sidecar/libblas_fixture.dylib" "$WORK/blas.c" 2>/dev/null
+sign_app "$A" "$ENTS"
+reject_case "plain BLAS import from Accelerate" "✗.*Accelerate imports.*_cblas_sgemm" "$D"
+
 # --- positive controls: the intact fixture passes every row above ------------
 # Without these, a row that always fails passes its negative case. The output is
 # captured once and read with a herestring, not a pipe: under pipefail `grep -q`
@@ -383,6 +391,7 @@ expect_row_passes "no print entitlement → row passes" "✓.*host print.*absent
 expect_row_passes "no extension in today's build → row passes" "✓.*extensions.*none in this build"
 expect_row_passes "no extension → BA adapter row passes" "✓.*BA adapter.*no extension"
 expect_row_passes "no models folder → row passes" "✓.*bundled model.*no Resources/models"
+expect_row_passes "no plain Accelerate import → row passes" "✓.*Accelerate imports.*no plain BLAS"
 
 # --- 9. usage: not a pkg ------------------------------------------------------
 if "$GATE" "$WORK/nope.pkg" >/dev/null 2>&1; then

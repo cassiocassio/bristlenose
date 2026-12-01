@@ -473,6 +473,22 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# 6h. No plain BLAS/LAPACK import from Accelerate — App Review rejection, 1 Dec 2026
+#
+# Build 7297 was rejected (2.5.1, non-public API): scipy imported 43 BLAS/LAPACK
+# names from Accelerate by their plain spellings. scipy left in bf997b4e7; only the
+# spec's excludes kept it out. check-accelerate-imports.sh scans every Mach-O and
+# allows MLX's three BNNS names. 7297's archive fails it with 43, 7324's passes.
+# ---------------------------------------------------------------------------
+# Assigned inside the `if`: a bare `ACC_OUT=$(…)` that fails ends the gate under
+# set -e before the row prints (the negative harness case caught exactly that).
+if ACC_OUT=$("$SCRIPT_DIR/check-accelerate-imports.sh" "$APP" 2>&1); then
+    ok "Accelerate imports" "$ACC_OUT"
+else
+    die "Accelerate imports" "$(head -1 <<<"$ACC_OUT") — App Review rejects these (2.5.1); first: $(sed -n 2p <<<"$ACC_OUT" | tr -s ' \t' ' ')"
+fi
+
+# ---------------------------------------------------------------------------
 # 7. Framework identifiers — ASC rejection #3, 14 Jul 2026
 #
 # sign-sidecar.sh passes --identifier from each framework's CFBundleIdentifier.

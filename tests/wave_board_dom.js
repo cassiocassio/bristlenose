@@ -33,7 +33,9 @@ function run(opts) {
           if (opts.post) { const r = opts.post(b, file); if (r) return reply(r); }
           const c = file.find((x) => x.card === b.card);
           if (!c) return reply({ ok: false, code: "no_such_card" });
-          if (b.op === "unsend") file.splice(file.indexOf(c), 1); else c.state = b.state;
+          if (b.op === "unsend") file.splice(file.indexOf(c), 1);
+          else if (b.op === "size") c.size = b.size === "none" ? null : b.size;
+          else c.state = b.state;
           return reply({ ok: true, changed: true, card: b.card });
         }
         if (p === "/api/wave") {
@@ -185,6 +187,26 @@ const button_old = (d, text, title) => {      // the button in the open card wit
   await wait(); s.ctl.releaseText(); await wait(120);
   const got = Array.from(cardEl(s.d, todo.title).querySelectorAll(".text p")).map((p) => p.textContent);
   ok("a redraw mid-read does not lose the answer", JSON.stringify(got) === JSON.stringify(["Held answer.", "Second."]), JSON.stringify(got) + " / " + cardEl(s.d, todo.title).querySelector(".text").textContent);
+
+  // 14. T-shirt sizes: a chip on the card, a picker on the open card, one command each, the file's answer shown
+  s = run({ file: [{ card: 7, h: todo.h, state: "todo", size: "M" }, { card: 8, h: doing.h, state: "doing" }] }); await wait();
+  ok("a sized card shows its size, an unsized one shows none", cardEl(s.d, todo.title).querySelector(".sz").textContent === "M" && !cardEl(s.d, doing.title).querySelector(".sz"));
+  ok("a closed card has no picker", !cardEl(s.d, doing.title).querySelector(".sizes"));
+  open(s.d, doing.title);
+  const pick = (v) => Array.from(cardEl(s.d, doing.title).querySelectorAll(".szb")).find((b) => b.textContent === v);
+  ok("the picker offers XS S M L None, none pressed", ["XS", "S", "M", "L", "None"].every((v) => pick(v)) && pick("None").getAttribute("aria-pressed") === "true");
+  const nb = posts.length; click(pick("L")); await wait();
+  ok("choosing L sends exactly the size command", posts.length === nb + 1 && JSON.parse(posts[posts.length - 1]).op === "size" && JSON.parse(posts[posts.length - 1]).size === "L" && JSON.parse(posts[posts.length - 1]).card === 8, posts[posts.length - 1]);
+  ok("and the chip and the pressed button follow", cardEl(s.d, doing.title).querySelector(".sz").textContent === "L" && pick("L").getAttribute("aria-pressed") === "true");
+  click(pick("L")); await wait();
+  ok("choosing the size it already has sends nothing", posts.length === nb + 1);
+  click(pick("None")); await wait();
+  ok("None removes it", JSON.parse(posts[posts.length - 1]).size === "none" && !cardEl(s.d, doing.title).querySelector(".sz"));
+  s = run({ noKey: true, file: [{ card: 7, h: todo.h, state: "todo", size: "S" }] }); await wait();
+  ok("no key: no picker", !s.d.querySelector(".szb"));
+  s = run({ file: [{ card: 8, h: doing.h, state: "doing" }], post: (b) => b.op === "size" ? { ok: false, code: "marker_moved" } : null }); await wait();
+  open(s.d, doing.title); click(Array.from(s.d.querySelectorAll(".szb")).find((b) => b.textContent === "S")); await wait();
+  ok("a refusal says so in words and shows no size", /isn't at the end of its line/.test(s.d.getElementById("msg").textContent) && !s.d.querySelector(".sz"));
 
   for (const p of posts) console.log("POST " + p);
   console.log(fails ? fails + " failed" : "ok");

@@ -12,6 +12,7 @@ const RAW = fs.readFileSync(process.argv[2], "utf8");
 // the page as built, but with the table's own categories and priorities in its data (the test extractor has none)
 const mk = (t, cat, mos) => ({ id: t, title: t, excerpt: "- **" + t + "**", status: "open", len: 10, cat, mos, last: "2026-11-01", h: crypto.createHash("sha256").update("- **" + t + "**").digest("hex"), w: null, card: null });
 const DATA = { items: [mk("One", "2. Broken", "none"), mk("Two", "2. Broken", "Must"), mk("Three", "1. Missing", "none"), mk("Four", "1. Missing", "Should")], today: "2026-12-01" };
+DATA.items[3].w = "todo"; DATA.items[3].card = 5; DATA.items[3].cat = "2. Broken";
 const SRC = RAW.split('id="data">')[0] + 'id="data">' + JSON.stringify(DATA) + "</script>" + RAW.split('id="data">')[1].split("</script>").slice(1).join("</script>");
 const posts = []; let fails = 0;
 const ok = (n, c, x) => { if (!c) { fails++; console.log("FAIL " + n + (x ? "\n  " + x : "")); } };
@@ -25,7 +26,7 @@ function run(opts) {
       w.fetch = (p, o) => {
         const reply = (obj) => Promise.resolve({ json: () => Promise.resolve(obj) });
         if (o.method === "POST") { posts.push(o.body); return reply(opts.post ? opts.post(JSON.parse(o.body)) : { ok: false, code: "bad_target" }); }
-        return reply({ ok: true, board: [] });
+        return reply({ ok: true, board: [{ h: DATA.items[3].h, card: 5, state: "todo", size: opts.size || null }] });
       };
     } });
   return { w: dom.window, d: dom.window.document, errors };
@@ -69,6 +70,23 @@ const choose = (s, v) => { s.value = v; s.dispatchEvent(new s.ownerDocument.defa
   s = run({ post: () => ({ ok: false, code: "brand_new" }) }); await wait();
   choose(sels(row(s.d, "One"))[1], "Must"); await wait();
   ok("an unknown code never prints undefined", !/undefined|brand_new/.test(s.d.getElementById("msg").textContent) && s.d.getElementById("msg").textContent.length > 10);
+
+  // the Size column: a dropdown for an item in the wave, a dash for one that is not
+  s = run({ size: "S", post: (b) => ({ ok: true, changed: true, card: b.card, size: b.size === "none" ? null : b.size }) }); await wait();
+  const zs = (t) => sels(row(s.d, t)).filter((x) => /^Size: /.test(x.getAttribute("aria-label")))[0];
+  ok("there is a Size column and no Written column", /Size/.test(s.d.getElementById("head").textContent) && !/Written/.test(s.d.getElementById("head").textContent));
+  ok("an item in the wave has a size dropdown showing its size", !!zs("Four") && zs("Four").value === "S", String(zs("Four") && zs("Four").value));
+  ok("it offers a dash, XS, S, M, L", Array.from(zs("Four").options).map((o) => o.value).join() === "none,XS,S,M,L");
+  ok("an item not in the wave has no size dropdown, only a dash and a hint", !zs("One") && /\u2013/.test(row(s.d, "One").lastElementChild.textContent) && /wave/.test(row(s.d, "One").lastElementChild.title));
+  posts.length = 0; choose(zs("Four"), "L"); await wait();
+  const sz = JSON.parse(posts[0]);
+  ok("choosing sends op size with the card, the hash and the size", sz.op === "size" && sz.card === 5 && sz.size === "L" && sz.h === DATA.items[3].h, posts[0]);
+  ok("the row shows it and keeps focus on the control", zs("Four").value === "L" && s.d.activeElement && /^Size/.test(s.d.activeElement.getAttribute("aria-label")));
+  choose(zs("Four"), "none"); await wait();
+  ok("the dash takes it off", JSON.parse(posts[1]).size === "none" && zs("Four").value === "none");
+  s = run({ post: () => ({ ok: false, code: "marker_moved" }) }); await wait();
+  choose(zs("Four"), "M"); await wait();
+  ok("a refusal puts the size back and says why", zs("Four").value === "none" && /isn't at the end of its line/.test(s.d.getElementById("msg").textContent));
 
   // without the key there are no dropdowns, only words
   s = run({ noKey: true }); await wait();

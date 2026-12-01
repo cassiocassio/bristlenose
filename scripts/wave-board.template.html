@@ -50,6 +50,13 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 .acts button,.more{all:unset;cursor:pointer;color:var(--accent);font-size:12px;text-decoration:underline}
 .acts button[aria-disabled=true]{cursor:progress;opacity:.5}
 .acts button:focus-visible,.more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sz{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--muted);align-self:flex-start}
+.sizes{display:flex;gap:4px;align-items:center;margin:8px 0 0}
+.szb{all:unset;cursor:pointer;font-size:12px;padding:1px 7px;border:1px solid var(--line);border-radius:3px;color:var(--ink)}
+.szb:hover{background:var(--hover)}
+.szb.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.szb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.szb[aria-disabled=true]{cursor:progress;opacity:.5}
 .x{all:unset;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:0 4px;border-radius:2px;align-self:flex-start}
 .x:hover{color:var(--ink);background:var(--hover)}
 .x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -102,7 +109,7 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
   var ITEMS = DATA.items || [], BY = {}, seq = 0, busy = {}, openCard = {}, asked = {}, again = false;
   ITEMS.forEach(function (d) { BY[d.h] = d; });
   var KEYM = document.querySelector('meta[name="bn-wave"]'), KEY = KEYM ? KEYM.content : "";
-  var CARDS = ITEMS.filter(function (d) { return d.w; }).map(function (d) { return { h: d.h, card: d.card, state: d.w }; });
+  var CARDS = ITEMS.filter(function (d) { return d.w; }).map(function (d) { return { h: d.h, card: d.card, state: d.w, sz: d.sz || null }; });
   var COLS = [["todo", "To do", "Nothing waiting."], ["doing", "In progress", "Nothing in progress."], ["done", "Done", "Nothing done yet."]];
   var CAP = 12;
   var RELOAD = { no_such_item: 1, no_such_card: 1, marker_moved: 1, ambiguous: 1, duplicate_card: 1 };
@@ -174,7 +181,7 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     api("GET", "/api/wave").then(function (r) {
       if (mine !== seq) { if (anyBusy()) again = true; else overlay(); return; }
       if (!r.ok) { if (!el("msg").textContent) say("The cards are as of when this page was built: I couldn't read the file's current state."); return; }
-      CARDS = r.board.map(function (b) { return { h: b.h, card: b.card, state: b.state }; });
+      CARDS = r.board.map(function (b) { return { h: b.h, card: b.card, state: b.state, sz: b.size || null }; });
       CARDS.forEach(function (c) { if (!BY[c.h]) fetchTitle(c.h); });
       draw();
     }, function () { if (!el("msg").textContent) say("The cards are as of when this page was built: I can't reach the home server."); });
@@ -204,6 +211,20 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     }, function () {
       finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("m" + k); overlay();
     });
+  }
+  function setSize(c, sz) {
+    var k = c.card;
+    if (!KEY || busy[k] || (c.sz || "none") === sz) return;
+    busy[k] = true; seq++; say(""); draw("z" + k + sz);
+    function finish() { busy[k] = false; seq++; }
+    api("POST", "/api/wave", { op: "size", card: k, h: c.h, size: sz }).then(function (r) {
+      finish();
+      var cur = find(k);
+      if (r.ok) { if (cur) cur.sz = sz === "none" ? null : sz; announce(sz === "none" ? "Size removed." : "Size " + sz + "."); }
+      else say(WORDS[r.code] || "That didn't work, and I don't know why. I've re-read the file; what you see is what it says.", !!RELOAD[r.code]);
+      draw("z" + k + sz);
+      if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
+    }, function () { finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("z" + k + sz); overlay(); });
   }
   /* The item as written is one long run of sentences. Show it as short paragraphs: the title is already on the card, the
      markup marks come off, and each sentence starts a new paragraph (but not after "e.g.", "vs." or a number). */
@@ -252,6 +273,7 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     var t = h("button", "t", d.title); t.type = "button"; t.setAttribute("aria-expanded", isOpen ? "true" : "false"); t.setAttribute("data-f", "t" + k);
     t.addEventListener("click", function () { openCard[k] = !openCard[k]; draw("t" + k); });
     row.appendChild(t);
+    if (c.sz) row.appendChild(h("span", "sz", c.sz));
     if (d.mos && d.mos !== "none") row.appendChild(h("span", "s", d.mos));
     if (KEY && isOpen && c.state !== "done") {      // a done card stays put (move it back first), so it has no way out
       var x = h("button", "x", "\u00d7"); x.type = "button"; x.title = "Take out of the wave"; x.setAttribute("aria-label", "Take out of the wave");
@@ -259,6 +281,18 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
       x.addEventListener("click", function () { move(c, "out"); }); row.appendChild(x);
     }
     e.appendChild(row);
+    if (KEY && isOpen) {
+      var sr = h("div", "sizes"), sl = h("span", "s", "Size");
+      sr.appendChild(sl); sr.setAttribute("role", "group"); sr.setAttribute("aria-label", "Size");
+      ["XS", "S", "M", "L", "none"].forEach(function (v) {
+        var on = (c.sz || "none") === v;
+        var b = h("button", "szb" + (on ? " on" : ""), v === "none" ? "None" : v); b.type = "button";
+        b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("data-f", "z" + k + v);
+        b.setAttribute("aria-disabled", busy[k] ? "true" : "false");
+        b.addEventListener("click", function () { setSize(c, v); }); sr.appendChild(b);
+      });
+      e.appendChild(sr);
+    }
     if (isOpen) {
       var rd = h("details", "read"), sm = h("summary", "", "Read the whole item");
       rd.open = !!d.readOpen; sm.setAttribute("data-f", "r" + k);

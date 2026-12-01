@@ -247,7 +247,7 @@ def test_the_get_board_lists_marked_items_without_any_text(stack):
     status, _, body = raw(srv, f"GET /api/wave HTTP/1.1\r\nHost: localhost:{srv.server_port}\r\n\r\n".encode())
     assert status == 403 and json.loads(body)["code"] == "forbidden"                       # no key, no board
     status, _, body = raw(srv, f"GET /api/wave HTTP/1.1\r\nHost: localhost:{srv.server_port}\r\nX-Bn-Wave: {key_of(d)}\r\n\r\n".encode())
-    assert status == 200 and json.loads(body) == {"ok": True, "board": [{"card": 1, "state": "todo", "h": H1}]}
+    assert status == 200 and json.loads(body) == {"ok": True, "board": [{"card": 1, "state": "todo", "size": None, "h": H1}]}
     assert b"first" not in body
 
 

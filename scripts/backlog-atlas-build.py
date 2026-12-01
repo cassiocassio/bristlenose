@@ -40,7 +40,7 @@ def write_private(dest: Path, text: str) -> None:
 
 # Only a marker the library would read (one space, at the very end), or the cut-off start of one, comes out of the words
 # shown. Anything looser would hide a hand-made slip exactly where the owner would see it.
-MARKER_TEXT = re.compile(r" \u2691(?:w[0-9]{0,6}[\u203a\u2713]?)?\Z")
+MARKER_TEXT = re.compile(r" \u2691(?:w[0-9]{0,6}(?:\.(?:XS|S|M|L)?)?[\u203a\u2713]?)?\Z")
 
 
 def attach_wave(data: str, backlog: bytes) -> str:
@@ -67,6 +67,7 @@ def attach_wave(data: str, backlog: bytes) -> str:
             it["h"] = wave_api.item_hash(f.clean)
             it["w"] = f.marker.state if f.marker else None
             it["card"] = f.marker.card if f.marker else None
+            it["sz"] = f.marker.size if f.marker else None
             it["status0"] = it.get("status")          # before a done mark changes it: the page undoes a done by moving the card back
             if it["w"] == "done":
                 it["status"] = "done"

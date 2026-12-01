@@ -6,6 +6,7 @@ of membership is a short marker at the end of the item's first line, in the back
     - **Title** — description ⚑w3        in the wave, to do
     - **Title** — description ⚑w3›       in the wave, in progress
     - **Title** — description ⚑w3✓       in the wave, done
+    - **Title** — description ⚑w3.M›     the same, with a T-shirt size (XS, S, M or L) after a dot
 
 `w3` is the wave card number: unique in the file, never made from anything a client sends. The board is whatever the
 markers say. There is no second store, so nothing to drift from.
@@ -30,6 +31,7 @@ DOING = b"\xe2\x80\xba"       # U+203A single right-pointing angle quotation mar
 DONE = b"\xe2\x9c\x93"        # U+2713 check mark
 
 STATES = ("todo", "doing", "done")
+SIZES = ("XS", "S", "M", "L")
 _SUFFIX = {"todo": b"", "doing": DOING, "done": DONE}
 _FROM_SUFFIX = {b"": "todo", DOING: "doing", DONE: "done"}
 
@@ -38,7 +40,7 @@ MAX_ITEM_LINE_BYTES = 16 * 1024           # the longest real first line is about
 MAX_CARD = 999_999
 
 # A marker at the very end of the content (before an optional CR): one space, the flag, w, digits, optional state mark.
-_END = re.compile(rb" " + re.escape(FLAG) + rb"w([1-9][0-9]{0,5})(" + re.escape(DOING) + rb"|" + re.escape(DONE) + rb")?\Z")
+_END = re.compile(rb" " + re.escape(FLAG) + rb"w([1-9][0-9]{0,5})(?:\.(XS|S|M|L))?(" + re.escape(DOING) + rb"|" + re.escape(DONE) + rb")?\Z")
 # The same shape anywhere: used to number new cards past every id already in the file, and to notice a marker that has
 # been moved by hand.
 _ANY = re.compile(re.escape(FLAG) + rb"w([1-9][0-9]{0,5})")
@@ -56,6 +58,7 @@ class Refusal(Exception):  # noqa: N818 - a refusal is a result the caller shows
 class Marker:
     card: int
     state: str
+    size: str | None = None
 
 
 @dataclass(frozen=True)
@@ -97,7 +100,7 @@ def parse_marker(content: bytes) -> tuple[bytes, Marker | None]:
     m = _END.search(content)
     if not m:
         return content, None
-    return content[: m.start()], Marker(int(m.group(1)), _FROM_SUFFIX[m.group(2) or b""])
+    return content[: m.start()], Marker(int(m.group(1)), _FROM_SUFFIX[m.group(3) or b""], m.group(2).decode("ascii") if m.group(2) else None)
 
 
 def items(data: bytes) -> list[Item]:
@@ -192,7 +195,26 @@ def set_state(data: bytes, card: int, state: str) -> bytes:
     assert it.marker is not None
     if it.marker.state == state:
         return data
-    out = _replace_line(data, it.index, it.clean + b" " + FLAG + b"w" + str(card).encode("ascii") + _SUFFIX[state])
+    out = _replace_line(data, it.index, it.clean + _marker_bytes(card, it.marker.size, state))
+    _verify(data, out)
+    return out
+
+
+def _marker_bytes(card: int, size: str | None, state: str) -> bytes:
+    return b" " + FLAG + b"w" + str(card).encode("ascii") + (b"." + size.encode("ascii") if size else b"") + _SUFFIX[state]
+
+
+def set_size(data: bytes, card: int, size: str | None) -> bytes:
+    """Give card `card` a T-shirt size (XS, S, M, L) or take it off (None). The state is kept. Same promise as the others:
+    one line changes, by its marker only."""
+    if size is not None and size not in SIZES:
+        raise Refusal("bad_target")
+    check_input(data)
+    it = _by_card(data, card)
+    assert it.marker is not None
+    if it.marker.size == size:
+        return data
+    out = _replace_line(data, it.index, it.clean + _marker_bytes(card, size, it.marker.state))
     _verify(data, out)
     return out
 

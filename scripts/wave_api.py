@@ -6,6 +6,7 @@ What may be asked (anything else is refused, never guessed at):
     {"op": "send",   "h": "<64 hex: sha256 of the item's first line with its marker removed>"}
     {"op": "state",  "card": N, "h": "<64 hex>", "state": "todo" | "doing" | "done"}
     {"op": "unsend", "card": N, "h": "<64 hex>"}
+    {"op": "size",   "card": N, "h": "<64 hex>", "size": "XS" | "S" | "M" | "L" | "none"}
     {"op": "field",  "h": "<64 hex>", "field": "cat" | "mos" | "status", "value": "<label>"}
         cat: a category label as the table shows it; mos: Must, Should, Could, Won't, Icebox or none; status: open or done.
         The item's lines are moved to the end of that list, or its title is struck through or not; nothing is typed into
@@ -107,6 +108,8 @@ def parse(body: bytes) -> dict:
     hash_ok = isinstance(obj.get("h"), str) and _HEX64.match(obj["h"])
     if op == "state" and set(obj) == {"op", "card", "h", "state"} and obj["state"] in wl.STATES and hash_ok:
         return {"op": "state", "card": card_of(), "h": obj["h"], "state": obj["state"]}
+    if op == "size" and set(obj) == {"op", "card", "h", "size"} and obj["size"] in (*wl.SIZES, "none") and hash_ok:
+        return {"op": "size", "card": card_of(), "h": obj["h"], "size": obj["size"]}
     if op == "unsend" and set(obj) == {"op", "card", "h"} and hash_ok:
         return {"op": "unsend", "card": card_of(), "h": obj["h"]}
     if op == "field" and set(obj) == {"op", "h", "field", "value"} and hash_ok and obj["field"] in ("cat", "mos", "status"):
@@ -124,7 +127,7 @@ def board(path: Path) -> tuple[int, dict]:
     try:
         data, _ = wave_io._read(Path(path))
         wl.check_input(data)
-        marked = [{"card": it.marker.card, "state": it.marker.state, "h": item_hash(it.clean)}
+        marked = [{"card": it.marker.card, "state": it.marker.state, "size": it.marker.size, "h": item_hash(it.clean)}
                   for it in wl.items(data) if it.marker is not None]
     except wl.Refusal as e:
         return _STATUS.get(e.code, 409), {"ok": False, "code": e.code}
@@ -204,6 +207,9 @@ def apply(path: Path, body: bytes, *, backup_dir: Path, now: datetime | None = N
             holder = [it for it in wl.items(data) if it.marker is not None and it.marker.card == cmd["card"]]
             if len(holder) == 1 and item_hash(holder[0].clean) != cmd["h"]:
                 raise wl.Refusal("marker_moved")          # the card now holds a different item than the page thinks
+            if cmd["op"] == "size":
+                out["size"] = None if cmd["size"] == "none" else cmd["size"]
+                return wl.set_size(data, cmd["card"], out["size"])
             if cmd["op"] == "state":
                 out["state"] = cmd["state"]
                 return wl.set_state(data, cmd["card"], cmd["state"])

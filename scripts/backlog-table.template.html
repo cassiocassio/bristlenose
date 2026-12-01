@@ -86,7 +86,7 @@ tr:hover .sel::after,.sel:focus-within::after{opacity:1}
   var TODAY = new Date(DATA.today), ITEMS = DATA.items;
   var PRI = ["Must", "Should", "Could", "Won't", "Icebox", "none"];
   var DONE = { done: 1, "done-prose": 1 };
-  var COLS = [["wave", "Wave", "w"], ["title", "Item", ""], ["cat", "Category", ""], ["mos", "Priority", ""], ["status", "Status", ""], ["days", "Days since", "n"], ["len", "Written", "n"]];
+  var COLS = [["wave", "Wave", "w"], ["title", "Item", ""], ["cat", "Category", ""], ["mos", "Priority", ""], ["status", "Status", ""], ["days", "Days since", "n"], ["sz", "Size", ""]];
   var sort = { k: "days", dir: -1 };
   var KEYM = document.querySelector('meta[name="bn-wave"]'), KEY = KEYM ? KEYM.content : "";
   var SEEN = {};
@@ -145,7 +145,7 @@ tr:hover .sel::after,.sel:focus-within::after{opacity:1}
       var by = {}; r.board.forEach(function (b) { by[b.h] = b; });
       ITEMS.forEach(function (d) {
         if (!d.h || SEEN[d.h] > 1) return;
-        var b = by[d.h]; d.w = b ? b.state : null; d.card = b ? b.card : null;
+        var b = by[d.h]; d.w = b ? b.state : null; d.card = b ? b.card : null; d.sz = b ? b.size : null;
       });
       draw();
     }, function () { if (!el("msg").textContent) say("Flags are as of when this page was built: I can't reach the home server."); });
@@ -192,6 +192,28 @@ tr:hover .sel::after,.sel:focus-within::after{opacity:1}
       draw("s" + field + (d.h || d.id));
     }, function () { d.busy = false; seq++; say("I can't tell whether that was written. Reload the page to see what the file says."); draw("s" + field + (d.h || d.id)); });
   }
+  var SIZES = ["XS", "S", "M", "L"];
+  function setSize(d, value, sel) {
+    if (!KEY || !d.h || d.busy || !d.card) return;
+    d.busy = true; seq++; say(""); sel.setAttribute("aria-disabled", "true");
+    api("POST", { op: "size", card: d.card, h: d.h, size: value }).then(function (r) {
+      d.busy = false; seq++;
+      if (r.ok) { d.sz = value === "none" ? null : value; d.pin = true; announce(value === "none" ? "Size removed." : "Size " + value + "."); }
+      else say(WORDS[r.code] || "That didn't work, and I don't know why. Nothing is shown changed.", !!RELOAD[r.code]);
+      draw("sz" + (d.h || d.id));
+    }, function () { d.busy = false; seq++; say("I can't tell whether that was written. Reload the page to see what the file says."); draw("sz" + (d.h || d.id)); });
+  }
+  function sizePicker(d) {
+    var wrap = document.createElement("span"); wrap.className = "sel";
+    var sel = document.createElement("select"); sel.setAttribute("aria-label", "Size: " + (d.sz || "not set")); sel.setAttribute("data-f", "sz" + (d.h || d.id));
+    sel.setAttribute("aria-disabled", d.busy ? "true" : "false");
+    [["none", "\u2013"]].concat(SIZES.map(function (z) { return [z, z]; })).forEach(function (o) {
+      var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; sel.appendChild(op);
+    });
+    sel.value = d.sz || "none";
+    sel.addEventListener("change", function () { if (sel.value !== (d.sz || "none")) setSize(d, sel.value, sel); });
+    wrap.appendChild(sel); return wrap;
+  }
   function picker(d, field, options, current, label) {      // options: [[value, text, disabled]]
     var wrap = document.createElement("span"); wrap.className = "sel";
     var sel = document.createElement("select"); sel.setAttribute("aria-label", SAYS[field] + ": " + label); sel.setAttribute("data-f", "s" + field + (d.h || d.id));
@@ -229,7 +251,7 @@ tr:hover .sel::after,.sel:focus-within::after{opacity:1}
       sort = { k: c[0], dir: sort.k === c[0] ? -sort.dir : (c[2] ? -1 : 1) }; unpin(); draw();
     });
   });
-  function rank(d, k) { return k === "mos" ? PRI.indexOf(d.mos) : d[k]; }
+  function rank(d, k) { return k === "mos" ? PRI.indexOf(d.mos) : k === "sz" ? SIZES.indexOf(d.sz) : d[k]; }
   function draw(focusKey) {
     var q = el("q").value.trim().toLowerCase(), cat = el("cat").value, pri = el("pri").value, open = el("open").checked;
     var rows = ITEMS.filter(function (d) {
@@ -278,7 +300,9 @@ tr:hover .sel::after,.sel:focus-within::after{opacity:1}
         sc.appendChild(picker(d, "status", (STATUS_OPEN[cur] ? [] : [[cur, cur, true]]).concat([["open", "open"], ["done", "done"]]), cur, cur));
       }
       td(d.days == null ? "n/a" : String(d.days), "n");
-      td(String(d.len), "n");
+      var zc = td(edit && d.card ? "" : (d.sz || "\u2013"));
+      if (edit && d.card) zc.appendChild(sizePicker(d));
+      else if (!d.w) zc.title = "Send it to the wave to give it a size";
       body.appendChild(tr);
       if (d.open) {
         var rt = document.createElement("tr"); rt.className = "read"; var rc = document.createElement("td"); rc.colSpan = COLS.length;

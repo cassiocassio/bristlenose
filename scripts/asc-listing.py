@@ -752,6 +752,38 @@ def _op(kind, loc, want, keys, ids, field_map, snap, parent=None) -> dict:
     }
 
 
+class WriteRefusedError(Exception):
+    """App Store Connect refused a write; keeps its status and its whole message (an
+    HTTPError rebuilt without a body silently reads back as empty)."""
+
+    def __init__(self, code: int, body: str):
+        super().__init__(f"HTTP {code}")
+        self.code, self.body = code, body
+
+
+def _existing_id(api, op: dict, snap: dict) -> str | None:
+    """The id of the localization `op` tried to create, found under its parent by locale."""
+    parent = {
+        "appInfoLocalization": f"/v1/appInfos/{snap['appInfo']['id']}/appInfoLocalizations",
+        "versionLocalization": f"/v1/appStoreVersions/{snap['version']['id']}"
+        "/appStoreVersionLocalizations",
+    }.get(op["kind"])
+    if parent is None:
+        rel = op["body"]["data"].get("relationships", {})
+        for name, path in (
+            ("subscriptionGroup", "/v1/subscriptionGroups/{}/subscriptionGroupLocalizations"),
+            ("subscription", "/v1/subscriptions/{}/subscriptionLocalizations"),
+        ):
+            if name in rel:
+                parent = path.format(rel[name]["data"]["id"])
+    if parent is None:
+        return None
+    for item in api.get(parent)["data"]:
+        if item["attributes"].get("locale") == op["locale"]:
+            return item["id"]
+    return None
+
+
 def _latest_snapshot(live: Path) -> dict | None:
     snaps = sorted((live.parent / "snapshots").glob("pull-*.json"))
     return load_json(snaps[-1], None) if snaps else None
@@ -845,12 +877,37 @@ def cmd_push(
     failed = None
     for op in ops:
         try:
-            api.send(op["method"], op["path"], op["body"])
+            try:
+                api.send(op["method"], op["path"], op["body"])
+            except urllib.error.HTTPError as e:
+                body = e.read().decode("utf-8", "replace") if hasattr(e, "read") else ""
+                # Adding a language to the app info makes Apple create that language's
+                # version localization too (1 Dec 2026: POST ca versionLocalization -> 409
+                # "Entity with locale: ca already exist"). It exists, so write into it.
+                if not (op["method"] == "POST" and e.code == 409 and "DUPLICATE" in body):
+                    raise WriteRefusedError(e.code, body) from e
+                existing = _existing_id(api, op, snap)
+                if not existing:
+                    raise WriteRefusedError(e.code, body) from e
+                attrs = {k: v for k, v in op["body"]["data"]["attributes"].items() if k != "locale"}
+                rtype = op["body"]["data"]["type"]
+                path = f"{RESOURCES[op['kind']][0]}/{existing}"
+                api.send(
+                    "PATCH", path, {"data": {"type": rtype, "id": existing, "attributes": attrs}}
+                )
+                op = {**op, "method": "PATCH", "path": path, "note": "existed (Apple created it)"}
             receipt["ops"].append(
-                {k: op[k] for k in ("method", "path", "locale", "kind", "fields")}
+                {
+                    k: op[k]
+                    for k in ("method", "path", "locale", "kind", "fields", "note")
+                    if k in op
+                }
             )
+        except WriteRefusedError as e:
+            failed = f"{op['method']} {op['locale']} {op['kind']}: HTTP {e.code} {e.body[:600]}"
+            break
         except urllib.error.HTTPError as e:
-            detail = e.read().decode("utf-8", "replace")[:300] if hasattr(e, "read") else ""
+            detail = e.read().decode("utf-8", "replace")[:600] if e.fp is not None else ""
             failed = f"{op['method']} {op['locale']} {op['kind']}: HTTP {e.code} {detail}"
             break
     receipt["failed"] = failed
@@ -894,6 +951,12 @@ def _http_put(method: str, url: str, headers: list, data: bytes) -> None:
         resp.read()
 
 
+def upload_name(loc: str, f: Path) -> str:
+    """The name App Store Connect stores for a frame: ASCII, so Unicode normalisation on
+    Apple's side cannot make the order check misread an accented or CJK file name."""
+    return f"{loc}-{f.name[:2]}.png"
+
+
 def local_shots(shots: Path, loc: str) -> list[Path]:
     return sorted((shots / loc).glob("[0-9][0-9]-*.png"))
 
@@ -934,7 +997,7 @@ def plan_shots(
             have = api.get(f"/v1/appScreenshotSets/{mac[0]['id']}/appScreenshots")["data"]
             names = [x["attributes"].get("fileName") for x in have]
             sums = [x["attributes"].get("sourceFileChecksum") for x in have]
-            want = [f.name for f in files]
+            want = [upload_name(loc, f) for f in files]
             md5s = [hashlib.md5(f.read_bytes()).hexdigest() for f in files]
             if names == want and sums == md5s:
                 skipped.append(loc)
@@ -974,7 +1037,7 @@ def upload_set(api, put: Putter, plan: dict, sleep=None, wait_s: int = 300) -> l
         body = {
             "data": {
                 "type": "appScreenshots",
-                "attributes": {"fileName": f.name, "fileSize": len(data)},
+                "attributes": {"fileName": upload_name(plan["locale"], f), "fileSize": len(data)},
                 "relationships": {
                     "appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}
                 },
@@ -995,7 +1058,7 @@ def upload_set(api, put: Putter, plan: dict, sleep=None, wait_s: int = 300) -> l
             }
         }
         api.send("PATCH", f"/v1/appScreenshots/{res['id']}", commit)
-        shot_ids.append((res["id"], f.name))
+        shot_ids.append((res["id"], upload_name(plan["locale"], f)))
     # Processing is asynchronous: wait for every frame to reach a final state.
     problems, waited = [], 0
     pending = dict(shot_ids)
@@ -1016,7 +1079,7 @@ def upload_set(api, put: Putter, plan: dict, sleep=None, wait_s: int = 300) -> l
         x["attributes"].get("fileName")
         for x in api.get(f"/v1/appScreenshotSets/{set_id}/appScreenshots")["data"]
     ]
-    if got != [f.name for f in plan["files"]]:
+    if got != [upload_name(plan["locale"], f) for f in plan["files"]]:
         problems.append(f"{plan['locale']}: order on App Store Connect is {got}")
     return problems
 

@@ -822,7 +822,9 @@ def test_shots_upload_every_part_commit_with_md5_and_keep_order(tmp_path, monkey
             fake.shots[f"SHOT{i}"]["sourceFileChecksum"] == hashlib.md5(f.read_bytes()).hexdigest()
         )
     assert [fake.shots[s]["fileName"] for s in fake.sets["SET0"]["shots"]] == [
-        f.name for f in files
+        "de-DE-01.png",
+        "de-DE-02.png",
+        "de-DE-03.png",
     ]
     assert fake.sets["SET0"]["vl"] == "V-de"
     assert "every one reached COMPLETE in order" in capsys.readouterr().out
@@ -883,3 +885,62 @@ def test_a_frame_apple_fails_to_process_is_reported(tmp_path, monkeypatch, capsy
     monkeypatch.setattr(asc.time, "sleep", lambda s: None)
     assert run_shots(fake, shots, tmp_path, apply=True, version="0.50.0") == 1
     assert "FAILED" in capsys.readouterr().out
+
+
+class AppleLikeASC(FakeASC):
+    """Adding a language's app info also creates its version localization, empty, and a
+    second create for that locale is a 409 DUPLICATE: what App Store Connect did on
+    1 Dec 2026."""
+
+    def send(self, method, path, body):
+        import io
+        import urllib.error
+
+        data = body["data"]
+        if method == "POST" and "appStoreVersionLocalizations" in path:
+            if data["attributes"]["locale"] in self.ver:
+                msg = b'{"errors":[{"code":"ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE"}]}'
+                raise urllib.error.HTTPError(path, 409, "dup", {}, io.BytesIO(msg))
+        res = super().send(method, path, body)
+        if method == "POST" and "appInfoLocalizations" in path:
+            loc = data["attributes"]["locale"]
+            self.ver.setdefault(loc, (f"auto-{loc}", {}))
+        return res
+
+
+def test_a_language_apple_created_with_the_app_info_is_written_into(tmp_path, monkeypatch, capsys):
+    fake = AppleLikeASC()
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": EN, "de-DE": DE_W})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 0
+    assert [(m, p) for m, p, _ in fake.sent] == [
+        ("POST", "/v1/appInfoLocalizations"),
+        ("PATCH", "/v1/appStoreVersionLocalizations/auto-de-DE"),
+    ]
+    assert fake.ver["de-DE"][1]["keywords"] == "Interview,Transkription"
+    assert "read every field back as sent" in capsys.readouterr().out
+    receipt = json.loads(
+        sorted((tmp_path / "snapshots").glob("push-*.json"))[-1].read_text(encoding="utf-8")
+    )
+    assert receipt["ops"][1]["note"] == "existed (Apple created it)"
+
+
+def test_any_other_409_still_stops(tmp_path, monkeypatch):
+    fake = FakeASC(fail_on=1)  # a 409 without DUPLICATE
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": EN, "de-DE": DE_W})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 1
+    assert fake.sent == []
+
+
+def test_a_refusal_keeps_apples_message(tmp_path, monkeypatch, capsys):
+    import io
+    import urllib.error
+
+    class Refuses(FakeASC):
+        def send(self, method, path, body):
+            msg = b'{"errors":[{"code":"STATE_ERROR","detail":"not in this state"}]}'
+            raise urllib.error.HTTPError(path, 409, "conflict", {}, io.BytesIO(msg))
+
+    fake = Refuses()
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": EN, "de-DE": DE_W})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 1
+    assert "STATE_ERROR" in capsys.readouterr().out

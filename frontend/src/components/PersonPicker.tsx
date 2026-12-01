@@ -81,6 +81,10 @@ interface PersonPickerProps {
 export interface PickerScope {
   paragraph: boolean;
   speakers: PickerSessionSpeaker[];
+  /** False where Paragraph's New moderator would change nothing: the
+   *  paragraph is an unknown moderator's only one (design-people.md §L4 P4).
+   *  Absent means offered. */
+  newModerator?: boolean;
   onScope: (paragraph: boolean) => void;
   /** Credit the paragraph to a speaker of the session, or to a new moderator. */
   onMove: (to: ParagraphTarget) => void;
@@ -144,8 +148,10 @@ function ScopeHead({ scope, labels, onEscape }: {
  * "Who said this one?" — the Paragraph scope (design-people.md §K). Lists this
  * session's speakers by role; a pick credits the one paragraph to them. No
  * rename (a name is the person's, everywhere) and no ✕. Under Moderator the
- * last row is a new moderator, unknown, for a call collapsed into one voice:
- * named afterwards from the paragraph's badge, as any unknown speaker is.
+ * last row is a new moderator, unknown, for a call collapsed into one voice,
+ * named under Session. It is a plain menu row, never drawn like the name
+ * field it is not (§L4 P6), and it is left out where it would make an unknown
+ * out of an unknown (§L4 P4).
  */
 function ParagraphPicker({ slot, labels, onClose, scope }: PersonPickerProps & { scope: PickerScope }) {
   const current = scope.speakers.find((s) => s.code === slot.code);
@@ -163,7 +169,8 @@ function ParagraphPicker({ slot, labels, onClose, scope }: PersonPickerProps & {
   const roles = PICKER_ROLES.filter(
     (r) => r === "moderator" || scope.speakers.some((s) => s.role === r),
   );
-  const keys = [...rows.map((r) => r.slot), ...(browsing === "moderator" ? [NEW] : [])];
+  const offersNew = browsing === "moderator" && scope.newModerator !== false;
+  const keys = [...rows.map((r) => r.slot), ...(offersNew ? [NEW] : [])];
 
   useEffect(() => {
     if (selected) itemRefs.current[selected]?.focus();
@@ -188,7 +195,10 @@ function ParagraphPicker({ slot, labels, onClose, scope }: PersonPickerProps & {
 
   const browse = (role: PickerRole) => {
     setBrowsing(role);
-    setSelected(scope.speakers.find((s) => s.role === role)?.slot ?? (role === "moderator" ? NEW : null));
+    setSelected(
+      scope.speakers.find((s) => s.role === role)?.slot
+        ?? (role === "moderator" && scope.newModerator !== false ? NEW : null),
+    );
   };
 
   const onListKey = (e: KeyboardEvent<HTMLUListElement>) => {
@@ -252,22 +262,19 @@ function ParagraphPicker({ slot, labels, onClose, scope }: PersonPickerProps & {
           </li>
         );
       })}
-      {browsing === "moderator" && (
+      {offersNew && (
+        // A plain menu row (§L4 P6): no code badge and no placeholder ink, so
+        // it no longer reads as Session's name field, which it is not.
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events
         <li
           ref={(el) => { itemRefs.current[NEW] = el; }}
-          className="export-dropdown-item export-dropdown-scope bn-picker-new"
+          className="export-dropdown-item export-dropdown-scope"
           role="menuitem"
           tabIndex={-1}
           onClick={() => finish(NEW)}
         >
           <span className="export-dropdown-check" aria-hidden="true" />
-          <span className="bn-person-badge">
-            <span className="bn-speaker-badge--split">
-              <span className="bn-speaker-badge-code">m?</span>
-              <span className="bn-speaker-badge-name unnamed">{labels.newPromptFor?.moderator ?? labels.newPrompt}</span>
-            </span>
-          </span>
+          {labels.newPromptFor?.moderator ?? labels.newPrompt}
         </li>
       )}
     </ul>

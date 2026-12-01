@@ -54,6 +54,11 @@ class SpeakerResponse(BaseModel):
     #: people may share. Empty on ``m?`` and always on participants: a
     #: participant's uuid would link them across studies in an anonymised export.
     person: str = ""
+    #: How many paragraphs of the session are credited to this speaker
+    #: (``Slot.paragraphs``). The transcript's Paragraph scope leaves out *New
+    #: moderator* on an unknown moderator's only paragraph, where it would make
+    #: an unknown out of an unknown and change nothing (design-people.md §L4 P4).
+    paragraphs: int = 0
 
 
 class SourceFileResponse(BaseModel):
@@ -86,6 +91,13 @@ class SessionResponse(BaseModel):
     has_video: bool
     thumbnail_url: str | None = None
     speakers: list[SpeakerResponse]
+    #: Moderators and observers no paragraph of the session is credited to
+    #: (design-people.md §L4 P1): not drawn, so not in ``speakers``. Read only
+    #: where a hidden speaker is still somebody — the people a picker offers
+    #: (a hidden "Ana" still blocks a second "Ana", §J8.11) and the Paragraph
+    #: scope's move targets (a named one is a place to put a paragraph back).
+    #: An export leaves it empty.
+    empty_speakers: list[SpeakerResponse] = []
     journey_labels: list[str]
     journey: list[JourneyStepResponse]
     sentiment_counts: dict[str, int]
@@ -170,11 +182,12 @@ def get_sessions(
         for sess in sessions:
             # Speakers
             speakers_data: list[SpeakerResponse] = []
+            empty_data: list[SpeakerResponse] = []
             for sp in sorted(sess.session_speakers, key=_speaker_sort_key):
                 slot = slots[(sess.session_id, sp.speaker_code)]
                 name = slot.name
 
-                speakers_data.append(
+                (speakers_data if slot.shown else empty_data).append(
                     SpeakerResponse(
                         speaker_code=slot.code,
                         name=name,
@@ -192,10 +205,13 @@ def get_sessions(
                             if slot.person is not None and is_team(sp)
                             else ""
                         ),
+                        paragraphs=slot.paragraphs,
                     )
                 )
 
-                # Track moderators/observers
+                # Track moderators/observers: the ones shown (§L4 P1).
+                if not slot.shown:
+                    continue
                 if sp.speaker_role == "researcher" and name:
                     if name not in all_moderator_names:
                         all_moderator_names.append(name)
@@ -253,6 +269,7 @@ def get_sessions(
                     has_video=sess.has_video,
                     thumbnail_url=thumbnail_url,
                     speakers=speakers_data,
+                    empty_speakers=empty_data,
                     journey_labels=journey_labels,
                     needs_reanalysis=any(
                         needs_reanalysis(slots[(sess.session_id, sp.speaker_code)])

@@ -14,6 +14,7 @@ import { isExportMode } from "./exportData";
 import { featureFlags } from "./featureFlags";
 import type { SpeakerNameState } from "./peopleChanged";
 import {
+  paragraphOffersNewModerator,
   personPickerNameTaken,
   type PersonPickerChoice,
   type PersonPickerRow,
@@ -49,31 +50,38 @@ export function slotOf(sp: SpeakerResponse): string {
 
 /** The people known for each role across the study, in first-seen order —
  *  what a picker offers (`personPickerRows`). A moderator or observer is one
- *  row per person; a participant per name. */
+ *  row per person; a participant per name. A speaker not drawn because no
+ *  paragraph is theirs (`empty_speakers`, §L4 P1) is still somebody: a hidden
+ *  "Ana" is offered and blocks a second "Ana" (§J8.11). The drawn rows are
+ *  read first, every session's, so a rename the grid draws before it re-reads
+ *  wins over a hidden row's older spelling. */
 export function knownPeopleOf(data: SessionsListResponse | null): Record<PickerRole, PersonPickerRow[]> {
   const known: Record<PickerRole, PersonPickerRow[]> = { moderator: [], participant: [], observer: [] };
-  for (const sess of data?.sessions ?? []) {
-    for (const sp of sess.speakers) {
-      if (!sp.name) continue;
-      const list = known[pickerRoleOf(sp.speaker_code)];
-      const key = sp.person || `name:${sp.name}`;
-      // Confirmed if anyone said yes to this person in any session; a
-      // missing flag reads as confirmed, as the grid draws it.
-      const yes = sp.name_confirmed !== false;
-      const seen = list.find((r) => (r.person || `name:${r.name}`) === key);
-      if (seen) {
-        if (yes) seen.confirmed = true;
-        continue;
-      }
-      list.push({
-        name: sp.name,
-        code: sp.speaker_code,
-        person: sp.person || undefined,
-        full_name: sp.full_name,
-        short_name: sp.short_name,
-        confirmed: yes,
-      });
+  const sessions = data?.sessions ?? [];
+  const rows = [
+    ...sessions.flatMap((s) => s.speakers),
+    ...sessions.flatMap((s) => s.empty_speakers ?? []),
+  ];
+  for (const sp of rows) {
+    if (!sp.name) continue;
+    const list = known[pickerRoleOf(sp.speaker_code)];
+    const key = sp.person || `name:${sp.name}`;
+    // Confirmed if anyone said yes to this person in any session; a
+    // missing flag reads as confirmed, as the grid draws it.
+    const yes = sp.name_confirmed !== false;
+    const seen = list.find((r) => (r.person || `name:${r.name}`) === key);
+    if (seen) {
+      if (yes) seen.confirmed = true;
+      continue;
     }
+    list.push({
+      name: sp.name,
+      code: sp.speaker_code,
+      person: sp.person || undefined,
+      full_name: sp.full_name,
+      short_name: sp.short_name,
+      confirmed: yes,
+    });
   }
   return known;
 }
@@ -199,6 +207,8 @@ export interface SpeakerPickContext {
   swap?: PersonPickerSwap;
   /** This session's speakers, for the transcript's Paragraph scope (§K). */
   sessionSpeakers: PickerSessionSpeaker[];
+  /** Whether the Paragraph scope offers New moderator (§L4 P4). */
+  newModerator: boolean;
 }
 
 /** The speaker a badge shows, from /sessions as it is now: the transcript's
@@ -206,17 +216,35 @@ export interface SpeakerPickContext {
  *  person or flag. Null when the speaker is not (or no longer) there. */
 export async function loadSpeakerContext(sessionId: string, code: string): Promise<SpeakerPickContext | null> {
   const data = await apiGet<SessionsListResponse>("/sessions");
-  const speakers = data.sessions.find((s) => s.session_id === sessionId)?.speakers ?? [];
+  const sess = data.sessions.find((s) => s.session_id === sessionId);
+  // Matched among the speakers drawn only: one not drawn (§L4 P1) may read
+  // the same bare `m?` as one that is, and a badge is never theirs.
+  const speakers = sess?.speakers ?? [];
   const sp = speakers.find((x) => x.speaker_code === code);
   if (!sp) return null;
   const slot = pickerSlotOf(sp);
   const knownByRole = knownPeopleOf(data);
+  // Paragraph's move targets: the speakers drawn, then a named speaker with
+  // no paragraphs, who is a place to put one back. Not one whose person
+  // already has a row here (same person, same role, same code: two rows
+  // would both tick), and never an unnamed one, who was only ever a code.
+  const drawn = new Set(speakers.map((x) => x.speaker_code));
+  const hidden = (sess?.empty_speakers ?? []).filter((x) => x.name && !drawn.has(x.speaker_code));
   return {
     sessionId, slotCode: slotOf(sp), slot, before: nameStateOf(sp), known: knownByRole[slot.role], knownByRole,
     swap: swapPartnerOf(speakers, sp),
-    sessionSpeakers: speakers.map((x) => ({
-      code: x.speaker_code, slot: slotOf(x), name: x.name || "", role: pickerRoleOf(x.speaker_code),
-    })),
+    sessionSpeakers: [
+      ...speakers.map((x) => ({
+        code: x.speaker_code, slot: slotOf(x), name: x.name || "", role: pickerRoleOf(x.speaker_code),
+      })),
+      ...hidden.map((x) => ({
+        code: x.speaker_code, slot: slotOf(x), name: x.name || "", role: pickerRoleOf(x.speaker_code),
+        empty: true as const,
+      })),
+    ],
+    newModerator: paragraphOffersNewModerator({
+      role: slot.role, name: sp.name || "", paragraphs: sp.paragraphs,
+    }),
   };
 }
 
@@ -268,6 +296,8 @@ export interface NativePick {
   scope?: {
     paragraph: boolean;
     speakers: PickerSessionSpeaker[];
+    /** False where New moderator would change nothing (§L4 P4). */
+    newModerator?: boolean;
     onScope: (paragraph: boolean) => void;
     onMove: (to: ParagraphTarget) => void;
   };
@@ -317,7 +347,9 @@ export function openNativePicker(pick: NativePick, anchor: HTMLElement): void {
       postPersonPicker(
         buildPersonPickerMessage(
           pick.sessionId, pick.slot, pick.known, rect, i18n.t, pick.knownByRole, pick.swap,
-          pick.scope ? { paragraph: pick.scope.paragraph, speakers: pick.scope.speakers } : undefined,
+          pick.scope
+            ? { paragraph: pick.scope.paragraph, speakers: pick.scope.speakers, newModerator: pick.scope.newModerator }
+            : undefined,
         ),
       ),
   );

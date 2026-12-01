@@ -64,6 +64,10 @@ struct PersonPickerRequest: Equatable {
         let slot: String
         let name: String
         let role: Role
+        /// A named speaker with no paragraph: a place to put one back, drawn
+        /// nowhere else (design-people.md §L4 P1). Not counted when deciding
+        /// where Paragraph opens. Absent from the message means false.
+        var empty: Bool = false
     }
 
     /// From a transcript paragraph's badge only: where the switch opens, and
@@ -71,6 +75,10 @@ struct PersonPickerRequest: Equatable {
     struct Scope: Equatable {
         let paragraph: Bool
         let speakers: [SessionSpeaker]
+        /// False on an unknown moderator's only paragraph, where a new unknown
+        /// would change nothing but the code: the row is left out
+        /// (design-people.md §L4 P4). Absent from the message means drawn.
+        var newModerator: Bool = true
     }
 
     /// Another role's rows, browsed to recode the speaker (§J7 R1): the
@@ -193,10 +201,12 @@ struct PersonPickerRequest: Equatable {
             let speakers = list.compactMap { d -> SessionSpeaker? in
                 guard let code = d["code"] as? String, let slot = d["slot"] as? String, !slot.isEmpty,
                       let role = (d["role"] as? String).flatMap(Role.init(rawValue:)) else { return nil }
-                return SessionSpeaker(code: code, slot: slot, name: d["name"] as? String ?? "", role: role)
+                return SessionSpeaker(code: code, slot: slot, name: d["name"] as? String ?? "", role: role,
+                                      empty: d["empty"] as? Bool ?? false)
             }
             self.scope = speakers.isEmpty ? nil
-                : Scope(paragraph: sc["paragraph"] as? Bool ?? false, speakers: speakers)
+                : Scope(paragraph: sc["paragraph"] as? Bool ?? false, speakers: speakers,
+                        newModerator: sc["newModerator"] as? Bool ?? true)
         } else {
             self.scope = nil
         }
@@ -338,8 +348,11 @@ final class PersonPickerModel: ObservableObject {
     /// person"); otherwise the paragraph's own speaker. Observers don't count.
     private var paragraphStart: PersonPickerRequest.SessionSpeaker? {
         guard let current = paragraphSpeaker, let all = request.scope?.speakers else { return paragraphSpeaker }
-        let participants = all.filter { $0.role == .participant }
-        let moderators = all.filter { $0.role == .moderator }
+        // The session as it is drawn: a moderator with no paragraph does not
+        // make it a two-moderator session.
+        let drawn = all.filter { !$0.empty }
+        let participants = drawn.filter { $0.role == .participant }
+        let moderators = drawn.filter { $0.role == .moderator }
         guard participants.count == 1, moderators.count == 1 else { return current }
         if current == participants[0] { return moderators[0] }
         if current == moderators[0] { return participants[0] }
@@ -397,9 +410,15 @@ final class PersonPickerModel: ObservableObject {
         if paragraph {
             return (request.scope?.speakers ?? []).filter { $0.role == browsing }
                 .map { Self.paragraphPrefix + $0.slot }
-                + (browsing == .moderator ? [Self.paragraphNewModerator] : [])
+                + (offersParagraphNewModerator ? [Self.paragraphNewModerator] : [])
         }
         return request.rows(for: browsing).names
+    }
+
+    /// Whether Paragraph's Moderator ends with the New moderator row: not where
+    /// it would make an unknown out of an unknown (§L4 P4).
+    var offersParagraphNewModerator: Bool {
+        browsing == .moderator && request.scope?.newModerator != false
     }
 
     /// Whether the rows shown are another role's: every pick is then a recode.
@@ -429,7 +448,8 @@ final class PersonPickerModel: ObservableObject {
     }
 
     func code(for row: String) -> String {
-        if row == Self.paragraphNewModerator { return "m?" }
+        // A plain row: no code, so it never reads as the name field (§L4 P6).
+        if row == Self.paragraphNewModerator { return "" }
         return speaker(row)?.code ?? request.code(for: row, in: browsing)
     }
     var newCode: String { request.rows(for: browsing).newCode }
@@ -491,7 +511,8 @@ final class PersonPickerModel: ObservableObject {
     /// What VoiceOver hears for a name row: the SPA's proposed wording on the
     /// slot's own unconfirmed name, code and name on every other.
     func accessibilityLabel(for row: String) -> String {
-        if speaker(row) != nil || row == Self.paragraphNewModerator {
+        if row == Self.paragraphNewModerator { return displayName(row) }
+        if speaker(row) != nil {
             return "\(code(for: row)) \(displayName(row))"
         }
         if isAnswer(row), !request.slot.confirmed, let proposed = request.labels.proposed {
@@ -880,6 +901,15 @@ private struct PersonPickerList: NSViewRepresentable {
                 lead = icon
                 name = NSTextField(labelWithString: model.swapLabel ?? "")
                 label = model.swapLabel ?? ""
+            case PersonPickerModel.paragraphNewModerator:
+                // A plain menu row (§L4 P6): no "m?" badge, so it no longer
+                // reads as Session's name field, which it is not.
+                let blank = NSView()
+                blank.widthAnchor.constraint(equalToConstant: 0).isActive = true
+                blank.heightAnchor.constraint(equalToConstant: 0).isActive = true
+                lead = blank
+                name = NSTextField(labelWithString: model.displayName(id))
+                label = model.accessibilityLabel(for: id)
             case PersonPickerModel.meRow:
                 let icon = NSImageView(image: NSImage(systemSymbolName: "person.crop.circle.badge.checkmark",
                                                       accessibilityDescription: nil) ?? NSImage())

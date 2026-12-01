@@ -308,6 +308,22 @@ export interface PickerSessionSpeaker {
   slot: string;
   name: string;
   role: PickerRole;
+  /** A named speaker with no paragraph, offered as a place to put one back
+   *  but not drawn anywhere else (design-people.md §L4 P1). Sent only when
+   *  true. Not counted when deciding where Paragraph opens. */
+  empty?: true;
+}
+
+/** Whether the Paragraph scope offers New moderator for a paragraph whose
+ *  own speaker is `own` (design-people.md §L4 P4). Not on an unknown
+ *  moderator's only paragraph: a new unknown made from that unknown changes
+ *  nothing but the code (§B3 rule 4), and it was the click that looped,
+ *  leaving a speaker with no words behind each time. An unknown count
+ *  (`undefined`, an older server) offers it, as before. */
+export function paragraphOffersNewModerator(
+  own: { role: PickerRole; name: string; paragraphs?: number } | undefined,
+): boolean {
+  return !(own && own.role === "moderator" && !own.name && own.paragraphs === 1);
 }
 
 /** Who the Paragraph scope opens on. A paragraph badge is opened to fix a
@@ -319,8 +335,11 @@ export function paragraphDefaultSpeaker(
   code: string,
 ): PickerSessionSpeaker | undefined {
   const current = speakers.find((s) => s.code === code);
-  const participants = speakers.filter((s) => s.role === "participant");
-  const moderators = speakers.filter((s) => s.role === "moderator");
+  // The session as it is drawn: a moderator with no paragraph does not make
+  // it a two-moderator session.
+  const drawn = speakers.filter((s) => !s.empty);
+  const participants = drawn.filter((s) => s.role === "participant");
+  const moderators = drawn.filter((s) => s.role === "moderator");
   if (current && participants.length === 1 && moderators.length === 1) {
     if (current === participants[0]) return moderators[0];
     if (current === moderators[0]) return participants[0];

@@ -466,9 +466,12 @@ def get_people(
 
     Keyed by the code the other routes emit (``m2`` for the study's second
     moderator), so a lookup by code finds that person and no other. An
-    unidentified slot (``m?``) has no entry.
+    unidentified slot (``m?``) has no entry, nor does a moderator or observer
+    no paragraph is credited to anywhere (design-people.md §L4 P1): this map is
+    what the Quotes search offers and what an export embeds. ``put_people``
+    writes participants only, so a missing team code there deletes nothing.
     """
-    from bristlenose.server.speaker_slots import identities
+    from bristlenose.server.speaker_slots import shown_identities
 
     db = _get_db(request)
     try:
@@ -479,7 +482,7 @@ def get_people(
                 "short_name": person.short_name,
                 "role": person.role_title,
             }
-            for code, person in identities(db, project_id).items()
+            for code, person in shown_identities(db, project_id).items()
         }
     finally:
         db.close()

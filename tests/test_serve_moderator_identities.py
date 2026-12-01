@@ -464,19 +464,18 @@ class TestLetteredUnknowns:
         assert lettered(["m1"]) == {}
         assert lettered([f"m{i}" for i in range(1, 29)])["m27"] == "AA"
 
-    def test_two_unknown_moderators_are_ma_and_mb(self, tmp_path: Path) -> None:
-        from bristlenose.server.models import SessionSpeaker
+    @staticmethod
+    def _second_moderator_in_s2(tmp_path: Path) -> TestClient:
+        """s2's last line is a second moderator's, so both have words: a
+        moderator with none is not shown (§L4 P1) and takes no letter."""
+        project = _project(tmp_path, {"s1": _TWO["s1"]})
+        raw = project / "bristlenose-output" / "transcripts-raw" / "s2.txt"
+        raw.write_text(raw.read_text(encoding="utf-8").replace("[m1] Shall we", "[m2] Shall we"),
+                       encoding="utf-8")
+        return _client(project)
 
-        client = _client(_project(tmp_path, {"s1": _TWO["s1"]}))
-        db = client.app.state.db_factory()
-        try:
-            s2 = db.query(SessionSpeaker).filter_by(speaker_code="m1").all()
-            sess = [sp for sp in s2 if sp.session.session_id == "s2"][0]
-            db.add(SessionSpeaker(session_id=sess.session_id, person_id=None,
-                                  speaker_code="m2", speaker_role="researcher"))
-            db.commit()
-        finally:
-            db.close()
+    def test_two_unknown_moderators_are_ma_and_mb(self, tmp_path: Path) -> None:
+        client = self._second_moderator_in_s2(tmp_path)
         slots = _slots(client)
         assert (slots[("s2", "m1")]["speaker_code"], slots[("s2", "m2")]["speaker_code"]) == (
             "mA?", "mB?",
@@ -484,18 +483,7 @@ class TestLetteredUnknowns:
         assert slots[("s1", "m1")]["speaker_code"] == "m1", "one moderator needs no letter"
 
     def test_naming_one_leaves_the_others_letter(self, tmp_path: Path) -> None:
-        from bristlenose.server.models import SessionSpeaker
-
-        client = _client(_project(tmp_path, {"s1": _TWO["s1"]}))
-        db = client.app.state.db_factory()
-        try:
-            sess = [sp for sp in db.query(SessionSpeaker).filter_by(speaker_code="m1")
-                    if sp.session.session_id == "s2"][0]
-            db.add(SessionSpeaker(session_id=sess.session_id, person_id=None,
-                                  speaker_code="m2", speaker_role="researcher"))
-            db.commit()
-        finally:
-            db.close()
+        client = self._second_moderator_in_s2(tmp_path)
         client.put("/api/projects/1/sessions/s2/speakers/m1",
                    json={"full_name": "Dana Whitfield", "short_name": "Dana"})
         assert _slots(client)[("s2", "m2")]["speaker_code"] == "mB?"
@@ -525,8 +513,12 @@ class TestReconcileSlots:
         client.put("/api/projects/1/sessions/s2/speakers/m1", json={"confirmed": True})
         self._move_tag(tmp_path, "s2", "m2")
         _reimport(client, project)
-        s2 = {k[1]: v for k, v in _slots(client).items() if k[0] == "s2"}
-        assert s2["m1"]["name"] == "Kerri", "a person's yes outlives the run"
+        sessions = client.get("/api/projects/1/sessions").json()["sessions"]
+        s2 = next(s for s in sessions if s["session_id"] == "s2")
+        kept = {sp["slot_code"]: sp for sp in s2["empty_speakers"]}
+        assert kept["m1"]["name"] == "Kerri", "a person's yes outlives the run"
+        # Kept, with no words to show: not drawn (§L5, owner call 2, 1 Dec 2026).
+        assert "m1" not in {sp["slot_code"] for sp in s2["speakers"]}
 
 
 class TestRecode:

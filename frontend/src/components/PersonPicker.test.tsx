@@ -537,7 +537,7 @@ describe("the transcript's Session | Paragraph switch (design-people.md §K)", (
     render(<PersonPicker slot={simon} known={[]} labels={labels(simon)} scope={scope(true)}
       onChoose={vi.fn()} onClose={vi.fn()} />);
     // Simon is p1, so the likely fix is the moderator: Moderator opens, m1 first.
-    expect(items().map((li) => li.textContent)).toEqual(["m1Martin", "m?New moderator"]);
+    expect(items().map((li) => li.textContent)).toEqual(["m1Martin", "New moderator"]);
     expect(document.activeElement).toBe(items()[0]);
     expect(menu().querySelector("input")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Participant" }));
@@ -601,8 +601,39 @@ describe("Paragraph scope's new moderator (design-people.md §K)", () => {
     const moderator = screen.getByRole("radio", { name: "Moderator" });
     expect(moderator).not.toBeDisabled();
     fireEvent.click(moderator);
-    expect(items().map((li) => li.textContent)).toEqual(["m?New moderator"]);
+    expect(items().map((li) => li.textContent)).toEqual(["New moderator"]);
     fireEvent.click(items()[0]);
     expect(onMove).toHaveBeenCalledWith({ new: "moderator" });
+  });
+
+  it("is a plain menu row, not drawn like the name field it is not (§L4 P6)", () => {
+    const solo: PersonPickerSlot = { code: "p4", role: "participant", name: "", confirmed: true };
+    render(<PersonPicker slot={solo} known={[]} labels={labels(solo)}
+      scope={{ paragraph: true, speakers: [{ code: "p4", slot: "p4", name: "", role: "participant" }],
+        onScope: vi.fn(), onMove: vi.fn() }}
+      onChoose={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Moderator" }));
+    const row = items()[0];
+    expect(row.classList.contains("bn-picker-new")).toBe(false);
+    expect(row.querySelector(".bn-person-badge, .unnamed")).toBeNull();
+  });
+
+  it("is left out on an unknown moderator's only paragraph, where it changes nothing (§L4 P4)", () => {
+    const unknown: PersonPickerSlot = { code: "mB?", role: "moderator", name: "", confirmed: true };
+    const onMove = vi.fn();
+    render(<PersonPicker slot={unknown} known={[]} labels={labels(unknown)}
+      scope={{ paragraph: true, newModerator: false, onScope: vi.fn(), onMove,
+        speakers: [
+          { code: "mA?", slot: "m1", name: "", role: "moderator" },
+          { code: "mB?", slot: "m2", name: "", role: "moderator" },
+          { code: "p1", slot: "p1", name: "Simon", role: "participant" },
+        ] }}
+      onChoose={vi.fn()} onClose={vi.fn()} />);
+    expect(items().map((li) => li.textContent)).toEqual(["mA?", "mB?"]);
+    // The keyboard cannot reach it either: ArrowDown stops on the last speaker.
+    fireEvent.keyDown(menu(), { key: "ArrowDown" });
+    fireEvent.keyDown(menu(), { key: "ArrowDown" });
+    fireEvent.keyDown(menu(), { key: "Enter" });
+    expect(onMove).not.toHaveBeenCalledWith({ new: "moderator" });
   });
 });

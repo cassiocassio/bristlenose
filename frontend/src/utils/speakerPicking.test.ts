@@ -21,6 +21,22 @@ describe("knownPeopleOf", () => {
     const known = knownPeopleOf(study([[{ speaker_code: "m1", name: "Sarah", person: "id-s" }]]));
     expect(known.moderator[0].confirmed).toBe(true);
   });
+
+  it("a speaker not drawn is still somebody: offered, and a block on their name (§L4 P1)", () => {
+    const data = study([[{ speaker_code: "p1", name: "Simon" }]]);
+    (data.sessions[0] as unknown as Record<string, unknown>).empty_speakers = [
+      { speaker_code: "m1", name: "Ana", person: "id-a" },
+    ];
+    expect(knownPeopleOf(data).moderator.map((r) => r.name)).toEqual(["Ana"]);
+  });
+
+  it("a drawn row's spelling wins over a hidden row's, whatever the session order", () => {
+    const data = study([[], [{ speaker_code: "m1", name: "Ana R", person: "id-a" }]]);
+    (data.sessions[0] as unknown as Record<string, unknown>).empty_speakers = [
+      { speaker_code: "m1", name: "Ana", person: "id-a" },
+    ];
+    expect(knownPeopleOf(data).moderator.map((r) => r.name)).toEqual(["Ana R"]);
+  });
 });
 
 describe("stateAfter", () => {

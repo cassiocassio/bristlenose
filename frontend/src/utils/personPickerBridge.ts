@@ -59,8 +59,10 @@ export interface WirePersonPicker {
   swap?: string;
   /** From a transcript paragraph's badge only (design-people.md §K): the
    *  Session | Paragraph switch, where it opens, and this session's speakers —
-   *  who the paragraph can be credited to. */
-  scope?: { paragraph: boolean; speakers: PickerSessionSpeaker[] };
+   *  who the paragraph can be credited to. `newModerator: false` (sent only
+   *  then; absent means offered) leaves out Paragraph's New moderator row,
+   *  where it would change nothing (design-people.md §L4 P4). */
+  scope?: { paragraph: boolean; speakers: PickerSessionSpeaker[]; newModerator?: false };
   labels: PersonPickerLabels;
 }
 
@@ -96,7 +98,7 @@ export function buildPersonPickerMessage(
   t: TFunction,
   knownByRole?: Partial<Record<PickerRole, PersonPickerRow[]>>,
   swap?: PersonPickerSwap,
-  scope?: { paragraph: boolean; speakers: PickerSessionSpeaker[] },
+  scope?: { paragraph: boolean; speakers: PickerSessionSpeaker[]; newModerator?: boolean },
 ): WirePersonPicker {
   const rows = personPickerRows(slot, known);
   const roles: Partial<Record<PickerRole, WireRoleRows>> = {};
@@ -120,7 +122,12 @@ export function buildPersonPickerMessage(
     newCode: personPickerNewCode(slot, rows),
     ...(Object.keys(roles).length ? { roles } : {}),
     ...(swap ? { swap: swap.code } : {}),
-    ...(scope ? { scope: { paragraph: scope.paragraph, speakers: scope.speakers } } : {}),
+    ...(scope
+      ? { scope: {
+          paragraph: scope.paragraph, speakers: scope.speakers,
+          ...(scope.newModerator === false ? { newModerator: false as const } : {}),
+        } }
+      : {}),
     anchor: {
       x: Math.round(anchor.x),
       y: Math.round(anchor.y),

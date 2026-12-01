@@ -61,6 +61,7 @@ export function SpeakerPickerTrigger({
       ? {
           paragraph: onParagraph,
           speakers: ctx.sessionSpeakers,
+          newModerator: ctx.newModerator,
           onScope: setOnParagraph,
           onMove: (to: ParagraphTarget) => {
             void reassignParagraph(sessionId, paragraph.position, paragraph.verify, to)

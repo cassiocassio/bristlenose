@@ -191,6 +191,44 @@ struct PersonPickerContractTests {
         #expect(!model.paragraph && model.browsing == scoped.slot.role && model.renaming)
     }
 
+    /// design-people.md §L4 P4 and P6: on an unknown moderator's only
+    /// paragraph the request says `newModerator: false`, and the row is left
+    /// out (a new unknown made from that unknown changes nothing). Where it is
+    /// drawn, it is a plain row with no code, never the name field's look.
+    @Test func theNewModeratorRowIsLeftOutWhereItChangesNothingAndIsPlain() throws {
+        let requests = try wires().compactMap { PersonPickerRequest(message: $0) }
+        let scoped = requests.filter { $0.scope != nil }
+        #expect(scoped.count == 3)
+        let drawn = scoped[0]
+        let noop = scoped[1]
+        #expect(drawn.scope?.newModerator == true, "absent means drawn")
+        #expect(noop.scope?.newModerator == false)
+
+        let model = PersonPickerModel(request: noop, onChoose: { _ in }, onClose: {})
+        #expect(model.paragraph && model.browsing == .moderator)
+        #expect(!model.rows.contains(PersonPickerModel.paragraphNewModerator))
+        #expect(model.rows == ["m1", "m2"].map { PersonPickerModel.paragraphPrefix + $0 })
+
+        let offered = PersonPickerModel(request: drawn, onChoose: { _ in }, onClose: {})
+        offered.browse(.moderator)
+        #expect(offered.rows.last == PersonPickerModel.paragraphNewModerator)
+        #expect(offered.code(for: PersonPickerModel.paragraphNewModerator).isEmpty)
+        #expect(offered.accessibilityLabel(for: PersonPickerModel.paragraphNewModerator) == "New moderator")
+    }
+
+    /// §L4 P1: a named moderator with no paragraph comes as `empty`. They are a
+    /// row to put the paragraph back on, but the session is still one
+    /// participant and one moderator, so Paragraph opens on the drawn one.
+    @Test func anEmptyNamedModeratorIsOfferedButDoesNotMoveWhereParagraphOpens() throws {
+        let requests = try wires().compactMap { PersonPickerRequest(message: $0) }
+        let withAna = try #require(requests.first { $0.scope?.speakers.contains { $0.empty } == true })
+        #expect(withAna.scope?.speakers.filter(\.empty).map(\.name) == ["Ana Ruiz"])
+        let model = PersonPickerModel(request: withAna, onChoose: { _ in }, onClose: {})
+        #expect(model.browsing == .moderator)
+        #expect(model.selection == PersonPickerModel.paragraphPrefix + "m1")
+        #expect(model.rows.contains(PersonPickerModel.paragraphPrefix + "m2"))
+    }
+
     /// The popover is sized for every role at once, so a segment never
     /// resizes it under the pointer.
     @Test func browsingARoleNeverResizesThePicker() throws {

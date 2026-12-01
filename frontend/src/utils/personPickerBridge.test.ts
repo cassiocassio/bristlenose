@@ -19,7 +19,7 @@ interface WebToNativeCase {
     known: PersonPickerRow[];
     knownByRole?: Record<PickerRole, PersonPickerRow[]>;
     swap?: PersonPickerSwap;
-    scope?: { paragraph: boolean; speakers: PickerSessionSpeaker[] };
+    scope?: { paragraph: boolean; speakers: PickerSessionSpeaker[]; newModerator?: boolean };
     anchor: { x: number; y: number; width: number; height: number };
   };
   wire: unknown;

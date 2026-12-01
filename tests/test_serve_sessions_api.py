@@ -167,6 +167,7 @@ class TestSessionsResponseShape:
             "has_video",
             "thumbnail_url",
             "speakers",
+            "empty_speakers",
             "journey_labels",
             "journey",
             "sentiment_counts",
@@ -182,7 +183,7 @@ class TestSessionsResponseShape:
         speaker = data["sessions"][0]["speakers"][0]
         expected_keys = {
             "speaker_code", "name", "role", "name_confirmed", "full_name", "short_name",
-            "slot_code", "person",
+            "slot_code", "person", "paragraphs",
         }
         assert set(speaker.keys()) == expected_keys
 

@@ -305,6 +305,25 @@ def _strip_filesystem_paths(endpoints: dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Empty speakers
+# ---------------------------------------------------------------------------
+
+def _drop_empty_speakers(endpoints: dict[str, Any]) -> None:
+    """Leave out the moderators and observers no paragraph is credited to
+    (design-people.md §L4 P1, owner 1 Dec 2026).
+
+    The app keeps them in ``/sessions``' ``empty_speakers`` because a picker
+    still needs them: a hidden "Ana" blocks a second "Ana", and a named one is
+    a place to put a paragraph back. A file has no picker, so they go, with
+    their names. Every other payload already leaves them out at source
+    (``Slot.shown``). Mutates ``endpoints`` in place.
+    """
+    for sess in (endpoints.get("/sessions") or {}).get("sessions", []):
+        if isinstance(sess, dict) and "empty_speakers" in sess:
+            sess["empty_speakers"] = []
+
+
+# ---------------------------------------------------------------------------
 # Hidden quotes
 # ---------------------------------------------------------------------------
 
@@ -731,6 +750,9 @@ def export_report(
 
     # --- Leave hidden quotes out, as every other export does ---
     _drop_hidden_quotes(endpoints)
+
+    # --- Leave out the speakers the report does not draw ---
+    _drop_empty_speakers(endpoints)
 
     # --- Anonymise if requested ---
     if anonymise:

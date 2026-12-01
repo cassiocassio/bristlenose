@@ -772,6 +772,11 @@ export interface SpeakerResponse {
   /** The person a moderator or observer slot points at (their uuid): what a
    *  pick and its undo name. Empty on `m?` and on participants. */
   person?: string;
+  /** How many of the session's paragraphs are credited to this speaker. The
+   *  Paragraph scope leaves out New moderator on an unknown moderator's only
+   *  paragraph, where it would change nothing (design-people.md §L4 P4).
+   *  Absent from an older server: read as unknown, and the row is offered. */
+  paragraphs?: number;
 }
 
 export interface SourceFileResponse {
@@ -794,7 +799,14 @@ export interface SessionResponse {
   has_media: boolean;
   has_video: boolean;
   thumbnail_url: string | null;
+  /** The speakers drawn. A moderator or observer no paragraph is credited to
+   *  is not (design-people.md §L4 P1): see `empty_speakers`. */
   speakers: SpeakerResponse[];
+  /** The moderators and observers with no paragraph: kept, not drawn. Read
+   *  only where they are still somebody — the people a picker offers
+   *  (`knownPeopleOf`) and, if named, the Paragraph scope's move targets. Never
+   *  draw them. Empty in an export; absent from an older server. */
+  empty_speakers?: SpeakerResponse[];
   journey_labels: string[];
   journey: JourneyStepResponse[];
   sentiment_counts: Record<string, number>;

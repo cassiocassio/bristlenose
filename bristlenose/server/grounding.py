@@ -515,16 +515,17 @@ def resolve_speaker_names(db: SASession, project_id: int) -> dict[str, str]:
 
     Keyed by identity code (route C, ``speaker_slots``): a moderator's code is
     project-wide, so ``m2`` names one person. An unidentified ``m?`` has no
-    entry.
+    entry, nor does a moderator no paragraph is credited to (design-people.md
+    §L4 P1: the agent sees the speakers the page shows).
     """
     from bristlenose.server.models import Project
-    from bristlenose.server.speaker_slots import identities
+    from bristlenose.server.speaker_slots import shown_identities
 
     project = db.get(Project, project_id)
     if project is None or _mcp_anonymise_active(project):
         return {}
     names: dict[str, str] = {}
-    for code, person in identities(db, project_id).items():
+    for code, person in shown_identities(db, project_id).items():
         display = person.short_name or person.full_name or ""
         if display:
             names[code] = display
@@ -535,13 +536,15 @@ def session_team(db: SASession, project_id: int) -> dict[str, list[tuple[str, st
     """Session id → its moderators and observers as (identity code, role).
 
     Codes only, no names — ungated like the rest of the code roster. An
-    unidentified slot is listed as ``m?`` / ``o?``.
+    unidentified slot is listed as ``m?`` / ``o?``. A speaker no paragraph is
+    credited to is left out, as the page leaves them out (design-people.md
+    §L4 P1).
     """
     from bristlenose.server.speaker_slots import is_team, project_slots
 
     result: dict[str, list[tuple[str, str]]] = {}
     for slot in project_slots(db, project_id):
-        if is_team(slot.row):
+        if is_team(slot.row) and slot.shown:
             result.setdefault(slot.session_id, []).append((slot.code, slot.role))
     return result
 
@@ -563,7 +566,7 @@ def resolve_session_speaker_names(
         return {}
     result: dict[str, dict[str, str]] = {}
     for slot in project_slots(db, project_id):
-        if not is_team(slot.row) or not slot.name:
+        if not is_team(slot.row) or not slot.name or not slot.shown:
             continue
         result.setdefault(slot.session_id, {})[slot.code] = slot.name
     return result

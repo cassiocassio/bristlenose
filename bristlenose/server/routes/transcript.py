@@ -217,8 +217,10 @@ def get_transcript(
         if not sess:
             raise RefusalError(404, RefusalReason.SESSION_NOT_FOUND, "Session not found")
 
-        # Speakers: every slot, identified or not (an unidentified moderator
-        # reads ``m?``), under the identity's code (route C, speaker_slots).
+        # Speakers: every slot shown, identified or not (an unidentified
+        # moderator reads ``m?``), under the identity's code (route C,
+        # speaker_slots). A moderator or observer no paragraph is credited to is
+        # not drawn in the header (design-people.md §L4 P1).
         slots = speaker_slots.session_slots(db, project_id, session_id)
         by_slot = {s.slot_code: s for s in slots}
         speakers = [
@@ -228,6 +230,7 @@ def get_transcript(
                 role=slot.role,
             )
             for slot in slots
+            if slot.shown
         ]
 
         # Transcript segments in reading order — the order a split or join

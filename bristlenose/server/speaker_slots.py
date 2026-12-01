@@ -24,6 +24,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session as DbSession
 
 from bristlenose.server.models import (
@@ -91,8 +92,10 @@ def lettered(slot_codes: list[str]) -> dict[str, str]:
     One speaker of a role in a session needs no letter: ``m?``. Two or more are
     ``A``, ``B``… in slot order, so two unknowns never read as the same ``m?``
     in a transcript, whose badges show the code alone (design-people.md §J8.9).
-    The letter is the slot's place among *all* that role's speakers, not among
-    the unknown ones, so naming ``mA?`` leaves ``mB?`` as it was. Letters, never
+    The letter is the slot's place among that role's speakers *shown*, named or
+    not. So naming ``mA?`` leaves ``mB?`` as it was, but emptying ``mA?`` of its
+    last paragraph re-letters the unknowns after it: no holes, at the cost of
+    a letter that can move (§L5, owner call 1, 1 Dec 2026). Letters, never
     numbers, so an unknown cannot be read as ``m1`` or ``m2``.
     """
     ordered = sorted(slot_codes, key=_number)
@@ -127,6 +130,17 @@ class Slot:
     code: str  # the identity's code ("m2"), or "m?" when unidentified
     row: SessionSpeaker
     person: Person | None
+    #: Whether the slot is drawn (design-people.md §L4 P1): False for a
+    #: moderator or observer no paragraph of the session is credited to. A
+    #: display read leaves such a slot out; an identity read (``identities``,
+    #: ``label_taken``) and every write still see it, so nothing is deleted and
+    #: an undo or a move back shows it again.
+    shown: bool = True
+    #: How many of the session's paragraphs are credited to the slot, an
+    #: ``[inaudible]`` gap included (it is somebody's turn). P1's "empty" is
+    #: this being 0, and the Paragraph scope's no-op New moderator (§L4 P4) is
+    #: this being 1 on an unknown moderator: one count, so they cannot disagree.
+    paragraphs: int = 0
 
     @property
     def role(self) -> str:
@@ -146,6 +160,7 @@ class Slot:
 
 def _derive_codes(
     rows: list[tuple[str, int, SessionSpeaker, Person | None]],
+    hidden: set[int] | None = None,
 ) -> dict[int, str]:
     """Every slot's code, by the slot row's id — worked out on read.
 
@@ -154,14 +169,18 @@ def _derive_codes(
     — session order, then slot order — so Steve is ``m2`` where he moderates and
     ``o1`` where he observes, and the name joins them (design-people.md §J7,
     call 3). An unidentified one is ``m?``, lettered ``mA?``, ``mB?`` when its
-    session has more than one speaker of that role (``lettered``). Nothing is
-    stored: the session registry keeps sessions and tags stable, so codes only
-    move when the map does — two people joined, or a recode.
+    session has more than one speaker of that role shown (``lettered``). A
+    hidden slot (``hidden``, by row id: §L4 P1) is lettered with nobody and
+    reads ``m?``; it still takes its number if it has a person, so nothing
+    renumbers across the study when a speaker is emptied. Nothing is stored:
+    the session registry keeps sessions and tags stable, so codes only move
+    when the map does — two people joined, or a recode.
     """
+    hidden = hidden or set()
     ordered = sorted(rows, key=lambda r: (r[1], r[0], _slot_sort_key(r[2].speaker_code)))
     letters: dict[tuple[str, str], dict[str, str]] = {}
     for sid, _n, sp, _p in ordered:
-        if is_team(sp):
+        if is_team(sp) and sp.id not in hidden:
             letters.setdefault((sid, kind_prefix(sp)), {})[sp.speaker_code] = ""
     for group, codes in letters.items():
         letters[group] = lettered(list(codes))
@@ -207,9 +226,46 @@ def _slot_sort_key(code: str) -> tuple[int, int]:
     return (order.get(code[:1], 3), _number(code))
 
 
+def _paragraph_counts(db: DbSession, project_id: int) -> dict[tuple[int, str], int]:
+    """(session row id, slot code) → how many paragraphs are credited to it.
+    One grouped read beside the slots, never joined into the slot query: an
+    inner join there would drop the slot with none (module docstring)."""
+    rows = (
+        db.query(TranscriptSegment.session_id, TranscriptSegment.speaker_code,
+                 func.count(TranscriptSegment.id))
+        .join(SessionModel, SessionModel.id == TranscriptSegment.session_id)
+        .filter(SessionModel.project_id == project_id)
+        .group_by(TranscriptSegment.session_id, TranscriptSegment.speaker_code)
+        .all()
+    )
+    return {(pk, code): n for pk, code, n in rows}
+
+
+def _hidden_slots(
+    rows: list[tuple[str, int, SessionSpeaker, Person | None]],
+    counts: dict[tuple[int, str], int],
+) -> set[int]:
+    """Row ids of the moderator and observer slots no paragraph of their
+    session is credited to (design-people.md §L4 P1): every such slot, minted
+    by a move or heard by the pipeline (§L5, owner call 2). A session with no
+    paragraphs at all hides nobody: that is a transcript that failed to load,
+    not a session of empty speakers. A participant's tag recoded as a
+    moderator or observer (§J7 R2) is never hidden: its session owes a
+    re-analysis, and the recode's undo is opened from its badge."""
+    sessions_with_words = {pk for pk, _ in counts}
+    return {
+        sp.id for _sid, _n, sp, _p in rows
+        if is_team(sp)
+        and not is_recoded_out(sp)
+        and sp.session_id in sessions_with_words
+        and not counts.get((sp.session_id, sp.speaker_code))
+    }
+
+
 def project_slots(db: DbSession, project_id: int) -> list[Slot]:
     """Every slot in the project, in session order then moderators, participants,
-    observers. An outer join: an unidentified slot is a slot."""
+    observers. An outer join: an unidentified slot is a slot, and so is one not
+    shown (``Slot.shown``)."""
     rows = (
         db.query(SessionModel.session_id, SessionModel.session_number, SessionSpeaker, Person)
         .join(SessionSpeaker, SessionSpeaker.session_id == SessionModel.id)
@@ -217,8 +273,17 @@ def project_slots(db: DbSession, project_id: int) -> list[Slot]:
         .filter(SessionModel.project_id == project_id)
         .all()
     )
-    codes = _derive_codes([(sid, number, sp, person) for sid, number, sp, person in rows])
-    slots = [Slot(sid, number, sp.speaker_code, codes[sp.id], sp, person) for sid, number, sp, person in rows]
+    tuples: list[tuple[str, int, SessionSpeaker, Person | None]] = [
+        (sid, number, sp, person) for sid, number, sp, person in rows
+    ]
+    counts = _paragraph_counts(db, project_id)
+    hidden = _hidden_slots(tuples, counts)
+    codes = _derive_codes(tuples, hidden)
+    slots = [
+        Slot(sid, number, sp.speaker_code, codes[sp.id], sp, person, sp.id not in hidden,
+             counts.get((sp.session_id, sp.speaker_code), 0))
+        for sid, number, sp, person in rows
+    ]
     slots.sort(key=lambda s: (s.session_number, s.session_id, _slot_sort_key(s.slot_code)))
     return slots
 
@@ -247,6 +312,22 @@ def identities(db: DbSession, project_id: int) -> dict[str, Person]:
     result: dict[str, Person] = {}
     for slot in project_slots(db, project_id):
         if slot.person is not None:
+            result.setdefault(slot.code, slot.person)
+    return result
+
+
+def shown_identities(db: DbSession, project_id: int) -> dict[str, Person]:
+    """``identities``, less anyone every slot of theirs is hidden (``Slot.shown``).
+
+    For a read that *lists* people — the code → name map the Quotes search
+    offers and an export embeds (``GET /people``), and the agent's flat name
+    map: a moderator emptied of every paragraph is not drawn there either
+    (design-people.md §L4 P1). ``identities`` itself stays whole, because it
+    answers "who is somebody here": ``label_taken`` must still see a hidden
+    "Ana Ruiz" (§J8.11)."""
+    result: dict[str, Person] = {}
+    for slot in project_slots(db, project_id):
+        if slot.person is not None and slot.shown:
             result.setdefault(slot.code, slot.person)
     return result
 
@@ -296,7 +377,9 @@ def label_taken(
     ("Martin S"), or a researcher making someone new instead of picking the
     Martin in the list. Either way the write is refused (owner, 6 Oct 2026;
     ``design-people.md`` §J8.11). Case-insensitive; only the people a slot
-    points at, so a hidden person never blocks a name.
+    points at, so a person no slot points at any more (``release``) never
+    blocks a name. A slot that is not shown (``Slot.shown``) still points at
+    its person, and that person does block one.
     """
     wanted = {n.strip().casefold() for n in names if n and n.strip()}
     if not wanted:

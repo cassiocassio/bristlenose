@@ -339,9 +339,12 @@ def _tool_get_project_overview(db: Any, project_id: int, last_run: dict[str, Any
     # only when it differs (m2 over m1; a recoded speaker). Names come through
     # the two Anonymise gates only: a team slot from the per-session map, a
     # participant from the flat one — never from the slot's own person.
+    # A moderator or observer no paragraph is credited to is not listed, as
+    # the page does not draw them (design-people.md §L4 P1).
     slots_by_session: dict[str, list[Any]] = {}
     for slot in all_slots:
-        slots_by_session.setdefault(slot.session_id, []).append(slot)
+        if slot.shown:
+            slots_by_session.setdefault(slot.session_id, []).append(slot)
     # How many visible quotes each speaker has in each session: counted by the
     # transcript tag the quotes carry (never the identity code, which differs
     # for an identified moderator and for a recoded speaker), over the SAME set
@@ -404,7 +407,8 @@ def _tool_get_project_overview(db: Any, project_id: int, last_run: dict[str, Any
         # Quotes credited to a tag nobody in this session holds (what a renamed
         # or swapped code leaves behind): named, so an agent can say whose tag
         # they carry instead of guessing at an unexplained surplus.
-        held = {slot.slot_code.lower() for slot in slots_by_session.get(row["session_id"], [])}
+        # Every slot, hidden ones too: a tag a slot holds is not loose.
+        held = {slot.slot_code.lower() for slot in all_slots if slot.session_id == row["session_id"]}
         loose = sorted(
             (tag, n) for (sid, tag), n in per_speaker.items()
             if sid == row["session_id"] and tag not in held

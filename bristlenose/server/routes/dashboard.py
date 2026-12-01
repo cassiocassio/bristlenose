@@ -473,6 +473,10 @@ def get_dashboard(
             speakers_data: list[DashboardSpeakerResponse] = []
             for sp in sorted(sess.session_speakers, key=_speaker_sort_key):
                 slot = slots[(sess.session_id, sp.speaker_code)]
+                # A moderator or observer with no paragraph is not drawn
+                # (design-people.md §L4 P1).
+                if not slot.shown:
+                    continue
                 name = slot.name
 
                 speakers_data.append(

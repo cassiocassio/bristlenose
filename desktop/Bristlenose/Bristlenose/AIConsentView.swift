@@ -264,7 +264,7 @@ struct AIConsentView: View {
                 link: i18n.t("desktop.aiConsent.countsDetails"),
                 destination: NewsPreferences.analyticsURL))
                 .fixedSize(horizontal: false, vertical: true)
-                .font(.caption)
+                .font(.callout)   // the training paragraph's style (owner, 1 Dec 2026), not caption
                 .foregroundStyle(.secondary)
                 .padding(.leading, 20)   // under the label, not the box
         }

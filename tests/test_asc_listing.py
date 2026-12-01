@@ -17,6 +17,22 @@ assert spec and spec.loader
 asc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(asc)
 
+
+@pytest.fixture(autouse=True)
+def no_real_app_store_connect(monkeypatch):
+    """No test may reach App Store Connect. On 1 Dec 2026 a test that called
+    main(["push", "--apply"]) without a fake did, and only the key's missing write
+    permission stopped 49 writes. Credentials are blanked and the network refuses."""
+
+    def refuse(*a, **k):
+        raise AssertionError("a test tried to reach the network")
+
+    monkeypatch.setattr(asc, "conf", dict)
+    monkeypatch.setattr(asc.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(asc, "DEFAULT_DIR", Path("/nonexistent/metadata"))
+    monkeypatch.setattr(asc, "DEFAULT_LIVE", Path("/nonexistent/live"))
+
+
 REF = {
     "name": "Bristlenose",
     "subtitle": "User Research Analysis",
@@ -196,10 +212,6 @@ def test_diff_with_nothing_to_change_exits_clean(tmp_path, capsys):
     assert asc.cmd_diff(d, live, None) == 0
 
 
-def test_push_refuses_until_it_is_built(capsys):
-    assert asc.main(["push", "--apply"]) == 3
-
-
 def fake_api(version_state="WAITING_FOR_REVIEW"):
     seen = []
 
@@ -294,12 +306,6 @@ def test_pull_writes_only_the_live_tree_and_a_snapshot(tmp_path, monkeypatch):
     assert all(p.startswith("/v") for p in seen)  # GETs only: the getter has no other verb
 
 
-def test_the_tool_has_no_write_verb():
-    src = SCRIPT.read_text(encoding="utf-8")
-    for verb in ('method="POST"', 'method="PATCH"', 'method="DELETE"'):
-        assert verb not in src
-
-
 def test_urls_are_carried_from_the_reference_into_every_locale(tmp_path):
     d = tree(tmp_path, {"en-GB": {**REF, "support_url": "https://x/support"}, "de-DE": DE})
     assert asc.resolved(d)["de-DE"]["support_url"] == "https://x/support"
@@ -347,3 +353,340 @@ def test_changing_the_reference_keywords_does_not_stale_a_translation(tmp_path, 
         for _, m in asc.check_locale("de", DE, {**REF, "keywords": "x,y,z"}, CFG, src, [], False)
     )
     assert "stale" not in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------- push
+
+
+class FakeASC:
+    """An in-memory App Store Connect: enough of the API for fetch and push, and a log of
+    every write so a test can say exactly what was sent."""
+
+    def __init__(
+        self,
+        version_state="PREPARE_FOR_SUBMISSION",
+        info_state="PREPARE_FOR_SUBMISSION",
+        live_version=False,
+        fail_on=None,
+    ):
+        self.version_state, self.info_state = version_state, info_state
+        self.live_version, self.fail_on = live_version, fail_on
+        self.sent: list[tuple[str, str, dict]] = []
+        self.info = {"en-GB": ("I-en", {"name": "Bristlenose", "subtitle": "S"})}
+        self.ver = {
+            "en-GB": ("V-en", {"description": "D", "keywords": "k1,k2", "promotionalText": "P"})
+        }
+        self.sub = {"en-GB": ("SL-en", {"name": "Monthly", "description": "Analyse"})}
+        self.n = 0
+
+    def get(self, path):
+        if path.startswith("/v1/apps/APP?"):
+            return {"data": {"id": "APP", "attributes": {"primaryLocale": "en-GB"}}}
+        if path.endswith("/appInfos"):
+            return {"data": [{"id": "INFO", "attributes": {"state": self.info_state}}]}
+        if path.endswith("/appInfoLocalizations"):
+            return {
+                "data": [
+                    {"id": i, "attributes": {"locale": loc, **a}}
+                    for loc, (i, a) in self.info.items()
+                ]
+            }
+        if "/appStoreVersions?" in path:
+            vs = [
+                {
+                    "id": "VER",
+                    "attributes": {
+                        "versionString": "0.50.0",
+                        "appVersionState": self.version_state,
+                    },
+                }
+            ]
+            if self.live_version:
+                vs.append(
+                    {
+                        "id": "OLD",
+                        "attributes": {
+                            "versionString": "0.49.0",
+                            "appVersionState": "READY_FOR_DISTRIBUTION",
+                        },
+                    }
+                )
+            return {"data": vs}
+        if path.endswith("/appStoreVersionLocalizations"):
+            return {
+                "data": [
+                    {"id": i, "attributes": {"locale": loc, **a}}
+                    for loc, (i, a) in self.ver.items()
+                ]
+            }
+        if path.endswith("/subscriptionGroups"):
+            return {"data": [{"id": "G1", "attributes": {"referenceName": "B"}}]}
+        if path.endswith("/subscriptionGroupLocalizations"):
+            return {
+                "data": [{"id": "GL-en", "attributes": {"locale": "en-GB", "name": "Bristlenose"}}]
+            }
+        if path.endswith("/subscriptions"):
+            return {"data": [{"id": "S1", "attributes": {}}]}
+        if path.endswith("/subscriptionLocalizations"):
+            return {
+                "data": [
+                    {"id": i, "attributes": {"locale": loc, **a}}
+                    for loc, (i, a) in self.sub.items()
+                ]
+            }
+        raise AssertionError(path)
+
+    def send(self, method, path, body):
+        self.n += 1
+        if self.fail_on == self.n:
+            import io
+            import urllib.error
+
+            raise urllib.error.HTTPError(path, 409, "conflict", {}, io.BytesIO(b'{"errors":[]}'))
+        self.sent.append((method, path, body))
+        data = body["data"]
+        store = (
+            self.info
+            if "appInfoLocalizations" in path
+            else self.ver
+            if "appStoreVersionLocalizations" in path
+            else self.sub
+            if "/subscriptionLocalizations" in path
+            else None
+        )
+        if store is None:
+            return {}
+        if method == "POST":
+            loc = data["attributes"]["locale"]
+            store[loc] = (
+                f"new-{loc}",
+                {k: v for k, v in data["attributes"].items() if k != "locale"},
+            )
+        else:
+            loc = next(loc for loc, (i, _) in store.items() if i == data["id"])
+            store[loc][1].update(data["attributes"])
+        return {"data": data}
+
+
+def push_setup(tmp_path, monkeypatch, fake, want):
+    """A metadata tree holding `want`, and a live tree plus snapshot from pulling `fake`."""
+    monkeypatch.setattr(asc, "conf", lambda: {"BRISTLENOSE_ASC_APPLE_ID": "APP"})
+    d = tmp_path / "metadata"
+    for loc, fields in want.items():
+        (d / loc).mkdir(parents=True)
+        for k, v in fields.items():
+            (d / loc / f"{k}.txt").write_text(v + "\n", encoding="utf-8")
+    (d / "listing.json").write_text(json.dumps({"reference": "en-GB"}), encoding="utf-8")
+    live = tmp_path / "live"
+    assert asc.cmd_pull(live, fake.get) == 0
+    return d, live
+
+
+EN = {
+    "name": "Bristlenose",
+    "subtitle": "S",
+    "description": "D",
+    "keywords": "k1,k2",
+    "promotional_text": "P",
+}
+DE_W = {
+    "name": "Bristlenose",
+    "subtitle": "Nutzerinterviews auswerten",
+    "description": "Beschreibung",
+    "keywords": "Interview,Transkription",
+    "promotional_text": "Werbetext",
+}
+
+
+def test_push_is_a_dry_run_without_apply(tmp_path, monkeypatch, capsys):
+    fake = FakeASC()
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": EN, "de-DE": DE_W})
+    assert asc.cmd_push(d, live, None, apply=False, api=fake) == 0
+    assert fake.sent == []
+    assert "Dry run: nothing was written" in capsys.readouterr().out
+
+
+def test_push_creates_a_language_and_reads_it_back(tmp_path, monkeypatch, capsys):
+    fake = FakeASC()
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": EN, "de-DE": DE_W})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 0
+    kinds = [(m, p.split("/")[2]) for m, p, _ in fake.sent]
+    assert kinds == [("POST", "appInfoLocalizations"), ("POST", "appStoreVersionLocalizations")]
+    body = fake.sent[1][2]["data"]
+    assert (
+        body["attributes"]["locale"] == "de-DE"
+        and body["attributes"]["keywords"] == "Interview,Transkription"
+    )
+    assert body["relationships"]["appStoreVersion"]["data"] == {
+        "type": "appStoreVersions",
+        "id": "VER",
+    }
+    assert "read every field back as sent" in capsys.readouterr().out
+    assert (live / "de-DE" / "subtitle.txt").read_text(
+        encoding="utf-8"
+    ) == "Nutzerinterviews auswerten\n"
+    assert list((tmp_path / "snapshots").glob("push-*.json"))
+
+
+def test_push_patches_only_the_field_that_changed(tmp_path, monkeypatch):
+    fake = FakeASC()
+    d, live = push_setup(
+        tmp_path, monkeypatch, fake, {"en-GB": {**EN, "keywords": "interview,usability"}}
+    )
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 0
+    assert len(fake.sent) == 1
+    method, path, body = fake.sent[0]
+    assert (method, path) == ("PATCH", "/v1/appStoreVersionLocalizations/V-en")
+    assert body["data"]["attributes"] == {"keywords": "interview,usability"}
+
+
+def test_in_review_only_promotional_text_may_change(tmp_path, monkeypatch, capsys):
+    fake = FakeASC(version_state="WAITING_FOR_REVIEW", info_state="WAITING_FOR_REVIEW")
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": {**EN, "promotional_text": "New"}})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 0
+    assert [p for _, p, _ in fake.sent] == ["/v1/appStoreVersionLocalizations/V-en"]
+
+    fake2 = FakeASC(version_state="WAITING_FOR_REVIEW", info_state="WAITING_FOR_REVIEW")
+    d2, live2 = push_setup(tmp_path / "b", monkeypatch, fake2, {"en-GB": EN, "de-DE": DE_W})
+    assert asc.cmd_push(d2, live2, None, apply=True, api=fake2) == 1
+    assert fake2.sent == []  # refused as a whole, nothing half-written
+    assert "cannot change while 0.50.0 is WAITING_FOR_REVIEW" in capsys.readouterr().out
+
+
+def test_push_stops_when_the_live_listing_changed_since_the_pull(tmp_path, monkeypatch, capsys):
+    fake = FakeASC()
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": {**EN, "keywords": "a,b,c"}})
+    fake.ver["en-GB"][1]["description"] = "edited in the web page"
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 1
+    assert fake.sent == []
+    assert "en-GB.description" in capsys.readouterr().out
+
+
+def test_push_stops_when_the_version_changed_since_the_pull(tmp_path, monkeypatch):
+    fake = FakeASC()
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": {**EN, "keywords": "a,b,c"}})
+    snap = sorted((tmp_path / "snapshots").glob("pull-*.json"))[-1]
+    data = json.loads(snap.read_text(encoding="utf-8"))
+    data["version"]["id"] = "SOMETHING-ELSE"
+    snap.write_text(json.dumps(data), encoding="utf-8")
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 1
+    assert fake.sent == []
+
+
+def test_push_only_touches_the_named_locale(tmp_path, monkeypatch):
+    fake = FakeASC()
+    fr = {**DE_W, "subtitle": "Analysez vos entretiens"}
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": EN, "de-DE": DE_W, "fr-FR": fr})
+    assert asc.cmd_push(d, live, "fr-FR", apply=True, api=fake, version="0.50.0") == 0
+    assert {b["data"]["attributes"]["locale"] for _, _, b in fake.sent} == {"fr-FR"}
+
+
+def test_an_update_without_whats_new_is_refused(tmp_path, monkeypatch, capsys):
+    fake = FakeASC(live_version=True)
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": {**EN, "keywords": "a,b,c"}})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 1
+    assert fake.sent == []
+    assert "What's New is empty" in capsys.readouterr().out
+    (d / "en-GB" / "release_notes.txt").write_text("Fixes.\n", encoding="utf-8")
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 0
+
+
+def test_a_failed_write_stops_and_leaves_a_receipt(tmp_path, monkeypatch, capsys):
+    fake = FakeASC(fail_on=2)
+    fr = {**DE_W, "subtitle": "Analysez vos entretiens"}
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": EN, "de-DE": DE_W, "fr-FR": fr})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 1
+    assert len(fake.sent) == 1  # the first write landed, the second failed, nothing after it
+    receipt = json.loads(
+        sorted((tmp_path / "snapshots").glob("push-*.json"))[-1].read_text(encoding="utf-8")
+    )
+    assert len(receipt["ops"]) == 1 and "409" in receipt["failed"]
+    assert "stopped after 1 of" in capsys.readouterr().out
+
+
+def test_subscription_strings_go_only_with_their_flag(tmp_path, monkeypatch):
+    fake = FakeASC()
+    want = {"en-GB": {**EN, "subscription_name": "Bristlenose Monthly"}}
+    d, live = push_setup(tmp_path, monkeypatch, fake, want)
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 0
+    assert fake.sent == []
+    assert (
+        asc.cmd_push(d, live, None, apply=True, subscriptions=True, api=fake, version="0.50.0") == 0
+    )
+    assert [p for _, p, _ in fake.sent] == ["/v1/subscriptionLocalizations/SL-en"]
+
+
+def test_push_never_deletes_and_never_submits():
+    src = SCRIPT.read_text(encoding="utf-8")
+    for forbidden in (
+        '"DELETE"',
+        "reviewSubmission",
+        "appStoreVersionSubmission",
+        "submitForReview",
+    ):
+        assert forbidden not in src, forbidden
+
+
+def test_the_api_retries_a_rate_limit_then_succeeds(monkeypatch):
+    import io
+    import urllib.error
+
+    calls, slept = [], []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(req, timeout):
+        calls.append(req.get_method())
+        if len(calls) < 3:
+            raise urllib.error.HTTPError(
+                req.full_url, 429, "slow down", {"Retry-After": "1"}, io.BytesIO()
+            )
+        return Resp(b'{"data": []}')
+
+    monkeypatch.setattr(asc.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(asc, "token", lambda *a: "jwt")
+    api = asc.Api("K", "I", Path("/nonexistent"), sleep=slept.append)
+    assert api.get("/v1/x") == {"data": []}
+    assert calls == ["GET", "GET", "GET"] and slept == [1, 1]
+
+
+def test_a_write_that_did_not_land_is_reported(tmp_path, monkeypatch, capsys):
+    class Shrugs(FakeASC):  # answers 200 but keeps the old text
+        def send(self, method, path, body):
+            self.sent.append((method, path, body))
+            return {}
+
+    fake = Shrugs()
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": {**EN, "keywords": "a,b,c"}})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 1
+    assert "read back different: en-GB.keywords" in capsys.readouterr().out
+
+
+def test_in_review_an_existing_language_cannot_change_its_keywords(tmp_path, monkeypatch, capsys):
+    fake = FakeASC(version_state="WAITING_FOR_REVIEW", info_state="WAITING_FOR_REVIEW")
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": {**EN, "keywords": "a,b,c"}})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.50.0") == 1
+    assert fake.sent == []
+    assert (
+        "en-GB: keywords cannot change while 0.50.0 is WAITING_FOR_REVIEW"
+        in capsys.readouterr().out
+    )
+
+
+def test_apply_writes_only_to_the_version_named(tmp_path, monkeypatch, capsys):
+    fake = FakeASC(version_state="REJECTED", info_state="REJECTED")
+    d, live = push_setup(tmp_path, monkeypatch, fake, {"en-GB": EN, "de-DE": DE_W})
+    assert asc.cmd_push(d, live, None, apply=True, api=fake) == 1
+    assert asc.cmd_push(d, live, None, apply=True, api=fake, version="0.49.0") == 1
+    assert fake.sent == []
+    assert "name it to confirm: --apply --version 0.50.0" in capsys.readouterr().out
+
+
+def test_the_command_line_push_cannot_reach_the_network():
+    # The shape of the 1 Dec near miss: the real entry point, --apply, no fake.
+    assert asc.main(["push", "--apply"]) == 1

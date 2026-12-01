@@ -10,10 +10,16 @@ Usage:
   scripts/asc-listing.py stamp LOCALE [--dir DIR]              record that LOCALE was translated
                                                                 from the reference as it is now
 
-There is no write path yet, on purpose: a push needs a version in an editable state and a
-key whose role may edit App Store details, and neither exists on 1 Dec 2026. When it is
-built it writes only fields whose live value still equals the last pull, never deletes a
-locale, never submits for review (docs/private/app-store-launch/listing-localisation-plan.md).
+  scripts/asc-listing.py push   [--dir DIR] [--live DIR] [--only LOCALE] [--subscriptions]
+                                [--apply --version X.Y.Z]       dry run by default; --apply writes
+                                                                to the version you name, no other
+
+push writes on top of the last pull only (it stops if the version or any live field changed
+since), refuses what App Store Connect's version state forbids (in review: promotional text
+only; new languages only on an editable version; What's New required on an update), never
+deletes a locale and never submits for review. After writing it reads everything back and
+compares. Subscription strings go only with --subscriptions: Apple reviews them separately.
+Plan: docs/private/app-store-launch/listing-localisation-plan.md, "Upload sequence".
 
 Layout (fastlane `deliver` names, so the format is a known one):
   <dir>/<locale>/{name,subtitle,privacy_url,description,keywords,promotional_text,
@@ -423,42 +429,85 @@ def token(key_id: str, issuer: str, keyfile: Path) -> str:
 
 
 Getter = Callable[[str], dict]
+Sender = Callable[[str, str, dict], dict]  # (method, path, body) -> response JSON
 
 
-def http_getter(jwt: str) -> Getter:
-    def get(path: str) -> dict:
-        req = urllib.request.Request(
-            API + path, headers={"Authorization": "Bearer " + jwt}, method="GET"
-        )
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.load(resp)
+class Api:
+    """App Store Connect over HTTP: a fresh token every ten minutes (they live twenty), and
+    patient retries on 429 and 5xx, which Apple sends under load. Raises on anything else."""
 
-    return get
+    def __init__(self, key_id: str, issuer: str, keyfile: Path, sleep=time.sleep):
+        self.key_id, self.issuer, self.keyfile, self.sleep = key_id, issuer, keyfile, sleep
+        self._jwt, self._minted = "", 0.0
+
+    def _token(self) -> str:
+        if time.time() - self._minted > 600:
+            self._jwt, self._minted = token(self.key_id, self.issuer, self.keyfile), time.time()
+        return self._jwt
+
+    def request(self, method: str, path: str, body: dict | None = None) -> dict:
+        data = json.dumps(body).encode() if body is not None else None
+        for attempt in range(5):
+            req = urllib.request.Request(
+                API + path,
+                data=data,
+                method=method,
+                headers={
+                    "Authorization": "Bearer " + self._token(),
+                    "Content-Type": "application/json",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    raw = resp.read()
+                    return json.loads(raw) if raw else {}
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 500, 502, 503, 504) and attempt < 4:
+                    wait = int(e.headers.get("Retry-After") or 0) or 2 ** (attempt + 1)
+                    self.sleep(wait)
+                    continue
+                raise
+        raise RuntimeError("unreachable")
+
+    def get(self, path: str) -> dict:
+        return self.request("GET", path)
+
+    def send(self, method: str, path: str, body: dict) -> dict:
+        return self.request(method, path, body)
 
 
-STATE_RANK = {
-    "PREPARE_FOR_SUBMISSION": 0,
-    "DEVELOPER_REJECTED": 1,
-    "REJECTED": 1,
-    "METADATA_REJECTED": 1,
+# States in which App Store Connect lets a version's (or app info's) listing be edited.
+EDITABLE = {
+    "PREPARE_FOR_SUBMISSION",
+    "DEVELOPER_REJECTED",
+    "REJECTED",
+    "METADATA_REJECTED",
+    "INVALID_BINARY",
 }
+LIVE_STATES = {"READY_FOR_DISTRIBUTION", "READY_FOR_SALE", "PROCESSING_FOR_DISTRIBUTION"}
+STATE_RANK = {s: (0 if s == "PREPARE_FOR_SUBMISSION" else 1) for s in EDITABLE}
 
 
 def fetch(get: Getter, app_id: str) -> tuple[dict[str, dict[str, str]], dict]:
-    """Read the listing. Returns ({locale: {field: value}}, raw snapshot with ids and states)."""
+    """Read the listing. Returns ({locale: {field: value}}, snapshot with ids and states).
+
+    The snapshot is what a push needs to write: the app info and version it would edit
+    (the one being prepared, else the newest), their states, every localisation's id, and
+    whether an earlier version is already live (then What's New is required)."""
     snap: dict = {"app": get(f"/v1/apps/{app_id}?fields[apps]=primaryLocale,bundleId")["data"]}
     out: dict[str, dict[str, str]] = {}
+    ids: dict[str, dict] = {}
     infos = get(f"/v1/apps/{app_id}/appInfos")["data"]
-    # The appInfo being edited, else the newest: the one a push would write.
     info = sorted(infos, key=lambda i: STATE_RANK.get(i["attributes"].get("state", ""), 9))[0]
     snap["appInfo"] = {"id": info["id"], "state": info["attributes"].get("state")}
     for loc in get(f"/v1/appInfos/{info['id']}/appInfoLocalizations")["data"]:
         a = loc["attributes"]
+        ids.setdefault(a["locale"], {})["appInfoLocalization"] = loc.get("id")
         f = out.setdefault(a["locale"], {})
         for api, name in APP_INFO_FIELDS.items():
             if a.get(api):
                 f[name] = a[api]
-    versions = get(f"/v1/apps/{app_id}/appStoreVersions?filter[platform]=MAC_OS&limit=5")["data"]
+    versions = get(f"/v1/apps/{app_id}/appStoreVersions?filter[platform]=MAC_OS&limit=10")["data"]
     ver = sorted(
         versions, key=lambda v: STATE_RANK.get(v["attributes"].get("appVersionState", ""), 9)
     )[0]
@@ -467,8 +516,17 @@ def fetch(get: Getter, app_id: str) -> tuple[dict[str, dict[str, str]], dict]:
         "versionString": ver["attributes"].get("versionString"),
         "state": ver["attributes"].get("appVersionState"),
     }
+    snap["hasLiveVersion"] = any(
+        v["id"] != ver["id"]
+        and (
+            v["attributes"].get("appVersionState") in LIVE_STATES
+            or v["attributes"].get("appStoreState") in LIVE_STATES
+        )
+        for v in versions
+    )
     for loc in get(f"/v1/appStoreVersions/{ver['id']}/appStoreVersionLocalizations")["data"]:
         a = loc["attributes"]
+        ids.setdefault(a["locale"], {})["versionLocalization"] = loc.get("id")
         f = out.setdefault(a["locale"], {})
         for api, name in VERSION_FIELDS.items():
             if a.get(api):
@@ -476,18 +534,21 @@ def fetch(get: Getter, app_id: str) -> tuple[dict[str, dict[str, str]], dict]:
     groups = get(f"/v1/apps/{app_id}/subscriptionGroups")["data"]
     snap["subscriptionGroups"] = []
     for g in groups:
-        snap["subscriptionGroups"].append(
-            {"id": g["id"], "ref": g["attributes"].get("referenceName")}
-        )
+        entry = {"id": g["id"], "ref": g["attributes"].get("referenceName"), "subscriptions": []}
+        snap["subscriptionGroups"].append(entry)
         for loc in get(f"/v1/subscriptionGroups/{g['id']}/subscriptionGroupLocalizations")["data"]:
             a = loc["attributes"]
+            ids.setdefault(a["locale"], {})["groupLocalization"] = loc.get("id")
             out.setdefault(a["locale"], {})["subscription_group_name"] = a.get("name", "")
         for sub in get(f"/v1/subscriptionGroups/{g['id']}/subscriptions")["data"]:
+            entry["subscriptions"].append(sub["id"])
             for loc in get(f"/v1/subscriptions/{sub['id']}/subscriptionLocalizations")["data"]:
                 a = loc["attributes"]
+                ids.setdefault(a["locale"], {})["subscriptionLocalization"] = loc.get("id")
                 f = out.setdefault(a["locale"], {})
                 f["subscription_name"] = a.get("name", "")
                 f["subscription_description"] = a.get("description", "")
+    snap["ids"] = ids
     snap["listing"] = out
     return out, snap
 
@@ -514,7 +575,7 @@ def cmd_pull(live: Path, get: Getter | None = None) -> int:
         if not kf.exists():
             print("pull: no API key file in ~/.private_keys: cannot look")
             return 3
-        get = http_getter(token(c["BRISTLENOSE_ASC_KEY_ID"], c["BRISTLENOSE_ASC_ISSUER_ID"], kf))
+        get = Api(c["BRISTLENOSE_ASC_KEY_ID"], c["BRISTLENOSE_ASC_ISSUER_ID"], kf).get
     try:
         data, snap = fetch(get, c.get("BRISTLENOSE_ASC_APPLE_ID", "APP"))
     except urllib.error.HTTPError as e:
@@ -535,6 +596,282 @@ def cmd_pull(live: Path, get: Getter | None = None) -> int:
         f"pulled {len(data)} locale(s) ({', '.join(sorted(data))}); version {v['versionString']} {v['state']}"
     )
     print(f"live tree: {live}\nsnapshot:  {snaps / f'pull-{when}.json'}")
+    return 0
+
+
+# ---------------------------------------------------------------------------- push
+
+SUB_FIELDS = ["subscription_group_name", "subscription_name", "subscription_description"]
+# [U] The subscription write paths are Apple's v1 resources as read back by pull; verify
+# against the API reference before the first `push --subscriptions`.
+RESOURCES = {
+    "appInfoLocalization": ("/v1/appInfoLocalizations", "appInfoLocalizations"),
+    "versionLocalization": ("/v1/appStoreVersionLocalizations", "appStoreVersionLocalizations"),
+    "groupLocalization": ("/v1/subscriptionGroupLocalizations", "subscriptionGroupLocalizations"),
+    "subscriptionLocalization": ("/v1/subscriptionLocalizations", "subscriptionLocalizations"),
+}
+
+
+def _changed(want: dict, have: dict, keys: list[str]) -> list[str]:
+    return [k for k in keys if k in want and want[k] != have.get(k)]
+
+
+def plan_push(
+    want: dict[str, dict[str, str]],
+    have: dict[str, dict[str, str]],
+    snap: dict,
+    only: str | None = None,
+    subscriptions: bool = False,
+) -> tuple[list[dict], list[str]]:
+    """What a push would send, and what it refuses to send, with the reason in words.
+
+    Refusals follow App Store Connect's own rules so the push never asks for what Apple
+    will reject: a version's listing is editable only while it is being prepared or after a
+    rejection; while it is in review or on sale only promotional text may change; a new
+    language can be added only to an editable version; an update needs What's New in
+    every language. Nothing is ever deleted and nothing is submitted."""
+    ops: list[dict] = []
+    refused: list[str] = []
+    ids = snap.get("ids", {})
+    v_state = snap["version"]["state"]
+    v_edit = v_state in EDITABLE
+    i_edit = snap["appInfo"]["state"] in EDITABLE
+    ver = snap["version"]["versionString"]
+    info_keys = list(APP_INFO_FIELDS.values())
+    ver_keys = list(VERSION_FIELDS.values())
+    for loc in sorted(want):
+        if only and loc != only:
+            continue
+        w, h, i = want[loc], have.get(loc, {}), ids.get(loc, {})
+        # App info: name, subtitle, privacy URL.
+        keys = _changed(w, h, info_keys)
+        if keys:
+            if not i_edit:
+                refused.append(
+                    f"{loc}: {', '.join(keys)} can only change while the app info is being "
+                    f"prepared (it is {snap['appInfo']['state']})"
+                )
+            else:
+                ops.append(_op("appInfoLocalization", loc, w, keys, i, APP_INFO_FIELDS, snap))
+        # Version: description, keywords, promotional text, URLs, What's New.
+        if v_edit and snap.get("hasLiveVersion") and not w.get("release_notes"):
+            refused.append(
+                f"{loc}: What's New is empty; {ver} is an update, and App Store Connect "
+                "requires it in every language"
+            )
+        keys = _changed(w, h, ver_keys)
+        if keys:
+            if v_edit:
+                ops.append(_op("versionLocalization", loc, w, keys, i, VERSION_FIELDS, snap))
+            elif keys == ["promotional_text"] and i.get("versionLocalization"):
+                ops.append(_op("versionLocalization", loc, w, keys, i, VERSION_FIELDS, snap))
+            else:
+                other = [k for k in keys if k != "promotional_text"] or keys
+                refused.append(
+                    f"{loc}: {', '.join(other)} cannot change while {ver} is {v_state}; "
+                    "only promotional text can (a new language needs an editable version)"
+                )
+        # Subscription strings: their own step, reviewed separately by Apple.
+        if subscriptions:
+            groups = snap.get("subscriptionGroups", [])
+            subs = [x for g in groups for x in g.get("subscriptions", [])]
+            if len(groups) != 1 or len(subs) != 1:
+                refused.append(f"{loc}: expected one subscription group with one subscription")
+                continue
+            keys = _changed(w, h, ["subscription_group_name"])
+            if keys:
+                ops.append(
+                    _op(
+                        "groupLocalization",
+                        loc,
+                        w,
+                        keys,
+                        i,
+                        {"name": "subscription_group_name"},
+                        snap,
+                        parent=("subscriptionGroup", "subscriptionGroups", groups[0]["id"]),
+                    )
+                )
+            keys = _changed(w, h, ["subscription_name", "subscription_description"])
+            if keys:
+                ops.append(
+                    _op(
+                        "subscriptionLocalization",
+                        loc,
+                        w,
+                        keys,
+                        i,
+                        {"name": "subscription_name", "description": "subscription_description"},
+                        snap,
+                        parent=("subscription", "subscriptions", subs[0]),
+                    )
+                )
+    return ops, refused
+
+
+def _op(kind, loc, want, keys, ids, field_map, snap, parent=None) -> dict:
+    path, rtype = RESOURCES[kind]
+    attrs = {api: want[name] for api, name in field_map.items() if name in keys}
+    existing = ids.get(kind)
+    if existing:
+        body = {"data": {"type": rtype, "id": existing, "attributes": attrs}}
+        return {
+            "method": "PATCH",
+            "path": f"{path}/{existing}",
+            "body": body,
+            "locale": loc,
+            "kind": kind,
+            "fields": keys,
+        }
+    # A new language: send every field this resource holds, not only the changed ones.
+    attrs = {api: want[name] for api, name in field_map.items() if name in want}
+    attrs["locale"] = loc
+    if parent is None:
+        parent = {
+            "appInfoLocalization": ("appInfo", "appInfos", snap["appInfo"]["id"]),
+            "versionLocalization": ("appStoreVersion", "appStoreVersions", snap["version"]["id"]),
+        }[kind]
+    rel, ptype, pid = parent
+    body = {
+        "data": {
+            "type": rtype,
+            "attributes": attrs,
+            "relationships": {rel: {"data": {"type": ptype, "id": pid}}},
+        }
+    }
+    return {
+        "method": "POST",
+        "path": path,
+        "body": body,
+        "locale": loc,
+        "kind": kind,
+        "fields": [name for name in field_map.values() if name in want],
+    }
+
+
+def _latest_snapshot(live: Path) -> dict | None:
+    snaps = sorted((live.parent / "snapshots").glob("pull-*.json"))
+    return load_json(snaps[-1], None) if snaps else None
+
+
+def cmd_push(
+    d: Path,
+    live: Path,
+    only: str | None,
+    apply: bool,
+    subscriptions: bool = False,
+    api=None,
+    version: str | None = None,
+) -> int:
+    """Dry run by default. With --apply, writes, then reads back and compares.
+
+    --apply also needs --version naming the version being written to: a rejected version
+    is editable, so without it a push could fold the whole localisation into a
+    resubmission nobody meant to change (1 Dec 2026, a test reached the real API this way
+    and only the key's lack of write permission stopped it)."""
+    last = _latest_snapshot(live)
+    if last is None or not live.exists():
+        print("push: no earlier pull to compare against; run `pull` and `diff` first")
+        return 1
+    c = conf()
+    if api is None:
+        need = ("BRISTLENOSE_ASC_KEY_ID", "BRISTLENOSE_ASC_ISSUER_ID", "BRISTLENOSE_ASC_APPLE_ID")
+        if any(not c.get(k) for k in need):
+            print("push: App Store Connect key not configured: cannot look")
+            return 3
+        kf = Path.home() / ".private_keys" / f"AuthKey_{c['BRISTLENOSE_ASC_KEY_ID']}.p8"
+        api = Api(c["BRISTLENOSE_ASC_KEY_ID"], c["BRISTLENOSE_ASC_ISSUER_ID"], kf)
+    app_id = c.get("BRISTLENOSE_ASC_APPLE_ID", "APP")
+    try:
+        have, snap = fetch(api.get, app_id)
+    except (urllib.error.HTTPError, urllib.error.URLError) as e:
+        print(f"push: could not read App Store Connect ({e}): cannot look")
+        return 3
+    # Write only on top of what was last reviewed: if the version moved on, or someone
+    # edited the listing in the web page since the pull, stop.
+    if last.get("version", {}).get("id") != snap["version"]["id"]:
+        print(
+            f"push: the version changed since the last pull (now {snap['version']['versionString']}"
+            f" {snap['version']['state']}); run `pull` and `diff` again"
+        )
+        return 1
+    pulled = last.get("listing", {})
+    drift = [
+        f"{loc}.{k}"
+        for loc in sorted(set(pulled) | set(have))
+        for k in FIELDS
+        if pulled.get(loc, {}).get(k) != have.get(loc, {}).get(k)
+    ]
+    if drift:
+        print("push: the live listing changed since the last pull, so nothing was written:")
+        print("  " + ", ".join(drift[:20]) + (" …" if len(drift) > 20 else ""))
+        print("  run `pull`, check `diff`, then push again")
+        return 1
+    want = resolved(d)
+    if not subscriptions:
+        want = {loc: {k: v for k, v in f.items() if k not in SUB_FIELDS} for loc, f in want.items()}
+    ops, refused = plan_push(want, have, snap, only, subscriptions)
+    v = snap["version"]
+    print(f"version {v['versionString']} {v['state']}; app info {snap['appInfo']['state']}")
+    for op in ops:
+        print(f"  {op['method']:5} {op['locale']:8} {op['kind']:24} {', '.join(op['fields'])}")
+    for r in refused:
+        print(f"  REFUSED {r}")
+    if refused:
+        print(f"\n{len(refused)} refused: nothing was written. Fix them, or narrow with --only.")
+        return 1
+    if not ops:
+        print("\nnothing to write")
+        return 0
+    if not apply:
+        print(
+            f"\n{len(ops)} write(s) planned. Dry run: nothing was written. To write: "
+            f"--apply --version {v['versionString']}"
+        )
+        return 0
+    if version != v["versionString"]:
+        print(
+            f"\npush: --apply writes to {v['versionString']} ({v['state']}); name it to confirm: "
+            f"--apply --version {v['versionString']}. Nothing was written."
+        )
+        return 1
+    receipt = {"version": v, "ops": [], "when": dt.datetime.now().isoformat(timespec="seconds")}
+    snaps = live.parent / "snapshots"
+    snaps.mkdir(parents=True, exist_ok=True)
+    out = snaps / f"push-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+    failed = None
+    for op in ops:
+        try:
+            api.send(op["method"], op["path"], op["body"])
+            receipt["ops"].append(
+                {k: op[k] for k in ("method", "path", "locale", "kind", "fields")}
+            )
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace")[:300] if hasattr(e, "read") else ""
+            failed = f"{op['method']} {op['locale']} {op['kind']}: HTTP {e.code} {detail}"
+            break
+    receipt["failed"] = failed
+    out.write_text(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    done = len(receipt["ops"])
+    if failed:
+        print(f"\nstopped after {done} of {len(ops)} writes: {failed}\nreceipt: {out}")
+        return 1
+    # Read back and compare: a 2xx is not proof the text landed as sent.
+    after, snap2 = fetch(api.get, app_id)
+    write_tree(live, after)
+    (snaps / f"pull-{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}.json").write_text(
+        json.dumps(snap2, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    wrong = [
+        f"{op['locale']}.{k}"
+        for op in ops
+        for k in op["fields"]
+        if after.get(op["locale"], {}).get(k) != want[op["locale"]].get(k)
+    ]
+    if wrong:
+        print(f"\nwrote {done}, but these read back different: {', '.join(wrong)}\nreceipt: {out}")
+        return 1
+    print(f"\nwrote {done} and read every field back as sent. receipt: {out}")
     return 0
 
 
@@ -574,10 +911,14 @@ def main(argv: list[str]) -> int:
         print(f"{loc}: recorded the reference hash for {', '.join(fields)}")
         return 0
     if cmd == "push":
-        print(
-            "push is not built yet: it needs an editable version and an App Manager key. Use `diff`."
+        return cmd_push(
+            Path(d),
+            Path(live),
+            only,
+            apply="--apply" in rest,
+            subscriptions="--subscriptions" in rest,
+            version=opt("--version", None),
         )
-        return 3
     print(f"unknown command {cmd}")
     return 3
 

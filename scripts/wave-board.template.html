@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The wave</title>
 <style>
-:root{--bg:#f4f4f4;--panel:#fff;--ink:#161616;--muted:#525252;--line:#e0e0e0;--accent:#0f62fe;--hover:#e8e8e8;--ok:#198038;--warn:#8e6a00}
-@media (prefers-color-scheme:dark){:root{--bg:#161616;--panel:#262626;--ink:#f4f4f4;--muted:#a8a8a8;--line:#393939;--accent:#78a9ff;--hover:#333;--ok:#42be65;--warn:#f1c21b}}
+:root{--bg:#f4f4f4;--panel:#fff;--ink:#161616;--muted:#525252;--line:#e0e0e0;--accent:#0f62fe;--hover:#e8e8e8;--ok:#198038;--go:#1fa84f;--warn:#8e6a00}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--panel:#262626;--ink:#f4f4f4;--muted:#a8a8a8;--line:#393939;--accent:#78a9ff;--hover:#333;--ok:#42be65;--go:#3ddc68;--warn:#f1c21b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 main{max-width:1200px;margin:0 auto;padding:16px 16px 64px}
@@ -21,22 +21,46 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 #msg button{all:unset;cursor:pointer;color:var(--accent);margin-left:8px;text-decoration:underline}
 #msg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
-@media (max-width:760px){.cols{grid-template-columns:1fr}}
-.col{background:var(--panel);border:1px solid var(--line)}
-.col h2{margin:0;padding:8px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
+@media (max-width:980px){.cols{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.cols{grid-template-columns:1fr}}
+.col.stub{opacity:.65}.col.stub .empty{border-style:dashed}
+.g .ring{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--muted);display:inline-block}
+.col{display:flex;flex-direction:column;gap:.25rem}
+.col h2{margin:0;padding:8px 12px;font-size:12px;font-weight:600;color:var(--muted);background:var(--panel);border:1px solid var(--line);display:flex;justify-content:space-between}
 .g{display:inline-flex;gap:6px;align-items:center;position:relative}
 .g svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
-.g.todo,.g.doing{color:var(--accent)}.g.todo svg,.g.doing svg{fill:currentColor}
+.g.todo{color:var(--accent)}.g.todo svg{fill:currentColor}
+.g .go{width:11px;height:11px;border-radius:50%;background:var(--go);display:inline-block}
 .g .lab{color:var(--muted)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 1.5px var(--panel)}
 .g .dot{margin-left:-9px;margin-top:-9px;margin-right:3px}
-.card{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
-.card:last-child{border-bottom:0}
+.card{padding:8px 12px;background:var(--panel);border:1px solid var(--line);font-size:13px}
 .card[draggable=true]{cursor:grab}
 .card.drag{opacity:.5}
-.col.over{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--hover)}
-.card.open{box-shadow:inset 3px 0 0 var(--accent)}
+.col.over h2{border-color:var(--accent)}
+.card,.empty{position:relative}
+.ins-before::before,.ins-after::after{content:"";position:absolute;left:0;right:0;height:2px;border-radius:1px;background:var(--accent);pointer-events:none}
+.ins-before::before{top:calc(-.125rem - 1px)}
+.ins-after::after{bottom:calc(-.125rem - 1px)}
+.card.landed{animation:landed 1.2s ease-out}
+@keyframes landed{from{box-shadow:0 0 0 2px var(--accent)}to{box-shadow:0 0 0 2px transparent}}
+@media (prefers-reduced-motion:reduce){.card.landed{animation:none;outline:1px solid var(--accent)}}
+.foot{display:flex;justify-content:flex-end;margin:8px 0 0}
+.trash{all:unset;cursor:pointer;color:var(--muted);padding:3px;border-radius:3px;display:inline-flex}
+.trash svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.trash:hover{color:var(--ink);background:var(--hover)}
+.trash:focus-visible,.confirm button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.trash[aria-disabled=true]{cursor:progress;opacity:.5}
+.confirm{border:1px solid var(--line);padding:8px 10px;font-size:12px;max-width:100%}
+.confirm p{margin:0 0 8px}
+.confirm:focus{outline:2px solid var(--accent);outline-offset:1px}
+.crow{display:flex;gap:8px;justify-content:flex-end}
+.confirm button{all:unset;cursor:pointer;font-size:12px;padding:2px 10px;border:1px solid var(--line);border-radius:3px}
+.confirm button:hover{background:var(--hover)}
+.confirm button[aria-disabled=true]{cursor:progress;opacity:.5}
+.movesel{margin-left:auto;display:flex;gap:4px;align-items:center}
+.movesel select{font:inherit;font-size:12px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:3px;padding:1px 4px}
 .row{display:flex;gap:8px;align-items:baseline}
 .t{flex:1;all:unset;cursor:pointer;flex:1}
 .t:hover{text-decoration:underline}
@@ -50,7 +74,7 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 .acts button,.more{all:unset;cursor:pointer;color:var(--accent);font-size:12px;text-decoration:underline}
 .acts button[aria-disabled=true]{cursor:progress;opacity:.5}
 .acts button:focus-visible,.more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.sz{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--muted);align-self:flex-start}
+.sz{font-size:10px;line-height:1.5;border:1px solid var(--line);border-radius:999px;padding:0 6px;color:var(--muted);opacity:.85;align-self:center;white-space:nowrap}
 .sizes{display:flex;gap:4px;align-items:center;margin:8px 0 0}
 .szb{all:unset;cursor:pointer;font-size:12px;padding:1px 7px;border:1px solid var(--line);border-radius:3px;color:var(--ink)}
 .szb:hover{background:var(--hover)}
@@ -61,12 +85,9 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 .x:hover{color:var(--ink);background:var(--hover)}
 .x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .x[aria-disabled=true]{cursor:progress;opacity:.5}
-details.read{margin:8px 0 0}
-details.read>summary{cursor:pointer;color:var(--accent);font-size:12px}
-details.read>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .text{margin:6px 0 0;color:var(--ink);font-size:12px}
 .text p{margin:0 0 8px}
-.empty{padding:16px 12px;color:var(--muted);font-size:13px}
+.empty{background:var(--panel);border:1px solid var(--line);padding:16px 12px;color:var(--muted);font-size:13px}
 .empty a{color:var(--accent)}
 details.w0{background:var(--panel);border:1px solid var(--line)}
 details.w0>summary{cursor:pointer;padding:8px 12px;font-size:13px;list-style:none}
@@ -95,6 +116,7 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
 <p class="nudge" id="nudge" role="status" hidden></p>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="f" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8.2l-1.7 3 1.7 3H3.5"/></symbol>
+  <symbol id="bin" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5"/></symbol>
   <symbol id="tk" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
 </svg>
 <div class="cols" id="cols"></div>
@@ -110,8 +132,9 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
   ITEMS.forEach(function (d) { BY[d.h] = d; });
   var KEYM = document.querySelector('meta[name="bn-wave"]'), KEY = KEYM ? KEYM.content : "";
   var CARDS = ITEMS.filter(function (d) { return d.w; }).map(function (d) { return { h: d.h, card: d.card, state: d.w, sz: d.sz || null }; });
-  var COLS = [["todo", "To do", "Nothing waiting."], ["doing", "In progress", "Nothing in progress."], ["done", "Done", "Nothing done yet."]];
+  var COLS = [["todo", "To do", "Nothing waiting."], ["doing", "In progress", "Nothing in progress."], ["done", "Done", "Nothing done yet."], ["ice", "Icebox", "Parked items will live here. Not wired up yet."]];
   var CAP = 12;
+  var MOS = { Must: "M", Should: "S", Could: "C", "Won't": "W", Icebox: "I" };
   var RELOAD = { no_such_item: 1, no_such_card: 1, marker_moved: 1, ambiguous: 1, duplicate_card: 1 };
   var WORDS = {
     ambiguous: "Two items have exactly the same first line, so I can't tell which one you mean. Change one of them in 100days.md. Nothing was written.",
@@ -131,7 +154,8 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     write_failed: "The file could not be written (a locked file, a full disk or a read-only folder). Nothing was written.",
     busy: "Another program is writing 100days.md right now. Nothing was written. Try again in a moment.",
     status_unsupported: "That item's title isn't written as plain bold text, so I can't strike it through safely. Change it in 100days.md. Nothing was written.",
-    odd_layout: "A loose line sits right next to that item or its new list, so moving it could carry the wrong lines. Nothing was written.",
+    odd_layout: "A loose line sits right next to that item, or next to its new list, so I can't tell which lines belong to it. Nothing was written.",
+    too_big_to_delete: "That item is far longer than one item should be, so I won't remove it for you. Nothing was written.",
     no_place: "That category has no list for that priority, and I don't make up headings. Nothing was written.",
     ambiguous_target: "More than one list matches that, so I can't tell which you mean. Nothing was written.",
     bad_target: "I can't set that value. Nothing was written.",
@@ -147,8 +171,7 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
   }
   function glyph(state, withLabel) {
     var g = h("span", "g " + state);
-    g.appendChild(icon(state === "done" ? "tk" : "f"));
-    if (state === "doing") g.appendChild(h("i", "dot"));
+    if (state === "doing") g.appendChild(h("i", "go")); else if (state === "ice") g.appendChild(h("i", "ring")); else g.appendChild(icon(state === "done" ? "tk" : "f"));
     if (withLabel) g.appendChild(h("span", "lab", withLabel));
     return g;
   }
@@ -186,8 +209,29 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
       draw();
     }, function () { if (!el("msg").textContent) say("The cards are as of when this page was built: I can't reach the home server."); });
   }
-  var dragging = null;
-  function clearOver() { Array.prototype.forEach.call(document.querySelectorAll(".col.over"), function (s) { s.classList.remove("over"); }); }
+  var dragging = null, askDelete = {};
+  function removeForGood(c) {
+    var k = c.card;
+    if (!KEY || busy[k]) return;
+    busy[k] = true; seq++; say(""); draw("x" + k);
+    function finish() { busy[k] = false; seq++; }
+    api("POST", "/api/wave", { op: "delete", card: k, h: c.h }).then(function (r) {
+      finish(); delete askDelete[k];
+      if (r.ok) { CARDS = CARDS.filter(function (x) { return x.card !== k; }); delete openCard[k]; announce("Removed from 100days.md."); draw("x" + k + ":gone"); }
+      else { say(WORDS[r.code] || "That didn't work, and I don't know why. I've re-read the file; what you see is what it says.", !!RELOAD[r.code]); draw("x" + k); }
+      if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
+    }, function () { finish(); delete askDelete[k]; say("I can't tell whether that was written. Showing what the file says now."); draw(); overlay(); });
+  }
+  function clearOver() { Array.prototype.forEach.call(document.querySelectorAll(".col.over,.ins-before,.ins-after"), function (s) { s.classList.remove("over", "ins-before", "ins-after"); }); }
+  var landed = null;
+  function showGap(sec, y) {            // the line goes in the gap nearest the pointer: above, between or below cards, never on one
+    Array.prototype.forEach.call(sec.querySelectorAll(".ins-before,.ins-after"), function (n) { n.classList.remove("ins-before", "ins-after"); });
+    var cs = Array.prototype.filter.call(sec.querySelectorAll(".card"), function (c) { return !c.classList.contains("drag"); }), before = null;
+    for (var i = 0; i < cs.length; i++) { var r = cs[i].getBoundingClientRect(); if (y < r.top + r.height / 2) { before = cs[i]; break; } }
+    if (before) before.classList.add("ins-before");
+    else if (cs.length) cs[cs.length - 1].classList.add("ins-after");
+    else { var em = sec.querySelector(".empty"); if (em) em.classList.add("ins-after"); }
+  }
   function find(card) { for (var i = 0; i < CARDS.length; i++) if (CARDS[i].card === card) return CARDS[i]; return null; }
   function move(c, state) {
     var k = c.card;
@@ -200,13 +244,13 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
       finish();
       var cur = find(k);
       if (r.ok) {
-        if (state === "out") CARDS = CARDS.filter(function (x) { return x.card !== k; }); else if (cur) cur.state = state;
+        if (state === "out") CARDS = CARDS.filter(function (x) { return x.card !== k; }); else if (cur) { cur.state = state; landed = k; }
         announce(label);
       } else {
         say(WORDS[r.code] || "That didn't work, and I don't know why. I've re-read the file; what you see is what it says.", !!RELOAD[r.code]);
         if (r.code === "file_changed_late" || r.code === "file_changed_late_lost") { if (cur && state !== "out") cur.state = state; }
       }
-      draw("m" + k + (state === "out" ? ":gone" : ""));
+      draw("m" + k + (state === "out" ? ":gone" : "")); landed = null;
       if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
     }, function () {
       finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("m" + k); overlay();
@@ -246,20 +290,20 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     return out.length ? out : [h("p", "", "Nothing more written.")];
   }
   function load(d, hash, k) {
-    if (d.loading) return;
-    if (!KEY) { say(offWords()); return; }
-    d.loading = true;
-    function done() { d.loading = false; var on = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-f") === "r" + k; draw(on ? "r" + k : undefined); }
+    if (d.loading || d.tried) return;
+    if (!KEY) { d.tried = true; return; }
+    d.loading = true; d.tried = true;
+    function done() { d.loading = false; var a = document.activeElement, f = a && a.getAttribute && a.getAttribute("data-f"); draw(f || undefined); }          // never writes into a node: a redraw may have replaced the card meanwhile
     api("GET", "/api/wave/text?h=" + hash).then(function (r) {
       if (r.ok) d.full = r.text + (r.truncated ? "\n(cut: the item is longer than this shows)" : "");
-      else { d.readOpen = false; say(WORDS[r.code] || "I couldn't read that item.", !!RELOAD[r.code] || !WORDS[r.code]); }
+      else say(WORDS[r.code] || "I couldn't read that item.", !!RELOAD[r.code] || !WORDS[r.code]);
       done();
-    }, function () { d.readOpen = false; say("I can't reach the home server."); done(); });
+    }, function () { say("I can't reach the home server."); done(); });
   }
   function card(c) {
     var k = c.card, d = BY[c.h] || { title: "(added since this page was built)", mos: "none" };
     var isOpen = !!openCard[k];
-    var e = h("div", "card" + (c.state === "done" ? " done" : "") + (isOpen ? " open" : ""));
+    var e = h("div", "card" + (c.state === "done" ? " done" : "") + (isOpen ? " open" : "") + (landed === k ? " landed" : ""));
     if (KEY) {                                   // drag the card to another column: the same move as the button, nothing else
       e.draggable = true; e.setAttribute("data-card", String(k));
       e.addEventListener("dragstart", function (ev) {
@@ -271,10 +315,10 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     }
     var row = h("div", "row");
     var t = h("button", "t", d.title); t.type = "button"; t.setAttribute("aria-expanded", isOpen ? "true" : "false"); t.setAttribute("data-f", "t" + k);
-    t.addEventListener("click", function () { openCard[k] = !openCard[k]; draw("t" + k); });
+    t.addEventListener("click", function () { openCard[k] = !openCard[k]; if (openCard[k]) d.tried = false; draw("t" + k); });
     row.appendChild(t);
-    if (c.sz) row.appendChild(h("span", "sz", c.sz));
-    if (d.mos && d.mos !== "none") row.appendChild(h("span", "s", d.mos));
+    if (d.mos && d.mos !== "none") { var mo = h("span", "s", MOS[d.mos] || d.mos.charAt(0)); mo.title = d.mos; mo.setAttribute("aria-label", "Priority " + d.mos); row.appendChild(mo); }
+    if (c.sz) { var zc = h("span", "sz", c.sz); zc.title = "Size " + c.sz; zc.setAttribute("aria-label", "Size " + c.sz); row.appendChild(zc); }
     if (KEY && isOpen && c.state !== "done") {      // a done card stays put (move it back first), so it has no way out
       var x = h("button", "x", "\u00d7"); x.type = "button"; x.title = "Take out of the wave"; x.setAttribute("aria-label", "Take out of the wave");
       x.setAttribute("aria-disabled", busy[k] ? "true" : "false"); x.setAttribute("data-f", "m" + k + "out");
@@ -291,20 +335,40 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
         b.setAttribute("aria-disabled", busy[k] ? "true" : "false");
         b.addEventListener("click", function () { setSize(c, v); }); sr.appendChild(b);
       });
+      var ms = h("label", "movesel"), msl = h("span", "s", "Move to"), mss = h("select");       // the keyboard way to do what a drag does
+      mss.setAttribute("data-f", "v" + k); mss.setAttribute("aria-disabled", busy[k] ? "true" : "false");
+      COLS.forEach(function (col) { if (col[0] === "ice") return; var o = h("option", "", col[1]); o.value = col[0]; mss.appendChild(o); });
+      mss.value = c.state;
+      mss.addEventListener("change", function () { if (mss.value !== c.state) move(c, mss.value); });
+      ms.appendChild(msl); ms.appendChild(mss); sr.appendChild(ms);
       e.appendChild(sr);
+      var ft = h("div", "foot");                    // bottom right: remove the item from the file altogether (a strike-through is "done"; this is "never existed")
+      if (!askDelete[k]) {
+        var tb = h("button", "trash"); tb.type = "button"; tb.title = "Remove from 100days.md"; tb.setAttribute("aria-label", "Remove from 100days.md");
+        tb.setAttribute("data-f", "x" + k); tb.setAttribute("aria-disabled", busy[k] ? "true" : "false");
+        tb.appendChild(icon("bin"));
+        tb.addEventListener("click", function () { if (busy[k]) return; askDelete[k] = true; draw("xc" + k); });
+        ft.appendChild(tb);
+      } else {
+        var cf = h("div", "confirm"); cf.setAttribute("role", "group"); cf.setAttribute("aria-label", "Remove this item for good?"); cf.tabIndex = -1; cf.setAttribute("data-f", "xc" + k);
+        cf.appendChild(h("p", "", "Remove this item from 100days.md for good? It won't be marked done: it will be as if it was never written. A backup of the file is kept."));
+        var cr = h("div", "crow"), keep = h("button", "", "Keep it"), go = h("button", "", "Remove for good");
+        keep.type = "button"; go.type = "button"; keep.setAttribute("data-f", "xk" + k); go.setAttribute("data-f", "xg" + k);
+        go.setAttribute("aria-disabled", busy[k] ? "true" : "false");
+        keep.addEventListener("click", function () { delete askDelete[k]; draw("x" + k); });
+        go.addEventListener("click", function () { removeForGood(c); });
+        cf.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { delete askDelete[k]; draw("x" + k); } });
+        cr.appendChild(keep); cr.appendChild(go); cf.appendChild(cr); ft.appendChild(cf);
+      }
+      e.appendChild(ft);
     }
-    if (isOpen) {
-      var rd = h("details", "read"), sm = h("summary", "", "Read the whole item");
-      rd.open = !!d.readOpen; sm.setAttribute("data-f", "r" + k);
-      rd.appendChild(sm);
-      var out = h("div", "text"); rd.appendChild(out);
+    if (isOpen) {                                  // the title opens and closes the card; the item's words are simply there
+      var out = h("div", "text");
       if (d.full) pretty(d.full).forEach(function (n) { out.appendChild(n); });
-      else if (d.readOpen) { out.textContent = "Reading\u2026"; load(d, c.h, k); }
-      rd.addEventListener("toggle", function () {          // the answer never writes into this node: it redraws from d.full, because a redraw may have replaced the card meanwhile
-        var was = d.readOpen; d.readOpen = rd.open;
-        if (rd.open && !d.full && !was) { out.textContent = "Reading\u2026"; load(d, c.h, k); }
-      });
-      e.appendChild(rd);
+      else if (!KEY) out.textContent = "Open this page from the home server to read the whole item.";
+      else if (d.tried && !d.loading) out.textContent = "Couldn't read the item.";
+      else { out.textContent = "Reading\u2026"; load(d, c.h, k); }
+      e.appendChild(out);
     }
     return e;
   }
@@ -317,16 +381,16 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     var cols = el("cols"); cols.textContent = "";
     COLS.forEach(function (col) {
       var mine = CARDS.filter(function (c) { return c.state === col[0]; });
-      var sec = h("section", "col"); sec.setAttribute("aria-label", col[1]);
-      if (KEY) {
-        sec.addEventListener("dragover", function (ev) { if (!dragging || dragging.state === col[0]) return; ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move"; clearOver(); sec.classList.add("over"); });
+      var sec = h("section", "col" + (col[0] === "ice" ? " stub" : "")); sec.setAttribute("aria-label", col[1]);
+      if (KEY && col[0] !== "ice") {
+        sec.addEventListener("dragover", function (ev) { if (!dragging || dragging.state === col[0]) return; ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move"; if (!sec.classList.contains("over")) { clearOver(); sec.classList.add("over"); } showGap(sec, ev.clientY); });
         sec.addEventListener("dragleave", function (ev) { if (!ev.relatedTarget || !sec.contains(ev.relatedTarget)) sec.classList.remove("over"); });
         sec.addEventListener("drop", function (ev) {
           ev.preventDefault(); var c = dragging; dragging = null; clearOver();
           if (c && c.state !== col[0]) move(c, col[0]);
         });
       }
-      var hd = h("h2"); hd.appendChild(glyph(col[0], col[1])); hd.appendChild(h("span", "", String(mine.length))); sec.appendChild(hd);
+      var hd = h("h2"); hd.appendChild(glyph(col[0], col[1])); hd.appendChild(h("span", "", col[0] === "ice" ? "\u2013" : String(mine.length))); sec.appendChild(hd);
       if (!mine.length) sec.appendChild(h("div", "empty", col[2]));
       mine.forEach(function (c) { sec.appendChild(card(c)); });
       cols.appendChild(sec);

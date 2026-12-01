@@ -352,6 +352,48 @@ def move_item(data: bytes, key: bytes, cat: str, mos: str) -> tuple[bytes, bytes
     return out, key
 
 
+MAX_DELETE_BYTES = 20 * 1024        # the longest real item is about 7 KB; a bigger block is not one item, so it is refused
+
+
+def delete_item(data: bytes, card: int) -> bytes:
+    """Remove the item that holds wave card `card` from the file entirely: its first line and the lines that belong to it,
+    nothing else. Not a strike-through (that is "done"): afterwards it is as if the item was never written. Every other
+    line stays, in order. Refused, with nothing changed, when the block's edges are not clear (a loose paragraph or an
+    indented line on the far side of a blank), when it is not one item's worth of lines, or when the file would not come
+    back whole after taking exactly those lines out."""
+    check_input(data)
+    it = _by_card(data, card)
+    lines = _split(data)
+    pls = [p for p in layout(data) if p.index == it.index]
+    if len(pls) != 1:
+        raise Refusal("odd_layout")
+    pl = pls[0]
+    block = lines[pl.index:pl.end]
+    if not _calm_after(lines, pl.end):
+        raise Refusal("odd_layout")
+    j = pl.end
+    while j < len(lines) and lines[j].strip() == b"":            # an indented line after a blank still reads as part of this item
+        j += 1
+    if j < len(lines) and lines[j].startswith(b"  "):
+        raise Refusal("odd_layout")
+    if not lines[pl.end - 1].endswith((b"\n", b"\r")):
+        raise Refusal("odd_layout")                               # the last line of the file: its end would change too
+    if sum(len(x) for x in block) > MAX_DELETE_BYTES:
+        raise Refusal("too_big_to_delete")
+    out_lines = lines[:pl.index] + lines[pl.end:]
+    out = b"".join(out_lines)
+    # Defence in depth: exactly the block is gone, once, and the file is otherwise as it was; one item fewer, one marker fewer.
+    if b"".join(lines[:pl.index] + block + lines[pl.end:]) != data or len(out_lines) != len(lines) - len(block):
+        raise Refusal("internal_delete")
+    if len(items(out)) != len(items(data)) - 1 or sum(1 for x in items(out) if x.marker) != sum(1 for x in items(data) if x.marker) - 1:
+        raise Refusal("internal_delete")
+    if len(out) != len(data) - sum(len(x) for x in block):
+        raise Refusal("internal_delete")
+    if [x.clean for x in items(out)] != [x.clean for i, x in enumerate(items(data)) if x.index != pl.index]:
+        raise Refusal("internal_delete")
+    return out
+
+
 # A title the status can be written on: the line starts `- **Title**` or `- **~~Title~~**`, with nothing in the title that
 # could be mistaken for markup. Anything else (a struck `[S5]` tag in front, a half-struck description, prose that says
 # done) is written in the owner's own way, and this module will not guess at it.

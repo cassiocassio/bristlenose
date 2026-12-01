@@ -6,6 +6,7 @@ What may be asked (anything else is refused, never guessed at):
     {"op": "send",   "h": "<64 hex: sha256 of the item's first line with its marker removed>"}
     {"op": "state",  "card": N, "h": "<64 hex>", "state": "todo" | "doing" | "done"}
     {"op": "unsend", "card": N, "h": "<64 hex>"}
+    {"op": "delete", "card": N, "h": "<64 hex>"}      the item's lines are removed from the file (never existed, not done)
     {"op": "size",   "card": N, "h": "<64 hex>", "size": "XS" | "S" | "M" | "L" | "none"}
     {"op": "field",  "h": "<64 hex>", "field": "cat" | "mos" | "status", "value": "<label>"}
         cat: a category label as the table shows it; mos: Must, Should, Could, Won't, Icebox or none; status: open or done.
@@ -40,7 +41,7 @@ _HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
 _STATUS = {
     "bad_request": 400, "forbidden": 403, "no_such_card": 404, "no_such_item": 404,
     "ambiguous": 409, "duplicate_card": 409, "marker_moved": 409, "file_changed": 409, "done_locked": 409,
-    "status_unsupported": 409, "odd_layout": 409, "no_place": 409, "ambiguous_target": 409, "bad_target": 400,
+    "status_unsupported": 409, "odd_layout": 409, "too_big_to_delete": 409, "no_place": 409, "ambiguous_target": 409, "bad_target": 400,
     "wave_off": 503, "file_missing": 503, "busy": 503, "write_failed": 500, "file_changed_late_lost": 500,
 }
 
@@ -110,6 +111,8 @@ def parse(body: bytes) -> dict:
         return {"op": "state", "card": card_of(), "h": obj["h"], "state": obj["state"]}
     if op == "size" and set(obj) == {"op", "card", "h", "size"} and obj["size"] in (*wl.SIZES, "none") and hash_ok:
         return {"op": "size", "card": card_of(), "h": obj["h"], "size": obj["size"]}
+    if op == "delete" and set(obj) == {"op", "card", "h"} and hash_ok:
+        return {"op": "delete", "card": card_of(), "h": obj["h"]}
     if op == "unsend" and set(obj) == {"op", "card", "h"} and hash_ok:
         return {"op": "unsend", "card": card_of(), "h": obj["h"]}
     if op == "field" and set(obj) == {"op", "h", "field", "value"} and hash_ok and obj["field"] in ("cat", "mos", "status"):
@@ -210,13 +213,18 @@ def apply(path: Path, body: bytes, *, backup_dir: Path, now: datetime | None = N
             if cmd["op"] == "size":
                 out["size"] = None if cmd["size"] == "none" else cmd["size"]
                 return wl.set_size(data, cmd["card"], out["size"])
+            if cmd["op"] == "delete":
+                out["state"] = None
+                return wl.delete_item(data, cmd["card"])
             if cmd["op"] == "state":
                 out["state"] = cmd["state"]
                 return wl.set_state(data, cmd["card"], cmd["state"])
             out["state"] = None
             return wl.unsend(data, cmd["card"])
 
-        res = wave_io.safe_write(Path(path), mutate, backup_dir=backup_dir, now=now)
+        # a delete removes a whole item (many bytes) where every other change moves a few: it gets its own, still bounded, limit
+        res = wave_io.safe_write(Path(path), mutate, backup_dir=backup_dir, now=now,
+                                 max_delta=wl.MAX_DELETE_BYTES if cmd["op"] == "delete" else 64)
         return 200, {"ok": True, "changed": res.changed, **out}
     except wl.Refusal as e:
         return _STATUS.get(e.code, 409 if not e.code.startswith("internal") else 500), {"ok": False, "code": e.code}

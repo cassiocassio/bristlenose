@@ -33,7 +33,7 @@ function run(opts) {
           if (opts.post) { const r = opts.post(b, file); if (r) return reply(r); }
           const c = file.find((x) => x.card === b.card);
           if (!c) return reply({ ok: false, code: "no_such_card" });
-          if (b.op === "unsend") file.splice(file.indexOf(c), 1);
+          if (b.op === "unsend" || b.op === "delete") file.splice(file.indexOf(c), 1);
           else if (b.op === "size") c.size = b.size === "none" ? null : b.size;
           else c.state = b.state;
           return reply({ ok: true, changed: true, card: b.card });
@@ -44,7 +44,7 @@ function run(opts) {
           if (ctl.holdFirstGet && gets.n === 1) return new Promise((res) => { ctl.release = () => res({ json: () => Promise.resolve(snap) }); });
           return reply(snap);
         }
-        if (opts.holdText) return new Promise((res) => { ctl.releaseText = () => res({ json: () => Promise.resolve({ ok: true, text: "- **T** \u2014 Held answer. Second.", truncated: false }) }); });
+        if (opts.holdText) return new Promise((res) => { const prev = ctl.releaseText; ctl.releaseText = () => { if (prev) prev(); res({ json: () => Promise.resolve({ ok: true, text: "- **T** \u2014 Held answer. Second.", truncated: false }) }); }; });
         return reply({ ok: true, text: "- **Late** card\n  more", truncated: false });
       };
     },
@@ -165,9 +165,8 @@ const button_old = (d, text, title) => {      // the button in the open card wit
   ok("the open card has an x", !!oc.querySelector(".x") && oc.querySelector(".x").getAttribute("aria-label") === "Take out of the wave");
   ok("no text buttons for moves or take-out", !Array.from(oc.querySelectorAll("button")).some((b) => /Move to|Take out of the wave$/.test(b.textContent)));
   ok("no Source or Mentioned rows", !/Source|Mentioned/.test(oc.textContent));
-  const dt = oc.querySelector("details.read");
-  ok("the whole item is a disclosure, closed", !!dt && !dt.open && dt.querySelector("summary").textContent === "Read the whole item");
-  dt.open = true; dt.dispatchEvent(new s.w.Event("toggle")); await wait();
+  ok("no second click: no disclosure, no Read the whole item", !oc.querySelector("details") && !/Read the whole item/.test(oc.textContent));
+  await wait();
   const paras = Array.from(cardEl(s.d, todo.title).querySelectorAll(".text p")).map((p) => p.textContent);
   ok("opening it shows the item as paragraphs without markup", paras.length >= 1 && paras.every((t) => !/\*\*/.test(t)), JSON.stringify(paras));
   dragTo(s.d, todo.title, "done"); await wait();
@@ -175,14 +174,14 @@ const button_old = (d, text, title) => {      // the button in the open card wit
   // sentences each get a paragraph, abbreviations do not split
   s = run({ file: [{ card: 9, h: "f".repeat(64), state: "todo" }] }); await wait();
   s.w.fetch = (p) => Promise.resolve({ json: () => Promise.resolve({ ok: true, text: "- **T** — First sentence. Second one, e.g. this stays. Third!\n  Line two here.", truncated: false }) });
-  click(s.d.querySelector(".card .t")); const dd = s.d.querySelector("details.read"); dd.open = true; dd.dispatchEvent(new s.w.Event("toggle")); await wait();
+  click(s.d.querySelector(".card .t")); await wait();
   const ps = Array.from(s.d.querySelectorAll(".text p")).map((p) => p.textContent);
   ok("each sentence is its own paragraph, e.g. does not split", JSON.stringify(ps) === JSON.stringify(["First sentence.", "Second one, e.g. this stays.", "Third!", "Line two here."]), JSON.stringify(ps));
 
   // 13. the item's text arrives after the card was redrawn (another card opened meanwhile): it still shows, once, in the new card
   s = run({ holdText: true }); await wait();
   open(s.d, todo.title);
-  let dk = cardEl(s.d, todo.title).querySelector("details.read"); dk.open = true; dk.dispatchEvent(new s.w.Event("toggle")); await wait();
+  await wait();
   open(s.d, doing.title);                                  // redraws every card while the text is still on its way
   await wait(); s.ctl.releaseText(); await wait(120);
   const got = Array.from(cardEl(s.d, todo.title).querySelectorAll(".text p")).map((p) => p.textContent);
@@ -207,6 +206,68 @@ const button_old = (d, text, title) => {      // the button in the open card wit
   s = run({ file: [{ card: 8, h: doing.h, state: "doing" }], post: (b) => b.op === "size" ? { ok: false, code: "marker_moved" } : null }); await wait();
   open(s.d, doing.title); click(Array.from(s.d.querySelectorAll(".szb")).find((b) => b.textContent === "S")); await wait();
   ok("a refusal says so in words and shows no size", /isn't at the end of its line/.test(s.d.getElementById("msg").textContent) && !s.d.querySelector(".sz"));
+
+  // 15. look: the in-progress mark is a green circle, not a flag; priority is one letter; the size sits last; the title closes the card again
+  s = run({ file: [{ card: 7, h: todo.h, state: "todo", size: "M" }, { card: 8, h: doing.h, state: "doing" }] }); await wait();
+  ok("in progress is a green circle and no flag", !!s.d.querySelector('section[aria-label="In progress"] h2 .go') && !s.d.querySelector('section[aria-label="In progress"] h2 svg'));
+  const rw = cardEl(s.d, todo.title).querySelector(".row"), kids = Array.from(rw.children);
+  ok("the size cartouche is the last thing on the row", kids[kids.length - 1].className === "sz" && kids[kids.length - 1].textContent === "M");
+  ok("priority is one letter with the word as its title", !todo.mos || todo.mos === "none" || (rw.querySelector(".s").textContent.length === 1 && rw.querySelector(".s").title === todo.mos));
+  open(s.d, todo.title); await wait();
+  ok("opening shows the words with no further click", cardEl(s.d, todo.title).querySelectorAll(".text p").length >= 1);
+  open(s.d, todo.title); await wait();
+  ok("the title closes it again", !cardEl(s.d, todo.title).querySelector(".text"));
+  ok("cards are separate boxes, no left bar", !/box-shadow:inset 3px/.test(s.d.querySelector("style").textContent));
+
+  // 15b. drag targets are the gaps above, between and below cards, never a card itself
+  s = run({ file: [{ card: 1, h: todo.h, state: "todo" }, { card: 2, h: doing.h, state: "doing" }, { card: 3, h: "c".repeat(64), state: "doing" }, { card: 4, h: "d".repeat(64), state: "doing" }] }); await wait();
+  const dcol = s.d.querySelector('section[aria-label="In progress"]');
+  fire(cardEl(s.d, todo.title), "dragstart");
+  fire(dcol, "dragover", { clientY: -1 });
+  ok("pointer above the first card: the line is above it", dcol.querySelectorAll(".ins-before").length === 1 && dcol.querySelectorAll(".card")[0].classList.contains("ins-before") && dcol.querySelectorAll(".ins-after").length === 0);
+  fire(dcol, "dragover", { clientY: 99999 });
+  const dcs = dcol.querySelectorAll(".card");
+  ok("pointer below the last card: the line is below it, and only one line shows", dcol.querySelectorAll(".ins-after").length === 1 && dcs[dcs.length - 1].classList.contains("ins-after") && dcol.querySelectorAll(".ins-before").length === 0);
+  ok("no card is highlighted as a target", !s.d.querySelector(".card.over") && !s.d.querySelector(".card.drop"));
+  fire(cardEl(s.d, todo.title), "dragend");
+  ok("letting go clears the line", !s.d.querySelector(".ins-before,.ins-after,.col.over"));
+  fire(cardEl(s.d, todo.title), "dragstart"); fire(s.d.querySelector('section[aria-label="To do"]'), "dragover", { clientY: 5 });
+  ok("a drag over its own column shows no line", !s.d.querySelector(".ins-before,.ins-after"));
+  fire(cardEl(s.d, todo.title), "dragend");
+
+  const todoCard = todo.card;
+  // 16. Icebox is a stub on the far right (nothing moves into it); the bin at the bottom right of an open card removes the item for good, after a real confirmation
+  s = run(); await wait();
+  const names = Array.from(s.d.querySelectorAll("section.col")).map((x) => x.getAttribute("aria-label"));
+  ok("four columns, Icebox last", names.join() === "To do,In progress,Done,Icebox", names.join());
+  const nIce = posts.length, iceCol = s.d.querySelector('section[aria-label="Icebox"]');
+  fire(cardEl(s.d, todo.title), "dragstart"); const ov = fire(iceCol, "dragover"); fire(iceCol, "drop"); await wait();
+  ok("Icebox takes no drops: not even a drag-over is accepted, and nothing is sent", ov.defaultPrevented === false && posts.length === nIce);
+  fire(cardEl(s.d, todo.title), "dragend");
+  ok("the Move to menu does not offer Icebox", (open(s.d, todo.title), !Array.from(cardEl(s.d, todo.title).querySelectorAll(".movesel option")).some((o) => o.value === "ice")));
+  const bin = () => cardEl(s.d, todo.title).querySelector(".trash");
+  ok("an open card has the bin, a closed one does not", !!bin() && !cardEl(s.d, doing.title).querySelector(".trash"));
+  const nb2 = posts.length; click(bin()); await wait();
+  const cfm = cardEl(s.d, todo.title).querySelector(".confirm");
+  ok("the bin asks first, in words that say what happens, and sends nothing yet", !!cfm && /for good/.test(cfm.textContent) && /never written/.test(cfm.textContent) && posts.length === nb2);
+  ok("neither button is the default: the question has focus, not a button", s.d.activeElement === cfm);
+  ok("Keep it is on the leading side and Remove for good on the trailing side", Array.from(cfm.querySelectorAll("button")).map((b) => b.textContent).join() === "Keep it,Remove for good");
+  click(cfm.querySelector("button")); await wait();
+  ok("Keep it sends nothing and the card is still there", posts.length === nb2 && !!cardEl(s.d, todo.title) && !!bin());
+  click(bin()); await wait(); cfm.ownerDocument.activeElement.dispatchEvent(new s.w.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait();
+  ok("Escape also keeps it", posts.length === nb2 && !!bin());
+  click(bin()); await wait();
+  const goBtn = Array.from(cardEl(s.d, todo.title).querySelectorAll(".confirm button")).find((b) => b.textContent === "Remove for good"); click(goBtn); await wait();
+  const dl = JSON.parse(posts[posts.length - 1]);
+  ok("Remove for good sends exactly op delete, the card and the hash", Object.keys(dl).sort().join() === "card,h,op" && dl.op === "delete" && dl.card === todoCard && dl.h === todo.h, posts[posts.length - 1]);
+  ok("the card is gone from every column and the file stub", !cardEl(s.d, todo.title) && !s.file.some((x) => x.h === todo.h));
+  ok("it is announced", /Removed from 100days\.md/.test(s.d.getElementById("ok") ? s.d.getElementById("ok").textContent : ""));
+  s = run({ post: (b) => b.op === "delete" ? { ok: false, code: "odd_layout" } : null }); await wait();
+  open(s.d, todo.title); click(cardEl(s.d, todo.title).querySelector(".trash")); await wait();
+  click(Array.from(cardEl(s.d, todo.title).querySelectorAll(".confirm button")).find((b) => b.textContent === "Remove for good")); await wait();
+  ok("a refusal keeps the card and says why in words", !!cardEl(s.d, todo.title) && /Nothing was written/.test(s.d.getElementById("msg").textContent) && !/odd_layout/.test(s.d.getElementById("msg").textContent), s.d.getElementById("msg").textContent);
+  s = run({ noKey: true }); await wait();
+  ok("no key, no bin", !s.d.querySelector(".trash"));
 
   for (const p of posts) console.log("POST " + p);
   console.log(fails ? fails + " failed" : "ok");

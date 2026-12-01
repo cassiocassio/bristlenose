@@ -457,6 +457,22 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# 6g. No model in the bundle
+#
+# Every release to 0.49.0 shipped Contents/Resources/models: a faster-whisper
+# small.en (483 MB) left from the February alpha, which nothing could load,
+# since the sidecar is MLX-only. Whisper arrives by Background Assets or Hugging
+# Face after install. `-L` too: a worktree's copy was once a dangling symlink
+# (desktop/gotchas.md, the Copy Sidecar Resources entry).
+# ---------------------------------------------------------------------------
+BUNDLED_MODELS="$APP/Contents/Resources/models"
+if [ -e "$BUNDLED_MODELS" ] || [ -L "$BUNDLED_MODELS" ]; then
+    die "bundled model" "Contents/Resources/models present ($(du -sh "$BUNDLED_MODELS" 2>/dev/null | cut -f1 | tr -d " ")) — nothing loads it; a stale build product or a restored copy step put it there"
+else
+    ok "bundled model" "no Resources/models (Whisper downloads after install)"
+fi
+
+# ---------------------------------------------------------------------------
 # 7. Framework identifiers — ASC rejection #3, 14 Jul 2026
 #
 # sign-sidecar.sh passes --identifier from each framework's CFBundleIdentifier.

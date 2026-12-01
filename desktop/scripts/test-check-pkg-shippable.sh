@@ -354,6 +354,14 @@ reject_case "extension with a copy of the host's profile" "✗.*extensions.*its 
 D=$WORK/e6; mkdir -p "$D"; A=$(build_ext_app "$D" "$WORK/ents-ext-ok.plist" "9.9.9")
 reject_case "extension version differs from the host" "✗.*extensions.*BAExt.appex: version 9.9.9" "$D"
 
+# --- a model folder in the bundle (every release to 0.49.0 shipped one) -------
+# Made before signing: added afterwards it also reddens the code-signature row.
+# A non-executable model.bin leaves the nested app-sandbox row alone.
+D=$WORK/m1; mkdir -p "$D"; A=$(build_app "$D")
+mkdir -p "$A/Contents/Resources/models/small.en"; printf 'weights\n' > "$A/Contents/Resources/models/small.en/model.bin"
+sign_app "$A" "$ENTS"
+reject_case "bundled model folder" "✗.*bundled model.*Contents/Resources/models present" "$D"
+
 # --- positive controls: the intact fixture passes every row above ------------
 # Without these, a row that always fails passes its negative case. The output is
 # captured once and read with a herestring, not a pipe: under pipefail `grep -q`
@@ -374,6 +382,7 @@ expect_row_passes "cloud sign-in IDs present → row passes" "✓.*Teams + Meet 
 expect_row_passes "no print entitlement → row passes" "✓.*host print.*absent"
 expect_row_passes "no extension in today's build → row passes" "✓.*extensions.*none in this build"
 expect_row_passes "no extension → BA adapter row passes" "✓.*BA adapter.*no extension"
+expect_row_passes "no models folder → row passes" "✓.*bundled model.*no Resources/models"
 
 # --- 9. usage: not a pkg ------------------------------------------------------
 if "$GATE" "$WORK/nope.pkg" >/dev/null 2>&1; then

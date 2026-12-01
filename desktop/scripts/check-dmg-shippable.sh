@@ -192,6 +192,18 @@ else
         fail "sidecar MLX floor" "$(printf '%s' "$MLX_OUT" | { grep FAIL || tail -1; } | head -1 | sed 's/^ *//')"
     fi
 
+    # No model in the bundle. Every release to 0.49.0 shipped Resources/models: a
+    # faster-whisper small.en (483 MB, two thirds of the .dmg) left from the
+    # February alpha, which nothing could load, since the sidecar is MLX-only.
+    # Whisper downloads after install. `-L` too: a worktree's copy was once a
+    # dangling symlink (desktop/gotchas.md, the Copy Sidecar Resources entry).
+    BUNDLED_MODELS="$INNER_APP/Contents/Resources/models"
+    if [ -e "$BUNDLED_MODELS" ] || [ -L "$BUNDLED_MODELS" ]; then
+        fail "bundled model" "Contents/Resources/models present ($(du -sh "$BUNDLED_MODELS" 2>/dev/null | cut -f1 | tr -d " ")) — nothing loads it; a stale build product or a restored copy step put it there"
+    else
+        pass "bundled model" "no Resources/models (Whisper downloads after install)"
+    fi
+
     # Assert the reason, not the word. `grep -q accepted` passes on any output
     # containing that substring; we want the specific verdict Gatekeeper gives
     # a notarised Developer-ID app. With the inner app unstapled (by design),

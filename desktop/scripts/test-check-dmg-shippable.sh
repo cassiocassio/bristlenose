@@ -165,6 +165,15 @@ manifest "$DMG" "$GOOD"
 run "an Apple speech helper that fails its gate is refused" 1 "Apple speech helper" "$DMG" "$GOOD" STUB_SPEECH=bad
 run "a sidecar whose MLX is built for the wrong floor is refused" 1 "sidecar MLX floor" "$DMG" "$GOOD" STUB_MLX=bad
 
+# The needle is the ✗ detail, never the label: the ✓ line prints "bundled model" too.
+MOD=$(tree models); mkdir -p "$MOD/Bristlenose.app/Contents/Resources/models/small.en"
+printf 'weights\n' > "$MOD/Bristlenose.app/Contents/Resources/models/small.en/model.bin"; manifest "$DMG" "$MOD"
+run "a bundled model folder is refused" 1 "Contents/Resources/models present" "$DMG" "$MOD"
+MODL=$(tree models-link); ln -s /nonexistent/bristlenose/models "$MODL/Bristlenose.app/Contents/Resources/models"; manifest "$DMG" "$MODL"
+run "a dangling models symlink is refused" 1 "Contents/Resources/models present" "$DMG" "$MODL"
+manifest "$DMG" "$GOOD"
+run "an image with no models folder passes that row" 0 "no Resources/models (Whisper downloads after install)" "$DMG" "$GOOD"
+
 rm -f "${DMG%.dmg}.manifest.txt"
 run "no sibling manifest only warns" 0 "signed · notarised" "$DMG" "$GOOD"
 manifest "$DMG" "$SKEW"; sed -i '' '/^commit/!b' "${DMG%.dmg}.manifest.txt"

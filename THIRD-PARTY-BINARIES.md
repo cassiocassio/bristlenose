@@ -189,7 +189,7 @@ procurement; under-listing would be a compliance risk.
 | `onnxruntime` | 1.32.0 | MIT License | <https://onnxruntime.ai> |
 | `openai` | 3.61.0 | Apache-2.0 | <https://github.com/openai/openai-python> |
 | `openpyxl` | 3.1.5 | MIT License | <https://openpyxl.readthedocs.io> |
-| `opentelemetry-api` | 1.45.2 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api> |
+| `opentelemetry-api` | 1.45.3 | Apache-2.0 | <https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api> |
 | `packaging` | 26.4 | Apache-2.0 OR BSD-2-Clause | <https://github.com/pypa/packaging> |
 | `phonenumbers` | 9.0.44 | Apache-2.0 | <https://github.com/daviddrysdale/python-phonenumbers> |
 | `preshed` | 3.0.13 | MIT License | <https://github.com/explosion/preshed> |

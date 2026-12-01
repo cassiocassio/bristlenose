@@ -476,7 +476,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - A security-scoped extension follows a renamed folder, and nothing re-resolves bookmarks…
 - A count that gates a destructive act returns nil for *unreadable*, never zero
 
-**The sidecar: building, bundling and signing** (19) — [full entries](gotchas.md#the-sidecar-building-bundling-and-signing)
+**The sidecar: building, bundling and signing** (20) — [full entries](gotchas.md#the-sidecar-building-bundling-and-signing)
 
 - Build-script pretty output goes through `report.sh` + `build_report.py` — see…
 - mlx is bundled via `collect_all("mlx")`, not PyInstaller's default modulegraph walk
@@ -497,6 +497,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - `plutil -extract` splits the key path on dots, so it CANNOT read a reverse-DNS…
 - `codesign --force --entitlements <file>` without `--remove-signature` first is…
 - A signed `build-all.sh` needs a space-free checkout with `[release]` deps, `node_modules` and `GeneratedBuildInfo.swift`: a `/new-branch` worktree cannot run one, a hand-made clone's fresh venv stales the inventory; `check-build-env.sh` asks it up front (recipe in the entry)
+- One sidecar build per checkout: `ensure-sidecar.sh`, `build-sidecar.sh` and `sign-sidecar.sh` take `desktop/build/sidecar.lock` (`sidecar-lock.sh`); a second run waits ("waiting for another sidecar build", the Xcode phase sitting still), a dead run's lock is taken over, and it fails loud, never open (1 Dec 2026: two runs 4 s apart corrupted the bundle)
 
 **Xcode, build settings and debugging** (10) — [full entries](gotchas.md#xcode-build-settings-and-debugging)
 

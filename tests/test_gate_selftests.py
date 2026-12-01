@@ -35,6 +35,9 @@ _SELFTESTS = [
     # fails its own checks must not be built, so the fixtures run with the rest.
     "desktop/scripts/test-build-whisper-pack.sh",
     "desktop/scripts/test-embed-ba-extension.sh",
+    # Not a gate either: the one-build-per-checkout lock (sidecar-lock.sh). Two sidecar builds at
+    # once corrupt the bundle (1 Dec 2026), so the proof that a second run is held off runs here.
+    "desktop/scripts/test-sidecar-lock.sh",
 ]
 
 # The gates are bash scripts, so there is nothing to run on Windows: the list is empty there rather

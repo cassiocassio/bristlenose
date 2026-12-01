@@ -101,6 +101,16 @@ if [ "$SIGN_IDENTITY" != "-" ] && [ "$RELEASE" != "1" ]; then
     exit 1
 fi
 
+# --- One sidecar build per checkout (sidecar-lock.sh) ---
+# Two runs 4 s apart left a corrupt bundle on 1 Dec 2026. A second run waits
+# here, saying who holds the lock; build-sidecar.sh and sign-sidecar.sh below
+# see our BN_SIDECAR_LOCK_OWNER and pass through. A dry run writes nothing.
+. "$SCRIPT_DIR/sidecar-lock.sh"
+if [ "$DRY_RUN" = 0 ]; then
+    sidecar_lock_acquire "ensure-sidecar.sh $*" || { _log "abort: sidecar lock not acquired"; exit 1; }
+    trap 'sidecar_lock_release' EXIT
+fi
+
 # --- 1. ffmpeg / ffprobe presence (model is first-run-downloaded, not here) ---
 ffmpeg_fetched=0
 # Signed, and with the sandbox entitlement sign-ffmpeg.sh gives them (App Store
@@ -173,7 +183,8 @@ build_args=""
 [ "$KEEP_VENV" = 1 ] && build_args="$build_args --keep-venv"
 
 TMP_OUT="$(mktemp -t ensure-sidecar.XXXXXX)"
-trap 'rm -f "$TMP_OUT"' EXIT
+# Keep the lock's release in this trap: it replaces the one above.
+trap 'rm -f "$TMP_OUT"; sidecar_lock_release' EXIT
 # Stream live (so a multi-minute rebuild isn't a silent freeze) AND capture for the
 # P-rebuild detection + the log. `tee` shows it as it happens; PIPESTATUS keeps the
 # real build-sidecar exit code (tee's success would otherwise mask a failure).

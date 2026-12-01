@@ -151,10 +151,11 @@ Symptom it fixes: `EXC_BREAKPOINT` in `_libsecinit_appsandbox.cold.*` at launch.
 ```bash
 ./desktop/scripts/test-ensure-sidecar.sh
 ./desktop/scripts/test-upload-dmg.sh
+./desktop/scripts/test-sidecar-lock.sh
 ```
 
-Seconds each, no network, no build, no fresh cut. Run both after touching the
-build gating or the publish path.
+Seconds each, no network, no build, no fresh cut. Run them after touching the
+build gating, the publish path or the sidecar lock.
 
 ### “A gate failed and I want to run just that one”
 
@@ -192,6 +193,7 @@ debugging a specific failure)
 | `report.sh` | Sourced by `build-all.sh` and six of the gates (`check-bundle-manifest`, `check-logging-hygiene`, `check-release-binary`, `check-sidecar-appstore-strings`, `check-dmg-shippable`, `test-check-dmg-shippable`), not by `build-dmg.sh`, `ensure-sidecar.sh`, `sign-sidecar.sh` or the uploaders; emits the events. **Must stay bash-3.2-safe** — the Xcode phase runs it under `/bin/bash` 3.2. |
 | `build_report.py` | The Rich renderer that consumes those events. Invoked by `report.sh`. |
 | `sidecar-source-hash.sh` | Sourced; the fingerprint recipe driving incremental rebuilds. |
+| `sidecar-lock.sh` | Sourced by `ensure-sidecar.sh`, `build-sidecar.sh` and `sign-sidecar.sh`: one sidecar build per checkout (`desktop/build/sidecar.lock`, log beside it). A second run waits and says for whom. **Must stay bash-3.2-safe.** Proof: `test-sidecar-lock.sh`; rules: `desktop/gotchas.md`. |
 | `check-sidecar-appstore-strings.py` | Implementation behind the `.sh` wrapper. **Always call the `.sh`** — it probes for PyInstaller and falls back `.venv-sidecar` → `.venv`; a raw `.py` call under a broken venv exits 1 from an uncaught `ImportError`, which looks exactly like a real detection. |
 | `build_report_mock.py` | Renders sample output for iterating on the report style. |
 | `bundle-manifest-allowlist.md` | Consumed by `check-bundle-manifest.sh`. |

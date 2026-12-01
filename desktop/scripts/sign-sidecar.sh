@@ -48,6 +48,14 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DESKTOP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# Signing rewrites every Mach-O in the bundle, so it is a writer like the build:
+# one at a time per checkout (sidecar-lock.sh). Under ensure-sidecar.sh this
+# passes straight through; run by hand, it waits for any other build.
+. "$SCRIPT_DIR/sidecar-lock.sh"
+sidecar_lock_acquire "sign-sidecar.sh $*" || exit 1
+trap 'sidecar_lock_release' EXIT
+
 ENTITLEMENTS="$DESKTOP_DIR/bristlenose-sidecar.entitlements"
 BUNDLE="$DESKTOP_DIR/Bristlenose/Resources/bristlenose-sidecar"
 LOG_DIR="$DESKTOP_DIR/build/codesign-logs"

@@ -271,6 +271,21 @@ def test_the_wave_page_run_in_jsdom_sends_what_the_server_parses_and_shows_what_
         _api.parse(body.encode())
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_bugs_table_dropdowns_run_in_jsdom_send_what_the_server_parses_and_show_what_it_should(tmp_path):
+    out = tmp_path / "out"
+    assert ab.build(_wave_flagged(tmp_path), out, today=date(2026, 12, 1)) == 0
+    r = subprocess.run(["node", str(ROOT / "tests" / "backlog_table_dom.js"), str(out / "backlog.html")],
+                       capture_output=True, text=True, timeout=120, env=_node_env())
+    if r.returncode == 3:
+        pytest.skip("jsdom is absent: " + r.stderr.strip())
+    assert r.returncode == 0 and r.stdout.strip().endswith("ok"), r.stdout + r.stderr
+    posts = [ln[5:] for ln in r.stdout.splitlines() if ln.startswith("POST ")]
+    assert posts
+    for body in posts:
+        _api.parse(body.encode())
+
+
 def test_a_hostile_title_or_note_cannot_change_which_scripts_the_wave_page_may_run(tmp_path):
     import importlib.util as iu
     spec2 = iu.spec_from_file_location("home_serve_for_wave_page", ROOT / "scripts" / "home-serve.py")

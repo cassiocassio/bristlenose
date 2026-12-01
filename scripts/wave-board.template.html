@@ -33,6 +33,9 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 .g .dot{margin-left:-9px;margin-top:-9px;margin-right:3px}
 .card{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
 .card:last-child{border-bottom:0}
+.card[draggable=true]{cursor:grab}
+.card.drag{opacity:.5}
+.col.over{outline:2px dashed var(--accent);outline-offset:-2px;background:var(--hover)}
 .card.open{box-shadow:inset 3px 0 0 var(--accent)}
 .row{display:flex;gap:8px;align-items:baseline}
 .t{flex:1;all:unset;cursor:pointer;flex:1}
@@ -47,7 +50,15 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 .acts button,.more{all:unset;cursor:pointer;color:var(--accent);font-size:12px;text-decoration:underline}
 .acts button[aria-disabled=true]{cursor:progress;opacity:.5}
 .acts button:focus-visible,.more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.text{white-space:pre-wrap;margin:8px 0 0;color:var(--ink);font-size:12px}
+.x{all:unset;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:0 4px;border-radius:2px;align-self:flex-start}
+.x:hover{color:var(--ink);background:var(--hover)}
+.x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.x[aria-disabled=true]{cursor:progress;opacity:.5}
+details.read{margin:8px 0 0}
+details.read>summary{cursor:pointer;color:var(--accent);font-size:12px}
+details.read>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.text{margin:6px 0 0;color:var(--ink);font-size:12px}
+.text p{margin:0 0 8px}
 .empty{padding:16px 12px;color:var(--muted);font-size:13px}
 .empty a{color:var(--accent)}
 details.w0{background:var(--panel);border:1px solid var(--line)}
@@ -112,6 +123,11 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     not_utf8: "100days.md has a character I can't read, so I won't touch it. Nothing was written.",
     write_failed: "The file could not be written (a locked file, a full disk or a read-only folder). Nothing was written.",
     busy: "Another program is writing 100days.md right now. Nothing was written. Try again in a moment.",
+    status_unsupported: "That item's title isn't written as plain bold text, so I can't strike it through safely. Change it in 100days.md. Nothing was written.",
+    odd_layout: "A loose line sits right next to that item or its new list, so moving it could carry the wrong lines. Nothing was written.",
+    no_place: "That category has no list for that priority, and I don't make up headings. Nothing was written.",
+    ambiguous_target: "More than one list matches that, so I can't tell which you mean. Nothing was written.",
+    bad_target: "I can't set that value. Nothing was written.",
     forbidden: "The home server refused that. Reload the page. Nothing was written.",
     bad_reply: "The home server's answer wasn't something I could read. I can't tell whether that was written."
   };
@@ -163,6 +179,8 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
       draw();
     }, function () { if (!el("msg").textContent) say("The cards are as of when this page was built: I can't reach the home server."); });
   }
+  var dragging = null;
+  function clearOver() { Array.prototype.forEach.call(document.querySelectorAll(".col.over"), function (s) { s.classList.remove("over"); }); }
   function find(card) { for (var i = 0; i < CARDS.length; i++) if (CARDS[i].card === card) return CARDS[i]; return null; }
   function move(c, state) {
     var k = c.card;
@@ -187,47 +205,72 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
       finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("m" + k); overlay();
     });
   }
+  /* The item as written is one long run of sentences. Show it as short paragraphs: the title is already on the card, the
+     markup marks come off, and each sentence starts a new paragraph (but not after "e.g.", "vs." or a number). */
+  function pretty(text) {
+    var lines = String(text).split("\n"), first = lines.shift().replace(/^- /, "").replace(/^\s*\*\*.+?\*\*\s*(\u2014|-|:)?\s*/, "");
+    var blocks = [first].concat(lines.map(function (l) { return l.trim(); }));
+    var out = [];
+    blocks.join("\n").replace(/\*\*|~~/g, "").split(/\n+/).forEach(function (para) {
+      var sentences = [], cur = "";
+      para.split(/(?<=[.!?])\s+/).forEach(function (piece) {
+        cur = cur ? cur + " " + piece : piece;
+        var last = cur.split(/\s+/).pop();
+        if (/^(e\.g|i\.e|vs|etc|no|approx|cf)\.$/i.test(last) || /\d\.$/.test(last) && cur.length < 4) return;
+        sentences.push(cur); cur = "";
+      });
+      if (cur) sentences.push(cur);
+      sentences.forEach(function (sn) { if (sn.trim()) out.push(h("p", "", sn)); });
+    });
+    return out.length ? out : [h("p", "", "Nothing more written.")];
+  }
+  function load(d, hash, k) {
+    if (d.loading) return;
+    if (!KEY) { say(offWords()); return; }
+    d.loading = true;
+    function done() { d.loading = false; var on = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute("data-f") === "r" + k; draw(on ? "r" + k : undefined); }
+    api("GET", "/api/wave/text?h=" + hash).then(function (r) {
+      if (r.ok) d.full = r.text + (r.truncated ? "\n(cut: the item is longer than this shows)" : "");
+      else { d.readOpen = false; say(WORDS[r.code] || "I couldn't read that item.", !!RELOAD[r.code] || !WORDS[r.code]); }
+      done();
+    }, function () { d.readOpen = false; say("I can't reach the home server."); done(); });
+  }
   function card(c) {
     var k = c.card, d = BY[c.h] || { title: "(added since this page was built)", mos: "none" };
     var isOpen = !!openCard[k];
     var e = h("div", "card" + (c.state === "done" ? " done" : "") + (isOpen ? " open" : ""));
+    if (KEY) {                                   // drag the card to another column: the same move as the button, nothing else
+      e.draggable = true; e.setAttribute("data-card", String(k));
+      e.addEventListener("dragstart", function (ev) {
+        if (busy[k]) { ev.preventDefault(); return; }
+        dragging = c; e.classList.add("drag");
+        if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = "move"; try { ev.dataTransfer.setData("text/plain", d.title); } catch (x) { /* some browsers refuse; the drag still works from `dragging` */ } }
+      });
+      e.addEventListener("dragend", function () { dragging = null; e.classList.remove("drag"); clearOver(); });
+    }
     var row = h("div", "row");
     var t = h("button", "t", d.title); t.type = "button"; t.setAttribute("aria-expanded", isOpen ? "true" : "false"); t.setAttribute("data-f", "t" + k);
     t.addEventListener("click", function () { openCard[k] = !openCard[k]; draw("t" + k); });
     row.appendChild(t);
     if (d.mos && d.mos !== "none") row.appendChild(h("span", "s", d.mos));
+    if (KEY && isOpen && c.state !== "done") {      // a done card stays put (move it back first), so it has no way out
+      var x = h("button", "x", "\u00d7"); x.type = "button"; x.title = "Take out of the wave"; x.setAttribute("aria-label", "Take out of the wave");
+      x.setAttribute("aria-disabled", busy[k] ? "true" : "false"); x.setAttribute("data-f", "m" + k + "out");
+      x.addEventListener("click", function () { move(c, "out"); }); row.appendChild(x);
+    }
     e.appendChild(row);
     if (isOpen) {
-      var body = h("div", "body"), dl = h("dl"), rows = 0;
-      function add(key, v) { dl.appendChild(h("dt", "", key)); dl.appendChild(h("dd", "", v)); rows++; }
-      if (d.cat) add("Source", "100 days, " + d.cat.replace(/^\d+a?\. /, ""));
-      if (d.last) add("Mentioned", d.last);
-      if (rows) body.appendChild(dl);
-      var acts = h("div", "acts");
-      if (KEY) {
-        COLS.forEach(function (col) {
-          if (col[0] === c.state) return;
-          var b = h("button", "", "Move to " + col[1]); b.type = "button"; b.setAttribute("aria-disabled", busy[k] ? "true" : "false"); b.setAttribute("data-f", "m" + k + col[0]);
-          b.addEventListener("click", function () { move(c, col[0]); }); acts.appendChild(b);
-        });
-        if (c.state !== "done") {
-          var o = h("button", "", "Take out of the wave"); o.type = "button"; o.setAttribute("aria-disabled", busy[k] ? "true" : "false"); o.setAttribute("data-f", "m" + k + "out");
-          o.addEventListener("click", function () { move(c, "out"); }); acts.appendChild(o);
-        }
-      }
-      var rd = h("button", "", d.full ? "Hide the whole item" : "Read the whole item"); rd.type = "button"; rd.setAttribute("data-f", "r" + k);
-      rd.addEventListener("click", function () {
-        if (d.full) { d.full = null; draw("r" + k); return; }
-        if (!KEY) { say(offWords()); return; }
-        api("GET", "/api/wave/text?h=" + c.h).then(function (r) {
-          if (r.ok) { d.full = r.text + (r.truncated ? "\n(cut: the item is longer than this shows)" : ""); draw("r" + k); }
-          else say(WORDS[r.code] || "I couldn't read that item.", !!RELOAD[r.code] || !WORDS[r.code]);
-        }, function () { say("I can't reach the home server."); });
+      var rd = h("details", "read"), sm = h("summary", "", "Read the whole item");
+      rd.open = !!d.readOpen; sm.setAttribute("data-f", "r" + k);
+      rd.appendChild(sm);
+      var out = h("div", "text"); rd.appendChild(out);
+      if (d.full) pretty(d.full).forEach(function (n) { out.appendChild(n); });
+      else if (d.readOpen) { out.textContent = "Reading\u2026"; load(d, c.h, k); }
+      rd.addEventListener("toggle", function () {          // the answer never writes into this node: it redraws from d.full, because a redraw may have replaced the card meanwhile
+        var was = d.readOpen; d.readOpen = rd.open;
+        if (rd.open && !d.full && !was) { out.textContent = "Reading\u2026"; load(d, c.h, k); }
       });
-      acts.appendChild(rd);
-      body.appendChild(acts);
-      if (d.full) body.appendChild(h("div", "text", d.full));
-      e.appendChild(body);
+      e.appendChild(rd);
     }
     return e;
   }
@@ -241,6 +284,14 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     COLS.forEach(function (col) {
       var mine = CARDS.filter(function (c) { return c.state === col[0]; });
       var sec = h("section", "col"); sec.setAttribute("aria-label", col[1]);
+      if (KEY) {
+        sec.addEventListener("dragover", function (ev) { if (!dragging || dragging.state === col[0]) return; ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move"; clearOver(); sec.classList.add("over"); });
+        sec.addEventListener("dragleave", function (ev) { if (!ev.relatedTarget || !sec.contains(ev.relatedTarget)) sec.classList.remove("over"); });
+        sec.addEventListener("drop", function (ev) {
+          ev.preventDefault(); var c = dragging; dragging = null; clearOver();
+          if (c && c.state !== col[0]) move(c, col[0]);
+        });
+      }
       var hd = h("h2"); hd.appendChild(glyph(col[0], col[1])); hd.appendChild(h("span", "", String(mine.length))); sec.appendChild(hd);
       if (!mine.length) sec.appendChild(h("div", "empty", col[2]));
       mine.forEach(function (c) { sec.appendChild(card(c)); });

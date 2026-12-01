@@ -51,6 +51,16 @@ tr.read .more:focus-visible,#msg button:focus-visible{outline:2px solid var(--ac
 #msg button{all:unset;cursor:pointer;color:var(--accent);margin-left:8px;text-decoration:underline}
 #msg{border-left:3px solid #8e6a00}
 #msg:empty{display:none}
+.sel{position:relative;display:inline-block}
+.sel select{appearance:none;-webkit-appearance:none;font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:3px;padding:2px 20px 2px 4px;min-height:0;cursor:pointer;max-width:240px;text-overflow:ellipsis}
+.sel::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:translateY(-52%);font-size:11px;color:var(--muted);opacity:0;pointer-events:none}
+tr:hover .sel select,.sel select:focus-visible{border-color:var(--line);background:var(--panel)}
+tr:hover .sel::after,.sel:focus-within::after{opacity:1}
+.sel select:hover{border-color:var(--muted)}
+.sel select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sel select[aria-disabled=true]{cursor:progress;opacity:.5}
+.sel select option{color:#161616;background:#fff}
+@media (prefers-color-scheme:dark){.sel select option{color:#f4f4f4;background:#262626}}
 </style>
 </head>
 <body>
@@ -101,6 +111,11 @@ tr.read .more:focus-visible,#msg button:focus-visible{outline:2px solid var(--ac
     not_utf8: "100days.md has a character I can't read, so I won't touch it. Nothing was written.",
     write_failed: "The file could not be written (a locked file, a full disk or a read-only folder). Nothing was written.",
     busy: "Another program is writing 100days.md right now. Nothing was written. Try again in a moment.",
+    status_unsupported: "That item's title isn't written as plain bold text, so I can't strike it through safely. Change it in 100days.md. Nothing was written.",
+    odd_layout: "A loose line sits right next to that item or its new list, so moving it could carry the wrong lines. Nothing was written.",
+    no_place: "That category has no list for that priority, and I don't make up headings. Nothing was written.",
+    ambiguous_target: "More than one list matches that, so I can't tell which you mean. Nothing was written.",
+    bad_target: "I can't set that value. Nothing was written.",
     forbidden: "The home server refused that. Reload the page. Nothing was written.",
     bad_reply: "The home server's answer wasn't something I could read. I can't tell whether that was written."
   };
@@ -159,6 +174,35 @@ tr.read .more:focus-visible,#msg button:focus-visible{outline:2px solid var(--ac
     var svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); svg.style.width = "16px"; svg.style.height = "16px";
     var p = document.createElementNS(NS, "path"); p.setAttribute("d", "M3 8.5l3.2 3.2L13 4.8"); p.setAttribute("fill", "none"); p.setAttribute("stroke", "currentColor"); p.setAttribute("stroke-width", "1.6"); svg.appendChild(p); return svg;
   }
+  var STATUS_OPEN = { open: 1, done: 1 };
+  var SAYS = { cat: "Category", mos: "Priority", status: "Status" };
+  function plain(c) { return String(c).replace(/^\d+a?\. /, ""); }
+  function has(cat, mos) { return ITEMS.some(function (x) { return x.cat === cat && x.mos === mos; }); }
+  function change(d, field, value, sel) {
+    if (!KEY || !d.h || d.busy) return;
+    d.busy = true; seq++; say(""); sel.setAttribute("aria-disabled", "true");
+    var old = d.h;
+    api("POST", { op: "field", h: d.h, field: field, value: value }).then(function (r) {
+      d.busy = false; seq++;
+      if (r.ok) {
+        delete SEEN[old]; d.h = r.h; SEEN[d.h] = (SEEN[d.h] || 0) + 1;
+        d.cat = r.cat; d.mos = r.mos; d.status = r.status; d.status0 = r.status; d.pin = true;
+        announce(SAYS[field] + " changed.");
+      } else say(WORDS[r.code] || "That didn't work, and I don't know why. Nothing is shown changed.", !!RELOAD[r.code]);
+      draw("s" + field + (d.h || d.id));
+    }, function () { d.busy = false; seq++; say("I can't tell whether that was written. Reload the page to see what the file says."); draw("s" + field + (d.h || d.id)); });
+  }
+  function picker(d, field, options, current, label) {      // options: [[value, text, disabled]]
+    var wrap = document.createElement("span"); wrap.className = "sel";
+    var sel = document.createElement("select"); sel.setAttribute("aria-label", SAYS[field] + ": " + label); sel.setAttribute("data-f", "s" + field + (d.h || d.id));
+    sel.setAttribute("aria-disabled", d.busy ? "true" : "false");
+    options.forEach(function (o) {
+      var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; if (o[2]) op.disabled = true; sel.appendChild(op);
+    });
+    sel.value = current;
+    sel.addEventListener("change", function () { if (sel.value !== current) change(d, field, sel.value, sel); });
+    wrap.appendChild(sel); return wrap;
+  }
   var DEFAULT_CAT = "2. Broken";
   function el(id) { return document.getElementById(id); }
   function days(iso) { return iso ? Math.round((TODAY - new Date(iso)) / 864e5) : null; }
@@ -182,16 +226,16 @@ tr.read .more:focus-visible,#msg button:focus-visible{outline:2px solid var(--ac
     var b = document.createElement("button"); b.type = "button"; b.dataset.k = c[0]; th.appendChild(b); head.appendChild(th);
     if (c[0] === "wave") { b.disabled = true; b.className = "vh"; return; }
     b.addEventListener("click", function () {
-      sort = { k: c[0], dir: sort.k === c[0] ? -sort.dir : (c[2] ? -1 : 1) }; draw();
+      sort = { k: c[0], dir: sort.k === c[0] ? -sort.dir : (c[2] ? -1 : 1) }; unpin(); draw();
     });
   });
   function rank(d, k) { return k === "mos" ? PRI.indexOf(d.mos) : d[k]; }
   function draw(focusKey) {
     var q = el("q").value.trim().toLowerCase(), cat = el("cat").value, pri = el("pri").value, open = el("open").checked;
     var rows = ITEMS.filter(function (d) {
-      return (!cat || d.cat === cat) && (!pri || d.mos === pri) && (!q || d.title.toLowerCase().indexOf(q) >= 0);
+      return d.pin || ((!cat || d.cat === cat) && (!pri || d.mos === pri) && (!q || d.title.toLowerCase().indexOf(q) >= 0));
     });
-    rows = rows.filter(function (d) { return !open || !isDone(d); });
+    rows = rows.filter(function (d) { return d.pin || !open || !isDone(d); });
     rows.sort(function (a, b) {
       var va = rank(a, sort.k), vb = rank(b, sort.k);
       if (va == null) return 1; if (vb == null) return -1;
@@ -225,8 +269,14 @@ tr.read .more:focus-visible,#msg button:focus-visible{outline:2px solid var(--ac
       lk.setAttribute("aria-expanded", d.open ? "true" : "false"); lk.setAttribute("data-f", "l" + (d.h || d.id));
       lk.addEventListener("click", function () { d.open = !d.open; draw("l" + (d.h || d.id)); });
       tt.appendChild(lk);
-      td(d.cat.replace(/^\d+a?\. /, ""));
-      td(d.mos); td(d.status);
+      var edit = KEY && d.h && SEEN[d.h] === 1;
+      var cc = td(edit ? "" : plain(d.cat)), pc = td(edit ? "" : d.mos), sc = td(edit ? "" : d.status);
+      if (edit) {
+        cc.appendChild(picker(d, "cat", cats.filter(function (c) { return c !== "Other"; }).map(function (c) { return [c, plain(c), c !== d.cat && !has(c, d.mos)]; }).concat(cats.indexOf(d.cat) < 0 || d.cat === "Other" ? [[d.cat, plain(d.cat), true]] : []), d.cat, plain(d.cat)));
+        pc.appendChild(picker(d, "mos", PRI.map(function (m) { return [m, m === "none" ? "No priority" : m, m !== d.mos && !has(d.cat, m)]; }), d.mos, d.mos));
+        var cur = d.status0 || d.status;
+        sc.appendChild(picker(d, "status", (STATUS_OPEN[cur] ? [] : [[cur, cur, true]]).concat([["open", "open"], ["done", "done"]]), cur, cur));
+      }
       td(d.days == null ? "n/a" : String(d.days), "n");
       td(String(d.len), "n");
       body.appendChild(tr);
@@ -249,7 +299,8 @@ tr.read .more:focus-visible,#msg button:focus-visible{outline:2px solid var(--ac
     if (focusKey) { var tgt = body.querySelector('[data-f="' + focusKey + '"]'); if (tgt) tgt.focus(); }
     el("count").textContent = rows.length > 500 ? "500 of " + rows.length + " shown" : rows.length + " of " + ITEMS.length + " items";
   }
-  ["q", "cat", "pri", "open"].forEach(function (id) { el(id).addEventListener(id === "q" ? "input" : "change", draw); });
+  function unpin() { ITEMS.forEach(function (d) { d.pin = false; }); }      // a row you just changed stays where it is until you change the view
+  ["q", "cat", "pri", "open"].forEach(function (id) { el(id).addEventListener(id === "q" ? "input" : "change", function () { unpin(); draw(); }); });
   draw();
   if (DATA.wave === "off") say("Flags are off: the backlog's items didn't line up with the table's when this page was built. Rebuild the page.");
   else if (!KEY) say(offWords());

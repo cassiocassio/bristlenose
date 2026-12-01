@@ -6,6 +6,10 @@ What may be asked (anything else is refused, never guessed at):
     {"op": "send",   "h": "<64 hex: sha256 of the item's first line with its marker removed>"}
     {"op": "state",  "card": N, "h": "<64 hex>", "state": "todo" | "doing" | "done"}
     {"op": "unsend", "card": N, "h": "<64 hex>"}
+    {"op": "field",  "h": "<64 hex>", "field": "cat" | "mos" | "status", "value": "<label>"}
+        cat: a category label as the table shows it; mos: Must, Should, Could, Won't, Icebox or none; status: open or done.
+        The item's lines are moved to the end of that list, or its title is struck through or not; nothing is typed into
+        the file from the request. The page gets the item's new hash back (striking changes the first line).
 
 A card number is reused once it is free, so a stale page's number can name a different item by now: state and unsend
 therefore also carry the hash of the item the page believes it is changing, and are refused when the card holds another.
@@ -35,6 +39,7 @@ _HEX64 = re.compile(r"\A[0-9a-f]{64}\Z")
 _STATUS = {
     "bad_request": 400, "forbidden": 403, "no_such_card": 404, "no_such_item": 404,
     "ambiguous": 409, "duplicate_card": 409, "marker_moved": 409, "file_changed": 409, "done_locked": 409,
+    "status_unsupported": 409, "odd_layout": 409, "no_place": 409, "ambiguous_target": 409, "bad_target": 400,
     "wave_off": 503, "file_missing": 503, "busy": 503, "write_failed": 500, "file_changed_late_lost": 500,
 }
 
@@ -104,6 +109,13 @@ def parse(body: bytes) -> dict:
         return {"op": "state", "card": card_of(), "h": obj["h"], "state": obj["state"]}
     if op == "unsend" and set(obj) == {"op", "card", "h"} and hash_ok:
         return {"op": "unsend", "card": card_of(), "h": obj["h"]}
+    if op == "field" and set(obj) == {"op", "h", "field", "value"} and hash_ok and obj["field"] in ("cat", "mos", "status"):
+        v = obj["value"]
+        if not isinstance(v, str) or not 1 <= len(v) <= 120 or any(ord(ch) < 32 or ord(ch) == 127 for ch in v):
+            raise wl.Refusal("bad_request")
+        if (obj["field"] == "mos" and v not in wl.PRIORITIES) or (obj["field"] == "status" and v not in ("open", "done")):
+            raise wl.Refusal("bad_request")
+        return {"op": "field", "h": obj["h"], "field": obj["field"], "value": v}
     raise wl.Refusal("bad_request")
 
 
@@ -172,6 +184,22 @@ def apply(path: Path, body: bytes, *, backup_dir: Path, now: datetime | None = N
                 if len(again) != 1:
                     raise wl.Refusal("internal_changed_lines")
                 out["card"], out["state"] = again[0].marker.card, again[0].marker.state
+                return new
+            if cmd["op"] == "field":
+                found = [it for it in wl.items(data) if item_hash(it.clean) == cmd["h"]]
+                if not found:
+                    raise wl.Refusal("no_such_item")
+                if len(found) > 1:
+                    raise wl.Refusal("ambiguous")
+                key = found[0].clean
+                if cmd["field"] == "status":
+                    new, nkey = wl.set_status(data, key, cmd["value"])
+                else:
+                    now_at = wl.describe(data, key)
+                    new, nkey = wl.move_item(data, key,
+                                             cmd["value"] if cmd["field"] == "cat" else now_at["cat"],
+                                             cmd["value"] if cmd["field"] == "mos" else now_at["mos"])
+                out.update(wl.describe(new, nkey), h=item_hash(nkey))
                 return new
             holder = [it for it in wl.items(data) if it.marker is not None and it.marker.card == cmd["card"]]
             if len(holder) == 1 and item_hash(holder[0].clean) != cmd["h"]:

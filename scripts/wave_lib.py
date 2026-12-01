@@ -210,6 +210,189 @@ def unsend(data: bytes, card: int) -> bytes:
     return out
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Category, priority and status. In the backlog these are not fields: the category is the `## ` heading an item sits
+# under, the priority is the `### ` heading under that, and "done" is a strike-through on the title. So changing one is
+# either moving the item's lines to another place in the file (category, priority) or striking/unstriking the title
+# (status). The rules for reading a heading are the extractor's (backlog-viz/mockups/extract.py), copied here and pinned
+# against it by a test, because the table and this module must agree about which category an item is in.
+
+PRIORITIES = ("Must", "Should", "Could", "Won't", "Icebox", "none")
+_MOSCOW = (("must", "Must"), ("should", "Should"), ("could", "Could"), ("won't", "Won't"), ("icebox", "Icebox"))
+_CAT_NUM = re.compile(r"(\d+a?)\.\s+([^—(]+)")
+_CAT_NAMED = ("Captured for triage", "Post 100 days", "Investigations")
+
+
+def short_cat(heading: str) -> str:
+    """The extractor's category label for the text after `## `."""
+    m = _CAT_NUM.match(heading)
+    if m:
+        return f"{m.group(1)}. {m.group(2).strip()}"
+    for k in _CAT_NAMED:
+        if heading.startswith(k):
+            return k
+    return "Other"
+
+
+def priority_of(heading: str) -> str:
+    key = heading.strip().lower()
+    return next((v for k, v in _MOSCOW if key.startswith(k)), "none")
+
+
+@dataclass(frozen=True)
+class Place:
+    index: int            # the item's first line
+    end: int              # one past its last line (the first line after it that does not start with two spaces)
+    sec: int              # the line of its `## ` heading, -1 before any
+    sub: int              # the line of its `### ` heading, -1 if it sits directly under the `## `
+    cat: str
+    mos: str
+
+
+def layout(data: bytes) -> list[Place]:
+    """Where every item sits, by the extractor's reading: the `## ` before it, the `### ` before it, and how far its own
+    lines run (its first line, then every line that starts with two spaces)."""
+    lines = _split(data)
+    out: list[Place] = []
+    sec = sub = -1
+    cat, mos = "Other", "none"
+    for i, line in enumerate(lines):
+        if line.startswith(b"## "):
+            sec, sub = i, -1
+            cat, mos = short_cat(_eol(line)[0][3:].decode("utf-8", "replace")), "none"
+        elif line.startswith(b"### "):
+            sub = i
+            mos = priority_of(_eol(line)[0][4:].decode("utf-8", "replace"))
+        elif _is_item(line):
+            end = i + 1
+            while end < len(lines) and lines[end].startswith(b"  "):
+                end += 1
+            out.append(Place(i, end, sec, sub, cat, mos))
+    return out
+
+
+def _place_of(data: bytes, key: bytes) -> tuple[Item, Place]:
+    its = [it for it in items(data) if it.clean == key]
+    it = _only(its, "no_match", "ambiguous")
+    pl = [p for p in layout(data) if p.index == it.index]
+    if len(pl) != 1:
+        raise Refusal("odd_layout")
+    return it, pl[0]
+
+
+def _calm_after(lines: list[bytes], end: int) -> bool:
+    """What follows an item's lines must be something that clearly is not part of it: nothing, a blank line, another
+    item, a heading or a rule. A loose paragraph there would change owner the moment the item beside it moved."""
+    if end >= len(lines):
+        return True
+    nxt = lines[end]
+    return nxt.strip() == b"" or _is_item(nxt) or nxt.startswith((b"#", b"---"))
+
+
+def move_item(data: bytes, key: bytes, cat: str, mos: str) -> tuple[bytes, bytes]:
+    """Move the item whose marker-free first line is `key` to the end of the `mos` list of category `cat` (labels as the
+    table shows them). Returns (the new file, the item's identity key: unchanged). The item's lines go as they are, the
+    wave marker with them; every other line stays where it was, in the same order. The destination is the end of an
+    existing list, never a heading made up here; one that is not there, or is there more than once, is refused."""
+    check_input(data)
+    if mos not in PRIORITIES:
+        raise Refusal("bad_target")
+    it, src = _place_of(data, key)
+    if src.cat == cat and src.mos == mos:
+        return data, key
+    lines = _split(data)
+    if not _calm_after(lines, src.end) or not lines[src.end - 1].endswith((b"\n", b"\r")):
+        raise Refusal("odd_layout")
+    places = layout(data)
+    buckets = {(p.sec, p.sub) for p in places if p is not src and p.cat == cat and p.mos == mos and (mos != "none" or p.sub == -1)}
+    if not buckets:
+        raise Refusal("no_place")
+    if len(buckets) > 1:
+        raise Refusal("ambiguous_target")
+    bs = next(iter(buckets))
+    last = max((p for p in places if (p.sec, p.sub) == bs and p is not src), key=lambda p: p.index)
+    if not _calm_after(lines, last.end) or not lines[last.end - 1].endswith((b"\n", b"\r")):
+        raise Refusal("odd_layout")
+    block = lines[src.index:src.end]
+    rest = lines[:src.index] + lines[src.end:]
+    at = last.end if last.end <= src.index else last.end - len(block)
+    out_lines = rest[:at] + block + rest[at:]
+    out = b"".join(out_lines)
+    # Defence in depth, as in the marker operations: the same lines, the block in one piece, everything else in its old
+    # order, and the block now under the heading it was meant for. Anything else and nothing is written.
+    if len(out_lines) != len(lines) or sorted(out_lines) != sorted(lines):
+        raise Refusal("internal_move")
+    if out_lines[at:at + len(block)] != block or out_lines[:at] + out_lines[at + len(block):] != rest:
+        raise Refusal("internal_move")
+    after = [p for p in layout(out) if p.index == at]
+    if len(after) != 1 or (after[0].cat, after[0].mos) != (cat, mos):
+        raise Refusal("internal_move")
+    return out, key
+
+
+# A title the status can be written on: the line starts `- **Title**` or `- **~~Title~~**`, with nothing in the title that
+# could be mistaken for markup. Anything else (a struck `[S5]` tag in front, a half-struck description, prose that says
+# done) is written in the owner's own way, and this module will not guess at it.
+_PLAIN = re.compile(rb"\A(- \*\*)([^*~\n]+)(\*\*)")
+_STRUCK = re.compile(rb"\A(- \*\*)~~([^*~\n]+)~~(\*\*)")
+
+
+def set_status(data: bytes, key: bytes, want: str) -> tuple[bytes, bytes]:
+    """`open` or `done` for the item named by `key`, written as a strike-through of the title. Returns (new file, the
+    item's new identity key: striking changes the first line). An item written any other way is refused."""
+    if want not in ("open", "done"):
+        raise Refusal("bad_target")
+    check_input(data)
+    it, _ = _place_of(data, key)
+    struck, plain = _STRUCK.match(key), _PLAIN.match(key)
+    if not struck and not plain:
+        raise Refusal("status_unsupported")
+    if (want == "done") == bool(struck):
+        return data, key
+    new_key = (_STRUCK.sub(rb"\1\2\3", key, count=1) if struck else _PLAIN.sub(rb"\1~~\2~~\3", key, count=1))
+    content = _line_content(data, it.index)
+    suffix = content[len(key):]                    # the wave marker, exactly as it was
+    if len(content) > MAX_ITEM_LINE_BYTES:
+        raise Refusal("line_too_long")
+    out = _replace_line(data, it.index, new_key + suffix)
+    a, b = _split(data), _split(out)
+    diff = [i for i in range(len(a)) if a[i] != b[i]]
+    if len(a) != len(b) or diff != [it.index] or _eol(a[it.index])[1] != _eol(b[it.index])[1] \
+            or _eol(a[it.index])[0].replace(b"~~", b"") != _eol(b[it.index])[0].replace(b"~~", b"") \
+            or _eol(b[it.index])[0][len(new_key):] != suffix:
+        raise Refusal("internal_changed_lines")
+    return out, new_key
+
+
+_DONE_PROSE = re.compile(r"\b(DONE|SHIPPED|RESOLVED)\b|✅")
+_UNCERTAIN = re.compile(r"\blooks fixed\b|\bmay (already )?be fixed\b|\bpossibly fixed\b|\bunverified\b", re.I)
+
+
+def status_of(text: str) -> str:
+    """The extractor's reading of an item's words (its first line and continuation lines joined by single spaces)."""
+    head = text[:200]
+    if re.match(r"- (\*\*~~|~~\*\*)", head):
+        return "done"
+    if _UNCERTAIN.search(text):
+        return "uncertain"
+    if _DONE_PROSE.search(text):
+        return "done-prose"
+    if re.search(r"~~\[[^\]]*\]~~", head):
+        return "demoted"
+    if "~~" in re.sub(r"~~\[[^\]]*\]~~", "", head):
+        return "partial"
+    return "open"
+
+
+def describe(data: bytes, key: bytes) -> dict:
+    """Where the item named by `key` is and how its words read, for the answer to a change: category label, priority,
+    status. Nothing from the file but those fixed vocabularies and a label already on the page."""
+    it, pl = _place_of(data, key)
+    lines = _split(data)
+    text = " ".join([_eol(lines[pl.index])[0].decode("utf-8", "replace")] + [_eol(x)[0].decode("utf-8", "replace").strip() for x in lines[pl.index + 1:pl.end]])
+    return {"cat": pl.cat, "mos": pl.mos, "status": status_of(text)}
+
+
 def strip_markers(data: bytes) -> bytes:
     """The file as it was before any marker. Used by the callers' own checks and by tests, never to decide anything."""
     lines = _split(data)

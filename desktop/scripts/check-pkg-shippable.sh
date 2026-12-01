@@ -554,10 +554,23 @@ if [ ! -d "$SIDECAR" ]; then
     die "§2.5.2 string scan" "no sidecar at Contents/Resources/bristlenose-sidecar"
 elif [ ! -x "$SCANNER" ]; then
     skip "§2.5.2 string scan" "scanner not executable at $SCANNER"
-elif "$SCANNER" "$SIDECAR" >"$WORK/pyz.log" 2>&1; then
-    ok "§2.5.2 string scan" "no App-Store-noncompliant literal (NEEDLES) in bundled PYZ"
 else
-    die "§2.5.2 string scan" "$(tail -2 "$WORK/pyz.log" | tr '\n' ' ')"
+    # Plain output (BN_REPORT=0), and the verdict told by exit code. Until 1 Dec 2026
+    # this printed `tail -2` of the boxed report, which is the box's border: a ✗ on
+    # 7324 that named nothing, and turned out to be a scan that could not run (it
+    # overlapped a sidecar build in the same checkout), not a literal. 1 is a literal
+    # only when the scanner names its carrier; an uncaught Python error exits 1 too.
+    PYZ_RC=0
+    BN_REPORT=0 "$SCANNER" "$SIDECAR" >"$WORK/pyz.log" 2>&1 || PYZ_RC=$?
+    CARRIERS=$(grep -E '^  (PYZ frozen module|on-disk file):' "$WORK/pyz.log" | head -3 | sed 's/^ *//' | tr '\n' ';' || true)
+    if [ "$PYZ_RC" -eq 0 ]; then
+        ok "§2.5.2 string scan" "no App-Store-noncompliant literal (NEEDLES) in bundled PYZ"
+    elif [ "$PYZ_RC" -eq 1 ] && [ -n "$CARRIERS" ]; then
+        die "§2.5.2 string scan" "literal found (exit 1) — App Review rejects it: $CARRIERS"
+    else
+        PYZ_WHY=$(grep -E '^(error|Error|Traceback)|Error:' "$WORK/pyz.log" | tail -1)
+        die "§2.5.2 string scan" "the scan could not run (exit $PYZ_RC), nothing was checked: ${PYZ_WHY:-$(grep -v '^\s*$' "$WORK/pyz.log" | tail -1)}"
+    fi
 fi
 
 # ---------------------------------------------------------------------------

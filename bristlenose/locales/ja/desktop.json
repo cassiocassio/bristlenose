@@ -411,7 +411,7 @@
     "done": "完了",
     "countsChoice": "解析データを送信",
     "countsDetails": "詳細。",
-    "countsExplain": "Bristlenose を開く頻度、バージョン、サブスクリプションに登録しているかどうか。ユーザー識別子なし。プロジェクトの内容は含みません。設定で変更できます。"
+    "countsExplain": "利用状況、バージョン、サブスクリプション。\nユーザーIDもプロジェクトのデータも含みません。"
   },
   "player": {
     "windowTitle": "Bristlenose \u30d7\u30ec\u30a4\u30e4\u30fc"

@@ -918,7 +918,7 @@
     "done": "Bitti",
     "countsChoice": "Analiz verilerini gönder",
     "countsDetails": "Ayrıntılar.",
-    "countsExplain": "Bristlenose'u ne sıklıkla açtığınız, sürüm ve abone olup olmadığınız. Kullanıcı kimliği yok. Projelerinizden hiçbir şey yok. Ayarlar'dan değiştirilebilir."
+    "countsExplain": "Kullanım, sürüm ve abonelik.\nKullanıcı kimliği yok, proje verisi de yok."
   },
   "llmSettings": {
     "validation": {

@@ -918,7 +918,7 @@
     "done": "Listo",
     "countsChoice": "Enviar análisis",
     "countsDetails": "Detalles.",
-    "countsExplain": "Con qué frecuencia abres Bristlenose, la versión y si tienes suscripción. Sin identificador de usuario. Nada de tus proyectos. Se cambia en Ajustes."
+    "countsExplain": "Uso, versión y suscripción.\nSin identificador de usuario ni datos de proyectos."
   },
   "llmSettings": {
     "validation": {

@@ -918,7 +918,7 @@
     "done": "Concluído",
     "countsChoice": "Enviar análise",
     "countsDetails": "Detalhes.",
-    "countsExplain": "A frequência com que abre o Bristlenose, a versão e se tem uma subscrição. Nenhum identificador de utilizador. Nada dos seus projetos. Pode alterar nas Definições."
+    "countsExplain": "Utilização, versão e subscrição.\nNenhum ID de utilizador, nem dados de projetos."
   },
   "llmSettings": {
     "validation": {

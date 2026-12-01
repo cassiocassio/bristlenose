@@ -974,7 +974,7 @@
     "done": "Gotowe",
     "countsChoice": "Wysyłaj dane analityczne",
     "countsDetails": "Szczegóły.",
-    "countsExplain": "Jak często otwierasz Bristlenose, wersja i czy masz subskrypcję. Bez identyfikatora użytkownika. Nic z Twoich projektów. Możesz to zmienić w Ustawieniach."
+    "countsExplain": "Użycie, wersja i subskrypcja.\nBez identyfikatora użytkownika i bez danych z projektów."
   },
   "llmSettings": {
     "validation": {

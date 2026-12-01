@@ -918,7 +918,7 @@
     "done": "Ferdig",
     "countsChoice": "Send analysedata",
     "countsDetails": "Detaljer.",
-    "countsExplain": "Hvor ofte du åpner Bristlenose, versjon, og om du abonnerer. Ingen bruker-ID. Ingenting fra prosjektene dine. Kan endres i Innstillinger."
+    "countsExplain": "Bruk, versjon og abonnement.\nIngen bruker-ID og ingen prosjektdata."
   },
   "llmSettings": {
     "validation": {

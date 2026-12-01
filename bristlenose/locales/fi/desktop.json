@@ -918,7 +918,7 @@
     "done": "Valmis",
     "countsChoice": "Lähetä analytiikkaa",
     "countsDetails": "Lisätietoja.",
-    "countsExplain": "Kuinka usein avaat Bristlenosen, versio ja onko sinulla tilaus. Ei käyttäjätunnistetta. Ei mitään projekteistasi. Muuta asetuksissa."
+    "countsExplain": "Käyttö, versio ja tilaus.\nEi käyttäjätunnusta eikä projektitietoja."
   },
   "llmSettings": {
     "validation": {

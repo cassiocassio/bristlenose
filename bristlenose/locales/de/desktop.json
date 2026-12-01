@@ -918,7 +918,7 @@
     "done": "Fertig",
     "countsChoice": "Analysedaten senden",
     "countsDetails": "Details.",
-    "countsExplain": "Wie oft Sie Bristlenose öffnen, Version und ob Sie ein Abonnement haben. Keine Nutzerkennung. Nichts aus Ihren Projekten. Änderbar in den Einstellungen."
+    "countsExplain": "Nutzung, Version und Abonnement.\nKeine Nutzerkennung und keine Projektdaten."
   },
   "llmSettings": {
     "validation": {

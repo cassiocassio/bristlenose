@@ -918,7 +918,7 @@
     "done": "Terminé",
     "countsChoice": "Envoyer des données d’analyse",
     "countsDetails": "Détails.",
-    "countsExplain": "La fréquence à laquelle vous ouvrez Bristlenose, la version et si vous avez un abonnement. Aucun identifiant utilisateur. Rien de vos projets. Modifiable dans Réglages."
+    "countsExplain": "Utilisation, version et abonnement.\nAucun identifiant utilisateur, ni aucune donnée de projet."
   },
   "llmSettings": {
     "validation": {

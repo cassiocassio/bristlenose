@@ -973,7 +973,7 @@
     "done": "Hotovo",
     "countsChoice": "Odesílat analytické údaje",
     "countsDetails": "Podrobnosti.",
-    "countsExplain": "Jak často otevíráte Bristlenose, verze a zda máte předplatné. Žádný identifikátor uživatele. Nic z vašich projektů. Lze změnit v Nastavení."
+    "countsExplain": "Používání, verze a předplatné.\nŽádné ID uživatele ani data z projektů."
   },
   "llmSettings": {
     "validation": {

@@ -918,7 +918,7 @@
     "done": "Fet",
     "countsChoice": "Envia anàlisis",
     "countsDetails": "Detalls.",
-    "countsExplain": "Amb quina freqüència obres Bristlenose, la versió i si tens una subscripció. Cap identificador d'usuari. Res dels teus projectes. Es pot canviar a Configuració."
+    "countsExplain": "Ús, versió i subscripció.\nCap identificador d'usuari ni cap dada dels projectes."
   },
   "llmSettings": {
     "validation": {

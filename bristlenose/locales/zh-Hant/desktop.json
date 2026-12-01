@@ -890,7 +890,7 @@
     "done": "完成",
     "countsChoice": "傳送分析資料",
     "countsDetails": "詳細資訊。",
-    "countsExplain": "你開啟 Bristlenose 的頻率、版本，以及你是否訂閱。沒有使用者識別碼。不含你的專案內容。可在「設定」中更改。"
+    "countsExplain": "使用情況、版本與訂閱。\n沒有使用者 ID，也沒有任何專案資料。"
   },
   "llmSettings": {
     "validation": {

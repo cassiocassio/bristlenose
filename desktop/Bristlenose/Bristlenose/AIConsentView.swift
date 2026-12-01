@@ -86,17 +86,17 @@ struct AIConsentView: View {
         in: .standard, isForced: NewsPreferences.isManaged)
 
     var body: some View {
-        // The owner's order (app-privtext C, 27 Nov 2026): who the providers are
-        // straight after the intro, then training, the two boxes, and one
-        // footnote that carries the Agent Access exception, the participants
-        // line, the hosts and the policy link.
+        // The owner's order (app-privtext C, 27 Nov 2026; training moved below the
+        // boxes, 1 Dec 2026): who the providers are straight after the intro,
+        // then the two boxes, training, and one footnote that carries the Agent
+        // Access exception, the participants line, the hosts and the policy link.
         VStack(alignment: .leading, spacing: 16) {
             header
             introText
             providersRow
-            trainingText
             sentToCloudBox
             staysLocalBox
+            trainingText
             // AFTER the boxes, deliberately: Agent Access is the exception to
             // BOTH boxes, and an exception has to follow the claim it qualifies.
             footnoteText
@@ -186,9 +186,10 @@ struct AIConsentView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(i18n.t("desktop.aiConsent.providersIntro"))
                 .font(.subheadline)
+            // Names only, no icons (owner, 1 Dec 2026).
             HStack(spacing: 16) {
                 ForEach(LLMProvider.allCases.filter(\.needsAPIKey)) { provider in
-                    Label(provider.displayName, systemImage: provider.iconName)
+                    Text(provider.displayName)
                         .font(.callout)
                 }
             }

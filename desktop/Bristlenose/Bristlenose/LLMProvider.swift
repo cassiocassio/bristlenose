@@ -24,17 +24,6 @@ enum LLMProvider: String, CaseIterable, Identifiable {
         }
     }
 
-    /// SF Symbol fallback for the sidebar list.
-    var iconName: String {
-        switch self {
-        case .claude: "brain.head.profile"
-        case .chatGPT: "bubble.left.and.text.bubble.right"
-        case .gemini: "sparkles"
-        case .azure: "cloud"
-        case .ollama: "desktopcomputer"
-        }
-    }
-
     /// Asset catalog image name for the monochrome provider logo.
     var iconAssetName: String {
         switch self {

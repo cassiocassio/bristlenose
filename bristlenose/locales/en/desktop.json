@@ -923,7 +923,7 @@
     "done": "Done",
     "countsChoice": "Send analytics",
     "countsDetails": "Details.",
-    "countsExplain": "How often you open Bristlenose, version, and if you subscribe. No user identifier. Nothing from your projects. Change in Settings."
+    "countsExplain": "Use, version and subscription.\nNo user ID, nor any project data."
   },
   "llmSettings": {
     "validation": {

@@ -171,7 +171,7 @@ On the store build 6532 (Tree A, E5), macOS 27, 17 Nov 2026, internal TestFlight
 | What Apple documents | Apple's Background Assets documentation describes asset packs as holding assets such as machine-learning models. The statement that macOS executables are barred was not found on the pages reached. | E7 (second-hand, not byte-verified) |
 | Code that arrives after review | None. The extension and sidecar are in the signed bundle App Review receives. | E3 |
 
-The sidecar carries `disable-library-validation`, `allow-jit` and `allow-unsigned-executable-memory` entitlements for its bundled Python libraries and MLX. A reviewer may ask why a process with those entitlements reads downloaded bytes; the answer is the pack checks above.
+The sidecar carries one Hardened Runtime exception, `disable-library-validation`, for its bundled Python framework (the two JIT keys it carried until 1 Dec 2026 went with numba). A reviewer may ask why a process with those entitlements reads downloaded bytes; the answer is the pack checks above.
 
 ## 6. Failures and recovery
 

@@ -18,7 +18,7 @@ Full diagnostic + path forward in docs/private/c3-session-notes.md
 section Empty-entitlements retest. Plan for a future attempt at
 framework-level resigning in plans/c3-empty-ents-retest.md.
 
-REQUIRED for the run/transcription path (added 7 Jun 2026 — crash RED→GREEN):
+HISTORY — required 7 Jun to 1 Dec 2026 for the run/transcription path (see UPDATE below):
   cs.allow-jit + cs.allow-unsigned-executable-memory.
 The Apr 2026 "not needed" reasoning below was scoped to SERVE ONLY. The run
 path transcribes via mlx-whisper, which pulls numba → llvmlite. llvmlite
@@ -45,9 +45,16 @@ UPDATE 1 Dec 2026: the sidecar no longer bundles numba, llvmlite or scipy.
 Word timestamps are kept: bristlenose/utils/word_alignment.py does the same DTW
 and median filter in numpy, bit for bit (tests/test_word_alignment.py; identical
 words, times and probabilities on real recordings). So nothing above still needs
-JIT. The two keys are LEFT IN until the owner decides: removing them needs a
-signed-build walk, and whether anything else (MLX) maps executable memory has
-not been tested without them.
+JIT, and both keys are REMOVED (1 Dec 2026, owner's go-ahead). Evidence, all
+under Hardened Runtime with only disable-library-validation: a full run with
+transcription, the voice speaker pass, PII redaction (presidio, spaCy) and the
+LLM stages completed, and serve answered the report, API, HTML export and MCP.
+The same run on the old numba sidecar was SIGKILLed in llvmlite. No bundled
+Mach-O imports pthread_jit_write_protect_np or pthread_jit_write_with_callback_np
+(the calls needed to write MAP_JIT memory on Apple silicon); the libffi users
+(ctypes, cffi, pyobjc) link /usr/lib/libffi.dylib, whose closures need no JIT
+key. Should a JIT dependency ever return, the run will SIGKILL at its first use
+under Hardened Runtime: that is the tell, and these keys the fix.
 
 Stale (Apr 2026, serve-only — kept for the audit trail):
   cs.allow-unsigned-executable-memory: CPython 3.12 has no W+X.
@@ -80,14 +87,6 @@ app only — never here (they'd trip the _libsecinit_appsandbox abort under inhe
          set it). Do NOT add any App Sandbox resource entitlement (files.*, network.*)
          here — those would trip the _libsecinit_appsandbox abort under inherit. -->
     <key>com.apple.security.cs.disable-library-validation</key>
-    <true/>
-    <!-- Run-path transcription: numba/llvmlite JIT. See header comment +
-         crash analysis (7 Jun 2026). Without these the sidecar SIGKILLed at
-         the transcription stage under Hardened Runtime. numba is no longer
-         bundled (1 Dec 2026, header UPDATE); kept until the owner decides. -->
-    <key>com.apple.security.cs.allow-jit</key>
-    <true/>
-    <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
     <true/>
 </dict>
 </plist>

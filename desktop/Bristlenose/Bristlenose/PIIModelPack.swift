@@ -112,10 +112,18 @@ enum PIIModelPack {
     /// `packDirectory` is `nil` until an acquirer exists, so today this yields
     /// at most the enabled flag — and a researcher who switches redaction on
     /// gets an honest failed run rather than a quietly unredacted one.
+    ///
+    /// **Never in the App Store / TestFlight build** (owner, 1 Dec 2026):
+    /// redaction is not offered there, so the sidecar is not asked for it
+    /// whatever `piiEnabled` holds. No control writes the key in any channel,
+    /// but a stored `true` (a `defaults write`, an earlier build) must not
+    /// reach the pipeline. The `.dmg` and Debug builds are unchanged.
     static func currentEnvironment(
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        channel: DistributionChannel = .current
     ) -> [String: String] {
-        packEnvironment(
+        guard channel != .appStoreOrTestFlight else { return [:] }
+        return packEnvironment(
             enabled: defaults.bool(forKey: enabledDefaultsKey),
             packDirectory: acquiredPackDirectory(defaults: defaults)
         )

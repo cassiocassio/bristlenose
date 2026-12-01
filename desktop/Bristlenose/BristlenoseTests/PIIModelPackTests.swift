@@ -111,6 +111,24 @@ struct PIIModelPackTests {
         #expect(env["BRISTLENOSE_PII_MODEL_DIR"] == nil)
     }
 
+    @Test("the App Store build never asks the sidecar to redact, whatever is stored")
+    func storeChannelNeverRedacts() throws {
+        // Owner, 1 Dec 2026: redaction is not offered in the App Store /
+        // TestFlight build. A stored `true` and a loadable pack must still
+        // yield an untouched environment there, and only there.
+        let dir = try Self.makeDirectory(PIIModelPack.requiredFiles)
+        let d = Self.scratchDefaults()
+        d.set(true, forKey: PIIModelPack.enabledDefaultsKey)
+        d.set(dir.path, forKey: PIIModelPack.packDirectoryDefaultsKey)
+
+        #expect(PIIModelPack.currentEnvironment(defaults: d, channel: .appStoreOrTestFlight).isEmpty)
+        for channel in [DistributionChannel.developerID, .debug] {
+            let env = PIIModelPack.currentEnvironment(defaults: d, channel: channel)
+            #expect(env["BRISTLENOSE_PII_ENABLED"] == "1", "\(channel) keeps redaction")
+            #expect(env["BRISTLENOSE_PII_MODEL_DIR"] == dir.path)
+        }
+    }
+
     @Test("a stored, loadable pack reaches the sidecar by path")
     func storedLoadablePackIsHandedOver() throws {
         let dir = try Self.makeDirectory(PIIModelPack.requiredFiles)

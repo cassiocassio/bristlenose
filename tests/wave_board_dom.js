@@ -31,6 +31,7 @@ function run(opts) {
         if (o.method === "POST") {
           const b = JSON.parse(o.body); posts.push(o.body);
           if (opts.post) { const r = opts.post(b, file); if (r) return reply(r); }
+          if (b.op === "field") return reply(opts.field ? opts.field(b) : { ok: true, changed: true, card: null, cat: "2. Broken", mos: b.value, status: "open", h: b.h });
           const c = file.find((x) => x.card === b.card);
           if (!c) return reply({ ok: false, code: "no_such_card" });
           if (b.op === "unsend" || b.op === "delete") file.splice(file.indexOf(c), 1);
@@ -54,7 +55,7 @@ function run(opts) {
 const titles = (d, col) => Array.from(d.querySelectorAll('section[aria-label="' + col + '"] .t')).map((e) => e.textContent);
 const click = (e) => e.dispatchEvent(new e.ownerDocument.defaultView.MouseEvent("click", { bubbles: true }));
 const open = (d, title) => { const t = Array.from(d.querySelectorAll(".card .t")).find((e) => e.textContent === title); click(t); return t; };
-const colName = { todo: "To do", doing: "In progress", done: "Done" };
+const colName = { todo: "To do", doing: "In progress", done: "Done", ice: "Icebox" };
 const fire = (e, type, extra) => { const ev = new e.ownerDocument.defaultView.Event(type, { bubbles: true, cancelable: true });
   ev.dataTransfer = { setData() {}, effectAllowed: "", dropEffect: "" }; Object.assign(ev, extra || {}); e.dispatchEvent(ev); return ev; };
 const cardEl = (d, title) => Array.from(d.querySelectorAll(".card")).find((c) => c.querySelector(".t").textContent === title);
@@ -187,32 +188,45 @@ const button_old = (d, text, title) => {      // the button in the open card wit
   const got = Array.from(cardEl(s.d, todo.title).querySelectorAll(".text p")).map((p) => p.textContent);
   ok("a redraw mid-read does not lose the answer", JSON.stringify(got) === JSON.stringify(["Held answer.", "Second."]), JSON.stringify(got) + " / " + cardEl(s.d, todo.title).querySelector(".text").textContent);
 
-  // 14. T-shirt sizes: a chip on the card, a picker on the open card, one command each, the file's answer shown
+  // 14. T-shirt sizes and priority are hover pulldowns on the card's row: one command each, the file's answer shown
+  const pk = (d, title, kind) => cardEl(d, title).querySelector(".pk-" + kind);
+  const sel = (d, title, kind) => pk(d, title, kind).querySelector("select");
+  const pickV = (d, title, kind, v) => { const x = sel(d, title, kind); x.value = v; x.dispatchEvent(new d.defaultView.Event("change", { bubbles: true })); };
   s = run({ file: [{ card: 7, h: todo.h, state: "todo", size: "M" }, { card: 8, h: doing.h, state: "doing" }] }); await wait();
-  ok("a sized card shows its size, an unsized one shows none", cardEl(s.d, todo.title).querySelector(".sz").textContent === "M" && !cardEl(s.d, doing.title).querySelector(".sz"));
-  ok("a closed card has no picker", !cardEl(s.d, doing.title).querySelector(".sizes"));
-  open(s.d, doing.title);
-  const pick = (v) => Array.from(cardEl(s.d, doing.title).querySelectorAll(".szb")).find((b) => b.textContent === v);
-  ok("the picker offers XS S M L None, none pressed", ["XS", "S", "M", "L", "None"].every((v) => pick(v)) && pick("None").getAttribute("aria-pressed") === "true");
-  const nb = posts.length; click(pick("L")); await wait();
-  ok("choosing L sends exactly the size command", posts.length === nb + 1 && JSON.parse(posts[posts.length - 1]).op === "size" && JSON.parse(posts[posts.length - 1]).size === "L" && JSON.parse(posts[posts.length - 1]).card === 8, posts[posts.length - 1]);
-  ok("and the chip and the pressed button follow", cardEl(s.d, doing.title).querySelector(".sz").textContent === "L" && pick("L").getAttribute("aria-pressed") === "true");
-  click(pick("L")); await wait();
-  ok("choosing the size it already has sends nothing", posts.length === nb + 1);
-  click(pick("None")); await wait();
-  ok("None removes it", JSON.parse(posts[posts.length - 1]).size === "none" && !cardEl(s.d, doing.title).querySelector(".sz"));
+  ok("a sized card shows its size, an unsized one shows a hidden dash", pk(s.d, todo.title, "sz").querySelector(".v").textContent === "M" && pk(s.d, doing.title, "sz").classList.contains("empty"));
+  ok("the size pulldown offers none, XS, S, M, L and is named", Array.from(sel(s.d, doing.title, "sz").options).map((o) => o.value).join() === "none,XS,S,M,L" && /^Size: /.test(sel(s.d, doing.title, "sz").getAttribute("aria-label")));
+  const nb = posts.length; pickV(s.d, doing.title, "sz", "L"); await wait();
+  const sz1 = JSON.parse(posts[posts.length - 1]);
+  ok("choosing L sends exactly the size command", posts.length === nb + 1 && sz1.op === "size" && sz1.size === "L" && sz1.card === 8, posts[posts.length - 1]);
+  ok("and the pill follows", pk(s.d, doing.title, "sz").querySelector(".v").textContent === "L" && sel(s.d, doing.title, "sz").value === "L");
+  pickV(s.d, doing.title, "sz", "none"); await wait();
+  ok("None removes it", JSON.parse(posts[posts.length - 1]).size === "none" && pk(s.d, doing.title, "sz").classList.contains("empty"));
   s = run({ noKey: true, file: [{ card: 7, h: todo.h, state: "todo", size: "S" }] }); await wait();
-  ok("no key: no picker", !s.d.querySelector(".szb"));
+  ok("no key: the value shows, no pulldown", !s.d.querySelector(".pk select") && !!s.d.querySelector(".pk-sz .v"));
   s = run({ file: [{ card: 8, h: doing.h, state: "doing" }], post: (b) => b.op === "size" ? { ok: false, code: "marker_moved" } : null }); await wait();
-  open(s.d, doing.title); click(Array.from(s.d.querySelectorAll(".szb")).find((b) => b.textContent === "S")); await wait();
-  ok("a refusal says so in words and shows no size", /isn't at the end of its line/.test(s.d.getElementById("msg").textContent) && !s.d.querySelector(".sz"));
+  pickV(s.d, doing.title, "sz", "S"); await wait();
+  ok("a refusal says so in words and shows no size", /isn't at the end of its line/.test(s.d.getElementById("msg").textContent) && pk(s.d, doing.title, "sz").classList.contains("empty"));
+  s = run({ file: [{ card: 7, h: todo.h, state: "todo" }] }); await wait();
+  const pop = Array.from(sel(s.d, todo.title, "pri").options).map((o) => o.value).join();
+  ok("the priority pulldown offers the six values", pop === "Must,Should,Could,Won't,Icebox,none", pop);
+  const np = posts.length; pickV(s.d, todo.title, "pri", "Should"); await wait();
+  const pr = JSON.parse(posts[posts.length - 1]);
+  ok("choosing a priority sends op field with the item's hash", posts.length === np + 1 && pr.op === "field" && pr.field === "mos" && pr.value === "Should" && pr.h === todo.h, posts[posts.length - 1]);
+  ok("and the letter and its colour follow", pk(s.d, todo.title, "pri").querySelector(".v").textContent === "S" && pk(s.d, todo.title, "pri").classList.contains("pri-should"));
+  s = run({ file: [{ card: 7, h: todo.h, state: "todo" }], field: () => ({ ok: false, code: "no_place" }) }); await wait();
+  const was = pk(s.d, todo.title, "pri").querySelector(".v").textContent; pickV(s.d, todo.title, "pri", "Could"); await wait();
+  ok("a refused priority shows as it was, with words", pk(s.d, todo.title, "pri").querySelector(".v").textContent === was && /no list for that priority/.test(s.d.getElementById("msg").textContent));
+  ok("no Move to menu and no row of size buttons: dragging and the pulldowns do it", !s.d.querySelector(".movesel, .sizes, .szb"));
 
   // 15. look: the in-progress mark is a green circle, not a flag; priority is one letter; the size sits last; the title closes the card again
   s = run({ file: [{ card: 7, h: todo.h, state: "todo", size: "M" }, { card: 8, h: doing.h, state: "doing" }] }); await wait();
   ok("in progress is a green circle and no flag", !!s.d.querySelector('section[aria-label="In progress"] h2 .go') && !s.d.querySelector('section[aria-label="In progress"] h2 svg'));
   const rw = cardEl(s.d, todo.title).querySelector(".row"), kids = Array.from(rw.children);
-  ok("the size cartouche is the last thing on the row", kids[kids.length - 1].className === "sz" && kids[kids.length - 1].textContent === "M");
-  ok("priority is one letter with the word as its title", !todo.mos || todo.mos === "none" || (rw.querySelector(".s").textContent.length === 1 && rw.querySelector(".s").title === todo.mos));
+  ok("the size is the last thing on the row, and size sits to the right of the priority", kids[kids.length - 1].classList.contains("pk-sz") && kids[kids.length - 2].classList.contains("pk-pri") && kids[kids.length - 1].textContent.indexOf("M") >= 0);
+  ok("priority is one letter", !todo.mos || todo.mos === "none" || rw.querySelector(".pk-pri .v").textContent.length === 1);
+  const pcls = { Must: "pri-must", Should: "pri-should", Could: "pri-could" };
+  s.d.querySelectorAll(".card").forEach((cd) => { const t = cd.querySelector(".t").textContent, it = DATA.items.find((i) => i.title === t), sp = cd.querySelector(".row .pk-pri");
+    if (it && pcls[it.mos]) ok("priority " + it.mos + " has its colour class", !!sp && sp.classList.contains(pcls[it.mos]), sp && sp.className); });
   open(s.d, todo.title); await wait();
   ok("opening shows the words with no further click", cardEl(s.d, todo.title).querySelectorAll(".text p").length >= 1);
   open(s.d, todo.title); await wait();
@@ -242,11 +256,34 @@ const button_old = (d, text, title) => {      // the button in the open card wit
   ok("four columns, Icebox last", names.join() === "To do,In progress,Done,Icebox", names.join());
   const nIce = posts.length, iceCol = s.d.querySelector('section[aria-label="Icebox"]');
   fire(cardEl(s.d, todo.title), "dragstart"); const ov = fire(iceCol, "dragover"); fire(iceCol, "drop"); await wait();
-  ok("Icebox takes no drops: not even a drag-over is accepted, and nothing is sent", ov.defaultPrevented === false && posts.length === nIce);
-  fire(cardEl(s.d, todo.title), "dragend");
-  ok("the Move to menu does not offer Icebox", (open(s.d, todo.title), !Array.from(cardEl(s.d, todo.title).querySelectorAll(".movesel option")).some((o) => o.value === "ice")));
+  ok("dropping on Icebox is accepted and sends the priority change, and only that", ov.defaultPrevented === true && posts.length === nIce + 1 && JSON.parse(posts[posts.length - 1]).op === "field" && JSON.parse(posts[posts.length - 1]).field === "mos" && JSON.parse(posts[posts.length - 1]).value === "Icebox" && JSON.parse(posts[posts.length - 1]).h === todo.h, posts[posts.length - 1]);
+  ok("the card is now in the Icebox column and not in To do", titles(s.d, "Icebox").includes(todo.title) && !titles(s.d, "To do").includes(todo.title));
+  const nOut = posts.length;
+  dragTo(s.d, todo.title, "doing"); await wait();
+  const outPosts = posts.slice(nOut).map((x) => JSON.parse(x));
+  ok("dragging out sends the priority back to Could, then the state, in that order", outPosts.length === 2 && outPosts[0].op === "field" && outPosts[0].value === "Could" && outPosts[1].op === "state" && outPosts[1].state === "doing", JSON.stringify(outPosts));
+  ok("and the card is in In progress", titles(s.d, "In progress").includes(todo.title) && !titles(s.d, "Icebox").includes(todo.title));
+  fire(cardEl(s.d, todo.title), "dragstart"); fire(iceCol, "drop"); fire(cardEl(s.d, todo.title), "dragend"); await wait();
+  const nSame = posts.length; fire(cardEl(s.d, todo.title), "dragstart"); const ov2 = fire(s.d.querySelector('section[aria-label="Icebox"]'), "dragover"); fire(s.d.querySelector('section[aria-label="Icebox"]'), "drop"); await wait();
+  ok("dropping an Icebox card on Icebox does nothing", ov2.defaultPrevented === false && posts.length === nSame);
+  s = run({ field: (b) => ({ ok: false, code: "no_place" }) }); await wait();
+  dragTo(s.d, todo.title, "ice"); await wait();
+  ok("a category with no Icebox list refuses in words and the card stays where it was", titles(s.d, "To do").includes(todo.title) && /no list for that priority/.test(s.d.getElementById("msg").textContent));
+  s = run({ field: (b) => b.value === "Could" ? { ok: false, code: "no_place" } : { ok: true, changed: true, card: null, cat: "2. Broken", mos: b.value, status: "open", h: b.h } }); await wait();
+  dragTo(s.d, todo.title, "ice"); await wait();
+  const nStop = posts.length; dragTo(s.d, todo.title, "doing"); await wait();
+  ok("if the priority cannot go back, the state is not changed either, and it says why", posts.length === nStop + 1 && titles(s.d, "Icebox").includes(todo.title) && /no list for that priority/.test(s.d.getElementById("msg").textContent));
+  s = run(); await wait();
+  const nums = () => /^(\d+) open, (\d+) done(?:, (\d+) in the Icebox)?/.exec(s.d.getElementById("sub").textContent).slice(1).map((x) => +(x || 0));
+  const [o0, d0, i0] = nums();
+  dragTo(s.d, todo.title, "ice"); await wait();
+  const [o1, d1, i1] = nums();
+  ok("a card in the Icebox is not counted as open or as done, and is counted on its own", o1 === o0 - 1 && d1 === d0 && i1 === i0 + 1, [o0, d0, i0, o1, d1, i1].join());
+  s = run(); await wait(); open(s.d, todo.title);
   const bin = () => cardEl(s.d, todo.title).querySelector(".trash");
   ok("an open card has the bin, a closed one does not", !!bin() && !cardEl(s.d, doing.title).querySelector(".trash"));
+  ok("the bin is the last thing in the open card, bottom right", cardEl(s.d, todo.title).lastElementChild.classList.contains("foot") && !!cardEl(s.d, todo.title).querySelector(".text"));
+  ok("card titles are semibold", /\.t\{[^}]*font-weight:600/.test(s.d.querySelector("style").textContent));
   const nb2 = posts.length; click(bin()); await wait();
   const cfm = cardEl(s.d, todo.title).querySelector(".confirm");
   ok("the bin asks first, in words that say what happens, and sends nothing yet", !!cfm && /for good/.test(cfm.textContent) && /never written/.test(cfm.textContent) && posts.length === nb2);

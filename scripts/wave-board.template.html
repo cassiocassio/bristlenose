@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The wave</title>
 <style>
-:root{--bg:#f4f4f4;--panel:#fff;--ink:#161616;--muted:#525252;--line:#e0e0e0;--accent:#0f62fe;--hover:#e8e8e8;--ok:#198038;--go:#1fa84f;--warn:#8e6a00}
-@media (prefers-color-scheme:dark){:root{--bg:#161616;--panel:#262626;--ink:#f4f4f4;--muted:#a8a8a8;--line:#393939;--accent:#78a9ff;--hover:#333;--ok:#42be65;--go:#3ddc68;--warn:#f1c21b}}
+:root{--bg:#f4f4f4;--panel:#fff;--ink:#161616;--muted:#525252;--line:#e0e0e0;--accent:#0f62fe;--hover:#e8e8e8;--ok:#198038;--go:#1fa84f;--must:#d02670;--should:#0a7fa8;--could:#6f6f6f;--warn:#8e6a00}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--panel:#262626;--ink:#f4f4f4;--muted:#a8a8a8;--line:#393939;--accent:#78a9ff;--hover:#333;--ok:#42be65;--go:#3ddc68;--must:#ff7eb6;--should:#33b1ff;--could:#a8a8a8;--warn:#f1c21b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 main{max-width:1200px;margin:0 auto;padding:16px 16px 64px}
@@ -24,7 +24,6 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
 @media (max-width:980px){.cols{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){.cols{grid-template-columns:1fr}}
-.col.stub{opacity:.65}.col.stub .empty{border-style:dashed}
 .g .ring{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--muted);display:inline-block}
 .col{display:flex;flex-direction:column;gap:.25rem}
 .col h2{margin:0;padding:8px 12px;font-size:12px;font-weight:600;color:var(--muted);background:var(--panel);border:1px solid var(--line);display:flex;justify-content:space-between}
@@ -59,12 +58,21 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 .confirm button{all:unset;cursor:pointer;font-size:12px;padding:2px 10px;border:1px solid var(--line);border-radius:3px}
 .confirm button:hover{background:var(--hover)}
 .confirm button[aria-disabled=true]{cursor:progress;opacity:.5}
-.movesel{margin-left:auto;display:flex;gap:4px;align-items:center}
-.movesel select{font:inherit;font-size:12px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:3px;padding:1px 4px}
+.pk{position:relative;display:inline-flex;align-items:center;align-self:center;font-size:12px;border:1px solid transparent;border-radius:999px;padding:0 6px;min-width:1.4em;justify-content:center;color:var(--muted)}
+.pk .v{pointer-events:none}
+.pk select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit}
+.pk-pri .v{font-weight:600}
+.pk-sz{font-size:10px;line-height:1.5;border-color:var(--line)}
+.pk.empty{border-color:transparent;opacity:0}
+.card:hover .pk.empty,.pk.empty:focus-within{opacity:.7}
+.card:hover .pk,.pk:focus-within{border-color:var(--line);background:var(--panel)}
+.pk:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.pk[aria-disabled=true]{cursor:progress}
 .row{display:flex;gap:8px;align-items:baseline}
-.t{flex:1;all:unset;cursor:pointer;flex:1}
+.t{flex:1;all:unset;cursor:pointer;flex:1;font-weight:600}
 .t:hover{text-decoration:underline}
 .t:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pk.pri-must{color:var(--must)}.pk.pri-should{color:var(--should)}.pk.pri-could{color:var(--could)}
 .s{color:var(--muted);font-size:12px;white-space:nowrap}
 .card.done .t{color:var(--muted);text-decoration:line-through}
 .body{margin:8px 0 0;font-size:12px;color:var(--muted)}
@@ -74,13 +82,6 @@ h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
 .acts button,.more{all:unset;cursor:pointer;color:var(--accent);font-size:12px;text-decoration:underline}
 .acts button[aria-disabled=true]{cursor:progress;opacity:.5}
 .acts button:focus-visible,.more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.sz{font-size:10px;line-height:1.5;border:1px solid var(--line);border-radius:999px;padding:0 6px;color:var(--muted);opacity:.85;align-self:center;white-space:nowrap}
-.sizes{display:flex;gap:4px;align-items:center;margin:8px 0 0}
-.szb{all:unset;cursor:pointer;font-size:12px;padding:1px 7px;border:1px solid var(--line);border-radius:3px;color:var(--ink)}
-.szb:hover{background:var(--hover)}
-.szb.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-.szb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.szb[aria-disabled=true]{cursor:progress;opacity:.5}
 .x{all:unset;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:0 4px;border-radius:2px;align-self:flex-start}
 .x:hover{color:var(--ink);background:var(--hover)}
 .x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -132,7 +133,7 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
   ITEMS.forEach(function (d) { BY[d.h] = d; });
   var KEYM = document.querySelector('meta[name="bn-wave"]'), KEY = KEYM ? KEYM.content : "";
   var CARDS = ITEMS.filter(function (d) { return d.w; }).map(function (d) { return { h: d.h, card: d.card, state: d.w, sz: d.sz || null }; });
-  var COLS = [["todo", "To do", "Nothing waiting."], ["doing", "In progress", "Nothing in progress."], ["done", "Done", "Nothing done yet."], ["ice", "Icebox", "Parked items will live here. Not wired up yet."]];
+  var COLS = [["todo", "To do", "Nothing waiting."], ["doing", "In progress", "Nothing in progress."], ["done", "Done", "Nothing done yet."], ["ice", "Icebox", "Nothing parked."]];
   var CAP = 12;
   var MOS = { Must: "M", Should: "S", Could: "C", "Won't": "W", Icebox: "I" };
   var RELOAD = { no_such_item: 1, no_such_card: 1, marker_moved: 1, ambiguous: 1, duplicate_card: 1 };
@@ -233,22 +234,44 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     else { var em = sec.querySelector(".empty"); if (em) em.classList.add("ins-after"); }
   }
   function find(card) { for (var i = 0; i < CARDS.length; i++) if (CARDS[i].card === card) return CARDS[i]; return null; }
+  function isIce(c) { return (BY[c.h] || {}).mos === "Icebox"; }          // Icebox is the item's priority in the file, not a state of the card
+  function inCol(c, col) { return col === "ice" ? isIce(c) : !isIce(c) && c.state === col; }
+  function sameCol(c, col) { return inCol(c, col); }
+  /* One drop is one or two writes, each checked and backed up by the server on its own: into Icebox it is the priority; out of
+     Icebox it is the priority back to Could (the neutral live one) and then the state, if that differs. It stops at the first refusal. */
+  function plan(c, state) {
+    var k = c.card, reqs = [];
+    if (state === "out") return [{ op: "unsend", card: k, h: c.h }];
+    if (state === "ice") return [{ op: "field", h: c.h, field: "mos", value: "Icebox" }];
+    if (isIce(c)) reqs.push({ op: "field", h: c.h, field: "mos", value: "Could" });
+    if (c.state !== state) reqs.push({ op: "state", card: k, h: c.h, state: state });
+    return reqs;
+  }
   function move(c, state) {
     var k = c.card;
-    if (!KEY || busy[k] || c.state === state) return;
+    if (!KEY || busy[k] || (state !== "out" && sameCol(c, state))) return;
     busy[k] = true; seq++; say(""); draw("m" + k);
-    var req = state === "out" ? { op: "unsend", card: k, h: c.h } : { op: "state", card: k, h: c.h, state: state };
-    var label = { out: "Taken out of the wave.", todo: "Moved to To do.", doing: "Moved to In progress.", done: "Moved to Done." }[state];
+    var reqs = plan(c, state);
+    var label = { out: "Taken out of the wave.", todo: "Moved to To do.", doing: "Moved to In progress.", done: "Moved to Done.", ice: "Moved to Icebox." }[state];
     function finish() { busy[k] = false; seq++; }
-    api("POST", "/api/wave", req).then(function (r) {
+    function step(i) {
+      if (i === reqs.length) return Promise.resolve({ ok: true });
+      return api("POST", "/api/wave", reqs[i]).then(function (r) {
+        if (!r.ok) return r;
+        var cur = find(k), d = BY[c.h];
+        if (reqs[i].op === "unsend") CARDS = CARDS.filter(function (x) { return x.card !== k; });
+        else if (reqs[i].op === "field") { if (d) d.mos = r.mos; }
+        else if (cur) cur.state = reqs[i].state;
+        return step(i + 1);
+      });
+    }
+    step(0).then(function (r) {
       finish();
       var cur = find(k);
-      if (r.ok) {
-        if (state === "out") CARDS = CARDS.filter(function (x) { return x.card !== k; }); else if (cur) { cur.state = state; landed = k; }
-        announce(label);
-      } else {
+      if (r.ok) { if (cur) landed = k; announce(label); }
+      else {
         say(WORDS[r.code] || "That didn't work, and I don't know why. I've re-read the file; what you see is what it says.", !!RELOAD[r.code]);
-        if (r.code === "file_changed_late" || r.code === "file_changed_late_lost") { if (cur && state !== "out") cur.state = state; }
+        if (r.code === "file_changed_late" || r.code === "file_changed_late_lost") { var q = find(k); if (q && state !== "out" && state !== "ice") q.state = state; }
       }
       draw("m" + k + (state === "out" ? ":gone" : "")); landed = null;
       if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
@@ -256,19 +279,47 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
       finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("m" + k); overlay();
     });
   }
+  var PRIS = ["Must", "Should", "Could", "Won't", "Icebox", "none"];
+  function hasList(cat, mos) { return ITEMS.some(function (x) { return x.cat === cat && x.mos === mos; }); }
+  /* A value shown as a letter or a pill that is a pulldown on mouseover or focus: a transparent native select sits over the
+     visible value, so the list that opens has the full words and keyboard and screen readers get a real control. */
+  function pick(kind, label, options, current, shown, cls, word, k, onChange) {
+    var w = h("span", "pk pk-" + kind + (current === "none" ? " empty" : "") + (cls ? " " + cls : ""));
+    w.appendChild(h("span", "v", shown));
+    if (!KEY) return w;                                  // a saved copy of the page can show the value, not change it
+    var sel = h("select"); sel.setAttribute("aria-label", label + ": " + word); sel.setAttribute("data-f", kind + k);
+    sel.setAttribute("aria-disabled", busy[k] ? "true" : "false");
+    options.forEach(function (o) { var op = h("option", "", o[1]); op.value = o[0]; if (o[2]) op.disabled = true; sel.appendChild(op); });
+    sel.value = current;
+    sel.addEventListener("change", function () { if (!busy[k] && sel.value !== current) onChange(sel.value); });
+    w.appendChild(sel); return w;
+  }
+  function setPri(c, value) {
+    var k = c.card, d = BY[c.h];
+    if (!KEY || busy[k] || !d || (d.mos || "none") === value) return;
+    busy[k] = true; seq++; say(""); draw("pri" + k);
+    function finish() { busy[k] = false; seq++; }
+    api("POST", "/api/wave", { op: "field", h: c.h, field: "mos", value: value }).then(function (r) {
+      finish();
+      if (r.ok) { d.mos = r.mos; d.cat = r.cat; landed = k; announce(r.mos === "Icebox" ? "Moved to Icebox." : "Priority changed."); }
+      else say(WORDS[r.code] || "That didn't work, and I don't know why. Nothing is shown changed.", !!RELOAD[r.code]);
+      draw("pri" + k); landed = null;
+      if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
+    }, function () { finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("pri" + k); overlay(); });
+  }
   function setSize(c, sz) {
     var k = c.card;
     if (!KEY || busy[k] || (c.sz || "none") === sz) return;
-    busy[k] = true; seq++; say(""); draw("z" + k + sz);
+    busy[k] = true; seq++; say(""); draw("sz" + k);
     function finish() { busy[k] = false; seq++; }
     api("POST", "/api/wave", { op: "size", card: k, h: c.h, size: sz }).then(function (r) {
       finish();
       var cur = find(k);
       if (r.ok) { if (cur) cur.sz = sz === "none" ? null : sz; announce(sz === "none" ? "Size removed." : "Size " + sz + "."); }
       else say(WORDS[r.code] || "That didn't work, and I don't know why. I've re-read the file; what you see is what it says.", !!RELOAD[r.code]);
-      draw("z" + k + sz);
+      draw("sz" + k);
       if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
-    }, function () { finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("z" + k + sz); overlay(); });
+    }, function () { finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("sz" + k); overlay(); });
   }
   /* The item as written is one long run of sentences. Show it as short paragraphs: the title is already on the card, the
      markup marks come off, and each sentence starts a new paragraph (but not after "e.g.", "vs." or a number). */
@@ -317,32 +368,20 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
     var t = h("button", "t", d.title); t.type = "button"; t.setAttribute("aria-expanded", isOpen ? "true" : "false"); t.setAttribute("data-f", "t" + k);
     t.addEventListener("click", function () { openCard[k] = !openCard[k]; if (openCard[k]) d.tried = false; draw("t" + k); });
     row.appendChild(t);
-    if (d.mos && d.mos !== "none") { var mo = h("span", "s", MOS[d.mos] || d.mos.charAt(0)); mo.title = d.mos; mo.setAttribute("aria-label", "Priority " + d.mos); row.appendChild(mo); }
-    if (c.sz) { var zc = h("span", "sz", c.sz); zc.title = "Size " + c.sz; zc.setAttribute("aria-label", "Size " + c.sz); row.appendChild(zc); }
+    var pm = d.mos || "none";
+    row.appendChild(pick("pri", "Priority", PRIS.map(function (m) { return [m, m === "none" ? "No priority" : m, m !== pm && !hasList(d.cat, m)]; }), pm,
+      MOS[pm] || "\u2013", pm === "none" ? "" : "pri-" + pm.replace(/[^a-z]/gi, "").toLowerCase(), pm === "none" ? "No priority" : pm, k, function (v) { setPri(c, v); }));
+    row.appendChild(pick("sz", "Size", [["none", "No size"], ["XS", "XS"], ["S", "S"], ["M", "M"], ["L", "L"]], c.sz || "none",
+      c.sz || "\u2013", "", c.sz || "not set", k, function (v) { setSize(c, v); }));
     if (KEY && isOpen && c.state !== "done") {      // a done card stays put (move it back first), so it has no way out
       var x = h("button", "x", "\u00d7"); x.type = "button"; x.title = "Take out of the wave"; x.setAttribute("aria-label", "Take out of the wave");
       x.setAttribute("aria-disabled", busy[k] ? "true" : "false"); x.setAttribute("data-f", "m" + k + "out");
       x.addEventListener("click", function () { move(c, "out"); }); row.appendChild(x);
     }
     e.appendChild(row);
+    var ft = null;
     if (KEY && isOpen) {
-      var sr = h("div", "sizes"), sl = h("span", "s", "Size");
-      sr.appendChild(sl); sr.setAttribute("role", "group"); sr.setAttribute("aria-label", "Size");
-      ["XS", "S", "M", "L", "none"].forEach(function (v) {
-        var on = (c.sz || "none") === v;
-        var b = h("button", "szb" + (on ? " on" : ""), v === "none" ? "None" : v); b.type = "button";
-        b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("data-f", "z" + k + v);
-        b.setAttribute("aria-disabled", busy[k] ? "true" : "false");
-        b.addEventListener("click", function () { setSize(c, v); }); sr.appendChild(b);
-      });
-      var ms = h("label", "movesel"), msl = h("span", "s", "Move to"), mss = h("select");       // the keyboard way to do what a drag does
-      mss.setAttribute("data-f", "v" + k); mss.setAttribute("aria-disabled", busy[k] ? "true" : "false");
-      COLS.forEach(function (col) { if (col[0] === "ice") return; var o = h("option", "", col[1]); o.value = col[0]; mss.appendChild(o); });
-      mss.value = c.state;
-      mss.addEventListener("change", function () { if (mss.value !== c.state) move(c, mss.value); });
-      ms.appendChild(msl); ms.appendChild(mss); sr.appendChild(ms);
-      e.appendChild(sr);
-      var ft = h("div", "foot");                    // bottom right: remove the item from the file altogether (a strike-through is "done"; this is "never existed")
+      ft = h("div", "foot");                    // bottom right: remove the item from the file altogether (a strike-through is "done"; this is "never existed")
       if (!askDelete[k]) {
         var tb = h("button", "trash"); tb.type = "button"; tb.title = "Remove from 100days.md"; tb.setAttribute("aria-label", "Remove from 100days.md");
         tb.setAttribute("data-f", "x" + k); tb.setAttribute("aria-disabled", busy[k] ? "true" : "false");
@@ -360,7 +399,6 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
         cf.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { delete askDelete[k]; draw("x" + k); } });
         cr.appendChild(keep); cr.appendChild(go); cf.appendChild(cr); ft.appendChild(cf);
       }
-      e.appendChild(ft);
     }
     if (isOpen) {                                  // the title opens and closes the card; the item's words are simply there
       var out = h("div", "text");
@@ -370,6 +408,7 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
       else { out.textContent = "Reading\u2026"; load(d, c.h, k); }
       e.appendChild(out);
     }
+    if (ft) e.appendChild(ft);                      // the bin is the last thing in an open card, bottom right
     return e;
   }
   function offWords() {
@@ -380,23 +419,24 @@ details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:
   function draw(focusKey) {
     var cols = el("cols"); cols.textContent = "";
     COLS.forEach(function (col) {
-      var mine = CARDS.filter(function (c) { return c.state === col[0]; });
-      var sec = h("section", "col" + (col[0] === "ice" ? " stub" : "")); sec.setAttribute("aria-label", col[1]);
-      if (KEY && col[0] !== "ice") {
-        sec.addEventListener("dragover", function (ev) { if (!dragging || dragging.state === col[0]) return; ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move"; if (!sec.classList.contains("over")) { clearOver(); sec.classList.add("over"); } showGap(sec, ev.clientY); });
+      var mine = CARDS.filter(function (c) { return inCol(c, col[0]); });
+      var sec = h("section", "col"); sec.setAttribute("aria-label", col[1]);
+      if (KEY) {
+        sec.addEventListener("dragover", function (ev) { if (!dragging || sameCol(dragging, col[0])) return; ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move"; if (!sec.classList.contains("over")) { clearOver(); sec.classList.add("over"); } showGap(sec, ev.clientY); });
         sec.addEventListener("dragleave", function (ev) { if (!ev.relatedTarget || !sec.contains(ev.relatedTarget)) sec.classList.remove("over"); });
         sec.addEventListener("drop", function (ev) {
           ev.preventDefault(); var c = dragging; dragging = null; clearOver();
-          if (c && c.state !== col[0]) move(c, col[0]);
+          if (c && !sameCol(c, col[0])) move(c, col[0]);
         });
       }
-      var hd = h("h2"); hd.appendChild(glyph(col[0], col[1])); hd.appendChild(h("span", "", col[0] === "ice" ? "\u2013" : String(mine.length))); sec.appendChild(hd);
+      var hd = h("h2"); hd.appendChild(glyph(col[0], col[1])); hd.appendChild(h("span", "", String(mine.length))); sec.appendChild(hd);
       if (!mine.length) sec.appendChild(h("div", "empty", col[2]));
       mine.forEach(function (c) { sec.appendChild(card(c)); });
       cols.appendChild(sec);
     });
-    var open = CARDS.filter(function (c) { return c.state !== "done"; }).length;
-    el("sub").textContent = CARDS.length ? open + " open, " + (CARDS.length - open) + " done. Cards live in the backlog file as a marker at the end of an item's first line; this page only reads and moves them." : "";
+    var open = CARDS.filter(function (c) { return c.state !== "done" && !isIce(c); }).length;
+    var iced = CARDS.filter(isIce).length, fin = CARDS.filter(function (c) { return c.state === "done" && !isIce(c); }).length;
+    el("sub").textContent = CARDS.length ? open + " open, " + fin + " done" + (iced ? ", " + iced + " in the Icebox" : "") + ". Cards live in the backlog file as a marker at the end of an item's first line; this page only reads and moves them." : "";
     var n = el("nudge"); n.hidden = open <= CAP; if (open > CAP) n.textContent = open + " open cards. The wave works best at " + CAP + " or fewer. Nothing is blocked.";
     if (!CARDS.length) {
       var none = h("div", "empty"); none.appendChild(h("b", "", "No wave yet.")); none.appendChild(document.createElement("br"));

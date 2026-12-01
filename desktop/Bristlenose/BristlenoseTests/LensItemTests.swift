@@ -29,9 +29,9 @@ import Testing
         #expect(LensItem.lenses(screens: true).firstIndex { $0.tab == .screens } == 6)
     }
 
-    /// A window's rail carries Screens only while the preference is on AND its
-    /// project has shared screens to show — either missing, no row (and so no
-    /// ⌘7 and no View menu row, which iterate the same list).
+    /// A window can USE Screens only while the preference is on AND its
+    /// project has shared screens to show — either missing, and it is no
+    /// landing, restore or replay target.
     @Test func rail_followsThePreferenceAndTheProjectsScreens() {
         func hasScreens(_ on: Bool, _ available: Bool) -> Bool {
             LensItem.rail(screenText: on, screensAvailable: available).contains { $0.tab == .screens }
@@ -41,6 +41,29 @@ import Testing
         #expect(!hasScreens(false, true), "the lens outlived Read shared screens off")
         #expect(!hasScreens(false, false))
         #expect(LensItem.rail(screenText: true, screensAvailable: true).firstIndex { $0.tab == .screens } == 6)
+    }
+
+    /// The rows drawn depend on the preference alone, so switching between a
+    /// project with shared screens and one without never changes the row count
+    /// (the project list under the rail used to jump by a row). The project's
+    /// screens decide only whether the Screens row is dimmed.
+    @Test func withheld_dimsScreensWithoutMovingTheRows() {
+        #expect(LensItem.withheld(screenText: true, screensAvailable: false) == [.screens],
+                "a project with no shared screens left the Screens row lit")
+        #expect(LensItem.withheld(screenText: true, screensAvailable: true).isEmpty)
+        // With reading off there is no row to dim.
+        #expect(LensItem.withheld(screenText: false, screensAvailable: false).isEmpty)
+        #expect(LensItem.withheld(screenText: false, screensAvailable: true).isEmpty)
+        // Every row drawn is either usable or dimmed, never both, never neither.
+        for on in [true, false] {
+            for available in [true, false] {
+                let drawn = Set(LensItem.lenses(screens: on).map(\.tab))
+                let usable = Set(LensItem.rail(screenText: on, screensAvailable: available).map(\.tab))
+                let dimmed = LensItem.withheld(screenText: on, screensAvailable: available)
+                #expect(usable.isDisjoint(with: dimmed))
+                #expect(usable.union(dimmed) == drawn, "on=\(on) available=\(available)")
+            }
+        }
     }
 
     /// With no project to ask about, the rail has no Screens row — whatever

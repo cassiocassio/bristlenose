@@ -35,20 +35,34 @@ struct LensItem: Identifiable {
     /// same day.
     ///
     /// The rail with no project to ask about — the shipping lenses, without
-    /// Screens. Whether Screens joins is a fact about a window's project
-    /// (`rail(screenText:screensAvailable:)`), so a caller with a project reads
-    /// that instead.
+    /// Screens. Whether Screens is drawn follows the Read shared screens
+    /// preference (`lenses(screens:)`), so a caller with a window reads that
+    /// instead.
     static var all: [LensItem] {
         lenses(screens: false)
     }
 
-    /// The rail for one window: Screens is on it only while the Read shared
-    /// screens preference is on AND the window's project has something to show
-    /// there (`ScreenReadingProgress.isAvailable`, mirrored per window onto
-    /// `BridgeHandler.screensLensAvailable`). Pure, so both inputs are testable
-    /// without writing anyone's defaults.
+    /// The lenses a window can USE, as opposed to the rows it draws: Screens
+    /// only while the Read shared screens preference is on AND the window's
+    /// project has something to show there (`ScreenReadingProgress.isAvailable`,
+    /// mirrored per window onto `BridgeHandler.screensLensAvailable`). Where a
+    /// window may land, restore or replay a lens. Pure, so both inputs are
+    /// testable without writing anyone's defaults.
+    ///
+    /// The rows drawn are `lenses(screens: screenText)`: the Screens row stays
+    /// on the rail, dimmed by `withheld`, on a project with nothing to show, so
+    /// switching between projects with and without screens never moves the
+    /// project list under it (owner, 30 Nov 2026).
     static func rail(screenText: Bool, screensAvailable: Bool) -> [LensItem] {
         lenses(screens: screenText && screensAvailable)
+    }
+
+    /// The rows drawn but not usable: Screens, while the preference puts it on
+    /// the rail and the project has no shared screens to show. Dimmed like a
+    /// lens a run withholds (`LensReadiness`), and unioned with that set by the
+    /// caller.
+    static func withheld(screenText: Bool, screensAvailable: Bool) -> Set<Tab> {
+        screenText && !screensAvailable ? [.screens] : []
     }
 
     /// The rail with or without the Screens row — pure, so both states are
@@ -73,8 +87,8 @@ struct LensItem: Identifiable {
     /// Icon for `tab`, resolved from `all` so every surface that shows a lens
     /// glyph reads the *same* settled set — the sidebar rail and the View menu's
     /// ⌘-number items can't drift apart. Read with Screens on, so a remembered
-    /// Screens lens never draws a placeholder circle on a project where it is
-    /// not on the rail. That set covers every `Tab` case (pinned by
+    /// Screens lens never draws a placeholder circle with Read shared screens
+    /// off. That set covers every `Tab` case (pinned by
     /// `LensItemTests`), so the fallback is unreachable; it exists only to keep
     /// the return non-optional at call sites.
     static func systemImage(for tab: Tab) -> String {

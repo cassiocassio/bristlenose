@@ -681,18 +681,41 @@ struct ContentView: View {
         return id
     }
 
-    /// This window's lens rail: the shipping lenses, plus Screens while Read
-    /// shared screens is on and this project has shared screens to show.
-    private var lensRail: [LensItem] {
-        LensItem.rail(screenText: readSharedScreens,
-                      screensAvailable: selectedProjectID.map { screensAvailableProjects.contains($0) } ?? false)
+    /// Whether this window's project has shared screens to show, per its serve.
+    private var selectedProjectHasScreens: Bool {
+        selectedProjectID.map { screensAvailableProjects.contains($0) } ?? false
     }
 
-    /// The Screens half of `lensRail`, keyed by project, so a change of project
-    /// is told apart from the lens leaving the rail under the same project.
+    /// The lenses this window can use: the shipping lenses, plus Screens while
+    /// Read shared screens is on and this project has shared screens to show.
+    /// Where a window may land, restore or replay — not the rows it draws.
+    private var usableLenses: [LensItem] {
+        LensItem.rail(screenText: readSharedScreens, screensAvailable: selectedProjectHasScreens)
+    }
+
+    /// The lens rows this window draws. Screens is drawn whenever Read shared
+    /// screens is on, dimmed (`dimmedLenses`) on a project with nothing to show,
+    /// so a project switch never changes the row count and the project list
+    /// under the rail stays put.
+    private var shownLenses: [LensItem] {
+        LensItem.lenses(screens: readSharedScreens)
+    }
+
+    /// Rows drawn but not usable: what a run withholds, plus Screens on a
+    /// project without shared screens. From this view's own state, so the row
+    /// list and its dimming change in the same update.
+    private var dimmedLenses: Set<Tab> {
+        bridgeHandler.lensReadiness.unavailable.union(
+            LensItem.withheld(screenText: readSharedScreens,
+                              screensAvailable: selectedProjectHasScreens))
+    }
+
+    /// The Screens half of `usableLenses`, keyed by project, so a change of
+    /// project is told apart from the lens becoming unusable under the same
+    /// project.
     private var screensRail: ScreensRailState {
         ScreensRailState(project: selectedProjectID,
-                         available: lensRail.contains { $0.tab == .screens })
+                         available: usableLenses.contains { $0.tab == .screens })
     }
 
     /// How many items are currently selected.
@@ -1452,7 +1475,7 @@ struct ContentView: View {
             // The seed's lens wins over the study's remembered one: it is a
             // deliberate "open THIS lens over there", and it is what makes the
             // lens row's Open in New Window one gesture rather than two.
-            let rail = lensRail
+            let rail = usableLenses
             guard let tab = LensMemory.restore(seed?.lens, rail: rail)
                     ?? LensMemory.restore(project.lastLens, rail: rail) else {
                 // Screens remembered, but this serve has not yet said it has
@@ -1486,11 +1509,12 @@ struct ContentView: View {
         .onReceive(serveFleet.screenReading.$autocodeStopping) { _ in
             Task { @MainActor in refreshStopTarget() }
         }
-        // The Screens row follows this project's availability. Mirrored onto
-        // the bridge for the View menu's ⌘7. When it leaves the rail under the
-        // same project — Read shared screens switched off, whose serve is
-        // restarting without screen text — a window showing Screens moves to
-        // the dashboard rather than stay on a lens it can no longer reach.
+        // Whether the Screens lens is usable follows this project's
+        // availability (the row itself stays, dimmed). Mirrored onto the bridge
+        // for the View menu's ⌘7. When it becomes unusable under the same
+        // project — Read shared screens switched off, whose serve is restarting
+        // without screen text — a window showing Screens moves to the dashboard
+        // rather than stay on a lens it can no longer reach.
         .onChange(of: screensRail, initial: true) { old, new in
             bridgeHandler.screensLensAvailable = new.available
             guard old.project == new.project else { return }
@@ -1502,7 +1526,7 @@ struct ContentView: View {
                 return
             }
             guard let tab = LensMemory.landing(active: bridgeHandler.activeTab,
-                                               rail: lensRail) else { return }
+                                               rail: usableLenses) else { return }
             bridgeHandler.activateLens(tab)
         }
         .onChange(of: bridgeHandler.chooseGuideRequests) { _, _ in chooseDiscussionGuide() }
@@ -3427,12 +3451,13 @@ struct ContentView: View {
                 projectIndex: projectIndex,
                 i18n: i18n,
                 selection: $selection,
-                // Not `LensItem.all`: this window's rail, which carries Screens
-                // while its project has shared screens to show.
-                lenses: lensRail,
+                // Not `LensItem.all`: this window's rows, which carry Screens
+                // while Read shared screens is on, dimmed on a project with no
+                // shared screens to show.
+                lenses: shownLenses,
                 activeTab: bridgeHandler.activeTab,
                 lensesEnabled: lensAvailability.isAvailable,
-                disabledLenses: bridgeHandler.lensReadiness.unavailable,
+                disabledLenses: dimmedLenses,
                 onActivateLens: { bridgeHandler.activateLens($0) },
                 onExternalDrop: { target, urls in
                     // Route to the same substrate-independent handlers the SwiftUI
@@ -3552,7 +3577,11 @@ struct ContentView: View {
             // page included, so the two sidebars could disagree about the
             // same project. (`lensAvailability` derives from `windowProject`,
             // preserving the child-window semantics the old formula had.)
-            isEnabled: lensAvailability.isAvailable
+            isEnabled: lensAvailability.isAvailable,
+            // The same rows and dimming as the AppKit outline: Screens drawn
+            // whenever Read shared screens is on, dimmed where unusable.
+            lenses: shownLenses,
+            dimmed: dimmedLenses
         )
         .padding(.horizontal, 8)
         .padding(.top, 6)
@@ -3834,10 +3863,10 @@ struct ContentView: View {
                     Self.reloadLog.info("reload defer (editing) attempt=\(attempt)")
                     continue
                 }
-                // Only a lens that is on the rail now: a withheld or switched-off one is not replayed.
+                // Only a lens usable now: a withheld, dimmed or switched-off one is not replayed.
                 bridgeHandler.holdLensAcrossReload(
                     remembered: lensAtRunStart[id].flatMap {
-                        LensMemory.restore($0.rawValue, rail: lensRail)
+                        LensMemory.restore($0.rawValue, rail: usableLenses)
                     })
                 let didReload = bridgeHandler.reloadWebView()
                 Self.reloadLog.info("reload attempt=\(attempt) didReload=\(didReload)")

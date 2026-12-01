@@ -79,9 +79,9 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
     let lenses: [LensItem]
     let activeTab: Tab?
     let lensesEnabled: Bool
-    /// Lenses the document withholds while a run is in progress
-    /// (`LensReadiness.unavailable`). Narrows `lensesEnabled` per row; empty
-    /// outside a progressive run.
+    /// Lens rows drawn but not usable: what the document withholds while a run
+    /// is in progress (`LensReadiness.unavailable`), and Screens on a study with
+    /// no shared screens (`LensItem.withheld`). Narrows `lensesEnabled` per row.
     var disabledLenses: Set<Tab> = []
     let onActivateLens: (Tab) -> Void
     /// Finder folder/file drop landed on the outline — routed by target to the
@@ -466,11 +466,12 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
     /// no-op (a mode switch is meaningless without a report). Restores the SwiftUI
     /// LensRail's `isEnabled` gating that the AppKit port initially dropped.
     private var lensesEnabled = false
-    /// Per-lens narrowing of `lensesEnabled` (progressive lenses).
+    /// Per-lens narrowing of `lensesEnabled` (progressive lenses, and a Screens
+    /// row with nothing to show).
     private var disabledLenses: Set<Tab> = []
 
-    /// Whether one lens row can act: the lenses are live AND the document has
-    /// not withheld this one.
+    /// Whether one lens row can act: the lenses are live AND this one is not
+    /// dimmed.
     private func lensEnabled(_ tab: Tab) -> Bool {
         lensesEnabled && !disabledLenses.contains(tab)
     }

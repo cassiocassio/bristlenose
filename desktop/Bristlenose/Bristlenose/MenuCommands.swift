@@ -162,8 +162,8 @@ private struct DiagnosticsMenuContent: View {
         }
         Button("Shoal Screensaver") { openWindow(id: "shoal-view") }
 
-        // No "Screens Lens" item: the Screens lens is a rail row and ⌘7 whenever the
-        // front project has shared screens (`LensItem.rail(screenText:screensAvailable:)`),
+        // No "Screens Lens" item: the Screens lens is a rail row and ⌘7 whenever Read
+        // shared screens is on, usable when the front project has shared screens,
         // so a second way to reach it from here would be a fork of the one lens list
         // (docs/design-screens.md).
 
@@ -968,6 +968,11 @@ private struct ViewMenuContent: View {
     /// Projects must move one window, not all of them. `nil` when no project
     /// window is key, which dims the item.
     @FocusedValue(\.sidebarVisibility) private var sidebarVisibility
+    /// Read shared screens (Settings ▸ Transcription): whether the Screens row,
+    /// ⌘7, is in this menu at all. Read here rather than mirrored onto the
+    /// bridge, so the row is dimmed, not gone, when no window is in front.
+    @AppStorage(ScreenTextPreference.key)
+    private var readSharedScreens: Bool = ScreenTextPreference.defaultValue
 
     /// Locale key suffix for the left-panel label, per tab.
     ///
@@ -1027,14 +1032,15 @@ private struct ViewMenuContent: View {
 
     var body: some View {
         // Lens shortcuts ⌘1 onwards — ⌘1–⌘6 for the six shipping lenses, ⌘7 for
-        // Screens while the front window's project has shared screens to show
-        // (`screensLensAvailable`, mirrored by its ContentView). `activateLens`, not `switchToTab`:
+        // Screens while Read shared screens is on, dimmed unless the front
+        // window's project has shared screens to show (`screensLensAvailable`,
+        // mirrored by its ContentView). `activateLens`, not `switchToTab`:
         // the Sessions lens restores the view the user left (route memory).
         // Iterates the RAIL, not Tab.allCases. The comment above LensItem.all
         // says the rail and these shortcuts "can't drift apart"; reading the
         // same array is what makes that structural rather than a promise, and
         // is why a lens that joins the rail gets its number automatically.
-        ForEach(Array(LensItem.lenses(screens: bridgeHandler.screensLensAvailable).enumerated()), id: \.element.id) { index, lens in
+        ForEach(Array(LensItem.lenses(screens: readSharedScreens).enumerated()), id: \.element.id) { index, lens in
             let tab = lens.tab
             Button(tab.localizedLabel(i18n), systemImage: lens.systemImage) {
                 bridgeHandler.activateLens(tab)
@@ -1044,7 +1050,8 @@ private struct ViewMenuContent: View {
             // ContentView, since the derivation reads objects the menu bar
             // can't see. Before this, ⌘1–⌘5 fired unconditionally and the
             // activation died silently wherever the sidebar was dimmed.
-            .disabled(!bridgeHandler.lensesAvailable || !bridgeHandler.lensReadiness.allows(tab))
+            .disabled(!bridgeHandler.lensesAvailable || !bridgeHandler.lensReadiness.allows(tab)
+                      || (tab == .screens && !bridgeHandler.screensLensAvailable))
             .keyboardShortcut(
                 KeyEquivalent(Character("\(index + 1)")),
                 modifiers: .command

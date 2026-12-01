@@ -44,12 +44,13 @@ enum LensMemory {
     /// versions. Silently landing on the dashboard beats both crashing and
     /// honouring a string nobody can interpret.
     ///
-    /// And nil for a lens that is not on the window's rail right now — the
-    /// Screens lens with Read shared screens off, or on a project with no
-    /// shared screens. Its route would load a lens with no rail row, no
-    /// ⌘-number and nothing to show; the dashboard is the honest landing. `rail` is the
-    /// caller's `LensItem.lenses(screens:)`, passed rather than read here so
-    /// both states are testable without touching anyone's defaults.
+    /// And nil for a lens the window cannot use right now — the Screens lens
+    /// with Read shared screens off (no row), or on a project with no shared
+    /// screens (a dimmed row). Its route would load a lens with nothing to
+    /// show; the dashboard is the honest landing. `rail` is the caller's
+    /// usable lenses (`LensItem.rail(screenText:screensAvailable:)`), passed
+    /// rather than read here so both states are testable without touching
+    /// anyone's defaults.
     static func restore(_ remembered: String?, rail: [LensItem]) -> Tab? {
         guard let remembered, let tab = Tab(rawValue: remembered),
               rail.contains(where: { $0.tab == tab }) else { return nil }

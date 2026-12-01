@@ -127,6 +127,12 @@ board on real data.
     copy before). A talking-head study reads, finds nothing, and the lens never shows. On the Mac a window on Screens moves to Project when the
     lens goes, and only a 404 from the status route counts as "gone" (a 5xx during a re-analyse
     keeps it).
+  - **30 Nov 2026: on the Mac the row stays, dimmed.** `available` now decides whether the Mac's
+    Screens row (and ⌘7) can be used, not whether it is drawn: the row is on the rail whenever
+    Read shared screens is on, dimmed on a study with nothing to show (`LensItem.withheld`). A
+    row that came and went moved the whole project list by one row on every switch between a
+    study with screens and one without (owner). The web nav still offers the lens only when
+    `available`.
   - **Localised:** `common.json` `screens.*` and `nav.screens`, the Mac's toolbar and View-menu
     rows (`desktop.toolbar.screens`, `menu.view.show/hideScreens`), glossary rows; every reason
     code a whole sentence per language.

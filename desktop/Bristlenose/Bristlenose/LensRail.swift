@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "lens" rail — five mode rows above the project List that relocate the
+/// The "lens" rail — the mode rows above the project List that relocate the
 /// former toolbar tab Picker into the sidebar (spec §2, §3.1, §5).
 ///
 /// IMPORTANT — this is deliberately a `VStack` of `Button`s, NOT a `List`/`Form`.
@@ -17,14 +17,18 @@ struct LensRail: View {
     /// `.disabled(selectedProject == nil || !bridgeHandler.isReady)`. The dimming
     /// *is* the "pick a project first" teaching (spec §3.1).
     let isEnabled: Bool
+    /// The rows to draw — `ContentView`'s, so Screens stays on the rail while
+    /// Read shared screens is on, whatever the project.
+    let lenses: [LensItem]
+    /// Rows drawn but not usable: what a run withholds, and Screens on a
+    /// project with no shared screens to show.
+    let dimmed: Set<Tab>
 
     var body: some View {
         VStack(spacing: 1) {
-            // The bridge carries whether this window's rail has Screens
-            // (`ContentView` mirrors it from the project's availability), and is
-            // observed, so the row comes and goes with it.
-            ForEach(LensItem.lenses(screens: bridgeHandler.screensLensAvailable)) { item in
-                LensRow(bridgeHandler: bridgeHandler, i18n: i18n, item: item)
+            ForEach(lenses) { item in
+                LensRow(bridgeHandler: bridgeHandler, i18n: i18n, item: item,
+                        isDimmed: dimmed.contains(item.tab))
             }
         }
         .disabled(!isEnabled)
@@ -44,6 +48,7 @@ private struct LensRow: View {
     @ObservedObject var bridgeHandler: BridgeHandler
     @ObservedObject var i18n: I18n
     let item: LensItem
+    let isDimmed: Bool
 
     private var isActive: Bool {
         (bridgeHandler.activeTab ?? .project) == item.tab
@@ -71,8 +76,9 @@ private struct LensRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // A lens with nothing to show yet, during a run (LensReadiness).
-        .disabled(!bridgeHandler.lensReadiness.allows(item.tab))
+        // A lens with nothing to show: yet, during a run (LensReadiness), or at
+        // all, Screens on a project with no shared screens.
+        .disabled(isDimmed)
         .accessibilityAddTraits(isActive ? [.isSelected] : [])
     }
 }

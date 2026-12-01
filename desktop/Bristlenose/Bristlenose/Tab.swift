@@ -1,8 +1,8 @@
 import Foundation
 
 /// The top-level lenses, in rail order (`LensItem.lenses(screens:)`).
-/// `.screens` joins the rail only for a project that has shared screens to
-/// show, with Read shared screens on (`LensItem.rail(screenText:screensAvailable:)`).
+/// `.screens` is on the rail while Read shared screens is on, usable only for a
+/// project that has shared screens to show (`LensItem.withheld(screenText:screensAvailable:)`).
 ///
 /// Raw values match the keys expected by `window.switchToTab(tab)` in
 /// `frontend/src/shims/navigation.ts`.

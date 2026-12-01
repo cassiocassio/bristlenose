@@ -482,6 +482,11 @@ create_dmg_args=(
     --icon "$(basename "$APP")" 170 190
     --app-drop-link 470 190
     --no-internet-enable
+    # LZMA, not create-dmg's default zlib (UDZO): measured 1 Dec 2026 on the
+    # 0.49.0 app, 178 MB against 258 MB, for about 70 s more here. ULMO opens on
+    # macOS 10.15 and later; the app's floor is 15. Still a UDIF image, so the
+    # signature and stapled ticket below attach as before.
+    --format ULMO
 )
 [ -f "$DMG_BACKDROP" ] && create_dmg_args+=(--background "$DMG_BACKDROP")
 create-dmg "${create_dmg_args[@]}" "$DMG_PATH" "$APP" \

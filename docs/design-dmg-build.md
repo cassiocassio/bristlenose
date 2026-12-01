@@ -78,7 +78,7 @@ Strategy (who it's for, why it expires) is out of scope here; this doc is the
    The `.dmg` submission in step 8 covers the nested app's cdhashes; what the
    separate round trip bought was offline first-launch of a dragged-out app,
    traded away for halving the lane's slowest stretch. See §Verifying below.
-7. **create-dmg** — branded window, drag-to-Applications layout.
+7. **create-dmg** — branded window, drag-to-Applications layout. LZMA-compressed (`--format ULMO`) since 1 Dec 2026: 178 MB against zlib's 258 MB on the 0.49.0 app without its dead model; opens on macOS 10.15 and later.
 8. **Sign + notarise + staple** the `.dmg` — the ONE notary round trip.
 9. **Manifest** — sha256s + commit SHA.
 10. **Final gates** — delegated to `check-dmg-shippable.sh`: `spctl` accept +

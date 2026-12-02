@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from bristlenose.utils.hardware import (
     _CACHE_TTL_SECONDS,
     AcceleratorType,
@@ -344,9 +346,12 @@ class TestProbeMlxStarts:
         (pkg / "__init__.py").write_text("", encoding="utf-8")
         (pkg / "core.py").write_text(core_py, encoding="utf-8")
         env = {**os.environ, "PYTHONPATH": str(tmp_path)}
+        # UTF-8 as `probe_mlx_starts` reads it: the child's Rich traceback is UTF-8, and
+        # Windows would otherwise decode it as cp1252 and fail in the reader thread.
         return subprocess.run(
             [sys.executable, "-m", "bristlenose", "doctor", "--mlx-probe"],
-            capture_output=True, text=True, timeout=120, env=env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=120, env=env,
         )
 
     def test_the_probe_flag_imports_mlx_core_runs_one_op_and_answers(self, tmp_path: Path) -> None:
@@ -357,8 +362,12 @@ class TestProbeMlxStarts:
         assert done.returncode == 0, done.stderr
         assert "@mlx-probe ok" in done.stdout
 
+    @pytest.mark.skipif(
+        sys.platform == "win32",
+        reason="no SIGKILL on Windows: the stub would die of an AttributeError, not a signal",
+    )
     def test_the_probe_flag_dies_with_mlx_rather_than_answering(self, tmp_path: Path) -> None:
-        """Where MLX cannot start the child dies: no ok line, and a non-zero exit.
+        """Where MLX cannot start the child dies: no ok line, killed by a signal.
 
         The stub dies by SIGKILL, not `os.abort()`: SIGABRT makes macOS raise a "Python quit
         unexpectedly" Problem Report dialog on every run of the suite. SIGKILL is the same
@@ -369,7 +378,7 @@ class TestProbeMlxStarts:
             "import os, signal\n\ndef arange(n):\n    return n\n\n"
             "def eval(*args):\n    os.kill(os.getpid(), signal.SIGKILL)\n",
         )
-        assert done.returncode != 0
+        assert done.returncode < 0, (done.returncode, done.stderr)
         assert "@mlx-probe ok" not in done.stdout
 
 

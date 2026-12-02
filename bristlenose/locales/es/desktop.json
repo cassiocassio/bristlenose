@@ -1402,7 +1402,7 @@
     "sessions_other": "{{count}} sesiones",
     "prealert": {
       "title": "Avisarme cuando termine el an\u00e1lisis",
-      "body": "macOS te preguntar\u00e1 ahora si Bristlenose puede enviar notificaciones. Puedes cambiarlo en {{path}}.",
+      "body": "macOS te preguntará ahora si Bristlenose puede enviar notificaciones. Puedes cambiarlo en Ajustes del Sistema.",
       "continue": "Continuar"
     }
   },

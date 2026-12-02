@@ -1402,7 +1402,7 @@
     "sessions_other": "{{count}} sessies",
     "prealert": {
       "title": "Waarschuw me als de analyse klaar is",
-      "body": "macOS vraagt nu of Bristlenose meldingen mag sturen. Je kunt dit wijzigen in {{path}}.",
+      "body": "macOS vraagt nu of Bristlenose meldingen mag sturen. Je kunt dit wijzigen in Systeeminstellingen.",
       "continue": "Ga door"
     }
   },

@@ -10,9 +10,11 @@
     "volumeOffline": "Su \u201c{{volume}}\u201d, che non \u00e8 collegato.",
     "folderDeleted": "Questa cartella \u00e8 stata eliminata.",
     "fallbackNote": "I nuovi progetti verranno creati nell\u2019ultima posizione utilizzata.",
-    "notifyLabel": "Notifica quando un'analisi \u00e8 completata",
-    "notifyOffInSystem": "Le notifiche di Bristlenose sono disattivate in Impostazioni di Sistema.",
-    "notifyOpenSystemSettings": "Apri impostazioni notifiche\u2026"
+    "notifyLabel": "Mostra notifiche quando un'analisi è completata",
+    "notifyTurnOn": "Attiva…",
+    "notifyOn": "Sì",
+    "notifyOff": "No",
+    "notifyOpenSystemSettings": "Apri Impostazioni di Sistema"
   },
   "heading": "Impostazioni",
   "video": {

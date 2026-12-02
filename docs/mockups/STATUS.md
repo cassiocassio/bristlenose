@@ -262,10 +262,11 @@ _The old sign-in flow's three mockups (`miro-flow.html`, `miro-native-flow.html`
 | `moderator-question-pill.html` | 23 Feb 2026 | PROPOSED 23 Feb 2026 · IMPLEMENTED · **PARKED 5 Aug 2026** — built and tested, then withheld as not intuitive enough. Flag `moderatorQuestionPill: false`; revisit conditions in `docs/design-moderator-question-pill.md`. Do not delete the code and do not re-propose the idea |
 | `native-colour-alignment.html` | 2 Jul 2026 | IMPLEMENTED — the Apple-blue seam alignment shipped |
 | `nightfall-focus.html` | 9 Jul 2026 | PROPOSED 2026 · **SUPERSEDED** — named a “superseded mockup” in its own design doc; hand-rolled rather than on the theme |
+| `notify-status-row.html` | 2 Dec 2026 | PROPOSED 2 Dec 2026 · IMPLEMENTED 2 Dec 2026 — Settings ▸ General's notification row reports macOS's permission (Turn On… / On / Off + Open System Settings) instead of a switch; spec `design-run-banner.md` § The Settings row |
 | `ollama-setup-popovers.html` | 3 Jun 2026 | PROPOSED 3 Jun 2026 · IMPLEMENTED — cited three times across the design docs; `OllamaDownloadPill.swift` ships |
 | `person-actions-everywhere.html` | 27 Aug 2026 | IMPLEMENTED — person actions ship across surfaces |
 | `perceived-wait-partial-report.html` | 4 Nov 2026 | PROPOSED 4 Nov 2026 — candidate 1 of `design-perceived-wait.md`: a partial Quotes lens says so; for owner scrutiny, not a spec |
-| `perceived-wait-run-banner.html` | 6 Nov 2026 | PROPOSED 6 Nov 2026 — candidate A of `design-perceived-wait.md`: the run-finished and didn't-finish banner, the Settings switch, a state diagram and an architecture diagram; for owner scrutiny, not a spec |
+| `perceived-wait-run-banner.html` | 6 Nov 2026 | PROPOSED 6 Nov 2026 — candidate A of `design-perceived-wait.md`: the run-finished and didn't-finish banner, the Settings switch (superseded 2 Dec 2026 by `notify-status-row.html`), a state diagram and an architecture diagram; for owner scrutiny, not a spec |
 | `progressive-lenses-replay.html` | 15 Oct 2026 | *unreviewed* — added by `68c38db2`; registered at the 0.38.0 release so the gate holds, not yet classified against the code |
 | `quote-card-layout-lab.html` | 15 Oct 2026 | *unreviewed* — added by `89efd0a9`; registered at the 0.38.0 release so the gate holds, not yet classified against the code |
 | `quote-grouping-control-lab.html` | 15 Oct 2026 | *unreviewed* — added by `c3f077da`; registered at the 0.38.0 release so the gate holds, not yet classified against the code |

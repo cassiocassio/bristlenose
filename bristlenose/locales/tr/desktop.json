@@ -1402,7 +1402,7 @@
     "sessions_other": "{{count}} oturum",
     "prealert": {
       "title": "Analiz bitince beni bilgilendir",
-      "body": "macOS \u015fimdi Bristlenose'un bildirim g\u00f6nderip g\u00f6nderemeyece\u011fini soracak. Bunu {{path}} b\u00f6l\u00fcm\u00fcnden de\u011fi\u015ftirebilirsiniz.",
+      "body": "macOS şimdi Bristlenose'un bildirim gönderip gönderemeyeceğini soracak. Bunu Sistem Ayarları bölümünden değiştirebilirsiniz.",
       "continue": "S\u00fcrd\u00fcr"
     }
   },

@@ -1504,7 +1504,7 @@
     "sessions_other": "{{count}} sesji",
     "prealert": {
       "title": "Powiadom mnie po zako\u0144czeniu analizy",
-      "body": "macOS zapyta teraz, czy Bristlenose mo\u017ce wysy\u0142a\u0107 powiadomienia. Mo\u017cesz to zmieni\u0107 w {{path}}.",
+      "body": "macOS zapyta teraz, czy Bristlenose może wysyłać powiadomienia. Możesz to zmienić w Ustawieniach systemowych.",
       "continue": "Kontynuuj"
     }
   },

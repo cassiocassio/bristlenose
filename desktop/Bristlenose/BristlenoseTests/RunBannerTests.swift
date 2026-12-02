@@ -221,16 +221,18 @@ struct RunBannerTextTests {
             for key in ["desktop.runBanner.finished", "desktop.runBanner.finishedWithFailures",
                         "desktop.runBanner.prealert.title", "desktop.runBanner.prealert.body",
                         "desktop.runBanner.prealert.continue", "desktop.chrome.failedTitle",
-                        "settings.general.notifyLabel", "settings.general.notifyOffInSystem",
-                        "settings.general.notifyOpenSystemSettings",
-                        "settings.heading", "desktop.settingsTabs.general"] {
+                        "settings.general.notifyLabel", "settings.general.notifyTurnOn",
+                        "settings.general.notifyOn", "settings.general.notifyOff",
+                        "settings.general.notifyOpenSystemSettings"] {
                 #expect(i18n.t(key) != key, "\(key) does not resolve in \(locale)")
             }
             for count in [1, 2, 5] {
                 let word = i18n.plural("desktop.runBanner.sessions", count: count)
                 #expect(!word.hasPrefix("desktop."), "sessions plural for \(count) does not resolve in \(locale)")
             }
-            #expect(i18n.t("desktop.runBanner.prealert.body").contains("{{path}}"), "\(locale) lost the {{path}} placeholder")
+            // The body names System Settings itself now; a leftover placeholder
+            // would reach the screen as "{{path}}".
+            #expect(!i18n.t("desktop.runBanner.prealert.body").contains("{{"), "\(locale) still carries a placeholder")
             for category in PipelineFailureCategory.allMentionableForBanner {
                 #expect(i18n.t(category.labelKey) != category.labelKey, "\(category) label missing in \(locale)")
             }
@@ -289,26 +291,27 @@ private extension PipelineFailureCategory {
     }
 }
 
-// MARK: - The preference
+// MARK: - The Settings row
 
-struct RunBannerPreferenceTests {
+struct RunBannerSettingsRowTests {
 
-    private func defaults() -> (UserDefaults, String) {
-        let name = "runbanner-\(UUID().uuidString)"
-        return (UserDefaults(suiteName: name)!, name)
+    @Test func neverAskedOffersTurnOnAndNoTripToSystemSettings() {
+        let row = RunBannerSettingsRow(.notDetermined)
+        #expect(row == .turnOn)
+        #expect(!row.offersSystemSettings, "Bristlenose is not in System Settings' list until it has asked")
     }
 
-    @Test func itIsOnWhenNeverSetThroughTheOneAccessor() {
-        let (d, name) = defaults(); defer { d.removePersistentDomain(forName: name) }
-        #expect(RunBannerPreference.isOn(d))
+    @Test func anAnswerIsReportedAsTheValueWithTheWayToChangeIt() {
+        #expect(RunBannerSettingsRow(.allowed) == .answered(isOn: true))
+        #expect(RunBannerSettingsRow(.denied) == .answered(isOn: false), "never shows on while macOS delivers nothing")
+        #expect(RunBannerSettingsRow(.allowed).offersSystemSettings)
+        #expect(RunBannerSettingsRow(.denied).offersSystemSettings)
     }
 
-    @Test func itIsOnAfterRegisteringDefaultsAndOffWhenTheSwitchIsOff() {
-        let (d, name) = defaults(); defer { d.removePersistentDomain(forName: name) }
-        RunBannerPreference.registerDefaults(d)
-        #expect(d.bool(forKey: RunBannerPreference.key), "a plain read of the key must agree with the accessor")
-        d.set(false, forKey: RunBannerPreference.key)
-        #expect(!RunBannerPreference.isOn(d))
+    @Test func beforeMacOSAnswersTheRowShowsNothing() {
+        let row = RunBannerSettingsRow(nil)
+        #expect(row == .unknown)
+        #expect(!row.offersSystemSettings)
     }
 }
 
@@ -319,6 +322,7 @@ final class FakeBannerSystem: RunBannerSystem {
     var status: RunBannerAuthorization = .allowed
     var grants = true
     var requests = 0
+    var isRequesting = false
     var posts: [(identifier: String, thread: String, text: RunBannerText)] = []
     var categoryRegistrations = 0
     func authorization() async -> RunBannerAuthorization { status }
@@ -346,12 +350,12 @@ struct RunBannerCoordinatorTests {
         screenIsUnlocked: true, sessionIsActive: true)
 
     private func rig(
-        attention: ResearcherAttention, on: Bool = true, status: RunBannerAuthorization = .allowed
+        attention: ResearcherAttention, status: RunBannerAuthorization = .allowed
     ) -> (RunBannerCoordinator, FakeBannerSystem, FakePreAlert) {
         let system = FakeBannerSystem(); system.status = status
         let pre = FakePreAlert()
         let c = RunBannerCoordinator(
-            system: system, preAlert: pre, i18n: I18n(), attention: { attention }, isOn: { on })
+            system: system, preAlert: pre, i18n: I18n(), attention: { attention })
         return (c, system, pre)
     }
 
@@ -395,13 +399,6 @@ struct RunBannerCoordinatorTests {
         #expect(Set(system.posts.map(\.identifier)) == ["run-1", "run-2"])
     }
 
-    @Test func itPostsNothingWhenTheSwitchIsOff() async {
-        let (c, system, _) = rig(attention: away, on: false)
-        end(c)
-        await settle()
-        #expect(system.posts.isEmpty)
-    }
-
     @Test func itPostsNothingWhenNotificationsAreNotAllowed() async {
         for status in [RunBannerAuthorization.denied, .notDetermined] {
             let (c, system, _) = rig(attention: away, status: status)
@@ -435,6 +432,17 @@ struct RunBannerCoordinatorTests {
         #expect(system.requests == 1, "the system's own request, once")
     }
 
+    /// Settings ▸ General's "Turn On…" has macOS's request on screen when the
+    /// researcher starts an analysis: no pre-alert saying "macOS will ask next"
+    /// about a request already showing, and no second request.
+    @Test func noPreAlertWhileARequestFromSettingsIsOnScreen() async {
+        let (c, system, pre) = rig(attention: away, status: .notDetermined)
+        system.isRequesting = true
+        c.researcherStartedRun()
+        await settle()
+        #expect(pre.shown == 0 && system.requests == 0)
+    }
+
     @Test func nobodyIsAskedAgainOnceAnswered() async {
         for status in [RunBannerAuthorization.allowed, .denied] {
             let (c, system, pre) = rig(attention: away, status: status)
@@ -442,13 +450,6 @@ struct RunBannerCoordinatorTests {
             await settle()
             #expect(pre.shown == 0 && system.requests == 0, "\(status): the system will not prompt twice, and neither do we")
         }
-    }
-
-    @Test func nobodyIsAskedWhenTheSwitchIsOff() async {
-        let (c, system, pre) = rig(attention: away, on: false, status: .notDetermined)
-        c.researcherStartedRun()
-        await settle()
-        #expect(pre.shown == 0 && system.requests == 0)
     }
 }
 

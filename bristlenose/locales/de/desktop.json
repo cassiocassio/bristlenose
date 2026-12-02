@@ -1402,7 +1402,7 @@
     "sessions_other": "{{count}} Interviews",
     "prealert": {
       "title": "Mich benachrichtigen, wenn die Analyse abgeschlossen ist",
-      "body": "macOS fragt als N\u00e4chstes, ob Bristlenose Mitteilungen senden darf. Das l\u00e4sst sich unter {{path}} \u00e4ndern.",
+      "body": "macOS fragt als Nächstes, ob Bristlenose Mitteilungen senden darf. Das lässt sich unter Systemeinstellungen ändern.",
       "continue": "Fortfahren"
     }
   },

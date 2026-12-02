@@ -10,9 +10,11 @@
     "volumeOffline": "Auf \u201e{{volume}}\u201c, das nicht angeschlossen ist.",
     "folderDeleted": "Dieser Ordner wurde gel\u00f6scht.",
     "fallbackNote": "Neue Projekte werden am zuletzt verwendeten Ort erstellt.",
-    "notifyLabel": "Benachrichtigen, wenn eine Analyse abgeschlossen ist",
-    "notifyOffInSystem": "Mitteilungen f\u00fcr Bristlenose sind in den Systemeinstellungen ausgeschaltet.",
-    "notifyOpenSystemSettings": "Mitteilungseinstellungen \u00f6ffnen \u2026"
+    "notifyLabel": "Mitteilungen anzeigen, wenn eine Analyse abgeschlossen ist",
+    "notifyTurnOn": "Aktivieren…",
+    "notifyOn": "Ein",
+    "notifyOff": "Aus",
+    "notifyOpenSystemSettings": "Systemeinstellungen öffnen"
   },
   "heading": "Einstellungen",
   "video": {

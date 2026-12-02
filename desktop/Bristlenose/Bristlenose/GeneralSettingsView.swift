@@ -37,14 +37,18 @@ struct GeneralSettingsView: View {
     /// appear and after each action is sufficient.
     @State private var configured: ProjectFolderDefaults.Configured = .notSet
 
-    /// The run-finished banner switch (design-run-banner.md). On by default;
-    /// the same key and default as `RunBannerPreference`, which the app registers
-    /// at launch.
-    @AppStorage(RunBannerPreference.key) private var notifyOnRunEnd = true
-    /// What the system says, nil until it has answered. Read when the pane
-    /// appears and whenever the app becomes active again, because the
-    /// researcher changes it in System Settings, not here.
+    /// What the system says about notifications, nil until it has answered.
+    /// Read when the pane appears and whenever the app becomes active again,
+    /// because the researcher changes it in System Settings, not here. The row
+    /// reports it (`RunBannerSettingsRow`); there is no preference of our own.
     @State private var notificationAuthorization: RunBannerAuthorization?
+    /// True while macOS's own request is on screen after "Turn On…", so a second
+    /// click cannot ask twice.
+    @State private var askingForNotifications = false
+    /// "Turn On…" was answered and macOS still says "not asked" (the request
+    /// failed: a Debug build run from Xcode's build folder does this). Offer
+    /// System Settings rather than leave a button that does nothing.
+    @State private var askDidNotResolve = false
 
     /// The two news switches (`NewsPreferences`). `@AppStorage` only so the
     /// rows re-render when the keys change; what a row SHOWS comes from
@@ -80,21 +84,21 @@ struct GeneralSettingsView: View {
                     }
                 }
 
-                // Notify when an analysis finishes. The stock switch row (title, and
-                // a secondary line when there is something to say), so VoiceOver reads
-                // its label like every other switch in Settings. When the system has
-                // notifications off for Bristlenose the switch is dimmed and the one
-                // pane that can change that opens from a button. It never asks again
-                // (the system will not prompt twice).
-                Toggle(isOn: $notifyOnRunEnd) {
+                // Show notifications when an analysis finishes. A report, not a
+                // switch: macOS owns the permission and only the researcher can
+                // change it, in System Settings (owner, 2 Dec 2026; mockup
+                // docs/mockups/notify-status-row.html). Never asked: "Turn On…" on
+                // the right shows macOS's own request. Asked: "On" or "Off" as the
+                // row's value, and "Open System Settings" on the line below.
+                LabeledContent {
+                    notificationValue
+                } label: {
                     Text(i18n.t("settings.general.notifyLabel"))
-                    if notificationsDeniedBySystem {
-                        Text(i18n.t("settings.general.notifyOffInSystem"))
-                            .foregroundStyle(.secondary)
-                    }
                 }
-                .disabled(notificationsDeniedBySystem)
-                if notificationsDeniedBySystem {
+                if notificationRow.offersSystemSettings || askDidNotResolve {
+                    // No ellipsis: nothing more happens in this app, and Apple's
+                    // own "Open System Settings" has none (the MCP Agents pane's
+                    // rule too).
                     Button(i18n.t("settings.general.notifyOpenSystemSettings")) {
                         Self.openNotificationSettings()
                     }
@@ -148,7 +152,13 @@ struct GeneralSettingsView: View {
         ) { _ in
             Task { await refreshNotificationAuthorization() }
         }
-        // The row grows when the system says off, after the pane was sized, and a
+        .onReceive(
+            NotificationCenter.default.publisher(for: .runBannerPermissionAnswered)
+        ) { _ in
+            Task { await refreshNotificationAuthorization() }
+        }
+        // The row changes height when macOS answers (a button becomes a value
+        // with a button below it), after the pane was sized, and a
         // pane refits only on tab activation unless it asks (the Transcription
         // pane's sibling pattern).
         .onChange(of: notificationAuthorization) { _, _ in
@@ -191,10 +201,39 @@ struct GeneralSettingsView: View {
 
     // MARK: - Notifications
 
-    private var notificationsDeniedBySystem: Bool { notificationAuthorization == .denied }
+    private var notificationRow: RunBannerSettingsRow { RunBannerSettingsRow(notificationAuthorization) }
+
+    @ViewBuilder
+    private var notificationValue: some View {
+        switch notificationRow {
+        case .unknown:
+            EmptyView()
+        case .turnOn:
+            Button(i18n.t("settings.general.notifyTurnOn")) {
+                Task { await askForNotifications() }
+            }
+            .disabled(askingForNotifications)
+        case .answered(let isOn):
+            Text(i18n.t(isOn ? "settings.general.notifyOn" : "settings.general.notifyOff"))
+                .foregroundStyle(.secondary)
+        }
+    }
 
     private func refreshNotificationAuthorization() async {
         notificationAuthorization = await SystemRunBannerSystem().authorization()
+    }
+
+    /// The one thing the app may do: ask, while macOS has never been asked. No
+    /// pre-alert here (that screen exists for the first analysis, where the
+    /// request would otherwise arrive unexplained); the researcher has just asked
+    /// for it. macOS prompts once; whatever the answer, the row then reports it.
+    private func askForNotifications() async {
+        guard !askingForNotifications else { return }
+        askingForNotifications = true
+        defer { askingForNotifications = false }
+        _ = await SystemRunBannerSystem().requestAuthorization()
+        await refreshNotificationAuthorization()
+        askDidNotResolve = notificationAuthorization == .notDetermined
     }
 
     /// Opens Notifications settings for this app. The anchor is not documented

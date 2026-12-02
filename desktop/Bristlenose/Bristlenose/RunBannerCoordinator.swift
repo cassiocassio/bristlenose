@@ -20,6 +20,10 @@ protocol RunBannerSystem: AnyObject {
     func authorization() async -> RunBannerAuthorization
     /// The system's own request. It prompts only once; later calls do not.
     func requestAuthorization() async -> Bool
+    /// A request is on screen and unanswered. The two places that ask share one
+    /// request, so the first analysis does not raise its pre-alert ("macOS will
+    /// ask next") about a request the researcher already has in front of them.
+    var isRequesting: Bool { get }
     func registerCategories(placeholders: [RunBannerCategory: String])
     func post(identifier: String, threadID: String, projectID: UUID, text: RunBannerText) async
 }
@@ -35,6 +39,10 @@ extension Notification.Name {
     /// Posted when the researcher clicks a run banner. `userInfo["projectID"]`
     /// is the project's id as a string: nothing else rides in the notification.
     static let runBannerClicked = Notification.Name("bristlenoseRunBannerClicked")
+    /// macOS has answered a permission request, from either place that asks
+    /// (Settings ▸ General's "Turn On…" or the first analysis). The Settings row
+    /// re-reads on it, so it is true even while its window stays open.
+    static let runBannerPermissionAnswered = Notification.Name("bristlenoseRunBannerPermissionAnswered")
 }
 
 // MARK: - The coordinator
@@ -48,7 +56,6 @@ final class RunBannerCoordinator: RunBannerNoting {
     private let preAlert: RunBannerPreAlerting
     private let i18n: I18n
     private let attention: () -> ResearcherAttention
-    private let isOn: () -> Bool
 
     /// Runs already posted this launch. Apple re-alerts when a request reuses an
     /// identifier, so the identifier cannot be the dedupe.
@@ -59,27 +66,26 @@ final class RunBannerCoordinator: RunBannerNoting {
         system: RunBannerSystem,
         preAlert: RunBannerPreAlerting,
         i18n: I18n,
-        attention: @escaping () -> ResearcherAttention,
-        isOn: @escaping () -> Bool = { RunBannerPreference.isOn() }
+        attention: @escaping () -> ResearcherAttention
     ) {
         self.system = system
         self.preAlert = preAlert
         self.i18n = i18n
         self.attention = attention
-        self.isOn = isOn
     }
 
     // MARK: Permission
 
     /// Asked only from a researcher-initiated start, only while the system has
-    /// not been asked, only once per launch, and never when the researcher has
-    /// switched the banner off. A decline is final: the system will not prompt
-    /// again, and neither do we.
+    /// not been asked, and only once per launch. A decline is final: the system
+    /// will not prompt again, and neither do we. (Settings ▸ General can also ask,
+    /// from its "Turn On…" button; whichever comes first, the other finds the
+    /// question answered.)
     func researcherStartedRun() {
-        guard isOn(), !askedThisLaunch else { return }
+        guard !askedThisLaunch else { return }
         askedThisLaunch = true
         Task { @MainActor in
-            guard await system.authorization() == .notDetermined else { return }
+            guard await system.authorization() == .notDetermined, !system.isRequesting else { return }
             await preAlert.present(i18n: i18n)
             _ = await system.requestAuthorization()
         }
@@ -91,8 +97,7 @@ final class RunBannerCoordinator: RunBannerNoting {
         projectID: UUID, projectName: String, state: PipelineState,
         terminus: EventLogReader.Event?, stopRequested: Bool, runKey: String
     ) {
-        guard isOn(),
-              let plan = RunBanner.plan(for: state, terminus: terminus, stopRequested: stopRequested)
+        guard let plan = RunBanner.plan(for: state, terminus: terminus, stopRequested: stopRequested)
         else { return }
         guard !posted.contains(runKey) else { return }
         // The researcher is in the app and can see the row change: nothing to say.
@@ -131,8 +136,24 @@ final class SystemRunBannerSystem: RunBannerSystem {
         }
     }
 
+    /// One request at a time across the app: a second caller waits for the
+    /// first's answer rather than asking again. Static because Settings and the
+    /// coordinator each hold their own instance.
+    private static var inFlight: Task<Bool, Never>?
+
+    var isRequesting: Bool { Self.inFlight != nil }
+
     func requestAuthorization() async -> Bool {
-        (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        if let running = Self.inFlight { return await running.value }
+        let task = Task { @MainActor in
+            (try? await UNUserNotificationCenter.current()
+                .requestAuthorization(options: [.alert, .sound])) ?? false
+        }
+        Self.inFlight = task
+        let granted = await task.value
+        Self.inFlight = nil
+        NotificationCenter.default.post(name: .runBannerPermissionAnswered, object: nil)
+        return granted
     }
 
     func registerCategories(placeholders: [RunBannerCategory: String]) {
@@ -199,9 +220,9 @@ final class NSAlertRunBannerPreAlert: RunBannerPreAlerting {
     func present(i18n: I18n) async {
         let alert = NSAlert()
         alert.messageText = i18n.t("desktop.runBanner.prealert.title")
-        // "Settings > General", in the words the Settings window itself uses.
-        let path = i18n.t("settings.heading") + " > " + i18n.t("desktop.settingsTabs.general")
-        alert.informativeText = i18n.t("desktop.runBanner.prealert.body", ["path": path])
+        // Ends "You can change this in System Settings": the decision lives there,
+        // and Settings ▸ General only reports it (owner, 2 Dec 2026).
+        alert.informativeText = i18n.t("desktop.runBanner.prealert.body")
         alert.addButton(withTitle: i18n.t("desktop.runBanner.prealert.continue"))
         if let window = PanelHost.window {
             _ = await alert.beginSheetModal(for: window)

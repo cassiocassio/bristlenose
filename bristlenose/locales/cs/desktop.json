@@ -1484,7 +1484,7 @@
     "sessions_other": "{{count}} sezen\u00ed",
     "prealert": {
       "title": "Upozornit m\u011b po dokon\u010den\u00ed anal\u00fdzy",
-      "body": "macOS se v\u00e1s te\u010f zept\u00e1, zda sm\u00ed Bristlenose pos\u00edlat ozn\u00e1men\u00ed. Toto m\u016f\u017eete zm\u011bnit v {{path}}.",
+      "body": "macOS se vás teď zeptá, zda smí Bristlenose posílat oznámení. Toto můžete změnit v Nastavení systému.",
       "continue": "Pokra\u010dovat"
     }
   },

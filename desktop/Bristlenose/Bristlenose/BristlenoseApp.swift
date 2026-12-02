@@ -36,9 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The run-finished banner. The notification delegate must exist before
         // this method returns: a banner entry outlives the app, and a click on
         // one relaunches us and delivers its response to whatever delegate is
-        // there by then. The preference's default is registered here so the one
-        // accessor and the Settings switch agree on a fresh install.
-        RunBannerPreference.registerDefaults()
+        // there by then.
         UNUserNotificationCenter.current().delegate = RunBannerNotificationDelegate.shared
 
         // The expired-alpha `.dmg` block is presented by `AlphaExpiryFlow` as

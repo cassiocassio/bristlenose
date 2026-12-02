@@ -1402,7 +1402,7 @@
     "sessions_other": "{{count}} sessioner",
     "prealert": {
       "title": "Giv mig besked, n\u00e5r analysen er f\u00e6rdig",
-      "body": "macOS sp\u00f8rger nu, om Bristlenose m\u00e5 sende notifikationer. Du kan \u00e6ndre det i {{path}}.",
+      "body": "macOS spørger nu, om Bristlenose må sende notifikationer. Du kan ændre det i Systemindstillinger.",
       "continue": "Forts\u00e6t"
     }
   },

@@ -197,20 +197,37 @@ extension RunBannerPlan {
     }
 }
 
-// MARK: - The preference
+// MARK: - The Settings row
 
-/// Settings ▸ General. On by default. One accessor, and the default registered at
-/// launch: `@AppStorage`'s own default is not a registered default, so code that
-/// reads the key elsewhere (this) would otherwise see "never set" as false.
-enum RunBannerPreference {
-    static let key = "notifyOnRunEnd"
+/// What Settings ▸ General shows for notifications. macOS owns the permission and
+/// only the researcher can change it, in System Settings, so the row reports it
+/// rather than drawing a switch of our own (owner, 2 Dec 2026: a switch here was
+/// a shadow of macOS's, and it showed on while macOS delivered nothing). The one
+/// thing the app may do is ask, while macOS has never been asked.
+/// Mockup: `docs/mockups/notify-status-row.html`.
+enum RunBannerSettingsRow: Equatable {
+    /// macOS has not answered yet: nothing drawn, so the row does not flash a
+    /// value that is about to change.
+    case unknown
+    /// Never asked: a "Turn On…" button that shows macOS's own request.
+    case turnOn
+    /// Asked: the answer as the row's value, and "Open System Settings" below it.
+    case answered(isOn: Bool)
 
-    static func registerDefaults(_ defaults: UserDefaults = .standard) {
-        defaults.register(defaults: [key: true])
+    init(_ authorization: RunBannerAuthorization?) {
+        switch authorization {
+        case nil: self = .unknown
+        case .notDetermined: self = .turnOn
+        case .allowed: self = .answered(isOn: true)
+        case .denied: self = .answered(isOn: false)
+        }
     }
 
-    static func isOn(_ defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: key) as? Bool ?? true
+    /// The button to System Settings appears only once macOS has an answer to
+    /// change. Before that the researcher is not in its list yet.
+    var offersSystemSettings: Bool {
+        if case .answered = self { return true }
+        return false
     }
 }
 

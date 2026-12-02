@@ -1351,7 +1351,7 @@
     "sessions_other": "{{count}}\uac1c \uc138\uc158",
     "prealert": {
       "title": "\ubd84\uc11d\uc774 \ub05d\ub098\uba74 \uc54c\ub9bc \ubc1b\uae30",
-      "body": "\ub2e4\uc74c\uc73c\ub85c macOS\uac00 Bristlenose\uc758 \uc54c\ub9bc \uc804\uc1a1\uc744 \ud5c8\uc6a9\ud560\uc9c0 \ubb3b\uc2b5\ub2c8\ub2e4. {{path}}\uc5d0\uc11c \ubcc0\uacbd\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.",
+      "body": "다음으로 macOS가 Bristlenose의 알림 전송을 허용할지 묻습니다. 시스템 설정에서 변경할 수 있습니다.",
       "continue": "\uacc4\uc18d"
     }
   },

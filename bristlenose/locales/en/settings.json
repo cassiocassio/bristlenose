@@ -10,9 +10,11 @@
     "volumeOffline": "On {{volume}}, which isn’t connected.",
     "folderDeleted": "This folder has been deleted.",
     "fallbackNote": "New projects will start in your last location.",
-    "notifyLabel": "Notify when an analysis finishes",
-    "notifyOffInSystem": "Notifications are off for Bristlenose in System Settings.",
-    "notifyOpenSystemSettings": "Open Notification Settings\u2026"
+    "notifyLabel": "Show notifications when an analysis finishes",
+    "notifyTurnOn": "Turn On…",
+    "notifyOn": "On",
+    "notifyOff": "Off",
+    "notifyOpenSystemSettings": "Open System Settings"
   },
   "heading": "Settings",
   "video": {

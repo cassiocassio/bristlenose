@@ -1402,7 +1402,7 @@
     "sessions_other": "{{count}} istuntoa",
     "prealert": {
       "title": "Ilmoita minulle, kun analyysi on valmis",
-      "body": "Seuraavaksi macOS kysyy, saako Bristlenose l\u00e4hett\u00e4\u00e4 ilmoituksia. Voit muuttaa t\u00e4m\u00e4n kohdassa {{path}}.",
+      "body": "Seuraavaksi macOS kysyy, saako Bristlenose lähettää ilmoituksia. Voit muuttaa tämän kohdassa Järjestelmäasetukset.",
       "continue": "Jatka"
     }
   },

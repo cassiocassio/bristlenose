@@ -1,6 +1,6 @@
 # The run-finished banner: a design for approval
 
-Status: **built 6 Nov 2026** (commit `aa3325468`, with the review's fixes after it; see "As built" below). It began as a proposal for owner approval. Under the R114 UX gate (complete mockup, review and explicit approval before new UX is implemented) this is the review artefact; the mockup is `docs/mockups/perceived-wait-run-banner.html`. Why it exists, and the evidence behind it: `docs/design-perceived-wait.md`, candidate A. Earlier direction it builds on: `docs/design-desktop-nav-toolbar-rearrangement.md` § 10.4.
+Status: **built 6 Nov 2026** (commit `aa3325468`, with the review's fixes after it; see "As built" below). **Revised 2 Dec 2026:** the Settings switch is gone; the row reports macOS's own permission (§ "The Settings row"). It began as a proposal for owner approval. Under the R114 UX gate (complete mockup, review and explicit approval before new UX is implemented) this is the review artefact; the mockup is `docs/mockups/perceived-wait-run-banner.html`. Why it exists, and the evidence behind it: `docs/design-perceived-wait.md`, candidate A. Earlier direction it builds on: `docs/design-desktop-nav-toolbar-rearrangement.md` § 10.4.
 
 ## Fixes from the Fable review (6 Nov 2026), and what each changed
 
@@ -28,13 +28,13 @@ Day-one items the review added: a Debug build run from Xcode's build folder fail
 
 ## As built (6 Nov 2026)
 
-**Built:** `RunBanner.swift` (the decision, the words, the preference, the gate), `RunBannerCoordinator.swift` (the one seam to macOS, the coordinator, the notification delegate, the one-button screen, the screen-state watcher), `RunBannerClickRouting.swift`, hooks in `PipelineRunner.swift`, the delegate and preference registration in `BristlenoseApp.swift`, the switch in `GeneralSettingsView.swift`, and the strings in the 21 locales.
+**Built:** `RunBanner.swift` (the decision, the words, the preference, the gate), `RunBannerCoordinator.swift` (the one seam to macOS, the coordinator, the notification delegate, the one-button screen, the screen-state watcher), `RunBannerClickRouting.swift`, hooks in `PipelineRunner.swift`, the delegate and preference registration in `BristlenoseApp.swift`, the switch in `GeneralSettingsView.swift` (since 2 Dec 2026: no preference, and a status row in place of the switch), and the strings in the 21 locales.
 
 **Where the build departs from the design, on purpose:**
 - **The body does not name sessions.** It says "N of M sessions analysed" (the shipped phrase and count), never "sessions 3 and 7": shorter, and nothing in it can be participant-bearing.
 - **The reason is the shipped category label** ("Out of credit", "Network error"), not a new phrase table. A provider is not named.
 - **The duration is the shared format** (`DurationFormat.human`: "38m", "1h 12m"), so the prose's "38 min" reads "38m" on screen.
-- **The Settings row is the stock switch row.** When the system has notifications off the switch is dimmed with one line saying why, and a button opens the Notifications pane. The row refits the Settings window when the state changes.
+- **The Settings row is the stock switch row.** When the system has notifications off the switch is dimmed with one line saying why, and a button opens the Notifications pane. The row refits the Settings window when the state changes. *(Superseded 2 Dec 2026: the switch showed on while macOS delivered nothing. See the next section.)*
 - **The text is composed from fragments joined by " · "**, as the sidebar's status line is, each a keyed string; not one key per body.
 - **A click opens the project** (the front window selects it if it is still in the sidebar). This was missing in the first build and found by the second review.
 
@@ -57,7 +57,7 @@ It stays on the Mac. Nothing here reaches an iPhone or Watch; that is a separate
 | Decision | Ruling |
 |---|---|
 | Text | Useful, not content-free: the project name is in it by default |
-| Default | On, with a switch in **Settings ▸ General** to turn it off |
+| Default | On, with a switch in **Settings ▸ General** to turn it off. *(Revised 2 Dec 2026: no switch of our own. macOS's per-app permission is the only on/off; the row reports it.)* |
 | Estimate | No "about N min" in any banner |
 | Frontmost | If Bristlenose is the frontmost app, no banner, whichever project is on screen. A closed sidebar is a wrinkle for after it is built. |
 | Phone and Watch | Out of scope here |
@@ -75,7 +75,7 @@ The run's end kinds are the ones `PipelineRunner` already distinguishes. Seam na
 | Stopped by the researcher | **no**: they just pressed Stop, and "Analysis stopped" is plain in the window | | |
 | Ended because the app quit (`.stopped(interrupted: true)`) | **no**: nothing is alive to send it | | |
 
-And only when **all** hold: the switch is on; macOS has allowed notifications; Bristlenose is **not** the frontmost app at the moment the run ends.
+And only when **all** hold: macOS has allowed notifications; the researcher is **not** looking at Bristlenose at the moment the run ends (the one-sentence gate above). *(Until 2 Dec 2026 our own switch was a third condition.)*
 
 **Never:** a banner for a run that is still running, a progress banner, a reminder, a second banner for the same end, or a banner on app launch about a past run. The banner reports an end that happened while the researcher was away; it does not nag.
 
@@ -108,7 +108,7 @@ So the proposal follows that pattern, and reverses my first draft (outcome in th
 - **Put the outcome first in the body.** The system truncates a long body at a few lines with an ellipsis (visible in the screenshot), so what matters leads.
 - **Counts are proposed, pending approval**, because the evidence on this audience is that counts and detail are normal.
 - **Strings.** "The analysis didn’t finish" is **shipped** (`failedTitle`). "Analysis finished" and "Analysis finished with failures" are new (a shipped tooltip, "Analysis finished with failures for {{project}}", is the nearest). "{{count}} sessions" and "{{failed}} of {{total}} sessions" need plural keys (CLDR via the app's i18n, not the CLI `inflect`). All need the 21 full locales and an entry in `docs/platform-text-map.md`. Provider names are product names (Claude, ChatGPT).
-- **Settings label:** "Notify when an analysis finishes". New; a positive switch, on by default.
+- **Settings label:** "Show notifications when an analysis finishes" (owner, 2 Dec 2026, after Apple's own "Show notifications when…" rows). It was "Notify when an analysis finishes", on a switch, until then.
 - **The failure reason** comes from the run's own cause category and is named whenever the category has a plain-words phrase (decided; the table below). It is never the raw cause message, which can hold file names and technical detail, and never an invented cause.
 - **Plain words.** "Analysis", not "run" or "pipeline" (`docs/glossary.md`). No exclamation, no emoji. The failed banner says what is true and does not tell the researcher what to do.
 - **When previews are hidden** the system shows only the icon and the word "Notification". Register one category per outcome with a generic placeholder with no project name ("Analysis finished" and "The analysis didn’t finish"). The placeholder is set when the categories are registered, so register them again if the researcher changes the app's language, or it stays in the old language.
@@ -147,13 +147,13 @@ macOS delivers nothing until the researcher has allowed it, so "on by default" m
 2. **How:** the system's own prompt, from the standard authorization request for alert and sound (no badge: see below). **The system alert has no text of ours in it that I could find**, so the in-context moment is the only explanation the researcher gets. That is a real risk: a bare "Bristlenose would like to send you notifications" arriving as an analysis starts could be declined by reflex. I did not verify whether macOS lets an app supply any wording in this alert; for notifications it appears not to. Test it on a first run.
 3. **A pre-alert screen of our own is allowed, but not needed, and not proposed.** Apple permits one "if it's essential to provide additional details", with strict rules: a single button called "Continue" or "Next" that opens the system alert, and no Cancel or Close. The privacy page names camera, microphone, location, contacts, calendar and tracking in that guidance, not notifications, so I am applying it by analogy. If the first-run test shows reflex declines, a one-line pre-alert is the fallback, built to those rules.
 4. **If allowed:** nothing more to say.
-5. **If declined:** nothing is asked again, and **the platform enforces this**: Apple's documentation says later authorization requests do not prompt. The app can only point the researcher to System Settings. The Settings row reads as unavailable with one line saying why, and an "Open Notification Settings…" button (see the observation below); it never re-asks.
+5. **If declined:** nothing is asked again, and **the platform enforces this**: Apple's documentation says later authorization requests do not prompt. The app can only point the researcher to System Settings. The Settings row reads "Off" with an "Open System Settings" button (2 Dec 2026; it was a dimmed switch with an "Open Notification Settings…" button); it never re-asks.
 6. **If never asked or declined, and a run ends:** no banner and no fallback chime. Check the authorization status before posting anything (Apple's guidance: people can change it at any time).
 
 **Observed on this Mac, macOS 27.0 (6 Nov 2026), in the spike** (two screenshots from the owner, and the spike's log):
 - **The permission request is a temporary banner, not a modal alert.** It reads "“SpikeSubject” Notifications — Notifications may include alerts, sounds and icon badges." That is the system's fixed text, which confirms the earlier worry: **no wording of ours can be in it.**
 - **In the spike the request came back "not granted" 4.5 seconds after it started, and System Settings then showed Allow notifications switched off for the app.** I cannot tell from the screenshots whether the banner was clicked or expired unattended. If an unanswered banner resolves as a denial, then a researcher who clicks Analyse and looks away loses the feature **silently and for good**, because the app cannot ask again. Either way the design should not leave the one chance to the luck of where their eyes are.
-- **Two responses, both small:** (a) reconsider the one-button pre-alert (Apple's "Continue" rules, above; **wording decided by the owner, 6 Nov 2026: title "Notify me when analysis finishes", body "macOS will ask next whether Bristlenose can send notifications. You can change this in Settings > General."**): it makes the researcher stop and look at the moment the system banner appears, so it is no longer "not needed", it is the thing that stops a missed banner becoming a permanent denial. (b) The Settings row, when notifications are off in System Settings, carries an **"Open Notification Settings…" button**. That is not a re-ask (it opens the system pane for the app, the one place a decision can be changed); my earlier line "no button" should have said "no button that re-asks".
+- **Two responses, both small:** (a) reconsider the one-button pre-alert (Apple's "Continue" rules, above; **wording decided by the owner, 6 Nov 2026: title "Notify me when analysis finishes", body "macOS will ask next whether Bristlenose can send notifications. You can change this in Settings > General."**; the last words became "System Settings" on 2 Dec 2026, owner, because the decision lives there): it makes the researcher stop and look at the moment the system banner appears, so it is no longer "not needed", it is the thing that stops a missed banner becoming a permanent denial. (b) The Settings row, when notifications are off in System Settings, carries an **"Open Notification Settings…" button**. That is not a re-ask (it opens the system pane for the app, the one place a decision can be changed); my earlier line "no button" should have said "no button that re-asks". *(2 Dec 2026: now "Open System Settings", no ellipsis, under an "On" or "Off" value; § The Settings row.)*
 
 **What System Settings gives the researcher, per app** (same screenshot): where it appears (desktop, Notification Centre, Lock Screen), **Alert style (Temporary or Persistent)**, sound, previews (Default), grouping (Automatic), and "Summarise notifications" **switched on by default for the app**. Three consequences for us:
 - **A temporary banner goes away after a few seconds.** The whole case here is the researcher being away, so what they will actually find is the entry in the notification list (and the Lock Screen, if locked). The banner is a first nudge, not a sign that waits for them. Researchers who want it to stay can set Persistent; we cannot force that.
@@ -190,7 +190,7 @@ The aim is to use the system's notification behaviour and rebuild none of it. So
 | The system gives us | Source and status | So we do not |
 |---|---|---|
 | The banner, the sound, the notification list entry, the relative time, the app icon | Notifications pages. Verified. | draw our own banner, chime, timestamp or icon |
-| The researcher's per-app choices in System Settings (style, sound, previews, grouping) and the option to silence everything | HIG Managing notifications. Verified. | build our own sound picker, preview toggle or grouping control. Our one in-app switch is enough, and Apple says an app should offer an in-app way to change the choice. |
+| The researcher's per-app choices in System Settings (style, sound, previews, grouping) and the option to silence everything | HIG Managing notifications. Verified. | build our own sound picker, preview toggle or grouping control. Since 2 Dec 2026 we build no on/off either: the Settings row reports macOS's answer and opens System Settings to change it. |
 | Focus and scheduled summary: the default interruption level, "active", is delivered immediately but does **not** break through a Focus; the notification is still available the moment it arrives even if its alert is delayed | HIG and `UNNotificationInterruptionLevel`. Verified. | add any "do not disturb" logic of our own, or ask for Time Sensitive (which is for events relevant in the moment and breaks through Focus; a finished analysis does not justify that) |
 | Grouping: a thread identifier visually groups related notifications | `UNMutableNotificationContent`. Verified that it exists and what it is for. | build a grouped-banner of our own. Use one thread per project. |
 | The click: the researcher clicking a banner activates the app and calls our delegate with the notification's own data | Handling notifications. Verified for the delegate call; that it activates the app is the normal behaviour and I did not find the page stating it. | open the app ourselves. We only choose which project to show, from an id carried in the notification's data. |
@@ -209,12 +209,24 @@ So the platform-grain approach is: set the delegate, leave `willPresent` unimple
 
 **Not following Apple on purpose:** Apple recommends localizing notification text with `localizedUserNotificationString` so the string is resolved at delivery. The app's strings come from its own locale files through the i18n layer, and the notification is delivered at once, so there is no gap for a language change to fall into. The one exception is the hidden-previews placeholder, above.
 
-## The Settings switch
+## The Settings row
 
-- **Where:** Settings ▸ General. The tab holds one row today ("Default location for new projects"), in a grouped Form; the switch is a second row in the same group, with no new section header.
-- **Default:** on. **The trap:** `@AppStorage` defaults are not registered defaults, so any other code reading the same key (for example the code that decides whether to fire) must read it with the same default, or the two disagree on a fresh install. Read the preference through one accessor.
-- **Reads positively.** A "mute alerts" label would make the on state the double negative.
-- **System permission off:** the row is disabled and carries one line of secondary text pointing at System Settings. It does not duplicate the system toggle.
+*Revised 2 Dec 2026 (owner). Until then this section specified a switch, on by default, dimmed when macOS had notifications off. Mockup: `docs/mockups/notify-status-row.html`.*
+
+- **Where:** Settings ▸ General, the second row in the same grouped Form as "Default location for new projects", with no section header.
+- **Label:** "Show notifications when an analysis finishes".
+- **It reports; it does not switch.** macOS owns the permission and only the researcher can change it, in System Settings. A switch of ours was a shadow of macOS's, and the two could disagree: the owner found it dimmed and showing on while macOS delivered nothing. Bristlenose posts one kind of notification, so our switch duplicated macOS's per-app "Allow notifications" exactly.
+- **Three states, from `authorizationStatus`** (`RunBannerSettingsRow`):
+  - **Never asked:** a "Turn On…" button on the right. It shows macOS's own request in place (the ellipsis is earned: an answer follows), with no pre-alert, because the researcher has just asked. The first analysis the researcher starts asks too; whichever comes first, the other finds the question answered.
+  - **Allowed:** "On" as the row's value, and "Open System Settings" on the line below.
+  - **Denied:** "Off" as the row's value, and "Open System Settings" on the line below. Never asked again.
+- **"Open System Settings", no ellipsis:** nothing more happens in this app, and Apple's own button has none. It opens Notifications at Bristlenose's entry through an undocumented URL and falls back to System Settings itself. It is offered only once macOS has an answer; before that Bristlenose is probably not in System Settings' list.
+- **Wording is Apple's** in every locale where Apple has it (Open System Settings, Turn On…, On, Off, System Settings), from the system's own `.loctable` files. The label is Apple's "Show notifications" with our ending.
+- **Refresh:** the row re-reads macOS when the pane appears, when the app becomes active again, and when either place that asks gets its answer (`runBannerPermissionAnswered`), so it is true while the window stays open; the pane re-fits when the row's height changes.
+- **One request at a time:** the Settings button and the first analysis share one in-flight request (`SystemRunBannerSystem.isRequesting`), so the pre-alert never announces a request already on screen.
+- **A request that does not resolve** (macOS still says "not asked" afterwards, as a Debug build run from Xcode's build folder does) also offers "Open System Settings", rather than leave a button that does nothing.
+- **Not drawn:** whether banners actually appear (style None, Focus, Scheduled Summary). Those are the researcher's own settings, one click away; the row mirrors "Allow notifications" only.
+- **Removed:** the `notifyOnRunEnd` preference and its gates. Anyone who had switched it off gets banners again if macOS allows them (internal TestFlight only, accepted 2 Dec 2026); the stored key is left unread.
 
 ## Interactions
 
@@ -273,7 +285,7 @@ This design does not address the app being quit. A run stops with the app (the 2
 - Fires only on a terminal state that is true when sent, once.
 - No estimate, no progress, no cheer, no promise.
 - States only what the app knows: the end, the project, a failure reason it has already classified.
-- Off in one switch; and when the system permission is off, it does nothing rather than working around it.
+- Off in one place, macOS's own switch, which the Settings row reports and opens; when the system permission is off, it does nothing rather than working around it.
 
 ## Tests that should exist
 
@@ -282,13 +294,13 @@ This design does not address the app being quit. A run stops with the app (the 2
 | Each end kind maps to exactly the right banner or none, including that Stop and Quit raise none | A new end kind that falls through to "banner" |
 | With Bristlenose active and a window visible, nothing is posted; hidden, buried, behind a full-screen app, or active with its only window minimised, a banner is posted. A delegate exists before the first post. | The one-line gate reads the wrong signal (the minimised case is the one the system's own rule misses) |
 | One request identifier per run | A re-attached or resumed run posting its end twice |
-| Not fired when the switch is off; the default on a fresh install is on, read through the one accessor | The `@AppStorage` default trap |
+| The Settings row never shows on while macOS has notifications off, offers Turn On… only while never asked, and offers System Settings only once answered (`RunBannerSettingsRowTests`) | A row that disagrees with macOS, the defect that retired the switch |
 | Not fired when the system permission is denied or undetermined | A banner raised through a back door |
 | The hidden-previews placeholder carries no project name | The one place the project name could leak when the researcher has hidden previews |
 | Every new key exists in all 21 full locales | The locale check |
 | The decline path asks nothing a second time | A re-ask is needy |
 
-Use the standard "prove each test can fail" discipline: mutate the gate and the switch default and see the tests redden.
+Use the standard "prove each test can fail" discipline: mutate the gate and the row mapping and see the tests redden.
 
 ## Not decided here
 

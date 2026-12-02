@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en" data-scheme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings ▸ General: the notification row as a status, not a switch</title>
+<style>
+/* Quick mode, after docs/mockups/transcription-settings-states.html: the pane is
+   native SwiftUI (Form, .grouped), so the frames use hand-rolled macOS-ish
+   tokens, not --bn-* web tokens. Page chrome and commentary are NOT the product. */
+:root { color-scheme: light dark; }
+:root[data-scheme="light"] { color-scheme: light; }
+:root[data-scheme="dark"] { color-scheme: dark; }
+:root {
+  --page: light-dark(#fafaf9, #151515);
+  --ink: light-dark(#1d1d1f, #f2f2f4);
+  --ink-2: light-dark(#5f5f66, #a0a0a8);
+  --rule: light-dark(#c9c9cf, #3a3a40);
+  --hatch: light-dark(#e2e2e6, #2a2a30);
+  --win: light-dark(#ffffff, #1f1f21);
+  --card: light-dark(#f6f6f6, #2c2c2e);
+  --sep: light-dark(#e4e4e6, #3e3e41);
+  --muted: light-dark(#76767c, #98989f);
+  --accent: light-dark(#1f6bff, #4d94ff);
+  --accent-bg: light-dark(#d6e2fb, #2c3f63);
+  --track: light-dark(#dcdce0, #48484c);
+  --warn: light-dark(#a15c00, #e0a23b);
+  --sys: light-dark(#ececef, #3a3a3e);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+.wrap { max-width: 1480px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 36px 0 4px; }
+p.lede { color: var(--ink-2); margin: 0 0 12px; max-width: 80ch; }
+.bar { position: sticky; top: 0; z-index: 5; background: var(--page); padding: 8px 0;
+  display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--rule); margin-bottom: 8px; font-size: 13px; }
+.bar button { font: inherit; padding: 2px 10px; border: 1px solid var(--rule); background: transparent;
+  color: var(--ink); border-radius: 6px; cursor: pointer; }
+.bar button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.key { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); margin: 8px 0 4px; }
+.key i { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; border-radius: 3px; }
+.key .k-art { background: var(--card); border: 1px solid var(--rule); }
+.key .k-com { border: 3px solid transparent; border-left: 3px solid var(--rule);
+  background: linear-gradient(var(--page), var(--page)) padding-box,
+  repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 6px) border-box; }
+.key .k-new { border-bottom: 2px dotted var(--warn); width: 22px; height: 12px; border-radius: 0; }
+.key .k-sys { background: var(--sys); border: 1px dashed var(--rule); }
+
+.com { font-size: 13px; color: var(--ink); max-width: 660px; margin-top: 8px;
+  border: 7px solid transparent; border-left: 3px solid var(--rule);
+  background: linear-gradient(var(--page), var(--page)) padding-box,
+  repeating-linear-gradient(135deg, var(--hatch) 0 5px, transparent 5px 10px) border-box;
+  padding: 2px 6px; }
+.com b.lab { font: 600 10px/1 ui-monospace, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); display: block; margin-bottom: 3px; }
+.com p { margin: 0 0 6px; }
+.com p:last-child { margin: 0; }
+
+table.spec { border-collapse: collapse; font-size: 13px; width: 100%; max-width: 1100px; margin-top: 8px; }
+table.spec th, table.spec td { border: 1px solid var(--rule); padding: 5px 9px; text-align: left; vertical-align: top; }
+table.spec th { background: var(--hatch); font-weight: 600; }
+
+.os { display: flex; flex-wrap: wrap; gap: 28px 36px; align-items: flex-start; margin-top: 12px; }
+.frame { width: 660px; max-width: 100%; }
+.fbar { font: 12px/1.3 ui-monospace, Menlo, monospace; color: var(--ink-2); padding: 0 2px 6px;
+  display: flex; justify-content: space-between; gap: 12px; }
+.fbar b { color: var(--ink); font-weight: 600; }
+
+/* the artefact: a macOS Settings pane */
+.win { color: var(--ink); background: var(--win); border: 1px solid var(--rule); border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.12); overflow: hidden; width: 660px; max-width: 100%; position: relative;
+  font: 13px/1.38 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; }
+.tb { height: 38px; display: flex; align-items: center; justify-content: center; position: relative;
+  border-bottom: 1px solid var(--sep); font-weight: 600; }
+.tb .lights { position: absolute; left: 14px; display: flex; gap: 8px; }
+.tb .lights span { width: 12px; height: 12px; border-radius: 50%; background: var(--track); }
+.tb .lights span:first-child { background: #ee6a5e; }
+.pane { padding: 18px 20px 20px; display: grid; gap: 12px; position: relative; }
+.card { background: var(--card); border-radius: 12px; }
+.row { padding: 9px 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.row + .row { border-top: 1px solid var(--sep); }
+.row .l { min-width: 0; }
+.row .l .h { color: var(--muted); }
+.row .r { flex: none; display: flex; align-items: center; gap: 10px; color: var(--muted); text-align: right; }
+.row.btnrow { padding-top: 2px; }
+.val { color: var(--accent); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.chev { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-bg); display: inline-flex; align-items: center; justify-content: center; }
+.chev svg { width: 9px; height: 12px; stroke: var(--accent); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.btn { font: inherit; padding: 1px 10px; border-radius: 6px; border: 1px solid var(--sep); background: var(--win); color: var(--ink); white-space: nowrap; }
+.btn.dim { color: var(--muted); opacity: .6; }
+.btn.link { border: 0; background: var(--accent-bg); color: var(--accent); padding: 3px 12px; }
+.spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--track); border-top-color: var(--muted); display: inline-block; }
+.sw { width: 40px; height: 24px; border-radius: 12px; background: var(--accent); position: relative; flex: none; margin-top: 2px; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 18px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.sw.dim { opacity: .45; }
+
+/* the main window behind the first-analysis sheet */
+.main { height: 300px; display: grid; grid-template-columns: 180px 1fr; }
+.main .side { border-right: 1px solid var(--sep); padding: 12px; color: var(--muted); }
+.main .side div { padding: 3px 8px; border-radius: 6px; }
+.main .side div.sel { background: var(--accent-bg); color: var(--ink); }
+.main .body { position: relative; background: var(--card); }
+.sheet { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 300px; background: var(--win);
+  border: 1px solid var(--sep); border-top: 0; border-radius: 0 0 12px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.22);
+  padding: 18px 18px 14px; text-align: center; }
+.sheet .icon { width: 48px; height: 48px; border-radius: 11px; margin: 0 auto 10px; background: linear-gradient(135deg, #6aa0ff, #2a5bd7); }
+.sheet .t { font-weight: 700; margin-bottom: 6px; }
+.sheet .b { font-size: 12px; color: var(--ink); margin-bottom: 14px; }
+.sheet .go { display: block; background: var(--accent); color: #fff; border-radius: 6px; padding: 3px 0; }
+
+/* macOS's own request, drawn schematically, no words of ours */
+.sysban { position: absolute; right: 10px; top: 46px; width: 260px; border-radius: 14px; background: var(--sys);
+  border: 1px dashed var(--rule); box-shadow: 0 6px 18px rgba(0,0,0,.18); padding: 10px 12px; display: grid;
+  grid-template-columns: 26px 1fr; gap: 4px 10px; z-index: 3; }
+.sysban .ic { width: 26px; height: 26px; border-radius: 6px; background: linear-gradient(135deg, #6aa0ff, #2a5bd7); grid-row: span 2; }
+.sysban i { display: block; height: 7px; border-radius: 4px; background: var(--muted); opacity: .45; }
+.sysban i.s { width: 60%; }
+.sysban .bt { grid-column: 2; display: flex; gap: 6px; margin-top: 4px; }
+.sysban .bt span { flex: 1; height: 18px; border-radius: 6px; background: var(--win); border: 1px solid var(--sep); }
+
+/* flow */
+.flow { display: grid; grid-template-columns: repeat(5, auto); gap: 10px 8px; align-items: center; font-size: 13px; margin-top: 10px; max-width: 1100px; }
+.node { border: 1px solid var(--rule); border-radius: 10px; padding: 8px 10px; background: var(--card); }
+.node b { display: block; }
+.node small { color: var(--ink-2); }
+.arr { color: var(--ink-2); font: 12px/1.3 ui-monospace, Menlo, monospace; text-align: center; }
+.node.q { border-style: dashed; }
+
+.new { border-bottom: 2px dotted var(--warn); }
+.decisions { max-width: 90ch; }
+.decisions li { margin: 0 0 8px; }
+.decisions .tag { font: 600 10px/1 ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .06em;
+  border: 1px solid var(--rule); border-radius: 4px; padding: 1px 5px; margin-right: 6px; color: var(--ink-2); }
+code { font: 12px ui-monospace, Menlo, monospace; background: var(--hatch); padding: 0 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Settings ▸ General: the notification row shows macOS’s state instead of a switch of our own</h1>
+<p class="lede">Proposal, 2 Dec 2026. Bristlenose posts one kind of notification (the run banner), so its own switch duplicated macOS’s per-app “Allow notifications” and could disagree with it (frame 0). This draws the replacement: a row that reports what macOS says, with one button that does the right thing in each state. Drawn from <code>GeneralSettingsView.swift</code>, <code>RunBannerCoordinator.swift</code> and <code>docs/design-run-banner.md</code>. <b>Approved and built 2 Dec 2026</b> with the rulings below; two measurements are still owed.</p>
+
+<div class="bar">
+  <span>Scheme</span>
+  <button data-s="auto" aria-pressed="true">Auto</button>
+  <button data-s="light" aria-pressed="false">Light</button>
+  <button data-s="dark" aria-pressed="false">Dark</button>
+</div>
+
+<div class="key">
+  <span><i class="k-art"></i>The pane as drawn: what would ship</span>
+  <span><i class="k-sys"></i>macOS’s own UI, drawn schematically (not our words, not verified)</span>
+  <span><i class="k-com"></i>Commentary: not the product</span>
+  <span><i class="k-new"></i>New or changed string (needs a key in 21 locales)</span>
+</div>
+
+<h2>The three states macOS can be in, and what the row does</h2>
+<table class="spec">
+  <tr><th>macOS says (<code>authorizationStatus</code>)</th><th>Right of the label</th><th>Line below, left</th><th>The button does</th></tr>
+  <tr><td>Not determined: Bristlenose has never asked</td><td>Button <span class="new">Turn On…</span></td><td>nothing</td><td>Shows macOS’s request in place. No bounce: there is nothing in System Settings to change yet</td></tr>
+  <tr><td>Authorized (also provisional, which we never request)</td><td>Value <span class="new">On</span></td><td>Button <span class="new">Open System Settings</span></td><td>Opens Notifications ▸ Bristlenose, to turn them off or change how they look</td></tr>
+  <tr><td>Denied</td><td>Value <span class="new">Off</span></td><td>Button <span class="new">Open System Settings</span></td><td>Same. The app can never ask again; only the researcher can change it, there</td></tr>
+</table>
+
+<h2>How the state changes</h2>
+<div class="flow">
+  <div class="node"><b>Not determined</b><small>fresh install</small></div>
+  <div class="arr">Turn On… in Settings<br>— or —<br>first analysis started by the researcher → pre-alert sheet</div>
+  <div class="node q"><b>macOS’s request</b><small>shown once, ever</small></div>
+  <div class="arr">Allow →<br><br>Don’t Allow →<br><br>left unanswered → ?</div>
+  <div style="display:grid;gap:8px">
+    <div class="node"><b>Allowed</b><small>banners post when the researcher isn’t looking</small></div>
+    <div class="node"><b>Denied</b><small>nothing posts; the app never asks again</small></div>
+    <div class="node q"><b>Unknown</b><small>denied, or still not determined? measure (corner 2)</small></div>
+  </div>
+</div>
+<div class="com"><b class="lab">Commentary</b>
+<p>Allowed ↔ Denied happens only in System Settings, by the researcher. The pane already re-reads the state when the app becomes active again, so the row is true the moment they come back.</p></div>
+
+<h2>The row, state by state</h2>
+<div class="os" id="states"></div>
+
+<h2>The first-analysis ask (already shipped, unchanged except where marked)</h2>
+<div class="os" id="first"></div>
+
+<h2>Corner cases</h2>
+<table class="spec">
+  <tr><th>#</th><th>Case</th><th>What happens</th><th>Proposal</th></tr>
+  <tr><td>1</td><td>Allowed, but the researcher set the alert style to None, or turned off Desktop and Notification Centre, in System Settings</td><td>macOS says allowed; banners never show</td><td>The row mirrors macOS’s “Allow notifications” only, and reads On. How they appear is the researcher’s own setting, one click away. Reading <code>alertSetting</code> to second-guess it would rebuild System Settings. <b>Accept.</b></td></tr>
+  <tr><td>2</td><td>macOS’s request is left unanswered (the 6 Nov spike: “not granted” after 4.5 s)</td><td>Unknown whether the state becomes denied or stays not determined</td><td><b>Measure</b> with an installed build. If it stays not determined, Turn On… works again later. If it becomes denied, the pre-alert is the only guard, which is why it exists.</td></tr>
+  <tr><td>3</td><td>Researcher changes the setting in System Settings while our Settings window is open</td><td>Row re-reads on <code>didBecomeActive</code> (shipped)</td><td>No change. The row height changes between states, so the pane re-fits (shipped).</td></tr>
+  <tr><td>4</td><td>Turn On… clicked, request in flight</td><td>Button would accept a second click</td><td>Dim the button until the request returns (frame 2). One request at a time.</td></tr>
+  <tr><td>5</td><td>Turn On… in Settings, then the first analysis</td><td>Already determined, so no pre-alert</td><td>No change: the ask is gated on not determined (shipped).</td></tr>
+  <tr><td>6</td><td>Researcher had turned the old switch off (<code>notifyOnRunEnd = false</code>)</td><td>The preference goes, so banners resume if macOS allows</td><td><b>Drop it.</b> Internal TestFlight only, a handful of people at most; macOS’s switch is one click from the row. Keeping it as a hidden preference would be state nobody can see.</td></tr>
+  <tr><td>7</td><td>Allowed, and Bristlenose is in front when the run ends</td><td>No banner (shipped gate: the window already shows the result)</td><td>Accept. The row says notifications are on, which is true; the banner is for when you’ve walked away. Worth one line in the docs, not in the row.</td></tr>
+  <tr><td>8</td><td>A managed Mac whose profile sets notifications for Bristlenose</td><td>System Settings shows the switch locked</td><td>Accept. The row mirrors the result; the button lands on a locked switch, which says why itself.</td></tr>
+  <tr><td>9</td><td>The <code>?id=</code> deep link stops resolving</td><td>Probably lands on the Notifications list, or wherever System Settings was</td><td>Accept the degraded landing (a scroll). <b>Measure</b> on 15 and 27. App Store fallback: <code>NSWorkspace.openApplication</code> on System Settings.</td></tr>
+  <tr><td>10</td><td>A Debug build run from Xcode’s build folder</td><td>Notification validation fails (“Failed to find or validate client”)</td><td>QA note only: test with an installed build.</td></tr>
+</table>
+
+<h2>Decisions and open questions</h2>
+<ol class="decisions">
+  <li><span class="tag">proposed</span><b>No switch of our own.</b> The row reports macOS’s state; only the researcher changes it, in System Settings, except for the one ask while it’s not determined. Mac-idiom review (2 Dec): a switch that launches another app reads as a bug; a button that goes somewhere is the right control.</li>
+  <li><span class="tag">settled</span><b>Label “Show notifications when an analysis finishes”</b> (owner, 2 Dec), after Apple’s own “Show notifications when…” rows. Replaces the shipped “Notify when an analysis finishes” (21 locales; take Apple’s per-language phrasing from its loctables).</li>
+  <li><span class="tag">settled</span><b>Not asked: the button alone, ranged right, “Turn On…”</b> (owner, 2 Dec). No explanation line. The ellipsis is earned: macOS’s request follows and asks for an answer. No pre-alert from this button: the researcher just asked for it.</li>
+  <li><span class="tag">settled</span><b>Asked: “On” or “Off” as the row’s value, ranged right; “Open System Settings” on the line below, ranged left</b> (owner, 2 Dec). The long shipped line “Notifications are off for Bristlenose in System Settings.” goes. “On” and “Off” are new keys: the shipped <code>usageOff</code> labels the usage display, so it is not reused.</li>
+  <li><span class="tag">proposed</span><b>“Open System Settings”, no ellipsis</b>, replacing “Open Notification Settings…”. Matches Apple’s own permission alerts and our MCP Agents pane. 21 locales, wording from Apple’s loctables. Accessibility hint “Opens System Settings”, as the MCP pane does.</li>
+  <li><span class="tag">settled</span><b>The pre-alert body ends “You can change this in System Settings.”</b> (owner, 2 Dec), not “Settings > General”: under this design the decision lives in System Settings, and our row only reports it. The <code>{{path}}</code> placeholder and the code that builds it go; 21 locales, using Apple’s own name for System Settings in each.</li>
+  <li><span class="tag">proposed</span><b>Spec change:</b> <code>design-run-banner.md</code> § The Settings switch is rewritten as § The Settings row; <code>RunBannerPreference</code> and its gates go; tests that pin “not fired when the switch is off” are retired, the rest stay.</li>
+  <li><span class="tag">owed</span><b>Two measurements</b> with an installed build: corner 2 (unanswered request) and corner 9 (where the <code>?id=</code> link lands on 15 and 27).</li>
+</ol>
+
+</div>
+
+<script>
+(function () {
+  var CHEV = '<span class="chev"><svg viewBox="0 0 9 12"><path d="M1.5 4.5 4.5 1.5 7.5 4.5M1.5 7.5 4.5 10.5 7.5 7.5"/></svg></span>';
+  var N = function (t) { return '<span class="new">' + t + '</span>'; };
+  var OLD_LABEL = 'Notify when an analysis finishes';
+  // Apple's own phrasing for these rows is "Show notifications when…" (owner, 2 Dec).
+  var LABEL = N('Show notifications when an analysis finishes');
+  var OPEN = N('Open System Settings');
+
+  function folder() {
+    return '<div class="row"><div class="l">Default location for new projects</div><div class="r"><span class="val">Last location used' + CHEV + '</span></div></div>';
+  }
+  // Not asked yet: the label, and the button ranged right in the row itself.
+  function ask(button) {
+    return '<div class="row"><div class="l">' + LABEL + '</div><div class="r">' + button + '</div></div>';
+  }
+  // Asked: the label with macOS's answer as the row's value, ranged right, and
+  // the one button on the line below, ranged left (where the shipped button sits).
+  function status(value) {
+    return '<div class="row"><div class="l">' + LABEL + '</div><div class="r">' + value + '</div></div>' +
+      '<div class="row btnrow" style="border-top:0"><div class="l"><span class="btn link">' + OPEN + '</span></div></div>';
+  }
+  function pane(inner, extra) {
+    return '<div class="win"><div class="tb"><span class="lights"><span></span><span></span><span></span></span>General</div>' +
+      (extra || '') + '<div class="pane"><div class="card">' + folder() + inner + '</div></div></div>';
+  }
+  function frame(n, title, tag, art, note) {
+    return '<div class="frame"><div class="fbar"><span><b>' + n + '</b> ' + title + '</span><span>' + tag + '</span></div>' + art +
+      '<div class="com"><b class="lab">Commentary</b>' + note + '</div></div>';
+  }
+  var SYS = '<div class="sysban"><span class="ic"></span><i></i><i class="s"></i><div class="bt"><span></span><span></span></div></div>';
+
+  var states = [
+    frame(0, 'Today: denied, switch dimmed and on', 'before',
+      pane('<div class="row"><div class="l">' + OLD_LABEL + '<div class="h">Notifications are off for Bristlenose in System Settings.</div></div><div class="r"><span class="sw dim"></span></div></div>' +
+        '<div class="row btnrow" style="border-top:0"><div class="l"><span class="btn link">Open Notification Settings…</span></div></div>'),
+      '<p>The screenshot that started this. The switch shows the stored preference (on) while macOS will deliver nothing, and it can’t be changed.</p>'),
+    frame(1, 'Not determined: never asked', 'after',
+      pane(ask('<span class="btn">' + N('Turn On…') + '</span>')),
+      '<p>A fresh install. No explanation line: the button is the whole row’s answer, ranged right where a value or switch would sit. Left alone, the first analysis the researcher starts asks anyway (frames 5–6). Bristlenose isn’t in System Settings’ list yet (probably: apps appear there once they ask), so a bounce would land nowhere useful.</p>'),
+    frame(2, 'Turn On… clicked: macOS asks', 'after',
+      pane(ask('<span class="btn dim">' + N('Turn On…') + '</span>'), SYS),
+      '<p>macOS shows its own request (drawn schematically, top right: its words and its buttons, not ours). The button dims until the answer comes back (corner 4). Then the row becomes frame 3 or frame 4.</p>'),
+    frame(3, 'Allowed', 'after',
+      pane(status(N('On'))),
+      '<p>macOS’s answer as the row’s value, ranged right, in the secondary colour System Settings uses for a value. The button on the line below is how you turn them off or change the style. Allowed with the style set to None still reads On (corner 1).</p>'),
+    frame(4, 'Denied', 'after',
+      pane(status(N('Off'))),
+      '<p>No switch to lie, and the long shipped line goes. When the researcher comes back from System Settings with them allowed, the value becomes On by itself.</p>')
+  ];
+
+  var first = [
+    frame(5, 'First analysis, not determined: the pre-alert', 'shipped',
+      '<div class="win"><div class="tb"><span class="lights"><span></span><span></span><span></span></span>Bristlenose</div>' +
+      '<div class="main"><div class="side"><div class="sel">Kitchen study</div><div>Onboarding</div></div><div class="body">' +
+      '<div class="sheet"><div class="icon"></div><div class="t">Notify me when analysis finishes</div>' +
+      '<div class="b">macOS will ask next whether Bristlenose can send notifications. You can change this in ' + N('System Settings') + '.</div>' +
+      '<span class="go">Continue</span></div></div></div></div>',
+      '<p>Shipped: one button, as Apple’s rules for a screen before the system request require. Shown only for an analysis the researcher started, once per launch, only while not determined. The marked words change (decision 6): under this design the change happens in System Settings.</p>'),
+    frame(6, 'After Continue: macOS asks', 'shipped',
+      '<div class="win"><div class="tb"><span class="lights"><span></span><span></span><span></span></span>Bristlenose</div>' + SYS +
+      '<div class="main"><div class="side"><div class="sel">Kitchen study</div><div>Onboarding</div></div><div class="body"></div></div></div>',
+      '<p>The analysis is already running underneath. Whatever the researcher answers, the Settings row reflects it next time it is opened (frames 3 and 4).</p>')
+  ];
+  document.getElementById('states').innerHTML = states.join('');
+  document.getElementById('first').innerHTML = first.join('');
+
+  var btns = document.querySelectorAll('.bar button');
+  Array.prototype.forEach.call(btns, function (b) {
+    b.addEventListener('click', function () {
+      document.documentElement.setAttribute('data-scheme', b.getAttribute('data-s'));
+      Array.prototype.forEach.call(btns, function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

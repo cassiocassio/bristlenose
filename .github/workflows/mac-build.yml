@@ -112,12 +112,23 @@ jobs:
         # happened; a soft gate with no expiry is how this hole opened. The suite
         # is green and this workflow is deliberately not a required status check,
         # so a red run is loud without wedging unrelated PRs.
+        #
+        # Its own deadline, under the job's 30. On 1 Dec 2026 (run 46713297753)
+        # this step ran past the JOB timeout on macos-15, the job ended
+        # `cancelled`, the `if: failure()` upload below never ran, and the run
+        # left no log and no artifact. A step timeout fails the step (the job
+        # stays red) and leaves the job time to upload what test-swift.sh has
+        # written so far. The step normally takes 6–10 min.
+        timeout-minutes: 20
         env:
           BN_LOG_DIR: ${{ github.workspace }}/desktop/build/swift-test-logs
         run: desktop/scripts/test-swift.sh
 
-      - name: Upload build + test logs on failure
-        if: failure()
+      # `cancelled()` too: a job timeout or cancel is exactly when the logs are
+      # needed. Best effort: a runner that is lost outright uploads nothing.
+      - name: Upload build + test logs on failure or timeout
+        if: failure() || cancelled()
+        timeout-minutes: 5
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
         with:
           name: swift-build-test-logs-${{ matrix.runner }}

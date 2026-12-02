@@ -206,7 +206,9 @@ private enum WelcomeContent {
         // Links to the transcripts page until docs/session-timeline.html publishes (it is
         // written and parked, waiting for its screenshots) — then point it there.
         .init(key: "tools.timeline", href: docs + "read-transcripts.html", illustration: .timeline),
-        .init(key: "tools.miro", href: docs + "send-to-miro.html", illustration: .miro),
+        // The Miro app route (no account, no token) is the one to teach first; the
+        // developer-token page stays reachable from inside the Send to Miro sheet.
+        .init(key: "tools.miro", href: docs + "miro-app.html", illustration: .miro),
         // The only slot whose first step is setup, so the primary CTA opens the control
         // (Settings ▸ MCP Agents) rather than a docs page — same destination as the
         // Bristlenose ▸ Connect an Agent… menu item, and the same "…" that says it opens
@@ -256,7 +258,7 @@ private enum WelcomeContent {
         .init(key: "tips.exportQuotes", href: docs + "export-quotes.html"),
         .init(key: "tips.videoClips", href: docs + "export-clips.html"),
         .init(key: "tips.shareReport", href: docs + "share-report.html"),
-        .init(key: "tips.sendToMiro", href: docs + "send-to-miro.html"),
+        .init(key: "tips.sendToMiro", href: docs + "miro-app.html"),
         .init(key: "tips.connectAgent", href: docs + "connect-an-agent.html"),
         .init(key: "tips.useCodebooks", href: docs + "use-codebooks.html"),
         .init(key: "tips.tagForMeaning", href: docs + "tag-for-meaning.html"),

@@ -2869,29 +2869,40 @@ class TestBundlePresidio:
     def test_is_in_the_bundle_integrity_report(self) -> None:
         assert "Bundle: PII recognisers" in [r.label for r in run_bundle_integrity().results]
 
-    def test_fails_when_the_conf_yaml_is_missing(self, tmp_path: Path) -> None:
-        # The shipped failure, reproduced: Presidio's source with no conf/ beside it.
+    def test_fails_when_the_conf_yaml_is_missing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The shipped failure, reproduced: Presidio's code with no conf/ beside it.
+
+        Presidio finds its YAML from ``Path(__file__).parent / "../conf"`` at call time, so
+        each loaded module's ``__file__`` is pointed at the same place under an empty
+        tmp_path: the frozen bundle's situation (code in the PYZ, nothing on disk).
+
+        Nothing is re-imported. An earlier version imported a copy of the package with
+        conf/ deleted, and presidio-analyzer 2.2.366 registers a spaCy factory at import
+        time, so the second import failed with spaCy's E004 before any YAML was opened
+        (CI, 1 Dec 2026). The check still said FAIL, for the wrong reason; the cause
+        assertion below is what caught it.
+        """
         presidio = pytest.importorskip("presidio_analyzer")
-        import shutil
+        import presidio_analyzer.recognizer_registry  # noqa: F401  (the loader, loaded)
 
         from bristlenose.doctor import check_bundle_presidio
 
-        copy = tmp_path / "presidio_analyzer"
-        shutil.copytree(Path(presidio.__file__).parent, copy)
-        shutil.rmtree(copy / "conf")
-        saved = {k: v for k, v in sys.modules.items() if k.split(".")[0] == "presidio_analyzer"}
-        for k in saved:
-            del sys.modules[k]
-        sys.path.insert(0, str(tmp_path))
-        try:
-            r = check_bundle_presidio()
-        finally:
-            sys.path.remove(str(tmp_path))
-            for k in [k for k in sys.modules if k.split(".")[0] == "presidio_analyzer"]:
-                del sys.modules[k]
-            sys.modules.update(saved)
+        site = Path(presidio.__file__).parent.parent
+        for name, module in list(sys.modules.items()):
+            if name.split(".")[0] != "presidio_analyzer":
+                continue
+            real = getattr(module, "__file__", None)
+            if real is None:
+                continue
+            monkeypatch.setattr(module, "__file__", str(tmp_path / Path(real).relative_to(site)))
+        r = check_bundle_presidio()
         assert r.status == CheckStatus.FAIL
-        assert "default_recognizers.yaml" in r.detail
+        # The failure is about reading from where Presidio was pointed, not some other
+        # error. The bare directory name, because the detail carries a repr'd path,
+        # whose backslashes double on Windows.
+        assert tmp_path.name in r.detail, r.detail
 
     def test_missing_presidio_fails_only_in_a_frozen_bundle(self) -> None:
         from bristlenose.doctor import check_bundle_presidio

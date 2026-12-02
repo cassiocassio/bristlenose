@@ -1262,7 +1262,21 @@ def _record_analyzed_stage(
     write_manifest(manifest, output_dir)
 
 
-_REPORT_FILE_RE = re.compile(r"^bristlenose-.+-report\.(?:html|md)$")
+# `.*`, not `.+`: before 2 Dec 2026 a name with no ASCII letter slugged to
+# nothing, and its report was `bristlenose--report.html`.
+_REPORT_FILE_RE = re.compile(r"^bristlenose-.*-report\.(?:html|md)$")
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    """Is ``a`` the file ``b``? An error other than "not there" says yes:
+    a transient stat failure (an SMB share) must keep the fresh report, not
+    delete it. A stale file left behind is cheap; a lost report is not."""
+    try:
+        return a.samefile(b)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
 
 
 def remove_superseded_reports(output_dir: Path, report_path: Path) -> list[Path]:
@@ -1275,10 +1289,17 @@ def remove_superseded_reports(output_dir: Path, report_path: Path) -> list[Path]
     name follows the folder on purpose, as the Mac app's sidebar does; what
     is removed is the stale pair, never anything but our own report files.
     """
-    keep = {report_path.name, report_path.with_suffix(".md").name}
+    keep_paths = (report_path, report_path.with_suffix(".md"))
+    keep = {p.name for p in keep_paths}
     removed: list[Path] = []
     for path in sorted(output_dir.glob("bristlenose-*-report.*")):
         if path.name in keep or not _REPORT_FILE_RE.match(path.name) or not path.is_file():
+            continue
+        # A name is not a file. On a case-insensitive volume (APFS, NTFS) a
+        # report written as `…-οδος-…` over an old `…-οδοσ-…` lands in the old
+        # file and keeps its name; on HFS+ glob returns names decomposed. Either
+        # way the name differs from `keep` and the report just written would go.
+        if any(_same_file(path, p) for p in keep_paths):
             continue
         try:
             path.unlink()

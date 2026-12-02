@@ -17,7 +17,6 @@ const mockData: TranscriptPageResponse = {
   duration_seconds: 78.0,
   has_media: true,
   project_name: "Test Project",
-  report_filename: "bristlenose-test-project-report.html",
   speakers: [
     { code: "m1", name: "Sarah", role: "researcher" },
     { code: "p1", name: "Maya", role: "participant" },

@@ -332,7 +332,6 @@ export interface TranscriptPageResponse {
   duration_seconds: number;
   has_media: boolean;
   project_name: string;
-  report_filename: string;
   speakers: TranscriptSpeakerResponse[];
   segments: TranscriptSegmentResponse[];
   annotations: Record<string, QuoteAnnotationResponse>;

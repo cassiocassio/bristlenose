@@ -21,7 +21,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from bristlenose.utils.text import safe_filename, slugify
+from bristlenose.utils.text import project_slug, safe_filename, slugify
 from bristlenose.utils.timecodes import (
     format_duration_human,
     format_timecode,
@@ -225,6 +225,51 @@ def test_slugify_output_shape_length_and_idempotence(text, n):
 @given(st.text(), st.integers(1, 80))
 def test_slugify_truncation_is_a_prefix(text, n):
     assert slugify(text, 10**6).startswith(slugify(text, n))
+
+
+# From 14: the fallback for a name with no letters, `project-` and six hex
+# digits, is not cut to a cap shorter than itself.
+@given(st.text(), st.integers(14, 80))
+@example("हिन्दी", 50)
+@example("́x", 50)  # a mark with nothing before it
+@example("🏠́", 50)  # a mark after a character that is dropped
+@example("q̃", 50)  # a mark after an ASCII letter
+@example("İstanbul", 50)  # lowers to i + a combining dot
+@example("ΟΔΟΣ", 50)
+@example("a／b…c", 50)  # the ASCII forms of these are punctuation
+@example("Acme™ 𝐀𝐁 ℍotel", 50)  # compatibility forms decompose to capitals
+@example("日本🏳\ufe0f", 50)  # a variation selector after a dropped emoji
+def test_project_slug_shape_length_and_idempotence(text, n):
+    out = project_slug(text, n)
+    assert out
+    assert out == unicodedata.normalize("NFC", out)
+    assert not out.startswith("-") and not out.endswith("-")
+    for c in out:
+        cat = unicodedata.category(c)[0]
+        assert c == "-" or cat in "LNM", (out, c)
+        assert c not in "/\\." and not unicodedata.category(c).startswith("C")
+        assert not (c.isascii() and c.isupper()), (out, c)
+    assert len(out.encode("utf-8")) <= 100
+    assert project_slug(out, n) == out
+
+
+@given(st.text(), st.integers(1, 80))
+def test_project_slug_truncation_is_a_prefix(text, n):
+    whole = project_slug(text, 10**6, 10**6)
+    if not whole.startswith("project-"):  # the fallback is not cut from the name
+        assert whole.startswith(project_slug(text, n, 10**6))
+
+
+@given(st.text())
+@example("Acme™ Study")
+@example("№ 5 ℃ ㎒")
+def test_project_slug_keeps_an_old_slug_that_lost_no_letter(text):
+    # A report is renamed only if its name held a letter slugify() threw away.
+    # Where project_slug's answer is all ASCII, nothing was kept that slugify()
+    # dropped, so the two must agree.
+    old, new = slugify(text), project_slug(text)
+    if old and new.isascii():
+        assert new == old
 
 
 UNSAFE = set('/\\:*?"<>|\x00\r\n')

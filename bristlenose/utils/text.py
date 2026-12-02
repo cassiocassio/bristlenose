@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 from typing import Any
@@ -79,6 +80,101 @@ def slugify(text: str, max_length: int = _MAX_SLUG_LENGTH) -> str:
         text = text[:max_length].rstrip("-")
 
     return text
+
+
+# A report filename's slug is cut to this many UTF-8 bytes as well as to
+# ``_MAX_SLUG_LENGTH`` code points, so ``bristlenose-<slug>-report.html`` stays
+# at 124 bytes: inside Linux's 255, Windows' 255 UTF-16 units and eCryptfs's ~143.
+_MAX_PROJECT_SLUG_BYTES = 100
+
+# Kept by the letter-and-mark rule but drawn as nothing, so a filename holding
+# one looks like another name and is not: variation selectors (the U+FE0F after
+# an emoji above all), the combining grapheme joiner, and the Hangul fillers.
+_INVISIBLE_IN_A_NAME = frozenset(
+    [chr(c) for c in range(0xFE00, 0xFE10)]
+    + [chr(c) for c in range(0xE0100, 0xE01F0)]
+    + ["͏", "ᅟ", "ᅠ", "ㅤ", "ﾠ"]
+)
+
+
+def project_slug(
+    name: str,
+    max_length: int = _MAX_SLUG_LENGTH,
+    max_bytes: int = _MAX_PROJECT_SLUG_BYTES,
+) -> str:
+    """The slug a project name gives its report files. Never empty.
+
+    Unlike ``slugify()``, which keeps only ASCII on purpose (screen-shot
+    exports want web-server-friendly names), this keeps letters in any script,
+    so a study named in Japanese, Hindi or Danish does not come out empty or
+    mangled (``bristlenose--report.html`` for all of them, before 2 Dec 2026).
+
+    A character that maps to ASCII letters or digits gives those (``é`` → ``e``,
+    ``ﬁ`` → ``fi``), so a name that slugged to something with ``slugify()``
+    slugs the same here, unless it held a letter ``slugify()`` threw away
+    (``ø``, ``ß``, any non-Latin letter). Other letters and numbers are kept as
+    they are; a combining mark is kept only after a kept non-ASCII character
+    (Devanagari and Thai vowel signs); whitespace, ``_`` and ``-`` become a
+    hyphen; punctuation, symbols, emoji and format characters (bidi controls,
+    zero-width joiners) are dropped. A name with no letter or number left
+    gets ``project-`` and six hex digits of its hash, so two such studies
+    still get two files.
+
+    Truncation counts code points, so a very long name in a script with
+    vowel signs can end on a consonant without its sign. Cosmetic, and
+    accepted: the standard library has no grapheme segmenter.
+
+    Examples:
+        "Rock Climbing" → "rock-climbing"
+        "café" → "cafe"
+        "Ærø/Øresund: fase 1" → "ærøøresund-fase-1"
+        "日本語の調査" → "日本語の調査"
+        "ΟΔΟΣ" → "οδος"
+    """
+    normal = unicodedata.normalize("NFC", name)
+    # Lower the whole string, not each character: Greek capital sigma lowers
+    # to the final form only at the end of a word.
+    lowered = normal.lower()
+    out: list[str] = []
+    # A mark belongs to the character just before it in the name: kept only if
+    # that character was kept and is not ASCII. Tracking the last *emitted*
+    # character instead let the U+FE0F after a dropped emoji stick to a letter.
+    mark_may_follow = False
+    for c in lowered:
+        if c.isspace() or c in "_-":
+            out.append("-")
+            mark_may_follow = False
+            continue
+        if c in _INVISIBLE_IN_A_NAME:
+            continue
+        # The character's ASCII form, made exactly as `slugify()` makes it:
+        # lowered after NFKD (`™` → `TM` → `tm`), whitespace and `_` as a
+        # hyphen (`¯` decomposes to a space and a mark, so `0¯0` → `0-0`).
+        decomposed = "".join(
+            d for d in unicodedata.normalize("NFKD", c) if not unicodedata.combining(d)
+        ).lower()
+        ascii_form = re.sub(r"[^a-z0-9-]", "", re.sub(r"[\s_]+", "-", decomposed))
+        category = unicodedata.category(c)[0]
+        if ascii_form:
+            out.append(ascii_form)
+            mark_may_follow = False
+        elif category in "LN":
+            out.append(c)
+            mark_may_follow = True
+        elif category == "M" and mark_may_follow:
+            out.append(c)
+        else:
+            mark_may_follow = False
+    text = unicodedata.normalize("NFC", "".join(out))
+    text = re.sub(r"-+", "-", text).strip("-")
+    text = text[:max_length]
+    while len(text.encode("utf-8")) > max_bytes:
+        text = text[:-1]
+    text = text.rstrip("-")
+    if text:
+        return text
+    digest = hashlib.sha256(normal.encode("utf-8")).hexdigest()
+    return f"project-{digest[:6]}"
 
 
 # Characters forbidden in filenames on Windows (NTFS) and macOS (HFS+/APFS).

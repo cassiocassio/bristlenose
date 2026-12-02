@@ -153,9 +153,11 @@ Three orthogonal display axes. Same internal/external split as provider names ab
 
 | Context | Use | Not | Why | Code |
 |---|---|---|---|---|
-| Internal filenames, config keys | `slugify()` | `safe_filename()` | Lowercase, hyphens, max 50 chars. Machine-readable. | `bristlenose/utils/text.py` |
+| Internal filenames, config keys, screen-shot export names | `slugify()` | `safe_filename()` | Lowercase, hyphens, ASCII only, max 50 chars. Machine-readable. | `bristlenose/utils/text.py` |
 | Human-facing export artifacts | `safe_filename()` | `slugify()` | Preserves spaces, case, accents. Readable in Finder. | `bristlenose/utils/text.py` |
-| Report HTML filename | `bristlenose-{slug}-report.html` | — | Includes project slug so multiple reports in Downloads are distinguishable. | — |
+| Report HTML filename | `bristlenose-{slug}-report.html`, slug from `project_slug()` | `slugify()` | Includes project slug so multiple reports in Downloads are distinguishable. Keeps letters in any script (`日本語の調査`, `ærø`); ASCII names slug as `slugify()` does. | `bristlenose/utils/text.py`, `bristlenose/output_paths.py` |
+
+These need not agree with each other: each serves its reader. Output must match only where one site writes a filename and another rebuilds it to find the file (`docs/design-slug-plan.md`).
 
 ---
 

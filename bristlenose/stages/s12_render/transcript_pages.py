@@ -199,7 +199,7 @@ def _render_transcript_page(
     """Render a single participant transcript as an HTML page in sessions/."""
     from bristlenose.models import FullTranscript as _FullTranscript
     from bristlenose.output_paths import OutputPaths
-    from bristlenose.utils.text import slugify
+    from bristlenose.utils.text import project_slug
 
     assert isinstance(transcript, _FullTranscript)
     pid = transcript.participant_id
@@ -207,7 +207,7 @@ def _render_transcript_page(
 
     # Set up paths (session pages are in sessions/ subdirectory)
     paths = OutputPaths(output_dir, project_name)
-    slug = slugify(project_name)
+    slug = project_slug(project_name)
 
     # Collect all speaker codes present in the transcript (stable insertion order)
     seen_codes: dict[str, None] = {}

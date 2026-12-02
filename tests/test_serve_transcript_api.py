@@ -51,7 +51,6 @@ class TestTranscriptEndpoint:
         assert "duration_seconds" in data
         assert "has_media" in data
         assert "project_name" in data
-        assert "report_filename" in data
         assert "speakers" in data
         assert "segments" in data
         assert "annotations" in data
@@ -71,10 +70,11 @@ class TestTranscriptMetadata:
         data = client.get("/api/projects/1/transcripts/s1").json()
         assert data["session_number"] == 1
 
-    def test_report_filename(self, client: TestClient) -> None:
+    def test_no_report_filename(self, client: TestClient) -> None:
+        # Removed 2 Dec 2026: nothing read it, and it rebuilt the report's name
+        # with its own formula ("café" gave "caf" while the file said "cafe").
         data = client.get("/api/projects/1/transcripts/s1").json()
-        assert data["report_filename"].startswith("bristlenose-")
-        assert data["report_filename"].endswith("-report.html")
+        assert "report_filename" not in data
 
 
 # ---------------------------------------------------------------------------

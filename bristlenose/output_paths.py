@@ -41,7 +41,8 @@ Layout (v2):
 
 Notes:
     - The Lévi-Strauss "raw/cooked" naming is intentional — researchers get it
-    - Project slug is derived from project_name via slugify()
+    - Project slug is derived from project_name via project_slug(), which keeps
+      letters in any script (utils/text.py)
     - people.yaml has no prefix — it's the one file users actually edit
 """
 
@@ -50,7 +51,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from bristlenose.utils.text import slugify
+from bristlenose.utils.text import project_slug
 
 
 @dataclass
@@ -70,7 +71,7 @@ class OutputPaths:
     project_name: str
 
     def __post_init__(self) -> None:
-        self._slug = slugify(self.project_name)
+        self._slug = project_slug(self.project_name)
 
     # --- Main deliverables (root level) ---
 
@@ -239,12 +240,6 @@ def report_to_asset(filename: str) -> str:
 def report_to_session(session_id: str) -> str:
     """Relative path from report.html to a session transcript page."""
     return f"sessions/transcript_{session_id}.html"
-
-
-def session_to_report() -> str:
-    """Relative path from session page back to report.html."""
-    # Session pages are in sessions/, report is at root
-    return "../bristlenose-{slug}-report.html"  # Caller must format with slug
 
 
 def session_to_asset(filename: str) -> str:

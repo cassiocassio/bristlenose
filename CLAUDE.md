@@ -68,7 +68,7 @@ Scene colours: `bristlenose/utils/scene_colour.py` — one colour per speaker tu
 
 Output goes **inside the input folder** by default: `bristlenose run interviews/` creates `interviews/bristlenose-output/`. Override with `--output`. See `bristlenose/stages/CLAUDE.md` for the full directory layout.
 
-Key helpers: `OutputPaths` in `output_paths.py` (consistent path construction), `slugify()` in `utils/text.py` (project names in filenames — lowercase, hyphens, max 50 chars). Report filenames include project name (`bristlenose-{slug}-report.html`) so multiple reports in Downloads are distinguishable.
+Key helpers: `OutputPaths` in `output_paths.py` (consistent path construction), `project_slug()` in `utils/text.py` (the project name in report filenames — lowercase, hyphens, letters in any script kept, 50 characters and 100 bytes at most, never empty). Report filenames include project name (`bristlenose-{slug}-report.html`) so multiple reports in Downloads are distinguishable. `slugify()` is the ASCII-only sibling, for screen-shot export names; until 2 Dec 2026 it named reports too, and every study named in Japanese, Russian or emoji got `bristlenose--report.html` (`docs/design-slug-plan.md`).
 
 ## Boundaries
 

@@ -38,10 +38,10 @@ def _render_codebook_page(
     opened in a new window via the toolbar Codebook button.
     """
     from bristlenose.output_paths import OutputPaths
-    from bristlenose.utils.text import slugify
+    from bristlenose.utils.text import project_slug
 
     paths = OutputPaths(output_dir, project_name)
-    slug = slugify(project_name)
+    slug = project_slug(project_name)
 
     parts: list[str] = []
     _w = parts.append
@@ -178,10 +178,10 @@ def _render_analysis_page(
     opened in a new window via the toolbar Analysis button.
     """
     from bristlenose.output_paths import OutputPaths
-    from bristlenose.utils.text import slugify
+    from bristlenose.utils.text import project_slug
 
     paths = OutputPaths(output_dir, project_name)
-    slug = slugify(project_name)
+    slug = project_slug(project_name)
 
     parts: list[str] = []
     _w = parts.append

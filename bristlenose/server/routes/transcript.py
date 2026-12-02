@@ -5,7 +5,6 @@ from __future__ import annotations
 import html
 import json
 import logging
-import re
 from pathlib import Path
 from typing import Any
 
@@ -106,7 +105,6 @@ class TranscriptPageResponse(BaseModel):
     duration_seconds: float
     has_media: bool
     project_name: str
-    report_filename: str
     speakers: list[TranscriptSpeakerResponse]
     segments: list[TranscriptSegmentResponse]
     annotations: dict[str, QuoteAnnotationResponse]
@@ -418,17 +416,12 @@ def get_transcript(
                 if label not in journey_labels:
                     journey_labels.append(label)
 
-        # Report filename for back link
-        slug = re.sub(r"[^a-z0-9]+", "-", project.name.lower()).strip("-")[:50]
-        report_filename = f"bristlenose-{slug}-report.html"
-
         return TranscriptPageResponse(
             session_id=session_id,
             session_number=sess.session_number,
             duration_seconds=sess.duration_seconds,
             has_media=sess.has_media,
             project_name=project.name,
-            report_filename=report_filename,
             speakers=speakers,
             segments=seg_responses,
             annotations=annotations,

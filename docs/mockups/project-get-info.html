@@ -129,6 +129,104 @@
   .commentary code { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
   .commentary h3 { font-size: 13px; margin: 18px 0 4px; }
   .scroll { overflow-x: auto; }
+
+  /* ── 2 Dec: tabbed Get Info ─────────────────────────────────────────
+     Width = label column + an average input file name +20% + its size column.
+     Measured 2 Dec 2026 over 422 recordings and transcripts in the owner's
+     projects: mean 24.1 characters, so the list is sized for 29 (see the
+     commentary). Set once here; every tab shares it so switching never jumps. */
+  :root { --gi-w: 424px; }
+  .gi { width: var(--gi-w); padding: 10px 16px 12px; }
+  .gi::before { left: 30px; }
+  .seg {
+    display: flex; margin: 0 auto 12px; width: max-content;
+    background: light-dark(rgba(0,0,0,0.06), rgba(255,255,255,0.08));
+    border-radius: 7px; padding: 2px; gap: 0;
+  }
+  .seg button {
+    font: 13px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--ink);
+    border: 0; background: transparent; padding: 2px 12px; border-radius: 5px; cursor: default;
+    line-height: 18px;
+  }
+  .seg button + button { box-shadow: inset 1px 0 0 light-dark(rgba(0,0,0,0.1), rgba(255,255,255,0.1)); }
+  .seg button.on {
+    background: light-dark(#fff, #636366);
+    box-shadow: 0 0.5px 1.5px rgba(0,0,0,0.22), 0 0 0 0.5px rgba(0,0,0,0.05);
+  }
+  .seg button.on + button, .seg button:has(+ .on) { box-shadow: none; }
+  .gi .pop-head { margin-bottom: 8px; }
+  .pane { display: none; }
+  .pane.on { display: block; }
+
+  /* Project pane = one NSGridView-style grid: the label column fits the widest
+     label in whatever language, and every section shares it. Body at 13 pt,
+     AppKit's regular size; 11 pt only for heads, sizes and footnotes. */
+  .gi .pane.on[data-p="project"] {
+    display: grid; grid-template-columns: max-content 1fr; gap: 3px 8px; align-items: baseline; font-size: 13px;
+  }
+  .gi [data-p="project"] .info-sec, .gi [data-p="project"] .kv { display: contents; }
+  .gi [data-p="project"] h4 { grid-column: 1 / -1; margin: 0; padding: 8px 0 2px; border-top: 1px solid var(--rule); }
+  .gi [data-p="project"] .info-sec:first-child h4 { border-top: 0; padding-top: 0; }
+  .gi [data-p="project"] .kv .k { color: var(--muted); text-align: right; }
+  .gi [data-p="project"] .btn-row { grid-column: 1 / -1; }
+  .gi .file { font-size: 13px; }
+
+  /* disclosures: the stroked chevron of macOS 11 and later */
+  .gi details > summary { list-style: none; cursor: default; display: inline-flex; gap: 4px; align-items: center; }
+  .gi details > summary::-webkit-details-marker { display: none; }
+  .gi details > summary::before {
+    content: ""; width: 9px; height: 9px; flex: none; margin-right: 1px;
+    background: var(--muted);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M3 1.5 6 4.5 3 7.5' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M3 1.5 6 4.5 3 7.5' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: transform 0.12s;
+  }
+  .gi details[open] > summary::before { transform: rotate(90deg); }
+  @media (prefers-reduced-motion: reduce) { .gi details > summary::before { transition: none; } }
+  .gi details > .list { margin: 3px 0 2px; }
+  .gi .file .sz { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
+  .gi .file .nm { text-overflow: clip; }
+  .gi .fsec-foot { font-size: 11px; color: var(--muted); }
+
+  /* the Files section scrolls past 8.5 rows (the half row says there is more);
+     the scroller is the system's overlay one, shown only while scrolling */
+  .files-scroll {
+    grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 3px 8px; align-items: baseline;
+    max-height: calc(8.5 * 20px); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .files-scroll.more { mask-image: linear-gradient(#000 calc(100% - 14px), transparent); }
+
+  /* Usage: a plain table, numbers right-aligned in tabular figures */
+  .ut { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ut th { font-size: 11px; font-weight: 400; color: var(--muted); text-align: left; padding: 0 0 3px; white-space: nowrap; border-bottom: 1px solid var(--rule); }
+  .ut tr:nth-child(2) td { padding-top: 4px; }
+  .ut td { padding: 2px 0; white-space: nowrap; }
+  .ut .n { text-align: right; padding-left: 10px; }
+  .ut .m { color: var(--muted); padding-left: 10px; }
+  .ut tr.sub td { border-top: 1px solid var(--rule); padding-top: 4px; }
+  .ut tr.tot td { font-weight: 600; border-top: 1px solid var(--rule); padding-top: 5px; }
+  .foot { font-size: 11px; color: var(--muted); margin-top: 10px; line-height: 1.35; }
+
+  /* Performance: three figures (caption above value, as Screen Time and Health do),
+     then a small Swift-Charts-style timeline */
+  .figs { display: flex; gap: 20px; margin: 2px 0 12px; }
+  .figs div { display: flex; flex-direction: column-reverse; }
+  .figs b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
+  .figs span { font-size: 11px; color: var(--muted); }
+  .chart svg { display: block; overflow: visible; }
+  .chart text { font: 500 10px -apple-system, BlinkMacSystemFont, sans-serif; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  .chart .grid { stroke: var(--rule); stroke-width: 1; }
+  .legend { display: flex; gap: 10px; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: -0.5px; }
+  /* buttons at regular size, the same treatment as the selected segment */
+  .gi .btn-sm {
+    font-size: 13px; padding: 3px 14px; border-radius: 6px;
+    background: light-dark(#fff, #5a5a5e);
+    box-shadow: 0 0.5px 1px rgba(0,0,0,0.2), 0 0 0 0.5px rgba(0,0,0,0.08);
+  }
+  .c-mac { fill: light-dark(#8e8e93, #8e8e93); background: light-dark(#8e8e93, #8e8e93); }
+  .c-ai { fill: var(--blue); background: var(--blue); }
+  .h-current { margin-top: 30px; }
 </style>
 </head>
 <body>
@@ -148,6 +246,72 @@
     <button onclick="document.documentElement.style.colorScheme=''">Auto</button>
   </div>
 
+  <h2>Current proposal (2 Dec): Get Info with three tabs</h2>
+  <div class="frames" style="grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));">
+
+    <div class="frame">
+      <div class="frame-bar"><b>4a · Project</b> · Talismanic, 3 recordings · Recordings open, Left alone closed</div>
+      <div class="stage">
+        <div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div>
+        <div class="pop gi" data-tab="project" data-study="talismanic"></div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="frame-bar"><b>4b · Project</b> · Checkout study, 20 recordings · the Files area scrolls, Not used and Left alone closed</div>
+      <div class="stage">
+        <div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div>
+        <div class="pop gi" data-tab="project" data-study="checkout"></div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="frame-bar"><b>4c · Usage</b> · Talismanic · every stage that called a model, with its total</div>
+      <div class="stage">
+        <div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div>
+        <div class="pop gi" data-tab="usage" data-study="talismanic"></div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="frame-bar"><b>4d · Performance</b> · Talismanic · the Run Inspector's timeline, small</div>
+      <div class="stage">
+        <div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div>
+        <div class="pop gi" data-tab="performance" data-study="talismanic"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="commentary">
+    <div class="lbl">COMMENTARY · the tabbed Get Info (owner's brief, 2 Dec 2026). Click the segments and disclosure triangles: every frame is live.</div>
+    <h3>What changed from the first pass</h3>
+    <ul>
+      <li><b>A segmented control at the top</b>: Project, Usage, Performance. The project's header stays put under it, so you always know which study you are reading. Every tab has the same width, so switching never jumps sideways; the height follows the tab, as an <code>NSPopover</code> resizing to its content does.</li>
+      <li><b>Project</b> is the first pass's content. <b>Recordings opens by default</b> and lists the files analysed; <b>Not used</b> and <b>Left alone</b> start closed. Past its ceiling (about eight file rows) the <b>Files</b> section scrolls on its own, and Analysis and Where stay in view (4b).</li>
+      <li><b>Width: 424 pt.</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
+      <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the shipped Settings sentence, word for word.</li>
+      <li><b>Performance</b> is the Run Inspector's Pipeline Gantt (<code>run_inspector.py</code>, the <code>--dev</code> page) cut down: one hue for work on this Mac, one for the AI, minutes on the axis, and three figures above it (time taken, length of the recordings, speed against real time).</li>
+    </ul>
+    <h3>Data: all on disk after a run (numbers here are the real Talismanic run of 21 Nov 2026, file names anonymised)</h3>
+    <div class="scroll"><table>
+      <tr><th>Shown</th><th>Source</th><th>Note</th></tr>
+      <tr><td>Per-stage model, tokens, cost</td><td><code>llm-calls.jsonl</code>: <code>stage</code>, <code>gen_ai.request.model</code>, token counts, <code>cost_usd_actual_estimate</code>; already summed by <code>run_inspector.cost_by_stage</code></td><td>Stage subtotals add to the <code>run_completed</code> line exactly ($1.1997). The call log stays on disk: Get Info shows sums, never prompts, never per-call rows.</td></tr>
+      <tr><td>Signals row</td><td>the same file, <code>serve_signal_elaboration</code></td><td>Spent by the report after the run, so it is outside the 5-second row line. AutoCode would sit beside it.</td></tr>
+      <tr><td>Timeline</td><td><code>run_progress</code> lines, <code>run_inspector.reconstruct_stages</code></td><td>Topics and quotes run per session together, and the progress lines name only the first, so the chart draws them as one bar ("Finding quotes"). The first 64 s (reading files, extracting audio) have no stage name on the wire.</td></tr>
+      <tr><td>Recording length, speed</td><td>serve DB, <code>sessions.duration_seconds</code></td><td>1 h 32 min of recordings in 9 min 24 s: 9.8 times real time.</td></tr>
+    </table></div>
+    <h3>New words (each needs a key in 21 locales)</h3>
+    <p>Tab names <span class="newcopy">Project</span>, <span class="newcopy">Usage</span>, <span class="newcopy">Performance</span>; column heads <span class="newcopy">Stage</span>, <span class="newcopy">Model</span> (<i>Tokens</i> and <i>Estimated cost</i> are shipped); <span class="newcopy">Analysis</span>, <span class="newcopy">Total</span>; <span class="newcopy">Took</span>, <span class="newcopy">Recordings</span>, <span class="newcopy">Faster than real time</span>; <span class="newcopy">Preparing recordings</span>; legend <span class="newcopy">This Mac</span>. Stage names are the shipped <code>desktop.chrome.stage.*</code> keys.</p>
+    <h3>Open questions</h3>
+    <ul>
+      <li><b>Show analysis usage set to Off</b>: hide the Usage tab, or keep it? The setting was written for the 5-second row line; Get Info is asked for. Proposed: keep the tab and let the setting govern only the row.</li>
+      <li><b>Model names</b>: "Sonnet 4.6" is the vendor's product name, which is more than the first pass allowed (provider only, model behind Diagnostics). The owner asked for models here, so this tab shows them.</li>
+      <li><b>Which run</b>: the newest run only, never a total across runs (the 18 Nov rule). A run served from cache shows its own zero, which says something true ("nothing was spent").</li>
+      <li><b>Local runs</b> (Ollama): the Model column names the model, and costs read "–".</li>
+    </ul>
+  </div>
+
+  <h2 class="h-current">First pass (16 Nov): where informational facts should live</h2>
   <h2>1 · The problem: a row mark for every standing fact</h2>
   <div class="frames">
     <div class="frame">
@@ -380,7 +544,7 @@
       <tr><td>Agent access</td><td>agent register</td><td>the antenna already says it; one line is cheap</td></tr>
       <tr><td>Bristlenose version that analysed it</td><td><code>run_started.process.bristlenose_version</code></td><td>Diagnostics only; useful in bug reports</td></tr>
     </table></div>
-    <p><b>Left out on purpose:</b> anything from the PII summary or the call log (re-identification keys, never surfaced), cost, and token counts. A count of redacted names is a re-identification hint too; at most "Names redacted: On".</p>
+    <p><b>Left out on purpose:</b> anything from the PII summary or the call log (re-identification keys, never surfaced), cost, and token counts. <i>(Superseded 2 Dec for usage: the run's token counts and estimated cost now have their own tab, as sums per stage. The PII summary and the raw call log stay out.)</i> A count of redacted names is a re-identification hint too; at most "Names redacted: On".</p>
 
     <h3>Open questions</h3>
     <ul>
@@ -391,5 +555,190 @@
     </ul>
   </div>
 </div>
+<script>
+/* Data for the 2 Dec frames. Talismanic numbers are the real run of 21 Nov 2026
+   (run 01M7YVB9…, trial-runs/talismanic-fresh), read from llm-calls.jsonl,
+   pipeline-events.jsonl and the serve DB; file names anonymised. */
+const STUDIES = {
+  talismanic: {
+    name: "Talismanic", summary: "3 sessions · 3 participants · 1 h 32 min",
+    analysed: "21 Nov 2026, 10:45", took: "9 min", ai: "Claude", transcription: "Whisper",
+    recordings: [
+      ["2026-09-27 1035 — Object UR session.mp4", "37:53"],
+      ["p1 Fermentation Jar - MicrosoftTeams-video.mp4", "18:12"],
+      ["p2 2026-08-16 1609 — twk-fnyg-myw.mp4", "35:35"],
+    ],
+    notUsed: null,
+    leftAlone: [["Discussion guide.docx", "24 KB"]],
+    folder: "~/Research/Talismanic", agent: "Off",
+  },
+  checkout: {
+    name: "Checkout study", summary: "20 sessions · 21 participants · 14 h 06 min",
+    analysed: "3 Nov 2026, 09:40", took: "48 min", ai: "ChatGPT", transcription: "Teams transcript (12), Whisper (8)",
+    recordings: [
+      ["P01 Checkout interview.mp4","41:02"],["P02 Checkout interview.mp4","38:47"],
+      ["2026-10-14 0930 P03.mp4","44:10"],["P04 Sam - MicrosoftTeams-video.mp4","52:31"],
+      ["Interview_P05_final.mov","39:58"],["P06.m4a","35:12"],
+      ["P07 Checkout follow-up.mp4","28:40"],["2026-10-16 1400 P08.mp4","47:05"],
+      ["P09 Kiosk walkthrough.mp4","50:19"],["P10 Checkout interview.mp4","42:44"],
+      ["P11 Alex - MicrosoftTeams-video.mp4","40:01"],["P12 remote.mp4","37:26"],
+      ["2026-10-21 1100 P13 pilot.mp4","45:52"],["P14 Checkout interview.mp4","43:30"],
+      ["P15.mp4","31:18"],["Interview_P16_v2.mov","44:47"],
+      ["P17 Checkout interview.mp4","39:09"],["P18 diary debrief.m4a","25:33"],
+      ["2026-10-28 1530 P19.mp4","46:20"],["P20 Checkout interview.mp4","41:57"],
+    ],
+    notUsed: ["4 per-person audio tracks", [
+      ["audio_only_16778242_Alex_Example.m4a","447 KB"],["audio_only_16779266_Sam_Sample.m4a","370 KB"],
+      ["audioAlexExample11470811890.m4a","184 KB"],["audioSamSample21470811890.m4a","278 KB"]]],
+    leftAlone: [["double_click_to_convert_01.zoom","2 KB"],["playback.m3u","1 KB"],["Consent forms.pdf","1.2 MB"],
+      ["Screener.xlsx","88 KB"],["Notes P03.txt","4 KB"],["Thumbs.db","12 KB"]],
+    folder: "~/Library/CloudStorage/OneDrive…/Checkout", agent: "On",
+  },
+};
+
+/* Usage rows: [stage label (shipped key), model, input, output, calls, cost USD] */
+const USAGE = [
+  ["Transcribing", "Whisper", null, null, null, null],
+  ["Identifying speakers", "Sonnet 4.6", 36748, 9978, 8, 0.2599],
+  ["Finding topics", "Sonnet 4.6", 25673, 1919, 3, 0.1058],
+  ["Finding quotes", "Sonnet 4.6", 29233, 28342, 3, 0.5128],
+  ["Grouping themes", "Sonnet 4.6", 14186, 1475, 2, 0.0647],
+  ["Matching quotes to questions", "Sonnet 4.6", 30614, 10981, 9, 0.2565],
+];
+const SIGNALS = ["Signals", "Sonnet 4.6", 11703, 2897, 2, 0.0786];
+
+/* Timeline, seconds from run start: [label, start, end, where] */
+const TIMELINE = [
+  ["Preparing recordings", 0, 64, "mac", true],
+  ["Transcribing", 64, 266, "mac"],
+  ["Identifying speakers", 266, 267, "ai"],
+  ["Finding quotes", 267, 490, "ai"],
+  ["Grouping themes", 490, 503, "ai"],
+  ["Matching quotes to questions", 503, 563, "ai"],
+  ["Building report", 563, 564, "mac"],
+];
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+const k = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + "K" : String(n);
+const usd = v => v == null ? "–" : (v < 0.01 ? "<$0.01" : "$" + v.toFixed(2));
+const grp = n => n.toLocaleString("en-GB");
+
+function fileRows(list) {
+  return '<div class="list">' + list.map(([n, s]) =>
+    `<div class="file"><svg class="doc"><use href="#doc"/></svg><span class="nm" data-full="${esc(n)}" title="${esc(n)}"></span><span class="sz">${esc(s)}</span></div>`
+  ).join("") + "</div>";
+}
+
+function projectPane(s) {
+  const nu = s.notUsed ? `<div class="k">Not used</div><div class="v"><details><summary>${esc(s.notUsed[0])}</summary>${fileRows(s.notUsed[1])}<div class="fsec-foot">Zoom saved one track per person. The combined audio was transcribed.</div></details></div>` : "";
+  const la = s.leftAlone && s.leftAlone.length ? `<div class="k">Left alone</div><div class="v"><details><summary>${s.leftAlone.length} other file${s.leftAlone.length > 1 ? "s" : ""}</summary>${fileRows(s.leftAlone)}<div class="fsec-foot"><a href="#" style="color:var(--link);text-decoration:none">Supported formats</a></div></details></div>` : "";
+  return `
+    <div class="info-sec"><h4>Analysis</h4><div class="kv">
+      <div class="k">Analysed</div><div class="v">${esc(s.analysed)} <small>· took ${esc(s.took)}</small></div>
+      <div class="k">AI</div><div class="v">${esc(s.ai)}</div>
+      <div class="k">Transcription</div><div class="v">${esc(s.transcription)}</div>
+    </div></div>
+    <div class="info-sec"><h4>Files</h4><div class="files-scroll"><div class="kv">
+      <div class="k">Recordings</div><div class="v"><details open><summary>${s.recordings.length} analysed</summary>${fileRows(s.recordings)}</details></div>
+      ${nu}${la}
+    </div></div></div>
+    <div class="info-sec"><h4>Where</h4><div class="kv">
+      <div class="k">Folder</div><div class="v">${esc(s.folder)}</div>
+      <div class="k">Agent access</div><div class="v">${esc(s.agent)}</div>
+    </div></div>
+    <div class="btn-row"><span class="btn-sm">Show in Finder</span></div>`;
+}
+
+function usagePane() {
+  const row = r => {
+    const tok = r[2] == null ? "–" : k(r[2] + r[3]);
+    const tip = r[2] == null ? "On this Mac" : `${grp(r[2])} in · ${grp(r[3])} out · ${r[4]} call${r[4] > 1 ? "s" : ""}`;
+    return `<tr title="${esc(tip)}"><td>${esc(r[0])}</td><td class="m">${esc(r[1])}</td><td class="n">${tok}</td><td class="n">${usd(r[5])}</td></tr>`;
+  };
+  const sum = rows => rows.reduce((a, r) => [a[0] + (r[2] || 0) + (r[3] || 0), a[1] + (r[5] || 0)], [0, 0]);
+  const [aTok, aUsd] = sum(USAGE);
+  const [tTok, tUsd] = sum(USAGE.concat([SIGNALS]));
+  return `<table class="ut">
+      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th></tr>
+      ${USAGE.map(row).join("")}
+      <tr class="sub"><td>Analysis</td><td></td><td class="n">${k(aTok)}</td><td class="n">${usd(aUsd)}</td></tr>
+      ${row(SIGNALS)}
+      <tr class="tot"><td>Total</td><td></td><td class="n">${k(tTok)}</td><td class="n">${usd(tUsd)}</td></tr>
+    </table>
+    <div class="foot">Cost is estimated at the provider's list price in US dollars; your provider's console shows what you were actually charged.</div>`;
+}
+
+function perfPane(W) {
+  const labelW = 158, rowH = 17, top = 2, plotW = W - labelW - 6, span = 600;
+  const x = t => labelW + (t / span) * plotW;
+  let g = "";
+  for (let m = 0; m <= 10; m += 2) {
+    const xx = x(m * 60);
+    g += `<line class="grid" x1="${xx}" x2="${xx}" y1="${top}" y2="${top + TIMELINE.length * rowH}"/>`;
+    g += `<text x="${xx}" y="${top + TIMELINE.length * rowH + 12}" text-anchor="middle">${m}</text>`;
+  }
+  g += `<text x="${labelW + plotW}" y="${top + TIMELINE.length * rowH + 25}" text-anchor="end">min</text>`;
+  TIMELINE.forEach(([label, a, b, where, isNew], i) => {
+    const y = top + i * rowH;
+    const w = Math.max(2.5, x(b) - x(a));
+    g += `<text x="${labelW - 8}" y="${y + rowH / 2 + 4}" text-anchor="end"${isNew ? ' style="text-decoration:underline dashed var(--blue);text-underline-offset:3px"' : ""}>${esc(label)}</text>`;
+    g += `<rect class="${where === "ai" ? "c-ai" : "c-mac"}" x="${x(a)}" y="${y + 4}" width="${w}" height="9" rx="2"><title>${esc(label)}: ${Math.round(b - a)} s</title></rect>`;
+  });
+  const H = top + TIMELINE.length * rowH + 28;
+  return `<div class="figs">
+      <div><b>9 min 24 s</b><span class="newcopy">Took</span></div>
+      <div><b>1 h 32 min</b><span class="newcopy">Recordings</span></div>
+      <div><b>9.8×</b><span class="newcopy">Faster than real time</span></div>
+    </div>
+    <div class="chart"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Analysis timeline">${g}</svg></div>
+    <div class="legend"><span><i class="c-mac"></i><span class="newcopy">This Mac</span></span><span><i class="c-ai"></i>Claude</span></div>`;
+}
+
+/* Finder-style middle truncation that keeps the extension. */
+function truncateMiddle(root) {
+  root.querySelectorAll(".nm[data-full]").forEach(el => {
+    const full = el.dataset.full;
+    el.textContent = full;
+    if (!el.clientWidth || el.scrollWidth <= el.clientWidth) return;
+    let lo = 1, hi = full.length - 1, best = 1;
+    while (lo <= hi) {
+      const n = (lo + hi) >> 1, head = Math.ceil(n / 2), tail = n - head;
+      el.textContent = full.slice(0, head) + "…" + (tail ? full.slice(-tail) : "");
+      if (el.scrollWidth <= el.clientWidth) { best = n; lo = n + 1; } else hi = n - 1;
+    }
+    const head = Math.ceil(best / 2), tail = best - head;
+    el.textContent = full.slice(0, head) + "…" + (tail ? full.slice(-tail) : "");
+  });
+}
+
+document.querySelectorAll(".pop.gi").forEach(pop => {
+  const s = STUDIES[pop.dataset.study];
+  const talis = pop.dataset.study === "talismanic";
+  pop.innerHTML = `
+    <div class="seg" role="tablist">
+      <button data-t="project">Project</button><button data-t="usage">Usage</button><button data-t="performance">Performance</button>
+    </div>
+    <div class="pop-head"><svg class="bigico"><use href="#folder"/></svg>
+      <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary)}</span></div></div>
+    <div class="pane" data-p="project">${projectPane(s)}</div>
+    <div class="pane" data-p="usage">${talis ? usagePane() : ""}</div>
+    <div class="pane" data-p="performance">${talis ? perfPane(pop.clientWidth - 32) : ""}</div>`;
+  const show = t => {
+    if (!talis && t !== "project") return; // 4b only carries the Project tab's data
+    pop.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+    pop.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.dataset.p === t));
+    truncateMiddle(pop);
+    requestAnimationFrame(() => {
+      truncateMiddle(pop); // again once layout has settled
+      pop.querySelectorAll(".files-scroll").forEach(fs => fs.classList.toggle("more",
+        fs.scrollHeight > fs.clientHeight + 1 && fs.scrollTop + fs.clientHeight < fs.scrollHeight - 1));
+    });
+  };
+  pop.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => show(b.dataset.t)));
+  pop.querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => truncateMiddle(d)));
+  show(pop.dataset.tab);
+});
+window.addEventListener("resize", () => truncateMiddle(document));
+</script>
 </body>
 </html>

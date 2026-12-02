@@ -141,6 +141,19 @@ _MODEL_MAX_OUTPUT_TOKENS: dict[str, int] = {
 }
 
 
+# The thinking level a Gemini model is asked for, where its own default costs
+# too much. Gemini 4 Hydrogen thinks at "high" unless told otherwise, and its
+# thinking shares the output cap: on all ten FOSSDA interviews (2 Dec 2026)
+# high cost $6.86, cut two extraction replies off at 64k tokens and took 21½
+# min; medium cost $3.25, cut none off and took 8½ min, with every quote
+# verbatim. Low was cheaper still but its quotes were thinner and 13% stitched.
+# Models absent here get no thinking setting, as before.
+# docs/research/gemini-4-hydrogen-2026-12.md.
+_GEMINI_THINKING_LEVEL: dict[str, str] = {
+    "gemini-4-hydrogen": "MEDIUM",
+}
+
+
 def _clamp_max_tokens(model: str, requested: int) -> int:
     """Clamp requested output tokens to the model's known ceiling (if any)."""
     cap = _MODEL_MAX_OUTPUT_TOKENS.get(model)
@@ -468,7 +481,11 @@ def request_params(
             return {"max_tokens": max_tokens, "temperature": temperature}
         return {"max_completion_tokens": max_tokens}
     if provider == "google":
-        return {"max_output_tokens": max_tokens, "temperature": temperature}
+        params = {"max_output_tokens": max_tokens, "temperature": temperature}
+        level = _GEMINI_THINKING_LEVEL.get(model)
+        if level:
+            params["thinking_level"] = level
+        return params
     if provider == "local":
         # The window and the thinking switch go only on Ollama's native
         # /api/chat (ollama_chat_body); a server that is not Ollama is asked on
@@ -1607,6 +1624,10 @@ class LLMClient:
                     response_schema=schema,
                     max_output_tokens=params["max_output_tokens"],
                     temperature=params["temperature"],
+                    thinking_config=(
+                        types.ThinkingConfig(thinking_level=params["thinking_level"])
+                        if "thinking_level" in params else None
+                    ),
                 ),
             )
         except asyncio.CancelledError:

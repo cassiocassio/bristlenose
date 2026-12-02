@@ -212,7 +212,7 @@ _LLM_BACKENDS: list[BackendOption] = [
             ),
         ],
         models=[
-            ModelOption(id="gemini-3.8-flash", display="3.8 Flash", default=True),
+            ModelOption(id="gemini-4-hydrogen", display="4 Hydrogen", default=True),
             ModelOption(id="gemini-3.5-flash-lite", display="3.5 Flash-Lite"),
         ],
     ),
@@ -602,7 +602,9 @@ class QualityRating(BaseModel):
 # Gemini is unmoved, it returns the fewest quotes so each is worth ~1.5%, and the
 # finding says so in terms. ~8 more passes (about $0.63) would settle it. So
 # Gemini stays unrated because the evidence is unsettled, not because it is
-# absent — the 5 Sep call, for a different reason.
+# absent — the 5 Sep call, for a different reason. Those passes were 3.8 Flash;
+# the default became 4 Hydrogen on 2 Dec 2026, which has no stability passes
+# yet (docs/research/gemini-4-hydrogen-2026-12.md), so unrated still holds.
 #
 # `source` stays `editorial` on every cell. What was measured is *recovery
 # stability*, one dimension; text stability is poor on all three and the corpus,

@@ -129,7 +129,12 @@ PROVIDERS: dict[str, ProviderSpec] = {
         # 3.8-flash are one price ($0.75/$3.75, doubling 2027-01-01); 3.8 is
         # Google's own recommended default and the "current version" the
         # rule asks for. All three passed live on 4 Sep.
-        default_model="gemini-3.8-flash",
+        # Moved to gemini-4-hydrogen on 2 Dec 2026: on all ten FOSSDA
+        # interviews, at the medium thinking level client.py asks it for, it
+        # cost $3.25 against 3.8 Flash's $4.25 at 3.8's 2027 price (one price
+        # per token from 1 Jan), ran in 8½ min against 24½, and every quote was
+        # verbatim (3.8: 160 of 183). docs/research/gemini-4-hydrogen-2026-12.md.
+        default_model="gemini-4-hydrogen",
         sdk_module="google.genai",
         pricing_url="https://aistudio.google.com/docs/pricing",
     ),

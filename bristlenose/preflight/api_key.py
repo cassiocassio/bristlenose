@@ -610,6 +610,10 @@ def _validate_google(
             config=types.GenerateContentConfig(
                 max_output_tokens=params["max_output_tokens"],
                 temperature=params["temperature"],
+                thinking_config=(
+                    types.ThinkingConfig(thinking_level=params["thinking_level"])
+                    if "thinking_level" in params else None
+                ),
             ),
         )
     except genai_errors.APIError as exc:

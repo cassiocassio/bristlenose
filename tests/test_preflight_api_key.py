@@ -1136,14 +1136,26 @@ class TestPreflightSendsThePipelinesRequest:
         assert keep(sent) == keep(pipeline)
         assert {"think", "truncate", "shift", "stream"} <= set(sent)
 
-    def test_gemini_same_model_and_generation_parameters(self, monkeypatch, tmp_path):
+    @pytest.mark.parametrize("model", ["gemini-2.5-flash", "gemini-4-hydrogen"])
+    def test_gemini_same_model_and_generation_parameters(self, monkeypatch, tmp_path, model):
         settings = _real_settings(llm_provider="google", google_api_key="g",
-                                  llm_model="gemini-2.5-flash")
+                                  llm_model=model)
         pipeline = _pipeline_kwargs(settings)
         sent = _preflight_kwargs(monkeypatch, tmp_path, settings)
         assert sent["model"] == pipeline["model"]
-        for field in ("max_output_tokens", "temperature"):
+        for field in ("max_output_tokens", "temperature", "thinking_config"):
             assert getattr(sent["config"], field) == getattr(pipeline["config"], field), field
+
+    def test_gemini_hydrogen_is_asked_to_think_at_medium(self, monkeypatch, tmp_path):
+        # Its own default is high, which shares the output cap: on FOSSDA it cut
+        # two extraction replies off at 64k and cost twice medium (2 Dec 2026).
+        # A model absent from the table is sent no thinking setting at all.
+        hydrogen = _pipeline_kwargs(_real_settings(
+            llm_provider="google", google_api_key="g", llm_model="gemini-4-hydrogen"))
+        assert hydrogen["config"].thinking_config.thinking_level.value == "MEDIUM"
+        flash = _pipeline_kwargs(_real_settings(
+            llm_provider="google", google_api_key="g", llm_model="gemini-3.8-flash"))
+        assert flash["config"].thinking_config is None
 
     def test_still_one_call(self, monkeypatch, tmp_path):
         settings = _real_settings(llm_provider="anthropic", anthropic_api_key="sk",

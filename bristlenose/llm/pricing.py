@@ -69,6 +69,9 @@ PRICING: dict[str, tuple[float, float]] = {
     # NOTE the 3.x rows are PROMOTIONAL through 2026-12-31 and roughly double
     # on 2027-01-01 (3.8-flash goes to $1.50/$7.50). Re-check at the turn of
     # the year rather than trusting these.
+    # 4-hydrogen is not promotional: $1.50/$7.50 in AI Studio's own model
+    # picker, 2 Dec 2026, the same per-token price 3.8-flash moves to.
+    "gemini-4-hydrogen": (1.50, 7.50),
     "gemini-2.5-flash": (0.30, 2.50),
     "gemini-2.5-pro": (1.25, 10.0),
     "gemini-3.8-flash": (0.75, 3.75),
@@ -96,6 +99,7 @@ _MODEL_PROVIDER: dict[str, str] = {
     "gpt-5.6-luna": "openai",
     "gpt-4o": "openai",
     "gpt-4o-mini": "openai",
+    "gemini-4-hydrogen": "google",
     "gemini-2.5-flash": "google",
     "gemini-2.5-pro": "google",
     "gemini-3.8-flash": "google",

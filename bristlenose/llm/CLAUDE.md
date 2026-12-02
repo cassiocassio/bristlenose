@@ -124,7 +124,7 @@ If the default is too low for a workload (very long transcripts with many quotes
 - An Azure deployment's output ceiling is learned from Azure's refusal, never looked up (deployment names are arbitrary).
 - Sampling parameters on Claude are per-MODEL, and rejected with a 400 — not ignored.
 
-**Gemini** (6) — [full entries](gotchas.md#gemini)
+**Gemini** (7) — [full entries](gotchas.md#gemini)
 
 - Gemini uses native JSON schema — not JSON mode or tool use. `response_mime_type="application/json"`…
 - `_flatten_schema_for_gemini()` — Gemini's schema support is a subset of JSON Schema. The helper…
@@ -132,6 +132,7 @@ If the default is too low for a workload (very long transcripts with many quotes
 - Gemini lazy client init — same `_get_or_create_client()` pattern as other providers. Client is…
 - `google.genai.errors.APIError.details` is the WHOLE response JSON, not the details array.
 - google-genai sends with NO timeout and NEVER retries unless asked
+- Gemini 4 thinks at "high" unless asked, and its thinking shares the output cap: `_GEMINI_THINKING_LEVEL` sets it per model.
 
 **Local (Ollama)** (8) — [full entries](gotchas.md#local-ollama)
 

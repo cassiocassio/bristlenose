@@ -232,6 +232,7 @@ gone (Gemini 2.5).
 | Claude default declared once per language; `config.py` and `LLMSettingsView` derive it; parity test | `a9d8f443` | Swift suite green |
 | Sonnet 5 tried and **reverted** to 4.6, receipt beside the value | `c3a34866` | 5/5 live failures |
 | Gemini default → `gemini-3.8-flash`; picker flash + `3.5-flash-lite`; Pro dropped | `8efcf2dc` | live pass; 2.5 pair 404 |
+| Gemini default → `gemini-4-hydrogen` at medium thinking (2 Dec 2026); picker hydrogen + `3.5-flash-lite` | this change | live pass 2/2; ten-interview comparison in `docs/research/gemini-4-hydrogen-2026-12.md` |
 | Pricing corrected and covered; test asserts arithmetic not rates | `52fccede` | — |
 | `mcp` refusals keep their reason on 2.1 (base class, not a refactor) | `e6a161c3` | 73/73 on a scratch venv at 2.1.1 |
 | `scripts/check-providers-live.py` + release gate + quarterly item 8 | `b04ac9d2` | 7/7 baseline |

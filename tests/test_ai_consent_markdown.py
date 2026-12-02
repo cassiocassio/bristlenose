@@ -1,9 +1,13 @@
-"""The AI disclosure's Agent Access text carries Markdown emphasis (``*are*`` in English).
+"""The AI disclosure's Agent Access text is parsed as Markdown, so emphasis comes in pairs.
 
 The Mac app parses that one string as Markdown (``AIConsentView.footnote``), so an unmatched
-asterisk in a translation would show as a literal "*". A language may move the emphasis to
-its own word or drop it (Japanese, Korean, Chinese), but never leave half a pair. Nothing
-else checked this: ``scripts/check-locales.py`` does not compare Markdown markers.
+asterisk in a translation would show as a literal "*". The English copy has carried no emphasis
+since the shorter footnote of 1 Dec 2026 (244c44442); a language may still add a pair of its own,
+but never half of one. Nothing else checks this: ``scripts/check-locales.py`` does not compare
+Markdown markers.
+
+``test_english_carries_the_emphasis`` (which pinned ``*are*``) was retired then: it pinned the old
+copy, and the owner's copy is the spec.
 """
 
 from __future__ import annotations
@@ -20,12 +24,6 @@ LOCALE_FILES = sorted(LOCALES.glob("*/desktop.json"))
 def _agent_access(path: Path) -> str | None:
     data = json.loads(path.read_text(encoding="utf-8"))
     return data.get("aiConsent", {}).get("agentAccess")
-
-
-def test_english_carries_the_emphasis() -> None:
-    text = _agent_access(LOCALES / "en" / "desktop.json")
-    assert text is not None
-    assert "*are*" in text
 
 
 @pytest.mark.parametrize("path", LOCALE_FILES, ids=lambda p: p.parent.name)

@@ -88,11 +88,32 @@ theme). 3.8 Flash's were too, but it returned fewer, longer quotes.
   material.
 - **Retirement risk.** Google classes Hydrogen as a short-term model that can be
   retired on 45 days' notice; 3.8 Flash has no shutdown date.
-- **The pre-run cost forecast is far too low for Gemini**, on either model: it
-  said ~$0.17 for the 3.8 Flash run that cost $2.13, and ~$0.08 for the
-  two-interview check that cost $0.48. The shipped baselines pool every model
-  (`cohort-baselines.json` holds only the `*` cohort) and carry no thinking
-  tokens. This predates the switch.
+- **The pre-run cost forecast was 6–13x low for Gemini** (~$0.17 for the 3.8
+  Flash run that cost $2.13): Gemini was priced on the pooled, mostly Claude,
+  rows, which carry no thinking. **Fixed the same day** with Gemini rows from
+  these runs (`docs/design-cost-forecast-phase1.md`, 2 Dec changelog): the
+  forecast now reads 0.77x, 1.06x and 0.89x of the three runs. It is calibrated
+  on FOSSDA alone, so it should read high on shorter studies. Measuring two
+  short demo studies (about $0.50) would settle by how much; not done.
+
+## Thinking, not more quotes
+
+Gemini's extra output is mostly thinking. On quote extraction, over the nine
+interviews the April Claude run also covered (Sonnet 4, older prompts, so not a
+clean pair; thinking share estimated from the saved quotes' size, since the log
+records only total output):
+
+| | Quotes | Quoted words | Participant words quoted | Output that is thinking |
+|---|---|---|---|---|
+| Claude Sonnet 4 | 284 | 36,300 | 67.5% | ~0% |
+| 3.8 Flash | 161 | 28,500 | 56.3% | ~62% |
+| Hydrogen, medium | 248 | 29,500 | 63.8% | ~45% |
+| Hydrogen, high | 339 | 37,100 | 82.1% | ~60% |
+| Hydrogen, low | 126 | 16,800 | 33.0% | ~29% |
+
+At medium, Hydrogen and Claude each quote about 80% of what the other does.
+Only high extracts more than Claude, at twice medium's cost and with replies cut
+off at the output cap.
 
 ## Sources
 

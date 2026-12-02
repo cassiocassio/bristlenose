@@ -42,8 +42,10 @@ _OPENAI_MAJOR_RE = re.compile(r"(\d+)")
 # e.g. gemini-2.5-pro → ("gemini-pro", "2")
 #      gemini-2.5-flash → ("gemini-flash", "2")
 #      gemini-1.5-pro → ("gemini-pro", "1")
+#      gemini-4-hydrogen → ("gemini-hydrogen", "4")  (Gemini 4 names have no minor)
 _GEMINI_RE = re.compile(
-    r"^gemini-(?P<major>\d+)(?:\.\d+)?-(?P<family>pro|flash|ultra|nano)",
+    r"^gemini-(?P<major>\d+)(?:\.\d+)?-"
+    r"(?P<family>pro|flash|ultra|nano|hydrogen|neon|carbon|argon)",
     re.IGNORECASE,
 )
 

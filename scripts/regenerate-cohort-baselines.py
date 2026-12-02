@@ -10,6 +10,14 @@ Usage::
 
     .venv/bin/python scripts/regenerate-cohort-baselines.py trial-runs/
     .venv/bin/python scripts/regenerate-cohort-baselines.py trial-runs/ --dry-run
+    .venv/bin/python scripts/regenerate-cohort-baselines.py <one model's runs> --merge
+
+``--merge`` adds (or replaces) only the families its corpus measures and
+leaves the pooled ``*`` cohort and every other family as they are: the way
+to add a model measured on its own (Gemini, 2 Dec 2026) without
+re-calibrating the rest. Each row's cohort key is recomputed from its own
+model with today's normaliser, so a name the normaliser learned later
+(``gemini-4-hydrogen``) still lands in the cohort the forecast looks up.
 
 **Privacy.** The inputs are re-identification keys: every row carries a
 session id, a prompt sha and a timing fingerprint. This script emits
@@ -36,6 +44,10 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+from bristlenose.llm.cohort_normalise import normalise_model  # noqa: E402
+
 DEFAULT_OUT = REPO_ROOT / "bristlenose" / "llm" / "cohort-baselines.json"
 
 SCHEMA_VERSION = 1
@@ -90,6 +102,26 @@ def load_rows(root: Path) -> list[dict[str, Any]]:
     return kept
 
 
+def cohort_key(row: dict[str, Any]) -> tuple[str, str]:
+    """The row's ``(family, major)`` under today's normaliser.
+
+    A row carries the key its run computed, and the normaliser learns new
+    names over time: ``gemini-4-hydrogen`` rows written before 2 Dec 2026 say
+    ``("gemini-4-hydrogen", "0")``, where today's regex says
+    ``("gemini-hydrogen", "4")``, the key the forecast looks up. So the key is
+    recomputed from the row's own provider and model, the way telemetry does
+    (any-llm on the request model), and the stored one is used only when the
+    row names no model.
+    """
+    provider = str(row.get("gen_ai.system", ""))
+    request = row.get("gen_ai.request.model")
+    response = row.get("gen_ai.response.model")
+    model = request if provider == "anyllm" else (response or request)
+    if provider and isinstance(model, str) and model:
+        return normalise_model(provider, model)
+    return str(row.get("model_family", "")), str(row.get("model_major", ""))
+
+
 def build_cohorts(rows: list[dict[str, Any]], min_samples: int) -> list[dict[str, Any]]:
     """Aggregate rows into per-(family, major, stage) baseline entries.
 
@@ -106,8 +138,7 @@ def build_cohorts(rows: list[dict[str, Any]], min_samples: int) -> list[dict[str
     )
 
     for row in rows:
-        family = str(row.get("model_family", ""))
-        major = str(row.get("model_major", ""))
+        family, major = cohort_key(row)
         stage = str(row.get("stage", ""))
         if not family or not stage:
             continue
@@ -155,6 +186,34 @@ def build_cohorts(rows: list[dict[str, Any]], min_samples: int) -> list[dict[str
     return cohorts
 
 
+def existing_cohorts(path: Path) -> list[dict[str, Any]]:
+    """The cohorts already in ``path``, or none if it is absent."""
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    cohorts = data.get("cohorts", [])
+    return cohorts if isinstance(cohorts, list) else []
+
+
+def merge_into(
+    existing: list[dict[str, Any]], measured: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Existing cohorts, with the measured families added or replaced.
+
+    The measured set's pooled ``*`` rows are dropped: a corpus of one model
+    would otherwise re-price every unmeasured model as that one.
+    """
+    measured = [c for c in measured if c["model_family"] != GENERIC]
+    families = {(c["model_family"], c["model_major"]) for c in measured}
+    kept = [
+        c for c in existing
+        if (c.get("model_family"), c.get("model_major")) not in families
+    ]
+    for family, major in sorted(families):
+        print(f"  merge {family}/{major}", file=sys.stderr)
+    return kept + measured
+
+
 def assert_no_identifiers(payload: dict[str, Any]) -> None:
     """Fail loudly if any re-identifying field reached the output.
 
@@ -192,6 +251,15 @@ def main() -> int:
         "--dry-run", action="store_true",
         help="print the result without writing",
     )
+    parser.add_argument(
+        "--merge", action="store_true",
+        help=(
+            "keep the existing file and add (or replace) only the families the "
+            "corpus measures; the pooled '*' cohort and every other family stay "
+            "as they are. For a model measured on its own, without "
+            "re-calibrating the rest"
+        ),
+    )
     args = parser.parse_args()
 
     rows = load_rows(args.corpus)
@@ -203,6 +271,8 @@ def main() -> int:
     if not cohorts:
         print("no cohort cleared --min-samples; nothing written", file=sys.stderr)
         return 1
+    if args.merge:
+        cohorts = merge_into(existing_cohorts(args.out), cohorts)
 
     payload = {
         "schema_version": SCHEMA_VERSION,

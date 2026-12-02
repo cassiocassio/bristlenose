@@ -103,10 +103,11 @@ If the default is too low for a workload (very long transcripts with many quotes
 
 **The full entries — the incident, the measurement, the fix — are in [`gotchas.md`](gotchas.md), by theme.** Read the theme's section before working in that area. This index is the rule and the tell, nothing more: one line per entry, same order as the file. Add a new gotcha to `gotchas.md` and its headline here.
 
-**Cost estimate and shipped baselines** (2) — [full entries](gotchas.md#cost-estimate-and-shipped-baselines)
+**Cost estimate and shipped baselines** (3) — [full entries](gotchas.md#cost-estimate-and-shipped-baselines)
 
 - A data file shipped EMPTY is a feature that never runs — and `cohort-baselines.json` was empty for…
 - …and the suite could not see any of it, because every fixture stubbed the file it was meant to test.
+- A model measured on one study is calibrated to that study's interview length; a thinking model needs rows of its own (`--merge`).
 
 **Provider registry and model defaults** (5) — [full entries](gotchas.md#provider-registry-and-model-defaults)
 

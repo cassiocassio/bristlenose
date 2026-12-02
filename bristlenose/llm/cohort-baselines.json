@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-09-21T12:45:16Z",
+  "generated_at": "2026-12-02T10:23:30Z",
   "source": "aggregated by scripts/regenerate-cohort-baselines.py from maintainer dogfood runs; medians and counts only, no per-call rows",
   "cohorts": [
     {
@@ -207,6 +207,110 @@
       "median_input_tokens": 906,
       "median_output_tokens": 193,
       "sample_count": 7
+    },
+    {
+      "stage_id": "s08_topic_segmentation",
+      "prompt_id": "topic-segmentation",
+      "prompt_version": "0.1.1",
+      "prompt_versions_contributing": [
+        "0.1.1"
+      ],
+      "model_family": "gemini-flash",
+      "model_major": "3",
+      "median_input_tokens": 7770,
+      "median_output_tokens": 1624,
+      "sample_count": 10
+    },
+    {
+      "stage_id": "s09_quote_extraction",
+      "prompt_id": "quote-extraction",
+      "prompt_version": "0.3.0",
+      "prompt_versions_contributing": [
+        "0.3.0"
+      ],
+      "model_family": "gemini-flash",
+      "model_major": "3",
+      "median_input_tokens": 8552,
+      "median_output_tokens": 19066,
+      "sample_count": 10
+    },
+    {
+      "stage_id": "s11b_discussion",
+      "prompt_id": "discussion-consolidate",
+      "prompt_version": "1.0.0",
+      "prompt_versions_contributing": [
+        "1.0.0"
+      ],
+      "model_family": "gemini-flash",
+      "model_major": "3",
+      "median_input_tokens": 4374,
+      "median_output_tokens": 23253,
+      "sample_count": 9
+    },
+    {
+      "stage_id": "s11c_discussion_classify",
+      "prompt_id": "discussion-classify-turns",
+      "prompt_version": "1.0.0",
+      "prompt_versions_contributing": [
+        "1.0.0"
+      ],
+      "model_family": "gemini-flash",
+      "model_major": "3",
+      "median_input_tokens": 821,
+      "median_output_tokens": 1497,
+      "sample_count": 10
+    },
+    {
+      "stage_id": "s08_topic_segmentation",
+      "prompt_id": "topic-segmentation",
+      "prompt_version": "0.1.1",
+      "prompt_versions_contributing": [
+        "0.1.1"
+      ],
+      "model_family": "gemini-hydrogen",
+      "model_major": "4",
+      "median_input_tokens": 7238,
+      "median_output_tokens": 1937,
+      "sample_count": 12
+    },
+    {
+      "stage_id": "s09_quote_extraction",
+      "prompt_id": "quote-extraction",
+      "prompt_version": "0.3.0",
+      "prompt_versions_contributing": [
+        "0.3.0"
+      ],
+      "model_family": "gemini-hydrogen",
+      "model_major": "4",
+      "median_input_tokens": 8385,
+      "median_output_tokens": 20101,
+      "sample_count": 12
+    },
+    {
+      "stage_id": "s11b_discussion",
+      "prompt_id": "discussion-consolidate",
+      "prompt_version": "1.0.0",
+      "prompt_versions_contributing": [
+        "1.0.0"
+      ],
+      "model_family": "gemini-hydrogen",
+      "model_major": "4",
+      "median_input_tokens": 4547,
+      "median_output_tokens": 4376,
+      "sample_count": 16
+    },
+    {
+      "stage_id": "s11c_discussion_classify",
+      "prompt_id": "discussion-classify-turns",
+      "prompt_version": "1.0.0",
+      "prompt_versions_contributing": [
+        "1.0.0"
+      ],
+      "model_family": "gemini-hydrogen",
+      "model_major": "4",
+      "median_input_tokens": 1281,
+      "median_output_tokens": 1900,
+      "sample_count": 12
     }
   ]
 }

@@ -30,6 +30,9 @@ from bristlenose.llm.cohort_normalise import normalise_model
         ("google", "gemini-2.5-pro", ("gemini-pro", "2")),
         ("google", "gemini-2.5-flash", ("gemini-flash", "2")),
         ("google", "gemini-1.5-pro", ("gemini-pro", "1")),
+        ("google", "gemini-3.8-flash", ("gemini-flash", "3")),
+        ("google", "gemini-4-hydrogen", ("gemini-hydrogen", "4")),
+        ("google", "gemini-4-argon", ("gemini-argon", "4")),
         # Local (Ollama) — quantisation/size tag is part of the cohort key
         # (token throughput differs materially between :3b and :8b)
         ("local", "llama3.2:3b", ("llama-3b", "3")),

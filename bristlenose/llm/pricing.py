@@ -183,34 +183,39 @@ def _baseline_lookup(family: str, major: str) -> list[dict[str, Any]]:
          asked for, else the lowest above it);
       3. the pooled ``("*", "*")`` cohort.
 
+    A stage the matched cohort has no row for is filled from the pooled
+    cohort, so a family measured on ``analyze`` runs (no ``s05b``) still
+    forecasts the speaker pass a full ``run`` makes.
+
     Step 2 exists because a model generation bump does not change how many
     tokens a transcript is. ``claude-sonnet-5`` is priced but unseen, and
     before this it forecast ``None`` while ``claude-sonnet-4`` rows sat in
-    the same file. Step 3 covers a family we have never measured at all —
-    ``gpt-5.6-terra`` and ``gemini-3.8-flash``, two current provider
-    defaults, both of which normalise to a family with no rows.
+    the same file. Step 3 covers a family we have never measured at all,
+    such as ``gpt-5.6-terra``, a current provider default.
     """
     rows = _load_baselines()
+
+    generic = [
+        row for row in rows
+        if row.get("model_family") == _GENERIC_COHORT
+    ]
 
     exact = [
         row for row in rows
         if row.get("model_family") == family and row.get("model_major") == major
     ]
     if exact:
-        return _one_row_per_stage(exact)
+        return _one_row_per_stage(exact + generic)
 
     same_family = [row for row in rows if row.get("model_family") == family]
     if same_family:
         nearest = _nearest_major(same_family, major)
         if nearest is not None:
             return _one_row_per_stage(
-                [row for row in same_family if row.get("model_major") == nearest],
+                [row for row in same_family if row.get("model_major") == nearest]
+                + generic,
             )
 
-    generic = [
-        row for row in rows
-        if row.get("model_family") == _GENERIC_COHORT
-    ]
     return _one_row_per_stage(generic)
 
 
@@ -283,7 +288,7 @@ def _scan_local_jsonl(
         bucket = buckets[stage]
         bucket["input_tokens"].append(in_tok)
         bucket["output_tokens"].append(out_tok)
-        if row.get("session_id") is not None:
+        if row.get("session_id") is not None or _is_per_session_stage(stage):
             bucket["per_session"] = True
     return dict(buckets)
 
@@ -338,8 +343,13 @@ def _local_covered_stages(buckets: dict[str, dict[str, Any]]) -> set[str]:
     return covered
 
 
-# Stages that issue one call per participant. Everything else is per-run.
-_PER_SESSION_STAGE_PREFIXES = ("s05b", "s08", "s09", "s11c")
+# Stages whose calls grow with the number of sessions. Everything else is
+# per-run. s11b (the discussion lens) carries no session id, but after one
+# consolidate call it routes quotes in batches of 25, so its calls track the
+# quotes: 9, 13 and 3 calls on 10, 10 and 2 FOSSDA sessions (2 Dec 2026).
+# Billed once per run, it forecast one call where a run makes about one per
+# session.
+_PER_SESSION_STAGE_PREFIXES = ("s05b", "s08", "s09", "s11b", "s11c")
 
 
 def _is_per_session_stage(stage_id: str) -> bool:

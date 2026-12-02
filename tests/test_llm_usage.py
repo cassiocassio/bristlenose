@@ -416,10 +416,9 @@ class TestShippedBaselinesServeNewUsers:
     def test_every_cloud_provider_default_model_forecasts(self, tmp_path) -> None:
         """The models a new user actually lands on, via the provider registry.
 
-        Three of the four cloud defaults normalise to a cohort with no
-        measured rows (``gpt-5.6-terra`` → ``("gpt-5.6-terra", "0")``,
-        ``gemini-3.8-flash`` → ``("gemini-flash", "3")``), which is why the
-        pooled ``*`` cohort exists. Azure is excluded: its deployment names
+        Some cloud defaults normalise to a cohort with no measured rows
+        (``gpt-5.6-terra`` → ``("gpt-5.6-terra", "0")``), which is why the
+        pooled ``*`` cohort exists. Gemini has rows since 2 Dec 2026. Azure is excluded: its deployment names
         are opaque user strings and have never been priceable.
         """
         from bristlenose.llm.pricing import _load_baselines, estimate_pipeline_cost
@@ -462,6 +461,74 @@ class TestShippedBaselinesServeNewUsers:
         rows = _baseline_lookup("gpt-5.6-terra", "0")
         assert rows
         assert {r["model_family"] for r in rows} == {"*"}
+
+    # Whole-run token totals measured on FOSSDA, 2 Dec 2026, through `analyze`
+    # (docs/research/gemini-4-hydrogen-2026-12.md): (model, sessions, input,
+    # output). Kept as tokens so a price change moves both sides together.
+    # Before Gemini had baseline rows the forecast read 6-13x low on these.
+    _GEMINI_MEASURED = [
+        ("gemini-4-hydrogen", 10, 373_456, 358_882),
+        ("gemini-4-hydrogen", 2, 54_007, 53_182),
+        ("gemini-3.8-flash", 10, 324_150, 502_452),
+    ]
+
+    @pytest.mark.parametrize(("model", "n", "inp", "out"), _GEMINI_MEASURED)
+    def test_gemini_forecast_is_near_what_the_run_cost(
+        self, model: str, n: int, inp: int, out: int, tmp_path,
+    ) -> None:
+        """Gemini thinks, and its thinking is billed as output: the pooled
+        cohort, mostly Claude, priced none of it. Within 1.5x either way."""
+        from bristlenose.llm.pricing import (
+            _load_baselines,
+            estimate_cost,
+            estimate_pipeline_cost,
+        )
+
+        _load_baselines.cache_clear()
+        actual = estimate_cost(model, inp, out)
+        forecast = estimate_pipeline_cost(model, n, run_dir=tmp_path)
+        assert actual and forecast
+        assert actual / 1.5 <= forecast <= actual * 1.5, (
+            f"{model} x{n}: forecast ${forecast:.2f}, measured ${actual:.2f}"
+        )
+
+    def test_discussion_calls_are_counted_per_session(self, tmp_path) -> None:
+        """s11b routes quotes in batches of 25, so a run makes about one call
+        per session (9, 13 and 3 on 10, 10 and 2 FOSSDA sessions). Its rows
+        carry no session id; billed once per run, it forecast one call."""
+        from bristlenose.llm.pricing import (
+            _forecast_from_baselines,
+            _forecast_from_local,
+            _scan_local_jsonl,
+        )
+        from bristlenose.llm.telemetry import record_call
+
+        row = {"stage_id": "s11b_discussion", "median_input_tokens": 100,
+               "median_output_tokens": 10}
+        assert _forecast_from_baselines([row], 10) == (1000, 100)
+
+        for _ in range(3):
+            record_call(
+                provider="google", request_model="gemini-4-hydrogen",
+                response_model="gemini-4-hydrogen", input_chars=400, elapsed_ms=1,
+                outcome="ok", price_table_version="t", input_tokens=100,
+                output_tokens=10, run_dir=tmp_path, run_id="r",
+                stage_override="s11b_discussion", session_id_override=None,
+            )
+        buckets = _scan_local_jsonl(tmp_path, "gemini-hydrogen", "4")
+        assert buckets["s11b_discussion"]["per_session"] is True
+        assert _forecast_from_local(buckets, 10) == (1000, 100)
+
+    def test_a_cohort_missing_a_stage_is_filled_from_the_pool(self) -> None:
+        """Gemini was measured on `analyze` runs, which make no s05b call; a
+        full `run` does, so the forecast takes s05b from the pooled cohort
+        rather than leave it out."""
+        from bristlenose.llm.pricing import _baseline_lookup, _load_baselines
+
+        _load_baselines.cache_clear()
+        rows = {r["stage_id"]: r["model_family"] for r in _baseline_lookup("gemini-hydrogen", "4")}
+        assert rows["s09_quote_extraction"] == "gemini-hydrogen"
+        assert rows["s05b_identify_speakers"] == "*"
 
     def test_lookup_returns_one_row_per_stage(self) -> None:
         """A forecast sums across stages — two rows for one stage bills twice."""

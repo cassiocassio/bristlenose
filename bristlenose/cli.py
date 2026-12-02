@@ -1123,7 +1123,7 @@ def _print_pipeline_summary(
         model = getattr(result, "llm_model", "")
         provider = getattr(result, "llm_provider", "")
         cost = estimate_cost(model, llm_in, llm_out)
-        cost_str = f" · ~${cost:.2f}" if cost is not None else ""
+        cost_str = f" · ~${cost:.2f} estimated" if cost is not None else ""
         console.print(
             f"  [dim]LLM: {llm_in:,} in · {llm_out:,} out{cost_str} ({model})[/dim]"
         )
@@ -3227,7 +3227,7 @@ def _configure_anyllm(key: str | None) -> None:
     from bristlenose.llm.billing_hints import recovery_message
 
     while True:
-        console.print(f"Checking with {name} (~$0.0001, no transcript content)...", end=" ")
+        console.print(f"Checking with {name} (estimated ~$0.0001, no transcript content)...", end=" ")
         result = _validate_anyllm(ready.api_key or "", model)
         if result.ok:
             _say(MessageKind.SUCCESS, "Valid")

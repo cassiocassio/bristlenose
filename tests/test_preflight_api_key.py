@@ -957,7 +957,7 @@ class TestPreflightApiKey:
             )
         out = capsys.readouterr().out
         assert "Using Claude API key from env" in out
-        assert "Verifying: ~$0.0001" in out
+        assert "Verifying (estimated ~$0.0001" in out
 
     def test_subsequent_run_silent_after_first(
         self, monkeypatch, tmp_path, capsys

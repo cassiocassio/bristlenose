@@ -1,6 +1,11 @@
 {
   "_policy": "A gate whose red nobody has seen is unproven, not passing. Automated proofs are derived from the test-<name> naming convention; this file records the ones that convention cannot see. Enforced by scripts/check-gate-proofs.py; the unproven COUNT is held by the ratchet metric `gates_without_proof`.",
   "declared": {
+    "check-accelerate-imports": {
+        "evidence": "intact: 42 passed, 0 failed, 0 skipped. Three one-change mutations, each alone, each 41 passed and 1 failed with the failure on 'plain BLAS import from Accelerate' only: the nm filter '(from Accelerate)' matching nothing, the gate's offending-import 'exit 1' turned to 'exit 0', and check-pkg-shippable.sh row 6h's call made to succeed whatever the gate says. Restored: 42 passed. The case matches the row's ✗ line with the name _cblas_sgemm, so a usage error or a wrong row cannot pass it. Covers under-rejection only: the intact fixture app imports nothing from Accelerate, so dropping the '$' filter or the MLX BNNS allowlist would survive it. Over-rejection rests on 5abd4844e's own runs (7324's archive and .pkg pass; with the allowlist emptied it fails on MLX's three names), second-hand here. The harness has no CI caller; it is run by hand",
+        "how": "desktop/scripts/test-check-pkg-shippable.sh, case 'plain BLAS import from Accelerate' (a dylib calling cblas_sgemm) and its positive control; mutated a scratch copy of desktop/scripts, never the tree, and ran the copied harness against each mutation",
+        "observed": "2026-12-02"
+    },
     "check-docs-terms": {
         "evidence": "with main()'s failure return changed from 1 to 0, 4 of 18 fail; restored, 18 passed",
         "how": "tests/test_check_docs_terms.py, which runs the gate on fixtures with and without a forbidden spelling; mutated the exit locally under PYTHONDONTWRITEBYTECODE=1, then restored by the reverse edit",

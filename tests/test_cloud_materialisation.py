@@ -149,13 +149,18 @@ class TestEnsureMaterialised:
         f.write_bytes(b"x" * 64)
         _fake_stat(monkeypatch, SF_DATALESS)
 
+        import threading
+
         import bristlenose.utils.fs as fs_mod
+
+        # The fetch blocks until released, and is released before the test ends: an
+        # abandoned fake used to wake 30 s later inside another test and raise there
+        # (it had no `read`), and CI pinned the warning on that test (1 Dec 2026).
+        release = threading.Event()
 
         class NeverReturns:
             def __init__(self, *a, **kw):
-                import time
-
-                time.sleep(30)
+                release.wait(5)
 
             def __enter__(self):
                 return self
@@ -163,9 +168,18 @@ class TestEnsureMaterialised:
             def __exit__(self, *a):
                 return False
 
+            def read(self, n: int = -1) -> bytes:
+                return b""
+
         monkeypatch.setattr(fs_mod, "open", NeverReturns, raising=False)
-        with pytest.raises(CloudFetchTimeoutError) as exc:
-            ensure_materialised(f, timeout=0.2)
+        try:
+            with pytest.raises(CloudFetchTimeoutError) as exc:
+                ensure_materialised(f, timeout=0.2)
+        finally:
+            release.set()
+            for t in threading.enumerate():
+                if t.name == "cloud-fetch":
+                    t.join(5)
         assert "fetched" in str(exc.value)
         assert "ffprobe" not in str(exc.value)
 

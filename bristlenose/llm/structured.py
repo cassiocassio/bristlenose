@@ -635,11 +635,49 @@ def openai_strict_schema(model: type[BaseModel]) -> dict[str, Any]:
     return cast("dict[str, Any]", rewrite(schema))
 
 
+# Keywords Claude's strict tool use refuses with a 400 ("For 'integer' type,
+# property 'minimum' is not supported", live on claude-sonnet-5-5, 2 Dec 2026).
+# Our models emit only the first three today; the rest are the documented
+# numeric, string and array constraints, listed so a new `Field(max_length=…)`
+# does not fail every Claude call.
+_CLAUDE_STRICT_UNSUPPORTED = frozenset(
+    {
+        "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
+        "minLength", "maxLength", "minItems", "maxItems",
+    }
+)
+
+
+def anthropic_strict_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """:func:`openai_strict_schema`, less the constraints Claude's strict tools refuse.
+
+    Pydantic still enforces every dropped constraint when the reply is
+    validated, which is what Anthropic's own SDK helpers do. The walk skips the
+    keys of ``properties`` and ``$defs``, which are field and model names, so a
+    field called ``minimum`` would survive.
+    """
+
+    def strip(node: Any, *, names: bool = False) -> Any:
+        if isinstance(node, list):
+            return [strip(v) for v in node]
+        if not isinstance(node, dict):
+            return node
+        if names:
+            return {k: strip(v) for k, v in node.items()}
+        return {
+            k: strip(v, names=k in ("properties", "$defs"))
+            for k, v in node.items()
+            if k not in _CLAUDE_STRICT_UNSUPPORTED
+        }
+
+    return cast("dict[str, Any]", strip(openai_strict_schema(model)))
+
+
 def drop_nulls(data: Any) -> Any:
     """Strip ``null`` values so Pydantic applies its own defaults.
 
-    Companion to :func:`openai_strict_schema` — see its docstring for why the
-    nulls are there in the first place.
+    Companion to :func:`openai_strict_schema` and :func:`anthropic_strict_schema`
+    — see the former's docstring for why the nulls are there in the first place.
     """
     if isinstance(data, list):
         return [drop_nulls(v) for v in data]

@@ -146,7 +146,8 @@ class TestRequestMatchesInstalledSDK:
         # vacuous — the whole point is that anthropic's does not have one.
         assert not accepts_var_kwargs, "messages.create grew **kwargs; this test is now vacuous"
 
-        for model in ("claude-sonnet-4-6", "claude-opus-4-8"):
+        # sonnet-5-5 carries the other request shape (auto + strict tool).
+        for model in ("claude-sonnet-4-6", "claude-opus-4-8", "claude-sonnet-5-5"):
             kwargs = await _capture_create_kwargs(model)
             unknown = set(kwargs) - set(sig.parameters)
             assert not unknown, f"{model}: SDK {anthropic.__version__} rejects {sorted(unknown)}"

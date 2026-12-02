@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     # inside the methods that use them) while letting annotations name them.
     import anthropic
     import openai
-    from anthropic.types import MessageParam, ToolChoiceToolParam, ToolParam
+    from anthropic.types import MessageParam, ToolChoiceParam, ToolParam
     from google import genai
     from openai.types.chat import ChatCompletionMessageParam
     from openai.types.chat.completion_create_params import ResponseFormat
@@ -29,6 +29,7 @@ from bristlenose.llm.pricing import PRICE_TABLE_VERSION
 from bristlenose.llm.prompts import PromptTemplate
 from bristlenose.llm.refusal_report import report_refusal
 from bristlenose.llm.structured import (
+    anthropic_strict_schema,
     drop_nulls,
     openai_strict_schema,
     repair_candidates,
@@ -395,6 +396,34 @@ _ANTHROPIC_ACCEPTS_SAMPLING: frozenset[str] = frozenset(
     }
 )
 
+# Claude models still asked the way Bristlenose was built: our one tool forced
+# with `tool_choice: {"type": "tool"}`. Sonnet 5.5, Opus 5.5 and Fable 5.1/5.2
+# refuse a forced tool with a 400 ("tool_choice: type "tool" and "any" are not
+# supported for this model", live 2 Dec 2026), so a model NOT here gets the
+# shape every later Claude model wants: tool_choice auto, a strict tool
+# (decode-time schema enforcement, as on the OpenAI path), and one system line
+# naming the tool. Every model that existed before that refusal is listed, so
+# a request that worked yesterday is byte-for-byte unchanged; some of these
+# have no strict tool support at all. A sunset list like the sampling one: it
+# only shrinks, and an unknown id gets the modern shape, because every model
+# released since Fable 5.1 except Haiku refuses the forced tool. Deliberately
+# its own set, not _ANTHROPIC_ACCEPTS_SAMPLING: the two retire separately.
+_ANTHROPIC_FORCED_TOOL: frozenset[str] = _ANTHROPIC_ACCEPTS_SAMPLING | frozenset(
+    {
+        "claude-sonnet-4-5",
+        "claude-opus-4-5",
+        "claude-opus-4-5-20251101",
+        "claude-opus-4-7",
+        "claude-opus-4-8",
+        "claude-sonnet-5",
+        "claude-opus-5",
+    }
+)
+
+# Appended to the system prompt on the modern shape, where nothing forces the
+# call: Anthropic's guidance for tool_choice auto is to name the tool.
+_ANTHROPIC_CALL_THE_TOOL = "\n\nGive your answer only by calling the `{tool}` tool, once."
+
 
 # Explicit, so the Anthropic SDK does not refuse a non-streaming request whose
 # output cap it guesses could run past ten minutes (above ~21K tokens).
@@ -472,6 +501,8 @@ def request_params(
                 if model in _ANTHROPIC_ACCEPTS_SAMPLING
                 else None
             ),
+            # Which tool shape: see _ANTHROPIC_FORCED_TOOL.
+            "forced_tool": model in _ANTHROPIC_FORCED_TOOL,
         }
     if provider == "openai":
         # See _OPENAI_LEGACY_PARAMS. GPT-5 onward renames the output cap
@@ -1096,23 +1127,44 @@ class LLMClient:
         prompt_template: PromptTemplate | None,
         input_chars: int,
         t0: float,
+        *,
+        retry_without_call: bool = True,
     ) -> T:
-        """Call Anthropic API with tool use for structured output."""
+        """Call Anthropic API with tool use for structured output.
+
+        Two request shapes, chosen per model by ``_ANTHROPIC_FORCED_TOOL``: the
+        forced tool for the models listed there, and tool_choice auto with a
+        strict tool for every other. On the second nothing forces the call, so
+        a reply that answers without calling the tool is asked once more.
+        """
         client = self._ensure_anthropic_client()
 
-        # Build a tool definition from the Pydantic schema
-        schema = response_model.model_json_schema()
+        request_model = self.settings.llm_model
+        params = request_params(
+            "anthropic", request_model, max_tokens, self.settings.llm_temperature
+        )
+        forced = params["forced_tool"]
         tool_name = "structured_output"
 
         tool: ToolParam = {
             "name": tool_name,
             "description": f"Return the analysis result as a {response_model.__name__} object.",
-            "input_schema": schema,
+            "input_schema": (
+                response_model.model_json_schema()
+                if forced
+                else anthropic_strict_schema(response_model)
+            ),
         }
+        original_system_prompt = system_prompt
+        tool_choice: ToolChoiceParam
+        if forced:
+            tool_choice = {"type": "tool", "name": tool_name}
+        else:
+            tool["strict"] = True
+            tool_choice = {"type": "auto", "disable_parallel_tool_use": True}
+            system_prompt += _ANTHROPIC_CALL_THE_TOOL.format(tool=tool_name)
 
         logger.info("Calling Anthropic API: model=%s", self.settings.llm_model)
-
-        request_model = self.settings.llm_model
 
         # Sampling params only for models that accept them — see
         # _ANTHROPIC_ACCEPTS_SAMPLING. Sending one to a post-4.6 model is a 400.
@@ -1131,11 +1183,7 @@ class LLMClient:
         # it is what let the `anthropic<1` ceiling go (5 Sep 2026) without a
         # second code change.
         messages: list[MessageParam] = [{"role": "user", "content": user_prompt}]
-        tool_choice: ToolChoiceToolParam = {"type": "tool", "name": tool_name}
 
-        params = request_params(
-            "anthropic", request_model, max_tokens, self.settings.llm_temperature
-        )
         if params["extra_body"] is None:
             logger.info(
                 "llm_sampling_omitted | model=%s | temperature=%s not sent "
@@ -1220,9 +1268,10 @@ class LLMClient:
                 model_cap=_MODEL_MAX_OUTPUT_TOKENS.get(request_model),
             )
 
-        # A refusal with no answer in it is not a successful call: record it as an error so
-        # the cohort baselines (which keep only `ok` rows) do not take it for a typical one.
-        refused = response.stop_reason == "refusal" and not any(
+        # A reply with no answer in it (a refusal, or on the modern shape a reply that
+        # never called the tool) is not a successful call: record it as an error so the
+        # cohort baselines (which keep only `ok` rows) do not take it for a typical one.
+        answered = any(
             block.type == "tool_use" and block.name == tool_name for block in response.content
         )
         self._record_call(
@@ -1230,7 +1279,7 @@ class LLMClient:
             response_model=response_model_str,
             input_chars=input_chars,
             elapsed_ms=elapsed_ms,
-            outcome="error" if refused else "ok",
+            outcome="ok" if answered else "error",
             prompt_template=prompt_template,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
@@ -1248,12 +1297,33 @@ class LLMClient:
                     {k: type(v).__name__ for k, v in block.input.items()},
                 )
                 return _validate_repairing(
-                    block.input, response_model,
+                    # A strict tool says "nothing here" with null; drop them so
+                    # Pydantic applies its defaults (see openai_strict_schema).
+                    block.input if forced else drop_nulls(block.input),
+                    response_model,
                     provider="anthropic", model=request_model,
                 )
 
         if response.stop_reason == "refusal":
             raise ContentBlockedError("Claude declined this text (stop_reason=refusal).")
+        if not forced and retry_without_call:
+            # tool_choice auto does not guarantee a call; Anthropic's guidance is to
+            # check and ask again. Once: a second miss is a failure, not a loop.
+            logger.warning(
+                "llm_tool_not_called | provider=anthropic | model=%s | schema=%s | "
+                "stop_reason=%s | asking once more",
+                request_model, response_model.__name__, response.stop_reason,
+            )
+            return await self._analyze_anthropic(
+                system_prompt=original_system_prompt,
+                user_prompt=user_prompt,
+                response_model=response_model,
+                max_tokens=max_tokens,
+                prompt_template=prompt_template,
+                input_chars=input_chars,
+                t0=time.perf_counter(),
+                retry_without_call=False,
+            )
         raise RuntimeError("No structured output found in Anthropic response")
 
     async def _analyze_openai(

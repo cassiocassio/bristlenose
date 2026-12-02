@@ -221,6 +221,21 @@ decision, not reopening it — but it has to be re-applied against a live
 account, because the current version may be broken (Sonnet 5) or the old one
 gone (Gemini 2.5).
 
+**For Claude the rule is "the latest Sonnet" (owner, 2 Dec 2026).** Sonnet is
+the tier a researcher with a Claude key should be on: Opus costs twice as much
+per token for work Sonnet does, and Haiku is not considered for the default.
+New Sonnets arrive at the same price or lower. The policy is to follow
+Anthropic: when a new Sonnet ships, testing it is our job, and the default
+moves in a patch release in the weeks after, once the six-stage live check
+passes and a short comparison has set its effort level. The default stays an
+exact model id, never an alias, so a release-day regression in a new Sonnet
+(Sonnet 5's malformed tool input, Sonnet 5.5's refusal of a forced tool) never
+reaches a researcher unannounced. The reason the default sat on 4.6 into
+December was not a judgement of quality but our request shape: Bristlenose
+forced its one tool, which every Claude model released since Fable 5.1 except
+Haiku refuses. The two-shape request (`_ANTHROPIC_FORCED_TOOL`, 2 Dec 2026)
+removes that blocker.
+
 ## What is done
 
 | change | commit | evidence |
@@ -233,6 +248,7 @@ gone (Gemini 2.5).
 | Sonnet 5 tried and **reverted** to 4.6, receipt beside the value | `c3a34866` | 5/5 live failures |
 | Gemini default → `gemini-3.8-flash`; picker flash + `3.5-flash-lite`; Pro dropped | `8efcf2dc` | live pass; 2.5 pair 404 |
 | Gemini default → `gemini-4-hydrogen` at medium thinking (2 Dec 2026); picker hydrogen + `3.5-flash-lite` | this change | live pass 2/2; ten-interview comparison in `docs/research/gemini-4-hydrogen-2026-12.md` |
+| Claude gets two request shapes: forced tool for every model that existed before Sonnet 5.5 (`_ANTHROPIC_FORCED_TOOL`, unchanged requests); tool_choice auto + strict tool for the rest, so the latest Sonnet can run at all | this change (2 Dec 2026) | six stages live, all PASS: forced shape on sonnet-4-6, haiku-4-5, opus-4-8 and opus-5 (opus-5 still shape-repaired); auto + strict on sonnet-5-5, opus-5-5 and haiku-5-5. Before it, sonnet-5-5, opus-5-5 and fable-5-2 got a 400 at the first stage while their preflight passed |
 | Pricing corrected and covered; test asserts arithmetic not rates | `52fccede` | — |
 | `mcp` refusals keep their reason on 2.1 (base class, not a refactor) | `e6a161c3` | 73/73 on a scratch venv at 2.1.1 |
 | `scripts/check-providers-live.py` + release gate + quarterly item 8 | `b04ac9d2` | 7/7 baseline |

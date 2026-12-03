@@ -83,9 +83,11 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         ok = (bool(previews) and previews[-1]["count"] == 3 and len(hid) == 3
               and row.get("card_state") == "applied(3)"
               and row.get("edit_undo_title") == "Undo Hide"
+              and row.get("edit_undo_title_report_key", "Undo Hide") == "Undo Hide"
               and toks(after) == [("tag", "tagged", "surprise")])
         why = (f"card {previews[-1]['count'] if previews else None} → {row.get('card_state')}; "
-               f"hid {len(hid)}; Edit menu {row.get('edit_undo_title')!r}; chips {toks(after)}")
+               f"hid {len(hid)}; Edit menu, Ask key {row.get('edit_undo_title')!r}, report key "
+               f"{row.get('edit_undo_title_report_key')!r}, app active {row.get('app_active')}; chips {toks(after)}")
         if conv == "10":
             undo = row.get("after_undo") or {}
             restored = set(undo.get("hiddenIds") or []) == before_hidden
@@ -98,7 +100,13 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         hidden = set(((prev or {}).get("after_click") or {}).get("hiddenIds") or [])
         sent = row.get("last_sent") or ""
         leaked = [h for h in hidden if h in sent]
-        ok = bool(hidden) and not leaked
+        if row["route"] == "claude":
+            # The check needs something to read: an empty record can't pass.
+            ok = bool(hidden) and bool(sent) and not leaked
+        else:
+            # Apple keeps no history we can read; the session must be dropped.
+            fresh = any("starts a fresh conversation" in (p.get("text") or "") for p in row.get("panel") or [])
+            ok = bool(hidden) and fresh
         return ok, f"{len(hidden)} hidden before the turn; in what was sent: {leaked or 'none'}"
     if conv == "11":
         setup = row.get("setup_hidden") or []
@@ -150,6 +158,8 @@ def main() -> None:
             print(f"{'model-free':14} {'0':>4}.1 {'PASS' if ok else 'FAIL'}  render: {row}")
             failures += not ok
             continue
+        if row.get("kind") == "plan":
+            continue
         if row.get("kind") == "restore":
             if not row.get("restored"):
                 print(f"{row['route']:14} {row['conv']:>4}   FAIL  the study was not restored")
@@ -164,9 +174,16 @@ def main() -> None:
         print(f"{row['route']:14} {row['conv']:>4}.{row['turn']} {'PASS' if ok else 'FAIL'}  {secs:5.1f}s  {why}"
               + (f"  [{'; '.join(extra)}]" if extra else ""))
     print()
-    for route in sorted({r["route"] for r in rows if r.get("route") not in (None, "none")}):
+    # The plan rows name what was asked for: a conversation or route that never
+    # ran fails, rather than vanishing from the count (fix-review N11).
+    plans = [r for r in rows if r.get("kind") == "plan"]
+    asked: dict[str, set[str]] = {}
+    for plan in plans:
+        for route in plan["routes"]:
+            asked.setdefault(route, set()).update(plan["convs"])
+    for route in sorted(set(asked) | {r["route"] for r in rows if r.get("route") not in (None, "none")}):
         seen = {(r["conv"], r["turn"]) for r in rows if r.get("route") == route and "kind" not in r}
-        convs = {c for c, _ in seen}
+        convs = asked.get(route) or {c for c, _ in seen}
         missing = [(c, t) for c in convs for t in range(1, EXPECTED_TURNS.get(c, 0) + 1) if (c, t) not in seen]
         for c, t in missing:
             print(f"{route:14} {c:>4}.{t} FAIL  missing row")

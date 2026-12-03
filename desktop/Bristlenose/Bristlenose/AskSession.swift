@@ -97,7 +97,7 @@ struct AskPreview: Equatable {
     let sessions: Int
     let studyTotal: Int?
     var state: State = .waiting
-    enum State: Equatable { case waiting, applying, applied(Int), failed, cancelled, expired }
+    enum State: Equatable { case waiting, applying, applied(Int), alreadyHidden, failed, cancelled, expired }
 }
 
 enum AskNotice: Equatable { case stopped, error, info }
@@ -226,7 +226,7 @@ final class AskSession: ObservableObject {
         guard !prompt.isEmpty, !busy, !isApplying, bridge?.webView != nil else { return false }
         // A card from an earlier turn is no longer the live one (states P9).
         for (i, item) in items.enumerated() {
-            if case .preview(var p) = item, p.state == .waiting {
+            if case .preview(var p) = item, p.state == .waiting || p.state == .failed {
                 p.state = .expired
                 items[i] = .preview(p)
             }
@@ -261,6 +261,7 @@ final class AskSession: ObservableObject {
         record = nil
         endTurn()
         pending = nil
+        appleSession = nil   // a session stopped mid-answer is not reused
         notice("Stopped.", .stopped)
     }
 
@@ -326,6 +327,7 @@ final class AskSession: ObservableObject {
         if let e = error as? AskError {
             switch e {
             case .noKey: return "Chat needs an AI provider."
+            case .conversationFull: return "This conversation is full. Start a new one with New Ask Chat."
             case .truncated: return "The answer was cut off. Ask a narrower question."
             case .tooManySteps: return "That took too many steps, so it stopped. Ask a narrower question."
             case .unavailable(let why): return why
@@ -484,16 +486,18 @@ final class AskSession: ObservableObject {
             if let u = step["usage"] as? [String: Any] {
                 for (k, v) in u { if let n = v as? Int { record?.usage[k, default: 0] += n } }
             }
-            claudeHistory.append(["role": "assistant", "content": content])
             let calls = content.filter { $0["type"] as? String == "tool_use" }
+            let said = content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
+            // The API refuses an empty assistant message later in the history.
+            claudeHistory.append(["role": "assistant", "content":
+                calls.isEmpty && said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? [["type": "text", "text": "(no answer)"]] : content])
             if step["stop_reason"] as? String == "max_tokens" {
                 // A cut-off call carries partial input: never run it.
                 if !calls.isEmpty { appendStubResults(for: calls, reason: "cut off; nothing was done") }
                 throw AskError.truncated
             }
-            if calls.isEmpty {
-                return content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
-            }
+            if calls.isEmpty { return said }
             var results: [[String: Any]] = []
             for call in calls {
                 let name = call["name"] as? String ?? ""
@@ -505,6 +509,7 @@ final class AskSession: ObservableObject {
                     "content": Self.json(out),
                 ])
             }
+            guard live(turn) else { throw CancellationError() }
             claudeHistory.append(["role": "user", "content": results])
         }
         throw AskError.tooManySteps
@@ -516,6 +521,7 @@ final class AskSession: ObservableObject {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             record?.providerCalls.append(route.rawValue)
+            appleTurn = turn
             do {
                 return try await AskApple.respond(session: self, prompt: prompt)
             } catch {
@@ -532,8 +538,11 @@ final class AskSession: ObservableObject {
     func setAppleState(_ s: AnyObject?) { appleSession = s }
 
     /// The Apple route's tools run in the current turn.
+    /// The turn the Apple conversation is answering, captured when it starts.
+    private(set) var appleTurn: Int?
+
     func runToolFromApple(_ name: String, _ args: [String: Any]?) async -> Any {
-        guard let turn = activeTurn else { return ["error": "stopped"] }
+        guard let turn = appleTurn, live(turn) else { return ["error": "stopped"] }
         guard let args else { return ["error": "the arguments could not be read; nothing was done"] }
         return await runTool(name, args, turn: turn)
     }
@@ -560,6 +569,7 @@ final class AskSession: ObservableObject {
             out = ["error": "\(name) failed in the app"]
             Self.log.error("ask tool \(name, privacy: .public) failed: \(Self.errorKind(error), privacy: .public)")
         }
+        guard live(turn) else { return out }
         if let d = out as? [String: Any], let e = d["error"] as? String {
             record?.toolErrors.append("\(name): \(e)")
         }
@@ -598,6 +608,8 @@ final class AskSession: ObservableObject {
 
     private static func on(_ tab: Tab, path: String) -> Bool {
         let p = path.hasSuffix("/") ? path : path + "/"
+        // Sessions restores the last transcript open in it (LensActivation).
+        if tab == .sessions { return p.hasPrefix("/report/sessions/") }
         return p == Self.path(for: tab)
     }
 
@@ -722,12 +734,15 @@ final class AskSession: ObservableObject {
     private func markQuotes(_ args: [String: Any], turn: Int) async throws -> Any {
         let handles = args["refs"] as? [String] ?? []
         let (ids, got, bad) = quoteIDs(handles)
+        guard await ensureLens(.quotes, turn: turn) else { return ["error": "Quotes could not be opened"] }
         let marked = try await agentJS("mark(a.ids)", ["ids": ids]) as? [String: Any] ?? [:]
         guard live(turn) else { throw CancellationError() }
         if let first = got.first { try await reveal(first) }
-        shownThisTurn.formUnion(ids)
-        let onScreen = (marked["onScreen"] as? [Any])?.count ?? 0
-        items.append(.step(UUID(), "Marked \(ids.count) \(ids.count == 1 ? "quote" : "quotes") in the report"))
+        guard live(turn) else { throw CancellationError() }
+        let seen = marked["onScreen"] as? [String] ?? []
+        shownThisTurn.formUnion(seen)
+        let onScreen = seen.count
+        items.append(.step(UUID(), "Marked \(onScreen) \(onScreen == 1 ? "quote" : "quotes") in the report"))
         var out: [String: Any] = ["marked": ids.count, "on_screen": onScreen]
         if !bad.isEmpty { out["not_quote_refs"] = bad }
         return out
@@ -769,6 +784,8 @@ final class AskSession: ObservableObject {
                 let already = res["alreadyHidden"] as? Int ?? 0
                 if hidden == 0 && already == 0 {
                     updatePreview(preview.id, .failed)
+                } else if hidden == 0 {
+                    updatePreview(preview.id, .alreadyHidden)
                 } else {
                     updatePreview(preview.id, .applied(hidden))
                     AccessibilityNotification.Announcement("Hid \(hidden) quotes.").post()
@@ -929,7 +946,9 @@ final class AskSession: ObservableObject {
         text = text.replacingOccurrences(of: #"  +"#, with: " ", options: .regularExpression)
         if text.split(whereSeparator: \.isWhitespace).count > Self.longAnswerWords {
             d.cut = true
-            let first = text.components(separatedBy: "\n\n").first ?? text
+            let paragraphs = text.components(separatedBy: "\n\n")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let first = paragraphs.first ?? text
             text = first.split(whereSeparator: \.isWhitespace).count > Self.longAnswerWords
                 ? Self.cutLong(first, words: Self.longAnswerWords) : first
         }
@@ -987,6 +1006,7 @@ final class AskSession: ObservableObject {
         case noReport
         case noBridge
         case noKey
+        case conversationFull
         case truncated
         case tooManySteps
         case badReply(String)
@@ -997,6 +1017,7 @@ final class AskSession: ObservableObject {
             case .noReport: return "noReport"
             case .noBridge: return "noBridge"
             case .noKey: return "noKey"
+            case .conversationFull: return "conversationFull"
             case .truncated: return "truncated"
             case .tooManySteps: return "tooManySteps"
             case .badReply(let w): return "badReply(\(w))"
@@ -1028,6 +1049,7 @@ final class AskSession: ObservableObject {
         let status = env["status"] as? Int ?? 0
         let text = env["text"] as? String ?? ""
         if status == 400, text.contains("no Claude key") { throw AskError.noKey }
+        if status == 400, text.contains("too long") || text.contains("too large") { throw AskError.conversationFull }
         guard (200..<300).contains(status) else { throw AskError.http(status, text) }
         return try JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])
     }
@@ -1080,7 +1102,8 @@ final class AskHost: ObservableObject {
     }
 
     private var harnessStarted = false
-    private var harnessWindow: NSWindow?
+    /// Set by the main window (DEBUG) so the harness opens the real scene.
+    var openAskWindow: (() -> Void)?
 
     /// `-BristlenoseAskHarness YES`: the first report to finish loading runs
     /// the harness in its own Ask window. `-BristlenoseAskRoutes claude,appleOnDevice`
@@ -1095,14 +1118,7 @@ final class AskHost: ObservableObject {
         guard arg("BristlenoseAskHarness") == "YES", !harnessStarted else { return }
         harnessStarted = true
         attach(bridge)
-        let window = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 360, height: 640),
-                              styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
-        window.title = "Ask"
-        window.contentViewController = NSHostingController(rootView: AskWindowRoot())
-        window.setContentSize(NSSize(width: 360, height: 640))
-        window.isReleasedWhenClosed = false
-        window.orderFront(nil)
-        harnessWindow = window
+        openAskWindow?()
         let routes = (arg("BristlenoseAskRoutes") ?? "claude,appleOnDevice")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         let known = routes.compactMap(AskRoute.init(rawValue:))
@@ -1113,6 +1129,8 @@ final class AskHost: ObservableObject {
         let quit = arg("BristlenoseAskQuit") == "YES"
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
+            let window = NSApp.windows.first { $0.title == "Ask" }
+            if window == nil { AskSession.log.error("ask harness: the Ask window did not open") }
             await AskHarness.shared.runAndWait(session: self.session, routes: known, convs: convs,
                                                window: window)
             if quit { NSApp.terminate(nil) }

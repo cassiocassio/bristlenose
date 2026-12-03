@@ -303,8 +303,10 @@ private struct DebugMenuContent: View {
             AskHost.shared.attach(bridgeHandler)
             openWindow(id: "ask")
             Task {
+                try? await Task.sleep(for: .seconds(1))
                 await AskHarness.shared.runAndWait(session: AskHost.shared.session,
-                                                   routes: [.claude, .appleOnDevice], convs: nil, window: nil)
+                                                   routes: [.claude, .appleOnDevice], convs: nil,
+                                                   window: NSApp.windows.first { $0.title == "Ask" })
             }
         }
 

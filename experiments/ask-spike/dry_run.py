@@ -96,8 +96,7 @@ class Conversation:
             return {"marked": len(args.get("refs", [])) - len(bad), "not_quotes": bad}
         if name == "preview_hide":
             bad = [r for r in args.get("refs", []) if self.refs.get(r, {}).get("kind") != "quote"]
-            return {"status": "the card will be shown to the researcher after your answer",
-                    "not_quotes": bad}
+            return {"status": "queued for the researcher; nothing is hidden yet", "not_quotes": bad}
         return {"error": f"no tool {name}"}
 
     async def turn(self, settings: Any, prompt: str) -> dict[str, Any]:

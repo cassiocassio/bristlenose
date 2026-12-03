@@ -270,7 +270,7 @@ struct AskRow: View {
             Text(bodyLine(p, quotes: quotes))
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 ForEach(p.sample, id: \.handle) { ref in
                     Button(ref.label) { session.open(ref) }
                         .buttonStyle(.link)
@@ -305,6 +305,8 @@ struct AskRow: View {
                         .foregroundStyle(.secondary)
                 }
                 .font(.callout)
+            case .alreadyHidden:
+                Text("These quotes were already hidden. Nothing changed.").font(.callout).foregroundStyle(.secondary)
             case .cancelled:
                 Text("Cancelled. Nothing changed.").font(.callout).foregroundStyle(.secondary)
             case .expired:

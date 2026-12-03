@@ -1426,6 +1426,11 @@ struct ContentView: View {
         // The state half of the same seam: the menu bar reads *this* window's
         // lens, undo stack and selection mirror when it is frontmost.
         .focusedSceneValue(\.bridge, bridgeHandler)
+        #if DEBUG
+        // ask-spike: the harness opens the real Ask scene, so the menu bar's
+        // focused value is the one a person gets (states Q4).
+        .onAppear { AskHost.shared.openAskWindow = { openWindow(id: "ask") } }
+        #endif
         // Mirror the lens availability onto the bridge so the View menu's
         // ⌘1–⌘5 rows can dim on it — the derivation reads objects the menu
         // bar can't see (project index, pipeline runner, serve fleet). Same

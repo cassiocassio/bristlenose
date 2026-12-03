@@ -65,6 +65,8 @@ final class AskHarness {
         AskSession.log.notice("ask harness writing to \(dir.path, privacy: .public)")
         let only = Set((convs ?? "").split(separator: ",").map(String.init))
 
+        write(handle, ["kind": "plan", "routes": routes.map(\.rawValue),
+                       "convs": Self.conversations.map(\.id).filter { only.isEmpty || only.contains($0) }])
         write(handle, renderProbe())
 
         for route in routes {
@@ -114,6 +116,14 @@ final class AskHarness {
                         row["after_click"] = await snapshot(session)
                         try? await Task.sleep(for: .milliseconds(600))
                         row["edit_undo_title"] = editUndoTitle()
+                        row["app_active"] = NSApp.isActive
+                        // Control: the same menu with the report window in front.
+                        if let report = session.bridge?.webView?.window {
+                            report.makeKeyAndOrderFront(nil)
+                            try? await Task.sleep(for: .milliseconds(600))
+                            row["edit_undo_title_report_key"] = editUndoTitle()
+                            window?.makeKeyAndOrderFront(nil)
+                        }
                         await shoot(session, dir: dir, tag: "\(tag)-clicked")
                         if conv.id == "10" {
                             session.bridge?.menuAction("undo")
@@ -141,7 +151,9 @@ final class AskHarness {
                                "restored": restored])
                 if !restored {
                     AskSession.log.error("ask harness: \(conv.id, privacy: .public) left the study changed; stopping")
-                    break
+                    try? handle.close()
+                    session.reset()
+                    return
                 }
             }
         }

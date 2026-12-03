@@ -78,7 +78,10 @@ export function agentSetFilter(chips: AgentChip[], query: string) {
   const plan: { token: SearchToken; mode: string }[] = [];
   for (const chip of chips ?? []) {
     const value = String(chip?.value ?? "").trim();
-    if (!value) continue;
+    if (!value) {
+      rejected.push("a chip needs a value");
+      continue;
+    }
     let id: string;
     if (chip.kind === "person") {
       if (!codes.has(value.toLowerCase())) {

@@ -36,11 +36,12 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 
 **The full entries — the incident, the measurement, the fix — are in [`gotchas.md`](gotchas.md), by theme.** Read the theme's section before working in that area; this index is the rule and the tell, nothing more. Add a new gotcha to `gotchas.md` and a headline here.
 
-**Build, bundle size and tooling** (10) — [full entries](gotchas.md#build-bundle-size-and-tooling)
+**Build, bundle size and tooling** (11) — [full entries](gotchas.md#build-bundle-size-and-tooling)
 
 - Bundle size gate — `npm run size` after `npm run build` uses `scripts/check-bundle-budget.py` to measure…
 - Island code-splitting — one dynamic owner per island.
 - The `components/index.ts` barrel is in the always-loaded chunk — a component only lazy islands reach must be…
+- A utils module a first-paint component imports ships whole at first paint, lazy-only exports included: split it by importer.
 - A new lazy page costs first-paint bytes even when none of its code loads at first paint (shared modules split out of main).
 - A green typecheck is a claim about the tree at the moment it ran — and files added afterwards are not in it.
 - `npm run build` runs `tsc -b` which type-checks test files
@@ -123,7 +124,7 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 - Speaker role: the moderator's stored role is `"researcher"`, never `"moderator"`.
 - In an export, a SERVER_ONLY route's data is absent and an old export never runs new code: read names from an embedded route.
 
-**Testing and verification** (31) — [full entries](gotchas.md#testing-and-verification)
+**Testing and verification** (32) — [full entries](gotchas.md#testing-and-verification)
 
 - Vitest blanks every CSS import, `?raw` too, unless `test.css.include` lists it; outside `fs.allow` it is "Denied ID".
 - To read a module-level store from the page under `serve --dev`, `import()` of its Vite URL gives a SECOND…
@@ -149,6 +150,7 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 - `vi.useFakeTimers()` + `requestAnimationFrame` mocking
 - Safari `getBoundingClientRect()` during smooth scroll
 - jsdom reports EVERY `getBoundingClientRect()` as all-zero — so a geometry test that doesn…
+- jsdom's `documentElement.scrollHeight` is 0, so an "at the bottom of the page" check is true in every test: stub it.
 - Testing-library…
 - A React `onKeyDown` that calls `preventDefault()` without `stopPropagation()` still reaches document-level…
 - A deliberate rule change that reddens almost nothing probably did not take

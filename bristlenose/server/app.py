@@ -495,7 +495,7 @@ def create_app(
             )
 
     # In-app research agent ("Ask") spike: tools, handles, one Claude step.
-    if _settings.experimental_agent:
+    if _settings.experimental_agent or os.environ.get("_BRISTLENOSE_DEV_ENDPOINTS") == "1":
         from bristlenose.server.routes.agent import agent_router
 
         app.include_router(agent_router)

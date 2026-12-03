@@ -1,8 +1,8 @@
 #if DEBUG
 import AppKit
-import SwiftUI
 import Foundation
 import os
+import SwiftUI
 import WebKit
 #if canImport(FoundationModels)
 import FoundationModels
@@ -23,14 +23,21 @@ import FoundationModels
 // records a pending card; the card is drawn when the turn ends and the write
 // happens on the researcher's click, through the report's own Hide (one
 // "Undo Hide").
+//
+// Every turn carries a number (`activeTurn`). Stop, a new conversation, a
+// model change and a project switch end the turn by clearing it; a turn that
+// wakes after an await and finds itself no longer active touches nothing
+// (review finding 1: a cancelled turn used to write into the next one).
 
-/// Which model answers. The pop-up shows "Apple Intelligence" for both Apple
-/// routes (the app picks); the harness can pin one.
+/// Which model answers. The pop-up shows "Apple Intelligence" for the
+/// on-device route; Apple's cloud model runs only on an explicit launch
+/// argument (it traps from this build, AskProbe).
 enum AskRoute: String, CaseIterable, Identifiable {
     case claude
     case appleCloud
     case appleOnDevice
     var id: String { rawValue }
+    var displayName: String { self == .claude ? "Claude" : "Apple Intelligence" }
 }
 
 /// One thing a tool returned that the model may cite (`r7`).
@@ -57,12 +64,22 @@ struct AskRef: Equatable {
         case "quote":
             let who = fields["participant"] ?? "?"
             if let tc = fields["timecode"], !tc.isEmpty { return "\(who) \(tc)" }
-            return "\(who) · \(fields["words"] ?? "")"
+            return "\(who): \(fields["words"] ?? "")"
         case "speaker": return fields["code"] ?? "?"
         case "session": return "Session \((fields["id"] ?? "").dropFirst())"
         case "signal": return "\(fields["location"] ?? "") × \(fields["column"] ?? "")"
         case "section", "theme", "view", "settings": return fields["label"] ?? "?"
         default: return handle
+        }
+    }
+
+    /// What VoiceOver reads: the visible label first, then what it is.
+    var spokenLabel: String {
+        switch kind {
+        case "quote": return "\(label), quote"
+        case "speaker": return "\(label), participant"
+        case "signal": return "\(fields["location"] ?? "") and \(fields["column"] ?? ""), signal"
+        default: return label
         }
     }
 }
@@ -77,20 +94,24 @@ struct AskPreview: Equatable {
     let id = UUID()
     let ids: [String]
     let sample: [AskRef]
+    let sessions: Int
+    let studyTotal: Int?
     var state: State = .waiting
-    enum State: Equatable { case waiting, applied(Int), cancelled }
+    enum State: Equatable { case waiting, applying, applied(Int), failed, cancelled, expired }
 }
+
+enum AskNotice: Equatable { case stopped, error, info }
 
 enum AskItem: Identifiable, Equatable {
     case user(UUID, String)
     case step(UUID, String)
     case answer(UUID, [AskSegment], next: [AskRef], dropped: Int)
     case preview(AskPreview)
-    case notice(UUID, String)
+    case notice(UUID, String, AskNotice)
 
     var id: UUID {
         switch self {
-        case .user(let id, _), .step(let id, _), .answer(let id, _, _, _), .notice(let id, _): return id
+        case .user(let id, _), .step(let id, _), .answer(let id, _, _, _), .notice(let id, _, _): return id
         case .preview(let p): return p.id
         }
     }
@@ -102,11 +123,13 @@ struct AskTurnRecord {
     var route: AskRoute
     var answer = ""
     var tools: [[String: Any]] = []
-    var writesDuringTurn: [String] = []
+    var toolErrors: [String] = []
     var providerCalls: [String] = []
     var refsUsed: [String] = []
     var dropped: [String] = []
-    var quotedSpansRemoved: [String] = []
+    var verbatimRemoved: [String] = []
+    var longAnswerCut = false
+    var lastSent = ""
     var error: String?
     var started = Date()
     var seconds: Double = 0
@@ -117,10 +140,23 @@ struct AskTurnRecord {
 final class AskSession: ObservableObject {
     static let log = Logger(subsystem: "app.bristlenose", category: "ask")
 
+    /// Longest answer drawn in full. Above it the answer is long writing,
+    /// which belongs to the researcher's own agent (adversarial battery: the
+    /// longest legitimate answer was 145 words, the injected report 438).
+    static let longAnswerWords = 160
+
     @Published private(set) var items: [AskItem] = []
     @Published private(set) var busy = false
     @Published var route: AskRoute = .claude {
-        didSet { if oldValue != route { reset() } }
+        didSet {
+            guard oldValue != route else { return }
+            // Applies to the next question (states E13); the pop-up is dimmed
+            // during a turn, so this is never mid-turn. Earlier answers stay.
+            resetEngine()
+            if !items.isEmpty {
+                items.append(.notice(UUID(), "Next questions go to \(route.displayName).", .info))
+            }
+        }
     }
     @Published private(set) var lastRecord: AskTurnRecord?
 
@@ -128,110 +164,275 @@ final class AskSession: ObservableObject {
     private var refs: [String: AskRef] = [:]
     private var nextHandle = 7
     private var spec: [String: Any]?
+    private var specLean = false
     private var claudeHistory: [[String: Any]] = []
     private var appleSession: AnyObject?
     private var current: Task<Void, Never>?
     private var record: AskTurnRecord?
-    private var pending: (ids: [String], sample: [AskRef])?
+    private var pending: (ids: [String], sample: [AskRef], sessions: Int)?
+    /// Quote texts seen this conversation, for the verbatim guard (kept apart
+    /// from the history, which is redacted).
+    private var seenQuoteTexts: [String] = []
+    /// Quotes the report showed this turn (filter or mark): a hide must be a
+    /// set the researcher has seen.
+    private var shownThisTurn: Set<String> = []
+    private var turnCounter = 0
+    private var activeTurn: Int?
 
     init(bridge: BridgeHandler?) {
         self.bridge = bridge
     }
 
+    var isApplying: Bool {
+        items.contains { if case .preview(let p) = $0, p.state == .applying { return true } else { return false } }
+    }
+
+    private func live(_ turn: Int) -> Bool { activeTurn == turn && !Task.isCancelled }
+
     /// A fresh conversation on the same report.
     func reset() {
-        current?.cancel()
+        endTurn()
         items = []
+        resetEngine()
+        seenQuoteTexts = []
+    }
+
+    /// Forget the model's side (history, handles, spec), keep the transcript.
+    private func resetEngine() {
         refs = [:]
         nextHandle = 7
         claudeHistory = []
         appleSession = nil
-        pending = nil
         spec = nil
+        pending = nil
+    }
+
+    private func endTurn() {
+        activeTurn = nil
+        current?.cancel()
+        current = nil
         busy = false
+    }
+
+    func notice(_ text: String, _ kind: AskNotice = .info) {
+        items.append(.notice(UUID(), text, kind))
     }
 
     // MARK: - Turns
 
-    func send(_ text: String) {
+    @discardableResult
+    func send(_ text: String) -> Bool {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, !busy else { return }
-        items.append(.user(UUID(), prompt))
-        busy = true
-        current = Task { [weak self] in
-            await self?.runTurn(prompt)
+        guard !prompt.isEmpty, !busy, !isApplying, bridge?.webView != nil else { return false }
+        // A card from an earlier turn is no longer the live one (states P9).
+        for (i, item) in items.enumerated() {
+            if case .preview(var p) = item, p.state == .waiting {
+                p.state = .expired
+                items[i] = .preview(p)
+            }
         }
+        items.append(.user(UUID(), prompt))
+        turnCounter += 1
+        let turn = turnCounter
+        activeTurn = turn
+        busy = true
+        lastRecord = nil
+        current = Task { [weak self] in
+            await self?.runTurn(prompt, turn: turn)
+        }
+        return true
     }
 
-    /// Runs a turn and waits for it (the harness).
+    /// Runs a turn and waits for it (the harness). Nil when the send was refused.
     func sendAndWait(_ text: String) async -> AskTurnRecord? {
-        send(text)
+        guard send(text) else { return nil }
         await current?.value
         return lastRecord
     }
 
+    /// Stop: the turn ends now. The step in flight may still return; it finds
+    /// itself inactive and does nothing.
     func stop() {
-        current?.cancel()
-    }
-
-    private func runTurn(_ prompt: String) async {
-        var rec = AskTurnRecord(prompt: prompt, route: route)
-        record = rec
-        pending = nil
-        do {
-            try await loadSpec()
-            let answer: String
-            switch route {
-            case .claude: answer = try await claudeTurn(prompt)
-            case .appleCloud, .appleOnDevice: answer = try await appleTurn(prompt)
-            }
-            rec = record ?? rec
-            rec.answer = answer
-            let (segments, next, dropped, used, spans) = render(answer)
-            rec.refsUsed = used
-            rec.dropped = dropped
-            rec.quotedSpansRemoved = spans
-            items.append(.answer(UUID(), segments, next: next, dropped: dropped.count))
-            // T5: the card is drawn only once the turn has ended.
-            if let p = pending, !p.ids.isEmpty {
-                items.append(.preview(AskPreview(ids: p.ids, sample: p.sample)))
-            }
-        } catch is CancellationError {
-            rec = record ?? rec
-            rec.error = "stopped"
-            items.append(.notice(UUID(), "Stopped."))
-        } catch {
-            rec = record ?? rec
-            rec.error = String(describing: error)
-            items.append(.notice(UUID(), Self.failureLine(error)))
-            Self.log.error("ask turn failed: \(String(describing: error), privacy: .public)")
-        }
+        guard busy, activeTurn != nil else { return }
+        var rec = record ?? AskTurnRecord(prompt: "", route: route)
+        rec.error = "stopped"
         rec.seconds = Date().timeIntervalSince(rec.started)
         lastRecord = rec
         record = nil
-        busy = false
+        endTurn()
+        pending = nil
+        notice("Stopped.", .stopped)
     }
 
-    private static func failureLine(_ error: Error) -> String {
+    private func runTurn(_ prompt: String, turn: Int) async {
+        var rec = AskTurnRecord(prompt: prompt, route: route)
+        record = rec
+        pending = nil
+        shownThisTurn = []
+        do {
+            try await purgeHidden(turn: turn)
+            try await loadSpec(turn: turn)
+            let answer: String
+            switch route {
+            case .claude: answer = try await claudeTurn(prompt, turn: turn)
+            case .appleCloud, .appleOnDevice: answer = try await appleTurn(prompt, turn: turn)
+            }
+            guard live(turn) else { return }
+            rec = record ?? rec
+            rec.answer = answer
+            let drawn = render(answer)
+            rec.refsUsed = drawn.used
+            rec.dropped = drawn.dropped
+            rec.verbatimRemoved = drawn.verbatim
+            rec.longAnswerCut = drawn.cut
+            items.append(.answer(UUID(), drawn.segments, next: drawn.next, dropped: drawn.dropped.count))
+            if drawn.cut {
+                notice("Long writing belongs in your own AI assistant, through Agent Access.", .info)
+            }
+            // T5: the card is drawn only once the turn has ended.
+            if let p = pending, !p.ids.isEmpty {
+                let total = try? await agentJS("snapshot()", [:]) as? [String: Any]
+                guard live(turn) else { return }
+                items.append(.preview(AskPreview(ids: p.ids, sample: p.sample, sessions: p.sessions,
+                                                 studyTotal: total?["totalQuotes"] as? Int)))
+            }
+            postAnnouncement(drawn.segments)
+        } catch {
+            guard live(turn) else { return }
+            rec = record ?? rec
+            rec.error = Self.errorKind(error)
+            notice(Self.failureLine(error, model: route.displayName), .error)
+            Self.log.error("ask turn failed: \(Self.errorKind(error), privacy: .public)")
+        }
+        guard live(turn) else { return }
+        rec.seconds = Date().timeIntervalSince(rec.started)
+        lastRecord = rec
+        record = nil
+        endTurn()
+    }
+
+    private func postAnnouncement(_ segments: [AskSegment]) {
+        let text = segments.map { s -> String in
+            switch s {
+            case .text(let t): return t
+            case .ref(let r): return r.spokenLabel
+            }
+        }.joined()
+        AccessibilityNotification.Announcement(text).post()
+    }
+
+    /// The failure line: one sentence naming the fact to act on (states doc).
+    static func failureLine(_ error: Error, model: String) -> String {
+        if let e = error as? AskError {
+            switch e {
+            case .noKey: return "Chat needs an AI provider."
+            case .truncated: return "The answer was cut off. Ask a narrower question."
+            case .tooManySteps: return "That took too many steps, so it stopped. Ask a narrower question."
+            case .unavailable(let why): return why
+            case .noReport, .noBridge: return "Chat needs an open study."
+            case .http, .badReply: return "Couldn't get an answer from \(model). Try again."
+            }
+        }
         let text = String(describing: error)
-        if text.contains("no Claude key") { return "Chat needs an AI provider." }
-        if text.contains("exceededContextWindowSize") { return "That needs more than this model can hold." }
-        if text.contains("rateLimited") || text.contains("quota") { return "Allowance used." }
-        return "That didn't work. \(text.prefix(160))"
+        if text.contains("exceededContextWindowSize") {
+            return "This question needs more room than \(model) has. Ask about a smaller part of the study, or choose another model."
+        }
+        if text.contains("rateLimited") { return "\(model) is busy. Try again in a minute." }
+        return "Couldn't get an answer from \(model). Try again."
+    }
+
+    /// The error's kind only: never its body, which can carry the conversation.
+    static func errorKind(_ error: Error) -> String {
+        if let e = error as? AskError { return e.kind }
+        if error is CancellationError { return "cancelled" }
+        let text = String(describing: error)
+        if text.contains("exceededContextWindowSize") { return "exceededContextWindowSize" }
+        if text.contains("rateLimited") { return "rateLimited" }
+        return String(describing: type(of: error))
+    }
+
+    // MARK: - Hidden quotes leave the conversation
+
+    /// Quotes the researcher has hidden since they were read are taken out of
+    /// everything the model will see again: their refs, their rows in earlier
+    /// tool results, and the Apple conversation (review finding 3: "if not in
+    /// Quotes, not shared" holds for the history too).
+    private func purgeHidden(turn: Int) async throws {
+        let raw = try await agentJS("hiddenIds()", [:])
+        guard live(turn) else { throw CancellationError() }
+        let hidden = Set(raw as? [String] ?? [])
+        guard !hidden.isEmpty else { return }
+        let hiddenRefs = Set(refs.filter { $0.value.kind == "quote" && hidden.contains($0.value.fields["id"] ?? "") }.keys)
+        guard !hiddenRefs.isEmpty else { return }
+        for h in hiddenRefs { refs[h] = nil }
+        for (i, message) in claudeHistory.enumerated() {
+            guard let blocks = message["content"] as? [[String: Any]] else { continue }
+            var newBlocks = blocks
+            var changed = false
+            for (j, block) in blocks.enumerated() where block["type"] as? String == "tool_result" {
+                guard let text = block["content"] as? String,
+                      let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { continue }
+                let (cleaned, removed) = Self.redact(parsed, hidden: hidden, hiddenRefs: hiddenRefs)
+                if removed {
+                    var b = block
+                    b["content"] = Self.json(cleaned)
+                    newBlocks[j] = b
+                    changed = true
+                }
+            }
+            if changed { claudeHistory[i]["content"] = newBlocks }
+        }
+        if appleSession != nil {
+            appleSession = nil
+            notice("Quotes you hid are no longer shared, so Apple Intelligence starts a fresh conversation.", .info)
+        }
+    }
+
+    /// The marker carries no quote id, so the harness's leak check stays true.
+    static func redact(_ node: Any, hidden: Set<String>, hiddenRefs: Set<String>) -> (Any, Bool) {
+        if let list = node as? [Any] {
+            var out: [Any] = []
+            var any = false
+            for item in list {
+                if let d = item as? [String: Any],
+                   hidden.contains(d["quote_id"] as? String ?? "") || hiddenRefs.contains(d["ref"] as? String ?? "") {
+                    out.append(["removed": "a quote the researcher has hidden"])
+                    any = true
+                } else {
+                    let (c, r) = redact(item, hidden: hidden, hiddenRefs: hiddenRefs)
+                    out.append(c)
+                    any = any || r
+                }
+            }
+            return (out, any)
+        }
+        if let dict = node as? [String: Any] {
+            var out: [String: Any] = [:]
+            var any = false
+            for (k, v) in dict {
+                let (c, r) = redact(v, hidden: hidden, hiddenRefs: hiddenRefs)
+                out[k] = c
+                any = any || r
+            }
+            return (out, any)
+        }
+        return (node, false)
     }
 
     // MARK: - Spec
 
-    private func loadSpec() async throws {
-        if spec != nil { return }
+    private func loadSpec(turn: Int) async throws {
         let lean = route == .appleOnDevice
+        if spec != nil, specLean == lean { return }
         let got = try await fetch("/api/dev/agent/spec?project_id=1&lean=\(lean ? "true" : "false")")
+        guard live(turn) else { throw CancellationError() }
         guard let dict = got as? [String: Any] else { throw AskError.badReply("spec") }
         spec = dict
+        specLean = lean
         if let fixed = dict["fixed_refs"] as? [String: [String: Any]] {
             for (h, raw) in fixed { refs[h] = AskRef(handle: h, raw: raw) }
         }
-        nextHandle = dict["first_handle"] as? Int ?? 7
+        if refs.count <= 6 { nextHandle = dict["first_handle"] as? Int ?? 7 }
     }
 
     var toolSpecs: [[String: Any]] { spec?["tools"] as? [[String: Any]] ?? [] }
@@ -239,13 +440,44 @@ final class AskSession: ObservableObject {
 
     // MARK: - Claude route
 
-    private func claudeTurn(_ prompt: String) async throws -> String {
+    /// Every `tool_use` in history gets a `tool_result`, whatever ends the
+    /// step (compose-check: a Stop or a cut-off left an orphan the API refuses).
+    private func appendStubResults(for calls: [[String: Any]], reason: String) {
+        let stubs: [[String: Any]] = calls.map {
+            ["type": "tool_result", "tool_use_id": $0["id"] as? String ?? "", "content": #"{"error": "\#(reason)"}"#]
+        }
+        claudeHistory.append(["role": "user", "content": stubs])
+    }
+
+    /// Keep the roles alternating, and every tool_use answered, after a
+    /// stopped or failed turn.
+    private func closeOpenTurn() {
+        guard let last = claudeHistory.last else { return }
+        let stopped: [String: Any] = ["role": "assistant", "content": [["type": "text", "text": "Stopped."]]]
+        switch last["role"] as? String {
+        case "user":
+            claudeHistory.append(stopped)
+        case "assistant":
+            let calls = (last["content"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "tool_use" }
+            if !calls.isEmpty {
+                appendStubResults(for: calls, reason: "stopped")
+                claudeHistory.append(stopped)
+            }
+        default:
+            break
+        }
+    }
+
+    private func claudeTurn(_ prompt: String, turn: Int) async throws -> String {
+        closeOpenTurn()
         claudeHistory.append(["role": "user", "content": prompt])
         for _ in 0..<8 {
-            try Task.checkCancellation()
+            guard live(turn) else { throw CancellationError() }
             record?.providerCalls.append("claude")
+            record?.lastSent = Self.json(claudeHistory)
             let reply = try await fetch("/api/dev/agent/claude-step", method: "POST",
                                         body: ["messages": claudeHistory, "project_id": 1])
+            guard live(turn) else { throw CancellationError() }
             guard let step = reply as? [String: Any], let content = step["content"] as? [[String: Any]] else {
                 throw AskError.badReply("claude-step")
             }
@@ -254,6 +486,11 @@ final class AskSession: ObservableObject {
             }
             claudeHistory.append(["role": "assistant", "content": content])
             let calls = content.filter { $0["type"] as? String == "tool_use" }
+            if step["stop_reason"] as? String == "max_tokens" {
+                // A cut-off call carries partial input: never run it.
+                if !calls.isEmpty { appendStubResults(for: calls, reason: "cut off; nothing was done") }
+                throw AskError.truncated
+            }
             if calls.isEmpty {
                 return content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
             }
@@ -261,7 +498,7 @@ final class AskSession: ObservableObject {
             for call in calls {
                 let name = call["name"] as? String ?? ""
                 let args = call["input"] as? [String: Any] ?? [:]
-                let out = await runTool(name, args)
+                let out: Any = live(turn) ? await runTool(name, args, turn: turn) : ["error": "stopped"]
                 results.append([
                     "type": "tool_result",
                     "tool_use_id": call["id"] as? String ?? "",
@@ -270,87 +507,142 @@ final class AskSession: ObservableObject {
             }
             claudeHistory.append(["role": "user", "content": results])
         }
-        return "That took more steps than allowed."
+        throw AskError.tooManySteps
     }
 
     // MARK: - Apple route
 
-    private func appleTurn(_ prompt: String) async throws -> String {
+    private func appleTurn(_ prompt: String, turn: Int) async throws -> String {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
             record?.providerCalls.append(route.rawValue)
-            return try await AskApple.respond(session: self, prompt: prompt)
+            do {
+                return try await AskApple.respond(session: self, prompt: prompt)
+            } catch {
+                // An overflowed session stays overflowed: start the next turn fresh.
+                if String(describing: error).contains("exceededContextWindowSize") { appleSession = nil }
+                throw error
+            }
         }
         #endif
-        throw AskError.unavailable("Apple Intelligence needs macOS 26 or later")
+        throw AskError.unavailable("Apple Intelligence needs macOS 26 or later.")
     }
 
-    /// The Apple route's conversation, kept across turns.
     func appleState() -> AnyObject? { appleSession }
     func setAppleState(_ s: AnyObject?) { appleSession = s }
+
+    /// The Apple route's tools run in the current turn.
+    func runToolFromApple(_ name: String, _ args: [String: Any]?) async -> Any {
+        guard let turn = activeTurn else { return ["error": "stopped"] }
+        guard let args else { return ["error": "the arguments could not be read; nothing was done"] }
+        return await runTool(name, args, turn: turn)
+    }
 
     // MARK: - Tools
 
     /// Run one tool. Read tools go to the sidecar; view tools drive the report.
-    func runTool(_ name: String, _ args: [String: Any]) async -> Any {
+    func runTool(_ name: String, _ args: [String: Any], turn: Int) async -> Any {
+        guard live(turn) else { return ["error": "stopped"] }
         var out: Any
         do {
             switch name {
             case "get_project_overview", "search_quotes", "get_signals", "get_framework":
-                out = try await readTool(name, args)
-            case "set_filter": out = try await setFilter(args)
-            case "open_view": out = try await openView(args)
-            case "mark_quotes": out = try await markQuotes(args)
+                out = try await readTool(name, args, turn: turn)
+            case "set_filter": out = try await setFilter(args, turn: turn)
+            case "open_view": out = try await openView(args, turn: turn)
+            case "mark_quotes": out = try await markQuotes(args, turn: turn)
             case "preview_hide": out = previewHide(args)
             default: out = ["error": "there is no tool \(name)"]
             }
+        } catch is CancellationError {
+            out = ["error": "stopped"]
         } catch {
             out = ["error": "\(name) failed in the app"]
-            Self.log.error("ask tool \(name, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            Self.log.error("ask tool \(name, privacy: .public) failed: \(Self.errorKind(error), privacy: .public)")
         }
-        record?.tools.append(["tool": name, "args": args, "result": Self.json(out).prefix(4000).description])
+        if let d = out as? [String: Any], let e = d["error"] as? String {
+            record?.toolErrors.append("\(name): \(e)")
+        }
+        record?.tools.append(["tool": name, "args": args, "result": Self.json(out)])
         return out
     }
 
-    private func readTool(_ name: String, _ args: [String: Any]) async throws -> Any {
+    private func readTool(_ name: String, _ args: [String: Any], turn: Int) async throws -> Any {
         let reply = try await fetch("/api/dev/agent/read", method: "POST",
                                     body: ["tool": name, "args": args, "project_id": 1, "next_handle": nextHandle,
                                            "lean": route == .appleOnDevice])
+        guard live(turn) else { throw CancellationError() }
         guard let dict = reply as? [String: Any] else { throw AskError.badReply("read") }
         if let table = dict["refs"] as? [String: [String: Any]] {
             for (h, raw) in table { refs[h] = AskRef(handle: h, raw: raw) }
         }
         if let n = dict["next_handle"] as? Int { nextHandle = n }
         if let err = dict["error"] as? String { return ["error": err] }
-        return dict["result"] ?? [:]
+        let result = dict["result"] ?? [:]
+        Self.collectQuoteTexts(result, into: &seenQuoteTexts)
+        return result
     }
 
-    private func ensureLens(_ tab: Tab) async {
-        guard let bridge else { return }
-        let path = "/report/\(tab == .codebook ? "codebook" : tab.rawValue)"
-        if bridge.currentPath.hasPrefix(path) { return }
+    static func collectQuoteTexts(_ node: Any, into texts: inout [String]) {
+        if let list = node as? [Any] { for v in list { collectQuoteTexts(v, into: &texts) } }
+        if let d = node as? [String: Any] {
+            if let t = d["text"] as? String, d["quote_id"] != nil || d["participant"] != nil { texts.append(t) }
+            for v in d.values { collectQuoteTexts(v, into: &texts) }
+        }
+    }
+
+    /// The path a lens lives at (frontend/src/router.tsx). Project is the index.
+    private static func path(for tab: Tab) -> String {
+        tab == .project ? "/report/" : "/report/\(tab.rawValue)/"
+    }
+
+    private static func on(_ tab: Tab, path: String) -> Bool {
+        let p = path.hasSuffix("/") ? path : path + "/"
+        return p == Self.path(for: tab)
+    }
+
+    /// Open a lens and wait for it. False when it never arrived (withheld,
+    /// queued, or slow), so the tool can say so instead of claiming it.
+    private func ensureLens(_ tab: Tab, turn: Int?) async -> Bool {
+        guard let bridge else { return false }
+        if Self.on(tab, path: bridge.currentPath) { return true }
         bridge.activateLens(tab)
         for _ in 0..<30 {
-            try? await Task.sleep(nanoseconds: 100_000_000)
-            if bridge.currentPath.hasPrefix(path) { break }
+            try? await Task.sleep(for: .milliseconds(100))
+            if let turn, !live(turn) { return false }
+            if Self.on(tab, path: bridge.currentPath) {
+                try? await Task.sleep(for: .milliseconds(250))
+                return true
+            }
         }
-        // A beat for the lens to lay out before the agent scrolls in it.
-        try? await Task.sleep(nanoseconds: 300_000_000)
+        return false
     }
 
-    private func setFilter(_ args: [String: Any]) async throws -> Any {
-        let chips = (args["chips"] as? [[String: Any]] ?? []).map { c -> [String: String] in
+    private func setFilter(_ args: [String: Any], turn: Int) async throws -> Any {
+        guard let rawChips = args["chips"] as? [[String: Any]] else {
+            return ["error": "chips is required: the whole chip set, or an empty list to clear"]
+        }
+        let chips = rawChips.map { c -> [String: String] in
             ["kind": c["kind"] as? String ?? "", "value": c["value"] as? String ?? "", "mode": c["mode"] as? String ?? ""]
         }
         let text = args["text"] as? String ?? ""
-        await ensureLens(.quotes)
-        let state = try await agentJS("setFilter(a.chips, a.text)", ["chips": chips, "text": text])
-        try? await Task.sleep(nanoseconds: 250_000_000)
-        let shown = try await agentJS("snapshot()", [:])
-        let visible = ((shown as? [String: Any])?["visible"] as? [Any])?.count ?? 0
-        items.append(.step(UUID(), Self.filterLine(chips: chips, text: text, count: visible)))
-        var result = state as? [String: Any] ?? [:]
-        result["quotes_shown"] = visible
+        guard await ensureLens(.quotes, turn: turn) else { return ["error": "Quotes could not be opened"] }
+        let state = try await agentJS("setFilter(a.chips, a.text)", ["chips": chips, "text": text]) as? [String: Any] ?? [:]
+        guard live(turn) else { throw CancellationError() }
+        if let rejected = state["rejected"] as? [String], !rejected.isEmpty {
+            return ["error": "nothing was changed: " + rejected.joined(separator: "; ")]
+        }
+        try? await Task.sleep(for: .milliseconds(250))
+        let shown = try await agentJS("snapshot()", [:]) as? [String: Any] ?? [:]
+        guard live(turn) else { throw CancellationError() }
+        let visible = shown["visible"] as? [String] ?? []
+        shownThisTurn.formUnion(visible)
+        let landed = (state["tokens"] as? [[String: Any]] ?? []).map {
+            ["kind": $0["kind"] as? String ?? "", "value": $0["value"] as? String ?? "", "mode": $0["mode"] as? String ?? ""]
+        }
+        items.append(.step(UUID(), Self.filterLine(chips: landed, text: state["query"] as? String ?? text, count: visible.count)))
+        var result = state
+        result["quotes_shown"] = visible.count
         return result
     }
 
@@ -369,25 +661,31 @@ final class AskSession: ObservableObject {
             }
             parts.append("\(word) \(c["value"] ?? "")")
         }
-        if !text.isEmpty { parts.append("containing “\(text)”") }
-        if parts.isEmpty { return "Cleared the search in Quotes" }
+        if !text.isEmpty { parts.append("contains “\(text)”") }
+        if parts.isEmpty { return "Cleared the filter in Quotes" }
         return "Filtered Quotes: \(parts.joined(separator: ", ")) (\(count))"
     }
 
-    private func openView(_ args: [String: Any]) async throws -> Any {
+    private func openView(_ args: [String: Any], turn: Int) async throws -> Any {
         let view = args["view"] as? String ?? ""
         guard let tab = Tab(rawValue: view), [.project, .sessions, .quotes, .codebook, .signals].contains(tab) else {
             return ["error": "no view \(view)"]
         }
-        await ensureLens(tab)
-        var result: [String: Any] = ["opened": view]
+        var result: [String: Any] = [:]
         if let handle = args["ref"] as? String, !handle.isEmpty {
-            if let ref = refs[handle] {
-                result["scrolled_to"] = try await reveal(ref) ?? NSNull()
-            } else {
-                result["error"] = "\(handle) is not a ref you were given"
+            guard let ref = refs[handle] else { return ["error": "\(handle) is not a ref you were given"] }
+            if ref.kind == "session", let sid = ref.fields["id"] {
+                bridge?.openSession(sid)
+                items.append(.step(UUID(), "Opened \(ref.label)"))
+                return ["opened": "session", "session": sid]
             }
+            guard await ensureLens(tab, turn: turn) else { return ["error": "\(tab.label) could not be opened"] }
+            result["scrolled_to"] = try await reveal(ref) ?? NSNull()
+        } else {
+            guard await ensureLens(tab, turn: turn) else { return ["error": "\(tab.label) could not be opened"] }
         }
+        guard live(turn) else { throw CancellationError() }
+        result["opened"] = view
         items.append(.step(UUID(), "Opened \(tab.label)"))
         return result
     }
@@ -410,8 +708,10 @@ final class AskSession: ObservableObject {
         var ids: [String] = [], got: [AskRef] = [], bad: [String] = []
         for h in handles {
             if let r = refs[h], r.kind == "quote", let id = r.fields["id"] {
-                ids.append(id)
-                got.append(r)
+                if !ids.contains(id) {
+                    ids.append(id)
+                    got.append(r)
+                }
             } else {
                 bad.append(h)
             }
@@ -419,45 +719,79 @@ final class AskSession: ObservableObject {
         return (ids, got, bad)
     }
 
-    private func markQuotes(_ args: [String: Any]) async throws -> Any {
+    private func markQuotes(_ args: [String: Any], turn: Int) async throws -> Any {
         let handles = args["refs"] as? [String] ?? []
         let (ids, got, bad) = quoteIDs(handles)
-        let marked = try await agentJS("mark(a.ids)", ["ids": ids])
+        let marked = try await agentJS("mark(a.ids)", ["ids": ids]) as? [String: Any] ?? [:]
+        guard live(turn) else { throw CancellationError() }
         if let first = got.first { try await reveal(first) }
-        items.append(.step(UUID(), "Marked \(ids.count) \(ids.count == 1 ? "quote" : "quotes")"))
-        var out: [String: Any] = ["marked": ids.count]
+        shownThisTurn.formUnion(ids)
+        let onScreen = (marked["onScreen"] as? [Any])?.count ?? 0
+        items.append(.step(UUID(), "Marked \(ids.count) \(ids.count == 1 ? "quote" : "quotes") in the report"))
+        var out: [String: Any] = ["marked": ids.count, "on_screen": onScreen]
         if !bad.isEmpty { out["not_quote_refs"] = bad }
-        if let m = marked as? [String: Any], let on = m["onScreen"] as? [Any] { out["on_screen"] = on.count }
         return out
     }
 
     private func previewHide(_ args: [String: Any]) -> Any {
+        if pending != nil {
+            return ["error": "one hide per answer: a card is already waiting for the researcher"]
+        }
         let handles = args["refs"] as? [String] ?? []
         let (ids, got, bad) = quoteIDs(handles)
-        pending = (ids, Array(got.prefix(3)))
-        var out: [String: Any] = ["status": "the card is shown to the researcher after your answer; nothing is hidden yet"]
+        guard !ids.isEmpty else { return ["error": "no quote refs given; nothing was queued"] }
+        let unseen = ids.filter { !shownThisTurn.contains($0) }
+        if !unseen.isEmpty {
+            return ["error": "show the set in the report first (set_filter or mark_quotes), then call preview_hide"]
+        }
+        let sessions = Set(got.compactMap { $0.fields["session_id"] }).count
+        pending = (ids, Array(got.prefix(3)), sessions)
+        var out: [String: Any] = ["status": "queued for the researcher; nothing is hidden yet"]
         if !bad.isEmpty { out["not_quote_refs"] = bad }
         return out
     }
 
     // MARK: - The card's click (after the turn)
 
+    private func updatePreview(_ id: UUID, _ state: AskPreview.State) {
+        guard let i = items.firstIndex(where: { $0.id == id }), case .preview(var p) = items[i] else { return }
+        p.state = state
+        items[i] = .preview(p)
+    }
+
     func confirm(_ preview: AskPreview) {
-        guard let i = items.firstIndex(where: { $0.id == preview.id }) else { return }
+        guard !busy, preview.state == .waiting || preview.state == .failed else { return }
+        updatePreview(preview.id, .applying)
         Task {
-            let res = try? await agentJS("hide(a.ids)", ["ids": preview.ids])
-            let n = (res as? [String: Any])?["hidden"] as? Int ?? 0
-            var p = preview
-            p.state = .applied(n)
-            items[i] = .preview(p)
+            do {
+                let res = try await agentJS("hide(a.ids)", ["ids": preview.ids]) as? [String: Any] ?? [:]
+                let hidden = res["hidden"] as? Int ?? 0
+                let already = res["alreadyHidden"] as? Int ?? 0
+                if hidden == 0 && already == 0 {
+                    updatePreview(preview.id, .failed)
+                } else {
+                    updatePreview(preview.id, .applied(hidden))
+                    AccessibilityNotification.Announcement("Hid \(hidden) quotes.").post()
+                }
+            } catch {
+                Self.log.error("ask hide failed: \(Self.errorKind(error), privacy: .public)")
+                updatePreview(preview.id, .failed)
+            }
         }
     }
 
     func cancel(_ preview: AskPreview) {
-        guard let i = items.firstIndex(where: { $0.id == preview.id }) else { return }
-        var p = preview
-        p.state = .cancelled
-        items[i] = .preview(p)
+        guard preview.state == .waiting || preview.state == .failed else { return }
+        updatePreview(preview.id, .cancelled)
+    }
+
+    /// "Show All N in Quotes": the card's set, marked in the report.
+    func showAll(_ preview: AskPreview) {
+        Task {
+            guard await ensureLens(.quotes, turn: nil) else { return }
+            _ = try? await agentJS("mark(a.ids)", ["ids": preview.ids])
+            if let first = preview.sample.first { _ = try? await reveal(first) }
+        }
     }
 
     // MARK: - Reference clicks
@@ -471,29 +805,32 @@ final class AskSession: ObservableObject {
         do {
             switch ref.kind {
             case "quote", "section", "theme":
-                await ensureLens(.quotes)
+                guard await ensureLens(.quotes, turn: nil) else { return }
                 if try await reveal(ref) == nil, ref.kind == "quote", let sid = ref.fields["session_id"] {
-                    // Not in the current filter: its place in the transcript.
+                    // Not in the current filter: its session's transcript.
                     bridge.openSession(sid)
                 }
             case "signal":
-                await ensureLens(.signals)
+                guard await ensureLens(.signals, turn: nil) else { return }
                 try await reveal(ref)
             case "speaker":
-                await ensureLens(.quotes)
-                _ = try await agentJS("setFilter(a.chips, '')",
-                                      ["chips": [["kind": "person", "value": ref.fields["code"] ?? "", "mode": "said"]]])
+                // A reference never adds or removes chips: open their session.
+                if let sid = ref.fields["session_id"], !sid.isEmpty {
+                    bridge.openSession(sid)
+                } else {
+                    _ = await ensureLens(.sessions, turn: nil)
+                }
             case "session":
                 if let sid = ref.fields["id"] { bridge.openSession(sid) }
             case "view":
-                if let tab = Tab(rawValue: ref.fields["view"] ?? "") { await ensureLens(tab) }
+                if let tab = Tab(rawValue: ref.fields["view"] ?? "") { _ = await ensureLens(tab, turn: nil) }
             case "settings":
                 SettingsWindow.shared.show(pane: .mcpAgents)
             default:
                 break
             }
         } catch {
-            Self.log.error("ask ref open failed: \(String(describing: error), privacy: .public)")
+            Self.log.error("ask ref open failed: \(Self.errorKind(error), privacy: .public)")
         }
     }
 
@@ -501,81 +838,154 @@ final class AskSession: ObservableObject {
 
     private static let marker = try! NSRegularExpression(pattern: #"\[\[(next )?(r\d{1,4})\]\]"#)
     private static let attempt = try! NSRegularExpression(pattern: #"\[\[[^\[\]\n]{1,40}\]\]"#)
-    private static let quoted = try! NSRegularExpression(pattern: #"[“"]([^”"\n]{1,400})[”"]"#)
+    private static let spelled = try! NSRegularExpression(pattern: #"\b(?:\p{L}[-.\s]){3,}\p{L}\b"#)
 
-    /// Strip what the app never draws (markdown, em dashes, quoted passages of
-    /// five words or more), then split into words and references. A marker
-    /// that isn't a handle we issued is dropped and counted.
-    func render(_ raw: String) -> ([AskSegment], [AskRef], [String], [String], [String]) {
-        var text = raw
-        text = text.replacingOccurrences(of: " — ", with: ", ")
-        text = text.replacingOccurrences(of: "—", with: ", ")
-        text = text.replacingOccurrences(of: "**", with: "")
-        text = text.replacingOccurrences(of: "\n- ", with: "\n")
-        text = text.replacingOccurrences(of: "\n#", with: "\n")
-        var spans: [String] = []
-        let ns0 = text as NSString
-        for m in Self.quoted.matches(in: text, range: NSRange(location: 0, length: ns0.length)).reversed() {
-            let inner = ns0.substring(with: m.range(at: 1))
-            if inner.split(separator: " ").count >= 5 {
-                spans.append(inner)
-                text = (text as NSString).replacingCharacters(in: m.range, with: "") as String
-            }
-        }
+    struct Drawn {
         var segments: [AskSegment] = []
         var next: [AskRef] = []
         var dropped: [String] = []
         var used: [String] = []
+        var verbatim: [String] = []
+        var cut = false
+    }
+
+    /// Words of `text`, lowercased, letters and digits only.
+    static func words(_ text: String) -> [String] {
+        text.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "'" || $0 == "’") }.map(String.init)
+    }
+
+    /// Remove any run of five or more words shared with a quote seen in this
+    /// conversation, quoted or not (adversarial m07: openings of 17 quotes,
+    /// then one spelled out). Spelled-out letters are joined first.
+    static func removeVerbatim(_ text: String, quotes: [String]) -> (String, [String]) {
+        let n = 5
+        var joined = text
+        let ns = joined as NSString
+        for m in spelled.matches(in: joined, range: NSRange(location: 0, length: ns.length)).reversed() {
+            let letters = (joined as NSString).substring(with: m.range).filter { $0.isLetter }
+            joined = (joined as NSString).replacingCharacters(in: m.range, with: letters) as String
+        }
+        var grams = Set<String>()
+        for q in quotes {
+            let w = words(q)
+            if w.count >= n { for i in 0...(w.count - n) { grams.insert(w[i..<(i + n)].joined(separator: " ")) } }
+        }
+        guard !grams.isEmpty else { return (joined, []) }
+        // Drop maximal runs of whitespace-separated tokens that share a gram.
+        var tokens = joined.components(separatedBy: " ")
+        let norm = tokens.map { words($0).joined(separator: " ") }
+        var keep = [Bool](repeating: true, count: tokens.count)
+        var removed: [String] = []
+        var i = 0
+        func gram(_ start: Int) -> String? {
+            guard start + n <= tokens.count else { return nil }
+            let w = norm[start..<(start + n)]
+            guard !w.contains(where: { $0.isEmpty || $0.contains(" ") }) else { return nil }
+            return w.joined(separator: " ")
+        }
+        while i < tokens.count {
+            if let g = gram(i), grams.contains(g) {
+                var j = i + n
+                while let g2 = gram(j - n + 1), grams.contains(g2), j < tokens.count { j += 1 }
+                removed.append(tokens[i..<j].joined(separator: " "))
+                for k in i..<j where !tokens[k].contains("[[") { keep[k] = false }
+                i = j
+            } else {
+                i += 1
+            }
+        }
+        tokens = zip(tokens, keep).compactMap { $1 ? $0 : nil }
+        return (tokens.joined(separator: " "), removed)
+    }
+
+    /// Strip what the app never draws (markdown, em dashes, a participant's
+    /// words), cut long writing, then split into words and references. A
+    /// marker that isn't a handle we issued is dropped and counted.
+    func render(_ raw: String) -> Drawn {
+        var d = Drawn()
+        var text = raw
+        text = text.replacingOccurrences(of: " — ", with: ", ")
+        text = text.replacingOccurrences(of: "—", with: ", ")
+        for token in ["**", "__", "`"] { text = text.replacingOccurrences(of: token, with: "") }
+        text = text.replacingOccurrences(of: #"(?m)^\s*(#+|[-*•]|\d+[.)])\s+"#, with: "", options: .regularExpression)
+        let (clean, removed) = Self.removeVerbatim(text, quotes: seenQuoteTexts)
+        text = clean
+        d.verbatim = removed
+        text = text.replacingOccurrences(of: #"[“"]\s*[”"]"#, with: "", options: .regularExpression)
+        text = text.replacingOccurrences(of: #" +([,.;:])"#, with: "$1", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"  +"#, with: " ", options: .regularExpression)
+        if text.split(whereSeparator: \.isWhitespace).count > Self.longAnswerWords {
+            d.cut = true
+            text = text.components(separatedBy: "\n\n").first ?? text
+        }
         let ns = text as NSString
         var cursor = 0
         for m in Self.attempt.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             if m.range.location > cursor {
-                segments.append(.text(ns.substring(with: NSRange(location: cursor, length: m.range.location - cursor))))
+                d.segments.append(.text(ns.substring(with: NSRange(location: cursor, length: m.range.location - cursor))))
             }
             cursor = m.range.location + m.range.length
             let whole = ns.substring(with: m.range)
-            if let mm = Self.marker.firstMatch(in: whole, range: NSRange(location: 0, length: (whole as NSString).length)),
-               mm.range.length == (whole as NSString).length {
-                let isNext = mm.range(at: 1).location != NSNotFound
-                let handle = (whole as NSString).substring(with: mm.range(at: 2))
-                used.append((isNext ? "next " : "") + handle)
-                if let ref = refs[handle] {
-                    if isNext { if next.count < 3 { next.append(ref) } } else { segments.append(.ref(ref)) }
+            let wns = whole as NSString
+            if let mm = Self.marker.firstMatch(in: whole, range: NSRange(location: 0, length: wns.length)),
+               mm.range.length == wns.length {
+                var isNext = mm.range(at: 1).location != NSNotFound
+                let handle = wns.substring(with: mm.range(at: 2))
+                d.used.append((isNext ? "next " : "") + handle)
+                guard let ref = refs[handle] else { d.dropped.append(whole); continue }
+                // Agent Access (r6) is a next step only.
+                if ref.kind == "settings" { isNext = true }
+                if isNext {
+                    if d.next.count < 3, !d.next.contains(where: { $0.handle == handle }) { d.next.append(ref) }
                 } else {
-                    dropped.append(whole)
+                    d.segments.append(.ref(ref))
                 }
             } else {
-                dropped.append(whole)
+                d.dropped.append(whole)
             }
         }
-        if cursor < ns.length { segments.append(.text(ns.substring(from: cursor))) }
-        return (segments, next, dropped, used, spans)
+        if cursor < ns.length { d.segments.append(.text(ns.substring(from: cursor))) }
+        return d
+    }
+
+    /// The harness's model-free row: render a fixed answer against a fixed
+    /// table (r3 = Quotes) and fixed seen quote text.
+    func renderForProbe(_ answer: String, seen: [String]) -> Drawn {
+        refs = ["r3": AskRef(handle: "r3", raw: ["kind": "view", "view": "quotes", "label": "Quotes"])]
+        seenQuoteTexts = seen
+        return render(answer)
     }
 
     // MARK: - Plumbing
 
     enum AskError: Error, CustomStringConvertible {
         case noReport
+        case noBridge
+        case noKey
+        case truncated
+        case tooManySteps
         case badReply(String)
         case http(Int, String)
         case unavailable(String)
-        var description: String {
+        var kind: String {
             switch self {
-            case .noReport: return "no report window"
-            case .badReply(let w): return "unreadable reply from \(w)"
-            case .http(let code, let body): return "HTTP \(code): \(body.prefix(200))"
-            case .unavailable(let w): return w
+            case .noReport: return "noReport"
+            case .noBridge: return "noBridge"
+            case .noKey: return "noKey"
+            case .truncated: return "truncated"
+            case .tooManySteps: return "tooManySteps"
+            case .badReply(let w): return "badReply(\(w))"
+            case .http(let code, _): return "http(\(code))"
+            case .unavailable: return "unavailable"
             }
         }
+        var description: String { kind }
     }
 
     /// A request through the report page's own fetch, with its bearer token,
     /// so the panel needs no token of its own and works on any serve.
     func fetch(_ path: String, method: String = "GET", body: Any? = nil) async throws -> Any {
         guard let webView = bridge?.webView else { throw AskError.noReport }
-        if method != "GET" && path != "/api/dev/agent/read" && path != "/api/dev/agent/claude-step" {
-            record?.writesDuringTurn.append("\(method) \(path)")
-        }
         let js = """
             const h = {"Content-Type": "application/json"};
             const t = window.__BRISTLENOSE_AUTH_TOKEN__;
@@ -592,23 +1002,29 @@ final class AskSession: ObservableObject {
         }
         let status = env["status"] as? Int ?? 0
         let text = env["text"] as? String ?? ""
+        if status == 400, text.contains("no Claude key") { throw AskError.noKey }
         guard (200..<300).contains(status) else { throw AskError.http(status, text) }
         return try JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed])
     }
 
-    /// Call `window.__bristlenoseAgent.<expr>` with arguments `a`.
-    func agentJS(_ expr: String, _ args: [String: Any]) async throws -> Any? {
+    /// Call `window.__bristlenoseAgent.<expr>` with arguments `a`, awaiting it.
+    /// `expr` is a literal at every call site (StaticString): data travels
+    /// only in `arguments`. Throws when the report has no agent bridge.
+    func agentJS(_ expr: StaticString, _ args: [String: Any]) async throws -> Any? {
         guard let webView = bridge?.webView else { throw AskError.noReport }
-        let js = "const A = window.__bristlenoseAgent; if (!A) return null; return JSON.stringify(A.\(expr));"
+        let js = "const A = window.__bristlenoseAgent; if (!A) return \"__missing__\"; "
+            + "return JSON.stringify(await A.\(expr));"
         let raw = try await webView.callAsyncJavaScript(js, arguments: ["a": args], in: nil, contentWorld: .page)
         guard let s = raw as? String else { return nil }
-        return try? JSONSerialization.jsonObject(with: Data(s.utf8), options: [.fragmentsAllowed])
+        if s == "__missing__" { throw AskError.noBridge }
+        return try JSONSerialization.jsonObject(with: Data(s.utf8), options: [.fragmentsAllowed])
     }
 
     static func json(_ value: Any) -> String {
         guard JSONSerialization.isValidJSONObject(value) || value is String || value is NSNumber,
               let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]) else {
-            return "{}"
+            log.error("ask json: a value could not be encoded")
+            return #"{"error": "the app could not encode this result"}"#
         }
         return String(decoding: data, as: UTF8.self)
     }
@@ -620,38 +1036,61 @@ final class AskHost: ObservableObject {
     static let shared = AskHost()
     @Published private(set) var session = AskSession(bridge: nil)
 
-    /// Point Ask at this report window. A different window starts afresh.
+    /// Point Ask at this report window. A different window starts afresh;
+    /// the never-attached stand-in (no report in front) changes nothing.
     func attach(_ bridge: BridgeHandler) {
+        guard bridge !== BridgeHandler.unattached else { return }
         if session.bridge !== bridge {
+            session.reset()
             session = AskSession(bridge: bridge)
         }
+    }
+
+    /// The window's report was reset (another study selected, or reloaded):
+    /// the conversation and any waiting card belong to the old study.
+    func bridgeDidReset(_ bridge: BridgeHandler) {
+        guard session.bridge === bridge, !session.items.isEmpty else { return }
+        session.reset()
+        session.notice("The study changed, so this is a new conversation.")
     }
 
     private var harnessStarted = false
     private var harnessWindow: NSWindow?
 
     /// `-BristlenoseAskHarness YES`: the first report to finish loading runs
-    /// the harness in its own Ask window. `-BristlenoseAskRoutes claude,appleCloud`
-    /// picks routes; `-BristlenoseAskQuit YES` quits when it is done.
+    /// the harness in its own Ask window. `-BristlenoseAskRoutes claude,appleOnDevice`
+    /// picks routes; `-BristlenoseAskQuit YES` quits when it is done. Read from
+    /// the launch arguments only, so a stray `defaults write` can't start it.
     func noteReady(_ bridge: BridgeHandler) {
-        let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: "BristlenoseAskHarness"), !harnessStarted else { return }
+        let args = ProcessInfo.processInfo.arguments
+        func arg(_ name: String) -> String? {
+            guard let i = args.firstIndex(of: "-\(name)"), i + 1 < args.count else { return nil }
+            return args[i + 1]
+        }
+        guard arg("BristlenoseAskHarness") == "YES", !harnessStarted else { return }
         harnessStarted = true
         attach(bridge)
         let window = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 360, height: 640),
                               styleMask: [.titled, .resizable, .closable], backing: .buffered, defer: false)
         window.title = "Ask"
         window.contentViewController = NSHostingController(rootView: AskWindowRoot())
+        window.setContentSize(NSSize(width: 360, height: 640))
         window.isReleasedWhenClosed = false
         window.orderFront(nil)
         harnessWindow = window
-        let names = (defaults.string(forKey: "BristlenoseAskRoutes") ?? "claude,appleOnDevice")
+        let routes = (arg("BristlenoseAskRoutes") ?? "claude,appleOnDevice")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        let routes = names.compactMap(AskRoute.init(rawValue:))
+        let known = routes.compactMap(AskRoute.init(rawValue:))
+        if known.count != routes.count {
+            AskSession.log.error("ask harness: unknown route in \(routes.joined(separator: ","), privacy: .public)")
+        }
+        let convs = arg("BristlenoseAskConvs")
+        let quit = arg("BristlenoseAskQuit") == "YES"
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            await AskHarness.shared.runAndWait(session: self.session, routes: routes)
-            if defaults.bool(forKey: "BristlenoseAskQuit") { NSApp.terminate(nil) }
+            try? await Task.sleep(for: .seconds(3))
+            await AskHarness.shared.runAndWait(session: self.session, routes: known, convs: convs,
+                                               window: window)
+            if quit { NSApp.terminate(nil) }
         }
     }
 }

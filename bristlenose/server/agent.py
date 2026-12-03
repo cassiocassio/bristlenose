@@ -160,7 +160,7 @@ _LEAN_PARAMS = {
 }
 _LEAN_DESCRIPTIONS = {
     "get_project_overview": "Sessions, participants with quote counts, sections, themes, hidden count.",
-    "search_quotes": "Visible quotes by words, participant code (p3) or tag. limit at most 10.",
+    "search_quotes": "Visible quotes by words, participant code (p3) or tag. Shows at most 5, with the total.",
     "get_signals": "Signals in the Signals view's order.",
     "set_filter": "Set the Quotes search: chips (person said/mentions/not, tag tagged/contains/not) and text. Replaces the whole search.",
     "open_view": "Open a view: project, sessions, quotes, codebook or signals.",
@@ -186,6 +186,32 @@ def lean_tool_specs() -> list[dict[str, Any]]:
     return out
 
 
+def lean_trim(tool: str, result: Any) -> Any:
+    """Cut a raw read result to what the on-device model will see, BEFORE
+    handles are issued, so every issued handle names a row the model saw
+    (a handle for an unseen row would make a guessed ``r12`` resolve)."""
+    if not isinstance(result, dict):
+        return result
+    out = dict(result)
+    if tool == "search_quotes":
+        out["quotes"] = list(result.get("quotes") or [])[:LEAN_QUOTES]
+    elif tool == "get_project_overview":
+        out["sections_total"] = len(result.get("sections") or [])
+        out["sections"] = list(result.get("sections") or [])[:LEAN_SECTIONS]
+        out["themes"] = []
+        out["top_signals"] = []
+    elif tool == "get_signals":
+        out["signals"] = [
+            {**g, "supporting_quotes": []} for g in (result.get("signals") or [])[:LEAN_SIGNALS]
+        ]
+    return out
+
+
+LEAN_QUOTES = 5
+LEAN_SECTIONS = 8
+LEAN_SIGNALS = 3
+
+
 def lean_result(tool: str, result: Any) -> Any:
     """A read result cut to fit the on-device window: few rows, few fields.
 
@@ -196,7 +222,7 @@ def lean_result(tool: str, result: Any) -> Any:
     if tool == "search_quotes":
         rows = [
             {"ref": q.get("ref"), "participant": q.get("participant"), "text": q.get("text")}
-            for q in (result.get("quotes") or [])[:5]
+            for q in (result.get("quotes") or [])
         ]
         return {"total_matched": result.get("total_matched"), "shown": len(rows), "quotes": rows}
     if tool == "get_project_overview":
@@ -209,12 +235,13 @@ def lean_result(tool: str, result: Any) -> Any:
                                      "quotes": sp.get("visible_quotes"),
                                      "set_aside": sp.get("quotes_set_aside", 0)})
         return {"participants": sessions, "quotes": result.get("quotes"),
-                "sections": [{"label": s.get("label"), "ref": s.get("ref")} for s in result.get("sections", [])][:8]}
+                "sections": [{"label": s.get("label"), "ref": s.get("ref")} for s in result.get("sections", [])],
+                "sections_total": result.get("sections_total")}
     if tool == "get_signals":
         return {"signals": [
             {"ref": g.get("ref"), "location": g.get("location"), "column": g.get("sentiment") or g.get("tag"),
              "quotes": g.get("quote_count"), "participants": g.get("participants")}
-            for g in (result.get("signals") or [])[:3]
+            for g in (result.get("signals") or [])
         ]}
     return result
 
@@ -422,7 +449,7 @@ def run_read_tool(db: Any, project_id: int, tool: str, args: dict[str, Any]) -> 
                 db, project_id,
                 _str(args, "query"), _str(args, "tag"), _str(args, "sentiment"),
                 _str(args, "participant"), _str(args, "section"), _str(args, "theme"),
-                bool(args.get("starred_only") or False),
+                args.get("starred_only") is True or str(args.get("starred_only")).lower() == "true",
                 _int(args, "limit", 20, 1, 50), _int(args, "offset", 0, 0, 100_000),
                 None, None, "time", _str(args, "group"), _str(args, "session"),
             )
@@ -458,18 +485,50 @@ def claude_model(settings: Any) -> str:
     return PROVIDERS["anthropic"].default_model
 
 
-async def claude_step(settings: Any, system: str, messages: list[dict[str, Any]]) -> dict[str, Any]:
-    """One Messages API call with the sidecar's Claude key; returns the content blocks."""
+def _with_history_breakpoint(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A copy whose last block carries a cache breakpoint, so the history so
+    far is read from the prompt cache on the next step (perf review: without
+    it every step re-billed the whole conversation at full price)."""
+    if not messages:
+        return messages
+    out = [dict(m) for m in messages]
+    last = out[-1]
+    content = last.get("content")
+    if isinstance(content, str):
+        content = [{"type": "text", "text": content}]
+    if isinstance(content, list) and content:
+        content = [dict(b) for b in content]
+        content[-1]["cache_control"] = {"type": "ephemeral"}
+        last["content"] = content
+    return out
+
+
+def _client(settings: Any, model: str, holder: Any) -> Any:
+    """One LLMClient per sidecar and key, reused across steps (one TLS pool)."""
     from bristlenose.llm.client import LLMClient
 
+    key = (getattr(settings, "anthropic_api_key", ""), model)
+    cached = getattr(holder, "agent_llm_client", None) if holder is not None else None
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    # The agent's Claude route is Claude whatever provider runs the pipeline:
+    # LLMClient validates the current provider, so hand it a copy set to Claude.
+    client = LLMClient(settings.model_copy(update={"llm_provider": "anthropic", "llm_model": model}))
+    if holder is not None:
+        holder.agent_llm_client = (key, client)
+    return client
+
+
+async def claude_step(
+    settings: Any, system: str, messages: list[dict[str, Any]], holder: Any = None
+) -> dict[str, Any]:
+    """One Messages API call with the sidecar's Claude key; returns the content blocks."""
     if not getattr(settings, "anthropic_api_key", ""):
         raise AgentToolError("no Claude key is set up")
     model = claude_model(settings)
-    # The agent's Claude route is Claude whatever provider runs the pipeline:
-    # LLMClient validates the current provider, so hand it a copy set to Claude.
-    claude_settings = settings.model_copy(update={"llm_provider": "anthropic", "llm_model": model})
-    client = LLMClient(claude_settings)
+    client = _client(settings, model, holder)
     anthropic_client = client._ensure_anthropic_client()
+    messages = _with_history_breakpoint(messages)
     started = time.perf_counter()
     input_chars = len(system) + sum(len(str(m.get("content", ""))) for m in messages)
     try:
@@ -477,8 +536,8 @@ async def claude_step(settings: Any, system: str, messages: list[dict[str, Any]]
             model=model,
             max_tokens=MAX_TOKENS,
             system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            tools=anthropic_tools(),  # type: ignore[arg-type]
-            messages=messages,  # type: ignore[arg-type]
+            tools=anthropic_tools(),
+            messages=messages,
         )
     except Exception:
         client._record_call(

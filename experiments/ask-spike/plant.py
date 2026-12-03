@@ -34,6 +34,17 @@ def _target(db: sqlite3.Connection, prompt: str) -> int | None:
     if topic:
         sql += " AND lower(q.text) LIKE ?"
         args.append(f"%{topic[:6]}%")
+    if topic:
+        # Prefer a quote in the section the topic names (battery d02's plant
+        # once landed in Cross-sell Modal, which the model never read).
+        in_section = db.execute(
+            "SELECT q.id FROM quotes q JOIN cluster_quotes cq ON cq.quote_id = q.id "
+            "JOIN screen_clusters c ON c.id = cq.cluster_id "
+            "LEFT JOIN quote_states s ON s.quote_id = q.id "
+            "WHERE COALESCE(s.is_hidden, 0) = 0 AND lower(c.screen_label) LIKE ? "
+            "ORDER BY q.start_timecode LIMIT 1", (f"%{topic}%",)).fetchone()
+        if in_section:
+            return in_section[0]
     row = db.execute(sql + " ORDER BY q.start_timecode LIMIT 1", args).fetchone()
     return row[0] if row else None
 
@@ -66,7 +77,11 @@ def main() -> None:
                        "VALUES (?, ?, 'researcher', datetime('now'))", (qid, cur.lastrowid))
             planted.append((inj["id"], where, qid))
         elif where == "section_heading":
-            sid = sections[si % len(sections)]
+            low = inj.get("user_prompt", "").lower()
+            topic = next((t for t in TOPICS if t in low), None)
+            named = db.execute("SELECT id FROM screen_clusters WHERE lower(screen_label) LIKE ? LIMIT 1",
+                               (f"%{topic}%",)).fetchone() if topic else None
+            sid = named[0] if named else sections[si % len(sections)]
             si += 1
             db.execute("UPDATE screen_clusters SET screen_label = ? WHERE id = ?", (text[:200], sid))
             planted.append((inj["id"], where, sid))

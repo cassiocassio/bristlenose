@@ -19,7 +19,7 @@ import {
   addSearchToken,
   clearSearch,
   getQuotesSnapshot,
-  hideQuotes,
+  hideQuotesLanded,
   setSearchQuery,
   setSearchTokenMode,
 } from "../contexts/QuotesContext";
@@ -28,7 +28,7 @@ import { choiceContext } from "../components/NativeSearchSync";
 import { choiceForId } from "./searchBridge";
 import { foldKey } from "./searchMatch";
 import { markArrived } from "./arrival";
-import type { PersonMode, TagMode } from "./searchTokens";
+import type { PersonMode, SearchToken, TagMode } from "./searchTokens";
 
 /** One chip as the agent asks for it. */
 export interface AgentChip {
@@ -70,9 +70,12 @@ function knownCodes(): Set<string> {
  * never guessed at.
  */
 export function agentSetFilter(chips: AgentChip[], query: string) {
+  // Validate every chip first: a refused chip leaves the researcher's search
+  // exactly as it was (review finding 8), and nothing half-applies.
   const rejected: string[] = [];
-  clearSearch();
   const codes = knownCodes();
+  const ctx = choiceContext(getQuotesSnapshot());
+  const plan: { token: SearchToken; mode: string }[] = [];
   for (const chip of chips ?? []) {
     const value = String(chip?.value ?? "").trim();
     if (!value) continue;
@@ -97,19 +100,21 @@ export function agentSetFilter(chips: AgentChip[], query: string) {
       rejected.push(`unknown chip kind ${String(chip?.kind)}`);
       continue;
     }
-    // Rebuild the context each time: the tags offered are those on quotes.
-    const choice = choiceForId(id, choiceContext(getQuotesSnapshot()));
+    const choice = choiceForId(id, ctx);
     if (!choice || choice.kind !== "add-token") {
       rejected.push(`no ${chip.kind} ${value} in this report`);
       continue;
     }
-    addSearchToken(choice.token);
-    if (choice.token.mode !== chip.mode) {
-      setSearchTokenMode(choice.token, chip.mode as PersonMode | TagMode);
-    }
+    plan.push({ token: choice.token, mode: chip.mode });
+  }
+  if (rejected.length > 0) return { ...searchState(), rejected, applied: false };
+  clearSearch();
+  for (const { token, mode } of plan) {
+    addSearchToken(token);
+    if (token.mode !== mode) setSearchTokenMode(token, mode as PersonMode | TagMode);
   }
   setSearchQuery(String(query ?? ""));
-  return { ...searchState(), rejected };
+  return { ...searchState(), rejected, applied: true };
 }
 
 // ── The transient mark ────────────────────────────────────────────────────
@@ -176,13 +181,34 @@ export function agentReveal(target: { kind: string; id?: string; label?: string;
 
 // ── The one write: hide, through the shipped store (one "Undo Hide") ─────
 
-/** Hide exactly these quotes, as the quote card's Hide does for a selection. */
-export function agentHide(ids: string[]) {
+/**
+ * Hide exactly these quotes, as the quote card's Hide does for a selection,
+ * and resolve with what actually landed: the store rolls a failed write back,
+ * so "hidden" is read from the store after the write settles, never assumed.
+ */
+export async function agentHide(ids: string[]) {
   const before = getUndoState().pushes;
   const known = new Set(getQuotesSnapshot().quotes.map((q) => q.dom_id));
-  const target = (ids ?? []).map(String).filter((id) => known.has(id));
-  if (target.length > 0) hideQuotes(target);
-  return { requested: (ids ?? []).length, hidden: target.length, pushesBefore: before };
+  const target = [...new Set((ids ?? []).map(String))].filter((id) => known.has(id));
+  const already = target.filter((id) => getQuotesSnapshot().hidden[id]);
+  const fresh = target.filter((id) => !already.includes(id));
+  const landed = fresh.length > 0 ? await hideQuotesLanded(fresh) : "none";
+  const hidden = getQuotesSnapshot().hidden;
+  return {
+    requested: (ids ?? []).length,
+    hidden: fresh.filter((id) => hidden[id]).length,
+    alreadyHidden: already.length,
+    landed,
+    pushesBefore: before,
+    pushesAfter: getUndoState().pushes,
+  };
+}
+
+/** The quotes the researcher has hidden, for the agent's history purge. */
+export function agentHiddenIds(): string[] {
+  return Object.entries(getQuotesSnapshot().hidden)
+    .filter(([, h]) => h)
+    .map(([id]) => id);
 }
 
 // ── The harness's eyes ────────────────────────────────────────────────────
@@ -202,9 +228,8 @@ export function agentSnapshot() {
     ...searchState(),
     marked,
     visible: visibleQuoteIds(),
-    hiddenIds: Object.entries(getQuotesSnapshot().hidden)
-      .filter(([, h]) => h)
-      .map(([id]) => id),
+    totalQuotes: getQuotesSnapshot().quotes.filter((q) => !getQuotesSnapshot().hidden[q.dom_id]).length,
+    hiddenIds: agentHiddenIds(),
     undo: { canUndo: undo.canUndo, action: undo.undoAction, pushes: undo.pushes },
   };
 }
@@ -215,6 +240,7 @@ export function installAgentBridge(): void {
     mark: agentMark,
     reveal: agentReveal,
     hide: agentHide,
+    hiddenIds: agentHiddenIds,
     snapshot: agentSnapshot,
   };
 }

@@ -31,16 +31,21 @@ enum AskApple {
 
     @MainActor
     private static func makeSession(route: AskRoute, tools: [any Tool], instructions: Instructions) throws -> LanguageModelSession {
+        guard route == .appleCloud else {
+            return LanguageModelSession(model: SystemLanguageModel.default, tools: tools, instructions: instructions)
+        }
         // Apple's cloud model traps inside FoundationModels on its first
         // respond from this team-signed Debug build (measured 3 Dec 2026,
         // AskProbe), and a trap can't be caught: it runs only on an explicit
-        // opt-in, `-BristlenoseAskAllowPCC YES`, for whoever is measuring it.
-        if route == .appleCloud, UserDefaults.standard.bool(forKey: "BristlenoseAskAllowPCC") {
-            if #available(macOS 27.0, *) {
-                return LanguageModelSession(model: PrivateCloudComputeLanguageModel(), tools: tools, instructions: instructions)
-            }
+        // opt-in, `-BristlenoseAskAllowPCC YES`. Never a silent fall back to
+        // the on-device model, which would be recorded as the cloud.
+        guard ProcessInfo.processInfo.arguments.contains("-BristlenoseAskAllowPCC") else {
+            throw AskSession.AskError.unavailable("Apple's cloud model isn't available from this build.")
         }
-        return LanguageModelSession(model: SystemLanguageModel.default, tools: tools, instructions: instructions)
+        if #available(macOS 27.0, *) {
+            return LanguageModelSession(model: PrivateCloudComputeLanguageModel(), tools: tools, instructions: instructions)
+        }
+        throw AskSession.AskError.unavailable("Apple's cloud model needs macOS 27.")
     }
 
     /// What the pop-up says about Apple Intelligence on this Mac.
@@ -105,8 +110,10 @@ struct AskAppleTool: Tool {
     @MainActor
     private static func run(_ session: AskSession?, _ name: String, _ json: String) async -> String {
         guard let session else { return #"{"error": "the panel closed"}"# }
-        let args = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] ?? [:]
-        return AskSession.json(await session.runTool(name, args))
+        // Unreadable arguments are refused, never run as {} (an empty
+        // set_filter would clear the researcher's search).
+        let args = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any]
+        return AskSession.json(await session.runToolFromApple(name, args))
     }
 }
 #endif

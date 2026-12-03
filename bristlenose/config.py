@@ -264,8 +264,10 @@ class BristlenoseSettings(BaseSettings):
 
     # In-app research agent ("Ask") — the spike's sidecar routes under
     # /api/dev/agent (ask-spike branch only; docs/design-agent-spike-brief.md).
-    # The Mac app's panel is DEBUG-only; BRISTLENOSE_EXPERIMENTAL_AGENT=0 unmounts.
-    experimental_agent: bool = True
+    # OFF by default: claude-step spends the researcher's Claude key, so it is
+    # mounted only for the DEBUG Mac app (`_BRISTLENOSE_DEV_ENDPOINTS=1`) or by
+    # BRISTLENOSE_EXPERIMENTAL_AGENT=1 (the harness's own serve).
+    experimental_agent: bool = False
 
     # Discussion lens — the guide merged with the questions actually asked, and
     # every quote placed under the question that drew it

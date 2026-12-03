@@ -1807,6 +1807,9 @@ final class BridgeHandler: ObservableObject {
     }
 
     func reset() {
+        #if DEBUG
+        AskHost.shared.bridgeDidReset(self)   // ask-spike: the old study's conversation ends
+        #endif
         Self.log.notice("bridge reset (selection change)")
         personPicker.close()
         isReady = false

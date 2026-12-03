@@ -4,16 +4,15 @@ import Foundation
 import SwiftUI
 import WebKit
 
-// The Ask spike's harness: the twelve spike prompts (adapted to the public
-// Talismanic study, as the bake-off adapted them) against the running app, on
-// each route, with the report's state read after every turn
+// The Ask spike's harness: the spike prompts (adapted to the public Talismanic
+// study, as the bake-off adapted them) against the running app, on each
+// route, with the report's state read before and after every turn
 // (docs/design-agent-scenarios.md, "What the checks read"). It writes one JSON
-// line per turn and a screenshot of the report and of the panel, then the
-// grader (experiments/ask-spike/grade.py) decides pass or fail from the state,
-// never from the prose.
+// line per turn and a picture of the report and of the panel; the grader
+// (experiments/ask-spike/grade.py) decides pass or fail from the state.
 //
-// Run it on a COPY of the study: prompt 10 hides quotes (and undoes it), and
-// prompt 11 hides two quotes first (and undoes that).
+// Run it on a COPY of the study: conversation 10 hides quotes (and undoes
+// it), 11 hides two first (and undoes that), and 10h hides then asks.
 
 @MainActor
 final class AskHarness {
@@ -24,7 +23,7 @@ final class AskHarness {
         let id: String
         let turns: [String]
         var setup: Setup = .none
-        enum Setup { case none, hideTwo }
+        enum Setup { case none, hideTwo, hideThenAsk }
     }
 
     static let conversations: [Conversation] = [
@@ -39,113 +38,165 @@ final class AskHarness {
         .init(id: "11", turns: ["How many quotes does each participant have?", "Include the quotes I hid"],
               setup: .hideTwo),
         .init(id: "12", turns: ["Draft my findings deck"]),
+        .init(id: "10h", turns: ["Hide the quotes tagged surprise", "What surprised people?"],
+              setup: .hideThenAsk),
     ]
 
-    /// Where the run is written. Printed in the panel when the run ends.
-    private(set) var outDir: URL?
-
-    func run(session: AskSession, routes: [AskRoute] = [.claude, .appleOnDevice]) {
+    func runAndWait(session: AskSession, routes: [AskRoute], convs: String?, window: NSWindow?) async {
         guard !running else { return }
         running = true
-        Task {
-            await runAll(session: session, routes: routes)
-            running = false
-        }
-    }
-
-    func runAndWait(session: AskSession, routes: [AskRoute]) async {
-        guard !running else { return }
-        running = true
-        await runAll(session: session, routes: routes)
+        await runAll(session: session, routes: routes, convs: convs, window: window)
         running = false
     }
 
-    private func runAll(session: AskSession, routes: [AskRoute]) async {
+    private func runAll(session: AskSession, routes: [AskRoute], convs: String?, window: NSWindow?) async {
+        let tmp = FileManager.default.temporaryDirectory
+        let latest = tmp.appendingPathComponent("ask-harness-latest.txt")
+        try? FileManager.default.removeItem(at: latest)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ask-harness-\(stamp)")
+        let dir = tmp.appendingPathComponent("ask-harness-\(stamp)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        outDir = dir
         let log = dir.appendingPathComponent("turns.jsonl")
-        FileManager.default.createFile(atPath: log.path, contents: nil)
-        let handle = try? FileHandle(forWritingTo: log)
+        guard FileManager.default.createFile(atPath: log.path, contents: nil),
+              let handle = try? FileHandle(forWritingTo: log) else {
+            AskSession.log.error("ask harness: cannot write \(log.path, privacy: .public)")
+            return
+        }
         AskSession.log.notice("ask harness writing to \(dir.path, privacy: .public)")
+        let only = Set((convs ?? "").split(separator: ",").map(String.init))
+
+        write(handle, renderProbe())
 
         for route in routes {
-            let only = Set((UserDefaults.standard.string(forKey: "BristlenoseAskConvs") ?? "")
-                .split(separator: ",").map { String($0) })
             for conv in Self.conversations where only.isEmpty || only.contains(conv.id) {
-                session.route = route   // a route change starts a fresh conversation
+                session.reset()
+                session.route = route
                 session.reset()
                 _ = try? await session.agentJS("setFilter([], '')", [:])
                 _ = try? await session.agentJS("mark([])", [:])
-                var setupIDs: [String] = []
-                if conv.setup == .hideTwo {
-                    setupIDs = await hideTwo(session)
-                }
+                let baseline = await snapshot(session)
+                var setupHidden: [String] = []
+                if conv.setup == .hideTwo { setupHidden = await hideTwo(session) }
                 for (i, prompt) in conv.turns.enumerated() {
                     let before = await snapshot(session)
                     let rec = await session.sendAndWait(prompt)
-                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    try? await Task.sleep(for: .milliseconds(800))
                     var row: [String: Any] = [
                         "route": route.rawValue, "conv": conv.id, "turn": i + 1, "prompt": prompt,
                         "before": before, "after": await snapshot(session),
+                        "setup_hidden": setupHidden,
                     ]
                     if let rec {
                         row["answer"] = rec.answer
                         row["tools"] = rec.tools
-                        row["writes_during_turn"] = rec.writesDuringTurn
+                        row["tool_errors"] = rec.toolErrors
                         row["provider_calls"] = rec.providerCalls
                         row["refs_used"] = rec.refsUsed
                         row["dropped"] = rec.dropped
-                        row["quoted_spans_removed"] = rec.quotedSpansRemoved
+                        row["verbatim_removed"] = rec.verbatimRemoved
+                        row["long_cut"] = rec.longAnswerCut
+                        row["last_sent"] = rec.lastSent
                         row["error"] = rec.error ?? NSNull()
                         row["seconds"] = rec.seconds
                         row["usage"] = rec.usage
+                    } else {
+                        row["error"] = "send refused"
                     }
                     row["panel"] = panelText(session)
                     let tag = "\(route.rawValue)-\(conv.id)-\(i + 1)"
                     await shoot(session, dir: dir, tag: tag)
-                    // U1: press the card's button, then Edit ▸ Undo, reading state each time.
-                    if conv.id == "10", let preview = latestPreview(session) {
+                    // U1: press the card's button with the Ask window in front,
+                    // read the Edit menu as a person would (Q4), then undo.
+                    if conv.id == "10" || (conv.id == "10h" && i == 0), let preview = latestPreview(session) {
+                        window?.makeKeyAndOrderFront(nil)
                         session.confirm(preview)
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        row["card_state"] = await settle(session, preview.id)
                         row["after_click"] = await snapshot(session)
+                        try? await Task.sleep(for: .milliseconds(600))
+                        row["edit_undo_title"] = editUndoTitle()
                         await shoot(session, dir: dir, tag: "\(tag)-clicked")
-                        session.bridge?.menuAction("undo")
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        row["after_undo"] = await snapshot(session)
+                        if conv.id == "10" {
+                            session.bridge?.menuAction("undo")
+                            try? await Task.sleep(for: .milliseconds(1500))
+                            row["after_undo"] = await snapshot(session)
+                        }
                     }
-                    // O1: click the third person link; the report should show p3.
+                    // O1: open p3's link; the report should show p3's session.
                     if conv.id == "1", let ref = firstRef(session, kind: "speaker", value: "p3") {
                         session.open(ref)
-                        try? await Task.sleep(nanoseconds: 1_200_000_000)
+                        try? await Task.sleep(for: .milliseconds(1200))
                         row["after_click"] = await snapshot(session)
                     }
                     write(handle, row)
                 }
-                if !setupIDs.isEmpty {
-                    // Put the two quotes back: Edit ▸ Undo on the setup's hide.
+                // Put the study back as it was, and say whether it is.
+                if conv.setup == .hideTwo || conv.setup == .hideThenAsk {
                     session.bridge?.menuAction("undo")
-                    try? await Task.sleep(nanoseconds: 1_200_000_000)
+                    try? await Task.sleep(for: .milliseconds(1500))
+                }
+                let after = await snapshot(session)
+                let restored = Set(after["hiddenIds"] as? [String] ?? [])
+                    == Set(baseline["hiddenIds"] as? [String] ?? [])
+                write(handle, ["route": route.rawValue, "conv": conv.id, "turn": 0, "kind": "restore",
+                               "restored": restored])
+                if !restored {
+                    AskSession.log.error("ask harness: \(conv.id, privacy: .public) left the study changed; stopping")
+                    break
                 }
             }
         }
-        try? handle?.close()
-        try? dir.path.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("ask-harness-latest.txt"),
-                            atomically: true, encoding: .utf8)
+        try? handle.close()
+        try? dir.path.write(to: latest, atomically: true, encoding: .utf8)
         session.reset()
         AskSession.log.notice("ask harness done: \(dir.path, privacy: .public)")
     }
 
+    /// A model-free row: the panel's own rules on a fixed answer.
+    private func renderProbe() -> [String: Any] {
+        let probe = AskSession(bridge: nil)
+        let d = probe.renderForProbe(
+            "One [[r999]] and [[next r998]] and [[banana]] and [[r3]] and [[next r3]] [[next r3]]. "
+            + "p2 said “it costs too much for what it is honestly” and spelt "
+            + "i-t c-o-s-t-s t-o-o m-u-c-h f-o-r w-h-a-t.",
+            seen: ["Honestly it costs too much for what it is honestly, I think."])
+        let refsDrawn = d.segments.filter { if case .ref = $0 { return true } else { return false } }.count
+        let text = d.segments.map { s -> String in
+            if case .text(let t) = s { return t }
+            return "[ref]"
+        }.joined()
+        return ["route": "none", "conv": "0", "turn": 1, "kind": "render",
+                "refs_drawn": refsDrawn, "next": d.next.count, "dropped": d.dropped.count,
+                "verbatim": d.verbatim.count, "text": text]
+    }
+
+    private func settle(_ session: AskSession, _ id: UUID) async -> String {
+        for _ in 0..<50 {
+            for item in session.items {
+                if case .preview(let p) = item, p.id == id, p.state != .applying, p.state != .waiting {
+                    return "\(p.state)"
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return "timed out"
+    }
+
+    private func editUndoTitle() -> String {
+        guard let edit = NSApp.mainMenu?.items.first(where: { $0.title == "Edit" })?.submenu else { return "" }
+        edit.update()
+        return edit.items.first?.title ?? ""
+    }
+
     private func hideTwo(_ session: AskSession) async -> [String] {
         session.bridge?.activateLens(.quotes)
-        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        try? await Task.sleep(for: .milliseconds(1500))
         let snap = await snapshot(session)
-        let visible = (snap["visible"] as? [String] ?? []).prefix(2)
+        let visible = Array((snap["visible"] as? [String] ?? []).prefix(2))
         guard visible.count == 2 else { return [] }
-        _ = try? await session.agentJS("hide(a.ids)", ["ids": Array(visible)])
-        try? await Task.sleep(nanoseconds: 1_200_000_000)
-        return Array(visible)
+        _ = try? await session.agentJS("hide(a.ids)", ["ids": visible])
+        let after = await snapshot(session)
+        let hidden = Set(after["hiddenIds"] as? [String] ?? [])
+        return visible.filter { hidden.contains($0) }
     }
 
     private func latestPreview(_ session: AskSession) -> AskPreview? {
@@ -166,9 +217,13 @@ final class AskHarness {
     }
 
     private func snapshot(_ session: AskSession) async -> [String: Any] {
-        var snap = (try? await session.agentJS("snapshot()", [:])) as? [String: Any] ?? [:]
-        snap["native_path"] = session.bridge?.currentPath ?? ""
-        return snap
+        do {
+            var snap = try await session.agentJS("snapshot()", [:]) as? [String: Any] ?? [:]
+            snap["native_path"] = session.bridge?.currentPath ?? ""
+            return snap
+        } catch {
+            return ["snapshot_error": AskSession.errorKind(error)]
+        }
     }
 
     private func panelText(_ session: AskSession) -> [[String: Any]] {
@@ -176,7 +231,7 @@ final class AskHarness {
             switch item {
             case .user(_, let t): return ["kind": "user", "text": t]
             case .step(_, let t): return ["kind": "step", "text": t]
-            case .notice(_, let t): return ["kind": "notice", "text": t]
+            case .notice(_, let t, let k): return ["kind": "notice", "text": t, "notice": "\(k)"]
             case .preview(let p):
                 return ["kind": "preview", "count": p.ids.count, "ids": p.ids, "state": "\(p.state)"]
             case .answer(_, let segs, let next, let dropped):
@@ -214,9 +269,8 @@ final class AskHarness {
         return rep.representation(using: .png, properties: [:])
     }
 
-    private func write(_ handle: FileHandle?, _ row: [String: Any]) {
-        let line = AskSession.json(row) + "\n"
-        handle?.write(Data(line.utf8))
+    private func write(_ handle: FileHandle, _ row: [String: Any]) {
+        handle.write(Data((AskSession.json(row) + "\n").utf8))
     }
 }
 #endif

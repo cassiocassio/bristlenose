@@ -297,10 +297,15 @@ private struct DebugMenuContent: View {
             openWindow(id: "ask")
         }
 
+        Button("New Ask Chat") { AskHost.shared.session.reset() }
+
         Button("Run Ask Harness") {
             AskHost.shared.attach(bridgeHandler)
             openWindow(id: "ask")
-            AskHarness.shared.run(session: AskHost.shared.session)
+            Task {
+                await AskHarness.shared.runAndWait(session: AskHost.shared.session,
+                                                   routes: [.claude, .appleOnDevice], convs: nil, window: nil)
+            }
         }
 
         Button("Type Parity Inspector") { openWindow(id: "type-parity") }

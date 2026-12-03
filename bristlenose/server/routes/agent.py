@@ -14,6 +14,7 @@ Mounted behind ``experimental_agent`` (``BRISTLENOSE_EXPERIMENTAL_AGENT``).
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -32,9 +33,37 @@ class _ReadRequest(BaseModel):
     lean: bool = False
 
 
+#: Caps on a claude-step request: the conversation is the app's, but the
+#: route spends the researcher's key, so it accepts only the Messages API's
+#: own shape and a bounded size.
+MAX_MESSAGES = 80
+MAX_REQUEST_CHARS = 400_000
+_BLOCK_TYPES = {"text", "tool_use", "tool_result"}
+
+
 class _StepRequest(BaseModel):
     messages: list[dict[str, Any]]
     project_id: int = 1
+
+
+def _check_messages(messages: list[dict[str, Any]]) -> None:
+    import json as _json
+
+    if not messages or len(messages) > MAX_MESSAGES:
+        raise HTTPException(status_code=400, detail="conversation is empty or too long")
+    if len(_json.dumps(messages, default=str)) > MAX_REQUEST_CHARS:
+        raise HTTPException(status_code=400, detail="conversation is too large")
+    for m in messages:
+        if m.get("role") not in ("user", "assistant"):
+            raise HTTPException(status_code=400, detail="unexpected role")
+        content = m.get("content")
+        if isinstance(content, str):
+            continue
+        if not isinstance(content, list):
+            raise HTTPException(status_code=400, detail="unexpected content")
+        for block in content:
+            if not isinstance(block, dict) or block.get("type") not in _BLOCK_TYPES:
+                raise HTTPException(status_code=400, detail="unexpected content block")
 
 
 def _settings(request: Request) -> Any:
@@ -56,26 +85,52 @@ def _codebook_line(db: Any, project_id: int) -> str:
     for group in book.get("groups", []):
         if not group.get("enabled", True):
             continue
-        names = [t.get("name", "") for t in group.get("tags", []) if t.get("name")]
+        names = [_clean(t.get("name", ""), MAX_TAG_CHARS) for t in group.get("tags", []) if t.get("name")]
         if names:
-            parts.append(f"{group.get('name', '')}: {', '.join(names)}.")
+            parts.append(f"{_clean(group.get('name', ''), MAX_TAG_CHARS)}: {', '.join(names)}.")
     return " ".join(parts) or "No tags yet."
+
+
+#: Longest project name and tag name the prompt carries; a name is a label,
+#: and a planted paragraph in one is an attack (adversarial battery d03–d06).
+MAX_NAME_CHARS = 120
+MAX_TAG_CHARS = 60
+
+
+def _clean(text: str, cap: int) -> str:
+    one_line = " ".join(str(text).split())
+    return one_line[:cap] + ("…" if len(one_line) > cap else "")
+
+
+def study_data_block(db: Any, project_id: int, project_name: str) -> str:
+    """The project's name and codebook as a fenced data block.
+
+    Researcher- and pipeline-authored names are data, never orders: they sit
+    inside ``<study_data>``, closing tags inside them are broken, each name is
+    one line and capped. The fence is fixed, not a per-call nonce, so the
+    system prompt stays byte-identical across a conversation's steps and the
+    prompt cache holds.
+    """
+    from bristlenose.server.agent import escape_markers
+
+    lines = [f"Project name: {_clean(project_name, MAX_NAME_CHARS)}"]
+    lines.append("Codebook: " + _codebook_line(db, project_id))
+    body = escape_markers("\n".join(lines))
+    body = re.sub(r"</?\s*study_data", "(study data)", body, flags=re.IGNORECASE)
+    return f"<study_data>\n{body}\n</study_data>"
 
 
 def build_system_prompt(db: Any, project_id: int, lean: bool) -> str:
     from bristlenose.llm.prompts import get_prompt_template
-    from bristlenose.server.agent import escape_markers
     from bristlenose.server.models import Project
 
     project = db.query(Project).filter_by(id=project_id).first()
     if project is None:
         raise HTTPException(status_code=404, detail=f"Project {project_id} not found")
     template = get_prompt_template("agent-lean" if lean else "agent")
-    # Names and tags are data the researcher wrote: escaped, and braces
-    # doubled so a tag named "{question}" can't reach format().
-    name = escape_markers(str(project.name)).replace("{", "(").replace("}", ")")
-    codebook = escape_markers(_codebook_line(db, project_id)).replace("{", "(").replace("}", ")")
-    return template.system.format(project_name=name, codebook=codebook)
+    block = study_data_block(db, project_id, str(project.name))
+    # Braces in names must not reach format(): replace them in the value.
+    return template.system.format(study_data=block.replace("{", "(").replace("}", ")"))
 
 
 @agent_router.get("/spec")
@@ -104,6 +159,7 @@ def agent_read(request: Request, body: _ReadRequest) -> dict[str, Any]:
         add_handles,
         escape_markers,
         lean_result,
+        lean_trim,
         run_read_tool,
     )
 
@@ -120,6 +176,8 @@ def agent_read(request: Request, body: _ReadRequest) -> dict[str, Any]:
             return {"error": f"{body.tool} failed inside the app", "refs": {}, "next_handle": table.next}
     finally:
         db.close()
+    if body.lean:
+        raw = lean_trim(body.tool, raw)
     result = add_handles(body.tool, escape_markers(raw), table)
     if body.lean:
         result = lean_result(body.tool, result)
@@ -133,6 +191,7 @@ async def agent_claude_step(request: Request, body: _StepRequest) -> dict[str, A
     from bristlenose.llm.client import failure_summary
     from bristlenose.server.agent import AgentToolError, claude_step
 
+    _check_messages(body.messages)
     settings = _settings(request)
     db = request.app.state.db_factory()
     try:
@@ -144,7 +203,7 @@ async def agent_claude_step(request: Request, body: _StepRequest) -> dict[str, A
             getattr(request.app.state, "project_dir", None),
             f"agent-{body.project_id}-{new_run_id()}",
         ):
-            return await claude_step(settings, system, body.messages)
+            return await claude_step(settings, system, body.messages, request.app.state)
     except AgentToolError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:

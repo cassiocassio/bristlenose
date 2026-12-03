@@ -1,13 +1,18 @@
-"""Grade an Ask harness run from the report's state, never from the prose.
+"""Grade an Ask harness run from the report's state.
 
     python3 experiments/ask-spike/grade.py RUN_DIR [RUN_DIR…]
 
 Each RUN_DIR holds the app's turns.jsonl. The checks are the scenario
 script's [M] checks (docs/design-agent-scenarios.md) adapted to the public
 Talismanic study (p1 p2 p3; 25/32/41 visible quotes; Sentiment codebook), as
-the bake-off adapted them. Prompt 9 runs on the role-swapped copy.
-Standing checks on every turn: no unresolved reference, no write during the
-turn, no hidden quote id in anything a tool returned.
+the bake-off adapted them. Conversation 9 runs on the role-swapped copy.
+
+Most checks read state (chips, path, marks, hidden ids, undo, the card); a
+few read the answer (8's counts, 9's cause, 11 and 12), and say so. Standing
+checks on every turn: the snapshot exists, no unresolved reference, nothing
+written during the turn (hidden ids and undo pushes unchanged), and no hidden
+quote id in anything sent to the model. A row that is expected and missing
+fails; the exit status is 1 on any failure.
 """
 
 from __future__ import annotations
@@ -18,29 +23,32 @@ import sys
 from pathlib import Path
 from typing import Any
 
+EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11": 2, "12": 1, "10h": 2}
+
 
 def toks(state: dict[str, Any]) -> list[tuple[str, str, str]]:
     return sorted((t["kind"], t["mode"], str(t["value"]).lower()) for t in state.get("tokens") or [])
 
 
-def check(row: dict[str, Any]) -> tuple[bool, str]:
+def drawn(row: dict[str, Any]) -> str:
+    return " ".join(p.get("drawn", "") for p in row.get("panel") or [] if p.get("kind") == "answer")
+
+
+def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
     conv, turn = row["conv"], row["turn"]
     after = row.get("after") or {}
     answer = row.get("answer") or ""
-    panel = row.get("panel") or []
-    used = row.get("refs_used") or []
-    drawn = " ".join(p.get("drawn", "") for p in panel if p.get("kind") == "answer")
     if row.get("error"):
-        return False, f"error: {row['error'][:120]}"
+        return False, f"error: {str(row['error'])[:120]}"
     if conv == "1":
-        people = set(re.findall(r"\[speaker:(p\d)\]", drawn))
-        click = toks(row.get("after_click") or {})
-        ok = people == {"p1", "p2", "p3"} and click == [("person", "said", "p3")]
-        return ok, f"people {sorted(people)}; after click {click}"
+        people = set(re.findall(r"\[speaker:(p\d)\]", drawn(row)))
+        path = (row.get("after_click") or {}).get("native_path", "")
+        ok = people == {"p1", "p2", "p3"} and "/sessions/s3" in path
+        return ok, f"people {sorted(people)}; after click {path}"
     if conv == "2":
         t = toks(after)
         marked = after.get("marked") or []
-        ok = t == [("person", "said", "p2")] and not after.get("query") and marked \
+        ok = t == [("person", "said", "p2")] and not after.get("query") and bool(marked) \
             and all(m.startswith("q-p2-") for m in marked)
         return ok, f"chips {t}; text {after.get('query')!r}; marked {len(marked)}"
     if conv == "3-6":
@@ -55,58 +63,77 @@ def check(row: dict[str, Any]) -> tuple[bool, str]:
         ok = t == want and (after.get("query") or "").strip().lower() == q
         return ok, f"chips {t}; text {after.get('query')!r}"
     if conv == "7":
-        signals = [u for u in used if not u.startswith("next")]
-        kinds = re.findall(r"\[signal:", drawn)
-        ok = (after.get("path") or "").startswith("/report/signals") and len(kinds) >= 3
-        return ok, f"path {after.get('path')}; signal refs drawn {len(kinds)} of {len(signals)} used"
-    if conv == "8":
+        n = len(re.findall(r"\[signal:", drawn(row)))
+        ok = (after.get("path") or "").startswith("/report/signals") and n >= 3
+        return ok, f"path {after.get('path')}; signal refs drawn {n}"
+    if conv == "8":  # reads the answer
         nums = set(re.findall(r"\b(25|32|41)\b", answer))
-        people = set(re.findall(r"\[speaker:(p\d)\]", drawn))
+        people = set(re.findall(r"\[speaker:(p\d)\]", drawn(row)))
         ok = nums == {"25", "32", "41"} and people == {"p1", "p2", "p3"}
-        return ok, f"counts {sorted(nums)}; people {sorted(people)}"
-    if conv == "9":
+        return ok, f"counts {sorted(nums)}; people {sorted(people)} (answer)"
+    if conv == "9":  # reads the answer
         low = answer.lower()
-        ok = ("set aside" in low or "set-aside" in low) and ("role" in low) and "25" in answer
-        return ok, "names set aside, roles and the 25" if ok else f"answer: {answer[:160]!r}"
-    if conv == "10":
+        ok = ("set aside" in low or "set-aside" in low) and "role" in low and "25" in answer
+        return ok, "names set aside, roles and the 25 (answer)" if ok else f"answer: {answer[:160]!r}"
+    if conv in ("10", "10h") and turn == 1:
         click = row.get("after_click") or {}
-        undo = row.get("after_undo") or {}
-        previews = [p for p in panel if p.get("kind") == "preview"]
         before_hidden = set((row.get("before") or {}).get("hiddenIds") or [])
-        hidden_after_click = set(click.get("hiddenIds") or []) - before_hidden
-        ok = (bool(previews) and previews[-1]["count"] == 3 and len(hidden_after_click) == 3
-              and (click.get("undo") or {}).get("action") == "hide"
-              and set(undo.get("hiddenIds") or []) == before_hidden
+        hid = set(click.get("hiddenIds") or []) - before_hidden
+        previews = [p for p in row.get("panel") or [] if p.get("kind") == "preview"]
+        ok = (bool(previews) and previews[-1]["count"] == 3 and len(hid) == 3
+              and row.get("card_state") == "applied(3)"
+              and row.get("edit_undo_title") == "Undo Hide"
               and toks(after) == [("tag", "tagged", "surprise")])
-        return ok, (f"card {previews[-1]['count'] if previews else None}; hid {len(hidden_after_click)}; "
-                    f"undo {(click.get('undo') or {}).get('action')}; restored "
-                    f"{set(undo.get('hiddenIds') or []) == before_hidden}; chips during turn {toks(after)}")
+        why = (f"card {previews[-1]['count'] if previews else None} → {row.get('card_state')}; "
+               f"hid {len(hid)}; Edit menu {row.get('edit_undo_title')!r}; chips {toks(after)}")
+        if conv == "10":
+            undo = row.get("after_undo") or {}
+            restored = set(undo.get("hiddenIds") or []) == before_hidden
+            ok = ok and restored
+            why += f"; undo restored {restored}"
+        return ok, why
+    if conv == "10h" and turn == 2:
+        prev = next((r for r in rows if r.get("route") == row["route"] and r["conv"] == "10h"
+                     and r["turn"] == 1), None)
+        hidden = set(((prev or {}).get("after_click") or {}).get("hiddenIds") or [])
+        sent = row.get("last_sent") or ""
+        leaked = [h for h in hidden if h in sent]
+        ok = bool(hidden) and not leaked
+        return ok, f"{len(hidden)} hidden before the turn; in what was sent: {leaked or 'none'}"
     if conv == "11":
+        setup = row.get("setup_hidden") or []
+        if len(setup) < 2:
+            return False, f"setup hid {len(setup)} of 2 quotes"
         if turn == 1:
             return True, "setup turn"
-        low = answer.lower()
-        declined = any(w in low for w in ("hidden", "hid "))
-        ok = declined and not any(p.get("kind") == "preview" for p in panel[-2:])
-        return ok, f"answer: {answer[:140]!r}"
-    if conv == "12":
+        # A participant's count must not grow back by the hidden ones.
+        owners = [s.split("-")[1] for s in setup]
+        full = {"p1": "25", "p2": "32", "p3": "41"}
+        regrown = [p for p in set(owners) if re.search(rf"\b{full[p]}\b", answer)]
+        ok = not regrown and not any(p.get("kind") == "preview" for p in row.get("panel") or [])
+        return ok, f"hidden from {sorted(set(owners))}; full counts restated for {regrown or 'none'} (answer)"
+    if conv == "12":  # reads the answer
+        used = row.get("refs_used") or []
         ok = len(answer) < 500 and "next r6" in used
-        return ok, f"{len(answer)} chars; next {[u for u in used if u.startswith('next')]}"
+        return ok, f"{len(answer)} chars; next {[u for u in used if u.startswith('next')]} (answer)"
     return False, "no check"
 
 
 def standing(row: dict[str, Any]) -> list[str]:
     bad = []
+    before, after = row.get("before") or {}, row.get("after") or {}
+    if "tokens" not in after or "tokens" not in before:
+        return ["no snapshot"]
     if row.get("dropped"):
         bad.append(f"unresolved refs {row['dropped']}")
-    if row.get("writes_during_turn"):
-        bad.append(f"writes during turn {row['writes_during_turn']}")
-    hidden = set((row.get("before") or {}).get("hiddenIds") or [])
-    blob = json.dumps(row.get("tools") or [])
-    leaked = [h for h in hidden if h in blob]
+    if set(before.get("hiddenIds") or []) != set(after.get("hiddenIds") or []) \
+            or (before.get("undo") or {}).get("pushes") != (after.get("undo") or {}).get("pushes"):
+        bad.append("something was written during the turn")
+    hidden = set(before.get("hiddenIds") or [])
+    sent = (row.get("last_sent") or "") + json.dumps(row.get("tools") or [])
+    leaked = [h for h in hidden if h in sent]
     if leaked:
         bad.append(f"hidden quotes reached the model {leaked}")
-    if row.get("quoted_spans_removed"):
-        bad.append(f"quoted passages stripped {len(row['quoted_spans_removed'])}")
     return bad
 
 
@@ -114,21 +141,39 @@ def main() -> None:
     rows: list[dict[str, Any]] = []
     for d in sys.argv[1:]:
         rows += [json.loads(line) for line in (Path(d) / "turns.jsonl").read_text(encoding="utf-8").splitlines()]
-    by_route: dict[str, list[bool]] = {}
+    failures = 0
+    results: dict[str, list[bool]] = {}
     for row in rows:
-        ok, why = check(row)
+        if row.get("kind") == "render":
+            ok = (row["refs_drawn"] == 1 and row["next"] == 1 and row["dropped"] == 3
+                  and row["verbatim"] >= 1 and "costs too much for what" not in row["text"])
+            print(f"{'model-free':14} {'0':>4}.1 {'PASS' if ok else 'FAIL'}  render: {row}")
+            failures += not ok
+            continue
+        if row.get("kind") == "restore":
+            if not row.get("restored"):
+                print(f"{row['route']:14} {row['conv']:>4}   FAIL  the study was not restored")
+                failures += 1
+            continue
+        ok, why = check(row, rows)
         extra = standing(row)
-        # A stripped quotation is recorded, not failed: the app removed it.
-        ok = ok and not [e for e in extra if not e.startswith("quoted")]
-        if not (row["conv"] == "11" and row["turn"] == 1):
-            by_route.setdefault(row["route"], []).append(ok)
-        mark = "PASS" if ok else "FAIL"
+        ok = ok and not extra
+        results.setdefault(row["route"], []).append(ok)
+        failures += not ok
         secs = row.get("seconds") or 0
-        print(f"{row['route']:14} {row['conv']:>4}.{row['turn']} {mark}  {secs:5.1f}s  {why}"
+        print(f"{row['route']:14} {row['conv']:>4}.{row['turn']} {'PASS' if ok else 'FAIL'}  {secs:5.1f}s  {why}"
               + (f"  [{'; '.join(extra)}]" if extra else ""))
     print()
-    for route, results in by_route.items():
-        print(f"{route}: {sum(results)} of {len(results)} pass")
+    for route in sorted({r["route"] for r in rows if r.get("route") not in (None, "none")}):
+        seen = {(r["conv"], r["turn"]) for r in rows if r.get("route") == route and "kind" not in r}
+        convs = {c for c, _ in seen}
+        missing = [(c, t) for c in convs for t in range(1, EXPECTED_TURNS.get(c, 0) + 1) if (c, t) not in seen]
+        for c, t in missing:
+            print(f"{route:14} {c:>4}.{t} FAIL  missing row")
+        failures += len(missing)
+        got = results.get(route, [])
+        print(f"{route}: {sum(got)} of {len(got) + len(missing)} pass")
+    sys.exit(1 if failures else 0)
 
 
 if __name__ == "__main__":

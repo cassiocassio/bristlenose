@@ -645,6 +645,7 @@ struct BristlenoseApp: App {
         }
         .defaultSize(width: 360, height: 640)
         .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)   // a restored Ask window has no conversation
         .commandsRemoved()   // no auto Window-menu entry — see Type Parity above
 
         #endif

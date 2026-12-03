@@ -802,6 +802,12 @@ export function hideQuotes(domIds: string[], record = true): void {
   void writeHide(domIds, record);
 }
 
+/** `hideQuotes`, awaitable: resolves once the collapse has committed and the
+ *  write has landed or rolled back (the Ask spike's card reports the outcome). */
+export function hideQuotesLanded(domIds: string[]): Promise<Landed> {
+  return writeHide(domIds);
+}
+
 /** `hideQuotes`, resolving with what landed once the collapse has committed. */
 function writeHide(domIds: string[], record = true): Promise<Landed> {
   // Read-only in an exported report — mutations have no server to persist to,

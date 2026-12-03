@@ -18,6 +18,13 @@ import { commitHeadingEdit, initFromQuotes, resetStore, setSearchQuery, setStarr
 import { publishQuoteGrouping, resetQuoteGroupingSlot } from "../contexts/QuoteGroupingSlot";
 import { resetSidebarStore } from "../contexts/SidebarStore";
 import type { QuoteResponse, QuotesListResponse, SessionResponse } from "../utils/types";
+import { dismissNew } from "../utils/newMaterialBadge";
+
+const exportMode = vi.hoisted(() => ({ on: false }));
+vi.mock("../utils/exportData", async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
+  isExportMode: () => exportMode.on,
+}));
 
 vi.mock("../utils/api", async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
@@ -254,5 +261,83 @@ describe("A failed read", () => {
     } finally {
       logged.mockRestore();
     }
+  });
+});
+
+describe("New dots", () => {
+  // Interview 3 has just been added: "Delivery" is mostly its material.
+  const withNew = (newSince: string | null) => ({
+    ...QUOTES,
+    sections: QUOTES.sections.map((s) => (s.cluster_id === 3 ? { ...s, is_new: true } : s)),
+    new_since: newSince,
+  }) as unknown as QuotesListResponse;
+
+  function renderWith(data: QuotesListResponse) {
+    vi.mocked(apiGet).mockImplementation(((path: string) =>
+      Promise.resolve(path === "/sessions" ? SESSIONS : data)) as never);
+    seedStore();
+    grouping("sections");
+    return render(<TocSidebar />);
+  }
+  const row = (id: number) => document.querySelector(`a[href="#section-${id}"]`)!;
+
+  beforeEach(() => localStorage.clear());
+
+  it("lights a dot on the new group's row, says so to a screen reader, and reserves its room", async () => {
+    renderWith(withNew("t1"));
+    const link = await screen.findByRole("link", { name: "Delivery, New" });
+    expect(link.querySelector(".toc-new-dot")).toHaveAttribute("data-state", "lit");
+    expect(link).toHaveClass("toc-link-new");
+    // A row with nothing new keeps its natural width.
+    expect(row(1)).not.toHaveClass("toc-link-new");
+    expect(row(1).querySelector(".toc-new-dot")).toBeNull();
+  });
+
+  it("draws nothing when there is no new material", async () => {
+    renderWith(withNew(null));
+    await screen.findByRole("link", { name: "Delivery" });
+    expect(document.querySelector(".toc-new-dot")).toBeNull();
+    expect(document.querySelector(".toc-link-new")).toBeNull();
+  });
+
+  it("goes out when the badge is dismissed, keeping the row's room until the next load", async () => {
+    renderWith(withNew("t1"));
+    await screen.findByRole("link", { name: "Delivery, New" });
+    act(() => dismissNew("section-cluster-3", "t1"));
+    expect(row(3).querySelector(".toc-new-dot")).toHaveAttribute("data-state", "out");
+    expect(row(3)).toHaveClass("toc-link-new");
+    expect(screen.getByRole("link", { name: "Delivery" })).toBe(row(3));
+  });
+
+  it("is not lit for a group dismissed on an earlier visit, and takes no room", async () => {
+    localStorage.setItem("bn-new-dismissed:section-cluster-3", "t1");
+    renderWith(withNew("t1"));
+    await screen.findByRole("link", { name: "Delivery" });
+    expect(row(3).querySelector(".toc-new-dot")).toBeNull();
+    expect(row(3)).not.toHaveClass("toc-link-new");
+  });
+
+  it("draws no dots in an exported report", async () => {
+    exportMode.on = true;
+    try {
+      renderWith(withNew("t1"));
+      await screen.findByRole("link", { name: "Delivery" });
+      expect(document.querySelector(".toc-new-dot")).toBeNull();
+    } finally {
+      exportMode.on = false;
+    }
+  });
+
+  it("re-arms on a fresh import", async () => {
+    localStorage.setItem("bn-new-dismissed:section-cluster-3", "t1");
+    renderWith(withNew("t2"));
+    expect(await screen.findByRole("link", { name: "Delivery, New" })).toHaveClass("toc-link-new");
+  });
+
+  it("does not go out for a dismissal made under an older import's token", async () => {
+    renderWith(withNew("t2"));
+    await screen.findByRole("link", { name: "Delivery, New" });
+    act(() => dismissNew("section-cluster-3", "t1"));
+    expect(row(3).querySelector(".toc-new-dot")).toHaveAttribute("data-state", "lit");
   });
 });

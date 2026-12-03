@@ -549,6 +549,48 @@
     background: var(--bn-nav-selection-bg);
 }
 
+/* ── "New" dot: a lit LED on a Contents row whose group is new material ──
+   Inside the row's round-rect on the right, inset by --bn-space-sm (the same
+   token as the label's left inset), so the active row's selection holds its own
+   dot, as Mail's unread count sits inside its selection. Aligned to the
+   label's FIRST line. A row reserves inset + dot + inset only when its dot is
+   lit as the list is built (TocSidebar decides `.toc-link-new` once per import),
+   and keeps the room after a dismiss, so no label rewraps under the reader's
+   eye; on the next load a dismissed row has its natural width back. The dot
+   goes out only when its badge is dismissed, never by scrolling, on the same
+   discharge curve as the badge (atoms/badge.css). Owner's choices, 1 Dec 2026:
+   docs/mockups/new-badge-led-decay.html. */
+.toc-link.toc-link-new {
+    position: relative;
+    padding-right: calc(var(--bn-space-sm) * 2 + var(--bn-new-dot-size));
+}
+.toc-new-dot {
+    position: absolute;
+    right: var(--bn-space-sm);
+    top: calc(0.2rem + (1lh - var(--bn-new-dot-size)) / 2);
+    width: var(--bn-new-dot-size);
+    height: var(--bn-new-dot-size);
+    border-radius: 50%;
+    pointer-events: none;
+    /* A small specular glint and a halo no wider than the dot's own radius:
+       lit, not glowing (owner, 1 Dec 2026: "glow on the LEDs more subtle"). */
+    background: radial-gradient(circle at 34% 30%,
+        color-mix(in srgb, white 45%, var(--bn-colour-new-highlight)) 0 0.7px,
+        var(--bn-colour-new-highlight) 2.4px);
+    box-shadow: 0 0 3px 0 color-mix(in srgb, var(--bn-colour-new-highlight) 35%, transparent);
+}
+.toc-new-dot[data-state="out"] {
+    animation: bn-new-dot-discharge var(--bn-new-discharge-duration) linear forwards;
+}
+/* The badge's curve (bn-new-discharge) plus the halo shrinking with the light. */
+@keyframes bn-new-dot-discharge {
+    0%   { opacity: 1;     box-shadow: 0 0 3px 0 color-mix(in srgb, var(--bn-colour-new-highlight) 35%, transparent); }
+    30%  { opacity: 0.732; box-shadow: 0 0 1.9px 0 color-mix(in srgb, var(--bn-colour-new-highlight) 20%, transparent); }
+    60%  { opacity: 0.482; box-shadow: 0 0 1.2px 0 color-mix(in srgb, var(--bn-colour-new-highlight) 9%, transparent); }
+    90%  { opacity: 0.203; box-shadow: 0 0 0.6px 0 transparent; }
+    100% { opacity: 0;     box-shadow: none; visibility: hidden; }
+}
+
 /* ── Column 3: Center ─────────────────────────────────────────── */
 
 .layout > .center {

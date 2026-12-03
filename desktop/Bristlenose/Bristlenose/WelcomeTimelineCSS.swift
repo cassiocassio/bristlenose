@@ -8,7 +8,7 @@
 
 enum WelcomeTimelineCSS {
     static let shipped = #"""
-/* ════ bristlenose/theme/tokens.css — lines 1–489 ════ */
+/* ════ bristlenose/theme/tokens.css — lines 1–506 ════ */
 /* Design tokens — the single source of truth for all visual decisions.
 
    This file contains STRUCTURAL tokens (layout, spacing, radii, transitions),
@@ -235,10 +235,21 @@ enum WelcomeTimelineCSS {
     --bn-signal-card-footer-gap: var(--bn-space-lg);
     --bn-signal-card-assertion-gap: var(--bn-space-sm);
 
-    /* "New"-material highlighter (Phase 3 placeholder) — a fixed marker green,
-       the same in light and dark; the dark text reads on it in both modes. */
+    /* "New"-material marker (atoms/badge.css .bn-new-badge, the Contents dot in
+       organisms/sidebar.css). One green, two strengths: translucent highlighter
+       ink behind the word, and the solid green of the Contents dot. The word
+       is a dark green ink on the highlighter. Chosen 1 Dec 2026 in
+       docs/mockups/new-badge-led-decay.html; dark values in the block below. */
     --bn-colour-new-highlight: #75fb4c;
-    --bn-colour-new-highlight-text: #0f2b08;
+    --bn-colour-new-ink: rgb(117 251 76 / 0.55);        /* the highlighter, light paper */
+    --bn-colour-new-ink-pool: rgb(117 251 76 / 0.69);   /* ink pooled where the nib lands and lifts */
+    --bn-colour-new-ink-streak: rgb(117 251 76 / 0.09); /* felt streaks along the stroke */
+    --bn-colour-new-highlight-text: #0e5a24;            /* 7.0:1 on the ink over white */
+    /* The dismiss fade: a capacitor discharging through an LED. Brightness
+       falls as e^(-t/τ) and stops at the LED's forward voltage, τ = 230 ms,
+       dark at 277 ms. The curve itself is the bn-new-discharge keyframes. */
+    --bn-new-discharge-duration: 277ms;
+    --bn-new-dot-size: 7px;                             /* the sidebar status dot's size */
 
     /* Radii */
     --bn-radius-sm: 3px;
@@ -395,6 +406,12 @@ enum WelcomeTimelineCSS {
 @supports (color: light-dark(#000, #fff)) {
     :root {
         color-scheme: light dark;
+
+        /* "New" marker on dark paper: thinner ink, a pale green word (a dark
+           green would vanish here; 5.8:1 on the ink over #1c1c1c). */
+        --bn-colour-new-ink:            light-dark(rgb(117 251 76 / 0.55), rgb(117 251 76 / 0.32));
+        --bn-colour-new-ink-pool:       light-dark(rgb(117 251 76 / 0.69), rgb(117 251 76 / 0.46));
+        --bn-colour-new-highlight-text: light-dark(#0e5a24, #c4f7b4);
 
         /* Native-looking dialog controls (see the light values above) */
         --bn-control-track:          light-dark(#e8e8ed, #2c2c30);
@@ -1961,7 +1978,7 @@ enum WelcomeTimelineCSS {
     }
 }
 
-/* ════ bristlenose/theme/atoms/badge.css — lines 1–375 ════ */
+/* ════ bristlenose/theme/atoms/badge.css — lines 1–444 ════ */
 /* Atom: badge — base badge, sentiment variants, AI and user variants */
 
 /* Every tag is one weight, separated from its kind by colour, not weight:
@@ -2314,16 +2331,34 @@ body.hide-ai-tags .badge-ai { display: none; }
     animation: badge-bulk-flash 0.8s ease-out;
 }
 
-/* "New" material marker — a body-sized highlighter shown inline after a
-   section/theme title (Phase 3, 3c).  Placeholder styling; click to dismiss
-   (it evaporates, no undo — it has served its purpose once noticed). */
+/* "New" material marker — the word "New" after a section/theme title (Phase 3,
+   3c), marked as a researcher marks a printout: translucent highlighter ink
+   BEHIND the word, cut like a chisel-tip pen held in the hand (both ends slanted
+   at the nib's angle, top and bottom edges very slightly uneven, ink pooled where
+   the nib lands and lifts, faint felt streaks). The word keeps its own dark
+   green ink and the paper shows through the highlighter.
+
+   The stroke follows the reader's scroll, not a clock (NewBadge.tsx writes the
+   two ends): it draws left to right as the heading rises through the lower
+   third, stays whole while the heading is in the reading area (so a Contents
+   click, which lands the heading just under the toolbar, arrives at a drawn
+   word), and wipes off onward as the heading goes under the toolbar; scroll
+   back and it redraws. Scrolling never dismisses it. A click does:
+   the badge fades on the Contents dot's discharge curve (bn-new-discharge) and
+   is gone until a fresh import. Owner's choices, 1 Dec 2026:
+   docs/mockups/new-badge-led-decay.html. */
 .bn-new-badge {
+    /* The stroke's two ends, 0..1 across the word. NewBadge sets them as inline
+       style from the scroll position; drawn and whole until it does. */
+    --bn-new-from: 0;
+    --bn-new-to: 1;
+    position: relative;
+    isolation: isolate;
     display: inline;
     margin-left: 0.4rem;
-    padding: 0.05em 0.3em;
+    padding: 0.05em 0.32em;
     border: none;
-    border-radius: var(--bn-radius-sm);
-    background: var(--bn-colour-new-highlight);
+    background: none;
     color: var(--bn-colour-new-highlight-text);
     font-family: inherit;
     font-size: var(--bn-text-body);
@@ -2332,10 +2367,61 @@ body.hide-ai-tags .badge-ai { display: none; }
     cursor: pointer;
     vertical-align: baseline;
 }
-.bn-new-badge:hover { filter: brightness(0.95); }
+.bn-new-badge::before {
+    --bn-new-l: calc(var(--bn-new-from) * 100%);
+    --bn-new-r: calc(var(--bn-new-to) * 100%);
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -0.08em -0.16em -0.04em -0.2em;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(178deg, transparent 0 2px, var(--bn-colour-new-ink-streak) 2px 2.6px),
+        linear-gradient(90deg, var(--bn-colour-new-ink-pool) 0, var(--bn-colour-new-ink) 0.5em,
+                        var(--bn-colour-new-ink) calc(100% - 0.55em), var(--bn-colour-new-ink-pool) 100%);
+    /* The chisel cut. Both ends keep the nib's slant (0.32em over the stroke's
+       height), so a wipe-off leaves at the same angle the pen came down. */
+    clip-path: polygon(
+        min(var(--bn-new-r), calc(var(--bn-new-l) + 0.32em)) 7%,
+        calc((var(--bn-new-l) + var(--bn-new-r)) * 0.5) 1%,
+        var(--bn-new-r) 4%,
+        max(var(--bn-new-l), calc(var(--bn-new-r) - 0.32em)) 95%,
+        calc((var(--bn-new-l) + var(--bn-new-r)) * 0.5) 100%,
+        var(--bn-new-l) 97%);
+}
+.bn-new-badge:hover::before { filter: brightness(0.92) saturate(1.15); }
 .bn-new-badge:focus-visible {
     outline: 2px solid var(--bn-colour-accent);
-    outline-offset: 1px;
+    outline-offset: 2px;
+}
+/* Dismissed: the badge fades on the same curve as its Contents dot, leaves the
+   pointer and focus at once (NewBadge also drops it from the tab order and the
+   accessibility tree), and React removes it when the fade ends. */
+.bn-new-badge[data-dismissing] {
+    pointer-events: none;
+    animation: bn-new-discharge var(--bn-new-discharge-duration) linear forwards;
+}
+
+/* A capacitor discharging through an LED, τ = 230 ms with the LED cutting out
+   at 30% of the starting voltage: brightness b(t) = (e^(-t/τ) − 0.3) / 0.7,
+   dark at τ·ln(1/0.3) = 277 ms (--bn-new-discharge-duration), drawn as
+   opacity b^0.55 so the eye reads the fall as even. Stops sampled every 10%.
+   Shared by the badge and the Contents dot (organisms/sidebar.css), which adds
+   its glow. A colour fade moves nothing, so it plays under reduced motion too,
+   as the arrival flash does (atoms/arrival.css). */
+@keyframes bn-new-discharge {
+    0%   { opacity: 1; }
+    10%  { opacity: 0.907; }
+    20%  { opacity: 0.818; }
+    30%  { opacity: 0.732; }
+    40%  { opacity: 0.648; }
+    50%  { opacity: 0.565; }
+    60%  { opacity: 0.482; }
+    70%  { opacity: 0.397; }
+    80%  { opacity: 0.307; }
+    90%  { opacity: 0.203; }
+    95%  { opacity: 0.136; }
+    100% { opacity: 0; visibility: hidden; }
 }
 
 /* ════ bristlenose/theme/organisms/session-tapestry.css — lines 1–444 ════ */

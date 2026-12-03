@@ -224,10 +224,21 @@
     --bn-signal-card-footer-gap: var(--bn-space-lg);
     --bn-signal-card-assertion-gap: var(--bn-space-sm);
 
-    /* "New"-material highlighter (Phase 3 placeholder) — a fixed marker green,
-       the same in light and dark; the dark text reads on it in both modes. */
+    /* "New"-material marker (atoms/badge.css .bn-new-badge, the Contents dot in
+       organisms/sidebar.css). One green, two strengths: translucent highlighter
+       ink behind the word, and the solid green of the Contents dot. The word
+       is a dark green ink on the highlighter. Chosen 1 Dec 2026 in
+       docs/mockups/new-badge-led-decay.html; dark values in the block below. */
     --bn-colour-new-highlight: #75fb4c;
-    --bn-colour-new-highlight-text: #0f2b08;
+    --bn-colour-new-ink: rgb(117 251 76 / 0.55);        /* the highlighter, light paper */
+    --bn-colour-new-ink-pool: rgb(117 251 76 / 0.69);   /* ink pooled where the nib lands and lifts */
+    --bn-colour-new-ink-streak: rgb(117 251 76 / 0.09); /* felt streaks along the stroke */
+    --bn-colour-new-highlight-text: #0e5a24;            /* 7.0:1 on the ink over white */
+    /* The dismiss fade: a capacitor discharging through an LED. Brightness
+       falls as e^(-t/τ) and stops at the LED's forward voltage, τ = 230 ms,
+       dark at 277 ms. The curve itself is the bn-new-discharge keyframes. */
+    --bn-new-discharge-duration: 277ms;
+    --bn-new-dot-size: 7px;                             /* the sidebar status dot's size */
 
     /* Radii */
     --bn-radius-sm: 3px;
@@ -384,6 +395,12 @@
 @supports (color: light-dark(#000, #fff)) {
     :root {
         color-scheme: light dark;
+
+        /* "New" marker on dark paper: thinner ink, a pale green word (a dark
+           green would vanish here; 5.8:1 on the ink over #1c1c1c). */
+        --bn-colour-new-ink:            light-dark(rgb(117 251 76 / 0.55), rgb(117 251 76 / 0.32));
+        --bn-colour-new-ink-pool:       light-dark(rgb(117 251 76 / 0.69), rgb(117 251 76 / 0.46));
+        --bn-colour-new-highlight-text: light-dark(#0e5a24, #c4f7b4);
 
         /* Native-looking dialog controls (see the light values above) */
         --bn-control-track:          light-dark(#e8e8ed, #2c2c30);

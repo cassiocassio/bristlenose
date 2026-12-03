@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en" data-color-theme="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New badge colourways + Contents LED decay — mockup</title>
+<!--
+  New-material marker: badge colourways (Apple semantic + Edo pigments) and a
+  Contents-sidebar LED that discharges when the reader visits the group.
+
+  Tokens below are copied from the tree on 1 Dec 2026:
+    bristlenose/theme/tokens-typography.css   (font stacks, text scale, weights)
+    bristlenose/theme/tokens.css:211-236      (space, radii)  :229-230 (new-highlight)
+    bristlenose/theme/colors/palette-default.css  light-dark block (:104-171)
+    bristlenose/theme/colors/palette-edo.css      light-dark block (:117-184)
+  Component rules mirrored from:
+    bristlenose/theme/atoms/badge.css:353-375     (.bn-new-badge)
+    bristlenose/theme/organisms/sidebar.css:504-551 (.toc-heading / .toc-link)
+    bristlenose/theme/templates/report.css:117-121 (h3)
+  Apple colours are the published iOS/macOS 15 system-colour values, typed from
+  memory, not sampled: confirm against NSColor on Tahoe before shipping one.
+-->
+<style>
+/* ════ tokens (see header for sources) ════ */
+:root {
+  color-scheme: light dark;
+  --bn-font-body: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --bn-weight-light: 370; --bn-weight-normal: 420; --bn-weight-emphasis: 490; --bn-weight-strong: 700;
+  --bn-text-micro: 0.6rem; --bn-text-badge: 0.72rem; --bn-text-caption: 0.75rem; --bn-text-label: 0.8125rem;
+  --bn-text-body: 0.9375rem; --bn-text-heading: 1.125rem; --bn-text-title: 1.375rem; --bn-text-display: 1.75rem;
+  --bn-space-xs: 0.15rem; --bn-space-sm: 0.35rem; --bn-space-md: 0.75rem; --bn-space-lg: 1.5rem; --bn-space-xl: 2rem;
+  --bn-radius-sm: 3px; --bn-radius-md: 6px; --bn-radius-lg: 8px; --bn-radius-pill: 999px;
+  --bn-transition-fast: 0.15s ease;
+  --bn-colour-new-highlight: #75fb4c;
+  --bn-colour-new-highlight-text: #0f2b08;
+}
+[data-color-theme="default"] {
+  --bn-colour-bg:            light-dark(#ffffff, #1c1c1c);
+  --bn-colour-text:          light-dark(#1a1a1a, #e5e7eb);
+  --bn-colour-muted:         light-dark(#6b7280, #9ca3af);
+  --bn-colour-border:        light-dark(#e5e7eb, #2d2d2d);
+  --bn-colour-accent:        light-dark(#007aff, #0a84ff);
+  --bn-colour-inspector-bg:  light-dark(#f9f9fa, #212121);
+  --bn-colour-quote-bg:      light-dark(#f9fafb, #1f1f1f);
+  --bn-colour-badge-bg:      light-dark(#f3f4f6, #252525);
+  --bn-colour-badge-text:    light-dark(#374151, #d1d5db);
+  --bn-colour-border-hover:  light-dark(#d1d5db, #4b5563);
+  --bn-nav-selection-bg:     light-dark(#efefef, #2b2b2b);
+  --bn-off-track:            light-dark(#d1d5db, #4b5563);
+}
+[data-color-theme="edo"] {
+  --bn-colour-bg:            light-dark(#fdfbf7, #1a1816);
+  --bn-colour-text:          light-dark(#1b2230, #e8e3d6);
+  --bn-colour-muted:         light-dark(#4a698a, #7ba8a0);
+  --bn-colour-border:        light-dark(#d4c9a8, #2d2820);
+  --bn-colour-accent:        light-dark(#0f5c9e, #4d9fe0);
+  --bn-colour-inspector-bg:  light-dark(#f7f2e6, #211e18);
+  --bn-colour-quote-bg:      light-dark(#f0e9d8, #211e18);
+  --bn-colour-badge-bg:      light-dark(#e8dfc9, #2d2820);
+  --bn-colour-badge-text:    light-dark(#2d3654, #c4b898);
+  --bn-colour-border-hover:  light-dark(#b8ad91, #4a4030);
+  --bn-nav-selection-bg:     light-dark(#e6ddc9, #2d2922);
+  --bn-off-track:            light-dark(#b8ad91, #4a4030);
+}
+
+/* ════ mockup chrome (not the product) ════ */
+* { box-sizing: border-box; }
+html[data-scheme="light"] { color-scheme: light; }
+html[data-scheme="dark"]  { color-scheme: dark; }
+body {
+  margin: 0; font-family: var(--bn-font-body); font-weight: var(--bn-weight-normal);
+  background: light-dark(#eceef1, #111214); color: var(--bn-colour-text);
+  -webkit-font-smoothing: antialiased;
+}
+.page { max-width: 1240px; margin: 0 auto; padding: 28px 28px 80px; }
+.page > h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+.lede { color: var(--bn-colour-muted); margin: 0 0 18px; font-size: 14px; max-width: 75ch; }
+.key { display: flex; gap: 18px; font: 12px var(--bn-font-mono); color: var(--bn-colour-muted); margin-bottom: 18px; align-items: center; }
+.key i { display: inline-block; width: 28px; height: 14px; vertical-align: -2px; margin-right: 6px; border-radius: 2px; }
+.key .k-art { background: var(--bn-colour-bg); border: 1px solid var(--bn-colour-border); }
+.key .k-com { border: 4px solid transparent; border-left: 2px solid #8a7f6a;
+  background: linear-gradient(var(--page-bg, light-dark(#eceef1,#111214)), var(--page-bg, light-dark(#eceef1,#111214))) padding-box,
+              repeating-linear-gradient(135deg, light-dark(#c9c2b0,#4a4436) 0 3px, transparent 3px 6px) border-box; }
+.key .k-lab { background: light-dark(#1d2127, #0b0c0e); }
+
+.bar {
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  padding: 10px 14px; margin: 0 -14px 22px; border-radius: 10px;
+  background: light-dark(rgba(255,255,255,.88), rgba(28,29,32,.9)); backdrop-filter: blur(10px);
+  border: 1px solid light-dark(#d9dce1, #2c2e33); font: 12px var(--bn-font-mono); color: light-dark(#444,#bbb);
+}
+.bar label { display: inline-flex; gap: 6px; align-items: center; }
+.bar select, .bar button, .bar input[type=range] { font: 12px var(--bn-font-mono); }
+.bar select, .bar button { padding: 3px 6px; border-radius: 5px; border: 1px solid light-dark(#c8ccd2,#3a3d43);
+  background: light-dark(#fff,#24262a); color: inherit; }
+.bar button { cursor: pointer; }
+.bar .grp { display: inline-flex; gap: 10px; align-items: center; padding-right: 14px; border-right: 1px solid light-dark(#dde0e4,#33363b); }
+.bar .grp:last-child { border-right: 0; }
+.bar output { min-width: 4.5ch; display: inline-block; }
+
+h2.part { font-size: 15px; font-weight: 600; margin: 36px 0 4px; font-family: var(--bn-font-mono); letter-spacing: .02em; }
+p.part-sub { margin: 0 0 14px; color: var(--bn-colour-muted); font-size: 13px; max-width: 80ch; }
+
+/* framed artefact */
+.frame { border-radius: 10px; overflow: hidden; border: 1px solid light-dark(#cfd3d8,#2e3035);
+  box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); background: var(--bn-colour-bg); color: var(--bn-colour-text); }
+.frame-bar { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px;
+  font: 11px var(--bn-font-mono); color: light-dark(#6b6f76,#8d9198);
+  background: light-dark(#eef0f2,#26282c); border-bottom: 1px solid light-dark(#d9dce0,#323439); }
+.frame-bar .lights { display: inline-flex; gap: 6px; margin-right: 6px; }
+.frame-bar .lights b { width: 10px; height: 10px; border-radius: 50%; background: light-dark(#d5d8dc,#3c3f44); }
+
+/* commentary */
+.commentary {
+  border: 7px solid transparent; border-left: 3px solid #8a7f6a;
+  background: linear-gradient(light-dark(#f6f4ef,#17181b), light-dark(#f6f4ef,#17181b)) padding-box,
+              repeating-linear-gradient(135deg, light-dark(#d8d1bf,#3d382c) 0 5px, transparent 5px 10px) border-box;
+  padding: 16px 22px; margin-top: 18px; font-size: 13.5px; line-height: 1.55; color: light-dark(#2b2b2b,#d6d6d6);
+}
+.commentary .tag { font: 11px var(--bn-font-mono); text-transform: uppercase; letter-spacing: .08em; color: #8a7f6a; margin-bottom: 6px; }
+.commentary h3 { font-size: 14px; margin: 16px 0 6px; }
+.commentary h3:first-of-type { margin-top: 4px; }
+.commentary p, .commentary li { max-width: 92ch; }
+.commentary ul, .commentary ol { padding-left: 20px; margin: 6px 0; }
+.commentary code { font: 12px var(--bn-font-mono); background: light-dark(#ebe7dc,#26272b); padding: 1px 4px; border-radius: 3px; }
+.commentary table { border-collapse: collapse; font-size: 12.5px; margin: 8px 0; }
+.commentary td, .commentary th { border-bottom: 1px solid light-dark(#ddd6c4,#2f2f33); padding: 5px 10px 5px 0; text-align: left; vertical-align: top; }
+.commentary th { font: 11px var(--bn-font-mono); text-transform: uppercase; letter-spacing: .05em; color: #8a7f6a; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+
+/* ════ product rules (mirrored from the tree) ════ */
+/* atoms/badge.css:356 — geometry kept exactly; colour now comes from the colourway */
+.bn-new-badge {
+  display: inline; margin-left: 0.4rem; padding: 0.05em 0.3em; border: none;
+  border-radius: var(--bn-radius-sm);
+  background: var(--new-bg, var(--bn-colour-new-highlight));
+  color: var(--new-fg, var(--bn-colour-new-highlight-text));
+  box-shadow: var(--new-ring, none);
+  font-family: inherit; font-size: var(--bn-text-body); font-weight: var(--bn-weight-emphasis);
+  line-height: 1; cursor: pointer; vertical-align: baseline;
+  transition: opacity .25s ease, background-color .4s ease, color .4s ease;
+}
+.bn-new-badge:hover { filter: brightness(0.95); }
+.bn-new-badge:focus-visible { outline: 2px solid var(--bn-colour-accent); outline-offset: 1px; }
+
+/* NEW: highlighter-pen treatment. Borrows the homepage's <mark> swipe
+   (bristlenose-website content/index.html:171-199): 550 ms ease-in-out as the
+   heading enters the middle band (32–68 %), an alpha fade when spent. The ink
+   is a ::before behind the word, so the word keeps the page's own ink colour.
+   chisel = a chisel-tip marker held in the hand: slanted ends, a slightly
+   uneven top and bottom edge, ink pooled where the pen lands and lifts, faint
+   felt streaks. flat = the homepage mark exactly (2 px overhang, 2 px corners). */
+@property --sweep { syntax: "<number>"; inherits: true; initial-value: 1; }   /* right end of the stroke, 0..1 */
+@property --from  { syntax: "<number>"; inherits: true; initial-value: 0; }   /* left end: rises as the ink wipes off */
+@property --hl-a  { syntax: "<number>"; inherits: true; initial-value: 0.4; }
+.bn-new-badge.hl {
+  position: relative; isolation: isolate; background: none; box-shadow: none;
+  color: var(--hl-text, var(--bn-colour-text)); padding: 0.05em 0.32em;
+  /* no transition on --sweep / --from: the stroke is a function of scroll position, not of time */
+}
+.bn-new-badge.hl:hover { filter: none; --hl-a: calc(var(--hl-a-base) + 0.08); }
+.bn-new-badge.hl::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  --i: color-mix(in srgb, var(--ink) calc(var(--hl-a) * 100%), transparent);
+  --pool: color-mix(in srgb, var(--ink) calc(min(1, var(--hl-a) + 0.14) * 100%), transparent);
+}
+.bn-new-badge.hl.chisel::before {
+  inset: -0.08em -0.16em -0.04em -0.2em;
+  background:
+    repeating-linear-gradient(178deg, transparent 0 2px, color-mix(in srgb, var(--ink) 9%, transparent) 2px 2.6px),
+    linear-gradient(90deg, var(--pool) 0, var(--i) 0.5em, var(--i) calc(100% - 0.55em), var(--pool) 100%);
+  /* chisel cut: ends slanted ~18°; R is the pen's travel so far */
+  --L: calc(var(--from) * 100%);
+  --R: calc(var(--sweep) * 100%);
+  /* both ends keep the nib's slant, so a wipe-off follows the same angle as the stroke */
+  clip-path: polygon(min(var(--R), calc(var(--L) + 0.32em)) 7%, calc((var(--L) + var(--R)) * 0.5) 1%, var(--R) 4%,
+                     max(var(--L), calc(var(--R) - 0.32em)) 95%, calc((var(--L) + var(--R)) * 0.5) 100%, var(--L) 97%);
+}
+.bn-new-badge.hl.flat::before {
+  inset: 0 -2px; border-radius: 2px;
+  background: var(--i);
+  clip-path: inset(0 calc((1 - var(--sweep)) * 100%) 0 calc(var(--from) * 100%) round 2px);
+}
+.cell .bn-new-badge.hl { transition: --sweep .55s ease-in-out; }   /* specimen hover replay only */
+@media (prefers-reduced-motion: reduce) { .bn-new-badge.hl { transition: none; --sweep: 1 !important; --from: 0 !important; } }
+
+/* organisms/sidebar.css:512 */
+.toc-heading { font-size: var(--bn-text-label); font-weight: var(--bn-weight-emphasis);
+  margin: 1rem 0 var(--bn-space-sm); padding-bottom: 0.25rem; border-bottom: 1px solid var(--bn-colour-border); }
+.toc-heading:first-child { margin-top: 0; }
+.toc-link { position: relative; display: block; padding: 0.2rem var(--bn-space-sm);
+  font-size: var(--bn-text-label); font-weight: var(--bn-weight-light); color: var(--bn-colour-text);
+  text-decoration: none; border-radius: var(--bn-radius-md); cursor: pointer;
+  transition: background var(--bn-transition-fast), color var(--bn-transition-fast); }
+.toc-link:hover { color: var(--bn-colour-accent); text-decoration: underline; text-underline-offset: .25em; text-decoration-color: var(--bn-colour-accent); }
+.toc-link.active { font-weight: var(--bn-weight-emphasis); color: var(--bn-colour-accent); background: var(--bn-nav-selection-bg); }
+
+/* NEW: the LED. Hangs in the sidebar body's left padding so a label never
+   moves when its LED goes out (no reflow on decay). First-line aligned, like
+   the sidebar status dot. */
+.led {
+  position: absolute; width: 7px; height: 7px; border-radius: 50%;
+  left: -0.62rem; top: calc(0.2rem + 0.5lh - 3.5px);
+  background: var(--led); pointer-events: none;
+  --b: 1;
+}
+/* Right, INSIDE the row (proposed): the dot sits within the selection round-rect,
+   inset by --bn-space-sm, the same token as the label's own left inset, so the
+   row is symmetric. A row that carries a dot reserves room for it (inset + dot +
+   inset) and keeps it after the dot dies, so a long label never rewraps on dismiss. */
+.toc-link.led-in .led { left: auto; right: var(--bn-space-sm); }
+.toc-link.led-in.has-led { padding-right: calc(var(--bn-space-sm) * 2 + 7px); }
+/* has-led is decided once, when the Contents list is built: only rows whose dot
+   is lit at load reserve the room. A row with nothing new, or one dismissed on an
+   earlier visit, keeps the shipped padding and the title its full width. A dot
+   dismissed now keeps its row's reserve until the next load, so nothing rewraps
+   under the reader's eye. */
+/* Right, outside the row (the previous draft): hangs in the body's right padding. */
+.toc-link.led-out .led { left: auto; right: -0.55rem; }
+[data-led="lit"] .led {
+  background: radial-gradient(circle at 34% 30%, color-mix(in srgb, white 45%, var(--led)) 0 0.7px, var(--led) 2.4px);
+  /* subtle: a halo the width of the dot's own radius, a third as strong as before */
+  box-shadow: 0 0 calc(0.5px + 2.5px * var(--b)) 0 color-mix(in srgb, var(--led) calc(35% * var(--b)), transparent);
+}
+.led.socket { background: var(--bn-off-track) !important; box-shadow: none !important; opacity: .55 !important; }
+.led.gone { display: none; }
+
+/* report.css:117 h3 + group pieces */
+.zone-h { font-size: var(--bn-text-display); font-weight: var(--bn-weight-strong); margin: 2.2rem 0 0.4rem;
+  padding-bottom: .4rem; border-bottom: 1px solid var(--bn-colour-border); }
+.zone-h:first-child { margin-top: 0; }
+.grp-h { font-size: var(--bn-text-heading); font-weight: var(--bn-weight-emphasis); margin: 1.8rem 0 0.25rem; scroll-margin-top: 12px; }
+.grp-d { color: var(--bn-colour-muted); font-size: var(--bn-text-label); margin: 0 0 .7rem; max-width: 62ch; }
+.q { display: flex; gap: .7rem; background: var(--bn-colour-quote-bg); border-left: 2px solid var(--bn-colour-border);
+  padding: .8rem 1rem; margin: 0 0 .6rem; font-size: var(--bn-text-body); line-height: 1.45; max-width: 62ch; }
+.q .tc { font-family: var(--bn-font-mono); color: var(--bn-colour-accent); font-size: var(--bn-text-label); white-space: nowrap; padding-top: .1rem; }
+.q .sp { display: inline-block; font: var(--bn-text-badge) var(--bn-font-mono); padding: .1rem .35rem; margin-left: .3rem;
+  background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); border: 1px solid var(--bn-colour-border); border-radius: var(--bn-radius-sm); }
+
+/* ════ §1 specimen grid ════ */
+.spec { display: grid; grid-template-columns: 170px repeat(4, minmax(0, 1fr)); border-top: 1px solid light-dark(#d9dce0,#2c2e33); }
+.spec > div { padding: 10px 12px; border-bottom: 1px solid light-dark(#d9dce0,#2c2e33); }
+.spec .hd { font: 11px var(--bn-font-mono); color: light-dark(#6b6f76,#8d9198); text-transform: uppercase; letter-spacing: .05em; padding-top: 8px; padding-bottom: 6px; }
+.spec .fam { grid-column: 1 / -1; font: 11px var(--bn-font-mono); text-transform: uppercase; letter-spacing: .08em; color: #8a7f6a; padding: 14px 0 4px; border-bottom: 0; }
+.spec .name { font: 12px/1.35 var(--bn-font-mono); color: light-dark(#333,#ccc); cursor: pointer; }
+.spec .name small { display: block; color: light-dark(#7a7f86,#8d9198); font-size: 10.5px; margin-top: 3px; }
+.spec .row-sel .name, .spec .name.sel { color: var(--bn-colour-accent); }
+.spec .name.sel::before { content: "▸ "; }
+.cell { border-radius: 8px; padding: 10px 12px 8px !important; margin: 4px; background: var(--bn-colour-bg); color: var(--bn-colour-text);
+  border: 1px solid var(--bn-colour-border) !important; cursor: pointer; }
+.cell.l { color-scheme: light; } .cell.d { color-scheme: dark; }
+.cell .mini-h { font-size: var(--bn-text-heading); font-weight: var(--bn-weight-emphasis); white-space: nowrap; }
+.cell .mini-toc { margin-top: 8px; padding: 6px 0 2px 0.85rem; background: var(--bn-colour-inspector-bg); border-radius: 5px; }
+.cell .mini-toc .toc-link { cursor: inherit; }
+.cell .cr { font: 10px var(--bn-font-mono); color: var(--bn-colour-muted); margin-top: 6px; display: flex; gap: 10px; }
+.cell .cr .bad { color: light-dark(#c0392b,#ff7b6b); }
+
+/* ════ §2 prototype ════ */
+.proto { display: grid; grid-template-columns: 250px 1fr; height: 620px; }
+.proto .toc-sidebar { background: var(--bn-colour-inspector-bg); border-right: 1px solid var(--bn-colour-border); overflow-y: auto; }
+.proto .toc-sidebar-header { padding: .9rem 0.85rem .6rem; font-size: var(--bn-text-label); font-weight: var(--bn-weight-emphasis); color: var(--bn-colour-muted); }
+.proto .toc-sidebar-body { padding: 0 0.85rem 1rem; }
+.proto .center { overflow-y: auto; padding: 1.4rem 2rem 50vh; position: relative; scroll-behavior: smooth; }
+.lab { display: grid; grid-template-columns: 1fr 300px; gap: 0; background: light-dark(#1d2127,#0b0c0e); color: #b9c2cc; font: 11px var(--bn-font-mono); }
+.lab .log { padding: 10px 14px; max-height: 150px; overflow: auto; line-height: 1.6; }
+.lab .log b { color: #7fe3a0; font-weight: 400; }
+.lab .scope { border-left: 1px solid #2c323a; padding: 8px 10px; }
+.lab svg { display: block; width: 100%; height: 130px; }
+
+@media (prefers-reduced-motion: reduce) { .center { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>“New” marker: badge colourways and a Contents LED that discharges on dismiss</h1>
+  <p class="lede">After an interview is added, every group that is mostly new material carries the shipped <code>.bn-new-badge</code>. This page tries colours for it (Apple semantic, Edo pigments) and a matching lit dot in the Contents sidebar that goes out, on a capacitor-discharge curve, when you dismiss the badge.</p>
+  <div class="key"><span><i class="k-art"></i>artefact: real pixels, nothing explanatory</span><span><i class="k-lab"></i>lab instrument: tuning only, never ships</span><span><i class="k-com"></i>commentary</span></div>
+
+  <div class="bar" id="bar">
+    <span class="grp">
+      <label>palette <select id="pal"><option value="default">default</option><option value="edo">edo</option></select></label>
+      <label>scheme <select id="scheme"><option value="auto">auto</option><option value="light">light</option><option value="dark">dark</option></select></label>
+    </span>
+    <span class="grp">
+      <label>colour <select id="cw"></select></label>
+      <label>fill <select id="treat"><option value="filled">filled</option><option value="tinted">tinted</option></select></label>
+      <label>pen <select id="pen"><option value="chisel">chisel</option><option value="flat">flat (homepage)</option></select></label>
+    </span>
+    <span class="grp">
+      <label>curve <select id="model">
+        <option value="rc">RC + LED cut-off</option>
+        <option value="phosphor">phosphor (two-stage)</option>
+        <option value="filament">filament (cools warm)</option>
+        <option value="linear">linear (control)</option>
+      </select></label>
+      <label>τ <input id="tau" type="range" min="80" max="1500" step="10" value="230"><output id="tauo"></output></label>
+      <label><input type="checkbox" id="kick"> kick</label>
+    </span>
+    <span class="grp">
+      <label>LED <select id="ledstyle"><option value="lit">lit (glow)</option><option value="flat">flat dot</option></select></label>
+      <label>side <select id="side"><option value="in" selected>right, inside row</option><option value="out">right, outside row</option><option value="left">left gutter</option></select></label>
+      <label>after <select id="after"><option value="gone">nothing</option><option value="socket">unlit socket</option></select></label>
+    </span>
+    <span class="grp">
+      <label>ink wipes off <select id="wipe"><option value="on">onward →</option><option value="back">back ←</option></select></label>
+      <label>at <select id="wipeat"><option value="read">the reading line (upper third)</option><option value="edge">the top edge</option></select></label>
+      <button id="reload" title="rebuild the page, keeping what was dismissed (the localStorage keys)">↻ reload view</button>
+      <button id="rearm">↺ re-arm all</button>
+    </span>
+  </div>
+
+  <!-- ═════════════ §1 ═════════════ -->
+  <h2 class="part">1 · Colourways</h2>
+  <p class="part-sub">Each row is one colour as the badge after a heading and as the LED in a Contents row, in light and dark, filled and tinted. The grid follows the palette toggle (paper, ink, sidebar tint). Contrast is text-on-badge, WCAG 2.x. Click any row to load it into the prototype.</p>
+  <div class="frame">
+    <div class="frame-bar"><span class="lights"><b></b><b></b><b></b></span>specimen — group heading + Contents row</div>
+    <div style="padding: 0 14px 10px;"><div class="spec" id="spec"></div></div>
+  </div>
+
+  <!-- ═════════════ §2 ═════════════ -->
+  <h2 class="part">2 · Reading and dismissing the new material</h2>
+  <p class="part-sub">Interview 4 (p3) has just been added. Scroll the column: each highlighter draws in left to right as its heading rises through the lower third, holds through the middle, and wipes off once it passes the reading line; scroll back and it draws again. Scrolling never dismisses anything. Click a badge to dismiss it: its Contents LED discharges and the badge fades with it.</p>
+  <div class="frame">
+    <div class="frame-bar"><span class="lights"><b></b><b></b><b></b></span><span id="protoTitle">Quotes — after a new interview</span></div>
+    <div class="proto">
+      <aside class="toc-sidebar">
+        <div class="toc-sidebar-header">Contents</div>
+        <nav class="toc-sidebar-body" id="toc"></nav>
+      </aside>
+      <main class="center" id="center"></main>
+    </div>
+    <div class="lab">
+      <div class="log" id="log"><span style="opacity:.6">lab · visits appear here</span></div>
+      <div class="scope"><svg id="scope" viewBox="0 0 300 130" preserveAspectRatio="none"></svg></div>
+    </div>
+  </div>
+
+  <!-- ═════════════ §3 ═════════════ -->
+  <div class="commentary">
+    <div class="tag">Commentary</div>
+
+    <h3>What Apple means by “new”</h3>
+    <p>Apple’s own unread/new marker is a <b>blue dot</b> (Mail, Messages, Podcasts, Finder’s new-app dot in Launchpad): the accent colour, flat, no glow, in the left gutter. Copying that grammar exactly gives a blue LED, and in Bristlenose blue already means <i>you are here</i>: the active Contents row, links, selection and the playhead are all <code>--bn-colour-accent</code>. A blue dot beside a blue active row reads as one thing. So the gutter position and the flat dot are worth taking from Apple; the colour probably is not.</p>
+
+    <h3>Every hue is already spoken for, except one</h3>
+    <table>
+      <tr><th>Colourway</th><th>Already means in Bristlenose</th></tr>
+      <tr><td><span class="sw" style="background:#75fb4c"></span>current highlighter</td><td>Nothing. Its neon chroma keeps it apart from satisfaction green, but it is the loudest thing on the page and it has no dark-mode value (<code>tokens.css:229</code> is a single hex).</td></tr>
+      <tr><td><span class="sw" style="background:#28CD41"></span>systemGreen</td><td>Satisfaction <code>#16a34a</code>, positive <code>--bn-colour-positive</code>, delight (mint).</td></tr>
+      <tr><td><span class="sw" style="background:#007AFF"></span>systemBlue</td><td>Accent: active row, links, selection; confidence sentiment.</td></tr>
+      <tr><td><span class="sw" style="background:#FF9500"></span>systemOrange</td><td>Frustration <code>#ea580c</code>, surprise, warning.</td></tr>
+      <tr><td><span class="sw" style="background:#FFCC00"></span>systemYellow</td><td>The arrival flash (<code>--bn-colour-highlight</code>): where a link lands. A yellow badge would look like a flash that never faded.</td></tr>
+      <tr><td><span class="sw" style="background:#5856D6"></span>systemIndigo</td><td>Close to doubt <code>#7c3aed</code>.</td></tr>
+      <tr><td><span class="sw" style="background:#FF2D55"></span>systemPink</td><td><b>Nothing</b> in either palette. The one free hue; it is also loud, so it wants the tinted fill.</td></tr>
+      <tr><td><span class="sw" style="background:#b5432a"></span>Edo cinnabar seal</td><td>Edo’s negative colour and the crop handle. The seal idea (a vermilion hanko on paper) is the most Edo of these, and the clash is real.</td></tr>
+      <tr><td><span class="sw" style="background:#3f8a78"></span>Edo rokusho</td><td>Edo’s dark-mode muted text <code>#7ba8a0</code>; close to Edo positive. Quiet enough to live with.</td></tr>
+      <tr><td><span class="sw" style="background:#c99a2e"></span>Edo yellow ochre</td><td>Edo’s arrival highlight <code>#c4a96a</code>: same problem as systemYellow.</td></tr>
+      <tr><td><span class="sw" style="background:#0f5c9e"></span>Edo bero-ai</td><td>Edo accent. Same problem as systemBlue.</td></tr>
+    </table>
+    <p>Reading of the grid: <b>filled</b> Apple colours fail text contrast with white on green, yellow, mint and orange (the ratio is printed under each cell); <b>tinted</b> (a 16% wash with deep text) passes everywhere and sits better beside sentiment pills. If the hue has to be unambiguous, pink-tinted on default and rokusho-tinted on Edo are the two that collide with least.</p>
+
+    <h3>Owner’s picks (1 Dec 2026) — now the page’s defaults</h3>
+    <p>Shipped neon as ink, chisel pen; RC + LED cut-off at τ 230 ms (dark at about 280 ms), no kick; lit LED with a subtle glow, on the right; nothing left behind; the badge fades with its LED. <b>Correction (same day):</b> nothing is dismissed by scrolling. The LED and the highlighter go only when the badge is clicked; scrolling only draws and wipes the ink. The word “New” is upright (italic tried and rejected) in a dark green ink, <code>#0e5a24</code> on light paper and <code>#c4f7b4</code> on dark (a dark green would vanish on dark paper). Text-on-ink contrast is printed in the grid.</p>
+
+    <h3>The highlighter pen</h3>
+    <p>Instead of a pill, the word “New” is marked as a researcher would mark a printout: translucent ink <i>behind</i> the word, so the word keeps the page’s own ink and the paper shows through. Pastel systemGreen is the macOS green at 40% on light paper and 30% on dark; the LED takes the same green at full strength, so the two read as one signal at two intensities. <b>Chisel</b> is the pen held in the hand: both ends cut at the same slant, the top and bottom edges very slightly uneven, a little more ink where the nib lands and lifts, and faint felt streaks along the stroke. <b>Flat</b> is the homepage’s <code>&lt;mark&gt;</code> unchanged (2 px overhang, 2 px corners), for comparison. Hover a specimen cell to replay its swipe.</p>
+    <p><b>Borrowed from the homepage, then made scroll-linked</b> (<code>bristlenose-website/content/index.html:171–199</code>, observer at <code>:1005</code>). The homepage fires a timed 550 ms swipe when a mark enters the middle band (32–68%) and fades it once you are past. Here the stroke is a <b>pure function of where the badge is in the column</b>, not of time: the right end of the ink travels across the word as the heading rises through the lower third (95% → 65% of the height), the stroke is whole through the homepage’s own middle band, and it wipes off as the heading passes the reading line (32% → 16%), or as it crosses the top edge. The hand moves the pen: scroll slowly and it draws slowly, stop halfway and it stops halfway, scroll back and it rewinds exactly. A Contents click scrolls smoothly, so the jump draws and wipes the stroke on the way. The wipe goes <b>onward</b> (the left end chases the right, keeping the nib’s slant, as if the stroke slid out of the frame) or <b>back</b> (the pen retracts the way it came). Reduced motion: drawn and still.</p>
+    <p><b>Scrolling is not dismissal.</b> The ink comes and goes with position for as long as the material is new; the badge, its ink and its LED leave only when the badge is clicked (the shipped <code>NewBadge</code> gesture, so its “Click to dismiss” tooltip stays true). Then the LED discharges on its curve and the badge fades with it.</p>
+    <p>On contrast: body text on the pastel ink stays well above 4.5:1 in both schemes (printed per cell), because the ink is behind the word and never carries it. Neon-as-ink and Kincha are there to judge the pastel against: Kincha is the website’s colour and, on Edo, sits on top of the arrival flash. The chisel shape is <b>new CSS</b> (a clipped <code>::before</code> plus two gradients, about 20 lines); it would live in <code>atoms/badge.css</code> beside today’s rule, with one new token pair for the ink and its alpha.</p>
+
+    <h3>Why a capacitor curve, and which one</h3>
+    <p>When the power is pulled, a capacitor across an LED discharges as <code>V = V₀·e<sup>−t/τ</sup></code>, and the LED draws current only while V is above its forward voltage. So brightness falls exponentially and then <i>stops</i>, at a definite moment (<code>t = τ·ln(V₀/V<sub>f</sub>)</code>), instead of the long invisible tail of a plain exponential. That cut-off is what makes it feel physical rather than like a CSS fade, and it ends the animation cleanly. <b>Phosphor</b> is a fast drop then a faint afterglow (the CRT switch-off); <b>filament</b> is an incandescent bulb cooling, which shifts warm as it dims and suits the Edo cinnabar; <b>linear</b> is the control, to show what the curve is buying. The scope in the lab strip draws the selected curve and a playhead per discharge.</p>
+    <p>τ around 350–500 ms reads as “noticed, gone” while you are already reading the group; above 900 ms it starts to look like a loading state. <b>Kick</b> adds a 60 ms brighten before the discharge, an acknowledgement that the click registered; it is not physical, so it is off by default.</p>
+
+    <h3>Open calls for the owner</h3>
+    <ol>
+      <li><b>Colour</b> — which colourway, and filled or tinted. Does the badge keep one colour across palettes, or does Edo get its own pigment?</li>
+      <li><s>What “visited” means</s> — settled: nothing is spent by scrolling; dismissal is the badge click.</li>
+      <li><b>Where the ink wipes off</b> — at the reading line (upper third, proposed) or as the heading crosses the top edge; and onward or back.</li>
+      <li><b>Afterimage</b> — nothing (proposed), or an unlit socket that says “there was something new here”.</li>
+    </ol>
+
+    <h3>Fits how Bristlenose already does it</h3>
+    <ul>
+      <li><b>Persistence</b>: the LED’s spent state uses the badge’s own mechanism, <code>localStorage["bn-new-dismissed:" + headingId] = newSince</code>, so a fresh import re-arms both. No new store.</li>
+      <li><b>Dismissal</b>: the existing <code>NewBadge</code> click, unchanged. The Contents row reads the same <code>bn-new-dismissed:</code> key, so the LED goes out wherever the badge is dismissed. The scroll-linked ink needs one passive scroll listener on the column (or a CSS <code>view-timeline</code> where supported), no new state.</li>
+      <li><b>The dot</b>: the 7 px first-line-aligned status dot from the sidebar. Proposed position: <b>inside the row’s round-rect, on the right</b>, inset by <code>--bn-space-sm</code>, the token <code>.toc-link</code> already uses for its left text inset, so the active row’s selection holds its own dot, as Mail’s unread count and Finder’s sidebar badges sit inside their selection. Only a row whose dot is lit when the list is built reserves inset + dot + inset on the right: with nothing new, no row reserves anything and every title keeps its natural width. A dot dismissed now keeps its row’s reserve until the next load (“reload view” in the bar), so no title rewraps under the reader’s eye at the moment of dismissal. The first draft hung it outside the round-rect, which read as belonging to the panel rather than the row.</li>
+      <li><b>Reduced motion</b>: a brightness fade moves nothing; <code>atoms/arrival.css</code> sets the precedent of keeping the fade. Only the glow radius shrinks, which can be dropped under <code>prefers-reduced-motion</code>.</li>
+      <li><b>Strings</b>: the badge is <code>newBadge.label</code>. A Contents row with a lit LED needs a screen-reader word, and <code>newBadge.ariaLabel</code> (“New — click to dismiss”) is wrong there: <b>one new key</b>, e.g. <code>contents.newMaterial</code> = “New material”, × 21 locales. Nothing else on this page is new copy; the group names and quotes are fictional study data.</li>
+      <li><b>Collapsed sidebar</b> (not drawn): the Contents rail button could carry one LED while any is lit. Flagged, not proposed.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+/* ───────────────── colourways ───────────────── */
+const HLFAM = "Highlighter pen (columns: chisel · flat homepage mark)";
+const CW = [
+  { fam: HLFAM, id: "hl-neon",   name: "Shipped neon, as ink", note: "#75fb4c @ 55% / 32% · text #0e5a24 / #c4f7b4", L: "#75fb4c", D: "#75fb4c", hl: true, aL: 0.55, aD: 0.32, tL: "#0e5a24", tD: "#c4f7b4" },
+  { fam: HLFAM, id: "hl-green",  name: "Pastel systemGreen", note: "#28CD41 @ 40% / #32D74B @ 30% · text #0e5a24 / #c4f7b4", L: "#28CD41", D: "#32D74B", hl: true, aL: 0.40, aD: 0.30, tL: "#0e5a24", tD: "#c4f7b4" },
+  { fam: HLFAM, id: "hl-kincha", name: "Homepage Kincha", note: "the website’s own mark · @ 34%", L: "#e9c46a", D: "#c4a96a", hl: true, aL: 0.34, aD: 0.34 },
+  { fam: HLFAM, id: "hl-pink",   name: "Pastel systemPink", note: "#FF2D55 @ 24% / #FF375F @ 28%", L: "#FF2D55", D: "#FF375F", hl: true, aL: 0.24, aD: 0.28 },
+  { fam: "Shipped", id: "current", name: "Highlighter green", note: "tokens.css:229 · no dark value", L: "#75fb4c", D: "#75fb4c", fixedFg: "#0f2b08" },
+  { fam: "Apple semantic (NSColor.system*)", id: "green",  name: "systemGreen",  note: "#28CD41 / #32D74B", L: "#28CD41", D: "#32D74B" },
+  { fam: "Apple semantic (NSColor.system*)", id: "blue",   name: "systemBlue",   note: "#007AFF / #0A84FF · = accent", L: "#007AFF", D: "#0A84FF" },
+  { fam: "Apple semantic (NSColor.system*)", id: "pink",   name: "systemPink",   note: "#FF2D55 / #FF375F · free hue", L: "#FF2D55", D: "#FF375F" },
+  { fam: "Apple semantic (NSColor.system*)", id: "orange", name: "systemOrange", note: "#FF9500 / #FF9F0A", L: "#FF9500", D: "#FF9F0A" },
+  { fam: "Apple semantic (NSColor.system*)", id: "yellow", name: "systemYellow", note: "#FFCC00 / #FFD60A", L: "#FFCC00", D: "#FFD60A" },
+  { fam: "Apple semantic (NSColor.system*)", id: "mint",   name: "systemMint",   note: "#00C7BE / #63E6E2", L: "#00C7BE", D: "#63E6E2" },
+  { fam: "Apple semantic (NSColor.system*)", id: "indigo", name: "systemIndigo", note: "#5856D6 / #5E5CE6", L: "#5856D6", D: "#5E5CE6" },
+  { fam: "Edo pigments", id: "shu",     name: "Cinnabar seal (shu)", note: "#b5432a / #e06a4a · hanko", L: "#b5432a", D: "#e06a4a", seal: true },
+  { fam: "Edo pigments", id: "rokusho", name: "Rokusho verdigris",   note: "#3f8a78 / #7ba8a0", L: "#3f8a78", D: "#7ba8a0" },
+  { fam: "Edo pigments", id: "ochre",   name: "Yellow ochre",        note: "#c99a2e / #d9b45a", L: "#c99a2e", D: "#d9b45a" },
+  { fam: "Edo pigments", id: "beroai",  name: "Bero-ai Prussian",    note: "#0f5c9e / #4d9fe0 · = Edo accent", L: "#0f5c9e", D: "#4d9fe0" },
+];
+const byId = Object.fromEntries(CW.map(c => [c.id, c]));
+
+/* colour maths */
+const hex = h => { h = h.replace("#",""); return [0,2,4].map(i => parseInt(h.slice(i,i+2),16)); };
+const toHex = a => "#" + a.map(v => Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,"0")).join("");
+const mix = (a, b, t) => { const A = hex(a), B = hex(b); return toHex(A.map((v,i) => v + (B[i]-v)*t)); };
+const lin = c => { c /= 255; return c <= 0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+const lum = h => { const [r,g,b] = hex(h).map(lin); return 0.2126*r + 0.7152*g + 0.0722*b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); };
+function readVar(el, name) {
+  const s = document.createElement("span"); s.style.color = `var(${name})`; el.appendChild(s);
+  const m = getComputedStyle(s).color.match(/\d+(\.\d+)?/g); s.remove();
+  return toHex(m.slice(0,3).map(Number));
+}
+
+/** Resolve a colourway to concrete badge/LED colours for one scheme on one paper. */
+function resolve(c, dark, treat, paper) {
+  const C = dark ? c.D : c.L;
+  if (c.hl) {
+    const a = dark ? c.aD : c.aL;
+    const text = c.tL ? `light-dark(${c.tL}, ${c.tD})` : "";
+    return { hl: true, ink: C, a, bg: mix(paper, C, a), fg: c.tL ? (dark ? c.tD : c.tL) : null, text, led: C };
+  }
+  if (c.fixedFg) return { bg: C, fg: c.fixedFg, led: C, ring: "none" };
+  if (treat === "filled") {
+    const w = "#ffffff", k = dark ? "#111111" : "#1a1a1a";
+    const fg = contrast(C, w) >= contrast(C, k) ? w : k;
+    return { bg: C, fg, led: C, ring: "none" };
+  }
+  // tinted: 16% (light) / 24% (dark) wash on the paper; deep text
+  const bg = mix(paper, C, dark ? 0.24 : 0.16);
+  let fg = dark ? mix(C, "#ffffff", 0.18) : mix(C, "#000000", 0.42);
+  // push text further until it clears 4.5:1
+  for (let i = 0; i < 12 && contrast(fg, bg) < 4.5; i++) fg = dark ? mix(fg, "#ffffff", 0.2) : mix(fg, "#000000", 0.2);
+  return { bg, fg, led: C, ring: `inset 0 0 0 1px ${mix(paper, C, dark ? 0.38 : 0.3)}` };
+}
+
+/* ───────────────── state ───────────────── */
+const $ = id => document.getElementById(id);
+const S = { cw: "hl-neon", treat: "filled", pen: "chisel", model: "rc", tau: 230, kick: false, ledstyle: "lit", side: "in", after: "gone", wipe: "on", wipeat: "read" };   // owner's picks, 1 Dec 2026
+const html = document.documentElement;
+const isDark = el => matchMedia("(prefers-color-scheme: dark)").matches
+  ? getComputedStyle(el).colorScheme.indexOf("light") === 0 && html.dataset.scheme === "light" ? false : html.dataset.scheme !== "light"
+  : html.dataset.scheme === "dark";
+
+/* ───────────────── §1 specimen ───────────────── */
+function buildSpec() {
+  const sideCls = (S.side === "left" ? "" : " led-" + S.side) + " has-led";
+  const spec = $("spec"); spec.innerHTML = "";
+  ["", "Light · filled", "Light · tinted", "Dark · filled", "Dark · tinted"].forEach(t => {
+    const d = document.createElement("div"); d.className = "hd"; d.textContent = t; spec.appendChild(d);
+  });
+  let fam = "";
+  // probe paper per scheme
+  const probeL = document.createElement("div"); probeL.style.colorScheme = "light"; document.body.appendChild(probeL);
+  const probeD = document.createElement("div"); probeD.style.colorScheme = "dark"; document.body.appendChild(probeD);
+  const paper = { l: readVar(probeL, "--bn-colour-bg"), d: readVar(probeD, "--bn-colour-bg") };
+  probeL.remove(); probeD.remove();
+  for (const c of CW) {
+    if (c.fam !== fam) { fam = c.fam; const f = document.createElement("div"); f.className = "fam"; f.textContent = fam; spec.appendChild(f); }
+    const n = document.createElement("div"); n.className = "name" + (c.id === S.cw ? " sel" : "");
+    n.innerHTML = `${c.name}<small>${c.note}</small>`; n.onclick = () => pick(c.id); spec.appendChild(n);
+    for (const [sch, treat] of [["l","filled"],["l","tinted"],["d","filled"],["d","tinted"]]) {
+      const dark = sch === "d"; const r = resolve(c, dark, treat, paper[sch]);
+      const cell = document.createElement("div"); cell.className = "cell " + sch;
+      cell.onclick = () => { S.treat = treat; $("treat").value = treat; pick(c.id); };
+      if (c.hl) {
+        const shape = treat === "filled" ? "chisel" : "flat";
+        cell.onclick = () => { S.pen = shape; $("pen").value = shape; pick(c.id); };
+        cell.onmouseenter = () => { const b = cell.querySelector(".hl"); b.style.transition = "none"; b.style.setProperty("--sweep", 0); void b.offsetWidth; b.style.transition = ""; b.style.setProperty("--sweep", 1); };
+        spec.appendChild(cell);
+        const text = r.fg || readVar(cell, "--bn-colour-text"), pp = readVar(cell, "--bn-colour-bg");
+        const ratio = contrast(text, mix(pp, r.ink, r.a));
+        cell.innerHTML = `<div class="mini-h">Order Review<button class="bn-new-badge hl ${shape}" style="--ink:${r.ink};--hl-a:${r.a};--hl-a-base:${r.a};${r.text ? "--hl-text:" + r.text : ""}">New</button></div>
+          <div class="mini-toc" data-led="lit"><span class="toc-link${sideCls}">Delivery Options<span class="led" style="--led:${r.led}"></span></span><span class="toc-link active${sideCls}">Order Review<span class="led" style="--led:${r.led}"></span></span></div>
+          <div class="cr"><span>${shape}${shape === "flat" ? " (homepage)" : ""}</span><span>text ${ratio.toFixed(1)}:1</span><span>hover replays</span></div>`;
+        continue;
+      }
+      const ratio = contrast(r.fg, r.bg);
+      const seal = c.seal && treat === "filled" ? "border-radius:1px;letter-spacing:.02em;" : "";
+      const badge = c.fixedFg && treat === "tinted"
+        ? `<span style="font:10px var(--bn-font-mono);color:var(--bn-colour-muted);margin-left:.5rem">—</span>`
+        : `<button class="bn-new-badge" style="--new-bg:${r.bg};--new-fg:${r.fg};--new-ring:${r.ring};${seal}">New</button>`;
+      cell.innerHTML = `<div class="mini-h">Order Review${badge}</div>
+        <div class="mini-toc" data-led="lit"><span class="toc-link${sideCls}">Delivery Options<span class="led" style="--led:${r.led}"></span></span><span class="toc-link active${sideCls}">Order Review<span class="led" style="--led:${r.led}"></span></span></div>
+        <div class="cr"><span class="${ratio < 4.5 ? "bad" : ""}">text ${ratio.toFixed(1)}:1</span><span>led/sidebar ${contrast(r.led, readVar(cell.isConnected ? cell : document.body, "--bn-colour-inspector-bg")).toFixed(1)}:1</span></div>`;
+      spec.appendChild(cell);
+      // recompute the LED/sidebar ratio against the cell's own scheme now that it's in the DOM
+      const sb = readVar(cell.querySelector(".mini-toc"), "--bn-colour-inspector-bg");
+      cell.querySelector(".cr span:last-child").textContent = `dot ${contrast(r.led, sb).toFixed(1)}:1`;
+    }
+  }
+}
+
+/* ───────────────── §2 prototype data ───────────────── */
+const GROUPS = [
+  { zone: "Sections" },
+  { id: "s-search", t: "Product Search", d: "Finding the item from the home page or search.", q: [["03:12","I typed “wardrobe white” and it was the third thing. Fine.","p1"],["05:40","The filters are where I always end up, because the first page is all the expensive ones.","p2"]] },
+  { id: "s-product", t: "Product Page", d: "Reading dimensions, reviews and stock.", q: [["08:02","I want the measurements before the pictures, honestly.","p1"],["11:27","It says in stock but it doesn’t say where.","p2"]] },
+  { id: "s-basket", t: "Basket", d: "Reviewing items and adding services.", q: [["14:55","Assembly is a tick box, that’s good, but I don’t know what it costs until later.","p2"]] },
+  { id: "s-delivery", t: "Delivery Options", d: "Choosing between collection, standard and time-slot delivery.", isNew: true, q: [["31:10","Four-hour window, that’s a whole morning gone.","p3"],["32:48","I’d rather collect it than wait in for that.","p3"],["34:59","It depends. If I knew I had to be somewhere at the time, I would maybe pay another 20 euros to have like a half day.","p3"]] },
+  { id: "s-review", t: "Order Review", d: "Confirm the selected delivery slot, order contents, and total price.", isNew: true, q: [["35:39","I’ve selected my slot and I’m thinking, yeah, I can do this. I can organize my work around it. I can see here my order. I can see the price. Yes… and off we go.","p3"],["36:20","Where’s the assembly? Oh, there.","p3"]] },
+  { id: "s-payment", t: "Payment", d: "Entering card details or choosing a saved method.", q: [["19:03","Apple Pay, done. That was the nicest bit.","p1"]] },
+  { zone: "Themes" },
+  { id: "t-window", t: "Delivery window as a cost", d: "Time spent waiting in is weighed against price.", isNew: true, q: [["33:30","You’re not paying for delivery, you’re paying for your Saturday back.","p3"],["21:40","I took a day off for the last sofa.","p2"]] },
+  { id: "t-stock", t: "Trust in stock levels", d: "Whether “in stock” is believed.", q: [["12:15","I’ve been burned before. In stock, then cancelled a week later.","p2"]] },
+  { id: "t-assembly", t: "Assembly expectations", d: "Who builds it, and when that is decided.", isNew: true, q: [["37:02","If they bring it and build it the same visit, I’ll pay. Two visits, no.","p3"]] },
+  { id: "t-compare", t: "Comparison shopping", d: "Checking other shops before committing.", q: [["06:44","I have the other tab open, always.","p1"]] },
+];
+
+const ledState = {};
+const dismissed = new Set();   // stands in for the bn-new-dismissed:<id> = newSince keys   // id → { el, badge, t0, raf, spent, timer }
+
+function buildProto() {
+  const toc = $("toc"), center = $("center");
+  toc.innerHTML = ""; center.innerHTML = "";
+  let tocZone = null;
+  for (const g of GROUPS) {
+    if (g.zone) {
+      const th = document.createElement("div"); th.className = "toc-heading"; th.textContent = g.zone; toc.appendChild(th);
+      const zh = document.createElement("h1"); zh.className = "zone-h"; zh.textContent = g.zone; center.appendChild(zh);
+      continue;
+    }
+    const a = document.createElement("a"); a.className = "toc-link" + (S.side === "left" ? "" : " led-" + S.side) + (g.isNew && !dismissed.has(g.id) ? " has-led" : ""); a.href = "#" + g.id; a.dataset.id = g.id;
+    a.textContent = g.t;
+    a.onclick = e => { e.preventDefault(); clickIntent = g.id; $(g.id).scrollIntoView({ block: "start" }); setActive(g.id); log(`click  ${g.t}`); };
+    toc.appendChild(a);
+    const h = document.createElement("h3"); h.className = "grp-h"; h.id = g.id; h.textContent = g.t;
+    center.appendChild(h);
+    const p = document.createElement("p"); p.className = "grp-d"; p.textContent = g.d; center.appendChild(p);
+    for (const [tc, text, sp] of g.q) {
+      const q = document.createElement("div"); q.className = "q";
+      q.innerHTML = `<span class="tc">[${tc}]</span><span>“${text}” <span class="sp">${sp}</span></span>`;
+      center.appendChild(q);
+    }
+    if (g.isNew && !dismissed.has(g.id)) {
+      const led = document.createElement("span"); led.className = "led"; a.appendChild(led);
+      const b = document.createElement("button"); b.className = "bn-new-badge"; b.textContent = "New";
+      b.title = "Click to dismiss"; b.setAttribute("aria-label", "New — click to dismiss");
+      b.onclick = () => { log(`badge  ${g.t}`); discharge(g.id, true); };
+      h.appendChild(b);
+      ledState[g.id] = { el: led, badge: b, spent: false, link: a, name: g.t };
+    }
+  }
+  applyColours(); inkScroll(); spy();
+}
+
+/* Scroll-linked ink. y = the badge's centre as a fraction of the column's
+   height (1 = bottom edge, 0 = top). The right end of the stroke draws across
+   the lower third; it is whole through the middle band (the homepage's
+   32–68 %); it wipes off past the reading line, or across the top edge.
+   Position in, stroke out: no clock anywhere. Never dismisses anything. */
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const DRAW = [0.95, 0.65];
+const WIPE = { read: [0.32, 0.16], edge: [0.04, -0.03] };
+function inkScroll() {
+  const c = $("center"); if (!c) return;
+  const cr = c.getBoundingClientRect();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  c.querySelectorAll(".bn-new-badge").forEach(b => {
+    if (reduce) { b.style.setProperty("--sweep", 1); b.style.setProperty("--from", 0); return; }
+    const r = b.getBoundingClientRect();
+    const y = (r.top + r.height / 2 - cr.top) / cr.height;
+    const draw = clamp01((DRAW[0] - y) / (DRAW[0] - DRAW[1]));
+    const [u0, u1] = WIPE[S.wipeat];
+    const wipe = clamp01((u0 - y) / (u0 - u1));
+    const sweep = S.wipe === "on" ? draw : draw * (1 - wipe);
+    const from = S.wipe === "on" ? wipe : 0;
+    b.style.setProperty("--sweep", sweep.toFixed(4));
+    b.style.setProperty("--from", from.toFixed(4));
+  });
+}
+
+/* ───────────────── colours into the prototype ───────────────── */
+function applyColours() {
+  const c = byId[S.cw];
+  const center = $("center");
+  const dark = getComputedStyle(center).colorScheme.includes("dark") && (html.dataset.scheme === "dark" || (html.dataset.scheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches));
+  const paper = readVar(center, "--bn-colour-bg");
+  const r = resolve(c, dark, S.treat, paper);
+  const rq = resolve(c, dark, "tinted", paper);      // the "quiet" state for badge=spend
+  const root = $("toc").closest(".frame");
+  root.style.setProperty("--new-bg", r.bg); root.style.setProperty("--new-fg", r.fg); root.style.setProperty("--new-ring", r.ring);
+  root.style.setProperty("--led", r.led);
+  root.dataset.quietBg = rq.bg; root.dataset.quietFg = rq.fg; root.dataset.quietRing = rq.ring;
+  root.dataset.hl = r.hl ? "1" : "";
+  $("toc").dataset.led = S.ledstyle;
+  document.querySelectorAll("#center .bn-new-badge").forEach(b => {
+    b.classList.toggle("hl", !!r.hl); b.classList.toggle("chisel", !!r.hl && S.pen === "chisel"); b.classList.toggle("flat", !!r.hl && S.pen === "flat");
+    if (r.hl) { b.style.setProperty("--ink", r.ink); b.style.setProperty("--hl-a-base", r.a); b.style.setProperty("--hl-a", r.a); }
+    if (r.text) b.style.setProperty("--hl-text", r.text); else b.style.removeProperty("--hl-text");
+    b.style.borderRadius = c.seal && S.treat === "filled" ? "1px" : "";
+    const st = ledState[b.parentElement.id];
+  });
+  const how = r.hl ? `${S.pen} pen` : c.fixedFg ? "shipped fill" : S.treat;
+  $("protoTitle").textContent = `Quotes — after a new interview · ${c.name}, ${how}`;
+  drawScope();
+}
+function quiet(b) {
+  const root = $("toc").closest(".frame");
+  if (b.classList.contains("hl")) {   // a spent highlighter: the ink thins, the word stays
+    b.style.setProperty("--hl-a", (parseFloat(b.style.getPropertyValue("--hl-a-base")) * 0.4).toFixed(3)); return;
+  }
+  b.style.setProperty("--new-bg", root.dataset.quietBg); b.style.setProperty("--new-fg", root.dataset.quietFg); b.style.setProperty("--new-ring", root.dataset.quietRing);
+}
+
+/* ───────────────── the curves ───────────────── */
+const K = 0.3;  // V_f / V0 for the RC model: LED cuts out at t = τ ln(1/K)
+function curve(t) {             // t in ms ≥ 0 → { b: 0..1, warm: 0..1 }
+  const tau = S.tau;
+  switch (S.model) {
+    case "rc":       { const v = Math.exp(-t / tau); return { b: Math.max(0, (v - K) / (1 - K)), warm: 0 }; }
+    case "phosphor": { const b = 0.72 * Math.exp(-t / (tau / 5)) + 0.28 * Math.exp(-t / (tau * 2.2)); return { b: b < 0.025 ? 0 : b, warm: 0 }; }
+    case "filament": { const b = Math.exp(-t / tau); return { b: b < 0.02 ? 0 : b, warm: 1 - b }; }
+    case "linear":   { const end = tau * Math.log(1 / K); return { b: Math.max(0, 1 - t / end), warm: 0 }; }
+  }
+}
+const KICK_MS = 60;
+function endTime() { for (let t = 0; t < 20000; t += 5) if (curve(t).b <= 0) return t; return 20000; }
+
+/* ───────────────── discharge ───────────────── */
+let scopeRuns = [];
+function discharge(id, viaBadge) {
+  const st = ledState[id]; if (!st || st.spent) return;
+  st.spent = true; clearTimeout(st.timer); dismissed.add(id);
+  const t0 = performance.now(); const kick = S.kick ? KICK_MS : 0; const end = endTime();
+  const ledCol = getComputedStyle(st.el).getPropertyValue("--led").trim() || "#75fb4c";
+  log(`<b>discharge</b>  ${st.name}  ${viaBadge ? "(badge)" : ""}  τ=${S.tau}ms → dark at ${end + kick}ms`);
+  const run = { t0, kick, end }; scopeRuns.push(run);
+  const frame = now => {
+    const t = now - t0;
+    let b, warm = 0;
+    if (t < kick) { b = 1; st.el.style.filter = `brightness(${1 + 0.6 * Math.sin(Math.PI * t / kick)})`; }
+    else { const c = curve(t - kick); b = c.b; warm = c.warm; st.el.style.filter = ""; }
+    st.el.style.setProperty("--b", b.toFixed(3));
+    st.el.style.opacity = Math.pow(b, 0.55).toFixed(3);   // perceptual: linear light → apparent
+    if (warm) st.el.style.background = mix(hex2(ledCol), "#ff4a12", Math.min(1, warm * 0.9));
+    st.badge.style.opacity = Math.pow(b, 0.55).toFixed(3);
+    drawScope(now);
+    if (t < end + kick) { st.raf = requestAnimationFrame(frame); }
+    else {
+      st.el.style.opacity = "";
+      st.el.classList.add(S.after === "socket" ? "socket" : "gone");
+      st.badge.style.display = "none";
+      scopeRuns = scopeRuns.filter(r => r !== run); drawScope();
+    }
+  };
+  st.raf = requestAnimationFrame(frame);
+}
+function hex2(c) { if (c.startsWith("#")) return c; const m = c.match(/\d+/g); return toHex(m.slice(0,3).map(Number)); }
+
+/* ───────────────── scroll spy (mirrors useScrollSpy offset 100) ───────────────── */
+let activeId = null, clickIntent = null;
+function setActive(id) {
+  if (id === activeId) return;
+  if (activeId && ledState[activeId]) clearTimeout(ledState[activeId].timer);
+  activeId = id;
+  document.querySelectorAll("#toc .toc-link").forEach(a => a.classList.toggle("active", a.dataset.id === id));
+  const st = ledState[id];
+}
+function spy() {
+  const center = $("center"); const top = center.getBoundingClientRect().top + 100;
+  let cur = null;
+  center.querySelectorAll(".grp-h").forEach(h => { if (h.getBoundingClientRect().top <= top) cur = h.id; });
+  if (!cur) cur = center.querySelector(".grp-h").id;
+  if (clickIntent) { if (cur === clickIntent) clickIntent = null; else return; }
+  setActive(cur);
+}
+
+/* ───────────────── scope ───────────────── */
+function drawScope(now) {
+  const svg = $("scope"); const W = 300, H = 130, pad = 14, T = 1600;
+  const x = t => pad + (W - 2 * pad) * (t / T), y = b => H - pad - (H - 2 * pad) * Math.min(b, 1.25) / 1.25;
+  const kick = S.kick ? KICK_MS : 0;
+  let d = "";
+  for (let t = 0; t <= T; t += 8) {
+    const b = t < kick ? 1 + 0.6 * Math.sin(Math.PI * t / kick) * 0.4 : curve(t - kick).b;
+    d += (t ? "L" : "M") + x(t).toFixed(1) + " " + y(b).toFixed(1);
+  }
+  let grid = "";
+  for (let t = 0; t <= T; t += 200) grid += `<line x1="${x(t)}" y1="${pad}" x2="${x(t)}" y2="${H - pad}" stroke="#2a3038" stroke-width="1"/>`;
+  for (let b = 0; b <= 1; b += 0.25) grid += `<line x1="${pad}" y1="${y(b)}" x2="${W - pad}" y2="${y(b)}" stroke="#2a3038" stroke-width="1"/>`;
+  const end = endTime() + kick;
+  let heads = "";
+  if (now) for (const r of scopeRuns) { const t = now - r.t0; if (t <= T) { const b = t < r.kick ? 1 : curve(t - r.kick).b; heads += `<circle cx="${x(t)}" cy="${y(b)}" r="3.5" fill="#fff"/>`; } }
+  const led = getComputedStyle($("toc").closest(".frame")).getPropertyValue("--led").trim() || "#7fe3a0";
+  svg.innerHTML = `${grid}
+    <line x1="${x(end)}" y1="${pad}" x2="${x(end)}" y2="${H - pad}" stroke="#6b7380" stroke-dasharray="2 3"/>
+    <path d="${d}" fill="none" stroke="${led}" stroke-width="2" style="filter:drop-shadow(0 0 3px ${led})"/>
+    <text x="${pad}" y="11" fill="#8a94a0" font-size="9">brightness · ${S.model} · τ ${S.tau}ms</text>
+    <text x="${x(end) + 3}" y="${H - pad - 3}" fill="#8a94a0" font-size="9">dark ${end}ms</text>
+    <text x="${W - pad}" y="${H - 3}" fill="#5a636e" font-size="8" text-anchor="end">1.6 s</text>${heads}`;
+}
+
+/* ───────────────── log ───────────────── */
+function log(s) {
+  const l = $("log"); if (l.firstChild && l.firstChild.style && l.firstChild.style.opacity) l.innerHTML = "";
+  const t = new Date().toLocaleTimeString([], { hour12: false });
+  l.insertAdjacentHTML("afterbegin", `<div>${t}  ${s}</div>`);
+}
+
+/* ───────────────── wiring ───────────────── */
+function pick(id) { S.cw = id; $("cw").value = id; buildSpec(); applyColours(); }
+function rebuild() {
+  Object.values(ledState).forEach(st => cancelAnimationFrame(st.raf));
+  for (const k in ledState) delete ledState[k];
+  scopeRuns = []; activeId = null; $("center").scrollTop = 0;
+  buildProto();
+}
+function rearm() { dismissed.clear(); rebuild(); log("re-armed: a fresh import (new <code>newSince</code>)"); }
+function reload() {
+  rebuild();
+  const lit = Object.keys(ledState).length;
+  log(`reloaded: ${dismissed.size} dismissed, ${lit} lit · ${lit ? lit + " row(s) reserve the dot's room" : "no row reserves anything"}`);
+}
+function init() {
+  const sel = $("cw");
+  CW.forEach(c => { const o = document.createElement("option"); o.value = c.id; o.textContent = c.name; sel.appendChild(o); });
+  sel.value = S.cw;
+  sel.onchange = () => pick(sel.value);
+  $("treat").onchange = e => { S.treat = e.target.value; applyColours(); };
+  $("pen").onchange = e => { S.pen = e.target.value; applyColours(); inkScroll(); };
+  $("pal").onchange = e => { html.dataset.colorTheme = e.target.value; buildSpec(); applyColours(); };
+  $("scheme").onchange = e => { html.dataset.scheme = e.target.value; buildSpec(); applyColours(); };
+  $("model").onchange = e => { S.model = e.target.value; drawScope(); };
+  const tau = $("tau"); const tauo = $("tauo");
+  const showTau = () => { S.tau = +tau.value; tauo.textContent = S.tau + "ms"; drawScope(); };
+  tau.oninput = showTau; showTau();
+  $("kick").onchange = e => { S.kick = e.target.checked; drawScope(); };
+  $("ledstyle").onchange = e => { S.ledstyle = e.target.value; applyColours(); };
+  $("side").onchange = e => { S.side = e.target.value; document.querySelectorAll("#toc .toc-link").forEach(a => { a.classList.toggle("led-in", S.side === "in"); a.classList.toggle("led-out", S.side === "out"); }); buildSpec(); };
+  $("after").onchange = e => { S.after = e.target.value; document.querySelectorAll(".led.gone,.led.socket").forEach(l => { l.classList.remove("gone","socket"); l.classList.add(S.after); }); };
+  $("wipe").onchange = e => { S.wipe = e.target.value; inkScroll(); };
+  $("wipeat").onchange = e => { S.wipeat = e.target.value; inkScroll(); };
+  $("rearm").onclick = rearm;
+  $("reload").onclick = reload;
+  $("center").addEventListener("scroll", () => requestAnimationFrame(() => { inkScroll(); spy(); }), { passive: true });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { buildSpec(); applyColours(); });
+  buildSpec(); buildProto();
+}
+init();
+</script>
+</body>
+</html>

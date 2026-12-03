@@ -31,12 +31,17 @@ import { scrollToLand } from "../utils/scrollToLand";
 import { quotesPath } from "../utils/quotesLink";
 import { placeProps, sectionPlace } from "../utils/contextPlace";
 import { SessionEntryRow, useSessionRowLayout } from "./SessionEntry";
+import { isNewDismissed, NEW_DISMISSED_EVENT, type NewDismissedDetail } from "../utils/newMaterial";
+import { isExportMode } from "../utils/exportData";
 
 // ── TOC entry type ────────────────────────────────────────────────────────
 
 interface TocEntry {
   id: string;
   label: string;
+  /** The group's durable heading id when the server marks it new material
+   *  (`section-cluster-{id}` / `theme-group-{id}`, the "New" badge's key). */
+  newKey: string | null;
 }
 
 /** The anchor `QuoteSessions` puts on a session group's heading. */
@@ -118,6 +123,7 @@ export function TocSidebar({ onOverlayClose }: TocSidebarProps) {
         return {
           id: groupAnchor("section", s.cluster_id),
           label: store.edits[`section-cluster-${s.cluster_id}:title`] ?? s.edited_label ?? s.screen_label,
+          newKey: s.is_new ? `section-cluster-${s.cluster_id}` : null,
         };
       });
   }, [data, bySession, sectionVisible, filterState.hidden, store.edits]);
@@ -130,9 +136,47 @@ export function TocSidebar({ onOverlayClose }: TocSidebarProps) {
         return {
           id: groupAnchor("theme", th.theme_id),
           label: store.edits[`theme-group-${th.theme_id}:title`] ?? th.edited_label ?? th.theme_label,
+          newKey: th.is_new ? `theme-group-${th.theme_id}` : null,
         };
       });
   }, [data, bySession, sectionVisible, filterState.hidden, store.edits]);
+
+  // ── "New" dots ─────────────────────────────────────────────────────────
+  // A row whose group is new material carries a lit dot until its badge is
+  // dismissed (never by scrolling). Which rows are lit — and so which reserve
+  // the dot's room — is decided once per import: keyed on the new groups and
+  // the server's token, not on every refetch, so a dismiss made now keeps its
+  // row's room until the next load and no label rewraps under the reader.
+  const newSince = data?.new_since ?? null;
+  const newKeysKey = useMemo(
+    () =>
+      data
+        ? [
+            ...data.sections.filter((s) => s.is_new).map((s) => `section-cluster-${s.cluster_id}`),
+            ...data.themes.filter((th) => th.is_new).map((th) => `theme-group-${th.theme_id}`),
+          ].join("\0")
+        : "",
+    [data],
+  );
+  const litAtLoad = useMemo(
+    () =>
+      new Set(
+        newSince && newKeysKey && !isExportMode() // no "New" in a leave-behind, as NewBadge
+          ? newKeysKey.split("\0").filter((k) => !isNewDismissed(k, newSince))
+          : [],
+      ),
+    [newKeysKey, newSince],
+  );
+  // Dismissed while this list is up: key → the token it was dismissed under.
+  const [dismissedNow, setDismissedNow] = useState<ReadonlyMap<string, string>>(() => new Map());
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { key, newSince: token } = (e as CustomEvent<NewDismissedDetail>).detail;
+      setDismissedNow((prev) => new Map(prev).set(key, token));
+    };
+    document.addEventListener(NEW_DISMISSED_EVENT, handler);
+    return () => document.removeEventListener(NEW_DISMISSED_EVENT, handler);
+  }, []);
 
   // ── Sessions ───────────────────────────────────────────────────────────
 
@@ -261,42 +305,41 @@ export function TocSidebar({ onOverlayClose }: TocSidebarProps) {
 
   if (!data) return null;
 
+  const renderEntry = (entry: TocEntry) => {
+    const active = activeId === entry.id;
+    const lit = entry.newKey !== null && litAtLoad.has(entry.newKey);
+    const out = lit && entry.newKey !== null && dismissedNow.get(entry.newKey) === newSince;
+    return (
+      <a
+        key={entry.id}
+        href={`#${entry.id}`}
+        className={`toc-link${active ? " active" : ""}${lit ? " toc-link-new" : ""}`}
+        aria-current={active ? "location" : undefined}
+        ref={active ? activeRef : undefined}
+        onClick={(e) => handleClick(e, entry.id)}
+        {...placeProps(sectionPlace(entry.id, quotesPath(entry.id)))}
+      >
+        {entry.label}
+        {lit && (
+          <span className="toc-new-dot" data-state={out ? "out" : "lit"} aria-hidden="true" />
+        )}
+        {lit && !out && <span className="bn-sr-only">{`, ${t("newBadge.label")}`}</span>}
+      </a>
+    );
+  };
+
   return (
     <nav aria-label={t("nav.tableOfContents")}>
       {sections.length > 0 && (
         <>
           <div className="toc-heading">{t("quotes.sections")}</div>
-          {sections.map((entry) => (
-            <a
-              key={entry.id}
-              href={`#${entry.id}`}
-              className={`toc-link${activeId === entry.id ? " active" : ""}`}
-              aria-current={activeId === entry.id ? "location" : undefined}
-              ref={activeId === entry.id ? activeRef : undefined}
-              onClick={(e) => handleClick(e, entry.id)}
-              {...placeProps(sectionPlace(entry.id, quotesPath(entry.id)))}
-            >
-              {entry.label}
-            </a>
-          ))}
+          {sections.map(renderEntry)}
         </>
       )}
       {themes.length > 0 && (
         <>
           <div className="toc-heading">{t("quotes.themes")}</div>
-          {themes.map((entry) => (
-            <a
-              key={entry.id}
-              href={`#${entry.id}`}
-              className={`toc-link${activeId === entry.id ? " active" : ""}`}
-              aria-current={activeId === entry.id ? "location" : undefined}
-              ref={activeId === entry.id ? activeRef : undefined}
-              onClick={(e) => handleClick(e, entry.id)}
-              {...placeProps(sectionPlace(entry.id, quotesPath(entry.id)))}
-            >
-              {entry.label}
-            </a>
-          ))}
+          {themes.map(renderEntry)}
         </>
       )}
     </nav>

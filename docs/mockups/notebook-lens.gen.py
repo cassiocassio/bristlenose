@@ -618,6 +618,14 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
 .pub-then { margin: 0; color: var(--bn-colour-muted); }
 .pub-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 
+/* The name check: Anonymise blanks labels, never the researcher's own words (design-notebook.md §11). */
+.pub-names { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; border-radius: 6px;
+  background: light-dark(rgba(255,159,10,.12), rgba(255,159,10,.16)); font-size: 12px; }
+.pub-names[hidden] { display: none; }
+.pub-names p { margin: 0; }
+.pub-names-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.slk-clipson { margin: 0 0 4px; }
+.pub-clips-out { font-size: 12px; color: var(--bn-colour-muted); }
 /* Post to Slack (proposal, docs/design-notebook-slack.md): Send to Miro's step pattern. */
 .slk-acct { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .slk-link { font: inherit; font-size: 12px; border: none; background: none; color: var(--bn-colour-accent); padding: 0; cursor: default; }
@@ -774,9 +782,14 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
             <label class="pub-check"><input type="checkbox" id="pubAnon"> Remove participant names from labels</label>
           </div>
           <span class="pub-lbl" id="pubClipsLbl">Clips:</span>
-          <div id="pubClips" class="pub-clips" aria-label="Clips"></div>
+          <div id="pubClipsWrap"><label class="pub-check slk-clipson"><input type="checkbox" id="pubClipsOn"> <span id="pubClipsOnLbl"></span></label>
+            <div id="pubClips" class="pub-clips" aria-label="Clips"></div></div>
         </div>
         <p class="pub-notice" id="pubNotice"></p>
+        <div class="pub-names" id="pubNames" hidden role="alert">
+          <p id="pubNamesText"></p>
+          <div class="pub-names-btns"><button class="mac-push" id="pubNamesAnyway"></button><button class="mac-push primary" id="pubNamesShow">Show</button></div>
+        </div>
         <p class="pub-error" id="pubError" hidden></p>
         <div class="pub-buttons"><span class="pub-spin" id="pubSpin" hidden></span><span class="pub-grow"></span><button class="mac-push" id="pubCancel">Cancel</button><button class="mac-push primary" id="pubGo"></button></div>
       </div>
@@ -808,27 +821,32 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
           <div>
             <div id="slkSummary"></div>
             <details class="pub-disclose"><summary>Show Text</summary><div id="slkPrev" class="pub-prev" data-base="pub-prev" aria-label="Text"></div></details>
-            <label class="pub-check"><input type="checkbox" id="slkAnon"> Remove participant names from labels</label>
+            <input type="checkbox" id="slkAnon" checked hidden>
           </div>
           <span class="pub-lbl" id="slkClipsLbl">Clips:</span>
-          <div id="slkClips" class="pub-clips" aria-label="Clips"></div>
+          <div><label class="pub-check slk-clipson"><input type="checkbox" id="slkClipsOn" checked> <span id="slkClipsOnLbl"></span></label>
+            <div id="slkClips" class="pub-clips" aria-label="Clips"></div></div>
         </div>
         <div class="slk-reach" id="slkReach"></div>
+        <div class="pub-names" id="slkNames" hidden role="alert">
+          <p id="slkNamesText"></p>
+          <div class="pub-names-btns"><button class="mac-push" id="slkNamesAnyway">Post Anyway</button><button class="mac-push primary" id="slkNamesShow">Show</button></div>
+        </div>
         <p class="pub-error" id="slkErr" hidden></p>
         <div class="pub-buttons"><button class="mac-push" id="slkCopy2" hidden>Copy Text Instead</button><span class="pub-grow"></span><button class="mac-push" id="slkCancel2">Cancel</button><button class="mac-push primary" id="slkPost"></button></div>
       </div>
       <div class="pub-step" id="slkPosting" hidden>
         <h3 id="slkPostingTitle"></h3>
         <div class="slk-progress"><div class="slk-bar" id="slkBar"><span></span></div><div class="slk-status" id="slkStatus"></div></div>
-        <p class="pub-intro">You can close this window. Bristlenose finishes the post and lets you know.</p>
+        <p class="pub-intro">Bristlenose finishes the post and lets you know.</p>
         <div class="pub-grow"></div>
-        <div class="pub-buttons"><button class="mac-push" id="slkHide">Close Window</button><span class="pub-grow"></span><button class="mac-push" id="slkStop">Cancel</button></div>
+        <div class="pub-buttons"><span class="pub-grow"></span><button class="mac-push" id="slkStop">Stop Posting</button><button class="mac-push primary" id="slkHide">Continue in Background</button></div>
       </div>
       <div class="pub-step" id="slkDone" hidden>
         <div class="pub-saved"><span class="pub-tick"><span data-icon="success"></span></span><span id="slkSaved"></span></div>
         <p class="pub-then" id="slkDoneNote"></p>
         <div class="pub-grow"></div>
-        <div class="pub-buttons"><span class="pub-grow"></span><button class="mac-push" id="slkDoneBtn">Done</button><button class="mac-push primary" id="slkOpen">Open in Slack…</button></div>
+        <div class="pub-buttons"><span class="pub-grow"></span><button class="mac-push" id="slkDoneBtn">Done</button><button class="mac-push primary" id="slkOpen">Open in Slack</button></div>
       </div>
     </div></div>
     <div id="mkSheetVeil"><div id="mkSheet">
@@ -849,7 +867,7 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
     <li><b>Right-click</b> a card: the shipped card menu (Star, Hide, Add Tag…, Copy Quote) gains <b>Add to Notebook</b>; hold Option with the menu open to see the alternate.</li>
     <li><b>Drag</b> a card onto the Notebook row: it highlights, then springs open after a pause and you can place the drop on the insertion line. Drop straight on the row to add at the end. The cursor shows copy, because the card stays where it was.</li>
     <li><b>Notebook:</b> type <code>/</code> for blocks and objects (filter by typing), <code>@</code> for people (the shipped person badge), <code>#</code> for tags (the shipped badge). <code># </code> at the start of a line makes a heading; Enter makes a new block; Backspace in an empty block removes it. Select text for B / I / H / highlighter. Drag a block by ⠿ to reorder.</li>
-    <li><b>Outline</b> (right of the page): move the <b>window</b> slider. Wide: a readable outline in the margin. Medium: a strip of marks that opens on hover; click a heading to pin it, and the page moves aside rather than being covered. Narrow: a button at the top right. <b>Drag in the outline to reorder</b>: a heading takes its whole section with it; the content reflows and the moved blocks flash where they landed. You can also drop a card from the Quotes lens straight onto the outline. Keyboard: <code>⌃⌘↑</code> / <code>⌃⌘↓</code> moves the block (or section) you're typing in.</li>
+    <li><b>Outline</b> (right of the page): move the <b>window</b> slider. Wide: a readable outline in the margin. Medium: a strip of marks that opens on hover; click a heading to pin it, and the page moves aside rather than being covered. Narrow: a button at the top right. <b>Drag in the outline to reorder</b>: a heading takes its whole section with it; the content reflows and the moved blocks flash where they landed. You can also drop a card from the Quotes lens straight onto the outline. Keyboard: <code>⌥⌘↑</code> / <code>⌥⌘↓</code> moves the block (or section) you're typing in (Format ▸ Move Block Up / Down).</li>
     <li><b>Agent block:</b> marked in the agent's voice until you Accept it or type into it.</li>
     <li><b>Publish</b> (toolbar, Notebook only): each item opens a preview of what that destination actually gets. Tick the anonymise box to see names drop to codes.</li>
   </ol>
@@ -871,6 +889,8 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
     <li><b>Writing hides the chrome</b> (owner, 3 Dec): typing in the notebook fades the toolbar and the outline, and the title bar takes the page colour, as Notion does; a real mouse move brings them back. Opacity only, so nothing moves; the sidebar stays, because hiding it would shift the page.</li>
     <li><b>Anything you can see in any lens can be sent to the notebook</b> (owner, 3 Dec). Drawn: the card button, right-click, drag, the block +, and <code>n</code> on a focused quote (click a card to focus it, j/k to move). Queued: selected transcript text, a moment from the video player, paste, a Starred tray.</li>
     <li><b>Icons only where they say something:</b> in the outline an object carries its lens's glyph (Quotes, Screens, Signals), a heading carries <code>#</code>, plain prose carries nothing, and the title is set apart as the outline's own heading (owner, 3 Dec); glyphs come only from those Bristlenose already uses, in the lens rail and the transcripts; the insert menu shows glyph, label and a one-line description, as Medium does.</li>
+    <li><b>After the ten-reviewer pass (3 Dec).</b> Names and clips are two controls everywhere: the hand-off sheet has <b>Include the open clips</b>, which Anonymise presets off and the researcher can tick back on (codes with clips, for an internal team). The <b>name check runs before every Slack post</b> too, because the post sends what you wrote as written; its <b>Show</b> is the default and now <b>selects every block</b> with a name, not only the first. Posting to Slack: <b>Continue in Background</b> is the default (Return and Escape), <b>Stop Posting</b> beside it; <b>Open in Slack</b> lost its ellipsis. Moving a block is <code>⌥⌘↑/↓</code>. Plan: <code>docs/design-notebook.md</code> §19.</li>
+    <li><b>After the review (3 Dec): names and clips are two separate things.</b> <b>Anonymise</b> blanks participants' names in labels and badges, and now also <b>leaves the clips out</b>, because removing a name hides neither a face nor a voice. It cannot change what the researcher typed, so before copying it <b>checks your own writing for participants' names</b>: try it, the signal card's note says "Priya". Show closes the sheet on that block; Copy Anyway goes on. The <b>Slack post never carries names</b> (Bristlenose itself sends no participant's name to another service, as Send to Miro), so its sheet has no names box, only <b>Include the open clips</b>.</li>
     <li><b>Publish ▸ Slack posts directly</b> (proposal, 3 Dec; plan and evidence in <code>docs/design-notebook-slack.md</code>). Send to Miro's steps at one size: <b>connect</b> (Sign In to Slack… in a browser sheet, PKCE with no secret, a user token, so the post is the researcher's own), <b>configure</b> (account line, a channel pop-up of the channels you're in, the text summary, the clips, the reach notice, and a default button that names the channel), <b>posting</b> (prepare, upload with progress, then "Slack is checking the clips…" while Slack's malware scan runs; Close Window lets it finish in the background), <b>done</b> (Open in Slack…). <b>Copy Text Instead</b> is always there: it is the hand-off sheet, the floor when a workspace refuses. Try the lab's <b>Slack</b> switch: not signed in, signed in, lapsed (refresh tokens die after 30 days unused), and a workspace that needs an admin's approval. Choose <b>acme-x-northwind</b> to see a shared channel's reach line and Slack Connect refusing video.</li>
     <li><b>The outline follows the voices</b> (owner, 3 Dec): under A its title, headings and prose rows take the serif and objects stay sans; under B evidence rows step in past their section's prose rows. The <b>outline</b> switch keeps the original all-sans outline for comparison in the lab.</li>
     <li><b>Notebook quotes are ordinary quotes</b> (owner, 3 Dec): tags too. The card's + opens the same tag input the <code>/</code> Tag item uses (one builder, standing in for <code>TagInput</code>), its own tags left out of the list, and a badge's x removes one; the tag is the quote's, so both lenses and every export show it. they edit and trim exactly as on a Quotes card (click the words: type to edit, drag the brackets to trim, Return or click away to commit, Esc to cancel). One wording per quote, so the edit shows in the Quotes lens too, and the other way round. Edited quotes are always restorable: the card's Revert to original. A team playback rarely uses more than a dozen quotes, each trimmed to be clearly about one thing; that is the notebook's likely output.</li>
@@ -903,11 +923,11 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
     <li><b>Does a quote inside a signal card count as "in the notebook"?</b> Drawn: no. The signal card carries its evidence as part of itself, so p1's quote can still be added on its own.</li>
     <li><b>The outline's marks reuse the Quotes minimap's tokens</b> (pale line, darker heading). Should the Quotes lens's column minimap move to this floating form too, so there is one minimap rather than two?</li>
     <li><b>Highlighter in Markdown</b> is written as <code>==text==</code>, which Obsidian and some renderers read and others print literally. Keep it, or drop highlights from Markdown output?</li>
-    <li><b>Keyboard move</b> is drawn as <code>⌃⌘↑/↓</code> (the Mac outliner habit), not Notion's <code>⌘⇧↑/↓</code>, which on the Mac already means "select to the start/end".</li>
+    <li><b>Keyboard move</b> is <code>⌥⌘↑/↓</code> (Bear and iA Writer's move-line; no system or app conflict, pass 2's Mac review), with Format ▸ Move Block Up / Down as its menu path. Not Notion's <code>⌘⇧↑/↓</code>, which on the Mac already means "select to the start/end".</li>
     <li><b>The verb:</b> Add to Notebook (drawn) or Send to Notebook. "Clip" already means a video clip.</li>
     <li><b>Which of a card's own controls work inside the notebook.</b> Drawn: star and play stay live, hide is removed (hiding a quote you've just cited is a contradiction). Tags stay visible.</li>
     <li><b>Agent text and publishing.</b> Drawn: an unaccepted agent block is left out of every publish preview. Accepting it, or typing into it, makes it yours.</li>
-    <li><b>Does the notebook survive Re-analyse</b>, showing its quotes as no longer in this analysis?</li>
+    <li><b>Re-analyse discards the notebook</b> (owner, 3 Dec: the 23 Oct ruling, a fresh start is fresh). The confirmation names it among what will be discarded; no export button there.</li>
     <li><b>Screens in published output</b>: stills are participants' screens and the HTML export leaves them out today. Drawn: included in previews, as a question.</li>
     <li><b>The lens icon:</b> drawn as a book with text, the twin pair SF Symbol <code>text.book.closed</code> (sidebar, menus: native) and Lucide <code>book-text</code> (anything in the web view). The card's states stay in the same Lucide family, all in the installed set: <code>book-plus</code> (add), <code>book-check</code> (in the notebook), <code>book-minus</code> (remove on hover). Lucide has no notebook-plus or notebook-check, which is why the book family wins over the spiral <code>notebook</code>. Check the SF name in the SF Symbols app before building.</li>
     <li><b>Anonymise reaches labels, not the researcher's own prose.</b> Tick the box in any preview: speaker names drop to codes, but a note that says "Matches what Priya said" still names her. Warn, rewrite, or leave it to the researcher?</li>
@@ -1430,7 +1450,7 @@ doc.addEventListener("keydown", e => {
       e.preventDefault(); s.removeAllRanges(); e.target.blur(); setSel(allBlocks()); selAnchor = 1; return;
     }
   }
-  if (e.ctrlKey && e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); keyMove(blockIndexOf(e.target), e.key === "ArrowUp"); return; }
+  if (e.altKey && e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); keyMove(blockIndexOf(e.target), e.key === "ArrowUp"); return; }
   const t = e.target;
   // An object's title is a heading: Return goes on to body text, its note. Return in the
   // note starts a body paragraph after the object. Shift-Return breaks a line in the note.
@@ -2240,21 +2260,74 @@ function textSummary() {
 function openPubSheet(dest) {
   pubDest = dest; const d = PUB_DEST[dest], clips = openClips();
   $("#pubTitle").textContent = "Publish to " + dest;
-  $("#pubIntro").textContent = d.mail ? d.where : "Bristlenose copies the text and prepares the clips you’ve opened. " + (clips.length ? d.where : d.where.split(",")[0].replace(" you’ll", " you’ll") + ".");
   $("#pubSummary").textContent = textSummary();
-  $("#pubAnon").checked = exportAnon;
-  $("#pubClipsLbl").hidden = $("#pubClips").hidden = !clips.length;
-  $("#pubClips").innerHTML = clips.map((b, k) => clipRow(b, k, false)).join("");
-  $("#pubNotice").textContent = "The text leaves out hidden quotes." + (clips.length ? " Clips show participants’ faces and voices, even with names removed." : "");
+  $("#pubAnon").checked = exportAnon; $("#pubClipsOn").checked = !exportAnon; pubNamesOK = false; $("#pubNames").hidden = true;
+  pubDrawClips();
   $("#pubGo").textContent = d.mail ? "Create Email" : "Copy Text";
   $("#pubGo").disabled = false; $("#pubSpin").hidden = true; $("#pubError").hidden = true;
   sheetMode = d.mode; previewTarget = "#pubPrev"; anonTarget = "#pubAnon"; renderPreview();
   $("#pubConfigure").hidden = false; $("#pubDone").hidden = true;
   $("#mkPubVeil").classList.add("on");
 }
+// With Anonymise on, clips are left out (faces and voices can't be anonymised), and before
+// copying, the researcher's own words are checked for participants' names: Anonymise blanks
+// labels and badges, never what the researcher typed (design-notebook.md §11, §12.2).
+let pubNamesOK = false;
+function pubClipsLive() { return $("#pubClipsOn").checked ? openClips() : []; }
+function pubDrawClips() {
+  const clips = openClips(), anon = !$("#pubClipsOn").checked, d = PUB_DEST[pubDest], live = clips.length && !anon;
+  $("#pubIntro").textContent = d.mail ? (live ? d.where : "Bristlenose starts a new email in Mail with the text.") : live
+    ? "Bristlenose copies the text and prepares the clips you’ve opened. " + d.where
+    : "Bristlenose copies the text. " + d.where.split(/[,.]/)[0] + ".";
+  $("#pubClipsLbl").hidden = $("#pubClipsWrap").hidden = !clips.length;
+  $("#pubClipsOnLbl").textContent = clips.length === 1 ? "Include the open clip" : "Include the " + clips.length + " open clips";
+  $("#pubClips").innerHTML = anon
+    ? '<span class="pub-clips-out">Clips left out.' + ($("#pubAnon").checked ? " Removing names doesn’t hide faces or voices." : "") + "</span>"
+    : clips.map((b, k) => clipRow(b, k, false)).join("");
+  $("#pubNotice").textContent = "The text leaves out hidden quotes." + (clips.length && !anon ? " Clips show participants’ faces and voices." : "");
+}
+function nameHits() {
+  // Participants' names in prose, headings, and evidence titles and notes; person badges are
+  // codes already (textOf turns them into codes), so only typed names are found.
+  const names = PEOPLE.filter(([c]) => c[0] === "p").map(([, n]) => n);
+  const text = blocks.map(b => (b.html ? textOf(b.html) : "") + " " + (b.title || "") + " " + (b.note || "")).join(" \n ");
+  const hits = [];
+  names.forEach(n => {
+    const m = text.match(new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"));
+    if (m) hits.push([n, m.length]);
+  });
+  return hits;
+}
+function nameHitsText(hits) {
+  const list = hits.map(([n, k]) => n + (k > 1 ? " (" + k + " times)" : "")).join(", ");
+  return (hits.length === 1 ? "A participant’s name is" : "Participants’ names are") + " in your own writing: " + list + ".";
+}
+function showNameHits() {
+  // Select every block that holds a hit, scrolled to the first, so the researcher can fix them all.
+  const res = nameHits().map(([n]) => new RegExp("\\b" + n + "\\b", "i"));
+  const idx = blocks.map((b, i) => [b, i]).filter(([b]) => res.some(re => re.test((b.html ? textOf(b.html) : "") + " " + (b.title || "") + " " + (b.note || "")))).map(([, i]) => i);
+  if (!idx.length) return;
+  const el = $('.nb-block[data-i="' + idx[0] + '"]');
+  if (el) el.scrollIntoView({ block: "center" });
+  setSel(idx);
+}
+function firstNameBlock(name) {
+  const re = new RegExp("\\b" + name + "\\b", "i");
+  return blocks.findIndex(b => re.test((b.html ? textOf(b.html) : "") + " " + (b.title || "") + " " + (b.note || "")));
+}
 function pubCommit() {
+  const d = PUB_DEST[pubDest];
+  if ($("#pubAnon").checked && !pubNamesOK) {
+    const hits = nameHits();
+    if (hits.length) {
+      $("#pubNamesText").textContent = nameHitsText(hits) + " Removing names from labels doesn’t change what you wrote.";
+      $("#pubNamesAnyway").textContent = d.mail ? "Create Email Anyway" : "Copy Anyway";
+      $("#pubNames").hidden = false; $("#pubGo").disabled = true; $("#pubNamesShow").focus();
+      return;
+    }
+  }
   // Preparing: the clips are cut (Extract Video Clips) before the done step; Cancel stops it.
-  const d = PUB_DEST[pubDest], clips = openClips(), n = clips.length;
+  const clips = pubClipsLive(), n = clips.length;
   $("#pubGo").disabled = true; $("#pubSpin").hidden = !n;
   clearTimeout(pubTimer);
   pubTimer = setTimeout(() => {
@@ -2263,6 +2336,7 @@ function pubCommit() {
     $("#pubSteps").innerHTML = d.steps.filter(st => n || !/clip/i.test(st)).map(st => "<li>" + esc(st) + "</li>").join("");
     $("#pubDrag").hidden = d.mail || !n;
     $("#pubDrag").innerHTML = clips.map((b, k) => clipRow(b, k, true)).join("");
+    $("#pubNames").hidden = true;
     $("#pubAgain").hidden = !!d.mail; $("#pubFinder").hidden = d.mail || !n;
     $("#pubConfigure").hidden = true; $("#pubDone").hidden = false;
   }, n ? 900 : 0);
@@ -2272,13 +2346,17 @@ $("#pubGo").onclick = pubCommit;
 $("#pubCancel").onclick = $("#pubDoneBtn").onclick = closePub;
 $("#pubAgain").onclick = () => { const b = $("#pubAgain"); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy Text Again"; }, 1200); };
 $("#pubFinder").onclick = () => {}; // reveals the folder in Finder; nothing to draw here
-$("#pubAnon").addEventListener("change", () => { renderPreview(); });
+// Anonymise presets the clips off (faces and voices), and the researcher can tick them back on.
+$("#pubAnon").addEventListener("change", () => { $("#pubClipsOn").checked = !$("#pubAnon").checked; pubNamesOK = false; $("#pubNames").hidden = true; $("#pubGo").disabled = false; pubDrawClips(); renderPreview(); });
+$("#pubClipsOn").addEventListener("change", () => { pubDrawClips(); renderPreview(); });
+$("#pubNamesAnyway").onclick = () => { pubNamesOK = true; $("#pubNames").hidden = true; $("#pubGo").disabled = false; pubCommit(); };
+$("#pubNamesShow").onclick = () => { closePub(); showNameHits(); };
 $("#pubDrag").addEventListener("dragstart", e => { const r = e.target.closest(".pub-clip"); if (r) e.dataTransfer.setData("text/plain", r.textContent); });
 addEventListener("keydown", e => {
   if (!$("#mkPubVeil").classList.contains("on")) return;
   if (e.target.closest && e.target.closest("summary")) return;
   if (e.key === "Escape") { e.preventDefault(); closePub(); }
-  else if (e.key === "Enter") { e.preventDefault(); if (!$("#pubConfigure").hidden) { if (!$("#pubGo").disabled) pubCommit(); } else closePub(); }
+  else if (e.key === "Enter") { e.preventDefault(); if (!$("#pubConfigure").hidden) { if (!$("#pubNames").hidden) $("#pubNamesShow").click(); else if (!$("#pubGo").disabled) pubCommit(); } else closePub(); }
 });
 let previewTarget = "#mkPrev", anonTarget = "#sheetAnon";
 // Post to Slack (proposal, docs/design-notebook-slack.md). Send to Miro's steps: connect,
@@ -2327,27 +2405,43 @@ function slkConfigure() {
     (c.kind === "public" ? "# " : "") + esc(c.name) + (c.kind === "private" ? " (private)" : c.kind === "ext" ? " (shared with " + esc(c.org) + ")" : "") + "</option>").join("");
   $("#slkChannel").value = slkLast;
   $("#slkSummary").textContent = textSummary();
-  $("#slkAnon").checked = exportAnon;
-  $("#slkClipsLbl").hidden = $("#slkClips").hidden = !clips.length;
+  // The post never carries names (Bristlenose sends no participant's name to another service);
+  // the clips are the one privacy choice here (design-notebook-slack.md, revised 3 Dec).
+  $("#slkClipsLbl").hidden = !clips.length; $("#slkClips").parentElement.hidden = !clips.length;
+  $("#slkClipsOnLbl").textContent = clips.length === 1 ? "Include the open clip" : "Include the " + clips.length + " open clips";
   $("#slkClips").innerHTML = clips.map((b, k) => clipRow(b, k, false)).join("");
+  $("#slkClips").hidden = !$("#slkClipsOn").checked;
   sheetMode = "md"; previewTarget = "#slkPrev"; anonTarget = "#slkAnon"; renderPreview();
   slkReach(); slkStep("#slkConfigure");
 }
 function slkReach() {
-  const c = slkChan(), n = openClips().length, ch = "#" + c.name;
+  slkNamesOK = false; if ($("#slkNames")) $("#slkNames").hidden = true;
+  const c = slkChan(), n = slkClips().length, ch = "#" + c.name;
   $("#slkErr").hidden = true; $("#slkCopy2").hidden = true; $("#slkPost").disabled = false;
   $("#slkCopy2").classList.remove("primary"); $("#slkPost").classList.add("primary");
   // A button never truncates: a long channel name (Slack allows 80 characters) drops out of the
   // label, which the Channel pop-up above already shows.
   $("#slkPost").textContent = ch.length > 24 ? "Post" : "Post to " + ch;
   const who = c.kind === "private" ? "Members of <b>" + esc(ch) + "</b>" : "Everyone in <b>" + esc(ch) + "</b>, including guests,";
-  let h = "<span>" + who + (n ? " can watch these clips. Clips show participants’ faces and voices, even with names removed." : " can read this.") + "</span>";
+  let h = "<span>" + who + (n ? " can watch these clips." : " can read this.") + " Participant labels show codes" + (n ? "; clips show their faces and voices." : ".") + "</span>";
   if (c.kind === "ext") h += '<span class="slk-ext">' + ic("building-2") + "This channel is shared with " + esc(c.org) + ". People there will see the post too.</span>";
   h += "<span>The text leaves out hidden quotes.</span>";
   $("#slkReach").innerHTML = h;
 }
+// The direct post never sends a name field, but the researcher's own words go as written,
+// so the name check runs before every post, whatever Anonymise says (plan §11, §12.2).
+let slkNamesOK = false;
 function slkPost() {
-  const c = slkChan(), clips = openClips();
+  if (!slkNamesOK) {
+    const hits = nameHits();
+    if (hits.length) {
+      $("#slkNamesText").textContent = nameHitsText(hits) + " Slack receives your words as you wrote them.";
+      $("#slkNames").hidden = false; $("#slkPost").disabled = true; $("#slkPost").classList.remove("primary");
+      $("#slkNamesShow").focus();
+      return;
+    }
+  }
+  const c = slkChan(), clips = slkClips();
   slkLast = c.id;
   if (c.kind === "ext" && clips.length) {
     // slack_connect_file_upload_sharing_blocked: Slack refuses at the end, so say it in place.
@@ -2380,7 +2474,7 @@ function slkPost() {
 }
 function slkDone(c) {
   $("#slkSaved").textContent = "Posted to #" + c.name + ".";
-  const n = openClips().length;
+  const n = slkClips().length;
   $("#slkDoneNote").textContent = n ? "The message has the text and " + n + (n === 1 ? " clip." : " clips.") : "";
   slkStep("#slkDone");
 }
@@ -2393,12 +2487,15 @@ $("#slkStop").onclick = () => { clearTimeout(slkTimer); slkConfigure(); }; // ne
 $("#slkSignOut").onclick = () => { slkSigned = false; slkState = slkState === "in" ? "out" : slkState; $("#mkSlack").value = slkState; openSlack(); };
 $("#slkChannel").onchange = slkReach;
 $("#slkPost").onclick = slkPost;
-$("#slkAnon").addEventListener("change", () => { renderPreview(); });
+function slkClips() { return $("#slkClipsOn").checked ? openClips() : []; }
+$("#slkNamesAnyway").onclick = () => { slkNamesOK = true; $("#slkNames").hidden = true; $("#slkPost").disabled = false; $("#slkPost").classList.add("primary"); slkPost(); };
+$("#slkNamesShow").onclick = () => { closeSlack(); showNameHits(); };
+$("#slkClipsOn").addEventListener("change", () => { $("#slkClips").hidden = !$("#slkClipsOn").checked; slkReach(); renderPreview(); });
 $("#mkSlack").onchange = e => { slkState = e.target.value; slkSigned = slkState === "in"; };
 addEventListener("keydown", e => {
   if (!$("#mkSlkVeil").classList.contains("on")) return;
   if (e.target.closest && (e.target.closest("summary") || e.target.closest("select"))) return;
-  if (e.key === "Escape") { e.preventDefault(); if (!$("#slkPosting").hidden) $("#slkStop").click(); else closeSlack(); }
+  if (e.key === "Escape") { e.preventDefault(); closeSlack(); }
   else if (e.key === "Enter") {
     e.preventDefault();
     const def = $$("#mkSlk .pub-step:not([hidden]) .mac-push.primary")[0];
@@ -2435,6 +2532,8 @@ function frag(html) { const d = document.createElement("div"); d.innerHTML = htm
 function attrib(q, anon) { return anon ? q.pid + ", " + q.tc : q.pid + " " + q.name + ", " + q.tc; }
 function renderPreview() {
   const anon = $(anonTarget).checked, prev = $(previewTarget);
+  // Slack always uses codes; its clips are their own choice. Elsewhere Anonymise leaves clips out.
+  const clipsOut = previewTarget === "#slkPrev" ? !$("#slkClipsOn").checked : previewTarget === "#pubPrev" ? !$("#pubClipsOn").checked : anon;
   const clipNo = new Map(openClips().map((b, k) => [b, k + 1]));
   const pub = blocks.filter(b => b.t !== "agent" && !(b.t === "p" && !b.html));
   if (sheetMode === "live") {
@@ -2456,7 +2555,7 @@ function renderPreview() {
       else {
         if (b.title) lines.push("### " + b.title);
         if (q) lines.push("> “" + qtext(q) + "” — " + attrib(q, anon));
-        if (q && b.clip && q.video !== false) lines.push(anon ? "_(Video clip left out: anonymised)_" : "\u25b6 Clip " + clipNo.get(b) + " \u00b7 " + q.pid + ", " + q.tc + "\u2013" + clipEnd(q));
+        if (q && b.clip && q.video !== false) lines.push(clipsOut ? "_(Video clip left out)_" : "\u25b6 Clip " + clipNo.get(b) + " \u00b7 " + q.pid + ", " + q.tc + "\u2013" + clipEnd(q));
         if (b.t === "screen") lines.push("![" + SCREENS[b.ref].label + "](screen-" + b.ref + ".png)");
         if (b.t === "signal") { const s = SIGNALS[b.ref]; lines.push("**" + s.loc + ":** " + s.claim + " " + s.rest); s.quotes.forEach(id => lines.push("> “" + qtext(QBY[id]) + "” — " + attrib(QBY[id], anon))); }
         if (b.note) lines.push(b.note);
@@ -2470,7 +2569,7 @@ function renderPreview() {
         if (b.title) lines.push("<h4>" + esc(b.title) + "</h4>");
         const bq = qq => "<blockquote>“" + esc(qtext(qq)) + "”<cite>— " + esc(attrib(qq, anon)) + "</cite></blockquote>";
         if (q) lines.push(bq(q));
-        if (q && b.clip && q.video !== false) lines.push(anon ? '<p class="clip-out">Video clip left out: anonymised</p>' : '<div class="clip-poster"><span>\u25b6</span> Clip ' + clipNo.get(b) + " \u00b7 " + q.pid + ", " + q.tc + "\u2013" + clipEnd(q) + ' \u00b7 <u>clips/' + q.id + '.mp4</u></div>');
+        if (q && b.clip && q.video !== false) lines.push(clipsOut ? '<p class="clip-out">Video clip left out</p>' : '<div class="clip-poster"><span>\u25b6</span> Clip ' + clipNo.get(b) + " \u00b7 " + q.pid + ", " + q.tc + "\u2013" + clipEnd(q) + ' \u00b7 <u>clips/' + q.id + '.mp4</u></div>');
         if (b.t === "screen") lines.push('<div class="img">' + esc(SCREENS[b.ref].label) + "</div>");
         if (b.t === "signal") { const s = SIGNALS[b.ref]; lines.push("<p><b>" + esc(s.loc) + ":</b> " + esc(s.claim + " " + s.rest) + "</p>"); s.quotes.forEach(id => lines.push(bq(QBY[id]))); }
         if (b.note) lines.push("<p>" + esc(b.note) + "</p>");

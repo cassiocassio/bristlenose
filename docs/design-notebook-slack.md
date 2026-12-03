@@ -135,14 +135,14 @@ Follow Send to Miro: **Swift is presentation, Python owns the work.** The notebo
 - If the HTTPS redirect is refused, fall back to a custom scheme (`bristlenose://slack-callback`), which `OAuthPKCE.swift` already handles.
 
 **Sign-in, `bristlenose serve` in a browser.**
-- A `localhost` redirect to the running serve: `http://localhost:<port>/api/slack/callback`. Python exchanges the code, so the token never reaches page script, and calls Slack from the server, so there is no CORS question about Slack's upload host.
+- A `localhost` redirect to the running serve: `http://localhost:<port>/slack/callback`, **outside `/api/`** (revised 3 Dec 2026 after a security review). Slack's redirect is a cross-site navigation, so it carries neither the bearer header nor the strict auth cookie, and an `/api/` route would refuse it. The route accepts a request only while a sign-in that this server started is pending. It requires a single-use `state`, bound in memory to the PKCE verifier and expiring within minutes, and it never logs the code or the token. The page it answers with is static and never reflects Slack's `error` parameter: that origin's report HTML carries the bearer token. Python exchanges the code, so the token never reaches page script, and calls Slack from the server, so there is no CORS question about Slack's upload host.
 - Whether Slack matches the port exactly is unknown (probe step 6). If it does, register the default port and say plainly that a different port means Copy for Slack instead.
 
 **Tokens.**
 - Refresh tokens are single-use and rotate, so **two holders of one grant break each other**: whichever refreshes first leaves the other with a revoked token. So the Mac app and the CLI keep **separate grants**. Unlike the Miro token, the Slack grant is not copied into the login keychain for the CLI to read. A researcher who uses both signs in on each.
-- On the Mac, Swift owns the grant: it stores it in the data-protection Keychain, refreshes it, and writes the new refresh token **before** using the new access token. That is Zoom's rule (`ZoomOAuth.swift` §2, `CloudGrantStore`), for the same reason.
+- On the Mac, Swift owns the grant: it stores it in the data-protection Keychain **as a non-synchronizable item** (revised 3 Dec 2026). `CloudGrantStore`'s items sync through iCloud Keychain, and two Macs holding one single-use refresh token would revoke each other. It also refreshes it, and writes the new refresh token **before** using the new access token. That is Zoom's rule (`ZoomOAuth.swift` §2, `CloudGrantStore`), for the same reason.
   - Swift passes a fresh access token (12-hour life) to the sidecar **per post**, in the request. It is not baked into the environment at launch, because it would expire inside a long session.
-- In the CLI, Python owns the grant in the login keychain through `credentials`, read back after every write (`set_verified`).
+- In the CLI, Python owns the grant in the login keychain through `credentials`, read back after every write (`set_verified`). **Where there is no keystore, the grant is kept for the session only, never written to `.env`**, the plaintext fallback `credentials` uses for other keys.
 - The refresh token dies after 30 days unused. The UX treats that as an ordinary "sign in again", never as an error.
 
 **The post, in Python** (a new `routes/slack.py` beside `routes/miro.py`):
@@ -152,7 +152,7 @@ Follow Send to Miro: **Swift is presentation, Python owns the work.** The notebo
    - Researcher prose becomes sections.
    - Each open clip is referred to by its number.
    - Hidden quotes are left out.
-   - Anonymise applies to labels, through the one server-side rule the notebook plan proposes, not a fifth copy.
+   - **Codes, never names** (revised 3 Dec 2026). Bristlenose does not send a participant's display name to a third-party service itself, the precedent of SECURITY.md's Miro item, so the post is always anonymised for names. There is no checkbox. The copy-and-paste hand-off still follows the researcher's Anonymise choice, because pasting is their own act.
 2. Share-encode each open clip: H.264/AAC, `yuv420p`, `+faststart`, at most 1920 px and 30 fps, about 2.5 Mbit/s, subtitles burned in. Name it by its notebook number and participant code (earlier note, § "What the clip export should do for sharing"). Reuse the burned-subtitle path in `clip_backend.py`.
 3. For each clip, `files.getUploadURLExternal`, then stream the bytes, reporting progress.
 4. One `files.completeUploadExternal` with every file ID, the channel, and the `blocks`. If the probe shows several files do not land as one message, the fallback is:
@@ -160,7 +160,10 @@ Follow Send to Miro: **Swift is presentation, Python owns the work.** The notebo
    - the rest as replies in its thread (`thread_ts`).
 
    A thread hides the clips behind a click, so this is worse, but it still works.
-5. Wait for the share. Completing is not posting: Slack shares after its malware scan, asynchronously (§ 6). Poll `files.info` on the first file until its `shares` names the channel, with a timeout, then report the result with a link built from the share's `ts`.
+5. Wait for the share. Completing is not posting: Slack shares after its malware scan, asynchronously (§ 6).
+   - Poll **every** file until each one's `shares` names the channel, with a timeout. Then report the result, with a link built from the share's `ts`.
+   - `files.info` may need `files:read`, which the scope list does not have. The probe checks this first. If it does need it, add the scope or watch for `file_shared` some other way.
+   - **An error from the poll is never "still pending".** The post ends in one of three states: **Posted** (every file shared), **Sent, not yet confirmed** (timed out), or **Partly posted**, which names the missing clips. Only the first gets a checkmark.
    - Prefer the documented deep link `slack://channel?team=…&id=…` and an `https` permalink. Probe both.
    - Encode the upload calls as forms, not JSON, and send no `alt_text` for video (§ 6).
 
@@ -185,25 +188,25 @@ The entry stays where the mockup has it: the Export popover's **Publish ▸ Slac
   - The workspace and user come from the token response (`team.name`, `authed_user`). Getting the user's display name may need `users:read`, so probe whether the response is enough first.
 - **Channel:** a searchable pop-up of the researcher's channels. Private ones carry a lock. Ones shared with another organisation carry Slack's own shared-channel mark. The last channel used is remembered per project.
 - **Text:** the summary line ("4 headings, 5 quotes, about 120 words") with **Show Text**, as in today's sheet. A notebook over about 4,000 characters gets one line: "This is long for a Slack message. Consider posting a shorter summary." The canvas route is a later option, not v1.
-- **Clips:** the open clips, with share-encoded sizes.
-- **Remove participant names from labels:** the checkbox that ships.
+- **Clips:** "Include the 2 open clips", ticked by default, with the share-encoded sizes beneath. It follows the notebook's rule that clips are a separate choice from names (`design-notebook.md` §12.2).
+- **The name check always runs before posting** (revised 3 Dec 2026, from four reviewers). The post never sends a *name field*, but the researcher's own prose, titles and notes are sent as written. When the check finds a participant's name, the sheet lists each hit inline. **Show** (the default) marks them in the page; **Post Anyway** does not. The check does not read quote text, and says so.
 - **Reach notice**, naming who will see it, built from what the API gives:
   - "Everyone in #research-weeknotes can watch these clips, including guests." For a private channel, "Members of #… can watch…".
   - For an externally shared channel, a stronger second line: "This channel is shared with another organisation."
-  - Clips show faces and voices whatever the checkbox says. That stays in the notice, as it does today.
+  - "Participant labels show codes. Clips show their faces and voices." This stays in the notice whenever clips are included. It says labels, because the researcher's own words may still name someone (the check above).
 - Default button **Post to #research-weeknotes**. The button names the destination: the post widens who can see participant video, and the consent gradient asks for that to be deliberate.
-  - A channel name can be up to 80 characters, and a button never truncates. Past about 24 characters the label is just **Post**, since the Channel pop-up above already shows the name.
+  - A channel name can be up to 80 characters, and a button never truncates. When "Post to #…" doesn't fit, the label is just **Post**, since the Channel pop-up above already shows the name. The Mac decides by `ViewThatFits`, never by counting characters: German phrasing and CJK channel names break any count.
 - When Slack refuses in a way the researcher can act on (a shared channel that blocks video), say so in place and make **Copy Text Instead** the default button.
 
 **Step 3, posting.**
 - A determinate progress bar over the clips' total bytes: "Preparing clip 1 of 2", then "Uploading 3.1 of 9.1 MB".
 - Then an indeterminate last phase, "Slack is checking the clips…", until the share appears. If it hasn't appeared after a minute, finish anyway: "Sent. Slack is still checking the clips; they'll appear in #… shortly."
-- **Cancel** stops between files. It does not call complete, so nothing is posted: Slack aborts an upload that never completes. Once complete has been called the post can't be stopped, so Cancel goes dim for the last phase.
-- Closing the sheet moves the job to the background, as clip export does, with a notification when it lands.
+- **Continue in Background** is the default button (Return and Escape), with the intro "Bristlenose finishes the post and lets you know." The job carries on, as clip export does, with a notification when it lands. Escape is the habit for getting a sheet out of the way, so it must never abort an upload.
+- **Stop Posting** stops between files. It does not call complete, so nothing is posted: Slack aborts an upload that never completes. Once complete has been called the post can't be stopped, so Stop Posting goes dim for the last phase.
 
 **Step 4, done.**
-- `checkmark.circle`, "Posted to #research-weeknotes."
-- **Open in Slack…** (default) and **Done**.
+- `checkmark.circle`, "Posted to #research-weeknotes." Or, with no checkmark, one of the two other ending states (step 5 of the post).
+- **Open in Slack** (default; no ellipsis, since it asks nothing more) and **Done**.
 
 **When Slack says no.** Plain words, each with the hand-off as the way out:
 
@@ -214,7 +217,7 @@ The entry stays where the mockup has it: the Export popover's **Publish ▸ Slac
 | `slack_connect_file_upload_sharing_blocked`, `slack_connect_blocked_file_type`, `user_is_external_guest` | "This workspace doesn't let you share video in #… ." | choose another channel, or copy |
 | `blocked_file_type`, `file_type_not_allowed`, `file_uploads_except_images_disabled` | "Your workspace doesn't allow video files." | Copy Text Instead |
 | `token_expired`, `token_revoked`, `invalid_auth`, refresh refused | Back to step 1, no error tone: "Sign in to Slack again to post." | Sign In to Slack… |
-| `fatal_error`, `internal_error` after upload | "Slack had a problem. Check #… before posting again: part of it may be there." | Open in Slack… |
+| `fatal_error`, `internal_error` after upload | "Slack had a problem. Check #… before posting again: part of it may be there." | Open in Slack |
 
 **Settings ▸ Accounts** gets a Slack row beside Miro and the meeting platforms: workspace and name, and **Sign Out**. Sign Out revokes the token (`auth.revoke`) and deletes the Keychain item. One sequence serves both surfaces, as `MiroConnectionStore.disconnect` does.
 
@@ -224,13 +227,14 @@ The entry stays where the mockup has it: the Export popover's **Publish ▸ Slac
 
 **Step 0, owner, about 30 minutes: the hands-on test from the earlier note.** Drag three versions of one clip (stream copy, share encode, burned subtitles) into a DM to yourself, desktop then iPhone. Record whether each plays inline, the thumbnail, and whether `mov_text` subtitles show. This decides the share encode, whatever is built.
 
-**Step 1, one day: the probe.** `experiments/slack-post-probe/`, after `experiments/miro-pkce-probe/`. The owner creates a **throwaway** development app, since PKCE cannot be turned off: user scopes `files:write`, `channels:read`, `groups:read`, and three redirects (`https://bristlenose.app/oauth/slack`, `bristlenose://slack-callback`, `http://localhost:8484/api/slack/callback`). Pass conditions, each recorded in this doc:
+**Step 1, one day: the probe.** `experiments/slack-post-probe/`, after `experiments/miro-pkce-probe/`. The owner creates a **throwaway** development app, since PKCE cannot be turned off: user scopes `files:write`, `channels:read`, `groups:read`, and four redirects (`https://bristlenose.app/oauth/slack`, `bristlenose://slack-callback`, `http://localhost:8484/slack/callback` and `http://127.0.0.1:8484/slack/callback`). Pass conditions, each recorded in this doc:
 1. Sign-in with PKCE and no secret returns a user token (`xoxe.`), once per redirect form.
 2. **Activate Public Distribution** accepts the app with those redirects. If it refuses non-HTTPS ones, note which.
 3. `users.conversations` with `types=public_channel,private_channel` returns private channels, `is_ext_shared` set where expected.
 4. Three share-encoded clips plus a `rich_text` payload with a quote, in **one** `completeUploadExternal` call: **one message**, three inline players on desktop, web and iPhone. Then try a `markdown` block in `blocks`.
 5. Refresh with `client_id` only. Then reuse the old refresh token and confirm it is refused, which pins the single-use rule.
-6. The `localhost` redirect from a second port: refused or accepted.
+6. The `localhost` redirect from a second port: refused or accepted. serve moves to the next free port when 8484 is taken. If Slack matches ports exactly, refuse to start a sign-in when serve is off its registered port, rather than letting another process on 8484 receive the callback.
+8. Whether `files.info` needs `files:read` (step 5 of the post).
 7. From a second test workspace with "require approved apps" on, what a member sees, and whether a user-scope-only app is held for approval.
 
 **Step 2, about two weeks: the build**, if the probe passes.

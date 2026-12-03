@@ -15,6 +15,7 @@ import { useBarMeasure } from "./navBarMeasure";
 import { setNavTabs } from "../contexts/SidebarStore";
 import { useNavBarMode } from "../contexts/TocShowing";
 import { useScreensAvailable } from "../islands/screens/availability";
+import { featureFlags } from "../utils/featureFlags";
 
 interface NavBarProps {
   onExportReport?: () => void;
@@ -39,6 +40,8 @@ const TAB_ROUTES: readonly {
   // Shown only when the project has screens, or recordings still being read
   // (islands/screens/availability.ts).
   { to: "/report/screens/", key: "nav.screens", lens: "screens" },
+  // Behind featureFlags.notebook while it is built (docs/design-notebook.md §8).
+  { to: "/report/notebook/", key: "nav.notebook", lens: "notebook" },
 ];
 
 /** The lens a report path belongs to; null for a path no lens owns (the specimen). */
@@ -82,7 +85,9 @@ export function NavBar({ onExportReport, onSendToMiro, onSendToFigJam, onSetting
   const navRef = useRef<HTMLElement>(null);
   const probeFull = useRef<HTMLSpanElement>(null);
   const probeCondensed = useRef<HTMLSpanElement>(null);
-  const tabs = TAB_ROUTES.filter((r) => r.lens !== "screens" || screens);
+  const tabs = TAB_ROUTES.filter(
+    (r) => (r.lens !== "screens" || screens) && (r.lens !== "notebook" || featureFlags.notebook),
+  );
   const labelKey = tabs.map((r) => t(r.key)).join("\u0000") + (IS_DEV ? "\u0000Specimen" : "");
   useBarMeasure(navRef, ":scope > .bn-tab", probeFull, probeCondensed, setNavTabs, labelKey);
 

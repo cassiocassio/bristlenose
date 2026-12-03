@@ -246,6 +246,17 @@ class TestOneEditorAtATime:
         a_again = _save(client, _get(client, A), _doc(_para("A again")))
         assert a_again.json()["reason"] == "lease_held"
 
+    def test_a_page_that_goes_away_releases_its_lease(self, tmp_path: Path) -> None:
+        """A reload must not lock the researcher out of their own notebook."""
+        client = AuthTestClient(_app(tmp_path, _two_sessions()))
+        assert _save(client, _get(client), _doc(_para("A writes"))).status_code == 200
+        assert _get(client, B)["lease"]["heldByOther"] is True
+        # Another editor cannot release A's lease.
+        client.post("/api/projects/1/notebook/lease/release", json={"client": B})
+        assert _get(client, B)["lease"]["heldByOther"] is True
+        client.post("/api/projects/1/notebook/lease/release", json={"client": A})
+        assert _get(client, B)["lease"]["heldByOther"] is False
+
     def test_an_editor_whose_notebook_was_replaced_is_told_so(self, tmp_path: Path) -> None:
         client = AuthTestClient(_app(tmp_path, _two_sessions()))
         nb = _get(client)

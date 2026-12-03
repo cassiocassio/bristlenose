@@ -36,7 +36,7 @@ import { isExportMode, resolveFromExport } from "./exportData";
 import { toast } from "./toast";
 import i18n from "../i18n";
 
-function apiBase(): string {
+export function apiBase(): string {
   return (
     (window as unknown as Record<string, unknown>).BRISTLENOSE_API_BASE as string
   ) || "/api/projects/1";

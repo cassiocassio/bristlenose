@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Din notesbog med fund fra undersøgelsen",
+  "editorLabel": "Notesbog",
+  "loadFailed": "Notesbogen kunne ikke åbnes. Prøv igen om et øjeblik.",
+  "blockLabel": "Citat fra {{code}}: {{title}}",
+  "blockLabelUnknown": "Evidens",
+  "blockTitlePlaceholder": "Tilføj en titel",
+  "blockTitleLabel": "Titel",
+  "notePlaceholder": "Tilføj en note",
+  "noteLabel": "Note",
+  "cannotTypeOver": "Der kan ikke skrives hen over evidens. Tryk på slettetasten for at fjerne den.",
+  "droppedBlocks_one": "{{count}} evidensdel er ikke længere i projektet og blev taget ud.",
+  "droppedBlocks_other": "{{count}} evidensdele er ikke længere i projektet og blev taget ud.",
+  "removedNotice_one": "{{count}} evidensdel blev fjernet sammen med en session. Tjek, hvad du skrev omkring den.",
+  "removedNotice_other": "{{count}} evidensdele blev fjernet sammen med en session. Tjek, hvad du skrev omkring dem.",
+  "dismiss": "Afvis",
+  "editHere": "Redigér her",
+  "editHereFailed": "Redigeringen kunne ikke flyttes hertil. Prøv igen om et øjeblik.",
+  "banner": {
+    "otherWindow": "Redigeres i et andet vindue.",
+    "replaced": "Denne notesbog blev kasseret af „Analysér igen“. Kopiér det, du vil beholde.",
+    "invalid": "Denne notesbog kunne ikke gemmes. Din tekst er her stadig; kopiér den, før du lukker vinduet."
+  },
+  "status": {
+    "loading": "Indlæser…",
+    "hidden": "Skjult i visningen Citater.",
+    "set_aside": "Ikke længere et deltagercitat.",
+    "gone": "Ikke længere i projektet.",
+    "unavailable": "Kan ikke vises her."
+  },
+  "save": {
+    "saved": "Gemt",
+    "saving": "Gemmer…",
+    "failed": "Ikke gemt endnu. Prøver igen.",
+    "conflict": "Opdaterer…"
+  }
+}

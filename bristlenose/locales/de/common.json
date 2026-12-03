@@ -13,7 +13,8 @@
     "screens": "Bildschirme",
     "settings": "Einstellungen",
     "about": "Über",
-    "help": "Hilfe"
+    "help": "Hilfe",
+    "notebook": "Notizbuch"
   },
   "buttons": {
     "ok": "OK",

@@ -13,7 +13,8 @@
     "screens": "Skjermer",
     "settings": "Innstillinger",
     "about": "Om",
-    "help": "Hjelp"
+    "help": "Hjelp",
+    "notebook": "Notatbok"
   },
   "buttons": {
     "ok": "OK",

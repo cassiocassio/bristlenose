@@ -13,7 +13,8 @@
     "screens": "Ekrany",
     "settings": "Ustawienia",
     "about": "Informacje",
-    "help": "Pomoc"
+    "help": "Pomoc",
+    "notebook": "Notatnik"
   },
   "buttons": {
     "ok": "OK",

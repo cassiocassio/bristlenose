@@ -13,7 +13,8 @@
     "screens": "Schermate",
     "settings": "Impostazioni",
     "about": "Informazioni",
-    "help": "Aiuto"
+    "help": "Aiuto",
+    "notebook": "Taccuino"
   },
   "buttons": {
     "ok": "OK",

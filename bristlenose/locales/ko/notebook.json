@@ -1,0 +1,35 @@
+{
+  "titlePlaceholder": "연구 결과를 정리하는 노트",
+  "editorLabel": "노트",
+  "loadFailed": "노트를 열 수 없습니다. 잠시 후 다시 시도하세요.",
+  "blockLabel": "{{code}}의 인용문: {{title}}",
+  "blockLabelUnknown": "근거",
+  "blockTitlePlaceholder": "제목 추가",
+  "blockTitleLabel": "제목",
+  "notePlaceholder": "메모 추가",
+  "noteLabel": "메모",
+  "cannotTypeOver": "근거 위에 입력할 수 없습니다. 제거하려면 Delete 키를 누르세요.",
+  "droppedBlocks_other": "근거 {{count}}개가 더 이상 프로젝트에 없어 제거했습니다.",
+  "removedNotice_other": "근거 {{count}}개가 세션과 함께 제거되었습니다. 그 주변에 작성한 내용을 확인하세요.",
+  "dismiss": "닫기",
+  "editHere": "여기에서 편집",
+  "editHereFailed": "편집을 여기로 옮길 수 없습니다. 잠시 후 다시 시도하세요.",
+  "banner": {
+    "otherWindow": "다른 창에서 편집 중입니다.",
+    "replaced": "“재분석”으로 이 노트가 폐기되었습니다. 보관할 내용을 복사하세요.",
+    "invalid": "이 노트를 저장할 수 없습니다. 작성한 내용은 아직 여기에 있으니 창을 닫기 전에 복사하세요."
+  },
+  "status": {
+    "loading": "로드 중…",
+    "hidden": "인용문 보기에서 숨겨짐.",
+    "set_aside": "더 이상 참여자 인용문이 아닙니다.",
+    "gone": "더 이상 프로젝트에 없습니다.",
+    "unavailable": "여기에 표시할 수 없습니다."
+  },
+  "save": {
+    "saved": "저장됨",
+    "saving": "저장 중…",
+    "failed": "아직 저장되지 않았습니다. 다시 시도하는 중입니다.",
+    "conflict": "업데이트 중…"
+  }
+}

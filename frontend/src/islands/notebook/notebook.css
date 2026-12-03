@@ -1,0 +1,149 @@
+/* The Notebook lens (docs/design-notebook.md; look: docs/mockups/notebook-lens.html).
+   Theme tokens only; the evidence is the shipped quote card with its own CSS.
+   Voices A + B (owner, 3 Dec 2026, provisional): commentary in the editorial
+   serif, evidence indented. Logical properties throughout, for right-to-left text. */
+
+.bn-notebook {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  padding-block: var(--bn-space-lg);
+  padding-inline: var(--bn-space-xl) var(--bn-space-md);
+}
+
+.bn-nb-doc {
+  outline: none;
+  font-family: var(--bn-font-editorial);
+  font-size: var(--bn-text-body);
+  line-height: 1.6;
+  color: var(--bn-colour-text);
+}
+
+.bn-nb-doc .bn-nb-title,
+.bn-nb-doc h1 {
+  font-size: var(--bn-text-display);
+  font-weight: var(--bn-weight-light);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin-block: 0 var(--bn-space-md);
+}
+
+.bn-nb-doc h2 {
+  font-size: var(--bn-text-title);
+  font-weight: var(--bn-weight-emphasis);
+  margin-block: var(--bn-space-lg) var(--bn-space-sm);
+}
+
+.bn-nb-doc p { margin-block: 0 var(--bn-space-sm); }
+.bn-nb-doc mark { background: var(--bn-colour-highlight); color: inherit; }
+.bn-nb-doc hr { border: none; border-block-start: 1px solid var(--bn-colour-border); margin-block: var(--bn-space-lg); }
+
+/* The placeholder on an empty title (Placeholder extension). */
+.bn-nb-doc .is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--bn-colour-muted);
+  float: inline-start;
+  block-size: 0;
+  pointer-events: none;
+}
+
+/* Evidence: indented (voice B), sans, the card drawn as in Quotes. */
+.bn-nb-evidence {
+  position: relative;
+  margin-block: var(--bn-space-md);
+  margin-inline-start: var(--bn-space-xl);
+  font-family: var(--bn-font-body, inherit);
+}
+
+.bn-nb-evidence.bn-selected,
+.bn-nb-evidence.ProseMirror-selectednode {
+  outline: 2px solid var(--bn-colour-accent);
+  outline-offset: 4px;
+  border-radius: var(--bn-radius-md);
+}
+
+/* The grip sits in a gutter the block always keeps, so hover never moves the page. */
+.bn-nb-grip {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--bn-space-lg));
+  inset-block-start: 0.25rem;
+  inline-size: 1rem;
+  block-size: 1.5rem;
+  cursor: grab;
+  opacity: 0;
+  background: radial-gradient(circle, var(--bn-colour-muted) 1.5px, transparent 1.6px) 0 0 / 0.5rem 0.5rem;
+}
+.bn-nb-evidence:hover .bn-nb-grip,
+.bn-nb-evidence:focus-within .bn-nb-grip { opacity: 1; }
+
+.bn-nb-embed-title,
+.bn-nb-note {
+  display: block;
+  inline-size: 100%;
+  border: none;
+  background: transparent;
+  color: var(--bn-colour-text);
+  font-family: var(--bn-font-editorial);
+  padding: 0;
+  resize: none;
+  line-height: 1.4;
+  min-block-size: 1.4em;
+}
+.bn-nb-embed-title { font-size: var(--bn-text-heading); font-weight: var(--bn-weight-emphasis); margin-block-end: var(--bn-space-xs); }
+.bn-nb-note { font-size: var(--bn-text-body); margin-block-start: var(--bn-space-xs); min-block-size: 1.6em; }
+.bn-nb-embed-title::placeholder,
+.bn-nb-note::placeholder { color: transparent; }
+.bn-nb-evidence:hover .bn-nb-embed-title::placeholder,
+.bn-nb-evidence:hover .bn-nb-note::placeholder,
+.bn-nb-embed-title:focus::placeholder,
+.bn-nb-note:focus::placeholder { color: var(--bn-colour-muted); }
+.bn-nb-embed-title:focus-visible,
+.bn-nb-note:focus-visible { outline: 2px solid var(--bn-colour-accent); outline-offset: 2px; border-radius: var(--bn-radius-sm); }
+
+.bn-nb-status {
+  color: var(--bn-colour-muted);
+  font-size: var(--bn-text-label);
+  padding: var(--bn-space-sm) var(--bn-space-md);
+  border-radius: var(--bn-radius-md);
+  background: var(--bn-colour-quote-bg);
+}
+
+/* Where withdrawn evidence was, until the notice is dismissed. */
+.bn-nb-removed {
+  margin-block: var(--bn-space-md);
+  margin-inline-start: var(--bn-space-xl);
+  block-size: 1.5rem;
+  border: 1px dashed var(--bn-colour-border);
+  border-radius: var(--bn-radius-md);
+}
+
+.bn-nb-chip { font-family: var(--bn-font-mono, monospace); font-size: var(--bn-text-label); padding-inline: 0.25em; border-radius: var(--bn-radius-sm); background: var(--bn-colour-hover); }
+
+.bn-nb-banner {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--bn-space-sm);
+  padding: var(--bn-space-sm) var(--bn-space-md);
+  margin-block-end: var(--bn-space-md);
+  border-radius: var(--bn-radius-md);
+  background: var(--bn-colour-quote-bg);
+  font-size: var(--bn-text-label);
+}
+.bn-nb-banner-btn {
+  font: inherit;
+  color: var(--bn-colour-accent);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.bn-nb-save {
+  margin-block-start: var(--bn-space-lg);
+  color: var(--bn-colour-muted);
+  font-size: var(--bn-text-caption);
+  min-block-size: 1.2em;
+}
+
+.bn-notebook[data-readonly] .bn-nb-doc { cursor: default; }

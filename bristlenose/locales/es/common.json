@@ -13,7 +13,8 @@
     "screens": "Pantallas",
     "settings": "Ajustes",
     "about": "Acerca de",
-    "help": "Ayuda"
+    "help": "Ayuda",
+    "notebook": "Libreta"
   },
   "buttons": {
     "ok": "Aceptar",

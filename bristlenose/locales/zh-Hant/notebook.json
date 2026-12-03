@@ -1,0 +1,35 @@
+{
+  "titlePlaceholder": "你的研究發現筆記本",
+  "editorLabel": "筆記本",
+  "loadFailed": "無法開啟筆記本。請稍後再試一次。",
+  "blockLabel": "{{code}} 的引述：{{title}}",
+  "blockLabelUnknown": "證據",
+  "blockTitlePlaceholder": "加入標題",
+  "blockTitleLabel": "標題",
+  "notePlaceholder": "加入備註",
+  "noteLabel": "備註",
+  "cannotTypeOver": "無法覆寫證據。若要移除，請按 Delete 鍵。",
+  "droppedBlocks_other": "有 {{count}} 則證據已不在專案中，因此已移除。",
+  "removedNotice_other": "有 {{count}} 則證據已隨場次一併移除。請檢查你在其前後所寫的內容。",
+  "dismiss": "關閉",
+  "editHere": "在此編輯",
+  "editHereFailed": "無法將編輯移至此處。請稍後再試一次。",
+  "banner": {
+    "otherWindow": "正在另一個視窗中編輯。",
+    "replaced": "「重新分析」已捨棄這本筆記本。請拷貝你想保留的內容。",
+    "invalid": "無法儲存這本筆記本。你寫的內容仍在這裡；請在關閉視窗前先拷貝。"
+  },
+  "status": {
+    "loading": "載入中⋯",
+    "hidden": "已在「引述」中隱藏。",
+    "set_aside": "已不再是參與者引述。",
+    "gone": "已不在專案中。",
+    "unavailable": "無法在此顯示。"
+  },
+  "save": {
+    "saved": "已儲存",
+    "saving": "正在儲存⋯",
+    "failed": "尚未儲存。正在重試。",
+    "conflict": "正在更新⋯"
+  }
+}

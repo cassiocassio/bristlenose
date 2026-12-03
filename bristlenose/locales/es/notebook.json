@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "La libreta con los hallazgos de tu investigación",
+  "editorLabel": "Libreta",
+  "loadFailed": "No se ha podido abrir la libreta. Inténtalo de nuevo en un momento.",
+  "blockLabel": "Cita de {{code}}: {{title}}",
+  "blockLabelUnknown": "Evidencia",
+  "blockTitlePlaceholder": "Añade un título",
+  "blockTitleLabel": "Título",
+  "notePlaceholder": "Añade una nota",
+  "noteLabel": "Nota",
+  "cannotTypeOver": "No se puede escribir encima de una evidencia. Pulsa la tecla Suprimir para quitarla.",
+  "droppedBlocks_one": "{{count}} evidencia ya no está en el proyecto y se ha quitado.",
+  "droppedBlocks_other": "{{count}} evidencias ya no están en el proyecto y se han quitado.",
+  "removedNotice_one": "{{count}} evidencia se ha eliminado junto con una sesión. Revisa lo que escribiste a su alrededor.",
+  "removedNotice_other": "{{count}} evidencias se han eliminado junto con una sesión. Revisa lo que escribiste a su alrededor.",
+  "dismiss": "Descartar",
+  "editHere": "Editar aquí",
+  "editHereFailed": "No se ha podido pasar la edición aquí. Inténtalo de nuevo en un momento.",
+  "banner": {
+    "otherWindow": "Se está editando en otra ventana.",
+    "replaced": "«Reanalizar» ha descartado esta libreta. Copia lo que quieras conservar.",
+    "invalid": "No se ha podido guardar esta libreta. Lo que has escrito sigue aquí; cópialo antes de cerrar la ventana."
+  },
+  "status": {
+    "loading": "Cargando…",
+    "hidden": "Oculta en la vista Citas.",
+    "set_aside": "Ya no es una cita de participante.",
+    "gone": "Ya no está en el proyecto.",
+    "unavailable": "No se puede mostrar aquí."
+  },
+  "save": {
+    "saved": "Guardado",
+    "saving": "Guardando…",
+    "failed": "Aún no se ha guardado. Volviendo a intentarlo.",
+    "conflict": "Actualizando…"
+  }
+}

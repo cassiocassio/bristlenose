@@ -116,7 +116,10 @@ _NAMESPACES = sorted(p.stem for p in (_LOCALES / "en").glob("*.json"))
 
 #: The four the SPA loads (`frontend/src/i18n/index.ts` — `common`, `settings`,
 #: `enums`, and `desktop` in desktop mode). Only these resolve a bare key.
-_SPA_NAMESPACES = {"common", "settings", "enums", "desktop"}
+_SPA_NAMESPACES = {"common", "settings", "enums", "desktop", "notebook"}
+# `notebook` is loaded by the Notebook lens itself, with its own locale glob inside
+# the lens's lazy chunk (`islands/notebook/notebookStrings.ts`), and read with bare
+# keys through `useTranslation("notebook")`.
 
 _PLURAL_SUFFIXES = ("_one", "_two", "_few", "_many", "_zero", "_other")
 _PSEUDO_PREFIXES = ("_comment", "_divergent_")

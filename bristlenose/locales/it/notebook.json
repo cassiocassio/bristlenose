@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Il taccuino dei risultati della tua ricerca",
+  "editorLabel": "Taccuino",
+  "loadFailed": "Impossibile aprire il taccuino. Riprova tra un momento.",
+  "blockLabel": "Citazione di {{code}}: {{title}}",
+  "blockLabelUnknown": "Evidenza",
+  "blockTitlePlaceholder": "Aggiungi un titolo",
+  "blockTitleLabel": "Titolo",
+  "notePlaceholder": "Aggiungi una nota",
+  "noteLabel": "Nota",
+  "cannotTypeOver": "Non puoi scrivere sopra un’evidenza. Premi il tasto Cancella per rimuoverla.",
+  "droppedBlocks_one": "{{count}} evidenza non è più nel progetto ed è stata tolta.",
+  "droppedBlocks_other": "{{count}} evidenze non sono più nel progetto e sono state tolte.",
+  "removedNotice_one": "{{count}} evidenza è stata rimossa insieme a una sessione. Controlla cosa avevi scritto intorno.",
+  "removedNotice_other": "{{count}} evidenze sono state rimosse insieme a una sessione. Controlla cosa avevi scritto intorno.",
+  "dismiss": "Ignora",
+  "editHere": "Modifica qui",
+  "editHereFailed": "Impossibile spostare qui la modifica. Riprova tra un momento.",
+  "banner": {
+    "otherWindow": "In modifica in un’altra finestra.",
+    "replaced": "Questo taccuino è stato scartato da “Rianalizza”. Copia ciò che vuoi conservare.",
+    "invalid": "Impossibile salvare questo taccuino. Il tuo testo è ancora qui; copialo prima di chiudere la finestra."
+  },
+  "status": {
+    "loading": "Caricamento…",
+    "hidden": "Nascosta nella vista Citazioni.",
+    "set_aside": "Non è più una citazione di un partecipante.",
+    "gone": "Non è più nel progetto.",
+    "unavailable": "Non può essere mostrata qui."
+  },
+  "save": {
+    "saved": "Salvato",
+    "saving": "Salvataggio…",
+    "failed": "Non ancora salvato. Nuovo tentativo in corso.",
+    "conflict": "Aggiornamento…"
+  }
+}

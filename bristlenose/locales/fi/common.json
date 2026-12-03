@@ -13,7 +13,8 @@
     "screens": "N\u00e4yt\u00f6t",
     "settings": "Asetukset",
     "about": "Tietoja",
-    "help": "Ohje"
+    "help": "Ohje",
+    "notebook": "Muistikirja"
   },
   "buttons": {
     "ok": "OK",

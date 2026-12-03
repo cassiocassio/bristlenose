@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "O caderno com as descobertas da sua pesquisa",
+  "editorLabel": "Caderno",
+  "loadFailed": "Não foi possível abrir o caderno. Tente novamente em instantes.",
+  "blockLabel": "Citação de {{code}}: {{title}}",
+  "blockLabelUnknown": "Evidência",
+  "blockTitlePlaceholder": "Adicione um título",
+  "blockTitleLabel": "Título",
+  "notePlaceholder": "Adicione uma nota",
+  "noteLabel": "Nota",
+  "cannotTypeOver": "Não é possível digitar por cima de uma evidência. Pressione a tecla Delete para removê-la.",
+  "droppedBlocks_one": "{{count}} evidência não está mais no projeto e foi retirada.",
+  "droppedBlocks_other": "{{count}} evidências não estão mais no projeto e foram retiradas.",
+  "removedNotice_one": "{{count}} evidência foi removida junto com uma sessão. Confira o que você escreveu ao redor dela.",
+  "removedNotice_other": "{{count}} evidências foram removidas junto com uma sessão. Confira o que você escreveu ao redor delas.",
+  "dismiss": "Dispensar",
+  "editHere": "Editar aqui",
+  "editHereFailed": "Não foi possível trazer a edição para cá. Tente novamente em instantes.",
+  "banner": {
+    "otherWindow": "Sendo editado em outra janela.",
+    "replaced": "Este caderno foi descartado por “Reanalisar”. Copie o que quiser manter.",
+    "invalid": "Não foi possível salvar este caderno. Seu texto ainda está aqui; copie-o antes de fechar a janela."
+  },
+  "status": {
+    "loading": "Carregando…",
+    "hidden": "Oculta na visualização Citações.",
+    "set_aside": "Não é mais uma citação de participante.",
+    "gone": "Não está mais no projeto.",
+    "unavailable": "Não pode ser mostrada aqui."
+  },
+  "save": {
+    "saved": "Salvo",
+    "saving": "Salvando…",
+    "failed": "Ainda não salvo. Tentando novamente.",
+    "conflict": "Atualizando…"
+  }
+}

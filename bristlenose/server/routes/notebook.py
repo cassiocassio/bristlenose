@@ -219,6 +219,17 @@ def post_lease(project_id: int, body: _Lease, request: Request) -> Any:
         db.close()
 
 
+@router.post("/projects/{project_id}/notebook/lease/release")
+def post_release_lease(project_id: int, body: _Lease, request: Request) -> Any:
+    db = _get_db(request)
+    try:
+        project = _check_project(db, project_id)
+        nbk.release_lease(db, project, body.client)
+        return {"status": "ok"}
+    finally:
+        db.close()
+
+
 @router.post("/projects/{project_id}/notebook/notice/dismiss")
 def post_dismiss_notice(project_id: int, request: Request) -> Any:
     db = _get_db(request)

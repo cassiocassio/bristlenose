@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Ihr Notizbuch mit Forschungsergebnissen",
+  "editorLabel": "Notizbuch",
+  "loadFailed": "Das Notizbuch konnte nicht geöffnet werden. Versuchen Sie es gleich noch einmal.",
+  "blockLabel": "Zitat von {{code}}: {{title}}",
+  "blockLabelUnknown": "Evidenz",
+  "blockTitlePlaceholder": "Titel hinzufügen",
+  "blockTitleLabel": "Titel",
+  "notePlaceholder": "Notiz hinzufügen",
+  "noteLabel": "Notiz",
+  "cannotTypeOver": "Evidenz kann nicht überschrieben werden. Drücken Sie zum Entfernen die Löschtaste.",
+  "droppedBlocks_one": "{{count}} Beleg ist nicht mehr im Projekt und wurde herausgenommen.",
+  "droppedBlocks_other": "{{count}} Belege sind nicht mehr im Projekt und wurden herausgenommen.",
+  "removedNotice_one": "{{count}} Beleg wurde mit einem Interview entfernt. Prüfen Sie, was Sie darum herum geschrieben haben.",
+  "removedNotice_other": "{{count}} Belege wurden mit einem Interview entfernt. Prüfen Sie, was Sie darum herum geschrieben haben.",
+  "dismiss": "Schließen",
+  "editHere": "Hier bearbeiten",
+  "editHereFailed": "Die Bearbeitung konnte nicht hierher verlegt werden. Versuchen Sie es gleich noch einmal.",
+  "banner": {
+    "otherWindow": "Wird in einem anderen Fenster bearbeitet.",
+    "replaced": "Dieses Notizbuch wurde durch „Erneut analysieren“ verworfen. Kopieren Sie alles, was Sie behalten möchten.",
+    "invalid": "Dieses Notizbuch konnte nicht gespeichert werden. Ihr Text ist noch da; kopieren Sie ihn, bevor Sie das Fenster schließen."
+  },
+  "status": {
+    "loading": "Laden…",
+    "hidden": "In der Ansicht „Zitate“ ausgeblendet.",
+    "set_aside": "Kein Zitat von Teilnehmenden mehr.",
+    "gone": "Nicht mehr im Projekt.",
+    "unavailable": "Kann hier nicht angezeigt werden."
+  },
+  "save": {
+    "saved": "Gespeichert",
+    "saving": "Speichern…",
+    "failed": "Noch nicht gespeichert. Wird erneut versucht.",
+    "conflict": "Aktualisieren…"
+  }
+}

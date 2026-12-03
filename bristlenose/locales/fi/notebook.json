@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Tutkimuksesi löydösten muistikirja",
+  "editorLabel": "Muistikirja",
+  "loadFailed": "Muistikirjaa ei voitu avata. Yritä hetken päästä uudelleen.",
+  "blockLabel": "Sitaatti ({{code}}): {{title}}",
+  "blockLabelUnknown": "Näyttö",
+  "blockTitlePlaceholder": "Lisää otsikko",
+  "blockTitleLabel": "Otsikko",
+  "notePlaceholder": "Lisää muistiinpano",
+  "noteLabel": "Muistiinpano",
+  "cannotTypeOver": "Näytön päälle ei voi kirjoittaa. Poista se painamalla poistonäppäintä.",
+  "droppedBlocks_one": "{{count}} näyttö ei ole enää projektissa, joten se poistettiin.",
+  "droppedBlocks_other": "{{count}} näyttöä ei ole enää projektissa, joten ne poistettiin.",
+  "removedNotice_one": "{{count}} näyttö poistettiin istunnon mukana. Tarkista, mitä kirjoitit sen ympärille.",
+  "removedNotice_other": "{{count}} näyttöä poistettiin istunnon mukana. Tarkista, mitä kirjoitit niiden ympärille.",
+  "dismiss": "Ohita",
+  "editHere": "Muokkaa tässä",
+  "editHereFailed": "Muokkausta ei voitu siirtää tänne. Yritä hetken päästä uudelleen.",
+  "banner": {
+    "otherWindow": "Muokataan toisessa ikkunassa.",
+    "replaced": "”Analysoi uudelleen” hylkäsi tämän muistikirjan. Kopioi, mitä haluat säilyttää.",
+    "invalid": "Tätä muistikirjaa ei voitu tallentaa. Tekstisi on yhä tässä; kopioi se ennen kuin suljet ikkunan."
+  },
+  "status": {
+    "loading": "Ladataan…",
+    "hidden": "Piilotettu Sitaatit-näkymässä.",
+    "set_aside": "Ei enää osallistujan sitaatti.",
+    "gone": "Ei enää projektissa.",
+    "unavailable": "Ei voida näyttää tässä."
+  },
+  "save": {
+    "saved": "Tallennettu",
+    "saving": "Tallennetaan…",
+    "failed": "Ei vielä tallennettu. Yritetään uudelleen.",
+    "conflict": "Päivitetään…"
+  }
+}

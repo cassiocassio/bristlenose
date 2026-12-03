@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Notatboken for funnene i undersøkelsen din",
+  "editorLabel": "Notatbok",
+  "loadFailed": "Notatboken kunne ikke åpnes. Prøv igjen om et øyeblikk.",
+  "blockLabel": "Sitat fra {{code}}: {{title}}",
+  "blockLabelUnknown": "Evidens",
+  "blockTitlePlaceholder": "Legg til en tittel",
+  "blockTitleLabel": "Tittel",
+  "notePlaceholder": "Legg til et notat",
+  "noteLabel": "Notat",
+  "cannotTypeOver": "Du kan ikke skrive over evidens. Trykk på slett-tasten for å fjerne den.",
+  "droppedBlocks_one": "{{count}} evidensdel er ikke lenger i prosjektet og ble tatt ut.",
+  "droppedBlocks_other": "{{count}} evidensdeler er ikke lenger i prosjektet og ble tatt ut.",
+  "removedNotice_one": "{{count}} evidensdel ble fjernet sammen med en økt. Sjekk hva du skrev rundt den.",
+  "removedNotice_other": "{{count}} evidensdeler ble fjernet sammen med en økt. Sjekk hva du skrev rundt dem.",
+  "dismiss": "Lukk",
+  "editHere": "Rediger her",
+  "editHereFailed": "Redigeringen kunne ikke flyttes hit. Prøv igjen om et øyeblikk.",
+  "banner": {
+    "otherWindow": "Redigeres i et annet vindu.",
+    "replaced": "Denne notatboken ble forkastet av «Analyser på nytt». Kopier det du vil beholde.",
+    "invalid": "Denne notatboken kunne ikke lagres. Teksten din er fortsatt her; kopier den før du lukker vinduet."
+  },
+  "status": {
+    "loading": "Laster inn …",
+    "hidden": "Skjult i visningen Sitater.",
+    "set_aside": "Ikke lenger et deltakersitat.",
+    "gone": "Ikke lenger i prosjektet.",
+    "unavailable": "Kan ikke vises her."
+  },
+  "save": {
+    "saved": "Lagret",
+    "saving": "Lagrer …",
+    "failed": "Ikke lagret ennå. Prøver igjen.",
+    "conflict": "Oppdaterer …"
+  }
+}

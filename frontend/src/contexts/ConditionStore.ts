@@ -34,7 +34,7 @@ import { bumpRefreshKey } from "./LastRunStore";
 // always selectable here (absence is never a refusal; whether it is OFFERED is
 // islands/screens/availability.ts); it is listed so the nav, the
 // Mac's lens rail and the route helpers count it as a lens like the others.
-export const LENS_IDS = ["project", "sessions", "quotes", "codebook", "signals", "discussion", "screens"] as const;
+export const LENS_IDS = ["project", "sessions", "quotes", "codebook", "signals", "discussion", "screens", "notebook"] as const;
 export type LensId = (typeof LENS_IDS)[number];
 export type Lenses = Record<LensId, boolean>;
 
@@ -44,11 +44,14 @@ export const ALL_LENSES: Lenses = Object.fromEntries(LENS_IDS.map((id) => [id, t
 interface ConditionState {
   dataVersion: number | null;
   lenses: Lenses;
+  /** The notebook's revision; the open editor fetches evidence changes when it
+   *  moves (docs/design-notebook.md §4.5). Null before the notebook has one. */
+  notebookRevision: number | null;
 }
 
 const POLL_INTERVAL_MS = 3000;
 
-let state: ConditionState = { dataVersion: null, lenses: ALL_LENSES };
+let state: ConditionState = { dataVersion: null, lenses: ALL_LENSES, notebookRevision: null };
 const listeners = new Set<() => void>();
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlight = false;
@@ -82,7 +85,11 @@ async function pollOnce(): Promise<void> {
   try {
     const resp = await fetch(`/api/projects/${projectId}/condition`, { headers: authHeaders() });
     if (!resp.ok) return; // 401 from a serve restarted under the page, 404 with no project: silent
-    const body = (await resp.json()) as { data_version?: unknown; lenses?: unknown };
+    const body = (await resp.json()) as {
+      data_version?: unknown;
+      lenses?: unknown;
+      notebook_revision?: unknown;
+    };
     if (activeProjectId !== projectId) return; // switched mid-flight
 
     const version = typeof body.data_version === "number" ? body.data_version : null;
@@ -91,10 +98,11 @@ async function pollOnce(): Promise<void> {
     const versionMoved = prev.dataVersion !== null && version !== null && version !== prev.dataVersion;
     const lensesChanged = !sameLenses(prev.lenses, lenses);
 
-    if (version !== prev.dataVersion || lensesChanged) {
+    const notebookRevision = typeof body.notebook_revision === "number" ? body.notebook_revision : null;
+    if (version !== prev.dataVersion || lensesChanged || notebookRevision !== prev.notebookRevision) {
       // Keep the lenses object when it is unchanged, so a version-only move
       // does not re-render everything that reads useLenses.
-      setState({ dataVersion: version, lenses: lensesChanged ? lenses : prev.lenses });
+      setState({ dataVersion: version, lenses: lensesChanged ? lenses : prev.lenses, notebookRevision });
     }
     if (versionMoved) bumpRefreshKey();
     if (lensesChanged || !postedOnce) {
@@ -136,7 +144,7 @@ export function startConditionPolling(projectId: string): void {
   if (activeProjectId === projectId) return;
   activeProjectId = projectId;
   postedOnce = false;
-  setState({ dataVersion: null, lenses: ALL_LENSES });
+  setState({ dataVersion: null, lenses: ALL_LENSES, notebookRevision: null });
   if (!visibilityListenerInstalled && typeof document !== "undefined") {
     document.addEventListener("visibilitychange", handleVisibilityChange);
     visibilityListenerInstalled = true;
@@ -159,7 +167,7 @@ export function resetConditionStore(): void {
   stopConditionPolling();
   inFlight = false;
   postedOnce = false;
-  setState({ dataVersion: null, lenses: ALL_LENSES });
+  setState({ dataVersion: null, lenses: ALL_LENSES, notebookRevision: null });
 }
 
 const subscribe = (l: () => void) => {
@@ -168,6 +176,11 @@ const subscribe = (l: () => void) => {
     listeners.delete(l);
   };
 };
+
+/** The notebook's revision as the server last reported it. */
+export function useNotebookRevision(): number | null {
+  return useSyncExternalStore(subscribe, () => state.notebookRevision);
+}
 
 /** Which lenses can be selected now. Every lens until the server says otherwise. */
 export function useLenses(): Lenses {

@@ -24,6 +24,7 @@ import { KeylineLabTab } from "./pages/KeylineLabTab";
 import { TagSidebarLabTab } from "./pages/TagSidebarLabTab";
 import { DiscussionTab } from "./pages/DiscussionTab";
 import { ScreensTab } from "./pages/ScreensTab";
+import { NotebookTab } from "./pages/NotebookTab";
 import { isExportMode } from "./utils/exportData";
 
 export const routes = [
@@ -91,6 +92,9 @@ export const routes = [
           // Screens lens (docs/design-screens.md S5). Always registered, lazy; the nav offers it when
           // the project has screens (islands/screens/availability.ts).
           { path: "screens", element: <ScreensTab /> },
+          // The Notebook lens (docs/design-notebook.md). Always registered, lazy; the nav
+          // offers it only behind featureFlags.notebook while it is being built.
+          { path: "notebook", element: <NotebookTab /> },
           { path: "about", element: <Navigate to="/report/" replace /> },
           // Catch-all: unknown sub-paths redirect to project tab
           { path: "*", element: <Navigate to="/report/" replace /> },

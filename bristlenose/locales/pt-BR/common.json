@@ -13,7 +13,8 @@
     "screens": "Telas",
     "settings": "Ajustes",
     "about": "Sobre",
-    "help": "Ajuda"
+    "help": "Ajuda",
+    "notebook": "Caderno"
   },
   "buttons": {
     "ok": "OK",

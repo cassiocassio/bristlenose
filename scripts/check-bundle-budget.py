@@ -72,7 +72,14 @@ STATIC = ROOT / "bristlenose/server/static"
 # `npm audit --omit=dev` now blocks on it, so the old version is not an option.
 # Measured on one tree, i18next the only difference: 222,849 B -> 225,201 B in the
 # same 38 chunks (+2,352 B). Nothing else moved. The shell-import trim is still owed.
-BUDGET_BYTES = 226 * 1000
+# Raised 226 -> 227 kB on 3 Dec 2026 for the Notebook lens (branch notebook-lens,
+# docs/design-notebook.md): main measured 225,978 B (22 B of headroom), the branch
+# 226,449 B in the same 38 chunks (+471 B). That is the lens's registration only: the
+# route and its lazy page, the nav entry behind featureFlags.notebook, the lens id,
+# and the notebook revision on the condition poll. The editor (TipTap, ProseMirror,
+# 132 kB gzipped) and the lens's strings are a lazy chunk with their own locale glob,
+# so none of them is fetched at first paint. The shell-import trim is still owed.
+BUDGET_BYTES = 227 * 1000
 
 # Both forms the entry document uses to make the browser fetch a chunk before
 # first paint. A `<link rel="prefetch">` would NOT belong here; nothing emits

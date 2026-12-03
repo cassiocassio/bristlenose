@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Het notitieboek met de bevindingen uit je onderzoek",
+  "editorLabel": "Notitieboek",
+  "loadFailed": "Het notitieboek kon niet worden geopend. Probeer het zo opnieuw.",
+  "blockLabel": "Citaat van {{code}}: {{title}}",
+  "blockLabelUnknown": "Bewijs",
+  "blockTitlePlaceholder": "Voeg een titel toe",
+  "blockTitleLabel": "Titel",
+  "notePlaceholder": "Voeg een notitie toe",
+  "noteLabel": "Notitie",
+  "cannotTypeOver": "Je kunt niet over bewijs heen typen. Druk op de Delete-toets om het te verwijderen.",
+  "droppedBlocks_one": "{{count}} bewijsstuk staat niet meer in het project en is eruit gehaald.",
+  "droppedBlocks_other": "{{count}} bewijsstukken staan niet meer in het project en zijn eruit gehaald.",
+  "removedNotice_one": "{{count}} bewijsstuk is samen met een sessie verwijderd. Controleer wat je eromheen hebt geschreven.",
+  "removedNotice_other": "{{count}} bewijsstukken zijn samen met een sessie verwijderd. Controleer wat je eromheen hebt geschreven.",
+  "dismiss": "Sluit",
+  "editHere": "Hier bewerken",
+  "editHereFailed": "Het bewerken kon niet naar hier worden verplaatst. Probeer het zo opnieuw.",
+  "banner": {
+    "otherWindow": "Wordt in een ander venster bewerkt.",
+    "replaced": "Dit notitieboek is weggegooid door “Opnieuw analyseren”. Kopieer wat je wilt houden.",
+    "invalid": "Dit notitieboek kon niet worden bewaard. Je tekst staat er nog; kopieer hem voordat je het venster sluit."
+  },
+  "status": {
+    "loading": "Laden…",
+    "hidden": "Verborgen in de weergave Citaten.",
+    "set_aside": "Niet langer een citaat van een deelnemer.",
+    "gone": "Niet meer in het project.",
+    "unavailable": "Kan hier niet worden getoond."
+  },
+  "save": {
+    "saved": "Bewaard",
+    "saving": "Bewaren…",
+    "failed": "Nog niet bewaard. Wordt opnieuw geprobeerd.",
+    "conflict": "Bijwerken…"
+  }
+}

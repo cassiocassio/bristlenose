@@ -1,0 +1,35 @@
+{
+  "titlePlaceholder": "調査結果をまとめるノート",
+  "editorLabel": "ノート",
+  "loadFailed": "ノートを開けませんでした。しばらくしてからもう一度お試しください。",
+  "blockLabel": "{{code}} の発言：{{title}}",
+  "blockLabelUnknown": "根拠",
+  "blockTitlePlaceholder": "タイトルを追加",
+  "blockTitleLabel": "タイトル",
+  "notePlaceholder": "メモを追加",
+  "noteLabel": "メモ",
+  "cannotTypeOver": "根拠の上から入力することはできません。取り除くにはDeleteキーを押してください。",
+  "droppedBlocks_other": "{{count}} 件の根拠がプロジェクトになくなったため、取り除きました。",
+  "removedNotice_other": "{{count}} 件の根拠がセッションとともに削除されました。その前後に書いた内容を確認してください。",
+  "dismiss": "閉じる",
+  "editHere": "ここで編集",
+  "editHereFailed": "編集をここに移せませんでした。しばらくしてからもう一度お試しください。",
+  "banner": {
+    "otherWindow": "別のウインドウで編集中です。",
+    "replaced": "このノートは「再分析」で破棄されました。残したい内容はコピーしてください。",
+    "invalid": "このノートを保存できませんでした。書いた内容はまだここにあります。ウインドウを閉じる前にコピーしてください。"
+  },
+  "status": {
+    "loading": "読み込み中…",
+    "hidden": "「発言」で非表示になっています。",
+    "set_aside": "参加者の発言ではなくなりました。",
+    "gone": "プロジェクトからなくなりました。",
+    "unavailable": "ここには表示できません。"
+  },
+  "save": {
+    "saved": "保存済み",
+    "saving": "保存中…",
+    "failed": "まだ保存されていません。再試行しています。",
+    "conflict": "更新中…"
+  }
+}

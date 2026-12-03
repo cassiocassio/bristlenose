@@ -581,6 +581,18 @@ def renew_lease(db: Session, project: Project, client: str) -> dict[str, Any]:
     return {"held": held}
 
 
+def release_lease(db: Session, project: Project, client: str) -> None:
+    """The editor's page is going away: give the lease up if it is this one's,
+    so a reload, or the next window, can edit at once."""
+    _lock(db, project.id)
+    db.execute(
+        update(Notebook)
+        .where(Notebook.project_id == project.id, Notebook.lease_holder == client)
+        .values(lease_holder=None, lease_expires=None)
+    )
+    db.commit()
+
+
 def notebook_has_writing(db: Session, project_id: int) -> bool:
     """Has anyone written in this project's notebook (any text, or any evidence)?"""
     if db.query(NotebookBlock.id).filter_by(project_id=project_id).first() is not None:

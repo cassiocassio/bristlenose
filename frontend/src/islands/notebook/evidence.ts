@@ -1,0 +1,166 @@
+/**
+ * Evidence in the document, and the guard that keeps it from being typed over
+ * (docs/design-notebook.md §7.2).
+ *
+ * An `evidence` node carries only its block id; what it shows comes from the
+ * notebook's block rows. The guard refuses any transaction that removes an
+ * evidence node unless the transaction says the removal was meant: Delete or
+ * Backspace on a selection, `n`, Cut, an undo, or a change from the server. An
+ * input method, dictation or a spelling replacement arrives as text input, and
+ * a range typed over would otherwise take every evidence block in it with it,
+ * and unpin its quote at the next import.
+ */
+
+import { Extension, Node } from "@tiptap/core";
+import { ReactNodeViewRenderer } from "@tiptap/react";
+import { NodeSelection, Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import type { ComponentType } from "react";
+import type { ReactNodeViewProps } from "@tiptap/react";
+
+/** Transaction meta that marks an evidence removal as deliberate. */
+export const REMOVE_EVIDENCE = "bnRemoveEvidence";
+/** Transaction meta for changes that came from the server, never undone locally. */
+export const FROM_SERVER = "bnFromServer";
+
+export function evidenceNode(view: ComponentType<ReactNodeViewProps>) {
+  return Node.create({
+    name: "evidence",
+    group: "block",
+    atom: true,
+    selectable: true,
+    draggable: true,
+    addAttributes: () => ({ blockId: { default: null } }),
+    parseHTML: () => [
+      {
+        tag: "div[data-bn-evidence]",
+        getAttrs: (el) => ({ blockId: (el as HTMLElement).getAttribute("data-bn-evidence") }),
+      },
+    ],
+    renderHTML: ({ node }) => ["div", { "data-bn-evidence": node.attrs.blockId }],
+    addNodeView() {
+      return ReactNodeViewRenderer(view, {
+        // Events inside the card (its own edit surface, its buttons, the title and
+        // note fields) are the card's, not the document's; only the drag handle
+        // starts a document drag.
+        stopEvent: ({ event }) => {
+          const target = event.target as HTMLElement | null;
+          return !target?.closest?.("[data-drag-handle]");
+        },
+        // The card redraws its own DOM; ProseMirror must never read that back
+        // as an edit, or it re-parses the node and steals the card's caret.
+        ignoreMutation: () => true,
+      });
+    },
+  });
+}
+
+function evidenceIdsOf(doc: PMNode): Map<string, number> {
+  const ids = new Map<string, number>();
+  doc.forEach((child) => {
+    if (child.type.name === "evidence") {
+      const id = String(child.attrs.blockId);
+      ids.set(id, (ids.get(id) ?? 0) + 1);
+    }
+  });
+  return ids;
+}
+
+/** Did this transaction take an evidence block out of the document? */
+export function removesEvidence(tr: Transaction): boolean {
+  if (!tr.docChanged) return false;
+  const before = evidenceIdsOf(tr.before);
+  const after = evidenceIdsOf(tr.doc);
+  for (const [id, n] of before) if ((after.get(id) ?? 0) < n) return true;
+  return false;
+}
+
+function deliberate(tr: Transaction): boolean {
+  if (tr.getMeta(REMOVE_EVIDENCE) || tr.getMeta(FROM_SERVER)) return true;
+  const ui = tr.getMeta("uiEvent");
+  if (ui === "cut" || ui === "drop") return true;
+  // prosemirror-history's undo and redo carry its plugin's meta.
+  return tr.getMeta("history$") !== undefined;
+}
+
+function selectionHoldsEvidence(state: { doc: PMNode; selection: { from: number; to: number } }): boolean {
+  let found = false;
+  state.doc.nodesBetween(state.selection.from, state.selection.to, (n) => {
+    if (n.type.name === "evidence") found = true;
+    return !found;
+  });
+  return found;
+}
+
+export interface GuardOptions {
+  /** Said in the status region when a change was refused. */
+  onRefused: () => void;
+  /** `n` on a selected block: take it out of the notebook. */
+  onRemoveSelected?: (blockId: string) => void;
+  /** Another key on a selected block that the card handles (s, t). */
+  onCardKey?: (blockId: string, key: string) => boolean;
+}
+
+export const EvidenceGuard = Extension.create<GuardOptions>({
+  name: "evidenceGuard",
+  addOptions: () => ({ onRefused: () => {} }),
+  addProseMirrorPlugins() {
+    const options = this.options;
+    const removeSelection = (view: import("@tiptap/pm/view").EditorView) => {
+      const tr = view.state.tr.deleteSelection().setMeta(REMOVE_EVIDENCE, true);
+      view.dispatch(tr.scrollIntoView());
+      return true;
+    };
+    return [
+      new Plugin({
+        key: new PluginKey("bnEvidenceGuard"),
+        filterTransaction: (tr) => {
+          if (!removesEvidence(tr) || deliberate(tr)) return true;
+          options.onRefused();
+          return false;
+        },
+        props: {
+          handleKeyDown: (view, event) => {
+            const { selection } = view.state;
+            const onEvidence = selection instanceof NodeSelection && selection.node.type.name === "evidence";
+            if ((event.key === "Backspace" || event.key === "Delete") && (onEvidence || selectionHoldsEvidence(view.state))) {
+              return removeSelection(view);
+            }
+            if (!onEvidence || event.metaKey || event.ctrlKey || event.altKey) return false;
+            const blockId = String((selection as NodeSelection).node.attrs.blockId);
+            if (event.key === "n") {
+              options.onRemoveSelected?.(blockId);
+              return removeSelection(view);
+            }
+            if (event.key === "Enter") {
+              // Into the block: its first control (§7.3). Escape there comes back.
+              const dom = view.nodeDOM((selection as NodeSelection).from) as HTMLElement | null;
+              const first = dom?.querySelector<HTMLElement>("input, textarea, button, [tabindex='0']");
+              if (first) {
+                first.focus();
+                return true;
+              }
+            }
+            if (options.onCardKey?.(blockId, event.key)) return true;
+            // Every other printable key would replace the block: swallow it.
+            return event.key.length === 1;
+          },
+          handleTextInput: (view) => {
+            const { selection } = view.state;
+            return selection instanceof NodeSelection && selection.node.type.name === "evidence";
+          },
+          handleDOMEvents: {
+            compositionstart: (view, event) => {
+              const { selection } = view.state;
+              if (selection instanceof NodeSelection && selection.node.type.name === "evidence") {
+                event.preventDefault();
+                return true;
+              }
+              return false;
+            },
+          },
+        },
+      }),
+    ];
+  },
+});

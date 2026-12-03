@@ -13,7 +13,8 @@
     "screens": "Pantalles",
     "settings": "Configuració",
     "about": "Quant a",
-    "help": "Ajuda"
+    "help": "Ajuda",
+    "notebook": "Llibreta"
   },
   "buttons": {
     "ok": "D'acord",

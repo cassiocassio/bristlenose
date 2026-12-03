@@ -123,6 +123,17 @@ export interface FeatureFlags {
   figjamExport: boolean;
 
   /**
+   * The Notebook lens: one editable page per project, the researcher's prose
+   * with live evidence between the paragraphs.
+   *
+   * Off while it is being built (3 Dec 2026, branch `notebook-lens`). Not a
+   * parked feature: a feature under construction, gated so the branch can land
+   * pieces on main without offering an unfinished lens. Design doc:
+   * `docs/design-notebook.md` (plan, phases and review record).
+   */
+  notebook: boolean;
+
+  /**
    * "Link quotes to clips" on both board exports (Miro and FigJam, web panel
    * and Mac sheet): a clip folder's address, which puts a link to each quote's
    * clip on its sticky.
@@ -160,6 +171,7 @@ const DEFAULTS: FeatureFlags = {
   sceneNotches: false,
   screensQuoteCount: false,
   figjamExport: true,
+  notebook: false,
   boardClipLinks: false,
   signalAlternateReadings: false,
 };

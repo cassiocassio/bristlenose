@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Le carnet des résultats de votre recherche",
+  "editorLabel": "Carnet",
+  "loadFailed": "Impossible d’ouvrir le carnet. Réessayez dans un instant.",
+  "blockLabel": "Verbatim de {{code}} : {{title}}",
+  "blockLabelUnknown": "Élément probant",
+  "blockTitlePlaceholder": "Ajoutez un titre",
+  "blockTitleLabel": "Titre",
+  "notePlaceholder": "Ajoutez une note",
+  "noteLabel": "Note",
+  "cannotTypeOver": "Impossible d’écrire par-dessus un élément probant. Appuyez sur la touche de suppression pour le retirer.",
+  "droppedBlocks_one": "{{count}} élément probant n’est plus dans le projet et a été retiré.",
+  "droppedBlocks_other": "{{count}} éléments probants ne sont plus dans le projet et ont été retirés.",
+  "removedNotice_one": "{{count}} élément probant a été supprimé avec un entretien. Vérifiez ce que vous avez écrit autour.",
+  "removedNotice_other": "{{count}} éléments probants ont été supprimés avec un entretien. Vérifiez ce que vous avez écrit autour.",
+  "dismiss": "Fermer",
+  "editHere": "Modifier ici",
+  "editHereFailed": "Impossible de déplacer la modification ici. Réessayez dans un instant.",
+  "banner": {
+    "otherWindow": "En cours de modification dans une autre fenêtre.",
+    "replaced": "Ce carnet a été abandonné par « Réanalyser ». Copiez ce que vous voulez garder.",
+    "invalid": "Impossible d’enregistrer ce carnet. Votre texte est toujours là ; copiez-le avant de fermer la fenêtre."
+  },
+  "status": {
+    "loading": "Chargement…",
+    "hidden": "Masqué dans la vue Verbatim.",
+    "set_aside": "N’est plus un verbatim de participant.",
+    "gone": "N’est plus dans le projet.",
+    "unavailable": "Impossible à afficher ici."
+  },
+  "save": {
+    "saved": "Enregistré",
+    "saving": "Enregistrement…",
+    "failed": "Pas encore enregistré. Nouvelle tentative.",
+    "conflict": "Mise à jour…"
+  }
+}

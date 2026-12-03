@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "La llibreta de troballes de la teva recerca",
+  "editorLabel": "Llibreta",
+  "loadFailed": "No s’ha pogut obrir la llibreta. Torna-ho a provar d’aquí a un moment.",
+  "blockLabel": "Cita de {{code}}: {{title}}",
+  "blockLabelUnknown": "Evidència",
+  "blockTitlePlaceholder": "Afegeix un títol",
+  "blockTitleLabel": "Títol",
+  "notePlaceholder": "Afegeix una nota",
+  "noteLabel": "Nota",
+  "cannotTypeOver": "No es pot escriure a sobre d’una evidència. Prem la tecla de supressió per treure-la.",
+  "droppedBlocks_one": "{{count}} evidència ja no és al projecte i s’ha tret.",
+  "droppedBlocks_other": "{{count}} evidències ja no són al projecte i s’han tret.",
+  "removedNotice_one": "{{count}} evidència s’ha eliminat amb una sessió. Revisa el que hi havies escrit al voltant.",
+  "removedNotice_other": "{{count}} evidències s’han eliminat amb una sessió. Revisa el que hi havies escrit al voltant.",
+  "dismiss": "Descarta",
+  "editHere": "Edita aquí",
+  "editHereFailed": "No s’ha pogut passar l’edició aquí. Torna-ho a provar d’aquí a un moment.",
+  "banner": {
+    "otherWindow": "S’està editant en una altra finestra.",
+    "replaced": "«Torna a analitzar» ha descartat aquesta llibreta. Copia el que vulguis conservar.",
+    "invalid": "No s’ha pogut desar aquesta llibreta. El que has escrit encara és aquí; copia-ho abans de tancar la finestra."
+  },
+  "status": {
+    "loading": "S’està carregant…",
+    "hidden": "Oculta a la vista Cites.",
+    "set_aside": "Ja no és una cita d’un participant.",
+    "gone": "Ja no és al projecte.",
+    "unavailable": "No es pot mostrar aquí."
+  },
+  "save": {
+    "saved": "Desat",
+    "saving": "S’està desant…",
+    "failed": "Encara no s’ha desat. S’està tornant a provar.",
+    "conflict": "S’està actualitzant…"
+  }
+}

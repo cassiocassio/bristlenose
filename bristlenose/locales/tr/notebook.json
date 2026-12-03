@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Araştırma bulgularınızın not defteri",
+  "editorLabel": "Not Defteri",
+  "loadFailed": "Not defteri açılamadı. Birazdan yeniden deneyin.",
+  "blockLabel": "{{code}} alıntısı: {{title}}",
+  "blockLabelUnknown": "Kanıt",
+  "blockTitlePlaceholder": "Başlık ekleyin",
+  "blockTitleLabel": "Başlık",
+  "notePlaceholder": "Not ekleyin",
+  "noteLabel": "Not",
+  "cannotTypeOver": "Kanıtın üzerine yazılamaz. Kaldırmak için Sil tuşuna basın.",
+  "droppedBlocks_one": "{{count}} kanıt artık projede olmadığı için çıkarıldı.",
+  "droppedBlocks_other": "{{count}} kanıt artık projede olmadığı için çıkarıldı.",
+  "removedNotice_one": "{{count}} kanıt bir oturumla birlikte kaldırıldı. Çevresine yazdıklarınızı kontrol edin.",
+  "removedNotice_other": "{{count}} kanıt bir oturumla birlikte kaldırıldı. Çevresine yazdıklarınızı kontrol edin.",
+  "dismiss": "Kapat",
+  "editHere": "Burada Düzenle",
+  "editHereFailed": "Düzenleme buraya taşınamadı. Birazdan yeniden deneyin.",
+  "banner": {
+    "otherWindow": "Başka bir pencerede düzenleniyor.",
+    "replaced": "Bu not defteri “Yeniden Analiz Et” ile atıldı. Saklamak istediklerinizi kopyalayın.",
+    "invalid": "Bu not defteri kaydedilemedi. Yazdıklarınız hâlâ burada; pencereyi kapatmadan önce kopyalayın."
+  },
+  "status": {
+    "loading": "Yükleniyor…",
+    "hidden": "Alıntılar görünümünde gizli.",
+    "set_aside": "Artık bir katılımcı alıntısı değil.",
+    "gone": "Artık projede değil.",
+    "unavailable": "Burada gösterilemiyor."
+  },
+  "save": {
+    "saved": "Kaydedildi",
+    "saving": "Kaydediliyor…",
+    "failed": "Henüz kaydedilmedi. Yeniden deneniyor.",
+    "conflict": "Güncelleniyor…"
+  }
+}

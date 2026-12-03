@@ -1,0 +1,37 @@
+{
+  "titlePlaceholder": "Anteckningsboken för fynden i din undersökning",
+  "editorLabel": "Anteckningsbok",
+  "loadFailed": "Anteckningsboken kunde inte öppnas. Försök igen om en stund.",
+  "blockLabel": "Citat från {{code}}: {{title}}",
+  "blockLabelUnknown": "Evidens",
+  "blockTitlePlaceholder": "Lägg till en titel",
+  "blockTitleLabel": "Titel",
+  "notePlaceholder": "Lägg till en anteckning",
+  "noteLabel": "Anteckning",
+  "cannotTypeOver": "Det går inte att skriva över evidens. Tryck på backstegstangenten för att ta bort den.",
+  "droppedBlocks_one": "{{count}} evidensdel finns inte längre i projektet och har tagits bort.",
+  "droppedBlocks_other": "{{count}} evidensdelar finns inte längre i projektet och har tagits bort.",
+  "removedNotice_one": "{{count}} evidensdel togs bort tillsammans med en session. Kontrollera vad du skrev runt den.",
+  "removedNotice_other": "{{count}} evidensdelar togs bort tillsammans med en session. Kontrollera vad du skrev runt dem.",
+  "dismiss": "Avfärda",
+  "editHere": "Redigera här",
+  "editHereFailed": "Redigeringen kunde inte flyttas hit. Försök igen om en stund.",
+  "banner": {
+    "otherWindow": "Redigeras i ett annat fönster.",
+    "replaced": "Den här anteckningsboken kastades av ”Analysera igen”. Kopiera det du vill behålla.",
+    "invalid": "Den här anteckningsboken kunde inte sparas. Din text finns kvar här; kopiera den innan du stänger fönstret."
+  },
+  "status": {
+    "loading": "Läser in…",
+    "hidden": "Dold i vyn Citat.",
+    "set_aside": "Inte längre ett deltagarcitat.",
+    "gone": "Inte längre i projektet.",
+    "unavailable": "Kan inte visas här."
+  },
+  "save": {
+    "saved": "Sparad",
+    "saving": "Sparar…",
+    "failed": "Inte sparad än. Försöker igen.",
+    "conflict": "Uppdaterar…"
+  }
+}

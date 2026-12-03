@@ -1,0 +1,41 @@
+{
+  "titlePlaceholder": "Zápisník se zjištěními z vašeho výzkumu",
+  "editorLabel": "Zápisník",
+  "loadFailed": "Zápisník se nepodařilo otevřít. Zkuste to za chvíli znovu.",
+  "blockLabel": "Citát od {{code}}: {{title}}",
+  "blockLabelUnknown": "Důkaz",
+  "blockTitlePlaceholder": "Přidejte název",
+  "blockTitleLabel": "Název",
+  "notePlaceholder": "Přidejte poznámku",
+  "noteLabel": "Poznámka",
+  "cannotTypeOver": "Důkaz nelze přepsat. Odeberete ho stisknutím klávesy smazat.",
+  "droppedBlocks_one": "{{count}} důkaz už v projektu není, a proto byl odebrán.",
+  "droppedBlocks_few": "{{count}} důkazy už v projektu nejsou, a proto byly odebrány.",
+  "droppedBlocks_many": "{{count}} důkazu už v projektu není, a proto bylo odebráno.",
+  "droppedBlocks_other": "{{count}} důkazů už v projektu není, a proto bylo odebráno.",
+  "removedNotice_one": "{{count}} důkaz byl odebrán spolu se sezením. Zkontrolujte, co jste kolem něj napsali.",
+  "removedNotice_few": "{{count}} důkazy byly odebrány spolu se sezením. Zkontrolujte, co jste kolem nich napsali.",
+  "removedNotice_many": "{{count}} důkazu bylo odebráno spolu se sezením. Zkontrolujte, co jste kolem něj napsali.",
+  "removedNotice_other": "{{count}} důkazů bylo odebráno spolu se sezením. Zkontrolujte, co jste kolem nich napsali.",
+  "dismiss": "Zavřít",
+  "editHere": "Upravovat zde",
+  "editHereFailed": "Úpravy se nepodařilo přesunout sem. Zkuste to za chvíli znovu.",
+  "banner": {
+    "otherWindow": "Upravuje se v jiném okně.",
+    "replaced": "Tento zápisník byl zahozen při „Znovu analyzovat“. Zkopírujte si, co chcete zachovat.",
+    "invalid": "Tento zápisník se nepodařilo uložit. Váš text tu stále je; zkopírujte si ho, než okno zavřete."
+  },
+  "status": {
+    "loading": "Načítání…",
+    "hidden": "Skryto v zobrazení Citáty.",
+    "set_aside": "Už nejde o citát účastníka.",
+    "gone": "Už není v projektu.",
+    "unavailable": "Zde nelze zobrazit."
+  },
+  "save": {
+    "saved": "Uloženo",
+    "saving": "Ukládání…",
+    "failed": "Zatím neuloženo. Zkouší se to znovu.",
+    "conflict": "Aktualizace…"
+  }
+}

@@ -1,0 +1,171 @@
+/**
+ * The notebook's server calls (docs/design-notebook.md §4.3).
+ *
+ * Raw `fetch` rather than `apiGet`/`queuedPatch`: a save needs the whole 409
+ * body (which reason, the current revision), and a notebook save is a whole
+ * document with a base revision, not a delta (§4.5).
+ */
+
+import { apiBase, authHeaders } from "../../utils/api";
+
+export type BlockStatus = "ok" | "hidden" | "set_aside" | "gone" | "unavailable";
+
+export interface QuoteDisplay {
+  id: string;
+  participant: string;
+  session: string;
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface NotebookBlock {
+  blockId: string;
+  kind: string;
+  title: string;
+  note: string;
+  clipOpen: boolean;
+  attached: boolean;
+  status: BlockStatus;
+  reason: string | null;
+  quote?: QuoteDisplay;
+}
+
+export interface NotebookDocNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: NotebookDocNode[];
+  text?: string;
+  marks?: { type: string; attrs?: Record<string, unknown> }[];
+}
+
+export interface NotebookResponse {
+  doc: NotebookDocNode;
+  revision: number;
+  lineage: string | null;
+  schemaVersion: number;
+  removedNotice: number;
+  lease: { heldByOther: boolean };
+  blocks: NotebookBlock[];
+  /** The analysis this study holds; every reference the client sends carries it. */
+  analysisGen: string | null;
+}
+
+/** A refused write: `reason` decides what the editor does. */
+export interface NotebookRefusal {
+  status: number;
+  reason: string;
+  body: Record<string, unknown>;
+}
+
+export class NotebookRequestError extends Error {
+  constructor(readonly refusal: NotebookRefusal) {
+    super(`notebook ${refusal.status} ${refusal.reason}`);
+  }
+}
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const resp = await fetch(`${apiBase()}${path}`, {
+    method,
+    headers: authHeaders(body === undefined ? {} : { "Content-Type": "application/json" }),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!resp.ok) {
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = (await resp.json()) as Record<string, unknown>;
+    } catch {
+      /* not JSON: the status alone */
+    }
+    const reason = typeof parsed.reason === "string" ? parsed.reason : `http_${resp.status}`;
+    throw new NotebookRequestError({ status: resp.status, reason, body: parsed });
+  }
+  return (await resp.json()) as T;
+}
+
+export function getNotebook(client: string): Promise<NotebookResponse> {
+  return send("GET", `/notebook?client=${encodeURIComponent(client)}`);
+}
+
+export interface SaveBody {
+  doc: NotebookDocNode;
+  base_revision: number;
+  lineage: string | null;
+  client: string;
+  blocks: Record<string, { title?: string; note?: string; clipOpen?: boolean }>;
+}
+
+export interface SaveAnswer {
+  revision: number;
+  lineage: string;
+  dropped: string[];
+}
+
+export function putNotebook(body: SaveBody): Promise<SaveAnswer> {
+  return send("PUT", "/notebook", body);
+}
+
+export interface BlockAnswer {
+  blockId: string;
+  revision: number;
+  attached: boolean;
+}
+
+/** Make evidence for a quote. `end` appends it (from another lens); `detached`
+ *  returns a block id for the editor to place itself. */
+export function postQuoteBlock(
+  quoteId: string,
+  place: "end" | "detached",
+  gen: string | null,
+): Promise<BlockAnswer> {
+  return send("POST", "/notebook/blocks", { ref: { kind: "quote", id: quoteId, gen }, place });
+}
+
+export function removeQuoteBlock(quoteId: string): Promise<{ blockId: string; revision: number }> {
+  return send("POST", "/notebook/blocks/remove", { quoteId });
+}
+
+export function takeLease(client: string): Promise<{ revision: number; lineage: string }> {
+  return send("POST", "/notebook/lease", { client });
+}
+
+/** The open editor's timer: keep the lease if it is ours or nobody's. */
+export function renewLease(client: string): Promise<{ held: boolean }> {
+  return send("POST", "/notebook/lease", { client, take: false });
+}
+
+export function dismissNotice(): Promise<unknown> {
+  return send("POST", "/notebook/notice/dismiss", {});
+}
+
+const CLIENT_KEY = "bn-notebook-client";
+
+/** This tab's editor id. Kept in sessionStorage, so a reload is the same editor
+ *  and keeps its lease; a second window is a second editor. */
+export function newClientId(): string {
+  try {
+    const kept = sessionStorage.getItem(CLIENT_KEY);
+    if (kept && /^[a-f0-9]{24}$/.test(kept)) return kept;
+  } catch {
+    /* no sessionStorage: one id per page load */
+  }
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  const id = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    sessionStorage.setItem(CLIENT_KEY, id);
+  } catch {
+    /* fine */
+  }
+  return id;
+}
+
+/** The page is going away: give the lease up (keepalive, so it outlives the page). */
+export function releaseLease(client: string): void {
+  void fetch(`${apiBase()}/notebook/lease/release`, {
+    method: "POST",
+    keepalive: true,
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ client }),
+  }).catch(() => {});
+}

@@ -13,7 +13,8 @@
     "screens": "Obrazovky",
     "settings": "Nastavení",
     "about": "O aplikaci",
-    "help": "Nápověda"
+    "help": "Nápověda",
+    "notebook": "Zápisník"
   },
   "buttons": {
     "ok": "OK",

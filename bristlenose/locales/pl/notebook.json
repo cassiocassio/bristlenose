@@ -1,0 +1,41 @@
+{
+  "titlePlaceholder": "Notatnik z wnioskami z twoich badań",
+  "editorLabel": "Notatnik",
+  "loadFailed": "Nie udało się otworzyć notatnika. Spróbuj ponownie za chwilę.",
+  "blockLabel": "Cytat od {{code}}: {{title}}",
+  "blockLabelUnknown": "Dowód",
+  "blockTitlePlaceholder": "Dodaj tytuł",
+  "blockTitleLabel": "Tytuł",
+  "notePlaceholder": "Dodaj notatkę",
+  "noteLabel": "Notatka",
+  "cannotTypeOver": "Nie można pisać po dowodzie. Naciśnij klawisz Delete, aby go usunąć.",
+  "droppedBlocks_one": "{{count}} dowód nie należy już do projektu i został wyjęty.",
+  "droppedBlocks_few": "{{count}} dowody nie należą już do projektu i zostały wyjęte.",
+  "droppedBlocks_many": "{{count}} dowodów nie należy już do projektu i zostało wyjętych.",
+  "droppedBlocks_other": "{{count}} dowodu nie należy już do projektu i zostało wyjęte.",
+  "removedNotice_one": "{{count}} dowód został usunięty razem z sesją. Sprawdź tekst wokół niego.",
+  "removedNotice_few": "{{count}} dowody zostały usunięte razem z sesją. Sprawdź tekst wokół nich.",
+  "removedNotice_many": "{{count}} dowodów zostało usuniętych razem z sesją. Sprawdź tekst wokół nich.",
+  "removedNotice_other": "{{count}} dowodu zostało usunięte razem z sesją. Sprawdź tekst wokół niego.",
+  "dismiss": "Odrzuć",
+  "editHere": "Edytuj tutaj",
+  "editHereFailed": "Nie udało się przenieść edycji tutaj. Spróbuj ponownie za chwilę.",
+  "banner": {
+    "otherWindow": "Trwa edycja w innym oknie.",
+    "replaced": "Ten notatnik został odrzucony przez „Analizuj ponownie”. Skopiuj to, co chcesz zachować.",
+    "invalid": "Nie udało się zapisać tego notatnika. Twój tekst nadal tu jest; skopiuj go przed zamknięciem okna."
+  },
+  "status": {
+    "loading": "Wczytywanie…",
+    "hidden": "Ukryty w widoku Cytaty.",
+    "set_aside": "To już nie jest cytat uczestnika.",
+    "gone": "Nie ma go już w projekcie.",
+    "unavailable": "Nie można tu wyświetlić."
+  },
+  "save": {
+    "saved": "Zapisano",
+    "saving": "Zapisywanie…",
+    "failed": "Jeszcze nie zapisano. Ponawianie próby.",
+    "conflict": "Aktualizowanie…"
+  }
+}

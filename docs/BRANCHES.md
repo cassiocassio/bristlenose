@@ -39,6 +39,7 @@ Each active feature branch gets its own **git worktree** — a full working copy
 | `bristlenose/` | `main` | — | Main repo, releases, hotfixes — and where work happens by default (solo trunk) |
 | `bristlenose_branch ba-whisper-build/` | `ba-whisper-build` | feature | Background Assets delivery of the Whisper model, built dark and reversible in parallel with a learn spike |
 | `bristlenose_branch ask-spike/` | `ask-spike` | spike | The in-app research agent ("Ask"): a native chat panel that drives the report, on Apple Intelligence and on Claude with the researcher's key. Never merged to main |
+| `bristlenose_branch notebook-lens/` | `notebook-lens` | feature | The Notebook lens: one editable page per project, prose between live evidence, exported and shared. Plan `docs/design-notebook.md` |
 | `.claude/worktrees/<name>/` | detached | — | **Agent-session worktrees** (`isolation: worktree`). Ephemeral, never registered here. The two live at the 22 Aug audit were **still there on 4 Sep**, clean, at 32 MB and 393 MB — "auto-removed when unchanged" did not fire in a month, so they were removed by hand. Check `git worktree list` rather than assuming they clear themselves |
 
 **Measured 22 Aug 2026, and the rows above are what was actually there.** `git worktree list` and the disk disagreed with this file on four rows: `tower-of-hanoi`, `responsive-signal-cards`, `symbology` and `living-fish` were each listed as a live worktree, and **none of the four directories exists on disk**. They were removed without the table following. The branches and the experiments behind them are unaffected — the parked ones are described under Historical experiments below. At that point only `drag-push` survived as a real worktree; it was retired 4 Sep 2026, so **no feature worktree exists now** — `main` is the only working copy, which is what the solo-trunk default expects.
@@ -128,6 +129,7 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 | `spike` | `bristlenose_branch spike/` | local only |
 | `ba-whisper-build` | `bristlenose_branch ba-whisper-build/` | local only |
 | `ask-spike` | `bristlenose_branch ask-spike/` | local only |
+| `notebook-lens` | `bristlenose_branch notebook-lens/` | local only |
 | `claude/debug-menu-instrumentation-4r9npy` _(merged)_ | _(worktree removed)_ | `origin/...` — merged to main 28 Jun 2026 (`252c1ce3`) |
 | `claude/figjam-miro-market-share-px52tg` _(merged)_ | `bristlenose_branch_figjam-miro-market-share/` _(detached, on disk)_ | local deleted — merged to main 28 Jun 2026 (66bc28c4) |
 | `claude/spa-sidebar-layout-9mlndt` _(merged)_ | `bristlenose_branch spa-sidebar-layout/` _(detached, on disk)_ | local only — merged to main 28 Jun 2026 (97c4fb42) |
@@ -158,6 +160,29 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 ---
 
 ## Active Branches
+
+---
+
+### `notebook-lens`
+
+**Kind:** feature — the Notebook lens, built behind a flag on both the web app and the Mac app
+**Status:** Just started
+**Started:** 3 Dec 2026
+**Worktree:** `/Users/cassio/Code/bristlenose_branch notebook-lens/`
+**Remote:** local only (push when ready)
+
+**What it does:** Builds `docs/design-notebook.md`, starting with its P0 probes: one editable page per project, a ProseMirror-family editor whose evidence blocks (quote and signal cards) are drawn by the shipped components; evidence held in server-minted rows; the pin when a quote is added; the consent purge; the name check; exports and the copy-and-paste hand-off; video in place; Slack last (`docs/design-notebook-slack.md`). Playable spec: `docs/mockups/notebook-lens.html`. The handoff brief is the worktree's `HANDOFF.md`. Owner rulings since the plan: the notebook does not survive Re-analyse; resolve_refs returns no text for hidden evidence to any caller.
+
+**Files this branch will touch:**
+- `bristlenose/server/` (models, `alembic/versions/030_notebook.py`, a new `routes/notebook.py`, `grounding.py` `resolve_refs`, `importer.py` pin arm and purge, `db.py` `secure_delete`, `routes/export.py` classification, new `anonymise.py`, `names.py`, `notebook_render.py`)
+- `frontend/src/` (a new Notebook lens and editor, `islands/QuoteCard.tsx` video slot and memo, `SignalCard` and `ScreenCard` moved to `components/`, `SuggestList` lifted from `TagInput`, router, stores, bridge)
+- `desktop/Bristlenose/Bristlenose/` (`Tab.swift`, `LensItem.swift`, `MenuCommands.swift` with a new Format menu and an undo arm, `ReportContextMenu.swift`, `ContentView.swift` export popover, the Publish sheet, `CurationCountsReader`)
+- `bristlenose/locales/` (all 21 locales), `bristlenose/data/notebook-schema.json`, `tests/`, `e2e/`
+
+**Potential conflicts with other branches:**
+- `ask-spike` touches none of grounding, the importer, migrations or the reference fixture (confirmed by that session, 3 Dec 2026). It does hook `BridgeHandler.swift`, `MenuCommands.swift`, `ContentView.swift` and `QuotesContext.tsx`, but it never merges.
+- Main's in-flight toolbar and welcome-window work (`MenuCommands.swift`, `QuotesToolbarControls.swift`, `WelcomeWindow.swift`), uncommitted when this branch forked.
+- Migration 030: main stops at 029. If main takes 030 first, renumber here.
 
 ---
 

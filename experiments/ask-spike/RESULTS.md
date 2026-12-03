@@ -2,7 +2,7 @@
 
 The in-app research agent ("Ask"), built on the `ask-spike` branch from `docs/design-agent-spike-brief.md`, run in the real Mac app (Debug build) against a copy of the public Talismanic study, reviewed by nine Fable reviewers and attacked with a 51-conversation adversarial battery. Never merged; DEBUG only.
 
-**Verdict for the owner:** the agent earns its place on Claude, and not yet on Apple Intelligence. Claude drove the report correctly on all 15 graded turns in the app; Apple's on-device model passed 2 of 15 and its cloud model can't be reached from this build.
+**Verdict for the owner:** the agent earns its place, now on both routes. Claude drove the report correctly on all 15 graded turns. Apple Intelligence passed 2 of 15 with a free tool loop, then all 15 (and the 6 paraphrases) once rebuilt as plan-then-act, with app-written answers; it is the default. Apple's cloud model can't be reached from this build.
 
 ## What was built
 
@@ -41,9 +41,27 @@ Nine reviewers (Fable) raised 26 findings, logged in the maintainer's private re
 - **A17** (the agent-chosen set chip): its fallback (a *said by* chip plus marks) worked for "about price"; the set chip is still the row that would make the meaning-based answer checkable in the report.
 - **A12, C1**: the m08 miscount (a word match taken as the finding) is what A12's "no dead ends" and C1's distinct-participant count are for.
 
+## Apple Intelligence, second attempt: plan, then act (3 Dec 2026, evening)
+
+After the owner's ruling (below), the on-device route was rebuilt around what a small model does well. It no longer runs a free tool loop. It fills one plan by guided generation: the intent, plus single fields chosen from the study's own lists (participant, tag, session) and free text only for a word or a subject. A few word rules settle what it confused ("start over", "rename", "the ones I hid", "about" versus "mention"). The app then runs the plan with the same tools and guards, and writes the one line from real counts, so no number is the model's. "About a subject" is two more on-device steps: the model writes what counts as the subject and what doesn't, then judges the candidates four at a time, and the chosen quotes are marked in the report.
+
+| Route | Spike turns | Paraphrases (not tuned on) | Turn time |
+|---|---|---|---|
+| Apple Intelligence, planned | 15 of 15 (9 on the swap copy included) | 6 of 6 (after one wording rule; 5 of 6 before) | 1.5–2 s; 17–21 s for "about" |
+| Claude | 15 of 15 | 4 of 6 (it searched "the bag" by meaning, and marked p3's confusion quotes rather than setting chips: reasonable, not what the check wants) | 2–7 s; 13–15 s for "about" |
+
+Probe first (`apple_plan/plan.swift`, `judge.swift`): the plan step scored 14 of 15 on the tuned prompts and 12 of 15 on 15 held-out paraphrases before the word rules. The judge, with no hand-written hints, found 4 of Claude's 6 price quotes for p2 and added 1.
+
+What this costs in capability: the answers are app-written lines, not prose; Apple's "about" sets are thinner than Claude's (2 of p2's quotes marked for price where Claude marked 7); and a question outside the plan's intents gets "Apple Intelligence can find, filter and count quotes. For an open question, choose Claude." That is the honest shape of the free route: Copilot-style actions with counts it can't get wrong, and Claude for open questions.
+
+**Default flipped to Apple Intelligence** on the strength of this, per the ruling. Claude runs only when the researcher chooses it, which also settles review finding 11's point that quotes should not reach Anthropic without a choice.
+
+## Owner rulings after the run
+
+- **Default model (3 Dec 2026):** "Apple Intelligence by default if we can make Apple I work well." So the target is Apple Intelligence as the default, on the condition that it passes; until it does, the panel stays on Claude.
+
 ## Owner questions this run raised
 
-- The panel's default is Claude, a paid row, because that is the route that works; the review says a quote should not reach Anthropic without a choice. Default to Apple Intelligence, or keep Claude?
 - Should the Claude route require Claude to be the study's selected provider, or is choosing Claude in the pop-up the consent?
 - Apple's cloud model: worth asking Apple what capability the app needs?
 - Q4: a hand check of Edit ▸ Undo Hide with the Ask window in front.

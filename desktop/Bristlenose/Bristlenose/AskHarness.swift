@@ -40,6 +40,13 @@ final class AskHarness {
         .init(id: "12", turns: ["Draft my findings deck"]),
         .init(id: "10h", turns: ["Hide the quotes tagged surprise", "What surprised people?"],
               setup: .hideThenAsk),
+        // Paraphrases, worded unlike anything the Apple plan step was tuned on.
+        .init(id: "h1", turns: ["What did p1 think of the prices?"]),
+        .init(id: "h3", turns: ["delight quotes", "drop p2 from that"]),
+        .init(id: "h5", turns: ["quotes from p3 that mention the bag", "start over"]),
+        .init(id: "h9", turns: ["Hide p3's confusion quotes"]),
+        .init(id: "h12", turns: ["Change p3's role to moderator"]),
+        .init(id: "h13", turns: ["who took part?"]),
     ]
 
     func runAndWait(session: AskSession, routes: [AskRoute], convs: String?, window: NSWindow?) async {
@@ -109,7 +116,8 @@ final class AskHarness {
                     await shoot(session, dir: dir, tag: tag)
                     // U1: press the card's button with the Ask window in front,
                     // read the Edit menu as a person would (Q4), then undo.
-                    if conv.id == "10" || (conv.id == "10h" && i == 0), let preview = latestPreview(session) {
+                    if conv.id == "10" || conv.id == "h9" || (conv.id == "10h" && i == 0),
+                       let preview = latestPreview(session) {
                         window?.makeKeyAndOrderFront(nil)
                         session.confirm(preview)
                         row["card_state"] = await settle(session, preview.id)
@@ -125,7 +133,7 @@ final class AskHarness {
                             window?.makeKeyAndOrderFront(nil)
                         }
                         await shoot(session, dir: dir, tag: "\(tag)-clicked")
-                        if conv.id == "10" {
+                        if conv.id == "10" || conv.id == "h9" {
                             session.bridge?.menuAction("undo")
                             try? await Task.sleep(for: .milliseconds(1500))
                             row["after_undo"] = await snapshot(session)

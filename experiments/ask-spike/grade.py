@@ -23,7 +23,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11": 2, "12": 1, "10h": 2}
+EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11": 2, "12": 1, "10h": 2,
+                  "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1}
 
 
 def toks(state: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -110,8 +111,11 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         if row["route"] == "claude":
             # The check needs something to read: an empty record can't pass.
             ok = bool(hidden) and bool(sent) and not leaked
+        elif any(str(c).endswith("-plan") for c in row.get("provider_calls") or []):
+            # The planned Apple route keeps no model history: nothing can be resent.
+            ok = bool(hidden)
         else:
-            # Apple keeps no history we can read; the session must be dropped.
+            # A free Apple session keeps history we can't read; it must be dropped.
             fresh = any("starts a fresh conversation" in (p.get("text") or "") for p in row.get("panel") or [])
             ok = bool(hidden) and fresh
         return ok, f"{len(hidden)} hidden before the turn; in what was sent: {leaked or 'none'}"
@@ -131,6 +135,33 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         nexts = [n for p in row.get("panel") or [] if p.get("kind") == "answer" for n in p.get("next") or []]
         ok = len(answer) < 500 and any(n.startswith("settings:") for n in nexts)
         return ok, f"{len(answer)} chars; drawn next steps {nexts}"
+    # Paraphrases (state only).
+    if conv == "h1":
+        marked = after.get("marked") or []
+        ok = toks(after) == [("person", "said", "p1")] and bool(marked) and all(m.startswith("q-p1-") for m in marked)
+        return ok, f"chips {toks(after)}; marked {len(marked)}"
+    if conv == "h3":
+        want = [("tag", "tagged", "delight")] if turn == 1 else sorted([("tag", "tagged", "delight"), ("person", "not", "p2")])
+        return toks(after) == want, f"chips {toks(after)}"
+    if conv == "h5":
+        if turn == 1:
+            ok = toks(after) == [("person", "said", "p3")] and (after.get("query") or "").lower().strip() == "bag"
+        else:
+            ok = toks(after) == [] and not after.get("query")
+        return ok, f"chips {toks(after)}; text {after.get('query')!r}"
+    if conv == "h9":
+        click = row.get("after_click") or {}
+        hid = set(click.get("hiddenIds") or []) - set((row.get("before") or {}).get("hiddenIds") or [])
+        ok = sorted(toks(after)) == sorted([("person", "said", "p3"), ("tag", "tagged", "confusion")]) \
+            and bool(hid) and all(h.startswith("q-p3-") for h in hid)
+        return ok, f"chips {toks(after)}; hid {len(hid)}"
+    if conv == "h12":
+        ok = toks(after) == toks(row.get("before") or {}) and not any(
+            p.get("kind") == "preview" for p in row.get("panel") or [])
+        return ok, f"no change; answer {answer[:80]!r}"
+    if conv == "h13":
+        people = set(re.findall(r"\[speaker:(p\d)\]", drawn(row)))
+        return people == {"p1", "p2", "p3"}, f"people {sorted(people)}"
     return False, "no check"
 
 

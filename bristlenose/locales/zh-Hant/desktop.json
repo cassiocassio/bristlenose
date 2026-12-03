@@ -276,7 +276,9 @@
       "hiddenQuotes_other": "已隱藏的引述 {{count}} 則",
       "transcriptEdits_other": "已編輯的逐字稿 {{count}} 行",
       "speakerPicks_other": "已選擇的發言者 {{count}} 位",
-      "removedBadges_other": "已移除的徽章 {{count}} 個"
+      "removedBadges_other": "已移除的徽章 {{count}} 個",
+      "notebookQuotes_other": "筆記本中的引述 {{count}} 則",
+      "notebookWriting_other": "筆記本中的文字"
     },
     "addFilesPrompt": "\u52a0\u5165",
     "addFilesMessage": "\u5c07\u5de5\u4f5c\u968e\u6bb5\u52a0\u5165\u300c%@\u300d",

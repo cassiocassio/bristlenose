@@ -114,6 +114,8 @@ struct ReAnalyseConfirmSheet: View {
         add("transcriptEdits", counts.transcriptEdits)
         add("speakerPicks", counts.speakerPicks)
         add("removedBadges", counts.removedBadges)
+        add("notebookQuotes", counts.notebookQuotes)
+        add("notebookWriting", counts.notebookWriting)
         return lines
     }
 

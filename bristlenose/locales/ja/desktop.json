@@ -276,7 +276,9 @@
       "hiddenQuotes_other": "非表示にした発言 {{count}} 件",
       "transcriptEdits_other": "編集したトランスクリプトの行 {{count}} 件",
       "speakerPicks_other": "選択した話者 {{count}} 人",
-      "removedBadges_other": "削除したバッジ {{count}} 個"
+      "removedBadges_other": "削除したバッジ {{count}} 個",
+      "notebookQuotes_other": "ノートの発言 {{count}} 件",
+      "notebookWriting_other": "ノートの文章"
     },
     "addFilesPrompt": "\u8ffd\u52a0",
     "addFilesMessage": "\u300c%@\u300d\u306b\u30bb\u30c3\u30b7\u30e7\u30f3\u3092\u8ffd\u52a0",

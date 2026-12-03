@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 vald talare",
       "speakerPicks_other": "{{count}} valda talare",
       "removedBadges_one": "1 borttaget märke",
-      "removedBadges_other": "{{count}} borttagna märken"
+      "removedBadges_other": "{{count}} borttagna märken",
+      "notebookQuotes_one": "1 citat i anteckningsboken",
+      "notebookQuotes_other": "{{count}} citat i anteckningsboken",
+      "notebookWriting_one": "Texten i anteckningsboken",
+      "notebookWriting_other": "Texten i anteckningsboken"
     },
     "addFilesPrompt": "L\u00e4gg till",
     "addFilesMessage": "L\u00e4gg till sessioner i \u201d%@\u201d",

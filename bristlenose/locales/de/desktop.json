@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 gewählte sprechende Person",
       "speakerPicks_other": "{{count}} gewählte sprechende Personen",
       "removedBadges_one": "1 entferntes Badge",
-      "removedBadges_other": "{{count}} entfernte Badges"
+      "removedBadges_other": "{{count}} entfernte Badges",
+      "notebookQuotes_one": "1 Zitat im Notizbuch",
+      "notebookQuotes_other": "{{count}} Zitate im Notizbuch",
+      "notebookWriting_one": "Der Text im Notizbuch",
+      "notebookWriting_other": "Der Text im Notizbuch"
     },
     "addFilesPrompt": "Hinzuf\u00fcgen",
     "addFilesMessage": "Interviews zu \u201e%@\u201c hinzuf\u00fcgen",

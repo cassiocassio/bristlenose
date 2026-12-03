@@ -160,6 +160,114 @@ def export_notebook_docx(project_id: int, request: Request, anonymise: bool = Fa
         db.close()
 
 
+class _ShareStart(BaseModel):
+    anonymise: bool = False
+
+
+@router.post("/projects/{project_id}/notebook/share")
+async def start_notebook_share(
+    project_id: int, request: Request, body: _ShareStart | None = None
+) -> dict[str, Any]:
+    """Cut and encode the open clips to send, then write the notebook's text
+    beside them (§12.4), into ``<output>/notebook/``. Its own job queue."""
+    import asyncio
+    import uuid
+
+    from starlette.concurrency import run_in_threadpool
+
+    from bristlenose.server import notebook_share as share
+    from bristlenose.server.clip_backend import FFmpegBackend
+    from bristlenose.server.routes.clips_export import (
+        _load_session_media,
+        _resolve_output_dir,
+        _safe_clip_cues,
+    )
+
+    anonymise = body.anonymise if body else False
+    ok, msg = FFmpegBackend().check_available()
+    if not ok:
+        raise HTTPException(status_code=422, detail=msg)
+    existing = share._jobs.get(project_id)
+    if existing and existing.get("status") == share.RUNNING:
+        raise HTTPException(status_code=409, detail="A notebook export is already running")
+    task = existing.get("task") if existing else None
+    if task is not None and not task.done():
+        raise HTTPException(status_code=409, detail="The last notebook export is still stopping")
+
+    project_dir = request.app.state.project_dir
+    output_dir = _resolve_output_dir(project_dir)
+    if output_dir is None:
+        raise HTTPException(status_code=400, detail="No project directory configured")
+    if _writes_refused(request, str(output_dir)):
+        # A fresh run has stashed the output: making the folder now would bring
+        # back the directory it moved aside.
+        return _refused_response()  # type: ignore[return-value]
+
+    def prepare() -> tuple[Any, Any, Any, Any]:
+        db = _get_db(request)
+        try:
+            project = _check_project(db, project_id)
+            data = nbk.read(db, project)
+            rendered = render.render(
+                db, project, anonymise=anonymise, include_clips=True, data=data
+            )
+            session_media, durations = _load_session_media(db, project_id, project_dir)
+            planned, no_media = share.plan(
+                rendered, session_media, durations,
+                lambda spec: _safe_clip_cues(db, project_id, spec),
+            )
+            names = render.check_names_for(db, project, data) if anonymise else None
+            return rendered, planned, no_media, names
+        finally:
+            db.close()
+
+    # Reading, rendering and building every clip's subtitles: off the event loop.
+    rendered, planned, no_media, names = await run_in_threadpool(prepare)
+
+    job: dict[str, Any] = {
+        "jobId": uuid.uuid4().hex,
+        "status": share.RUNNING,
+        "progress": 0,
+        "total": len(planned),
+        "anonymise": anonymise,
+        "leftOut": rendered.left_out,
+    }
+    if names is not None:
+        job["names"] = names  # the same check /render gives, for this export
+    share._jobs[project_id] = job
+    job["task"] = asyncio.create_task(
+        share.run(project_id, job, rendered, planned, no_media, output_dir / "notebook")
+    )
+    return share.status(project_id)
+
+
+@router.get("/projects/{project_id}/notebook/share")
+def notebook_share_status(project_id: int, request: Request) -> dict[str, Any]:
+    from bristlenose.server import notebook_share as share
+
+    db = _get_db(request)
+    try:
+        _check_project(db, project_id)
+    finally:
+        db.close()
+    return share.status(project_id)
+
+
+@router.post("/projects/{project_id}/notebook/share/cancel")
+def cancel_notebook_share(project_id: int, request: Request) -> dict[str, Any]:
+    from bristlenose.server import notebook_share as share
+
+    db = _get_db(request)
+    try:
+        _check_project(db, project_id)
+    finally:
+        db.close()
+    job = share._jobs.get(project_id)
+    if job and job.get("status") == share.RUNNING:
+        job["status"] = share.CANCELLED  # the clip being cut finishes; no more start
+    return share.status(project_id)
+
+
 class _SaveEnvelope(BaseModel):
     doc: dict[str, Any]
     base_revision: int = Field(ge=0, le=2**31)

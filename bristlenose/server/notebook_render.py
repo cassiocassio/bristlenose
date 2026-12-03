@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import html
 import io
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -259,6 +260,12 @@ def render(
     return Rendered(blocks_of(data["doc"]), manifest, left_out, anonymise, clips_left_out)
 
 
+def _one_line(text: str) -> str:
+    """A field drawn on one line (a block's title, a quote): its line breaks are
+    spaces, so a "# " after one cannot start a heading in Markdown."""
+    return " ".join(text.split("\n"))
+
+
 def attribution(b: Block) -> str:
     """``p3, Ana Pérez`` or ``p3``: the code always, the name when the output keeps it."""
     return f"{b.code}, {b.name}" if b.name else b.code
@@ -305,7 +312,7 @@ def _md_escape_line_start(line: str) -> str:
     stripped = line.lstrip()
     if not stripped:
         return line
-    if stripped[:1] in ("#", ">", "-", "+", "=", "|") and not stripped.startswith("**"):
+    if stripped[:1] in ("#", ">", "-", "+", "=", "|"):
         return line[: len(line) - len(stripped)] + "\\" + stripped
     digits = len(stripped) - len(stripped.lstrip("0123456789"))
     if digits and stripped[digits : digits + 1] in (".", ")"):
@@ -337,12 +344,12 @@ def _md_blocks(blocks: list[Block], indent: str = "") -> list[str]:
         elif b.kind == "evidence":
             lines = []
             if b.title:
-                lines.append(f"{indent}**{escape_markdown_speech(b.title)}**")
+                lines.append(f"{indent}**{escape_markdown_speech(_one_line(b.title))}**")
                 lines.append("")
-            quote = escape_markdown_speech(b.quote)
-            lines.append(
-                f"{indent}> [{b.timecode}] {LQUOTE}{quote}{RQUOTE} {EM_DASH} {attribution(b)}"
-            )
+            # A name can come from a Zoom or Teams label its owner typed: escaped too.
+            quote = escape_markdown_speech(_one_line(b.quote))
+            who = escape_markdown_speech(attribution(b))
+            lines.append(f"{indent}> [{b.timecode}] {LQUOTE}{quote}{RQUOTE} {EM_DASH} {who}")
             if b.clip:
                 lines.append(f"{indent}>")
                 lines.append(f"{indent}> [{b.clip.path}](<{b.clip.path}>)")
@@ -429,6 +436,15 @@ def to_rich_html(r: Rendered) -> str:
 # ---------------------------------------------------------------------------
 
 
+_XML_UNSAFE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff\ud800-\udfff]")
+
+
+def _xml_safe(text: str) -> str:
+    """What Word's XML can hold: a control character typed or pasted into the
+    notebook, or carried in a quote, would otherwise fail the whole document."""
+    return _XML_UNSAFE.sub("", text)
+
+
 def to_docx(r: Rendered) -> bytes:
     """A Word document: built-in styles only, so it takes the reader's theme."""
     from docx import Document
@@ -444,7 +460,7 @@ def to_docx(r: Rendered) -> bytes:
             text = i.text
             if i.kind == "text" and i.href:
                 text = f"{i.text} ({i.href})"  # a plain run: no relationship parts
-            run = par.add_run(text)
+            run = par.add_run(_xml_safe(text))
             run.bold = i.bold or None
             run.italic = i.italic or None
             if i.highlight:
@@ -473,14 +489,14 @@ def to_docx(r: Rendered) -> bytes:
                             add_blocks([sub], depth + 1)
             elif b.kind == "evidence":
                 if b.title:
-                    doc.add_paragraph().add_run(b.title).bold = True
+                    doc.add_paragraph().add_run(_xml_safe(b.title)).bold = True
                 q = doc.add_paragraph(style="Quote")
-                q.add_run(f"{LQUOTE}{b.quote}{RQUOTE}")
-                doc.add_paragraph(f"{EM_DASH} {attribution(b)}, {b.timecode}")
+                q.add_run(_xml_safe(f"{LQUOTE}{b.quote}{RQUOTE}"))
+                doc.add_paragraph(_xml_safe(f"{EM_DASH} {attribution(b)}, {b.timecode}"))
                 if b.clip:
-                    doc.add_paragraph(b.clip.path)
+                    doc.add_paragraph(_xml_safe(b.clip.path))
                 if b.note:
-                    doc.add_paragraph(b.note)
+                    doc.add_paragraph(_xml_safe(b.note))
 
     add_blocks(r.blocks)
     buf = io.BytesIO()
@@ -508,7 +524,8 @@ def _slack_inlines(items: list[Inline]) -> str:
             parts.append("\n")
             continue
         if i.kind in ("mention", "tag"):
-            parts.append(f"`{i.text}`" if i.kind == "tag" else _slack_escape(i.text))
+            name = _slack_escape(i.text.replace("`", ""))
+            parts.append(f"`{name}`" if i.kind == "tag" else name)
             continue
         text = _slack_escape(i.text)
         core = text.strip()
@@ -544,8 +561,74 @@ def _slack_lines(blocks: list[Block], depth: int = 0) -> list[str]:
     return lines
 
 
-def _chunks(text: str, size: int) -> list[str]:
-    return [text[i : i + size] for i in range(0, len(text), size)] or [""]
+def _units(text: str) -> int:
+    """Length as Slack may count it: UTF-16 code units (an emoji is two)."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def _fit(text: str, size: int) -> int:
+    """How many characters of ``text`` fit in ``size`` units."""
+    total = 0
+    for i, ch in enumerate(text):
+        total += 2 if ord(ch) > 0xFFFF else 1
+        if total > size:
+            return i
+    return len(text)
+
+
+def _break_at(text: str, limit: int, floor: int) -> int:
+    """Where to cut ``text``, after ``floor`` and at or before ``limit``
+    characters: after a space if there is one, and never inside an
+    ``&amp;``-style entity or a ``<…>`` link. One pass; always moves forward."""
+    safe = [True] * (limit + 1)
+    in_link = False
+    amp = -1
+    for k in range(1, limit + 1):  # safe[k]: may the text be cut before text[k]?
+        ch = text[k - 1]
+        if ch == "<":
+            in_link = True
+        elif ch == ">":
+            in_link = False
+        if ch == "&":
+            amp = k - 1
+        elif ch == ";" or (amp != -1 and k - amp > 6):
+            amp = -1
+        safe[k] = not in_link and amp == -1
+    for k in range(limit, floor, -1):
+        if text[k - 1].isspace() and safe[k]:
+            return k
+    for k in range(limit, floor, -1):
+        if safe[k]:
+            return k
+    return limit  # nothing safe: a hard cut rather than no progress
+
+
+def _sections(text: str, size: int) -> list[str]:
+    """``text`` packed into sections of at most ``size`` units, cut between
+    lines where it can be, and a long line cut where it is safe. A quoted line
+    cut in two keeps its ``> `` on the second part, so the quote's tail never
+    reads as the researcher's own words."""
+    out: list[str] = []
+    current = ""
+    for line in text.split("\n"):
+        prefix = "> " if line.startswith("> ") else ""
+        pieces: list[str] = []
+        rest = line
+        while _units(rest) > size:
+            k = _break_at(rest, _fit(rest, size - _units(prefix)), len(prefix) + 1)
+            pieces.append(rest[:k].rstrip())
+            rest = prefix + rest[k:].lstrip()
+        pieces.append(rest)
+        for piece in pieces:
+            joined = f"{current}\n{piece}" if current else piece
+            if _units(joined) <= size:
+                current = joined
+            else:
+                out.append(current)
+                current = piece
+    if current:
+        out.append(current)
+    return out
 
 
 def to_slack_messages(r: Rendered) -> list[list[dict[str, Any]]]:
@@ -555,7 +638,7 @@ def to_slack_messages(r: Rendered) -> list[list[dict[str, Any]]]:
     blocks: list[dict[str, Any]] = []
 
     def section(text: str) -> None:
-        for part in _chunks(text, SLACK_TEXT_MAX):
+        for part in _sections(text, SLACK_TEXT_MAX):
             if part.strip():
                 blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": part}})
 
@@ -563,9 +646,8 @@ def to_slack_messages(r: Rendered) -> list[list[dict[str, Any]]]:
         if b.kind == "title":
             title = "".join(i.text for i in b.inlines if i.kind != "break").strip()
             if title:
-                blocks.append(
-                    {"type": "header", "text": {"type": "plain_text", "text": title[:SLACK_HEADER_MAX]}}
-                )
+                title = title[: _fit(title, SLACK_HEADER_MAX)]
+                blocks.append({"type": "header", "text": {"type": "plain_text", "text": title}})
         elif b.kind == "rule":
             blocks.append({"type": "divider"})
         elif b.kind in ("paragraph", "heading", "list"):
@@ -573,8 +655,8 @@ def to_slack_messages(r: Rendered) -> list[list[dict[str, Any]]]:
         elif b.kind == "evidence":
             lines = []
             if b.title:
-                lines.append(f"*{_slack_escape(b.title)}*")
-            lines.append(f"> {LQUOTE}{_slack_escape(b.quote)}{RQUOTE}")
+                lines.append(f"*{_slack_escape(_one_line(b.title))}*")
+            lines.append(f"> {LQUOTE}{_slack_escape(_one_line(b.quote))}{RQUOTE}")
             lines.append(f"> {EM_DASH} {_slack_escape(attribution(b))} · {b.timecode}")
             if b.note:
                 lines.append(_slack_escape(b.note))

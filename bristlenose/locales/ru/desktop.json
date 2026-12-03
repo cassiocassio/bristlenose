@@ -342,7 +342,15 @@
       "removedBadges_one": "{{count}} удалённый значок",
       "removedBadges_few": "{{count}} удалённых значка",
       "removedBadges_many": "{{count}} удалённых значков",
-      "removedBadges_other": "{{count}} удалённых значков"
+      "removedBadges_other": "{{count}} удалённых значков",
+      "notebookQuotes_one": "{{count}} цитата в блокноте",
+      "notebookQuotes_few": "{{count}} цитаты в блокноте",
+      "notebookQuotes_many": "{{count}} цитат в блокноте",
+      "notebookQuotes_other": "{{count}} цитаты в блокноте",
+      "notebookWriting_one": "Текст в блокноте",
+      "notebookWriting_few": "Текст в блокноте",
+      "notebookWriting_many": "Текст в блокноте",
+      "notebookWriting_other": "Текст в блокноте"
     },
     "addFilesPrompt": "\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c",
     "addFilesMessage": "\u0414\u043e\u0431\u0430\u0432\u0438\u0442\u044c \u0441\u0435\u0441\u0441\u0438\u0438 \u0432 \u00ab%@\u00bb",

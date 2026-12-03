@@ -21,8 +21,12 @@ How it matches, per script of the name:
 - **Han, Kana, Hangul, Thai:** substring, since these scripts have no spaces
   between words.
 
-Both sides are folded the same way: NFKC, case folded, and the Turkish dotted
-and dotless i taken as one letter. Never reports "clean" by default: a roster
+Both sides are folded the same way, character by character so every hit keeps
+its place: case folded, compatibility forms decomposed, accents dropped ("Pérez"
+finds "Perez", precomposed finds decomposed), a few letters written plainly
+("Søren" finds "Soren"), and the Turkish dotted and dotless i taken as one
+letter. Not folded: a spelled-out umlaut ("Mueller" for "Müller"). A script
+with no capital letters (Arabic, Hebrew, Devanagari) skips the capital test. Never reports "clean" by default: a roster
 with no names to look for is ``not_checked``, and an empty result is
 ``found_none`` (the copy says "found none", never "no names").
 """
@@ -87,10 +91,22 @@ class NameCheck:
 # ---------------------------------------------------------------------------
 
 
+#: Letters that carry no combining mark to strip but are typed without it.
+_PLAIN = {"ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "đ": "d", "ł": "l", "þ": "th", "ð": "d"}
+
+
 def _fold_char(ch: str) -> str:
+    """One character folded: case, compatibility forms, and accents dropped, so
+    "Pérez" finds "Perez", and a name typed precomposed finds one stored
+    decomposed (a macOS file name) and the other way round. A combining mark on
+    its own folds to nothing."""
     if ch in "İIı":
         return "i"
-    return unicodedata.normalize("NFKC", ch).casefold()
+    low = ch.casefold()
+    if low in _PLAIN:
+        return _PLAIN[low]
+    base = "".join(c for c in unicodedata.normalize("NFKD", ch) if not unicodedata.combining(c))
+    return base.casefold()
 
 
 def _fold(text: str) -> tuple[str, list[int]]:
@@ -148,7 +164,8 @@ def _hits_in(text: str, tokens: list[str]) -> list[tuple[int, int, str]]:
                 if before.isalpha():
                     ok = False
                 first = text[start_i]
-                if not (first.isupper() or first.istitle()):
+                caseless = first.lower() == first.upper()  # Arabic, Hebrew, Devanagari…
+                if not (caseless or first.isupper() or first.istitle()):
                     ok = False  # "will", "may", "mark" in running text
                 extra = 0
                 while end_i + extra < len(text) and text[end_i + extra].isalpha():

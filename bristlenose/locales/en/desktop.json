@@ -299,7 +299,11 @@
       "speakerPicks_one": "1 speaker choice",
       "speakerPicks_other": "{{count}} speaker choices",
       "removedBadges_one": "1 removed badge",
-      "removedBadges_other": "{{count}} removed badges"
+      "removedBadges_other": "{{count}} removed badges",
+      "notebookQuotes_one": "1 quote in the notebook",
+      "notebookQuotes_other": "{{count}} quotes in the notebook",
+      "notebookWriting_one": "The notebook’s writing",
+      "notebookWriting_other": "The notebook’s writing"
     },
     "addFilesPrompt": "Add",
     "addFilesMessage": "Add sessions to “%@”",

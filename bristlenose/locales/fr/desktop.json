@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 participant choisi",
       "speakerPicks_other": "{{count}} participants choisis",
       "removedBadges_one": "1 badge supprimé",
-      "removedBadges_other": "{{count}} badges supprimés"
+      "removedBadges_other": "{{count}} badges supprimés",
+      "notebookQuotes_one": "1 verbatim dans le carnet",
+      "notebookQuotes_other": "{{count}} verbatim dans le carnet",
+      "notebookWriting_one": "Le texte du carnet",
+      "notebookWriting_other": "Le texte du carnet"
     },
     "addFilesPrompt": "Ajouter",
     "addFilesMessage": "Ajouter des entretiens \u00e0 \u00ab\u00a0%@\u00a0\u00bb",

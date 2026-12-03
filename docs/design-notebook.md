@@ -818,3 +818,38 @@ Built with no new UI: the names rule, the name check, the renderer and four writ
 - **`notebook_render.py`** builds one intermediate form from `notebook.read` (the one resolver). It keeps only `ok` evidence and counts the rest by status, with withdrawal markers counted as `removed`. Open clips are numbered in a frozen manifest, and a link always uses the manifest's path. Writers: Markdown, rich HTML, Word (python-docx, built-in styles only; a link is written as its text with the address after it) and Slack Block Kit (split to 50 blocks a message and 3,000 characters a section). The renderer adds no words of its own.
 - **Routes:** `GET …/notebook/render?format=markdown|rich|slack&anonymise=&clips=` returns the output, the manifest, the left-out counts and, when names are removed, the name check. A Slack render is always anonymised. `GET …/notebook/export.docx?anonymise=` downloads the document, without clips. Both are SERVER_ONLY in the HTML export.
 - **The Word file is named `<project>-notebook.docx`**, following the quotes CSV's `-quotes.csv`, not a localised word.
+
+### P5 share encode and P7 count, 3 Dec 2026
+
+Reviewed on Fable; every finding below is fixed, and each fix is pinned by a test that was shown to fail without it.
+
+- **The share export** is `notebook_share.py`, with `POST/GET …/notebook/share` and `…/share/cancel`. It encodes each open clip in the frozen manifest in **one pass from the source** (`FFmpegBackend.share_encode`): H.264 and AAC, `yuv420p`, `+faststart`, about 2.5 Mbit/s.
+  - **Size and rate:** the longest side is at most 1920 px, so a portrait phone recording is capped too. A source faster than 30 fps is slowed with `-r 30`; a slower one keeps its rate. (`-fpsmax` is not used: an ffmpeg before 4.4 doesn't know it.)
+  - **Encoders:** VideoToolbox falls back to Apple's software encoder.
+  - **Sound only:** a source with no video stream (WAV, MP3, an `.mp4` holding only sound) becomes AAC in `.m4a`. A stream-copy cut first could not do WAV or MP3 at all.
+  - **Subtitles:** burned from the live transcript where the ffmpeg can (libass); the job reports `subtitlesBurned`. Homebrew's ffmpeg cannot; the Mac's bundled one can.
+  - **Its own job dict**, never Extract Video Clips'.
+  - **The start route** reads, renders and builds subtitles in a worker thread. It is refused with `run_in_progress` while a fresh run has stashed the output, and carries the name check when names are removed.
+- **The folder** is `<output>/notebook/`, holding `notebook.md` and `clips/`.
+  - **Built aside:** each export is built in a hidden `.building-*` folder and swapped in whole, so a cancelled, failed or killed run leaves the last export as it was. A half-written clip never reaches `clips/`.
+  - **"Done":** the text is written from the manifest and links only clips found on disk and non-empty. The job ends `completed`, or `incomplete` with the manifest numbers it could not make (`missing`; `noMedia` for those without a recording), or `cancelled` or `failed`.
+  - **Clean-up:** it removes only names the last export recorded in `.notebook-export.json`, and only names of a known-good shape (`^(clips/)?[^/\\:.][^/\\:]*$`) inside the folder, a link itself and never what it points to. It refuses to run (`unsafe_folder`) when the folder or `clips/` is a link, as in a study folder received from someone else.
+  - Exercised on a synthetic 2560×1440, 60 fps recording, which gave 1920×1080, 30 fps, and a researcher's own file in `clips/` survived.
+- **The page beside the clips** is `notebook.md` for now. The HTML page (the read-only walker in the export build) comes with Export Notebook…'s sheet.
+- **P7: Re-analyse counts the notebook.** `curation_counts.py` (the CLI's `run --clean`) and `CurationCountsReader.swift` (the Mac sheet) count:
+  - `notebook_quotes`: attached blocks.
+  - `notebook_writing`: 1 if the notebook holds any of the researcher's writing. That is a text node, a person or tag chip, or a title or note on a quote in it, so a notebook of chips or annotated quotes still confirms.
+  - Both queries are held word for word across Python and Swift by a test. The sheet's lines are "1 quote in the notebook" and "The notebook's writing", not §4.7's "about 400 words": a word count can't be taken in SQL from the stored JSON on both sides alike.
+  - Swift was typechecked with `swiftc -typecheck` and its test cases are added, but the suite was not run.
+- **Fixed in the writers and the check:**
+  - A name in a Markdown attribution is escaped: it can come from a meeting label its owner typed.
+  - A title or quote is drawn on one line, so a line break can't start a heading.
+  - A tag in Slack is escaped.
+  - Slack text is split at a space between lines where it can be, never inside an entity or a `<…>` link, and is measured in UTF-16 units. A split quote keeps its `> `.
+  - Word drops the control characters its XML can't hold.
+  - The name check folds accents and decomposed forms ("Perez" finds "Pérez"), writes a few letters plainly ("Soren" finds "Søren"), and skips the capital test for scripts with none (Arabic, Hebrew, Devanagari). Not folded: a spelled-out umlaut ("Mueller").
+- **Left as is, for the owner:**
+  - Word continues a second numbered list's numbers and ignores its start.
+  - The name check does not read link addresses (a `mailto:` can carry a name) or tag names.
+  - Extract Video Clips does not call `anonymise.py` (its own flag blanks every speaker's name, which is stricter).
+  - The importer's `notebook_has_writing` (any text or any block) and the count's `notebook_writing` answer different questions on purpose: curation to keep versus writing to warn about.

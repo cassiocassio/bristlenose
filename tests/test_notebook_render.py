@@ -237,3 +237,68 @@ def _docx_text(data: bytes) -> str:
 
     return "\n".join(p.text for p in Document(io.BytesIO(data)).paragraphs)
 
+
+
+class TestReviewFixes:
+    """Second review of the outputs (3 Dec 2026)."""
+
+    def test_a_name_from_a_meeting_label_is_text_in_markdown(self) -> None:
+        from bristlenose.server.notebook_render import Block, Rendered, to_markdown
+
+        b = Block("evidence", quote="q", code="m1", name="Ana [x](http://evil) *b*", timecode="00:01")
+        md = to_markdown(Rendered([b], [], {}, False))
+        assert "x](http" not in md and "x\\](http" in md  # a link no more
+
+    def test_a_quote_or_title_with_a_line_break_cannot_make_a_heading(self) -> None:
+        from bristlenose.server.notebook_render import Block, Rendered, to_markdown
+
+        b = Block("evidence", title="T\n\n# H", quote="first\n# second", code="p1", timecode="00:01")
+        md = to_markdown(Rendered([b], [], {}, False))
+        assert "\n# " not in md
+
+    def test_a_tag_cannot_ping_a_slack_channel(self) -> None:
+        from bristlenose.server.notebook_render import Block, Inline, Rendered, to_slack_messages
+
+        b = Block("paragraph", [Inline("tag", "<!channel> R&D")])
+        [[section]] = to_slack_messages(Rendered([b], [], {}, True))
+        assert "<!channel>" not in section["text"]["text"]
+
+    def test_a_long_quote_split_in_slack_stays_a_quote(self) -> None:
+        from bristlenose.server.notebook_render import (
+            SLACK_TEXT_MAX,
+            Block,
+            Rendered,
+            _units,
+            to_slack_messages,
+        )
+
+        b = Block("evidence", quote="R&D " * 1200, code="p1", timecode="00:01")
+        sections = [x["text"]["text"] for m in to_slack_messages(Rendered([b], [], {}, True)) for x in m]
+        assert len(sections) > 1
+        for text in sections:
+            assert _units(text) <= SLACK_TEXT_MAX
+            assert text.startswith("> ")
+            assert "&am\n" not in text and not text.rstrip().endswith("&am")
+
+    def test_a_control_character_does_not_break_the_word_file(self) -> None:
+        from bristlenose.server.notebook_render import Block, Inline, Rendered, to_docx
+
+        blocks = [
+            Block("paragraph", [Inline("text", "a\x01b")]),
+            Block("evidence", title="t\x0b", note="n\x00", quote="q\x1f", code="p1", timecode="00:01"),
+        ]
+        assert _docx_text(to_docx(Rendered(blocks, [], {}, True))).startswith("ab")
+
+    def test_accents_decomposed_forms_and_caseless_scripts_are_checked(self) -> None:
+        import unicodedata
+
+        cases = [
+            ("Zoë", unicodedata.normalize("NFD", "Zoë said")),
+            (unicodedata.normalize("NFD", "Renée"), "Renée said"),
+            ("Pérez", "Perez said"),
+            ("Søren", "Soren said"),
+            ("محمد", "قال محمد"),
+            ("דוד", "אמר דוד"),
+        ]
+        for name, text in cases:
+            assert check_names(_doc(_para(text)), {}, [name]).status == FOUND, name

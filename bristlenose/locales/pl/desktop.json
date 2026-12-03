@@ -342,7 +342,15 @@
       "removedBadges_one": "1 usunięta plakietka",
       "removedBadges_few": "{{count}} usunięte plakietki",
       "removedBadges_many": "{{count}} usuniętych plakietek",
-      "removedBadges_other": "{{count}} usuniętych plakietek"
+      "removedBadges_other": "{{count}} usuniętych plakietek",
+      "notebookQuotes_one": "1 cytat w notatniku",
+      "notebookQuotes_few": "{{count}} cytaty w notatniku",
+      "notebookQuotes_many": "{{count}} cytatów w notatniku",
+      "notebookQuotes_other": "{{count}} cytatu w notatniku",
+      "notebookWriting_one": "Tekst w notatniku",
+      "notebookWriting_few": "Tekst w notatniku",
+      "notebookWriting_many": "Tekst w notatniku",
+      "notebookWriting_other": "Tekst w notatniku"
     },
     "addFilesPrompt": "Dodaj",
     "addFilesMessage": "Dodaj sesje do \u201e%@\u201d",

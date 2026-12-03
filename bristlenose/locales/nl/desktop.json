@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 gekozen spreker",
       "speakerPicks_other": "{{count}} gekozen sprekers",
       "removedBadges_one": "1 verwijderde badge",
-      "removedBadges_other": "{{count}} verwijderde badges"
+      "removedBadges_other": "{{count}} verwijderde badges",
+      "notebookQuotes_one": "1 citaat in het notitieboek",
+      "notebookQuotes_other": "{{count}} citaten in het notitieboek",
+      "notebookWriting_one": "De tekst in het notitieboek",
+      "notebookWriting_other": "De tekst in het notitieboek"
     },
     "addFilesPrompt": "Voeg toe",
     "addFilesMessage": "Voeg sessies toe aan \u201c%@\u201d",

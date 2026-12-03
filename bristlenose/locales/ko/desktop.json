@@ -276,7 +276,9 @@
       "hiddenQuotes_other": "가린 인용문 {{count}}개",
       "transcriptEdits_other": "편집한 전사 줄 {{count}}개",
       "speakerPicks_other": "선택한 화자 {{count}}명",
-      "removedBadges_other": "삭제한 배지 {{count}}개"
+      "removedBadges_other": "삭제한 배지 {{count}}개",
+      "notebookQuotes_other": "노트의 인용문 {{count}}개",
+      "notebookWriting_other": "노트의 글"
     },
     "addFilesPrompt": "\ucd94\uac00",
     "addFilesMessage": "\u201c%@\u201d\uc5d0 \uc138\uc158 \ucd94\uac00",

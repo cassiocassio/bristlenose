@@ -341,7 +341,15 @@
       "removedBadges_one": "1 odstraněný odznak",
       "removedBadges_few": "{{count}} odstraněné odznaky",
       "removedBadges_many": "{{count}} odstraněného odznaku",
-      "removedBadges_other": "{{count}} odstraněných odznaků"
+      "removedBadges_other": "{{count}} odstraněných odznaků",
+      "notebookQuotes_one": "1 citát v zápisníku",
+      "notebookQuotes_few": "{{count}} citáty v zápisníku",
+      "notebookQuotes_many": "{{count}} citátu v zápisníku",
+      "notebookQuotes_other": "{{count}} citátů v zápisníku",
+      "notebookWriting_one": "Text v zápisníku",
+      "notebookWriting_few": "Text v zápisníku",
+      "notebookWriting_many": "Text v zápisníku",
+      "notebookWriting_other": "Text v zápisníku"
     },
     "addFilesPrompt": "P\u0159idat",
     "addFilesMessage": "P\u0159idat sezen\u00ed do \u201e%@\u201c",

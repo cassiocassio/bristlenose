@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 valgt taler",
       "speakerPicks_other": "{{count}} valgte talere",
       "removedBadges_one": "1 fjernet merke",
-      "removedBadges_other": "{{count}} fjernede merker"
+      "removedBadges_other": "{{count}} fjernede merker",
+      "notebookQuotes_one": "1 sitat i notatboken",
+      "notebookQuotes_other": "{{count}} sitater i notatboken",
+      "notebookWriting_one": "Teksten i notatboken",
+      "notebookWriting_other": "Teksten i notatboken"
     },
     "addFilesPrompt": "Legg til",
     "addFilesMessage": "Legg til \u00f8kter i \u00ab%@\u00bb",

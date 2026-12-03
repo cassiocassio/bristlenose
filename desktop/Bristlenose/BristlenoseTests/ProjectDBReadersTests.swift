@@ -311,6 +311,9 @@ struct ProjectDBReadersTests {
         #expect(CurationCounts(transcriptEdits: 1).isEmpty == false)
         #expect(CurationCounts(speakerPicks: 1).isEmpty == false)
         #expect(CurationCounts(removedBadges: 1).isEmpty == false)
+        // The notebook alone is a loss Re-analyse must ask about (design-notebook.md §4.7).
+        #expect(CurationCounts(notebookQuotes: 1).isEmpty == false)
+        #expect(CurationCounts(notebookWriting: 1).isEmpty == false)
         #expect(CurationCounts().isEmpty)
     }
 

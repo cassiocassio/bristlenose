@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 participant triat",
       "speakerPicks_other": "{{count}} participants triats",
       "removedBadges_one": "1 insígnia eliminada",
-      "removedBadges_other": "{{count}} insígnies eliminades"
+      "removedBadges_other": "{{count}} insígnies eliminades",
+      "notebookQuotes_one": "1 cita a la llibreta",
+      "notebookQuotes_other": "{{count}} cites a la llibreta",
+      "notebookWriting_one": "El text de la llibreta",
+      "notebookWriting_other": "El text de la llibreta"
     },
     "addFilesPrompt": "Afegeix",
     "addFilesMessage": "Afegeix sessions a “%@”",

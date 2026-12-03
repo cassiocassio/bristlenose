@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 participante elegido",
       "speakerPicks_other": "{{count}} participantes elegidos",
       "removedBadges_one": "1 insignia eliminada",
-      "removedBadges_other": "{{count}} insignias eliminadas"
+      "removedBadges_other": "{{count}} insignias eliminadas",
+      "notebookQuotes_one": "1 cita en la libreta",
+      "notebookQuotes_other": "{{count}} citas en la libreta",
+      "notebookWriting_one": "El texto de la libreta",
+      "notebookWriting_other": "El texto de la libreta"
     },
     "addFilesPrompt": "A\u00f1adir",
     "addFilesMessage": "A\u00f1adir sesiones a \u201c%@\u201d",

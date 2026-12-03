@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 seçilmiş konuşmacı",
       "speakerPicks_other": "{{count}} seçilmiş konuşmacı",
       "removedBadges_one": "1 kaldırılmış rozet",
-      "removedBadges_other": "{{count}} kaldırılmış rozet"
+      "removedBadges_other": "{{count}} kaldırılmış rozet",
+      "notebookQuotes_one": "Not defterinde 1 alıntı",
+      "notebookQuotes_other": "Not defterinde {{count}} alıntı",
+      "notebookWriting_one": "Not defterindeki yazı",
+      "notebookWriting_other": "Not defterindeki yazı"
     },
     "addFilesPrompt": "Ekle",
     "addFilesMessage": "\u201c%@\u201d projesine oturum ekleyin",

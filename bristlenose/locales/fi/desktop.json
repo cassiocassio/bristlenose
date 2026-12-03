@@ -298,7 +298,11 @@
       "speakerPicks_one": "1 valittu puhuja",
       "speakerPicks_other": "{{count}} valittua puhujaa",
       "removedBadges_one": "1 poistettu merkki",
-      "removedBadges_other": "{{count}} poistettua merkkiä"
+      "removedBadges_other": "{{count}} poistettua merkkiä",
+      "notebookQuotes_one": "1 sitaatti muistikirjassa",
+      "notebookQuotes_other": "{{count}} sitaattia muistikirjassa",
+      "notebookWriting_one": "Muistikirjan teksti",
+      "notebookWriting_other": "Muistikirjan teksti"
     },
     "addFilesPrompt": "Lis\u00e4\u00e4",
     "addFilesMessage": "Lis\u00e4\u00e4 istuntoja kohteeseen \u201d%@\u201d",

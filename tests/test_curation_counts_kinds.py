@@ -13,6 +13,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from bristlenose import curation_counts
 
 _SCHEMA = """
@@ -146,11 +148,13 @@ def test_every_line_the_mac_sheet_can_draw_has_its_locale_keys() -> None:
         .read_text(encoding="utf-8")
     )["chrome"]["reAnalyseLoss"]
     for kind in ("editedQuotes", "tags", "starred", "renamedSpeakers", "namedThemes",
-                 "hiddenQuotes", "transcriptEdits", "speakerPicks", "removedBadges"):
+                 "hiddenQuotes", "transcriptEdits", "speakerPicks", "removedBadges",
+                 "notebookQuotes", "notebookWriting"):
         assert f"{kind}_one" in en and f"{kind}_other" in en, kind
     sheet = (Path(__file__).parent.parent / "desktop" / "Bristlenose" / "Bristlenose"
              / "ReAnalyseConfirmSheet.swift").read_text(encoding="utf-8")
-    for kind in ("hiddenQuotes", "transcriptEdits", "speakerPicks", "removedBadges"):
+    for kind in ("hiddenQuotes", "transcriptEdits", "speakerPicks", "removedBadges",
+                 "notebookQuotes", "notebookWriting"):
         assert f'add("{kind}"' in sheet, f"the sheet never draws {kind}"
 
 
@@ -250,6 +254,65 @@ def test_a_name_typed_into_the_short_name_box_alone_is_counted(tmp_path: Path) -
     counts = curation_counts.read(tmp_path)
 
     assert counts is not None and counts.renamed_speakers == 1
+
+
+def test_a_study_whose_only_work_is_a_notebook_still_asks(tmp_path: Path) -> None:
+    """Re-analyse discards the notebook (docs/design-notebook.md §4.7): its quotes
+    and its writing are counted, through the real routes and the real schema."""
+    from tests.conftest import AuthTestClient
+    from tests.server_fixtures import dom_id
+    from tests.test_notebook_api import _add, _app, _doc, _ev, _get, _para, _save, _two_sessions
+
+    db_file = tmp_path / "out" / ".bristlenose" / "bristlenose.db"
+    db_file.parent.mkdir(parents=True)
+    app = _app(tmp_path, _two_sessions(), db_url=f"sqlite:///{db_file}")
+    client = AuthTestClient(app)
+    assert curation_counts.read(tmp_path / "out").total == 0
+    bid = _add(client, dom_id("p1", 10)).json()["blockId"]
+    counts = curation_counts.read(tmp_path / "out")
+    assert (counts.notebook_quotes, counts.notebook_writing) == (1, 0)
+    nb = _get(client)
+    assert _save(client, nb, _doc(_ev(bid), _para("Why they stall."))).status_code == 200
+    counts = curation_counts.read(tmp_path / "out")
+    assert (counts.notebook_quotes, counts.notebook_writing) == (1, 1)
+    assert counts.lines() == ["1 quote in the notebook", "the notebook's writing"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "sql"),
+    [("notebookQuotes", "NOTEBOOK_QUOTES_SQL"), ("notebookWriting", "NOTEBOOK_WRITING_SQL")],
+)
+def test_the_two_notebook_queries_are_the_mac_ones(kind: str, sql: str) -> None:
+    import re
+
+    swift = (Path(__file__).parent.parent / "desktop" / "Bristlenose" / "Bristlenose"
+             / "CurationCountsReader.swift").read_text(encoding="utf-8")
+    m = re.search(rf'{kind} = count\(.*?"""\n(.*?)\n\s*"""\)', swift, re.S)
+    assert m, f"the {kind} query is not where this test looks for it"
+    mac = " ".join(m.group(1).split()).replace("\\(pid)", "{pid}")
+    python = " ".join(getattr(curation_counts, sql).split())
+    assert mac.replace("( ", "(") == python.replace("( ", "(")
+
+
+def test_a_notebook_of_chips_or_annotated_quotes_is_writing(tmp_path: Path) -> None:
+    from tests.conftest import AuthTestClient
+    from tests.server_fixtures import dom_id
+    from tests.test_notebook_api import _add, _app, _ev, _get, _save, _two_sessions
+
+    db_file = tmp_path / "out" / ".bristlenose" / "bristlenose.db"
+    db_file.parent.mkdir(parents=True)
+    client = AuthTestClient(_app(tmp_path, _two_sessions(), db_url=f"sqlite:///{db_file}"))
+    chip = {"type": "paragraph", "content": [{"type": "mention", "attrs": {"code": "p1"}}]}
+    nb = _get(client)
+    bare = {"type": "title"}  # no text anywhere: only the chip, or only the note
+    assert _save(client, nb, {"type": "doc", "content": [bare, chip]}).status_code == 200
+    assert curation_counts.read(tmp_path / "out").notebook_writing == 1
+    bid = _add(client, dom_id("p1", 10)).json()["blockId"]
+    nb = _get(client)
+    r = _save(client, nb, {"type": "doc", "content": [bare, _ev(bid)]},
+              blocks={bid: {"note": "Seen twice"}})
+    assert r.status_code == 200, r.text
+    assert curation_counts.read(tmp_path / "out").notebook_writing == 1
 
 
 def test_the_two_queries_are_the_same() -> None:

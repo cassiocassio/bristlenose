@@ -76,6 +76,40 @@ def fit_to_encoder(width: int, height: int, encoder: str) -> tuple[int, int]:
     return max(2, int(width * factor) // 2 * 2), max(2, int(height * factor) // 2 * 2)
 
 
+# ---------------------------------------------------------------------------
+# The notebook's share encode (docs/design-notebook.md §12.4)
+# ---------------------------------------------------------------------------
+
+#: A clip made to be sent: plays inline in Slack, Teams, Mail and a slide.
+SHARE_MAX_SIDE = 1920
+SHARE_MAX_FPS = 30
+SHARE_VIDEO_BITRATE = "2500k"
+SHARE_AUDIO_BITRATE = "128k"
+
+
+def share_size(width: int, height: int) -> tuple[int, int]:
+    """``width`` x ``height`` scaled down so the longest side is at most
+    SHARE_MAX_SIDE (a portrait phone recording too), aspect kept, both sides
+    even (yuv420p needs them even)."""
+    longest = max(width, height)
+    if longest <= SHARE_MAX_SIDE:
+        return _even(width), _even(height)
+    factor = SHARE_MAX_SIDE / longest
+    return _even(width * factor), _even(height * factor)
+
+
+@functools.lru_cache(maxsize=4)
+def _h264_encoder(ffmpeg: str) -> str | None:
+    """The H.264 encoder this ffmpeg has, best first, whether or not it can burn."""
+    run = subprocess.run(
+        [ffmpeg, "-hide_banner", "-encoders"],
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+    )
+    if run.returncode != 0:
+        raise OSError(f"{ffmpeg} exited {run.returncode}")
+    return next((name for name in _BURN_ENCODERS if re.search(rf"\s{name}\s", run.stdout)), None)
+
+
 @functools.lru_cache(maxsize=4)
 def _burn_encoder(ffmpeg: str) -> str | None:
     """The encoder this ffmpeg burns subtitles with, or None if it can't.
@@ -254,6 +288,136 @@ class FFmpegBackend:
         if output.exists() and output.stat().st_size > 0:
             return output
 
+        return None
+
+    def share_encode(
+        self, source: Path, start: float, end: float, cues: list[Cue], output: Path,
+    ) -> tuple[Path | None, bool]:
+        """Cut ``start``-``end`` from ``source`` and encode it for sending (§12.4),
+        in one pass: H.264 and AAC, ``yuv420p``, ``+faststart``, the longest side
+        at most 1920 px, at most 30 fps, about 2.5 Mbit/s, with the live
+        transcript's subtitles drawn in when this ffmpeg can draw them.
+
+        One pass from the source, not a stream-copy cut first: a WAV or MP3 can't
+        be stream-copied into ``.m4a`` (ffmpeg exits 234), and the encode rewrites
+        every frame anyway. A source with no video stream (an audio file, or an
+        ``.mp4`` holding only sound) becomes AAC; the caller names it from the
+        answer. Returns (the file, whether subtitles were burned), the file None
+        unless ffmpeg exited cleanly and wrote something.
+        """
+        try:
+            ffmpeg = binary_command("ffmpeg")
+            ffprobe = binary_command("ffprobe")
+        except FileNotFoundError:
+            logger.warning("FFmpeg not found when encoding %s to share", source.name)
+            return None, False
+        try:
+            ensure_materialised(source)
+        except CloudFetchTimeoutError as exc:
+            logger.warning("Share encode skipped for %s: %s", source.name, exc)
+            return None, False
+        video = self._share_probe(ffprobe, source)
+        seek = ["-ss", f"{start:.3f}", "-to", f"{end:.3f}", "-i", str(source.absolute())]
+        audio_args = ("-c:a", "aac", "-b:a", SHARE_AUDIO_BITRATE)
+        if video is None:
+            output = output.with_suffix(".m4a")  # sound only: named as such
+            cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", *seek, "-map", "0:a:0",
+                   "-vn", *audio_args, "-movflags", "+faststart", "-y", str(output.absolute())]
+            return self._run_share(cmd, None, source, output), False
+        (width, height), fps = video
+        burn = self._burn_encoder() if cues else None
+        try:
+            encoder = burn or _h264_encoder(str(ffmpeg))
+        except (OSError, subprocess.TimeoutExpired):
+            logger.warning("Could not ask %s for its encoders", ffmpeg, exc_info=True)
+            return None, False
+        if encoder is None:
+            logger.warning("This ffmpeg has no H.264 encoder; not encoding %s", source.name)
+            return None, False
+        width, height = share_size(width, height)
+        try:
+            tmp = Path(tempfile.mkdtemp(prefix="bn-share-"))
+        except OSError:
+            logger.warning("Could not make a temp folder to encode %s", source.name, exc_info=True)
+            return None, False
+        try:
+            vf = f"scale={width}:{height},setsar=1"
+            if burn is not None:
+                from bristlenose.server.clip_subtitles import to_ass
+
+                shutil.copy2(BURN_FONT, tmp / BURN_FONT.name)
+                (tmp / "subtitles.ass").write_text(to_ass(cues, width, height), encoding="utf-8")
+                vf += ",subtitles=subtitles.ass:fontsdir=."
+            # Only a faster source is slowed: `-r` on a 25 fps source would add frames.
+            # (Not `-fpsmax`, which an ffmpeg before 4.4 does not know.)
+            rate = ["-r", str(SHARE_MAX_FPS)] if fps > SHARE_MAX_FPS + 0.01 else []
+            attempts: list[tuple[str, ...]] = [
+                ("-c:v", encoder, "-b:v", SHARE_VIDEO_BITRATE, "-g", "250"),
+            ]
+            if encoder == "h264_videotoolbox":
+                # No media engine (a virtual machine): Apple's software encoder.
+                attempts.append(
+                    ("-c:v", encoder, "-require_sw", "1", "-b:v", SHARE_VIDEO_BITRATE, "-g", "250")
+                )
+            for encoder_args in attempts:
+                cmd = [
+                    ffmpeg, "-hide_banner", "-loglevel", "error", *seek,
+                    "-map", "0:v:0", "-map", "0:a:0?",
+                    "-vf", vf, *rate, *encoder_args,
+                    "-pix_fmt", "yuv420p", *audio_args,
+                    "-movflags", "+faststart", "-y", str(output.absolute()),
+                ]
+                done = self._run_share(cmd, tmp, source, output)
+                if done is not None:
+                    return done, burn is not None
+            return None, False
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    @staticmethod
+    def _share_probe(ffprobe: str, source: Path) -> tuple[tuple[int, int], float] | None:
+        """The upright frame size and frame rate of the first video stream, or
+        None when the file has none (or it can't be read: then it is sent as sound
+        only if it has sound, and ffmpeg says so if it hasn't)."""
+        try:
+            probe = subprocess.run(
+                [ffprobe, "-v", "error", "-select_streams", "v:0",
+                 "-show_entries",
+                 "stream=width,height,sample_aspect_ratio,r_frame_rate:stream_tags=rotate"
+                 ":stream_side_data=rotation",
+                 "-of", "json", str(source)],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+            )
+            data = json.loads(probe.stdout or "{}")
+            if not data.get("streams"):
+                return None
+            num, _, den = str(data["streams"][0].get("r_frame_rate", "0/1")).partition("/")
+            fps = float(num) / float(den or 1) if float(den or 1) else 0.0
+            return display_size(data), fps
+        except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, IndexError):
+            logger.warning("Could not read %s's video stream", source.name)
+            return None
+
+    def _run_share(self, cmd: list[str], cwd: Path | None, clip: Path, output: Path) -> Path | None:
+        try:
+            result = subprocess.run(
+                cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=_BURN_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired:
+            logger.warning("Encoding %s to share timed out", clip.name)
+            return None
+        except OSError:
+            logger.warning("Encoding %s to share failed", clip.name, exc_info=True)
+            return None
+        if result.returncode != 0:
+            logger.warning(
+                "Encoding %s to share failed (exit %d): %s",
+                clip.name, result.returncode, result.stderr[-500:],
+            )
+            return None
+        if output.exists() and output.stat().st_size > 0:
+            return output
         return None
 
     def can_burn_subtitles(self) -> bool:

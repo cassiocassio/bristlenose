@@ -28,6 +28,11 @@ struct CurationCounts: Equatable {
     var transcriptEdits = 0
     var speakerPicks = 0
     var removedBadges = 0
+    /// The notebook (docs/design-notebook.md §4.7): the quotes in it, and
+    /// whether it holds any writing (1 or 0). A real loss, so a study whose only
+    /// work is a notebook still confirms.
+    var notebookQuotes = 0
+    var notebookWriting = 0
 
     static let none = CurationCounts()
 
@@ -40,6 +45,7 @@ struct CurationCounts: Equatable {
     var total: Int {
         editedQuotes + tags + starredQuotes + renamedSpeakers + namedThemes
             + hiddenQuotes + transcriptEdits + speakerPicks + removedBadges
+            + notebookQuotes + notebookWriting
     }
 }
 
@@ -207,6 +213,20 @@ enum CurationCountsReader {
             let removedBadges = count(db, tables, of: "deleted_badges", joining: ["quotes"], """
                 SELECT COUNT(*) FROM deleted_badges d JOIN quotes q ON q.id = d.quote_id
                 WHERE q.project_id = \(pid)
+                """),
+            // The Python queries (`NOTEBOOK_QUOTES_SQL`, `NOTEBOOK_WRITING_SQL`) are
+            // these, word for word: a text node, a person or tag chip, or a title or
+            // note on a quote in it is the researcher's writing.
+            let notebookQuotes = count(db, tables, of: "notebook_blocks", joining: [], """
+                SELECT COUNT(*) FROM notebook_blocks WHERE attached = 1 AND project_id = \(pid)
+                """),
+            let notebookWriting = count(db, tables, of: "notebooks", joining: ["notebook_blocks"], """
+                SELECT COUNT(*) FROM notebooks n WHERE n.project_id = \(pid) AND (
+                instr(n.doc, '"type":"text"') > 0
+                OR instr(n.doc, '"type":"mention"') > 0
+                OR instr(n.doc, '"type":"tag"') > 0
+                OR EXISTS (SELECT 1 FROM notebook_blocks b WHERE b.notebook_id = n.id AND b.attached = 1
+                AND (COALESCE(b.title, '') != '' OR COALESCE(b.note, '') != '')))
                 """)
         else {
             return nil
@@ -215,7 +235,8 @@ enum CurationCountsReader {
             editedQuotes: editedQuotes, tags: tags, starredQuotes: starredQuotes,
             renamedSpeakers: renamedSpeakers, namedThemes: namedThemes,
             hiddenQuotes: hiddenQuotes, transcriptEdits: transcriptEdits,
-            speakerPicks: speakerPicks, removedBadges: removedBadges)
+            speakerPicks: speakerPicks, removedBadges: removedBadges,
+            notebookQuotes: notebookQuotes, notebookWriting: notebookWriting)
     }
 
     /// What the WAL index vouched for at one moment.

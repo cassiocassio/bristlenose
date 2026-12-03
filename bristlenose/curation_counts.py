@@ -47,6 +47,26 @@ RENAMED_SPEAKERS_SQL = (
 )
 
 
+#: The quotes in the report's notebook.
+NOTEBOOK_QUOTES_SQL = (
+    "SELECT COUNT(*) FROM notebook_blocks WHERE attached = 1 AND project_id = {pid}"
+)
+
+#: 1 when the report's notebook holds any of the researcher's writing, else 0:
+#: a text node, a person or tag chip (the document is stored compact,
+#: ``notebook._dump``, so a node reads ``"type":"text"``), or a title or note on
+#: a quote in it. The Mac's two queries are these, word for word (held by
+#: test_the_two_notebook_queries_are_the_mac_ones).
+NOTEBOOK_WRITING_SQL = (
+    "SELECT COUNT(*) FROM notebooks n WHERE n.project_id = {pid} AND ("
+    "instr(n.doc, '\"type\":\"text\"') > 0 "
+    "OR instr(n.doc, '\"type\":\"mention\"') > 0 "
+    "OR instr(n.doc, '\"type\":\"tag\"') > 0 "
+    "OR EXISTS (SELECT 1 FROM notebook_blocks b WHERE b.notebook_id = n.id AND b.attached = 1 "
+    "AND (COALESCE(b.title, '') != '' OR COALESCE(b.note, '') != '')))"
+)
+
+
 @dataclass(frozen=True)
 class CurationCounts:
     edited_quotes: int = 0
@@ -61,6 +81,11 @@ class CurationCounts:
     transcript_edits: int = 0
     speaker_picks: int = 0
     removed_badges: int = 0
+    #: The notebook (docs/design-notebook.md §4.7): the quotes in it, and whether
+    #: it holds any writing (1 or 0). A study whose only work is a notebook
+    #: still confirms.
+    notebook_quotes: int = 0
+    notebook_writing: int = 0
     #: Interviews in the report, for "all 10 interviews again"; None if unread.
     sessions: int | None = None
 
@@ -69,7 +94,8 @@ class CurationCounts:
         return (self.edited_quotes + self.tags + self.starred_quotes
                 + self.renamed_speakers + self.named_themes
                 + self.hidden_quotes + self.transcript_edits
-                + self.speaker_picks + self.removed_badges)
+                + self.speaker_picks + self.removed_badges
+                + self.notebook_quotes + self.notebook_writing)
 
     def lines(self) -> list[str]:
         """The non-zero losses, in the Mac sheet's order."""
@@ -83,8 +109,12 @@ class CurationCounts:
             (self.transcript_edits, "edited transcript line"),
             (self.speaker_picks, "speaker choice"),
             (self.removed_badges, "removed badge"),
+            (self.notebook_quotes, "quote in the notebook"),
         )
-        return [count_noun(n, noun) for n, noun in pairs if n]
+        lines = [count_noun(n, noun) for n, noun in pairs if n]
+        if self.notebook_writing:
+            lines.append("the notebook's writing")
+        return lines
 
 
 def db_path(output_dir: Path) -> Path:
@@ -166,5 +196,8 @@ def _counts(conn: sqlite3.Connection) -> CurationCounts:
             "SELECT COUNT(*) FROM deleted_badges d JOIN quotes q ON q.id = d.quote_id "
             f"WHERE q.project_id = {pid}"
         )),
+        notebook_quotes=count("notebook_blocks", NOTEBOOK_QUOTES_SQL.format(pid=pid)),
+        # Any text node: a title or a sentence. A notebook of evidence alone has none.
+        notebook_writing=count("notebooks", NOTEBOOK_WRITING_SQL.format(pid=pid)),
         sessions=count("sessions", f"SELECT COUNT(*) FROM sessions WHERE project_id = {pid}"),
     )

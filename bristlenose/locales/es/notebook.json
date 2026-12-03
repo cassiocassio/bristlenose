@@ -22,6 +22,10 @@
   "notAdded": "No se ha podido añadir la cita a la libreta.",
   "notRemoved": "No se ha podido quitar la cita de la libreta.",
   "hiddenNotAdded": "Una cita oculta no puede ir a la libreta.",
+  "showClip": "Mostrar clip",
+  "hideClip": "Ocultar clip",
+  "playClip": "Reproducir clip",
+  "clipUnavailable": "Este clip no se puede reproducir.",
   "banner": {
     "otherWindow": "Se está editando en otra ventana.",
     "replaced": "«Reanalizar» ha descartado esta libreta. Copia lo que quieras conservar.",

@@ -22,6 +22,10 @@
   "notAdded": "Das Zitat konnte nicht zum Notizbuch hinzugefügt werden.",
   "notRemoved": "Das Zitat konnte nicht aus dem Notizbuch entfernt werden.",
   "hiddenNotAdded": "Ein ausgeblendetes Zitat kann nicht ins Notizbuch.",
+  "showClip": "Clip einblenden",
+  "hideClip": "Clip ausblenden",
+  "playClip": "Clip abspielen",
+  "clipUnavailable": "Dieser Clip kann nicht abgespielt werden.",
   "banner": {
     "otherWindow": "Wird in einem anderen Fenster bearbeitet.",
     "replaced": "Dieses Notizbuch wurde durch „Erneut analysieren“ verworfen. Kopieren Sie alles, was Sie behalten möchten.",

@@ -26,6 +26,10 @@
   "notAdded": "Nie udało się dodać cytatu do notatnika.",
   "notRemoved": "Nie udało się usunąć cytatu z notatnika.",
   "hiddenNotAdded": "Ukrytego cytatu nie można dodać do notatnika.",
+  "showClip": "Pokaż klip",
+  "hideClip": "Ukryj klip",
+  "playClip": "Odtwórz klip",
+  "clipUnavailable": "Nie można odtworzyć tego klipu.",
   "banner": {
     "otherWindow": "Trwa edycja w innym oknie.",
     "replaced": "Ten notatnik został odrzucony przez „Analizuj ponownie”. Skopiuj to, co chcesz zachować.",

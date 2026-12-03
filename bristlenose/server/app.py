@@ -818,6 +818,9 @@ def _mount_media_route(app: FastAPI, project_dir: Path) -> None:
         # Prevent GZipMiddleware from compressing pre-compressed media codecs
         # (wastes CPU, breaks Range/byte-seek for video playback).
         resp.headers["Content-Encoding"] = "identity"
+        # Only this origin may embed a recording (docs/design-notebook.md §10,
+        # N7): the notebook plays clips in place, and /media/ has no token.
+        resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         return resp
 
 

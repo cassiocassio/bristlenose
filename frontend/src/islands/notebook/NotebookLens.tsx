@@ -10,7 +10,9 @@
  */
 
 import {
+  Suspense,
   createContext,
+  lazy,
   useCallback,
   useContext,
   useEffect,
@@ -21,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation, type UseTranslationOptions } from "react-i18next";
+import i18n from "../../i18n";
 import { EditorContent, NodeViewWrapper, useEditor, type Editor, type ReactNodeViewProps } from "@tiptap/react";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { useQuoteCards, useReportQuotes } from "../quoteCardHost";
@@ -59,12 +62,33 @@ interface NotebookCtx {
   byId: Map<string, QuoteResponse>;
   renderCard: (q: QuoteResponse) => ReactNode;
   setField: (blockId: string, field: "title" | "note", value: string) => void;
+  setClipOpen: (blockId: string, open: boolean) => void;
   readOnly: boolean;
 }
 
 const NotebookContext = createContext<NotebookCtx | null>(null);
 
 /** One evidence block: the researcher's title, the shipped card, their note. */
+const ClipPlayer = lazy(() => import("./ClipPlayer").then((m) => ({ default: m.ClipPlayer })));
+
+/** Whether a session has a video recording to show a clip from (§10: a session
+ *  recorded as sound only has no clip). */
+function useHasVideo(session: string | undefined): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    if (!session) return;
+    let alive = true;
+    void import("./ClipPlayer")
+      .then((m) => m.sessionMedia())
+      .then((media) => alive && setHas(media.has(session)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [session]);
+  return has;
+}
+
 /** Re-render when the notebook's strings for a new language arrive: they are
  *  added after i18next's languageChanged, which alone would leave English. */
 const STRINGS_OPTS = { bindI18nStore: "added" } as UseTranslationOptions<undefined>;
@@ -82,6 +106,7 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   };
   const blockId = String(node.attrs.blockId);
   const block = ctx?.blocks.get(blockId);
+  const hasVideo = useHasVideo(block?.quote?.session);
   const q = block?.quote ? ctx?.byId.get(block.quote.id) : undefined;
   let body: ReactNode;
   if (!block || (block.status === "ok" && !q)) {
@@ -116,6 +141,29 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
         onChange={(e) => ctx?.setField(blockId, "title", e.target.value)}
       />
       {body}
+      {block?.status === "ok" && block.quote && hasVideo ? (
+        <>
+          <button
+            type="button"
+            className="bn-nb-clip-toggle"
+            // The label says the state (Show Clip / Hide Clip); data-open turns the arrow.
+            data-open={block.clipOpen || undefined}
+            onClick={() => ctx?.setClipOpen(blockId, !block.clipOpen)}
+          >
+            {block.clipOpen ? t("hideClip") : t("showClip")}
+          </button>
+          {block.clipOpen ? (
+            <Suspense fallback={null}>
+              <ClipPlayer
+                session={block.quote.session}
+                start={Number(block.quote.start ?? 0)}
+                end={Number(block.quote.end ?? 0)}
+                language={i18n.language}
+              />
+            </Suspense>
+          ) : null}
+        </>
+      ) : null}
       <textarea
         className="bn-nb-note"
         rows={1}
@@ -376,6 +424,22 @@ function NotebookEditor({
     const timer = setTimeout(() => setStatus(""), 6000);
     return () => clearTimeout(timer);
   }, [status]);
+
+  const setClipOpen = useCallback(
+    (blockId: string, open: boolean) => {
+      setBlocks((prev) => {
+        const b = prev.get(blockId);
+        if (!b) return prev;
+        const next = new Map(prev);
+        next.set(blockId, { ...b, clipOpen: open });
+        return next;
+      });
+      // Opening a clip to watch is a view: a window that only reads may do it,
+      // and it is saved only by the window that edits.
+      if (!readOnlyRef.current) saver.changed();
+    },
+    [saver],
+  );
 
   const setField = useCallback(
     (blockId: string, field: "title" | "note", value: string) => {
@@ -667,8 +731,8 @@ function NotebookEditor({
   }, [syncFromServer]);
 
   const ctx = useMemo<NotebookCtx>(
-    () => ({ blocks, byId: host.byId, renderCard, setField, readOnly }),
-    [blocks, host.byId, renderCard, setField, readOnly],
+    () => ({ blocks, byId: host.byId, renderCard, setField, setClipOpen, readOnly }),
+    [blocks, host.byId, renderCard, setField, setClipOpen, readOnly],
   );
 
   return (

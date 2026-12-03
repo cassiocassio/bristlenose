@@ -147,3 +147,47 @@
 }
 
 .bn-notebook[data-readonly] .bn-nb-doc { cursor: default; }
+
+/* Video in place (§10): the quote's moment, under its card. */
+.bn-nb-clip-toggle {
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: var(--bn-colour-accent);
+  background: none;
+  border: none;
+  padding: var(--bn-space-xs) 0;
+  min-block-size: 1.5rem; /* a 24 px target (§7.3) */
+  cursor: pointer;
+}
+.bn-nb-clip-toggle::before {
+  content: "▸" / ""; /* drawn, not read: the label says the state */
+  display: inline-block;
+  margin-inline-end: 0.35em;
+  transition: transform var(--bn-transition-normal);
+}
+.bn-nb-clip-toggle[data-open]::before { transform: rotate(90deg); }
+.bn-nb-clip { position: relative; margin-block: var(--bn-space-xs) var(--bn-space-sm); }
+.bn-nb-clip video {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 22rem;
+  background: var(--bn-colour-quote-bg);
+  border-radius: var(--bn-radius-md);
+}
+/* Centred on the poster, clear of the native controls along the bottom. */
+.bn-nb-clip-play {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: var(--bn-colour-bg);
+  background: var(--bn-colour-accent);
+  border: none;
+  border-radius: var(--bn-radius-md);
+  padding: var(--bn-space-xs) var(--bn-space-sm);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) { .bn-nb-clip-toggle::before { transition: none; } }
+@media print { .bn-nb-clip, .bn-nb-clip-toggle { display: none; } }

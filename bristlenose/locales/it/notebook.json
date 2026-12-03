@@ -22,6 +22,10 @@
   "notAdded": "Non è stato possibile aggiungere la citazione al taccuino.",
   "notRemoved": "Non è stato possibile rimuovere la citazione dal taccuino.",
   "hiddenNotAdded": "Una citazione nascosta non può andare nel taccuino.",
+  "showClip": "Mostra clip",
+  "hideClip": "Nascondi clip",
+  "playClip": "Riproduci clip",
+  "clipUnavailable": "Questa clip non può essere riprodotta.",
   "banner": {
     "otherWindow": "In modifica in un’altra finestra.",
     "replaced": "Questo taccuino è stato scartato da “Rianalizza”. Copia ciò che vuoi conservare.",

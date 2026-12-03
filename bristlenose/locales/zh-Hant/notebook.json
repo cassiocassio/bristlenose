@@ -20,6 +20,10 @@
   "notAdded": "無法將引文加入筆記本。",
   "notRemoved": "無法將引文從筆記本移除。",
   "hiddenNotAdded": "隱藏的引文無法加入筆記本。",
+  "showClip": "顯示片段",
+  "hideClip": "隱藏片段",
+  "playClip": "播放片段",
+  "clipUnavailable": "無法播放此片段。",
   "banner": {
     "otherWindow": "正在另一個視窗中編輯。",
     "replaced": "「重新分析」已捨棄這本筆記本。請拷貝你想保留的內容。",

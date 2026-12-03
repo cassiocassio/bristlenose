@@ -130,6 +130,10 @@ class VideoMapResponse(BaseModel):
 
     video_map: dict[str, str]
     player_url: str
+    #: Sessions whose recording is sound only: the notebook offers them no clip
+    #: (docs/design-notebook.md §10). From the file's recorded type, so no client
+    #: keeps a second list of audio extensions.
+    audio_only: list[str] = []
 
 
 # ---------------------------------------------------------------------------
@@ -527,6 +531,7 @@ def get_video_map(
         )
 
         video_map: dict[str, str] = {}
+        audio_only: list[str] = []
         for sess in sessions:
             # Prefer video over audio (same heuristic as _build_video_map)
             chosen: SourceFile | None = None
@@ -543,6 +548,8 @@ def get_video_map(
 
             media_uri = _file_to_media_uri(chosen.path, project_dir)
             video_map[sess.session_id] = media_uri
+            if chosen.file_type != "video":
+                audio_only.append(sess.session_id)
             # Also key by participant speaker codes (for quote-level lookups)
             for sp in sess.session_speakers:
                 if sp.speaker_code.startswith("p"):
@@ -551,6 +558,7 @@ def get_video_map(
         return VideoMapResponse(
             video_map=video_map,
             player_url="/report/assets/bristlenose-player.html",
+            audio_only=audio_only,
         )
     finally:
         db.close()

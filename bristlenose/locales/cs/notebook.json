@@ -26,6 +26,10 @@
   "notAdded": "Citát se nepodařilo přidat do zápisníku.",
   "notRemoved": "Citát se nepodařilo odebrat ze zápisníku.",
   "hiddenNotAdded": "Skrytý citát nelze přidat do zápisníku.",
+  "showClip": "Zobrazit klip",
+  "hideClip": "Skrýt klip",
+  "playClip": "Přehrát klip",
+  "clipUnavailable": "Tento klip nelze přehrát.",
   "banner": {
     "otherWindow": "Upravuje se v jiném okně.",
     "replaced": "Tento zápisník byl zahozen při „Znovu analyzovat“. Zkopírujte si, co chcete zachovat.",

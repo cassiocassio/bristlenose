@@ -22,6 +22,10 @@
   "notAdded": "Lainausta ei voitu lisätä muistikirjaan.",
   "notRemoved": "Lainausta ei voitu poistaa muistikirjasta.",
   "hiddenNotAdded": "Piilotettua lainausta ei voi lisätä muistikirjaan.",
+  "showClip": "Näytä leike",
+  "hideClip": "Piilota leike",
+  "playClip": "Toista leike",
+  "clipUnavailable": "Tätä leikettä ei voi toistaa.",
   "banner": {
     "otherWindow": "Muokataan toisessa ikkunassa.",
     "replaced": "”Analysoi uudelleen” hylkäsi tämän muistikirjan. Kopioi, mitä haluat säilyttää.",

@@ -477,7 +477,7 @@ The first inline player (N25). No new route.
 - **Load little.** `preload="none"`, with the session's thumbnail as the poster. `src` is set on Play, and **only one player is live at a time**: starting one releases the others with `removeAttribute('src'); load()`.
 - **The window** is the quote's live start and end plus the clip export's padding.
   - It seeks to the start and stops at the end with `requestVideoFrameCallback`, or a timer, never `timeupdate`, which overshoots by up to 250 ms into the next speaker.
-  - A trim changes the window at once.
+  - The window is the quote's recorded times. A trim edits a quote's words, not its times, so it does not move the window, as it doesn't the clip export's.
 - **Captions** cover the whole padded window: cues are built from the transcript's segments across it, from the live text, as a WebVTT Blob track with `kind="captions"`, `srclang` and `default`, and the clip writer's escaping (N10). Native `controls`.
 - **`Cross-Origin-Resource-Policy: same-origin`** on `/media` (N7), as general hardening of the route the player now leans on more.
 - `clip_open` is written to the row. Audio-only sessions have no triangle.
@@ -853,3 +853,31 @@ Reviewed on Fable; every finding below is fixed, and each fix is pinned by a tes
   - The name check does not read link addresses (a `mailto:` can carry a name) or tag names.
   - Extract Video Clips does not call `anonymise.py` (its own flag blanks every speaker's name, which is stricter).
   - The importer's `notebook_has_writing` (any text or any block) and the count's `notebook_writing` answer different questions on purpose: curation to keep versus writing to warn about.
+
+### P6 video in place, 3 Dec 2026
+
+Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's engine, headless through the repo's Playwright), and each review finding is fixed and pinned by a test shown to fail without it.
+
+- **`ClipPlayer`** (`frontend/src/islands/notebook/ClipPlayer.tsx`, lazy, in the lens's chunk) plays the quote's moment under its card, on the pop-out player's `/media/…` URL. No new route.
+- **Where clips show:** each evidence block from a session with a video recording gets a Show Clip / Hide Clip disclosure. The server says which sessions are sound only (`audio_only` on `/video-map`, from the file's recorded type); a client list of audio extensions had already drifted, missing `.caf`.
+  - Opening a clip is saved as `clipOpen` by the window that edits. In a window that only reads, it is a view and is not saved.
+  - The label says the state, and the arrow is drawn but not read.
+- **Loading:**
+  - **Before Play:** nothing loads, and the poster is the session's thumbnail.
+  - **Play is called inside the click:** with `preload="none"`, a `src` alone loads no metadata, so waiting for it first never played. The seek happens when the metadata arrives, and native controls and focus move to the video.
+  - **One recording at a time:** starting another clip releases it (`removeAttribute("src")`, `load()`), and so does leaving the clip (Hide Clip, a removed block, another lens). A release before playback began is not reported as a failure.
+- **The window** is the quote's recorded start and end, padded as the clip export pads (3 s before, 2 s after). A quote with no recorded end gets a window from its start.
+  - **Held:** a seek outside it comes back to it (the scrubber spans the whole recording; the whole recording is the pop-out's).
+  - **The stop:** a timer from the playhead always runs, re-armed on every play and seek; the frame callback adds precision where the browser runs one. WebKit offers `requestVideoFrameCallback` but never called it, so a stop that relied on it ran on.
+  - **Measured:** it stopped 4–10 ms from the end in Chromium, and at 192.00 for a window ending at 192 in WebKit.
+- **Captions** are the session's own WebVTT (the pop-out's: the live transcript, the clip writer's escaping), fetched with the token and given to the player as a Blob track labelled with the response's `Content-Language`.
+  - **Switched on directly:** WebKit leaves a swapped-in track `disabled`, and a disabled track never loads.
+  - **Clean-up:** a Blob that arrives after the clip has closed is revoked.
+- **Keys:** the player's own keys stay with it, so none reaches the report's single-key shortcuts.
+- **`/media/` sends `Cross-Origin-Resource-Policy: same-origin`** (§10, N7). Nothing in the repo loads `/media` cross-origin: the review checked the SPA, the pop-out, `serve --dev`, the Mac app's pages and the export. A seek comes back as a range (206), pinned by `tests/test_media_headers.py`.
+- **Not done:**
+  - §10's probe 5 (a 2 GB recording with 20 clips open, click-to-frame time, web-process memory) needs a real study with video; the exercise used a synthetic 4-minute recording.
+  - A check in the Mac app's own WKWebView.
+- **For the owner:**
+  - Captions are always on in place; the pop-out has its own on/off setting. Should the two share it?
+  - Each played clip fetches its session's whole WebVTT; a per-session cache would go stale after a transcript edit.

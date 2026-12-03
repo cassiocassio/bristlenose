@@ -20,6 +20,10 @@
   "notAdded": "인용문을 노트에 추가할 수 없습니다.",
   "notRemoved": "인용문을 노트에서 제거할 수 없습니다.",
   "hiddenNotAdded": "가려진 인용문은 노트에 추가할 수 없습니다.",
+  "showClip": "클립 보기",
+  "hideClip": "클립 가리기",
+  "playClip": "클립 재생",
+  "clipUnavailable": "이 클립을 재생할 수 없습니다.",
   "banner": {
     "otherWindow": "다른 창에서 편집 중입니다.",
     "replaced": "“재분석”으로 이 노트가 폐기되었습니다. 보관할 내용을 복사하세요.",

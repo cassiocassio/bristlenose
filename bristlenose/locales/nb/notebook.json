@@ -22,6 +22,10 @@
   "notAdded": "Sitatet kunne ikke legges til i notatboken.",
   "notRemoved": "Sitatet kunne ikke fjernes fra notatboken.",
   "hiddenNotAdded": "Et skjult sitat kan ikke legges i notatboken.",
+  "showClip": "Vis klipp",
+  "hideClip": "Skjul klipp",
+  "playClip": "Spill av klipp",
+  "clipUnavailable": "Dette klippet kan ikke spilles av.",
   "banner": {
     "otherWindow": "Redigeres i et annet vindu.",
     "replaced": "Denne notatboken ble forkastet av «Analyser på nytt». Kopier det du vil beholde.",

@@ -22,6 +22,10 @@
   "notAdded": "No s’ha pogut afegir la cita a la llibreta.",
   "notRemoved": "No s’ha pogut treure la cita de la llibreta.",
   "hiddenNotAdded": "Una cita amagada no pot anar a la llibreta.",
+  "showClip": "Mostra el clip",
+  "hideClip": "Amaga el clip",
+  "playClip": "Reprodueix el clip",
+  "clipUnavailable": "Aquest clip no es pot reproduir.",
   "banner": {
     "otherWindow": "S’està editant en una altra finestra.",
     "replaced": "«Torna a analitzar» ha descartat aquesta llibreta. Copia el que vulguis conservar.",

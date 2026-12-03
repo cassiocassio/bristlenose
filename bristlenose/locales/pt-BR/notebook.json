@@ -22,6 +22,10 @@
   "notAdded": "Não foi possível adicionar a citação ao caderno.",
   "notRemoved": "Não foi possível remover a citação do caderno.",
   "hiddenNotAdded": "Uma citação oculta não pode ir para o caderno.",
+  "showClip": "Mostrar clipe",
+  "hideClip": "Ocultar clipe",
+  "playClip": "Reproduzir clipe",
+  "clipUnavailable": "Não é possível reproduzir este clipe.",
   "banner": {
     "otherWindow": "Sendo editado em outra janela.",
     "replaced": "Este caderno foi descartado por “Reanalisar”. Copie o que quiser manter.",

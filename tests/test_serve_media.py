@@ -182,3 +182,32 @@ class TestRecordingNamesWithReservedCharacters:
         project.mkdir()
         assert _file_to_media_uri(str(elsewhere), project) == "/media/Participant%20%233%3F.mp4"
         assert _file_to_media_uri(str(elsewhere), None) == "/media/Participant%20%233%3F.mp4"
+
+
+def test_the_video_map_says_which_sessions_are_sound_only(tmp_path: Path) -> None:
+    """The notebook offers no clip for a recording with no picture (design-notebook.md
+    §10). The server says so from the file's recorded type, so no client keeps a
+    second list of audio extensions (one had already drifted: no .caf)."""
+    import shutil
+
+    from bristlenose.server.models import Session as SessionModel
+    from bristlenose.server.models import SourceFile
+
+    project = tmp_path / "input"
+    shutil.copytree(_FIXTURE_DIR, project)
+    app = create_app(project_dir=project, dev=False, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        sessions = db.query(SessionModel).order_by(SessionModel.session_id).all()
+        assert len(sessions) >= 1
+        s1 = sessions[0]
+        db.add(SourceFile(session_id=s1.id, file_type="audio", path=str(project / "a.caf"), size_bytes=1))
+        if len(sessions) > 1:
+            db.add(SourceFile(session_id=sessions[1].id, file_type="video",
+                              path=str(project / "v.mov"), size_bytes=1))
+        db.commit()
+        ids = [s.session_id for s in sessions]
+    finally:
+        db.close()
+    body = AuthTestClient(app).get("/api/projects/1/video-map").json()
+    assert body["audio_only"] == [ids[0]]

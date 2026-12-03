@@ -22,6 +22,10 @@
   "notAdded": "Citatet kunne ikke føjes til notesbogen.",
   "notRemoved": "Citatet kunne ikke fjernes fra notesbogen.",
   "hiddenNotAdded": "Et skjult citat kan ikke komme i notesbogen.",
+  "showClip": "Vis klip",
+  "hideClip": "Skjul klip",
+  "playClip": "Afspil klip",
+  "clipUnavailable": "Dette klip kan ikke afspilles.",
   "banner": {
     "otherWindow": "Redigeres i et andet vindue.",
     "replaced": "Denne notesbog blev kasseret af „Analysér igen“. Kopiér det, du vil beholde.",

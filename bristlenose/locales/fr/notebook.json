@@ -22,6 +22,10 @@
   "notAdded": "La citation n’a pas pu être ajoutée au carnet.",
   "notRemoved": "La citation n’a pas pu être retirée du carnet.",
   "hiddenNotAdded": "Une citation masquée ne peut pas aller dans le carnet.",
+  "showClip": "Afficher l’extrait",
+  "hideClip": "Masquer l’extrait",
+  "playClip": "Lire l’extrait",
+  "clipUnavailable": "Cet extrait ne peut pas être lu.",
   "banner": {
     "otherWindow": "En cours de modification dans une autre fenêtre.",
     "replaced": "Ce carnet a été abandonné par « Réanalyser ». Copiez ce que vous voulez garder.",

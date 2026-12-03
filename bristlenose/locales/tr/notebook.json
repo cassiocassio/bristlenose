@@ -22,6 +22,10 @@
   "notAdded": "Alıntı not defterine eklenemedi.",
   "notRemoved": "Alıntı not defterinden kaldırılamadı.",
   "hiddenNotAdded": "Gizli bir alıntı not defterine eklenemez.",
+  "showClip": "Klibi Göster",
+  "hideClip": "Klibi Gizle",
+  "playClip": "Klibi Oynat",
+  "clipUnavailable": "Bu klip oynatılamıyor.",
   "banner": {
     "otherWindow": "Başka bir pencerede düzenleniyor.",
     "replaced": "Bu not defteri “Yeniden Analiz Et” ile atıldı. Saklamak istediklerinizi kopyalayın.",

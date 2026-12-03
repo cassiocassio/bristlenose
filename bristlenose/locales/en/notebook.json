@@ -22,6 +22,10 @@
   "notAdded": "The quote couldn’t be added to the notebook.",
   "notRemoved": "The quote couldn’t be taken out of the notebook.",
   "hiddenNotAdded": "A hidden quote can’t go in the notebook.",
+  "showClip": "Show Clip",
+  "hideClip": "Hide Clip",
+  "playClip": "Play Clip",
+  "clipUnavailable": "This clip can’t be played.",
   "banner": {
     "otherWindow": "Being edited in another window.",
     "replaced": "This notebook was discarded by Re-analyse. Copy anything you want to keep.",

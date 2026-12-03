@@ -22,6 +22,10 @@
   "notAdded": "Het citaat kon niet aan het notitieboek worden toegevoegd.",
   "notRemoved": "Het citaat kon niet uit het notitieboek worden verwijderd.",
   "hiddenNotAdded": "Een verborgen citaat kan niet in het notitieboek.",
+  "showClip": "Toon clip",
+  "hideClip": "Verberg clip",
+  "playClip": "Speel clip af",
+  "clipUnavailable": "Deze clip kan niet worden afgespeeld.",
   "banner": {
     "otherWindow": "Wordt in een ander venster bewerkt.",
     "replaced": "Dit notitieboek is weggegooid door “Opnieuw analyseren”. Kopieer wat je wilt houden.",

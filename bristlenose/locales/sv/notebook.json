@@ -22,6 +22,10 @@
   "notAdded": "Citatet kunde inte läggas till i anteckningsboken.",
   "notRemoved": "Citatet kunde inte tas bort från anteckningsboken.",
   "hiddenNotAdded": "Ett dolt citat kan inte läggas i anteckningsboken.",
+  "showClip": "Visa klipp",
+  "hideClip": "Dölj klipp",
+  "playClip": "Spela klipp",
+  "clipUnavailable": "Det här klippet kan inte spelas upp.",
   "banner": {
     "otherWindow": "Redigeras i ett annat fönster.",
     "replaced": "Den här anteckningsboken kastades av ”Analysera igen”. Kopiera det du vill behålla.",

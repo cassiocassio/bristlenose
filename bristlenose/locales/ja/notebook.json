@@ -20,6 +20,10 @@
   "notAdded": "引用をノートに追加できませんでした。",
   "notRemoved": "引用をノートから削除できませんでした。",
   "hiddenNotAdded": "非表示の引用はノートに追加できません。",
+  "showClip": "クリップを表示",
+  "hideClip": "クリップを隠す",
+  "playClip": "クリップを再生",
+  "clipUnavailable": "このクリップは再生できません。",
   "banner": {
     "otherWindow": "別のウインドウで編集中です。",
     "replaced": "このノートは「再分析」で破棄されました。残したい内容はコピーしてください。",

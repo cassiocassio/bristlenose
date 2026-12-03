@@ -27,6 +27,7 @@ import { getUndoState } from "../contexts/UndoStore";
 import { choiceContext } from "../components/NativeSearchSync";
 import { choiceForId } from "./searchBridge";
 import { foldKey } from "./searchMatch";
+import { markArrived } from "./arrival";
 import type { PersonMode, TagMode } from "./searchTokens";
 
 /** One chip as the agent asks for it. */
@@ -112,41 +113,65 @@ export function agentSetFilter(chips: AgentChip[], query: string) {
 }
 
 // ── The transient mark ────────────────────────────────────────────────────
+//
+// The shipped arrival flash (theme/atoms/arrival.css, utils/arrival.ts), as the
+// mockup draws it: the cue every in-app link already leaves on what it landed
+// on. `marked` is the agent's set for the harness to read; a card that mounts
+// later (a lens switch, a filter change) is flashed when it first appears.
 
-const MARK_ATTR = "data-bn-agent-mark";
 let marked: string[] = [];
+const flashed = new Set<string>();
 let observer: MutationObserver | null = null;
 
-function installMarkStyle(): void {
-  if (document.getElementById("bn-agent-mark-style")) return;
-  const style = document.createElement("style");
-  style.id = "bn-agent-mark-style";
-  style.textContent = `[${MARK_ATTR}] { outline: 2px solid var(--bn-colour-accent); outline-offset: 2px; }`;
-  document.head.appendChild(style);
-}
-
-function applyMarks(): void {
-  const want = new Set(marked);
-  for (const el of document.querySelectorAll(`[${MARK_ATTR}]`)) {
-    if (!want.has(el.id)) el.removeAttribute(MARK_ATTR);
-  }
+function flashMounted(): void {
   for (const id of marked) {
+    if (flashed.has(id)) continue;
     const el = document.getElementById(id);
-    if (el && !el.hasAttribute(MARK_ATTR)) el.setAttribute(MARK_ATTR, "");
+    if (el) {
+      flashed.add(id);
+      markArrived(el);
+    }
   }
 }
 
 /** Mark these quotes (replacing the last mark). Returns the ids on screen. */
 export function agentMark(ids: string[]) {
-  installMarkStyle();
   marked = [...new Set((ids ?? []).map(String))];
-  applyMarks();
+  flashed.clear();
+  flashMounted();
   if (!observer) {
-    // Cards remount when the filter or lens changes: put the mark back.
-    observer = new MutationObserver(() => applyMarks());
+    observer = new MutationObserver(() => flashMounted());
     observer.observe(document.body, { childList: true, subtree: true });
   }
   return { marked, onScreen: marked.filter((id) => document.getElementById(id) !== null) };
+}
+
+/**
+ * Scroll to a thing and flash it: a quote by id, a section or theme heading by
+ * its text, a signal card by its place and column. Returns the element's id,
+ * or null when it isn't in the view on screen.
+ */
+export function agentReveal(target: { kind: string; id?: string; label?: string; column?: string }) {
+  let el: HTMLElement | null = null;
+  if (target.kind === "quote" && target.id) {
+    el = document.getElementById(target.id);
+  } else if ((target.kind === "section" || target.kind === "theme") && target.label) {
+    const want = target.label.trim().toLowerCase();
+    el = [...document.querySelectorAll<HTMLElement>("h1, h2, h3")].find(
+      (h) => h.offsetParent !== null && (h.textContent ?? "").trim().toLowerCase() === want,
+    ) ?? null;
+  } else if (target.kind === "signal" && target.label) {
+    const place = target.label.trim().toLowerCase();
+    const column = (target.column ?? "").trim().toLowerCase();
+    el = [...document.querySelectorAll<HTMLElement>("[id^='signal-']")].find((card) => {
+      const text = (card.textContent ?? "").toLowerCase();
+      return text.includes(place) && (!column || card.id.toLowerCase().endsWith(`-${column}`) || text.includes(column));
+    }) ?? null;
+  }
+  if (!el) return null;
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  markArrived(el);
+  return el.id || null;
 }
 
 // ── The one write: hide, through the shipped store (one "Undo Hide") ─────
@@ -188,6 +213,7 @@ export function installAgentBridge(): void {
   (window as unknown as Record<string, unknown>).__bristlenoseAgent = {
     setFilter: agentSetFilter,
     mark: agentMark,
+    reveal: agentReveal,
     hide: agentHide,
     snapshot: agentSnapshot,
   };

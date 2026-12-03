@@ -150,6 +150,74 @@ TOOL_SPECS: list[dict[str, Any]] = [
 
 _SPEC_BY_NAME = {t["name"]: t for t in TOOL_SPECS}
 
+#: The on-device model's tool list: its window is 4,096 tokens for
+#: instructions, tools, the conversation and the answer together, and the full
+#: search_quotes schema alone overflowed it (measured 3 Dec 2026, Ask probe).
+#: Fewer tools, fewer parameters, one-line descriptions.
+_LEAN_PARAMS = {
+    "search_quotes": ("query", "participant", "tag", "limit"),
+    "get_signals": ("limit",),
+}
+_LEAN_DESCRIPTIONS = {
+    "get_project_overview": "Sessions, participants with quote counts, sections, themes, hidden count.",
+    "search_quotes": "Visible quotes by words, participant code (p3) or tag. limit at most 10.",
+    "get_signals": "Signals in the Signals view's order.",
+    "set_filter": "Set the Quotes search: chips (person said/mentions/not, tag tagged/contains/not) and text. Replaces the whole search.",
+    "open_view": "Open a view: project, sessions, quotes, codebook or signals.",
+    "mark_quotes": "Mark quotes in the report by ref.",
+    "preview_hide": "Show the researcher a card to hide these quotes. Nothing is hidden yet.",
+}
+
+
+def lean_tool_specs() -> list[dict[str, Any]]:
+    out = []
+    for spec in TOOL_SPECS:
+        if spec["name"] not in _LEAN_DESCRIPTIONS:
+            continue
+        keep = _LEAN_PARAMS.get(spec["name"])
+        params = [
+            {k: v for k, v in p.items() if k != "description"}
+            for p in spec["params"]
+            if keep is None or p["name"] in keep
+        ]
+        if spec["name"] == "open_view":
+            params = [p for p in params if p["name"] == "view"]
+        out.append({**spec, "description": _LEAN_DESCRIPTIONS[spec["name"]], "params": params})
+    return out
+
+
+def lean_result(tool: str, result: Any) -> Any:
+    """A read result cut to fit the on-device window: few rows, few fields.
+
+    Quote text is never cut (the bake-off's rule): rows are dropped instead.
+    """
+    if not isinstance(result, dict):
+        return result
+    if tool == "search_quotes":
+        rows = [
+            {"ref": q.get("ref"), "participant": q.get("participant"), "text": q.get("text")}
+            for q in (result.get("quotes") or [])[:5]
+        ]
+        return {"total_matched": result.get("total_matched"), "shown": len(rows), "quotes": rows}
+    if tool == "get_project_overview":
+        sessions = []
+        for item in (result.get("sessions") or {}).get("items", []):
+            for sp in item.get("speakers", []):
+                if sp.get("role") == "participant":
+                    sessions.append({"session": item.get("session_id"), "session_ref": item.get("ref"),
+                                     "participant": sp.get("code"), "ref": sp.get("ref"),
+                                     "quotes": sp.get("visible_quotes"),
+                                     "set_aside": sp.get("quotes_set_aside", 0)})
+        return {"participants": sessions, "quotes": result.get("quotes"),
+                "sections": [{"label": s.get("label"), "ref": s.get("ref")} for s in result.get("sections", [])][:8]}
+    if tool == "get_signals":
+        return {"signals": [
+            {"ref": g.get("ref"), "location": g.get("location"), "column": g.get("sentiment") or g.get("tag"),
+             "quotes": g.get("quote_count"), "participants": g.get("participants")}
+            for g in (result.get("signals") or [])[:3]
+        ]}
+    return result
+
 #: Fixed handles every conversation starts with: the views, and the one
 #: Settings place the agent may send the researcher to. r1… are issued after.
 FIXED_REFS: dict[str, dict[str, Any]] = {

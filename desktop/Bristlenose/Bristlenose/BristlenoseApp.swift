@@ -18,6 +18,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG && canImport(FoundationModels)
+        AskProbe.runIfAsked()   // ask-spike: brief measurement 1
+        #endif
         MainActor.assumeIsolated { PerfSignpost.begin(.launchToReady) }
         // Symmetry with the existing `Mode:` line in ServeManager — this one
         // captures provenance facts known at *build* time so support sessions
@@ -630,6 +633,18 @@ struct BristlenoseApp: App {
                 .tint(paletteAccent)
         }
         .defaultSize(width: 1200, height: 800)
+        .commandsRemoved()   // no auto Window-menu entry — see Type Parity above
+
+        // The in-app research agent spike (ask-spike branch only;
+        // docs/design-agent-spike-brief.md). Debug ▸ Ask points it at the
+        // front report window. A utility window, not an inspector, so the
+        // split view's width floors are untouched (docs/design-agent-toolbar-entry.md §5).
+        Window("Ask", id: "ask") {
+            AskWindowRoot()
+                .tint(paletteAccent)
+        }
+        .defaultSize(width: 360, height: 640)
+        .windowResizability(.contentMinSize)
         .commandsRemoved()   // no auto Window-menu entry — see Type Parity above
 
         #endif

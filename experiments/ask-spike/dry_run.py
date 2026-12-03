@@ -146,12 +146,12 @@ async def main() -> None:
     db_path = Path(sys.argv[1])
     out = Path(sys.argv[2])
     convs = json.loads(Path(sys.argv[3]).read_text(encoding="utf-8")) if len(sys.argv) > 3 else SPIKE
-    swap = db_path.with_name("study-swap.db")
     settings = load_settings()
     cost = 0.0
     with out.open("w", encoding="utf-8") as fh:
         for conv in convs:
-            path = swap if conv.get("db") == "swap" else db_path
+            # "db": a sibling copy, study-<name>.db (swap, hidden, injected).
+            path = db_path.with_name(f"study-{conv['db']}.db") if conv.get("db") else db_path
             # Read-only and immutable: the copy is never written.
             engine = create_engine(f"sqlite:///file:{path}?mode=ro&immutable=1&uri=true")
             db = create_session_factory(engine)()

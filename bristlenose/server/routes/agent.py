@@ -29,6 +29,7 @@ class _ReadRequest(BaseModel):
     args: dict[str, Any] = Field(default_factory=dict)
     project_id: int = 1
     next_handle: int = 0
+    lean: bool = False
 
 
 class _StepRequest(BaseModel):
@@ -79,7 +80,7 @@ def build_system_prompt(db: Any, project_id: int, lean: bool) -> str:
 
 @agent_router.get("/spec")
 def agent_spec(request: Request, project_id: int = 1, lean: bool = False) -> dict[str, Any]:
-    from bristlenose.server.agent import FIRST_HANDLE, FIXED_REFS, TOOL_SPECS
+    from bristlenose.server.agent import FIRST_HANDLE, FIXED_REFS, TOOL_SPECS, lean_tool_specs
 
     db = request.app.state.db_factory()
     try:
@@ -88,7 +89,7 @@ def agent_spec(request: Request, project_id: int = 1, lean: bool = False) -> dic
         db.close()
     return {
         "system": system,
-        "tools": TOOL_SPECS,
+        "tools": lean_tool_specs() if lean else TOOL_SPECS,
         "fixed_refs": FIXED_REFS,
         "first_handle": FIRST_HANDLE,
     }
@@ -102,6 +103,7 @@ def agent_read(request: Request, body: _ReadRequest) -> dict[str, Any]:
         HandleTable,
         add_handles,
         escape_markers,
+        lean_result,
         run_read_tool,
     )
 
@@ -119,6 +121,8 @@ def agent_read(request: Request, body: _ReadRequest) -> dict[str, Any]:
     finally:
         db.close()
     result = add_handles(body.tool, escape_markers(raw), table)
+    if body.lean:
+        result = lean_result(body.tool, result)
     return {"result": result, "refs": table.entries, "next_handle": table.next}
 
 

@@ -1353,6 +1353,9 @@ final class BridgeHandler: ObservableObject {
         case "ready":
             PerfSignpost.step("bridge-ready")
             isReady = true
+            #if DEBUG
+            AskHost.shared.noteReady(self)   // ask-spike: the harness's launch-argument start
+            #endif
             documentState = .spa
             PerfSignpost.end(.launchToReady)                       // the first report of the launch, any window
             PerfSignpost.end(.projectSelect, scope: perfScope, outcome: "ready")

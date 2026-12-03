@@ -289,6 +289,20 @@ private struct DebugMenuContent: View {
         // § "Diagnostics windows".
         // No ellipsis: opening a window that IS the thing takes no further input
         // (HIG — ellipsis means "needs more input before it completes").
+        // The research agent spike (ask-spike branch): point it at this
+        // report window, then show it. No shortcut, as for every
+        // Diagnostics window (see the comment above).
+        Button("Ask") {
+            AskHost.shared.attach(bridgeHandler)
+            openWindow(id: "ask")
+        }
+
+        Button("Run Ask Harness") {
+            AskHost.shared.attach(bridgeHandler)
+            openWindow(id: "ask")
+            AskHarness.shared.run(session: AskHost.shared.session)
+        }
+
         Button("Type Parity Inspector") { openWindow(id: "type-parity") }
 
         Button("Run Inspector") { openWindow(id: "run-inspector") }

@@ -160,8 +160,35 @@ def export_notebook_docx(project_id: int, request: Request, anonymise: bool = Fa
         db.close()
 
 
+@router.get("/projects/{project_id}/notebook/export.html")
+def export_notebook_page(
+    project_id: int, request: Request, anonymise: bool = False, locale: str = ""
+) -> Response:
+    """Export Notebook…'s page on its own, without clips: the read-only walker
+    over the notebook's data, one file that opens from disk (§12.1, §12.3)."""
+    from bristlenose.i18n import canonical_locale
+
+    db = _get_db(request)
+    try:
+        project = _check_project(db, project_id)
+        r = render.render(db, project, anonymise=anonymise, include_clips=False)
+        page = render.to_page_html(
+            r, locale=canonical_locale(locale) if locale else None, fallback_title=project.name or ""
+        )
+        filename = f"{safe_filename(project.name)}-notebook.html"
+        return Response(
+            content=page,
+            media_type="text/html; charset=utf-8",
+            headers={"Content-Disposition": attachment_disposition(filename)},
+        )
+    finally:
+        db.close()
+
+
 class _ShareStart(BaseModel):
     anonymise: bool = False
+    #: The UI language, for the page's embedded chrome strings (as the report export).
+    locale: str = Field(default="", max_length=20)
 
 
 @router.post("/projects/{project_id}/notebook/share")
@@ -175,6 +202,7 @@ async def start_notebook_share(
 
     from starlette.concurrency import run_in_threadpool
 
+    from bristlenose.i18n import canonical_locale
     from bristlenose.server import notebook_share as share
     from bristlenose.server.clip_backend import FFmpegBackend
     from bristlenose.server.routes.clips_export import (
@@ -203,7 +231,7 @@ async def start_notebook_share(
         # back the directory it moved aside.
         return _refused_response()  # type: ignore[return-value]
 
-    def prepare() -> tuple[Any, Any, Any, Any]:
+    def prepare() -> tuple[Any, Any, Any, Any, str]:
         db = _get_db(request)
         try:
             project = _check_project(db, project_id)
@@ -217,12 +245,12 @@ async def start_notebook_share(
                 lambda spec: _safe_clip_cues(db, project_id, spec),
             )
             names = render.check_names_for(db, project, data) if anonymise else None
-            return rendered, planned, no_media, names
+            return rendered, planned, no_media, names, project.name or ""
         finally:
             db.close()
 
     # Reading, rendering and building every clip's subtitles: off the event loop.
-    rendered, planned, no_media, names = await run_in_threadpool(prepare)
+    rendered, planned, no_media, names, rendered_title = await run_in_threadpool(prepare)
 
     job: dict[str, Any] = {
         "jobId": uuid.uuid4().hex,
@@ -231,6 +259,8 @@ async def start_notebook_share(
         "total": len(planned),
         "anonymise": anonymise,
         "leftOut": rendered.left_out,
+        "locale": canonical_locale(body.locale) if body and body.locale else None,
+        "title": rendered_title,
     }
     if names is not None:
         job["names"] = names  # the same check /render gives, for this export

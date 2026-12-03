@@ -12,7 +12,16 @@ import { build, type InlineConfig } from "vite";
 import type { RolldownOutput } from "rolldown";
 import { describe, expect, it } from "vitest";
 
-async function buildExport(): Promise<RolldownOutput> {
+let built: Promise<RolldownOutput> | null = null;
+
+/** One build of the real export config, shared by every check here: a build
+ *  takes most of a minute and the suite runs in parallel. */
+function buildExport(): Promise<RolldownOutput> {
+  built ??= buildOnce();
+  return built;
+}
+
+async function buildOnce(): Promise<RolldownOutput> {
   const config: InlineConfig = {
     configFile: "vite.export.config.ts", // relative to the vitest root (frontend/),
     logLevel: "silent",
@@ -37,5 +46,23 @@ describe("export bundle", () => {
     for (const needle of ["Marcus Bell", "Kerri Ng", "Amara Nwosu"]) {
       expect(code).not.toContain(needle);
     }
+  });
+
+  it("carries no notebook: no editor, no notebook module, no notebook strings", { timeout: 120_000 }, async () => {
+    // The report export never carries the notebook (docs/design-notebook.md
+    // §12.1, §12.6). Its lens and Quotes button are lazy in serve mode, but this
+    // build inlines lazy imports: the editor rode in every report until aliased.
+    const out = await buildExport();
+    const chunks = out.output.filter((o) => o.type === "chunk");
+    const ids = chunks.flatMap((c) => ("moduleIds" in c ? c.moduleIds : []));
+    expect(ids.some((id) => id.endsWith("router.tsx"))).toBe(true);
+    const notebook = ids.filter((id) => /islands\/notebook\//.test(id) && !id.endsWith("notebook.export.tsx"));
+    expect(notebook).toEqual([]);
+    expect(ids.filter((id) => /@tiptap|prosemirror/.test(id))).toEqual([]);
+    expect(ids.filter((id) => /locales\/[^/]+\/notebook\.json$/.test(id))).toEqual([]);
+    const code = chunks.map((c) => ("code" in c ? c.code : "")).join("\n");
+    expect(code.toLowerCase()).not.toContain("prosemirror");
+    // ...while Export Notebook…'s page, the read-only walker, is there (§12.1).
+    expect(ids.some((id) => id.endsWith("islands/notebookPage/NotebookPage.tsx"))).toBe(true);
   });
 });

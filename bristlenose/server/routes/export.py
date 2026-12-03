@@ -11,6 +11,7 @@ import base64
 import json
 import logging
 from datetime import datetime, timezone
+from html import escape as html_escape
 from pathlib import Path
 from typing import Any
 
@@ -100,6 +101,7 @@ SERVER_ONLY_PATH_TEMPLATES: frozenset[str] = frozenset(
         "/projects/{project_id}/notebook",
         "/projects/{project_id}/notebook/render",  # the notebook's outputs; same door
         "/projects/{project_id}/notebook/export.docx",
+        "/projects/{project_id}/notebook/export.html",
         "/projects/{project_id}/notebook/share",  # the notebook's clip job; never embedded
         "/projects/{project_id}/screens/still",
         "/projects/{project_id}/screens/status",  # whether the lens shows; never in an export
@@ -493,6 +495,8 @@ _EXPORT_NAMESPACES = ("common", "settings", "enums")
 def _build_export_html(
     export_data: dict[str, Any],
     theme_css: str,
+    *,
+    title: str | None = None,
 ) -> str:
     """Build a self-contained HTML file with the SPA + data inlined.
 
@@ -555,7 +559,9 @@ def _build_export_html(
         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n',
         '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700'
         '&display=swap" rel="stylesheet">\n',
-        "<title>Bristlenose Report</title>\n",
+        # The notebook's page carries its own title (escaped: it is the
+        # researcher's text); the report keeps its own.
+        f"<title>{html_escape(title) if title else 'Bristlenose Report'}</title>\n",
         # Theme CSS (tokens/atoms) + the SPA's own bundled CSS, both inlined.
         "<style>\n",
         theme_css,

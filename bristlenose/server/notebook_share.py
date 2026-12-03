@@ -28,10 +28,12 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from fastapi import HTTPException
+
 from bristlenose.server.clip_backend import FFmpegBackend
 from bristlenose.server.clip_manifest import ClipSpec, apply_padding
-from bristlenose.server.clip_subtitles import Cue
-from bristlenose.server.notebook_render import Block, Clip, Rendered, to_markdown
+from bristlenose.server.clip_subtitles import Cue, to_webvtt
+from bristlenose.server.notebook_render import Block, Clip, Rendered, to_markdown, to_page_html
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,7 @@ _jobs: dict[int, dict[str, Any]] = {}
 
 RECORD = ".notebook-export.json"
 TEXT_NAME = "notebook.md"
+PAGE_NAME = "notebook.html"
 
 # Job states the client reads as codes and words in its own language.
 RUNNING, COMPLETED, INCOMPLETE, CANCELLED, FAILED = (
@@ -141,7 +144,12 @@ def unsafe_folder(dest: Path) -> bool:
     )
 
 
-def _with_files(rendered: Rendered, made: dict[int, str]) -> Rendered:
+def _with_files(
+    rendered: Rendered,
+    made: dict[int, str],
+    captions: dict[int, str] | None = None,
+    cues: dict[int, tuple[tuple[float, float, str], ...]] | None = None,
+) -> Rendered:
     """The rendered notebook with each clip's real file name, and the clips that
     were not made taken out of the text (a link must name a file that exists)."""
 
@@ -150,15 +158,27 @@ def _with_files(rendered: Rendered, made: dict[int, str]) -> Rendered:
         for b in blocks:
             if b.clip is not None:
                 file = made.get(b.clip.n)
-                b = dataclasses.replace(
-                    b, clip=dataclasses.replace(b.clip, file=file) if file else None
-                )
+                n = b.clip.n
+                clip = None
+                if file:
+                    clip = dataclasses.replace(
+                        b.clip,
+                        file=file,
+                        captions=(captions or {}).get(n),
+                        cues=(cues or {}).get(n, ()),
+                        audio=file.endswith(".m4a"),
+                    )
+                b = dataclasses.replace(b, clip=clip)
             if b.items:
                 b = dataclasses.replace(b, items=[fix(item) for item in b.items])
             out.append(b)
         return out
 
-    manifest = [dataclasses.replace(c, file=made[c.n]) for c in rendered.manifest if c.n in made]
+    manifest = [
+        dataclasses.replace(c, file=made[c.n], captions=(captions or {}).get(c.n))
+        for c in rendered.manifest
+        if c.n in made
+    ]
     return dataclasses.replace(rendered, blocks=fix(rendered.blocks), manifest=manifest)
 
 
@@ -179,6 +199,8 @@ async def run(
     """
     backend = FFmpegBackend()
     made: dict[int, str] = {}
+    captions: dict[int, str] = {}
+    page_cues: dict[int, tuple[tuple[float, float, str], ...]] = {}
     build: Path | None = None
     try:
         if unsafe_folder(dest):
@@ -205,12 +227,42 @@ async def run(
             if out is not None and out.is_file() and out.stat().st_size > 0:
                 made[p.clip.n] = out.name
                 burned += int(did_burn)
+                if p.cues and not did_burn:
+                    # Not drawn in (this ffmpeg can't): beside it, for the page's
+                    # captions track and any player that reads a .vtt.
+                    vtt = f"{p.clip.stem}.vtt"
+                    (build / "clips" / vtt).write_text(to_webvtt(p.cues), encoding="utf-8")
+                    captions[p.clip.n] = vtt
+                    page_cues[p.clip.n] = tuple(
+                        (c.start, c.end, "\n".join(c.lines)) for c in p.cues
+                    )
         if job.get("status") == CANCELLED or _jobs.get(project_id) is not job:
             return  # the last export stays as it was
-        final = _with_files(rendered, made)
+        final = _with_files(rendered, made, captions, page_cues)
         (build / TEXT_NAME).write_text(to_markdown(final), encoding="utf-8")
+        new = [
+            TEXT_NAME,
+            *(f"clips/{name}" for name in made.values()),
+            *(f"clips/{name}" for name in captions.values()),
+        ]
+        try:
+            # The page, from the same manifest: its videos are the clips beside it.
+            page = await asyncio.to_thread(
+                to_page_html, final, locale=job.get("locale"), fallback_title=job.get("title", "")
+            )
+            (build / PAGE_NAME).write_text(page, encoding="utf-8")
+            new.append(PAGE_NAME)
+        except HTTPException:
+            # No export bundle (a development checkout that never ran the export
+            # build): the text and the clips still go, and the export is not
+            # complete (the page is the export, §12.3). Anything else is a bug and
+            # fails the job.
+            logger.warning("Notebook page not written: no export bundle", exc_info=True)
+            job["pageMissing"] = True
+        # A cancel that came while the page was being built: the last export stays.
+        if job.get("status") == CANCELLED or _jobs.get(project_id) is not job:
+            return
 
-        new = [TEXT_NAME, *(f"clips/{name}" for name in made.values())]
         old = _recorded(dest)
         # Recorded first, old and new together: a run killed during the swap
         # still names everything it may have left for the next to clear.
@@ -229,7 +281,7 @@ async def run(
         job["made"] = len(made)
         job["subtitlesBurned"] = burned
         job["progress"] = len(planned)
-        job["status"] = INCOMPLETE if missing else COMPLETED
+        job["status"] = INCOMPLETE if missing or job.get("pageMissing") else COMPLETED
     except Exception:
         logger.exception("Notebook share export failed")
         job["status"] = FAILED

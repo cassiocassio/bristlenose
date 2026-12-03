@@ -26,6 +26,13 @@ from tests.server_fixtures import dom_id as dom
 from tests.test_notebook_api import _add, _app, _doc, _ev, _get, _save, _two_sessions
 
 
+@pytest.fixture(autouse=True)
+def _page_stub(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The page is tests/test_notebook_page.py's to check; here it is a stub, so
+    these don't depend on whether an export bundle has been built (CI has none)."""
+    monkeypatch.setattr(share, "to_page_html", lambda _r, **_k: "<html></html>")
+
+
 def test_the_share_size_keeps_the_aspect_and_even_sides() -> None:
     assert share_size(3840, 2160) == (1920, 1080)
     assert share_size(1280, 720) == (1280, 720)
@@ -235,7 +242,7 @@ def test_a_failed_run_leaves_the_last_export_as_it_was(
     assert sorted(p.name for p in (tmp_path / "clips").iterdir()) == before
     assert not list(tmp_path.glob(".building-*")), "the half-built export is cleared"
     assert json.loads((tmp_path / share.RECORD).read_text(encoding="utf-8"))["files"] == [
-        "clips/01 p1 00-10.mp4", "clips/02 p1 00-20.mp4", "notebook.md",
+        "clips/01 p1 00-10.mp4", "clips/02 p1 00-20.mp4", "notebook.html", "notebook.md",
     ]
 
 
@@ -253,13 +260,16 @@ def test_a_clip_with_no_recording_is_named_as_missing(
     bid = _add(client, dom("p1", 10)).json()["blockId"]
     nb = _get(client)
     assert _save(client, nb, _doc(_ev(bid)), blocks={bid: {"clipOpen": True}}).status_code == 200
-    r = client.post("/api/projects/1/notebook/share", json={"anonymise": True})
-    assert r.status_code == 200, r.text
-    for _ in range(100):
-        st = client.get("/api/projects/1/notebook/share").json()
-        if st["status"] != share.RUNNING:
-            break
-        time.sleep(0.05)
+    # One event loop for the whole exchange, so the job outlives the request
+    # that started it (not each request's own loop).
+    with client:
+        r = client.post("/api/projects/1/notebook/share", json={"anonymise": True})
+        assert r.status_code == 200, r.text
+        for _ in range(100):
+            st = client.get("/api/projects/1/notebook/share").json()
+            if st["status"] != share.RUNNING:
+                break
+            time.sleep(0.05)
     assert st["status"] == share.INCOMPLETE
     assert st["noMedia"] == [1] and st["missing"] == [1]
     assert Path(st["folder"], "notebook.md").is_file()

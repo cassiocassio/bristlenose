@@ -881,3 +881,26 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
 - **For the owner:**
   - Captions are always on in place; the pop-out has its own on/off setting. Should the two share it?
   - Each played clip fetches its session's whole WebVTT; a per-session cache would go stale after a transcript edit.
+
+### The report export without the notebook, and Export Notebook…'s page, 3 Dec 2026
+
+- **The report export no longer carries the notebook.** The single-file export build inlines every lazy import, so the editor (TipTap and ProseMirror) and every language's notebook strings had ridden inside each exported report since P3: 1.74 MB against `main`'s 1.22 MB, about 164 kB more compressed. No review caught it; truing §12.1 against the export bundle did.
+  - **The fix:** `vite.export.config.ts` aliases the lens's and the Quotes button's import sites to `islands/notebook/notebook.export.tsx`. The bundle is back to 1.227 MB.
+  - **The guard:** `src/exportBundle.guard.test.ts` fails if any notebook module, any `@tiptap` or `prosemirror` module, or the string "prosemirror" reaches it, and was shown to fail without the alias.
+- **Export Notebook…'s page** is §12.1's read-only walker (`islands/notebookPage/NotebookPage.tsx`: no editor, no strings of its own) over the renderer's intermediate form (`notebook_render.to_ir`). It is drawn from the same single-file export bundle with only the notebook's data embedded: `endpoints` is empty, so nothing of the report rides along.
+  - **Boot:** `notebookPageBoot.ts` is a no-op in serve (first paint unchanged at 226.9 kB); the export build aliases it to the real boot.
+  - **Two doors:**
+    - `GET …/notebook/export.html?anonymise=` downloads the page alone, as `<project>-notebook.html`.
+    - The share export writes it as `notebook.html` beside `notebook.md` and `clips/`, from the same manifest, so its videos are the clips beside it.
+    - Naming: §12.3's `<project> notebook.html` is the folder's name to come, from the sheet's save panel. Inside `<output>/notebook/` the page is `notebook.html`.
+  - **The page is the export (§12.3).** With no export bundle built (a development checkout), the job still writes the text and clips, then ends `incomplete` with `pageMissing`. Any other error building the page fails the job.
+  - **Cancel:** a cancel that arrives while the page is being built is honoured; the last export stays.
+  - **Captions travel in the page's data.** A page opened from disk may not fetch a `.vtt` beside it: Chromium refuses it as unsafe, and WebKit never loads it. So a clip's cues, when they were not burned in, are in the page's data and added with `addTextTrack` and `VTTCue`. The `.vtt` stays beside the clip for other players.
+  - **Clip names** are percent-encoded in the page, so a `#` or `%xx` can't cut or change the path.
+  - **Players:** a sound-only clip gets an `<audio>` player. A video starts at `#t=0.001` so WebKit draws a first frame rather than a blank box.
+  - **A blank line** the researcher left stays a line.
+  - **Title:** an untitled notebook's page takes the project's name.
+  - **Checked:** opened from disk in Chromium and WebKit with no console errors. Both showed the captions (6 cues). WebKit played a clip; Playwright's bundled Chromium has no H.264 decoder.
+  - **Reviewed on Fable:** no XSS through any field (a hostile page ran nothing in either engine), and nothing of the report, a hidden quote or a withdrawn name in the page. The review's findings are fixed above.
+  - **For the owner:** the page is the whole export bundle with the router unmounted, about 1.9 MB for any notebook. A second, tiny entry would make it small, at the cost of a second build and guard.
+- **The Swift suite was run** (`desktop/scripts/test-swift.sh`): 3,923 passed, including the Re-analyse count's cases. One failed: `SidebarOutlineDropAndRevealTests/theNewStudysIconIsVisibleWhileItsNameIsTyped`, a 47 s real-window timing test of sidebar code this branch does not touch.

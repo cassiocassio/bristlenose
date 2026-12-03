@@ -41,6 +41,14 @@ export default defineConfig({
       "./pages/StyleGuideTab": path.resolve(__dirname, "src/pages/specimenTabs.export.tsx"),
       "./pages/KeylineLabTab": path.resolve(__dirname, "src/pages/specimenTabs.export.tsx"),
       "./pages/TagSidebarLabTab": path.resolve(__dirname, "src/pages/specimenTabs.export.tsx"),
+      // The notebook never rides in a report export (design-notebook.md §12.6), and
+      // this build inlines lazy imports: the editor and its strings would be in
+      // every report. Its three import sites go to a stub.
+      "../islands/notebook/NotebookLens": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
+      "./notebook/NotebookToggle": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
+      "../islands/notebook/NotebookToggle": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
+      // Export Notebook…'s page: the read-only walker boots in this build only.
+      "./notebookPageBoot": path.resolve(__dirname, "src/notebookPageBoot.export.tsx"),
     },
   },
   build: {

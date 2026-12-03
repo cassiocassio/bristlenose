@@ -7,6 +7,7 @@ import { applySavedZoom } from "./utils/zoom";
 import { applySavedDisplayPrefs } from "./contexts/DisplayPrefsStore";
 import { applySavedFocusMode } from "./contexts/FocusModeStore";
 import { featureFlags } from "./utils/featureFlags";
+import { notebookPage } from "./notebookPageBoot";
 
 // Initialise i18next — must be imported before any component that uses useTranslation.
 import { desktopEnReady } from "./i18n";
@@ -55,7 +56,8 @@ const appRoot = document.getElementById("bn-app-root");
 if (appRoot) {
   // Hash redirect only in serve mode — export uses hash router
   if (!isExportMode()) redirectHashToPathname();
-  const mount = () => createRoot(appRoot).render(<RouterProvider router={router} />);
+  // Export Notebook…'s page draws instead of the report (export build only).
+  const mount = () => createRoot(appRoot).render(notebookPage() ?? <RouterProvider router={router} />);
   // On the Mac, mount once the English desktop strings are in (desktopEnReady).
   if (desktopEnReady) void desktopEnReady.then(mount);
   else mount();

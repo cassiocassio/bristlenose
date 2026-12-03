@@ -1,0 +1,34 @@
+/* Export Notebook…'s page (design-notebook.md §12.1): the notebook as read,
+   in the theme's tokens, as the lens draws it (voices A + B: the writing in the
+   editorial serif, evidence indented). */
+.bn-nbp {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  padding: var(--bn-space-xl) var(--bn-space-md);
+  font-family: var(--bn-font-editorial);
+  font-size: var(--bn-text-body);
+  line-height: 1.6;
+  color: var(--bn-colour-text);
+}
+.bn-nbp h1 { font-size: var(--bn-text-display); font-weight: var(--bn-weight-light); line-height: 1.2; margin-block: 0 var(--bn-space-md); }
+.bn-nbp h2 { font-size: var(--bn-text-title); font-weight: var(--bn-weight-emphasis); margin-block: var(--bn-space-lg) var(--bn-space-sm); }
+.bn-nbp p { margin-block: 0 var(--bn-space-sm); }
+.bn-nbp mark { background: var(--bn-colour-highlight); color: inherit; }
+.bn-nbp hr { border: none; border-block-start: 1px solid var(--bn-colour-border); margin-block: var(--bn-space-lg); }
+.bn-nbp-tag { font-family: var(--bn-font-mono, monospace); font-size: var(--bn-text-label); }
+.bn-nbp-evidence {
+  margin: var(--bn-space-md) 0 var(--bn-space-md) var(--bn-space-xl);
+  font-family: var(--bn-font-body, inherit);
+}
+.bn-nbp-evidence-title { font-weight: var(--bn-weight-emphasis); }
+.bn-nbp-evidence blockquote {
+  margin: 0;
+  padding: var(--bn-space-sm) var(--bn-space-md);
+  background: var(--bn-colour-quote-bg);
+  border-radius: var(--bn-radius-md);
+}
+.bn-nbp-evidence figcaption { color: var(--bn-colour-muted); font-size: var(--bn-text-label); margin-block: var(--bn-space-xs); }
+.bn-nbp-clip { display: block; inline-size: 100%; max-block-size: 22rem; border-radius: var(--bn-radius-md); margin-block: var(--bn-space-xs); }
+.bn-nbp-audio { display: block; inline-size: 100%; margin-block: var(--bn-space-xs); }
+.bn-nbp-note { font-family: var(--bn-font-editorial); }
+@media print { .bn-nbp-clip { display: none; } }

@@ -38,6 +38,9 @@ export interface ExportData {
   logos?: { light?: string; dark?: string };
   /** Path-keyed embed: relative API path → the endpoint's JSON response. */
   endpoints: Record<string, unknown>;
+  /** Set only in a file made by Export Notebook…: the notebook to draw, in place
+   *  of the report (notebookPageBoot.export.tsx; design-notebook.md §12.1). */
+  notebook?: unknown;
 }
 
 // ---------------------------------------------------------------------------

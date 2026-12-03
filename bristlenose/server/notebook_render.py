@@ -10,8 +10,8 @@ written after the cuts from the same manifest, so a link always names a file
 that was made.
 
 Writers: ``markdown``, ``rich`` (clipboard HTML), ``docx``, ``slack_blocks``.
-The page that Export Notebook… writes is not here: it is the read-only React
-walker over the same form, in the export build (§12.1).
+Export Notebook…'s page is the read-only React walker over the same form
+(``to_ir``), drawn from the single-file export bundle (``to_page_html``, §12.1).
 
 The renderer adds no words of its own: an output carries the researcher's
 writing, the quotes, codes, names and timecodes, and clip file names. What was
@@ -73,6 +73,13 @@ class Clip:
     end: float
     stem: str
     file: str | None = None
+    #: Captions beside the clip (``clips/<stem>.vtt``), when they are not drawn into it.
+    captions: str | None = None
+    #: The same captions as data, for the page: a page opened from disk may not
+    #: fetch a ``.vtt`` beside it (Chromium refuses, WebKit never loads it).
+    cues: tuple[tuple[float, float, str], ...] = ()
+    #: Sound only: the page draws an audio player.
+    audio: bool = False
 
     @property
     def path(self) -> str:
@@ -674,3 +681,81 @@ def check_names_for(db: Session, project: Project, data: dict[str, Any]) -> dict
     }
     return check_names(data["doc"], fields, participant_roster(db, project.id)).to_json()
 
+
+
+# ---------------------------------------------------------------------------
+# The page: the intermediate form, for the read-only walker (§12.1)
+# ---------------------------------------------------------------------------
+
+
+def _ir_inlines(items: list[Inline]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for i in items:
+        d: dict[str, Any] = {"kind": i.kind}
+        if i.text:
+            d["text"] = i.text
+        for flag in ("bold", "italic", "highlight"):
+            if getattr(i, flag):
+                d[flag] = True
+        if i.href:
+            d["href"] = i.href
+        out.append(d)
+    return out
+
+
+def _ir_blocks(blocks: list[Block]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for b in blocks:
+        d: dict[str, Any] = {"kind": b.kind}
+        if b.kind in ("title", "heading", "paragraph"):
+            d["inlines"] = _ir_inlines(b.inlines)
+        elif b.kind == "list":
+            d["ordered"] = b.ordered
+            d["start"] = b.start
+            d["items"] = [_ir_blocks(item) for item in b.items]
+        elif b.kind == "evidence":
+            d.update(
+                title=b.title, note=b.note, quote=b.quote, who=attribution(b), timecode=b.timecode,
+            )
+            if b.clip is not None:
+                d["clip"] = b.clip.path
+                if b.clip.audio:
+                    d["audio"] = True
+                if b.clip.cues:
+                    d["cues"] = [{"start": s, "end": e, "text": t} for s, e, t in b.clip.cues]
+        out.append(d)
+    return out
+
+
+def to_ir(r: Rendered) -> dict[str, Any]:
+    """The rendered notebook as data, for the page's read-only walker
+    (``frontend/src/islands/notebookPage``). Only what the page draws."""
+    return {"blocks": _ir_blocks(r.blocks), "anonymise": r.anonymise}
+
+
+def to_page_html(r: Rendered, *, locale: str | None = None, fallback_title: str = "") -> str:
+    """Export Notebook…'s page: the single-file export bundle with only the
+    notebook's data in it, so it opens from disk (``file://``) and draws with
+    the walker, never the editor (§12.1). The report's own data stays out."""
+    from datetime import datetime, timezone
+
+    from bristlenose.i18n import locale_resources
+    from bristlenose.server.routes.export import _EXPORT_NAMESPACES, _build_export_html
+    from bristlenose.server.routes.health import build_health_payload
+    from bristlenose.stages.s12_render.theme_assets import load_default_css
+
+    title = next(
+        ("".join(i.text for i in b.inlines if i.kind == "text").strip()
+         for b in r.blocks if b.kind == "title"),
+        "",
+    )
+    data: dict[str, Any] = {
+        "version": 2,
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "locale": locale or None,
+        "localeResources": locale_resources(locale or "en", _EXPORT_NAMESPACES),
+        "health": build_health_payload(),
+        "endpoints": {},
+        "notebook": to_ir(r),
+    }
+    return _build_export_html(data, load_default_css(), title=title or fallback_title or None)

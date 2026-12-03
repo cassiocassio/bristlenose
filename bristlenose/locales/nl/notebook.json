@@ -33,5 +33,7 @@
     "saving": "Bewaren…",
     "failed": "Nog niet bewaard. Wordt opnieuw geprobeerd.",
     "conflict": "Bijwerken…"
-  }
+  },
+  "addToNotebook": "Aan notitieboek toevoegen",
+  "removeFromNotebook": "Uit notitieboek verwijderen"
 }

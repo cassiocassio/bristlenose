@@ -33,5 +33,7 @@
     "saving": "Tallennetaan…",
     "failed": "Ei vielä tallennettu. Yritetään uudelleen.",
     "conflict": "Päivitetään…"
-  }
+  },
+  "addToNotebook": "Lisää muistikirjaan",
+  "removeFromNotebook": "Poista muistikirjasta"
 }

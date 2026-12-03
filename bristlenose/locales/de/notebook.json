@@ -33,5 +33,7 @@
     "saving": "Speichern…",
     "failed": "Noch nicht gespeichert. Wird erneut versucht.",
     "conflict": "Aktualisieren…"
-  }
+  },
+  "addToNotebook": "Zum Notizbuch hinzufügen",
+  "removeFromNotebook": "Aus dem Notizbuch entfernen"
 }

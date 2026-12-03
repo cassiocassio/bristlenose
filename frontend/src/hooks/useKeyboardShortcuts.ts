@@ -16,6 +16,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useFocus } from "../contexts/FocusContext";
 import { isExportMode } from "../utils/exportData";
+import { featureFlags } from "../utils/featureFlags";
 import { hasRecording, usePlayer, whenVideoMapLoaded } from "../contexts/PlayerContext";
 import {
   useQuotesStore,
@@ -731,6 +732,24 @@ export function useKeyboardShortcuts({
         if (scopedSelection().size > 0 || scopedFocus()) {
           e.preventDefault();
           handleStar();
+          return;
+        }
+      }
+
+      // n — in or out of the notebook, like s (docs/design-notebook.md §1 ruling 6).
+      if (key === "n" && bare && featureFlags.notebook && !isExportMode()) {
+        const focused = scopedFocus();
+        const selected = scopedSelection();
+        const targets = selected.size > 0 ? Array.from(selected) : focused ? [focused] : [];
+        if (targets.length > 0) {
+          e.preventDefault();
+          void import("../islands/notebook/NotebookToggle").then(({ isInNotebook, setInNotebook }) => {
+            const s = storeRef.current;
+            const inNow = (id: string) =>
+              isInNotebook(id, !!s.quotes.find((q) => q.dom_id === id)?.in_notebook);
+            // One rule, as the star's: if every target is in, take them out; else put them in.
+            void setInNotebook(targets, !targets.every(inNow));
+          });
           return;
         }
       }

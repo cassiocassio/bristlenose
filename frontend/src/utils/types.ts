@@ -117,6 +117,8 @@ export interface ProposedTagBrief {
 
 export interface QuoteResponse {
   dom_id: string;
+  /** In the project's notebook (docs/design-notebook.md); absent from older servers. */
+  in_notebook?: boolean;
   text: string;
   verbatim_excerpt: string;
   participant_id: string;

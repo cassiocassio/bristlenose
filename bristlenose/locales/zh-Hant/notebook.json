@@ -31,5 +31,7 @@
     "saving": "正在儲存⋯",
     "failed": "尚未儲存。正在重試。",
     "conflict": "正在更新⋯"
-  }
+  },
+  "addToNotebook": "加入筆記本",
+  "removeFromNotebook": "從筆記本移除"
 }

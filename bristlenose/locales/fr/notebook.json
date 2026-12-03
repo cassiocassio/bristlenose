@@ -33,5 +33,7 @@
     "saving": "Enregistrement…",
     "failed": "Pas encore enregistré. Nouvelle tentative.",
     "conflict": "Mise à jour…"
-  }
+  },
+  "addToNotebook": "Ajouter au carnet",
+  "removeFromNotebook": "Retirer du carnet"
 }

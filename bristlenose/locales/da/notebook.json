@@ -33,5 +33,7 @@
     "saving": "Gemmer…",
     "failed": "Ikke gemt endnu. Prøver igen.",
     "conflict": "Opdaterer…"
-  }
+  },
+  "addToNotebook": "Føj til notesbog",
+  "removeFromNotebook": "Fjern fra notesbog"
 }

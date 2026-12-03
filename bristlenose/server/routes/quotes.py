@@ -90,6 +90,8 @@ class QuoteResponse(BaseModel):
     deleted_badges: list[str]
     proposed_tags: list[ProposedTagBrief]
     segment_index: int = -1
+    #: In the project's notebook (an attached block): the card's toggle shows it.
+    in_notebook: bool = False
 
 
 class SectionResponse(BaseModel):
@@ -139,6 +141,9 @@ class QuotesListResponse(BaseModel):
     total_quotes: int
     total_hidden: int
     total_starred: int
+    #: The analysis this study holds; a notebook add from a card carries it
+    #: (docs/design-notebook.md §5.3).
+    analysis_gen: str | None = None
     # Top-level count of the uncategorised floor, so a consumer (e.g. a
     # sidebar subtitle or the "need a home" chip) doesn't have to walk the
     # array.  Mirrors total_hidden/total_starred.
@@ -560,7 +565,28 @@ def get_quotes(
             .exists()
         ).scalar() or False
 
+        # Which quotes are in the notebook: one set query, then a flag per card.
+        from bristlenose.server.notebook import attached_quote_ids
+
+        notebook_ids = attached_quote_ids(db, project_id)
+        if notebook_ids:
+            in_notebook = {
+                _quote_dom_id(q)
+                for q in db.query(Quote).filter(Quote.id.in_(notebook_ids)).all()
+            }
+            for bucket in (
+                *(s.quotes for s in sections),
+                *(t.quotes for t in themes),
+                uncategorised,
+                unjoined or [],
+            ):
+                for qr in bucket:
+                    if qr.dom_id in in_notebook:
+                        qr.in_notebook = True
+        project_row = db.get(Project, project_id)
+
         return QuotesListResponse(
+            analysis_gen=project_row.analysis_gen if project_row else None,
             sections=sections,
             themes=themes,
             uncategorised=uncategorised,

@@ -201,6 +201,17 @@ class TestAddingAndSaving:
         assert _get(client)["doc"] == _doc(_ev(old)), "a duplicated node is kept once"
 
 
+class TestQuotesShowTheNotebook:
+    def test_a_card_says_whether_its_quote_is_in_the_notebook(self, tmp_path: Path) -> None:
+        client = AuthTestClient(_app(tmp_path, _two_sessions()))
+        _add(client, dom("p1", 10))
+        body = client.get("/api/projects/1/quotes").json()
+        flags = {q["dom_id"]: q["in_notebook"] for s in body["sections"] for q in s["quotes"]}
+        assert flags[dom("p1", 10)] is True
+        assert flags[dom("p1", 20)] is False
+        assert body["analysis_gen"] == client.get("/api/projects/1/notebook").json()["analysisGen"]
+
+
 class TestTheSchema:
     @pytest.mark.parametrize(
         "bad",

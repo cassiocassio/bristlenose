@@ -33,5 +33,7 @@
     "saving": "A guardar…",
     "failed": "Ainda não guardado. A tentar novamente.",
     "conflict": "A atualizar…"
-  }
+  },
+  "addToNotebook": "Adicionar ao caderno",
+  "removeFromNotebook": "Remover do caderno"
 }

@@ -62,6 +62,7 @@ LISTED: dict[str, tuple[int, str]] = {
     "progressive.py::_held_by_database": (1, "a LOOKUP: which sessions the database holds quotes for, so a resumed run seeds only what is still there; it lights the Quotes lens, it is not a count"),
     "routes/data.py::_quote_ids_for_project": (1, STATE),
     "grounding.py::resolve_refs": (1, "a LOOKUP: the quotes a notebook's blocks point at, by row id; it applies the hidden and evidence filters itself and hands out only a status for a quote either one leaves out"),
+    "routes/quotes.py::get_quotes": (1, "a LOOKUP: the dom ids of the quotes in the notebook, to flag their cards; not a count"),
     "notebook.py::set_attached": (1, "a LOOKUP: the one quote a block points at, to pin it when the block is attached"),
     "notebook.py::_speaker_codes": (1, "a LOOKUP: which participant codes the study's quotes credit, so a mention can name them; not a count"),
     "routes/data.py::_resolve_quote": (1, STATE),

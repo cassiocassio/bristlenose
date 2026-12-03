@@ -33,5 +33,7 @@
     "saving": "Kaydediliyor…",
     "failed": "Henüz kaydedilmedi. Yeniden deneniyor.",
     "conflict": "Güncelleniyor…"
-  }
+  },
+  "addToNotebook": "Not Defterine ekle",
+  "removeFromNotebook": "Not Defterinden kaldır"
 }

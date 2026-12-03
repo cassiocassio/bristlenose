@@ -33,5 +33,7 @@
     "saving": "Saving…",
     "failed": "Not saved yet. Trying again.",
     "conflict": "Updating…"
-  }
+  },
+  "addToNotebook": "Add to Notebook",
+  "removeFromNotebook": "Remove from Notebook"
 }

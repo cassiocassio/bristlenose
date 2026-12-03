@@ -37,5 +37,7 @@
     "saving": "Zapisywanie…",
     "failed": "Jeszcze nie zapisano. Ponawianie próby.",
     "conflict": "Aktualizowanie…"
-  }
+  },
+  "addToNotebook": "Dodaj do notatnika",
+  "removeFromNotebook": "Usuń z notatnika"
 }

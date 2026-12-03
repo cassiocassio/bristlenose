@@ -1,0 +1,29 @@
+/* Add to Notebook on a quote card: beside star, hide and revert, in the same
+   pale idle grey; shown on hover, and always once the quote is in the notebook,
+   so the card says so (owner, 3 Dec 2026: the button stays as a marker). */
+.notebook-btn {
+  position: absolute;
+  top: 0.55rem;
+  inset-inline-end: 4.7rem;
+  background: none;
+  border: none;
+  padding: var(--bn-space-xs);
+  line-height: 0;
+  color: var(--bn-colour-icon-idle);
+  cursor: pointer;
+  opacity: 0;
+  transition: color var(--bn-transition-normal), opacity var(--bn-transition-normal);
+}
+.quote-card:hover .notebook-btn,
+.quote-card.bn-focused .notebook-btn,
+.notebook-btn:focus-visible,
+.notebook-btn.in-notebook { opacity: 1; }
+.notebook-btn:hover,
+.notebook-btn.in-notebook { color: var(--bn-colour-accent); }
+.notebook-btn:disabled { cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .notebook-btn { transition: none; } }
+
+/* The card reserves room on the right for its buttons (blockquote.css: 4.5rem for
+   star, hide and revert); with the notebook's button there too it needs a little
+   more, or the button lands on the quote's words. */
+.quote-group .quote-card:has(> .notebook-btn) { padding-inline-end: 6.2rem; }

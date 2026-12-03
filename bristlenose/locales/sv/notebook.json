@@ -33,5 +33,7 @@
     "saving": "Sparar…",
     "failed": "Inte sparad än. Försöker igen.",
     "conflict": "Uppdaterar…"
-  }
+  },
+  "addToNotebook": "Lägg till i anteckningsbok",
+  "removeFromNotebook": "Ta bort från anteckningsbok"
 }

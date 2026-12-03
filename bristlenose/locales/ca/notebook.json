@@ -33,5 +33,7 @@
     "saving": "S’està desant…",
     "failed": "Encara no s’ha desat. S’està tornant a provar.",
     "conflict": "S’està actualitzant…"
-  }
+  },
+  "addToNotebook": "Afegeix a la llibreta",
+  "removeFromNotebook": "Treu de la llibreta"
 }

@@ -31,5 +31,7 @@
     "saving": "保存中…",
     "failed": "まだ保存されていません。再試行しています。",
     "conflict": "更新中…"
-  }
+  },
+  "addToNotebook": "ノートに追加",
+  "removeFromNotebook": "ノートから削除"
 }

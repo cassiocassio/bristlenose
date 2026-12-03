@@ -16,7 +16,7 @@
  * via callbacks.
  */
 
-import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from "react";
+import { lazy, Suspense, useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Badge,
@@ -51,6 +51,10 @@ import { useCropEdit, type BreaksChange } from "../hooks/useCropEdit";
 import { useFocus, useQuoteFocusState } from "../contexts/FocusContext";
 import { Icon } from "../components/Icon";
 import { momentPlace } from "../utils/contextPlace";
+
+const NotebookToggle = lazy(() =>
+  import("./notebook/NotebookToggle").then((m) => ({ default: m.NotebookToggle })),
+);
 
 // ── SVG icon for the hide button (eye-slash) ────────────────────────────
 
@@ -1049,6 +1053,13 @@ export function QuoteCard({
       >
         <Icon name="revert" decorative />
       </button>
+      {featureFlags.notebook && (
+        // Add to Notebook (docs/design-notebook.md): lazy, so the card pays nothing for it
+        // while the notebook is behind its flag.
+        <Suspense fallback={null}>
+          <NotebookToggle domId={domId} inNotebook={!!quote.in_notebook} />
+        </Suspense>
+      )}
       <Toggle
         active={isStarred}
         onToggle={(newState) => onToggleStar(domId, newState)}

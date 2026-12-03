@@ -33,5 +33,7 @@
     "saving": "Salvataggio…",
     "failed": "Non ancora salvato. Nuovo tentativo in corso.",
     "conflict": "Aggiornamento…"
-  }
+  },
+  "addToNotebook": "Aggiungi al taccuino",
+  "removeFromNotebook": "Rimuovi dal taccuino"
 }

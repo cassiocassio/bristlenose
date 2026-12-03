@@ -33,5 +33,7 @@
     "saving": "Lagrer …",
     "failed": "Ikke lagret ennå. Prøver igjen.",
     "conflict": "Oppdaterer …"
-  }
+  },
+  "addToNotebook": "Legg til i notatbok",
+  "removeFromNotebook": "Fjern fra notatbok"
 }

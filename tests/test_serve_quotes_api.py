@@ -162,7 +162,7 @@ class TestQuoteFields:
             "sentiment", "intensity", "researcher_context", "quote_type",
             "topic_label", "is_starred", "is_hidden", "edited_text",
             "researcher_breaks",
-            "tags", "deleted_badges", "proposed_tags", "segment_index",
+            "tags", "deleted_badges", "proposed_tags", "segment_index", "in_notebook",
         }
         assert set(q.keys()) == expected
 

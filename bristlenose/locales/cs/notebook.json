@@ -37,5 +37,7 @@
     "saving": "Ukládání…",
     "failed": "Zatím neuloženo. Zkouší se to znovu.",
     "conflict": "Aktualizace…"
-  }
+  },
+  "addToNotebook": "Přidat do zápisníku",
+  "removeFromNotebook": "Odebrat ze zápisníku"
 }

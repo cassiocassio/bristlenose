@@ -1,0 +1,2521 @@
+"""Generate docs/mockups/notebook-lens.html — the Notebook lens, playable.
+
+Run:  .venv/bin/python docs/mockups/notebook-lens.gen.py
+
+The shipped theme CSS is read from the tree and inlined block by block, each
+headed with its path and line count, so the artefact's pixels are the design
+system's own (quote card, person badge, tag badge, signal card, star/hide
+buttons). Everything new is in the template's own <style>, under "NEW".
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+THEME = ROOT / "bristlenose" / "theme"
+ICON_TSX = ROOT / "frontend" / "src" / "components" / "Icon.tsx"
+LUCIDE = ROOT / "frontend" / "node_modules" / "lucide-react" / "dist" / "esm" / "icons"
+OUT = Path(__file__).with_suffix("").with_suffix(".html")
+
+# index.css order, only what the frames draw.
+THEME_FILES = [
+    "tokens.css",
+    "tokens-typography.css",
+    "tokens-desktop.css",
+    "colors/palette-default.css",
+    "colors/palette-edo.css",
+    "atoms/badge.css",
+    "atoms/input.css",
+    "atoms/icon.css",
+    "atoms/button.css",
+    "atoms/timecode.css",
+    "atoms/interactive.css",
+    "atoms/toggle.css",
+    "atoms/lead-paragraph.css",
+    "atoms/arrival.css",
+    "molecules/person-badge.css",
+    "molecules/badge-row.css",
+    "molecules/quote-actions.css",
+    "molecules/editable-text.css",
+    "molecules/tag-input.css",
+    "organisms/blockquote.css",
+    "organisms/signals.css",
+    "organisms/minimap.css",
+]
+
+
+def theme_css() -> str:
+    parts = []
+    for rel in THEME_FILES:
+        text = (THEME / rel).read_text(encoding="utf-8")
+        n = text.count("\n") + 1
+        header = "/* ════ bristlenose/theme/" + rel + " — lines 1–" + str(n) + " ════ */"
+        parts.append(header + "\n" + text)
+    return "\n\n".join(parts)
+
+
+# Lucide glyphs used in the mockup that Icon.tsx does not name yet. Each is a
+# candidate for the map when the notebook is built (or the SF Symbol's web twin).
+EXTRA_LUCIDE = [
+    "book-text", "book-plus", "book-check", "book-minus", "notebook-pen",
+    "users", "target", "send", "clipboard", "sheet", "film", "grip-vertical",
+    "share", "layout-grid", "hash", "at-sign", "lock", "building-2",
+]
+
+
+def kebab(component: str) -> str:
+    out = re.sub(r"(?<!^)(?=[A-Z])", "-", component)
+    out = re.sub(r"(?<=[A-Za-z])(?=[0-9])", "-", out)
+    return out.lower()
+
+
+def lucide_svg(file_name: str, classes: str) -> str:
+    """One Lucide icon as Icon.tsx renders it: 1em, non-scaling stroke, decorative."""
+    text = (LUCIDE / (file_name + ".mjs")).read_text(encoding="utf-8")
+    parts = []
+    for tag, attrs in re.findall(r'\[\s*"(\w+)",\s*\{([^}]*)\}\s*\]', text):
+        pairs = [(k, v) for k, v in re.findall(r'(\w+):\s*"([^"]*)"', attrs) if k != "key"]
+        attr_s = " ".join(k + '="' + v + '"' for k, v in pairs)
+        parts.append("<" + tag + " " + attr_s + ' vector-effect="non-scaling-stroke"/>')
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" '
+        'fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" '
+        'stroke-linejoin="round" focusable="false" aria-hidden="true" class="lucide lucide-'
+        + file_name + " " + classes + '">' + "".join(parts) + "</svg>"
+    )
+
+
+def icons_js() -> str:
+    """Icon.tsx's own name map, resolved to the installed Lucide files, plus the extras."""
+    src = ICON_TSX.read_text(encoding="utf-8")
+    body = src[src.index("const ICONS = {"):src.index("} satisfies")]
+    table = {}
+    for name, comp in re.findall(r"^\s+(\w+): ([A-Z]\w*),", body, re.M):
+        f = kebab(comp)
+        if (LUCIDE / (f + ".mjs")).exists():
+            table[name] = lucide_svg(f, "bn-icon bn-icon-" + name)
+    for f in EXTRA_LUCIDE:
+        if f not in table and (LUCIDE / (f + ".mjs")).exists():
+            table[f] = lucide_svg(f, "bn-icon bn-icon-" + f)
+    rows = ",\n".join("  " + json.dumps(k) + ": " + json.dumps(v) for k, v in sorted(table.items()))
+    return (
+        "// GENERATED from frontend/src/components/Icon.tsx and lucide-react " + lucide_version()
+        + ": the shipped icon set, not copies.\n"
+        "const LUCIDE_ICONS = {\n" + rows + "\n};\n"
+        "function ic(name, extra) {\n"
+        "  const svg = LUCIDE_ICONS[name]; if (!svg) throw new Error(\"no icon \" + name);\n"
+        "  return extra ? svg.replace('class=\"', 'class=\"' + extra + ' ') : svg;\n"
+        "}\n"
+    )
+
+
+def lucide_version() -> str:
+    pkg = json.loads((LUCIDE.parents[2] / "package.json").read_text(encoding="utf-8"))
+    return pkg["version"]
+
+
+TEMPLATE = r"""<!DOCTYPE html>
+<html lang="en" data-color-theme="default" data-platform="desktop">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook lens — playable mockup</title>
+<!-- GENERATED by notebook-lens.gen.py — edit the generator, not this file. -->
+<style>
+/*__THEME__*/
+</style>
+<style>
+/* ═══════════════ Mockup chrome (not the product) ═══════════════ */
+:root { color-scheme: light dark; }
+html[data-scheme="light"] { color-scheme: light; }
+html[data-scheme="dark"] { color-scheme: dark; }
+body {
+  margin: 0; padding: 24px 32px 80px;
+  background: light-dark(#eceef1, #17181a);
+  color: var(--bn-colour-text);
+  font-family: var(--bn-font-body);
+  font-size: var(--bn-text-body);
+}
+.mk-head { max-width: 1180px; margin: 0 auto 16px; }
+.mk-head h1 { font-size: 20px; font-weight: var(--bn-weight-emphasis); margin: 0 0 6px; }
+.mk-head p { margin: 0 0 10px; color: var(--bn-colour-muted); max-width: 820px; }
+.mk-key { display: flex; gap: 18px; font-family: var(--bn-font-mono); font-size: 12px; color: var(--bn-colour-muted); align-items: center; flex-wrap: wrap; }
+.mk-key i { display: inline-block; width: 14px; height: 10px; vertical-align: -1px; margin-right: 6px; border-radius: 2px; }
+.mk-key .k-art i { background: var(--bn-colour-bg); border: 1px solid var(--bn-colour-border); }
+.mk-key .k-com i { background: repeating-linear-gradient(135deg, light-dark(#c9b78a,#6b5f44) 0 3px, transparent 3px 6px); }
+.mk-controls { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.mk-controls select, .mk-controls button { font: inherit; font-size: 12px; }
+.mk-frame { width: var(--win-w, 1180px); max-width: none; margin: 0 auto; }
+.mk-framebar { font-family: var(--bn-font-mono); font-size: 11px; color: var(--bn-colour-muted); padding: 4px 2px 6px; }
+
+/* ── Mac window (native chrome drawn in HTML: a stand-in) ── */
+.mac-win {
+  position: relative; height: 780px; display: grid; grid-template-rows: 52px 1fr;
+  border-radius: 12px; overflow: hidden;
+  border: 1px solid light-dark(rgba(0,0,0,.18), rgba(255,255,255,.14));
+  box-shadow: 0 18px 50px light-dark(rgba(0,0,0,.18), rgba(0,0,0,.6));
+  background: var(--bn-colour-bg);
+  color: var(--bn-colour-text);
+}
+.mac-titlebar {
+  display: flex; align-items: center; gap: 14px; padding: 0 14px;
+  background: light-dark(#f3f3f4, #2a2a2c);
+  border-bottom: 1px solid light-dark(rgba(0,0,0,.1), rgba(255,255,255,.08));
+}
+.mac-lights { display: flex; gap: 8px; width: 214px; }
+.mac-lights span { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.mac-lights span:nth-child(2) { background: #febc2e; }
+.mac-lights span:nth-child(3) { background: #28c840; }
+.mac-title { font-weight: var(--bn-weight-emphasis); font-size: 13px; }
+.mac-subtitle { font-size: 11px; color: var(--bn-colour-muted); margin-left: 6px; }
+.mac-tools { margin-left: auto; display: flex; gap: 6px; }
+.mac-tbtn {
+  font: inherit; font-size: 12px; display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 6px; border: none; cursor: default;
+  background: transparent; color: var(--bn-colour-text);
+}
+.mac-tbtn:hover { background: light-dark(rgba(0,0,0,.06), rgba(255,255,255,.08)); }
+.mac-tbtn svg { width: 15px; height: 15px; }
+.mac-tbtn[hidden] { display: none; }
+
+/* Writing (NEW, owner 3 Dec): typing in the notebook fades the toolbar's contents and the
+   outline, and the title bar takes the page colour, as Notion does; moving the mouse brings
+   them back. Opacity only, so nothing moves. The sidebar stays: hiding it would shift the page. */
+.mac-titlebar { transition: background-color .3s ease, border-color .3s ease; }
+.mac-title, .mac-subtitle, .mac-tools, #nbNav, #nbNavBtn { transition: opacity .3s ease; }
+.mac-win.writing .mac-titlebar { background: var(--bn-colour-bg); border-bottom-color: transparent; }
+.mac-win.writing .mac-title, .mac-win.writing .mac-subtitle, .mac-win.writing .mac-tools,
+.mac-win.writing #nbNav, .mac-win.writing #nbNavBtn { opacity: 0; pointer-events: none; }
+.mac-win.writing .nb-block:hover > .nb-plus, .mac-win.writing .nb-block:hover > .nb-handle { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .mac-titlebar, .mac-title, .mac-subtitle, .mac-tools, #nbNav, #nbNavBtn { transition: none; }
+}
+.mac-body { display: grid; grid-template-columns: 228px 1fr; min-height: 0; }
+.mac-side {
+  background: light-dark(#ebebed, #232325);
+  border-right: 1px solid light-dark(rgba(0,0,0,.08), rgba(255,255,255,.06));
+  padding: 10px 10px; font-size: 13px; overflow: auto;
+}
+.mac-side h6 { margin: 8px 8px 4px; font-size: 11px; font-weight: var(--bn-weight-emphasis); color: var(--bn-colour-muted); }
+.lens-row {
+  display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 6px;
+  cursor: default; user-select: none; position: relative; font-weight: 500;
+}
+.lens-row svg { width: 16px; height: 16px; color: var(--bn-colour-accent); flex: none; }
+.lens-row.active { background: light-dark(rgba(0,0,0,.09), rgba(255,255,255,.1)); }
+.lens-row .lens-count { margin-left: auto; font-size: 11px; color: var(--bn-colour-muted); font-variant-numeric: tabular-nums; }
+/* NEW: drop target, spring-load blink, arrival flash */
+.lens-row.drop-hover { background: var(--bn-colour-accent); color: #fff; }
+.lens-row.drop-hover svg, .lens-row.drop-hover .lens-count { color: #fff; }
+.lens-row.blink { animation: mk-blink 0.28s steps(2) 2; }
+@keyframes mk-blink { 50% { background: var(--bn-colour-accent); color: #fff; } }
+.lens-row.flash { animation: mk-flash 0.9s ease-out; }
+@keyframes mk-flash { 0% { background: color-mix(in srgb, var(--bn-colour-accent) 30%, transparent); } 100% { background: transparent; } }
+
+.mac-main { position: relative; min-height: 0; display: grid; }
+.mac-content { overflow: auto; position: relative; min-height: 0; }
+
+/* ── Outline: floating in the page's margin (NEW) ── */
+/* A floating round-rect at every width. The shadow is a candidate token: a hairline
+   plus three layers of rising blur and falling opacity, so the edge is crisp and the
+   falloff long and faint, as on macOS popovers and menus (NEW: --bn-float-shadow). */
+:root {
+  --bn-float-shadow:
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 0.10), rgb(255 255 255 / 0.10)),
+    0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.30)),
+    0 4px 10px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.25)),
+    0 14px 36px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.40));
+}
+#nbNav {
+  position: absolute; top: 18px; right: 14px; z-index: 6; display: none; font-size: 12px;
+  max-height: calc(100% - 36px); overflow: hidden; box-sizing: border-box; display: none; flex-direction: column;
+  padding: 8px 6px; border-radius: 12px; box-shadow: var(--bn-float-shadow);
+  background: color-mix(in srgb, var(--bn-colour-bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+  transition: width var(--bn-transition-fast);
+}
+#nbNav.on { display: flex; }
+#nbNav.narrow.open { display: flex; }
+.nv-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+/* The resize grip: WebKit's textarea corner, mirrored to the bottom-left, in the pale icon grey. */
+.nv-grip { position: absolute; left: 3px; bottom: 3px; width: 10px; height: 10px; color: var(--bn-colour-icon-idle); cursor: nesw-resize; display: none; }
+.nv-grip svg { width: 10px; height: 10px; display: block; }
+.nv-grip:hover { color: var(--bn-colour-muted); }
+#nbNav.sizable .nv-grip { display: block; }
+#nbNav.sizable { padding-bottom: 14px; }
+/* Rows never wrap; the title is the exception, and shows in full. */
+#nbNav .nv-item.nv-h1 { white-space: normal; align-items: flex-start; }
+#nbNav .nv-item.nv-h1 .nv-label { overflow: visible; text-overflow: clip; white-space: normal; }
+#nbNav.wide { width: 214px; }
+#nbNav.medium { width: 26px; padding: 8px 3px; border-radius: 9px; }
+#nbNav.narrow { display: none; }
+#nbNav.narrow.open { display: block; top: 50px; }
+#nbNav.medium:hover, #nbNav.medium.peek, #nbNav.medium.pinned, #nbNav.narrow.open { width: 230px; padding: 8px 6px; border-radius: 12px; }
+#nbNav.medium:not(:hover):not(.peek):not(.pinned) .nv-label,
+#nbNav.medium:not(:hover):not(.peek):not(.pinned) .nv-head { display: none; }
+#nbNav.medium:not(:hover):not(.peek):not(.pinned) .nv-item { min-height: 7px; padding: 0 4px; }
+#nbNav.medium:not(:hover):not(.peek):not(.pinned) .nv-item.active .nv-mark { background: var(--bn-colour-accent); border-color: var(--bn-colour-accent); }
+#nbNav.wide .nv-head, #nbNav.narrow .nv-head { display: none; }
+.nv-head { display: flex; justify-content: flex-end; height: 18px; }
+.nv-pin { background: none; border: none; color: var(--bn-colour-muted); cursor: pointer; padding: 0 2px; border-radius: 4px; }
+.nv-pin svg { width: 13px; height: 13px; display: block; }
+#nbNav.pinned .nv-pin { color: var(--bn-colour-accent); }
+/* Rows take the Contents sidebar's .toc-link metrics and states (organisms/sidebar.css):
+   hover = accent + underline, focus = inset accent ring, current section = .active. */
+.nv-item { display: flex; align-items: center; gap: var(--bn-space-sm); padding: 0.2rem var(--bn-space-sm); font-size: var(--bn-text-label); font-weight: var(--bn-weight-light); color: var(--bn-colour-muted); border-radius: var(--bn-radius-md); transition: background var(--bn-transition-fast), color var(--bn-transition-fast); cursor: pointer; white-space: nowrap; user-select: none; outline: none; }
+.nv-item.nv-in { padding-left: calc(var(--bn-space-sm) + 12px); }
+.nv-item[draggable="true"] { cursor: grab; }
+.nv-item:hover { color: var(--bn-colour-accent); }
+.nv-item:hover .nv-label { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-color: var(--bn-colour-accent); }
+.nv-item:focus-visible { outline: 2px solid var(--bn-colour-accent); outline-offset: -2px; }
+.nv-item.active { font-weight: var(--bn-weight-emphasis); color: var(--bn-colour-accent); background: var(--bn-nav-selection-bg); }
+.nv-item.dragging { opacity: .35; }
+.nv-label { overflow: hidden; text-overflow: ellipsis; }
+/* A row's × in a right gutter every row keeps (so nothing shifts when it appears): the
+   badge's close circle, smaller, and in pale greys only. */
+.nv-item { position: relative; padding-right: calc(var(--bn-space-sm) + 14px); }
+.nv-x {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 12px; height: 12px; padding: 0; border: none; border-radius: 50%;
+  display: grid; place-items: center; background: none; cursor: pointer;
+  color: var(--bn-colour-icon-idle); opacity: 0;
+}
+.nv-x svg { width: 7px; height: 7px; display: block; }
+.nv-item:hover .nv-x { opacity: 1; }
+.nv-x:hover { background: var(--bn-colour-hover); color: var(--bn-colour-muted); }
+#nbNav.medium:not(:hover):not(.peek):not(.pinned) .nv-x { display: none; }
+.nv-mark { flex: none; display: block; width: 14px; height: 2px; border-radius: 1px; background: var(--bn-minimap-quote); }
+.nv-h1 .nv-mark, .nv-h2 .nv-mark { width: 18px; height: 3px; background: var(--bn-minimap-heading); }
+.nv-h1:not(.active):not(:hover), .nv-h2:not(.active):not(:hover) { color: var(--bn-colour-text); }
+.nv-quote .nv-mark { width: 9px; height: 5px; border-radius: 1px; background: var(--bn-colour-quote-bg); border: 1px solid var(--bn-minimap-heading); border-left-width: 3px; }
+.nv-screen .nv-mark { width: 12px; height: 8px; border-radius: 2px; background: var(--bn-minimap-heading); }
+.nv-signal .nv-mark { width: 12px; height: 6px; border-radius: 2px; background: color-mix(in srgb, var(--bn-colour-accent) 55%, transparent); }
+.nv-agent .nv-mark { height: 0; background: none; border-top: 2px dotted var(--bn-minimap-heading); }
+/* Glyphs only where they say something: an object carries its lens's glyph; headings and
+   prose carry none (as Medium's outline). The closed strip keeps the minimap marks. */
+/* Icons support, they don't speak: always the pale idle-icon grey, a step below the muted
+   text, and they stay pale on hover and on the current row (only the label takes the accent). */
+.nv-ico { flex: none; width: 14px; height: 14px; display: grid; place-items: center; color: var(--bn-colour-icon-idle); }
+.nv-ico svg { width: 13px; height: 13px; display: block; }
+.nv-hash { font-family: var(--bn-font-mono); font-weight: var(--bn-weight-mono); font-size: var(--bn-text-label); line-height: 1; }
+/* The title is the Contents sidebar's .toc-heading (organisms/sidebar.css): label size,
+   emphasis weight, a rule beneath. Not a link, so never the current row. */
+#nbNav .nv-item.nv-h1 { font-size: var(--bn-text-label); font-weight: var(--bn-weight-emphasis); color: var(--bn-colour-text); padding-bottom: 0.25rem; margin-bottom: var(--bn-space-sm); border-bottom: 1px solid var(--bn-colour-border); border-radius: 0; cursor: default; }
+#nbNav .nv-item.nv-h1:hover { color: var(--bn-colour-text); }
+#nbNav .nv-item.nv-h1:hover .nv-label { text-decoration: none; }
+.nv-item .nv-mark { display: none; }
+#nbNav.medium:not(:hover):not(.peek):not(.pinned) .nv-mark { display: block; }
+#nbNav.medium:not(:hover):not(.peek):not(.pinned) .nv-ico { display: none; }
+/* The insert menu's rows: glyph, label, a one-line description. */
+#mkPop .mi.pi { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; padding: 3px 10px; min-width: 180px; }
+#mkPop { min-width: 0 !important; }
+#mkPop .pi-hash { font-family: var(--bn-font-mono); font-size: 15px; line-height: 1; display: block; text-align: center; }
+#mkPop .pi-more { color: var(--bn-colour-muted); font-size: 15px; line-height: 1; }
+#mkPop .mi.act .pi-more, #mkPop .mi:hover .pi-more { color: #fff; }
+#mkFly { min-width: 0; max-height: 360px; overflow: auto; }
+#mkFly .mi { height: auto; min-height: 22px; padding: 4px 10px; }
+#mkFly.fly-screens .mi { display: grid; grid-template-columns: 72px auto; gap: 10px; align-items: center; padding: 5px 8px; }
+/* A thumbnail: a stand-in still, drawn like the screen card's (the real thing is the screen's own still). */
+.fly-thumb { width: 72px; aspect-ratio: 16/10; border-radius: 3px; border: 1px solid var(--bn-colour-border); background: light-dark(#fff, #1d1e20); display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 4px 8px; box-sizing: border-box; overflow: hidden; }
+.fly-thumb b { font-size: 6px; line-height: 1.1; color: var(--bn-colour-text); white-space: nowrap; overflow: hidden; }
+.fly-thumb i { display: block; height: 3px; border-radius: 1px; background: var(--bn-colour-hover); }
+.fly-thumb i:last-child { width: 50%; background: var(--bn-colour-accent); }
+#mkPop .pi-ico { display: grid; place-items: center; }
+#mkPop .pi-ico svg { width: 16px; height: 16px; display: block; }
+#mkPop .pi-txt { min-width: 0; }
+#mkPop .pi-lbl { display: block; }
+#mkPop .pi-desc { display: block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--bn-text-caption); color: var(--bn-colour-muted); }
+#mkPop .mi.act .pi-desc, #mkPop .mi:hover .pi-desc { color: rgba(255,255,255,.85); }
+#mkPop .mi.dim { opacity: .5; }
+#nvIns { position: absolute; left: 4px; right: 4px; height: 2px; border-radius: 1px; background: var(--bn-colour-accent); display: none; pointer-events: none; }
+.nav-wide .nb-page { margin-left: max(0px, calc((100% - 170px - 760px) / 2)); margin-right: 170px; }
+.nav-pinned .nb-page { margin-left: max(0px, calc(100% - 256px - 760px)); margin-right: 256px; }
+#nbNavBtn { position: absolute; top: 12px; right: 14px; z-index: 7; width: 30px; height: 28px; border-radius: 8px; border: none; box-shadow: var(--bn-float-shadow); background: var(--bn-colour-bg); color: var(--bn-colour-muted); display: grid; place-items: center; cursor: pointer; }
+#nbNavBtn[hidden] { display: none; }
+#nbNavBtn svg { width: 16px; height: 16px; }
+#nbNavBtn.on { color: var(--bn-colour-accent); }
+.nb-taginput { vertical-align: baseline; }
+.nb-taginput .tag-suggest { font-family: var(--bn-font-body); font-size: var(--bn-text-label); font-weight: var(--bn-weight-normal); font-style: normal; letter-spacing: 0; line-height: var(--bn-text-label-lh); }
+.nb-text mark, .doc-rich mark { background: var(--bn-colour-highlight); color: inherit; border-radius: 2px; padding: 0 1px; }
+.view { display: none; }
+.view.on { display: block; }
+
+/* ── Quotes lens (shipped quote cards; a heading drawn plainly) ── */
+.q-wrap { padding: 28px 36px 60px; max-width: 900px; }
+.q-wrap h2 { font-size: var(--bn-text-heading); font-weight: var(--bn-weight-emphasis); margin: 0 0 14px; }
+.quote-group { display: grid; gap: 12px; }
+.quote-group .quote-card { content-visibility: visible; }
+
+/* NEW: the Add to Notebook hover button, beside hide (2rem) and star (0.65rem) */
+.nb-btn {
+  position: absolute; top: 0.65rem; right: 4.7rem;
+  background: none; border: none; padding: var(--bn-space-xs); line-height: 1;
+  color: var(--bn-colour-icon-idle); cursor: pointer; opacity: 0;
+  transition: color var(--bn-transition-normal), opacity var(--bn-transition-normal);
+}
+.quote-card:hover .nb-btn { opacity: 1; }
+.nb-btn:hover { color: var(--bn-colour-accent); }
+/* In the notebook already: shown like a starred star, always visible, in the accent. */
+.nb-btn.in-nb { opacity: 1; color: var(--bn-colour-accent); }
+.nb-btn.in-nb .ico-minus { display: none; }
+.nb-btn.in-nb:hover .ico-check { display: none; }
+.nb-btn.in-nb:hover .ico-minus { display: block; }
+.nb-btn svg, .quote-card .hide-btn svg { width: 15px; height: 15px; display: block; }
+.nb-btn .ico-note { display: none; }
+html.bn-alt .nb-btn .ico-add { display: none; }
+html.bn-alt .nb-btn .ico-note { display: block; }
+.quote-card.bn-hidden-demo { opacity: .35; }
+
+/* ── Notebook lens (NEW) ── */
+.nb-page { max-width: 760px; margin: 0 auto; padding: 44px 64px 120px; position: relative; }
+.nb-block { position: relative; margin: 2px 0; }
+/* The + and grip centre on the block's FIRST line: each kind says how far down its first line
+   starts (--nb-pad) and how tall it is (--nb-line), mirroring its own text rules below. */
+.nb-block { --nb-pad: 3px; --nb-line: calc(var(--bn-text-body) * 1.6); --nb-ctl-top: calc(var(--nb-pad) + (var(--nb-line) - 22px) / 2); }
+.nb-h1 { --nb-pad: 0px; --nb-line: calc(var(--bn-text-body) * 2 * var(--bn-text-display-lh)); }
+.nb-h2 { --nb-pad: 14px; --nb-line: calc(var(--bn-text-title, 20px) * 1.6); }
+.nb-embed { --nb-pad: 2px; --nb-line: calc(var(--bn-text-body) * 1.4); }
+.nb-agent { --nb-pad: 8px; --nb-line: 20px; } /* the Agent label row, its Accept button sets the height */
+.nb-divider { --nb-pad: 7px; --nb-line: 22px; }
+.v-serif .nb-p { --nb-line: calc(var(--bn-text-body) * 1.07 * 1.6); }
+/* A selected block: the shipped selection (atoms/interactive.css .bn-selected), with a
+   bleed so the fill frames the block; grey when the window is inactive, as everywhere. */
+.nb-block.bn-selected { background: var(--bn-selection-bg); border-radius: var(--bn-radius-md); box-shadow: 0 0 0 6px var(--bn-selection-bg); }
+.bn-window-inactive .nb-block.bn-selected { background: var(--bn-selection-bg-inactive); box-shadow: 0 0 0 6px var(--bn-selection-bg-inactive); }
+.nb-handle {
+  position: absolute; left: -30px; top: var(--nb-ctl-top); width: 20px; height: 22px; border-radius: 4px;
+  display: grid; place-items: center; color: var(--bn-colour-muted); opacity: 0; cursor: grab;
+  font-size: 14px; letter-spacing: -2px; user-select: none;
+}
+.nb-block:hover > .nb-handle { opacity: .7; }
+.nb-handle:hover { background: var(--bn-colour-hover); opacity: 1; }
+.nb-plus { position: absolute; left: -54px; top: var(--nb-ctl-top); width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; color: var(--bn-colour-muted); opacity: 0; cursor: pointer; border: none; background: none; padding: 0; }
+.nb-plus svg { width: 15px; height: 15px; }
+.nb-block:hover > .nb-plus { opacity: .7; }
+.nb-plus:hover { background: var(--bn-colour-hover); opacity: 1; }
+/* The house tooltip (bristlenose/theme/CLAUDE.md § Tooltip pattern, variant D): page
+   surface, hairline border, soft shadow, 300 ms in, floats down, instant out. The
+   verb leads in emphasis, as Notion's "Click to add below / Option-click to add above". */
+#mkTip {
+  position: absolute; z-index: 70; pointer-events: none; display: none; white-space: nowrap;
+  padding: 5px 9px; font-size: var(--bn-text-caption); line-height: 1.45;
+  color: var(--bn-colour-muted); background: var(--bn-colour-bg);
+  border: 1px solid var(--bn-colour-border); border-radius: var(--bn-radius-md);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.04);
+}
+#mkTip.on { display: block; animation: mk-tip-in 0.2s ease-out; }
+#mkTip b { color: var(--bn-colour-text); font-weight: var(--bn-weight-emphasis); }
+@keyframes mk-tip-in { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { #mkTip.on { animation: none; } }
+.nb-text { outline: none; padding: 3px 2px; line-height: 1.6; min-height: 1.6em; }
+.nb-text:empty:focus::before, .nb-text.ph:empty::before { content: attr(data-ph); color: var(--bn-colour-muted); }
+/* The title: twice the body size, not bold (owner, 3 Dec). There is no title-weight token
+   (--bn-weight-strong is the bold page title). On the Mac, SF Pro switches to its Display optical size
+   from 20 pt (tighter, finer), so the title takes --bn-weight-light (370, a touch under regular) and a hair
+   of negative tracking. Inter on the web may not reach 370 (see theme gotchas). */
+.nb-h1 .nb-text { font-size: calc(var(--bn-text-body) * 2); line-height: var(--bn-text-display-lh); font-weight: var(--bn-weight-light); letter-spacing: -0.01em; padding: 0 2px 10px; }
+.nb-h2 .nb-text { font-size: var(--bn-text-title, 20px); font-weight: var(--bn-weight-emphasis); padding-top: 14px; }
+.nb-divider hr { border: none; border-top: 1px solid var(--bn-colour-border); margin: 18px 0; }
+
+/* An embedded object: the shipped component, wrapped by the researcher's title and note */
+.nb-embed { margin: 12px 0 14px; }
+
+/* Two voices (owner, 3 Dec): what the researcher writes is commentary; every object that
+   comes from the data or Bristlenose's analysis is evidence. Two ways to tell them apart. */
+
+/* A · the researcher's words in the editorial serif (the signal cards' --bn-font-editorial):
+   the title, headings, prose, and each object's title and note. Evidence keeps its own type. */
+.v-serif .nb-h1 .nb-text, .v-serif .nb-h2 .nb-text, .v-serif .nb-p .nb-text,
+.v-serif .nb-embed-title, .v-serif .nb-embed-note {
+  font-family: var(--bn-font-editorial); letter-spacing: 0;
+}
+.v-serif .nb-p .nb-text, .v-serif .nb-embed-note { font-size: calc(var(--bn-text-body) * 1.07); }
+.v-serif .nb-h2 .nb-text, .v-serif .nb-embed-title { font-weight: var(--bn-weight-strong); }
+
+/* B · the evidence indented, so the commentary is in effect outdented and every object reads
+   as quoted: the card, screen, signal and the agent's text step in; the researcher's title and
+   note for an object stay on the commentary margin. */
+.v-indent .nb-embed > .quote-group, .v-indent .nb-embed > .nb-screen,
+.v-indent .nb-embed > .signal-card, .v-indent .nb-agent { margin-left: var(--bn-space-xl); }
+
+/* The outline follows the page's voices (owner, 3 Dec), unless the lab switch keeps it
+   original. A: the commentary rows (title, headings, prose) in the editorial serif, objects
+   in sans. B: evidence rows step in past the prose rows of their section. */
+#win.pv-serif:not(.nav-original) #nbNav .nv-h1 .nv-label,
+#win.pv-serif:not(.nav-original) #nbNav .nv-h2 .nv-label,
+#win.pv-serif:not(.nav-original) #nbNav .nv-p .nv-label { font-family: var(--bn-font-editorial); font-size: calc(var(--bn-text-label) * 1.08); }
+#win.pv-indent:not(.nav-original) #nbNav .nv-item.nv-quote,
+#win.pv-indent:not(.nav-original) #nbNav .nv-item.nv-screen,
+#win.pv-indent:not(.nav-original) #nbNav .nv-item.nv-signal,
+#win.pv-indent:not(.nav-original) #nbNav .nv-item.nv-agent { padding-left: calc(var(--bn-space-sm) + 12px + var(--bn-space-sm)); }
+#win.pv-indent:not(.nav-original) #nbNav .nv-item.nv-in.nv-quote,
+#win.pv-indent:not(.nav-original) #nbNav .nv-item.nv-in.nv-screen,
+#win.pv-indent:not(.nav-original) #nbNav .nv-item.nv-in.nv-signal,
+#win.pv-indent:not(.nav-original) #nbNav .nv-item.nv-in.nv-agent { padding-left: calc(var(--bn-space-sm) + 24px + var(--bn-space-sm)); }
+/* min-height equals one line box (line-height × 1em), so a placeholder line fills the
+   reserved space exactly and nothing shifts by even a pixel on hover. */
+.nb-embed-title { outline: none; font-weight: var(--bn-weight-emphasis); font-size: var(--bn-text-body); padding: 2px; line-height: 1.4; min-height: 1.4em; }
+.nb-embed-note { outline: none; padding: 6px 2px 2px; line-height: 1.6; min-height: 1.6em; }
+/* The title and note lines always hold their space, so hover only shows a placeholder
+   and never moves the page. */
+.nb-embed:hover .nb-embed-title:empty::before, .nb-embed-title:empty:focus::before,
+.nb-embed:hover .nb-embed-note:empty::before, .nb-embed-note:empty:focus::before { content: attr(data-ph); color: var(--bn-colour-muted); }
+.nb-embed .quote-card { margin: 4px 0 0; }
+/* The clip disclosure: a quiet row under the card, the macOS disclosure triangle, pale. */
+.nb-clip-tog { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; padding: 2px 4px; border: none; background: none; border-radius: 4px;
+  font: inherit; font-family: var(--bn-font-body); font-size: var(--bn-text-caption); color: var(--bn-colour-muted); cursor: pointer; }
+.nb-clip-tog:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
+.nb-clip-tog .tri { display: inline-block; transition: transform .15s; color: var(--bn-colour-icon-idle); }
+.nb-clip-tog.open .tri { transform: rotate(90deg); }
+.nb-clip-range { font-family: var(--bn-font-mono); color: var(--bn-colour-accent); }
+.v-indent .nb-embed > .nb-clip-tog, .v-indent .nb-embed > .nb-clip { margin-left: var(--bn-space-xl); }
+/* The player: a stand-in frame (the real one is the moment's video, played in place). */
+.nb-clip { flex: 1; min-width: 0; margin: 0 0 10px; }
+/* Beats blockquote .quote-row (organisms/blockquote.css): the timecode sits level with the video top. */
+blockquote.quote-card .quote-row.nb-clip-row { align-items: flex-start; }
+.quote-card .quote-row { position: relative; }
+.nb-clip-tri { position: absolute; left: -15px; top: 0.15em; width: 14px; height: 14px; padding: 0; border: none; background: none;
+  display: grid; place-items: center; color: var(--bn-colour-icon-idle); cursor: pointer; border-radius: 3px; }
+.nb-clip-tri:hover { color: var(--bn-colour-muted); background: var(--bn-colour-hover); }
+.nb-clip-tri .bn-icon { width: 12px; height: 12px; transition: transform .15s; }
+.nb-clip-tri.open .bn-icon { transform: rotate(90deg); }
+.nb-clip-play .bn-icon { width: 22px; height: 22px; margin-left: 3px; fill: currentColor; }
+.quote-card .nb-clip-tog { display: flex; margin: 6px 0 0 -4px; }
+.nb-clip-frame { position: relative; aspect-ratio: 16/9; border-radius: var(--bn-radius-md); overflow: hidden;
+  background: linear-gradient(160deg, #3a4150, #1d2129); display: grid; place-items: center; }
+.nb-clip-play { width: 48px; height: 48px; border-radius: 50%; border: none; background: rgba(255,255,255,.88); color: #111; display: grid; place-items: center; cursor: pointer; }
+.nb-clip-play svg { width: 22px; height: 22px; margin-left: 3px; }
+.nb-clip-sub { position: absolute; left: 10%; right: 10%; bottom: 8%; text-align: center; font-size: 13px; line-height: 1.35; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+.nb-clip-bar { height: 3px; margin-top: 4px; border-radius: 2px; background: var(--bn-colour-hover); overflow: hidden; }
+.nb-clip-fill { display: block; height: 100%; width: 0; background: var(--bn-colour-accent); }
+.nb-clip.playing .nb-clip-fill { animation: nb-clip-run 6s linear forwards; }
+.nb-clip.playing .nb-clip-play { opacity: 0; transition: opacity .2s; }
+@keyframes nb-clip-run { to { width: 100%; } }
+.doc-rich .clip-poster { display: inline-block; margin: 2px 0 8px; padding: 6px 10px; border-radius: 6px; background: #20242c; color: #fff; font-family: system-ui; font-size: 12px; }
+.doc-rich .clip-out { color: #888; font-style: italic; font-size: 13px; }
+.nb-embed .quote-card .hide-btn { display: none; }
+
+/* A screen: stand-in still (the Screens lens card is not drawn from shipped CSS here) */
+.nb-screen { border: 1px solid var(--bn-colour-border); border-radius: var(--bn-radius-lg); overflow: hidden; background: var(--bn-colour-quote-bg); }
+.nb-still { aspect-ratio: 16/9; background: light-dark(#fff, #1d1e20); display: grid; place-items: center; position: relative; }
+.nb-still .fake { width: 52%; padding: 18px 22px; border-radius: 10px; border: 1px solid var(--bn-colour-border); background: var(--bn-colour-bg); font-size: 12px; }
+.nb-still .fake b { display: block; font-size: 15px; margin-bottom: 10px; }
+.nb-still .fake i { display: block; height: 9px; border-radius: 3px; margin: 7px 0; background: var(--bn-colour-hover); }
+.nb-still .fake i.btn { width: 40%; height: 22px; background: var(--bn-colour-accent); margin-top: 14px; }
+.nb-screen-cap { display: flex; gap: 8px; align-items: center; padding: 8px 12px; font-size: var(--bn-text-caption); color: var(--bn-colour-muted); }
+.nb-screen-cap strong { color: var(--bn-colour-text); font-weight: var(--bn-weight-emphasis); }
+
+/* The agent's voice: marked until the researcher accepts or edits it */
+.nb-agent { margin: 12px 0; padding: 8px 12px 10px; border-left: 3px solid var(--bn-colour-muted); background: light-dark(rgba(0,0,0,.025), rgba(255,255,255,.03)); border-radius: 0 6px 6px 0; }
+.nb-agent-label { display: flex; align-items: center; gap: 8px; font-family: var(--bn-font-mono); font-size: 11px; color: var(--bn-colour-muted); }
+.nb-agent-label svg { width: 13px; height: 13px; }
+.nb-agent-label button { margin-left: auto; font: inherit; font-family: var(--bn-font-body); font-size: 12px; padding: 2px 10px; border-radius: 5px; border: 1px solid var(--bn-colour-border); background: var(--bn-colour-bg); color: var(--bn-colour-text); cursor: pointer; }
+.nb-agent .nb-text { color: var(--bn-colour-muted); font-style: italic; }
+
+/* Inline chips: the shipped person badge and tag badge, unedited */
+.nb-chip { display: inline-block; vertical-align: baseline; margin: 0 1px; user-select: all; }
+.nb-text .badge { vertical-align: 1px; }
+
+/* Insertion line for drops and reordering */
+#nbIns { position: absolute; left: 60px; right: 60px; height: 3px; border-radius: 2px; background: var(--bn-colour-accent); display: none; pointer-events: none; z-index: 5; }
+#nbIns::before { content: ""; position: absolute; left: -4px; top: -3px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--bn-colour-accent); background: var(--bn-colour-bg); }
+
+/* Popovers and menus: NSMenu look for native menus, a web popover for / @ # */
+.mk-menu {
+  position: absolute; z-index: 50; min-width: 220px; padding: 5px; display: none;
+  border-radius: 8px; font-size: 13px;
+  background: light-dark(rgba(246,246,247,.96), rgba(44,44,46,.96));
+  border: 1px solid light-dark(rgba(0,0,0,.12), rgba(255,255,255,.12));
+  box-shadow: 0 10px 30px light-dark(rgba(0,0,0,.2), rgba(0,0,0,.6));
+  backdrop-filter: blur(20px);
+}
+.mk-menu.on { display: block; }
+.mk-menu .mi { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px; border-radius: 4px; cursor: default; white-space: nowrap; }
+.mk-menu .mi:hover, .mk-menu .mi.act { background: var(--bn-colour-accent); color: #fff; }
+.mk-menu .mi:hover .muted, .mk-menu .mi.act .muted { color: rgba(255,255,255,.8); }
+.mk-menu .mi .muted { color: var(--bn-colour-muted); margin-left: auto; font-size: 12px; }
+.mk-menu .mi svg { width: 14px; height: 14px; flex: none; }
+.mk-menu .sep { height: 1px; margin: 5px 8px; background: light-dark(rgba(0,0,0,.1), rgba(255,255,255,.12)); }
+.mk-menu .grp { font-size: 11px; font-weight: var(--bn-weight-emphasis); color: var(--bn-colour-muted); padding: 6px 10px 2px; }
+.mk-menu .mi .alt-only { display: none; }
+html.bn-alt .mk-menu .mi .alt-only { display: inline; }
+html.bn-alt .mk-menu .mi .no-alt { display: none; }
+#mkPop { min-width: 300px; max-height: 320px; overflow: auto; }
+#mkPop.as-tag { min-width: 0; padding: 0; background: none; border: none; box-shadow: none; backdrop-filter: none; overflow: visible; }
+#mkPop.as-tag .tag-suggest { position: static; margin-top: 0; }
+/* A person badge takes the pill's keyboard ring, as a tag pill does when active. */
+#mkPop .tag-suggest-item.active .bn-person-badge { outline: 2px solid var(--bn-colour-accent); outline-offset: 1px; border-radius: var(--bn-radius-sm); }
+#mkPop .mi { height: auto; min-height: 24px; padding: 3px 10px; }
+#mkPop .mi .qt { overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+
+/* The Export popover (native, drawn in HTML): after ExportPopoverContent, 308 pt wide. */
+#mkExport { position: absolute; z-index: 55; width: 308px; padding: 6px 0; display: none; border-radius: 12px;
+  background: light-dark(rgba(246,246,247,.97), rgba(44,44,46,.97)); border: 0.5px solid light-dark(rgba(0,0,0,.14), rgba(255,255,255,.14));
+  box-shadow: var(--bn-float-shadow); backdrop-filter: blur(24px); font-size: 13px; }
+#mkExport.on { display: block; }
+#mkExport small { display: block; font-size: 11px; color: var(--bn-colour-muted); }
+.ex-switch { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: default; }
+.ex-sw-txt { flex: 1; }
+.ex-switch .sw { width: 32px; height: 18px; border-radius: 9px; background: var(--bn-colour-accent); position: relative; flex: none; }
+.ex-switch .sw.off { background: var(--bn-off-track, #c9ccd1); }
+.ex-switch .sw::after { content: ""; position: absolute; top: 2px; left: 16px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+.ex-switch .sw.off::after { left: 2px; }
+.ex-div { height: 1px; margin: 4px 10px; background: light-dark(rgba(0,0,0,.1), rgba(255,255,255,.12)); }
+.ex-row { display: flex; align-items: flex-start; gap: 10px; padding: 6px 12px; margin: 0 6px; border-radius: 6px; cursor: default; }
+.ex-row:hover, .ex-sub:hover { background: light-dark(rgba(0,0,0,.06), rgba(255,255,255,.08)); }
+.ex-ico { width: 18px; flex: none; color: var(--bn-colour-accent); padding-top: 1px; }
+.ex-ico svg { width: 15px; height: 15px; display: block; }
+.ex-txt { flex: 1; }
+.ex-chev { color: var(--bn-colour-muted); transition: transform .15s; }
+.ex-chev.open { transform: rotate(90deg); }
+.ex-sub { padding: 4px 12px 4px 44px; margin: 0 6px; border-radius: 6px; cursor: default; }
+
+/* Publish sheet: an HTML stand-in for a SwiftUI sheet on FigJamSheet.swift's pattern. */
+#mkPubVeil, #mkSlkVeil { position: absolute; inset: 52px 0 0 0; background: rgba(0,0,0,.12); display: none; z-index: 61; }
+#mkPubVeil.on, #mkSlkVeil.on { display: block; }
+#mkPub, #mkSlk { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 460px; min-height: 400px; box-sizing: border-box;
+  padding: 20px; border-radius: 0 0 12px 12px; background: light-dark(#ececec, #2a2a2c); color: var(--bn-colour-text);
+  box-shadow: var(--bn-float-shadow); font-family: -apple-system, system-ui, sans-serif; font-size: 13px; line-height: 1.35; }
+.pub-step { display: flex; flex-direction: column; gap: 12px; min-height: 360px; }
+.pub-step[hidden] { display: none; }
+#mkPub h3, #mkSlk h3 { margin: 0; text-align: center; font-size: 13px; font-weight: 700; }
+.pub-intro { margin: 0; font-size: 12px; color: var(--bn-colour-muted); }
+.pub-form { display: grid; grid-template-columns: auto 1fr; gap: 12px 8px; align-items: baseline; }
+.pub-lbl { text-align: right; }
+.pub-prev { max-height: 104px; overflow: auto; padding: 6px 8px; border-radius: 5px; background: light-dark(#fff, #1e1e20);
+  border: 0.5px solid light-dark(rgba(0,0,0,.16), rgba(255,255,255,.14)); font-size: 11px; }
+.pub-prev pre { margin: 0; white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; }
+.pub-prev.doc-rich { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; }
+.pub-prev.doc-rich h1 { font-size: 13px; margin: 0 0 4px; } .pub-prev.doc-rich h2, .pub-prev.doc-rich h4 { font-size: 12px; margin: 6px 0 2px; }
+.pub-check { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.pub-disclose { margin-top: 4px; }
+.pub-disclose summary { cursor: default; color: var(--bn-colour-text); font-size: 12px; }
+.pub-disclose[open] .pub-prev { margin-top: 6px; }
+.pub-grow { flex: 1; }
+.pub-error { margin: 0; font-size: 12px; color: #d70015; }
+.pub-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid light-dark(rgba(0,0,0,.15), rgba(255,255,255,.2)); border-top-color: var(--bn-colour-muted); animation: pub-spin .8s linear infinite; align-self: center; }
+@keyframes pub-spin { to { transform: rotate(360deg); } }
+.mac-push:disabled { opacity: .5; }
+/* The done step's clips: rows you drag straight out of the sheet, as Mail's attachments. */
+.pub-drag { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 6px; background: light-dark(rgba(0,0,0,.04), rgba(255,255,255,.05)); }
+.pub-drag[hidden] { display: none; }
+.pub-drag .pub-clip { align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; cursor: grab; }
+.pub-drag .pub-clip:hover, .pub-drag .pub-clip:focus { background: light-dark(rgba(0,0,0,.06), rgba(255,255,255,.08)); outline: none; }
+.pub-file { color: var(--bn-colour-muted); display: inline-flex; } .pub-file .bn-icon { width: 16px; height: 16px; }
+.pub-clips { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.pub-clip { display: flex; gap: 12px; } .pub-mb { margin-left: auto; color: var(--bn-colour-muted); font-variant-numeric: tabular-nums; }
+.pub-notice { margin: 0; font-size: 11px; color: var(--bn-colour-muted); }
+.pub-buttons { margin-top: auto; display: flex; align-items: center; gap: 8px; }
+.pub-buttons [hidden] { display: none; }
+.mac-push { font: inherit; font-size: 13px; padding: 4px 14px; border-radius: 6px; border: 0.5px solid light-dark(rgba(0,0,0,.18), rgba(255,255,255,.16));
+  background: light-dark(#fff, #4a4a4d); color: var(--bn-colour-text); box-shadow: 0 0.5px 1px rgba(0,0,0,.15); cursor: default; white-space: nowrap; }
+.mac-push.primary { background: var(--bn-colour-accent); color: #fff; border-color: transparent; }
+.pub-saved { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 400; }
+.pub-tick { color: #28a745; display: inline-flex; } .pub-tick .bn-icon { width: 16px; height: 16px; }
+.pub-then { margin: 0; color: var(--bn-colour-muted); }
+.pub-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+
+/* Post to Slack (proposal, docs/design-notebook-slack.md): Send to Miro's step pattern. */
+.slk-acct { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.slk-link { font: inherit; font-size: 12px; border: none; background: none; color: var(--bn-colour-accent); padding: 0; cursor: default; }
+.slk-select { font: inherit; font-size: 13px; padding: 2px 6px; border-radius: 5px; max-width: 100%;
+  border: 0.5px solid light-dark(rgba(0,0,0,.18), rgba(255,255,255,.16)); background: light-dark(#fff, #4a4a4d); color: var(--bn-colour-text); }
+.slk-reach { margin: 0; font-size: 11px; color: var(--bn-colour-muted); display: flex; flex-direction: column; gap: 4px; }
+.slk-reach b { color: var(--bn-colour-text); font-weight: 600; }
+.slk-ext { display: flex; gap: 6px; align-items: center; color: var(--bn-colour-text); }
+.slk-ext .bn-icon { width: 13px; height: 13px; flex: none; }
+.slk-progress { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.slk-bar { height: 6px; border-radius: 3px; background: light-dark(rgba(0,0,0,.1), rgba(255,255,255,.14)); overflow: hidden; }
+.slk-bar > span { display: block; height: 100%; width: 0; background: var(--bn-colour-accent); border-radius: 3px; transition: width .2s linear; }
+.slk-bar.indet > span { width: 30%; animation: slk-indet 1.2s ease-in-out infinite; }
+@keyframes slk-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.slk-status { font-size: 12px; color: var(--bn-colour-muted); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .slk-bar.indet > span { animation: none; width: 100%; opacity: .4; } }
+
+/* Selection format bar */
+#mkFmt { position: absolute; z-index: 40; display: none; padding: 3px; border-radius: 7px; background: light-dark(#2b2b2d, #3a3a3c); box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+#mkFmt.on { display: flex; }
+#mkFmt button { font: inherit; font-size: 13px; color: #fff; background: none; border: none; width: 28px; height: 24px; border-radius: 4px; cursor: pointer; }
+#mkFmt button:hover { background: rgba(255,255,255,.14); }
+
+/* Add with Note popover */
+#mkNote { position: absolute; z-index: 45; width: 340px; padding: 12px; display: none; border-radius: 10px; background: var(--bn-colour-bg); border: 1px solid var(--bn-colour-border); box-shadow: 0 12px 34px light-dark(rgba(0,0,0,.2), rgba(0,0,0,.6)); }
+#mkNote.on { display: block; }
+#mkNote input, #mkNote textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--bn-colour-border); border-radius: 6px; background: var(--bn-colour-bg); color: var(--bn-colour-text); margin-bottom: 8px; }
+#mkNote textarea { min-height: 70px; resize: vertical; }
+.mk-btnrow { display: flex; justify-content: flex-end; gap: 8px; }
+.mk-btnrow button { font: inherit; font-size: 13px; padding: 4px 14px; border-radius: 6px; border: 1px solid var(--bn-colour-border); background: var(--bn-colour-bg); color: var(--bn-colour-text); cursor: pointer; }
+.mk-btnrow button.primary { background: var(--bn-colour-accent); color: #fff; border-color: transparent; }
+
+/* Publish sheet (a Mac sheet from the window top) */
+#mkSheetVeil { position: absolute; inset: 52px 0 0 0; background: rgba(0,0,0,.18); display: none; z-index: 60; }
+#mkSheetVeil.on { display: block; }
+#mkSheet { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 720px; max-height: 640px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 10px; padding: 16px 18px; background: var(--bn-colour-bg); border-radius: 0 0 12px 12px; box-shadow: 0 14px 40px rgba(0,0,0,.35); }
+#mkSheet h3 { margin: 0; font-size: 14px; font-weight: var(--bn-weight-emphasis); }
+#mkSheet label { font-size: 13px; display: flex; gap: 8px; align-items: center; }
+#mkPrev { overflow: auto; border: 1px solid var(--bn-colour-border); border-radius: 8px; padding: 18px 22px; min-height: 300px; background: light-dark(#fff, #1b1b1d); }
+#mkPrev pre { white-space: pre-wrap; font-family: var(--bn-font-mono); font-size: 12px; margin: 0; }
+.doc-rich { font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.55; color: light-dark(#222, #ddd); }
+.doc-rich h1 { font-size: 24px; margin: 0 0 10px; }
+.doc-rich h2 { font-size: 18px; margin: 18px 0 6px; }
+.doc-rich h4 { font-size: 15px; margin: 14px 0 4px; }
+.doc-rich blockquote { margin: 8px 0; padding: 2px 14px; border-left: 3px solid #bbb; font-style: italic; }
+.doc-rich blockquote cite { display: block; font-style: normal; font-size: 13px; color: #888; }
+.doc-rich .img { aspect-ratio: 16/9; width: 70%; background: repeating-linear-gradient(45deg, #ddd 0 8px, #eee 8px 16px); display: grid; place-items: center; font-family: system-ui; font-size: 12px; color: #666; margin: 8px 0; }
+
+/* ═══════════════ Commentary (not the product) ═══════════════ */
+.mk-commentary {
+  max-width: 1116px; margin: 28px auto 0; padding: 18px 24px;
+  border: 7px solid transparent; border-left: 3px solid light-dark(#a8925a, #8d7a50);
+  background: linear-gradient(light-dark(#eceef1,#17181a), light-dark(#eceef1,#17181a)) padding-box,
+              repeating-linear-gradient(135deg, light-dark(#c9b78a,#6b5f44) 0 5px, transparent 5px 10px) border-box;
+  line-height: 1.55;
+}
+.mk-commentary .lbl { font-family: var(--bn-font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--bn-colour-muted); }
+.mk-commentary h2 { font-size: 16px; margin: 20px 0 6px; }
+.mk-commentary li { margin: 3px 0; }
+.mk-commentary table { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.mk-commentary td, .mk-commentary th { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--bn-colour-border); vertical-align: top; }
+.mk-commentary code { font-family: var(--bn-font-mono); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .lens-row.blink, .lens-row.flash { animation: none; } }
+</style>
+</head>
+<body>
+
+<div class="mk-head">
+  <h1>Notebook lens — playable mockup</h1>
+  <p>One editable page per study. Hover, right-click, hold Option, drag, type <code>/</code> <code>@</code> <code>#</code>, select text, and try Publish. The shipped components (quote card, person badge, tag badge, signal card, star and hide) are drawn from the theme's own CSS; the rest is new and marked so in the generator.</p>
+  <div class="mk-key">
+    <span class="k-art"><i></i>Artefact: what would ship</span>
+    <span class="k-com"><i></i>Commentary: why, and what is open</span>
+    <span class="mk-controls">
+      <select id="mkPal"><option value="default">palette: default</option><option value="edo">palette: edo</option></select>
+      <select id="mkVoice"><option value="">voices: as is</option><option value="v-serif">A · serif commentary</option><option value="v-indent">B · indented evidence</option><option value="v-serif v-indent" selected>A + B (for now)</option></select>
+      <select id="mkSlack" title="Publish ▸ Slack: the direct post (proposal)"><option value="out" selected>Slack: not signed in</option><option value="in">Slack: signed in</option><option value="lapsed">Slack: sign-in lapsed (30 days)</option><option value="admin">Slack: workspace needs admin approval</option></select>
+      <select id="mkNavVoice"><option value="follow" selected>outline: follows the voices</option><option value="original">outline: original sans</option></select>
+      <select id="mkSch"><option value="auto">scheme: auto</option><option value="light">light</option><option value="dark">dark</option></select>
+      <label style="font-size:12px">window <input type="range" id="mkW" min="700" max="1500" step="10" value="1180" style="vertical-align:middle"> <span id="mkWv">1180</span> px</label>
+      <button id="mkEmpty">Empty notebook</button>
+      <button id="mkReset">Reset</button>
+    </span>
+  </div>
+</div>
+
+<section class="mk-frame">
+  <div class="mk-framebar">Mac app window · drag the window slider to see the outline's three widths · native sidebar, toolbar and menus drawn in HTML (stand-ins) · report content is the web view</div>
+  <div class="mac-win" id="win">
+    <div class="mac-titlebar">
+      <div class="mac-lights"><span></span><span></span><span></span></div>
+      <span class="mac-title" id="winTitle">Quotes</span><span class="mac-subtitle">Bank onboarding</span>
+      <div class="mac-tools">
+        <button class="mac-tbtn" id="pubBtn" hidden>
+          <span data-icon="share"></span>
+          <span>Export</span>
+        </button>
+      </div>
+    </div>
+    <div class="mac-body">
+      <nav class="mac-side" id="side">
+        <h6>Bank onboarding</h6>
+        <div class="lens-row" data-lens="project"><span data-icon="target"></span>Project</div>
+        <div class="lens-row" data-lens="sessions"><span data-icon="users"></span>Sessions</div>
+        <div class="lens-row active" data-lens="quotes"><span data-icon="quotes"></span>Quotes</div>
+        <div class="lens-row" data-lens="codebook"><span data-icon="tag"></span>Codebooks</div>
+        <div class="lens-row" data-lens="signals"><span data-icon="heatmap"></span>Signals</div>
+        <div class="lens-row" data-lens="discussion"><span data-icon="discussion"></span>Discussion</div>
+        <div class="lens-row" data-lens="screens"><span data-icon="screens"></span>Screens</div>
+        <div class="lens-row" data-lens="notebook" id="nbRow"><span data-icon="book-text"></span>Notebook<span class="lens-count" id="nbCount"></span></div>
+      </nav>
+      <div class="mac-main">
+      <main class="mac-content" id="content">
+        <section class="view on" id="view-quotes">
+          <div class="q-wrap">
+            <h2>Bank link</h2>
+            <div class="quote-group" id="qGroup"></div>
+          </div>
+        </section>
+        <section class="view" id="view-notebook">
+          <div class="nb-page"><div id="nbDoc"></div><div id="nbIns"></div></div>
+        </section>
+        <section class="view" id="view-other"><div class="q-wrap" style="color:var(--bn-colour-muted)">This lens isn't drawn in the mockup.</div></section>
+      </main>
+      <aside id="nbNav" aria-label="Outline"></aside>
+      <button id="nbNavBtn" hidden title="Outline" aria-label="Outline"><span data-icon="contents"></span></button>
+      </div>
+    </div>
+
+    <!-- floating layers -->
+    <div class="mk-menu" id="mkCtx"></div>
+    <div class="mk-menu" id="mkPubMenu"></div>
+    <div id="mkExport"></div>
+    <div class="mk-menu" id="mkPop"></div>
+    <div class="mk-menu" id="mkFly"></div>
+    <div id="mkTip" role="tooltip"></div>
+    <div id="mkFmt">
+      <button data-cmd="bold"><b>B</b></button><button data-cmd="italic"><i>I</i></button><button data-cmd="h2">H</button><button data-cmd="mark" title="Highlight"><span style="background:var(--bn-colour-highlight);color:#222;padding:0 4px;border-radius:2px">A</span></button>
+    </div>
+    <div id="mkNote">
+      <input id="noteTitle" placeholder="Add a title">
+      <textarea id="noteBody" placeholder="Add a note"></textarea>
+      <div class="mk-btnrow"><button id="noteCancel">Cancel</button><button class="primary" id="noteAdd">Add</button></div>
+    </div>
+    <div id="mkPubVeil"><div id="mkPub" role="dialog" aria-labelledby="pubTitle">
+      <div class="pub-step" id="pubConfigure">
+        <h3 id="pubTitle"></h3>
+        <p class="pub-intro" id="pubIntro"></p>
+        <div class="pub-form">
+          <span class="pub-lbl">Text:</span>
+          <div>
+            <div id="pubSummary"></div>
+            <details class="pub-disclose"><summary>Show Text</summary><div id="pubPrev" class="pub-prev" data-base="pub-prev" aria-label="Text"></div></details>
+            <label class="pub-check"><input type="checkbox" id="pubAnon"> Remove participant names from labels</label>
+          </div>
+          <span class="pub-lbl" id="pubClipsLbl">Clips:</span>
+          <div id="pubClips" class="pub-clips" aria-label="Clips"></div>
+        </div>
+        <p class="pub-notice" id="pubNotice"></p>
+        <p class="pub-error" id="pubError" hidden></p>
+        <div class="pub-buttons"><span class="pub-spin" id="pubSpin" hidden></span><span class="pub-grow"></span><button class="mac-push" id="pubCancel">Cancel</button><button class="mac-push primary" id="pubGo"></button></div>
+      </div>
+      <div class="pub-step" id="pubDone" hidden>
+        <div class="pub-saved"><span class="pub-tick"><span data-icon="success"></span></span><span id="pubSaved"></span></div>
+        <p class="pub-then" id="pubThen"></p>
+        <ol class="pub-steps" id="pubSteps"></ol>
+        <div id="pubDrag" class="pub-drag" aria-label="Clips"></div>
+        <div class="pub-buttons"><button class="mac-push" id="pubAgain">Copy Text Again</button><button class="mac-push" id="pubFinder">Show in Finder</button><span class="pub-grow"></span><button class="mac-push primary" id="pubDoneBtn">Done</button></div>
+      </div>
+    </div></div>
+    <div id="mkSlkVeil"><div id="mkSlk" role="dialog" aria-labelledby="slkTitle">
+      <div class="pub-step" id="slkConnect">
+        <h3 id="slkTitle">Post to Slack</h3>
+        <p class="pub-intro" id="slkIntro"></p>
+        <p class="pub-intro" id="slkStay">You sign in once, in a browser sheet. You stay signed in as long as you post at least once a month.</p>
+        <p class="pub-error" id="slkConnErr" hidden></p>
+        <div class="pub-grow"></div>
+        <div class="pub-buttons"><button class="mac-push" id="slkCopy">Copy Text Instead</button><span class="pub-spin" id="slkConnSpin" hidden></span><span class="pub-grow"></span><button class="mac-push" id="slkCancel1">Cancel</button><button class="mac-push primary" id="slkSignIn">Sign In to Slack…</button></div>
+      </div>
+      <div class="pub-step" id="slkConfigure" hidden>
+        <h3>Post to Slack</h3>
+        <div class="pub-form">
+          <span class="pub-lbl">Account:</span>
+          <div class="slk-acct"><span>Acme Research · Martin</span><button class="slk-link" id="slkSignOut">Sign Out</button></div>
+          <span class="pub-lbl">Channel:</span>
+          <div><select class="slk-select" id="slkChannel" aria-label="Channel"></select></div>
+          <span class="pub-lbl">Text:</span>
+          <div>
+            <div id="slkSummary"></div>
+            <details class="pub-disclose"><summary>Show Text</summary><div id="slkPrev" class="pub-prev" data-base="pub-prev" aria-label="Text"></div></details>
+            <label class="pub-check"><input type="checkbox" id="slkAnon"> Remove participant names from labels</label>
+          </div>
+          <span class="pub-lbl" id="slkClipsLbl">Clips:</span>
+          <div id="slkClips" class="pub-clips" aria-label="Clips"></div>
+        </div>
+        <div class="slk-reach" id="slkReach"></div>
+        <p class="pub-error" id="slkErr" hidden></p>
+        <div class="pub-buttons"><button class="mac-push" id="slkCopy2" hidden>Copy Text Instead</button><span class="pub-grow"></span><button class="mac-push" id="slkCancel2">Cancel</button><button class="mac-push primary" id="slkPost"></button></div>
+      </div>
+      <div class="pub-step" id="slkPosting" hidden>
+        <h3 id="slkPostingTitle"></h3>
+        <div class="slk-progress"><div class="slk-bar" id="slkBar"><span></span></div><div class="slk-status" id="slkStatus"></div></div>
+        <p class="pub-intro">You can close this window. Bristlenose finishes the post and lets you know.</p>
+        <div class="pub-grow"></div>
+        <div class="pub-buttons"><button class="mac-push" id="slkHide">Close Window</button><span class="pub-grow"></span><button class="mac-push" id="slkStop">Cancel</button></div>
+      </div>
+      <div class="pub-step" id="slkDone" hidden>
+        <div class="pub-saved"><span class="pub-tick"><span data-icon="success"></span></span><span id="slkSaved"></span></div>
+        <p class="pub-then" id="slkDoneNote"></p>
+        <div class="pub-grow"></div>
+        <div class="pub-buttons"><span class="pub-grow"></span><button class="mac-push" id="slkDoneBtn">Done</button><button class="mac-push primary" id="slkOpen">Open in Slack…</button></div>
+      </div>
+    </div></div>
+    <div id="mkSheetVeil"><div id="mkSheet">
+      <h3 id="sheetTitle"></h3>
+      <label><input type="checkbox" id="sheetAnon"> Remove participant names from labels</label>
+      <div id="mkPrev"></div>
+      <div class="mk-btnrow"><button id="sheetClips" hidden style="margin-right:auto">Show Clips in Finder</button><button id="sheetCancel">Cancel</button><button class="primary" id="sheetGo"></button></div>
+    </div></div>
+  </div>
+</section>
+
+<section class="mk-commentary">
+  <div class="lbl">Commentary</div>
+
+  <h2>Things to try</h2>
+  <ol>
+    <li><b>Quotes lens:</b> hover a card for the new button left of hide and star. Hold <b>Option</b> and it changes to "with note"; Option-click opens the title-and-note popover. A plain click adds quietly: the Notebook row flashes and its count goes up.</li>
+    <li><b>Right-click</b> a card: the shipped card menu (Star, Hide, Add Tag…, Copy Quote) gains <b>Add to Notebook</b>; hold Option with the menu open to see the alternate.</li>
+    <li><b>Drag</b> a card onto the Notebook row: it highlights, then springs open after a pause and you can place the drop on the insertion line. Drop straight on the row to add at the end. The cursor shows copy, because the card stays where it was.</li>
+    <li><b>Notebook:</b> type <code>/</code> for blocks and objects (filter by typing), <code>@</code> for people (the shipped person badge), <code>#</code> for tags (the shipped badge). <code># </code> at the start of a line makes a heading; Enter makes a new block; Backspace in an empty block removes it. Select text for B / I / H / highlighter. Drag a block by ⠿ to reorder.</li>
+    <li><b>Outline</b> (right of the page): move the <b>window</b> slider. Wide: a readable outline in the margin. Medium: a strip of marks that opens on hover; click a heading to pin it, and the page moves aside rather than being covered. Narrow: a button at the top right. <b>Drag in the outline to reorder</b>: a heading takes its whole section with it; the content reflows and the moved blocks flash where they landed. You can also drop a card from the Quotes lens straight onto the outline. Keyboard: <code>⌃⌘↑</code> / <code>⌃⌘↓</code> moves the block (or section) you're typing in.</li>
+    <li><b>Agent block:</b> marked in the agent's voice until you Accept it or type into it.</li>
+    <li><b>Publish</b> (toolbar, Notebook only): each item opens a preview of what that destination actually gets. Tick the anonymise box to see names drop to codes.</li>
+  </ol>
+
+  <h2>Recorded decisions (owner, 3 Dec 2026)</h2>
+  <ul>
+    <li>Name: <b>notebook</b>. One page per study to start; a lens with its own SF Symbol.</li>
+    <li>Objects render with the <b>shipped component and identical CSS</b>, on live data; an optional researcher title and note, added while adding or later, always editable.</li>
+    <li>Adding a quote <b>pins it</b> (the durable-id mechanism, like starring): it is never dropped by a later run, and its wording still follows the pipeline. Re-analyse starts fresh.</li>
+    <li>Editing borrows from Notion, Medium and Paper. Drag and drop from anywhere, with the normal Mac drop-target behaviour.</li>
+    <li>A <b>floating outline in the page's margin</b>, not another solid column: readable when there is room, collapsing when there isn't. <b>Reordering happens in the outline</b> as well as the page, because dragging a block through a long page while it scrolls is no fun.</li>
+    <li>Formatting adds the <b>yellow highlighter</b> (the shipped <code>--bn-colour-highlight</code>). <b>Copy as Markdown</b> sits beside Copy as Rich Text.</li>
+    <li>Publishing writes the wording you see; the stored original (<code>frozen_form</code>) is never shown or published.</li>
+    <li>The outline's rows take the <b>Contents sidebar's states</b> (<code>.toc-link</code>): accent and underline on hover, an inset accent ring for focus, the grey selection fill with emphasis weight for the current section. No band over everything visible.</li>
+    <li>The outline <b>floats</b>: a round-rect with a soft, layered shadow in the manner of macOS popovers (a hairline and three layers of rising blur and falling opacity; a candidate token, <code>--bn-float-shadow</code>).</li>
+    <li>Notion's grey <b>+</b> beside each block's handle adds a block below and opens the <code>/</code> menu. One choice only: no Option-click to add above (owner, 3 Dec).</li>
+    <li><b>The + inserts nothing into the text</b> (owner, 3 Dec): it opens the insert menu on a new empty line under a pale "Type to filter…" prompt. Typing filters the menu; if nothing matches, the menu closes and the words stay as body text; choosing an item replaces what was typed. No stray "/".</li>
+    <li><b>New content only from the +</b> (or Enter while typing, or a drop): no standing empty line at the end of the page. The + and the grip appear on hover only, with the house tooltip (<b>Click</b> to add below; <b>Drag</b> to move / <b>Click</b> to select). Hover never moves the page: empty title and note lines always hold their space.</li>
+    <li><b>Writing hides the chrome</b> (owner, 3 Dec): typing in the notebook fades the toolbar and the outline, and the title bar takes the page colour, as Notion does; a real mouse move brings them back. Opacity only, so nothing moves; the sidebar stays, because hiding it would shift the page.</li>
+    <li><b>Anything you can see in any lens can be sent to the notebook</b> (owner, 3 Dec). Drawn: the card button, right-click, drag, the block +, and <code>n</code> on a focused quote (click a card to focus it, j/k to move). Queued: selected transcript text, a moment from the video player, paste, a Starred tray.</li>
+    <li><b>Icons only where they say something:</b> in the outline an object carries its lens's glyph (Quotes, Screens, Signals), a heading carries <code>#</code>, plain prose carries nothing, and the title is set apart as the outline's own heading (owner, 3 Dec); glyphs come only from those Bristlenose already uses, in the lens rail and the transcripts; the insert menu shows glyph, label and a one-line description, as Medium does.</li>
+    <li><b>Publish ▸ Slack posts directly</b> (proposal, 3 Dec; plan and evidence in <code>docs/design-notebook-slack.md</code>). Send to Miro's steps at one size: <b>connect</b> (Sign In to Slack… in a browser sheet, PKCE with no secret, a user token, so the post is the researcher's own), <b>configure</b> (account line, a channel pop-up of the channels you're in, the text summary, the clips, the reach notice, and a default button that names the channel), <b>posting</b> (prepare, upload with progress, then "Slack is checking the clips…" while Slack's malware scan runs; Close Window lets it finish in the background), <b>done</b> (Open in Slack…). <b>Copy Text Instead</b> is always there: it is the hand-off sheet, the floor when a workspace refuses. Try the lab's <b>Slack</b> switch: not signed in, signed in, lapsed (refresh tokens die after 30 days unused), and a workspace that needs an admin's approval. Choose <b>acme-x-northwind</b> to see a shared channel's reach line and Slack Connect refusing video.</li>
+    <li><b>The outline follows the voices</b> (owner, 3 Dec): under A its title, headings and prose rows take the serif and objects stay sans; under B evidence rows step in past their section's prose rows. The <b>outline</b> switch keeps the original all-sans outline for comparison in the lab.</li>
+    <li><b>Notebook quotes are ordinary quotes</b> (owner, 3 Dec): tags too. The card's + opens the same tag input the <code>/</code> Tag item uses (one builder, standing in for <code>TagInput</code>), its own tags left out of the list, and a badge's x removes one; the tag is the quote's, so both lenses and every export show it. they edit and trim exactly as on a Quotes card (click the words: type to edit, drag the brackets to trim, Return or click away to commit, Esc to cancel). One wording per quote, so the edit shows in the Quotes lens too, and the other way round. Edited quotes are always restorable: the card's Revert to original. A team playback rarely uses more than a dozen quotes, each trimmed to be clearly about one thing; that is the notebook's likely output.</li>
+    <li><b>Video travels with the notebook</b> (owner, 3 Dec, an enhancement): a disclosure triangle beside a quote's timecode opens its video (closed by default; a quote from an audio-only session has no triangle, as p4's here). Open, the video sits in the card in the quote's column, the timecode moves up level with its top, and the quote is pushed down beneath it. <b>Only open clips travel</b> (owner, 3 Dec): opening a clip is the researcher's judgement that this is one of the handful worth watching, so an export carries exactly those. What is open is what an export carries: Save as HTML keeps the player (the clip files beside the page); the documents get a still and a link to the clip; Markdown a link. With Anonymise on, clips are left out, because faces and voices are not anonymised: a decision to confirm.</li>
+    <li><b>The Publish sheet</b>, on FigJamSheet.swift's pattern and revised after a Mac review (3 Dec): the steps are named in the intro; the text is a summary line with Show Text behind a disclosure; one button, <b>Copy Text</b> (Email: <b>Create Email</b>, a Mail message with the clips attached, the system's own route); a short preparing state while clips are cut; the done step lists the numbered steps, the clips as rows to drag straight out (no Finder window over the sheet; Show in Finder for the keyboard), and <b>Copy Text Again</b>. Steps end on the user's action, with no claims about how Slack or Notion show a clip.</li>
+    <li><b>The Notebook rows</b> (owner, 3 Dec): on the Notebook lens the popover drops Export Report… (it confused; File ▸ Export Report… still has it). <b>Export Notebook…</b> (Self contained HTML) first: the notebook's own export, not the report's; then <b>Publish ›</b> ("Ready to paste, with clips") Slack, Teams, Email, Google Docs or Word, Notion: in v1 a hand-off, not an integration; real publishing (signing in, picking a channel, uploading) comes later under the same name. The paste each destination takes best goes on the clipboard, and Show Clips in Finder opens the open clips to drag in. No sign-in anywhere; Slack is the first real integration to consider later. Then Save Notebook As\u2026 \u203a Markdown, Word. The earlier Publish Notebook To rows are gone.</li>
+    <li><b>Export, not a separate Publish</b> (owner, 3 Dec): the notebook's outputs live in the app's one Export popover (the toolbar's Export item, <code>ExportPopoverContent</code>), drawn after the shipped one: the global Anonymise switch first, then Export Report…, then the Notebook rows (Copy Notebook ›, Save Notebook As… ›, Publish Notebook To ›), then Send to Miro…. On Quotes the same popover shows its own rows. The switch's state rides into each action, and each sheet's checkbox starts from it, as the save panel's Anonymise accessory does.</li>
+    <li><b>One anonymise rule, not five (DRY).</b> Today participant names are removed in four places: the report export (<code>_anonymise_data</code>, routes/export.py), the copied and spreadsheet quotes (client side, <code>buildLeanQuotesText</code> in utils/exportActions.ts), video clips (routes/clips_export.py) and agent access (<code>_mcp_anonymise_active</code>, grounding.py). The notebook would be a fifth. Proposal: one server-side rule (blank a participant's name, keep the code; moderators and observers stay named, per design-people §E) that every exporter calls, the notebook's writers among them, refactoring the four existing call sites onto it rather than adding a fifth copy.</li>
+    <li><b>Selecting across the page</b> (owner, 3 Dec): people expect a selection to run across paragraphs. In this mockup each block edits on its own, and a browser selection cannot leave the block it started in, so it behaves as Notion does: drag text past a block's edge and it becomes a selection of whole blocks; Shift-click extends; ⌘A selects the block's text, a second ⌘A the whole page; Delete, ⌘C and ⌘X act on the selection. <b>For the real thing</b>, an editor that is one document (ProseMirror, under TipTap or BlockNote) selects text across paragraphs, headings and embedded objects natively, as Medium, Google Docs and Word do. That is a reason to choose such an editor.</li>
+    <li><b>Tag in the <code>/</code> menu</b> (owner, 3 Dec): Tag opens the quote card's own tag input right in the line: type to filter, codebook groups as tinted headers, Return or click to commit. The line then carries the coloured tag; a name not in a codebook becomes a grey tag, as on a card.</li>
+    <li><b>People in the <code>/</code> menu</b> (owner, 3 Dec): <code>@</code> People › flies out the participants as person badges; choosing one puts the <code>pN Name</code> badge in the line you are writing, in a paragraph or a heading. The <code>@</code> glyph teaches the shortcut, as <code>#</code> does for Heading.</li>
+    <li><b>The outline resizes</b> (owner, 3 Dec): a grip in its bottom-left corner, WebKit's textarea corner mirrored. Drag left to widen it, over the page if you like, so long headings show; drag down as far as the window allows, or until every row shows. Rows never wrap, except the title, which shows in full.</li>
+    <li><b>The <code>/</code> menu is hidden until you type <code>/</code></b> (owner, 3 Dec): no hint on an empty line. It offers four rows, no second lines: <code>#</code> Heading (the glyph teaches the Markdown you can type), Divider, Screens ›, Signals ›. No Text row: body text is what you type, not a choice. Screens fly out as thumbnails, Signals by their short title; choosing one inserts it. The block + still opens the same menu, because you asked for it. <b>Experimental:</b> the agent chat needs <code>/</code> too, and two hidden <code>/</code> menus overlap, so this one may go; kept here to try.</li>
+    <li><b>No quotes offered as you type</b> (owner, 3 Dec): a study often has around 500, so the insert menu lists blocks, screens and signals but not quotes. Quotes arrive from the Quotes lens (button, <code>n</code>, right-click, drag) or by paste. This also rules out the evidence-as-you-type idea.</li>
+    <li><b><code>@</code> is people</b> (owner, 3 Dec): the shipped tag-as-you-type dropdown (<code>.tag-suggest</code>, its headers, active row and keys), grouped Participants, then Moderators, then Observers, each shown as the shipped person badge. <code>#</code> uses the same dropdown with tag pills.</li>
+    <li><b><code>#</code> makes a heading; nothing makes a title</b> (owner, 3 Dec): <code># </code> or <code>## </code> at the start of a paragraph turns it into a heading, and the title stays only the special-cased first line. A lone <code>#</code> at the start of a line waits for the next key: a space means heading, a letter opens the tag menu.</li>
+    <li><b>Return after a heading starts body text</b> (owner, 3 Dec): after the title or a heading, a new paragraph; after an object's title, its note; after a note, a new paragraph below the object. Shift-Return breaks a line inside a note.</li>
+    <li><b>The first line is always the title</b> (owner, 3 Dec): drag a heading or paragraph to the top and it becomes the title (a heading brings its section, the old title becomes a heading under it); drag the title down and it becomes a heading, leaving an empty title; an object dropped above the title lands just below it. The title is twice the body size, not bold: <code>--bn-weight-light</code> with a hair of negative tracking, and on the Mac SF Pro's Display optical size, which it uses from 20 pt.</li>
+    <li><b>Two voices: A + B for the moment</b> (owner, 3 Dec, provisional): the researcher's words are commentary, every object from the data or the analysis is evidence. Two treatments to compare with the <b>voices</b> switch: <b>A</b> sets the commentary (title, headings, prose, an object's title and note) in the editorial serif the signal cards use; <b>B</b> indents the evidence by <code>--bn-space-xl</code>, so the commentary sits on the outer margin and the evidence reads as quoted. <b>A catch with A:</b> inside a signal card the serif is already the <i>model's</i> claim, and the card renders unchanged in the notebook, so under A the researcher's prose and Bristlenose's claim share a typeface on the same page. B has no such clash.</li>
+    <li><b>Outline type and icons</b> (owner, 3 Dec): icons are always the pale idle-icon grey, a step below the text, so they read as support, and they stay pale on hover and on the current row. Type comes from the Contents sidebar: the title is its <code>.toc-heading</code> (label size, emphasis, a rule beneath, never the current row), headings are <code>.toc-link</code> (label size, light weight, text colour), and the objects and prose under them are the same in the muted colour.</li>
+    <li><b>Close from the outline</b> (owner, 3 Dec): each row has a tiny pale-grey × at the far right, in a gutter every row keeps; hover the edge and close, close, close without selecting. A heading's × removes the heading only; its blocks join the section above.</li>
+    <li><b>Select and delete:</b> click an object or its grip to select the block (the shipped <code>.bn-selected</code> fill; grey when the window is inactive), Shift-click to extend, ⌘-click to add, Esc in text selects the block you are in, Delete or Backspace removes the selection.</li>
+    <li>A quote is in the notebook <b>once</b>. Its button stays on the card as a marker (a book with a tick, in the accent, always visible like a starred star) and <b>works as a toggle</b>: hover shows a book with a minus, and a click takes it out of the notebook without going there. The card menu offers Show in Notebook and Remove from Notebook. A second drop moves the existing block, and <code>/</code> lists it dimmed and takes you to it.</li>
+    <li>Removing asks nothing: Edit ▸ Undo brings the block back with the researcher's title and note (undo isn't drawn here). Removing also drops the pin, unless the quote is starred, edited or tagged.</li>
+  </ul>
+
+  <h2>Open questions this mockup makes concrete</h2>
+  <ol>
+    <li><b>The Mac app only, or every channel</b> — held open by the owner.</li>
+    <li><b>Does a quote inside a signal card count as "in the notebook"?</b> Drawn: no. The signal card carries its evidence as part of itself, so p1's quote can still be added on its own.</li>
+    <li><b>The outline's marks reuse the Quotes minimap's tokens</b> (pale line, darker heading). Should the Quotes lens's column minimap move to this floating form too, so there is one minimap rather than two?</li>
+    <li><b>Highlighter in Markdown</b> is written as <code>==text==</code>, which Obsidian and some renderers read and others print literally. Keep it, or drop highlights from Markdown output?</li>
+    <li><b>Keyboard move</b> is drawn as <code>⌃⌘↑/↓</code> (the Mac outliner habit), not Notion's <code>⌘⇧↑/↓</code>, which on the Mac already means "select to the start/end".</li>
+    <li><b>The verb:</b> Add to Notebook (drawn) or Send to Notebook. "Clip" already means a video clip.</li>
+    <li><b>Which of a card's own controls work inside the notebook.</b> Drawn: star and play stay live, hide is removed (hiding a quote you've just cited is a contradiction). Tags stay visible.</li>
+    <li><b>Agent text and publishing.</b> Drawn: an unaccepted agent block is left out of every publish preview. Accepting it, or typing into it, makes it yours.</li>
+    <li><b>Does the notebook survive Re-analyse</b>, showing its quotes as no longer in this analysis?</li>
+    <li><b>Screens in published output</b>: stills are participants' screens and the HTML export leaves them out today. Drawn: included in previews, as a question.</li>
+    <li><b>The lens icon:</b> drawn as a book with text, the twin pair SF Symbol <code>text.book.closed</code> (sidebar, menus: native) and Lucide <code>book-text</code> (anything in the web view). The card's states stay in the same Lucide family, all in the installed set: <code>book-plus</code> (add), <code>book-check</code> (in the notebook), <code>book-minus</code> (remove on hover). Lucide has no notebook-plus or notebook-check, which is why the book family wins over the spiral <code>notebook</code>. Check the SF name in the SF Symbols app before building.</li>
+    <li><b>Anonymise reaches labels, not the researcher's own prose.</b> Tick the box in any preview: speaker names drop to codes, but a note that says "Matches what Priya said" still names her. Warn, rewrite, or leave it to the researcher?</li>
+    <li><b>Salesforce</b> isn't in the Publish menu: which destination it means is undecided. Medium has no API for new integrations, so it is reached through Copy as Rich Text.</li>
+  </ol>
+
+  <h2>Built from the shipped parts: one implementation, not a second one</h2>
+  <p>Owner, 3 Dec: nothing in the notebook may be an uncanny-valley copy of something already shipped, and nothing may need maintaining twice. The rule for the build: the notebook's editor (one ProseMirror-style document) holds <b>references</b>, and each object renders through the component that already draws it, with its store, hooks and actions. The notebook adds only the page, the outline and the block chrome.</p>
+  <table>
+    <tr><th>Part</th><th>In this mockup</th><th>In the build (reuse; refactor where noted)</th></tr>
+    <tr><td>Quote card</td><td>Shipped CSS; markup after <code>QuoteCard.tsx</code> (TimecodeLink brackets, PersonBadge, Badge <code>badge-user</code> + delete, <code>badge-add</code>, hide / star / revert)</td><td><code>&lt;QuoteCard&gt;</code> itself on the QuotesContext store. Refactor: a slot for the notebook's video row and triangle, so the card is not forked</td></tr>
+    <tr><td>Edit and trim</td><td>Simplified drawing of the interaction on the shipped <code>editable-text.css</code></td><td><code>useCropEdit</code> and <code>utils/quoteEditSurface.ts</code> unchanged; edits through the same store write, so both lenses update</td></tr>
+    <tr><td>Icons</td><td><b>Generated</b> from <code>Icon.tsx</code>'s map and the installed Lucide, not drawn</td><td><code>&lt;Icon&gt;</code>; new names join the map: book-text, book-plus / -check / -minus, notebook-pen, grip-vertical, send, clipboard, hash</td></tr>
+    <tr><td>Person and tag badges</td><td>Shipped CSS and markup</td><td><code>PersonBadge</code>, <code>Badge</code></td></tr>
+    <tr><td>Tag menu (<code>/</code> Tag)</td><td>Shipped <code>tag-input</code> classes and keys</td><td><code>TagInput</code> itself</td></tr>
+    <tr><td><code>@</code> people menu</td><td>The tag dropdown's classes with person badges</td><td>Refactor: lift the dropdown out of <code>TagInput</code> into a shared suggest list that both tags and people use</td></tr>
+    <tr><td>Signal card</td><td>Shipped classes, simplified content</td><td><code>SignalCard</code> (exported from <code>SignalsPage.tsx</code>); refactor it into <code>components/</code> so two lenses can import it</td></tr>
+    <tr><td>Screen card</td><td>A drawing</td><td>The Screens lens's card, extracted from <code>ScreensLens.tsx</code> the same way</td></tr>
+    <tr><td>Selection, focus</td><td>Shipped <code>.bn-selected</code> and tokens</td><td>The report's focus and selection model, not a new one</td></tr>
+    <tr><td>Outline rows</td><td>Shipped <code>.toc-link</code> metrics and states</td><td>The Contents sidebar's row, as a component both use</td></tr>
+    <tr><td>Tooltips</td><td>The house tooltip spec, in CSS</td><td>The shared tooltip</td></tr>
+    <tr><td>Export popover, right-click menu</td><td>HTML drawings of native AppKit</td><td><code>ExportPopoverContent</code> and the Quotes menu gain rows; right-click through <code>contextPlace.ts</code> / <code>ContextCard</code>; actions through <code>utils/exportActions</code></td></tr>
+    <tr><td>Anonymise</td><td>Preview only</td><td>One server-side rule, called by every exporter (see above)</td></tr>
+    <tr><td>Video in a quote</td><td>A stand-in player</td><td>The report's player (PlayerContext and the media route), inline; clip files from Extract Video Clips (<code>routes/clips_export.py</code>)</td></tr>
+    <tr><td>Sidebar, toolbar</td><td>HTML drawings; icons are the SF Symbols' web twins</td><td>Native: <code>LensItem.swift</code> gains a Notebook row (<code>text.book.closed</code>)</td></tr>
+  </table>
+
+  <h2>Stand-ins (not shipped pixels)</h2>
+  <ul>
+    <li>Native chrome: sidebar, toolbar, context menu, publish sheet and traffic lights are HTML approximations of AppKit/SwiftUI.</li>
+    <li>Icons are the shipped set, generated from <code>Icon.tsx</code> and the installed Lucide. In the native chrome drawn here (sidebar, toolbar, popover) they stand in for the SF Symbols the app uses. The resize grip is the one hand-drawn glyph.</li>
+    <li>The signal card uses its shipped classes but simplified content; the screen still is a drawing.</li>
+    <li>The <code>/</code> <code>@</code> <code>#</code> popover, the format bar, the insertion line and the agent block are new elements.</li>
+    <li>Publish previews are illustrations of fidelity, not the real writers.</li>
+  </ul>
+
+  <h2>String plan</h2>
+  <table>
+    <tr><th>Shipped key (reused)</th><th>New, owner-written (needs keys in 21 locales)</th></tr>
+    <tr><td>Star, Hide, Add Tag…, Copy Quote (desktop card menu); Cancel; Remove participant names from labels; lens names</td>
+        <td>Notebook · Add to Notebook · Add to Notebook with Note… · Add a title · Add a note · Add · Publish · Export as HTML… · Export as Markdown… · Export as Word… · Copy as Rich Text · Copy as Markdown · Publish to Slack… / Google Docs… / SharePoint… / Notion… · Your research findings notebook (the empty title's placeholder) · Agent · Accept · Heading · Text · Divider · Highlight · Outline · Keep open</td></tr>
+  </table>
+  <p>Fixture content (quotes, names, the signal's wording) is invented for the mockup.</p>
+</section>
+
+<script>
+(() => {
+"use strict";
+/*__ICONS__*/
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ── Fixture ──────────────────────────────────────────────
+const TINT = { ux: "--bn-ux-1-bg", trust: "--bn-trust-1-bg", emo: "--bn-emo-1-bg", task: "--bn-task-1-bg" };
+const QUOTES = [
+  { id: "q-p3-760", pid: "p3", name: "Maya", tc: "12:40", text: "I got to the bit where it wants my bank details and I just stopped. I didn’t know why it needed them yet.", tags: [["bank-link", "ux"]] },
+  { id: "q-p1-495", pid: "p1", name: "Sam", tc: "08:15", text: "Linking the account took three goes. The code from the bank never arrived the first time.", tags: [["bank-link", "ux"]] },
+  { id: "q-p2-330", pid: "p2", name: "Priya", tc: "05:30", text: "I’d have liked to look around before giving it anything at all.", tags: [["trust", "trust"]] },
+  { id: "q-p4-1262", pid: "p4", name: "Tom", tc: "21:02", video: false, text: "Once it was linked it was fine, honestly quicker than my old bank.", tags: [["bank-link", "ux"]] },
+  { id: "q-p3-905", pid: "p3", name: "Maya", tc: "15:05", text: "If it had said up front it was only to check the account is mine, I’d have carried on.", tags: [["trust", "trust"]] },
+];
+const QBY = Object.fromEntries(QUOTES.map(q => [q.id, q]));
+// One wording per quote (decision 25): an edit or trim made in either lens is the quote's,
+// so both lenses, the outline and every export read it. Revert returns to the original.
+const QEDIT = {};
+const qwords = q => (QEDIT[q.id] ? QEDIT[q.id].words : q.text.split(/\s+/));
+function qtext(q) { const ed = QEDIT[q.id]; return ed ? ed.words.slice(ed.s, ed.e + 1).join(" ") : q.text; }
+function quoteTextHtml(q) {
+  const ed = QEDIT[q.id]; if (!ed) return esc(q.text);
+  return (ed.s > 0 ? '<span class="crop-ellipsis">\u2026</span>' : "") + esc(qtext(q)) + (ed.e < ed.words.length - 1 ? '<span class="crop-ellipsis">\u2026</span>' : "");
+}
+const toSec = tc => { const [m, s] = tc.split(":").map(Number); return m * 60 + s; };
+const toTc = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+const clipEnd = q => toTc(toSec(q.tc) + 6 + Math.round(q.text.length / 14)); // about as long as it was said
+const PEOPLE = [["p1", "Sam"], ["p2", "Priya"], ["p3", "Maya"], ["p4", "Tom"], ["m1", "Jo"], ["o1", "Alex"]];
+const ROLE_GROUP = { p: "Participants", m: "Moderators", o: "Observers" }; // shipped labels: colParticipants, transcript.moderators, transcript.observers
+const TAGS = [["bank-link", "ux"], ["trust", "trust"], ["onboarding", "task"], ["sign-up-form", "ux"], ["confusion", "emo"]];
+const SCREENS = {
+  s1: { id: "s1", label: "Welcome", who: "p1, p2, p3, p4" },
+  s2: { id: "s2", label: "Create your account", who: "p1, p2, p3, p4" },
+  s3: { id: "s3", label: "Check your email", who: "p1, p3" },
+  s4: { id: "s4", label: "Link your bank", who: "p1, p2, p3, p4" },
+  s5: { id: "s5", label: "You're all set", who: "p4" },
+};
+const SIGNALS = {
+  sig1: { id: "sig1", loc: "Bank link", claim: "Bank linking is where sign-up stalls.", rest: "Three of the four sessions that reached the step stopped there, two for want of a reason.", quotes: ["q-p3-760", "q-p1-495"] },
+  sig2: { id: "sig2", loc: "Email code", claim: "The bank's code arrives late.", rest: "One session waited for it twice.", quotes: ["q-p1-495"] },
+  sig3: { id: "sig3", loc: "Look around first", claim: "People want to see the app before they commit.", rest: "Two sessions said so unprompted.", quotes: ["q-p2-330", "q-p3-905"] },
+};
+
+const INITIAL = () => [
+  { t: "h1", html: "Why people stall at the bank-link step" },
+  { t: "p", html: "Across the first four sessions, asking for bank details is where momentum goes. " + chipPerson("p3", "Maya") + " put it most plainly:" },
+  { t: "h2", html: "The stop" },
+  { t: "quote", ref: "q-p3-760", clip: true, title: "", note: "Not a fear of the bank. A missing reason: nobody had told her why yet." },
+  { t: "screen", ref: "s4", title: "Where it happens", note: "" },
+  { t: "h2", html: "What carries it" },
+  { t: "p", html: "The tag " + chipTag("bank-link", "ux") + " carries most of it; " + chipTag("trust", "trust") + " is the thread underneath." },
+  { t: "signal", ref: "sig1", title: "", note: "Matches what Priya said about wanting to look around first." },
+  { t: "quote", ref: "q-p3-905", title: "The fix she named", note: "" },
+  { t: "h2", html: "Against" },
+  { t: "agent", html: "Supports the thesis: 3 of the 4 sessions that reached bank-link stalled there (p1, p2, p3). Against it: p4 linked without trouble (21:02)." },
+  { t: "quote", ref: "q-p4-1262", title: "", note: "" },
+];
+let blocks = INITIAL();
+let starred = new Set(["q-p3-760"]);
+
+// ── Shipped component markup ─────────────────────────────
+function personBadge(code, name) {
+  return '<span class="bn-person-badge"><span class="bn-speaker-badge--split"><span class="bn-speaker-badge-code">' + esc(code) + "</span>" +
+    (name ? '<span class="bn-speaker-badge-name">' + esc(name) + "</span>" : "") + "</span></span>";
+}
+function tagBadgeCard(name, g) {
+  // Badge variant="user" with onDelete, as QuoteCard draws a researcher's tag (components/Badge.tsx).
+  return '<span class="badge badge-user" data-tag="' + esc(name) + '"' + (TINT[g] ? ' style="background:var(' + TINT[g] + ')"' : "") + ">" + esc(name) +
+    '<button class="badge-delete" aria-label="Delete ' + esc(name) + '">' + ic("close") + "</button></span>";
+}
+function tagBadge(name, g) { return '<span class="badge"' + (TINT[g] ? ' style="background:var(' + TINT[g] + ')"' : "") + ">" + esc(name) + "</span>"; }
+function chipPerson(code, name) { return '<span class="nb-chip" contenteditable="false" data-chip="person" data-code="' + code + '" data-name="' + esc(name) + '">' + personBadge(code, name) + "</span>&nbsp;"; }
+function chipTag(name, g) { return '<span class="nb-chip" contenteditable="false" data-chip="tag" data-name="' + esc(name) + '">' + tagBadge(name, g) + "</span>&nbsp;"; }
+
+const ICO_HIDE = ic("hide");
+const ICO_BOOKPLUS = ic("book-plus", "ico-add");
+const ICO_BOOKMINUS = ic("book-minus", "ico-minus");
+const ICO_BOOKCHECK = ic("book-check", "ico-check");
+function inNotebookId(id) { return typeof blocks !== "undefined" && blocks.some(b => b.t === "quote" && b.ref === id); }
+const ICO_QUOTE = ic("quotes");
+const ICO_SCREEN = ic("screens");
+const ICO_SIGNAL = ic("heatmap");
+const ICO_HEAD = ic("hash");
+const ICO_TEXT = ic("edit");
+const ICO_DIV = ic("minus");
+const ICO_TAG = ic("tag");
+const GROUP_NAME = { ux: "Usability", trust: "Trust", task: "Tasks", emo: "Emotion" };
+const ICO_REVERT = ic("revert");
+const ICO_NOTEPEN = ic("notebook-pen", "ico-note");
+const ICO_SPARK = ic("ai");
+
+function quoteCard(q, inNotebook, blk) {
+  const clip = blk ? clipParts(blk) : null;
+  const st = starred.has(q.id);
+  return '<blockquote class="quote-card' + (st ? " starred" : "") + '" id="' + (inNotebook ? "nb-" : "") + q.id + '" data-q="' + q.id + '"' + (inNotebook ? "" : ' draggable="true"') + ">" +
+    (clip ? clip.row : "") +
+    '<div class="quote-row">' + (clip ? clip.lead : timecodeLink(q)) +
+    '<div class="quote-body"><span class="quote-text-wrapper"><span class="smart-quote">“</span><span class="quote-text">' + quoteTextHtml(q) + '</span><span class="smart-quote">”</span></span> ' +
+    '<span class="speaker">' + personBadge(q.pid, q.name) + "</span>" +
+    '<div class="badges">' + q.tags.map(t => tagBadgeCard(t[0], t[1])).join("") + '<span class="badge badge-add" role="button" tabindex="0" aria-label="Add tag">' + ic("add") + "</span></div></div></div>" +
+    (inNotebook ? "" : (blocks && inNotebookId(q.id)
+      ? '<button class="nb-btn in-nb" title="Remove from Notebook" aria-label="Remove from Notebook" aria-pressed="true">' + ICO_BOOKCHECK + ICO_BOOKMINUS + "</button>"
+      : '<button class="nb-btn" title="Add to Notebook" aria-label="Add to Notebook">' + ICO_BOOKPLUS + ICO_NOTEPEN + "</button>")) +
+    '<button class="action-btn undo-btn' + (QEDIT[q.id] ? " visible" : "") + '" data-act="revert" aria-label="Revert to original" title="Revert to original">' + ICO_REVERT + "</button>" +
+    '<button class="hide-btn" aria-label="Hide this quote">' + ICO_HIDE + "</button>" +
+    '<button class="star-btn" aria-label="Star this quote">&#9733;</button></blockquote>';
+}
+function timecodeLink(q) {
+  // TimecodeLink's markup: a link with its brackets in their own spans.
+  return '<a class="timecode" href="#" onclick="return false"><span class="timecode-bracket">[</span>' + q.tc + '<span class="timecode-bracket">]</span></a>';
+}
+function clipParts(b) {
+  // Owner, 3 Dec: a disclosure triangle beside the timecode opens the video; not every quote
+  // has video (an audio-only session gets no triangle), and most stay closed. Open, the video
+  // sits inside the card in the quote's own column, the timecode moves up level with its top,
+  // and the quote is pushed down beneath it, keeping the timecode's width as a hidden spacer
+  // (the shipped moderator-question row does the same). What is open is what an export carries.
+  const q = QBY[b.ref];
+  if (q.video === false) return null;
+  const range = q.tc + "–" + clipEnd(q);
+  const tri = open => '<button class="nb-clip-tri' + (open ? " open" : "") + '" data-act="clip" aria-expanded="' + open + '" ' +
+    'aria-label="' + (open ? "Hide video" : "Show video") + '" title="Video ' + range + '">' + ic("disclose") + "</button>";
+  const spacer = '<span class="timecode" aria-hidden="true" style="visibility:hidden">[' + q.tc + "]</span>";
+  if (!b.clip) return { row: "", lead: tri(false) + timecodeLink(q) };
+  const row = '<div class="quote-row nb-clip-row">' + tri(true) + timecodeLink(q) +
+    '<div class="nb-clip"><div class="nb-clip-frame"><button class="nb-clip-play" data-act="play" aria-label="Play">' + ic("play") + "</button>" +
+    '<div class="nb-clip-sub">' + esc(qtext(q)) + "</div></div>" +
+    '<div class="nb-clip-bar"><span class="nb-clip-fill"></span></div></div></div>';
+  return { row, lead: spacer };
+}
+function screenCard(s) {
+  return '<div class="nb-screen"><div class="nb-still"><div class="fake"><b>' + esc(s.label) + '</b><i></i><i style="width:70%"></i><i></i><i class="btn"></i></div></div>' +
+    '<div class="nb-screen-cap"><strong>' + esc(s.label) + "</strong><span>" + esc(s.who) + "</span></div></div>";
+}
+function signalCard(sg) {
+  return '<div class="signal-card"><div class="signal-card-top"><div class="signal-card-identity">' +
+    '<div class="signal-card-location">' + esc(sg.loc) + "</div>" +
+    '<div class="signal-elaboration bn-lead-para"><p class="bn-lead-claim"><strong>' + esc(sg.claim) + "</strong> " + esc(sg.rest) + "</p></div></div></div>" +
+    '<div class="signal-card-quotes quote-group">' + sg.quotes.map(id => quoteCard(QBY[id], true)).join("") + "</div></div>";
+}
+
+// ── Quotes lens ──────────────────────────────────────────
+let qFocus = null;
+let qEdit = null;
+function startQuoteEdit(card) {
+  if (qEdit) commitQuoteEdit();
+  const q = QBY[card.dataset.q], words = qwords(q).slice(), ed = QEDIT[q.id];
+  qEdit = { id: q.id, card, words, s: ed ? ed.s : 0, e: ed ? ed.e : words.length - 1, drag: null };
+  card.classList.add("editing");
+  drawQuoteEdit();
+  const host = card.querySelector(".quote-text"); host.focus();
+}
+function drawQuoteEdit() {
+  const { card, words, s: a, e: z } = qEdit, host = card.querySelector(".quote-text");
+  const word = k => '<span class="crop-word' + (k < a || k > z ? " excluded" : "") + '" data-w="' + k + '">' + esc(words[k]) + "</span>";
+  let html = "";
+  words.forEach((w, k) => {
+    if (k === a) html += '<span class="crop-handle bracket-visible" data-side="s" contenteditable="false">[</span>';
+    html += word(k) + (k < words.length - 1 ? " " : "");
+    if (k === z) html += '<span class="crop-handle bracket-visible" data-side="e" contenteditable="false">]</span>';
+  });
+  host.innerHTML = html; host.contentEditable = "true"; host.classList.add("crop-editable");
+}
+function readQuoteEdit() {
+  // Words come back from the page as typed; a word's kept/trimmed state follows its span.
+  const host = qEdit.card.querySelector(".quote-text"), out = [];
+  host.childNodes.forEach(n => {
+    if (n.nodeType === 1 && n.classList.contains("crop-handle")) return;
+    const excluded = n.nodeType === 1 && n.classList.contains("excluded");
+    (n.textContent || "").split(/\s+/).filter(Boolean).forEach(w => out.push({ w, excluded }));
+  });
+  const keep = out.map((x, k) => (x.excluded ? -1 : k)).filter(k => k >= 0);
+  return { words: out.map(x => x.w), s: keep.length ? keep[0] : 0, e: keep.length ? keep[keep.length - 1] : out.length - 1 };
+}
+function commitQuoteEdit(cancel) {
+  if (!qEdit) return;
+  const q = QBY[qEdit.id];
+  if (!cancel) {
+    const r = readQuoteEdit(), orig = q.text.split(/\s+/);
+    const same = r.s === 0 && r.e === r.words.length - 1 && r.words.join(" ") === orig.join(" ");
+    if (same) delete QEDIT[q.id]; else QEDIT[q.id] = r;
+  }
+  qEdit = null;
+  renderQuotes(); renderNotebook();
+}
+addEventListener("mousedown", e => {
+  if (!qEdit) return;
+  const h = e.target.closest(".crop-handle");
+  if (h && qEdit.card.contains(h)) { e.preventDefault(); qEdit.drag = h.dataset.side; h.classList.add("dragging"); return; }
+  if (!qEdit.card.contains(e.target)) commitQuoteEdit();
+}, true);
+addEventListener("mousemove", e => {
+  if (!qEdit || !qEdit.drag) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY), w = el && el.closest ? el.closest(".crop-word") : null;
+  if (!w || !qEdit.card.contains(w)) return;
+  const cur = readQuoteEdit(); qEdit.words = cur.words; // keep what was typed
+  const k = +w.dataset.w;
+  if (qEdit.drag === "s") qEdit.s = Math.min(k, qEdit.e); else qEdit.e = Math.max(k, qEdit.s);
+  drawQuoteEdit();
+  const h = qEdit.card.querySelector('.crop-handle[data-side="' + qEdit.drag + '"]'); if (h) h.classList.add("dragging");
+});
+addEventListener("mouseup", () => { if (qEdit && qEdit.drag) { qEdit.drag = null; const host = qEdit.card.querySelector(".quote-text"); host.focus(); } });
+addEventListener("keydown", e => {
+  if (!qEdit || !qEdit.card.contains(e.target)) return;
+  e.stopPropagation();
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitQuoteEdit(); }
+  else if (e.key === "Escape") { e.preventDefault(); commitQuoteEdit(true); }
+}, true);
+function revertQuote(id) { delete QEDIT[id]; renderQuotes(); renderNotebook(); }
+function renderQuotes() {
+  $("#qGroup").innerHTML = QUOTES.map(q => quoteCard(q, false)).join("");
+  if (qFocus) { const c = $('#qGroup .quote-card[data-q="' + qFocus + '"]'); if (c) c.classList.add("bn-focused"); }
+}
+function focusQuote(id) {
+  qFocus = id;
+  $$("#qGroup .quote-card").forEach(c => c.classList.toggle("bn-focused", c.dataset.q === id));
+}
+function toggleNotebook(id, withNote) {
+  const ex = inNotebook(id);
+  if (ex >= 0) removeFromNotebook(ex);
+  else if (withNote) openNote(id, $('#qGroup .quote-card[data-q="' + id + '"]'));
+  else addBlock({ t: "quote", ref: id, title: "", note: "" });
+}
+addEventListener("keydown", e => {
+  if (view !== "quotes" || e.metaKey || e.ctrlKey) return;
+  const ae = document.activeElement;
+  if (ae && (ae.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(ae.tagName))) return;
+  const ids = QUOTES.map(q => q.id), k = ids.indexOf(qFocus);
+  if (e.key === "j" || e.key === "k") { e.preventDefault(); focusQuote(ids[Math.max(0, Math.min(ids.length - 1, (k < 0 ? 0 : k + (e.key === "j" ? 1 : -1))))]); }
+  else if ((e.key === "n" || e.key === "N") && qFocus) { e.preventDefault(); toggleNotebook(qFocus, e.altKey); }
+});
+
+// ── Lens switching ───────────────────────────────────────
+let view = "quotes";
+function setView(v) {
+  view = v;
+  $$(".lens-row").forEach(r => r.classList.toggle("active", r.dataset.lens === v));
+  $$(".view").forEach(s => s.classList.remove("on"));
+  const id = v === "quotes" ? "view-quotes" : v === "notebook" ? "view-notebook" : "view-other";
+  $("#" + id).classList.add("on");
+  $("#winTitle").textContent = { project: "Project", sessions: "Sessions", quotes: "Quotes", codebook: "Codebooks", signals: "Signals", discussion: "Discussion", screens: "Screens", notebook: "Notebook" }[v];
+  $("#pubBtn").hidden = false; // the universal Export item; its popover morphs by lens
+  closeAll();
+  layoutNav();
+  setWriting(false);
+}
+$("#side").addEventListener("click", e => { const r = e.target.closest(".lens-row"); if (r) setView(r.dataset.lens); });
+
+// ── Notebook ─────────────────────────────────────────────
+const PH_P = ""; // no hint on an empty line (owner, 3 Dec): the joy of / is that it is a bit hidden
+function embedCount() { return blocks.filter(b => b.t === "quote" || b.t === "screen" || b.t === "signal").length; }
+// Block selection: click an object (or a handle) to select its block, Shift-click to
+// extend, ⌘-click to add; Esc in text selects the block you're in; Delete removes.
+let sel = new Set(), selAnchor = null;
+function setSel(list) {
+  sel = new Set(list.filter(i => blocks[i] && blocks[i].t !== "h1"));
+  $$("#nbDoc > .nb-block").forEach(b => {
+    const on = sel.has(+b.dataset.i);
+    b.classList.toggle("bn-selected", on);
+    const qc = b.querySelector(":scope > .quote-group > .quote-card");
+    if (qc) qc.classList.toggle("bn-selected", on);
+  });
+}
+function deleteSelected() {
+  if (!sel.size) return false;
+  [...sel].sort((a, b) => b - a).forEach(i => blocks.splice(i, 1));
+  sel = new Set(); selAnchor = null;
+  ensureTrailingP(); renderNotebook();
+  return true;
+}
+function renderNotebook(focusIdx, atEnd) {
+  sel = new Set();
+  const doc = $("#nbDoc");
+  doc.innerHTML = blocks.map((b, i) => {
+    const plus = '<button class="nb-plus" aria-label="Add below" data-tip="plus" data-act="plus">' + ic("add") + "</button>";
+    const handle = plus + '<span class="nb-handle" draggable="true" aria-label="Drag to move" data-tip="grip">' + ic("grip-vertical") + '</span>';
+    if (b.t === "h1" || b.t === "h2" || b.t === "p") {
+      const ph = b.t === "p" ? PH_P : b.t === "h1" ? "Your research findings notebook" : "Heading";
+      return '<div class="nb-block nb-' + b.t + '" data-i="' + i + '">' + handle +
+        '<div class="nb-text' + (b.ph || (b.t === "h1" && !b.html) ? " ph" : "") + '" contenteditable="true" data-ph="' + ph + '">' + b.html + "</div></div>";
+    }
+    if (b.t === "divider") return '<div class="nb-block nb-divider" data-i="' + i + '">' + handle + "<hr></div>";
+    if (b.t === "agent") {
+      return '<div class="nb-block nb-agent" data-i="' + i + '">' + handle +
+        '<div class="nb-agent-label">' + ICO_SPARK + "<span>Agent</span><button data-act=\"accept\">Accept</button></div>" +
+        '<div class="nb-text" contenteditable="true">' + b.html + "</div></div>";
+    }
+    const body = b.t === "quote" ? '<div class="quote-group">' + quoteCard(QBY[b.ref], true, b) + "</div>" : b.t === "screen" ? screenCard(SCREENS[b.ref]) : signalCard(SIGNALS[b.ref]);
+    return '<div class="nb-block nb-embed" data-i="' + i + '">' + handle +
+      '<div class="nb-embed-title" contenteditable="true" data-ph="Add a title" data-f="title">' + esc(b.title || "") + "</div>" +
+      body +
+      '<div class="nb-embed-note" contenteditable="true" data-ph="Add a note" data-f="note">' + esc(b.note || "") + "</div></div>";
+  }).join("");
+  const n = embedCount();
+  $("#nbCount").textContent = n ? String(n) : "";
+  renderNav();
+  renderQuotes();
+  if (focusIdx != null) {
+    const el = $('.nb-block[data-i="' + focusIdx + '"] .nb-text');
+    if (el) { el.focus(); placeCaret(el, atEnd !== false); }
+  }
+}
+function placeCaret(el, end) {
+  const r = document.createRange(); r.selectNodeContents(el); r.collapse(!end);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function blockIndexOf(el) { const b = el.closest(".nb-block"); return b ? +b.dataset.i : -1; }
+// No standing empty line at the end: new content comes from a block's + (owner, 3 Dec),
+// from Enter while typing, or from a drop. Kept as a no-op so every edit path still calls it.
+function ensureTrailingP() {}
+
+function inNotebook(id) { return blocks.findIndex(b => b.t === "quote" && b.ref === id); }
+function showInNotebook(i, focusNote) {
+  setView("notebook"); goTo(i);
+  if (focusNote) { const n = $('#nbDoc > .nb-block[data-i="' + i + '"] .nb-embed-note'); if (n) { n.focus(); placeCaret(n, true); } }
+}
+function addBlock(block, at) {
+  if (at === 0) at = 1; // an object never becomes the title
+  // A quote is in the notebook once. Adding it again shows it; dropping it again moves it.
+  const ex = block.t === "quote" ? inNotebook(block.ref) : -1;
+  if (ex >= 0) {
+    if (at == null) { showInNotebook(ex); return ex; }
+    const to = moveBlocks(ex, 1, at);
+    const i = to == null ? ex : to; settle(i, 1); return i;
+  }
+  if (at == null) {
+    // before the trailing empty paragraph
+    const last = blocks[blocks.length - 1];
+    at = last && last.t === "p" && !last.html ? blocks.length - 1 : blocks.length;
+  }
+  blocks.splice(at, 0, block);
+  ensureTrailingP();
+  renderNotebook();
+  flashRow();
+  return at;
+}
+function flashRow() { const r = $("#nbRow"); r.classList.remove("flash"); void r.offsetWidth; r.classList.add("flash"); }
+
+const doc = $("#nbDoc");
+doc.addEventListener("input", e => {
+  const t = e.target;
+  const i = blockIndexOf(t);
+  if (i < 0) return;
+  if (t.dataset.f) { blocks[i][t.dataset.f] = t.textContent; return; }
+  if (!t.classList.contains("nb-text")) return;
+  const b = blocks[i];
+  b.html = t.innerHTML; b.ph = false; t.classList.remove("ph");
+  if (b.t === "p" && /^#{1,2}(\s| )/.test(t.textContent)) {
+    b.t = "h2"; b.html = t.textContent.replace(/^#{1,2}(\s| )/, "");
+    renderNotebook(i); return;
+  }
+  if (b.t === "agent") return; // becomes the researcher's on blur
+  if (b === blocks[blocks.length - 1] && b.html) { ensureTrailingP(); }
+  trigger(e, t);
+});
+doc.addEventListener("focusout", e => {
+  const i = blockIndexOf(e.target);
+  if (i >= 0 && blocks[i] && blocks[i].t === "agent" && e.target.classList.contains("nb-text") && e.target.innerHTML !== blocks[i].orig) {
+    if (blocks[i].edited) { blocks[i].t = "p"; renderNotebook(); }
+  }
+});
+doc.addEventListener("beforeinput", e => {
+  const i = blockIndexOf(e.target);
+  if (i >= 0 && blocks[i].t === "agent" && e.target.classList.contains("nb-text")) blocks[i].edited = true;
+});
+doc.addEventListener("click", e => {
+  const ba = e.target.closest(".quote-card .badge-add");
+  if (ba) { openCardTagInput(ba.closest(".quote-card")); return; }
+  const bd = e.target.closest(".quote-card .badge-delete");
+  if (bd) { removeCardTag(bd.closest(".quote-card"), bd.closest("[data-tag]").dataset.tag); return; }
+  const rv = e.target.closest("[data-act=revert]");
+  if (rv) { revertQuote(rv.closest(".quote-card").dataset.q); return; }
+  const qt = e.target.closest(".quote-text");
+  if (qt && !qt.closest(".quote-card").classList.contains("editing")) { startQuoteEdit(qt.closest(".quote-card")); return; }
+  const ct = e.target.closest("[data-act=clip]");
+  if (ct) { const k = blockIndexOf(ct); blocks[k].clip = !blocks[k].clip; renderNotebook(); return; }
+  const pl = e.target.closest("[data-act=play]");
+  if (pl) { const c = pl.closest(".nb-clip"); c.classList.remove("playing"); void c.offsetWidth; c.classList.add("playing"); return; }
+  const plus = e.target.closest("[data-act=plus]");
+  if (plus) { addBelow(blockIndexOf(plus)); return; }
+  const a = e.target.closest("[data-act=accept]");
+  if (a) { const i = blockIndexOf(a); blocks[i].t = "p"; renderNotebook(); return; }
+  const star = e.target.closest(".star-btn");
+  if (star) { const q = star.closest(".quote-card").dataset.q; toggleStar(q); }
+});
+doc.addEventListener("mousedown", e => {
+  const b = e.target.closest("#nbDoc > .nb-block"); if (!b) return;
+  // Typing, a control, or the + : leave the selection to the editor...
+  if (e.target.closest(".nb-text, .nb-embed-title, .nb-embed-note, .star-btn, .nb-plus, [data-act], .quote-text, .crop-handle, .badges")) {
+    const here = +b.dataset.i;
+    // ...unless Shift extends from where you are into a range of blocks.
+    if (e.shiftKey && !e.target.closest(".star-btn, .nb-plus, [data-act]")) {
+      const from = selAnchor != null ? selAnchor : blockIndexOf(document.activeElement && document.activeElement.closest ? document.activeElement : b);
+      if (from >= 0 && from !== here) {
+        e.preventDefault(); getSelection().removeAllRanges(); if (document.activeElement.blur) document.activeElement.blur();
+        const a = Math.min(from, here), z = Math.max(from, here), r = []; for (let k = a; k <= z; k++) r.push(k);
+        setSel(r); selAnchor = from; return;
+      }
+    }
+    if (sel.size) setSel([]);
+    // Start watching: a text drag that leaves this block becomes a selection of blocks.
+    textDrag = { from: here };
+    return;
+  }
+  const i = +b.dataset.i;
+  if (blocks[i].t === "h1") return;
+  if (!e.target.closest(".nb-handle")) e.preventDefault(); // no text selection inside the object
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  if (e.shiftKey && selAnchor != null) {
+    const a = Math.min(selAnchor, i), z = Math.max(selAnchor, i), r = [];
+    for (let k = a; k <= z; k++) r.push(k);
+    setSel(r);
+  } else if (e.metaKey) {
+    const s = new Set(sel); if (s.has(i)) s.delete(i); else s.add(i); setSel([...s]); selAnchor = i;
+  } else { setSel([i]); selAnchor = i; }
+});
+$("#view-notebook").addEventListener("mousedown", e => { if (!e.target.closest("#nbDoc > .nb-block") && sel.size) setSel([]); });
+
+// Each block edits on its own, and a browser selection cannot leave the block it started in.
+// So, as Notion does: dragging text past the block's edge turns into selecting whole blocks.
+// (The real editor, one ProseMirror-style document, would select text across blocks natively.)
+let textDrag = null;
+addEventListener("mousemove", e => {
+  if (!textDrag || !(e.buttons & 1)) return;
+  const over = document.elementFromPoint(e.clientX, e.clientY);
+  const ob = over && over.closest ? over.closest("#nbDoc > .nb-block") : null;
+  if (!ob) return;
+  const here = +ob.dataset.i;
+  if (here === textDrag.from && !textDrag.blocks) return;
+  textDrag.blocks = true;
+  getSelection().removeAllRanges(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const a = Math.min(textDrag.from, here), z = Math.max(textDrag.from, here), r = [];
+  for (let k = a; k <= z; k++) r.push(k);
+  setSel(r); selAnchor = textDrag.from;
+});
+addEventListener("mouseup", () => { textDrag = null; });
+
+function allBlocks() { return blocks.map((_, k) => k); }
+function blockText(b) {
+  if (b.t === "quote") { const q = QBY[b.ref]; return (b.title ? b.title + "\n" : "") + "“" + qtext(q) + "” — " + q.pid + ", " + q.tc + (b.note ? "\n" + b.note : ""); }
+  if (b.t === "screen") return "[Screen: " + SCREENS[b.ref].label + "]" + (b.note ? "\n" + b.note : "");
+  if (b.t === "signal") { const g = SIGNALS[b.ref]; return g.loc + ": " + g.claim + (b.note ? "\n" + b.note : ""); }
+  if (b.t === "divider") return "---";
+  return textOf(b.html || "");
+}
+// Copy and cut a block selection, as text in reading order.
+function copySelected(e) {
+  const txt = [...sel].sort((a, b) => a - b).map(k => blockText(blocks[k])).filter(Boolean).join("\n\n");
+  e.clipboardData.setData("text/plain", txt); e.preventDefault();
+}
+document.addEventListener("copy", e => { if (view === "notebook" && sel.size && !(document.activeElement && document.activeElement.isContentEditable)) copySelected(e); });
+document.addEventListener("cut", e => { if (view === "notebook" && sel.size && !(document.activeElement && document.activeElement.isContentEditable)) { copySelected(e); deleteSelected(); } });
+
+addEventListener("keydown", e => {
+  if (view !== "notebook" || !sel.size) return;
+  const ae = document.activeElement;
+  if (ae && (ae.isContentEditable || /INPUT|TEXTAREA/.test(ae.tagName))) return;
+  if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); deleteSelected(); }
+  else if (e.key === "Escape") setSel([]);
+  else if (e.metaKey && (e.key === "a" || e.key === "A")) { e.preventDefault(); setSel(allBlocks()); }
+});
+doc.addEventListener("keydown", e => {
+  if (pop.open) { popKey(e); if (e.defaultPrevented) return; }
+  if (e.key === "Escape" && e.target.classList && e.target.classList.contains("nb-text")) {
+    const i = blockIndexOf(e.target); e.preventDefault(); e.target.blur(); setSel([i]); selAnchor = i; return;
+  }
+  // ⌘A: first press selects this block's text (the browser does that); once it is all
+  // selected, a second press selects every block on the page.
+  if (e.metaKey && (e.key === "a" || e.key === "A") && e.target.isContentEditable) {
+    const s = getSelection(), whole = e.target.textContent;
+    if (!whole.trim() || s.toString().length >= whole.length) {
+      e.preventDefault(); s.removeAllRanges(); e.target.blur(); setSel(allBlocks()); selAnchor = 1; return;
+    }
+  }
+  if (e.ctrlKey && e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); keyMove(blockIndexOf(e.target), e.key === "ArrowUp"); return; }
+  const t = e.target;
+  // An object's title is a heading: Return goes on to body text, its note. Return in the
+  // note starts a body paragraph after the object. Shift-Return breaks a line in the note.
+  if (e.key === "Enter" && !e.shiftKey && t.classList.contains("nb-embed-title")) {
+    e.preventDefault();
+    const n = t.parentElement.querySelector(".nb-embed-note"); if (n) { n.focus(); placeCaret(n, true); }
+    return;
+  }
+  if (e.key === "Enter" && !e.shiftKey && t.classList.contains("nb-embed-note")) {
+    e.preventDefault();
+    const j = blockIndexOf(t); blocks.splice(j + 1, 0, { t: "p", html: "" }); renderNotebook(j + 1);
+    return;
+  }
+  if (!t.classList.contains("nb-text")) return;
+  const i = blockIndexOf(t);
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    blocks.splice(i + 1, 0, { t: "p", html: "" });
+    renderNotebook(i + 1);
+  } else if (e.key === "Backspace" && !t.textContent && blocks[i].t !== "h1") {
+    e.preventDefault();
+    blocks.splice(i, 1); ensureTrailingP();
+    let j = i - 1; while (j >= 0 && !["h1", "h2", "p", "agent"].includes(blocks[j].t)) j--;
+    renderNotebook(j >= 0 ? j : null);
+  }
+});
+
+function toggleStar(id) {
+  if (starred.has(id)) starred.delete(id); else starred.add(id);
+  renderQuotes(); if (view === "notebook") renderNotebook();
+  $$('.quote-card[data-q="' + id + '"]').forEach(c => c.classList.toggle("starred", starred.has(id)));
+}
+
+function addBelow(i) {
+  // + adds an empty line below and opens the insert menu on it, with nothing typed into the
+  // text (owner, 3 Dec: no stray "/"). What you type filters the menu; if it matches nothing,
+  // the menu closes and your words stay as body text. Below only: one choice.
+  const at = i + 1;
+  blocks.splice(at, 0, { t: "p", html: "" });
+  renderNotebook(at, true);
+  const el = $('.nb-block[data-i="' + at + '"] .nb-text');
+  el.dataset.ph = "Type to filter\u2026"; el.classList.add("ph");
+  pop.open = true; pop.kind = "/"; pop.plus = true; pop.blockI = at; pop.act = 0; pop.node = null;
+  showPop("");
+}
+
+// ── / @ # popover ────────────────────────────────────────
+const pop = { open: false, kind: null, node: null, off: 0, items: [], act: 0, blockI: -1 };
+function trigger(e, t) {
+  if (pop.open && pop.plus && blockIndexOf(t) === pop.blockI) { showPop(t.textContent); return; }
+  if (!getSelection().rangeCount) return;
+  const [node, off] = caretPoint();
+  if (!node || node.nodeType !== 3) { closePop(); return; }
+  // Read what is before the caret, so a trigger works however the text arrived.
+  const m = /(^|[\s\u00a0])([\/@#])([^\s\u00a0]*)$/.exec(node.textContent.slice(0, off));
+  if (!m) { closePop(); return; }
+  // A lone # at the start of a line is ambiguous: "# " makes a heading, "#tag" a tag.
+  // Wait for the next character rather than flash the tag menu at every heading.
+  if (m[2] === "#" && m[3] === "" && node.textContent.slice(0, off).trim() === "#" && !node.previousSibling) { closePop(); return; }
+  if (!pop.open || pop.node !== node || pop.kind !== m[2]) { pop.act = 0; }
+  pop.open = true; pop.kind = m[2]; pop.node = node; pop.off = off - m[3].length; pop.blockI = blockIndexOf(t);
+  showPop(m[3]);
+}
+function popItems(q) {
+  const ql = q.toLowerCase(), m = s => s.toLowerCase().includes(ql);
+  const out = [];
+  // @ is people: participants, then moderators, then observers, as the tag input groups tags.
+  if (pop.kind === "@") ["p", "m", "o"].forEach(role => PEOPLE.filter(([c]) => c[0] === role).forEach(([c, n]) => {
+    if (m(c + " " + n)) out.push({ grp: ROLE_GROUP[role], html: personBadge(c, n), run: () => insertChip(chipPerson(c, n)) });
+  }));
+  if (pop.kind === "#") TAGS.forEach(([n, g]) => { if (m(n)) out.push({ pill: n, tint: TINT[g], run: () => insertChip(chipTag(n, g)) }); });
+  if (pop.kind === "/") {
+    // Owner, 3 Dec: # as the Heading glyph teaches the Markdown you can just type; no Text
+    // (you type body text, it isn't a choice); no second lines; Screens and Signals fly out.
+    const add = (ico, label, run, sub) => { if (m(label)) out.push({ ico, label, run, sub }); };
+    add('<span class="pi-hash">#</span>', "Heading", () => replaceWithBlock({ t: "h2", html: "" }, true));
+    // @ as the glyph teaches the shortcut, as # does for headings.
+    add('<span class="pi-hash">@</span>', "People", null, "people");
+    add(ICO_TAG, "Tag", () => openTagInput());
+    add(ICO_DIV, "Divider", () => replaceWithBlock({ t: "divider" }));
+    // No quotes here (owner, 3 Dec): a study often has 500, too many to offer as you type.
+    // Quotes come in from the Quotes lens (button, n, right-click, drag) or by paste.
+    add(ICO_SCREEN, "Screens", null, "screens");
+    add(ICO_SIGNAL, "Signals", null, "signals");
+  }
+  return out;
+}
+function showPop(q) {
+  pop.items = popItems(q);
+  if (!pop.items.length) { closePop(); return; }
+  pop.act = Math.min(pop.act, pop.items.length - 1);
+  let html = "", grp = null;
+  const asTag = pop.kind === "@" || pop.kind === "#";
+  if (asTag) {
+    pop.items.forEach((it, k) => {
+      if (it.grp && it.grp !== grp) { grp = it.grp; html += '<div class="tag-suggest-header" aria-hidden="true">' + grp + "</div>"; }
+      const body = it.pill ? '<span class="tag-suggest-pill" style="background:var(' + it.tint + ')">' + esc(it.pill) + "</span>" : it.html;
+      html += '<div class="tag-suggest-item' + (k === pop.act ? " active" : "") + '" data-k="' + k + '">' + body + "</div>";
+    });
+    html = '<div class="tag-suggest">' + html + "</div>";
+  }
+  else pop.items.forEach((it, k) => {
+    html += '<div class="mi pi' + (k === pop.act ? " act" : "") + '" data-k="' + k + '"><span class="pi-ico">' + it.ico +
+      '</span><span class="pi-lbl">' + esc(it.label) + "</span>" + (it.sub ? '<span class="pi-more">\u203a</span>' : "") + "</div>";
+  });
+  const el = $("#mkPop"); el.innerHTML = html; el.classList.add("on"); el.classList.toggle("as-tag", asTag);
+  // A caret that has just been placed can report an empty rect: fall back to its line's block.
+  let r = getSelection().rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null;
+  if (!r || (!r.height && !r.left)) { const b = $('.nb-block[data-i="' + pop.blockI + '"] .nb-text'); if (b) r = b.getBoundingClientRect(); }
+  const w = $("#win").getBoundingClientRect();
+  el.style.left = (r.left - w.left) + "px"; el.style.top = (r.bottom - w.top + 6) + "px";
+  if (r.bottom + 6 + el.offsetHeight > w.bottom) el.style.top = (r.top - w.top - el.offsetHeight - 6) + "px";
+}
+function closePop() {
+  if (pop.plus) { const el = $('.nb-block[data-i="' + pop.blockI + '"] .nb-text'); if (el) { el.classList.remove("ph"); el.dataset.ph = ""; } }
+  pop.open = false; pop.plus = false; $("#mkPop").classList.remove("on"); closeFly();
+}
+
+// The flyouts: screens as thumbnails, signals by their short title.
+function flyItems(kind) {
+  // People: the participants, each as the shipped person badge, dropped into the line you are writing.
+  if (kind === "people") return PEOPLE.filter(([c]) => c[0] === "p").map(([c, n]) => ({
+    html: personBadge(c, n),
+    run: () => insertChip(chipPerson(c, n)),
+  }));
+  if (kind === "screens") return Object.values(SCREENS).map(sc => ({
+    html: '<span class="fly-thumb"><b>' + esc(sc.label) + "</b><i></i><i></i></span><span class=\"fly-lbl\">" + esc(sc.label) + "</span>",
+    run: () => replaceWithBlock({ t: "screen", ref: sc.id, title: "", note: "" }),
+  }));
+  return Object.values(SIGNALS).map(sg => ({
+    html: '<span class="fly-lbl">' + esc(sg.loc) + "</span>",
+    run: () => replaceWithBlock({ t: "signal", ref: sg.id, title: "", note: "" }),
+  }));
+}
+function openFly(k) {
+  const it = pop.items[k]; if (!it || !it.sub) return;
+  pop.fly = { kind: it.sub, items: flyItems(it.sub), act: 0, from: k };
+  const f = $("#mkFly");
+  f.className = "mk-menu on fly-" + it.sub;
+  f.innerHTML = pop.fly.items.map((x, j) => '<div class="mi' + (j === 0 ? " act" : "") + '" data-f="' + j + '">' + x.html + "</div>").join("");
+  const row = $('#mkPop .mi[data-k="' + k + '"]').getBoundingClientRect(), w = $("#win").getBoundingClientRect(), pr = $("#mkPop").getBoundingClientRect();
+  f.style.left = (pr.right - w.left + 4) + "px"; f.style.top = (row.top - w.top - 6) + "px";
+}
+function closeFly() { if (pop.fly) { pop.fly = null; } const f = $("#mkFly"); if (f) f.className = "mk-menu"; }
+function redrawFly() { $$("#mkFly .mi").forEach(n => n.classList.toggle("act", +n.dataset.f === pop.fly.act)); }
+function popKey(e) {
+  if (pop.fly) {
+    const n = pop.fly.items.length;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pop.fly.act = (pop.fly.act + (e.key === "ArrowDown" ? 1 : -1) + n) % n; redrawFly(); }
+    else if (e.key === "Enter") { e.preventDefault(); const run = pop.fly.items[pop.fly.act].run; run(); closePop(); }
+    else if (e.key === "ArrowLeft" || e.key === "Escape") { e.preventDefault(); closeFly(); }
+    return;
+  }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pop.act = (pop.act + (e.key === "ArrowDown" ? 1 : -1) + pop.items.length) % pop.items.length; redrawAct(); }
+  else if (e.key === "ArrowRight" && pop.items[pop.act] && pop.items[pop.act].sub) { e.preventDefault(); openFly(pop.act); }
+  else if (e.key === "Enter") { e.preventDefault(); choose(pop.act); }
+  else if (e.key === "Escape") { e.preventDefault(); closePop(); }
+}
+function redrawAct() {
+  $$("#mkPop .mi").forEach(n => n.classList.toggle("act", +n.dataset.k === pop.act));
+  $$("#mkPop .tag-suggest-item").forEach(n => n.classList.toggle("active", +n.dataset.k === pop.act));
+}
+$("#mkPop").addEventListener("mousedown", e => { const mi = e.target.closest("[data-k]"); if (mi) { e.preventDefault(); choose(+mi.dataset.k); } });
+// As a Mac menu: hovering a row with a › opens its flyout; hovering another row closes it.
+$("#mkPop").addEventListener("mouseover", e => {
+  const mi = e.target.closest("[data-k]"); if (!mi || pop.kind !== "/") return;
+  const k = +mi.dataset.k; pop.act = k; redrawAct();
+  if (pop.items[k] && pop.items[k].sub) { if (!pop.fly || pop.fly.from !== k) openFly(k); } else closeFly();
+});
+$("#mkFly").addEventListener("mousedown", e => {
+  const mi = e.target.closest("[data-f]"); if (!mi || !pop.fly) return;
+  e.preventDefault(); const run = pop.fly.items[+mi.dataset.f].run; run(); closePop();
+});
+$("#mkFly").addEventListener("mouseover", e => { const mi = e.target.closest("[data-f]"); if (mi && pop.fly) { pop.fly.act = +mi.dataset.f; redrawFly(); } });
+function caretPoint() {
+  // An empty block's first keystroke can leave the caret on the element, not its new text node.
+  const s = getSelection(); let n = s.anchorNode, o = s.anchorOffset;
+  if (n && n.nodeType === 1) { const c = n.childNodes[o - 1]; if (c && c.nodeType === 3) { n = c; o = c.length; } }
+  return [n, o];
+}
+function deleteTrigger() {
+  if (pop.plus) {
+    const el = $('.nb-block[data-i="' + pop.blockI + '"] .nb-text'), r = document.createRange();
+    r.selectNodeContents(el); r.deleteContents(); return r;
+  }
+  const [n, o] = caretPoint(); const r = document.createRange();
+  r.setStart(pop.node, pop.off - 1); r.setEnd(n, o); r.deleteContents();
+  return r;
+}
+function choose(k) { const it = pop.items[k]; if (!it) return; if (it.sub) { openFly(k); return; } it.run(); closePop(); }
+// One tag input for every place a tag is chosen (DRY, owner 3 Dec), standing in for the
+// shipped TagInput component: codebook groups as tinted headers, a new name allowed, the
+// quote's own tags left out of the list. onDone(row) with [name, group] or null for cancel.
+function buildTagInput(onDone, exclude) {
+  const wrap = document.createElement("span");
+  wrap.className = "tag-input-wrap nb-taginput"; wrap.contentEditable = "false";
+  wrap.innerHTML = '<span class="tag-input-box"><input class="tag-input" placeholder="tag" spellcheck="false"></span><div class="tag-suggest"></div>';
+  const input = wrap.querySelector("input"), list = wrap.querySelector(".tag-suggest");
+  const skip = new Set((exclude || []).map(n => n.toLowerCase()));
+  let act = 0, rows = [], done = false;
+  const draw = () => {
+    const q = input.value.trim().toLowerCase();
+    const order = Object.keys(GROUP_NAME); // one header per codebook group, as the card shows them
+    rows = TAGS.filter(([n]) => n.includes(q) && !skip.has(n)).sort((x, y) => order.indexOf(x[1]) - order.indexOf(y[1]));
+    if (q && !TAGS.some(([n]) => n === q) && !skip.has(q)) rows.push([q, null]); // a new tag, as the card allows
+    act = Math.min(act, Math.max(0, rows.length - 1));
+    let html = "", grp = undefined;
+    rows.forEach(([n, g], k) => {
+      if (g !== grp) { grp = g; html += '<div class="tag-suggest-header" style="background:var(' + (g ? "--bn-group-" + g : "--bn-group-none") + ')">' + (g ? GROUP_NAME[g] : "New tag") + "</div>"; }
+      html += '<div class="tag-suggest-item' + (k === act ? " active" : "") + '" data-t="' + k + '"><span class="tag-suggest-pill"' + (g ? ' style="background:var(' + TINT[g] + ')"' : "") + ">" + esc(n) + "</span></div>";
+    });
+    list.innerHTML = html; list.style.display = rows.length ? "" : "none";
+  };
+  const finish = commit => { if (done) return; done = true; onDone(commit ? rows[act] || null : null, wrap); };
+  input.addEventListener("input", () => { act = 0; draw(); });
+  input.addEventListener("keydown", e => {
+    e.stopPropagation();
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); act = (act + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % Math.max(1, rows.length); draw(); }
+    else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+  });
+  list.addEventListener("mousedown", e => { const it = e.target.closest("[data-t]"); if (it) { e.preventDefault(); act = +it.dataset.t; finish(true); } });
+  input.addEventListener("blur", () => setTimeout(() => { if (wrap.isConnected) finish(false); }, 120));
+  draw();
+  return { wrap, input };
+}
+// The / menu's Tag: the line then carries a coloured tag. Esc leaves the line as it was.
+function openTagInput() {
+  const r = deleteTrigger();
+  const host = $('.nb-block[data-i="' + pop.blockI + '"] .nb-text'), bi = pop.blockI;
+  const { wrap, input } = buildTagInput(row => {
+    if (row) {
+      const t = document.createElement("span"); t.innerHTML = chipTag(row[0], row[1] || "none");
+      const frag = document.createDocumentFragment(); let last; while (t.firstChild) { last = t.firstChild; frag.appendChild(last); }
+      wrap.replaceWith(frag);
+      host.focus(); const c = document.createRange(); c.setStartAfter(last); c.collapse(true); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(c);
+    } else { wrap.remove(); host.focus(); }
+    blocks[bi].html = host.innerHTML;
+  });
+  r.insertNode(wrap); input.focus();
+}
+// A card's + tag, in either lens: the same input, and the tag lands on the quote itself, so
+// the Quotes lens, the notebook and the exports all show it. The badge's x removes it.
+function openCardTagInput(card) {
+  const q = QBY[card.dataset.q], add = card.querySelector(".badge-add");
+  const { wrap, input } = buildTagInput(row => {
+    if (row && !q.tags.some(t => t[0] === row[0])) q.tags.push([row[0], row[1] || "none"]);
+    renderQuotes(); renderNotebook();
+  }, q.tags.map(t => t[0]));
+  add.replaceWith(wrap); input.focus();
+}
+function removeCardTag(card, name) {
+  const q = QBY[card.dataset.q];
+  q.tags = q.tags.filter(t => t[0] !== name);
+  renderQuotes(); renderNotebook();
+}
+function insertChip(html) {
+  const r = deleteTrigger();
+  const tmp = document.createElement("span"); tmp.innerHTML = html;
+  const frag = document.createDocumentFragment(); let last;
+  while (tmp.firstChild) { last = tmp.firstChild; frag.appendChild(last); }
+  r.insertNode(frag);
+  const s = getSelection(), c = document.createRange(); c.setStartAfter(last); c.collapse(true); s.removeAllRanges(); s.addRange(c);
+  const el = $('.nb-block[data-i="' + pop.blockI + '"] .nb-text'); blocks[pop.blockI].html = el.innerHTML;
+}
+function replaceWithBlock(block, focus) {
+  deleteTrigger();
+  const i = pop.blockI, el = $('.nb-block[data-i="' + i + '"] .nb-text');
+  blocks[i].html = el.innerHTML;
+  const empty = !el.textContent.trim() && !el.querySelector(".nb-chip");
+  if (empty && blocks[i].t === "p") blocks.splice(i, 1, block); else blocks.splice(i + 1, 0, block);
+  ensureTrailingP();
+  const at = empty ? i : i + 1;
+  let next = at + 1; while (next < blocks.length && !["p", "h2"].includes(blocks[next].t)) next++;
+  renderNotebook(focus ? at : next < blocks.length ? next : null);
+}
+
+// ── Format bar ───────────────────────────────────────────
+document.addEventListener("selectionchange", () => {
+  const s = getSelection(), bar = $("#mkFmt");
+  if (!s.rangeCount || s.isCollapsed) { bar.classList.remove("on"); return; }
+  const host = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
+  if (!host || !host.closest || !host.closest("#nbDoc .nb-text")) { bar.classList.remove("on"); return; }
+  const r = s.getRangeAt(0).getBoundingClientRect(), w = $("#win").getBoundingClientRect();
+  bar.classList.add("on");
+  bar.style.left = (r.left - w.left + r.width / 2 - 45) + "px"; bar.style.top = (r.top - w.top - 36) + "px";
+});
+$("#mkFmt").addEventListener("mousedown", e => {
+  const b = e.target.closest("button"); if (!b) return; e.preventDefault();
+  const s = getSelection(); const host = s.anchorNode.parentElement.closest(".nb-text"); const i = blockIndexOf(host);
+  if (b.dataset.cmd === "h2") { blocks[i].t = blocks[i].t === "h2" ? "p" : "h2"; blocks[i].html = host.textContent; renderNotebook(i); return; }
+  if (b.dataset.cmd === "mark") { toggleMark(s, host); blocks[i].html = host.innerHTML; return; }
+  document.execCommand(b.dataset.cmd); blocks[i].html = host.innerHTML;
+});
+
+function toggleMark(s, host) {
+  // Inside a highlight already: unwrap it. Otherwise wrap the selection in <mark>.
+  const a = s.anchorNode.parentElement.closest("mark");
+  if (a && host.contains(a)) { a.replaceWith(...a.childNodes); return; }
+  const r = s.getRangeAt(0), m = document.createElement("mark");
+  try { r.surroundContents(m); } catch (err) { m.appendChild(r.extractContents()); r.insertNode(m); }
+  s.removeAllRanges();
+}
+
+// ── Writing: hide the chrome while typing, back on a real mouse move ──
+let writeFrom = null;
+function setWriting(on) {
+  $("#win").classList.toggle("writing", on);
+  // Close the chrome's menus, never the / @ # menu the typing itself just opened.
+  if (on) { $$("#mkCtx, #mkPubMenu").forEach(m => m.classList.remove("on")); $("#mkNote").classList.remove("on"); $("#mkTip").classList.remove("on"); }
+}
+doc.addEventListener("input", () => { if (view === "notebook") { setWriting(true); writeFrom = null; } });
+addEventListener("mousemove", e => {
+  if (!$("#win").classList.contains("writing")) return;
+  // A real move, not the jitter of a hand resting on the trackpad.
+  if (!writeFrom) { writeFrom = [e.clientX, e.clientY]; return; }
+  if (Math.hypot(e.clientX - writeFrom[0], e.clientY - writeFrom[1]) > 6) { setWriting(false); writeFrom = null; }
+});
+
+// ── Tooltips on the + and the grip (300 ms in, instant out) ──
+const TIPS = {
+  plus: "<b>Click</b> to add below",
+  grip: "<b>Drag</b> to move<br><b>Click</b> to select",
+};
+let tipT = null;
+doc.addEventListener("mouseover", e => {
+  const t = e.target.closest("[data-tip]"); if (!t) return;
+  clearTimeout(tipT);
+  tipT = setTimeout(() => {
+    const tip = $("#mkTip"), w = $("#win").getBoundingClientRect(), r = t.getBoundingClientRect();
+    tip.innerHTML = TIPS[t.dataset.tip];
+    tip.style.left = (r.left - w.left - 8) + "px"; tip.style.top = (r.bottom - w.top + 6) + "px";
+    tip.classList.remove("on"); void tip.offsetWidth; tip.classList.add("on");
+  }, 300);
+});
+doc.addEventListener("mouseout", e => {
+  if (!e.target.closest("[data-tip]")) return;
+  clearTimeout(tipT); $("#mkTip").classList.remove("on");
+});
+doc.addEventListener("mousedown", () => { clearTimeout(tipT); $("#mkTip").classList.remove("on"); }, true);
+
+// ── Option key ───────────────────────────────────────────
+function setAlt(on) {
+  document.documentElement.classList.toggle("bn-alt", on);
+  $$(".nb-btn:not(.in-nb)").forEach(b => { b.title = on ? "Add to Notebook with Note…" : "Add to Notebook"; });
+}
+addEventListener("keydown", e => { if (e.key === "Alt") setAlt(true); if (e.key === "Escape") closeAll(); });
+addEventListener("keyup", e => { if (e.key === "Alt") setAlt(false); });
+addEventListener("blur", () => setAlt(false));
+
+// ── Quotes lens interactions ─────────────────────────────
+let noteFor = null;
+const qg = $("#qGroup");
+qg.addEventListener("click", e => {
+  const card = e.target.closest(".quote-card"); if (!card) return;
+  const id = card.dataset.q;
+  if (e.target.closest(".badge-add")) { openCardTagInput(card); return; }
+  const del = e.target.closest(".badge-delete");
+  if (del) { removeCardTag(card, del.closest("[data-tag]").dataset.tag); return; }
+  if (!e.target.closest("button")) focusQuote(id);
+  if (e.target.closest("[data-act=revert]")) { revertQuote(id); return; }
+  if (e.target.closest(".quote-text") && !card.classList.contains("editing")) { startQuoteEdit(card); return; }
+  if (e.target.closest(".nb-btn")) {
+    // A toggle, like the star: in the notebook, the click takes it out again.
+    const ex = inNotebook(id);
+    if (ex >= 0) removeFromNotebook(ex);
+    else if (e.altKey) openNote(id, card); else addBlock({ t: "quote", ref: id, title: "", note: "" });
+  }
+  else if (e.target.closest(".star-btn")) toggleStar(id);
+  else if (e.target.closest(".hide-btn")) card.classList.toggle("bn-hidden-demo");
+});
+function openNote(id, card) {
+  noteFor = id; const p = $("#mkNote"), w = $("#win").getBoundingClientRect(), r = card.getBoundingClientRect();
+  p.style.left = (r.right - w.left - 350) + "px"; p.style.top = (r.top - w.top + 36) + "px";
+  $("#noteTitle").value = ""; $("#noteBody").value = ""; p.classList.add("on"); $("#noteTitle").focus();
+}
+function removeFromNotebook(i) {
+  // No confirmation: Edit ▸ Undo brings it back with its title and note (not drawn here).
+  blocks.splice(i, 1); ensureTrailingP(); renderNotebook(); flashRow();
+}
+$("#noteCancel").onclick = () => $("#mkNote").classList.remove("on");
+$("#noteAdd").onclick = () => { addBlock({ t: "quote", ref: noteFor, title: $("#noteTitle").value, note: $("#noteBody").value }); $("#mkNote").classList.remove("on"); };
+
+// Context menu (the shipped card menu + the new item and its Option alternate)
+qg.addEventListener("contextmenu", e => {
+  const card = e.target.closest(".quote-card"); if (!card) return;
+  e.preventDefault(); const id = card.dataset.q;
+  const m = $("#mkCtx");
+  m.innerHTML =
+    '<div class="mi" data-a="star">' + (starred.has(id) ? "Unstar" : "Star") + "</div>" +
+    '<div class="mi" data-a="hide">Hide</div><div class="mi" data-a="tag">Add Tag…</div>' +
+    '<div class="sep"></div><div class="mi" data-a="copy">Copy Quote</div><div class="sep"></div>' +
+    (inNotebook(id) >= 0
+      ? '<div class="mi" data-a="nb-show">Show in Notebook</div><div class="mi" data-a="nb-remove">Remove from Notebook</div>'
+      : '<div class="mi" data-a="nb"><span class="no-alt">Add to Notebook</span><span class="alt-only">Add to Notebook with Note…</span></div>');
+  const w = $("#win").getBoundingClientRect();
+  m.style.left = (e.clientX - w.left) + "px"; m.style.top = (e.clientY - w.top) + "px"; m.classList.add("on");
+  m.onclick = ev => {
+    const a = ev.target.closest(".mi"); if (!a) return; m.classList.remove("on");
+    if (a.dataset.a === "star") toggleStar(id);
+    if (a.dataset.a === "hide") card.classList.toggle("bn-hidden-demo");
+    if (a.dataset.a === "nb-show") { showInNotebook(inNotebook(id)); return; }
+    if (a.dataset.a === "nb-remove") { removeFromNotebook(inNotebook(id)); return; }
+    if (a.dataset.a === "nb") { if (document.documentElement.classList.contains("bn-alt") || ev.altKey) openNote(id, card); else addBlock({ t: "quote", ref: id, title: "", note: "" }); }
+  };
+});
+
+// ── Drag and drop ────────────────────────────────────────
+let dragRef = null, moveIdx = null, springT = null;
+qg.addEventListener("dragstart", e => {
+  const card = e.target.closest(".quote-card"); if (!card) return;
+  const q = QBY[card.dataset.q]; dragRef = { t: "quote", ref: q.id };
+  e.dataTransfer.effectAllowed = "copy";
+  e.dataTransfer.setData("text/plain", "“" + qtext(q) + "” — " + q.pid + ", " + q.tc);
+  e.dataTransfer.setData("text/uri-list", "bristlenose://quote/" + q.id);
+});
+doc.addEventListener("dragstart", e => {
+  const h = e.target.closest(".nb-handle"); if (!h) return;
+  moveIdx = blockIndexOf(h); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "");
+  const blk = h.closest(".nb-block"); e.dataTransfer.setDragImage(blk, 20, 12);
+});
+addEventListener("dragend", () => { dragRef = null; moveIdx = null; navDrag = null; hideIns(); clearSpring(); hideNvIns(); nav.classList.remove("peek"); $$(".nv-item.dragging").forEach(n => n.classList.remove("dragging")); });
+
+const row = $("#nbRow");
+function clearSpring() { clearTimeout(springT); springT = null; row.classList.remove("drop-hover"); }
+row.addEventListener("dragenter", e => { if (!dragRef) return; e.preventDefault(); row.classList.add("drop-hover");
+  if (!springT && view !== "notebook") springT = setTimeout(() => { row.classList.remove("drop-hover"); row.classList.add("blink"); setTimeout(() => row.classList.remove("blink"), 600); setView("notebook"); }, 700); });
+row.addEventListener("dragover", e => { if (!dragRef) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+row.addEventListener("dragleave", () => clearSpring());
+row.addEventListener("drop", e => { if (!dragRef) return; e.preventDefault(); clearSpring(); addBlock({ t: dragRef.t, ref: dragRef.ref, title: "", note: "" }); dragRef = null; });
+
+function gapIndex(y) {
+  const els = $$("#nbDoc > .nb-block");
+  for (let k = 0; k < els.length; k++) { const r = els[k].getBoundingClientRect(); if (y < r.top + r.height / 2) return k; }
+  return els.length;
+}
+function showIns(k) {
+  const els = $$("#nbDoc > .nb-block"), page = $(".nb-page").getBoundingClientRect(), ins = $("#nbIns");
+  const ref = els[k] ? els[k].getBoundingClientRect().top - 2 : els[els.length - 1].getBoundingClientRect().bottom + 2;
+  ins.style.top = (ref - page.top) + "px"; ins.style.display = "block";
+}
+function hideIns() { $("#nbIns").style.display = "none"; }
+const page = $("#view-notebook");
+page.addEventListener("dragover", e => {
+  if (!dragRef && moveIdx == null) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = dragRef ? "copy" : "move"; showIns(gapIndex(e.clientY));
+});
+page.addEventListener("dragleave", e => { if (!page.contains(e.relatedTarget)) hideIns(); });
+page.addEventListener("drop", e => {
+  if (!dragRef && moveIdx == null) return;
+  e.preventDefault(); const k = gapIndex(e.clientY); hideIns();
+  if (dragRef) { addBlock({ t: dragRef.t, ref: dragRef.ref, title: "", note: "" }, k); }
+  else { const at = moveBlocks(moveIdx, 1, k); if (at != null) settle(at, 1); }
+  dragRef = null; moveIdx = null;
+});
+
+// ── Outline: in the page's margin, three widths, drag to reorder ──
+const nav = $("#nbNav"), navBtn = $("#nbNavBtn");
+const ICO_PIN = ic("pinned");
+let navMode = "medium", navPinned = false, navOpen = false, navDrag = null, navSpring = null;
+const navSize = { w: 0, h: 0 };
+function sectionSpan(i) {
+  if (!blocks[i] || blocks[i].t !== "h2") return 1;
+  let j = i + 1;
+  while (j < blocks.length && blocks[j].t !== "h2") j++;
+  if (j === blocks.length && j - 1 > i && blocks[j - 1].t === "p" && !blocks[j - 1].html) j--;
+  return j - i;
+}
+function textOf(html) {
+  const d = document.createElement("div"); d.innerHTML = html;
+  d.querySelectorAll("[data-chip=person]").forEach(c => { c.textContent = c.dataset.code + " "; });
+  d.querySelectorAll("[data-chip=tag]").forEach(c => { c.textContent = "#" + c.dataset.name + " "; });
+  return d.textContent.replace(/\s+/g, " ").trim();
+}
+function navLabel(b) {
+  if (b.t === "h1" || b.t === "h2") return textOf(b.html);
+  if (b.t === "p" || b.t === "agent") return textOf(b.html).split(" ").slice(0, 6).join(" ");
+  if (b.t === "quote") { const q = QBY[b.ref]; return b.title || q.pid + " " + q.tc; }
+  if (b.t === "screen") return b.title || SCREENS[b.ref].label;
+  if (b.t === "signal") return b.title || SIGNALS[b.ref].loc;
+  return "";
+}
+function navIcon(b) {
+  const g = { quote: ICO_QUOTE, screen: ICO_SCREEN, signal: ICO_SIGNAL }[b.t];
+  if (g) return '<span class="nv-ico">' + g + "</span>";
+  // Owner, 3 Dec: a heading gets #, the title is a special case (no glyph, set as the
+  // outline's own heading), plain prose gets nothing (an empty column keeps labels aligned).
+  if (b.t === "h2") return '<span class="nv-ico nv-hash">#</span>';
+  return b.t === "h1" ? "" : '<span class="nv-ico"></span>';
+}
+function renderNav() {
+  let inSec = false;
+  const keep = nav.querySelector(".nv-scroll"), scrollTop = keep ? keep.scrollTop : 0;
+  nav.innerHTML = '<div class="nv-head"><button class="nv-pin" title="Keep open">' + ICO_PIN + "</button></div>" +
+    '<div class="nv-scroll">' + blocks.map((b, i) => {
+      if ((b.t === "p" && !b.html) || b.t === "divider") return "";
+      if (b.t === "h2") inSec = true;
+      const cls = "nv-item nv-" + b.t + (inSec && b.t !== "h2" ? " nv-in" : "");
+      return '<div class="' + cls + '" tabindex="0" data-i="' + i + '"' + ' draggable="true"' +
+        '><span class="nv-mark"></span>' + navIcon(b) + '<span class="nv-label">' + esc(navLabel(b)) + "</span>" +
+        (b.t === "h1" ? "" : '<button class="nv-x" tabindex="-1" aria-label="Remove from Notebook">' + ic("close") + "</button>") +
+        "</div>";
+    }).join("") + '<div id="nvIns"></div></div>' +
+    '<span class="nv-grip" aria-hidden="true"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><path d="M1 3 8 10"/><path d="M1 6.5 4.5 10"/></svg></span>';
+  nav.querySelector(".nv-scroll").scrollTop = scrollTop;
+  updateInView();
+  layoutNav();
+}
+function updateInView() {
+  // One current section, as the Contents sidebar's scroll spy marks one row.
+  const top = $("#content").getBoundingClientRect().top + 48;
+  let cur = -1; // the title is the outline's heading, never the current row
+  blocks.forEach((b, i) => {
+    if (b.t !== "h2") return;
+    const el = $('#nbDoc > .nb-block[data-i="' + i + '"]');
+    if (el && el.getBoundingClientRect().top <= top) cur = i;
+  });
+  $$("#nbNav .nv-item").forEach(it => it.classList.toggle("active", +it.dataset.i === cur));
+}
+$("#content").addEventListener("scroll", updateInView);
+function layoutNav() {
+  const cw = $("#content").clientWidth, PAGE = 760;
+  navMode = cw >= PAGE + 170 ? "wide" : cw >= PAGE + 56 ? "medium" : "narrow";
+  const show = view === "notebook" && blocks.length > 1; // nothing to outline until there is more than a title
+  nav.className = show ? "on " + navMode + (navPinned && navMode === "medium" ? " pinned" : "") + (navOpen && navMode === "narrow" ? " open" : "") : "";
+  // Resizable where it is a card that stays open: wide, pinned, or opened from the button.
+  const sizable = show && (navMode === "wide" || (navMode === "medium" && navPinned) || (navMode === "narrow" && navOpen));
+  nav.classList.toggle("sizable", sizable);
+  nav.style.width = sizable && navSize.w ? navSize.w + "px" : "";
+  nav.style.height = sizable && navSize.h ? navSize.h + "px" : "";
+  nav.style.maxHeight = sizable && navSize.h ? "none" : "";
+  navBtn.hidden = !(show && navMode === "narrow");
+  navBtn.classList.toggle("on", navOpen);
+  const v = $("#view-notebook");
+  // The page keeps its place whether or not the outline is showing yet: an empty notebook's
+  // title must not jump left when the second line appears (owner, 3 Dec).
+  const inNb = view === "notebook";
+  v.classList.toggle("nav-wide", inNb && navMode === "wide");
+  v.classList.toggle("nav-pinned", inNb && navMode === "medium" && navPinned);
+  updateInView();
+}
+new ResizeObserver(layoutNav).observe($("#content"));
+
+// The grip, bottom-left (the card is anchored top-right): drag left to widen, even over the
+// page; drag down as far as the window allows, or until every row shows.
+nav.addEventListener("mousedown", e => {
+  const g = e.target.closest(".nv-grip"); if (!g) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = nav.getBoundingClientRect(), main = $(".mac-main").getBoundingClientRect();
+  const sc = nav.querySelector(".nv-scroll"), head = nav.querySelector(".nv-head");
+  const chrome = r.height - sc.clientHeight; // padding, head and border around the rows
+  const start = { x: e.clientX, y: e.clientY, w: r.width, h: r.height };
+  const maxW = main.width - 40, maxH = Math.min(main.bottom - r.top - 12, sc.scrollHeight + chrome);
+  document.body.style.userSelect = "none"; document.body.style.cursor = "nesw-resize";
+  const move = ev => {
+    navSize.w = Math.round(Math.max(180, Math.min(maxW, start.w + (start.x - ev.clientX))));
+    navSize.h = Math.round(Math.max(120, Math.min(maxH, start.h + (ev.clientY - start.y))));
+    layoutNav();
+  };
+  const up = () => { removeEventListener("mousemove", move); removeEventListener("mouseup", up); document.body.style.userSelect = ""; document.body.style.cursor = ""; };
+  addEventListener("mousemove", move); addEventListener("mouseup", up);
+  void head;
+});
+function goTo(i) {
+  const el = $('#nbDoc > .nb-block[data-i="' + i + '"]'); if (!el) return;
+  const c = $("#content"), top = c.scrollTop + el.getBoundingClientRect().top - c.getBoundingClientRect().top - 24;
+  c.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  arrive(el);
+}
+function arrive(el) {
+  if (!el) return;
+  el.removeAttribute("data-arrived"); void el.offsetWidth; el.setAttribute("data-arrived", "");
+  el.addEventListener("animationend", () => el.removeAttribute("data-arrived"), { once: true });
+}
+nav.addEventListener("keydown", e => {
+  const it = e.target.closest(".nv-item"); if (!it) return;
+  if (e.key === "Enter") { e.preventDefault(); goTo(+it.dataset.i); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const sib = e.key === "ArrowDown" ? it.nextElementSibling : it.previousElementSibling;
+    if (sib && sib.classList.contains("nv-item")) sib.focus();
+  }
+});
+nav.addEventListener("click", e => {
+  if (e.target.closest(".nv-pin")) { navPinned = !navPinned; layoutNav(); return; }
+  const x = e.target.closest(".nv-x");
+  if (x) {
+    // Close, close, close down the edge: the next row slides under the pointer.
+    // A heading's × removes the heading only; its blocks join the section above.
+    const i = +x.closest(".nv-item").dataset.i;
+    blocks.splice(i, 1); renderNotebook();
+    return;
+  }
+  const it = e.target.closest(".nv-item"); if (!it) return;
+  goTo(+it.dataset.i);
+  if (navMode === "medium" && !navPinned) { navPinned = true; layoutNav(); } // as in Paper: a click keeps it open
+  if (navMode === "narrow") { navOpen = false; layoutNav(); }
+});
+navBtn.addEventListener("click", () => { navOpen = !navOpen; layoutNav(); });
+navBtn.addEventListener("dragenter", e => {
+  if (!dragRef) return; e.preventDefault();
+  if (!navSpring) navSpring = setTimeout(() => { navOpen = true; layoutNav(); navSpring = null; }, 500);
+});
+navBtn.addEventListener("dragover", e => { if (dragRef) e.preventDefault(); });
+navBtn.addEventListener("dragleave", () => { clearTimeout(navSpring); navSpring = null; });
+
+const isText = b => !!b && (b.t === "h1" || b.t === "h2" || b.t === "p");
+function normalizeTitle(promoted) {
+  // Owner, 3 Dec: the first line is always the title. A heading or paragraph dropped at the
+  // top becomes the title; a title moved down becomes a heading and leaves an empty title
+  // behind; an object never becomes the title. Returns how far indices shifted (0 or 1).
+  let shift = 0;
+  if (promoted && blocks[0] && (blocks[0].t === "h2" || blocks[0].t === "p")) blocks[0].t = "h1";
+  if (!blocks[0] || blocks[0].t !== "h1") { blocks.unshift({ t: "h1", html: "" }); shift = 1; }
+  for (let k = 1; k < blocks.length; k++) {
+    if (blocks[k].t !== "h1") continue;
+    if (!textOf(blocks[k].html)) { blocks.splice(k, 1); k--; } else blocks[k].t = "h2";
+  }
+  return shift;
+}
+function moveBlocks(i, n, to) {
+  if (to === 0 && !isText(blocks[i])) to = 1; // an object lands under the title
+  if (to >= i && to <= i + n) return null;
+  const seg = blocks.splice(i, n);
+  if (to > i) to -= n;
+  blocks.splice(to, 0, ...seg);
+  to += normalizeTitle(to === 0);
+  ensureTrailingP(); renderNotebook();
+  return to;
+}
+function settle(at, n) {
+  goTo(at);
+  for (let k = at + 1; k < at + n; k++) arrive($('#nbDoc > .nb-block[data-i="' + k + '"]'));
+}
+function keyMove(i, up) {
+  if (i < 1 || !blocks[i] || blocks[i].t === "h1") return;
+  const n = sectionSpan(i);
+  let to;
+  if (up) {
+    let j = i - 1; if (j < 1) return;
+    if (blocks[i].t === "h2") { while (j > 1 && blocks[j].t !== "h2") j--; }
+    to = j;
+  } else {
+    const j = i + n; if (j >= blocks.length - 1) return;
+    to = blocks[i].t === "h2" && blocks[j].t === "h2" ? j + sectionSpan(j) : j + 1;
+  }
+  const at = moveBlocks(i, n, to); if (at == null) return;
+  const el = $('.nb-block[data-i="' + at + '"] .nb-text'); if (el) { el.focus(); placeCaret(el, true); }
+  arrive($('#nbDoc > .nb-block[data-i="' + at + '"]'));
+}
+function navGap(y) {
+  const items = $$("#nbNav .nv-item");
+  for (const it of items) { const r = it.getBoundingClientRect(); if (y < r.top + r.height / 2) return { i: +it.dataset.i, el: it }; }
+  const last = blocks.length - 1;
+  return { i: blocks[last].t === "p" && !blocks[last].html ? last : blocks.length, el: null };
+}
+function showNvIns(g) {
+  const ins = $("#nvIns"), items = $$("#nbNav .nv-item"); if (!ins || !items.length) return;
+  const ref = g.el || items[items.length - 1];
+  ins.style.top = (g.el ? ref.offsetTop - 1 : ref.offsetTop + ref.offsetHeight) + "px"; ins.style.display = "block";
+}
+function hideNvIns() { const ins = $("#nvIns"); if (ins) ins.style.display = "none"; }
+nav.addEventListener("dragstart", e => {
+  const it = e.target.closest(".nv-item"); if (!it) return;
+  const i = +it.dataset.i; navDrag = { i, n: sectionSpan(i) };
+  e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "");
+  $$("#nbNav .nv-item").forEach(x => { const k = +x.dataset.i; if (k >= i && k < i + navDrag.n) x.classList.add("dragging"); });
+});
+nav.addEventListener("dragover", e => {
+  if (!navDrag && !dragRef) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = navDrag ? "move" : "copy";
+  nav.classList.add("peek");
+  const g = navGap(e.clientY);
+  if (navDrag && g.i >= navDrag.i && g.i <= navDrag.i + navDrag.n) { hideNvIns(); return; }
+  showNvIns(g);
+});
+nav.addEventListener("dragleave", e => { if (!nav.contains(e.relatedTarget)) { hideNvIns(); nav.classList.remove("peek"); } });
+nav.addEventListener("drop", e => {
+  if (!navDrag && !dragRef) return;
+  e.preventDefault(); hideNvIns(); nav.classList.remove("peek");
+  const g = navGap(e.clientY);
+  if (navDrag) { const n = navDrag.n, at = moveBlocks(navDrag.i, n, g.i); if (at != null) settle(at, n); }
+  else { const at = addBlock({ t: dragRef.t, ref: dragRef.ref, title: "", note: "" }, g.i); settle(at, 1); }
+  navDrag = null; dragRef = null;
+});
+
+$("#mkW").addEventListener("input", e => { $(".mk-frame").style.width = e.target.value + "px"; $("#mkWv").textContent = e.target.value; });
+
+// ── Publish ──────────────────────────────────────────────
+// The Export popover, drawn after ExportPopoverContent (ContentView.swift): a global Anonymise
+// switch, a divider, Export Report…, then the rows for the lens in front, then Send to Miro….
+// Every row would dispatch bridgeHandler.menuAction(action, { anonymise, ... }) into the SPA's
+// utils/exportActions, the one source of export logic the SPA dropdown shares.
+let exportAnon = false; // not persisted, as the shipped popover: it opens off every time
+const EX_ICONS = {
+  report: ic("share"),
+  copy: ic("clipboard"),
+  save: ic("book-text"),
+  publish: ic("send"),
+  sheet: ic("sheet"),
+  film: ic("film"),
+  miro: ic("layout-grid"),
+};
+// [action, title, subtitle, icon, subrows]; a subrow is [label, previewMode, sheetVerb, sheetTitle].
+function exportRows() {
+  // On the Notebook lens the popover drops Export Report… (owner, 3 Dec): beside the notebook's own
+  // exports it confused. File ▸ Export Report… still offers it from any lens.
+  const rows = view === "notebook" ? [] : [["report", "Export Report…", "Self contained HTML", EX_ICONS.report, null]];
+  if (view === "notebook") {
+    // Owner, 3 Dec: the web export first, named so it never reads as the whole report's export.
+    rows.push(["exportNotebook", "Export Notebook\u2026", "Self contained HTML", EX_ICONS.report, null,
+      ["Export Notebook\u2026", "live", "Export", "Export Notebook"]]);
+    // A hand-off, not an integration: the paste each destination takes best goes on the
+    // clipboard, and the open clips are waiting in a folder to drag in. No sign-in anywhere.
+    rows.push(["publishNotebook", "Publish", "Ready to paste, with clips", EX_ICONS.publish, [
+      ["Slack", "md", "Copy", "Publish Notebook to Slack"], ["Teams", "rich", "Copy", "Publish Notebook to Teams"],
+      ["Email", "rich", "Copy", "Publish Notebook to Email"], ["Google Docs or Word", "rich", "Copy", "Publish Notebook to Google Docs or Word"],
+      ["Notion", "md", "Copy", "Publish Notebook to Notion"]]]);
+    rows.push(["saveNotebook", "Save Notebook As\u2026", "Markdown or Word", EX_ICONS.save, [
+      ["Markdown", "md", "Save", "Save Notebook as Markdown"], ["Word", "rich", "Save", "Save Notebook as Word"]]]);
+  }
+  if (view === "quotes") {
+    rows.push(["copyQuotes", "Copy Quotes", "Lean — quote, code, name, timecode", EX_ICONS.copy, null]);
+    rows.push(["saveSpreadsheet", "Save as Spreadsheet…", "Rich — 11 columns for sorting and analysis", EX_ICONS.sheet, null]);
+    rows.push(["extractClips", "Extract Video Clips", "Trimmed clip per quote", EX_ICONS.film, null]);
+  }
+  rows.push(null);
+  rows.push(["miro", "Send to Miro…", "Quotes as stickies on a new board", EX_ICONS.miro, null]);
+  return rows;
+}
+let exOpen = null;
+function drawExport() {
+  const m = $("#mkExport");
+  m.innerHTML =
+    '<label class="ex-switch"><span class="ex-sw-txt"><span>Anonymise</span><small>Remove participant names</small></span>' +
+    '<span class="sw' + (exportAnon ? "" : " off") + '" role="switch" aria-checked="' + exportAnon + '"></span></label><div class="ex-div"></div>' +
+    exportRows().map((r, k) => {
+      if (!r) return '<div class="ex-div"></div>';
+      const open = exOpen === r[0];
+      return '<div class="ex-row" data-k="' + k + '"><span class="ex-ico">' + r[3] + '</span><span class="ex-txt"><span>' + r[1] + "</span><small>" + r[2] + "</small></span>" +
+        (r[4] ? '<span class="ex-chev' + (open ? " open" : "") + '">›</span>' : "") + "</div>" +
+        (r[4] && open ? r[4].map((sub, j) => '<div class="ex-sub" data-k="' + k + '" data-j="' + j + '">' + sub[0] + "</div>").join("") : "");
+    }).join("");
+}
+$("#pubBtn").addEventListener("click", e => {
+  e.stopPropagation();
+  const m = $("#mkExport");
+  if (m.classList.contains("on")) { m.classList.remove("on"); return; }
+  exOpen = null; exportAnon = false; drawExport();
+  const b = $("#pubBtn").getBoundingClientRect(), w = $("#win").getBoundingClientRect();
+  m.style.left = Math.min(b.left + b.width / 2 - w.left - 154, w.width - 316) + "px"; m.style.top = (b.bottom - w.top + 8) + "px"; m.classList.add("on");
+});
+$("#mkExport").addEventListener("click", e => {
+  e.stopPropagation();
+  if (e.target.closest(".ex-switch")) { exportAnon = !exportAnon; drawExport(); return; }
+  const sub = e.target.closest(".ex-sub");
+  if (sub) {
+    const r = exportRows()[+sub.dataset.k], it = r[4][+sub.dataset.j];
+    $("#mkExport").classList.remove("on");
+    if (r[0] === "publishNotebook" && it[0] === "Slack") openSlack();
+    else if (r[0] === "publishNotebook") openPubSheet(it[0]); else openSheet(it);
+    return;
+  }
+  const row = e.target.closest(".ex-row"); if (!row) return;
+  const r = exportRows()[+row.dataset.k];
+  if (r[4]) { exOpen = exOpen === r[0] ? null : r[0]; drawExport(); return; }
+  if (r[5]) { $("#mkExport").classList.remove("on"); openSheet(r[5]); return; }
+  $("#mkExport").classList.remove("on"); // the shipped rows are not drawn further in this mockup
+});
+let sheetMode = null;
+// Publish (v1, a hand-off): the FigJam sheet's two steps, revised after a Mac review (3 Dec):
+// no Finder window over the sheet (the clips are rows to drag straight out of the done step);
+// one button, Copy Text, and Copy Text Again on the done step in case the clipboard is used
+// meanwhile; a summary line with the text behind a disclosure; the steps named up front; no
+// promises about how the other app behaves; a preparing state while the clips are cut.
+const PUB_DEST = {
+  "Slack": { mode: "md", where: "In Slack you’ll paste the text, then drag in the clips.", then: "Then, in Slack:",
+    steps: ["Paste the text into a message in the channel.", "Drag the clips below into the same message.", "Send it."] },
+  "Teams": { mode: "rich", where: "In Teams you’ll paste the text, then drag in the clips.", then: "Then, in Teams:",
+    steps: ["Paste the text into a new post in the channel.", "Drag the clips below into the same post.", "Post it."] },
+  "Email": { mode: "rich", mail: true, where: "Bristlenose starts a new email in Mail with the text and the clips attached.", then: "Then, in Mail:",
+    steps: ["Address it, check it, and send it. A long clip may be too large for some mail servers."] },
+  "Google Docs or Word": { mode: "rich", where: "In your document you’ll paste the text. A document can’t play video, so keep the clips beside it.", then: "Then, in your document:",
+    steps: ["Paste the text into the document.", "Put the clips below beside it, and link to them."] },
+  "Notion": { mode: "md", where: "In Notion you’ll paste the text, then drag in the clips.", then: "Then, in Notion:",
+    steps: ["Paste the text into a page.", "Drag the clips below onto the page."] },
+};
+let pubDest = null, pubTimer = null;
+function openClips() { return blocks.filter(b => b.t === "quote" && b.clip && QBY[b.ref].video !== false); }
+function clipFileName(b, n) {
+  const q = QBY[b.ref];
+  return n + " · " + q.pid + " " + q.tc.replace(":", "-") + (b.title ? " " + b.title : "") + ".mp4";
+}
+function clipMB(q) { return (0.35 * (toSec(clipEnd(q)) - toSec(q.tc))).toFixed(1) + " MB"; }
+function clipRow(b, k, draggable) {
+  const q = QBY[b.ref], label = "Clip " + (k + 1) + ", " + q.pid + ", " + q.tc + ", " + clipMB(q).replace("MB", "megabytes");
+  return '<div class="pub-clip"' + (draggable ? ' draggable="true" tabindex="0"' : "") + ' role="listitem" aria-label="' + esc(label) + '">' +
+    (draggable ? '<span class="pub-file">' + ic("film") + "</span>" : "") +
+    "<span>" + esc(clipFileName(b, k + 1)) + '</span><span class="pub-mb">' + clipMB(q) + "</span></div>";
+}
+function textSummary() {
+  const heads = blocks.filter(b => b.t === "h1" || b.t === "h2").length;
+  const quotes = blocks.filter(b => b.t === "quote").length + blocks.filter(b => b.t === "signal").reduce((n, b) => n + SIGNALS[b.ref].quotes.length, 0);
+  const words = blocks.reduce((n, b) => n + (b.t === "quote" ? qtext(QBY[b.ref]) : b.html ? textOf(b.html) : "").split(/\s+/).filter(Boolean).length, 0);
+  return heads + (heads === 1 ? " heading, " : " headings, ") + quotes + (quotes === 1 ? " quote" : " quotes") + ", about " + Math.round(words / 10) * 10 + " words";
+}
+function openPubSheet(dest) {
+  pubDest = dest; const d = PUB_DEST[dest], clips = openClips();
+  $("#pubTitle").textContent = "Publish to " + dest;
+  $("#pubIntro").textContent = d.mail ? d.where : "Bristlenose copies the text and prepares the clips you’ve opened. " + (clips.length ? d.where : d.where.split(",")[0].replace(" you’ll", " you’ll") + ".");
+  $("#pubSummary").textContent = textSummary();
+  $("#pubAnon").checked = exportAnon;
+  $("#pubClipsLbl").hidden = $("#pubClips").hidden = !clips.length;
+  $("#pubClips").innerHTML = clips.map((b, k) => clipRow(b, k, false)).join("");
+  $("#pubNotice").textContent = "The text leaves out hidden quotes." + (clips.length ? " Clips show participants’ faces and voices, even with names removed." : "");
+  $("#pubGo").textContent = d.mail ? "Create Email" : "Copy Text";
+  $("#pubGo").disabled = false; $("#pubSpin").hidden = true; $("#pubError").hidden = true;
+  sheetMode = d.mode; previewTarget = "#pubPrev"; anonTarget = "#pubAnon"; renderPreview();
+  $("#pubConfigure").hidden = false; $("#pubDone").hidden = true;
+  $("#mkPubVeil").classList.add("on");
+}
+function pubCommit() {
+  // Preparing: the clips are cut (Extract Video Clips) before the done step; Cancel stops it.
+  const d = PUB_DEST[pubDest], clips = openClips(), n = clips.length;
+  $("#pubGo").disabled = true; $("#pubSpin").hidden = !n;
+  clearTimeout(pubTimer);
+  pubTimer = setTimeout(() => {
+    $("#pubSaved").textContent = d.mail ? "A new email is ready in Mail." : "Text copied." + (n ? " " + n + (n === 1 ? " clip is" : " clips are") + " ready." : "");
+    $("#pubThen").textContent = d.then;
+    $("#pubSteps").innerHTML = d.steps.filter(st => n || !/clip/i.test(st)).map(st => "<li>" + esc(st) + "</li>").join("");
+    $("#pubDrag").hidden = d.mail || !n;
+    $("#pubDrag").innerHTML = clips.map((b, k) => clipRow(b, k, true)).join("");
+    $("#pubAgain").hidden = !!d.mail; $("#pubFinder").hidden = d.mail || !n;
+    $("#pubConfigure").hidden = true; $("#pubDone").hidden = false;
+  }, n ? 900 : 0);
+}
+function closePub() { clearTimeout(pubTimer); $("#mkPubVeil").classList.remove("on"); previewTarget = "#mkPrev"; anonTarget = "#sheetAnon"; }
+$("#pubGo").onclick = pubCommit;
+$("#pubCancel").onclick = $("#pubDoneBtn").onclick = closePub;
+$("#pubAgain").onclick = () => { const b = $("#pubAgain"); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy Text Again"; }, 1200); };
+$("#pubFinder").onclick = () => {}; // reveals the folder in Finder; nothing to draw here
+$("#pubAnon").addEventListener("change", () => { renderPreview(); });
+$("#pubDrag").addEventListener("dragstart", e => { const r = e.target.closest(".pub-clip"); if (r) e.dataTransfer.setData("text/plain", r.textContent); });
+addEventListener("keydown", e => {
+  if (!$("#mkPubVeil").classList.contains("on")) return;
+  if (e.target.closest && e.target.closest("summary")) return;
+  if (e.key === "Escape") { e.preventDefault(); closePub(); }
+  else if (e.key === "Enter") { e.preventDefault(); if (!$("#pubConfigure").hidden) { if (!$("#pubGo").disabled) pubCommit(); } else closePub(); }
+});
+let previewTarget = "#mkPrev", anonTarget = "#sheetAnon";
+// Post to Slack (proposal, docs/design-notebook-slack.md). Send to Miro's steps: connect,
+// configure, posting, done, at one size. Every refusal offers the hand-off above (Copy Text
+// Instead), which needs no sign-in and always works. The channels are what users.conversations
+// returns for a user token: public, private (is_private), shared with another organisation
+// (is_ext_shared). Choosing the shared channel shows what Slack Connect's file block looks like.
+const SLK_CHANNELS = [
+  { id: "C1", name: "research-weeknotes", kind: "public" },
+  { id: "C2", name: "checkout-squad", kind: "public" },
+  { id: "C3", name: "design-crit", kind: "private" },
+  { id: "C4", name: "acme-x-northwind", kind: "ext", org: "Northwind" },
+];
+let slkState = "out", slkSigned = false, slkTimer = null, slkLast = "C1";
+const slkChan = () => SLK_CHANNELS.find(c => c.id === $("#slkChannel").value);
+function slkStep(id) { ["#slkConnect", "#slkConfigure", "#slkPosting", "#slkDone"].forEach(x => { $(x).hidden = x !== id; }); }
+function openSlack() {
+  $("#slkConnErr").hidden = true; $("#slkConnSpin").hidden = true; $("#slkSignIn").disabled = false;
+  $("#slkCopy").classList.remove("primary"); $("#slkSignIn").classList.add("primary");
+  $("#slkIntro").textContent = slkState === "lapsed"
+    ? "Sign in to Slack again to post. It’s been more than a month since you last posted from Bristlenose."
+    : "Bristlenose posts the notebook’s text and the clips you’ve opened to a channel you choose, as you.";
+  $("#slkStay").hidden = slkState === "lapsed";
+  $("#mkSlkVeil").classList.add("on");
+  if (slkSigned) slkConfigure(); else slkStep("#slkConnect");
+}
+function slkSignIn() {
+  // The real thing: ASWebAuthenticationSession, HTTPS callback on bristlenose.app, PKCE, user token.
+  $("#slkSignIn").disabled = true; $("#slkConnSpin").hidden = false;
+  clearTimeout(slkTimer);
+  slkTimer = setTimeout(() => {
+    $("#slkConnSpin").hidden = true; $("#slkSignIn").disabled = false;
+    if (slkState === "admin") {
+      // Indistinguishable here from a cancelled sign-in, so the copy names both (Teams import's rule).
+      $("#slkConnErr").textContent = "Slack didn’t finish signing you in. Your workspace may need an admin to approve Bristlenose. You can still copy the text and drag the clips in.";
+      $("#slkConnErr").hidden = false;
+      $("#slkSignIn").classList.remove("primary"); $("#slkCopy").classList.add("primary");
+      return;
+    }
+    slkSigned = true; slkConfigure();
+  }, 1100);
+}
+function slkConfigure() {
+  const clips = openClips();
+  $("#slkChannel").innerHTML = SLK_CHANNELS.map(c => '<option value="' + c.id + '">' +
+    (c.kind === "public" ? "# " : "") + esc(c.name) + (c.kind === "private" ? " (private)" : c.kind === "ext" ? " (shared with " + esc(c.org) + ")" : "") + "</option>").join("");
+  $("#slkChannel").value = slkLast;
+  $("#slkSummary").textContent = textSummary();
+  $("#slkAnon").checked = exportAnon;
+  $("#slkClipsLbl").hidden = $("#slkClips").hidden = !clips.length;
+  $("#slkClips").innerHTML = clips.map((b, k) => clipRow(b, k, false)).join("");
+  sheetMode = "md"; previewTarget = "#slkPrev"; anonTarget = "#slkAnon"; renderPreview();
+  slkReach(); slkStep("#slkConfigure");
+}
+function slkReach() {
+  const c = slkChan(), n = openClips().length, ch = "#" + c.name;
+  $("#slkErr").hidden = true; $("#slkCopy2").hidden = true; $("#slkPost").disabled = false;
+  $("#slkCopy2").classList.remove("primary"); $("#slkPost").classList.add("primary");
+  // A button never truncates: a long channel name (Slack allows 80 characters) drops out of the
+  // label, which the Channel pop-up above already shows.
+  $("#slkPost").textContent = ch.length > 24 ? "Post" : "Post to " + ch;
+  const who = c.kind === "private" ? "Members of <b>" + esc(ch) + "</b>" : "Everyone in <b>" + esc(ch) + "</b>, including guests,";
+  let h = "<span>" + who + (n ? " can watch these clips. Clips show participants’ faces and voices, even with names removed." : " can read this.") + "</span>";
+  if (c.kind === "ext") h += '<span class="slk-ext">' + ic("building-2") + "This channel is shared with " + esc(c.org) + ". People there will see the post too.</span>";
+  h += "<span>The text leaves out hidden quotes.</span>";
+  $("#slkReach").innerHTML = h;
+}
+function slkPost() {
+  const c = slkChan(), clips = openClips();
+  slkLast = c.id;
+  if (c.kind === "ext" && clips.length) {
+    // slack_connect_file_upload_sharing_blocked: Slack refuses at the end, so say it in place.
+    $("#slkErr").textContent = "Northwind doesn’t allow video to be shared in #" + c.name + ". Choose another channel, or copy the text and share the clips another way.";
+    $("#slkErr").hidden = false; $("#slkCopy2").hidden = false; $("#slkPost").disabled = true;
+    $("#slkPost").classList.remove("primary"); $("#slkCopy2").classList.add("primary");
+    return;
+  }
+  const sizes = clips.map(b => parseFloat(clipMB(QBY[b.ref]))), total = sizes.reduce((a, b) => a + b, 0);
+  $("#slkPostingTitle").textContent = "Posting to #" + c.name + "…";
+  $("#slkBar").classList.remove("indet"); $("#slkBar").firstElementChild.style.width = "0%"; $("#slkStop").disabled = false;
+  slkStep("#slkPosting");
+  const ticks = [];
+  clips.forEach((b, k) => ticks.push(["Preparing clip " + (k + 1) + " of " + clips.length, null]));
+  for (let i = 1; i <= 8; i++) ticks.push([null, total * i / 8]);
+  ticks.push(["Slack is checking the clips…", "indet"]);
+  let i = 0; clearTimeout(slkTimer);
+  const step = () => {
+    if (i >= ticks.length) { slkDone(c); return; }
+    const [label, v] = ticks[i++];
+    // Complete has been called: the post can no longer be stopped, so Cancel goes dim.
+    if (v === "indet") { $("#slkStop").disabled = true; $("#slkBar").classList.add("indet"); $("#slkStatus").textContent = label; slkTimer = setTimeout(step, 1600); return; }
+    if (v === null) { $("#slkStatus").textContent = label; slkTimer = setTimeout(step, 500); return; }
+    $("#slkBar").firstElementChild.style.width = (100 * v / total) + "%";
+    $("#slkStatus").textContent = "Uploading " + v.toFixed(1) + " of " + total.toFixed(1) + " MB";
+    slkTimer = setTimeout(step, 220);
+  };
+  if (!clips.length) { slkTimer = setTimeout(() => slkDone(c), 600); return; }
+  step();
+}
+function slkDone(c) {
+  $("#slkSaved").textContent = "Posted to #" + c.name + ".";
+  const n = openClips().length;
+  $("#slkDoneNote").textContent = n ? "The message has the text and " + n + (n === 1 ? " clip." : " clips.") : "";
+  slkStep("#slkDone");
+}
+function closeSlack() { clearTimeout(slkTimer); $("#mkSlkVeil").classList.remove("on"); previewTarget = "#mkPrev"; anonTarget = "#sheetAnon"; }
+$("#slkSignIn").onclick = slkSignIn;
+$("#slkCopy").onclick = $("#slkCopy2").onclick = () => { closeSlack(); openPubSheet("Slack"); };
+$("#slkCancel1").onclick = $("#slkCancel2").onclick = $("#slkDoneBtn").onclick = $("#slkOpen").onclick = closeSlack;
+$("#slkHide").onclick = closeSlack; // the post carries on; a notification says when it lands
+$("#slkStop").onclick = () => { clearTimeout(slkTimer); slkConfigure(); }; // never completed, so nothing is posted
+$("#slkSignOut").onclick = () => { slkSigned = false; slkState = slkState === "in" ? "out" : slkState; $("#mkSlack").value = slkState; openSlack(); };
+$("#slkChannel").onchange = slkReach;
+$("#slkPost").onclick = slkPost;
+$("#slkAnon").addEventListener("change", () => { renderPreview(); });
+$("#mkSlack").onchange = e => { slkState = e.target.value; slkSigned = slkState === "in"; };
+addEventListener("keydown", e => {
+  if (!$("#mkSlkVeil").classList.contains("on")) return;
+  if (e.target.closest && (e.target.closest("summary") || e.target.closest("select"))) return;
+  if (e.key === "Escape") { e.preventDefault(); if (!$("#slkPosting").hidden) $("#slkStop").click(); else closeSlack(); }
+  else if (e.key === "Enter") {
+    e.preventDefault();
+    const def = $$("#mkSlk .pub-step:not([hidden]) .mac-push.primary")[0];
+    if (def && !def.disabled) def.click();
+  }
+});
+function openSheet(p) {
+  // p = [label, previewMode, verb, title]. The checkbox starts from the popover's Anonymise, as the
+  // save panel's accessory (ExportAccessoryView) starts from the flag the dispatch carried.
+  sheetMode = p[1]; $("#sheetTitle").textContent = p[3] || p[0].replace("…", ""); $("#sheetGo").textContent = p[2];
+  $("#sheetAnon").checked = exportAnon;
+  $("#sheetClips").hidden = !(p[2] === "Copy" && blocks.some(b => b.t === "quote" && b.clip));
+  $("#mkSheetVeil").classList.add("on"); renderPreview();
+}
+$("#sheetAnon").addEventListener("change", renderPreview);
+$("#sheetCancel").onclick = $("#sheetGo").onclick = () => $("#mkSheetVeil").classList.remove("on");
+
+function walk(node, mode, anon) {
+  let out = "";
+  node.childNodes.forEach(n => {
+    if (n.nodeType === 3) { out += mode === "md" ? n.textContent.replace(/ /g, " ") : esc(n.textContent); return; }
+    if (n.nodeType !== 1) return;
+    if (n.dataset && n.dataset.chip === "person") { const s = anon ? n.dataset.code : n.dataset.code + " " + n.dataset.name; out += mode === "md" ? s : esc(s); return; }
+    if (n.dataset && n.dataset.chip === "tag") { out += "#" + esc(n.dataset.name); return; }
+    const inner = walk(n, mode, anon);
+    if (n.tagName === "B" || n.tagName === "STRONG") out += mode === "md" ? "**" + inner + "**" : "<b>" + inner + "</b>";
+    else if (n.tagName === "I" || n.tagName === "EM") out += mode === "md" ? "_" + inner + "_" : "<i>" + inner + "</i>";
+    else if (n.tagName === "MARK") out += mode === "md" ? "==" + inner + "==" : "<mark>" + inner + "</mark>";
+    else out += inner;
+  });
+  return out;
+}
+function frag(html) { const d = document.createElement("div"); d.innerHTML = html; return d; }
+function attrib(q, anon) { return anon ? q.pid + ", " + q.tc : q.pid + " " + q.name + ", " + q.tc; }
+function renderPreview() {
+  const anon = $(anonTarget).checked, prev = $(previewTarget);
+  const clipNo = new Map(openClips().map((b, k) => [b, k + 1]));
+  const pub = blocks.filter(b => b.t !== "agent" && !(b.t === "p" && !b.html));
+  if (sheetMode === "live") {
+    const d = $("#nbDoc").cloneNode(true);
+    d.querySelectorAll(".nb-handle, .nb-agent").forEach(n => n.remove());
+    d.querySelectorAll("[contenteditable]").forEach(n => n.removeAttribute("contenteditable"));
+    d.querySelectorAll(".nb-text:empty, .nb-embed-title:empty, .nb-embed-note:empty").forEach(n => n.remove());
+    if (anon) d.querySelectorAll(".bn-speaker-badge-name").forEach(n => n.remove());
+    prev.innerHTML = ""; prev.className = (prev.dataset.base || "") + " "; prev.appendChild(d); return;
+  }
+  const lines = [];
+  pub.forEach(b => {
+    const q = b.t === "quote" ? QBY[b.ref] : null;
+    if (sheetMode === "md") {
+      if (b.t === "h1") lines.push("# " + walk(frag(b.html), "md", anon));
+      else if (b.t === "h2") lines.push("## " + walk(frag(b.html), "md", anon));
+      else if (b.t === "p") lines.push(walk(frag(b.html), "md", anon));
+      else if (b.t === "divider") lines.push("---");
+      else {
+        if (b.title) lines.push("### " + b.title);
+        if (q) lines.push("> “" + qtext(q) + "” — " + attrib(q, anon));
+        if (q && b.clip && q.video !== false) lines.push(anon ? "_(Video clip left out: anonymised)_" : "\u25b6 Clip " + clipNo.get(b) + " \u00b7 " + q.pid + ", " + q.tc + "\u2013" + clipEnd(q));
+        if (b.t === "screen") lines.push("![" + SCREENS[b.ref].label + "](screen-" + b.ref + ".png)");
+        if (b.t === "signal") { const s = SIGNALS[b.ref]; lines.push("**" + s.loc + ":** " + s.claim + " " + s.rest); s.quotes.forEach(id => lines.push("> “" + qtext(QBY[id]) + "” — " + attrib(QBY[id], anon))); }
+        if (b.note) lines.push(b.note);
+      }
+    } else {
+      if (b.t === "h1") lines.push("<h1>" + walk(frag(b.html), "rich", anon) + "</h1>");
+      else if (b.t === "h2") lines.push("<h2>" + walk(frag(b.html), "rich", anon) + "</h2>");
+      else if (b.t === "p") lines.push("<p>" + walk(frag(b.html), "rich", anon) + "</p>");
+      else if (b.t === "divider") lines.push("<hr>");
+      else {
+        if (b.title) lines.push("<h4>" + esc(b.title) + "</h4>");
+        const bq = qq => "<blockquote>“" + esc(qtext(qq)) + "”<cite>— " + esc(attrib(qq, anon)) + "</cite></blockquote>";
+        if (q) lines.push(bq(q));
+        if (q && b.clip && q.video !== false) lines.push(anon ? '<p class="clip-out">Video clip left out: anonymised</p>' : '<div class="clip-poster"><span>\u25b6</span> Clip ' + clipNo.get(b) + " \u00b7 " + q.pid + ", " + q.tc + "\u2013" + clipEnd(q) + ' \u00b7 <u>clips/' + q.id + '.mp4</u></div>');
+        if (b.t === "screen") lines.push('<div class="img">' + esc(SCREENS[b.ref].label) + "</div>");
+        if (b.t === "signal") { const s = SIGNALS[b.ref]; lines.push("<p><b>" + esc(s.loc) + ":</b> " + esc(s.claim + " " + s.rest) + "</p>"); s.quotes.forEach(id => lines.push(bq(QBY[id]))); }
+        if (b.note) lines.push("<p>" + esc(b.note) + "</p>");
+      }
+    }
+  });
+  if (sheetMode === "md") { prev.className = (prev.dataset.base || "") + " "; prev.innerHTML = "<pre>" + esc(lines.join("\n\n").replace(/ {2,}/g, " ")) + "</pre>"; }
+  else { prev.className = (prev.dataset.base || "") + " doc-rich"; prev.innerHTML = lines.join("\n"); }
+}
+
+// ── Global ───────────────────────────────────────────────
+function closeAll() { $$(".mk-menu").forEach(m => m.classList.remove("on")); pop.open = false; $("#mkNote").classList.remove("on"); }
+document.addEventListener("mousedown", e => {
+  if (!e.target.closest(".mk-menu, #mkNote, #mkFmt, #pubBtn")) $$("#mkCtx, #mkPubMenu").forEach(m => m.classList.remove("on"));
+  if (!e.target.closest("#mkExport, #pubBtn")) $("#mkExport").classList.remove("on");
+  if (!e.target.closest("#mkPop")) closePop();
+});
+$("#mkPal").onchange = e => document.documentElement.dataset.colorTheme = e.target.value;
+const applyVoice = v => {
+  const n = $("#view-notebook"), w = $("#win");
+  n.classList.remove("v-serif", "v-indent"); w.classList.remove("pv-serif", "pv-indent");
+  v.split(" ").filter(Boolean).forEach(c => { n.classList.add(c); w.classList.add("p" + c); });
+};
+$("#mkNavVoice").onchange = e => $("#win").classList.toggle("nav-original", e.target.value === "original");
+$("#mkVoice").onchange = e => applyVoice(e.target.value);
+applyVoice($("#mkVoice").value);
+$("#mkSch").onchange = e => { if (e.target.value === "auto") delete document.documentElement.dataset.scheme; else document.documentElement.dataset.scheme = e.target.value; };
+$("#mkEmpty").onclick = () => { blocks = [{ t: "h1", html: "" }]; renderNotebook(); setView("notebook"); };
+$("#mkReset").onclick = () => { blocks = INITIAL(); starred = new Set(["q-p3-760"]); renderQuotes(); renderNotebook(); setView("quotes"); };
+
+$$("[data-icon]").forEach(el => { el.outerHTML = ic(el.dataset.icon); });
+blocks.forEach(b => { if (b.t === "agent") b.orig = b.html; });
+renderQuotes(); renderNotebook();
+})();
+</script>
+</body>
+</html>
+"""
+
+
+def main() -> None:
+    html = TEMPLATE.replace("/*__THEME__*/", theme_css()).replace("/*__ICONS__*/", icons_js())
+    OUT.write_text(html, encoding="utf-8")
+    print("wrote", OUT.relative_to(ROOT), len(html), "bytes")
+
+
+if __name__ == "__main__":
+    main()

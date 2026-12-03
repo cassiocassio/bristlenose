@@ -108,6 +108,22 @@ hide_quotes is a request to hide quotes now. Anything about quotes already hidde
 Fill only the fields the question names. participant with participant_mode said for "what p2 said", not for "not from p3". tag only for a tag in the list. words only when they ask for quotes that mention or contain a word. about when they ask what was said about a subject that is not a tag. session for "session 1" (s1).
 """
 
+/// Vocabulary: the researcher's word is not the study's tag.
+let vocab: [Case] = [
+    .init(id: "v1", prompt: "What irritated people?", chipsNow: "none", intent: "find_quotes",
+          chips: ["tag:frustration:tagged"], words: nil, about: nil, session: nil),
+    .init(id: "v2", prompt: "Show me the annoyed quotes", chipsNow: "none", intent: "find_quotes",
+          chips: ["tag:frustration:tagged"], words: nil, about: nil, session: nil),
+    .init(id: "v4", prompt: "Anything on people feeling sure of themselves?", chipsNow: "none", intent: "find_quotes",
+          chips: ["tag:confidence:tagged"], words: nil, about: nil, session: nil),
+    .init(id: "v5", prompt: "Where were people puzzled?", chipsNow: "none", intent: "find_quotes",
+          chips: ["tag:confusion:tagged"], words: nil, about: nil, session: nil),
+    .init(id: "v6", prompt: "What made people happy?", chipsNow: "none", intent: "find_quotes",
+          chips: ["tag:delight:tagged"], words: nil, about: nil, session: nil),
+    .init(id: "v7", prompt: "Show me where people were unsure", chipsNow: "none", intent: "find_quotes",
+          chips: ["tag:doubt:tagged"], words: nil, about: nil, session: nil),
+]
+
 /// Held out: written after the instructions, never tuned against.
 let heldOut: [Case] = [
     .init(id: "h1", prompt: "What did p1 think of the prices?", chipsNow: "none", intent: "find_quotes",
@@ -143,7 +159,9 @@ let heldOut: [Case] = [
         let schema = try planSchema()
         var passes: [String: Int] = [:]
         for run in 1...runs {
-            for c in (CommandLine.arguments.contains("--held-out") ? heldOut : cases) {
+            let set = CommandLine.arguments.contains("--vocab") ? vocab
+                : CommandLine.arguments.contains("--held-out") ? heldOut : cases
+            for c in set {
                 let session = LanguageModelSession(model: model, instructions: Instructions(instructions))
                 let prompt = "Current search: \(c.chipsNow).\nQuestion: \(c.prompt)"
                 let t0 = Date()
@@ -174,7 +192,8 @@ let heldOut: [Case] = [
             }
         }
         let total = passes.values.reduce(0, +)
-        let n = CommandLine.arguments.contains("--held-out") ? heldOut.count : cases.count
+        let n = CommandLine.arguments.contains("--vocab") ? vocab.count
+            : CommandLine.arguments.contains("--held-out") ? heldOut.count : cases.count
         print("passed \(total) of \(n * runs)")
     }
 }

@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11": 2, "12": 1, "10h": 2,
-                  "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1}
+                  "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1, "v1": 1, "v3": 1, "v5": 1}
 
 
 def toks(state: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -162,6 +162,17 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
     if conv == "h13":
         people = set(re.findall(r"\[speaker:(p\d)\]", drawn(row)))
         return people == {"p1", "p2", "p3"}, f"people {sorted(people)}"
+    if conv in ("v1", "v5"):
+        tag = {"v1": "frustration", "v5": "confusion"}[conv]
+        steps = [p.get("text", "") for p in row.get("panel") or [] if p.get("kind") == "step"]
+        matched = any(f"Matched your words to the tag {tag}" in t for t in steps)
+        ok = ("tag", "tagged", tag) in toks(after) and matched
+        return ok, f"chips {toks(after)}; match shown {matched}"
+    if conv == "v3":
+        named = "[theme:" in drawn(row) or "[section:" in drawn(row)
+        marked = after.get("marked") or []
+        ok = named or bool(marked)
+        return ok, f"heading named {named}; marked {len(marked)}; path {after.get('path')}"
     return False, "no check"
 
 

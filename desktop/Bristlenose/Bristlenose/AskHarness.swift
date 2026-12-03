@@ -47,6 +47,10 @@ final class AskHarness {
         .init(id: "h9", turns: ["Hide p3's confusion quotes"]),
         .init(id: "h12", turns: ["Change p3's role to moderator"]),
         .init(id: "h13", turns: ["who took part?"]),
+        // The researcher's word is not the study's (owner, 3 Dec 2026).
+        .init(id: "v1", turns: ["What irritated people?"]),
+        .init(id: "v3", turns: ["What did people say about things being out of stock?"]),
+        .init(id: "v5", turns: ["Where were people puzzled?"]),
     ]
 
     func runAndWait(session: AskSession, routes: [AskRoute], convs: String?, window: NSWindow?) async {

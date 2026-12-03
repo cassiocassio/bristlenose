@@ -657,6 +657,15 @@ final class AskSession: ObservableObject {
             ["kind": $0["kind"] as? String ?? "", "value": $0["value"] as? String ?? "", "mode": $0["mode"] as? String ?? ""]
         }
         items.append(.step(UUID(), Self.filterLine(chips: landed, text: state["query"] as? String ?? text, count: visible.count)))
+        // The researcher's word and the study's tag can differ ("irritated" →
+        // frustration): say which tag their words were matched to.
+        let asked = (record?.prompt ?? "").lowercased()
+        for chip in landed where chip["kind"] == "tag" {
+            let tag = (chip["value"] ?? "").lowercased()
+            if !tag.isEmpty, !asked.contains(String(tag.prefix(5))) {
+                items.append(.step(UUID(), "Matched your words to the tag \(chip["value"] ?? "")"))
+            }
+        }
         var result = state
         result["quotes_shown"] = visible.count
         return result
@@ -1099,6 +1108,7 @@ extension AskSession {
         var tags: [String] = []
         var hidden = 0
         var visible = 0
+        var headings: [(label: String, ref: String, kind: String, count: Int)] = []
     }
 
     static let plannerIntents = ["list_participants", "find_quotes", "change_filter", "clear_filter",
@@ -1117,6 +1127,13 @@ extension AskSession {
                     f.participants.append((code, sp["ref"] as? String ?? "", sid, sp["visible_quotes"] as? Int ?? 0, setAside))
                 } else if setAside > 0 {
                     f.participants.append((sp["slot_code"] as? String ?? "?", "", sid, 0, setAside))
+                }
+            }
+        }
+        for (key, kind) in [("themes", "theme"), ("sections", "section")] {
+            for h in overview[key] as? [[String: Any]] ?? [] {
+                if let label = h["label"] as? String {
+                    f.headings.append((label, h["ref"] as? String ?? "", kind, h["quote_count"] as? Int ?? 0))
                 }
             }
         }
@@ -1153,6 +1170,10 @@ extension AskSession {
             props.append(.init(name: "tag", description: "A tag the question names, only if it is in the tag list",
                                schema: DynamicGenerationSchema(name: "Tag", anyOf: facts.tags), isOptional: true))
         }
+        if !facts.headings.isEmpty {
+            props.append(.init(name: "heading", description: "A section or theme the question is about, only if one fits by meaning",
+                               schema: DynamicGenerationSchema(name: "Heading", anyOf: facts.headings.map(\.label)), isOptional: true))
+        }
         if !facts.sessions.isEmpty {
             props.append(.init(name: "session", description: "A session the question names",
                                schema: DynamicGenerationSchema(name: "Session", anyOf: facts.sessions.map(\.id)), isOptional: true))
@@ -1161,6 +1182,7 @@ extension AskSession {
         let instructions = """
             You turn a researcher's question about their interview study into a plan for the app. You never answer it yourself.
             Participants: \(codes.joined(separator: ", ")). Sessions: \(facts.sessions.map(\.id).joined(separator: ", ")). Tags: \(facts.tags.joined(separator: ", ")).
+            Match the researcher's words to a tag by meaning: irritated or annoyed is frustration, puzzled is confusion. A subject that fits a section or theme by meaning goes in heading.
             Intents: list_participants (who was interviewed); find_quotes (show quotes by person, tag, word or subject); change_filter (add to or narrow the current search); clear_filter; top_signals (the Signals view); count_per_participant; explain_session (why a session looks empty or odd); hide_quotes (hide a set of quotes now); hidden_quotes (anything about quotes already hidden); long_writing (a deck, report, summary document or email); not_supported (rename, recode, change a role, edit, delete, star, tag, move); other.
             Examples (other studies' values):
             Current search: tagged doubt. Question: but not from p1 → {"intent": "change_filter", "participant": "p1", "participant_mode": "not"}
@@ -1195,11 +1217,31 @@ extension AskSession {
             obj["about"] = String(low[m]).replacingOccurrences(of: lead, with: "", options: .regularExpression)
                 .trimmingCharacters(in: CharacterSet(charactersIn: " ?.!"))
             obj["words"] = nil
+        } else if (obj["tag"] != nil || obj["heading"] != nil),
+                  ["list_participants", "other", "count_per_participant"].contains(obj["intent"] as? String ?? "") {
+            // A named tag or heading means a search, whatever the plan says ("what irritated people?").
+            obj["intent"] = "find_quotes"
         } else if current != "none", obj["intent"] as? String == "find_quotes",
                   has(#"^\W*(but|now|only|also|and|those|just)\b"#) {
             obj["intent"] = "change_filter"
         }
+        // A subject that names a section or theme's own word ("out of stock" →
+        // "Stock Transparency…") opens that heading; a tag the question never
+        // named does not override a subject it did.
+        if let about = obj["about"] as? String, obj["heading"] == nil {
+            let aboutWords = Set(Self.words(about).filter { $0.count >= 4 })
+            let best = facts.headings.map { h in (h, Set(Self.words(h.label)).intersection(aboutWords).count) }
+                .filter { $0.1 > 0 }.max { $0.1 < $1.1 }
+            if let (h, _) = best {
+                obj["heading"] = h.label
+                if let tag = obj["tag"] as? String, !low.contains(String(tag.lowercased().prefix(5))) { obj["tag"] = nil }
+            }
+        }
         return obj
+    }
+
+    static func words(_ text: String) -> [String] {
+        text.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
     }
 
     /// The by-meaning step: the model writes what counts as the subject, then
@@ -1335,6 +1377,12 @@ extension AskSession {
             }
             if let w = p["words"] as? String, !w.isEmpty { words = w }
             let about = (p["about"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            if intent == "find_quotes", p["tag"] == nil, p["participant"] == nil,
+               let label = p["heading"] as? String, let h = facts.headings.first(where: { $0.label == label }), !h.ref.isEmpty {
+                // No theme chip yet (app-changes A3): open Quotes at the heading and name it.
+                _ = await runTool("open_view", ["view": "quotes", "ref": h.ref], turn: turn)
+                return "The closest match in this study is the \(h.kind) [[\(h.ref)]], with \(h.count) quotes."
+            }
             if intent == "find_quotes", !about.isEmpty, p["tag"] == nil {
                 return try await byMeaning(about, chips: chips, turn: turn, facts: facts)
             }

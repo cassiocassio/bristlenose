@@ -56,6 +56,12 @@ What this costs in capability: the answers are app-written lines, not prose; App
 
 **Default flipped to Apple Intelligence** on the strength of this, per the ruling. Claude runs only when the researcher chooses it, which also settles review finding 11's point that quotes should not reach Anthropic without a choice.
 
+## The researcher's words are not the study's (3 Dec 2026, late)
+
+Owner: people ask "everything on topic X" far more than "everything p2 said", and in their own words ("irritation" where the study has *frustration*; "expensive" where it has a cost theme). Both routes now match the question's words to the study's own tags, sections and themes by meaning, and the panel says so: a step line "Matched your words to the tag frustration" whenever the tag set is not a word in the question, and the chip shows it in the report. With no theme chip yet (app-changes A3), a matching section or theme opens Quotes at its heading and is named in the answer. Claude's prompt now also says chips combine with AND (it had set two said-by chips, which show nothing).
+
+In the app: Claude 7 of 7 and Apple Intelligence 25 of 25 (every spike, paraphrase and vocabulary conversation, after one more word rule: a subject that shares a word with a theme's name opens that theme). Whole-study topic questions on Claude cost about $0.035–0.06 each on this 98-quote study (measured, four in one chat).
+
 ## Owner rulings after the run
 
 - **Default model (3 Dec 2026):** "Apple Intelligence by default if we can make Apple I work well." So the target is Apple Intelligence as the default, on the condition that it passes; until it does, the panel stays on Claude.

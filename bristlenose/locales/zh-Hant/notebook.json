@@ -14,6 +14,8 @@
   "dismiss": "關閉",
   "editHere": "在此編輯",
   "editHereFailed": "無法將編輯移至此處。請稍後再試一次。",
+  "tryAgain": "再試一次",
+  "unsavedChanges": "最新的變更尚未儲存。",
   "banner": {
     "otherWindow": "正在另一個視窗中編輯。",
     "replaced": "「重新分析」已捨棄這本筆記本。請拷貝你想保留的內容。",

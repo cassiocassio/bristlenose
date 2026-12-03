@@ -10,8 +10,9 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { Editor, Node } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { ALLOWED_ATTRS, BLOCK_NODES, baseExtensions, evidenceIds, toServerDoc, wellFormed } from "./schema";
-import { EvidenceGuard, REMOVE_EVIDENCE, removesEvidence } from "./evidence";
-import { NotebookSaver, type SaveState } from "./saver";
+import { EvidenceGuard, REMOVE_EVIDENCE, removesEvidence, withoutHeldEvidence } from "./evidence";
+import { MAX_WAIT_MS, NotebookSaver, type SaveState } from "./saver";
+import { Slice, Fragment } from "@tiptap/pm/model";
 import { NotebookRequestError, type NotebookDocNode, type SaveBody } from "./notebookApi";
 import schemaJson from "../../../../bristlenose/data/notebook-schema.json";
 
@@ -61,6 +62,20 @@ describe("toServerDoc", () => {
     expect(out.content?.[1].content?.[0].marks).toEqual([{ type: "link", attrs: { href: "https://a.example" } }]);
     expect(out.content?.[2].attrs).toBeUndefined();
     expect(out.content?.[3].attrs).toEqual({ level: 2 });
+  });
+
+  it("keeps a list's first number in the range the server accepts", () => {
+    const list = (start: number): NotebookDocNode => ({
+      type: "doc",
+      content: [
+        { type: "title" },
+        { type: "orderedList", attrs: { start }, content: [{ type: "listItem", content: [{ type: "paragraph" }] }] },
+      ],
+    });
+    // "0. " typed at a line start: the server's floor is 1, which needs no attribute.
+    expect(toServerDoc(list(0)).content?.[1].attrs).toBeUndefined();
+    expect(toServerDoc(list(100001)).content?.[1].attrs).toEqual({ start: 100000 });
+    expect(toServerDoc(list(7)).content?.[1].attrs).toEqual({ start: 7 });
   });
 
   it("replaces a lone surrogate so a save is never refused for one", () => {
@@ -140,6 +155,48 @@ describe("evidence is never typed over", () => {
     const tr = editor.state.tr.delete(pos, pos + node.nodeSize);
     tr.insert(1 + (editor.state.doc.firstChild?.nodeSize ?? 0), node);
     expect(removesEvidence(tr)).toBe(false);
+    editor.destroy();
+  });
+});
+
+describe("evidence next to the caret, and in a paste", () => {
+  function press(editor: Editor, key: string): boolean {
+    const event = new KeyboardEvent("keydown", { key });
+    return Boolean(editor.view.someProp("handleKeyDown", (f) => f(editor.view, event)));
+  }
+
+  it("selects the block on Backspace at the start of the line after it", () => {
+    const { editor, onRefused } = makeEditor();
+    const after = evidencePos(editor) + 1 + 1; // into the paragraph after the block
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, after)));
+    expect(press(editor, "Backspace")).toBe(true);
+    expect(editor.state.selection instanceof NodeSelection).toBe(true);
+    expect(evidenceIds(editor.getJSON() as NotebookDocNode)).toEqual(["b1"]);
+    expect(onRefused).not.toHaveBeenCalled();
+    editor.destroy();
+  });
+
+  it("selects the block on Delete at the end of the line before it", () => {
+    const { editor } = makeEditor();
+    const endOfBefore = evidencePos(editor) - 1;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, endOfBefore)));
+    expect(press(editor, "Delete")).toBe(true);
+    expect((editor.state.selection as NodeSelection).node?.type.name).toBe("evidence");
+    editor.destroy();
+  });
+
+  it("leaves out of a paste any evidence the document already holds", () => {
+    const { editor } = makeEditor();
+    const ev = editor.schema.nodes.evidence;
+    const para = editor.schema.nodes.paragraph.create(null, editor.schema.text("copied"));
+    const slice = new Slice(Fragment.fromArray([para, ev.create({ blockId: "b1" }), ev.create({ blockId: "b9" })]), 0, 0);
+    const out = withoutHeldEvidence(slice, editor.state.doc);
+    const ids: string[] = [];
+    out.content.forEach((n) => {
+      if (n.type.name === "evidence") ids.push(String(n.attrs.blockId));
+    });
+    expect(ids).toEqual(["b9"]);
+    expect(out.content.childCount).toBe(2);
     editor.destroy();
   });
 });
@@ -231,5 +288,83 @@ describe("the saver", () => {
     saver.changed();
     await vi.advanceTimersByTimeAsync(5000);
     expect(put).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves during steady typing, at least every few seconds", async () => {
+    const put = vi.fn(async (b: SaveBody) => ({ revision: b.base_revision + 1, lineage: "L", dropped: [] }));
+    const { saver, setText } = setup(put);
+    for (let i = 0; i < 40; i += 1) {
+      setText(`t${i}`);
+      saver.changed();
+      await vi.advanceTimersByTimeAsync(300); // never an 800 ms pause
+    }
+    expect(put.mock.calls.length).toBeGreaterThanOrEqual(Math.floor((40 * 300) / MAX_WAIT_MS) - 1);
+  });
+
+  it("stops on a refused document, and the next edit tries again", async () => {
+    let refuse = true;
+    const put = vi.fn(async (b: SaveBody) => {
+      if (refuse) throw new NotebookRequestError({ status: 422, reason: "invalid", body: { path: "$.x" } });
+      return { revision: b.base_revision + 1, lineage: "L", dropped: [] };
+    });
+    const { saver, states, setText } = setup(put);
+    saver.changed();
+    await vi.advanceTimersByTimeAsync(800);
+    expect(last(states)).toEqual({ kind: "invalid", path: "$.x" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(put).toHaveBeenCalledTimes(1); // no retry of what will be refused again
+    refuse = false;
+    setText("fixed");
+    saver.changed();
+    await vi.advanceTimersByTimeAsync(800);
+    expect(last(states)).toEqual({ kind: "saved" });
+  });
+
+  it("stops on a refusal that retrying won't change (too large), without saying saved", async () => {
+    const put = vi.fn(async () => {
+      throw new NotebookRequestError({ status: 413, reason: "too_large", body: {} });
+    });
+    const { saver, states } = setup(put);
+    saver.changed();
+    await vi.advanceTimersByTimeAsync(800);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(last(states)?.kind).toBe("invalid");
+    expect(saver.stranded).toBe(true);
+  });
+
+  it("pauses during an analysis and retries quietly, never saying failed", async () => {
+    let n = 0;
+    const put = vi.fn(async (b: SaveBody) => {
+      n += 1;
+      if (n === 1) throw new NotebookRequestError({ status: 409, reason: "run_in_progress", body: {} });
+      return { revision: b.base_revision + 1, lineage: "L", dropped: [] };
+    });
+    const { saver, states } = setup(put);
+    saver.changed();
+    await vi.advanceTimersByTimeAsync(800);
+    expect(last(states)).toEqual({ kind: "paused" });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(states.some((s) => s.kind === "failed")).toBe(false);
+    expect(last(states)).toEqual({ kind: "saved" });
+  });
+
+  it("keeps retrying the frozen text after its editor has gone", async () => {
+    let n = 0;
+    const put = vi.fn(async (b: SaveBody) => {
+      n += 1;
+      if (n === 1) throw new NotebookRequestError({ status: 503, reason: "busy", body: {} });
+      return { revision: b.base_revision + 1, lineage: "L", dropped: [] };
+    });
+    const { saver, setText } = setup(put);
+    setText("closing words");
+    saver.changed();
+    saver.detach(saver.snapshot());
+    setText("the editor is gone; this is never read");
+    await vi.advanceTimersByTimeAsync(800);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(last(put.mock.calls)?.[0].doc)).toContain("closing words");
+    expect(saver.hasUnsaved).toBe(false);
   });
 });

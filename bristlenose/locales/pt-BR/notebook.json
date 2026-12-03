@@ -16,6 +16,8 @@
   "dismiss": "Dispensar",
   "editHere": "Editar aqui",
   "editHereFailed": "Não foi possível trazer a edição para cá. Tente novamente em instantes.",
+  "tryAgain": "Tentar novamente",
+  "unsavedChanges": "Suas alterações mais recentes não foram salvas.",
   "banner": {
     "otherWindow": "Sendo editado em outra janela.",
     "replaced": "Este caderno foi descartado por “Reanalisar”. Copie o que quiser manter.",

@@ -16,6 +16,8 @@
   "dismiss": "Ignora",
   "editHere": "Modifica qui",
   "editHereFailed": "Impossibile spostare qui la modifica. Riprova tra un momento.",
+  "tryAgain": "Riprova",
+  "unsavedChanges": "Le ultime modifiche non sono state salvate.",
   "banner": {
     "otherWindow": "In modifica in un’altra finestra.",
     "replaced": "Questo taccuino è stato scartato da “Rianalizza”. Copia ciò che vuoi conservare.",

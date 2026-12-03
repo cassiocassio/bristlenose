@@ -20,6 +20,8 @@
   "dismiss": "Zavřít",
   "editHere": "Upravovat zde",
   "editHereFailed": "Úpravy se nepodařilo přesunout sem. Zkuste to za chvíli znovu.",
+  "tryAgain": "Zkusit znovu",
+  "unsavedChanges": "Poslední změny nejsou uložené.",
   "banner": {
     "otherWindow": "Upravuje se v jiném okně.",
     "replaced": "Tento zápisník byl zahozen při „Znovu analyzovat“. Zkopírujte si, co chcete zachovat.",

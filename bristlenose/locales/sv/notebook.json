@@ -16,6 +16,8 @@
   "dismiss": "Avfärda",
   "editHere": "Redigera här",
   "editHereFailed": "Redigeringen kunde inte flyttas hit. Försök igen om en stund.",
+  "tryAgain": "Försök igen",
+  "unsavedChanges": "Dina senaste ändringar har inte sparats.",
   "banner": {
     "otherWindow": "Redigeras i ett annat fönster.",
     "replaced": "Den här anteckningsboken kastades av ”Analysera igen”. Kopiera det du vill behålla.",

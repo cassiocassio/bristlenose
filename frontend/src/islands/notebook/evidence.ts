@@ -14,7 +14,7 @@
 import { Extension, Node } from "@tiptap/core";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { NodeSelection, Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
 import type { ComponentType } from "react";
 import type { ReactNodeViewProps } from "@tiptap/react";
 
@@ -97,12 +97,35 @@ export interface GuardOptions {
   onRefused: () => void;
   /** `n` on a selected block: take it out of the notebook. */
   onRemoveSelected?: (blockId: string) => void;
-  /** Another key on a selected block that the card handles (s, t). */
+  /** Another key on a selected block that the card handles (s). */
   onCardKey?: (blockId: string, key: string) => boolean;
+}
+
+/** A paste never puts a second copy of evidence the document already holds: the
+ *  server keeps one block per id, and its answer would take every copy out. */
+export function withoutHeldEvidence(slice: Slice, doc: PMNode): Slice {
+  const held = evidenceIdsOf(doc);
+  const kept: PMNode[] = [];
+  let removedEdge = false;
+  slice.content.forEach((child, _offset, index) => {
+    if (child.type.name === "evidence" && held.has(String(child.attrs.blockId))) {
+      if (index === 0 || index === slice.content.childCount - 1) removedEdge = true;
+      return;
+    }
+    kept.push(child);
+  });
+  if (kept.length === slice.content.childCount) return slice;
+  if (!kept.length) return Slice.empty;
+  return removedEdge
+    ? new Slice(Fragment.fromArray(kept), 0, 0)
+    : new Slice(Fragment.fromArray(kept), slice.openStart, slice.openEnd);
 }
 
 export const EvidenceGuard = Extension.create<GuardOptions>({
   name: "evidenceGuard",
+  // Before the editor's own keymap, which would otherwise take Backspace next to
+  // a block as a join, be refused, and leave the key dead.
+  priority: 1000,
   addOptions: () => ({ onRefused: () => {} }),
   addProseMirrorPlugins() {
     const options = this.options;
@@ -120,8 +143,26 @@ export const EvidenceGuard = Extension.create<GuardOptions>({
           return false;
         },
         props: {
+          transformPasted: (slice, view) => withoutHeldEvidence(slice, view.state.doc),
           handleKeyDown: (view, event) => {
             const { selection } = view.state;
+            // Backspace at the start of the line after a block, or Delete at the end of
+            // the line before one: select the block, as a first press does elsewhere.
+            if ((event.key === "Backspace" || event.key === "Delete") && selection.empty && !event.altKey) {
+              const $c = selection.$from;
+              const back = event.key === "Backspace";
+              const atEdge = back ? $c.parentOffset === 0 : $c.parentOffset === $c.parent.content.size;
+              if (atEdge && $c.depth >= 1) {
+                const edge = back ? $c.before($c.depth) : $c.after($c.depth);
+                const $e = view.state.doc.resolve(edge);
+                const next = back ? $e.nodeBefore : $e.nodeAfter;
+                if (next?.type.name === "evidence") {
+                  const at = back ? edge - next.nodeSize : edge;
+                  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+                  return true;
+                }
+              }
+            }
             const onEvidence = selection instanceof NodeSelection && selection.node.type.name === "evidence";
             if ((event.key === "Backspace" || event.key === "Delete") && (onEvidence || selectionHoldsEvidence(view.state))) {
               return removeSelection(view);

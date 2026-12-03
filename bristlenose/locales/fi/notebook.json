@@ -16,6 +16,8 @@
   "dismiss": "Ohita",
   "editHere": "Muokkaa tässä",
   "editHereFailed": "Muokkausta ei voitu siirtää tänne. Yritä hetken päästä uudelleen.",
+  "tryAgain": "Yritä uudelleen",
+  "unsavedChanges": "Viimeisimpiä muutoksia ei ole tallennettu.",
   "banner": {
     "otherWindow": "Muokataan toisessa ikkunassa.",
     "replaced": "”Analysoi uudelleen” hylkäsi tämän muistikirjan. Kopioi, mitä haluat säilyttää.",

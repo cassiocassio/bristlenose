@@ -16,6 +16,8 @@
   "dismiss": "Descartar",
   "editHere": "Editar aquí",
   "editHereFailed": "No se ha podido pasar la edición aquí. Inténtalo de nuevo en un momento.",
+  "tryAgain": "Reintentar",
+  "unsavedChanges": "Tus últimos cambios no se han guardado.",
   "banner": {
     "otherWindow": "Se está editando en otra ventana.",
     "replaced": "«Reanalizar» ha descartado esta libreta. Copia lo que quieras conservar.",

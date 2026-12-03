@@ -16,6 +16,8 @@
   "dismiss": "Lukk",
   "editHere": "Rediger her",
   "editHereFailed": "Redigeringen kunne ikke flyttes hit. Prøv igjen om et øyeblikk.",
+  "tryAgain": "Prøv igjen",
+  "unsavedChanges": "De siste endringene dine er ikke lagret.",
   "banner": {
     "otherWindow": "Redigeres i et annet vindu.",
     "replaced": "Denne notatboken ble forkastet av «Analyser på nytt». Kopier det du vil beholde.",

@@ -4,7 +4,7 @@
  *
  * TipTap's own extensions carry attributes the server does not accept (a link's
  * `target`, a list's `type`), so the document is sent through `toServerDoc`,
- * which keeps only what the schema names. `notebookSchema.contract.test.ts`
+ * which keeps only what the schema names. `notebook.test.ts`
  * holds this file to the JSON, so the two cannot drift.
  */
 
@@ -20,6 +20,10 @@ import HardBreak from "@tiptap/extension-hard-break";
 import { BulletList, OrderedList, ListItem } from "@tiptap/extension-list";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
 import type { NotebookDocNode } from "./notebookApi";
+
+/** notebook-schema.json's range for an ordered list's first number. */
+export const LIST_START_MIN = 1;
+export const LIST_START_MAX = 100000;
 
 /** The block-level node types a document may hold after its title. */
 export const BLOCK_NODES = [
@@ -152,7 +156,13 @@ export function toServerDoc(node: NotebookDocNode): NotebookDocNode {
     for (const key of allowed) {
       const v = node.attrs[key];
       if (v === null || v === undefined) continue;
-      if (node.type === "orderedList" && key === "start" && v === 1) continue;
+      if (node.type === "orderedList" && key === "start") {
+        // "0. " or "100001. " makes a list the server would refuse, and a refused
+        // document stops saving: clamp into its range (notebook-schema.json).
+        const start = Math.min(Math.max(Math.trunc(Number(v)) || 1, LIST_START_MIN), LIST_START_MAX);
+        if (start !== 1) kept[key] = start;
+        continue;
+      }
       kept[key] = v;
     }
     if (Object.keys(kept).length) out.attrs = kept;

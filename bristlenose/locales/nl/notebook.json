@@ -16,6 +16,8 @@
   "dismiss": "Sluit",
   "editHere": "Hier bewerken",
   "editHereFailed": "Het bewerken kon niet naar hier worden verplaatst. Probeer het zo opnieuw.",
+  "tryAgain": "Probeer opnieuw",
+  "unsavedChanges": "Je laatste wijzigingen zijn niet bewaard.",
   "banner": {
     "otherWindow": "Wordt in een ander venster bewerkt.",
     "replaced": "Dit notitieboek is weggegooid door “Opnieuw analyseren”. Kopieer wat je wilt houden.",

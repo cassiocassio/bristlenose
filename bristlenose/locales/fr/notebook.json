@@ -16,6 +16,8 @@
   "dismiss": "Fermer",
   "editHere": "Modifier ici",
   "editHereFailed": "Impossible de déplacer la modification ici. Réessayez dans un instant.",
+  "tryAgain": "Réessayer",
+  "unsavedChanges": "Vos dernières modifications ne sont pas enregistrées.",
   "banner": {
     "otherWindow": "En cours de modification dans une autre fenêtre.",
     "replaced": "Ce carnet a été abandonné par « Réanalyser ». Copiez ce que vous voulez garder.",

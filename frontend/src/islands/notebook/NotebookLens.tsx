@@ -20,7 +20,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useTranslation } from "react-i18next";
+import { useTranslation, type UseTranslationOptions } from "react-i18next";
 import { EditorContent, NodeViewWrapper, useEditor, type Editor, type ReactNodeViewProps } from "@tiptap/react";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
 import { useQuoteCards, useReportQuotes } from "../quoteCardHost";
@@ -34,13 +34,13 @@ import {
   dismissNotice,
   getNotebook,
   newClientId,
-  NotebookRequestError,
   releaseLease,
   renewLease,
   takeLease,
   type NotebookBlock,
   type NotebookDocNode,
   type NotebookResponse,
+  type SaveBody,
 } from "./notebookApi";
 import "./notebook.css";
 import { ensureNotebookStrings } from "./notebookStrings";
@@ -65,9 +65,21 @@ interface NotebookCtx {
 const NotebookContext = createContext<NotebookCtx | null>(null);
 
 /** One evidence block: the researcher's title, the shipped card, their note. */
-function EvidenceView({ node, selected }: ReactNodeViewProps) {
+/** Re-render when the notebook's strings for a new language arrive: they are
+ *  added after i18next's languageChanged, which alone would leave English. */
+const STRINGS_OPTS = { bindI18nStore: "added" } as UseTranslationOptions<undefined>;
+
+function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   const ctx = useContext(NotebookContext);
-  const { t } = useTranslation("notebook");
+  const { t } = useTranslation("notebook", STRINGS_OPTS);
+  // Escape inside the block goes back to the document, with the block selected (§7.3).
+  const backToDocument = (e: React.KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    const pos = getPos();
+    if (typeof pos !== "number") return;
+    e.preventDefault();
+    editor.chain().setNodeSelection(pos).focus().run();
+  };
   const blockId = String(node.attrs.blockId);
   const block = ctx?.blocks.get(blockId);
   const q = block?.quote ? ctx?.byId.get(block.quote.id) : undefined;
@@ -92,6 +104,7 @@ function EvidenceView({ node, selected }: ReactNodeViewProps) {
       data-status={block?.status ?? "loading"}
       role="group"
       aria-label={label}
+      onKeyDown={backToDocument}
     >
       <span className="bn-nb-grip" data-drag-handle="" contentEditable={false} aria-hidden="true" />
       <input
@@ -99,7 +112,7 @@ function EvidenceView({ node, selected }: ReactNodeViewProps) {
         value={block?.title ?? ""}
         placeholder={t("blockTitlePlaceholder")}
         aria-label={t("blockTitleLabel")}
-        disabled={ctx?.readOnly}
+        readOnly={ctx?.readOnly}
         onChange={(e) => ctx?.setField(blockId, "title", e.target.value)}
       />
       {body}
@@ -109,7 +122,7 @@ function EvidenceView({ node, selected }: ReactNodeViewProps) {
         value={block?.note ?? ""}
         placeholder={t("notePlaceholder")}
         aria-label={t("noteLabel")}
-        disabled={ctx?.readOnly}
+        readOnly={ctx?.readOnly}
         onChange={(e) => ctx?.setField(blockId, "note", e.target.value)}
       />
     </NodeViewWrapper>
@@ -118,20 +131,31 @@ function EvidenceView({ node, selected }: ReactNodeViewProps) {
 
 /** The lens: loads the notebook, then mounts the editor with it. */
 export function NotebookLens() {
-  const { t } = useTranslation("notebook");
+  const { t } = useTranslation("notebook", STRINGS_OPTS);
   const [client] = useState(newClientId);
   const [loaded, setLoaded] = useState<NotebookResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [stringsReady, setStringsReady] = useState(false);
+  const [carried, setCarried] = useState<Carried | null>(null);
 
   useEffect(() => {
-    void ensureNotebookStrings().then(() => setStringsReady(true));
+    // A failure here falls back to English keys; it must never leave the lens blank.
+    void ensureNotebookStrings()
+      .catch(() => {})
+      .finally(() => setStringsReady(true));
   }, []);
 
   const reload = useCallback(() => {
-    getNotebook(client)
+    // A save left behind by an editor that was closed goes first, so what loads includes it.
+    let left: Carried | null = null;
+    void drainDetached()
+      .then((c) => {
+        left = c;
+        return getNotebook(client);
+      })
       .then((nb) => {
+        setCarried(left);
         setLoaded(nb);
         setFailed(false);
         setGeneration((g) => g + 1);
@@ -144,9 +168,55 @@ export function NotebookLens() {
   }, [reload]);
 
   if (!stringsReady) return null;
-  if (failed) return <p className="bn-empty-state">{t("loadFailed")}</p>;
+  if (failed) {
+    return (
+      <p className="bn-empty-state">
+        {t("loadFailed")}{" "}
+        <button type="button" className="bn-nb-banner-btn" onClick={reload}>
+          {t("tryAgain")}
+        </button>
+      </p>
+    );
+  }
   if (!loaded) return <p className="bn-empty-state" aria-busy="true">{t("status.loading")}</p>;
-  return <NotebookEditor key={generation} initial={loaded} client={client} onReload={reload} />;
+  return (
+    <NotebookEditor key={generation} initial={loaded} carried={carried} client={client} onReload={reload} />
+  );
+}
+
+/** What a closed editor could not send: its document, its block fields, and the
+ *  evidence it last agreed with the server on (so a later merge knows which side
+ *  removed what). */
+interface Carried {
+  doc: NotebookDocNode;
+  blocks: SaveBody["blocks"];
+  agreed: string[];
+}
+
+/** A saver whose editor has gone with text still unsent: kept retrying, and
+ *  drained before the lens loads again. Whatever it still cannot send is carried
+ *  into the next editor, which merges and saves it (never discarded). */
+let detached: { saver: NotebookSaver; carried: Carried } | null = null;
+
+function keepDetached(saver: NotebookSaver, carried: Carried): void {
+  detached?.saver.dispose();
+  detached = { saver, carried };
+}
+
+async function drainDetached(): Promise<Carried | null> {
+  const pending = detached;
+  if (!pending) return null;
+  detached = null;
+  const done = await Promise.race([
+    pending.saver.flush(),
+    new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000)),
+  ]);
+  pending.saver.dispose();
+  return done ? null : pending.carried;
+}
+
+function countMarkers(doc: NotebookDocNode): number {
+  return (doc.content ?? []).filter((n) => n.type === "removedEvidence").length;
 }
 
 function blocksMap(list: NotebookBlock[]): Map<string, NotebookBlock> {
@@ -155,16 +225,25 @@ function blocksMap(list: NotebookBlock[]): Map<string, NotebookBlock> {
 
 function NotebookEditor({
   initial,
+  carried,
   client,
   onReload,
 }: {
   initial: NotebookResponse;
+  carried: Carried | null;
   client: string;
   onReload: () => void;
 }) {
-  const { t } = useTranslation("notebook");
+  const { t } = useTranslation("notebook", STRINGS_OPTS);
   const host = useReportQuotes("Notebook");
-  const [blocks, setBlocks] = useState(() => blocksMap(initial.blocks));
+  const [blocks, setBlocks] = useState(() => {
+    const map = blocksMap(initial.blocks);
+    for (const [id, f] of Object.entries(carried?.blocks ?? {})) {
+      const b = map.get(id);
+      if (b) map.set(id, { ...b, title: f.title ?? b.title, note: f.note ?? b.note, clipOpen: f.clipOpen ?? b.clipOpen });
+    }
+    return map;
+  });
   const blocksRef = useRef(blocks);
   useLayoutEffect(() => {
     blocksRef.current = blocks;
@@ -175,7 +254,8 @@ function NotebookEditor({
   const [leaseLost, setLeaseLost] = useState(initial.lease.heldByOther);
   const editorRef = useRef<Editor | null>(null);
   /** Block ids the server held when this editor last agreed with it. */
-  const agreedIds = useRef(new Set(evidenceIds(initial.doc)));
+  const agreedIds = useRef(new Set(carried ? carried.agreed : evidenceIds(initial.doc)));
+  const startDoc = carried?.doc ?? initial.doc;
   const syncing = useRef(false);
 
   const scope = useMemo(
@@ -193,7 +273,7 @@ function NotebookEditor({
         source: {
           snapshot: () => {
             const ed = editorRef.current;
-            const doc = toServerDoc((ed?.getJSON() ?? initial.doc) as NotebookDocNode);
+            const doc = toServerDoc((ed?.getJSON() ?? startDoc) as NotebookDocNode);
             const fields: Record<string, { title: string; note: string; clipOpen: boolean }> = {};
             for (const b of blocksRef.current.values()) {
               fields[b.blockId] = { title: b.title, note: b.note, clipOpen: b.clipOpen };
@@ -211,8 +291,22 @@ function NotebookEditor({
           const drop = new Set(ids);
           const tr = ed.state.tr.setMeta(FROM_SERVER, true).setMeta("addToHistory", false);
           const positions: number[] = [];
+          const count = new Map<string, number>();
+          ed.state.doc.forEach((child) => {
+            if (child.type.name !== "evidence") return;
+            const id = String(child.attrs.blockId);
+            count.set(id, (count.get(id) ?? 0) + 1);
+          });
+          const seen = new Set<string>();
           ed.state.doc.forEach((child, offset) => {
-            if (child.type.name === "evidence" && drop.has(String(child.attrs.blockId))) positions.push(offset);
+            if (child.type.name !== "evidence") return;
+            const id = String(child.attrs.blockId);
+            if (!drop.has(id)) return;
+            // A duplicated block: the server kept its first copy and reported the
+            // id; only the extra copies go. A block it no longer has at all goes.
+            const duplicate = (count.get(id) ?? 0) > 1;
+            if (!duplicate || seen.has(id)) positions.push(offset);
+            seen.add(id);
           });
           for (const pos of positions.reverse()) {
             const n = tr.doc.nodeAt(pos);
@@ -227,9 +321,20 @@ function NotebookEditor({
     [],
   );
 
+  // A refused document stays editable: the researcher's next edit may be the fix,
+  // and an editor that locks can't even be selected and copied from.
   const readOnly =
-    leaseLost || saveState.kind === "leaseHeld" || saveState.kind === "replaced" ||
-    saveState.kind === "paused" || saveState.kind === "invalid";
+    leaseLost || saveState.kind === "leaseHeld" || saveState.kind === "replaced" || saveState.kind === "paused";
+  const readOnlyRef = useRef(readOnly);
+  useLayoutEffect(() => {
+    readOnlyRef.current = readOnly;
+  }, [readOnly]);
+  // A transient message ("can't be typed over", "taken out") gives the line back after a while.
+  useEffect(() => {
+    if (!status) return;
+    const timer = setTimeout(() => setStatus(""), 6000);
+    return () => clearTimeout(timer);
+  }, [status]);
 
   const setField = useCallback(
     (blockId: string, field: "title" | "note", value: string) => {
@@ -267,7 +372,7 @@ function NotebookEditor({
         showOnlyCurrent: false,
       }),
     ],
-    content: initial.doc as unknown as Record<string, unknown>,
+    content: startDoc as unknown as Record<string, unknown>,
     shouldRerenderOnTransaction: false,
     editorProps: { attributes: { class: "bn-nb-doc", "aria-label": t("editorLabel") } },
     onUpdate: () => saver.changed(),
@@ -275,8 +380,12 @@ function NotebookEditor({
   useLayoutEffect(() => {
     editorRef.current = editor;
     // The loaded document is the server's: TipTap's normalising of it is not an edit.
-    if (editor) saver.baseline();
-  }, [editor, saver]);
+    // Carried text is not the server's, so it is never taken as already saved.
+    if (editor && !carried) saver.baseline();
+  }, [editor, saver, carried]);
+  // Text a closed editor could not send: merge the server's evidence changes into
+  // it, then save it. Once per editor.
+  const carriedDone = useRef(false);
 
   useEffect(() => {
     editor?.setEditable(!readOnly);
@@ -294,19 +403,54 @@ function NotebookEditor({
         return;
       }
       const serverIds = new Set(evidenceIds(server.doc));
+      if (readOnlyRef.current) {
+        // Unsaved text of ours is never replaced: the banner offers Edit Here,
+        // which keeps it.
+        if (saver.hasUnsaved) return;
+        // Not the editor: show the server's notebook as it is, and send nothing back,
+        // so a window that is only reading can never push stale text over newer.
+        editor.commands.setContent(server.doc as unknown as Record<string, unknown>, {
+          emitUpdate: false,
+        });
+        setBlocks(blocksMap(server.blocks));
+        setNotice(server.removedNotice);
+        agreedIds.current = serverIds;
+        saver.rebase(server.revision, server.lineage);
+        saver.baseline();
+        return;
+      }
       const mine = new Set(evidenceIds(editor.getJSON() as NotebookDocNode));
       const tr = editor.state.tr.setMeta(FROM_SERVER, true).setMeta("addToHistory", false);
-      const removals: number[] = [];
+      // A withdrawal leaves a marker where its evidence was (§11.2); a dismissed
+      // notice takes the markers away. The markers carry no id, so new ones take
+      // the place of the first removals, in order.
+      const serverMarkers = countMarkers(server.doc);
+      let localMarkers = 0;
+      editor.state.doc.forEach((child) => {
+        if (child.type.name === "removedEvidence") localMarkers += 1;
+      });
+      let toMark = Math.max(0, serverMarkers - localMarkers);
+      const ops: { pos: number; mark: boolean }[] = [];
       editor.state.doc.forEach((child, offset) => {
+        if (child.type.name === "removedEvidence") {
+          if (serverMarkers === 0) ops.push({ pos: offset, mark: false });
+          return;
+        }
         if (child.type.name !== "evidence") return;
         const id = String(child.attrs.blockId);
         // Gone from the server's document, and it was there when we last agreed:
         // the server removed it (the Quotes card, a withdrawal).
-        if (!serverIds.has(id) && agreedIds.current.has(id)) removals.push(offset);
+        if (!serverIds.has(id) && agreedIds.current.has(id)) {
+          ops.push({ pos: offset, mark: toMark > 0 });
+          if (toMark > 0) toMark -= 1;
+        }
       });
-      for (const pos of removals.reverse()) {
-        const n = tr.doc.nodeAt(pos);
-        if (n) tr.delete(pos, pos + n.nodeSize);
+      const markerType = editor.schema.nodes.removedEvidence;
+      for (const op of ops.reverse()) {
+        const n = tr.doc.nodeAt(op.pos);
+        if (!n) continue;
+        if (op.mark) tr.replaceWith(op.pos, op.pos + n.nodeSize, markerType.create());
+        else tr.delete(op.pos, op.pos + n.nodeSize);
       }
       const evidenceType = editor.schema.nodes.evidence;
       for (const id of serverIds) {
@@ -316,18 +460,42 @@ function NotebookEditor({
         }
       }
       if (tr.docChanged) editor.view.dispatch(tr);
-      setBlocks(blocksMap(server.blocks));
+      // The server's status and quote, but the researcher's own unsaved title,
+      // note and clip state for every block this editor holds.
+      setBlocks((prev) => {
+        const next = blocksMap(server.blocks);
+        for (const [id, local] of prev) {
+          const fresh = next.get(id);
+          if (fresh) next.set(id, { ...fresh, title: local.title, note: local.note, clipOpen: local.clipOpen });
+        }
+        return next;
+      });
       setNotice(server.removedNotice);
       agreedIds.current = serverIds;
       saver.rebase(server.revision, server.lineage);
       saver.resume();
       if (tr.docChanged) saver.changed();
     } catch {
-      /* the next revision move retries */
+      // The poll waits for a clean saver, so a dirty one would never be retried: try again.
+      if (saver.hasUnsaved) setTimeout(() => void syncFromServerRef.current(), 3000);
     } finally {
       syncing.current = false;
     }
   }, [client, editor, initial.lineage, saver]);
+
+  const syncFromServerRef = useRef(syncFromServer);
+  useLayoutEffect(() => {
+    syncFromServerRef.current = syncFromServer;
+  }, [syncFromServer]);
+
+  useEffect(() => {
+    if (!carried || !editor || carriedDone.current) return;
+    carriedDone.current = true;
+    const merge = leaseLost ? Promise.resolve() : syncFromServer();
+    // Saving it: refused if another window holds the lease, which leaves it
+    // unsaved here with Edit Here on offer.
+    void merge.then(() => saver.changed());
+  }, [carried, editor, leaseLost, saver, syncFromServer]);
 
   // The condition poll reports the notebook's revision; a move we did not make
   // is a change from elsewhere.
@@ -374,21 +542,51 @@ function NotebookEditor({
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("pagehide", onPageHide);
-      void saver.flush().finally(() => saver.dispose());
+      // Leaving the lens: freeze what was on screen; if it cannot be saved now,
+      // the saver keeps trying after the editor has gone (never discarded).
+      const final = saver.snapshot();
+      const agreed = [...agreedIds.current];
+      saver.detach(final);
+      if (!saver.hasUnsaved) {
+        saver.dispose();
+        return;
+      }
+      // Kept before the flush resolves, so a lens opened meanwhile drains it.
+      keepDetached(saver, { ...final, agreed });
+      void saver.flush().then((ok) => {
+        if (ok && detached?.saver === saver) {
+          detached = null;
+          saver.dispose();
+        }
+      });
     };
   }, [saver, client]);
 
   const editHere = useCallback(async () => {
     try {
       await takeLease(client);
-      onReload();
-    } catch (e) {
-      if (e instanceof NotebookRequestError) setStatus(t("editHereFailed"));
+    } catch {
+      setStatus(t("editHereFailed"));
+      return;
     }
-  }, [client, onReload, t]);
+    if (!saver.hasUnsaved) {
+      onReload(); // nothing of ours to keep: start from what the server holds
+      return;
+    }
+    // This window's unsaved text stays; it becomes the editor and saves it.
+    readOnlyRef.current = false; // the sync must merge, not replace (render comes later)
+    setLeaseLost(false);
+    setSaveState({ kind: "pending" });
+    saver.resume();
+    void syncFromServer();
+  }, [client, onReload, saver, syncFromServer, t]);
 
   const dismiss = useCallback(async () => {
-    await dismissNotice().catch(() => {});
+    try {
+      await dismissNotice();
+    } catch {
+      return; // the notice stays: the server still has it
+    }
     setNotice(0);
     void syncFromServer();
   }, [syncFromServer]);
@@ -429,7 +627,12 @@ function NotebookEditor({
         <EditorContent editor={editor} />
       </NotebookContext.Provider>
       <p className="bn-nb-save" role="status" aria-live="polite">
-        {status || (SAVE_KEYS[saveState.kind] ? t(SAVE_KEYS[saveState.kind] as string) : "")}
+        {status ||
+          (saver.stranded
+            ? t("unsavedChanges")
+            : SAVE_KEYS[saveState.kind]
+              ? t(SAVE_KEYS[saveState.kind] as string)
+              : "")}
       </p>
     </section>
   );

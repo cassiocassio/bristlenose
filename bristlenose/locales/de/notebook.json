@@ -16,6 +16,8 @@
   "dismiss": "Schließen",
   "editHere": "Hier bearbeiten",
   "editHereFailed": "Die Bearbeitung konnte nicht hierher verlegt werden. Versuchen Sie es gleich noch einmal.",
+  "tryAgain": "Erneut versuchen",
+  "unsavedChanges": "Deine letzten Änderungen sind nicht gesichert.",
   "banner": {
     "otherWindow": "Wird in einem anderen Fenster bearbeitet.",
     "replaced": "Dieses Notizbuch wurde durch „Erneut analysieren“ verworfen. Kopieren Sie alles, was Sie behalten möchten.",

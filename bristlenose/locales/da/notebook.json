@@ -16,6 +16,8 @@
   "dismiss": "Afvis",
   "editHere": "Redigér her",
   "editHereFailed": "Redigeringen kunne ikke flyttes hertil. Prøv igen om et øjeblik.",
+  "tryAgain": "Prøv igen",
+  "unsavedChanges": "Dine seneste ændringer er ikke gemt.",
   "banner": {
     "otherWindow": "Redigeres i et andet vindue.",
     "replaced": "Denne notesbog blev kasseret af „Analysér igen“. Kopiér det, du vil beholde.",

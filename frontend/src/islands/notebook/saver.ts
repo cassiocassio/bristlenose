@@ -53,6 +53,9 @@ export interface SaverOptions {
   put?: (body: SaveBody) => Promise<SaveAnswer>;
 }
 
+/** Steady typing never pauses for 800 ms; it still saves this often. */
+export const MAX_WAIT_MS = 5000;
+
 export class NotebookSaver {
   private revision: number;
   private lineage: string | null;
@@ -62,6 +65,10 @@ export class NotebookSaver {
   private stopped = false;
   private lastSent = "";
   private failures = 0;
+  /** Stopped because the server refused the document itself: the next edit may fix it. */
+  private refusedDoc = false;
+  /** When the oldest unsent change was made: steady typing still saves (MAX_WAIT_MS). */
+  private pendingSince: number | null = null;
   private readonly delay: number;
   private readonly put: (body: SaveBody) => Promise<SaveAnswer>;
 
@@ -98,11 +105,24 @@ export class NotebookSaver {
     this.lineage = lineage;
   }
 
-  /** Something changed: save after the quiet period. */
+  /** The document and fields as the editor holds them now. */
+  snapshot(): { doc: NotebookDocNode; blocks: SaveBody["blocks"] } {
+    return this.opts.source.snapshot();
+  }
+
+  /** Something changed: save after the quiet period, and at least every MAX_WAIT_MS. */
   changed(): void {
+    if (this.stopped && this.refusedDoc) {
+      // The researcher is editing what the server refused: that edit may be the fix.
+      this.stopped = false;
+      this.refusedDoc = false;
+    }
     if (this.stopped) return;
     this.dirty = true;
     this.opts.onState({ kind: "pending" });
+    const now = Date.now();
+    this.pendingSince ??= now;
+    if (this.timer && now - this.pendingSince >= MAX_WAIT_MS) return; // let it fire
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), this.delay);
   }
@@ -113,6 +133,7 @@ export class NotebookSaver {
       clearTimeout(this.timer);
       this.timer = null;
     }
+    this.pendingSince = null;
     if (this.inFlight) await this.inFlight;
     if (this.stopped || !this.dirty) return !this.dirty;
     const snap = this.opts.source.snapshot();
@@ -176,24 +197,51 @@ export class NotebookSaver {
         return;
       case "run_in_progress":
         this.opts.onState({ kind: "paused" });
-        this.retryLater(5000);
+        this.retryLater(5000, true); // quiet: the banner says why, not "failed"
         return;
       case "invalid":
         this.stopped = true;
+        this.refusedDoc = true;
         this.opts.onState({ kind: "invalid", path: String(body.path ?? "$") });
         return;
-      default:
-        // Unknown reasons never merge and never clear the dirty flag.
+      default: {
+        // A refusal that will not change by retrying (too large, unauthorised, gone,
+        // a malformed save) stops, and says the text is not saved. Only a busy server
+        // (503), a timeout and a rate limit are worth retrying. Unknown reasons never
+        // merge and never clear the dirty flag.
+        const status = err.refusal.status;
+        if (status >= 400 && status < 500 && status !== 408 && status !== 409 && status !== 429) {
+          this.stopped = true;
+          this.refusedDoc = true; // too large, say: shortening it is the way out
+          this.opts.onState({ kind: "invalid", path: reason });
+          return;
+        }
         this.retryLater();
+      }
     }
   }
 
-  private retryLater(base = 2000): void {
+  private retryLater(base = 2000, quiet = false): void {
     this.failures += 1;
     const wait = Math.min(base * this.failures, 30_000);
-    this.opts.onState({ kind: "failed", retryInMs: wait });
+    if (!quiet) this.opts.onState({ kind: "failed", retryInMs: wait });
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), wait);
+  }
+
+  /** Is the saver stopped while holding text it could not send? */
+  get stranded(): boolean {
+    return this.stopped && this.hasUnsaved;
+  }
+
+  /** Keep saving after the editor that owned this saver has gone: the text it
+   *  last showed is frozen here, and retried until it lands (leaving the lens
+   *  must never discard a refused save). */
+  detach(final: { doc: NotebookDocNode; blocks: SaveBody["blocks"] }): void {
+    (this.opts as { source: SaverSource }).source = { snapshot: () => final };
+    (this.opts as { onState: (s: SaveState) => void }).onState = () => {};
+    (this.opts as { onDropped: (ids: string[]) => void }).onDropped = () => {};
+    this.opts.onSaved = undefined;
   }
 
   /** Resume after the editor took the lease back or applied a conflict. */

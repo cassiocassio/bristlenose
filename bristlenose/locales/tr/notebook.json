@@ -16,6 +16,8 @@
   "dismiss": "Kapat",
   "editHere": "Burada Düzenle",
   "editHereFailed": "Düzenleme buraya taşınamadı. Birazdan yeniden deneyin.",
+  "tryAgain": "Tekrar Dene",
+  "unsavedChanges": "Son değişiklikleriniz kaydedilmedi.",
   "banner": {
     "otherWindow": "Başka bir pencerede düzenleniyor.",
     "replaced": "Bu not defteri “Yeniden Analiz Et” ile atıldı. Saklamak istediklerinizi kopyalayın.",

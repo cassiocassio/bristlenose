@@ -142,10 +142,30 @@ const CLIENT_KEY = "bn-notebook-client";
 
 /** This tab's editor id. Kept in sessionStorage, so a reload is the same editor
  *  and keeps its lease; a second window is a second editor. */
+/** Set while a page holding the id is open; cleared as it goes (a reload). A
+ *  duplicated tab copies sessionStorage with this still set, and so knows it is
+ *  a second window and takes an id of its own: two tabs never share a lease. */
+const LIVE_KEY = "bn-notebook-client-live";
+let pageClient: string | null = null;
+
 export function newClientId(): string {
+  if (pageClient) return pageClient;
+  pageClient = pickClientId();
+  try {
+    sessionStorage.setItem(LIVE_KEY, "1");
+    window.addEventListener("pagehide", () => sessionStorage.setItem(LIVE_KEY, "0"));
+    window.addEventListener("pageshow", () => sessionStorage.setItem(LIVE_KEY, "1"));
+  } catch {
+    /* no sessionStorage */
+  }
+  return pageClient;
+}
+
+function pickClientId(): string {
   try {
     const kept = sessionStorage.getItem(CLIENT_KEY);
-    if (kept && /^[a-f0-9]{24}$/.test(kept)) return kept;
+    const live = sessionStorage.getItem(LIVE_KEY) === "1";
+    if (kept && !live && /^[a-f0-9]{24}$/.test(kept)) return kept;
   } catch {
     /* no sessionStorage: one id per page load */
   }

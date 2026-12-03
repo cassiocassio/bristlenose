@@ -786,3 +786,20 @@ P2 (storage) is built on the `notebook-lens` branch: `bristlenose/server/noteboo
   - SECURITY.md's account of the notebook and `secure_delete`;
   - the Mac's `CurationCountsReader` counting notebook blocks;
   - a two-connection test that pins the locking claim (today only the review's probe shows it).
+
+### P3 and P4 (the editor and the Quotes button), 3 Dec 2026
+
+The lens (`frontend/src/islands/notebook/`) and the Add to Notebook button on quote cards are built behind `featureFlags.notebook`, which is off. They had a Fable code review and a silent-failure review, and every finding is fixed. It was exercised in a browser against a copied study: reload, a change from another lens, a paste, Backspace next to a block, Escape out of a block, and leaving the lens while saves fail. Where the build differs from the text above:
+
+- **TipTap's packages are pinned one by one at 3.35.1, in a lazy chunk** (132 kB gz). The lens's strings are a lazy `notebook` namespace with their own locale glob. The first-paint budget rose by 1 kB, to 227 kB, for the lens's route and nav entry (reason recorded in `check-bundle-budget.py`).
+- **Enter on a selected block moves into its first control; Escape there comes back** with the block selected. Backspace at the start of the line after a block, or Delete at the end of the line before one, selects the block rather than being refused.
+- **A paste never adds a second copy of evidence already in the document**, because the server keeps one block per id. When the server drops a duplicate anyway, the editor removes only the extra copy.
+- **A refused document stays editable.** The next edit tries the save again. A 413 or a schema refusal is not retried until something changes. An ordered list's first number is clamped into the server's range, so typing "0. " cannot stop saving.
+- **Leaving the lens never discards unsent text.** The saver freezes what was on screen and keeps retrying after the editor has gone. If the text still has not landed when the lens reopens, it is carried into the new editor, merged with the server's evidence changes, and saved.
+- **A window that is only reading never sends.** It takes the server's document whole, except when it holds unsaved text of its own, which Edit Here keeps.
+- **One client id per window.** A reload keeps its id. A duplicated tab, which copies sessionStorage, takes a new one.
+- **Saves happen at least every 5 s while typing continues**, as well as after an 800 ms pause.
+- **Withdrawal markers follow the server.** A sync turns removed evidence into a marker when the server holds new ones, and removes the markers when the notice is dismissed. Markers carry no id, so they fill the first removals in order.
+- **The Quotes button is lazy**, with its icons and its small store, and costs nothing while the flag is off.
+- **Kept on purpose:** switching lens keeps the lease until it expires (60 s), so a quick return keeps editing. Another window can take it at once with Edit Here.
+- **Not built yet:** the `t` key, the Mac's native surfaces (the tab, the menus, the Format menu, undo, the flush on close), and P5 onwards.

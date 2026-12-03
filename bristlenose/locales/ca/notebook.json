@@ -16,6 +16,8 @@
   "dismiss": "Descarta",
   "editHere": "Edita aquí",
   "editHereFailed": "No s’ha pogut passar l’edició aquí. Torna-ho a provar d’aquí a un moment.",
+  "tryAgain": "Torna-ho a provar",
+  "unsavedChanges": "Els darrers canvis no s’han desat.",
   "banner": {
     "otherWindow": "S’està editant en una altra finestra.",
     "replaced": "«Torna a analitzar» ha descartat aquesta llibreta. Copia el que vulguis conservar.",

@@ -14,6 +14,8 @@
   "dismiss": "閉じる",
   "editHere": "ここで編集",
   "editHereFailed": "編集をここに移せませんでした。しばらくしてからもう一度お試しください。",
+  "tryAgain": "再試行",
+  "unsavedChanges": "最新の変更は保存されていません。",
   "banner": {
     "otherWindow": "別のウインドウで編集中です。",
     "replaced": "このノートは「再分析」で破棄されました。残したい内容はコピーしてください。",

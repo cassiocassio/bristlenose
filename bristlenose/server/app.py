@@ -494,6 +494,12 @@ def create_app(
                 build_chat_lens_html(app.state.auth_token), headers=_FRAME_HEADERS
             )
 
+    # In-app research agent ("Ask") spike: tools, handles, one Claude step.
+    if _settings.experimental_agent:
+        from bristlenose.server.routes.agent import agent_router
+
+        app.include_router(agent_router)
+
     # Dev API router (/api/dev/*, incl. the Run Inspector). Mounted under
     # `serve --dev` OR when `_BRISTLENOSE_DEV_ENDPOINTS=1` — the latter is set
     # by the DEBUG desktop build's sidecar so its native Run Inspector window

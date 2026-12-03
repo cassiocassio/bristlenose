@@ -92,7 +92,7 @@ export function searchSuggestionsFor(store: QuotesState, knownPeople = getSearch
   );
 }
 
-function choiceContext(store: QuotesState): ChoiceContext {
+export function choiceContext(store: QuotesState): ChoiceContext {
   const nameOnQuotes = (code: string): string | undefined =>
     store.quotes.find((q) => q.participant_id === code && q.speaker_name && q.speaker_name !== code)
       ?.speaker_name;

@@ -37,6 +37,7 @@ import { useAnchorReporter } from "../hooks/useAnchorReporter";
 import { useScrollToAnchor } from "../hooks/useScrollToAnchor";
 import { installNavigationShims } from "../shims/navigation";
 import { useProjectId } from "../hooks/useProjectId";
+import { installAgentBridge } from "../utils/agentBridge";
 import {
   installBridge,
   postRouteChange,
@@ -516,6 +517,7 @@ function AppShell() {
   // Install bridge namespace (once).
   useEffect(() => {
     if (!embedded) return;
+    installAgentBridge();
     installBridge({
       getActiveTab: () => activeTabForPath(locationBridgeRef.current.pathname),
       getFocusedQuoteId: () => focusedIdBridgeRef.current,

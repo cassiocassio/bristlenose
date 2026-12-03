@@ -308,6 +308,16 @@ struct RunBannerSettingsRowTests {
         #expect(RunBannerSettingsRow(.denied).offersSystemSettings)
     }
 
+    /// macOS reports "denied" while its request is still on screen (measured
+    /// 3 Dec 2026, macOS 27 and 15). The row must show it is asking, not "Off".
+    @Test func aRequestOnScreenReadsAsAskingNotOff() {
+        for status: RunBannerAuthorization? in [.denied, .notDetermined, nil] {
+            let row = RunBannerSettingsRow(status, isRequesting: true)
+            #expect(row == .asking, "\(String(describing: status))")
+            #expect(!row.offersSystemSettings)
+        }
+    }
+
     @Test func beforeMacOSAnswersTheRowShowsNothing() {
         let row = RunBannerSettingsRow(nil)
         #expect(row == .unknown)

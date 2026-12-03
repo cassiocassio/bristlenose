@@ -49,6 +49,10 @@ struct GeneralSettingsView: View {
     /// failed: a Debug build run from Xcode's build folder does this). Offer
     /// System Settings rather than leave a button that does nothing.
     @State private var askDidNotResolve = false
+    /// A request from this launch is on screen, from this pane or the first
+    /// analysis. While it is, macOS reports "denied", so the row shows it is
+    /// asking instead.
+    @State private var requestOutstanding = false
 
     /// The two news switches (`NewsPreferences`). `@AppStorage` only so the
     /// rows re-render when the keys change; what a row SHOWS comes from
@@ -153,6 +157,11 @@ struct GeneralSettingsView: View {
             Task { await refreshNotificationAuthorization() }
         }
         .onReceive(
+            NotificationCenter.default.publisher(for: .runBannerPermissionAsked)
+        ) { _ in
+            Task { await refreshNotificationAuthorization() }
+        }
+        .onReceive(
             NotificationCenter.default.publisher(for: .runBannerPermissionAnswered)
         ) { _ in
             Task { await refreshNotificationAuthorization() }
@@ -201,18 +210,21 @@ struct GeneralSettingsView: View {
 
     // MARK: - Notifications
 
-    private var notificationRow: RunBannerSettingsRow { RunBannerSettingsRow(notificationAuthorization) }
+    private var notificationRow: RunBannerSettingsRow {
+        RunBannerSettingsRow(notificationAuthorization,
+                             isRequesting: requestOutstanding || askingForNotifications)
+    }
 
     @ViewBuilder
     private var notificationValue: some View {
         switch notificationRow {
         case .unknown:
             EmptyView()
-        case .turnOn:
+        case .turnOn, .asking:
             Button(i18n.t("settings.general.notifyTurnOn")) {
                 Task { await askForNotifications() }
             }
-            .disabled(askingForNotifications)
+            .disabled(notificationRow == .asking)
         case .answered(let isOn):
             Text(i18n.t(isOn ? "settings.general.notifyOn" : "settings.general.notifyOff"))
                 .foregroundStyle(.secondary)
@@ -220,7 +232,9 @@ struct GeneralSettingsView: View {
     }
 
     private func refreshNotificationAuthorization() async {
-        notificationAuthorization = await SystemRunBannerSystem().authorization()
+        let system = SystemRunBannerSystem()
+        notificationAuthorization = await system.authorization()
+        requestOutstanding = system.isRequesting
     }
 
     /// The one thing the app may do: ask, while macOS has never been asked. No

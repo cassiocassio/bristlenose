@@ -43,6 +43,10 @@ extension Notification.Name {
     /// (Settings ▸ General's "Turn On…" or the first analysis). The Settings row
     /// re-reads on it, so it is true even while its window stays open.
     static let runBannerPermissionAnswered = Notification.Name("bristlenoseRunBannerPermissionAnswered")
+    /// A permission request has gone on screen, from either place that asks, so
+    /// the Settings row can show it is asking rather than the "denied" macOS
+    /// reports while the request is up.
+    static let runBannerPermissionAsked = Notification.Name("bristlenoseRunBannerPermissionAsked")
 }
 
 // MARK: - The coordinator
@@ -150,6 +154,7 @@ final class SystemRunBannerSystem: RunBannerSystem {
                 .requestAuthorization(options: [.alert, .sound])) ?? false
         }
         Self.inFlight = task
+        NotificationCenter.default.post(name: .runBannerPermissionAsked, object: nil)
         let granted = await task.value
         Self.inFlight = nil
         NotificationCenter.default.post(name: .runBannerPermissionAnswered, object: nil)

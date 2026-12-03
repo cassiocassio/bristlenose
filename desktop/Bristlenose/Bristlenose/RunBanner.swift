@@ -211,10 +211,16 @@ enum RunBannerSettingsRow: Equatable {
     case unknown
     /// Never asked: a "Turn On…" button that shows macOS's own request.
     case turnOn
+    /// A request from this launch is on screen, unanswered: "Turn On…" dimmed.
+    /// macOS already reports such an app as denied (measured 3 Dec 2026, macOS
+    /// 27 and 15), so without this the row would read "Off" while macOS is
+    /// still asking.
+    case asking
     /// Asked: the answer as the row's value, and "Open System Settings" below it.
     case answered(isOn: Bool)
 
-    init(_ authorization: RunBannerAuthorization?) {
+    init(_ authorization: RunBannerAuthorization?, isRequesting: Bool = false) {
+        if isRequesting { self = .asking; return }
         switch authorization {
         case nil: self = .unknown
         case .notDetermined: self = .turnOn

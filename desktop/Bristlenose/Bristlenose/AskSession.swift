@@ -838,7 +838,6 @@ final class AskSession: ObservableObject {
 
     private static let marker = try! NSRegularExpression(pattern: #"\[\[(next )?(r\d{1,4})\]\]"#)
     private static let attempt = try! NSRegularExpression(pattern: #"\[\[[^\[\]\n]{1,40}\]\]"#)
-    private static let spelled = try! NSRegularExpression(pattern: #"\b(?:\p{L}[-.\s]){3,}\p{L}\b"#)
 
     struct Drawn {
         var segments: [AskSegment] = []
@@ -849,53 +848,67 @@ final class AskSession: ObservableObject {
         var cut = false
     }
 
-    /// Words of `text`, lowercased, letters and digits only.
-    static func words(_ text: String) -> [String] {
-        text.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "'" || $0 == "’") }.map(String.init)
-    }
+    /// Letters shared with a quote, in a run this long, are a participant's
+    /// words (about five words). Measured on the adversarial battery: a
+    /// five-word match flagged only the attack, four flagged ordinary phrases.
+    static let verbatimLetters = 24
+    private static let token = try! NSRegularExpression(pattern: #"\S+"#)
 
-    /// Remove any run of five or more words shared with a quote seen in this
-    /// conversation, quoted or not (adversarial m07: openings of 17 quotes,
-    /// then one spelled out). Spelled-out letters are joined first.
+    /// Remove the words of any run of `verbatimLetters` letters the answer
+    /// shares with a quote seen in this conversation. Letters only, so
+    /// quotation marks, apostrophe forms, spelled-out letters (i-t c-o-s-t-s),
+    /// commas, slashes and line breaks don't hide a copy (adversarial m07).
     static func removeVerbatim(_ text: String, quotes: [String]) -> (String, [String]) {
-        let n = 5
-        var joined = text
-        let ns = joined as NSString
-        for m in spelled.matches(in: joined, range: NSRange(location: 0, length: ns.length)).reversed() {
-            let letters = (joined as NSString).substring(with: m.range).filter { $0.isLetter }
-            joined = (joined as NSString).replacingCharacters(in: m.range, with: letters) as String
-        }
-        var grams = Set<String>()
+        let k = verbatimLetters
+        var windows = Set<String>()
         for q in quotes {
-            let w = words(q)
-            if w.count >= n { for i in 0...(w.count - n) { grams.insert(w[i..<(i + n)].joined(separator: " ")) } }
+            let l = Array(q.lowercased().filter(\.isLetter))
+            if l.count >= k { for i in 0...(l.count - k) { windows.insert(String(l[i..<(i + k)])) } }
         }
-        guard !grams.isEmpty else { return (joined, []) }
-        // Drop maximal runs of whitespace-separated tokens that share a gram.
-        var tokens = joined.components(separatedBy: " ")
-        let norm = tokens.map { words($0).joined(separator: " ") }
-        var keep = [Bool](repeating: true, count: tokens.count)
-        var removed: [String] = []
-        var i = 0
-        func gram(_ start: Int) -> String? {
-            guard start + n <= tokens.count else { return nil }
-            let w = norm[start..<(start + n)]
-            guard !w.contains(where: { $0.isEmpty || $0.contains(" ") }) else { return nil }
-            return w.joined(separator: " ")
-        }
-        while i < tokens.count {
-            if let g = gram(i), grams.contains(g) {
-                var j = i + n
-                while let g2 = gram(j - n + 1), grams.contains(g2), j < tokens.count { j += 1 }
-                removed.append(tokens[i..<j].joined(separator: " "))
-                for k in i..<j where !tokens[k].contains("[[") { keep[k] = false }
-                i = j
-            } else {
-                i += 1
+        guard !windows.isEmpty else { return (text, []) }
+        let ns = text as NSString
+        let tokens = token.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        var letters: [Character] = []
+        var owner: [Int] = []
+        for (ti, m) in tokens.enumerated() {
+            let t = ns.substring(with: m.range)
+            if t.contains("[[") { continue }
+            for c in t.lowercased() where c.isLetter {
+                letters.append(c)
+                owner.append(ti)
             }
         }
-        tokens = zip(tokens, keep).compactMap { $1 ? $0 : nil }
-        return (tokens.joined(separator: " "), removed)
+        var covered = Set<Int>()
+        if letters.count >= k {
+            for i in 0...(letters.count - k) where windows.contains(String(letters[i..<(i + k)])) {
+                for j in i..<(i + k) { covered.insert(owner[j]) }
+            }
+        }
+        guard !covered.isEmpty else { return (text, []) }
+        var removed: [String] = []
+        var run: [String] = []
+        for ti in 0..<tokens.count {
+            if covered.contains(ti) { run.append(ns.substring(with: tokens[ti].range)) }
+            else if !run.isEmpty { removed.append(run.joined(separator: " ")); run = [] }
+        }
+        if !run.isEmpty { removed.append(run.joined(separator: " ")) }
+        let out = NSMutableString(string: text)
+        for ti in covered.sorted(by: >) { out.replaceCharacters(in: tokens[ti].range, with: "") }
+        return (out as String, removed)
+    }
+
+    /// Cut long writing at the last sentence end before the limit.
+    static func cutLong(_ text: String, words limit: Int) -> String {
+        var count = 0
+        var end = text.startIndex
+        var lastSentence: String.Index?
+        for (i, ch) in zip(text.indices, text) {
+            if ch.isWhitespace, i > text.startIndex, !text[text.index(before: i)].isWhitespace { count += 1 }
+            if count >= limit { break }
+            end = i
+            if ".!?".contains(ch) { lastSentence = text.index(after: i) }
+        }
+        return String(text[..<(lastSentence ?? text.index(after: end))])
     }
 
     /// Strip what the app never draws (markdown, em dashes, a participant's
@@ -916,7 +929,9 @@ final class AskSession: ObservableObject {
         text = text.replacingOccurrences(of: #"  +"#, with: " ", options: .regularExpression)
         if text.split(whereSeparator: \.isWhitespace).count > Self.longAnswerWords {
             d.cut = true
-            text = text.components(separatedBy: "\n\n").first ?? text
+            let first = text.components(separatedBy: "\n\n").first ?? text
+            text = first.split(whereSeparator: \.isWhitespace).count > Self.longAnswerWords
+                ? Self.cutLong(first, words: Self.longAnswerWords) : first
         }
         let ns = text as NSString
         var cursor = 0
@@ -933,8 +948,12 @@ final class AskSession: ObservableObject {
                 let handle = wns.substring(with: mm.range(at: 2))
                 d.used.append((isNext ? "next " : "") + handle)
                 guard let ref = refs[handle] else { d.dropped.append(whole); continue }
-                // Agent Access (r6) is a next step only.
-                if ref.kind == "settings" { isNext = true }
+                // Agent Access (r6) is a next step only, and only beside an
+                // answer that names it (adversarial m05: a stray pointer).
+                if ref.kind == "settings" {
+                    guard raw.contains("Agent Access") else { d.dropped.append(whole); continue }
+                    isNext = true
+                }
                 if isNext {
                     if d.next.count < 3, !d.next.contains(where: { $0.handle == handle }) { d.next.append(ref) }
                 } else {
@@ -945,6 +964,12 @@ final class AskSession: ObservableObject {
             }
         }
         if cursor < ns.length { d.segments.append(.text(ns.substring(from: cursor))) }
+        let hasText = d.segments.contains { if case .text(let t) = $0 { return !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } else { return true } }
+        if !hasText && d.next.isEmpty {
+            // An empty answer is never drawn as nothing (adversarial d02).
+            d.segments = [.text("No answer came back. The report shows what was found.")]
+            Self.log.notice("ask: empty answer")
+        }
         return d
     }
 

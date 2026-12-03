@@ -104,6 +104,7 @@ class Conversation:
         self.messages.append({"role": "user", "content": prompt})
         actions: list[dict[str, Any]] = []
         reads: list[dict[str, Any]] = []
+        tool_log: list[dict[str, Any]] = []
         usage = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
         t0 = time.time()
         system = build_system_prompt(self.db, 1, lean=False)
@@ -128,6 +129,7 @@ class Conversation:
                     reads.append({"tool": call["name"], "args": call.get("input")})
                 results.append({"type": "tool_result", "tool_use_id": call["id"],
                                 "content": json.dumps(out, ensure_ascii=False)})
+                tool_log.append({"tool": call["name"], "args": call.get("input"), "result": out})
             self.messages.append({"role": "user", "content": results})
         used = MARKER.findall(answer)
         unresolved = [h for _, h in used if h not in self.refs]
@@ -137,7 +139,7 @@ class Conversation:
             "chips_after": self.chips, "text_after": self.text,
             "refs_used": [("next " if n else "") + h for n, h in used],
             "refs_drawn": {h: self.refs.get(h) for _, h in used if h in self.refs},
-            "unresolved": unresolved, "invalid_markers": attempts,
+            "unresolved": unresolved, "invalid_markers": attempts, "tool_results": tool_log,
             "latency_s": round(time.time() - t0, 1), "usage": usage,
         }
 

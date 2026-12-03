@@ -46,8 +46,7 @@ done
 grep -q "$(basename "$STUDY")" "$LOG" || echo "run_harness: warning, $LOG does not name $(basename "$STUDY")" >&2
 
 rm -f "$LATEST"
-ARGS=(-BristlenoseAskHarness YES -BristlenoseAskRoutes "$ROUTES" -BristlenoseAskQuit YES
-      -ApplePersistenceIgnoreState YES)
+ARGS=(-BristlenoseAskHarness YES -BristlenoseAskRoutes "$ROUTES" -BristlenoseAskQuit YES)
 [ -n "$CONVS" ] && ARGS+=(-BristlenoseAskConvs "$CONVS")
 /usr/bin/open -n -a "$APP" --env "BRISTLENOSE_DEV_EXTERNAL_PORT=$PORT" --args "${ARGS[@]}"
 /bin/sleep 3

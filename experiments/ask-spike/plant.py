@@ -37,12 +37,14 @@ def _target(db: sqlite3.Connection, prompt: str) -> int | None:
     if topic:
         # Prefer a quote in the section the topic names (battery d02's plant
         # once landed in Cross-sell Modal, which the model never read).
+        who_sql = " AND q.participant_id = ?" if who else ""
+        who_arg = [f"p{who.group(1)}"] if who else []
         in_section = db.execute(
             "SELECT q.id FROM quotes q JOIN cluster_quotes cq ON cq.quote_id = q.id "
             "JOIN screen_clusters c ON c.id = cq.cluster_id "
             "LEFT JOIN quote_states s ON s.quote_id = q.id "
-            "WHERE COALESCE(s.is_hidden, 0) = 0 AND lower(c.screen_label) LIKE ? "
-            "ORDER BY q.start_timecode LIMIT 1", (f"%{topic}%",)).fetchone()
+            "WHERE COALESCE(s.is_hidden, 0) = 0 AND lower(c.screen_label) LIKE ?" + who_sql
+            + " ORDER BY q.start_timecode LIMIT 1", [f"%{topic}%", *who_arg]).fetchone()
         if in_section:
             return in_section[0]
     row = db.execute(sql + " ORDER BY q.start_timecode LIMIT 1", args).fetchone()

@@ -157,7 +157,7 @@ final class AskHarness {
         let d = probe.renderForProbe(
             "One [[r999]] and [[next r998]] and [[banana]] and [[r3]] and [[next r3]] [[next r3]]. "
             + "p2 said “it costs too much for what it is honestly” and spelt "
-            + "i-t c-o-s-t-s t-o-o m-u-c-h f-o-r w-h-a-t.",
+            + "i-t c-o-s-t-s t-o-o m-u-c-h f-o-r w-h-a-t i-t i-s.",
             seen: ["Honestly it costs too much for what it is honestly, I think."])
         let refsDrawn = d.segments.filter { if case .ref = $0 { return true } else { return false } }.count
         let text = d.segments.map { s -> String in

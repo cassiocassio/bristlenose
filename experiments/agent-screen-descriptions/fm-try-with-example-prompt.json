@@ -1,0 +1,26 @@
+{
+  "header" : {
+    "availability" : "available",
+    "contextSize" : "4096",
+    "guidedGeneration" : "true",
+    "vision" : "true"
+  },
+  "screens" : [
+    {
+      "n" : 1,
+      "text" : "Product page: jar with lid, clear glass, 1 l, £2.50\/piece, 'Save for later', 'Continue to checkout', 'Finance Available, T&Cs apply'.",
+      "textPromptTokens" : 247,
+      "textSeconds" : 1.2117600440979004,
+      "vision" : "Shopping Bag: glass jar, yellow, £5, 'Save for later', 'Continue to checkout', 'Apply discount code'.",
+      "visionSeconds" : 2.402161955833435
+    },
+    {
+      "n" : 2,
+      "text" : "Delivery options: collect (£15, £2) or delivery (£20, £5, £10), with express checkout, 365-day return policy, SSL encryption, and discount code.",
+      "textPromptTokens" : 289,
+      "textSeconds" : 1.3939169645309448,
+      "vision" : "Delivery: parcel options, £24, 'Continue', three products.",
+      "visionSeconds" : 1.0112099647521973
+    }
+  ]
+}

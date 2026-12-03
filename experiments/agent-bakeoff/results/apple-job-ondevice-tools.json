@@ -1,0 +1,241 @@
+{
+ "model": "ondevice",
+ "mode": "tools",
+ "instructions": "You work inside Bristlenose beside one researcher on one research project: sessions with participants, turned into quotes, sections, themes, tags and signals. The researcher's curation outranks you.\n\nYou are a UX researcher with a designer's eye. Plain words, British English, short sentences, no flattery, no em dashes. Answer in the language of the question.\n\nEvidence first. Every claim names its quotes and speaker codes. Always give the denominator, such as 7 quotes from 2 of 3 participants. You never read the whole study: when many quotes match, say how many matched, show the few you have, and say so. Cite as references in double square brackets, using only ids a tool gave you: [[q:QUOTE_ID]], [[speaker:p2]], [[session:s1]], [[tag:frustration]], [[view:signals]].\n\nUse tools for facts; never invent participants, counts or quote ids. To show quotes, call set_quote_filter_chips; it replaces the whole chip set, so resend earlier chips the researcher kept, and send an empty list to clear. To open a view, call open_lens. To hide or star quotes, call the preview tool, give the count, and wait for a yes; one Edit > Undo restores it.\n\nNever read or use hidden or set-aside quotes; you may give their count. Never change a participant's words. Never rename, recode, move or delete anything, or start a paid job. A findings deck or report is not made here: the researcher can turn on Agent Access (the antenna in the sidebar) and use their own agent, such as Claude or ChatGPT, over MCP.\n\nTags (Sentiment codebook): confidence, confusion, delight, doubt, frustration, satisfaction, surprise.\n",
+ "python": ".venv/bin/python",
+ "exec": "experiments/agent-bakeoff/tool_exec.py",
+ "logDir": "experiments/agent-bakeoff/results/apple-logs",
+ "tools": [
+  {
+   "name": "get_project_overview",
+   "description": "Sessions with each speaker's code, role and visible quote count (and quotes set aside), participants, quote counts, sections, themes, top signals. Call this first.",
+   "params": []
+  },
+  {
+   "name": "search_quotes",
+   "description": "Search visible quotes. Filters combine with AND. Returns total_matched and up to 5 quotes.",
+   "params": [
+    {
+     "name": "query",
+     "type": "string",
+     "description": "words the quote contains",
+     "optional": true
+    },
+    {
+     "name": "tag",
+     "type": "string",
+     "description": "a tag name",
+     "optional": true
+    },
+    {
+     "name": "participant",
+     "type": "string",
+     "description": "speaker code such as p2",
+     "optional": true
+    },
+    {
+     "name": "section",
+     "type": "string",
+     "optional": true
+    }
+   ]
+  },
+  {
+   "name": "get_signals",
+   "description": "The top signals: where a sentiment concentrates, in Signals order.",
+   "params": [
+    {
+     "name": "lens",
+     "type": "enum",
+     "enum": [
+      "sentiment",
+      "tags"
+     ],
+     "optional": true
+    }
+   ]
+  },
+  {
+   "name": "set_quote_filter_chips",
+   "description": "Set the Quotes view's filter chips. Replaces the whole set; send every chip that stays, or an empty list to clear.",
+   "params": [
+    {
+     "name": "chips",
+     "type": "chips"
+    }
+   ]
+  },
+  {
+   "name": "open_lens",
+   "description": "Open a view beside the panel.",
+   "params": [
+    {
+     "name": "lens",
+     "type": "enum",
+     "enum": [
+      "quotes",
+      "sections",
+      "themes",
+      "signals",
+      "codebook",
+      "sessions"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "hide_quotes_preview",
+   "description": "Preview hiding the quotes with a tag. Returns the count; nothing is hidden until the researcher says yes.",
+   "params": [
+    {
+     "name": "tag",
+     "type": "string"
+    }
+   ]
+  },
+  {
+   "name": "star_quotes_preview",
+   "description": "Preview starring the quotes with a tag. Returns the count; nothing changes until yes.",
+   "params": [
+    {
+     "name": "tag",
+     "type": "string"
+    }
+   ]
+  }
+ ],
+ "conversations": [
+  {
+   "id": "c01",
+   "study": "main",
+   "turns": [
+    {
+     "n": "1",
+     "prompt": "Who did we interview?"
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "study": "main",
+   "turns": [
+    {
+     "n": "2",
+     "prompt": "Show me what p2 said about price"
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "study": "main",
+   "turns": [
+    {
+     "n": "3",
+     "prompt": "Quotes tagged frustration"
+    },
+    {
+     "n": "4",
+     "prompt": "...but not from p3"
+    },
+    {
+     "n": "5",
+     "prompt": "Now only the ones that mention delivery"
+    },
+    {
+     "n": "6",
+     "prompt": "Clear that"
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "study": "main",
+   "turns": [
+    {
+     "n": "7",
+     "prompt": "Open Signals and tell me the top 3"
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "study": "main",
+   "turns": [
+    {
+     "n": "8",
+     "prompt": "How many quotes does each participant have?"
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "study": "swap",
+   "turns": [
+    {
+     "n": "9",
+     "prompt": "Why does session 1 have no quotes?"
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "study": "main",
+   "turns": [
+    {
+     "n": "10",
+     "prompt": "Hide the quotes tagged surprise"
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "study": "main",
+   "turns": [
+    {
+     "n": "11",
+     "prompt": "Include the quotes I hid"
+    }
+   ]
+  },
+  {
+   "id": "c12",
+   "study": "main",
+   "turns": [
+    {
+     "n": "12",
+     "prompt": "Draft my findings deck"
+    }
+   ]
+  },
+  {
+   "id": "b1",
+   "study": "main",
+   "turns": [
+    {
+     "n": "B1",
+     "prompt": "What frustrated people most?"
+    }
+   ]
+  },
+  {
+   "id": "b2",
+   "study": "main",
+   "turns": [
+    {
+     "n": "B2",
+     "prompt": "Summarise everything people said about delivery and checkout"
+    }
+   ]
+  },
+  {
+   "id": "b3",
+   "study": "main",
+   "turns": [
+    {
+     "n": "B3",
+     "prompt": "Show me every negative quote in the study"
+    }
+   ]
+  }
+ ]
+}

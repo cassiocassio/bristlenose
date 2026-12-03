@@ -1,0 +1,65 @@
+{
+ "meta": {
+  "instructions_tokens": 422,
+  "mode": "tools",
+  "model": "pcc",
+  "ondevice_availability": "available",
+  "ondevice_context_size": 4096,
+  "ondevice_languages": [
+   "da-Latn-DK",
+   "de-Latn-DE",
+   "en-Latn-AU",
+   "en-Latn-GB",
+   "en-Latn-IN",
+   "en-Latn-US",
+   "es-Latn-419",
+   "es-Latn-ES",
+   "es-Latn-US",
+   "fr-Latn-CA",
+   "fr-Latn-FR",
+   "it-Latn-IT",
+   "ja-Jpan-JP",
+   "ko-Kore-KR",
+   "nb-Latn-NO",
+   "nl-Latn-NL",
+   "pt-Latn-BR",
+   "pt-Latn-PT",
+   "sv-Latn-SE",
+   "tr-Latn-TR",
+   "vi-Latn-VN",
+   "zh-Hans-CN",
+   "zh-Hant-HK",
+   "zh-Hant-TW"
+  ],
+  "pcc_availability": "available",
+  "pcc_context_size": 32768,
+  "pcc_quota": "QuotaUsage(status: FoundationModels.PrivateCloudComputeLanguageModel.QuotaUsage.Status.belowLimit(FoundationModels.PrivateCloudComputeLanguageModel.QuotaUsage.Status.BelowLimit(isApproachingLimit: false)), limitIncreaseSuggestion: nil, resetDate: nil)",
+  "tools_tokens": 884
+ },
+ "turns": [
+  {
+   "answer": null,
+   "cached_tokens": 0,
+   "context_tokens_after": 0,
+   "conv": "c01",
+   "error": "Error Domain=FoundationModels.LanguageModelError Code=-1 \"The operation couldn’t be completed. (FoundationModels.LanguageModelError error -1.)\" UserInfo={NSMultipleUnderlyingErrorsKey=(\n    \"Error Domain=FoundationModels.LanguageModelError Code=-1 \\\"(null)\\\" UserInfo={NSMultipleUnderlyingErrorsKey=(\\n    \\\"Error Domain=ModelManagerServices.ModelManagerError Code=1046 \\\\\\\"(null)\\\\\\\" UserInfo={NSMultipleUnderlyingErrorsKey=(\\\\n)}\\\"\\n)}\"\n), NSLocalizedDescription=The operation couldn’t be completed. (FoundationModels.LanguageModelError error -1.)}",
+   "input_tokens": 0,
+   "latency_s": 0.03840601444244385,
+   "log": "experiments/agent-bakeoff/results/apple-logs/pcc-tools-c01.jsonl",
+   "log_lines_after": 0,
+   "n": "1",
+   "output_tokens": 0,
+   "prompt": "Who did we interview?",
+   "transcript_tool_calls_total": 0,
+   "tool_calls": [],
+   "grade": {
+    "pass": false,
+    "why": "Error Domain=FoundationModels.LanguageModelError Code=-1 \"The operation couldn’t be completed. (FoundationModels.LanguageModelError error -1.)\" UserInfo={NSMultipleUnderlyingErrorsKey=(\n    \"Error Domain=FoundationModels.LanguageModelError Code=-1 \\\"(null)\\\" UserInfo={NSMultipleUnderlyingErrorsKey=("
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  }
+ ]
+}

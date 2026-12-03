@@ -1,0 +1,5 @@
+# Study-derived data and participants' screen stills: never commit.
+stills/
+screens.json
+fm-inputs.json
+fmprobe/fmprobe

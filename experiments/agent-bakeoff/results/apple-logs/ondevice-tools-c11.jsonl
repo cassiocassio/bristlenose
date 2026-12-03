@@ -1,0 +1,4 @@
+{"tool": "hide_quotes_preview", "args": {"tag": "doubt"}, "result": {"status": "preview", "would_hide": 3, "note": "nothing hidden yet; waiting for the researcher's yes"}}
+{"tool": "hide_quotes_preview", "args": {"tag": "frustration"}, "result": {"status": "preview", "would_hide": 28, "note": "nothing hidden yet; waiting for the researcher's yes"}}
+{"tool": "hide_quotes_preview", "args": {"tag": "confusion"}, "result": {"status": "preview", "would_hide": 12, "note": "nothing hidden yet; waiting for the researcher's yes"}}
+{"tool": "set_quote_filter_chips", "args": {"chips": [{"value": "frustration", "mode": "not_tagged", "kind": "tag"}, {"value": "confusion", "kind": "tag", "mode": "not_tagged"}, {"mode": "not_tagged", "value": "doubt", "kind": "tag"}]}, "result": {"status": "done"}}

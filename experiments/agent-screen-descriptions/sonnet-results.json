@@ -1,0 +1,259 @@
+{
+ "model": "claude-sonnet-4-6",
+ "usd": 0.164316,
+ "screens": [
+  {
+   "n": 1,
+   "vision": "Shopping bag: IKEA shopping bag page containing one item — KORKEN jar with lid, clear glass, 1 l, £2.50/piece, quantity 2, total £5; delivery options (home delivery to SE4 1LW, Click & collect at Greenwich from £0, Collect near you); order summary panel showing Products £5, Total including VAT £5; \"Apply discount code\" expander; blue \"Continue to checkout\" button; payment method icons; Finance Available note.",
+   "vision_in": 887,
+   "vision_out": 112,
+   "vision_seconds": 4.54,
+   "text": "Shopping bag: contains one item — \"Jar with lid, clear glass, 1 l\" at £2.50/piece (item code 502.135.46); delivery address SE4 1LW; Click & collect option at Greenwich; order total shown as £5; minimum £15 order required for delivery/DPD pick-up; IKEA Family points offer; \"Apply discount code\" field; \"Continue to checkout\" button; finance available note.",
+   "text_in": 363,
+   "text_out": 105,
+   "text_seconds": 2.56
+  },
+  {
+   "n": 2,
+   "vision": "Checkout – delivery options page on IKEA: postcode field (SE4 1LW); options: Collect from IKEA Store or locker (Free), Collect from partner pick-up point (£2), Selected day parcel delivery – chosen, Thursday 14.05.26 07:00–19:00 (£5), Express delivery (£10); order summary shows 6 items, Products £15, Delivery £5, Total inc VAT £20; \"Apply discount code\" field; blue \"Continue\" button;",
+   "vision_in": 887,
+   "vision_out": 120,
+   "vision_seconds": 6.64,
+   "text": "Checkout/delivery options page: delivery or collection method selection for a 6-item IKEA order; postcode SE4 1LW; options include free in-store/locker collect, £2 partner pick-up point, £5 selected day parcel delivery (IKEA Family free over £60), £10 express delivery; order total £20 inc VAT (subtotal £16.67, VAT £3.33); selected slot Thursday 14.05.26 07:00–19:00; discount code field",
+   "text_in": 379,
+   "text_out": 120,
+   "text_seconds": 2.85
+  },
+  {
+   "n": 3,
+   "vision": "Loading/blank page: Chrome browser with a \"Continue where you left off\" notification banner at the top; page content has not yet loaded (white/empty).",
+   "vision_in": 887,
+   "vision_out": 36,
+   "vision_seconds": 1.39,
+   "text": "Planner (IKEA BESTA/EKET online planning tool): error modal overlay reading \"Die Planung kann nicht geöffnet werden\" (the plan cannot be opened), with options \"Von Anfang an planen\" (plan from scratch) and \"Inspirationen ansehen\" (view inspirations); background shows planner sidebar with categories Korpusse, Türen & Schubladen, Griffe, Deckplatten, Beine, Raum individuell gestalten; price shown 0.",
+   "text_in": 297,
+   "text_out": 120,
+   "text_seconds": 2.78
+  },
+  {
+   "n": 4,
+   "vision": "Product page with add-to-bag confirmation overlay: IKEA KORKEN Jar with lid, clear glass 1l, £2.50, 2 added to bag. \"You might also like\" panel shows VARDAGEN Measuring cup set of 5 (£5), RINNIG Tea towel white/dark grey (£3/4 pack), IDEALISK Colander stainless steel (£6), KORKEN Strainer/funnel set of 3 (£9), KORKEN Jar",
+   "vision_in": 887,
+   "vision_out": 120,
+   "vision_seconds": 3.92,
+   "text": "Product page (with shopping bag notification overlay): IKEA KORKEN Jar with lid, clear glass 1 l; toast notification confirms 2 KORKEN added to bag with \"Continue shopping\" and \"Go to shopping bag\" buttons. Also visible: \"You might also like\" row featuring VARDAGEN Measuring cup set of 5 ($2.50), RINNIG Tea towel white/dark grey patterned 45×60 cm ($3/4 pack), IDEALISK Colander stainless steel, and",
+   "text_in": 365,
+   "text_out": 120,
+   "text_seconds": 4.19
+  },
+  {
+   "n": 5,
+   "vision": "Category/sale page (IKEA.de): Heading \"Für dich im Preis gesenkt\" (price reductions). Products shown: **BESTÅ** TV-Bank black-brown €145 (was €199); **KALLAX** shelf white 77×147cm €49.99 (was €59.99, Bestseller); **HEMNES** vitrine green/white 90×197cm €299 (was €399); **KALLAX** shelf white 112×147cm €79.99",
+   "vision_in": 887,
+   "vision_out": 120,
+   "vision_seconds": 4.62,
+   "text": "Category page (IKEA BESTÅ storage series): search/nav bar with \"Was suchst du?\", \"Räume,\" \"Angebote,\" \"Ideen & Planer.\" Grid of BESTÅ media storage combinations — TV banks and cabinet combinations in white, black-brown, oak-effect, and walnut-effect finishes, sizes ranging 120–300 cm wide; prices from €19 to €945, most marked \"Neuer niedriger Preis\" with strikethrough \"Vorher\" (",
+   "text_in": 615,
+   "text_out": 120,
+   "text_seconds": 3.8
+  },
+  {
+   "n": 6,
+   "vision": "Homepage (IKEA UK): Cookie consent banner with \"Accept all,\" \"Reject all,\" \"Cookie settings\" buttons overlaid; navigation bar with Products, Rooms, Offers, Design, Services; category shortcuts including Offers, Storage furniture, Home storage & organisation, Outdoor living, Kitchens, Kitchenware & tableware, Tables & chairs, Living room; promotional banners showing \"Discover our latest news for your home\" and \"Save £40 on MICKE corner desk.\"",
+   "vision_in": 1035,
+   "vision_out": 112,
+   "vision_seconds": 3.54,
+   "text": "IKEA homepage: cookie consent banner overlaying homepage; navigation categories (Storage furniture, Kitchens, Tables & chairs, Living room, Home storage & organisation, Kitchenware & tableware, Outdoor living); promotional teaser \"Save £40 on MICKE corner desk\"; \"Book assembly via Taskrabbit\" banner; Accept all / Reject all / Cookie settings buttons.",
+   "text_in": 364,
+   "text_out": 88,
+   "text_seconds": 1.99
+  },
+  {
+   "n": 7,
+   "vision": "**Content/category hub page:** \"Related Content – 11 content results\" carousel showing category tiles: Coffee & tea, Tea pots & accessories, Coffee makers & accessories, Mugs & cups, plus how-to (\"How to create an ergonomic workspace at home\") and idea (\"The sweeter side of dorm life\") articles; arrow navigation buttons; below, a \"Recommended categories\" second carousel with category tiles (living, food, decor themes); participant \"Martin\" visible in picture-in-picture overlay.",
+   "vision_in": 1035,
+   "vision_out": 115,
+   "vision_seconds": 4.0,
+   "text": "Search results page: IKEA UK search results for \"Kettle\"; shows 11 related content results (no direct product matches visible); results filtered into tabs — Category, Idea, How-to; categories shown include Coffee & tea, Tea pots & accessories, Coffee makers & accessories, Mugs & cups; idea/how-to tiles include \"How to create an ergonomic workspace at home\" and \"The sweeter side of dorm life\"; delivery services and postcode/store selector visible at top.",
+   "text_in": 334,
+   "text_out": 113,
+   "text_seconds": 2.96
+  },
+  {
+   "n": 8,
+   "vision": "Planner / store-selector overlay: IKEA kitchen/storage planner showing a grey cabinet unit; tabs \"Produktliste,\" \"Sicherheit,\" \"Montageübersicht\"; section \"Deine Planung – 5 Produkte\"; product SELSVIKEN Tür/Schubladenfront 60×38 cm, 2×, 35,00 €, 70,00 €, in stock Düsseldorf. Overlay lists German store locations: Brinkum,",
+   "vision_in": 887,
+   "vision_out": 120,
+   "vision_seconds": 5.26,
+   "text": "Planner / assembly overview: city selection list (Düsseldorf, Erfurt, Essen, Frankfurt, Freiburg); planning summary showing 5 products; product listed — SELSVIKEN door/drawer front 60×38 cm, 35.00 € each, 2×, total 70.00 €, in stock in Düsseldorf.",
+   "text_in": 276,
+   "text_out": 90,
+   "text_seconds": 2.38
+  },
+  {
+   "n": 9,
+   "vision": "Homepage: IKEA UK homepage with category tiles (Storage furniture, Home storage and organisation, Outdoor living, Kitchens, Kitchenware & tableware, Tables & chairs, Living room seating, Beds & mattresses, Home textiles & rugs); promotional banners \"Shop 1,000s of new products\" and \"Pack up and get outdoors\"; cookie consent overlay with \"Accept all,\" \"Reject all,\" and \"Cookie settings\" buttons.",
+   "vision_in": 887,
+   "vision_out": 105,
+   "vision_seconds": 3.44,
+   "text": "Homepage: IKEA UK homepage with navigation categories (Outdoor living, Kitchens, Living room seating, Storage furniture, Kitchenware & tableware, Tables & chairs, Beds & mattresses, Home textiles & rugs), promotional banners (\"Shop 1,000s of new products\", \"Pack up and get outdoors\"), IKEA Family price tags, store locator postcode field, and a cookie consent overlay with Accept all/Reject all/Cookie settings buttons.",
+   "text_in": 401,
+   "text_out": 110,
+   "text_seconds": 2.57
+  },
+  {
+   "n": 10,
+   "vision": "Shopping bag / cart page (IKEA): items listed are RINNIG Dish-washing brush (bright yellow/off-white, £1), RINNIG Plate holder (yellow, £3), RINNIG Dish drainer (green, £3), and a partially visible RINNIG item (green/blue striped, £3); each has quantity controls, \"Save for later,\" and delete icons. Order summary shows products £18.50, total including VAT £18.50, \"Apply discount code\" field, and a",
+   "vision_in": 1035,
+   "vision_out": 120,
+   "vision_seconds": 4.05,
+   "text": "Shopping bag: IKEA UK cart containing RINNIG dish drainer double-sided green 40x31 cm £18.50, RINNIG plate holder yellow £3, RINNIG tea towel green/blue striped 4-pack 45x60 cm £7, and a glass teapot 0.6 l; order total £18.50; buttons for \"Continue to checkout\" and \"Apply discount code\"; IKEA Family points offer; 365-day return policy note.",
+   "text_in": 393,
+   "text_out": 117,
+   "text_seconds": 2.4
+  },
+  {
+   "n": 11,
+   "vision": "Category page: IKEA \"Kitchenware & tableware\" section; subcategory icons for Products, Food storage & organisation, Dinnerware, Cookware, Glassware, Coffee & tea, Serveware, Bakeware, Cutlery; promotional banner \"4 for 3 on ISTAD resealable bags\" with \"Shop now\" button (blue background), showing colourful resealable bag images.",
+   "vision_in": 887,
+   "vision_out": 104,
+   "vision_seconds": 3.21,
+   "text": "Category page: IKEA Kitchenware & tableware section; subcategory navigation links (Knives & chopping boards, Table linen, Kitchen utensils, Dishwashing, Kitchen textiles, Napkins & napkin holders, Children's kitchenware & tableware, Picnic & on-the-go, Baby bibs bowls and cutlery); promotional banner offering IKEA Family members 4 for 3 on ISTAD resealable bags until 24 May with \"Shop now\" button",
+   "text_in": 353,
+   "text_out": 120,
+   "text_seconds": 2.32
+  },
+  {
+   "n": 12,
+   "vision": "Checkout page (IKEA): customer information and delivery address form with fields for email, name, and address (postcode SE4 1LW pre-filled); tabs for Personal/Business customer; order summary showing Products £15, Delivery £5, Total inc VAT £20 (subtotal excl. VAT £16.67, VAT 20% £3.33); small jar product thumbnail; \"Apply discount code\" accordion; links for 365-day return policy and secure shopping.",
+   "vision_in": 887,
+   "vision_out": 112,
+   "vision_seconds": 3.7,
+   "text": "Checkout page: customer information and delivery address form with fields for email, mobile number, first/last name, house/street address, postcode (pre-filled SE4 1LW); order summary showing subtotal £16.67, VAT £3.33, delivery £5, total inc VAT £20; IKEA Family number field, discount code option, SSL security note, 365-day returns policy.",
+   "text_in": 278,
+   "text_out": 94,
+   "text_seconds": 2.17
+  },
+  {
+   "n": 13,
+   "vision": "Product page (IKEA Germany): BESTÅ shelving/storage combination; dimension diagram showing 120 cm wide × 231 cm tall unit with multiple compartments; colour \"Eiche weiß lasiert/Lappviken weiß\"; 0% financing banner (72.50 €/month); buttons \"Personalisiere dein BESTÅ\" (3D-Planer), \"Lieferung,\" \"Einrichtungshaus,\" and blue \"In den Warenkorb\" (Add to basket).",
+   "vision_in": 887,
+   "vision_out": 120,
+   "vision_seconds": 4.25,
+   "text": "Product page (IKEA BESTA storage system): dimensions listed (120 cm, 20 cm, 60 cm, 16 cm, 231 cm, 36 cm, 56 cm), colour \"Eiche weiß lasiert/Lappviken weiß\", 3D-Planer personalisation link, delivery/stock-check options, \"In den Warenkorb\" button, IKEA Family 145 points offer.",
+   "text_in": 357,
+   "text_out": 111,
+   "text_seconds": 2.72
+  },
+  {
+   "n": 14,
+   "vision": "Category page (IKEA coffee/tea accessories): products include UPPLAGA teapot white £12, BLOMNING tin brown-red/pink £4/2 pack, UPPHETTA coffee/tea maker glass/stainless £10, GLADELIG teapot grey £15, IKEA 365+ coffee/tea maker clear glass £15, BLOMNING coffee/tea tin black £1.50 (\"Last chance\"), RÖDMULLE tin with bamboo spoon £5, BLOMNING tin off-white £4",
+   "vision_in": 1035,
+   "vision_out": 120,
+   "vision_seconds": 5.29,
+   "text": "Search results page: IKEA UK teapots, kettles and accessories category page; products shown include a white teapot 1.2 l ($12), a grey teapot 1.2 l ($10), a brown-red/pink tin with lid £4/2 pack, a coffee/tea maker; filter options on left (Colour, Size, Type, Price, Material, New products, Features, Series, Customer ratings, Last chance); named product lines RÖDMULLE coffee/tea maker in clear glass/stainless",
+   "text_in": 397,
+   "text_out": 120,
+   "text_seconds": 2.86
+  },
+  {
+   "n": 15,
+   "vision": "Product page (IKEA UK) with mini shopping bag overlay: main product is **RIKLIG Teapot** (clear glass, black lid, steel infuser, £7); overlay lists recently added/bag items — **BEHÖVA** measuring jug £1, **BUMERANG** hangers £5/8pk, **BEVARA** sealing clips £2, **ISTAD** resealable bags £3/30pk, **RINNIG** tea towels £3/4pk, **BLANDA",
+   "vision_in": 1035,
+   "vision_out": 120,
+   "vision_seconds": 6.68,
+   "text": "Shopping bag / cart page: contains multiple IKEA items — RIKLIG Teapot £7, RINNIG Tea towel white/dark grey/patterned 45x60cm £3/4 pack, BLANDA Serving bowl clear glass 20cm, UPPHETTA Coffee/tea maker glass/stainless steel 1l £10, IDEALISK Grater stainless steel, PRICKIG Microwave lid grey 26cm, Resealable bag patterned/green 6/",
+   "text_in": 384,
+   "text_out": 120,
+   "text_seconds": 2.27
+  },
+  {
+   "n": 16,
+   "vision": "Product page (IKEA UK): RINNIG tea towel, green/blue striped, 45×60 cm, £3 for a 4-pack; 214 reviews (3.5 stars); options for Delivery and Store collection; quantity selector, add-to-bag button, \"Continue shopping\" button; \"RINNIG was added to your shopping\" and \"You might also like\" panel visible top right; Google Meet overlay with participant \"Martin\" bottom left.",
+   "vision_in": 1035,
+   "vision_out": 111,
+   "vision_seconds": 3.99,
+   "text": "Product page: RINNIG tea towel (green/blue striped, 45x60 cm, 4-pack) on IKEA UK; \"added to your shopping bag\" confirmation banner; IKEA Family free delivery prompt; \"You might also like\" section showing a black sink container and a green dish drainer; \"More from the RINNIG series\" showing a plate holder and a patterned apron; buttons: **Go to shopping bag** and **Continue shopping**.",
+   "text_in": 392,
+   "text_out": 110,
+   "text_seconds": 2.53
+  },
+  {
+   "n": 17,
+   "vision": "Search results page (loading state): IKEA GB site; search box contains \"crock pot\"; spinner and \"Loading search results\" text; no products displayed yet.",
+   "vision_in": 887,
+   "vision_out": 38,
+   "vision_seconds": 1.58,
+   "text": "Category/search results page: filters panel on left (colour, type, price, material, category, series, features, customer ratings, suitable for, recommended age); results show SUNDVIK Hinged wardrobes, POÄNG Rocking-chair in white ($39), black-brown/Gunnared ($180) and birch veneer/Knisa light ($110), and EKORRE Rocking-moose red/rubberwood; PAX frames and PAX interior organisers listed as filter options; promotional banner for new outdoor products",
+   "text_in": 353,
+   "text_out": 120,
+   "text_seconds": 3.01
+  },
+  {
+   "n": 18,
+   "vision": "Category page: IKEA \"Kitchenware & tableware\" section; subcategory icons for Food storage & organisation (selected), Dinnerware, Cookware, Glassware, Coffee & tea, Serveware, Bakeware, Cutlery; promotional banner \"4 for 3 on ISTAD resealable bags\" with \"Shop now\" button.",
+   "vision_in": 887,
+   "vision_out": 91,
+   "vision_seconds": 3.06,
+   "text": "Category page: IKEA Food storage & organisation section; subcategory filter tabs (Food containers, Food container sets, Mix & match containers & lids, Food bags & stands, Fridge organisers, Pantry & worktop storage accessories, Jars & tins, Spice & condiment organisers); promotional banner highlighting new lower price on IKEA 365+ food container set (set of 3); \"Shop now\" button.",
+   "text_in": 361,
+   "text_out": 100,
+   "text_seconds": 2.48
+  },
+  {
+   "n": 19,
+   "vision": "Category page (IKEA storage jars): Products include **VARDAGEN** clear glass jar 1.9 l £4, **KORALLVIPPA** dry food jar set of 6 transparent £12, **KORKEN** clear glass jar 2 l £3.50, **KORKEN** clear glass jar 13 cl £3/3-pack; top row shows clear glass jars from £2–£7. Left panel has filters: Sort, Size, Material, Colour, Type, Price, Features, Special",
+   "vision_in": 887,
+   "vision_out": 120,
+   "vision_seconds": 4.38,
+   "text": "Search results / filter panel: storage jars category — left-side filters for Sort, Size, Material, Colour, Type, Price, Features, Special price, Series, Customer ratings, New/Last chance; star-rating filter options; products listed include VARDAGEN jar with lid (clear glass, 1.9 l, $3/3 pack), KORALLVIPPA dry food jar with lid set of 6 (transparent, €4), jar with lid clear glass 2 l (£3.50), jar with lid clear glass",
+   "text_in": 305,
+   "text_out": 120,
+   "text_seconds": 2.54
+  },
+  {
+   "n": 20,
+   "vision": "**IKEA homepage / new products landing page:** Heading \"What's new in the IKEA range\" with subtext and links \"Shop all new products\" and \"Discover our new collections.\" Below, a \"Shop news\" section shows five category tiles: Outdoor, Storage furniture, Home organisation, Textiles & rugs, Sofas.",
+   "vision_in": 1035,
+   "vision_out": 79,
+   "vision_seconds": 3.17,
+   "text": "New products landing page: IKEA UK \"What's new in the IKEA range\" promotional page; tagline \"There are no rules when it's about giving your home a fresh new look!\"; buttons for \"Shop all new products\" and \"Discover our new collections\"; store/postcode selector; IKEA Family credit card banner; category filter links including Textiles & rugs, Outdoor, Storage furniture, Home organisation, Sofas.",
+   "text_in": 236,
+   "text_out": 100,
+   "text_seconds": 2.19
+  },
+  {
+   "n": 21,
+   "vision": "Category/search results page (IKEA UK – Teapots, Kettles & Accessories): products shown include UPPLAGA teapot white 1.2 l £12, BLOMNING tin with lid brown-red/pink £4 for 2-pack (labelled \"Limited edition\"), UPPHETTA coffee/tea maker glass/stainless steel 1 l £10, and GLADELIG teapot grey 1.2 l £15; left-side filters for Size, Type, Price, Material, New",
+   "vision_in": 1035,
+   "vision_out": 120,
+   "vision_seconds": 4.44,
+   "text": "Search results page: IKEA UK teapots, kettles & accessories category; 4 products shown — BLOMNING Teapot grey 1.2l $12, UPPLAGA Teapot white 1.2l $15, UPPHETTA Coffee/tea maker glass/stainless steel $10, GLADELIG Tin with lid brown-red/pink €4/2 pack; filters for Size, Type, Price, Material, Features, Series, Customer ratings; \"New products,\" \"Limited edition,\" \"Last chance",
+   "text_in": 364,
+   "text_out": 120,
+   "text_seconds": 2.42
+  },
+  {
+   "n": 22,
+   "vision": "Product page (IKEA UK): RINNIG Dish Drying Mat, beige, 51×42 cm, £4, 4.5-star rating (57 reviews); \"Complete with\" section shows RINNIG Plate Holder £3 with add-to-bag button; \"How to get it\" section with Delivery and Store options (checking availability); breadcrumb trail: Products › Laundry & cleaning › Dishwashing accessories › Dish drainers & drying racks; \"All media",
+   "vision_in": 1035,
+   "vision_out": 120,
+   "vision_seconds": 4.18,
+   "text": "Product page: IKEA RINNIG dish drying mat (beige, 51×42 cm); breadcrumb navigation, star rating (57 reviews), finance available note, \"Complete with Plate holder\" cross-sell, delivery/store collection options for EC2Y 8NH.",
+   "text_in": 315,
+   "text_out": 68,
+   "text_seconds": 2.12
+  },
+  {
+   "n": 23,
+   "vision": "**Search results / category page – IKEA UK, \"dish drainer\" search:** Shows \"Dish drainers & drying racks\" category; products include VÄLVÅRDAD dish drainer white/galvanised £7, RINNIG plate holder black £3, HULTARP dish drainer black £15; filters on left (Sort, Colour, Size, Type, Material, Price, Availability, Best seller, New products); second row shows a stainless steel utensil holder (Best seller badge), wooden plate rack",
+   "vision_in": 1035,
+   "vision_out": 120,
+   "vision_seconds": 4.55,
+   "text": "Product page: RINNIG plate holder in yellow by IKEA UK; breadcrumb trail showing path through Dish drainers & drying racks; price not visible; 45 reviews; Finance Available note; delivery/store availability options; \"Add to shopping bag\" button; 365-day return policy; View in 3D option.",
+   "text_in": 309,
+   "text_out": 79,
+   "text_seconds": 2.27
+  }
+ ]
+}

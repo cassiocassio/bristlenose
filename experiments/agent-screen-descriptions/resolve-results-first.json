@@ -1,0 +1,573 @@
+{
+ "OCR only (today's index)": {
+  "top1": 4,
+  "top3": 5,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     15,
+     21,
+     14
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [
+     7,
+     17,
+     15
+    ],
+    "rank": 2
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [
+     5
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     2,
+     1,
+     12
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     10,
+     15
+    ],
+    "rank": 1
+   }
+  ]
+ },
+ "Sonnet vision": {
+  "top1": 5,
+  "top3": 5,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     15,
+     14,
+     21
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [
+     17,
+     3,
+     23
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [
+     5,
+     8
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     2,
+     1,
+     22
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     10,
+     15
+    ],
+    "rank": 1
+   }
+  ]
+ },
+ "Sonnet text-from-OCR": {
+  "top1": 3,
+  "top3": 5,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     21,
+     14,
+     15
+    ],
+    "rank": 3
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [
+     7,
+     5,
+     17
+    ],
+    "rank": 3
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [
+     5
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     2,
+     12,
+     1
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     10,
+     15
+    ],
+    "rank": 1
+   }
+  ]
+ },
+ "Apple vision": {
+  "top1": 3,
+  "top3": 3,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     1,
+     19,
+     4
+    ],
+    "rank": null
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [
+     17,
+     21
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [],
+    "rank": null
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     2,
+     12,
+     23
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     14,
+     19
+    ],
+    "rank": 1
+   }
+  ]
+ },
+ "Apple text-from-OCR": {
+  "top1": 2,
+  "top3": 3,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     14,
+     10,
+     15
+    ],
+    "rank": 3
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [],
+    "rank": null
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [
+     5
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     12,
+     16,
+     14
+    ],
+    "rank": null
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     10,
+     15
+    ],
+    "rank": 1
+   }
+  ]
+ },
+ "OCR + Sonnet vision": {
+  "top1": 5,
+  "top3": 5,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     15,
+     14,
+     21
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [
+     17,
+     7,
+     3
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [
+     5,
+     8
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     2,
+     1,
+     16
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     10,
+     15
+    ],
+    "rank": 1
+   }
+  ]
+ },
+ "OCR + Sonnet text": {
+  "top1": 4,
+  "top3": 5,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     15,
+     21,
+     14
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [
+     7,
+     15,
+     17
+    ],
+    "rank": 3
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [
+     5
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     2,
+     1,
+     12
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     10,
+     15
+    ],
+    "rank": 1
+   }
+  ]
+ },
+ "OCR + Apple vision": {
+  "top1": 5,
+  "top3": 5,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     15,
+     21,
+     14
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [
+     17,
+     7,
+     21
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [
+     5
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     2,
+     1,
+     12
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     10,
+     4
+    ],
+    "rank": 1
+   }
+  ]
+ },
+ "OCR + Apple text": {
+  "top1": 4,
+  "top3": 5,
+  "rows": [
+   {
+    "q": "the screen with the glass teapot with the metal infuser",
+    "want": [
+     15
+    ],
+    "top3": [
+     15,
+     14,
+     21
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the one where the crock pot search was still loading",
+    "want": [
+     17
+    ],
+    "top3": [
+     7,
+     17,
+     15
+    ],
+    "rank": 2
+   },
+   {
+    "q": "the German sale page with the TV benches",
+    "want": [
+     5
+    ],
+    "top3": [
+     5
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the delivery options screen with express delivery",
+    "want": [
+     2
+    ],
+    "top3": [
+     2,
+     1,
+     12
+    ],
+    "rank": 1
+   },
+   {
+    "q": "the green and blue striped tea towel",
+    "want": [
+     16
+    ],
+    "top3": [
+     16,
+     10,
+     15
+    ],
+    "rank": 1
+   }
+  ]
+ }
+}

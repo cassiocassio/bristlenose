@@ -1,0 +1,194 @@
+{
+  "header" : {
+    "availability" : "available",
+    "contextSize" : "4096",
+    "guidedGeneration" : "true",
+    "vision" : "true"
+  },
+  "screens" : [
+    {
+      "n" : 1,
+      "text" : "Product page: mugs, clear glass, green, £5, £2.50\/piece, headings: \"Explore what you can get\", \"Save for later\", buttons: \"+ Apply discount code\", \"Continue to checkout\".",
+      "textPromptTokens" : 247,
+      "textSeconds" : 1.412748098373413,
+      "vision" : "product page: mugs, glass mugs, clear, blue, £5, headings, buttons.",
+      "visionSeconds" : 1.9094380140304565
+    },
+    {
+      "n" : 2,
+      "text" : "Product page: headphones, black, £49.99, headings: \"Product\", \"Specifications\", \"Reviews\", buttons: \"Add to cart\", \"Compare\".",
+      "textPromptTokens" : 289,
+      "textSeconds" : 1.3477439880371094,
+      "vision" : "delivery: £50.11 WV; product names: IKEA Family, parcel; colours: yellow; prices: £2, £5, £10, £20; headings: Delivery or collect, Continue; buttons: Continue.",
+      "visionSeconds" : 1.7200909852981567
+    },
+    {
+      "n" : 3,
+      "text" : "Product page: BESTA, cabinet doors & drawers, grey, €0.00, headings: BESTA, EKET, Zusammenfassung, buttons: Speichern, ansehen.",
+      "textPromptTokens" : 143,
+      "textSeconds" : 1.262887954711914,
+      "vision" : "product page: headphones, black, $19.99, \"Shop now\" button.",
+      "visionSeconds" : 0.997048020362854
+    },
+    {
+      "n" : 4,
+      "text" : "product page: jars, clear glass, 1l, 2.50, \"Jar with lid\", \"Continue shopping\", \"Go to shopping bag\".",
+      "textPromptTokens" : 238,
+      "textSeconds" : 1.0035710334777832,
+      "vision" : "product page: jars, glass jars, clear, brown, green, beige, blue, white; $2.50, $5, $6, $9, $19; headings: \"KORKEN\", \"You might also like\"; buttons: \"Add to cart\", \"View in 360°\".",
+      "visionSeconds" : 2.1161890029907227
+    },
+    {
+      "n" : 5,
+      "text" : "Product page: product names — BESTA mediaaufbewahrung, Aufbewkomb.+Türen, Aufbewahrung mit TV-Bank mit Türen, TV-Bank, skombination, combination, \/Schubladen, Türen; what the products are — media storage, TV cabinets; colours — weiß, schwarzbraun, braun; prices — 189.00€, 135.00€, 945.00€, 224.00€, 214.00€, ",
+      "textPromptTokens" : 521,
+      "textSeconds" : 2.9984129667282104,
+      "vision" : "product page: bookshelves, storage units, colours: white, grey, brown, prices: 49€, 79€, 84€, 218€, headings: \"Neuer niedriger Preis\", buttons: \"Jetzt kaufen\"",
+      "visionSeconds" : 1.8095699548721313
+    },
+    {
+      "n" : 6,
+      "text" : "product page: product names MICKE, what the products are corner desk, colours, headings Discover our latest, buttons Save £40 on MICKE",
+      "textPromptTokens" : 231,
+      "textSeconds" : 0.9917680025100708,
+      "vision" : "product page: mattresses, orange, grey, £199.99, Discover, Save",
+      "visionSeconds" : 1.0295860767364502
+    },
+    {
+      "n" : 7,
+      "text" : "Product page: Kettle, kettle, black, £19.99, \"Kettle\", \"Select store\".",
+      "textPromptTokens" : 207,
+      "textSeconds" : 0.9681520462036133,
+      "vision" : "product page: mugs & cups: white, grey, black; headings: \"Related Content\", \"Recommended categories\"; buttons: arrows.",
+      "visionSeconds" : 1.3172420263290405
+    },
+    {
+      "n" : 8,
+      "text" : "Product page: product names \"Tür\/Schubladenfront\", \"Regal & Fach\"; products: storage units; colours: none specified; prices: \"70,00€\", \"35.00€\"; headings: \"Produktliste\", \"Montageübersicht\"; buttons: \"1= Regal & Fach\".",
+      "textPromptTokens" : 135,
+      "textSeconds" : 1.7060229778289795,
+      "vision" : "product page: shelves, grey, 70,00€, headings, buttons.",
+      "visionSeconds" : 1.0135630369186401
+    },
+    {
+      "n" : 9,
+      "text" : "Product page: outdoor living products, outdoor furniture, colours, IKEA Family price, headings, accept\/reject buttons.",
+      "textPromptTokens" : 274,
+      "textSeconds" : 1.0693600177764893,
+      "vision" : "product page: chairs, tables, sofas, colours: grey, white, black, prices: not visible, headings: \"Shop 1,000s of new products\", buttons: \"More\", \"Less\"",
+      "visionSeconds" : 1.5685540437698364
+    },
+    {
+      "n" : 10,
+      "text" : "Product page: dish drainer, double-sided, green, 40x31 cm; plate holder, yellow; tea towel, green\/blue striped, 4 pack, 45x60 cm; teapot, glass, 0.6 l; headings: \"Exclusive bathroom furniture & wellness areas\", \"Order summary\", \"Continue to checkout\"; buttons: \"Continue to checkout\", \"Learn more\".",
+      "textPromptTokens" : 290,
+      "textSeconds" : 1.9872840642929077,
+      "vision" : "product page: dishwash brush, dish drainer, green: £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1, £3, £1",
+      "visionSeconds" : 2.42746901512146
+    },
+    {
+      "n" : 11,
+      "text" : "Product page: knives, chopping boards, colours, prices, headings, buttons.",
+      "textPromptTokens" : 212,
+      "textSeconds" : 0.8965439796447754,
+      "vision" : "product page: kitchenware & tableware: product names, products: food storage & organization, dimmers, cookware, glassware, coffee & tea, tableware, bakeware, cutlery; colours: black, white, gold; prices: not visible; headings: Kitchenware & tableware, Shop now; buttons: Shop now.",
+      "visionSeconds" : 2.1004620790481567
+    },
+    {
+      "n" : 12,
+      "text" : "checkout: product names (none), products (none), colours (none), prices (£15, £5, £20, £16.67, £3.33), headings (Personal, Business customer, Customer information, Delivery, Total Inc VAT, Subtotal, VAT, I have an IKEA Family number, Apply discount code, Delivery address, First name, Last name, House\/Flat number and street address, Postcode, Billing address same as delivery address, 365-day worry-free return policy, Secure shopping with SSL data encryption, Show additional",
+      "textPromptTokens" : 171,
+      "textSeconds" : 2.314594030380249,
+      "vision" : "product page: products, products, white, £20, Order summary, Delivery, Apply discount code.",
+      "visionSeconds" : 1.11810302734375
+    },
+    {
+      "n" : 13,
+      "text" : "Product page: product names BESTA, products personalised lamp, colours eiche weiß, headings Farbe, 16 cm, 231 cm, 36 cm, 56 cm, buttons In den Warenkorb, Sammle 145 Punkte mit IKEA Family.",
+      "textPromptTokens" : 206,
+      "textSeconds" : 1.5068979263305664,
+      "vision" : "product page: bookcase, white, grey, black, 120 cm, 90 cm, 60 cm, 45 cm, 36 cm, 20 cm, 16 cm, 56 cm, 40 cm, 30 cm, 25 cm, 22 cm, 18 cm, 16 cm, 14 cm, 12 cm, 10 cm, 8 cm, 6 cm, 4 cm, 2 cm, 1 cm, 0.",
+      "visionSeconds" : 2.449375033378601
+    },
+    {
+      "n" : 14,
+      "text" : "Product page: teapots, teapots, kettles, accessories, white, grey, brown-red\/pink, clear, off-white\/glass, clear, 1.2 l, 1 l, 10x10x10 cm, 10x10x20 cm, $12, $10, $1.50, $15, sort, colour, size, type, more options, price, material, new products, compare, features, series, customer ratings, last chance, rödmulle,",
+      "textPromptTokens" : 296,
+      "textSeconds" : 2.518869996070862,
+      "vision" : "product page: mugs, cups, containers, black, white, grey, blue, red, yellow, green, orange, pink, prices, headings, compare buttons.",
+      "visionSeconds" : 1.3196179866790771
+    },
+    {
+      "n" : 15,
+      "text" : "Product page: product names RIKLIG glass, RINNIG, RIKLIC, BLANDA, UPPHETTA, IDEALISK, PRICKIG; products teapot, tea towel, serving bowl, coffee\/tea maker, grater, microwave lid; colours patterned\/green, white\/dark, grey\/patterned, clear, grey; prices $3, $30, $3, £7, $10, €7; headings Products, Choos‹, How tc; buttons Go to shopping bag, Continue shopping, All media.",
+      "textPromptTokens" : 248,
+      "textSeconds" : 2.8782119750976562,
+      "vision" : "product page: coffee cups, clear, black, £7, \"What are you looking for?\", \"Continue shopping\", \"Go to shopping bag\".",
+      "visionSeconds" : 1.28140389919281
+    },
+    {
+      "n" : 16,
+      "text" : "Product page: RINNIG tea towel, green\/blue striped, 45x60 cm; kitchen textiles; RINNIG; £5 delivery; Go to shopping bag.",
+      "textPromptTokens" : 262,
+      "textSeconds" : 1.2191270589828491,
+      "vision" : "product page: shirts, striped, blue, green, white, £4, \"RINNIG\", \"Continue shopping\".",
+      "visionSeconds" : 1.2375969886779785
+    },
+    {
+      "n" : 17,
+      "text" : "product page: rocking-chair, desk, chests of drawers, storage furniture, colours: white, black-brown\/Gunnared, birch veneer\/Knisa light, red\/rubberwood, blue, beige, prices: $39, $180, $110, headings: Storage furniture, Features, Customer ratings, buttons: Compare, Shop 1,000s of new products.",
+      "textPromptTokens" : 234,
+      "textSeconds" : 1.9517968893051147,
+      "vision" : "search results: crock pot, kitchenware, white, no prices, headings: \"Loading search results\", buttons: search icon.",
+      "visionSeconds" : 1.3016090393066406
+    },
+    {
+      "n" : 18,
+      "text" : "product page: product names, \"IKEA 365+ food container set\"; what the products are, \"food containers\"; colours, none specified; prices, \"new lower price\"; headings, \"Food storage & organisation\", \"New lower price on IKEA 365+ food container set\"; buttons, \"Shop now\".",
+      "textPromptTokens" : 231,
+      "textSeconds" : 1.744244933128357,
+      "vision" : "product page: kitchenware & tableware: products: oven mitts, dinnerware, cookware, glassware, coffee & tea set, servingware, bakingware, cutlery; colours: white, grey, black, gold; prices: not visible; headings: \"Kitchenware & tableware\", \"4 for 3 on ISTAD resealable bags\"; buttons: \"Shop now\".",
+      "visionSeconds" : 2.431123971939087
+    },
+    {
+      "n" : 19,
+      "text" : "Product page: product names (VARDAGEN, KORALLVIPPA), what the products are (Jar with lid, dry food jar), colours (clear glass), prices ($3, €4, £3.50, $12), headings (Size, Material, Colour, Type, Price, Features, Special price, Series, Customer ratings, New products, Last chance), buttons (*, **, •, Compare).",
+      "textPromptTokens" : 203,
+      "textSeconds" : 2.131295919418335,
+      "vision" : "product page: vases, glass, clear, blue, green, yellow, orange, purple, red, white, gold, silver, black; headings: \"Compare\", \"More options\"; buttons: \"Compare\".",
+      "visionSeconds" : 1.548145055770874
+    },
+    {
+      "n" : 20,
+      "text" : "product page: new products, collections, colours, prices, headings, buttons",
+      "textPromptTokens" : 120,
+      "textSeconds" : 0.643449068069458,
+      "vision" : "product page: product names, what the products are, colours, headings, buttons.",
+      "visionSeconds" : 0.9066629409790039
+    },
+    {
+      "n" : 21,
+      "text" : "Product page: teapots, grey, white, brown-red\/pink, 0.6 l, 1.5 l, 1.2 l, $12, $15, € 4\/2 pack, headings: BLOMNING, UPPLAGA, UPPHETTA, GLADELIG, buttons: Compare.",
+      "textPromptTokens" : 259,
+      "textSeconds" : 1.7388349771499634,
+      "vision" : "product page: mugs, coffee pots, white, pink, grey, £12, £10, £15, headings, compare, last chance.",
+      "visionSeconds" : 1.3356549739837646
+    },
+    {
+      "n" : 22,
+      "text" : "product page: dish drying mats, beige, 51x42 cm, RINNIG, £, \"Products › Laundry & cleaning › Dishwashing accessories › Dish drainers & drying racks › RINNIG Dish drying mat\", \"Click today and collect in store same day. Or, collect from hundreds of local pick-up points\", \"More from the RINNIG series\", \"Select store\"",
+      "textPromptTokens" : 190,
+      "textSeconds" : 1.8551650047302246,
+      "vision" : "product page: dish drying mats, beige, £4, headings: \"RINNING\", \"Complete with\", \"How to get it\", buttons: \"All media\", \"Add to cart\".",
+      "visionSeconds" : 1.5132410526275635
+    },
+    {
+      "n" : 23,
+      "text" : "product page: product names RINNIG plate holder, yellow; what the products are dish drainer; colours yellow; prices not specified; headings RINNIG, Products › Laundry & cleaning › Dishwashing accessories › Dish drainers & drying racks › RINNIG Plate holder; buttons Add to shopping bag, View in 3D.",
+      "textPromptTokens" : 184,
+      "textSeconds" : 1.8178519010543823,
+      "vision" : "product page: dish drainers and drying racks: VALVARDØD ($7), RINGING ($3), HULTEARP ($15); colours: white, black, wood; headings: Categories, Compare, Available for delivery; buttons: Compare, Add to cart.",
+      "visionSeconds" : 2.233641028404236
+    }
+  ]
+}

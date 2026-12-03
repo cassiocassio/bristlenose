@@ -55,6 +55,7 @@ state is still evidenced, the day is not.
 
 | Mockup | Last edit | Lifecycle |
 |---|---|---|
+| `agent-panel.html` | 3 Dec 2026 | PROPOSED 3 Dec 2026 (rev 2) — the in-app research agent's native inspector: word-accurate frames for O2; F1 found by meaning with the proposed set chip (A17); B1 landing in the report, with the click; U1 hide with preview; a chat-answered question and X1; the model pop-up M1/M3 and the short statuses; S1 (spike only); a 300 pt check in en/de/fr/pl/ru; a running turn; the blind unhide; chat history; the squeeze at 1440 pt. Owner waived the UX gate for the experimental spike branch only (3 Dec 2026); review for main still pending. |
 | `chat-lens-ask-in-quotes.html` | 30 Jul 2026 | IMPLEMENTED — the cited question box ships |
 | `chat-lens-sidebar-lens.html` | 30 Jul 2026 | IMPLEMENTED — the chat lens ships (`server/chat_lens.py`) |
 

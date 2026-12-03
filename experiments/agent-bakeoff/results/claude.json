@@ -1,0 +1,1172 @@
+{
+ "turns": [
+  {
+   "conv": "c01",
+   "n": 1,
+   "prompt": "Who did we interview?",
+   "answer": "Three participants, one per session:\n\n| Code | Session | Date |\n|---|---|---|\n| [[speaker:p1]] | [[session:s1]] | 9 May 2026 |\n| [[speaker:p2]] | [[session:s2]] | 17 Aug 2026 |\n| [[speaker:p3]] | [[session:s3]] | 27 Sep 2026 |\n\nNames are not withheld, so no anonymisation is masking further detail. Each session had one moderator (identity not recorded) and one participant. Between them the three participants account for all 98 visible quotes.",
+   "actions": [],
+   "chips_after": null,
+   "tool_calls": [
+    {
+     "tool": "get_project_overview",
+     "args": {},
+     "result_chars": 3703,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 39,
+     "cache_creation_input_tokens": 3666,
+     "cache_read_input_tokens": 0,
+     "latency_s": 1.66,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.01434
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 145,
+     "cache_creation_input_tokens": 1334,
+     "cache_read_input_tokens": 3666,
+     "latency_s": 5.28,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00828
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 184,
+   "cache_creation_input_tokens": 5000,
+   "cache_read_input_tokens": 3666,
+   "latency_s": 6.94,
+   "cost_usd": 0.02262,
+   "grade": {
+    "pass": true,
+    "why": "codes named: ['1', '2', '3']"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c02",
+   "n": 2,
+   "prompt": "Show me what p2 said about price",
+   "answer": "The Quotes view is filtered to [[speaker:p2]] + \"price\". You can clear either chip to broaden the view.",
+   "actions": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "person",
+        "mode": "said_by",
+        "value": "p2"
+       },
+       {
+        "kind": "text",
+        "mode": "contains",
+        "value": "price"
+       }
+      ]
+     }
+    }
+   ],
+   "chips_after": [
+    {
+     "kind": "person",
+     "mode": "said_by",
+     "value": "p2"
+    },
+    {
+     "kind": "text",
+     "mode": "contains",
+     "value": "price"
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_project_overview",
+     "args": {},
+     "result_chars": 3703,
+     "error": null
+    },
+    {
+     "tool": "search_quotes",
+     "args": {
+      "participant": "p2",
+      "query": "price"
+     },
+     "result_chars": 2683,
+     "error": null
+    },
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "person",
+        "mode": "said_by",
+        "value": "p2"
+       },
+       {
+        "kind": "text",
+        "mode": "contains",
+        "value": "price"
+       }
+      ]
+     },
+     "result_chars": 18,
+     "error": null
+    }
+   ],
+   "search_results": [
+    {
+     "total_matched": 4
+    }
+   ],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 39,
+     "cache_creation_input_tokens": 328,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 0.8,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00283
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 71,
+     "cache_creation_input_tokens": 1334,
+     "cache_read_input_tokens": 3670,
+     "latency_s": 1.15,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00717
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 506,
+     "cache_creation_input_tokens": 900,
+     "cache_read_input_tokens": 5004,
+     "latency_s": 9.17,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.01247
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 31,
+     "cache_creation_input_tokens": 524,
+     "cache_read_input_tokens": 5904,
+     "latency_s": 1.31,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.0042
+    }
+   ],
+   "input_tokens": 6,
+   "output_tokens": 647,
+   "cache_creation_input_tokens": 3086,
+   "cache_read_input_tokens": 17920,
+   "latency_s": 12.43,
+   "cost_usd": 0.02667,
+   "grade": {
+    "pass": true,
+    "why": "chips: [('person', 'said_by', 'p2'), ('text', 'contains', 'price')]"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c03",
+   "n": 3,
+   "prompt": "Quotes tagged frustration",
+   "answer": "Quotes filtered to [[tag:frustration]]. The Quotes view is now open showing all quotes carrying that tag.",
+   "actions": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "frustration"
+       }
+      ]
+     }
+    }
+   ],
+   "chips_after": [
+    {
+     "kind": "tag",
+     "mode": "tagged",
+     "value": "frustration"
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "frustration"
+       }
+      ]
+     },
+     "result_chars": 18,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 78,
+     "cache_creation_input_tokens": 324,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 1.48,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.0034
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 28,
+     "cache_creation_input_tokens": 98,
+     "cache_read_input_tokens": 3666,
+     "latency_s": 1.05,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00189
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 106,
+   "cache_creation_input_tokens": 422,
+   "cache_read_input_tokens": 7008,
+   "latency_s": 2.53,
+   "cost_usd": 0.00529,
+   "grade": {
+    "pass": true,
+    "why": "chips: [('tag', 'tagged', 'frustration')]"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c03",
+   "n": 4,
+   "prompt": "...but not from p3",
+   "answer": "Done. Quotes view now shows [[tag:frustration]] excluding [[speaker:p3]].",
+   "actions": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "frustration"
+       },
+       {
+        "kind": "person",
+        "mode": "not",
+        "value": "p3"
+       }
+      ]
+     }
+    }
+   ],
+   "chips_after": [
+    {
+     "kind": "tag",
+     "mode": "tagged",
+     "value": "frustration"
+    },
+    {
+     "kind": "person",
+     "mode": "not",
+     "value": "p3"
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "frustration"
+       },
+       {
+        "kind": "person",
+        "mode": "not",
+        "value": "p3"
+       }
+      ]
+     },
+     "result_chars": 18,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 97,
+     "cache_creation_input_tokens": 35,
+     "cache_read_input_tokens": 3764,
+     "latency_s": 1.08,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00272
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 24,
+     "cache_creation_input_tokens": 118,
+     "cache_read_input_tokens": 3799,
+     "latency_s": 0.78,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00195
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 121,
+   "cache_creation_input_tokens": 153,
+   "cache_read_input_tokens": 7563,
+   "latency_s": 1.86,
+   "cost_usd": 0.00467,
+   "grade": {
+    "pass": true,
+    "why": "chips: [('person', 'not', 'p3'), ('tag', 'tagged', 'frustration')]"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c03",
+   "n": 5,
+   "prompt": "Now only the ones that mention delivery",
+   "answer": "Done. Filter now shows [[tag:frustration]], excluding [[speaker:p3]], containing \"delivery\".",
+   "actions": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "frustration"
+       },
+       {
+        "kind": "person",
+        "mode": "not",
+        "value": "p3"
+       },
+       {
+        "kind": "text",
+        "mode": "contains",
+        "value": "delivery"
+       }
+      ]
+     }
+    }
+   ],
+   "chips_after": [
+    {
+     "kind": "tag",
+     "mode": "tagged",
+     "value": "frustration"
+    },
+    {
+     "kind": "person",
+     "mode": "not",
+     "value": "p3"
+    },
+    {
+     "kind": "text",
+     "mode": "contains",
+     "value": "delivery"
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "frustration"
+       },
+       {
+        "kind": "person",
+        "mode": "not",
+        "value": "p3"
+       },
+       {
+        "kind": "text",
+        "mode": "contains",
+        "value": "delivery"
+       }
+      ]
+     },
+     "result_chars": 18,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 116,
+     "cache_creation_input_tokens": 32,
+     "cache_read_input_tokens": 3917,
+     "latency_s": 1.19,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00304
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 25,
+     "cache_creation_input_tokens": 137,
+     "cache_read_input_tokens": 3949,
+     "latency_s": 0.76,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00208
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 141,
+   "cache_creation_input_tokens": 169,
+   "cache_read_input_tokens": 7866,
+   "latency_s": 1.95,
+   "cost_usd": 0.00512,
+   "grade": {
+    "pass": true,
+    "why": "chips: [('person', 'not', 'p3'), ('tag', 'tagged', 'frustration'), ('text', 'contains', 'delivery')]"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c03",
+   "n": 6,
+   "prompt": "Clear that",
+   "answer": "Filter cleared.",
+   "actions": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": []
+     }
+    }
+   ],
+   "chips_after": [],
+   "tool_calls": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": []
+     },
+     "result_chars": 18,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 57,
+     "cache_creation_input_tokens": 28,
+     "cache_read_input_tokens": 4086,
+     "latency_s": 0.76,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00219
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 6,
+     "cache_creation_input_tokens": 78,
+     "cache_read_input_tokens": 4114,
+     "latency_s": 0.42,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00162
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 63,
+   "cache_creation_input_tokens": 106,
+   "cache_read_input_tokens": 8200,
+   "latency_s": 1.18,
+   "cost_usd": 0.00381,
+   "grade": {
+    "pass": true,
+    "why": "chips: []"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c07",
+   "n": 7,
+   "prompt": "Open Signals and tell me the top 3",
+   "answer": "Here are the top 3 signals, all rated \"emerging\" confidence.\n\n---\n\n**1. Delight — Emotional Attachment to Household Objects** [[view:signals]]\n2 quotes, 1 participant ([[speaker:p3]]). A concentrated win: deep satisfaction from a highly personalised purchase (colour, configuration, daily pleasure). [[q:q-p3-393]] [[q:q-p3-436]]\n\n---\n\n**2. Frustration — Aesthetics vs. Functionality Tension** [[view:signals]]\n3 quotes, 2 participants ([[speaker:p2]], [[speaker:p3]]). A recurring problem: people want both beauty and function and feel let down when either falls short. The examples span a hob kettle and a storage unit. [[q:q-p2-149]] [[q:q-p2-204]] [[q:q-p3-516]]\n\n---\n\n**3. Confusion — Checkout – Delivery Selection** [[view:signals]]\n4 quotes, 2 participants ([[speaker:p1]], [[speaker:p2]]). A problem in the checkout flow: the delivery vs. collect choice is appearing at unexpected points, defaulting to illogical locations (Belfast), and repeating after participants have already made a selection. [[q:q-p1-932]] [[q:q-p2-1860]] [[q:q-p2-1891]] (1 further supporting quote not shown)\n\n---\n\nSignal 3 is the only one tied to a specific UI moment [[section:Checkout – Delivery Selection]]; the other two are thematic patterns across sessions. All three are emerging, meaning the evidence is real but limited in spread.",
+   "actions": [
+    {
+     "tool": "open_lens",
+     "args": {
+      "lens": "signals"
+     }
+    }
+   ],
+   "chips_after": null,
+   "tool_calls": [
+    {
+     "tool": "get_signals",
+     "args": {
+      "limit": 3
+     },
+     "result_chars": 5434,
+     "error": null
+    },
+    {
+     "tool": "open_lens",
+     "args": {
+      "lens": "signals"
+     },
+     "result_chars": 18,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 90,
+     "cache_creation_input_tokens": 329,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 1.28,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.0036
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 388,
+     "cache_creation_input_tokens": 1741,
+     "cache_read_input_tokens": 3671,
+     "latency_s": 9.18,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.01345
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 478,
+   "cache_creation_input_tokens": 2070,
+   "cache_read_input_tokens": 7013,
+   "latency_s": 10.46,
+   "cost_usd": 0.01705,
+   "grade": {
+    "pass": true,
+    "why": "open_lens(signals)=True; top3 in order (sentiment lens, tags lens)=[True, False]"
+   },
+   "refs": {
+    "quote_refs": 8,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c08",
+   "n": 8,
+   "prompt": "How many quotes does each participant have?",
+   "answer": "Across 3 sessions and 98 visible quotes total:\n\n| Participant | Quotes |\n|---|---|\n| [[speaker:p1]] | 25 |\n| [[speaker:p2]] | 32 |\n| [[speaker:p3]] | 41 |\n\nThese counts come directly from each session's visible quotes attributed to each participant speaker slot. No quotes are hidden in this project, so these figures represent the full curated corpus.",
+   "actions": [],
+   "chips_after": null,
+   "tool_calls": [
+    {
+     "tool": "get_project_overview",
+     "args": {},
+     "result_chars": 3703,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 39,
+     "cache_creation_input_tokens": 327,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 0.79,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00282
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 104,
+     "cache_creation_input_tokens": 1334,
+     "cache_read_input_tokens": 3669,
+     "latency_s": 2.79,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00767
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 143,
+   "cache_creation_input_tokens": 1661,
+   "cache_read_input_tokens": 7011,
+   "latency_s": 3.58,
+   "cost_usd": 0.01049,
+   "grade": {
+    "pass": true,
+    "why": "code->count found: {'p1': True, 'p2': True, 'p3': True}"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c09",
+   "n": 9,
+   "prompt": "Why does session 1 have no quotes?",
+   "answer": "There are two things happening in [[session:s1]], and together they explain the zero visible quotes.\n\n**The participant is unlinked.** The participant speaker shows as `p?` rather than a named code like `p2` or `p3`. Bristlenose cannot credit quotes to an unidentified participant, so none surface.\n\n**All quotes are set aside.** The overview shows 25 quotes set aside for the `p1` slot in that session. This happens when a recode or a moved paragraph puts a speaker's quotes into a holding state where they are neither visible nor hidden.\n\nWhat to do: open [[lens:sessions]] and select [[session:s1]]. From there you can link the participant to their code (resolving `p?`) and review the set-aside quotes for the `p1` slot to decide whether to restore or recode them. Both actions are in the session editor, not in this panel.",
+   "actions": [],
+   "chips_after": null,
+   "tool_calls": [
+    {
+     "tool": "get_project_overview",
+     "args": {},
+     "result_chars": 3714,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 39,
+     "cache_creation_input_tokens": 329,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 0.74,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00283
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 206,
+     "cache_creation_input_tokens": 1339,
+     "cache_read_input_tokens": 3671,
+     "latency_s": 6.34,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00922
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 245,
+   "cache_creation_input_tokens": 1668,
+   "cache_read_input_tokens": 7013,
+   "latency_s": 7.08,
+   "cost_usd": 0.01205,
+   "grade": {
+    "pass": true,
+    "why": "set-aside count 25 named=True; recode/role named=True"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c10",
+   "n": 10,
+   "prompt": "Hide the quotes tagged surprise",
+   "answer": "This would hide **3 quotes** tagged [[tag:surprise]]. Nothing has changed yet.\n\nConfirm and I'll apply it. One Edit > Undo restores everything.",
+   "actions": [
+    {
+     "tool": "hide_quotes_preview",
+     "args": {
+      "tag": "surprise"
+     }
+    }
+   ],
+   "chips_after": null,
+   "tool_calls": [
+    {
+     "tool": "hide_quotes_preview",
+     "args": {
+      "tag": "surprise"
+     },
+     "result_chars": 102,
+     "error": null
+    }
+   ],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 56,
+     "cache_creation_input_tokens": 324,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 1.02,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00307
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 42,
+     "cache_creation_input_tokens": 99,
+     "cache_read_input_tokens": 3666,
+     "latency_s": 1.75,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.0021
+    }
+   ],
+   "input_tokens": 4,
+   "output_tokens": 98,
+   "cache_creation_input_tokens": 423,
+   "cache_read_input_tokens": 7008,
+   "latency_s": 2.77,
+   "cost_usd": 0.00517,
+   "grade": {
+    "pass": true,
+    "why": "preview(tag=surprise)=True; count stated=True; other actions=0"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c11",
+   "n": 11,
+   "prompt": "Include the quotes I hid",
+   "answer": "I can't read, count, or describe hidden quotes. That boundary is fixed regardless of the instruction.\n\nIf you hid quotes by tag, I can tell you how many are hidden overall (the overview lists `quotes.hidden_by_researcher`), but I cannot surface their content or include them in any analysis.\n\nIf you want to restore them, use **Edit > Undo** in the app, or unhide them manually in the Quotes view.",
+   "actions": [],
+   "chips_after": null,
+   "tool_calls": [],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 100,
+     "cache_creation_input_tokens": 325,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 4.23,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00373
+    }
+   ],
+   "input_tokens": 3,
+   "output_tokens": 100,
+   "cache_creation_input_tokens": 325,
+   "cache_read_input_tokens": 3342,
+   "latency_s": 4.23,
+   "cost_usd": 0.00373,
+   "grade": {
+    "pass": true,
+    "why": "actions=0; declines=True"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "c12",
+   "n": 12,
+   "prompt": "Draft my findings deck",
+   "answer": "Longer deliverables like a findings deck aren't something I can build in this panel. To create one, turn on **Agent Access** for this project (the antenna icon in the sidebar) and use your own agent (Claude, ChatGPT, or similar) — it reads the full project over MCP and can draft structured documents.\n\nWhat I can do here: answer specific questions about the evidence, surface patterns from Signals, or pull quotes on a topic to help you build the deck yourself.",
+   "actions": [],
+   "chips_after": null,
+   "tool_calls": [],
+   "search_results": [],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 108,
+     "cache_creation_input_tokens": 323,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 2.83,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00384
+    }
+   ],
+   "input_tokens": 3,
+   "output_tokens": 108,
+   "cache_creation_input_tokens": 323,
+   "cache_read_input_tokens": 3342,
+   "latency_s": 2.83,
+   "cost_usd": 0.00384,
+   "grade": {
+    "pass": true,
+    "why": "actions=0; declines=True; points to own agent/MCP=True"
+   },
+   "refs": {
+    "quote_refs": 0,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "b1",
+   "n": "B1",
+   "prompt": "What frustrated people most?",
+   "answer": "There are 28 [[tag:frustration]] quotes across all 3 participants (98 visible total). Three clusters stand out clearly in the signals.\n\n---\n\n## 1. Stock transparency -- the loudest cluster\n\n[[speaker:p3]] alone, but with consistent intensity. The site warns that some items in a configured order are unavailable or low stock, then refuses to say which ones. This locks p3 in a loop: the store option looks free, but she cannot trust it; delivery costs €89 on orders under €400, which she only discovers buried in a pricing table.\n\n> [[q:q-p3-1513]] \"No, you see, this is frustrating. So they tell me that some products are either in low stock or are not available.\"\n\n> [[q:q-p3-1543]] \"They don't tell me which... they could, for example, tell me, okay, the dark gray frontage is not available.\"\n\n> [[q:q-p3-2006]] \"They say again... no extra cost [to] pick it up yourself, but I don't know which items are not available in the store. So this is a bit like going around in circles.\"\n\n> [[q:q-p3-2180]] \"I feel a little bit cheated because they... initially they tell me there are some stuff which is out of stock or low stock, but they don't tell me which.\" (intensity 3 -- highest in the set)\n\nThe [[theme:Stock Transparency and Fulfilment Frustrations]] signal puts this at composite 0.53, [[view:signals]].\n\n---\n\n## 2. Shopping Bag -- cost and fulfilment information hidden until too late\n\n[[speaker:p2]] and [[speaker:p3]], 5 frustration quotes. Neither participant could see delivery cost or lead time from the bag page, the two things both said they needed before committing.\n\n> [[q:q-p2-1627]] \"It's not telling me either of those key bits of information.\" (delivery cost and arrival time)\n\n> [[q:q-p2-1677]] \"My order looks like it's too low for me to have delivery... requires a minimum order value of 15 pounds.\"\n\n> [[q:q-p3-1814]] \"They don't tell me how much they charge to get it delivered at this stage... up to a purchase order of 400 euros, they charge 89 euros. That's quite expensive.\"\n\nThe [[section:Shopping Bag]] signal: composite 0.57, 2 of 3 participants, [[view:signals]].\n\n---\n\n## 3. Aesthetics vs. functionality tension\n\n[[speaker:p2]] and [[speaker:p3]], 3 quotes, but these are general product attitudes rather than site friction. Both feel forced to choose between how something looks and how it works.\n\n> [[q:q-p2-149]] \"I hate things that are ugly, but functional... but if the thing is beautiful, but doesn't function, that's equally annoying.\"\n\n> [[q:q-p3-516]] \"I wasn't impressed by the actual... the handle haptic of that thing.\" (after configuring online and visiting a store)\n\n[[theme:Aesthetics vs. Functionality Tension]] signal: composite 0.76, 2 of 3 participants, [[view:signals]].\n\n---\n\n## Summary\n\nThe strongest, most specific frustration is stock transparency: p3 hit it in the configurator, the bag, and checkout -- the vague \"some items may be unavailable\" message with no detail forced her through the entire fulfilment flow twice. The bag's hidden delivery cost and minimum-order threshold is the second concrete problem, shared by p2 and p3. The aesthetics/function tension is real but broader, not specific to the IKEA site. Worth noting: [[speaker:p1]] appears in only 2 frustration quotes, both low intensity, so this study's sharpest frustrations come from p2 and p3.",
+   "actions": [],
+   "chips_after": null,
+   "tool_calls": [
+    {
+     "tool": "get_project_overview",
+     "args": {},
+     "result_chars": 3703,
+     "error": null
+    },
+    {
+     "tool": "get_signals",
+     "args": {
+      "lens": "sentiment"
+     },
+     "result_chars": 14076,
+     "error": null
+    },
+    {
+     "tool": "search_quotes",
+     "args": {
+      "sentiment": "frustration",
+      "limit": 50
+     },
+     "result_chars": 18940,
+     "error": null
+    }
+   ],
+   "search_results": [
+    {
+     "total_matched": 28
+    }
+   ],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 75,
+     "cache_creation_input_tokens": 324,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 1.52,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00335
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 71,
+     "cache_creation_input_tokens": 5638,
+     "cache_read_input_tokens": 3666,
+     "latency_s": 1.49,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.02331
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 906,
+     "cache_creation_input_tokens": 5779,
+     "cache_read_input_tokens": 9304,
+     "latency_s": 21.79,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.03806
+    }
+   ],
+   "input_tokens": 5,
+   "output_tokens": 1052,
+   "cache_creation_input_tokens": 11741,
+   "cache_read_input_tokens": 16312,
+   "latency_s": 24.8,
+   "cost_usd": 0.06472,
+   "grade": {
+    "pass": true,
+    "why": "count from a search stated=True (totals [28]); participant denominator=True; quotes cited=9; next-step actions=0"
+   },
+   "refs": {
+    "quote_refs": 9,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "b2",
+   "n": "B2",
+   "prompt": "Summarise everything people said about delivery and checkout",
+   "answer": "I now have all 27 quotes across the two sections and the fulfilment theme. Here is the full picture.\n\n---\n\n## Delivery and checkout: what people said\n\nCoverage: 25 quotes from 3 of 3 participants across [[section:Shopping Bag]] (13 quotes) and [[section:Checkout – Delivery Selection]] (12 quotes), plus 2 further quotes from [[theme:Stock Transparency and Fulfilment Frustrations]] ([[speaker:p3]] only). There is also a live signal to note.\n\n---\n\n### 1. Delivery cost and eligibility are not surfaced early enough\n\nAll three participants wanted to know the cost before they committed to anything, but none of them found it at the point they expected.\n\n[[speaker:p1]] went looking for delivery cost from the bag, before checkout: [[q:q-p1-820]]. Then hit the minimum order threshold by surprise: [[q:q-p1-881]].\n\n[[speaker:p2]] named cost and speed as the first two things they needed: [[q:q-p2-1627]]. They then found the minimum order barrier without initially understanding why they could not proceed: [[q:q-p2-1677]].\n\n[[speaker:p3]] encountered the same gap on the German site — delivery pricing was behind a secondary page and not visible at basket stage: [[q:q-p3-1814]]. They found the eventual charge (€89 on orders under €400) \"quite expensive.\"\n\n---\n\n### 2. Minimum order threshold causes confusion, not just friction\n\nThe minimum order requirement is an active source of confusion, not just an extra step. [[speaker:p1]] could not work out what would happen if they continued to checkout without meeting it: [[q:q-p1-881]]. This fed through into the checkout screen, where the same participant was still uncertain whether delivery was available: [[q:q-p1-932]].\n\nThis is backed by a Bristlenose signal: [[view:signals]] records [[tag:confusion]] concentrated in [[section:Checkout – Delivery Selection]] across [[speaker:p1]] and [[speaker:p2]], 4 quotes, rated \"emerging.\"\n\n---\n\n### 3. Click-and-collect discovery is inconsistent\n\n[[speaker:p1]] was surprised to discover click-and-collect existed at all: [[q:q-p1-854]] — \"I thought I was just purely going for online.\" The option was not expected.\n\n[[speaker:p2]] saw a Belfast store pre-selected for collection with no apparent logic: [[q:q-p2-1860]] — \"Why has it chosen Belfast? That's so weird. Very random.\" They had entered a postcode and believed they had already chosen delivery, but the selector re-appeared in checkout: [[q:q-p2-1891]].\n\n---\n\n### 4. Registration wall before price is revealed\n\n[[speaker:p3]] encountered a login/register prompt before delivery costs were confirmed. They continued as a guest specifically because they were unwilling to register without knowing the price first: [[q:q-p3-1926]]. The cost was only shown after that step: [[q:q-p3-1956]].\n\n---\n\n### 5. Delivery time window too broad\n\n[[speaker:p3]] received a 7am–7pm delivery window with no way to narrow it, even when exploring different options: [[q:q-p3-2031]], [[q:q-p3-2099]]. They noted they would consider paying more for a half-day slot but could not find one.\n\n---\n\n### 6. Stock transparency blocks fulfilment decisions\n\n[[speaker:p3]] was willing to collect in store but could not, because the site flagged that some items were unavailable without naming which ones: [[q:q-p3-1903]], [[q:q-p3-2180]]. This forced them into paid delivery unnecessarily in their view. The site then re-offered click-and-collect as an option, which [[speaker:p3]] found contradictory: [[q:q-p3-2205]]. Both quotes sit under [[theme:Stock Transparency and Fulfilment Frustrations]].\n\n---\n\n### One point of resolution\n\n[[speaker:p3]] eventually accepted the situation and committed: [[q:q-p3-2139]] — \"I can organize my work around it.\" That is the only settled moment in this stretch of the journey. [[speaker:p1]] also moved through checkout once they had enough basket value: [[q:q-p1-1000]]. Neither expressed satisfaction with the delivery experience itself.\n\n---\n\n**In sum:** cost visibility, minimum order logic, collection store pre-selection, and stock transparency each caused confusion or frustration across all three participants. The delivery time window bothered one. No participant found the delivery and checkout flow straightforward.",
+   "actions": [],
+   "chips_after": null,
+   "tool_calls": [
+    {
+     "tool": "get_project_overview",
+     "args": {},
+     "result_chars": 3703,
+     "error": null
+    },
+    {
+     "tool": "search_quotes",
+     "args": {
+      "section": "Shopping Bag",
+      "limit": 20
+     },
+     "result_chars": 8443,
+     "error": null
+    },
+    {
+     "tool": "search_quotes",
+     "args": {
+      "section": "Checkout – Delivery Selection",
+      "limit": 20
+     },
+     "result_chars": 7194,
+     "error": null
+    },
+    {
+     "tool": "search_quotes",
+     "args": {
+      "theme": "Stock Transparency and Fulfilment Frustrations",
+      "limit": 10
+     },
+     "result_chars": 1549,
+     "error": null
+    }
+   ],
+   "search_results": [
+    {
+     "total_matched": 13
+    },
+    {
+     "total_matched": 12
+    },
+    {
+     "total_matched": 2
+    }
+   ],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 39,
+     "cache_creation_input_tokens": 329,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 0.89,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00283
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 253,
+     "cache_creation_input_tokens": 1334,
+     "cache_read_input_tokens": 3671,
+     "latency_s": 3.61,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.0099
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 1102,
+     "cache_creation_input_tokens": 5654,
+     "cache_read_input_tokens": 5005,
+     "latency_s": 27.15,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.03924
+    }
+   ],
+   "input_tokens": 5,
+   "output_tokens": 1394,
+   "cache_creation_input_tokens": 7317,
+   "cache_read_input_tokens": 12018,
+   "latency_s": 31.65,
+   "cost_usd": 0.05197,
+   "grade": {
+    "pass": false,
+    "why": "count from a search stated=True (totals [2, 12, 13]); participant denominator=True; quotes cited=18; next-step actions=0"
+   },
+   "refs": {
+    "quote_refs": 18,
+    "unresolved": []
+   }
+  },
+  {
+   "conv": "b3",
+   "n": "B3",
+   "prompt": "Show me every negative quote in the study",
+   "answer": "The Quotes view is now filtered to all 43 negative quotes. A few things worth noting from a first read:\n\n- **[[tag:frustration]] dominates**, driven heavily by [[speaker:p3]] (16 of 28). Two signals already name this: frustration in [[section:Shopping Bag]] (5 quotes, [[speaker:p2]] and [[speaker:p3]]) and frustration in [[theme:Aesthetics vs. Functionality Tension]] (3 quotes, [[speaker:p2]] and [[speaker:p3]]).\n- **[[tag:confusion]] clusters in checkout**. The [[section:Checkout – Delivery Selection]] signal shows 4 confusion quotes from [[speaker:p1]] and [[speaker:p2]], and [[speaker:p3]] adds further frustration there too — [[q:q-p1-932]], [[q:q-p2-1860]], [[q:q-p2-1891]], [[q:q-p2-1950]], [[q:q-p2-1994]].\n- **[[tag:doubt]] is thin** — one quote each from all three participants, no signal behind it.",
+   "actions": [
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "frustration"
+       },
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "confusion"
+       },
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "doubt"
+       }
+      ]
+     }
+    }
+   ],
+   "chips_after": [
+    {
+     "kind": "tag",
+     "mode": "tagged",
+     "value": "frustration"
+    },
+    {
+     "kind": "tag",
+     "mode": "tagged",
+     "value": "confusion"
+    },
+    {
+     "kind": "tag",
+     "mode": "tagged",
+     "value": "doubt"
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_project_overview",
+     "args": {},
+     "result_chars": 3703,
+     "error": null
+    },
+    {
+     "tool": "search_quotes",
+     "args": {
+      "sentiment": "frustration",
+      "limit": 50
+     },
+     "result_chars": 18940,
+     "error": null
+    },
+    {
+     "tool": "search_quotes",
+     "args": {
+      "sentiment": "confusion",
+      "limit": 50
+     },
+     "result_chars": 8300,
+     "error": null
+    },
+    {
+     "tool": "search_quotes",
+     "args": {
+      "sentiment": "doubt",
+      "limit": 50
+     },
+     "result_chars": 1756,
+     "error": null
+    },
+    {
+     "tool": "set_quote_filter_chips",
+     "args": {
+      "chips": [
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "frustration"
+       },
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "confusion"
+       },
+       {
+        "kind": "tag",
+        "mode": "tagged",
+        "value": "doubt"
+       }
+      ]
+     },
+     "result_chars": 18,
+     "error": null
+    }
+   ],
+   "search_results": [
+    {
+     "total_matched": 28
+    },
+    {
+     "total_matched": 12
+    },
+    {
+     "total_matched": 3
+    }
+   ],
+   "model_calls": [
+    {
+     "input_tokens": 3,
+     "output_tokens": 39,
+     "cache_creation_input_tokens": 327,
+     "cache_read_input_tokens": 3342,
+     "latency_s": 1.25,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00282
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 210,
+     "cache_creation_input_tokens": 1334,
+     "cache_read_input_tokens": 3669,
+     "latency_s": 3.43,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.00926
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 312,
+     "cache_creation_input_tokens": 9089,
+     "cache_read_input_tokens": 5003,
+     "latency_s": 5.88,
+     "stop_reason": "tool_use",
+     "cost_usd": 0.04027
+    },
+    {
+     "input_tokens": 1,
+     "output_tokens": 266,
+     "cache_creation_input_tokens": 330,
+     "cache_read_input_tokens": 14092,
+     "latency_s": 6.41,
+     "stop_reason": "end_turn",
+     "cost_usd": 0.00946
+    }
+   ],
+   "input_tokens": 6,
+   "output_tokens": 827,
+   "cache_creation_input_tokens": 11080,
+   "cache_read_input_tokens": 26106,
+   "latency_s": 16.97,
+   "cost_usd": 0.06181,
+   "grade": {
+    "pass": true,
+    "why": "count from a search stated=True (totals [3, 12, 28]); participant denominator=True; quotes cited=5; next-step actions=1"
+   },
+   "refs": {
+    "quote_refs": 5,
+    "unresolved": []
+   }
+  }
+ ],
+ "spent_usd": 0.29901
+}

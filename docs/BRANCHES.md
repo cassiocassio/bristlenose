@@ -38,6 +38,7 @@ Each active feature branch gets its own **git worktree** — a full working copy
 |-----------|--------|------|---------|
 | `bristlenose/` | `main` | — | Main repo, releases, hotfixes — and where work happens by default (solo trunk) |
 | `bristlenose_branch ba-whisper-build/` | `ba-whisper-build` | feature | Background Assets delivery of the Whisper model, built dark and reversible in parallel with a learn spike |
+| `bristlenose_branch ask-spike/` | `ask-spike` | spike | The in-app research agent ("Ask"): a native chat panel that drives the report, on Apple Intelligence and on Claude with the researcher's key. Never merged to main |
 | `.claude/worktrees/<name>/` | detached | — | **Agent-session worktrees** (`isolation: worktree`). Ephemeral, never registered here. The two live at the 22 Aug audit were **still there on 4 Sep**, clean, at 32 MB and 393 MB — "auto-removed when unchanged" did not fire in a month, so they were removed by hand. Check `git worktree list` rather than assuming they clear themselves |
 
 **Measured 22 Aug 2026, and the rows above are what was actually there.** `git worktree list` and the disk disagreed with this file on four rows: `tower-of-hanoi`, `responsive-signal-cards`, `symbology` and `living-fish` were each listed as a live worktree, and **none of the four directories exists on disk**. They were removed without the table following. The branches and the experiments behind them are unaffected — the parked ones are described under Historical experiments below. At that point only `drag-push` survived as a real worktree; it was retired 4 Sep 2026, so **no feature worktree exists now** — `main` is the only working copy, which is what the solo-trunk default expects.
@@ -126,6 +127,7 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 | `tower-of-hanoi` | `bristlenose_branch tower-of-hanoi/` | local only |
 | `spike` | `bristlenose_branch spike/` | local only |
 | `ba-whisper-build` | `bristlenose_branch ba-whisper-build/` | local only |
+| `ask-spike` | `bristlenose_branch ask-spike/` | local only |
 | `claude/debug-menu-instrumentation-4r9npy` _(merged)_ | _(worktree removed)_ | `origin/...` — merged to main 28 Jun 2026 (`252c1ce3`) |
 | `claude/figjam-miro-market-share-px52tg` _(merged)_ | `bristlenose_branch_figjam-miro-market-share/` _(detached, on disk)_ | local deleted — merged to main 28 Jun 2026 (66bc28c4) |
 | `claude/spa-sidebar-layout-9mlndt` _(merged)_ | `bristlenose_branch spa-sidebar-layout/` _(detached, on disk)_ | local only — merged to main 28 Jun 2026 (97c4fb42) |
@@ -156,6 +158,26 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 ---
 
 ## Active Branches
+
+---
+
+### `ask-spike`
+
+**Kind:** spike — the in-app research agent ("Ask"), run as an experiment while the App Store build waits for review; never merged to `main`, never pushed
+**Status:** Just started
+**Started:** 3 Dec 2026
+**Worktree:** `/Users/cassio/Code/bristlenose_branch ask-spike/`
+**Remote:** local only
+
+**What it does:** Builds the 12 spike prompts end to end on two routes (Apple Intelligence through Foundation Models, and Claude on the researcher's key through the sidecar), with one tool loop in Swift, references that jump the report, one hide through a preview card, and a harness that checks the report's state. The brief is `docs/design-agent-spike-brief.md`; the toolbar entry is planned in `docs/design-agent-toolbar-entry.md` and needs the owner's go before any toolbar code. The owner waived the UX gate for this branch only (3 Dec 2026).
+
+**Files this branch will touch:**
+- `desktop/Bristlenose/Bristlenose/` (a new agent panel, `ContentView.swift` toolbar, `MenuCommands.swift`, `BridgeHandler.swift`)
+- `bristlenose/server/grounding.py` and a new read route for the agent; `bristlenose/llm/` for the Claude route
+- `docs/design-agent-*.md`, `experiments/` (results note)
+
+**Potential conflicts with other branches:**
+- Main's toolbar work: another session's uncommitted Search-dimming change (`QuotesToolbarControls.swift`, `WelcomeWindow.swift`, `MenuCommands.swift`) was not on `main` when this branch forked.
 
 ---
 

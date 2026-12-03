@@ -18,10 +18,15 @@
   "editHereFailed": "Editing couldn’t be moved here. Try again in a moment.",
   "tryAgain": "Try Again",
   "unsavedChanges": "Your latest changes aren’t saved.",
+  "discardMine": "Discard Mine",
+  "notAdded": "The quote couldn’t be added to the notebook.",
+  "notRemoved": "The quote couldn’t be taken out of the notebook.",
+  "hiddenNotAdded": "A hidden quote can’t go in the notebook.",
   "banner": {
     "otherWindow": "Being edited in another window.",
     "replaced": "This notebook was discarded by Re-analyse. Copy anything you want to keep.",
-    "invalid": "This notebook couldn’t be saved. Your writing is still here; copy it before you close the window."
+    "invalid": "This notebook couldn’t be saved. Your writing is still here; copy it before you close the window.",
+    "diverged": "Another window changed this notebook. Your unsaved writing is still here: copy what you want to keep, then discard it."
   },
   "status": {
     "loading": "Loading…",

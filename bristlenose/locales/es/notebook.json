@@ -18,10 +18,15 @@
   "editHereFailed": "No se ha podido pasar la edición aquí. Inténtalo de nuevo en un momento.",
   "tryAgain": "Reintentar",
   "unsavedChanges": "Tus últimos cambios no se han guardado.",
+  "discardMine": "Descartar lo mío",
+  "notAdded": "No se ha podido añadir la cita a la libreta.",
+  "notRemoved": "No se ha podido quitar la cita de la libreta.",
+  "hiddenNotAdded": "Una cita oculta no puede ir a la libreta.",
   "banner": {
     "otherWindow": "Se está editando en otra ventana.",
     "replaced": "«Reanalizar» ha descartado esta libreta. Copia lo que quieras conservar.",
-    "invalid": "No se ha podido guardar esta libreta. Lo que has escrito sigue aquí; cópialo antes de cerrar la ventana."
+    "invalid": "No se ha podido guardar esta libreta. Lo que has escrito sigue aquí; cópialo antes de cerrar la ventana.",
+    "diverged": "Otra ventana ha cambiado esta libreta. Lo que has escrito sin guardar sigue aquí: copia lo que quieras conservar y luego descártalo."
   },
   "status": {
     "loading": "Cargando…",

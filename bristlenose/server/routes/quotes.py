@@ -141,9 +141,6 @@ class QuotesListResponse(BaseModel):
     total_quotes: int
     total_hidden: int
     total_starred: int
-    #: The analysis this study holds; a notebook add from a card carries it
-    #: (docs/design-notebook.md §5.3).
-    analysis_gen: str | None = None
     # Top-level count of the uncategorised floor, so a consumer (e.g. a
     # sidebar subtitle or the "need a home" chip) doesn't have to walk the
     # array.  Mirrors total_hidden/total_starred.
@@ -583,10 +580,8 @@ def get_quotes(
                 for qr in bucket:
                     if qr.dom_id in in_notebook:
                         qr.in_notebook = True
-        project_row = db.get(Project, project_id)
 
         return QuotesListResponse(
-            analysis_gen=project_row.analysis_gen if project_row else None,
             sections=sections,
             themes=themes,
             uncategorised=uncategorised,

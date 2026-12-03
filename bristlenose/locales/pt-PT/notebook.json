@@ -18,10 +18,15 @@
   "editHereFailed": "Não foi possível passar a edição para aqui. Tente novamente daqui a pouco.",
   "tryAgain": "Tentar novamente",
   "unsavedChanges": "As alterações mais recentes não foram guardadas.",
+  "discardMine": "Descartar o meu",
+  "notAdded": "Não foi possível adicionar a citação ao caderno.",
+  "notRemoved": "Não foi possível remover a citação do caderno.",
+  "hiddenNotAdded": "Uma citação oculta não pode ir para o caderno.",
   "banner": {
     "otherWindow": "A ser editado noutra janela.",
     "replaced": "Este caderno foi descartado por “Reanalisar”. Copie o que quiser guardar.",
-    "invalid": "Não foi possível guardar este caderno. O seu texto continua aqui; copie-o antes de fechar a janela."
+    "invalid": "Não foi possível guardar este caderno. O seu texto continua aqui; copie-o antes de fechar a janela.",
+    "diverged": "Outra janela alterou este caderno. O que escreveu sem guardar continua aqui: copie o que quiser manter e depois descarte-o."
   },
   "status": {
     "loading": "A carregar…",

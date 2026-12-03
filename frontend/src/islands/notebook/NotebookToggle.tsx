@@ -1,24 +1,30 @@
 /**
  * Add to Notebook / Remove from Notebook, on a quote card (docs/design-notebook.md
  * §1 ruling 5, §13): a toggle like the star. A quote is in the notebook at most
- * once; removing it needs no confirmation and the notebook's own undo brings it
- * back with its title and note (the server reuses the removed block).
+ * once. Removing it needs no confirmation: Edit ▸ Undo puts it back, and the
+ * server reuses the removed block, so its title and note come back with it (at
+ * the end of the notebook, not where it was).
  *
- * Lazy, with its icons, its little store and its server calls, so the quote card
- * (first paint) pays only for the import stub, and nothing at all while
+ * Lazy, with its small store and its server calls, so the quote card (first
+ * paint) pays only for the import stub, and nothing at all while
  * `featureFlags.notebook` is off.
  */
 
 import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { BookCheck, BookPlus } from "lucide-react";
+import i18n from "../../i18n";
+import { Icon } from "../../components/Icon";
+import { pushUndo } from "../../contexts/UndoStore";
+import { toast } from "../../utils/toast";
 import { getNotebook, newClientId, NotebookRequestError, postQuoteBlock, removeQuoteBlock } from "./notebookApi";
 import { ensureNotebookStrings } from "./notebookStrings";
 import "./notebook-toggle.css";
 
 // ── Membership: what a click made true, over what the quotes load said ──────
 
-const overrides = new Map<string, boolean>();
+/** A write's answer, kept until the quotes load says something new (`serverWas`
+ *  is what it said when the write was made; null when the editor made it). */
+const overrides = new Map<string, { on: boolean; serverWas: boolean | null }>();
 const pending = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
@@ -48,36 +54,96 @@ function gen(): Promise<string | null> {
   return analysisGen;
 }
 
-/** Whether `domId` is in the notebook, given what the quotes load said. */
+/** Whether `domId` is in the notebook. A click's answer stands until the
+ *  quotes load reports something other than what it said when the click was made. */
 export function isInNotebook(domId: string, fromServer: boolean): boolean {
-  return overrides.has(domId) ? (overrides.get(domId) as boolean) : fromServer;
+  const o = overrides.get(domId);
+  if (!o) return fromServer;
+  if (o.serverWas !== null && fromServer !== o.serverWas && !pending.has(domId)) {
+    overrides.delete(domId); // the server has news since: it wins
+    return fromServer;
+  }
+  return o.on;
 }
 
-/** Put the quotes in the notebook, or take them out (the card's button, `n`). */
-export async function setInNotebook(domIds: string[], on: boolean): Promise<void> {
-  await Promise.all(
-    domIds.map(async (id) => {
-      if (pending.has(id)) return;
-      const before = overrides.get(id);
-      overrides.set(id, on);
-      pending.add(id);
-      emit();
+/** The notebook editor put a quote in or took it out: the cards follow at once. */
+export function noteMembership(domIds: string[], on: boolean): void {
+  if (!domIds.length) return;
+  for (const id of domIds) overrides.set(id, { on, serverWas: null });
+  emit();
+}
+
+function refusalMessage(on: boolean, reason: string): string {
+  if (on && reason === "hidden") return i18n.t("notebook:hiddenNotAdded");
+  if (reason === "run_in_progress") return i18n.t("sync.runInProgressTitle");
+  return i18n.t(on ? "notebook:notAdded" : "notebook:notRemoved");
+}
+
+async function writeOne(id: string, on: boolean): Promise<boolean> {
+  try {
+    if (on) {
       try {
-        if (on) await postQuoteBlock(id, "end", await gen());
-        else await removeQuoteBlock(id);
+        await postQuoteBlock(id, "end", await gen());
       } catch (e) {
-        const reason = e instanceof NotebookRequestError ? e.refusal.reason : "";
-        // Already where the click wanted it: not a failure.
-        if (on && reason === "already_in_notebook") return;
-        if (!on && reason === "not_in_notebook") return;
-        if (before === undefined) overrides.delete(id);
-        else overrides.set(id, before);
-      } finally {
-        pending.delete(id);
-        emit();
+        // Re-analysed since the id was read: read it again, once. Every answer
+        // kept from before the new analysis is about quotes that may be others now.
+        if (!(e instanceof NotebookRequestError) || e.refusal.reason !== "stale_reference") throw e;
+        analysisGen = null;
+        for (const [k, v] of overrides) if (!pending.has(k) && v.serverWas !== null) overrides.delete(k);
+        await postQuoteBlock(id, "end", await gen());
       }
-    }),
-  );
+    } else {
+      await removeQuoteBlock(id);
+    }
+    return true;
+  } catch (e) {
+    const reason = e instanceof NotebookRequestError ? e.refusal.reason : "";
+    // Already where the click wanted it: not a failure.
+    if (on && reason === "already_in_notebook") return true;
+    if (!on && reason === "not_in_notebook") return true;
+    toast(refusalMessage(on, reason), undefined, "warning");
+    return false;
+  }
+}
+
+/**
+ * Put the quotes in the notebook, or take them out (the card's button, `n`).
+ * One at a time, in the order given, so a selection lands in the notebook in
+ * its order. Recorded for Edit ▸ Undo unless `record` is false.
+ */
+export async function setInNotebook(
+  domIds: string[],
+  on: boolean,
+  fromServer: (id: string) => boolean = () => !on,
+  record = true,
+): Promise<void> {
+  const targets = domIds.filter((id) => !pending.has(id));
+  if (!targets.length) return;
+  const before = new Map(targets.map((id) => [id, overrides.get(id)]));
+  for (const id of targets) {
+    overrides.set(id, { on, serverWas: fromServer(id) });
+    pending.add(id);
+  }
+  emit();
+  const landed: string[] = [];
+  for (const id of targets) {
+    const ok = await writeOne(id, on);
+    pending.delete(id);
+    if (ok) landed.push(id);
+    else {
+      const was = before.get(id);
+      if (was === undefined) overrides.delete(id);
+      else overrides.set(id, was);
+    }
+    emit();
+  }
+  if (record && landed.length) {
+    pushUndo({
+      action: on ? "addToNotebook" : "removeFromNotebook",
+      undo: () => setInNotebook(landed, !on, () => on, false),
+      redo: () => setInNotebook(landed, on, () => !on, false),
+    });
+  }
 }
 
 // ── The button ──────────────────────────────────────────────────────────────
@@ -88,22 +154,27 @@ export function NotebookToggle({ domId, inNotebook }: { domId: string; inNoteboo
   const { t } = useTranslation("notebook");
   useSyncExternalStore(subscribe, () => version);
   const on = isInNotebook(domId, inNotebook);
+  const busy = pending.has(domId);
+  // The label says what a press does; the state is in the label, so the button
+  // is not also a pressed toggle ("Remove from Notebook, pressed" reads twice).
   const label = on ? t("removeFromNotebook") : t("addToNotebook");
   return (
     <button
       type="button"
       className={`action-btn notebook-btn${on ? " in-notebook" : ""}`}
-      aria-pressed={on}
       aria-label={label}
       title={label}
-      disabled={pending.has(domId)}
+      // Not `disabled`: WebKit drops focus from a button that disables under it.
+      aria-disabled={busy || undefined}
+      aria-busy={busy || undefined}
       onClick={(e) => {
         e.stopPropagation();
-        void setInNotebook([domId], !on);
+        if (busy) return;
+        void setInNotebook([domId], !on, () => inNotebook);
       }}
       data-testid={`bn-quote-${domId}-notebook`}
     >
-      {on ? <BookCheck aria-hidden="true" size={15} /> : <BookPlus aria-hidden="true" size={15} />}
+      <Icon name={on ? "inNotebook" : "notebookAdd"} px={15} decorative />
     </button>
   );
 }

@@ -1053,7 +1053,7 @@ export function QuoteCard({
       >
         <Icon name="revert" decorative />
       </button>
-      {featureFlags.notebook && (
+      {featureFlags.notebook && !isExportMode() && (
         // Add to Notebook (docs/design-notebook.md): lazy, so the card pays nothing for it
         // while the notebook is behind its flag.
         <Suspense fallback={null}>

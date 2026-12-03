@@ -6,7 +6,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NotebookToggle } from "./NotebookToggle";
+import { NotebookToggle, isInNotebook, noteMembership, setInNotebook } from "./NotebookToggle";
+import { getUndoState, undo } from "../../contexts/UndoStore";
 
 function respond(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -30,7 +31,7 @@ describe("NotebookToggle", () => {
     );
     render(<NotebookToggle domId="q-p1-10" inNotebook={false} />);
     const btn = screen.getByTestId("bn-quote-q-p1-10-notebook");
-    expect(btn.getAttribute("aria-pressed")).toBe("false");
+    expect(btn.getAttribute("aria-label")).toBe("Add to Notebook");
     await act(async () => {
       fireEvent.click(btn);
     });
@@ -40,7 +41,7 @@ describe("NotebookToggle", () => {
       ref: { kind: "quote", id: "q-p1-10", gen: "g1" },
       place: "end",
     });
-    await waitFor(() => expect(btn.getAttribute("aria-pressed")).toBe("true"));
+    await waitFor(() => expect(btn.getAttribute("aria-label")).toBe("Remove from Notebook"));
   });
 
   it("puts the button back when the server refuses", async () => {
@@ -56,8 +57,10 @@ describe("NotebookToggle", () => {
     await act(async () => {
       fireEvent.click(btn);
     });
-    await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(false));
-    expect(btn.getAttribute("aria-pressed")).toBe("false");
+    await waitFor(() => expect(btn.hasAttribute("aria-disabled")).toBe(false));
+    expect(btn.getAttribute("aria-label")).toBe("Add to Notebook");
+    // Said, not silent: the toast region carries why.
+    await waitFor(() => expect(document.body.textContent).toContain("A hidden quote can’t go in the notebook."));
   });
 
   it("takes a quote out with one click when it is in", async () => {
@@ -70,11 +73,70 @@ describe("NotebookToggle", () => {
     );
     render(<NotebookToggle domId="q-p1-30" inNotebook={true} />);
     const btn = screen.getByTestId("bn-quote-q-p1-30-notebook");
-    expect(btn.getAttribute("aria-pressed")).toBe("true");
+    expect(btn.getAttribute("aria-label")).toBe("Remove from Notebook");
     await act(async () => {
       fireEvent.click(btn);
     });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/notebook/blocks/remove"))).toBe(true));
-    await waitFor(() => expect(btn.getAttribute("aria-pressed")).toBe("false"));
+    await waitFor(() => expect(btn.getAttribute("aria-label")).toBe("Add to Notebook"));
+  });
+
+  it("reads the analysis id again after a re-analyse, and the add lands", async () => {
+    let gen = "old";
+    const posted: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes("/notebook?client=")) return respond({ analysisGen: gen, blocks: [], doc: {} });
+        const body = JSON.parse(String(init?.body));
+        posted.push(body.ref.gen);
+        if (body.ref.gen !== "new") return respond({ reason: "stale_reference" }, 409);
+        return respond({ blockId: "b", revision: 1, attached: true });
+      }),
+    );
+    await setInNotebook(["q-p1-40"], true, () => false); // reads "old" and caches it
+    gen = "new"; // a re-analyse
+    await setInNotebook(["q-p1-50"], true, () => false);
+    expect(posted.slice(-2)).toEqual(["old", "new"]);
+    expect(isInNotebook("q-p1-50", false)).toBe(true);
+  });
+
+  it("is undone by Edit ▸ Undo, as the star is", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        if (url.includes("/notebook?client=")) return respond({ analysisGen: "g1", blocks: [], doc: {} });
+        return respond({ blockId: "b", revision: 1, attached: true });
+      }),
+    );
+    await setInNotebook(["q-p1-60"], true, () => false);
+    expect(getUndoState().undoAction).toBe("addToNotebook");
+    await undo();
+    expect(urls.some((u) => u.endsWith("/notebook/blocks/remove"))).toBe(true);
+    expect(isInNotebook("q-p1-60", true)).toBe(false);
+  });
+
+  it("gives way to the quotes load once it says something new", () => {
+    noteMembership(["q-p1-70"], true); // the editor added it
+    expect(isInNotebook("q-p1-70", false)).toBe(true);
+    noteMembership(["q-p1-70"], false); // the editor took it out
+    expect(isInNotebook("q-p1-70", true)).toBe(false);
+  });
+
+  it("lets a later quotes load win over a click's answer", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/notebook?client=")) return respond({ analysisGen: "g1", blocks: [], doc: {} });
+        return respond({ blockId: "b", revision: 1, attached: true });
+      }),
+    );
+    await setInNotebook(["q-p1-80"], true, () => false);
+    expect(isInNotebook("q-p1-80", false)).toBe(true); // the load has not caught up
+    expect(isInNotebook("q-p1-80", true)).toBe(true); // it has
+    // ...and later it says out (the block was deleted in the editor elsewhere).
+    expect(isInNotebook("q-p1-80", false)).toBe(false);
   });
 });

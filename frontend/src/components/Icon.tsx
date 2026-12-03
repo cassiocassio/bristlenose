@@ -24,7 +24,7 @@
  * Add a concept here rather than inlining another <svg> in a component.
  */
 import {
-  AArrowDown, AArrowUp, ALargeSmall, AppWindowMac, Columns2, RectangleVertical,
+  AArrowDown, AArrowUp, ALargeSmall, AppWindowMac, BookCheck, BookPlus, Columns2, RectangleVertical,
   MessageCircleQuestionMark,
   Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, CircleX, Download,
   CircleCheck, ExternalLink, Eye, EyeOff, Folder, GalleryHorizontal, Info, LayoutGrid, List, Minus, Moon, Pencil, Play, Plus,
@@ -116,6 +116,10 @@ const ICONS = {
   playground: SlidersHorizontal,
   minus: Minus,
   reset: RotateCcw,
+  /** Add to Notebook, on a quote card (docs/design-notebook.md §13). */
+  notebookAdd: BookPlus,
+  /** The quote is in the notebook: the same button, pressed. */
+  inNotebook: BookCheck,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

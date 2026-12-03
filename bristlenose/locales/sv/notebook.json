@@ -18,10 +18,15 @@
   "editHereFailed": "Redigeringen kunde inte flyttas hit. Försök igen om en stund.",
   "tryAgain": "Försök igen",
   "unsavedChanges": "Dina senaste ändringar har inte sparats.",
+  "discardMine": "Släng min",
+  "notAdded": "Citatet kunde inte läggas till i anteckningsboken.",
+  "notRemoved": "Citatet kunde inte tas bort från anteckningsboken.",
+  "hiddenNotAdded": "Ett dolt citat kan inte läggas i anteckningsboken.",
   "banner": {
     "otherWindow": "Redigeras i ett annat fönster.",
     "replaced": "Den här anteckningsboken kastades av ”Analysera igen”. Kopiera det du vill behålla.",
-    "invalid": "Den här anteckningsboken kunde inte sparas. Din text finns kvar här; kopiera den innan du stänger fönstret."
+    "invalid": "Den här anteckningsboken kunde inte sparas. Din text finns kvar här; kopiera den innan du stänger fönstret.",
+    "diverged": "Ett annat fönster har ändrat den här anteckningsboken. Din osparade text finns kvar här: kopiera det du vill behålla och släng den sedan."
   },
   "status": {
     "loading": "Läser in…",

@@ -789,7 +789,9 @@
       "splitParagraph": "Desf\u00e9s la divisi\u00f3 del par\u00e0graf",
       "joinParagraphs": "Desf\u00e9s la uni\u00f3 dels par\u00e0grafs",
       "tidy": "Desf\u00e9s endre\u00e7ar",
-      "moveQuote": "Desfés el moviment de la cita"
+      "moveQuote": "Desfés el moviment de la cita",
+      "addToNotebook": "Desfés afegir a la llibreta",
+      "removeFromNotebook": "Desfés treure de la llibreta"
     },
     "redo": {
       "renameModerator": "Refés el canvi de nom del moderador",
@@ -813,7 +815,9 @@
       "splitParagraph": "Ref\u00e9s la divisi\u00f3 del par\u00e0graf",
       "joinParagraphs": "Ref\u00e9s la uni\u00f3 dels par\u00e0grafs",
       "tidy": "Ref\u00e9s endre\u00e7ar",
-      "moveQuote": "Refés el moviment de la cita"
+      "moveQuote": "Refés el moviment de la cita",
+      "addToNotebook": "Refés afegir a la llibreta",
+      "removeFromNotebook": "Refés treure de la llibreta"
     }
   },
   "sync": {

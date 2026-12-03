@@ -771,7 +771,9 @@
       "splitParagraph": "\u53d6\u308a\u6d88\u3059 - \u6bb5\u843d\u306e\u5206\u5272",
       "joinParagraphs": "\u53d6\u308a\u6d88\u3059 - \u6bb5\u843d\u306e\u7d50\u5408",
       "tidy": "\u53d6\u308a\u6d88\u3059 - \u6574\u9813",
-      "moveQuote": "\u53d6\u308a\u6d88\u3059 - \u767a\u8a00\u306e\u79fb\u52d5"
+      "moveQuote": "\u53d6\u308a\u6d88\u3059 - \u767a\u8a00\u306e\u79fb\u52d5",
+      "addToNotebook": "取り消す - ノートに追加",
+      "removeFromNotebook": "取り消す - ノートから削除"
     },
     "redo": {
       "renameModerator": "やり直す - モデレーターの名称変更",
@@ -795,7 +797,9 @@
       "splitParagraph": "\u3084\u308a\u76f4\u3059 - \u6bb5\u843d\u306e\u5206\u5272",
       "joinParagraphs": "\u3084\u308a\u76f4\u3059 - \u6bb5\u843d\u306e\u7d50\u5408",
       "tidy": "\u3084\u308a\u76f4\u3059 - \u6574\u9813",
-      "moveQuote": "\u3084\u308a\u76f4\u3059 - \u767a\u8a00\u306e\u79fb\u52d5"
+      "moveQuote": "\u3084\u308a\u76f4\u3059 - \u767a\u8a00\u306e\u79fb\u52d5",
+      "addToNotebook": "やり直す - ノートに追加",
+      "removeFromNotebook": "やり直す - ノートから削除"
     }
   },
   "sync": {

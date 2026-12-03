@@ -879,7 +879,9 @@
       "splitParagraph": "Cofnij podzia\u0142 akapitu",
       "joinParagraphs": "Cofnij scalenie akapit\u00f3w",
       "tidy": "Cofnij porz\u0105dkowanie",
-      "moveQuote": "Cofnij przeniesienie cytatu"
+      "moveQuote": "Cofnij przeniesienie cytatu",
+      "addToNotebook": "Cofnij dodanie do notatnika",
+      "removeFromNotebook": "Cofnij usunięcie z notatnika"
     },
     "redo": {
       "renameModerator": "Przywróć zmianę imienia moderatora",
@@ -903,7 +905,9 @@
       "splitParagraph": "Przywr\u00f3\u0107 podzia\u0142 akapitu",
       "joinParagraphs": "Przywr\u00f3\u0107 scalenie akapit\u00f3w",
       "tidy": "Przywr\u00f3\u0107 porz\u0105dkowanie",
-      "moveQuote": "Przywróć przeniesienie cytatu"
+      "moveQuote": "Przywróć przeniesienie cytatu",
+      "addToNotebook": "Przywróć dodanie do notatnika",
+      "removeFromNotebook": "Przywróć usunięcie z notatnika"
     }
   },
   "sync": {

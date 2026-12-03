@@ -143,3 +143,25 @@ def test_every_other_payload_that_holds_a_hidden_quote_lets_it_go() -> None:
     assert 'data-quote-id="q-p1-10"' in shared["html_text"]
     assert shared["text"] == "first part and second part"
     assert alone == {"text": "second part alone", "quote_ids": [], "is_quoted": False, "html_text": None}
+
+
+def test_the_report_export_does_not_say_which_quotes_are_in_the_notebook(
+    client: AuthTestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The notebook is the researcher's working draft, with its own door
+    # (docs/design-notebook.md §12.6): a quote's membership stays out of the report.
+    quotes = client.get(f"{_P}/quotes").json()
+    first = _quote_ids(quotes)[0]
+    gen = client.get(f"{_P}/notebook").json()["analysisGen"]
+    r = client.post(
+        f"{_P}/notebook/blocks",
+        json={"ref": {"kind": "quote", "id": first, "gen": gen}, "place": "end"},
+    )
+    assert r.status_code == 200, r.text
+    assert any(
+        q.get("in_notebook")
+        for k in ("sections", "themes")
+        for g in client.get(f"{_P}/quotes").json()[k]
+        for q in g["quotes"]
+    ), "the app shows it as in the notebook"
+    assert "in_notebook" not in json.dumps(_exported(client, monkeypatch))

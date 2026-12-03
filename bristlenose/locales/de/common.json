@@ -789,7 +789,9 @@
       "splitParagraph": "Absatz teilen widerrufen",
       "joinParagraphs": "Absätze verbinden widerrufen",
       "tidy": "Aufr\u00e4umen widerrufen",
-      "moveQuote": "Zitat bewegen widerrufen"
+      "moveQuote": "Zitat bewegen widerrufen",
+      "addToNotebook": "Zum Notizbuch hinzufügen widerrufen",
+      "removeFromNotebook": "Aus dem Notizbuch entfernen widerrufen"
     },
     "redo": {
       "renameModerator": "Moderator umbenennen wiederholen",
@@ -813,7 +815,9 @@
       "splitParagraph": "Absatz teilen wiederholen",
       "joinParagraphs": "Absätze verbinden wiederholen",
       "tidy": "Aufr\u00e4umen wiederholen",
-      "moveQuote": "Zitat bewegen wiederholen"
+      "moveQuote": "Zitat bewegen wiederholen",
+      "addToNotebook": "Zum Notizbuch hinzufügen wiederholen",
+      "removeFromNotebook": "Aus dem Notizbuch entfernen wiederholen"
     }
   },
   "sync": {

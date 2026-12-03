@@ -789,7 +789,9 @@
       "splitParagraph": "Fortryd Opdel afsnit",
       "joinParagraphs": "Fortryd Sammenføj afsnit",
       "tidy": "Fortryd Ryd op",
-      "moveQuote": "Fortryd Flyt citat"
+      "moveQuote": "Fortryd Flyt citat",
+      "addToNotebook": "Fortryd Føj til notesbog",
+      "removeFromNotebook": "Fortryd Fjern fra notesbog"
     },
     "redo": {
       "renameModerator": "Gentag Omdøb moderator",
@@ -813,7 +815,9 @@
       "splitParagraph": "Gentag Opdel afsnit",
       "joinParagraphs": "Gentag Sammenføj afsnit",
       "tidy": "Gentag Ryd op",
-      "moveQuote": "Gentag Flyt citat"
+      "moveQuote": "Gentag Flyt citat",
+      "addToNotebook": "Gentag Føj til notesbog",
+      "removeFromNotebook": "Gentag Fjern fra notesbog"
     }
   },
   "sync": {

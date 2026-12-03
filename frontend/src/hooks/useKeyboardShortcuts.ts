@@ -745,10 +745,10 @@ export function useKeyboardShortcuts({
           e.preventDefault();
           void import("../islands/notebook/NotebookToggle").then(({ isInNotebook, setInNotebook }) => {
             const s = storeRef.current;
-            const inNow = (id: string) =>
-              isInNotebook(id, !!s.quotes.find((q) => q.dom_id === id)?.in_notebook);
+            const fromServer = (id: string) => !!s.quotes.find((q) => q.dom_id === id)?.in_notebook;
+            const inNow = (id: string) => isInNotebook(id, fromServer(id));
             // One rule, as the star's: if every target is in, take them out; else put them in.
-            void setInNotebook(targets, !targets.every(inNow));
+            void setInNotebook(targets, !targets.every(inNow), fromServer);
           });
           return;
         }

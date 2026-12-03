@@ -18,10 +18,15 @@
   "editHereFailed": "Düzenleme buraya taşınamadı. Birazdan yeniden deneyin.",
   "tryAgain": "Tekrar Dene",
   "unsavedChanges": "Son değişiklikleriniz kaydedilmedi.",
+  "discardMine": "Benimkini At",
+  "notAdded": "Alıntı not defterine eklenemedi.",
+  "notRemoved": "Alıntı not defterinden kaldırılamadı.",
+  "hiddenNotAdded": "Gizli bir alıntı not defterine eklenemez.",
   "banner": {
     "otherWindow": "Başka bir pencerede düzenleniyor.",
     "replaced": "Bu not defteri “Yeniden Analiz Et” ile atıldı. Saklamak istediklerinizi kopyalayın.",
-    "invalid": "Bu not defteri kaydedilemedi. Yazdıklarınız hâlâ burada; pencereyi kapatmadan önce kopyalayın."
+    "invalid": "Bu not defteri kaydedilemedi. Yazdıklarınız hâlâ burada; pencereyi kapatmadan önce kopyalayın.",
+    "diverged": "Başka bir pencere bu not defterini değiştirdi. Kaydedilmemiş yazınız hâlâ burada: saklamak istediğinizi kopyalayın, sonra atın."
   },
   "status": {
     "loading": "Yükleniyor…",

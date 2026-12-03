@@ -868,7 +868,9 @@
       "splitParagraph": "Odvolat akci Rozdělit odstavec",
       "joinParagraphs": "Odvolat akci Spojit odstavce",
       "tidy": "Odvolat akci Uklidit",
-      "moveQuote": "Odvolat akci P\u0159esunout cit\u00e1t"
+      "moveQuote": "Odvolat akci P\u0159esunout cit\u00e1t",
+      "addToNotebook": "Odvolat akci Přidat do zápisníku",
+      "removeFromNotebook": "Odvolat akci Odebrat ze zápisníku"
     },
     "redo": {
       "renameModerator": "Opakovat akci Přejmenovat moderátora",
@@ -892,7 +894,9 @@
       "splitParagraph": "Opakovat akci Rozdělit odstavec",
       "joinParagraphs": "Opakovat akci Spojit odstavce",
       "tidy": "Opakovat akci Uklidit",
-      "moveQuote": "Opakovat akci P\u0159esunout cit\u00e1t"
+      "moveQuote": "Opakovat akci P\u0159esunout cit\u00e1t",
+      "addToNotebook": "Opakovat akci Přidat do zápisníku",
+      "removeFromNotebook": "Opakovat akci Odebrat ze zápisníku"
     }
   },
   "sync": {

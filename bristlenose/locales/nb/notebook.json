@@ -18,10 +18,15 @@
   "editHereFailed": "Redigeringen kunne ikke flyttes hit. Prøv igjen om et øyeblikk.",
   "tryAgain": "Prøv igjen",
   "unsavedChanges": "De siste endringene dine er ikke lagret.",
+  "discardMine": "Forkast min",
+  "notAdded": "Sitatet kunne ikke legges til i notatboken.",
+  "notRemoved": "Sitatet kunne ikke fjernes fra notatboken.",
+  "hiddenNotAdded": "Et skjult sitat kan ikke legges i notatboken.",
   "banner": {
     "otherWindow": "Redigeres i et annet vindu.",
     "replaced": "Denne notatboken ble forkastet av «Analyser på nytt». Kopier det du vil beholde.",
-    "invalid": "Denne notatboken kunne ikke lagres. Teksten din er fortsatt her; kopier den før du lukker vinduet."
+    "invalid": "Denne notatboken kunne ikke lagres. Teksten din er fortsatt her; kopier den før du lukker vinduet.",
+    "diverged": "Et annet vindu har endret denne notatboken. Den ulagrede teksten din er her fortsatt: kopier det du vil beholde, og forkast den så."
   },
   "status": {
     "loading": "Laster inn …",

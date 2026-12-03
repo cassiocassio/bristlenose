@@ -6,6 +6,7 @@ import { redirectHashToPathname } from "./utils/hashRedirect";
 import { applySavedZoom } from "./utils/zoom";
 import { applySavedDisplayPrefs } from "./contexts/DisplayPrefsStore";
 import { applySavedFocusMode } from "./contexts/FocusModeStore";
+import { featureFlags } from "./utils/featureFlags";
 
 // Initialise i18next — must be imported before any component that uses useTranslation.
 import { desktopEnReady } from "./i18n";
@@ -20,6 +21,21 @@ if (
   (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__ === true
 ) {
   document.documentElement.setAttribute("data-embedded", "true");
+}
+
+// The notebook's one-lease-per-window check (islands/notebook/notebookApi.ts):
+// mark this page live at load, so a tab duplicated before the notebook was
+// first used still knows it is a second window. Read what was there first.
+if (featureFlags.notebook) {
+  try {
+    const live = "bn-notebook-client-live";
+    (window as unknown as { __bnNbLive?: string | null }).__bnNbLive = sessionStorage.getItem(live);
+    sessionStorage.setItem(live, "1");
+    addEventListener("pagehide", () => sessionStorage.setItem(live, "0"));
+    addEventListener("pageshow", () => sessionStorage.setItem(live, "1"));
+  } catch {
+    /* no sessionStorage: one id per page load */
+  }
 }
 
 // The saved zoom, before first paint (R89). On the Mac the native seed has put

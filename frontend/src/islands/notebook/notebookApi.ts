@@ -144,27 +144,35 @@ const CLIENT_KEY = "bn-notebook-client";
  *  and keeps its lease; a second window is a second editor. */
 /** Set while a page holding the id is open; cleared as it goes (a reload). A
  *  duplicated tab copies sessionStorage with this still set, and so knows it is
- *  a second window and takes an id of its own: two tabs never share a lease. */
+ *  a second window and takes an id of its own: two tabs never share a lease.
+ *  The app entry (main.tsx) reads and sets it at load, into `__bnNbLive`. */
 const LIVE_KEY = "bn-notebook-client-live";
 let pageClient: string | null = null;
 
 export function newClientId(): string {
   if (pageClient) return pageClient;
-  pageClient = pickClientId();
-  try {
-    sessionStorage.setItem(LIVE_KEY, "1");
-    window.addEventListener("pagehide", () => sessionStorage.setItem(LIVE_KEY, "0"));
-    window.addEventListener("pageshow", () => sessionStorage.setItem(LIVE_KEY, "1"));
-  } catch {
-    /* no sessionStorage */
+  const w = window as unknown as { __bnNbLive?: string | null };
+  let wasLive: string | null = null;
+  if ("__bnNbLive" in w) {
+    wasLive = w.__bnNbLive ?? null;
+  } else {
+    // Not marked at load (tests, or the flag turned on in a live page): mark now.
+    try {
+      wasLive = sessionStorage.getItem(LIVE_KEY);
+      sessionStorage.setItem(LIVE_KEY, "1");
+      window.addEventListener("pagehide", () => sessionStorage.setItem(LIVE_KEY, "0"));
+      window.addEventListener("pageshow", () => sessionStorage.setItem(LIVE_KEY, "1"));
+    } catch {
+      /* no sessionStorage */
+    }
   }
+  pageClient = pickClientId(wasLive === "1");
   return pageClient;
 }
 
-function pickClientId(): string {
+function pickClientId(live: boolean): string {
   try {
     const kept = sessionStorage.getItem(CLIENT_KEY);
-    const live = sessionStorage.getItem(LIVE_KEY) === "1";
     if (kept && !live && /^[a-f0-9]{24}$/.test(kept)) return kept;
   } catch {
     /* no sessionStorage: one id per page load */

@@ -18,10 +18,15 @@
   "editHereFailed": "Impossible de déplacer la modification ici. Réessayez dans un instant.",
   "tryAgain": "Réessayer",
   "unsavedChanges": "Vos dernières modifications ne sont pas enregistrées.",
+  "discardMine": "Abandonner le mien",
+  "notAdded": "La citation n’a pas pu être ajoutée au carnet.",
+  "notRemoved": "La citation n’a pas pu être retirée du carnet.",
+  "hiddenNotAdded": "Une citation masquée ne peut pas aller dans le carnet.",
   "banner": {
     "otherWindow": "En cours de modification dans une autre fenêtre.",
     "replaced": "Ce carnet a été abandonné par « Réanalyser ». Copiez ce que vous voulez garder.",
-    "invalid": "Impossible d’enregistrer ce carnet. Votre texte est toujours là ; copiez-le avant de fermer la fenêtre."
+    "invalid": "Impossible d’enregistrer ce carnet. Votre texte est toujours là ; copiez-le avant de fermer la fenêtre.",
+    "diverged": "Une autre fenêtre a modifié ce carnet. Ce que vous avez écrit sans l’enregistrer est toujours là : copiez ce que vous voulez garder, puis abandonnez-le."
   },
   "status": {
     "loading": "Chargement…",

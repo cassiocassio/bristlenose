@@ -789,7 +789,9 @@
       "splitParagraph": "Annulla Dividi paragrafo",
       "joinParagraphs": "Annulla Unisci paragrafi",
       "tidy": "Annulla Riordina",
-      "moveQuote": "Annulla Sposta citazione"
+      "moveQuote": "Annulla Sposta citazione",
+      "addToNotebook": "Annulla Aggiungi al taccuino",
+      "removeFromNotebook": "Annulla Rimuovi dal taccuino"
     },
     "redo": {
       "renameModerator": "Ripristina Rinomina moderatore",
@@ -813,7 +815,9 @@
       "splitParagraph": "Ripristina Dividi paragrafo",
       "joinParagraphs": "Ripristina Unisci paragrafi",
       "tidy": "Ripristina Riordina",
-      "moveQuote": "Ripristina Sposta citazione"
+      "moveQuote": "Ripristina Sposta citazione",
+      "addToNotebook": "Ripristina Aggiungi al taccuino",
+      "removeFromNotebook": "Ripristina Rimuovi dal taccuino"
     }
   },
   "sync": {

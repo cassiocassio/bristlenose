@@ -789,7 +789,9 @@
       "splitParagraph": "Herstel alinea splitsen",
       "joinParagraphs": "Herstel alinea’s samenvoegen",
       "tidy": "Herstel opruimen",
-      "moveQuote": "Herstel citaat verplaatsen"
+      "moveQuote": "Herstel citaat verplaatsen",
+      "addToNotebook": "Herstel aan notitieboek toevoegen",
+      "removeFromNotebook": "Herstel uit notitieboek verwijderen"
     },
     "redo": {
       "renameModerator": "Opnieuw naam moderator wijzigen",
@@ -813,7 +815,9 @@
       "splitParagraph": "Opnieuw alinea splitsen",
       "joinParagraphs": "Opnieuw alinea’s samenvoegen",
       "tidy": "Opnieuw opruimen",
-      "moveQuote": "Opnieuw citaat verplaatsen"
+      "moveQuote": "Opnieuw citaat verplaatsen",
+      "addToNotebook": "Opnieuw aan notitieboek toevoegen",
+      "removeFromNotebook": "Opnieuw uit notitieboek verwijderen"
     }
   },
   "sync": {

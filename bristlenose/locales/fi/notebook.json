@@ -18,10 +18,15 @@
   "editHereFailed": "Muokkausta ei voitu siirtää tänne. Yritä hetken päästä uudelleen.",
   "tryAgain": "Yritä uudelleen",
   "unsavedChanges": "Viimeisimpiä muutoksia ei ole tallennettu.",
+  "discardMine": "Hylkää omani",
+  "notAdded": "Lainausta ei voitu lisätä muistikirjaan.",
+  "notRemoved": "Lainausta ei voitu poistaa muistikirjasta.",
+  "hiddenNotAdded": "Piilotettua lainausta ei voi lisätä muistikirjaan.",
   "banner": {
     "otherWindow": "Muokataan toisessa ikkunassa.",
     "replaced": "”Analysoi uudelleen” hylkäsi tämän muistikirjan. Kopioi, mitä haluat säilyttää.",
-    "invalid": "Tätä muistikirjaa ei voitu tallentaa. Tekstisi on yhä tässä; kopioi se ennen kuin suljet ikkunan."
+    "invalid": "Tätä muistikirjaa ei voitu tallentaa. Tekstisi on yhä tässä; kopioi se ennen kuin suljet ikkunan.",
+    "diverged": "Toinen ikkuna muutti tätä muistikirjaa. Tallentamaton tekstisi on yhä tässä: kopioi, mitä haluat säilyttää, ja hylkää se sitten."
   },
   "status": {
     "loading": "Ladataan…",

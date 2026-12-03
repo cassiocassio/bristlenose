@@ -789,7 +789,9 @@
       "splitParagraph": "Deshacer división de párrafo",
       "joinParagraphs": "Deshacer unión de párrafos",
       "tidy": "Deshacer Ordenar",
-      "moveQuote": "Deshacer movimiento de la cita"
+      "moveQuote": "Deshacer movimiento de la cita",
+      "addToNotebook": "Deshacer Añadir a la libreta",
+      "removeFromNotebook": "Deshacer Quitar de la libreta"
     },
     "redo": {
       "renameModerator": "Rehacer cambio de nombre del moderador",
@@ -813,7 +815,9 @@
       "splitParagraph": "Rehacer división de párrafo",
       "joinParagraphs": "Rehacer unión de párrafos",
       "tidy": "Rehacer Ordenar",
-      "moveQuote": "Rehacer movimiento de la cita"
+      "moveQuote": "Rehacer movimiento de la cita",
+      "addToNotebook": "Rehacer Añadir a la libreta",
+      "removeFromNotebook": "Rehacer Quitar de la libreta"
     }
   },
   "sync": {

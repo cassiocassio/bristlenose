@@ -789,7 +789,9 @@
       "splitParagraph": "Annuler la division du paragraphe",
       "joinParagraphs": "Annuler la fusion des paragraphes",
       "tidy": "Annuler le rangement",
-      "moveQuote": "Annuler le d\u00e9placement du verbatim"
+      "moveQuote": "Annuler le d\u00e9placement du verbatim",
+      "addToNotebook": "Annuler l’ajout au carnet",
+      "removeFromNotebook": "Annuler le retrait du carnet"
     },
     "redo": {
       "renameModerator": "Rétablir le changement de nom de l’animateur",
@@ -813,7 +815,9 @@
       "splitParagraph": "R\u00e9tablir la division du paragraphe",
       "joinParagraphs": "R\u00e9tablir la fusion des paragraphes",
       "tidy": "R\u00e9tablir le rangement",
-      "moveQuote": "R\u00e9tablir le d\u00e9placement du verbatim"
+      "moveQuote": "R\u00e9tablir le d\u00e9placement du verbatim",
+      "addToNotebook": "Rétablir l’ajout au carnet",
+      "removeFromNotebook": "Rétablir le retrait du carnet"
     }
   },
   "sync": {

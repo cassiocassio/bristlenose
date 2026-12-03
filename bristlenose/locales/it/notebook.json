@@ -18,10 +18,15 @@
   "editHereFailed": "Impossibile spostare qui la modifica. Riprova tra un momento.",
   "tryAgain": "Riprova",
   "unsavedChanges": "Le ultime modifiche non sono state salvate.",
+  "discardMine": "Scarta il mio",
+  "notAdded": "Non è stato possibile aggiungere la citazione al taccuino.",
+  "notRemoved": "Non è stato possibile rimuovere la citazione dal taccuino.",
+  "hiddenNotAdded": "Una citazione nascosta non può andare nel taccuino.",
   "banner": {
     "otherWindow": "In modifica in un’altra finestra.",
     "replaced": "Questo taccuino è stato scartato da “Rianalizza”. Copia ciò che vuoi conservare.",
-    "invalid": "Impossibile salvare questo taccuino. Il tuo testo è ancora qui; copialo prima di chiudere la finestra."
+    "invalid": "Impossibile salvare questo taccuino. Il tuo testo è ancora qui; copialo prima di chiudere la finestra.",
+    "diverged": "Un’altra finestra ha modificato questo taccuino. Il testo non salvato è ancora qui: copia ciò che vuoi tenere, poi scartalo."
   },
   "status": {
     "loading": "Caricamento…",

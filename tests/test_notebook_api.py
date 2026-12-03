@@ -209,7 +209,6 @@ class TestQuotesShowTheNotebook:
         flags = {q["dom_id"]: q["in_notebook"] for s in body["sections"] for q in s["quotes"]}
         assert flags[dom("p1", 10)] is True
         assert flags[dom("p1", 20)] is False
-        assert body["analysis_gen"] == client.get("/api/projects/1/notebook").json()["analysisGen"]
 
 
 class TestTheSchema:

@@ -367,4 +367,38 @@ describe("the saver", () => {
     expect(JSON.stringify(last(put.mock.calls)?.[0].doc)).toContain("closing words");
     expect(saver.hasUnsaved).toBe(false);
   });
+
+  it("never answers all-saved while a save started by another flush is still out", async () => {
+    let n = 0;
+    const answers: Array<(v: { revision: number; lineage: string; dropped: string[] }) => void> = [];
+    const fails: Array<(e: unknown) => void> = [];
+    const put = vi.fn(
+      () =>
+        new Promise<{ revision: number; lineage: string; dropped: string[] }>((res, rej) => {
+          n += 1;
+          answers.push(res);
+          fails.push(rej);
+        }),
+    );
+    const { saver, setText } = setup(put);
+    saver.changed();
+    const a = saver.flush(); // save 1 out
+    setText("more");
+    saver.changed();
+    const b = saver.flush(); // waits for save 1
+    const c = saver.flush(); // waits too
+    fails[0](new NotebookRequestError({ status: 503, reason: "busy", body: {} }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(n).toBe(2); // b sent save 2
+    let cDone: boolean | undefined;
+    void c.then((v) => (cDone = v));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cDone).toBeUndefined(); // c waits for save 2, not "all saved"
+    answers[1]({ revision: 9, lineage: "L", dropped: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await c).toBe(true);
+    await a;
+    await b;
+  });
 });
+

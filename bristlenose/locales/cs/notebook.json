@@ -22,10 +22,15 @@
   "editHereFailed": "Úpravy se nepodařilo přesunout sem. Zkuste to za chvíli znovu.",
   "tryAgain": "Zkusit znovu",
   "unsavedChanges": "Poslední změny nejsou uložené.",
+  "discardMine": "Zahodit můj text",
+  "notAdded": "Citát se nepodařilo přidat do zápisníku.",
+  "notRemoved": "Citát se nepodařilo odebrat ze zápisníku.",
+  "hiddenNotAdded": "Skrytý citát nelze přidat do zápisníku.",
   "banner": {
     "otherWindow": "Upravuje se v jiném okně.",
     "replaced": "Tento zápisník byl zahozen při „Znovu analyzovat“. Zkopírujte si, co chcete zachovat.",
-    "invalid": "Tento zápisník se nepodařilo uložit. Váš text tu stále je; zkopírujte si ho, než okno zavřete."
+    "invalid": "Tento zápisník se nepodařilo uložit. Váš text tu stále je; zkopírujte si ho, než okno zavřete.",
+    "diverged": "Tento zápisník změnilo jiné okno. Váš neuložený text tu stále je: zkopírujte, co chcete zachovat, a pak ho zahoďte."
   },
   "status": {
     "loading": "Načítání…",

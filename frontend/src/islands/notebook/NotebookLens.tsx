@@ -138,6 +138,9 @@ export function NotebookLens() {
   const [generation, setGeneration] = useState(0);
   const [stringsReady, setStringsReady] = useState(false);
   const [carried, setCarried] = useState<Carried | null>(null);
+  /** Text drained from a closed editor, kept until an editor has taken it: a
+   *  load that fails must not drop it. */
+  const pendingCarry = useRef<Carried | null>(null);
 
   useEffect(() => {
     // A failure here falls back to English keys; it must never leave the lens blank.
@@ -148,14 +151,14 @@ export function NotebookLens() {
 
   const reload = useCallback(() => {
     // A save left behind by an editor that was closed goes first, so what loads includes it.
-    let left: Carried | null = null;
     void drainDetached()
       .then((c) => {
-        left = c;
+        if (c) pendingCarry.current = c;
         return getNotebook(client);
       })
       .then((nb) => {
-        setCarried(left);
+        setCarried(pendingCarry.current);
+        pendingCarry.current = null;
         setLoaded(nb);
         setFailed(false);
         setGeneration((g) => g + 1);
@@ -191,6 +194,8 @@ interface Carried {
   doc: NotebookDocNode;
   blocks: SaveBody["blocks"];
   agreed: string[];
+  /** The prose the closed editor last agreed with the server on (see proseOf). */
+  agreedProse: string;
 }
 
 /** A saver whose editor has gone with text still unsent: kept retrying, and
@@ -198,21 +203,42 @@ interface Carried {
  *  into the next editor, which merges and saves it (never discarded). */
 let detached: { saver: NotebookSaver; carried: Carried } | null = null;
 
+/** While unsent text waits with no editor open, closing the page asks first. */
+function guardUnload(e: BeforeUnloadEvent): void {
+  if (detached) e.preventDefault();
+}
+
+function setDetached(next: { saver: NotebookSaver; carried: Carried } | null): void {
+  detached = next;
+  if (next) window.addEventListener("beforeunload", guardUnload);
+  else window.removeEventListener("beforeunload", guardUnload);
+}
+
 function keepDetached(saver: NotebookSaver, carried: Carried): void {
   detached?.saver.dispose();
-  detached = { saver, carried };
+  setDetached({ saver, carried });
 }
 
 async function drainDetached(): Promise<Carried | null> {
   const pending = detached;
   if (!pending) return null;
-  detached = null;
+  setDetached(null);
   const done = await Promise.race([
     pending.saver.flush(),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000)),
   ]);
   pending.saver.dispose();
   return done ? null : pending.carried;
+}
+
+/** The document's prose: everything but its evidence and withdrawal markers,
+ *  in the server's form. Two windows agree on the prose when these are equal. */
+function proseOf(doc: NotebookDocNode): string {
+  const server = toServerDoc(doc);
+  const content = (server.content ?? []).filter(
+    (n) => n.type !== "evidence" && n.type !== "removedEvidence",
+  );
+  return JSON.stringify(content);
 }
 
 function countMarkers(doc: NotebookDocNode): number {
@@ -255,6 +281,11 @@ function NotebookEditor({
   const editorRef = useRef<Editor | null>(null);
   /** Block ids the server held when this editor last agreed with it. */
   const agreedIds = useRef(new Set(carried ? carried.agreed : evidenceIds(initial.doc)));
+  /** The prose this editor last agreed with the server on. A server whose prose
+   *  has moved past it was written by another window: this one's unsaved text is
+   *  never sent over that (§4.5), only offered to copy. */
+  const agreedProse = useRef(carried ? carried.agreedProse : proseOf(initial.doc));
+  const [diverged, setDiverged] = useState(false);
   const startDoc = carried?.doc ?? initial.doc;
   const syncing = useRef(false);
 
@@ -283,7 +314,16 @@ function NotebookEditor({
         },
         onState: setSaveState,
         onSaved: (sent) => {
-          agreedIds.current = new Set(evidenceIds(sent.doc));
+          const now = new Set(evidenceIds(sent.doc));
+          // Blocks this editor took out: the quote cards stop showing them as in.
+          const removed = [...agreedIds.current].filter((id) => !now.has(id));
+          const quoteIds = removed.flatMap((id) => {
+            const q = blocksRef.current.get(id)?.quote?.id;
+            return q ? [q] : [];
+          });
+          if (quoteIds.length) void import("./NotebookToggle").then((m) => m.noteMembership(quoteIds, false));
+          agreedIds.current = now;
+          agreedProse.current = proseOf(sent.doc);
         },
         onDropped: (ids) => {
           const ed = editorRef.current;
@@ -324,7 +364,8 @@ function NotebookEditor({
   // A refused document stays editable: the researcher's next edit may be the fix,
   // and an editor that locks can't even be selected and copied from.
   const readOnly =
-    leaseLost || saveState.kind === "leaseHeld" || saveState.kind === "replaced" || saveState.kind === "paused";
+    diverged || leaseLost || saveState.kind === "leaseHeld" || saveState.kind === "replaced" ||
+    saveState.kind === "paused";
   const readOnlyRef = useRef(readOnly);
   useLayoutEffect(() => {
     readOnlyRef.current = readOnly;
@@ -395,6 +436,13 @@ function NotebookEditor({
    *  document. Removals win; additions append; the researcher's prose stands. */
   const syncFromServer = useCallback(async () => {
     if (syncing.current || !editor) return;
+    if (editor.view.composing) {
+      // Never change the document under an input method's composition (§4.5).
+      editor.view.dom.addEventListener("compositionend", () => void syncFromServerRef.current(), {
+        once: true,
+      });
+      return;
+    }
     syncing.current = true;
     try {
       const server = await getNotebook(client);
@@ -415,8 +463,30 @@ function NotebookEditor({
         setBlocks(blocksMap(server.blocks));
         setNotice(server.removedNotice);
         agreedIds.current = serverIds;
+        agreedProse.current = proseOf(server.doc);
         saver.rebase(server.revision, server.lineage);
         saver.baseline();
+        return;
+      }
+      if (proseOf(server.doc) !== agreedProse.current) {
+        if (saver.hasUnsaved) {
+          // Another window wrote since this one last agreed: hold this window's
+          // text for the researcher to copy; send nothing over theirs.
+          saver.hold();
+          setDiverged(true);
+          return;
+        }
+        // Nothing of ours unsent: take the server's notebook as it is.
+        editor.commands.setContent(server.doc as unknown as Record<string, unknown>, {
+          emitUpdate: false,
+        });
+        setBlocks(blocksMap(server.blocks));
+        setNotice(server.removedNotice);
+        agreedIds.current = serverIds;
+        agreedProse.current = proseOf(server.doc);
+        saver.rebase(server.revision, server.lineage);
+        saver.baseline();
+        saver.resume();
         return;
       }
       const mine = new Set(evidenceIds(editor.getJSON() as NotebookDocNode));
@@ -552,10 +622,10 @@ function NotebookEditor({
         return;
       }
       // Kept before the flush resolves, so a lens opened meanwhile drains it.
-      keepDetached(saver, { ...final, agreed });
+      keepDetached(saver, { ...final, agreed, agreedProse: agreedProse.current });
       void saver.flush().then((ok) => {
         if (ok && detached?.saver === saver) {
-          detached = null;
+          setDetached(null);
           saver.dispose();
         }
       });
@@ -581,6 +651,11 @@ function NotebookEditor({
     void syncFromServer();
   }, [client, onReload, saver, syncFromServer, t]);
 
+  const discardMine = useCallback(() => {
+    saver.discard();
+    onReload();
+  }, [saver, onReload]);
+
   const dismiss = useCallback(async () => {
     try {
       await dismissNotice();
@@ -603,6 +678,14 @@ function NotebookEditor({
           <span>{t("banner.otherWindow")}</span>
           <button type="button" className="bn-nb-banner-btn" onClick={editHere}>
             {t("editHere")}
+          </button>
+        </div>
+      ) : null}
+      {diverged ? (
+        <div className="bn-nb-banner" role="note">
+          <span>{t("banner.diverged")}</span>
+          <button type="button" className="bn-nb-banner-btn" onClick={discardMine}>
+            {t("discardMine")}
           </button>
         </div>
       ) : null}

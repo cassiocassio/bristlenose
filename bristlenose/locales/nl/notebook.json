@@ -18,10 +18,15 @@
   "editHereFailed": "Het bewerken kon niet naar hier worden verplaatst. Probeer het zo opnieuw.",
   "tryAgain": "Probeer opnieuw",
   "unsavedChanges": "Je laatste wijzigingen zijn niet bewaard.",
+  "discardMine": "Verwijder de mijne",
+  "notAdded": "Het citaat kon niet aan het notitieboek worden toegevoegd.",
+  "notRemoved": "Het citaat kon niet uit het notitieboek worden verwijderd.",
+  "hiddenNotAdded": "Een verborgen citaat kan niet in het notitieboek.",
   "banner": {
     "otherWindow": "Wordt in een ander venster bewerkt.",
     "replaced": "Dit notitieboek is weggegooid door “Opnieuw analyseren”. Kopieer wat je wilt houden.",
-    "invalid": "Dit notitieboek kon niet worden bewaard. Je tekst staat er nog; kopieer hem voordat je het venster sluit."
+    "invalid": "Dit notitieboek kon niet worden bewaard. Je tekst staat er nog; kopieer hem voordat je het venster sluit.",
+    "diverged": "Een ander venster heeft dit notitieboek gewijzigd. Je niet-bewaarde tekst staat er nog: kopieer wat je wilt houden en verwijder hem daarna."
   },
   "status": {
     "loading": "Laden…",

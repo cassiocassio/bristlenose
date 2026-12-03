@@ -16,14 +16,17 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import OperationalError
 
 from bristlenose.server import notebook as nbk
+from bristlenose.server import notebook_render as render
+from bristlenose.server.export_core import attachment_disposition
 from bristlenose.server.notebook_schema import NotebookInvalidError
 from bristlenose.server.routes.data import _check_project, _get_db
+from bristlenose.utils.text import safe_filename
 
 router = APIRouter(prefix="/api")
 
@@ -82,6 +85,77 @@ def get_notebook(project_id: int, request: Request, client: str | None = None) -
     try:
         project = _check_project(db, project_id)
         return nbk.read(db, project, client)
+    finally:
+        db.close()
+
+
+@router.get("/projects/{project_id}/notebook/render")
+def render_notebook(
+    project_id: int,
+    request: Request,
+    fmt: str = Query("markdown", alias="format", pattern="^(markdown|rich|slack)$"),
+    anonymise: bool = False,
+    clips: bool = False,
+) -> dict[str, Any]:
+    """The saved notebook as an output (§12.1), with the frozen clip manifest,
+    what was left out, and, when names are removed, the name check (§12.2).
+
+    Reads only. A Slack post is always anonymised (§11), whatever is asked.
+    """
+    db = _get_db(request)
+    try:
+        project = _check_project(db, project_id)
+        if fmt == "slack":
+            anonymise = True
+        data = nbk.read(db, project)
+        r = render.render(db, project, anonymise=anonymise, include_clips=clips, data=data)
+        content: Any
+        if fmt == "markdown":
+            content = render.to_markdown(r)
+        elif fmt == "rich":
+            content = render.to_rich_html(r)
+        else:
+            content = render.to_slack_messages(r)
+        out: dict[str, Any] = {
+            "format": fmt,
+            "anonymise": anonymise,
+            "content": content,
+            "manifest": [
+                {
+                    "n": c.n,
+                    "blockId": c.block_id,
+                    "session": c.session,
+                    "participant": c.participant,
+                    "start": c.start,
+                    "end": c.end,
+                    "path": c.path,
+                }
+                for c in r.manifest
+            ],
+            "leftOut": r.left_out,
+            "clipsLeftOut": r.clips_left_out,
+        }
+        if anonymise:
+            out["names"] = render.check_names_for(db, project, data)
+        return out
+    finally:
+        db.close()
+
+
+@router.get("/projects/{project_id}/notebook/export.docx")
+def export_notebook_docx(project_id: int, request: Request, anonymise: bool = False) -> Response:
+    """The saved notebook as a Word document. Clips stay out: a document has
+    no folder beside it for them to sit in."""
+    db = _get_db(request)
+    try:
+        project = _check_project(db, project_id)
+        r = render.render(db, project, anonymise=anonymise, include_clips=False)
+        filename = f"{safe_filename(project.name)}-notebook.docx"
+        return Response(
+            content=render.to_docx(r),
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": attachment_disposition(filename)},
+        )
     finally:
         db.close()
 

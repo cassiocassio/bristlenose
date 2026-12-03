@@ -18,10 +18,15 @@
   "editHereFailed": "Die Bearbeitung konnte nicht hierher verlegt werden. Versuchen Sie es gleich noch einmal.",
   "tryAgain": "Erneut versuchen",
   "unsavedChanges": "Deine letzten Änderungen sind nicht gesichert.",
+  "discardMine": "Meinen verwerfen",
+  "notAdded": "Das Zitat konnte nicht zum Notizbuch hinzugefügt werden.",
+  "notRemoved": "Das Zitat konnte nicht aus dem Notizbuch entfernt werden.",
+  "hiddenNotAdded": "Ein ausgeblendetes Zitat kann nicht ins Notizbuch.",
   "banner": {
     "otherWindow": "Wird in einem anderen Fenster bearbeitet.",
     "replaced": "Dieses Notizbuch wurde durch „Erneut analysieren“ verworfen. Kopieren Sie alles, was Sie behalten möchten.",
-    "invalid": "Dieses Notizbuch konnte nicht gespeichert werden. Ihr Text ist noch da; kopieren Sie ihn, bevor Sie das Fenster schließen."
+    "invalid": "Dieses Notizbuch konnte nicht gespeichert werden. Ihr Text ist noch da; kopieren Sie ihn, bevor Sie das Fenster schließen.",
+    "diverged": "Ein anderes Fenster hat dieses Notizbuch geändert. Dein ungesicherter Text ist noch hier: Kopiere, was du behalten willst, und verwirf ihn dann."
   },
   "status": {
     "loading": "Laden…",

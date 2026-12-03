@@ -789,7 +789,9 @@
       "splitParagraph": "Paragrafı Bölmeyi Geri Al",
       "joinParagraphs": "Paragrafları Birleştirmeyi Geri Al",
       "tidy": "D\u00fczenlemeyi Geri Al",
-      "moveQuote": "Al\u0131nt\u0131y\u0131 Ta\u015f\u0131may\u0131 Geri Al"
+      "moveQuote": "Al\u0131nt\u0131y\u0131 Ta\u015f\u0131may\u0131 Geri Al",
+      "addToNotebook": "Not Defterine Eklemeyi Geri Al",
+      "removeFromNotebook": "Not Defterinden Kaldırmayı Geri Al"
     },
     "redo": {
       "renameModerator": "Moderatörün Adını Değiştirmeyi Yinele",
@@ -813,7 +815,9 @@
       "splitParagraph": "Paragrafı Bölmeyi Yinele",
       "joinParagraphs": "Paragrafları Birleştirmeyi Yinele",
       "tidy": "D\u00fczenlemeyi Yinele",
-      "moveQuote": "Al\u0131nt\u0131y\u0131 Ta\u015f\u0131may\u0131 Yinele"
+      "moveQuote": "Al\u0131nt\u0131y\u0131 Ta\u015f\u0131may\u0131 Yinele",
+      "addToNotebook": "Not Defterine Eklemeyi Yinele",
+      "removeFromNotebook": "Not Defterinden Kaldırmayı Yinele"
     }
   },
   "sync": {

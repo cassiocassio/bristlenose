@@ -789,7 +789,9 @@
       "splitParagraph": "Peru kappaleen jakaminen",
       "joinParagraphs": "Peru kappaleiden yhdist\u00e4minen",
       "tidy": "Peru siivous",
-      "moveQuote": "Peru sitaatin siirto"
+      "moveQuote": "Peru sitaatin siirto",
+      "addToNotebook": "Peru muistikirjaan lisäys",
+      "removeFromNotebook": "Peru muistikirjasta poisto"
     },
     "redo": {
       "renameModerator": "Nimeä moderaattori sittenkin uudelleen",
@@ -813,7 +815,9 @@
       "splitParagraph": "Jaa kappale sittenkin",
       "joinParagraphs": "Yhdist\u00e4 kappaleet sittenkin",
       "tidy": "Siivoa sittenkin",
-      "moveQuote": "Siirr\u00e4 sitaatti sittenkin"
+      "moveQuote": "Siirr\u00e4 sitaatti sittenkin",
+      "addToNotebook": "Lisää muistikirjaan sittenkin",
+      "removeFromNotebook": "Poista muistikirjasta sittenkin"
     }
   },
   "sync": {

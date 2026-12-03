@@ -18,10 +18,15 @@
   "editHereFailed": "Redigeringen kunne ikke flyttes hertil. Prøv igen om et øjeblik.",
   "tryAgain": "Prøv igen",
   "unsavedChanges": "Dine seneste ændringer er ikke gemt.",
+  "discardMine": "Kassér min",
+  "notAdded": "Citatet kunne ikke føjes til notesbogen.",
+  "notRemoved": "Citatet kunne ikke fjernes fra notesbogen.",
+  "hiddenNotAdded": "Et skjult citat kan ikke komme i notesbogen.",
   "banner": {
     "otherWindow": "Redigeres i et andet vindue.",
     "replaced": "Denne notesbog blev kasseret af „Analysér igen“. Kopiér det, du vil beholde.",
-    "invalid": "Denne notesbog kunne ikke gemmes. Din tekst er her stadig; kopiér den, før du lukker vinduet."
+    "invalid": "Denne notesbog kunne ikke gemmes. Din tekst er her stadig; kopiér den, før du lukker vinduet.",
+    "diverged": "Et andet vindue har ændret denne notesbog. Din ikke-gemte tekst er her stadig: kopiér det, du vil beholde, og kassér den derefter."
   },
   "status": {
     "loading": "Indlæser…",

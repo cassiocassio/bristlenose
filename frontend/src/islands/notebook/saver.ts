@@ -134,7 +134,9 @@ export class NotebookSaver {
       this.timer = null;
     }
     this.pendingSince = null;
-    if (this.inFlight) await this.inFlight;
+    // Another flush may start a save while this one waits: wait until none is in
+    // flight, or this would answer "all saved" over a save that may yet fail.
+    while (this.inFlight) await this.inFlight;
     if (this.stopped || !this.dirty) return !this.dirty;
     const snap = this.opts.source.snapshot();
     const body: SaveBody = {
@@ -174,7 +176,7 @@ export class NotebookSaver {
     })();
     await this.inFlight;
     if (ok && this.dirty && !this.stopped) this.changed();
-    return ok && !this.dirty;
+    return ok && !this.dirty && this.inFlight === null;
   }
 
   private handleRefusal(err: unknown): void {
@@ -242,6 +244,19 @@ export class NotebookSaver {
     (this.opts as { onState: (s: SaveState) => void }).onState = () => {};
     (this.opts as { onDropped: (ids: string[]) => void }).onDropped = () => {};
     this.opts.onSaved = undefined;
+  }
+
+  /** Stop sending, keeping the text: it is the researcher's to copy (§4.5). */
+  hold(): void {
+    this.stopped = true;
+    this.refusedDoc = false;
+    if (this.timer) clearTimeout(this.timer);
+  }
+
+  /** The researcher chose to discard this window's unsaved text. */
+  discard(): void {
+    this.dirty = false;
+    this.hold();
   }
 
   /** Resume after the editor took the lease back or applied a conflict. */

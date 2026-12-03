@@ -792,7 +792,9 @@
       "splitParagraph": "Undo Split Paragraph",
       "joinParagraphs": "Undo Join Paragraphs",
       "tidy": "Undo Tidy",
-      "moveQuote": "Undo Move Quote"
+      "moveQuote": "Undo Move Quote",
+      "addToNotebook": "Undo Add to Notebook",
+      "removeFromNotebook": "Undo Remove from Notebook"
     },
     "redo": {
       "renameModerator": "Redo Rename Moderator",
@@ -816,7 +818,9 @@
       "splitParagraph": "Redo Split Paragraph",
       "joinParagraphs": "Redo Join Paragraphs",
       "tidy": "Redo Tidy",
-      "moveQuote": "Redo Move Quote"
+      "moveQuote": "Redo Move Quote",
+      "addToNotebook": "Redo Add to Notebook",
+      "removeFromNotebook": "Redo Remove from Notebook"
     }
   },
   "sync": {

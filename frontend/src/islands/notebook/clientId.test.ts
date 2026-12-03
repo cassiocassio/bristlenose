@@ -14,7 +14,10 @@ async function freshId(): Promise<string> {
 }
 
 describe("the notebook's client id", () => {
-  afterEach(() => sessionStorage.clear());
+  afterEach(() => {
+    sessionStorage.clear();
+    delete (window as unknown as { __bnNbLive?: string | null }).__bnNbLive;
+  });
 
   it("is the same after a reload", async () => {
     const first = await freshId();
@@ -25,6 +28,15 @@ describe("the notebook's client id", () => {
   it("is new in a duplicated tab", async () => {
     const first = await freshId();
     // A duplicate starts with the original's sessionStorage, the original still open.
+    expect(await freshId()).not.toBe(first);
+  });
+
+  it("is new in a tab duplicated before the notebook was first used", async () => {
+    const first = await freshId();
+    window.dispatchEvent(new Event("pagehide")); // a reload...
+    // ...whose page marks itself live at load (main.tsx), then is duplicated
+    // before anyone opens the notebook: the copy starts with "live".
+    (window as unknown as { __bnNbLive?: string | null }).__bnNbLive = "1";
     expect(await freshId()).not.toBe(first);
   });
 });

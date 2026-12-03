@@ -168,7 +168,7 @@ Every write path runs in **`BEGIN IMMEDIATE`** (N1). Under WAL, a read inside a 
 
 **The 409s carry a `reason`**, named in the contract fixture (§5.2):
 - `revision_conflict` (with the current document);
-- `analysis_running`;
+- `run_in_progress` (the reason the SPA already reads for a running analysis);
 - `already_in_notebook`;
 - `lease_held`;
 - `notebook_replaced` (the lineage the editor holds no longer exists: a Re-analyse discarded it).
@@ -215,7 +215,7 @@ The holder sees `revision` move on the poll, fetches the evidence changes, and a
 - **In a browser**, flush on `visibilitychange`. `beforeunload` asks when there are unsaved changes; a `keepalive` fetch caps at 64 KiB, so `pagehide` is best effort only.
 
 **During a run.**
-- Notebook writes are refused (`analysis_running`) from **the stash of a fresh run until its import commits**, and **during any import**.
+- Notebook writes are refused (`run_in_progress`) from **the stash of a fresh run until its import commits**, and **during any import**.
 - They are not refused during an ordinary run, where stars and tags are accepted too.
 - The predicate is new: `run_in_progress()` does not cover the stash before it or the import after (N21).
 - While refused, the editor **does not accept typing**. It shows the shipped "An analysis is running" (N23) as an in-page banner, the cards' controls dim, and Add to Notebook dims in the other lenses.
@@ -789,17 +789,32 @@ P2 (storage) is built on the `notebook-lens` branch: `bristlenose/server/noteboo
 
 ### P3 and P4 (the editor and the Quotes button), 3 Dec 2026
 
-The lens (`frontend/src/islands/notebook/`) and the Add to Notebook button on quote cards are built behind `featureFlags.notebook`, which is off. They had a Fable code review and a silent-failure review, and every finding is fixed. It was exercised in a browser against a copied study: reload, a change from another lens, a paste, Backspace next to a block, Escape out of a block, and leaving the lens while saves fail. Where the build differs from the text above:
+The lens (`frontend/src/islands/notebook/`) and the Add to Notebook button on quote cards are built behind `featureFlags.notebook`, which is off. They had a Fable code review and a silent-failure review; a second Fable review then found holes in the first round's fixes, which are fixed too (below). It was exercised in a browser against a copied study: reload, a change from another lens, a paste, Backspace next to a block, Escape out of a block, and leaving the lens while saves fail. Where the build differs from the text above:
 
 - **TipTap's packages are pinned one by one at 3.35.1, in a lazy chunk** (132 kB gz). The lens's strings are a lazy `notebook` namespace with their own locale glob. The first-paint budget rose by 1 kB, to 227 kB, for the lens's route and nav entry (reason recorded in `check-bundle-budget.py`).
 - **Enter on a selected block moves into its first control; Escape there comes back** with the block selected. Backspace at the start of the line after a block, or Delete at the end of the line before one, selects the block rather than being refused.
 - **A paste never adds a second copy of evidence already in the document**, because the server keeps one block per id. When the server drops a duplicate anyway, the editor removes only the extra copy.
 - **A refused document stays editable.** The next edit tries the save again. A 413 or a schema refusal is not retried until something changes. An ordered list's first number is clamped into the server's range, so typing "0. " cannot stop saving.
-- **Leaving the lens never discards unsent text.** The saver freezes what was on screen and keeps retrying after the editor has gone. If the text still has not landed when the lens reopens, it is carried into the new editor, merged with the server's evidence changes, and saved.
+- **Leaving the lens never discards unsent text.** The saver freezes what was on screen and keeps retrying after the editor has gone. If the text still has not landed when the lens reopens, it is carried into the new editor, merged with the server's evidence changes, and saved. A load that fails keeps it for the next try. While it waits with no editor open, closing the page asks first.
+- **A window never sends its writing over another window's.** Each editor remembers the prose it last agreed with the server on. If the server's prose has moved past that while this window holds unsaved text (Edit Here after another window wrote, or carried text after a takeover), nothing is sent. The text stays on screen, read-only, to copy, under "Another window changed this notebook…", with **Discard Mine**. With nothing unsaved, the window simply takes the server's notebook.
 - **A window that is only reading never sends.** It takes the server's document whole, except when it holds unsaved text of its own, which Edit Here keeps.
-- **One client id per window.** A reload keeps its id. A duplicated tab, which copies sessionStorage, takes a new one.
+- **One client id per window.** A reload keeps its id. A duplicated tab, which copies sessionStorage, takes a new one. The page marks itself live at load (`main.tsx`, behind the flag), so a tab duplicated before the notebook was first used is caught too.
 - **Saves happen at least every 5 s while typing continues**, as well as after an 800 ms pause.
 - **Withdrawal markers follow the server.** A sync turns removed evidence into a marker when the server holds new ones, and removes the markers when the notice is dismissed. Markers carry no id, so they fill the first removals in order.
-- **The Quotes button is lazy**, with its icons and its small store, and costs nothing while the flag is off.
+- **The Quotes button is lazy**, with its small store, and costs nothing while the flag is off. Its two icons are concepts in `Icon.tsx` (`notebookAdd`, `inNotebook`), as the icon rule requires. With the load-time window mark, first paint is at 226.9 of 227 kB.
+- **The button says what a press does** ("Add to Notebook" / "Remove from Notebook"); it is not also a pressed toggle. While a write is out it is `aria-disabled`, not `disabled`, so WebKit keeps keyboard focus. Its target is 24 px. It is hidden in a report export and in print, and the export leaves out each quote's `in_notebook`.
+- **Card adds and removes are on Edit ▸ Undo** ("Undo Add to Notebook"), as the star is. A selection is sent one quote at a time, in order. A refusal is said in a toast; a hidden quote has its own message. After a Re-analyse the analysis id is read again, once.
+- **A card follows the editor:** a block the editor removes stops showing as in on its card. A click's answer otherwise stands until the quotes load says something new.
 - **Kept on purpose:** switching lens keeps the lease until it expires (60 s), so a quick return keeps editing. Another window can take it at once with Edit Here.
-- **Not built yet:** the `t` key, the Mac's native surfaces (the tab, the menus, the Format menu, undo, the flush on close), and P5 onwards.
+- **Not built yet:** the `t` key, dimming Add to Notebook during a run (a refusal toast says it instead), the Mac's native surfaces (the tab, the menus, the Format menu, undo, the flush on close), and P5's sheets.
+- **For the owner** (from the review): whether the card button should show on cards drawn inside the notebook, where it is a second way to remove that bypasses the editor's undo; and whether `n` on a selection that is all in should remove titled, annotated blocks without confirming, as the star does. A re-add brings the title and note back, but at the end.
+
+### P5, first half (the engine), 3 Dec 2026
+
+Built with no new UI: the names rule, the name check, the renderer and four writers, and two read-only routes. The sheets that use them (Export Notebook…, Copy as…, the hand-off) wait on open decisions 2, 5 and 8 (§17). The share encode is not built yet.
+
+- **`anonymise.py` holds the rule** (participants unnamed, codes kept, moderators and observers named), and the report export's `_anonymise_data` now calls it. Its tests are unchanged and pass. `buildLeanQuotesText` is not pinned to it yet. It is stricter (it drops the name column for every row when anonymised), so it never names a participant the rule would hide.
+- **`names.py` is the name check**, as §12.2 describes, with one refinement. A name of four letters or more that ends in a vowel also matches with that vowel replaced ("Анны" for "Анна", "Kowalskiej" for "Kowalska"). A name ending in a consonant does not, so "March" does not match "Mark". Known false positive: "Annual" at a sentence start matches "Anna". The answer gives each hit's place and offsets and **not the name itself**, so the response is not one more copy of the roster.
+- **`notebook_render.py`** builds one intermediate form from `notebook.read` (the one resolver). It keeps only `ok` evidence and counts the rest by status, with withdrawal markers counted as `removed`. Open clips are numbered in a frozen manifest, and a link always uses the manifest's path. Writers: Markdown, rich HTML, Word (python-docx, built-in styles only; a link is written as its text with the address after it) and Slack Block Kit (split to 50 blocks a message and 3,000 characters a section). The renderer adds no words of its own.
+- **Routes:** `GET …/notebook/render?format=markdown|rich|slack&anonymise=&clips=` returns the output, the manifest, the left-out counts and, when names are removed, the name check. A Slack render is always anonymised. `GET …/notebook/export.docx?anonymise=` downloads the document, without clips. Both are SERVER_ONLY in the HTML export.
+- **The Word file is named `<project>-notebook.docx`**, following the quotes CSV's `-quotes.csv`, not a localised word.

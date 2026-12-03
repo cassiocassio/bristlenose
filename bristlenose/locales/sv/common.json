@@ -789,7 +789,9 @@
       "splitParagraph": "\u00c5ngra Dela stycke",
       "joinParagraphs": "\u00c5ngra Sammanfoga stycken",
       "tidy": "\u00c5ngra St\u00e4da upp",
-      "moveQuote": "\u00c5ngra Flytta citat"
+      "moveQuote": "\u00c5ngra Flytta citat",
+      "addToNotebook": "Ångra Lägg till i anteckningsbok",
+      "removeFromNotebook": "Ångra Ta bort från anteckningsbok"
     },
     "redo": {
       "renameModerator": "Gör om Byt namn på moderator",
@@ -813,7 +815,9 @@
       "splitParagraph": "G\u00f6r om Dela stycke",
       "joinParagraphs": "G\u00f6r om Sammanfoga stycken",
       "tidy": "G\u00f6r om St\u00e4da upp",
-      "moveQuote": "G\u00f6r om Flytta citat"
+      "moveQuote": "G\u00f6r om Flytta citat",
+      "addToNotebook": "Gör om Lägg till i anteckningsbok",
+      "removeFromNotebook": "Gör om Ta bort från anteckningsbok"
     }
   },
   "sync": {

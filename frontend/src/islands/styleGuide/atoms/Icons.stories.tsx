@@ -27,7 +27,7 @@ const ALL: Record<IconName, true> = {
   discussion: true, timeline: true, focus: true, display: true, layoutColumns: true, layoutSingle: true,
   densityCompact: true, densityNormal: true, densitySpacious: true, settings: true, help: true,
   revert: true, external: true, add: true, play: true, success: true, info: true, warning: true,
-  failed: true, broken: true, ai: true, pinned: true, playground: true, minus: true, reset: true,
+  failed: true, broken: true, ai: true, pinned: true, playground: true, minus: true, reset: true, notebookAdd: true, inNotebook: true,
 };
 
 // Not exported: in CSF every named export is a story.

@@ -3,11 +3,14 @@
    so the card says so (owner, 3 Dec 2026: the button stays as a marker). */
 .notebook-btn {
   position: absolute;
-  top: 0.55rem;
-  inset-inline-end: 4.7rem;
+  top: 0.45rem;
+  inset-inline-end: 4.6rem;
   background: none;
   border: none;
-  padding: var(--bn-space-xs);
+  /* 15 px icon + padding: a 24 px target (§7.3, WCAG 2.5.8). */
+  padding: 0.28rem;
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
   line-height: 0;
   color: var(--bn-colour-icon-idle);
   cursor: pointer;
@@ -20,10 +23,16 @@
 .notebook-btn.in-notebook { opacity: 1; }
 .notebook-btn:hover,
 .notebook-btn.in-notebook { color: var(--bn-colour-accent); }
-.notebook-btn:disabled { cursor: progress; }
+.notebook-btn[aria-disabled="true"] { cursor: progress; }
+/* A report export is read-only and a print is paper: no notebook button in either. */
+.bn-export-mode .notebook-btn { display: none; }
+@media print { .notebook-btn { display: none; } }
 @media (prefers-reduced-motion: reduce) { .notebook-btn { transition: none; } }
 
 /* The card reserves room on the right for its buttons (blockquote.css: 4.5rem for
    star, hide and revert); with the notebook's button there too it needs a little
    more, or the button lands on the quote's words. */
 .quote-group .quote-card:has(> .notebook-btn) { padding-inline-end: 6.2rem; }
+
+/* Screens cards move their star and hide buttons in (screens.css); this one follows. */
+.screens-stage .screens-card .notebook-btn { top: 0.3rem; inset-inline-end: 1.6rem; }

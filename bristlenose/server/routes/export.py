@@ -20,6 +20,7 @@ from starlette.responses import Response
 
 from bristlenose.i18n import canonical_locale, locale_resources
 from bristlenose.server import speaker_slots
+from bristlenose.server.anonymise import name_withheld
 from bristlenose.server.routes.health import build_health_payload
 
 logger = logging.getLogger(__name__)
@@ -97,6 +98,8 @@ SERVER_ONLY_PATH_TEMPLATES: frozenset[str] = frozenset(
         # The researcher's notebook: its own door is Export Notebook…, and the report
         # export never carries the working draft (docs/design-notebook.md §12.6).
         "/projects/{project_id}/notebook",
+        "/projects/{project_id}/notebook/render",  # the notebook's outputs; same door
+        "/projects/{project_id}/notebook/export.docx",
         "/projects/{project_id}/screens/still",
         "/projects/{project_id}/screens/status",  # whether the lens shows; never in an export
         "/projects/{project_id}/screens/arrangements",  # the researcher's board layouts; lens-only
@@ -142,7 +145,7 @@ SERVER_ONLY_PATH_TEMPLATES: frozenset[str] = frozenset(
 
 
 # ---------------------------------------------------------------------------
-# Anonymisation
+# Anonymisation (the rule: bristlenose/server/anonymise.py)
 # ---------------------------------------------------------------------------
 
 def _anonymise_data(endpoints: dict[str, Any]) -> None:
@@ -162,7 +165,7 @@ def _anonymise_data(endpoints: dict[str, Any]) -> None:
     # People map
     people = endpoints.get("/people") or {}
     for code, info in people.items():
-        if code.startswith("p"):
+        if name_withheld(code):
             info["full_name"] = ""
             info["short_name"] = ""
             # role is the LLM-extracted job title.  SECURITY.md names
@@ -176,17 +179,17 @@ def _anonymise_data(endpoints: dict[str, Any]) -> None:
     dashboard = endpoints.get("/dashboard") or {}
     for sess in dashboard.get("sessions", []):
         for spk in sess.get("speakers", []):
-            if spk.get("speaker_code", "").startswith("p"):
+            if name_withheld(spk.get("speaker_code", "")):
                 spk["name"] = ""
     for fq in dashboard.get("featured_quotes", []):
-        if fq.get("participant_id", "").startswith("p"):
+        if name_withheld(fq.get("participant_id", "")):
             fq["speaker_name"] = ""
 
     # Sessions list — speakers
     sessions = endpoints.get("/sessions") or {}
     for sess in sessions.get("sessions", []):
         for spk in sess.get("speakers", []):
-            if spk.get("speaker_code", "").startswith("p"):
+            if name_withheld(spk.get("speaker_code", "")):
                 spk["name"] = ""
                 # Carried for undo since 4 Oct 2026; blank them with the name.
                 for field in ("full_name", "short_name"):
@@ -202,11 +205,11 @@ def _anonymise_data(endpoints: dict[str, Any]) -> None:
     for group_key in ("sections", "themes"):
         for group in quotes.get(group_key, []):
             for q in group.get("quotes", []):
-                if q.get("participant_id", "").startswith("p"):
+                if name_withheld(q.get("participant_id", "")):
                     q["speaker_name"] = ""
     for bucket_key in ("uncategorised", "unjoined"):
         for q in quotes.get(bucket_key, []):
-            if q.get("participant_id", "").startswith("p"):
+            if name_withheld(q.get("participant_id", "")):
                 q["speaker_name"] = ""
 
     # Transcripts — speaker names (one embed key per session)
@@ -214,7 +217,7 @@ def _anonymise_data(endpoints: dict[str, Any]) -> None:
         if not key.startswith("/transcripts/") or not isinstance(tx, dict):
             continue
         for spk in tx.get("speakers", []):
-            if spk.get("code", "").startswith("p"):
+            if name_withheld(spk.get("code", "")):
                 spk["name"] = ""
         # Word-level timings carry the participant's own speech verbatim, and
         # reach the DB by a route that bypasses redaction entirely (the importer
@@ -329,6 +332,20 @@ def _drop_empty_speakers(endpoints: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 # Hidden quotes
 # ---------------------------------------------------------------------------
+
+def _drop_notebook_fields(endpoints: dict[str, Any]) -> None:
+    """Leave out which quotes are in the researcher's notebook. The report export
+    never carries the working notebook (docs/design-notebook.md §12.6), and a
+    quote's membership is part of it. Mutates ``endpoints`` in place."""
+    quotes = endpoints.get("/quotes") or {}
+    for group_key in ("sections", "themes"):
+        for group in quotes.get(group_key, []):
+            for q in group.get("quotes", []):
+                q.pop("in_notebook", None)
+    for bucket_key in ("uncategorised", "unjoined"):
+        for q in quotes.get(bucket_key, []):
+            q.pop("in_notebook", None)
+
 
 def _drop_hidden_quotes(endpoints: dict[str, Any]) -> None:
     """Leave the researcher's hidden quotes out of the file (owner, 25 Nov 2026).
@@ -756,6 +773,9 @@ def export_report(
 
     # --- Leave out the speakers the report does not draw ---
     _drop_empty_speakers(endpoints)
+
+    # --- The notebook stays out of the report (docs/design-notebook.md §12.6) ---
+    _drop_notebook_fields(endpoints)
 
     # --- Anonymise if requested ---
     if anonymise:

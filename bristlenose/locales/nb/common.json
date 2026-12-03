@@ -789,7 +789,9 @@
       "splitParagraph": "Angre deling av avsnitt",
       "joinParagraphs": "Angre sammenslåing av avsnitt",
       "tidy": "Angre opprydding",
-      "moveQuote": "Angre flytting av sitat"
+      "moveQuote": "Angre flytting av sitat",
+      "addToNotebook": "Angre tillegging i notatbok",
+      "removeFromNotebook": "Angre fjerning fra notatbok"
     },
     "redo": {
       "renameModerator": "Utfør navneendring for moderator likevel",
@@ -813,7 +815,9 @@
       "splitParagraph": "Utfør deling av avsnitt likevel",
       "joinParagraphs": "Utfør sammenslåing av avsnitt likevel",
       "tidy": "Utf\u00f8r opprydding likevel",
-      "moveQuote": "Utfør flytting av sitat likevel"
+      "moveQuote": "Utfør flytting av sitat likevel",
+      "addToNotebook": "Utfør tillegging i notatbok likevel",
+      "removeFromNotebook": "Utfør fjerning fra notatbok likevel"
     }
   },
   "sync": {

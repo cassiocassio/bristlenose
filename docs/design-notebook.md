@@ -315,6 +315,8 @@ The importer's stale-session block then:
 ### 6.1 One resolver
 
 `grounding.resolve_refs(db, project_id, rows)` returns status, reason and live display fields. Names come only through `resolve_speaker_names` (none under Anonymise).
+
+**If not in Quotes, not shared** (agreed with the agent design, 3 Dec 2026). For a block that is `hidden`, `set_aside`, `gone` or `unavailable`, `resolve_refs` returns the status and reason only: no quote text, no speaker code, no timecode. This holds for every caller, the notebook's own GET and any model: the in-app agent and MCP. The agent will adopt this resolver in place of its own lookup, so the rule is written once, here.
 - **`quote`:** by `quote_id` only. A null `quote_id` is `gone`. The report id is used only to turn a pasted reference into a new row, and that reference must carry the current `analysis_gen`, so one copied before a Re-analyse cannot come back as current evidence.
 - **`signal`:** **signals are computed once per call** (or read from `latest_completed_snapshot`) and every signal block is looked up by its key. Never one computation per block (N11).
 - **`screen`:** by digest, while screens are on.
@@ -497,7 +499,7 @@ The first inline player (N25). No new route.
 | **Bridge** | `flush-notebook` answers `saved` or `unsaved`. Origin-checked (N19). |
 | **Logs** | No document text, titles, notes, names or tokens. Counts and ids only. |
 | **Supply chain** | TipTap and ProseMirror pinned and size-capped. Procurement will ask about the first rich-text dependency. |
-| **An agent (later)** | MCP is read-only. Agent blocks would carry an agent-voice mark and not pin until accepted. |
+| **An agent (later)** | <ul><li>MCP is read-only.</li><li>Agent blocks would carry an agent-voice mark and not pin until accepted.</li><li>**Quotes enter only as references, never as typed text.** An agent adds a quote as a structured reference through `POST /notebook/blocks`. Any prose an agent writes into the notebook goes through the agent's verbatim guard, which removes quoted spans that are not in a cited quote. The agent spike saw a model write 17 quote openings from memory, so a model's typed "quote" is never trusted.</li><li>Adds are previewed, undone in one step, and never edit the researcher's own text (the agent standing orders).</li></ul> |
 
 ## 12. Outputs
 

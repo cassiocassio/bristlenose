@@ -23,6 +23,9 @@ from sqlalchemy import (
     false,
     func,
 )
+from sqlalchemy import (
+    text as sa_text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from bristlenose.server.db import Base
@@ -230,6 +233,13 @@ class Project(Base):
     # predates it, or in a database that is not a study's own (tests, a future
     # instance database).
     study_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    # The analysis this database holds: a hex uuid the importer mints once, when it
+    # first imports into a database that has none (docs/design-notebook.md §6.3). A
+    # Re-analyse starts a new database, so it gets a new one. A reference minted
+    # against another analysis (a notebook block, a reference on the pasteboard)
+    # carries a different value, and is refused rather than resolved to whatever
+    # quote now shares its id. Not a secret and not shown.
+    analysis_gen: Mapped[str | None] = mapped_column(String(32), default=None)
 
     sessions: Mapped[list[Session]] = relationship(back_populates="project")
     quotes: Mapped[list[Quote]] = relationship(back_populates="project")
@@ -825,6 +835,85 @@ class TagOverviewState(Base):
     split: Mapped[bool] = mapped_column(default=False)
     auto_opened: Mapped[bool] = mapped_column(default=False)
     updated_at: Mapped[datetime] = mapped_column(default=func.now())
+
+
+class Notebook(Base):
+    """The project's notebook: the researcher's page (docs/design-notebook.md §4).
+
+    ``doc`` is the editor's document as JSON, validated against
+    ``bristlenose/data/notebook-schema.json`` on every write. It holds the
+    researcher's prose and, for each piece of evidence, a node carrying only a
+    block id: the evidence itself lives in :class:`NotebookBlock`, so a consent
+    withdrawal deletes rows rather than editing the researcher's writing for
+    anything but those ids.
+
+    ``revision`` is bumped by every accepted write; a write names the revision it
+    was based on and is refused when another write landed first. ``lineage`` is
+    minted with the notebook: an editor holding a lineage that no longer exists
+    (a Re-analyse discarded the notebook) is told so rather than writing its old
+    document into the fresh study. One editor at a time holds the lease.
+    """
+
+    __tablename__ = "notebooks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), unique=True)
+    doc: Mapped[str] = mapped_column(Text, default="")
+    schema_version: Mapped[int] = mapped_column(Integer, default=1)
+    revision: Mapped[int] = mapped_column(Integer, default=0)
+    lineage: Mapped[str] = mapped_column(String(32))
+    lease_holder: Mapped[str | None] = mapped_column(String(64), default=None)
+    lease_expires: Mapped[datetime | None] = mapped_column(default=None)
+    # Evidence blocks removed with a session (consent withdrawal) since the
+    # researcher last dismissed the notice. A count, never which or whose.
+    removed_notice: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(default=func.now())
+
+
+class NotebookBlock(Base):
+    """One piece of evidence in a notebook: its reference, and the researcher's
+    title and note about it (docs/design-notebook.md §4.2).
+
+    Created only by the server (``POST /notebook/blocks``), which mints
+    ``block_id``. ``attached`` says whether the document currently holds it; a
+    detached row is kept for undo and swept by age. An attached quote row pins
+    its quote (the fifth arm of ``importer._pinned_quote_ids``), and a quote is
+    attached at most once per notebook (the partial unique index).
+
+    Stores no participant text: a block's words are drawn live from its quote.
+    When the quote is deleted (its session withdrawn), the importer deletes the
+    row and removes its node from the document.
+    """
+
+    __tablename__ = "notebook_blocks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    notebook_id: Mapped[int] = mapped_column(ForeignKey("notebooks.id"), index=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    block_id: Mapped[str] = mapped_column(String(36))
+    kind: Mapped[str] = mapped_column(String(20))
+    ref: Mapped[str] = mapped_column(Text)
+    quote_id: Mapped[int | None] = mapped_column(
+        ForeignKey("quotes.id", ondelete="SET NULL"), default=None, index=True
+    )
+    analysis_gen: Mapped[str | None] = mapped_column(String(32), default=None)
+    title: Mapped[str | None] = mapped_column(Text, default=None)
+    note: Mapped[str | None] = mapped_column(Text, default=None)
+    clip_open: Mapped[bool] = mapped_column(Boolean, default=False)
+    attached: Mapped[bool] = mapped_column(Boolean, default=False)
+    detached_at: Mapped[datetime | None] = mapped_column(default=None)
+    created_at: Mapped[datetime] = mapped_column(default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("notebook_id", "block_id", name="uq_notebook_block_id"),
+        Index(
+            "uq_notebook_attached_quote",
+            "notebook_id",
+            "quote_id",
+            unique=True,
+            sqlite_where=sa_text("attached = 1 AND quote_id IS NOT NULL"),
+        ),
+    )
 
 
 class ElaborationCache(Base):

@@ -81,6 +81,10 @@ class ConditionResponse(BaseModel):
     data_version: int = 0
     #: Lens id → selectable now (``server/lens_readiness.py``).
     lenses: dict[str, bool] = Field(default_factory=dict)
+    #: The notebook's revision, or ``None`` before it has one. The open editor
+    #: fetches the evidence changes when it moves, and never reloads its document
+    #: on ``data_version`` (docs/design-notebook.md §4.5).
+    notebook_revision: int | None = None
 
 
 @router.get(
@@ -90,12 +94,16 @@ class ConditionResponse(BaseModel):
 def get_condition(project_id: int, request: Request) -> ConditionResponse:
     """The project's condition, as the status page and banner see it."""
     from bristlenose.output_paths import project_output_dir
+    from bristlenose.server.models import Notebook
     from bristlenose.server.status_page import policy_from_env
 
     db = request.app.state.db_factory()
     try:
         if not db.get(Project, project_id):
             raise HTTPException(status_code=404, detail="Project not found")
+        notebook_revision = (
+            db.query(Notebook.revision).filter(Notebook.project_id == project_id).scalar()
+        )
     finally:
         db.close()
 
@@ -134,4 +142,5 @@ def get_condition(project_id: int, request: Request) -> ConditionResponse:
         lenses=lens_readiness(
             getattr(state, "progress", None), signals_preparing=withheld,
         ),
+        notebook_revision=notebook_revision,
     )

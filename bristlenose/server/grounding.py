@@ -887,3 +887,113 @@ def load_signals(
         total_participants=total_participants,
         group_colour_sets=colour_sets,
     )
+
+
+# ---------------------------------------------------------------------------
+# Structured references: status and live display fields (reference format §8)
+# ---------------------------------------------------------------------------
+
+#: The statuses a stored reference can resolve to (reference format §3.4).
+REF_OK = "ok"
+REF_HIDDEN = "hidden"
+REF_SET_ASIDE = "set_aside"
+REF_GONE = "gone"
+REF_UNAVAILABLE = "unavailable"
+
+
+@dataclass
+class RefIn:
+    """One stored reference to resolve: its kind, and what it points at."""
+
+    kind: str
+    quote_id: int | None = None
+    analysis_gen: str | None = None
+
+
+@dataclass
+class RefOut:
+    """What a reference is now.
+
+    ``display`` is filled only when ``status`` is ``ok``. **If not in Quotes, not
+    shared** (docs/design-notebook.md §6.1, agreed with the agent design): a
+    hidden, set-aside, gone or unavailable reference returns its status and
+    reason only, with no quote text, speaker code or timecode, to every caller,
+    the notebook's own page and any model alike.
+    """
+
+    status: str
+    reason: str | None = None
+    display: dict[str, Any] | None = None
+
+
+def resolve_refs(db: SASession, project_id: int, refs: list[RefIn]) -> list[RefOut]:
+    """Resolve stored references against the live study, one result per input.
+
+    A quote resolves by its row only, never by a report id that a later quote
+    may now share. A reference minted against another analysis is ``gone``
+    (reason ``reanalysed``). Kinds this version cannot resolve are
+    ``unavailable`` (reason ``unsupported_kind``), never guessed at.
+    """
+    from bristlenose.server.models import Project, Quote, QuoteEdit, QuoteState
+    from bristlenose.server.speaker_slots import counts, evidence_out
+
+    project = db.get(Project, project_id)
+    current_gen = project.analysis_gen if project is not None else None
+    quote_ids = {r.quote_id for r in refs if r.kind == "quote" and r.quote_id is not None}
+    quotes: dict[int, Quote] = {}
+    hidden: set[int] = set()
+    edits: dict[int, str] = {}
+    if quote_ids:
+        quotes = {
+            q.id: q
+            for q in db.query(Quote)
+            .filter(Quote.project_id == project_id, Quote.id.in_(quote_ids))
+            .all()
+        }
+        hidden = {
+            qid
+            for (qid,) in db.query(QuoteState.quote_id).filter(
+                QuoteState.quote_id.in_(quote_ids), QuoteState.is_hidden.is_(True)
+            )
+        }
+        for qid, text, _at in (
+            db.query(QuoteEdit.quote_id, QuoteEdit.edited_text, QuoteEdit.edited_at)
+            .filter(QuoteEdit.quote_id.in_(quote_ids))
+            .order_by(QuoteEdit.edited_at)
+        ):
+            edits[qid] = text  # the latest edit wins (ordered ascending)
+    out_set = evidence_out(db, project_id) if quotes else None
+
+    results: list[RefOut] = []
+    for ref in refs:
+        if ref.kind != "quote":
+            results.append(RefOut(REF_UNAVAILABLE, "unsupported_kind"))
+            continue
+        stale = ref.analysis_gen is not None and current_gen is not None
+        if stale and ref.analysis_gen != current_gen:
+            results.append(RefOut(REF_GONE, "reanalysed"))
+            continue
+        quote = quotes.get(ref.quote_id) if ref.quote_id is not None else None
+        if quote is None:
+            results.append(RefOut(REF_GONE, "removed"))
+            continue
+        if quote.id in hidden:
+            results.append(RefOut(REF_HIDDEN, "hidden"))
+            continue
+        if out_set is not None and not counts(quote, out_set):
+            results.append(RefOut(REF_SET_ASIDE, "not_a_participant_quote"))
+            continue
+        results.append(
+            RefOut(
+                REF_OK,
+                display={
+                    "id": quote_dom_id(quote.participant_id, quote.start_timecode, quote.ordinal),
+                    "participant": quote.participant_id,
+                    "session": quote.session_id,
+                    "start": quote.start_timecode,
+                    "end": quote.end_timecode,
+                    "text": edits.get(quote.id, quote.text),
+                },
+            )
+        )
+    return results

@@ -214,6 +214,12 @@ def _set_sqlite_pragma(dbapi_connection, connection_record):  # type: ignore[no-
     # discarded the work (19 Oct 2026, tests/test_serve_wal_visibility.py).
     cursor.execute("PRAGMA wal_autocheckpoint=1")
     cursor.execute("PRAGMA foreign_keys=ON")
+    # Freed pages are overwritten with zeros, on every connection, so a deleted
+    # row's words do not linger in the file's free space. A consent withdrawal
+    # deletes a participant's quotes, and a notebook block's title and note are
+    # rewritten on every save; zeroing only during the purge would leave every
+    # earlier version behind (docs/design-notebook.md §4.6).
+    cursor.execute("PRAGMA secure_delete=ON")
     cursor.close()
 
 

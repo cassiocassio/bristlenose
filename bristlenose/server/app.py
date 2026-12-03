@@ -50,6 +50,7 @@ from bristlenose.server.routes.export import router as export_router
 from bristlenose.server.routes.figjam import router as figjam_router
 from bristlenose.server.routes.health import router as health_router
 from bristlenose.server.routes.miro import router as miro_router
+from bristlenose.server.routes.notebook import router as notebook_router
 from bristlenose.server.routes.pipeline import router as pipeline_router
 from bristlenose.server.routes.quotes import router as quotes_router
 from bristlenose.server.routes.quotes_export import router as quotes_export_router
@@ -440,6 +441,7 @@ def create_app(
     app.include_router(tag_overview_router)
     app.include_router(screens_router)
     app.include_router(reanalyse_router)
+    app.include_router(notebook_router)
     app.include_router(discussion_router)
     app.include_router(quotes_router)
     app.include_router(transcript_router)

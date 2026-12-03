@@ -1,0 +1,647 @@
+"""Notebook storage: the write paths, attaching and pinning (docs/design-notebook.md §4).
+
+Three ways to write, and nothing else touches the tables:
+
+1. :func:`create_block`, the only creator of evidence. It checks the reference
+   belongs to this study and this analysis, mints the block id, and either
+   appends the block to the document (an add from another lens) or leaves it
+   detached for the editor to place (an add from inside the editor).
+2. :func:`remove_block`, a removal from outside the editor (the Quotes card's
+   toggle, the outline's ×): it removes the node and detaches the row.
+3. :func:`save`, the editor's save. It never re-checks an existing block's
+   reference, so a block whose quote has gone saves like any other; it drops a
+   block id that has no row, rather than refusing the save.
+
+**Locking.** Every write path's first statement is a write (the insert-or-ignore
+of the notebook row), so under WAL the transaction takes the write lock before it
+reads anything. A read first and a write after would fail at once with
+``SQLITE_BUSY_SNAPSHOT`` when another connection committed in between, and
+``busy_timeout`` does not help with that (§4.3).
+
+**Pinning.** :func:`set_attached` is the one place a block is attached or
+detached, and attaching a quote mints its pin (``_mint_pin``). The importer's
+fifth pin arm counts attached quote rows, so the mint and the arm can never part.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+from sqlalchemy import or_, update
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
+
+from bristlenose.server import notebook_schema as schema
+from bristlenose.server.grounding import RefIn, resolve_refs
+from bristlenose.server.models import (
+    Notebook,
+    NotebookBlock,
+    Project,
+    ProjectCodebookGroup,
+    Quote,
+    QuoteState,
+    TagDefinition,
+)
+
+LEASE_SECONDS = 60
+DETACHED_TTL_DAYS = 30
+_MAX_REF_BYTES = 1024
+
+
+class NotebookConflictError(Exception):
+    """A write refused because something else changed first (HTTP 409).
+
+    ``reason`` is one of ``revision_conflict``, ``notebook_replaced``,
+    ``lease_held`` and ``already_in_notebook``; ``payload`` is what the client
+    needs to recover.
+    """
+
+    def __init__(self, reason: str, payload: dict[str, Any] | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.payload = payload or {}
+
+
+class NotebookRefusedError(Exception):
+    """A reference or a field that cannot be stored (HTTP 422 or 404)."""
+
+    def __init__(self, status: int, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.reason = reason
+        self.message = message
+
+
+def _now() -> datetime:
+    """Naive UTC, as every other timestamp in the database is stored."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _dump(doc: dict[str, Any]) -> str:
+    return json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
+
+
+# ---------------------------------------------------------------------------
+# The row, the lock, the claim
+# ---------------------------------------------------------------------------
+
+
+def _lock(db: Session, project_id: int) -> None:
+    """Make sure the notebook row exists, as the transaction's first statement.
+
+    An insert takes the write lock even when it inserts nothing, so everything
+    the caller reads after this sees the latest committed state.
+    """
+    db.execute(
+        sqlite_insert(Notebook)
+        .values(
+            project_id=project_id,
+            doc=_dump(schema.empty_doc()),
+            schema_version=schema.schema_version(),
+            revision=0,
+            lineage=uuid.uuid4().hex,
+            removed_notice=0,
+            updated_at=_now(),
+        )
+        .on_conflict_do_nothing(index_elements=["project_id"])
+    )
+
+
+def _row(db: Session, project_id: int) -> Notebook:
+    return db.query(Notebook).filter_by(project_id=project_id).one()
+
+
+def _claim(
+    db: Session,
+    project_id: int,
+    *,
+    base_revision: int | None = None,
+    lineage: str | None = None,
+    client: str | None = None,
+) -> Notebook:
+    """Bump the revision if the caller's view is current; else raise the reason.
+
+    One conditional UPDATE, never a read then a write, so two writers racing
+    cannot both pass.
+    """
+    now = _now()
+    conds: list[Any] = [Notebook.project_id == project_id]
+    values: dict[Any, Any] = {Notebook.revision: Notebook.revision + 1, Notebook.updated_at: now}
+    if base_revision is not None:
+        conds.append(Notebook.revision == base_revision)
+    if lineage is not None:
+        conds.append(Notebook.lineage == lineage)
+    if client is not None:
+        conds.append(
+            or_(
+                Notebook.lease_holder.is_(None),
+                Notebook.lease_holder == client,
+                Notebook.lease_expires < now,
+            )
+        )
+        values[Notebook.lease_holder] = client
+        values[Notebook.lease_expires] = now + timedelta(seconds=LEASE_SECONDS)
+    result = db.execute(update(Notebook).where(*conds).values(values))
+    if result.rowcount == 0:  # type: ignore[attr-defined]
+        current = _row(db, project_id)
+        if lineage is not None and current.lineage != lineage:
+            raise NotebookConflictError("notebook_replaced", {"lineage": current.lineage})
+        if base_revision is not None and current.revision != base_revision:
+            raise NotebookConflictError(
+                "revision_conflict",
+                {"revision": current.revision, "lineage": current.lineage},
+            )
+        raise NotebookConflictError("lease_held", {"revision": current.revision})
+    nb = _row(db, project_id)
+    db.refresh(nb)
+    return nb
+
+
+# ---------------------------------------------------------------------------
+# Attach and pin
+# ---------------------------------------------------------------------------
+
+
+def set_attached(db: Session, row: NotebookBlock, attached: bool) -> None:
+    """Attach or detach a block: the only place either happens.
+
+    Attaching a quote block pins its quote (``_mint_pin``), so a block the
+    document holds is always backed by a pin the importer's fifth arm sees.
+    """
+    from bristlenose.server.routes.data import _mint_pin
+
+    row.attached = attached
+    row.detached_at = None if attached else _now()
+    if attached and row.quote_id is not None:
+        quote = db.get(Quote, row.quote_id)
+        if quote is not None:
+            _mint_pin(db, quote)
+
+
+def _attached_sibling(db: Session, row: NotebookBlock) -> NotebookBlock | None:
+    """Another attached block for the same quote in this notebook, if any."""
+    if row.quote_id is None:
+        return None
+    return (
+        db.query(NotebookBlock)
+        .filter(
+            NotebookBlock.notebook_id == row.notebook_id,
+            NotebookBlock.quote_id == row.quote_id,
+            NotebookBlock.attached.is_(True),
+            NotebookBlock.id != row.id,
+        )
+        .first()
+    )
+
+
+# ---------------------------------------------------------------------------
+# Membership of mentions and tags
+# ---------------------------------------------------------------------------
+
+
+def _speaker_codes(db: Session, project_id: int) -> set[str]:
+    """Every code a mention may name: the study's speaker slots, and every
+    participant a quote is credited to (an older study can have quotes and no
+    slot rows)."""
+    from bristlenose.server.speaker_slots import project_slots
+
+    codes = {slot.code for slot in project_slots(db, project_id)}
+    codes.update(
+        pid
+        for (pid,) in db.query(Quote.participant_id)
+        .filter(Quote.project_id == project_id)
+        .distinct()
+    )
+    return codes
+
+
+def _project_tag_ids(db: Session, project_id: int) -> set[int]:
+    return {
+        tid
+        for (tid,) in db.query(TagDefinition.id)
+        .join(
+            ProjectCodebookGroup,
+            ProjectCodebookGroup.codebook_group_id == TagDefinition.codebook_group_id,
+        )
+        .filter(ProjectCodebookGroup.project_id == project_id)
+    }
+
+
+# ---------------------------------------------------------------------------
+# Reading
+# ---------------------------------------------------------------------------
+
+
+def _block_out(row: NotebookBlock, resolved: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "blockId": row.block_id,
+        "kind": row.kind,
+        "title": row.title or "",
+        "note": row.note or "",
+        "clipOpen": bool(row.clip_open),
+        "attached": bool(row.attached),
+        "status": resolved.status,
+        "reason": resolved.reason,
+    }
+    if resolved.display is not None:
+        out["quote"] = resolved.display
+    return out
+
+
+def read(db: Session, project: Project, client: str | None = None) -> dict[str, Any]:
+    """The notebook as the editor loads it. Writes nothing."""
+    nb = db.query(Notebook).filter_by(project_id=project.id).one_or_none()
+    if nb is None:
+        return {
+            "doc": schema.empty_doc(),
+            "revision": 0,
+            "lineage": None,
+            "schemaVersion": schema.schema_version(),
+            "removedNotice": 0,
+            "lease": {"heldByOther": False},
+            "blocks": [],
+            "analysisGen": project.analysis_gen,
+        }
+    rows = db.query(NotebookBlock).filter_by(notebook_id=nb.id).all()
+    resolved = resolve_refs(
+        db,
+        project.id,
+        [RefIn(r.kind, r.quote_id, r.analysis_gen) for r in rows],
+    )
+    now = _now()
+    held_by_other = bool(
+        nb.lease_holder
+        and nb.lease_holder != client
+        and nb.lease_expires is not None
+        and nb.lease_expires > now
+    )
+    return {
+        "doc": json.loads(nb.doc) if nb.doc else schema.empty_doc(),
+        "revision": nb.revision,
+        "lineage": nb.lineage,
+        "schemaVersion": nb.schema_version,
+        "removedNotice": nb.removed_notice,
+        "lease": {"heldByOther": held_by_other},
+        "blocks": [_block_out(r, res) for r, res in zip(rows, resolved, strict=True)],
+        # Every reference the client sends carries it (create_block refuses one
+        # that does not): what a stale copied reference is told apart by.
+        "analysisGen": project.analysis_gen,
+    }
+
+
+def attached_quote_ids(db: Session, project_id: int) -> set[int]:
+    """Quotes currently in the project's notebook (the Quotes card's toggle)."""
+    return {
+        qid
+        for (qid,) in db.query(NotebookBlock.quote_id).filter(
+            NotebookBlock.project_id == project_id,
+            NotebookBlock.attached.is_(True),
+            NotebookBlock.quote_id.isnot(None),
+        )
+        if qid is not None
+    }
+
+
+# ---------------------------------------------------------------------------
+# Write path 1: create
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _Ref:
+    kind: str
+    dom_id: str
+
+
+def _parse_ref(ref: Any, project: Project) -> _Ref:
+    if not isinstance(ref, dict) or len(_dump(ref).encode("utf-8", "surrogatepass")) > _MAX_REF_BYTES:
+        raise NotebookRefusedError(422, "invalid_reference", "not a reference")
+    kind = ref.get("kind")
+    if kind != "quote":
+        raise NotebookRefusedError(422, "unsupported_kind", f"cannot add a {kind!r} yet")
+    dom_id = ref.get("id")
+    if not isinstance(dom_id, str) or not dom_id or schema.has_lone_surrogate(dom_id):
+        raise NotebookRefusedError(422, "invalid_reference", "a quote reference needs an id")
+    study = ref.get("study_id")
+    if study is not None and project.study_id is not None and study != project.study_id:
+        raise NotebookRefusedError(422, "foreign_study", "that reference is from another study")
+    gen = ref.get("gen")
+    # Required once the study has an analysis id: a reference carrying none is
+    # refused rather than resolved to whatever quote now has that id.
+    if project.analysis_gen is not None and gen != project.analysis_gen:
+        raise NotebookRefusedError(
+            422, "stale_reference", "that reference is from an earlier analysis"
+        )
+    return _Ref(kind, dom_id)
+
+
+def create_block(
+    db: Session, project: Project, ref: Any, place: str
+) -> dict[str, Any]:
+    """Write path 1: make a block for ``ref``. ``place`` is ``end`` or ``detached``."""
+    from bristlenose.server.routes.data import _resolve_quote
+    from bristlenose.server.speaker_slots import counts, evidence_out
+
+    if place not in ("end", "detached"):
+        raise NotebookRefusedError(422, "invalid_place", "place must be end or detached")
+    parsed = _parse_ref(ref, project)
+    _lock(db, project.id)
+    quote = _resolve_quote(db, project.id, parsed.dom_id)
+    if quote is None:
+        raise NotebookRefusedError(404, "not_found", "no such quote in this study")
+    state = db.query(QuoteState).filter_by(quote_id=quote.id).one_or_none()
+    if state is not None and state.is_hidden:
+        raise NotebookRefusedError(422, "hidden", "a hidden quote cannot be added")
+    if not counts(quote, evidence_out(db, project.id)):
+        raise NotebookRefusedError(422, "set_aside", "not a participant quote")
+
+    nb = _row(db, project.id)
+    attached_count = (
+        db.query(NotebookBlock.id).filter_by(notebook_id=nb.id, attached=True).count()
+    )
+    if place == "end" and attached_count >= schema.limits()["evidence"]:
+        raise NotebookRefusedError(422, "too_many_blocks", "the notebook holds as much as it can")
+    existing = (
+        db.query(NotebookBlock)
+        .filter_by(notebook_id=nb.id, quote_id=quote.id)
+        .order_by(NotebookBlock.attached.desc(), NotebookBlock.id.desc())
+        .first()
+    )
+    if existing is not None and existing.attached:
+        raise NotebookConflictError("already_in_notebook", {"blockId": existing.block_id})
+    if existing is not None:
+        row = existing  # a removed block comes back with its title and note
+        row.detached_at = _now()  # its undo window starts again, or a sweep could take it mid-add
+    else:
+        row = NotebookBlock(
+            notebook_id=nb.id,
+            project_id=project.id,
+            block_id=str(uuid.uuid4()),
+            kind="quote",
+            ref=_dump({"kind": "quote", "id": parsed.dom_id}),
+            quote_id=quote.id,
+            analysis_gen=project.analysis_gen,
+            attached=False,
+            detached_at=_now(),
+        )
+        db.add(row)
+        db.flush()
+    if place == "end":
+        nb = _claim(db, project.id)
+        doc = json.loads(nb.doc) if nb.doc else schema.empty_doc()
+        nb.doc = _dump(schema.evidence_appended(doc, row.block_id))
+        set_attached(db, row, True)
+    db.commit()
+    return {"blockId": row.block_id, "revision": nb.revision, "attached": bool(row.attached)}
+
+
+# ---------------------------------------------------------------------------
+# Write path 2: remove from outside the editor
+# ---------------------------------------------------------------------------
+
+
+def remove_block(
+    db: Session, project: Project, *, quote_dom_id: str | None, block_id: str | None
+) -> dict[str, Any]:
+    """Write path 2: take an attached block out of the document and detach it."""
+    from bristlenose.server.routes.data import _resolve_quote
+
+    _lock(db, project.id)
+    nb = _row(db, project.id)
+    q = db.query(NotebookBlock).filter_by(notebook_id=nb.id, attached=True)
+    row: NotebookBlock | None
+    if block_id is not None:
+        row = q.filter_by(block_id=block_id).first()
+    elif quote_dom_id is not None:
+        quote = _resolve_quote(db, project.id, quote_dom_id)
+        row = q.filter_by(quote_id=quote.id).first() if quote is not None else None
+    else:
+        raise NotebookRefusedError(422, "invalid_reference", "name a quote or a block")
+    if row is None:
+        raise NotebookRefusedError(404, "not_in_notebook", "that is not in the notebook")
+    nb = _claim(db, project.id)
+    doc, _ = schema.evidence_nodes_removed(json.loads(nb.doc), {row.block_id})
+    nb.doc = _dump(doc)
+    set_attached(db, row, False)
+    db.commit()
+    return {"blockId": row.block_id, "revision": nb.revision}
+
+
+# ---------------------------------------------------------------------------
+# Write path 3: the editor's save
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class SaveRequest:
+    doc: Any
+    base_revision: int
+    lineage: str | None
+    client: str
+    blocks: dict[str, dict[str, Any]] = field(default_factory=dict)
+    raw_size: int | None = None
+
+
+def _keep_first(doc: dict[str, Any], keep: set[str]) -> dict[str, Any]:
+    """``doc`` with each kept evidence node once, every other evidence node gone."""
+    emitted: set[str] = set()
+    content = []
+    for node in doc.get("content") or []:
+        if isinstance(node, dict) and node.get("type") == "evidence":
+            bid = (node.get("attrs") or {}).get("blockId")
+            if bid not in keep or bid in emitted:
+                continue
+            emitted.add(bid)
+        content.append(node)
+    return {**doc, "content": content}
+
+
+def save(db: Session, project: Project, req: SaveRequest) -> dict[str, Any]:
+    """Write path 3. Returns the new revision and the block ids it dropped."""
+    lim = schema.limits()
+    validated = schema.validate(req.doc, raw_size=req.raw_size)
+    for bid, fields in req.blocks.items():
+        if not isinstance(fields, dict):
+            raise schema.NotebookInvalidError(f"blocks.{bid}", "not an object")
+        for key in ("title", "note"):
+            value = fields.get(key)
+            if value is not None and (
+                not isinstance(value, str)
+                or len(value) > lim["title_note_chars"]
+                or schema.has_lone_surrogate(value)
+                or "\x00" in value
+            ):
+                raise schema.NotebookInvalidError(f"blocks.{bid}.{key}", "too long or not text")
+
+    _lock(db, project.id)
+    nb = _claim(
+        db, project.id, base_revision=req.base_revision, lineage=req.lineage, client=req.client
+    )
+    unknown_codes = validated.mention_codes - _speaker_codes(db, project.id)
+    if unknown_codes:
+        raise schema.NotebookInvalidError("$", f"unknown speaker {sorted(unknown_codes)[0]!r}")
+    unknown_tags = validated.tag_ids - _project_tag_ids(db, project.id)
+    if unknown_tags:
+        raise schema.NotebookInvalidError("$", f"unknown tag {sorted(unknown_tags)[0]}")
+
+    rows = {r.block_id: r for r in db.query(NotebookBlock).filter_by(notebook_id=nb.id)}
+    dropped: list[str] = []
+    keep: list[str] = []
+    for bid in validated.block_ids:
+        if bid not in rows or bid in keep:
+            if bid not in dropped:
+                dropped.append(bid)
+            continue
+        keep.append(bid)
+    keep_set = set(keep)
+    # Detach first, so a quote moving from an old block to a re-added one never
+    # holds two attached blocks at once.
+    for bid, row in rows.items():
+        if row.attached and bid not in keep_set:
+            set_attached(db, row, False)
+    db.flush()
+    for bid in keep:
+        row = rows[bid]
+        if row.attached:
+            continue
+        if _attached_sibling(db, row) is not None:
+            dropped.append(bid)
+            keep_set.discard(bid)
+            continue
+        set_attached(db, row, True)
+        db.flush()
+    for bid, fields in req.blocks.items():
+        target = rows.get(bid)
+        if target is None:
+            continue
+        if "title" in fields:
+            target.title = fields.get("title") or None
+        if "note" in fields:
+            target.note = fields.get("note") or None
+        if "clipOpen" in fields:
+            target.clip_open = bool(fields.get("clipOpen"))
+    nb.doc = _dump(_keep_first(validated.doc, keep_set))
+    nb.schema_version = schema.schema_version()
+    db.commit()
+    return {"revision": nb.revision, "lineage": nb.lineage, "dropped": dropped}
+
+
+# ---------------------------------------------------------------------------
+# Lease and notice
+# ---------------------------------------------------------------------------
+
+
+def take_lease(db: Session, project: Project, client: str) -> dict[str, Any]:
+    """Edit Here: this client becomes the editor. No revision bump."""
+    _lock(db, project.id)
+    nb = _row(db, project.id)
+    nb.lease_holder = client
+    nb.lease_expires = _now() + timedelta(seconds=LEASE_SECONDS)
+    db.commit()
+    return {"revision": nb.revision, "lineage": nb.lineage}
+
+
+def dismiss_notice(db: Session, project: Project) -> dict[str, Any]:
+    """The researcher has seen the notice: zero it and take the markers out."""
+    _lock(db, project.id)
+    nb = _claim(db, project.id)
+    nb.removed_notice = 0
+    doc = json.loads(nb.doc) if nb.doc else schema.empty_doc()
+    nb.doc = _dump(schema.markers_removed(doc))
+    db.commit()
+    return {"revision": nb.revision}
+
+
+def renew_lease(db: Session, project: Project, client: str) -> dict[str, Any]:
+    """Keep this editor's lease while it is open, without taking it from another.
+
+    Renewed by every save and by this call, which the open editor makes on a
+    timer. Answers whether the caller holds the lease now.
+    """
+    _lock(db, project.id)
+    now = _now()
+    result = db.execute(
+        update(Notebook)
+        .where(
+            Notebook.project_id == project.id,
+            or_(
+                Notebook.lease_holder.is_(None),
+                Notebook.lease_holder == client,
+                Notebook.lease_expires < now,
+            ),
+        )
+        .values(lease_holder=client, lease_expires=now + timedelta(seconds=LEASE_SECONDS))
+    )
+    held = result.rowcount > 0  # type: ignore[attr-defined]
+    db.commit()
+    return {"held": held}
+
+
+def notebook_has_writing(db: Session, project_id: int) -> bool:
+    """Has anyone written in this project's notebook (any text, or any evidence)?"""
+    if db.query(NotebookBlock.id).filter_by(project_id=project_id).first() is not None:
+        return True
+    doc = db.query(Notebook.doc).filter_by(project_id=project_id).scalar()
+    return bool(doc) and '"text":' in doc
+
+
+# ---------------------------------------------------------------------------
+# The importer's side: consent purge and detached sweep
+# ---------------------------------------------------------------------------
+
+
+def purge_quotes(db: Session, project_id: int, quote_ids: list[int]) -> int:
+    """Delete the blocks of quotes about to be deleted, and their document nodes.
+
+    A notebook quote is pinned, so the only way it is deleted is with its
+    session: a consent withdrawal or a removed recording. Its block, with the
+    researcher's title and note about it, goes too, and the notice counts it.
+    Returns how many attached blocks were removed. Does not commit.
+    """
+    if not quote_ids:
+        return 0
+    rows = (
+        db.query(NotebookBlock)
+        .filter(NotebookBlock.project_id == project_id, NotebookBlock.quote_id.in_(quote_ids))
+        .all()
+    )
+    if not rows:
+        return 0
+    by_notebook: dict[int, set[str]] = {}
+    for row in rows:
+        if row.attached:
+            by_notebook.setdefault(row.notebook_id, set()).add(row.block_id)
+        db.delete(row)
+    for nb_id, block_ids in by_notebook.items():
+        nb = db.get(Notebook, nb_id)
+        if nb is None:
+            continue
+        doc, replaced = schema.evidence_nodes_replaced_by_marker(
+            json.loads(nb.doc) if nb.doc else schema.empty_doc(), block_ids
+        )
+        nb.doc = _dump(doc)
+        nb.revision = nb.revision + 1
+        nb.removed_notice = nb.removed_notice + replaced
+    db.flush()
+    # Rows deleted, attached or not: a detached block's note is a withdrawn
+    # participant's too, and its bytes need the WAL truncate as much.
+    return len(rows)
+
+
+def sweep_detached(db: Session, project_id: int) -> int:
+    """Delete detached blocks older than the undo window. Does not commit."""
+    cutoff = _now() - timedelta(days=DETACHED_TTL_DAYS)
+    return (
+        db.query(NotebookBlock)
+        .filter(
+            NotebookBlock.project_id == project_id,
+            NotebookBlock.attached.is_(False),
+            NotebookBlock.detached_at.isnot(None),
+            NotebookBlock.detached_at < cutoff,
+        )
+        .delete(synchronize_session="fetch")
+    )

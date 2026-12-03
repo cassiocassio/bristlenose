@@ -1,0 +1,38 @@
+{
+  "_comment": "The notebook document's schema: the single source for the server's validator (bristlenose/server/notebook_schema.py) and the editor's schema (frontend). docs/design-notebook.md §5.2. The document holds the researcher's prose and, for each piece of evidence, an `evidence` node carrying only a server-minted block id. No HTML, images, URL embeds, code, tables or colours. Changing this file changes what every Bristlenose can open: bump `version` for anything an older build could not read.",
+  "version": 1,
+  "limits": {
+    "doc_bytes": 524288,
+    "depth": 16,
+    "nodes": 5000,
+    "evidence": 1000,
+    "text_chars": 20000,
+    "title_note_chars": 2000
+  },
+  "block_nodes": ["heading", "paragraph", "bulletList", "orderedList", "horizontalRule", "evidence", "removedEvidence"],
+  "nodes": {
+    "doc": { "content": ["title", "block*"] },
+    "title": { "inline": true },
+    "heading": { "inline": true, "attrs": { "level": { "enum": [2] } } },
+    "paragraph": { "inline": true },
+    "bulletList": { "content": ["listItem+"] },
+    "orderedList": { "content": ["listItem+"], "attrs": { "start": { "type": "int", "min": 1, "max": 100000, "optional": true } } },
+    "listItem": { "content": ["listContent+"] },
+    "horizontalRule": { "atom": true },
+    "evidence": { "atom": true, "attrs": { "blockId": { "type": "uuid" } } },
+    "removedEvidence": { "atom": true }
+  },
+  "list_content": ["paragraph", "bulletList", "orderedList"],
+  "inline_nodes": {
+    "text": {},
+    "hardBreak": {},
+    "mention": { "attrs": { "code": { "type": "speaker_code" } } },
+    "tag": { "attrs": { "tagId": { "type": "int", "min": 1, "max": 2147483647 } } }
+  },
+  "marks": {
+    "bold": {},
+    "italic": {},
+    "highlight": {},
+    "link": { "attrs": { "href": { "type": "url" } } }
+  }
+}

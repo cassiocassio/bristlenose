@@ -768,3 +768,21 @@ Drag, video and sheet feel are a documented walk.
 17. **Drop on the sidebar row appends without switching lens in v1** (§13).
 
 **Owner, after pass 2:** the notebook does not survive Re-analyse (the 23 Oct 2026 ruling). Removed: the carry and its file, `carry_token`, the snapshot column, the from-an-earlier-analysis state and Find in Quotes, and most of P7. Kept: `lineage` (now for `notebook_replaced`), pausing during imports, and `analysis_gen` on pasted references.
+
+## 20. Build notes (P2, 3 Dec 2026)
+
+P2 (storage) is built on the `notebook-lens` branch: `bristlenose/server/notebook.py`, `notebook_schema.py`, `routes/notebook.py`, `data/notebook-schema.json`, migration 030, the fifth pin arm and the purge in the importer, `grounding.resolve_refs`, `secure_delete` on every connection, and `notebook_revision` on `/condition`. It was reviewed on Fable (code review and a security challenge), and every finding is fixed. Where the build differs from the text above:
+
+- **The lock is taken by an insert, not `BEGIN IMMEDIATE`.** Every write path's first statement is an `INSERT … ON CONFLICT DO NOTHING` on the notebook row, which takes the SQLite write lock even when it inserts nothing. The review confirmed this under real contention on a file database. It rests on pysqlite's default of opening no transaction for a SELECT: moving the engine to `autocommit=False`, or adding a BEGIN hook, would change it.
+- **No `session_id` column.** A notebook quote is pinned, so only a withdrawn session deletes it. The importer purges by the quote ids of withdrawn sessions, which it already knows, and the `SET NULL` foreign key covers any other path, where the block draws as gone.
+- **The purge leaves a `removedEvidence` marker in place** of each withdrawn block. The marker carries nothing. Dismissing the notice removes the markers and zeroes the count.
+- **After any withdrawal the WAL is truncated**, not only when the notebook is involved, because the quotes' own words leave WAL residue too. A truncate that stays busy leaves a `wal-truncate-owed` marker beside the database, and the next import pays it off.
+- **The lease is renewed by a timer call** (`POST …/lease` with `take: false`) and by every save, not by the condition poll, which writes nothing.
+- **Every reference must carry the analysis id** once the study has one. `GET /notebook` returns `analysisGen` for clients to send.
+- **A block row that is re-added has its undo window restarted**, so a sweep cannot take it in the middle of an add.
+- **An empty notebook is not curation.** `notebooks` left `_CURATION_TABLES`; `notebook_has_writing` counts text or evidence instead.
+- **The save does its database work in a worker thread**, so a save waiting on the lock never stalls other requests. A locked database answers 503 `busy`, which the saver retries.
+- **Owed before shipping:**
+  - SECURITY.md's account of the notebook and `secure_delete`;
+  - the Mac's `CurationCountsReader` counting notebook blocks;
+  - a two-connection test that pins the locking claim (today only the review's probe shows it).

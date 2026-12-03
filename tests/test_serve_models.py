@@ -105,6 +105,8 @@ class TestTableCreation:
         "tag_prompt_decisions",
         "project_framework_states",
         "tag_overview_states",
+        "notebooks",
+        "notebook_blocks",
         "alembic_version",
     }
 

@@ -197,6 +197,68 @@ def _checkpoint_wal(db: Session) -> None:
         db.commit()
     except Exception:
         logger.warning("post-import WAL checkpoint failed", exc_info=True)
+    purged_dir = db.info.pop("consent_purged", None)
+    if purged_dir is None:
+        # No withdrawal this time: still pay off a truncate an earlier one owed.
+        try:
+            out = db.query(Project.output_dir).order_by(Project.id).limit(1).scalar()
+        except Exception:
+            out = None
+        owed = _truncate_owed_marker(Path(out)) if out else None
+        if owed is None or not owed.exists():
+            return
+    else:
+        owed = _truncate_owed_marker(purged_dir)
+    if _truncate_wal_after_purge(db):
+        if owed is not None:
+            owed.unlink(missing_ok=True)
+    elif owed is not None:
+        _mark_truncate_owed(owed)
+
+
+#: Left beside the database when a post-withdrawal truncate stayed busy, so the
+#: next import tries again; a PASSIVE auto-checkpoint rewinds the log but never
+#: truncates it, so nothing else would (Fable security review, 3 Dec 2026).
+_TRUNCATE_OWED = "wal-truncate-owed"
+
+
+def _truncate_owed_marker(output_dir: Path | None) -> Path | None:
+    if output_dir is None:
+        return None
+    return Path(output_dir) / ".bristlenose" / _TRUNCATE_OWED
+
+
+def _mark_truncate_owed(marker: Path) -> None:
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text("1", encoding="utf-8")
+    except OSError:
+        logger.warning("could not record a WAL truncate as owed", exc_info=True)
+
+
+def _truncate_wal_after_purge(db: Session) -> bool:
+    """After a consent purge, push the WAL into the main file and truncate it.
+
+    ``secure_delete`` zeroes freed pages in the main file, but the deleted
+    words can still sit in WAL frames. A TRUNCATE checkpoint copies every frame
+    and empties the log, unless a reader holds a snapshot: then it reports busy
+    in its result row instead of raising, so the row is read, and the checkpoint
+    retried a few times before saying so in the log (docs/design-notebook.md §4.6).
+    """
+    import time
+
+    for attempt in range(5):
+        try:
+            row = db.execute(sa_text("PRAGMA wal_checkpoint(TRUNCATE)")).fetchone()
+            db.commit()
+        except Exception:
+            logger.warning("post-purge WAL truncate failed", exc_info=True)
+            return False
+        if row is not None and row[0] == 0:
+            return True
+        time.sleep(0.05 * (attempt + 1))
+    logger.warning("post-purge WAL truncate stayed busy; marked owed, retried at the next import")
+    return False
 
 
 def _resolve(path: Path) -> Path:
@@ -299,6 +361,7 @@ _CURATION_TABLES = frozenset({
     "quote_states", "quote_tags", "quote_edits", "heading_edits", "deleted_badges",
     "dismissed_signals", "hidden_tag_groups", "project_framework_states",
     "screen_arrangements", "transcript_layout_edits", "tag_prompt_decisions",
+    "notebook_blocks",
 })
 
 
@@ -384,6 +447,13 @@ def _row_holds_curation(db: Session, project_id: int) -> bool:
 
     doomed = _rows_hanging_off_project(db, project_id)
     if any(doomed.get(name) for name in _CURATION_TABLES - {"quote_tags"}):
+        return True
+    # A notebook is curation once the researcher has written in it. Opening the
+    # editor, taking the lease or dismissing a notice makes a row with an empty
+    # document, which is not anyone's work (Fable review, 3 Dec 2026).
+    from bristlenose.server.notebook import notebook_has_writing
+
+    if notebook_has_writing(db, project_id):
         return True
     tags = doomed.get("quote_tags")
     if tags and db.query(QuoteTag).filter(
@@ -504,6 +574,13 @@ def _find_or_create_project(
         if project.name == "Untitled" and project_name != "Untitled":
             project.name = project_name
             project.slug = project_name.lower().replace(" ", "-")[:100]
+    # The analysis this database holds, minted once (docs/design-notebook.md §6.3).
+    # A Re-analyse starts a new database and so gets a new one; a stored reference
+    # from another analysis then resolves as gone instead of as a different quote.
+    if project.analysis_gen is None:
+        import uuid
+
+        project.analysis_gen = uuid.uuid4().hex
     return project, project_dir, output_dir
 
 
@@ -2660,8 +2737,9 @@ def _missing_output(
 def _pinned_quote_ids(db: Session, project_id: int) -> set[int]:
     """Quote ids carrying durable human work — the derived Freeze pin set.
 
-    ``is_pinned = starred ∨ edited ∨ human-tagged ∨ researcher-placed`` (four arms —
-    the placement arm is documented below) and is NEVER stored: it is
+    ``is_pinned = starred ∨ edited ∨ human-tagged ∨ researcher-placed ∨ in the
+    notebook`` (five arms — the placement and notebook arms are documented below)
+    and is NEVER stored: it is
     recomputed from the researcher-state tables on every call, so it falls back
     to false automatically the moment the last star / edit / tag is removed
     (object permanence lasts exactly as long as the human's investment does).
@@ -2677,8 +2755,16 @@ def _pinned_quote_ids(db: Session, project_id: int) -> set[int]:
     freezes the quote — otherwise a re-run that stops emitting it would clean it
     up as stale and the committed placement would silently vanish.  This is the
     quote-level analogue of the theme-naming commitment model.
+
+    The **notebook arm** counts a quote the researcher put in the notebook: an
+    attached ``NotebookBlock`` of this analysis (docs/design-notebook.md §4.4).
+    Adding to the notebook mints the pin (``notebook.set_attached``), and this arm
+    keeps it: mint and arm land together, or the next import clears the id the
+    block was relying on.
     """
     from sqlalchemy import or_
+
+    from bristlenose.server.models import NotebookBlock
 
     pinned: set[int] = set()
 
@@ -2735,6 +2821,24 @@ def _pinned_quote_ids(db: Session, project_id: int) -> set[int]:
             ThemeQuote.assigned_by == "researcher",
         )
         .all()
+    )
+    # In the notebook (attached, this analysis).
+    gen = db.query(Project.analysis_gen).filter(Project.id == project_id).scalar()
+    pinned.update(
+        qid
+        for (qid,) in db.query(NotebookBlock.quote_id)
+        .join(Quote, NotebookBlock.quote_id == Quote.id)
+        .filter(
+            Quote.project_id == project_id,
+            NotebookBlock.attached.is_(True),
+            # A block with no analysis id is this analysis's: one database holds
+            # one analysis, the same rule the resolver applies.
+            or_(NotebookBlock.analysis_gen == gen, NotebookBlock.analysis_gen.is_(None))
+            if gen is not None
+            else sa_text("1=1"),
+        )
+        .all()
+        if qid is not None
     )
     return pinned
 
@@ -2819,6 +2923,11 @@ def _cleanup_stale_data(
     # Pinned quotes are protected only while their session is still present.
     pinned_ids = _pinned_quote_ids(db, project.id)
 
+    # Notebook blocks removed more than the undo window ago are let go.
+    from bristlenose.server.notebook import sweep_detached
+
+    sweep_detached(db, project.id)
+
     # Scrub the frozen form + durable id from quotes that are no longer pinned
     # (the last star/edit/tag was removed).  frozen_form is a re-identification
     # key — don't leave a frozen copy of the words on a quote the researcher
@@ -2858,6 +2967,21 @@ def _cleanup_stale_data(
             "Removing %d stale quotes from previous pipeline run.",
             len(stale_quote_ids),
         )
+
+        # A quote whose session is gone is a consent withdrawal (or a removed
+        # recording): its notebook blocks go with it, title and note included,
+        # and their nodes leave the document. Any other stale quote is drift; a
+        # notebook block for it (only a detached one: an attached block pins its
+        # quote) keeps its row and its note, its quote id set NULL by the
+        # foreign key, and draws as gone (docs/design-notebook.md §4.6).
+        from bristlenose.server.notebook import purge_quotes
+
+        withdrawn = [q.id for q in stale_quotes if q.session_id not in current_session_ids]
+        purge_quotes(db, project.id, withdrawn)
+        if withdrawn:
+            # The quotes' own words leave WAL residue too, notebook or not: truncate
+            # the log after this import (secure_delete zeroes the main file).
+            db.info["consent_purged"] = Path(project.output_dir)
 
         # Delete researcher state for stale quotes
         db.query(QuoteState).filter(

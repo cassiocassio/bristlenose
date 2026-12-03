@@ -94,6 +94,9 @@ SERVER_ONLY_PATH_TEMPLATES: frozenset[str] = frozenset(
         # The Screens lens: participants' screens and what was on them, read from the
         # recordings. Never in a deliverable, as the hover frames are not.
         "/projects/{project_id}/screens",
+        # The researcher's notebook: its own door is Export Notebook…, and the report
+        # export never carries the working draft (docs/design-notebook.md §12.6).
+        "/projects/{project_id}/notebook",
         "/projects/{project_id}/screens/still",
         "/projects/{project_id}/screens/status",  # whether the lens shows; never in an export
         "/projects/{project_id}/screens/arrangements",  # the researcher's board layouts; lens-only

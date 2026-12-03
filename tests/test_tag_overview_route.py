@@ -248,7 +248,7 @@ class TestMigration029:
             row = conn.execute(
                 sa.text("SELECT open, split, auto_opened FROM tag_overview_states")
             ).one()
-        assert version == MIGRATION_HEAD == "029"
+        assert version == MIGRATION_HEAD
         assert rows == 0
         assert tuple(row) == (0, 0, 0)
 

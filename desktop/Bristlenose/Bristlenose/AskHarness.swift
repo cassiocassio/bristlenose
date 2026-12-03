@@ -51,6 +51,11 @@ final class AskHarness {
         .init(id: "v1", turns: ["What irritated people?"]),
         .init(id: "v3", turns: ["What did people say about things being out of stock?"]),
         .init(id: "v5", turns: ["Where were people puzzled?"]),
+        // A long topic conversation, for the cost of history (compaction on and off).
+        .init(id: "t8", turns: ["Show me everything on delivery", "What did people say about price?",
+                                "Everything about the configurator", "Anything on stock availability?",
+                                "What about the shopping bag?", "And the homepage?",
+                                "Where were people confused?", "What delighted people?"]),
     ]
 
     func runAndWait(session: AskSession, routes: [AskRoute], convs: String?, window: NSWindow?) async {

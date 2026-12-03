@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11": 2, "12": 1, "10h": 2,
-                  "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1, "v1": 1, "v3": 1, "v5": 1}
+                  "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1, "v1": 1, "v3": 1, "v5": 1, "t8": 8}
 
 
 def toks(state: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -173,6 +173,11 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         marked = after.get("marked") or []
         ok = named or bool(marked)
         return ok, f"heading named {named}; marked {len(marked)}; path {after.get('path')}"
+    if conv == "t8":  # a cost measurement: it passes when the turn answered
+        u = row.get("usage") or {}
+        return bool(answer.strip()), (f"in {u.get('input_tokens', 0)} cache_read {u.get('cache_read_input_tokens', 0)} "
+                                      f"cache_write {u.get('cache_creation_input_tokens', 0)} out {u.get('output_tokens', 0)} "
+                                      f"compacted {u.get('compacted_bytes', 0)}")
     return False, "no check"
 
 

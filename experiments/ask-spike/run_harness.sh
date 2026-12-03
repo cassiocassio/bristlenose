@@ -48,6 +48,8 @@ grep -q "$(basename "$STUDY")" "$LOG" || echo "run_harness: warning, $LOG does n
 rm -f "$LATEST"
 ARGS=(-BristlenoseAskHarness YES -BristlenoseAskRoutes "$ROUTES" -BristlenoseAskQuit YES)
 [ -n "$CONVS" ] && ARGS+=(-BristlenoseAskConvs "$CONVS")
+# Extra launch arguments, e.g. ASK_EXTRA="-BristlenoseAskNoCompaction YES".
+[ -n "${ASK_EXTRA:-}" ] && read -r -a EXTRA <<< "$ASK_EXTRA" && ARGS+=("${EXTRA[@]}")
 /usr/bin/open -n -a "$APP" --env "BRISTLENOSE_DEV_EXTERNAL_PORT=$PORT" --args "${ARGS[@]}"
 /bin/sleep 3
 APP_PID=$(/usr/bin/pgrep -nf "$APP/Contents/MacOS/Bristlenose")

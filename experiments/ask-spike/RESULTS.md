@@ -62,6 +62,17 @@ Owner: people ask "everything on topic X" far more than "everything p2 said", an
 
 In the app: Claude 7 of 7 and Apple Intelligence 25 of 25 (every spike, paraphrase and vocabulary conversation, after one more word rule: a subject that shares a word with a theme's name opens that theme). Whole-study topic questions on Claude cost about $0.035–0.06 each on this 98-quote study (measured, four in one chat).
 
+## History compaction (3 Dec 2026, night)
+
+Each Claude turn's tool results shrink to stubs when the turn ends (a quote keeps its ref, participant and first six words; counts stay), once per turn, so the cache holds for the history before it. Measured in the app on an eight-question topic conversation, on and off (`-BristlenoseAskNoCompaction`):
+
+| | Total, 8 questions | Cache read at question 8 | Growth per question |
+|---|---|---|---|
+| Compaction on | $0.262 | 54k tokens | about 4k |
+| Compaction off | $0.288 | 84k tokens | about 8k |
+
+Smaller than the perf review's estimate: with the cache working, re-reading history costs a tenth of the input price, so what dominates is output and cache writes, which compaction doesn't touch (and recompacting a turn adds a write). The saving is about 9% at 8 questions and grows with length (about a quarter at 20, extrapolated). The bigger gain is length: history grows half as fast, so a chat reaches the size cap after about twice as many questions. All 14 turns passed with it on, including the hide-then-ask purge and the follow-up chain.
+
 ## Owner rulings after the run
 
 - **Default model (3 Dec 2026):** "Apple Intelligence by default if we can make Apple I work well." So the target is Apple Intelligence as the default, on the condition that it passes; until it does, the panel stays on Claude.

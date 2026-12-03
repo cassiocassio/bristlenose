@@ -476,6 +476,8 @@ final class AskSession: ObservableObject {
 
     private func claudeTurn(_ prompt: String, turn: Int) async throws -> String {
         closeOpenTurn()
+        // Everything before this index was compacted when its turn ended.
+        let turnStart = claudeHistory.count
         claudeHistory.append(["role": "user", "content": prompt])
         for _ in 0..<8 {
             guard live(turn) else { throw CancellationError() }
@@ -501,7 +503,10 @@ final class AskSession: ObservableObject {
                 if !calls.isEmpty { appendStubResults(for: calls, reason: "cut off; nothing was done") }
                 throw AskError.truncated
             }
-            if calls.isEmpty { return said }
+            if calls.isEmpty {
+                compactHistory(from: turnStart)
+                return said
+            }
             var results: [[String: Any]] = []
             for call in calls {
                 let name = call["name"] as? String ?? ""
@@ -517,6 +522,58 @@ final class AskSession: ObservableObject {
             claudeHistory.append(["role": "user", "content": results])
         }
         throw AskError.tooManySteps
+    }
+
+    // MARK: - History compaction
+
+    /// Off with `-BristlenoseAskNoCompaction` (the harness measures both).
+    static let compactionOn = !ProcessInfo.processInfo.arguments.contains("-BristlenoseAskNoCompaction")
+
+    /// After a turn ends, its tool results shrink to stubs: a quote row keeps
+    /// its ref, participant and first six words; counts and totals stay. The
+    /// model re-reads what it needs again. Each turn is compacted once, and a
+    /// stub depends only on its row, so the history before the turn that just
+    /// ended stays byte-identical and the prompt cache holds (perf review:
+    /// without it a long chat cost grew with the square of its length).
+    private func compactHistory(from start: Int) {
+        guard Self.compactionOn, start < claudeHistory.count else { return }
+        var saved = 0
+        for i in start..<claudeHistory.count {
+            guard let blocks = claudeHistory[i]["content"] as? [[String: Any]] else { continue }
+            var changed = false
+            var newBlocks = blocks
+            for (j, block) in blocks.enumerated() where block["type"] as? String == "tool_result" {
+                guard let text = block["content"] as? String,
+                      let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { continue }
+                let compact = Self.json(Self.compact(parsed))
+                if compact.utf8.count < text.utf8.count {
+                    saved += text.utf8.count - compact.utf8.count
+                    var b = block
+                    b["content"] = compact
+                    newBlocks[j] = b
+                    changed = true
+                }
+            }
+            if changed { claudeHistory[i]["content"] = newBlocks }
+        }
+        record?.usage["compacted_bytes", default: 0] += saved
+    }
+
+    /// A pure function of the node: the same row always gives the same stub.
+    static func compact(_ node: Any) -> Any {
+        if let list = node as? [Any] { return list.map(compact) }
+        guard let d = node as? [String: Any] else { return node }
+        if let text = d["text"] as? String, d["quote_id"] != nil || d["participant"] != nil {
+            var stub: [String: Any] = ["words": words(text).prefix(6).joined(separator: " ") + "…"]
+            if let r = d["ref"] { stub["ref"] = r }
+            if let p = d["participant"] { stub["participant"] = p }
+            return stub
+        }
+        var out: [String: Any] = [:]
+        for (k, v) in d where !["boundaries", "description", "subtitle"].contains(k) {
+            out[k] = compact(v)
+        }
+        return out
     }
 
     // MARK: - Apple route

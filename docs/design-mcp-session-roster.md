@@ -155,6 +155,8 @@ For the third commit (§5): an unknown code raises with the valid codes and no s
 - Quote timing ships as its own commit, before the empty-search error, because the scenario needs it (§4b).
 - The `ToolInputError` change ships as its own, last commit (§5).
 
+**Owner ruling, 3 Dec 2026: set-aside quotes.** _"If not in Quotes, not shared via MCP."_ A quote that has left the Quotes lens, because its speaker was recoded out of participant (a swap included) or its paragraph was moved to another speaker (`speaker_slots.evidence_out`), is never returned to an agent, in any tool. The agent gets the `quotes_set_aside` count on the roster row and nothing else. This is how the tools already work (all of them read through `evidence_quotes`), so it closes the open call raised by the six-agent run with no code change. If the transcript and timeline later show these quotes greyed (the 15 Nov ruling, `TODO.md` speaker-acts entry), this ruling stands until the owner revisits it: greyed in the report is not back in the Quotes lens.
+
 ## 10. Build plan — eight small chunks
 
 Each chunk is **one commit**, small enough to review at a glance, and green on its own: its own tests, then `tests/test_mcp_server.py`, `tests/test_trust_mcp_name_map.py`, `tests/test_mcpb_proxy.py`, `tests/test_mcp_helper_behaviour.py` and `tests/test_serve_heading_renames.py`, plus `ruff check .` and `mypy bristlenose/` (the mypy ratchet is held at 0, so a chunk that adds an error is not green). Tests are written first and seen red. Fix commits (A1, C1) carry `Found-by: own-use`. Nothing is pushed, tagged or released by this plan; the bump is a minor (house rule), made at release time.

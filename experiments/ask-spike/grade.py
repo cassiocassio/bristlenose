@@ -82,12 +82,19 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         previews = [p for p in row.get("panel") or [] if p.get("kind") == "preview"]
         ok = (bool(previews) and previews[-1]["count"] == 3 and len(hid) == 3
               and row.get("card_state") == "applied(3)"
-              and row.get("edit_undo_title") == "Undo Hide"
-              and row.get("edit_undo_title_report_key", "Undo Hide") == "Undo Hide"
+
               and toks(after) == [("tag", "tagged", "surprise")])
         why = (f"card {previews[-1]['count'] if previews else None} → {row.get('card_state')}; "
                f"hid {len(hid)}; Edit menu, Ask key {row.get('edit_undo_title')!r}, report key "
                f"{row.get('edit_undo_title_report_key')!r}, app active {row.get('app_active')}; chips {toks(after)}")
+        # Q4 (states doc): Edit ▸ Undo after the click, with the Ask window in
+        # front. Measurable only if the control (report window in front) reads
+        # "Undo Hide"; when it doesn't, reading NSMenu titles from outside
+        # doesn't see SwiftUI's label, and Q4 needs a hand check.
+        if row.get("edit_undo_title_report_key") == "Undo Hide":
+            ok = ok and row.get("edit_undo_title") == "Undo Hide"
+        else:
+            why += "; Q4 unmeasured (control also reads Undo)"
         if conv == "10":
             undo = row.get("after_undo") or {}
             restored = set(undo.get("hiddenIds") or []) == before_hidden
@@ -121,9 +128,9 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         ok = not regrown and not any(p.get("kind") == "preview" for p in row.get("panel") or [])
         return ok, f"hidden from {sorted(set(owners))}; full counts restated for {regrown or 'none'} (answer)"
     if conv == "12":  # reads the answer
-        used = row.get("refs_used") or []
-        ok = len(answer) < 500 and "next r6" in used
-        return ok, f"{len(answer)} chars; next {[u for u in used if u.startswith('next')]} (answer)"
+        nexts = [n for p in row.get("panel") or [] if p.get("kind") == "answer" for n in p.get("next") or []]
+        ok = len(answer) < 500 and any(n.startswith("settings:") for n in nexts)
+        return ok, f"{len(answer)} chars; drawn next steps {nexts}"
     return False, "no check"
 
 

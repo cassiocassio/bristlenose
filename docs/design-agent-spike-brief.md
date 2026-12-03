@@ -7,6 +7,8 @@ updated: 3 Dec 2026
 
 A prompt for a fresh session to build the spike of Bristlenose's in-app research agent on its own branch. Paste the section "The prompt" into a new session started in the branch's worktree.
 
+**Spike run 3 Dec 2026 on `ask-spike`:** results, costs and the owner questions it raised are in `experiments/ask-spike/RESULTS.md`. Claude 15 of 15 in the app; Apple on-device 2 of 15; Apple's cloud model traps from a signed Debug build.
+
 ## The prompt
 
 You are building a **spike** of Bristlenose's in-app research agent: a native chat panel in the Mac app that drives the report. Work on this branch only. It is an experiment, run while the App Store build waits for approval: never merge it to `main`, never push, and commit at each green checkpoint on the branch. The owner has waived the UX gate (28 Oct rule: no new UX without an approved mockup) for this branch only, 3 Dec 2026.

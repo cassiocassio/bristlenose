@@ -169,6 +169,10 @@ final class BridgeHandler: ObservableObject {
     /// is in the notebook, for Show in Notebook. Owned by the SPA's
     /// `notebook-action-state` (docs/design-notebook.md §13).
     @Published var notebookActionRemoves = false
+    /// The notebook editor's own history (`notebook-undo-state`, §13): Edit ▸
+    /// Undo and Redo stay while the researcher writes in the notebook.
+    @Published var notebookCanUndo = false
+    @Published var notebookCanRedo = false
     @Published var focusedQuoteInNotebook = false
 
     /// Name of the last-applied tag this session, or nil if none. Drives the
@@ -1466,6 +1470,10 @@ final class BridgeHandler: ObservableObject {
             if let n = body["selected"] as? Int { selectedQuoteCount = n }
             if let n = body["starred"] as? Int { starredQuoteCount = n }
 
+        case "notebook-undo-state":
+            notebookCanUndo = body["canUndo"] as? Bool ?? false
+            notebookCanRedo = body["canRedo"] as? Bool ?? false
+
         case "notebook-action-state":
             notebookActionRemoves = body["removes"] as? Bool ?? false
             focusedQuoteInNotebook = body["focusedIn"] as? Bool ?? false
@@ -1844,6 +1852,8 @@ final class BridgeHandler: ObservableObject {
         starActionIsUnstar = false
         notebookActionRemoves = false
         focusedQuoteInNotebook = false
+        notebookCanUndo = false
+        notebookCanRedo = false
         lastTagName = nil
         hasPlayer = false
         playerPlaying = false

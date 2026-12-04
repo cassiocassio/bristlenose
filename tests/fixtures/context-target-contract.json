@@ -25,6 +25,10 @@
      "html": "<blockquote id=\"q-s3-754\" class=\"quote-card starred\"><span id=\"t\">words</span><span class=\"speaker\"><a href=\"/report/sessions/s3#t-754\" data-bn-place='{\"click\":\"navigate\",\"verb\":\"show\",\"dest\":\"transcript\",\"path\":\"/report/sessions/s3#t-754\",\"media\":null}'>p2</a></span></blockquote>",
      "wire": {"seq": 2, "here": false, "link": null, "place": null,
               "card": {"domId": "q-s3-754", "starred": true, "unstar": true, "count": 0,
-                       "place": {"click": "navigate", "verb": "show", "dest": "transcript", "path": "/report/sessions/s3#t-754", "media": null}}}}
+                       "place": {"click": "navigate", "verb": "show", "dest": "transcript", "path": "/report/sessions/s3#t-754", "media": null}}}},
+    {"what": "a quote in the notebook's page", "pathname": "/report/notebook/",
+     "html": "<div class=\"bn-nb-doc\" contenteditable=\"true\"><blockquote id=\"q-p1-9\" class=\"quote-card\"><span id=\"t\">words</span></blockquote></div>",
+     "wire": {"seq": 9, "here": false, "link": null, "place": null,
+              "card": {"domId": "q-p1-9", "starred": false, "unstar": false, "count": 0, "place": null, "inNotebookLens": true}}}
   ]
 }

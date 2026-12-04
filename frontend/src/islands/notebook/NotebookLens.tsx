@@ -31,7 +31,10 @@ import { useNotebookRevision } from "../../contexts/ConditionStore";
 import { toggleStar } from "../../contexts/QuotesContext";
 import type { QuoteResponse } from "../../utils/types";
 import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
-import { EvidenceGuard, FROM_SERVER, evidenceNode } from "./evidence";
+import { EvidenceGuard, FROM_SERVER, REMOVE_EVIDENCE, evidenceNode } from "./evidence";
+import { NodeSelection } from "@tiptap/pm/state";
+import { postNotebookUndoState } from "../../shims/bridge";
+import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { NotebookSaver, type SaveState } from "./saver";
 import {
@@ -512,6 +515,87 @@ function NotebookEditor({
     // Carried text is not the server's, so it is never taken as already saved.
     if (editor && !carried) saver.baseline();
   }, [editor, saver, carried]);
+  // A right-click on a quote in the page (§13, N18) selects its block, so the
+  // app's card items act on it. The app offers them although the page has the
+  // keyboard (the card says it is the notebook's); nothing here tells it editing
+  // ended, so ⌘Z stays the page's however the block was selected (review: a
+  // posted "editing ended" outlived the menu and sent ⌘Z to the report).
+  useEffect(() => {
+    if (!editor) return;
+    const dom = editor.view.dom;
+    const onContext = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (!target?.closest?.(".bn-nb-evidence") || !inNotebookPage(target)) return;
+      let at = -1;
+      editor.state.doc.forEach((n, pos) => {
+        if (at < 0 && n.type.name === "evidence" && editor.view.nodeDOM(pos)?.contains(target)) at = pos;
+      });
+      if (at >= 0) editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, at)));
+    };
+    dom.addEventListener("contextmenu", onContext, true);
+    return () => dom.removeEventListener("contextmenu", onContext, true);
+  }, [editor]);
+
+  // The card menu's commands, run on the selected quote's block: Star, and
+  // Remove from Notebook (as `n` does). Copy Quote and Show in Transcript act
+  // anywhere already. Off this lens the Quotes keys handle them.
+  useEffect(() => {
+    if (!editor) return;
+    const onMenu = (e: Event) => {
+      const action = (e as CustomEvent<{ action?: string }>).detail?.action;
+      if (action !== "star" && action !== "toggleNotebook") return;
+      if (!window.location.pathname.startsWith("/report/notebook")) return;
+      const sel = editor.state.selection;
+      if (!(sel instanceof NodeSelection) || sel.node.type.name !== "evidence") return;
+      const blockId = String(sel.node.attrs.blockId);
+      const quoteId = blocksRef.current.get(blockId)?.quote?.id;
+      if (action === "star") {
+        if (quoteId) toggleStar(quoteId, !host.store.starred[quoteId]);
+      } else if (editor.isEditable) {
+        editor.view.dispatch(editor.state.tr.deleteSelection().setMeta(REMOVE_EVIDENCE, true).scrollIntoView());
+      }
+    };
+    window.addEventListener("bn:menu-action", onMenu);
+    return () => window.removeEventListener("bn:menu-action", onMenu);
+  }, [editor, host]);
+
+  // Edit ▸ Undo and Redo while writing here (§13): the app keeps the items and
+  // runs the editor's own history through them. A card's title or note has its
+  // own undo, so they dim while one has the keyboard.
+  useEffect(() => {
+    if (!editor) return;
+    const inField = () => {
+      const here = document.activeElement;
+      return here instanceof HTMLInputElement || here instanceof HTMLTextAreaElement;
+    };
+    let last = "";
+    const post = () => {
+      const field = inField();
+      const canUndo = !field && editor.isEditable && editor.can().undo();
+      const canRedo = !field && editor.isEditable && editor.can().redo();
+      const now = `${canUndo}${canRedo}`;
+      if (now === last) return;
+      last = now;
+      postNotebookUndoState(canUndo, canRedo);
+    };
+    const onMenu = (e: Event) => {
+      const action = (e as CustomEvent<{ action?: string }>).detail?.action;
+      if ((action !== "notebookUndo" && action !== "notebookRedo") || inField() || !editor.isEditable) return;
+      if (action === "notebookUndo") editor.commands.undo();
+      else editor.commands.redo();
+    };
+    post();
+    editor.on("transaction", post);
+    document.addEventListener("focusin", post);
+    window.addEventListener("bn:menu-action", onMenu);
+    return () => {
+      editor.off("transaction", post);
+      document.removeEventListener("focusin", post);
+      window.removeEventListener("bn:menu-action", onMenu);
+      postNotebookUndoState(false, false);
+    };
+  }, [editor]);
+
   // The Mac's Format menu (§13). Only for the page's own text: while a card's
   // title or note has the keyboard, the menu's key is that field's, not ours.
   useEffect(() => {

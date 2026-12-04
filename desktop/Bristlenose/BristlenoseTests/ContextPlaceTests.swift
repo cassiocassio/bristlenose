@@ -166,6 +166,9 @@ struct ContextPlaceContractTests {
             #expect(target.seq == wire["seq"] as? Int)
             #expect((target.place != nil) == !(wire["place"] is NSNull))
             #expect((target.card != nil) == !(wire["card"] is NSNull))
+            // The notebook's own card menu (§13, N18) rides on this key.
+            let inLens = (wire["card"] as? [String: Any])?["inNotebookLens"] as? Bool ?? false
+            #expect(target.card?.inNotebookLens ?? false == inLens)
         }
     }
 }

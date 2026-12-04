@@ -114,7 +114,11 @@ enum ReportContextMenu {
             }
         }
 
-        let ours = isEditing ? [] : groups(for: target, t: t, plural: plural, notebookLens: notebookLens)
+        // A quote in the notebook's page keeps its items while the page has the
+        // keyboard: the page selected the block, and says so (§13, N18). Reload
+        // still waits for the editing to end.
+        let notebookCard = target?.card?.inNotebookLens == true
+        let ours = isEditing && !notebookCard ? [] : groups(for: target, t: t, plural: plural, notebookLens: notebookLens)
         let place = target?.place != nil
 
         // Reload Report: in WebKit's Reload's place on a page or text menu,
@@ -226,6 +230,24 @@ enum ReportContextMenu {
             ? plural("desktop.menu.quotes.\(base)Count", card.count)
             : t("desktop.menu.quotes.\(base)")
         let copy = t(card.count > 1 ? "desktop.menu.quotes.copyQuotes" : "desktop.menu.context.copyQuote")
+        // A quote in the Notebook lens (§13, N18): Star, Copy, Remove from
+        // Notebook, and its transcript place. Hide and Add Tag act on Quotes'
+        // cards, not the notebook's block, so they are not offered there.
+        if card.inNotebookLens {
+            var groups: [Group] = [[(t("desktop.menu.quotes.\(card.unstar ? "unstar" : "star")"), .star)],
+                                   [(t("desktop.menu.context.copyQuote"), .copyQuote(card.domId))]]
+            // No Remove where the page says none (a window only reading it).
+            if notebookLens, card.notebook != nil { groups.append([(t("notebook.removeFromNotebook"), .toggleNotebook)]) }
+            if let place = card.place, !place.path.isEmpty {
+                groups.append([
+                    (t("desktop.menu.quotes.revealInTranscript"),
+                     .goTo(WindowPlace(path: place.path, anchor: nil, play: nil))),
+                    (t("desktop.menu.context.openTranscriptInNewWindow"),
+                     .newWindow(WindowPlace(place: place, play: false))),
+                ])
+            }
+            return groups
+        }
         var groups: [Group] = [
             [
                 (star, .star),

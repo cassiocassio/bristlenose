@@ -975,6 +975,11 @@ export function useKeyboardShortcuts({
           const targets = selection.size > 0 ? Array.from(selection) : [domId];
           read.card.notebook = { removes: targets.every(inNotebook), here: inNotebook(domId) };
         }
+        // A window only reading the notebook offers no Remove (found by review).
+        if (read.card.inNotebookLens && target instanceof Element
+            && target.closest(".bn-nb-doc")?.getAttribute("contenteditable") === "false") {
+          delete read.card.notebook;
+        }
       }
       postContextTarget(read);
     };

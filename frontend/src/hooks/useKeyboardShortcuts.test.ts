@@ -1717,6 +1717,44 @@ describe("a right-click tells the Mac app what it landed on", () => {
     unmount();
   });
 
+  it("marks a card in the notebook's page, whose menu is the notebook's own", () => {
+    const { unmount } = renderWithProviders();
+    const page = document.createElement("div");
+    page.className = "bn-nb-doc";
+    document.body.appendChild(page);
+    const inPage = card("q-n");
+    page.appendChild(inPage);
+    const outside = card("q-o");
+    act(() => { inPage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    act(() => { outside.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect(targets()[0].card).toMatchObject({ domId: "q-n", inNotebookLens: true });
+    expect((targets()[1].card as { inNotebookLens?: boolean }).inNotebookLens).toBeUndefined();
+    // Selected already (the page's selection wraps the block): still its card.
+    const range = document.createRange();
+    range.selectNode(inPage);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    act(() => { inPage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect(targets()[2].card).toMatchObject({ domId: "q-n", inNotebookLens: true });
+    window.getSelection()!.removeAllRanges();
+    // Its quote's text being edited: a text menu, not the notebook's card menu.
+    const words = document.createElement("span");
+    words.setAttribute("contenteditable", "true");
+    inPage.appendChild(words);
+    act(() => { words.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect((targets()[3].card as { inNotebookLens?: boolean } | null)?.inNotebookLens).toBeUndefined();
+    // A window only reading the notebook: no Remove.
+    inPage.insertAdjacentHTML("beforeend", `<button class="notebook-btn in-notebook"></button>`);
+    page.setAttribute("contenteditable", "false");
+    act(() => { inPage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect((targets()[4].card as { notebook?: unknown }).notebook).toBeUndefined();
+    page.setAttribute("contenteditable", "true");
+    act(() => { inPage.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect((targets()[5].card as { notebook?: unknown }).notebook).toBeDefined();
+    page.remove();
+    unmount();
+  });
+
   it("keeps a selection the right-click lands inside, and drops one it lands outside", () => {
     const { getCtx, unmount } = renderWithProviders();
     card("q-a");

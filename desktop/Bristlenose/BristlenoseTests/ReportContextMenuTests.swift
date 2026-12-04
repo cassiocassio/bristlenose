@@ -242,6 +242,32 @@ struct ReportContextMenuTests {
         #expect(commands(inIt).contains(.showInNotebook))
     }
 
+    /// N18: in the Notebook lens a quote offers what acts on its block there.
+    @Test func aQuoteInTheNotebookOffersWhatActsThere() {
+        let m = pageMenu
+        apply(m, ContextTarget(seq: 1, place: nil, card: ContextCard(
+            domId: "q", starred: true, place: place(.navigate, media: nil),
+            notebook: .init(removes: true, here: true), inNotebookLens: true)))
+        #expect(titles(m).prefix(8) == ["unstar", "—", "copyQuote", "—", "removeFromNotebook", "—",
+                                        "revealInTranscript", "openTranscriptInNewWindow"])
+        #expect(!titles(m).contains("hide"))
+        #expect(!titles(m).contains("showInNotebook"))
+
+        // The page has the keyboard (it selected the block): the items stay, Reload doesn't.
+        let editing = pageMenu
+        apply(editing, ContextTarget(seq: 1, place: nil, card: ContextCard(
+            domId: "q", starred: false, place: nil,
+            notebook: .init(removes: true, here: true), inNotebookLens: true)), editing: true)
+        #expect(titles(editing).first == "star")
+        #expect(!titles(editing).contains("reloadReport"))
+
+        // A window only reading the notebook says nothing about it: no Remove.
+        let reading = pageMenu
+        apply(reading, ContextTarget(seq: 1, place: nil, card: ContextCard(
+            domId: "q", starred: false, place: nil, inNotebookLens: true)))
+        #expect(!titles(reading).contains("removeFromNotebook"))
+    }
+
     @Test func noNotebookItemsWhileTheLensIsOffOrTheCardHasNone() {
         let card = ContextCard(domId: "q", starred: false, place: nil, notebook: .init(removes: true, here: true))
         let off = ReportContextMenu.cardGroups(card, t: { $0 }, notebookLens: false).flatMap { $0 }

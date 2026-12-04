@@ -31,7 +31,8 @@ vi.mock("../../contexts/ConditionStore", async () => {
   const React = await import("react");
   return { useNotebookRevision: () => React.useSyncExternalStore(mockRevision.sub, mockRevision.get) };
 });
-vi.mock("../../contexts/QuotesContext", () => ({ toggleStar: () => {} }));
+const quotesCtx = vi.hoisted(() => ({ toggleStar: vi.fn() }));
+vi.mock("../../contexts/QuotesContext", () => quotesCtx);
 
 import { NotebookLens } from "./NotebookLens";
 
@@ -481,5 +482,148 @@ describe("the Mac's Format menu", () => {
     menu("moveBlockDown");
     expect(ed.getText().replace(/\n+/g, " ").trim()).toBe("Study Two One");
     field.remove();
+  }, 40000);
+});
+
+describe("a right-click on a quote in the notebook (N18)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (window as unknown as Record<string, unknown>).webkit;
+    window.history.replaceState(null, "", "/");
+    cleanup();
+  });
+
+  it("selects its block for the app's menu, whose Star and Remove act on it", async () => {
+    const posted: { type: string }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    window.history.replaceState(null, "", "/report/notebook/");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "paragraph", content: [{ type: "text", text: "Lead" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+              ],
+            },
+            blocks: [{
+              blockId: "a", kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null,
+              quote: { id: "q-p1-1", participant: "p1", session: "s1", start: 1, end: 2, text: "t" },
+            }],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const ed = dom.editor as unknown as {
+      state: { selection: { toJSON: () => { type: string } } };
+      commands: { setTextSelection: (p: number) => void };
+      getText: () => string;
+    };
+    const card = await waitFor(() => dom.querySelector(".bn-nb-evidence")!);
+    act(() => {
+      card.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    expect(ed.state.selection.toJSON().type).toBe("node");
+    // The page keeps the keyboard: the app is not told editing ended (⌘Z stays the page's).
+    expect(posted.map((m) => m.type)).not.toContain("editing-ended");
+    // In the card's title, WebKit's own text menu: no selection change.
+    act(() => ed.commands.setTextSelection(3));
+    posted.length = 0;
+    act(() => {
+      card.querySelector(".bn-nb-embed-title")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    expect(ed.state.selection.toJSON().type).toBe("text");
+
+    const menu = (action: string) =>
+      act(() => {
+        window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action } }));
+      });
+    act(() => {
+      card.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    // Off the lens's route the Quotes keys own Star: the lens leaves it alone.
+    window.history.replaceState(null, "", "/report/quotes/");
+    quotesCtx.toggleStar.mockClear();
+    menu("star");
+    expect(quotesCtx.toggleStar).not.toHaveBeenCalled();
+    window.history.replaceState(null, "", "/report/notebook/");
+    menu("star");
+    expect(quotesCtx.toggleStar).toHaveBeenCalledWith("q-p1-1", true);
+    menu("toggleNotebook");
+    expect(dom.querySelector(".bn-nb-evidence")).toBeNull();
+    expect(ed.getText()).toContain("Lead");
+  }, 40000);
+});
+
+describe("Edit ▸ Undo while writing in the notebook", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (window as unknown as Record<string, unknown>).webkit;
+    cleanup();
+  });
+
+  it("tells the app what can be undone, and undoes through the menu", async () => {
+    const posted: { type: string; canUndo?: boolean; canRedo?: boolean }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook("Lead"),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "paragraph", content: [{ type: "text", text: "Lead" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+              ],
+            },
+            blocks: [{ blockId: "a", kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null }],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const undoState = () => {
+      const states = posted.filter((m) => m.type === "notebook-undo-state");
+      return states[states.length - 1];
+    };
+    await waitFor(() => expect(undoState()).toMatchObject({ canUndo: false, canRedo: false }));
+    type(dom, "MORE");
+    expect(undoState()).toMatchObject({ canUndo: true, canRedo: false });
+    const menu = (action: string) =>
+      act(() => {
+        window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action } }));
+      });
+    menu("notebookUndo");
+    expect(dom.editor.getText()).not.toContain("MORE");
+    expect(undoState()).toMatchObject({ canRedo: true });
+    menu("notebookRedo");
+    expect(dom.editor.getText()).toContain("MORE");
+    expect(undoState()).toMatchObject({ canUndo: true });
+    // A card's title has the keyboard: its own undo, so the menu's dims, and a
+    // menu Undo leaves the page alone.
+    const title = await waitFor(() => dom.querySelector<HTMLInputElement>(".bn-nb-embed-title")!);
+    act(() => title.focus());
+    expect(undoState()).toMatchObject({ canUndo: false, canRedo: false });
+    menu("notebookUndo");
+    expect(dom.editor.getText()).toContain("MORE");
   }, 40000);
 });

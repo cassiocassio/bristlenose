@@ -48,6 +48,9 @@ export interface ContextCard {
    *  whether this card's quote is in it (Show in Notebook). Filled in with
    *  `unstar`; absent where the card has no notebook button. */
   notebook?: { removes: boolean; here: boolean };
+  /** The card is a quote in the notebook lens (§13, N18): the menu offers what
+   *  acts there (the lens runs it on its selected block). */
+  inNotebookLens?: boolean;
 }
 
 /** Spread onto the element that carries the click: `<a {...placeProps(p)}>`. Written in the Mac
@@ -135,6 +138,12 @@ export interface ContextTarget {
 }
 
 /** Whether a non-empty text selection reaches into `el`. */
+/** On a quote in the notebook's page (§13, N18), not in a field of its own (its
+ *  title, its note, its quote's text being edited), whose menus are text menus. */
+export function inNotebookPage(target: Element | null): boolean {
+  return !!target?.closest(".bn-nb-doc") && !target.closest("input, textarea, [contenteditable='true']:not(.bn-nb-doc)");
+}
+
 function selectsTextIn(el: Element): boolean {
   const sel = typeof window.getSelection === "function" ? window.getSelection() : null;
   if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !sel.toString().trim()) return false;
@@ -181,14 +190,19 @@ export function readContextTarget(
     (place.path.split("#")[0] === pathname || !!placed?.closest('[aria-modal="true"]'));
   const cardEl = target?.closest("blockquote.quote-card") ?? null;
   // A right-click on selected text is about the text: WebKit's Look Up, Copy and Share.
+  // In the notebook's page a quote is one block: a selection around it is the
+  // block selected, not words chosen in it (found by review: a second
+  // right-click on a selected quote lost its menu).
+  const notebook = inNotebookPage(target);
   const card: ContextCard | null =
-    cardEl && cardEl.id && !selectsTextIn(cardEl)
+    cardEl && cardEl.id && (notebook || !selectsTextIn(cardEl))
       ? {
           domId: cardEl.id,
           starred: cardEl.classList.contains("starred"),
           unstar: cardEl.classList.contains("starred"),
           count: 0,
           place: playable(readPlace(cardEl.querySelector(".speaker [data-bn-place]"))),
+          ...(notebook ? { inNotebookLens: true } : {}),
         }
       : null;
   return { seq, place, here, card, link: linkKind(target) };

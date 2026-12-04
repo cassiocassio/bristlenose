@@ -52,6 +52,7 @@ export type BridgeMessage =
   | { type: "focus-change"; quoteId: string | null }
   | { type: "quote-action-state"; starIsUnstar: boolean; lastTagName: string | null }
   | { type: "notebook-action-state"; removes: boolean; focusedIn: boolean }
+  | { type: "notebook-undo-state"; canUndo: boolean; canRedo: boolean }
   | { type: "lens-subtitle"; tab: string; subtitle: string }
   | { type: "quotes-filter"; searchQuery: string; viewMode: string; tokens: WireToken[] }
   | { type: "search-suggestions"; query: string; rows: WireSuggestionRow[] }
@@ -337,6 +338,16 @@ export function postCodebookPage(
  */
 export function postNotebookActionState(removes: boolean, focusedIn: boolean): void {
   postNativeMessage({ type: "notebook-action-state", removes, focusedIn });
+}
+
+/**
+ * Whether the notebook's own undo and redo can act (docs/design-notebook.md
+ * §13): Edit ▸ Undo stays in the menu while the researcher writes there, and
+ * runs the editor's undo. False while a card's title or note has the keyboard,
+ * whose undo is the field's own. No-ops outside WKWebView.
+ */
+export function postNotebookUndoState(canUndo: boolean, canRedo: boolean): void {
+  postNativeMessage({ type: "notebook-undo-state", canUndo, canRedo });
 }
 
 export function postQuoteActionState(

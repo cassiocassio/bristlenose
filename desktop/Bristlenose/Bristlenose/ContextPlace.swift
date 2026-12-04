@@ -45,6 +45,9 @@ struct ContextCard: Codable, Hashable {
     /// The notebook items (docs/design-notebook.md §13), where the card offers
     /// the notebook: nil where it doesn't.
     let notebook: Notebook?
+    /// The card is a quote in the Notebook lens (§13, N18): the lens runs the
+    /// commands that act there on its selected block.
+    let inNotebookLens: Bool
 
     struct Notebook: Codable, Hashable {
         /// Add to Notebook would take its targets out: they are all in.
@@ -54,13 +57,14 @@ struct ContextCard: Codable, Hashable {
     }
 
     init(domId: String, starred: Bool, unstar: Bool? = nil, count: Int = 0, place: ContextPlace?,
-         notebook: Notebook? = nil) {
+         notebook: Notebook? = nil, inNotebookLens: Bool = false) {
         self.domId = domId
         self.starred = starred
         self.unstar = unstar ?? starred
         self.count = count
         self.place = place
         self.notebook = notebook
+        self.inNotebookLens = inNotebookLens
     }
 
     init(from decoder: Decoder) throws {
@@ -70,7 +74,8 @@ struct ContextCard: Codable, Hashable {
                   unstar: try c.decodeIfPresent(Bool.self, forKey: .unstar),
                   count: try c.decodeIfPresent(Int.self, forKey: .count) ?? 0,
                   place: try c.decodeIfPresent(ContextPlace.self, forKey: .place),
-                  notebook: try c.decodeIfPresent(Notebook.self, forKey: .notebook))
+                  notebook: try c.decodeIfPresent(Notebook.self, forKey: .notebook),
+                  inNotebookLens: try c.decodeIfPresent(Bool.self, forKey: .inNotebookLens) ?? false)
     }
 }
 

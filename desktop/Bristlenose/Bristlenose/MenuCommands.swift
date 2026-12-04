@@ -910,10 +910,30 @@ private struct UndoRedoMenuContent: View {
                               reportCanUndo: bridgeHandler.canDispatch && bridgeHandler.canUndo)
     }
 
+    /// Writing in the notebook (§13): the items stay, and run its own history.
+    /// The key goes to the page first, whose editor takes ⌘Z itself, so the
+    /// item never runs twice for one press.
+    private var writingInNotebook: Bool {
+        bridgeHandler.canDispatch && bridgeHandler.isEditing && bridgeHandler.activeTab == .notebook
+            && BristlenoseFlags.notebookLens()
+    }
+
     var body: some View {
+        if writingInNotebook {
+            Button(i18n.t("desktop.menu.edit.undo"), systemImage: "arrow.uturn.backward") {
+                bridgeHandler.menuAction("notebookUndo")
+            }
+            .keyboardShortcut("z", modifiers: .command)
+            .disabled(!bridgeHandler.notebookCanUndo)
+            Button(i18n.t("desktop.menu.edit.redo"), systemImage: "arrow.uturn.forward") {
+                bridgeHandler.menuAction("notebookRedo")
+            }
+            .keyboardShortcut("z", modifiers: [.command, .shift])
+            .disabled(!bridgeHandler.notebookCanRedo)
+        }
         // `isEditing` is a report mirror too, and survives a dead sidecar; with
         // no channel there is no editor to hand ⌘Z to (R70).
-        if !(bridgeHandler.canDispatch && bridgeHandler.isEditing) {
+        else if !(bridgeHandler.canDispatch && bridgeHandler.isEditing) {
             Button(undoLabel, systemImage: "arrow.uturn.backward") {
                 // Asked now, not read from the published flag: a field focused
                 // by code is first responder before any update has told the menu.

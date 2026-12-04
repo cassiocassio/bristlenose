@@ -218,4 +218,42 @@
   cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) { .bn-nb-clip-toggle::before { transition: none; } }
-@media print { .bn-nb-clip, .bn-nb-clip-toggle { display: none; } }
+@media print { .bn-nb-clip, .bn-nb-clip-toggle, .bn-nb-fmt { display: none; } }
+
+/* The format bar (§9.6), as the mockup's #mkFmt draws it: a dark bar over the
+   selection, its letters white. Fixed, from the selection's own coordinates,
+   above the sticky report toolbar (z-index 100). */
+.bn-nb-fmt {
+  position: fixed;
+  z-index: 110;
+  display: flex;
+  padding: 3px;
+  border-radius: var(--bn-radius-md);
+  transform: translateX(-50%);
+  /* A theme token: the build turns a light-dark() written here into variables
+     no page sets, and the bar came out transparent (found by looking, 4 Dec). */
+  background: var(--bn-format-bar-bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.bn-nb-fmt button {
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: #fff;
+  background: none;
+  border: none;
+  inline-size: 1.75rem;
+  block-size: 1.5rem;
+  border-radius: var(--bn-radius-sm);
+  cursor: pointer;
+}
+.bn-nb-fmt button:hover { background: rgba(255, 255, 255, 0.14); }
+/* Pressed reads apart from hover: the selection is already bold, italic… */
+.bn-nb-fmt button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.34); }
+/* The highlighter's swatch, its letter in the page's own ink, as a highlight in
+   the page is (dark on the dark highlight too, found by review). */
+.bn-nb-fmt-mark {
+  background: var(--bn-colour-highlight);
+  color: var(--bn-colour-text);
+  padding: 0 4px;
+  border-radius: 2px;
+}

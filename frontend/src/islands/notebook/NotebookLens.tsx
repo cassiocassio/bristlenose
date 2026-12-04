@@ -36,6 +36,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { postNotebookUndoState } from "../../shims/bridge";
 import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
+import { FormatBar } from "./FormatBar";
 import { NotebookSaver, type SaveState } from "./saver";
 import {
   dismissNotice,
@@ -936,6 +937,7 @@ function NotebookEditor({
       <NotebookContext.Provider value={ctx}>
         <EditorContent editor={editor} />
       </NotebookContext.Provider>
+      {editor ? <FormatBar editor={editor} editable={!readOnly} /> : null}
       <p className="bn-nb-save" role="status" aria-live="polite">
         {status ||
           (saver.stranded

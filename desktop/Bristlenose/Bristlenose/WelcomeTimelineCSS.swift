@@ -8,7 +8,7 @@
 
 enum WelcomeTimelineCSS {
     static let shipped = #"""
-/* ════ bristlenose/theme/tokens.css — lines 1–506 ════ */
+/* ════ bristlenose/theme/tokens.css — lines 1–511 ════ */
 /* Design tokens — the single source of truth for all visual decisions.
 
    This file contains STRUCTURAL tokens (layout, spacing, radii, transitions),
@@ -197,6 +197,10 @@ enum WelcomeTimelineCSS {
     --bn-help-button-bg-active: #cfcfd3;
     --bn-help-button-ink: #1d1d1f;
     --bn-help-button-size: 26px;
+    /* The notebook's format bar over a selection (docs/design-notebook.md §9.6):
+       a dark bar in either scheme, a shade lighter in dark (as the mockup draws
+       it). Dark below. */
+    --bn-format-bar-bg: #2b2b2d;
     --bn-gutter-left: 2rem;        /* gap: rail/sidebar → center content */
     --bn-gutter-right: 0.5rem;     /* gap: center content → minimap column */
 
@@ -419,6 +423,7 @@ enum WelcomeTimelineCSS {
         --bn-help-button-bg-hover:   light-dark(#dcdcdf, #48484a);
         --bn-help-button-bg-active:  light-dark(#cfcfd3, #545456);
         --bn-help-button-ink:        light-dark(#1d1d1f, #f5f5f7);
+        --bn-format-bar-bg:          light-dark(#2b2b2d, #3a3a3c);
 
         /* Sentiment colours (v0.7+ taxonomy) — foreground hues lighter on dark */
         --bn-sentiment-frustration:      light-dark(#ea580c, #fb923c);

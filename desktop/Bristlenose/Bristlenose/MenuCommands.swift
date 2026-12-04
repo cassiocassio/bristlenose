@@ -133,6 +133,9 @@ private struct DiagnosticsMenuContent: View {
     /// Used by the DEBUG harness section's "Grid Specimen" (navigates the SPA).
     @ObservedObject var bridgeHandler: BridgeHandler
     @Environment(\.openWindow) private var openWindow
+    /// The Notebook lens, in progress (BristlenoseFlags.notebookLens).
+    @AppStorage(BristlenoseFlags.notebookLensKey)
+    private var notebookLens: Bool = BristlenoseFlags.notebookLensDefault
 
     var body: some View {
         // Section 1 — user diagnostics, every channel. Reveal-existing-data
@@ -161,6 +164,12 @@ private struct DiagnosticsMenuContent: View {
             DiagnosticsActions.copyBuildProvenance(serveManager: serveManager)
         }
         Button("Shoal Screensaver") { openWindow(id: "shoal-view") }
+
+        // The Notebook lens, on on this branch for its beta (.dmg or TestFlight;
+        // owner, 4 Dec 2026), rough: here, in the section every channel shows, so a
+        // tester can switch it off. The branch never goes to the store.
+        Divider()
+        Toggle("Notebook Lens (In Progress)", isOn: $notebookLens)
 
         // No "Screens Lens" item: the Screens lens is a rail row and ⌘7 whenever Read
         // shared screens is on, usable when the front project has shared screens,
@@ -974,6 +983,10 @@ private struct ViewMenuContent: View {
     @AppStorage(ScreenTextPreference.key)
     private var readSharedScreens: Bool = ScreenTextPreference.defaultValue
 
+    /// The Notebook lens's row and ⌘-number come and go with its flag.
+    @AppStorage(BristlenoseFlags.notebookLensKey)
+    private var notebookLens: Bool = BristlenoseFlags.notebookLensDefault
+
     /// Locale key suffix for the left-panel label, per tab.
     ///
     /// `.sessions` deliberately absent since the popover switcher replaced that
@@ -1032,7 +1045,8 @@ private struct ViewMenuContent: View {
 
     var body: some View {
         // Lens shortcuts ⌘1 onwards — ⌘1–⌘6 for the six shipping lenses, ⌘7 for
-        // Screens while Read shared screens is on, dimmed unless the front
+        // Screens while Read shared screens is on, then the Notebook while its flag
+        // is on (⌘8, or ⌘7 with Screens off), dimmed unless the front
         // window's project has shared screens to show (`screensLensAvailable`,
         // mirrored by its ContentView). `activateLens`, not `switchToTab`:
         // the Sessions lens restores the view the user left (route memory).
@@ -1040,7 +1054,7 @@ private struct ViewMenuContent: View {
         // says the rail and these shortcuts "can't drift apart"; reading the
         // same array is what makes that structural rather than a promise, and
         // is why a lens that joins the rail gets its number automatically.
-        ForEach(Array(LensItem.lenses(screens: readSharedScreens).enumerated()), id: \.element.id) { index, lens in
+        ForEach(Array(LensItem.lenses(screens: readSharedScreens, notebook: notebookLens).enumerated()), id: \.element.id) { index, lens in
             let tab = lens.tab
             Button(tab.localizedLabel(i18n), systemImage: lens.systemImage) {
                 bridgeHandler.activateLens(tab)

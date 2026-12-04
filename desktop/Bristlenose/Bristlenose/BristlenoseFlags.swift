@@ -3,6 +3,22 @@ import Foundation
 /// In-progress feature flags, read from `UserDefaults` so they can be flipped
 /// without a rebuild: `defaults write app.bristlenose <key> -bool YES`.
 enum BristlenoseFlags {
+    /// The **Notebook lens** (`docs/design-notebook.md`): the last rail row
+    /// (`text.book.closed`, §13), after Screens, that opens the SPA's
+    /// `/report/notebook` route. **On by default on the `notebook-lens` branch**
+    /// (owner, 4 Dec 2026: the branch is a beta, .dmg or TestFlight, with the
+    /// notebook on and rough; it does not go to the store). The SPA's
+    /// `featureFlags.notebook` is on on the branch too. A tester switches it off
+    /// from Diagnostics ▸ Notebook Lens (In Progress); the rail, the View menu and
+    /// the sidebar read the key via `@AppStorage`, so a flip redraws live.
+    /// **Turn both off before any merge to main.**
+    /// Or: `defaults write app.bristlenose BristlenoseNotebookLens -bool NO`
+    static let notebookLensKey = "BristlenoseNotebookLens"
+    static let notebookLensDefault = true
+    static func notebookLens(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: notebookLensKey) as? Bool ?? notebookLensDefault
+    }
+
     /// Render the native AppKit `NSOutlineView` source-list sidebar instead of the
     /// SwiftUI `List`. **Default off** (SwiftUI is the shipping sidebar). The AppKit
     /// sidebar is the in-progress framework migration — see

@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from bristlenose.manifest import PipelineManifest
 
-LENSES = ("project", "sessions", "quotes", "codebook", "signals", "discussion")
+LENSES = ("project", "sessions", "quotes", "codebook", "signals", "discussion", "notebook")
 
 
 @dataclass(frozen=True)
@@ -71,6 +71,9 @@ def _lens_readiness(progress: Progress | None) -> dict[str, bool]:
         "codebook": False,
         "project": False,
         "discussion": progress.discussion_done,
+        # The notebook holds evidence: with no quotes yet there is nothing to put
+        # in it, and its writes wait out the run anyway (design-notebook.md §4.5).
+        "notebook": bool(progress.quoted),
     }
 
 

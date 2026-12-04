@@ -15,7 +15,21 @@ struct LensMemoryTests {
 
     /// Every lens on the rail (Screens on), so the rules below are about
     /// memory, not about which lenses are showing.
-    static let fullRail = LensItem.lenses(screens: true)
+    static let fullRail = LensItem.lenses(screens: true, notebook: true)
+
+    /// A remembered Notebook lens with its flag off lands on the dashboard, as a
+    /// remembered Screens lens does with its preference off.
+    @Test func aRememberedNotebookOffTheRailIsNotRestored() {
+        #expect(LensMemory.restore("notebook", rail: LensItem.lenses(screens: true)) == nil)
+        #expect(LensMemory.restore("notebook", rail: Self.fullRail) == .notebook)
+    }
+
+    /// A window showing the Notebook when its switch goes off moves to the
+    /// dashboard (ContentView's onChange), as one on an unusable Screens lens does.
+    @Test func aWindowOnTheNotebookLandsWhenItLeavesTheRail() {
+        #expect(LensMemory.landing(active: .notebook, rail: LensItem.lenses(screens: true)) != nil)
+        #expect(LensMemory.landing(active: .notebook, rail: Self.fullRail) == nil)
+    }
 
     /// A remembered Screens lens, off the rail (the preference off, or no shared
     /// screens), lands on the dashboard: its rail row and ⌘7 are gone.

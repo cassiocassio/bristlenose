@@ -311,7 +311,13 @@ testable without either store: `CloudPlatform.zoomOffered(flag:diagnostics:)`
 Diagnostics beta. The flag is deleted when the feature ships, and it was: **Zoom
 shipped on 19 Nov 2026 (owner's ruling), `zoomOffered` and `cloudImportZoom` are
 gone, and `CloudPlatform.shipping` offers all three platforms.** The paragraph
-above is the pattern, kept as the worked example.
+above is the pattern, kept as the worked example. **`notebookLens`** (`BristlenoseNotebookLens`, added 3 Dec 2026 on the
+`notebook-lens` branch) is the lens-row shape again, after `discussionLens`: it
+puts the Notebook lens last on the rail. It defaults **on** on that branch only
+(owner, 4 Dec 2026: the branch is a rough beta, .dmg or TestFlight, never the
+store), with a Diagnostics switch in the every-channel section so a tester can
+turn it off. The SPA's `featureFlags.notebook` is on there too. Both go off
+before any merge to main.
 
 ## 7. Decision table
 

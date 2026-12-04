@@ -7,7 +7,7 @@ import Foundation
 /// Raw values match the keys expected by `window.switchToTab(tab)` in
 /// `frontend/src/shims/navigation.ts`.
 enum Tab: String, CaseIterable, Identifiable {
-    case project, sessions, quotes, codebook, signals, discussion, screens
+    case project, sessions, quotes, codebook, signals, discussion, screens, notebook
 
     var id: String { rawValue }
 
@@ -21,6 +21,7 @@ enum Tab: String, CaseIterable, Identifiable {
         case .signals:   "Signals"
         case .discussion: "Discussion"
         case .screens:   "Screens"
+        case .notebook:  "Notebook"
         }
     }
 
@@ -56,6 +57,7 @@ enum Tab: String, CaseIterable, Identifiable {
         case .signals:   "/report/signals/"
         case .discussion: "/report/discussion/"
         case .screens:   "/report/screens/"
+        case .notebook:  "/report/notebook/"
         }
     }
 
@@ -76,7 +78,9 @@ enum Tab: String, CaseIterable, Identifiable {
         // The Screens lens's list of screens is wired the same way as the
         // Discussion guide (`frontend/src/islands/screens/navPanel.ts`).
         case .quotes, .codebook, .signals, .discussion, .screens: true
-        case .project, .sessions: false
+        // The notebook is one page: its outline is part of the page (§8), no
+        // shared panel to toggle.
+        case .project, .sessions, .notebook: false
         }
     }
 
@@ -89,6 +93,7 @@ enum Tab: String, CaseIterable, Identifiable {
         if path.hasPrefix("/report/signals")  { return .signals }
         if path.hasPrefix("/report/discussion") { return .discussion }
         if path.hasPrefix("/report/screens") { return .screens }
+        if path.hasPrefix("/report/notebook") { return .notebook }
         // The lens was renamed on 20 Sep 2026; a bookmarked or embedded
         // old path still has to land somewhere real.
         if path.hasPrefix("/report/analysis") { return .signals }

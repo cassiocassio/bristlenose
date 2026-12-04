@@ -53,8 +53,8 @@ struct LensItem: Identifiable {
     /// on the rail, dimmed by `withheld`, on a project with nothing to show, so
     /// switching between projects with and without screens never moves the
     /// project list under it (owner, 30 Nov 2026).
-    static func rail(screenText: Bool, screensAvailable: Bool) -> [LensItem] {
-        lenses(screens: screenText && screensAvailable)
+    static func rail(screenText: Bool, screensAvailable: Bool, notebook: Bool = false) -> [LensItem] {
+        lenses(screens: screenText && screensAvailable, notebook: notebook)
     }
 
     /// The rows drawn but not usable: Screens, while the preference puts it on
@@ -69,7 +69,9 @@ struct LensItem: Identifiable {
     /// testable. Screens goes after Discussion, so every shipping lens keeps its
     /// number and it takes ⌘7 (`macwindow.on.rectangle`: the windows and pages
     /// a participant shared).
-    static func lenses(screens: Bool) -> [LensItem] {
+    /// The Notebook row (`BristlenoseFlags.notebookLens`, default off) goes last,
+    /// after Screens, so no shipping lens's ⌘-number moves when it appears.
+    static func lenses(screens: Bool, notebook: Bool = false) -> [LensItem] {
         var lenses: [LensItem] = [
             LensItem(tab: .project,    systemImage: "target"),
             LensItem(tab: .sessions,   systemImage: "person.2"),
@@ -80,6 +82,9 @@ struct LensItem: Identifiable {
         ]
         if screens {
             lenses.append(LensItem(tab: .screens, systemImage: "macwindow.on.rectangle"))
+        }
+        if notebook {
+            lenses.append(LensItem(tab: .notebook, systemImage: "text.book.closed"))
         }
         return lenses
     }
@@ -92,6 +97,6 @@ struct LensItem: Identifiable {
     /// `LensItemTests`), so the fallback is unreachable; it exists only to keep
     /// the return non-optional at call sites.
     static func systemImage(for tab: Tab) -> String {
-        lenses(screens: true).first { $0.tab == tab }?.systemImage ?? "circle"
+        lenses(screens: true, notebook: true).first { $0.tab == tab }?.systemImage ?? "circle"
     }
 }

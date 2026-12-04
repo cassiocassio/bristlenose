@@ -72,17 +72,35 @@ import Testing
         #expect(LensItem.all.map(\.tab) == LensItem.lenses(screens: false).map(\.tab))
     }
 
-    /// Every shipping tab has exactly one row; with Screens on, every tab.
+    /// Every shipping tab has exactly one row; with Screens and the Notebook on,
+    /// every tab.
     @Test func rails_coverEveryTabExactlyOnce() {
         let shipping = LensItem.lenses(screens: false).map(\.tab)
-        for tab in Tab.allCases where tab != .screens {
+        for tab in Tab.allCases where tab != .screens && tab != .notebook {
             #expect(shipping.filter { $0 == tab }.count == 1)
         }
         #expect(!shipping.contains(.screens))
-        let diagnostic = LensItem.lenses(screens: true).map(\.tab)
+        #expect(!shipping.contains(.notebook))
+        let every = LensItem.lenses(screens: true, notebook: true).map(\.tab)
         for tab in Tab.allCases {
-            #expect(diagnostic.filter { $0 == tab }.count == 1)
+            #expect(every.filter { $0 == tab }.count == 1)
         }
+    }
+
+    /// The Notebook lens (in progress) is on by default on its branch and can be
+    /// switched off; when on it goes last, so no shipping lens's ⌘-number moves.
+    @Test func notebook_isOnByDefaultOnItsBranch_switchableOff_andLast() {
+        let defaults = UserDefaults(suiteName: "notebook-flag-\(UUID().uuidString)")!
+        #expect(BristlenoseFlags.notebookLens(defaults) == true)
+        defaults.set(false, forKey: BristlenoseFlags.notebookLensKey)
+        #expect(BristlenoseFlags.notebookLens(defaults) == false)
+        #expect(!LensItem.all.map(\.tab).contains(.notebook))
+        let off = LensItem.lenses(screens: true).map(\.tab)
+        let on = LensItem.lenses(screens: true, notebook: true).map(\.tab)
+        #expect(on.last == .notebook)
+        #expect(Array(on.dropLast()) == off)
+        #expect(LensItem.rail(screenText: false, screensAvailable: false, notebook: true).last?.tab == .notebook)
+        #expect(LensItem.systemImage(for: .notebook) == "text.book.closed")
     }
 
     /// The icon resolves whatever the rail says — a remembered Screens lens

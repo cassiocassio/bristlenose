@@ -33,6 +33,9 @@ const TAB_ROUTES: Record<string, string> = {
   // The Screens lens (docs/design-screens.md): the Mac's lens rail row and ⌘7, shown when the
   // project has screens.
   screens: "/report/screens/",
+  // The Notebook lens (docs/design-notebook.md), in progress: the Mac's rail row
+  // when BristlenoseFlags.notebookLens is on.
+  notebook: "/report/notebook/",
   settings: "/report/settings/",
   about: "/report/about/",
 };

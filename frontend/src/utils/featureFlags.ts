@@ -126,9 +126,11 @@ export interface FeatureFlags {
    * The Notebook lens: one editable page per project, the researcher's prose
    * with live evidence between the paragraphs.
    *
-   * Off while it is being built (3 Dec 2026, branch `notebook-lens`). Not a
-   * parked feature: a feature under construction, gated so the branch can land
-   * pieces on main without offering an unfinished lens. Design doc:
+   * **On on the `notebook-lens` branch** (owner, 4 Dec 2026: "if we're in a
+   * branch let's just stay there"): the branch is for a beta .dmg or TestFlight
+   * with the notebook switched on, rough, never the store or the CLI installs
+   * for now. It stays a flag so the branch can be merged with it turned off:
+   * **turn it off before any merge to main.** Design doc:
    * `docs/design-notebook.md` (plan, phases and review record).
    */
   notebook: boolean;
@@ -171,7 +173,7 @@ const DEFAULTS: FeatureFlags = {
   sceneNotches: false,
   screensQuoteCount: false,
   figjamExport: true,
-  notebook: false,
+  notebook: true,
   boardClipLinks: false,
   signalAlternateReadings: false,
 };

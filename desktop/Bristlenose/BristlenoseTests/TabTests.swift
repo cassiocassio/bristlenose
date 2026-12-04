@@ -63,8 +63,18 @@ struct TabTests {
     /// keep now they agree.
     @Test func allCases_areTheKnownRoster() {
         #expect(Tab.allCases == [
-            .project, .sessions, .quotes, .codebook, .signals, .discussion, .screens,
+            .project, .sessions, .quotes, .codebook, .signals, .discussion, .screens, .notebook,
         ])
+    }
+
+    /// The Notebook lens (in progress, behind BristlenoseFlags.notebookLens)
+    /// resolves from its route, so the rail lights its row when the SPA is there.
+    @Test func fromPath_notebook() {
+        #expect(Tab.from(path: "/report/notebook/") == .notebook)
+        #expect(Tab.from(path: "/report/notebook") == .notebook)
+        #expect(Tab.notebook.label == "Notebook")
+        // One page: its outline is part of the page, no shared panel to toggle.
+        #expect(!Tab.notebook.hasLeftPanel)
     }
 
     /// The Screens lens resolves from its route, so the rail lights
@@ -115,6 +125,7 @@ struct TabTests {
         #expect(Tab.signals.rawValue == "signals")
         #expect(Tab.discussion.rawValue == "discussion")
         #expect(Tab.screens.rawValue == "screens")
+        #expect(Tab.notebook.rawValue == "notebook")
     }
 }
 
@@ -157,9 +168,10 @@ struct TabTests {
         }
         // Five since `codebookV2` was folded into `codebook` (baa1aa0e); six
         // with the parked `.discussion` (3 Oct 2026); seven with the diagnostics
-        // `.screens` (14 Oct 2026). The number is the tripwire, so move it
-        // deliberately — it went stale once and the suite was red on main until
-        // 31 Aug 2026.
-        #expect(Tab.allCases.count == 7)
+        // `.screens` (14 Oct 2026); eight with the in-progress `.notebook`
+        // (3 Dec 2026, behind BristlenoseFlags.notebookLens). The number is the
+        // tripwire, so move it deliberately — it went stale once and the suite
+        // was red on main until 31 Aug 2026.
+        #expect(Tab.allCases.count == 8)
     }
 }

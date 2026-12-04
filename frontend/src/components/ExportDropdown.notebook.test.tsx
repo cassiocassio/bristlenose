@@ -57,6 +57,7 @@ describe("ExportDropdown on the Notebook lens", () => {
   });
 
   it("offers nothing of the notebook while its flag is off", () => {
+    featureFlags.notebook = false;
     openAt("/report/notebook");
     expect(screen.getByText("export.exportReport")).toBeTruthy();
     expect(screen.queryByTestId("export-notebook")).toBeNull();

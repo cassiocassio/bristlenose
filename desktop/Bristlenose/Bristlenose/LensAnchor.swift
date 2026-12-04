@@ -67,7 +67,9 @@ enum LensAnchor {
         case .sessions:                    return .session(anchor)
         // Decision #182 (9 Nov 2026): the right lens is enough for Project and
         // Screens; Discussion has nothing to scroll to (see the type doc).
-        case .project, .discussion, .screens: return .top
+        // The notebook keeps its own place (its editor restores the caret), and
+        // reports no anchor yet: the right lens is enough.
+        case .project, .discussion, .screens, .notebook: return .top
         }
     }
 
@@ -76,7 +78,7 @@ enum LensAnchor {
     static func remembersPosition(_ lens: Tab?) -> Bool {
         switch lens {
         case .quotes, .codebook, .signals, .sessions: return true
-        case .project, .discussion, .screens, nil: return false
+        case .project, .discussion, .screens, .notebook, nil: return false
         }
     }
 }

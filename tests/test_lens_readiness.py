@@ -14,8 +14,16 @@ def test_no_progressive_run_means_every_lens_is_available() -> None:
 def test_at_ingest_only_sessions() -> None:
     assert lens_readiness(Progress()) == {
         "sessions": True, "quotes": False, "signals": False,
-        "codebook": False, "project": False, "discussion": False,
+        "codebook": False, "project": False, "discussion": False, "notebook": False,
     }
+
+
+def test_the_notebook_waits_for_quotes_during_a_first_analysis() -> None:
+    """It holds evidence: nothing to put in it before the first quotes, and its
+    writes wait out the run anyway (design-notebook.md §4.5)."""
+    assert not lens_readiness(Progress(readable=frozenset({"s1"})))["notebook"]
+    assert lens_readiness(Progress(quoted=frozenset({"s1"})))["notebook"]
+    assert lens_readiness(None)["notebook"]
 
 
 def test_a_session_readable_is_not_a_quote() -> None:

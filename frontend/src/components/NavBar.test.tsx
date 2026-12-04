@@ -1,3 +1,4 @@
+import { featureFlags } from "../utils/featureFlags";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -94,7 +95,9 @@ describe("NavBar", () => {
     const links = screen
       .getAllByRole("link")
       .filter((a) => !DEV_ONLY.includes(a.textContent ?? ""));
-    expect(links).toHaveLength(6);
+    // The Notebook lens's link is there while its flag is on (on, on the
+    // notebook-lens branch; docs/design-notebook.md).
+    expect(links).toHaveLength(6 + (featureFlags.notebook ? 1 : 0));
   });
 
   it("nav is a <nav> element (not role=tablist)", () => {

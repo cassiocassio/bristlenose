@@ -937,3 +937,17 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
   - Decision 2 (clips) does not arise here: these downloads carry no clips. The share export (clips beside the page) has no sheet yet.
   - Decision 8 ("Publish") is not drawn: no Publish rows.
 - **First paint** was raised 227 → 228 kB for the notebook's doors, with the measurement and reason recorded in `scripts/check-bundle-budget.py`.
+
+### The Mac's Notebook lens row, and the branch switched on, 3–4 Dec 2026
+
+- **Owner, 4 Dec 2026:** "if we're in a branch let's just stay there for the moment." This branch is for a beta (a `.dmg` on a beta link, or TestFlight) with the agent and the notebook on and rough, never the store or the CLI installs for now. So on this branch both flags default **on**: the SPA's `featureFlags.notebook` and the Mac's `BristlenoseFlags.notebookLens`. **Turn both off before any merge to main.**
+- **The Mac rail** gains `Tab.notebook`, last after Screens (`text.book.closed`, ⌘8, or ⌘7 with Screens off), the same shape as the Discussion lens's flagged row (`f7721fa1`). Diagnostics ▸ Notebook Lens (In Progress), in the section every channel shows, lets a tester switch it off. A window showing the lens when it is switched off moves to the dashboard, as one on an unusable Screens lens does.
+- **During a first analysis** the lens waits for quotes (`lens_readiness.py`, following Quotes): there is nothing to put in it before then, and its writes wait out the run anyway.
+- **The route map** (`frontend/src/shims/navigation.ts`) gains `notebook`; `tests/test_tab_route_parity.py` caught its absence.
+- **Checked:**
+  - **Swift:** the lens suites, and the two sidebar harness tests that failed under full-suite load, all pass alone (103). Both full Swift runs had one sidebar-harness failure, a different test each time, in code this branch does not touch.
+  - **Python:** 11,584 passed.
+  - **Reviewed on Fable.** Its main finding (only the switch, not the lens, was limited to developer builds) is moot under the owner's ruling; the others are fixed above.
+- **Not done:**
+  - Running the Mac app (the owner's Cmd+R).
+  - §13's menus, Format menu, Undo routing, close flush, drag probe and the native Export popover's notebook rows.

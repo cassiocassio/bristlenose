@@ -426,6 +426,11 @@ struct ContentView: View {
     @AppStorage(ScreenTextPreference.key)
     private var readSharedScreens: Bool = ScreenTextPreference.defaultValue
 
+    /// The Notebook lens (BristlenoseFlags.notebookLens, on on this branch).
+    /// Observed so its row comes and goes the moment Diagnostics switches it.
+    @AppStorage(BristlenoseFlags.notebookLensKey)
+    private var notebookLens: Bool = BristlenoseFlags.notebookLensDefault
+
     /// The projects with a Screens lens to offer, copied from
     /// `ScreenReadingStore.available` by `.onReceive` rather than observing the
     /// store, so a progress tick does not re-render the window.
@@ -690,7 +695,8 @@ struct ContentView: View {
     /// Read shared screens is on and this project has shared screens to show.
     /// Where a window may land, restore or replay — not the rows it draws.
     private var usableLenses: [LensItem] {
-        LensItem.rail(screenText: readSharedScreens, screensAvailable: selectedProjectHasScreens)
+        LensItem.rail(screenText: readSharedScreens, screensAvailable: selectedProjectHasScreens,
+                      notebook: notebookLens)
     }
 
     /// The lens rows this window draws. Screens is drawn whenever Read shared
@@ -698,7 +704,7 @@ struct ContentView: View {
     /// so a project switch never changes the row count and the project list
     /// under the rail stays put.
     private var shownLenses: [LensItem] {
-        LensItem.lenses(screens: readSharedScreens)
+        LensItem.lenses(screens: readSharedScreens, notebook: notebookLens)
     }
 
     /// Rows drawn but not usable: what a run withholds, plus Screens on a
@@ -1525,6 +1531,13 @@ struct ContentView: View {
                 }
                 return
             }
+            guard let tab = LensMemory.landing(active: bridgeHandler.activeTab,
+                                               rail: usableLenses) else { return }
+            bridgeHandler.activateLens(tab)
+        }
+        // Switching the Notebook lens off (Diagnostics) while a window shows it:
+        // that window moves to the dashboard, as one on an unusable Screens lens does.
+        .onChange(of: notebookLens) { _, _ in
             guard let tab = LensMemory.landing(active: bridgeHandler.activeTab,
                                                rail: usableLenses) else { return }
             bridgeHandler.activateLens(tab)

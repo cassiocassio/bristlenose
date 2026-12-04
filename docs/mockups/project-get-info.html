@@ -194,12 +194,28 @@
      (NSPathControl). Never POSIX: no ~, no slashes, no Library/CloudStorage. */
   .gi .pathctl { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; cursor: default; }
   .gi .pathctl .pc { display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex: none; border-radius: 4px; padding: 0 2px; }
-  .gi .pathctl .pc:last-child { flex: 0 1 auto; }
-  .gi .pathctl .pc:last-child .pn { overflow: hidden; text-overflow: ellipsis; }
+  .gi .pathctl.squeeze .pc:last-child { flex: 0 1 auto; } /* step 4 only */
+  .gi .pathctl.squeeze .pc:last-child .pn { overflow: hidden; }
   .gi .pathctl .pc:hover { background: light-dark(rgba(0,0,0,0.06), rgba(255,255,255,0.1)); }
   .gi .pathctl .pc.iconly .pn { display: none; }
   .gi .pathctl svg { width: 14px; height: 14px; flex: none; }
   .gi .pathrow { grid-column: 1 / -1; min-width: 0; padding: 1px 0 2px; }
+  /* the header icon opens the icon picker, as clicking the icon in Finder's Get Info selects it */
+  .gi .iconbtn { border: 0; background: transparent; padding: 2px; margin: -2px; border-radius: 6px; cursor: default; display: inline-flex; }
+  .gi .iconbtn:hover { background: light-dark(rgba(0,0,0,0.06), rgba(255,255,255,0.1)); }
+  .gi .iconbtn:focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 50%, transparent); outline-offset: 0; }
+  .gi .iconbtn svg { transition: transform 0.25s; }
+  .gi .iconbtn svg.flip, .row .ico.flip { transform: rotateY(90deg); }
+  /* IconPickerPopover as shipped: 10 columns of 32 pt, 4 pt gaps, 12 pt padding */
+  .ipick { position: absolute; z-index: 6; background: light-dark(#f6f6f8, #2c2c2e); border: 1px solid var(--pop-edge); border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.22); padding: 12px; display: grid; grid-template-columns: repeat(10, 32px); gap: 4px; }
+  .ipick::before { content: ""; position: absolute; top: -8px; left: 22px; width: 14px; height: 14px; background: light-dark(#f6f6f8, #2c2c2e);
+    border-left: 1px solid var(--pop-edge); border-top: 1px solid var(--pop-edge); transform: rotate(45deg); }
+  .ipick button { width: 32px; height: 32px; border: 0; background: transparent; border-radius: 6px; color: var(--ink);
+    display: grid; place-items: center; cursor: default; padding: 0; }
+  .ipick button svg { width: 17px; height: 17px; }
+  .ipick button.on { background: color-mix(in srgb, var(--blue) 20%, transparent); box-shadow: inset 0 0 0 1.5px var(--blue); }
+  .row .ico { transition: transform 0.25s; }
   .gi .pathctl .pc.more { padding: 0 5px; color: var(--muted); font-weight: 600; letter-spacing: 1px; }
   .gi .pathctl .pc.more:hover { color: var(--ink); }
   .gi .pmenu { position: absolute; z-index: 5; background: var(--menu); border: 1px solid var(--pop-edge); border-radius: 8px;
@@ -336,6 +352,16 @@
   <symbol id="i-folder" viewBox="0 0 16 16"><path fill="light-dark(#5aa9f0,#4a9ae0)" d="M1.5 4.2A1.2 1.2 0 0 1 2.7 3h3.4l1.3 1.3h5.9a1.2 1.2 0 0 1 1.2 1.2v6.8a1.2 1.2 0 0 1-1.2 1.2H2.7a1.2 1.2 0 0 1-1.2-1.2z"/><path fill="light-dark(#7cbcf5,#64aae8)" d="M1.5 6h13v6.3a1.2 1.2 0 0 1-1.2 1.2H2.7a1.2 1.2 0 0 1-1.2-1.2z"/></symbol>
   <symbol id="i-home" viewBox="0 0 16 16"><use href="#i-folder"/><path fill="light-dark(#2a7fd4,#1f6fc0)" d="M8 6.8 5.2 9.2h.9v2.3h1.4v-1.5h1v1.5h1.4V9.2h.9z"/></symbol>
   <symbol id="i-onedrive" viewBox="0 0 16 16"><path fill="#0a64d6" d="M4.4 12.5a2.7 2.7 0 0 1-.3-5.4 3.7 3.7 0 0 1 7-.9 3.2 3.2 0 0 1 1.5 6.3z"/></symbol>
+  <symbol id="p-square" viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="2" fill="currentColor"/></symbol>
+  <symbol id="p-triangle" viewBox="0 0 20 20"><path fill="currentColor" d="M10 3 17.5 16h-15z"/></symbol>
+  <symbol id="p-octagon" viewBox="0 0 20 20"><path fill="currentColor" d="M7.1 3h5.8L17 7.1v5.8L12.9 17H7.1L3 12.9V7.1z"/></symbol>
+  <symbol id="p-pentagon" viewBox="0 0 20 20"><path fill="currentColor" d="m10 2.8 7.2 5.2-2.8 8.4H5.6L2.8 8z"/></symbol>
+  <symbol id="p-seal" viewBox="0 0 20 20"><path fill="currentColor" d="m10 2 1.9 1.6 2.4-.5.9 2.3 2.3.9-.5 2.4L18.6 10 17 11.9l.5 2.4-2.3.9-.9 2.3-2.4-.5L10 18.6 8.1 17l-2.4.5-.9-2.3-2.3-.9.5-2.4L1.4 10 3 8.1l-.5-2.4 2.3-.9.9-2.3 2.4.5z"/></symbol>
+  <symbol id="p-shield" viewBox="0 0 20 20"><path fill="currentColor" d="M10 2.5 16 5v4.6c0 3.9-2.6 6.6-6 7.9-3.4-1.3-6-4-6-7.9V5z"/></symbol>
+  <symbol id="p-moon" viewBox="0 0 20 20"><path fill="currentColor" d="M12.6 3.2A6.8 6.8 0 1 0 16.8 13 5.6 5.6 0 0 1 12.6 3.2z"/></symbol>
+  <symbol id="p-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.6" fill="currentColor"/><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4"/></g></symbol>
+  <symbol id="p-asterisk" viewBox="0 0 20 20"><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 3v14M4 6.5l12 7M4 13.5l12-7"/></g></symbol>
+  <symbol id="p-generic" viewBox="0 0 20 20"><rect x="5" y="5" width="10" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.45"/></symbol>
   <symbol id="doc" viewBox="0 0 12 14"><path d="M1.5 1.5h6l3 3v8h-9z" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M7.5 1.5v3h3" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
 </svg>
 
@@ -393,6 +419,7 @@
       <li><b>Project, revised 2 Dec:</b> <b>Where</b> comes first. The folder is drawn as Finder draws a location (its path bar, and "Where" in its own Get Info): one item per folder with its real icon and display name (the drive, the house for the home folder, the provider for a cloud location), grey chevrons, never <code>~/…</code>. Short of room, the leading items drop their names and keep their icons; the folder itself keeps its name longest. Each item is clickable and reveals that folder: <code>NSPathControl</code>. The full POSIX path is the tooltip. The Show in Finder button stays at the bottom as well. <b>Analysed</b> reads "took 9 minutes · 204K tokens": the total is the Usage tab's, so the two agree, and it follows Settings ▸ Show analysis usage (the cost when that is chosen, nothing when Off). <b>LLM Model</b> replaces <i>AI</i>: the provider, then the highest-tier model the run used (here every call was Sonnet 4.6; a run that mixed models names the top one, and the Usage tab lists each). <b>Agents</b> is the last section: a Finder-style checkbox (the same act as Turn On/Off Agent Access) and one line under it.</li>
       <li><b>Long paths, measured (4 Dec).</b> The HIG: a long path "hides names between the first and last items". AppKit's own <code>NSPathControl</code>, rendered on this Mac with a six-folder path, keeps the first name and the last two at 380 pt; at 240 pt it drops every name but the last and cuts that one at its end ("Bristlenos"); at 140 pt it crops the last item off. So the stock control loses the end you most need. This keeps both ends, in four steps: middle names go (icons stay, from the left); then the middle folders fold into one <b>…</b> item that opens a menu of them (the pop-up path control's menu, click it); then the first item keeps only its icon; last, the folder's own name truncates in the middle. Hover any icon for its name. <i>Not swipeable:</i> no Mac path control scrolls sideways, and a scrolled path hides the very ends this keeps. The stock control also roots a path in the home folder at the home folder ("cassio", not Macintosh HD), and a OneDrive path at "OneDrive"; both are drawn that way here. The "Folder" label is gone: the path has the section's full width.
         <div class="pathspec" id="pathspec"></div></li>
+      <li><b>The header icon opens the icon picker</b> (click it): the shipped <code>IconPickerPopover</code>, 10 columns of 32 pt with the selected icon tinted and outlined in the accent colour, as a popover off the icon over Get Info. Choosing one flips the icon in the header and on the sidebar row together (<code>SidebarIconFlip</code>). Hover shows a faint backing and the tooltip "Choose Icon…" (the menu item's own words, no new string); Tab reaches it and Space opens it. Finder's precedent: the icon in Get Info is where you change an item's icon. The grid holds all 100 palette entries with their real labels as tooltips; a browser cannot draw SF Symbols, so the figurative ones show a placeholder.</li>
       <li><b>Analysis</b> gives the run's facts a line each, in Body: Analysed (the date), Took, Tokens (or Estimated cost, per the setting).</li>
       <li><b>History</b> (new), Finder's Created / Modified / Last opened idea applied to a study, every date already on disk: <i>Interviews</i>, the range of the recordings' dates (serve DB <code>sessions.session_date</code>); <i>Added</i>, when Bristlenose first saw the study (<code>study.json</code> <code>minted_at</code>, <code>projects.json</code> <code>created_at</code>); <i>Edited</i>, the researcher's last change (newest of <code>quote_edits</code>, <code>heading_edits</code>, starred/hidden quotes); <i>Opened</i> (<code>projects.json</code> <code>last_opened</code>); <i>Runs</i>, closed, only when there is more than one: each run's date, outcome and time from <code>pipeline-events.jsonl</code> (4b has four). Caveat: a Re-analyse sets the output folder aside, so runs before it leave the log. Not kept anywhere today: when an agent last asked (memory only) and when the report was exported.</li>
       <li><b>Cloud paths:</b> measured on this Mac, the file system's display names give <i>Macintosh HD › Users › cassio › Library › CloudStorage › OneDrive-Personal</i>, which a stock <code>NSPathControl</code> would show in full. Finder starts a cloud location at the provider (its sidebar says <i>OneDrive</i>), so the app sets the path items itself from the File Provider root, as 4b shows. <i>To check in Finder:</i> what its path bar shows for a folder inside OneDrive.</li>
@@ -900,6 +927,40 @@ function combinedPane() {
     <div class="foot" style="margin-top:6px"><a class="ext newcopy" href="https://platform.claude.com/settings/billing" onclick="return false">Claude billing and usage</a></div>`;
 }
 
+/* IconPickerPopover.palette, all 100, read from the Swift source. A browser cannot
+   draw SF Symbols, so a stand-in shape where one is drawable, a placeholder
+   otherwise; every cell's tooltip is the shipped label. */
+const PALETTE = [["circle", "Circle"], ["square.fill", "Square"], ["triangle.fill", "Triangle"], ["diamond.fill", "Diamond"], ["hexagon.fill", "Hexagon"], ["octagon.fill", "Octagon"], ["seal.fill", "Seal"], ["shield.fill", "Shield"], ["heart.fill", "Heart"], ["star.fill", "Star"], ["staroflife.fill", "Star of Life"], ["cube.fill", "Cube"], ["circle.hexagongrid.fill", "Hexagon Grid"], ["asterisk", "Asterisk"], ["bolt.fill", "Bolt"], ["bolt.circle", "Bolt Circle"], ["flame.fill", "Flame"], ["flashlight.on.fill", "Flashlight"], ["rays", "Rays"], ["pentagon.fill", "Pentagon"], ["drop.fill", "Drop"], ["cloud.fill", "Cloud"], ["cloud.rain.fill", "Rain"], ["cloud.bolt.fill", "Storm"], ["snowflake", "Snowflake"], ["wind", "Wind"], ["tornado", "Tornado"], ["moon.fill", "Moon"], ["moon.stars.fill", "Moon and Stars"], ["sun.max.fill", "Sun"], ["leaf.fill", "Leaf"], ["tree.fill", "Tree"], ["mountain.2.fill", "Mountains"], ["globe.europe.africa.fill", "Globe Europe Africa"], ["globe.americas.fill", "Globe Americas"], ["globe.asia.australia.fill", "Globe Asia Australia"], ["atom", "Atom"], ["hurricane", "Hurricane"], ["allergens", "Allergens"], ["fossil.shell.fill", "Fossil"], ["tortoise.fill", "Tortoise"], ["hare.fill", "Hare"], ["bird.fill", "Bird"], ["fish.fill", "Fish"], ["ant.fill", "Ant"], ["ladybug.fill", "Ladybug"], ["cat.fill", "Cat"], ["dog.fill", "Dog"], ["pawprint.fill", "Paw Print"], ["lizard.fill", "Lizard"], ["cup.and.saucer.fill", "Cup and Saucer"], ["fork.knife", "Fork and Knife"], ["carrot.fill", "Carrot"], ["birthday.cake.fill", "Birthday Cake"], ["takeoutbag.and.cup.and.straw.fill", "Takeout"], ["house.fill", "House"], ["building.2.fill", "Building"], ["tent.fill", "Tent"], ["lamp.desk.fill", "Desk Lamp"], ["washer.fill", "Washer"], ["key.fill", "Key"], ["backpack.fill", "Backpack"], ["gift.fill", "Gift"], ["hourglass", "Hourglass"], ["dice.fill", "Dice"], ["puzzlepiece.fill", "Puzzle Piece"], ["crown.fill", "Crown"], ["flag.fill", "Flag"], ["party.popper.fill", "Party Popper"], ["megaphone.fill", "Megaphone"], ["paintbrush.fill", "Paintbrush"], ["pencil.and.ruler.fill", "Pencil and Ruler"], ["paintpalette.fill", "Paint Palette"], ["theatermasks.fill", "Theatre Masks"], ["music.note", "Music Note"], ["guitars.fill", "Guitars"], ["pianokeys", "Piano Keys"], ["headphones", "Headphones"], ["film", "Film"], ["camera.fill", "Camera"], ["figure.run", "Running"], ["figure.hiking", "Hiking"], ["bicycle", "Bicycle"], ["tennisball.fill", "Tennis Ball"], ["football.fill", "Football"], ["basketball.fill", "Basketball"], ["soccerball", "Football (Soccer)"], ["trophy.fill", "Trophy"], ["medal.fill", "Medal"], ["dumbbell.fill", "Dumbbell"], ["airplane", "Aeroplane"], ["car.fill", "Car"], ["sailboat.fill", "Sailboat"], ["binoculars.fill", "Binoculars"], ["lightbulb.fill", "Light Bulb"], ["graduationcap.fill", "Graduation Cap"], ["book.fill", "Book"], ["scroll.fill", "Scroll"], ["stethoscope", "Stethoscope"], ["book.closed.fill", "Book Closed"]];
+const STANDIN = { "circle": "p-circle", "square.fill": "p-square", "triangle.fill": "p-triangle", "diamond.fill": "p-diamond",
+  "hexagon.fill": "p-hexagon", "octagon.fill": "p-octagon", "seal.fill": "p-seal", "shield.fill": "p-shield", "heart.fill": "p-heart",
+  "star.fill": "p-star", "asterisk": "p-asterisk", "staroflife.fill": "p-asterisk", "bolt.fill": "p-bolt", "pentagon.fill": "p-pentagon",
+  "drop.fill": "p-drop", "cloud.fill": "p-cloud", "moon.fill": "p-moon", "sun.max.fill": "p-sun" };
+const glyphFor = name => STANDIN[name] || "p-generic";
+const ICON_TO_SYMBOL = { "p-drop": "drop.fill", "p-hexagon": "hexagon.fill" };
+document.addEventListener("click", e => {
+  const btn = e.target.closest(".gi .iconbtn");
+  if (!e.target.closest(".ipick")) document.querySelectorAll(".ipick").forEach(m => m.remove());
+  if (!btn) return;
+  e.stopPropagation();
+  const pop = btn.closest(".gi"), use = btn.querySelector("use");
+  const current = ICON_TO_SYMBOL[use.getAttribute("href").slice(1)] || Object.keys(STANDIN).find(k => STANDIN[k] === use.getAttribute("href").slice(1));
+  const r = btn.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+  const m = document.createElement("div"); m.className = "ipick"; m.setAttribute("role", "listbox");
+  m.innerHTML = PALETTE.map(([n, label]) => `<button class="${n === current ? "on" : ""}" data-n="${n}" title="${esc(label)}" aria-label="${esc(label)}"><svg><use href="#${glyphFor(n)}"/></svg></button>`).join("");
+  m.style.left = (r.left - pr.left - 18) + "px"; m.style.top = (r.bottom - pr.top + 10) + "px";
+  pop.appendChild(m);
+  m.addEventListener("click", ev => {
+    const cell = ev.target.closest("button"); if (!cell) return;
+    const sym = glyphFor(cell.dataset.n) === "p-generic" ? "p-circle" : glyphFor(cell.dataset.n);
+    const rowIco = pop.closest(".frame").querySelector(".row.sel .ico use");
+    const flip = (svg, u) => { svg.classList.add("flip"); setTimeout(() => { u.setAttribute("href", "#" + sym); svg.classList.remove("flip"); }, reduceMotion.matches ? 0 : 250); };
+    flip(btn.querySelector("svg"), use);
+    if (rowIco) flip(rowIco.closest("svg"), rowIco);
+    m.remove();
+  });
+}, true);
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".ipick, .pmenu").forEach(m => m.remove()); });
+
 /* Path control. The HIG: when the path is too long, hide the names between the
    first and last items. AppKit's NSPathControl (measured 4 Dec 2026) does that,
    then at narrower widths drops every name but the last and crops the last at
@@ -929,6 +990,7 @@ function fitPaths(root) {
         parts.push(pathItem(it, (iconly.has(i) || (firstIcon && i === 0)) ? "iconly" : ""));
       });
       pc.innerHTML = parts.join(PSEP);
+      pc.classList.toggle("squeeze", !!squeeze);
       if (squeeze) { const pn = pc.querySelector(".pc:last-child .pn"); pn.classList.add("nm"); pn.dataset.full = items[n - 1][0]; }
     };
     const iconly = new Set();
@@ -997,7 +1059,7 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     <div class="seg" role="tablist"><span class="ind"></span>
       <button data-t="project">Project</button><button data-t="usage">Usage</button>${combined ? "" : '<button data-t="performance">Performance</button>'}
     </div>
-    <div class="pop-head"><svg class="bigico"><use href="#${s.icon}"/></svg>
+    <div class="pop-head"><button class="iconbtn" title="Choose Icon…" aria-label="Choose Icon…"><svg class="bigico"><use href="#${s.icon}"/></svg></button>
       <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary.replace(/ · [^·]*$/, ""))}<span class="sum-dur">${esc(s.summary.match(/ · [^·]*$/)[0])}</span></span></div></div>
     <div class="pane" data-p="project">${projectPane(s)}</div>
     <div class="pane" data-p="usage">${talis ? (combined ? combinedPane() : usagePane()) : ""}</div>

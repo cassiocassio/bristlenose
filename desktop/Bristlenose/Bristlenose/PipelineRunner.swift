@@ -2771,6 +2771,22 @@ final class PipelineRunner: ObservableObject {
         return (binary, resolvedMode)
     }
 
+    /// The arguments for `bristlenose run`. The sidebar's name goes as
+    /// `--project`, so the study's `metadata.json`, its manifest (`bristlenose
+    /// status`) and the report filename all carry the name the researcher
+    /// gave the row, not the folder's: the sidebar wins on the Mac
+    /// (docs/design-project-name.md §1). `--project=` in one word, so a name
+    /// that starts with "-" is not read as an option. Trimmed as the serve's
+    /// rename endpoint trims, so both store the same name; an empty name is
+    /// left out and the CLI falls back to the folder's.
+    nonisolated static func runArguments(path: String, name: String, clean: Bool) -> [String] {
+        var args = ["run", path, "--no-serve"]
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { args.append("--project=\(trimmed)") }
+        if clean { args.append("--clean") }
+        return args
+    }
+
     /// Launch the sidecar's `run` for `project`: the app's `RunLauncher`.
     private func launchSidecar(
         _ binary: URL, mode resolvedMode: SidecarMode, project: Project,
@@ -2788,9 +2804,7 @@ final class PipelineRunner: ObservableObject {
         // flag was spelled `--static` and conflated with the static-render
         // surface; A3 dropped `--static` and kept `--no-serve` as the honest
         // hidden flag — see bristlenose/cli.py.)
-var args = ["run", project.path, "--no-serve"]
-        if clean { args.append("--clean") }
-        proc.arguments = args
+        proc.arguments = Self.runArguments(path: project.path, name: project.name, clean: clean)
         // Complete subprocess environment — minimal var allowlist, prefs, TLS
         // certs, bundled FFmpeg/ffprobe, the active provider's API key, and the
         // `_BRISTLENOSE_HOSTED_BY_DESKTOP` host-gate handshake (read by

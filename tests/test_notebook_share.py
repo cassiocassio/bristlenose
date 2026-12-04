@@ -242,7 +242,8 @@ def test_a_failed_run_leaves_the_last_export_as_it_was(
     assert sorted(p.name for p in (tmp_path / "clips").iterdir()) == before
     assert not list(tmp_path.glob(".building-*")), "the half-built export is cleared"
     assert json.loads((tmp_path / share.RECORD).read_text(encoding="utf-8"))["files"] == [
-        "clips/01 p1 00-10.mp4", "clips/02 p1 00-20.mp4", "notebook.html", "notebook.md",
+        "clips/01 p1 00-10.mp4", "clips/02 p1 00-20.mp4", "notebook.docx", "notebook.html",
+        "notebook.md",
     ]
 
 
@@ -273,3 +274,21 @@ def test_a_clip_with_no_recording_is_named_as_missing(
     assert st["status"] == share.INCOMPLETE
     assert st["noMedia"] == [1] and st["missing"] == [1]
     assert Path(st["folder"], "notebook.md").is_file()
+
+
+def test_the_download_is_the_chosen_file_with_its_clips_in_one_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner, 3 Dec 2026: a clip the researcher opened travels with what they
+    publish. The zip is the chosen file and the clips beside it, nothing else of
+    the folder (a researcher's own file stays out of it)."""
+    import io
+    import zipfile
+
+    _run_job(monkeypatch, tmp_path, _rendered(2), fail={2})
+    (tmp_path / "clips" / "my own edit.mp4").write_bytes(b"researcher's file")
+    for fmt, wanted in (("md", "notebook.md"), ("docx", "notebook.docx"), ("html", "notebook.html")):
+        z = zipfile.ZipFile(io.BytesIO(share.zip_export(tmp_path, fmt, "Study notebook")))
+        assert sorted(z.namelist()) == sorted(
+            [f"Study notebook/{wanted}", "Study notebook/clips/01 p1 00-10.mp4"]
+        ), fmt

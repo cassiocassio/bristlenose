@@ -40,7 +40,11 @@
     "exportFailed": "No se ha podido exportar la libreta. Inténtalo de nuevo en un momento.",
     "saveAnyway": "Guardar de todos modos",
     "saveFailed": "No se ha podido guardar la libreta. Inténtalo de nuevo en un momento.",
-    "clipsLeftOut": "Clips omitidos: este archivo no tiene una carpeta al lado para ellos.",
+    "makingClips_one": "Creando el clip ({{done}} de {{count}})…",
+    "makingClips_other": "Creando los clips ({{done}} de {{count}})…",
+    "clipsMissing_one": "No se ha podido crear {{count}} clip (sin grabación, o falló el corte). Todo lo demás está listo.",
+    "clipsMissing_other": "No se han podido crear {{count}} clips (sin grabación, o falló el corte). Todo lo demás está listo.",
+    "download": "Descargar",
     "namesFound_one": "Lo que has escrito puede nombrar a un participante ({{count}} lugar). Quitar los nombres afecta a las etiquetas, no a lo que has escrito.",
     "namesFound_other": "Lo que has escrito puede nombrar a participantes ({{count}} lugares). Quitar los nombres afecta a las etiquetas, no a lo que has escrito."
   },

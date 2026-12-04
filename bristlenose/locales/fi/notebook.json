@@ -40,7 +40,11 @@
     "exportFailed": "Muistikirjaa ei voitu viedä. Yritä hetken päästä uudelleen.",
     "saveAnyway": "Tallenna silti",
     "saveFailed": "Muistikirjaa ei voitu tallentaa. Yritä hetken päästä uudelleen.",
-    "clipsLeftOut": "Leikkeet jätetty pois: tämän tiedoston vieressä ei ole niille kansiota.",
+    "makingClips_one": "Tehdään leikettä ({{done}}/{{count}})…",
+    "makingClips_other": "Tehdään leikkeitä ({{done}}/{{count}})…",
+    "clipsMissing_one": "{{count}} leikettä ei voitu tehdä (ei tallennetta, tai leikkaus epäonnistui). Kaikki muu on valmiina.",
+    "clipsMissing_other": "{{count}} leikettä ei voitu tehdä (ei tallennetta, tai leikkaus epäonnistui). Kaikki muu on valmiina.",
+    "download": "Lataa",
     "namesFound_one": "Tekstisi saattaa mainita osallistujan ({{count}} kohta). Nimien poisto koskee nimiöitä, ei kirjoittamaasi tekstiä.",
     "namesFound_other": "Tekstisi saattaa mainita osallistujia ({{count}} kohtaa). Nimien poisto koskee nimiöitä, ei kirjoittamaasi tekstiä."
   },

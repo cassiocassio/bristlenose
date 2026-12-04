@@ -27,11 +27,15 @@ export async function setInNotebook(): Promise<void> {}
 
 export function noteMembership(): void {}
 
-export function NotebookExportMenu(_props: { onChoose: (format: "html" | "md" | "docx") => void }) {
+export function NotebookExportMenu(_props: {
+  onChoose: (format: "html" | "md" | "docx") => void;
+  anonymise: boolean;
+  onToggleAnonymise: () => void;
+}) {
   return null;
 }
 
-export function NotebookExportDialog(_props: { format: unknown; onClose: () => void }) {
+export function NotebookExportDialog(_props: { format: unknown; anonymise: boolean; onClose: () => void }) {
   return null;
 }
 

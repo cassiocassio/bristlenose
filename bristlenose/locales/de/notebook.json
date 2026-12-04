@@ -40,7 +40,11 @@
     "exportFailed": "Das Notizbuch konnte nicht exportiert werden. Versuche es gleich noch einmal.",
     "saveAnyway": "Trotzdem sichern",
     "saveFailed": "Das Notizbuch konnte nicht gesichert werden. Versuche es gleich noch einmal.",
-    "clipsLeftOut": "Clips weggelassen: Diese Datei hat keinen Ordner daneben für sie.",
+    "makingClips_one": "Clip wird erstellt ({{done}} von {{count}}) …",
+    "makingClips_other": "Clips werden erstellt ({{done}} von {{count}}) …",
+    "clipsMissing_one": "{{count}} Clip konnte nicht erstellt werden (keine Aufnahme, oder der Schnitt ist fehlgeschlagen). Alles andere ist bereit.",
+    "clipsMissing_other": "{{count}} Clips konnten nicht erstellt werden (keine Aufnahme, oder der Schnitt ist fehlgeschlagen). Alles andere ist bereit.",
+    "download": "Laden",
     "namesFound_one": "Dein Text nennt vielleicht eine teilnehmende Person ({{count}} Stelle). Namen entfernen betrifft Beschriftungen, nicht deinen Text.",
     "namesFound_other": "Dein Text nennt vielleicht teilnehmende Personen ({{count}} Stellen). Namen entfernen betrifft Beschriftungen, nicht deinen Text."
   },

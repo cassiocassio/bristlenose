@@ -301,6 +301,40 @@ def notebook_share_status(project_id: int, request: Request) -> dict[str, Any]:
     return share.status(project_id)
 
 
+@router.get("/projects/{project_id}/notebook/share/download")
+def download_notebook_share(
+    project_id: int,
+    request: Request,
+    fmt: str = Query("html", alias="format", pattern="^(html|md|docx)$"),
+) -> Response:
+    """The last share export as one zip: the chosen file with its clips beside
+    it (owner, 3 Dec 2026: an open clip travels with what is published)."""
+    from bristlenose.server import notebook_share as share
+    from bristlenose.server.routes.clips_export import _resolve_output_dir
+
+    db = _get_db(request)
+    try:
+        project = _check_project(db, project_id)
+        name = safe_filename(f"{project.name} notebook")
+    finally:
+        db.close()
+    output_dir = _resolve_output_dir(request.app.state.project_dir)
+    if output_dir is None:
+        raise HTTPException(status_code=400, detail="No project directory configured")
+    dest = output_dir / "notebook"
+    if share.unsafe_folder(dest):
+        raise HTTPException(status_code=409, detail="unsafe_folder")
+    try:
+        data = share.zip_export(dest, fmt, name)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="No notebook export to download") from None
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": attachment_disposition(f"{name}.zip")},
+    )
+
+
 @router.post("/projects/{project_id}/notebook/share/cancel")
 def cancel_notebook_share(project_id: int, request: Request) -> dict[str, Any]:
     from bristlenose.server import notebook_share as share

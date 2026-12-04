@@ -4,6 +4,10 @@
  * (Remove participant names from labels, Cancel, Export).
  *
  * - **What is on screen is saved first**, then the saved notebook is exported.
+ * - **Open clips travel with it** (owner, 3 Dec 2026: a clip the researcher
+ *   opened travels with what they publish). With any open, the file and its
+ *   clips are made together (the share export) and download as one zip, the
+ *   file with `clips/` beside it. With none, it is the one file.
  * - **The name check runs before the download when names are removed** (§12.2):
  *   removing names covers labels; it cannot change what the researcher wrote.
  *   A hit stops the export and says so, with Export Anyway beside Cancel. It
@@ -15,7 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation, type UseTranslationOptions } from "react-i18next";
 import { Dialog } from "../../components/Dialog";
 import { useProjectId } from "../../hooks/useProjectId";
-import { apiGet } from "../../utils/api";
+import { apiBase, apiGet, authHeaders } from "../../utils/api";
 import { resolveBrowserLang } from "../../i18n/LocaleStore";
 import i18n from "../../i18n";
 import { flushOpenNotebook } from "./notebookFlush";
@@ -37,23 +41,52 @@ const HEADING: Record<NotebookFormat, string> = {
   docx: "dialog.wordHeading",
 };
 
-export function download(projectId: string, format: NotebookFormat, anonymise: boolean): void {
-  const params = new URLSearchParams();
-  if (anonymise) params.set("anonymise", "true");
-  if (format === "html") params.set("locale", resolveBrowserLang(i18n.language) ?? "en");
+function locale(): string {
+  return resolveBrowserLang(i18n.language) ?? "en";
+}
+
+function clickDownload(href: string): void {
   const a = document.createElement("a");
-  a.href = `/api/projects/${projectId}/notebook/${PATH[format]}?${params.toString()}`;
+  a.href = href;
   a.download = "";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
 }
 
+export function download(projectId: string, format: NotebookFormat, anonymise: boolean): void {
+  const params = new URLSearchParams();
+  if (anonymise) params.set("anonymise", "true");
+  if (format === "html") params.set("locale", locale());
+  clickDownload(`/api/projects/${projectId}/notebook/${PATH[format]}?${params.toString()}`);
+}
+
+interface ShareStatus {
+  status: string;
+  progress?: number;
+  total?: number;
+  missing?: number[];
+  pageMissing?: boolean;
+}
+
+async function post(path: string, body?: unknown): Promise<ShareStatus> {
+  const resp = await fetch(`${apiBase()}${path}`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!resp.ok) throw new Error(`POST ${path}: ${resp.status}`);
+  return (await resp.json()) as ShareStatus;
+}
+
 export function NotebookExportDialog({
   format,
+  anonymise,
   onClose,
 }: {
   format: NotebookFormat | null;
+  /** Chosen in the Export menu, first and only there (owner, 3 Dec 2026). */
+  anonymise: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["notebook", "common"], STRINGS_OPTS);
@@ -66,17 +99,21 @@ export function NotebookExportDialog({
     };
   }, [format]);
   const projectId = useProjectId();
-  const [anonymise, setAnonymise] = useState(false);
   const [busy, setBusy] = useState(false);
   const [hits, setHits] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** The clips being made: how many in all, and how many done. */
+  const [making, setMaking] = useState<{ total: number; done: number } | null>(null);
+  /** Made, but some clips could not be: the count, and the download waiting. */
+  const [missing, setMissing] = useState(0);
 
   useEffect(() => {
     if (format) {
-      setAnonymise(false);
       setHits(0);
       setError(null);
       setBusy(false);
+      setMaking(null);
+      setMissing(0);
     }
   }, [format]);
 
@@ -84,8 +121,38 @@ export function NotebookExportDialog({
   const saving = format !== "html";
 
   const close = () => {
+    if (making) void post("/notebook/share/cancel").catch(() => {});
     closed.current = true;
     onClose();
+  };
+
+  const downloadZip = () => {
+    clickDownload(`/api/projects/${projectId}/notebook/share/download?format=${format}`);
+    close();
+  };
+
+  /** Make the file and its open clips together, then download them as one zip. */
+  const withClips = async (total: number) => {
+    setMaking({ total, done: 0 });
+    let st = await post("/notebook/share", { anonymise, locale: locale() });
+    while (st.status === "running") {
+      await new Promise((r) => setTimeout(r, 800));
+      if (closed.current) return;
+      st = await apiGet<ShareStatus>("/notebook/share");
+      setMaking({ total, done: st.progress ?? 0 });
+    }
+    if (closed.current) return;
+    setMaking(null);
+    if (st.status === "failed" || (st.pageMissing && format === "html")) {
+      setError(t(saving ? "dialog.saveFailed" : "dialog.exportFailed"));
+      return;
+    }
+    const gone = st.missing?.length ?? 0;
+    if (gone > 0) {
+      setMissing(gone); // said first; the researcher downloads what was made
+      return;
+    }
+    downloadZip();
   };
 
   const go = async (skipCheck: boolean) => {
@@ -98,16 +165,22 @@ export function NotebookExportDialog({
         setError(t("unsavedChanges"));
         return;
       }
+      // One read gives both the name check and the open clips.
+      const out = await apiGet<{ names?: { status: string; hits: unknown[] }; manifest?: unknown[] }>(
+        `/notebook/render?format=markdown&clips=true${anonymise ? "&anonymise=true" : ""}`,
+      );
+      if (closed.current) return;
       if (anonymise && !skipCheck) {
-        const out = await apiGet<{ names?: { status: string; hits: unknown[] } }>(
-          "/notebook/render?format=markdown&anonymise=true",
-        );
-        if (closed.current) return;
         const found = out.names?.status === "found" ? out.names.hits.length : 0;
         if (found > 0) {
           setHits(found);
           return;
         }
+      }
+      const clips = out.manifest?.length ?? 0;
+      if (clips > 0) {
+        await withClips(clips);
+        return;
       }
       download(projectId, format, anonymise);
       close();
@@ -129,24 +202,22 @@ export function NotebookExportDialog({
     >
       <h2 id="bn-notebook-export-title">{t(HEADING[format])}</h2>
       {format === "html" ? <p className="bn-modal-subtitle">{t("dialog.exportSubtitle")}</p> : null}
-      <div className="bn-board-form">
-        <label className="bn-export-checkbox">
-          <input
-            type="checkbox"
-            checked={anonymise}
-            onChange={(e) => {
-              setAnonymise(e.target.checked);
-              setHits(0);
-            }}
-          />
-          <span>
-            {t("export.anonymise", { ns: "common" })}
-            <small className="bn-export-hint">{t("export.anonymiseHint", { ns: "common" })}</small>
-          </span>
-        </label>
-      </div>
-      {/* These files have no folder beside them for clips (§12.2: say so). */}
-      <p className="bn-modal-subtitle">{t("dialog.clipsLeftOut")}</p>
+      {anonymise ? (
+        // Set in the Export menu; said here so the researcher sees what it does.
+        <p className="bn-export-hint" data-testid="bn-notebook-export-names">
+          {t("export.anonymiseHint", { ns: "common" })}
+        </p>
+      ) : null}
+      {making ? (
+        <p className="bn-modal-subtitle" role="status">
+          {t("dialog.makingClips", { count: making.total, done: making.done })}
+        </p>
+      ) : null}
+      {missing > 0 ? (
+        <p className="bn-export-error" role="alert">
+          {t("dialog.clipsMissing", { count: missing })}
+        </p>
+      ) : null}
       {hits > 0 ? (
         <p className="bn-export-error" role="alert">
           {t("dialog.namesFound", { count: hits })}
@@ -158,7 +229,21 @@ export function NotebookExportDialog({
         </p>
       ) : null}
       <div className="bn-modal-actions">
-        {hits > 0 ? (
+        {missing > 0 ? (
+          <>
+            <button type="button" className="bn-btn bn-btn-secondary" onClick={close}>
+              {t("buttons.cancel", { ns: "common" })}
+            </button>
+            <button
+              type="button"
+              className="bn-btn bn-btn-primary"
+              onClick={downloadZip}
+              data-testid="bn-notebook-export-download"
+            >
+              {t("dialog.download")}
+            </button>
+          </>
+        ) : hits > 0 ? (
           // The override is never the default (§12.5): a second click or Return
           // after the warning appears lands on Cancel, not on the export.
           <>

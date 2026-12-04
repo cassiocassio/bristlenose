@@ -38,7 +38,9 @@
     "exportFailed": "노트를 내보낼 수 없습니다. 잠시 후 다시 시도하십시오.",
     "saveAnyway": "그래도 저장",
     "saveFailed": "노트를 저장할 수 없습니다. 잠시 후 다시 시도하십시오.",
-    "clipsLeftOut": "클립 제외됨: 이 파일 옆에는 클립을 둘 폴더가 없습니다.",
+    "makingClips_other": "클립 만드는 중({{count}}개 중 {{done}}개)…",
+    "clipsMissing_other": "클립 {{count}}개를 만들 수 없습니다(녹화가 없거나 자르기에 실패함). 나머지는 준비되었습니다.",
+    "download": "다운로드",
     "namesFound_other": "작성한 글에 참가자 이름이 있을 수 있습니다({{count}}곳). 이름 제거는 레이블에만 적용되며 작성한 글에는 적용되지 않습니다."
   },
   "banner": {

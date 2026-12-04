@@ -68,10 +68,23 @@ describe("ExportDropdown on the Notebook lens", () => {
     fireEvent.click(await screen.findByTestId("export-notebook"));
     const modal = await screen.findByTestId("bn-notebook-export-modal");
     expect(screen.queryByTestId("export-notebook")).toBeNull(); // choosing closed the menu
-    const box = modal.querySelector("input[type=checkbox]") as HTMLInputElement;
-    fireEvent.mouseDown(box);
-    fireEvent.click(box);
+    const cancel = modal.querySelector(".bn-btn-secondary") as HTMLButtonElement;
+    fireEvent.mouseDown(cancel);
     expect(screen.getByTestId("bn-notebook-export-modal")).toBeTruthy();
-    expect(box.checked).toBe(true);
+  });
+
+  it("asks about names first, in the menu, and only there (owner, 3 Dec 2026)", async () => {
+    featureFlags.notebook = true;
+    openAt("/report/notebook");
+    const names = await screen.findByTestId("export-notebook-anonymise");
+    const rows = [...document.querySelectorAll(".export-dropdown-menu [role^=menuitem]")];
+    expect(rows[0]).toBe(names); // the first row
+    expect(names.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(names);
+    expect(screen.getByTestId("export-notebook-anonymise").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByTestId("export-notebook-docx"));
+    const modal = await screen.findByTestId("bn-notebook-export-modal");
+    expect(modal.querySelector("input[type=checkbox]")).toBeNull(); // not asked twice
+    expect(screen.getByTestId("bn-notebook-export-names")).toBeTruthy(); // but said
   });
 });

@@ -40,7 +40,11 @@
     "exportFailed": "Notatboken kunne ikke eksporteres. Prøv igjen om et øyeblikk.",
     "saveAnyway": "Lagre likevel",
     "saveFailed": "Notatboken kunne ikke lagres. Prøv igjen om et øyeblikk.",
-    "clipsLeftOut": "Klipp utelatt: denne filen har ingen mappe ved siden av til dem.",
+    "makingClips_one": "Lager klippet ({{done}} av {{count}}) …",
+    "makingClips_other": "Lager klippene ({{done}} av {{count}}) …",
+    "clipsMissing_one": "{{count}} klipp kunne ikke lages (ingen opptak, eller klippingen mislyktes). Resten er klart.",
+    "clipsMissing_other": "{{count}} klipp kunne ikke lages (ingen opptak, eller klippingen mislyktes). Resten er klart.",
+    "download": "Last ned",
     "namesFound_one": "Teksten din nevner kanskje en deltaker ({{count}} sted). Å fjerne navn gjelder etiketter, ikke det du har skrevet.",
     "namesFound_other": "Teksten din nevner kanskje deltakere ({{count}} steder). Å fjerne navn gjelder etiketter, ikke det du har skrevet."
   },

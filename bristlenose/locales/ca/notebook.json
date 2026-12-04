@@ -40,7 +40,11 @@
     "exportFailed": "No s’ha pogut exportar la llibreta. Torna-ho a provar d’aquí a un moment.",
     "saveAnyway": "Desa igualment",
     "saveFailed": "No s’ha pogut desar la llibreta. Torna-ho a provar d’aquí a un moment.",
-    "clipsLeftOut": "Clips exclosos: aquest fitxer no té cap carpeta al costat per a ells.",
+    "makingClips_one": "S’està creant el clip ({{done}} de {{count}})…",
+    "makingClips_other": "S’estan creant els clips ({{done}} de {{count}})…",
+    "clipsMissing_one": "No s’ha pogut crear {{count}} clip (sense enregistrament o el tall ha fallat). La resta és a punt.",
+    "clipsMissing_other": "No s’han pogut crear {{count}} clips (sense enregistrament o el tall ha fallat). La resta és a punt.",
+    "download": "Baixa",
     "namesFound_one": "El que has escrit pot anomenar un participant ({{count}} lloc). Treure els noms afecta les etiquetes, no el que has escrit.",
     "namesFound_other": "El que has escrit pot anomenar participants ({{count}} llocs). Treure els noms afecta les etiquetes, no el que has escrit."
   },

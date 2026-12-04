@@ -40,7 +40,11 @@
     "exportFailed": "Het notitieboek kon niet worden geëxporteerd. Probeer het zo opnieuw.",
     "saveAnyway": "Toch bewaren",
     "saveFailed": "Het notitieboek kon niet worden bewaard. Probeer het zo opnieuw.",
-    "clipsLeftOut": "Clips weggelaten: dit bestand heeft geen map ernaast voor ze.",
+    "makingClips_one": "Clip wordt gemaakt ({{done}} van {{count}})…",
+    "makingClips_other": "Clips worden gemaakt ({{done}} van {{count}})…",
+    "clipsMissing_one": "{{count}} clip kon niet worden gemaakt (geen opname, of het knippen mislukte). De rest staat klaar.",
+    "clipsMissing_other": "{{count}} clips konden niet worden gemaakt (geen opname, of het knippen mislukte). De rest staat klaar.",
+    "download": "Download",
     "namesFound_one": "Je tekst noemt misschien een deelnemer ({{count}} plek). Namen verwijderen geldt voor labels, niet voor wat je schreef.",
     "namesFound_other": "Je tekst noemt misschien deelnemers ({{count}} plekken). Namen verwijderen geldt voor labels, niet voor wat je schreef."
   },

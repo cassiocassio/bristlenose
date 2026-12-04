@@ -40,7 +40,11 @@
     "exportFailed": "Notesbogen kunne ikke eksporteres. Prøv igen om et øjeblik.",
     "saveAnyway": "Gem alligevel",
     "saveFailed": "Notesbogen kunne ikke gemmes. Prøv igen om et øjeblik.",
-    "clipsLeftOut": "Klip udeladt: denne fil har ingen mappe ved siden af til dem.",
+    "makingClips_one": "Laver klippet ({{done}} af {{count}})…",
+    "makingClips_other": "Laver klippene ({{done}} af {{count}})…",
+    "clipsMissing_one": "{{count}} klip kunne ikke laves (ingen optagelse, eller klipningen mislykkedes). Resten er klar.",
+    "clipsMissing_other": "{{count}} klip kunne ikke laves (ingen optagelse, eller klipningen mislykkedes). Resten er klar.",
+    "download": "Hent",
     "namesFound_one": "Din tekst nævner måske en deltager ({{count}} sted). At fjerne navne gælder etiketter, ikke det, du har skrevet.",
     "namesFound_other": "Din tekst nævner måske deltagere ({{count}} steder). At fjerne navne gælder etiketter, ikke det, du har skrevet."
   },

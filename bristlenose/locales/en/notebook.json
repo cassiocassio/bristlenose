@@ -40,7 +40,11 @@
     "exportFailed": "The notebook couldn’t be exported. Try again in a moment.",
     "saveAnyway": "Save Anyway",
     "saveFailed": "The notebook couldn’t be saved. Try again in a moment.",
-    "clipsLeftOut": "Clips left out: this file has no folder beside it for them.",
+    "makingClips_one": "Making the clip ({{done}} of {{count}})…",
+    "makingClips_other": "Making the clips ({{done}} of {{count}})…",
+    "clipsMissing_one": "{{count}} clip couldn’t be made (no recording, or the cut failed). Everything else is ready.",
+    "clipsMissing_other": "{{count}} clips couldn’t be made (no recording, or the cut failed). Everything else is ready.",
+    "download": "Download",
     "namesFound_one": "Your writing may name a participant ({{count}} place). Removing names covers labels, not what you wrote.",
     "namesFound_other": "Your writing may name participants ({{count}} places). Removing names covers labels, not what you wrote."
   },

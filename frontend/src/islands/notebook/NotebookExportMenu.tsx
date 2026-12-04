@@ -4,6 +4,10 @@
  * this lens it drops Export Report…). Export Notebook… (one self-contained
  * page) first, then Save Notebook As ▸ Markdown, Word.
  *
+ * **Names first, and once** (owner, 3 Dec 2026): "Remove participant names from
+ * labels" is the menu's first row, a switch the researcher sees before choosing
+ * a format; the dialogs that follow ask only about the format.
+ *
  * Choosing hands the format to the dropdown, which closes the menu and opens
  * the dialog outside it: a dialog drawn inside the menu was closed by the
  * menu's own outside-press handling at the first mouse press in it.
@@ -12,6 +16,7 @@
  */
 
 import { useTranslation, type UseTranslationOptions } from "react-i18next";
+import { Icon } from "../../components/Icon";
 import type { NotebookFormat } from "./NotebookExportDialog";
 import { ensureNotebookStrings } from "./notebookStrings";
 
@@ -20,8 +25,17 @@ void ensureNotebookStrings();
 /** Re-render when the notebook's strings arrive (they load after the menu can open). */
 const STRINGS_OPTS = { bindI18nStore: "added" } as UseTranslationOptions<undefined>;
 
-export function NotebookExportMenu({ onChoose }: { onChoose: (format: NotebookFormat) => void }) {
+export function NotebookExportMenu({
+  onChoose,
+  anonymise,
+  onToggleAnonymise,
+}: {
+  onChoose: (format: NotebookFormat) => void;
+  anonymise: boolean;
+  onToggleAnonymise: () => void;
+}) {
   const { t } = useTranslation("notebook", STRINGS_OPTS);
+  const { t: tc } = useTranslation();
   const row = (f: NotebookFormat, label: string, testId: string, ariaLabel?: string) => (
     <li
       role="menuitem"
@@ -42,6 +56,24 @@ export function NotebookExportMenu({ onChoose }: { onChoose: (format: NotebookFo
   const saveAs = t("saveNotebookAs");
   return (
     <>
+      {/* A setting, not an action: it leaves the menu open (as the clips' subtitle row). */}
+      <li
+        role="menuitemcheckbox"
+        aria-checked={anonymise}
+        tabIndex={-1}
+        className="export-dropdown-item export-dropdown-scope"
+        data-testid="export-notebook-anonymise"
+        onClick={onToggleAnonymise}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") e.preventDefault();
+        }}
+      >
+        <span className="export-dropdown-check" aria-hidden="true">
+          {anonymise && <Icon name="check" size="menu" decorative />}
+        </span>
+        {tc("export.anonymise")}
+      </li>
+      <li role="separator" className="export-dropdown-separator" />
       {row("html", t("exportNotebook"), "export-notebook")}
       <li role="none" className="export-dropdown-hint">
         {t("exportNotebookHint")}

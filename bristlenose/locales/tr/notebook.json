@@ -40,7 +40,11 @@
     "exportFailed": "Not defteri dışa aktarılamadı. Birazdan yeniden deneyin.",
     "saveAnyway": "Yine de Kaydet",
     "saveFailed": "Not defteri kaydedilemedi. Birazdan yeniden deneyin.",
-    "clipsLeftOut": "Klipler dahil edilmedi: bu dosyanın yanında onlar için bir klasör yok.",
+    "makingClips_one": "Klip hazırlanıyor ({{count}} klipten {{done}})…",
+    "makingClips_other": "Klipler hazırlanıyor ({{count}} klipten {{done}})…",
+    "clipsMissing_one": "{{count}} klip hazırlanamadı (kayıt yok ya da kesme başarısız oldu). Geri kalan her şey hazır.",
+    "clipsMissing_other": "{{count}} klip hazırlanamadı (kayıt yok ya da kesme başarısız oldu). Geri kalan her şey hazır.",
+    "download": "İndir",
     "namesFound_one": "Yazdıklarınızda bir katılımcının adı geçebilir ({{count}} yer). Adları kaldırmak etiketleri kapsar, yazdıklarınızı değil.",
     "namesFound_other": "Yazdıklarınızda katılımcı adları geçebilir ({{count}} yer). Adları kaldırmak etiketleri kapsar, yazdıklarınızı değil."
   },

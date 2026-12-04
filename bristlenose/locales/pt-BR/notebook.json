@@ -40,7 +40,11 @@
     "exportFailed": "Não foi possível exportar o caderno. Tente novamente em instantes.",
     "saveAnyway": "Salvar mesmo assim",
     "saveFailed": "Não foi possível salvar o caderno. Tente novamente em instantes.",
-    "clipsLeftOut": "Clipes deixados de fora: este arquivo não tem uma pasta ao lado para eles.",
+    "makingClips_one": "Criando o clipe ({{done}} de {{count}})…",
+    "makingClips_other": "Criando os clipes ({{done}} de {{count}})…",
+    "clipsMissing_one": "Não foi possível criar {{count}} clipe (sem gravação, ou o corte falhou). O resto está pronto.",
+    "clipsMissing_other": "Não foi possível criar {{count}} clipes (sem gravação, ou o corte falhou). O resto está pronto.",
+    "download": "Baixar",
     "namesFound_one": "Seu texto pode citar um participante ({{count}} lugar). Remover nomes vale para os rótulos, não para o que você escreveu.",
     "namesFound_other": "Seu texto pode citar participantes ({{count}} lugares). Remover nomes vale para os rótulos, não para o que você escreveu."
   },

@@ -92,6 +92,8 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
   // The chosen notebook output's dialog, drawn outside the menu (the menu closes
   // on any press outside it, and a portalled dialog counts as outside).
   const [notebookFormat, setNotebookFormat] = useState<"html" | "md" | "docx" | null>(null);
+  // Remove participant names: chosen first, in the menu, for whichever format follows.
+  const [notebookAnonymise, setNotebookAnonymise] = useState(false);
   // Loaded before the menu first opens, so keyboard focus lands on its first row.
   useEffect(() => {
     if (onNotebook) void loadNotebookMenu();
@@ -316,6 +318,8 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
             // The notebook's own outputs; Export Report… stays in File (owner, 3 Dec 2026).
             <Suspense fallback={null}>
               <NotebookExportMenu
+                anonymise={notebookAnonymise}
+                onToggleAnonymise={() => setNotebookAnonymise((on) => !on)}
                 onChoose={(format) => {
                   setOpen(false);
                   setNotebookFormat(format);
@@ -360,7 +364,11 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
       )}
       {notebookFormat ? (
         <Suspense fallback={null}>
-          <NotebookExportDialog format={notebookFormat} onClose={() => setNotebookFormat(null)} />
+          <NotebookExportDialog
+            format={notebookFormat}
+            anonymise={notebookAnonymise}
+            onClose={() => setNotebookFormat(null)}
+          />
         </Suspense>
       ) : null}
     </div>

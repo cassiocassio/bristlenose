@@ -35,6 +35,7 @@ const quotesCtx = vi.hoisted(() => ({ toggleStar: vi.fn() }));
 vi.mock("../../contexts/QuotesContext", () => quotesCtx);
 
 import type { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
 import { NotebookLens } from "./NotebookLens";
 import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
 
@@ -754,5 +755,221 @@ describe("the Mac's window close", () => {
     await waitFor(() => expect(unsaved()).toBe(false), { timeout: 5000 });
     view.unmount();
     expect(unsaved()).toBe(false); // a lens that has gone holds no close
+  }, 40000);
+});
+
+describe("a signal card from the insert menu", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  const CARD = {
+    location: "Costs",
+    source_type: "theme",
+    anchor: "",
+    group_name: "Sentiment",
+    colour_set: "",
+    count: 1,
+    participants: ["p1"],
+    n_eff: 1,
+    mean_intensity: 2,
+    concentration: 1,
+    composite_signal: 0.5,
+    confidence: "moderate",
+    flag: "Problem",
+    label: "frustration",
+    label_kind: "value",
+    quotes: [{ text: "It costs too much", participant_id: "p1", session_id: "s1", start_seconds: 12, intensity: 2, tag_names: [], quote_id: "r1" }],
+    evidence_assertions: [],
+  };
+
+  function stub(
+    post: () => Response | Promise<Response>,
+    extra: unknown[] = [],
+    above = false,
+    held: { get?: Promise<void> } = {},
+  ) {
+    const posts: unknown[] = [];
+    let reads = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook/blocks")) {
+          posts.push(JSON.parse(String(init?.body)));
+          return post();
+        }
+        if (url.includes("/signals/snapshot")) {
+          return respond({
+            snapshot: { codebooks: [{ codebook_id: "sentiment", codebook_name: "Emotional", colour_set: "", participant_ids: ["p1"], tag_colour_indices: {}, signals: [CARD] }] },
+          });
+        }
+        if (url.includes("/notebook?client=")) {
+          // The first read opens the page; a held one answers only when told.
+          reads += 1;
+          if (reads > 1 && held.get) await held.get;
+          return respond({
+            ...notebook("Lead"),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                ...(above ? extra : []),
+                { type: "paragraph", content: [{ type: "text", text: "Lead" }] },
+                { type: "paragraph", content: [{ type: "text", text: "Tail" }] },
+                ...(above ? [] : extra),
+              ],
+            },
+            blocks: extra.length
+              ? [{ blockId: "S1", kind: "signal", title: "Kept", note: "", clipOpen: false, attached: true, status: "ok", reason: null, signal: { ...CARD, key: "theme|Costs|Sentiment", codebook_id: "sentiment", codebook_name: "Emotional", codebook_colour_set: "", participant_ids: ["p1"], tag_colour_indices: {} } }]
+              : [],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    return posts;
+  }
+
+  async function chooseCard(dom: Ed) {
+    const ed = dom.editor as unknown as Editor;
+    ed.view.coordsAtPos = () => ({ top: 100, bottom: 116, left: 50, right: 58 });
+    // An empty line after "Lead", then / and the Signals row, then the card.
+    let end = 0;
+    ed.state.doc.forEach((n, pos) => {
+      if (n.textContent === "Lead") end = pos + n.nodeSize - 1;
+    });
+    act(() => {
+      ed.view.dispatch(ed.state.tr.setSelection(TextSelection.create(ed.state.doc, end)));
+      ed.commands.splitBlock();
+      ed.view.dispatch(ed.state.tr.insertText("/sig"));
+    });
+    const signalsRow = await waitFor(() => {
+      const row = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === "›Signals");
+      if (!row) throw new Error("no Signals row yet");
+      return row;
+    });
+    act(() => {
+      fireEvent.mouseDown(signalsRow);
+    });
+    const cardRow = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === "Costs · frustration")!;
+    act(() => {
+      fireEvent.mouseDown(cardRow);
+    });
+  }
+
+  const kinds = (ed: Editor) => {
+    const out: string[] = [];
+    ed.state.doc.forEach((n) => out.push(n.type.name === "evidence" ? `evidence:${n.attrs.blockId}` : n.textContent));
+    return out;
+  };
+
+  it("puts the card in place of the empty line the trigger was on, and draws the lens's card", async () => {
+    const posts = stub(() => respond({ blockId: "S9", revision: 2, attached: false }));
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await chooseCard(dom);
+    const ed = dom.editor as unknown as Editor;
+    await waitFor(() => expect(kinds(ed)).toEqual(["Study", "Lead", "evidence:S9", "Tail"]));
+    // Selected, as Show in Notebook leaves a block: the next key acts on it.
+    const sel = ed.state.selection as unknown as { node?: { attrs: { blockId: string } } };
+    expect(sel.node?.attrs.blockId).toBe("S9");
+    expect(posts).toEqual([{ ref: { kind: "signal", codebook: "sentiment", key: "theme|Costs|Sentiment", gen: "g" }, place: "detached" }]);
+    await waitFor(() => expect(dom.querySelector(".bn-nb-signal .signal-card")).not.toBeNull(), { timeout: 12000 });
+    expect(dom.querySelector(".bn-nb-signal")!.textContent).toContain("It costs too much");
+  }, 40000);
+
+  it("brings a card removed before back with its title and note, which the next save keeps", async () => {
+    stub(() => respond({ blockId: "S9", revision: 2, attached: false, title: "Why it stalls", note: "Ask design" }));
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await chooseCard(dom);
+    const title = await waitFor(() => {
+      const el = dom.querySelector<HTMLInputElement>(".bn-nb-embed-title");
+      if (!el) throw new Error("no block yet");
+      return el;
+    });
+    expect(title.value).toBe("Why it stalls");
+    expect(dom.querySelector<HTMLTextAreaElement>(".bn-nb-note")!.value).toBe("Ask design");
+  }, 40000);
+
+  it("reads the analysis id again once when the study was re-analysed since the page opened", async () => {
+    let calls = 0;
+    const posts = stub(() => {
+      calls += 1;
+      return calls === 1
+        ? respond({ reason: "stale_reference" }, 422)
+        : respond({ blockId: "S9", revision: 2, attached: false, title: "", note: "" });
+    });
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await chooseCard(dom);
+    const ed = dom.editor as unknown as Editor;
+    await waitFor(() => expect(kinds(ed)).toEqual(["Study", "Lead", "evidence:S9", "Tail"]));
+    expect(posts).toHaveLength(2);
+  }, 40000);
+
+  it("says so when the page turns read-only before the card can go in", async () => {
+    let answer: (r: Response) => void = () => {};
+    stub(() => new Promise<Response>((res) => (answer = res)));
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await chooseCard(dom);
+    const ed = dom.editor as unknown as Editor;
+    act(() => ed.setEditable(false, false)); // another window took the page meanwhile
+    await act(async () => {
+      answer(respond({ blockId: "S9", revision: 2, attached: false, title: "", note: "" }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await waitFor(() => expect(dom.closest(".bn-notebook")!.textContent).toContain("The signal couldn’t be added to the notebook."));
+    expect(kinds(ed)).not.toContain("evidence:S9");
+  }, 40000);
+
+  it("keeps a card placed while a sync's read was in flight, which did not know it yet", async () => {
+    let release: () => void = () => {};
+    const get = new Promise<void>((r) => (release = r));
+    stub(() => respond({ blockId: "S9", revision: 2, attached: false, title: "", note: "" }), [], false, { get });
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    act(() => mockRevision.set(7)); // a sync starts; its read is held
+    await chooseCard(dom);
+    const ed = dom.editor as unknown as Editor;
+    await waitFor(() => expect(kinds(ed)).toContain("evidence:S9"));
+    await act(async () => {
+      release(); // the read answers without S9
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    await waitFor(() => expect(dom.querySelector(".bn-nb-signal .signal-card")).not.toBeNull(), { timeout: 12000 });
+    act(() => mockRevision.set(null));
+  }, 40000);
+
+  it("moves a card already in the page to where it was asked for", async () => {
+    stub(
+      () => respond({ reason: "already_in_notebook", blockId: "S1" }, 409),
+      [{ type: "evidence", attrs: { blockId: "S1" } }],
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const ed = dom.editor as unknown as Editor;
+    await waitFor(() => expect(kinds(ed)).toEqual(["Study", "Lead", "Tail", "evidence:S1"]));
+    await chooseCard(dom);
+    await waitFor(() => expect(kinds(ed)).toEqual(["Study", "Lead", "evidence:S1", "Tail"]));
+    const sel = ed.state.selection as unknown as { node?: { attrs: { blockId: string } } };
+    expect(sel.node?.attrs.blockId).toBe("S1");
+  }, 40000);
+
+  it("moves a card from above the line down to it, every position after it shifted", async () => {
+    stub(
+      () => respond({ reason: "already_in_notebook", blockId: "S1" }, 409),
+      [{ type: "evidence", attrs: { blockId: "S1" } }],
+      true,
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const ed = dom.editor as unknown as Editor;
+    await waitFor(() => expect(kinds(ed)).toEqual(["Study", "evidence:S1", "Lead", "Tail"]));
+    await chooseCard(dom);
+    await waitFor(() => expect(kinds(ed)).toEqual(["Study", "Lead", "evidence:S1", "Tail"]));
   }, 40000);
 });

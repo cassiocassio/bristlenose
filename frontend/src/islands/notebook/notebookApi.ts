@@ -6,6 +6,7 @@
  * document with a base revision, not a delta (§4.5).
  */
 
+import type { CodebookSignalsListResponse, TagSignal } from "../../utils/types";
 import { apiBase, authHeaders } from "../../utils/api";
 
 export type BlockStatus = "ok" | "hidden" | "set_aside" | "gone" | "unavailable";
@@ -29,7 +30,19 @@ export interface NotebookBlock {
   status: BlockStatus;
   reason: string | null;
   quote?: QuoteDisplay;
+  /** A signal card as the Signals lens has it now (docs/design-notebook.md §6.1). */
+  signal?: SignalDisplay;
 }
+
+/** The server's card (`TagSignal`), with the codebook it belongs to. */
+export type SignalDisplay = TagSignal & {
+  key: string;
+  codebook_id: string;
+  codebook_name: string;
+  codebook_colour_set: string;
+  participant_ids: string[];
+  tag_colour_indices: Record<string, number>;
+};
 
 export interface NotebookDocNode {
   type: string;
@@ -109,6 +122,9 @@ export interface BlockAnswer {
   blockId: string;
   revision: number;
   attached: boolean;
+  /** A removed block comes back with the researcher's title and note. */
+  title?: string;
+  note?: string;
 }
 
 /** Make evidence for a quote. `end` appends it (from another lens); `detached`
@@ -119,6 +135,40 @@ export function postQuoteBlock(
   gen: string | null,
 ): Promise<BlockAnswer> {
   return send("POST", "/notebook/blocks", { ref: { kind: "quote", id: quoteId, gen }, place });
+}
+
+/** Make evidence for a signal card, by its codebook and card key (§5.2). The
+ *  insert menu sends `detached` and places the block itself. */
+export function postSignalBlock(
+  codebook: string,
+  key: string,
+  place: "end" | "detached",
+  gen: string | null,
+): Promise<BlockAnswer> {
+  return send("POST", "/notebook/blocks", { ref: { kind: "signal", codebook, key, gen }, place });
+}
+
+/** The study's signal cards, as the Signals lens has them now: its stored
+ *  report (never calculated here). Empty when there is none yet. */
+export async function getSignalCards(): Promise<SignalDisplay[]> {
+  const res = await fetch(`${apiBase()}/signals/snapshot`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`signals ${res.status}`);
+  const body = (await res.json()) as { snapshot: CodebookSignalsListResponse | null };
+  const out: SignalDisplay[] = [];
+  for (const cb of body.snapshot?.codebooks ?? []) {
+    for (const s of cb.signals) {
+      out.push({
+        ...s,
+        key: `${s.source_type}|${s.location}|${s.group_name}`,
+        codebook_id: cb.codebook_id,
+        codebook_name: cb.codebook_name,
+        codebook_colour_set: cb.colour_set,
+        participant_ids: cb.participant_ids ?? [],
+        tag_colour_indices: cb.tag_colour_indices ?? {},
+      });
+    }
+  }
+  return out;
 }
 
 export function removeQuoteBlock(quoteId: string): Promise<{ blockId: string; revision: number }> {

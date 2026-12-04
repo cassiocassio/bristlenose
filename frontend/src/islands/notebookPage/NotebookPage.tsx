@@ -22,7 +22,7 @@ export interface IrInline {
 }
 
 export interface IrBlock {
-  kind: "title" | "heading" | "paragraph" | "list" | "rule" | "evidence";
+  kind: "title" | "heading" | "paragraph" | "list" | "rule" | "evidence" | "signal";
   inlines?: IrInline[];
   ordered?: boolean;
   start?: number;
@@ -38,6 +38,11 @@ export interface IrBlock {
   /** The clip's captions, when they are not drawn into its pixels: carried in
    *  the page's data, since a page opened from disk may not fetch a file. */
   cues?: { start: number; end: number; text: string }[];
+  /** A signal card: its label and place, as the Signals lens heads it, and its finding. */
+  label?: string;
+  place?: string;
+  finding?: string;
+  narrative?: string;
 }
 
 export interface NotebookIr {
@@ -136,6 +141,21 @@ function blocks(list: IrBlock[] = []): ReactNode[] {
             </blockquote>
             <figcaption>{`— ${b.who ?? ""}, ${b.timecode ?? ""}`}</figcaption>
             {b.clip ? <Clip src={b.clip} audio={b.audio} cues={b.cues} /> : null}
+            {b.note ? <p className="bn-nbp-note">{b.note}</p> : null}
+          </figure>
+        );
+      case "signal":
+        return (
+          <figure key={n} className="bn-nbp-evidence bn-nbp-signal">
+            {b.title ? <p className="bn-nbp-evidence-title">{b.title}</p> : null}
+            <blockquote>
+              <p>
+                <strong>{b.label ?? ""}</strong>
+                {b.place ? ` · ${b.place}` : null}
+              </p>
+              {b.finding ? <p>{b.finding}</p> : null}
+              {b.narrative ? <p>{b.narrative}</p> : null}
+            </blockquote>
             {b.note ? <p className="bn-nbp-note">{b.note}</p> : null}
           </figure>
         );

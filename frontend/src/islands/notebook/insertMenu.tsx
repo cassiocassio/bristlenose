@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { Extension, textblockTypeInputRule, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { PersonBadge } from "../../components/PersonBadge";
+import type { SignalDisplay } from "./notebookApi";
 import { announce } from "../../utils/announce";
 
 export type TriggerKind = "/" | "@" | "#";
@@ -161,28 +162,40 @@ interface Row {
 
 const ROLE_ORDER: Person["role"][] = ["participant", "moderator", "observer"];
 
-/** The menu, drawn under the trigger while the caret is in one. */
 /** Long enough that typing a word says one count, not one per letter. */
 export const MENU_ANNOUNCE_DELAY_MS = 500;
 
+/** The menu, drawn under the trigger while the caret is in one. */
 export function InsertMenu({
   editor,
   people,
   tags,
+  signals = [],
+  onSignal,
   editable,
 }: {
   editor: Editor;
   people: Person[];
   tags: TagItem[];
+  /** The study's signal cards, for Signals › (§9.2). */
+  signals?: SignalDisplay[];
+  /** Put a card where the trigger is (the lens makes its block and places it). */
+  onSignal?: (card: SignalDisplay, range: { from: number; to: number }) => void;
   editable: boolean;
 }) {
   const { t } = useTranslation("notebook");
   const [menu, setMenu] = useState<Trigger | null>(null);
+  // Signals ›: the trigger it was chosen on lists the cards; any other closes it.
+  const [sub, setSub] = useState<number | null>(null);
   // The row it would take, for this menu and query: a new query starts at the top.
   const [choice, setChoice] = useState<{ of: string; index: number }>({ of: "", index: 0 });
 
   useEffect(() => {
-    const read = () => setMenu(editor.isEditable ? (insertKey.getState(editor.state)?.trigger ?? null) : null);
+    const read = () => {
+      const trigger = editor.isEditable ? (insertKey.getState(editor.state)?.trigger ?? null) : null;
+      setMenu(trigger);
+      if (!trigger) setSub(null);
+    };
     // Fixed under its trigger: drawn again as the page scrolls or the window resizes.
     const redraw = () => setMenu((m) => (m ? { ...m } : m));
     editor.on("transaction", read);
@@ -195,7 +208,8 @@ export function InsertMenu({
     };
   }, [editor]);
 
-  const of = menu ? `${menu.kind}${menu.query}` : "";
+  const inSignals = menu !== null && menu.kind === "/" && sub === menu.from;
+  const of = menu ? `${menu.kind}${inSignals ? "›" : ""}${menu.query}` : "";
   const active = choice.of === of ? choice.index : 0;
   const setActive = (next: number | ((a: number) => number)) =>
     setChoice((c) => ({ of, index: typeof next === "function" ? next(c.of === of ? c.index : 0) : next }));
@@ -207,13 +221,39 @@ export function InsertMenu({
     const replace = () => editor.chain().focus(null, { scrollIntoView: false }).deleteRange({ from: menu.from, to: menu.to });
     const retype = (to: TriggerKind) => () =>
       editor.chain().focus(null, { scrollIntoView: false }).insertContentAt({ from: menu.from, to: menu.to }, to).run();
+    if (menu.kind === "/" && inSignals) {
+      // A card by its place, as the Signals lens heads it, then its label.
+      return signals
+        .filter((s) => has(`${s.location} ${s.label || s.group_name}`))
+        // Two places can share a label within a codebook, and so a key: the
+        // row's key also carries its position (the reference still names one).
+        .map((s, k) => ({
+          key: `s-${k}-${s.codebook_id}-${s.key}`,
+          face: "",
+          label: `${s.location} · ${s.label || s.group_name}`,
+          run: () => onSignal?.(s, { from: menu.from, to: menu.to }),
+        }));
+    }
     if (menu.kind === "/") {
       const out: Row[] = [
         { key: "heading", face: "#", label: t("format.heading"), run: () => replace().setNode("heading", { level: 2 }).run() },
         { key: "people", face: "@", label: t("common:search.suggest.people"), run: retype("@") },
         { key: "tag", face: "#", label: t("insert.tag"), run: retype("#") },
         { key: "divider", face: "—", label: t("insert.divider"), run: () => replace().setHorizontalRule().run() },
-      ].filter((r) => !menu.inList || (r.key !== "heading" && r.key !== "divider")); // a list holds neither (review)
+        ...(signals.length && onSignal
+          ? [
+              {
+                key: "signals",
+                face: "›",
+                label: t("common:nav.signals"),
+                run: () => {
+                  setSub(menu.from);
+                  retype("/")();
+                },
+              },
+            ]
+          : []),
+      ].filter((r) => !menu.inList || (r.key !== "heading" && r.key !== "divider" && r.key !== "signals")); // a list holds none of them (review)
       // Four fixed rows: a word starting with what was typed ("di" is Divider,
       // not heaDIng).
       return out.filter((r) => r.label.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)));
@@ -262,7 +302,7 @@ export function InsertMenu({
             .insertContent([{ type: "tag", attrs: { tagId: tag.id } }, { type: "text", text: " " }])
             .run(),
       }));
-  }, [menu, people, tags, editor, t]);
+  }, [menu, inSignals, people, tags, signals, onSignal, editor, t]);
 
   const at = rows.length ? Math.min(active, rows.length - 1) : 0;
 

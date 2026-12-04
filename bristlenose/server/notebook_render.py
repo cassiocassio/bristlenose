@@ -88,7 +88,7 @@ class Clip:
 
 @dataclass
 class Block:
-    kind: str  # title | heading | paragraph | list | rule | evidence
+    kind: str  # title | heading | paragraph | list | rule | evidence | signal
     inlines: list[Inline] = field(default_factory=list)
     ordered: bool = False
     start: int = 1
@@ -101,6 +101,13 @@ class Block:
     name: str = ""
     timecode: str = ""
     clip: Clip | None = None
+    # signal: the card as the Signals lens heads it, and its finding. No quotes:
+    # which four a card shows is the lens's editorial choice (selectQuotes),
+    # made in the page, not repeated here.
+    label: str = ""
+    place: str = ""
+    finding: str = ""
+    narrative: str = ""
 
 
 @dataclass
@@ -113,6 +120,18 @@ class Rendered:
     anonymise: bool
     #: Open clips left out because the researcher chose to leave clips out.
     clips_left_out: int = 0
+
+
+def _shown_narrative(sig: dict[str, Any]) -> str:
+    """A card's narrative as the Signals lens shows it (``SignalCard``): the
+    model writes "claim || evidence"; once the card has evidence assertions, or
+    had them before a hide removed some, the lens shows the claim alone, because
+    the evidence half was written over every quote, a hidden one included
+    (§6.1: if not in the lens, not shared). Otherwise both halves, unmarked."""
+    lead, _, rest = str(sig.get("elaboration") or "").partition("||")
+    if sig.get("evidence_assertions") or sig.get("had_evidence_assertions"):
+        return lead.strip()
+    return " ".join(part for part in (lead.strip(), rest.strip()) if part)
 
 
 def _speaker_names(db: Session, project_id: int) -> dict[tuple[str, str], str]:
@@ -227,6 +246,20 @@ def render(
                 bid = str((child.get("attrs") or {}).get("blockId", ""))
                 row = by_id.get(bid)
                 status = row["status"] if row else "gone"
+                if status == "ok" and row and "signal" in row:
+                    sig = row["signal"]
+                    out.append(
+                        Block(
+                            "signal",
+                            title=row["title"],
+                            note=row["note"],
+                            label=str(sig.get("label") or sig.get("group_name") or ""),
+                            place=str(sig.get("location") or ""),
+                            finding=str(sig.get("signal_name") or ""),
+                            narrative=_shown_narrative(sig),
+                        )
+                    )
+                    continue
                 if status != "ok" or not row or "quote" not in row:
                     left_out[status] = left_out.get(status, 0) + 1
                     continue
@@ -365,6 +398,23 @@ def _md_blocks(blocks: list[Block], indent: str = "") -> list[str]:
                 note = _md_safe_lines(escape_markdown_speech(b.note))
                 lines.append(indent + note.replace("\n", "\n" + indent))
             out.append("\n".join(lines))
+        elif b.kind == "signal":
+            lines = []
+            if b.title:
+                lines.append(f"{indent}**{escape_markdown_speech(_one_line(b.title))}**")
+                lines.append("")
+            head = escape_markdown_speech(_one_line(b.label))
+            place = escape_markdown_speech(_one_line(b.place))
+            lines.append(f"{indent}> **{head}** · {place}" if place else f"{indent}> **{head}**")
+            for text in (b.finding, b.narrative):
+                if text:
+                    lines.append(f"{indent}>")
+                    lines.append(f"{indent}> {escape_markdown_speech(_one_line(text))}")
+            if b.note:
+                lines.append("")
+                note = _md_safe_lines(escape_markdown_speech(b.note))
+                lines.append(indent + note.replace("\n", "\n" + indent))
+            out.append("\n".join(lines))
     return out
 
 
@@ -428,6 +478,16 @@ def _html_blocks(blocks: list[Block]) -> list[str]:
             parts.append(
                 f"<blockquote><p>{LQUOTE}{_h(b.quote)}{RQUOTE}</p><p>{cite}</p>{clip}</blockquote>"
             )
+            if b.note:
+                parts.append(f"<p>{_h(b.note)}</p>")
+            out.append("".join(parts))
+        elif b.kind == "signal":
+            parts = []
+            if b.title:
+                parts.append(f"<p><strong>{_h(b.title)}</strong></p>")
+            head = f"<strong>{_h(b.label)}</strong>" + (f" · {_h(b.place)}" if b.place else "")
+            body = "".join(f"<p>{_h(t)}</p>" for t in (b.finding, b.narrative) if t)
+            parts.append(f"<blockquote><p>{head}</p>{body}</blockquote>")
             if b.note:
                 parts.append(f"<p>{_h(b.note)}</p>")
             out.append("".join(parts))
@@ -502,6 +562,18 @@ def to_docx(r: Rendered) -> bytes:
                 doc.add_paragraph(_xml_safe(f"{EM_DASH} {attribution(b)}, {b.timecode}"))
                 if b.clip:
                     doc.add_paragraph(_xml_safe(b.clip.path))
+                if b.note:
+                    doc.add_paragraph(_xml_safe(b.note))
+            elif b.kind == "signal":
+                if b.title:
+                    doc.add_paragraph().add_run(_xml_safe(b.title)).bold = True
+                head = doc.add_paragraph(style="Quote")
+                head.add_run(_xml_safe(b.label)).bold = True
+                if b.place:
+                    head.add_run(_xml_safe(f" · {b.place}"))
+                for text in (b.finding, b.narrative):
+                    if text:
+                        doc.add_paragraph(_xml_safe(text), style="Quote")
                 if b.note:
                     doc.add_paragraph(_xml_safe(b.note))
 
@@ -668,6 +740,18 @@ def to_slack_messages(r: Rendered) -> list[list[dict[str, Any]]]:
             if b.note:
                 lines.append(_slack_escape(b.note))
             section("\n".join(lines))
+        elif b.kind == "signal":
+            lines = []
+            if b.title:
+                lines.append(f"*{_slack_escape(_one_line(b.title))}*")
+            head = f"*{_slack_escape(_one_line(b.label))}*"
+            lines.append(f"> {head} · {_slack_escape(_one_line(b.place))}" if b.place else f"> {head}")
+            for text in (b.finding, b.narrative):
+                if text:
+                    lines.append(f"> {_slack_escape(_one_line(text))}")
+            if b.note:
+                lines.append(_slack_escape(b.note))
+            section("\n".join(lines))
     return [blocks[i : i + SLACK_BLOCKS_MAX] for i in range(0, len(blocks), SLACK_BLOCKS_MAX)]
 
 
@@ -723,6 +807,11 @@ def _ir_blocks(blocks: list[Block]) -> list[dict[str, Any]]:
                     d["audio"] = True
                 if b.clip.cues:
                     d["cues"] = [{"start": s, "end": e, "text": t} for s, e, t in b.clip.cues]
+        elif b.kind == "signal":
+            d.update(
+                title=b.title, note=b.note, label=b.label, place=b.place,
+                finding=b.finding, narrative=b.narrative,
+            )
         out.append(d)
     return out
 

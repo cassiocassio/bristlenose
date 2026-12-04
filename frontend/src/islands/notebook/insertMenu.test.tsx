@@ -15,6 +15,7 @@ import { baseExtensions, toServerDoc } from "./schema";
 import type { NotebookDocNode } from "./notebookApi";
 import { LiveMention, LiveTag, setChipNames } from "./chips";
 import { InsertMenu, InsertMenuExt, MENU_ANNOUNCE_DELAY_MS, triggerAt, type Person, type TagItem } from "./insertMenu";
+import type { SignalDisplay } from "./notebookApi";
 import { ensureNotebookStrings } from "./notebookStrings";
 
 const said = vi.hoisted(() => [] as string[]);
@@ -358,6 +359,121 @@ describe("what VoiceOver hears", () => {
   });
 });
 
+describe("Signals ›", () => {
+  const card = (location: string, label: string): SignalDisplay =>
+    ({
+      key: `theme|${location}|Sentiment`,
+      location,
+      label,
+      group_name: "Sentiment",
+      source_type: "theme",
+      codebook_id: "sentiment",
+      codebook_name: "Emotional signals",
+      codebook_colour_set: "",
+      participant_ids: [],
+      tag_colour_indices: {},
+    }) as unknown as SignalDisplay;
+  const CARDS = [card("Costs", "frustration"), card("Careers", "hope")];
+
+  it("lists the study's cards by place and label, and hands the chosen one over with the trigger", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("Before ");
+    const chosen: { card: SignalDisplay; range: { from: number; to: number } }[] = [];
+    const view = render(
+      <InsertMenu
+        editor={editor as never}
+        people={PEOPLE}
+        tags={TAGS}
+        signals={CARDS}
+        onSignal={(c, range) => chosen.push({ card: c, range })}
+        editable
+      />,
+    );
+    typeIn(editor, "/sig");
+    const rows = () => [...view.container.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    expect(rows()).toEqual(["›Signals"]);
+    act(() => {
+      fireEvent.mouseDown(view.container.querySelector('[role="option"]')!);
+    });
+    expect(rows()).toEqual(["Costs · frustration", "Careers · hope"]);
+    typeIn(editor, "car"); // the list narrows by what is typed after the /
+    expect(rows()).toEqual(["Careers · hope"]);
+    expect(key(editor, "Enter")).toBe(true);
+    expect(chosen).toHaveLength(1);
+    expect(chosen[0].card.location).toBe("Careers");
+    const { from, to } = chosen[0].range;
+    expect(editor.state.doc.textBetween(from, to)).toBe("/car");
+  });
+
+  it("is not offered without cards", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("Before ");
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} signals={[]} onSignal={() => {}} editable />);
+    typeIn(editor, "/");
+    expect([...view.container.querySelectorAll('[role="option"]')].map((o) => o.textContent)).not.toContain("›Signals");
+    view.rerender(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} signals={CARDS} onSignal={() => {}} editable />);
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setMeta("refresh", true));
+    });
+    expect([...view.container.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toContain("›Signals");
+  });
+
+  it("a / dismissed and typed again in the same place starts at the top level", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("Before ");
+    document.body.append(editor.view.dom);
+    const view = render(
+      <InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} signals={CARDS} onSignal={() => {}} editable />,
+    );
+    typeIn(editor, "/sig");
+    act(() => {
+      fireEvent.mouseDown(view.container.querySelector('[role="option"]')!);
+    });
+    expect(view.container.querySelector('[role="option"]')!.textContent).toBe("Costs · frustration");
+    key(editor, "Escape");
+    // Back over the / and type it again: the same place, a new menu.
+    act(() => {
+      const end = editor.state.doc.content.size - 1;
+      editor.view.dispatch(editor.state.tr.delete(end - 1, end));
+    });
+    typeIn(editor, "/");
+    expect([...view.container.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toContain("#Heading");
+    editor.view.dom.remove();
+  });
+
+  it("a new trigger typed from inside the card list starts at the top level", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("Before ");
+    const view = render(
+      <InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} signals={CARDS} onSignal={() => {}} editable />,
+    );
+    typeIn(editor, "/sig");
+    act(() => {
+      fireEvent.mouseDown(view.container.querySelector('[role="option"]')!);
+    });
+    // A full-width ／ and a word open a new menu with no gap: the old one never closed.
+    typeIn(editor, "\uff0fh");
+    const rows = [...view.container.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    expect(rows).toContain("#Heading");
+    expect(rows).not.toContain("Careers · hope");
+  });
+
+  it("closes the card list with the menu: a later / starts at the top level", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("Before ");
+    const view = render(
+      <InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} signals={CARDS} onSignal={() => {}} editable />,
+    );
+    typeIn(editor, "/sig");
+    act(() => {
+      fireEvent.mouseDown(view.container.querySelector('[role="option"]')!);
+    });
+    typeIn(editor, " "); // the word ends: the menu shuts
+    typeIn(editor, "/");
+    expect([...view.container.querySelectorAll('[role="option"]')].map((o) => o.textContent)).toContain("#Heading");
+  });
+});
+
 describe("the menu in its places", () => {
   it("opens after a soft line break, as after a space", () => {
     const editor = makeEditor();
@@ -386,8 +502,12 @@ describe("the menu in its places", () => {
         ],
       });
     });
-    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    const signals = [{ key: "k", location: "Costs", label: "x", codebook_id: "c" }] as unknown as SignalDisplay[];
+    const view = render(
+      <InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} signals={signals} onSignal={() => {}} editable />,
+    );
     typeIn(editor, "/");
+    // A signal card is a block of its own, as a divider is: not inside a list.
     expect([...view.container.querySelectorAll('[role="option"]')].map((r) => r.textContent)).toEqual(["@People", "#Tag"]);
   });
 

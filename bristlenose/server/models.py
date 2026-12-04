@@ -880,9 +880,11 @@ class NotebookBlock(Base):
     its quote (the fifth arm of ``importer._pinned_quote_ids``), and a quote is
     attached at most once per notebook (the partial unique index).
 
-    Stores no participant text: a block's words are drawn live from its quote.
-    When the quote is deleted (its session withdrawn), the importer deletes the
-    row and removes its node from the document.
+    Stores no participant text: a block's words are drawn live from its quote,
+    or, for a signal card (``kind="signal"``, ``quote_id`` NULL, ``ref`` naming
+    its codebook and card key), from the Signals lens's stored report. When the
+    quote is deleted (its session withdrawn), the importer deletes the row and
+    removes its node from the document.
     """
 
     __tablename__ = "notebook_blocks"

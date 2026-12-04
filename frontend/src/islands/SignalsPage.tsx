@@ -38,6 +38,7 @@ import {
   isFromSentimentLens,
   signalDomId,
 } from "../utils/signalDedup";
+import { adaptCodebookSignal } from "../utils/signalAdapt";
 import { reportHref } from "../utils/reportHref";
 import { markArrived } from "../utils/arrival";
 import { featureFlags } from "../utils/featureFlags";
@@ -58,7 +59,6 @@ import type {
   SentimentSignal,
   SourceBreakdown,
   SignalEvidenceAssertion,
-  TagSignalQuote,
   UnifiedSignal,
   UnifiedQuote,
 } from "../utils/types";
@@ -225,41 +225,7 @@ function adaptSentimentSignals(data: SentimentSignalsData): UnifiedSignal[] {
 function adaptCodebookSignals(data: CodebookSignalsListResponse): UnifiedSignal[] {
   const all: UnifiedSignal[] = [];
   for (const cb of data.codebooks) {
-    for (const s of cb.signals) {
-      all.push({
-        key: `${s.source_type}|${s.location}|${s.group_name}`,
-        location: s.location,
-        sourceType: s.source_type,
-        anchor: s.anchor,
-        columnLabel: s.group_name,
-        label: s.label,
-        labelKind: s.label_kind,
-        flag: s.flag,
-        colourSet: s.colour_set || cb.colour_set,
-        codebookName: cb.codebook_name,
-        participants: s.participants,
-        nEff: s.n_eff,
-        meanIntensity: s.mean_intensity,
-        concentration: s.concentration,
-        compositeSignal: s.composite_signal,
-        quotes: s.quotes.map((q: TagSignalQuote) => ({
-          text: q.text,
-          pid: q.participant_id,
-          sessionId: q.session_id,
-          startSeconds: q.start_seconds,
-          intensity: q.intensity,
-          tagNames: q.tag_names || [],
-          colourSet: s.colour_set || cb.colour_set,
-          tagColourIndices: cb.tag_colour_indices || {},
-          quoteId: q.quote_id,
-        })),
-        signalName: s.signal_name ?? null,
-        pattern: s.pattern ?? null,
-        elaboration: s.elaboration ?? null,
-        evidenceAssertions: s.evidence_assertions ?? [],
-        hadEvidenceAssertions: s.had_evidence_assertions ?? false,
-      });
-    }
+    for (const s of cb.signals) all.push(adaptCodebookSignal(cb, s));
   }
   return all.sort((a, b) => b.compositeSignal - a.compositeSignal);
 }

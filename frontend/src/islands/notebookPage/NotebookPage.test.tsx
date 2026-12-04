@@ -59,6 +59,33 @@ describe("NotebookPage", () => {
     expect(container.querySelector("audio")?.getAttribute("src")).toBe("clips/a.m4a");
   });
 
+  it("draws a signal card with its finding, and runs nothing typed in it", () => {
+    const { container } = render(
+      <NotebookPage
+        ir={{
+          blocks: [
+            {
+              kind: "signal",
+              title: "Why it stalls",
+              label: "Frustration",
+              place: "Checkout",
+              finding: "<b>The bank step</b>",
+              narrative: "Three of five stopped.",
+              note: "Ask design",
+            },
+          ],
+        }}
+      />,
+    );
+    const card = container.querySelector(".bn-nbp-signal")!;
+    expect(card.querySelector("strong")!.textContent).toBe("Frustration");
+    expect(card.textContent).toContain("· Checkout");
+    expect(card.textContent).toContain("<b>The bank step</b>"); // text, not markup
+    expect(card.querySelector("b")).toBeNull();
+    expect(card.textContent).toContain("Three of five stopped.");
+    expect(card.querySelector(".bn-nbp-note")!.textContent).toBe("Ask design");
+  });
+
   it("keeps an empty line the researcher left", () => {
     const { container } = render(<NotebookPage ir={{ blocks: [{ kind: "paragraph", inlines: [] }] }} />);
     expect(container.querySelector("p br")).not.toBeNull();

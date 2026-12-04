@@ -32,7 +32,8 @@ import { toggleStar } from "../../contexts/QuotesContext";
 import type { QuoteResponse } from "../../utils/types";
 import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
 import { EvidenceGuard, FROM_SERVER, REMOVE_EVIDENCE, evidenceNode } from "./evidence";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, type Transaction } from "@tiptap/pm/state";
+import { Mapping } from "@tiptap/pm/transform";
 import { postNotebookUndoState } from "./notebookBridge";
 import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
@@ -59,7 +60,12 @@ import {
   type NotebookDocNode,
   type NotebookResponse,
   type SaveBody,
+  getSignalCards,
+  NotebookRequestError,
+  postSignalBlock,
+  type SignalDisplay,
 } from "./notebookApi";
+import { adaptCodebookSignal } from "../../utils/signalAdapt";
 import "./notebook.css";
 import { ensureNotebookStrings } from "./notebookStrings";
 import { setNotebookBlock, setNotebookDirty, setNotebookFlusher } from "./notebookFlush";
@@ -105,6 +111,36 @@ function useHasVideo(session: string | undefined): boolean {
   return has;
 }
 
+/** The Signals lens's own card, loaded when a notebook first shows one. */
+const SignalCard = lazy(() => import("../SignalsPage").then((m) => ({ default: m.SignalCard })));
+
+/** A signal card in the page, drawn by the lens's component on the lens's
+ *  data, so it reads as it does there (docs/design-notebook.md §5.2). */
+function SignalEvidence({ card }: { card: SignalDisplay }) {
+  const signal = useMemo(
+    () =>
+      adaptCodebookSignal(
+        {
+          codebook_name: card.codebook_name,
+          colour_set: card.codebook_colour_set,
+          tag_colour_indices: card.tag_colour_indices,
+        },
+        card,
+      ),
+    [card],
+  );
+  return (
+    <div className="signal-cards bn-nb-signal">
+      {/* The place it is about: the Signals lens heads its page with it, so
+          the card alone does not say it (the mockup's signal card does). */}
+      <div className="signal-card-location bn-nb-signal-place">{card.location}</div>
+      <Suspense fallback={null}>
+        <SignalCard signal={signal} allPids={card.participant_ids} isSentiment={false} elaborationsIn />
+      </Suspense>
+    </div>
+  );
+}
+
 /** Re-render when the notebook's strings for a new language arrive: they are
  *  added after i18next's languageChanged, which alone would leave English. */
 const STRINGS_OPTS = { bindI18nStore: "added" } as UseTranslationOptions<undefined>;
@@ -125,7 +161,9 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   const hasVideo = useHasVideo(block?.quote?.session);
   const q = block?.quote ? ctx?.byId.get(block.quote.id) : undefined;
   let body: ReactNode;
-  if (!block || (block.status === "ok" && !q)) {
+  if (block?.status === "ok" && block.signal) {
+    body = <SignalEvidence card={block.signal} />;
+  } else if (!block || (block.status === "ok" && !q)) {
     body = <p className="bn-nb-status">{t("status.loading")}</p>;
   } else if (block.status === "ok" && q && ctx) {
     body = <div className="quote-group">{ctx.renderCard(q)}</div>;
@@ -138,7 +176,9 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   }
   const label = block?.quote
     ? t("blockLabel", { code: block.quote.participant, title: block.title })
-    : t("blockLabelUnknown");
+    : block?.signal
+      ? t("blockLabelSignal", { label: block.signal.label || block.signal.group_name, title: block.title })
+      : t("blockLabelUnknown");
   return (
     <NodeViewWrapper
       className={`bn-nb-evidence${selected ? " bn-selected" : ""}`}
@@ -579,6 +619,117 @@ function NotebookEditor({
   // The study's people and tags, for the @ and # menus and the chips' names.
   const [people, setPeople] = useState<Person[]>([]);
   const [tags, setTags] = useState<TagItem[]>([]);
+  // The study's signal cards, for the insert menu's Signals › (§9.2): the
+  // lens's own stored report, read when the page opens and when it comes back.
+  const [signals, setSignals] = useState<SignalDisplay[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      getSignalCards()
+        .then((cards) => live && setSignals(cards))
+        .catch(() => {}); // a failed read keeps the list it had
+    void load();
+    const onVisible = () => document.visibilityState === "visible" && void load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      live = false;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  const analysisGen = useRef(initial.analysisGen);
+  // Signals › chose a card: make its block on the server, then put it where the
+  // trigger was (mapped through whatever was typed meanwhile). A card already in
+  // the page moves here instead, as a quote does (§4.3).
+  const addSignal = useCallback(
+    (card: SignalDisplay, range: { from: number; to: number }) => {
+      if (!editor || !editor.isEditable) return;
+      editor.chain().focus(null, { scrollIntoView: false }).deleteRange(range).run();
+      const mapping = new Mapping();
+      const track = ({ transaction }: { transaction: Transaction }) => mapping.appendMapping(transaction.mapping);
+      editor.on("transaction", track);
+      const refused = () => {
+        editor.off("transaction", track);
+        if (!editor.isDestroyed) setStatus(t("signalNotAdded"));
+      };
+      const place = (blockId: string, answer: { title?: string; note?: string } | null) => {
+        editor.off("transaction", track);
+        if (editor.isDestroyed) return;
+        // Read-only since (another window took the page): it cannot go in; say so.
+        if (!editor.isEditable) return refused();
+        if (answer) {
+          // A card removed before comes back with its title and note (the
+          // server's answer): blanks here would be saved over them (review).
+          setBlocks((prev) =>
+            new Map(prev).set(blockId, {
+              blockId,
+              kind: "signal",
+              title: answer.title ?? "",
+              note: answer.note ?? "",
+              clipOpen: false,
+              attached: false,
+              status: "ok",
+              reason: null,
+              signal: card,
+            }),
+          );
+        }
+        const at = mapping.map(range.from);
+        const { state } = editor;
+        const node = state.schema.nodes.evidence.create({ blockId });
+        let tr = state.tr;
+        // Already in the page: take it from where it is (one step, so the
+        // evidence guard sees a move, not a removal).
+        let found: { pos: number; size: number } | null = null;
+        state.doc.descendants((n, pos) => {
+          if (found) return false;
+          if (n.type.name === "evidence" && n.attrs.blockId === blockId) found = { pos, size: n.nodeSize };
+          return !found;
+        });
+        let target = at;
+        if (found) {
+          const { pos, size } = found as { pos: number; size: number };
+          tr = tr.delete(pos, pos + size);
+          target = tr.mapping.map(at);
+        }
+        // An evidence block goes between blocks: where the trigger's line was
+        // left empty, in its place; otherwise after that line.
+        const $at = tr.doc.resolve(Math.min(target, tr.doc.content.size));
+        const line = $at.depth >= 1 ? $at.node(1) : null;
+        let placed: number;
+        if (line && line.isTextblock && line.content.size === 0 && line.type.name !== "title") {
+          placed = $at.before(1);
+          tr = tr.replaceWith(placed, $at.after(1), node);
+        } else {
+          placed = $at.depth >= 1 ? $at.after(1) : $at.pos;
+          tr = tr.insert(placed, node);
+        }
+        // The card selected, as Show in Notebook leaves one: the next key acts on it.
+        tr = tr.setSelection(NodeSelection.create(tr.doc, placed));
+        editor.view.dispatch(tr.scrollIntoView());
+      };
+      // Re-analysed since the page opened: the analysis id is read again, once.
+      const post = () =>
+        postSignalBlock(card.codebook_id, card.key, "detached", analysisGen.current).catch(async (e) => {
+          if (!(e instanceof NotebookRequestError) || e.refusal.reason !== "stale_reference") throw e;
+          analysisGen.current = (await getNotebook(client)).analysisGen;
+          return postSignalBlock(card.codebook_id, card.key, "detached", analysisGen.current);
+        });
+      post()
+        .then((answer) => place(answer.blockId, answer))
+        .catch((e) => {
+          if (e instanceof NotebookRequestError && e.refusal.reason === "already_in_notebook") {
+            const bid = String(e.refusal.body.blockId ?? "");
+            if (bid) return place(bid, null);
+          }
+          refused();
+        })
+        // The page changed under it past mapping (a server document taken
+        // meanwhile): said, never an unhandled rejection.
+        .catch(refused);
+    },
+    [editor, client, t],
+  );
   useEffect(() => {
     let live = true;
     // The role is the code's (p, m, o), as anonymise.py reads it: `/people`'s
@@ -882,9 +1033,14 @@ function NotebookEditor({
       // note and clip state for every block this editor holds.
       setBlocks((prev) => {
         const next = blocksMap(server.blocks);
+        // Still in this page but not in that answer: made while the read was in
+        // flight (a signal from the insert menu). Kept, or it draws "Loading…"
+        // and a title typed meanwhile is lost (review).
+        const held = new Set(evidenceIds(editor.getJSON() as NotebookDocNode));
         for (const [id, local] of prev) {
           const fresh = next.get(id);
           if (fresh) next.set(id, { ...fresh, title: local.title, note: local.note, clipOpen: local.clipOpen });
+          else if (held.has(id)) next.set(id, local);
         }
         return next;
       });
@@ -1069,7 +1225,16 @@ function NotebookEditor({
         <EditorContent editor={editor} />
       </NotebookContext.Provider>
       {editor ? <FormatBar editor={editor} editable={!readOnly} /> : null}
-      {editor ? <InsertMenu editor={editor} people={people} tags={tags} editable={!readOnly} /> : null}
+      {editor ? (
+        <InsertMenu
+          editor={editor}
+          people={people}
+          tags={tags}
+          signals={signals}
+          onSignal={addSignal}
+          editable={!readOnly}
+        />
+      ) : null}
       {editor ? <GutterPlus editor={editor} editable={!readOnly} /> : null}
       <p className="bn-nb-save" role="status" aria-live="polite">
         {status ||

@@ -36,7 +36,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from bristlenose.server import notebook_schema as schema
-from bristlenose.server.grounding import RefIn, resolve_refs
+from bristlenose.server.grounding import RefIn, resolve_refs, signal_cards
 from bristlenose.server.models import (
     Notebook,
     NotebookBlock,
@@ -248,7 +248,7 @@ def _block_out(row: NotebookBlock, resolved: Any) -> dict[str, Any]:
         "reason": resolved.reason,
     }
     if resolved.display is not None:
-        out["quote"] = resolved.display
+        out["signal" if row.kind == "signal" else "quote"] = resolved.display
     return out
 
 
@@ -270,7 +270,7 @@ def read(db: Session, project: Project, client: str | None = None) -> dict[str, 
     resolved = resolve_refs(
         db,
         project.id,
-        [RefIn(r.kind, r.quote_id, r.analysis_gen) for r in rows],
+        [RefIn(r.kind, r.quote_id, r.analysis_gen, _loads(r.ref)) for r in rows],
     )
     now = _now()
     held_by_other = bool(
@@ -314,18 +314,40 @@ def attached_quote_ids(db: Session, project_id: int) -> set[int]:
 @dataclass
 class _Ref:
     kind: str
+    #: A quote's report id; a signal's card key.
     dom_id: str
+    #: A signal's codebook id ("" for a quote).
+    codebook: str = ""
+
+
+def _loads(text: str | None) -> dict[str, Any] | None:
+    try:
+        out = json.loads(text) if text else None
+    except ValueError:
+        return None
+    return out if isinstance(out, dict) else None
 
 
 def _parse_ref(ref: Any, project: Project) -> _Ref:
     if not isinstance(ref, dict) or len(_dump(ref).encode("utf-8", "surrogatepass")) > _MAX_REF_BYTES:
         raise NotebookRefusedError(422, "invalid_reference", "not a reference")
     kind = ref.get("kind")
-    if kind != "quote":
+    if kind not in ("quote", "signal"):
         raise NotebookRefusedError(422, "unsupported_kind", f"cannot add a {kind!r} yet")
-    dom_id = ref.get("id")
-    if not isinstance(dom_id, str) or not dom_id or schema.has_lone_surrogate(dom_id):
-        raise NotebookRefusedError(422, "invalid_reference", "a quote reference needs an id")
+    if kind == "signal":
+        codebook, key = ref.get("codebook"), ref.get("key")
+        # Shape only: whether the card exists is the snapshot's to say (a key
+        # not in it, mangled text included, is refused before anything is stored).
+        if not isinstance(codebook, str) or not isinstance(key, str) or not key:
+            raise NotebookRefusedError(
+                422, "invalid_reference", "a signal reference needs a codebook and a key"
+            )
+        dom_id = key
+    else:
+        quote_id = ref.get("id")
+        if not isinstance(quote_id, str) or not quote_id or schema.has_lone_surrogate(quote_id):
+            raise NotebookRefusedError(422, "invalid_reference", "a quote reference needs an id")
+        dom_id, codebook = quote_id, ""
     study = ref.get("study_id")
     if study is not None and project.study_id is not None and study != project.study_id:
         raise NotebookRefusedError(422, "foreign_study", "that reference is from another study")
@@ -336,7 +358,7 @@ def _parse_ref(ref: Any, project: Project) -> _Ref:
         raise NotebookRefusedError(
             422, "stale_reference", "that reference is from an earlier analysis"
         )
-    return _Ref(kind, dom_id)
+    return _Ref(kind, dom_id, codebook)
 
 
 def create_block(
@@ -350,6 +372,8 @@ def create_block(
         raise NotebookRefusedError(422, "invalid_place", "place must be end or detached")
     parsed = _parse_ref(ref, project)
     _lock(db, project.id)
+    if parsed.kind == "signal":
+        return _create_signal_block(db, project, parsed, place)
     quote = _resolve_quote(db, project.id, parsed.dom_id)
     if quote is None:
         raise NotebookRefusedError(404, "not_found", "no such quote in this study")
@@ -397,6 +421,68 @@ def create_block(
         set_attached(db, row, True)
     db.commit()
     return {"blockId": row.block_id, "revision": nb.revision, "attached": bool(row.attached)}
+
+
+def _create_signal_block(
+    db: Session, project: Project, parsed: _Ref, place: str
+) -> dict[str, Any]:
+    """Write path 1 for a signal card: one the Signals lens shows now. A card
+    already in the notebook answers ``already_in_notebook``, as a quote does; a
+    removed one comes back with its title and note. A quote on the card is not
+    thereby "in the notebook" (§17 question 11, proposed no): the block has no
+    quote row."""
+    cards = signal_cards(db, project.id)
+    if cards is None:
+        raise NotebookRefusedError(422, "no_signals", "this study has no signals yet")
+    if (parsed.codebook, parsed.dom_id) not in cards:
+        raise NotebookRefusedError(404, "not_found", "no such signal in this study")
+    stored = _dump({"kind": "signal", "codebook": parsed.codebook, "key": parsed.dom_id})
+    nb = _row(db, project.id)
+    attached_count = (
+        db.query(NotebookBlock.id).filter_by(notebook_id=nb.id, attached=True).count()
+    )
+    if place == "end" and attached_count >= schema.limits()["evidence"]:
+        raise NotebookRefusedError(422, "too_many_blocks", "the notebook holds as much as it can")
+    existing = (
+        db.query(NotebookBlock)
+        .filter_by(notebook_id=nb.id, kind="signal", ref=stored)
+        .order_by(NotebookBlock.attached.desc(), NotebookBlock.id.desc())
+        .first()
+    )
+    if existing is not None and existing.attached:
+        raise NotebookConflictError("already_in_notebook", {"blockId": existing.block_id})
+    if existing is not None:
+        row = existing
+        row.analysis_gen = project.analysis_gen
+        row.detached_at = _now()
+    else:
+        row = NotebookBlock(
+            notebook_id=nb.id,
+            project_id=project.id,
+            block_id=str(uuid.uuid4()),
+            kind="signal",
+            ref=stored,
+            analysis_gen=project.analysis_gen,
+            attached=False,
+            detached_at=_now(),
+        )
+        db.add(row)
+        db.flush()
+    if place == "end":
+        nb = _claim(db, project.id)
+        doc = json.loads(nb.doc) if nb.doc else schema.empty_doc()
+        nb.doc = _dump(schema.evidence_appended(doc, row.block_id))
+        set_attached(db, row, True)
+    db.commit()
+    # A removed card comes back with its title and note: the editor shows (and
+    # then saves) these, not blanks (review: blanks wiped them on the next save).
+    return {
+        "blockId": row.block_id,
+        "revision": nb.revision,
+        "attached": bool(row.attached),
+        "title": row.title or "",
+        "note": row.note or "",
+    }
 
 
 # ---------------------------------------------------------------------------

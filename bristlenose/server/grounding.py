@@ -908,6 +908,9 @@ class RefIn:
     kind: str
     quote_id: int | None = None
     analysis_gen: str | None = None
+    #: The stored reference itself, for kinds named by more than a row id (a
+    #: signal: its codebook and card key).
+    ref: dict[str, Any] | None = None
 
 
 @dataclass
@@ -924,6 +927,60 @@ class RefOut:
     status: str
     reason: str | None = None
     display: dict[str, Any] | None = None
+
+
+def signal_cards(db: SASession, project_id: int) -> dict[tuple[str, str], dict[str, Any]] | None:
+    """The study's signal cards by (codebook id, card key), as the Signals lens
+    shows them now: the last completed snapshot, less what no longer counts (a
+    hide since). None when there is no snapshot. Read once per call, never once
+    per block (docs/design-notebook.md §6.1, N11); calculates nothing.
+    """
+    from collections import Counter
+
+    from bristlenose.server import speaker_slots
+    from bristlenose.server.elaboration import compute_signal_key
+    from bristlenose.server.signal_snapshots import (
+        filter_snapshot_to_counted,
+        latest_completed_snapshot,
+        quote_reference_for_row,
+        snapshot_payload,
+    )
+
+    snapshot = latest_completed_snapshot(db, project_id)
+    if snapshot is None:
+        return None
+    counted = Counter(
+        quote_reference_for_row(q) for q in speaker_slots.analysis_quotes(db, project_id)
+    )
+    payload = filter_snapshot_to_counted(snapshot_payload(snapshot), counted)
+    cards: dict[tuple[str, str], dict[str, Any]] = {}
+    for cb in payload.get("codebooks") or []:
+        cid = str(cb.get("codebook_id") or "")
+        for sig in cb.get("signals") or []:
+            key = compute_signal_key(
+                str(sig.get("source_type", "")), str(sig.get("location", "")),
+                str(sig.get("group_name", "")),
+            )
+            cards[(cid, key)] = {
+                **sig,
+                "key": key,
+                "codebook_id": cid,
+                "codebook_name": cb.get("codebook_name") or "",
+                "codebook_colour_set": cb.get("colour_set") or "",
+                "participant_ids": list(cb.get("participant_ids") or []),
+                "tag_colour_indices": dict(cb.get("tag_colour_indices") or {}),
+            }
+    return cards
+
+
+def signal_ref_key(ref: dict[str, Any] | None) -> tuple[str, str] | None:
+    """A stored signal reference's (codebook id, card key), or None."""
+    if not isinstance(ref, dict):
+        return None
+    codebook, key = ref.get("codebook"), ref.get("key")
+    if not isinstance(codebook, str) or not isinstance(key, str) or not key:
+        return None
+    return codebook, key
 
 
 def resolve_refs(db: SASession, project_id: int, refs: list[RefIn]) -> list[RefOut]:
@@ -963,15 +1020,28 @@ def resolve_refs(db: SASession, project_id: int, refs: list[RefIn]) -> list[RefO
         ):
             edits[qid] = text  # the latest edit wins (ordered ascending)
     out_set = evidence_out(db, project_id) if quotes else None
+    # Signals: the cards read once, whatever the number of signal blocks.
+    cards = signal_cards(db, project_id) if any(r.kind == "signal" for r in refs) else None
 
     results: list[RefOut] = []
     for ref in refs:
-        if ref.kind != "quote":
+        if ref.kind not in ("quote", "signal"):
             results.append(RefOut(REF_UNAVAILABLE, "unsupported_kind"))
             continue
         stale = ref.analysis_gen is not None and current_gen is not None
         if stale and ref.analysis_gen != current_gen:
             results.append(RefOut(REF_GONE, "reanalysed"))
+            continue
+        if ref.kind == "signal":
+            ident = signal_ref_key(ref.ref)
+            if cards is None:
+                # No report yet (or none readable): nothing to show, and nothing lost.
+                results.append(RefOut(REF_UNAVAILABLE, "no_signals"))
+            elif ident is None or ident not in cards:
+                # Recoded, renamed, or every quote it rested on hidden since.
+                results.append(RefOut(REF_GONE, "signal_gone"))
+            else:
+                results.append(RefOut(REF_OK, display=cards[ident]))
             continue
         quote = quotes.get(ref.quote_id) if ref.quote_id is not None else None
         if quote is None:

@@ -130,6 +130,44 @@ class TestRestore:
         assert "run_completed" in lines[0], "history should survive"
         assert "run_failed" in lines[-1], "the tail must still say the run failed"
 
+    def test_the_failed_runs_call_record_survives_too(self, tmp_path: Path) -> None:
+        """What the failed attempt spent, stage by stage, stays readable.
+
+        Get Info's Usage tab sums `llm-calls.jsonl` for the newest run. A
+        Re-analyse that finished nothing puts the old report back; if its call
+        record went with the discarded tree, the attempt's spending would be
+        gone while its failure stayed on screen.
+        """
+        out = tmp_path / "bristlenose-output"
+        _make_report(out, marker="good", events='{"event":"run_completed"}\n')
+        (out / ".bristlenose" / "llm-calls.jsonl").write_text('{"run_id":"old"}\n', encoding="utf-8")
+        backup = output_backup.stash(out)
+        _make_report(out, marker="partial", events='{"event":"run_failed"}\n')
+        (out / ".bristlenose" / "llm-calls.jsonl").write_text('{"run_id":"new"}\n', encoding="utf-8")
+
+        assert output_backup.restore(backup, out) is RestoreOutcome.RESTORED
+
+        calls = (out / ".bristlenose" / "llm-calls.jsonl").read_text(encoding="utf-8").splitlines()
+        assert calls == ['{"run_id":"old"}', '{"run_id":"new"}']
+
+    def test_losing_only_the_call_record_is_not_lost_history(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The warning `RESTORED_WITHOUT_HISTORY` triggers says the project may
+        still show as completed: that is the events log. The call record only
+        feeds Get Info's per-stage spending, so failing to keep it alone is a
+        clean restore."""
+        out = tmp_path / "bristlenose-output"
+        _make_report(out, marker="good", events='{"event":"run_completed"}\n')
+        backup = output_backup.stash(out)
+        _make_report(out, marker="partial", events='{"event":"run_failed"}\n')
+        (out / ".bristlenose" / "llm-calls.jsonl").write_text('{"run_id":"new"}\n', encoding="utf-8")
+        real = output_backup._append_onto
+        monkeypatch.setattr(output_backup, "_append_onto",
+                            lambda src, dest: False if src.name == "llm-calls.jsonl" else real(src, dest))
+
+        assert output_backup.restore(backup, out) is RestoreOutcome.RESTORED
+
     def test_restores_when_the_failed_run_wrote_nothing(self, tmp_path: Path) -> None:
         """A crash before the output dir was recreated. Plain rename back."""
         out = tmp_path / "bristlenose-output"

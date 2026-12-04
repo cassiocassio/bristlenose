@@ -1443,6 +1443,15 @@ private struct ProjectMenuContent: View {
             .disabled(!enabled(.deleteFolder))
         } else {
             // Project-specific items (or nothing selected)
+            // Get Info (⌘I), Finder's shortcut and Finder's place: first among
+            // the things that describe the item. Opens beside the study's row
+            // (`GetInfoPresenter`), or as its window when that is already open.
+            Button(i18n.t("desktop.getInfo.menuItem"), systemImage: "info.circle") {
+                windowCommands?.perform(.getInfo)
+            }
+            .keyboardShortcut("i", modifiers: .command)
+            .disabled(selectedProject == nil || !enabled(.getInfo))
+
             Button(i18n.t("desktop.menu.project.showInFinder"), systemImage: "folder") {
                 let path = bridgeHandler.selectedProjectRevealablePath
                 if !path.isEmpty {

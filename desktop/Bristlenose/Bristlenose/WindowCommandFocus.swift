@@ -64,6 +64,8 @@ enum WindowCommand: Equatable {
     case addFiles
     /// Project ▸ Rename (project selected).
     case renameProject
+    /// Project ▸ Get Info (⌘I), project selected.
+    case getInfo
     /// Project ▸ Rename (folder selected).
     case renameFolder
     /// Project ▸ Delete (folder selected).

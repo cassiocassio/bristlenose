@@ -1049,7 +1049,7 @@ function usageState(st) {
     return `<tr class="${dim ? "dim" : ""}" data-row="${i}"><td>${lbl}${gl}</td><td class="m">${esc(r[1])}</td><td class="n" data-live="tok">${tok}</td><td class="n" data-live="usd">${cost}</td></tr>`;
   }).join("");
   return `<table class="ut">
-      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th></tr>
+      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n" title="Estimated cost">Est. cost</th></tr>
       ${rows}
       <tr class="tot"><td>Total</td><td></td><td class="n" data-live="ttok">${aTok ? k(aTok) : "–"}</td><td class="n" data-live="tusd">${aTok ? usd(aUsd) : "–"}</td></tr>
     </table>
@@ -1171,7 +1171,7 @@ function usagePane() {
   const [aTok, aUsd] = sum(USAGE);
   const [tTok, tUsd] = sum(USAGE.concat(AFTER));
   return `<table class="ut">
-      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th></tr>
+      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n" title="Estimated cost">Est. cost</th></tr>
       ${USAGE.map(row).join("")}
       <tr class="sub"><td>Analysis</td><td></td><td class="n">${k(aTok)}</td><td class="n">${usd(aUsd)}</td></tr>
       ${afterHead(4)}${AFTER.map(row).join("")}
@@ -1234,7 +1234,7 @@ function combinedPane() {
       <div><b>${usd(tUsd)}</b><span>Estimated cost</span></div>
     </div>
     <table class="ut">
-      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th></tr>
+      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n" title="Estimated cost">Est. cost</th></tr>
       ${COMBINED.map(row).join("")}
       <tr class="sub"><td>Analysis</td><td></td><td class="n">${k(aTok)}</td><td class="n">${usd(aUsd)}</td></tr>
       ${afterHead(4)}${AFTER.map(row).join("")}

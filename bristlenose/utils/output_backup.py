@@ -107,6 +107,11 @@ logger = logging.getLogger(__name__)
 _APPEND_ONLY = (
     Path(".bristlenose") / "pipeline-events.jsonl",
     Path(".bristlenose") / "bristlenose.log",
+    # The failed run's per-call record: what each stage spent. Without it a
+    # restored study's Get Info could say what the failed attempt cost in total
+    # (its terminus event) but not where (docs/design-project-get-info.md).
+    # Appended per call with its run id, so old-then-new is right here too.
+    Path(".bristlenose") / "llm-calls.jsonl",
 )
 
 #: Pipeline scratch, not part of the report. Dropped rather than stashed — see
@@ -634,7 +639,14 @@ def _restore(backup: Path, output_dir: Path) -> RestoreOutcome:
         # The run's tree: stepped aside above, or by a restore cut short
         # between its renames, which left no output and this.
         for rel in _APPEND_ONLY:
-            history_ok = _append_onto(failed / rel, output_dir / rel) and history_ok
+            ok = _append_onto(failed / rel, output_dir / rel)
+            if rel.name == "llm-calls.jsonl":
+                # Only Get Info's per-stage spending reads it; losing it is not
+                # the lost history `RESTORED_WITHOUT_HISTORY` warns about.
+                if not ok:
+                    logger.warning("output_backup: the failed run's call record was not kept")
+                continue
+            history_ok = ok and history_ok
         # The run produced nothing to keep (`settle`), so once its history is
         # across its tree goes: there is no attempt to finish from.
         _drop_tree(failed, exports_to=output_dir)

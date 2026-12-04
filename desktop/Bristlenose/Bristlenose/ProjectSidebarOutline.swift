@@ -174,6 +174,10 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
     /// notifications this controller used to observe, which arrived in every
     /// open window at once.
     let renameRequest: Int
+    /// Project ▸ Get Info (⌘I): the same counter shape as `renameRequest`, for
+    /// the same reasons (a repeat press must register; the target is resolved
+    /// from this window's own selection).
+    var getInfoRequest: Int = 0
     /// The study whose report this window is exporting, from the Export
     /// Report press until its save panel shows (decision #24, 22 Oct 2026).
     /// Kept by the window's `BridgeHandler`, paired with the study by
@@ -243,6 +247,7 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
         )
         // After `update` — the rows have to exist before a row can enter edit.
         controller.applyRenameRequest(renameRequest)
+        controller.applyGetInfoRequest(getInfoRequest)
         controller.setFlash(projectID: flashProjectID)
     }
 }
@@ -1008,6 +1013,19 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
 
     /// Last `renameRequest` acted on — see `applyRenameRequest`.
     private var lastRenameRequest = 0
+
+    /// Menu-bar Project ▸ Get Info (⌘I): Get Info for the sole selected study.
+    func applyGetInfoRequest(_ request: Int) {
+        guard request != lastGetInfoRequest else { return }
+        lastGetInfoRequest = request
+        let ids = selectedRenamableNodeIDs()
+        guard ids.count == 1, let id = ids.first,
+              projectIndex?.projects.contains(where: { $0.id == id }) == true else { return }
+        presentGetInfo(projectID: id)
+    }
+
+    /// Last `getInfoRequest` acted on — see `applyGetInfoRequest`.
+    private var lastGetInfoRequest = 0
 
     // MARK: - Slow-second-click rename (Photos' sidebar idiom)
 
@@ -2628,6 +2646,8 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         menu.addItem(menuItem("desktop.menu.file.openInNewWindow",
                               #selector(menuOpenInNewWindow(_:))))
         menu.addItem(.separator())
+        // Get Info leads the housekeeping group, as it does in Finder's menus.
+        menu.addItem(menuItem("desktop.getInfo.menuItem", #selector(menuGetInfo(_:))))
         if canShowInFinder(id) {
             menu.addItem(menuItem("desktop.menu.project.showInFinder", #selector(menuShowInFinder(_:))))
         }
@@ -2987,6 +3007,69 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
 
     @objc private func menuLocate(_ sender: NSMenuItem) {
         if let id = menuClickedNodeID { onLocate(id) }
+    }
+
+    @objc private func menuGetInfo(_ sender: NSMenuItem) {
+        if let id = menuClickedNodeID { presentGetInfo(projectID: id) }
+    }
+
+    /// Get Info for a study: a popover off the row's trailing edge that drags
+    /// off into its own window (`GetInfoPresenter`). The model asks this
+    /// controller for what it owns: the project, the row's state line, whether
+    /// Agent Access is offered, and the acts (Show in Finder, the icon, access).
+    private func presentGetInfo(projectID id: UUID) {
+        guard let project = projectIndex?.projects.first(where: { $0.id == id }), let i18n else { return }
+        activePopover?.close()
+        // The window can outlive this controller (its sidebar's window closed),
+        // so what does not need the controller does not go through it: the
+        // index lives as long as the app.
+        let index = projectIndex
+        let reveal = onShowInFinder
+        GetInfoPresenter.shared.show(project: project, anchor: rowRect(forNodeID: id), of: outlineView, i18n: i18n) { model in
+            model.projectProvider = { [weak index] in index?.projects.first { $0.id == id } }
+            model.stateProvider = { [weak self] in self?.getInfoStateLine(projectID: id) }
+            model.agentsOffered = { [weak self] in
+                guard let self else { return false }
+                return self.mcpMounted && self.canShareWithAgents(id)
+            }
+            model.onToggleAgentAccess = { [weak index] in
+                guard let index, let p = index.projects.first(where: { $0.id == id }) else { return }
+                _ = index.setAgentAccess(id: id, enabled: !p.agentAccess)
+            }
+            model.onShowInFinder = { reveal(id) }
+            model.onChooseIcon = { [weak index, weak model] anchor in
+                guard let anchor, let index,
+                      let p = index.projects.first(where: { $0.id == id }) else { return }
+                let picker = NSPopover()
+                picker.behavior = .transient
+                picker.contentViewController = NSHostingController(rootView: IconPickerPopover(selectedIcon: p.icon) { [weak picker] icon in
+                    index.setIcon(id: id, icon: icon)
+                    model?.refresh()
+                    picker?.close()
+                })
+                picker.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
+            }
+        }
+    }
+
+    /// The row's own words and glyph for Get Info's header, for the states that
+    /// say something about the study's attempt or its folder. A clean study, or
+    /// one whose row is showing a passing activity, has no state line (Schema E).
+    private func getInfoStateLine(projectID id: UUID) -> GetInfoStateLine? {
+        guard let project = projectIndex?.projects.first(where: { $0.id == id }), let i18n else { return nil }
+        let variant = subtitleVariant(for: project)
+        switch variant {
+        case .cantFind, .failed, .failedDiagnostic, .completedPartial, .stopping, .running, .queued,
+             .stopped, .partial, .unreachable, .reportError:
+            guard let text = SidebarSubtitleText.text(for: variant, availability: project.availability,
+                                                      progress: liveData?.progress[id], i18n: i18n),
+                  !text.isEmpty else { return nil }
+            var running = false
+            if case .running = variant { running = true }
+            return GetInfoStateLine(text: text, kind: variant.glyphKind, running: running)
+        default:
+            return nil
+        }
     }
 
     @objc private func menuShowInFinder(_ sender: NSMenuItem) {

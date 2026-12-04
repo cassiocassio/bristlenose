@@ -40,5 +40,9 @@
   },
   "subscription": {
     "trialDays_other": "{{count}} 日"
+  },
+  "getInfo": {
+    "menuItem": "取得資料",
+    "windowTitle": "「{{name}}」資料"
   }
 }

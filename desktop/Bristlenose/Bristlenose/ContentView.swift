@@ -398,6 +398,8 @@ struct ContentView: View {
     /// Bumped by Project ▸ Rename …; consumed by this window's sidebar outline.
     /// See `ProjectSidebarOutline.renameRequest`.
     @State private var renameRequest = 0
+    /// Project ▸ Get Info (⌘I); see `ProjectSidebarOutline.getInfoRequest`.
+    @State private var getInfoRequest = 0
 
     /// Bumped by View ▸ Switch Session (⌘⌥L on the Sessions lens); consumed by
     /// this window's `SessionsSwitcherButton`.
@@ -1953,6 +1955,8 @@ struct ContentView: View {
         case .renameFolder:
             if case .folder(let id) = soleSelection { renamingFolderID = id }
             renameRequest += 1
+        case .getInfo:
+            getInfoRequest += 1
         case .deleteFolder:
             deleteSelectedFolders()
         case .moveProject(let folderID):
@@ -3554,6 +3558,7 @@ struct ContentView: View {
                 startupRefusals: serveFleet.startupRefusals,
                 serveFailures: serveFleet.serveFailures,
                 renameRequest: renameRequest,
+                getInfoRequest: getInfoRequest,
                 // Export Report acts on this window's document, so the row
                 // is the sole-selected study's, paired as the crash is (#24).
                 exportingReportProjectID: bridgeHandler.isExportingReport ? selectedProject?.id : nil,

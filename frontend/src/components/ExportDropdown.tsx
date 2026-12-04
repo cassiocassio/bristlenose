@@ -8,7 +8,7 @@
  * navigation per WAI-ARIA menu button pattern.
  */
 
-import { useCallback, useMemo, useRef } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useDropdown } from "../hooks/useDropdown";
@@ -43,6 +43,18 @@ function isQuotesTab(pathname: string): boolean {
   return pathname === "/report/quotes" || pathname === "/report/quotes/";
 }
 
+function isNotebookTab(pathname: string): boolean {
+  return pathname === "/report/notebook" || pathname.startsWith("/report/notebook/");
+}
+
+// The Notebook lens's rows and their dialog (design-notebook.md §12.3): lazy, so
+// the toolbar's first paint pays only for these stubs.
+const loadNotebookMenu = () => import("../islands/notebook/NotebookExportMenu");
+const NotebookExportMenu = lazy(loadNotebookMenu);
+const NotebookExportDialog = lazy(() =>
+  import("../islands/notebook/NotebookExportDialog").then((m) => ({ default: m.NotebookExportDialog })),
+);
+
 function isScreensTab(pathname: string): boolean {
   return pathname === "/report/screens" || pathname.startsWith("/report/screens/");
 }
@@ -76,6 +88,14 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
   const onQuotes = isQuotesTab(location.pathname);
   // The toolbar morphs with the lens: Screens gets its own export (docs/design-screens-export.md §7).
   const onScreens = isScreensTab(location.pathname);
+  const onNotebook = featureFlags.notebook && isNotebookTab(location.pathname);
+  // The chosen notebook output's dialog, drawn outside the menu (the menu closes
+  // on any press outside it, and a portalled dialog counts as outside).
+  const [notebookFormat, setNotebookFormat] = useState<"html" | "md" | "docx" | null>(null);
+  // Loaded before the menu first opens, so keyboard focus lands on its first row.
+  useEffect(() => {
+    if (onNotebook) void loadNotebookMenu();
+  }, [onNotebook]);
   const { burnSubtitles } = useSubtitlePrefs();
 
   // ── Quote count (only compute on Quotes tab) ─────────────────────────
@@ -292,16 +312,28 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
               <li role="separator" className="export-dropdown-separator" />
             </>
           )}
-          <li
-            role="menuitem"
-            tabIndex={-1}
-            className={`export-dropdown-item${reportPartial ? " is-disabled" : ""}`}
-            aria-disabled={reportPartial || undefined}
-            onClick={reportPartial ? undefined : handleExportReport}
-            onKeyDown={suppressKeyScroll}
-          >
-            {t("export.exportReport")}
-          </li>
+          {onNotebook ? (
+            // The notebook's own outputs; Export Report… stays in File (owner, 3 Dec 2026).
+            <Suspense fallback={null}>
+              <NotebookExportMenu
+                onChoose={(format) => {
+                  setOpen(false);
+                  setNotebookFormat(format);
+                }}
+              />
+            </Suspense>
+          ) : (
+            <li
+              role="menuitem"
+              tabIndex={-1}
+              className={`export-dropdown-item${reportPartial ? " is-disabled" : ""}`}
+              aria-disabled={reportPartial || undefined}
+              onClick={reportPartial ? undefined : handleExportReport}
+              onKeyDown={suppressKeyScroll}
+            >
+              {t("export.exportReport")}
+            </li>
+          )}
           <li role="separator" className="export-dropdown-separator" />
           <li
             role="menuitem"
@@ -326,6 +358,11 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
           )}
         </ul>
       )}
+      {notebookFormat ? (
+        <Suspense fallback={null}>
+          <NotebookExportDialog format={notebookFormat} onClose={() => setNotebookFormat(null)} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

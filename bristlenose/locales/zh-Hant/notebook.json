@@ -24,6 +24,23 @@
   "hideClip": "隱藏片段",
   "playClip": "播放片段",
   "clipUnavailable": "無法播放此片段。",
+  "exportNotebook": "匯出筆記本…",
+  "exportNotebookHint": "獨立 HTML",
+  "saveNotebookAs": "筆記本另存為",
+  "saveAsMarkdown": "Markdown…",
+  "saveAsWord": "Word…",
+  "dialog": {
+    "exportHeading": "匯出筆記本",
+    "markdownHeading": "將筆記本存為 Markdown",
+    "wordHeading": "將筆記本存為 Word",
+    "exportSubtitle": "任何人都能在瀏覽器開啟的一頁：你的文字及其證據，唯讀。",
+    "exportAnyway": "仍要匯出",
+    "exportFailed": "無法匯出筆記本。請稍後再試一次。",
+    "saveAnyway": "仍要儲存",
+    "saveFailed": "無法儲存筆記本。請稍後再試一次。",
+    "clipsLeftOut": "不含片段：這個檔案旁邊沒有可放片段的資料夾。",
+    "namesFound_other": "你的文字可能提到參與者的名字（{{count}} 處）。移除名字只適用於標籤，不適用於你寫的文字。"
+  },
   "banner": {
     "otherWindow": "正在另一個視窗中編輯。",
     "replaced": "「重新分析」已捨棄這本筆記本。請拷貝你想保留的內容。",

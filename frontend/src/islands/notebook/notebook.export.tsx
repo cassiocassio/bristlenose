@@ -26,3 +26,13 @@ export function isInNotebook(_domId: string, fromServer: boolean): boolean {
 export async function setInNotebook(): Promise<void> {}
 
 export function noteMembership(): void {}
+
+export function NotebookExportMenu(_props: { onChoose: (format: "html" | "md" | "docx") => void }) {
+  return null;
+}
+
+export function NotebookExportDialog(_props: { format: unknown; onClose: () => void }) {
+  return null;
+}
+
+export default NotebookExportMenu;

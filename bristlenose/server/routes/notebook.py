@@ -160,6 +160,24 @@ def export_notebook_docx(project_id: int, request: Request, anonymise: bool = Fa
         db.close()
 
 
+@router.get("/projects/{project_id}/notebook/export.md")
+def export_notebook_markdown(project_id: int, request: Request, anonymise: bool = False) -> Response:
+    """Save Notebook As ▸ Markdown: the saved notebook as a Markdown file, without
+    clips (a file has no folder beside it for them to sit in)."""
+    db = _get_db(request)
+    try:
+        project = _check_project(db, project_id)
+        r = render.render(db, project, anonymise=anonymise, include_clips=False)
+        filename = f"{safe_filename(project.name)}-notebook.md"
+        return Response(
+            content=render.to_markdown(r),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": attachment_disposition(filename)},
+        )
+    finally:
+        db.close()
+
+
 @router.get("/projects/{project_id}/notebook/export.html")
 def export_notebook_page(
     project_id: int, request: Request, anonymise: bool = False, locale: str = ""

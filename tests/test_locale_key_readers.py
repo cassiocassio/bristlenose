@@ -380,13 +380,14 @@ _KNOWN_ORPHANS: dict[str, _Block] = {
     ),
     "common.buttons.": _Block(
         tag=DEAD,
-        why="Generic v1-report button labels. Four of the block's fourteen have no "
+        why="Generic v1-report button labels. Three of the block's fourteen have no "
             "call site on any surface — each live control names its own key now — so "
             "this is a block that must be pruned by leaf, never by namespace. "
-            "(`copy` found a reader again in the re-analyse sheet, 6 Oct 2026.)",
+            "(`copy` found a reader again in the re-analyse sheet, 6 Oct 2026; `save` "
+            "in the notebook's Save Notebook As dialog, 3 Dec 2026.)",
         leaves="""
-            apply reset save undo
-        """,  # 4
+            apply reset undo
+        """,  # 3
     ),
     "common.signals.": _Block(
         tag=DEAD,

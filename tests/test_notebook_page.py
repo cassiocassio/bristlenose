@@ -165,3 +165,16 @@ def test_a_cancel_while_the_page_is_built_keeps_the_last_export(
     job = _share(monkeypatch, tmp_path / "out", cancelled_meanwhile)
     assert job["status"] == "cancelled"
     assert not (tmp_path / "out" / "notebook.md").exists(), "nothing swapped in"
+
+
+def test_save_as_markdown_downloads_the_notebook(tmp_path: Path) -> None:
+    _app, client = _study(tmp_path)
+    bid = _add(client, dom("p1", 10)).json()["blockId"]
+    nb = _get(client)
+    assert _save(client, nb, _doc(_para("Why they stall."), _ev(bid))).status_code == 200
+    r = client.get("/api/projects/1/notebook/export.md?anonymise=true")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/markdown")
+    assert "attachment" in r.headers["content-disposition"]
+    assert "Why they stall." in r.text and "bank link was confusing" in r.text
+    assert NAME not in r.text

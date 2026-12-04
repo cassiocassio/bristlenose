@@ -79,7 +79,13 @@ STATIC = ROOT / "bristlenose/server/static"
 # and the notebook revision on the condition poll. The editor (TipTap, ProseMirror,
 # 132 kB gzipped) and the lens's strings are a lazy chunk with their own locale glob,
 # so none of them is fetched at first paint. The shell-import trim is still owed.
-BUDGET_BYTES = 227 * 1000
+# Raised 227 -> 228 kB on 3 Dec 2026, same branch, for the notebook's other doors:
+# the Quotes card's Add to Notebook stub and its two icons in Icon.tsx (the icon
+# rule puts every icon there), the `n` key, the one-lease-per-window mark at load
+# (main.tsx), the export-build page boot's serve no-op, and the Export menu's
+# notebook rows, each a lazy stub. Measured 227,112 B in the same 38 chunks: the
+# dialogs, the menu's rows, the walker and every string are lazy or export-only.
+BUDGET_BYTES = 228 * 1000
 
 # Both forms the entry document uses to make the browser fetch a chunk before
 # first paint. A `<link rel="prefetch">` would NOT belong here; nothing emits

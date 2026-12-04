@@ -1,0 +1,36 @@
+/**
+ * The open notebook's save, for anything that reads the saved notebook (Export
+ * Notebook…, Save Notebook As): what is on screen is saved first, so an export
+ * never carries an older draft than the researcher sees.
+ *
+ * "Nothing open" is not "all saved" while unsent text waits elsewhere: a lens
+ * reloading, a load that failed holding carried text, a closed editor's text
+ * still retrying, or carried text not yet merged. Each sets a block, and an
+ * export then says the latest changes aren't saved (found by review, 3 Dec 2026).
+ */
+
+let flusher: (() => Promise<boolean>) | null = null;
+const blocks = new Set<string>();
+
+/** The lens registers its saver's flush while it is open; null when it closes. */
+export function setNotebookFlusher(fn: (() => Promise<boolean>) | null): void {
+  flusher = fn;
+}
+
+/** Unsent text is waiting somewhere for ``reason``: no export reads past it. */
+export function setNotebookBlock(reason: string, on: boolean): void {
+  if (on) blocks.add(reason);
+  else blocks.delete(reason);
+}
+
+/** Save what the open notebook holds. True when it is all on the server, or no
+ *  notebook is open and no unsent text waits anywhere. */
+export async function flushOpenNotebook(): Promise<boolean> {
+  if (blocks.size) return false;
+  return flusher ? flusher() : true;
+}
+
+export function resetNotebookFlushForTests(): void {
+  flusher = null;
+  blocks.clear();
+}

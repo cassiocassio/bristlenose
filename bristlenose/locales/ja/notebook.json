@@ -24,6 +24,23 @@
   "hideClip": "クリップを隠す",
   "playClip": "クリップを再生",
   "clipUnavailable": "このクリップは再生できません。",
+  "exportNotebook": "ノートを書き出す…",
+  "exportNotebookHint": "単体で開けるHTML",
+  "saveNotebookAs": "ノートを別の形式で保存",
+  "saveAsMarkdown": "Markdown…",
+  "saveAsWord": "Word…",
+  "dialog": {
+    "exportHeading": "ノートを書き出す",
+    "markdownHeading": "ノートをMarkdownで保存",
+    "wordHeading": "ノートをWordで保存",
+    "exportSubtitle": "誰でもブラウザで開ける1ページ。あなたの文章とその根拠を読み取り専用で収めます。",
+    "exportAnyway": "このまま書き出す",
+    "exportFailed": "ノートを書き出せませんでした。しばらくしてからもう一度お試しください。",
+    "saveAnyway": "このまま保存",
+    "saveFailed": "ノートを保存できませんでした。しばらくしてからもう一度お試しください。",
+    "clipsLeftOut": "クリップは含まれません：このファイルにはクリップを置くフォルダがありません。",
+    "namesFound_other": "文章に参加者の名前が含まれている可能性があります（{{count}}か所）。名前の削除はラベルが対象で、あなたが書いた文章は対象外です。"
+  },
   "banner": {
     "otherWindow": "別のウインドウで編集中です。",
     "replaced": "このノートは「再分析」で破棄されました。残したい内容はコピーしてください。",

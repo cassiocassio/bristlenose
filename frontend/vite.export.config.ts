@@ -47,6 +47,8 @@ export default defineConfig({
       "../islands/notebook/NotebookLens": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
       "./notebook/NotebookToggle": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
       "../islands/notebook/NotebookToggle": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
+      "../islands/notebook/NotebookExportMenu": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
+      "../islands/notebook/NotebookExportDialog": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
       // Export Notebook…'s page: the read-only walker boots in this build only.
       "./notebookPageBoot": path.resolve(__dirname, "src/notebookPageBoot.export.tsx"),
     },

@@ -102,6 +102,7 @@ SERVER_ONLY_PATH_TEMPLATES: frozenset[str] = frozenset(
         "/projects/{project_id}/notebook/render",  # the notebook's outputs; same door
         "/projects/{project_id}/notebook/export.docx",
         "/projects/{project_id}/notebook/export.html",
+        "/projects/{project_id}/notebook/export.md",
         "/projects/{project_id}/notebook/share",  # the notebook's clip job; never embedded
         "/projects/{project_id}/screens/still",
         "/projects/{project_id}/screens/status",  # whether the lens shows; never in an export

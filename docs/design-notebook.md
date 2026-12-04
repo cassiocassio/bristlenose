@@ -904,3 +904,30 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
   - **Reviewed on Fable:** no XSS through any field (a hostile page ran nothing in either engine), and nothing of the report, a hidden quote or a withdrawn name in the page. The review's findings are fixed above.
   - **For the owner:** the page is the whole export bundle with the router unmounted, about 1.9 MB for any notebook. A second, tiny entry would make it small, at the cost of a second build and guard.
 - **The Swift suite was run** (`desktop/scripts/test-swift.sh`): 3,923 passed, including the Re-analyse count's cases. One failed: `SidebarOutlineDropAndRevealTests/theNewStudysIconIsVisibleWhileItsNameIsTyped`, a 47 s real-window timing test of sidebar code this branch does not touch.
+
+### The Export menu on the Notebook lens, 3 Dec 2026
+
+- **As the owner ruled on 3 Dec** (recorded in the mockup): on the Notebook lens the toolbar's Export menu shows **Export Notebook…** ("Self-contained HTML") first, then **Save Notebook As** ▸ Markdown…, Word…. It drops Export Report…, which stays in File. Send to Miro and Send to FigJam stay. The rows are a lazy component behind `featureFlags.notebook`.
+- **Each opens one dialog** in the Export Report dialog's shape, reusing its words for what is the same thing (Remove participant names from labels, Cancel, Export).
+  - **Saves first:** what is on screen is saved (`notebookFlush.ts`, registered by the open lens), so an export never carries an older draft. If it can't save, it says so and exports nothing.
+  - **The name check runs first** when names are removed, for every format. A hit stops it with "Your writing may name a participant (n places). Removing names covers labels, not what you wrote." and **Export Anyway**. It never says "clean"; a study with no names to look for is simply exported.
+  - **Downloads** are plain links, as the report's: `…/notebook/export.html`, `export.md` (new) and `export.docx`.
+- **Exercised in a browser with the real roster, by real pointer clicks:** typing "María" into the notebook stopped the export with the warning. Save Anyway downloaded the file, which held the sentence just typed, so the save-first ran.
+- **Fixed after a Fable review:**
+  - **The dialog was unusable with a mouse.** It was drawn inside the menu, and the menu closes on any press outside itself; a portalled dialog counts as outside. The first check used synthetic clicks, which send no `mousedown`. The dropdown now closes the menu on a choice and draws the dialog outside it, and a test presses inside the dialog.
+  - **Cancel now cancels:** nothing downloads after a Cancel during the save or the check.
+  - **The override is never the default:** after the warning, Cancel is the primary button and Export Anyway / Save Anyway sits beside it, so a double click or Return can't skip the warning.
+  - **Unsent text blocks an export:** while the lens is reloading, while a failed load holds carried text, while a closed editor's text is still retrying, and while carried text is not yet merged, an export says "Your latest changes aren't saved." instead of exporting the server copy.
+  - **Save Notebook As says Save:** Save, Save Anyway, "couldn't be saved".
+  - **The dialog explains what it leaves out:** it carries the report's own hint (names inside quotes are not removed) and says "Clips left out".
+  - **zh-Hant** uses 匯出, as the SPA's Export button does.
+  - **Small fixes:** the menu's rows load before it first opens, so keyboard focus lands on Export Notebook…; "Save Notebook As" is a group label read with its rows.
+- **For the owner, from the review:**
+  - **Mac parity:** the native toolbar's Export popover (`ContentView.swift`) has no notebook rows. If the Mac app hides the web toolbar, these rows are not reachable there yet. This belongs with §13's native surfaces.
+  - **A narrow race:** the check and the download read the saved notebook moments apart, so another window's save in between could add an unchecked name.
+  - **A failed download is invisible,** as it is for the report's export.
+- **Provisional, for the owner:**
+  - Decision 5's answer is the plan's proposal, a hit list with Export Anyway. **Show**, marking each hit in the page, is not built: the dialog gives only the count.
+  - Decision 2 (clips) does not arise here: these downloads carry no clips. The share export (clips beside the page) has no sheet yet.
+  - Decision 8 ("Publish") is not drawn: no Publish rows.
+- **First paint** was raised 227 → 228 kB for the notebook's doors, with the measurement and reason recorded in `scripts/check-bundle-budget.py`.

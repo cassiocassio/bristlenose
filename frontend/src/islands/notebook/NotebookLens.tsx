@@ -47,6 +47,7 @@ import {
 } from "./notebookApi";
 import "./notebook.css";
 import { ensureNotebookStrings } from "./notebookStrings";
+import { setNotebookBlock, setNotebookFlusher } from "./notebookFlush";
 
 const LEASE_RENEW_MS = 30_000;
 /** Save states the status line names, by key; the others are said by a banner. */
@@ -198,6 +199,7 @@ export function NotebookLens() {
   }, []);
 
   const reload = useCallback(() => {
+    setNotebookBlock("loading", true);
     // A save left behind by an editor that was closed goes first, so what loads includes it.
     void drainDetached()
       .then((c) => {
@@ -207,11 +209,16 @@ export function NotebookLens() {
       .then((nb) => {
         setCarried(pendingCarry.current);
         pendingCarry.current = null;
+        setNotebookBlock("loading", false);
         setLoaded(nb);
         setFailed(false);
         setGeneration((g) => g + 1);
       })
-      .catch(() => setFailed(true));
+      .catch(() => {
+        setFailed(true);
+        // Text carried from a closed editor waits for the next load: still unsent.
+        setNotebookBlock("loading", pendingCarry.current !== null);
+      });
   }, [client]);
 
   useEffect(() => {
@@ -258,6 +265,7 @@ function guardUnload(e: BeforeUnloadEvent): void {
 
 function setDetached(next: { saver: NotebookSaver; carried: Carried } | null): void {
   detached = next;
+  setNotebookBlock("detached", Boolean(next));
   if (next) window.addEventListener("beforeunload", guardUnload);
   else window.removeEventListener("beforeunload", guardUnload);
 }
@@ -628,7 +636,10 @@ function NotebookEditor({
     const merge = leaseLost ? Promise.resolve() : syncFromServer();
     // Saving it: refused if another window holds the lease, which leaves it
     // unsaved here with Edit Here on offer.
-    void merge.then(() => saver.changed());
+    void merge.then(() => {
+      saver.changed();
+      carryMerged.current = true;
+    });
   }, [carried, editor, leaseLost, saver, syncFromServer]);
 
   // The condition poll reports the notebook's revision; a move we did not make
@@ -656,6 +667,14 @@ function NotebookEditor({
     }, LEASE_RENEW_MS);
     return () => clearInterval(timer);
   }, [client, readOnly]);
+
+  // An export reads the saved notebook: it saves what is on screen first. Carried
+  // text is not saveable until it has been merged with the server's (above).
+  const carryMerged = useRef(!carried);
+  useEffect(() => {
+    setNotebookFlusher(() => (carryMerged.current ? saver.flush() : Promise.resolve(false)));
+    return () => setNotebookFlusher(null);
+  }, [saver]);
 
   // Save on leaving: the lens, the window, the page.
   useEffect(() => {

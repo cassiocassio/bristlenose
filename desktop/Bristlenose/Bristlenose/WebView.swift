@@ -307,8 +307,26 @@ struct WebView: NSViewRepresentable {
     func updateNSView(_ webView: WKWebView, context: Context) {
         // Guard against SwiftUI re-render reloads — only load if URL changed.
         guard let url, url != context.coordinator.lastLoadedURL else { return }
-        webView.load(URLRequest(url: url))
         context.coordinator.lastLoadedURL = url
+        // The same page reloading at a new URL (the language changed; a new
+        // study builds a new view, ContentView's report is keyed on it): the
+        // notebook saves first when it may have unsaved text (§4.5); otherwise
+        // the load is at once, as ever.
+        let coordinator = context.coordinator
+        let handler = coordinator.bridgeHandler
+        if BristlenoseFlags.notebookLens(), handler.notebookUnsaved || handler.activeTab == .notebook {
+            Task { @MainActor [weak webView, weak coordinator] in
+                guard let webView else { return }
+                if !(await NotebookQuitFlush.flush(webView, timeout: .seconds(2))) {
+                    Logger(subsystem: "app.bristlenose", category: "notebook")
+                        .error("notebook not saved before the page reloaded")
+                }
+                // A later switch may have come meanwhile: load only the newest.
+                if coordinator?.lastLoadedURL == url { webView.load(URLRequest(url: url)) }
+            }
+            return
+        }
+        webView.load(URLRequest(url: url))
     }
 
     /// The view is going away — hand the outbound channel back, but ONLY if
@@ -330,6 +348,13 @@ struct WebView: NSViewRepresentable {
     /// still able to post into the shared bridge.
     static func dismantleNSView(_ nsView: WKWebView, coordinator: Coordinator) {
         MainActor.assumeIsolated {
+            // A page going (a study switch that builds a new view) with notebook
+            // text maybe unsaved keeps itself alive until that is saved (§4.5).
+            // Any other page is released at once, as ever.
+            let handler = coordinator.bridgeHandler
+            if BristlenoseFlags.notebookLens(), handler.notebookUnsaved || handler.activeTab == .notebook {
+                NotebookQuitFlush.saveOnTheWayOut(nsView)
+            }
             nsView.configuration.userContentController
                 .removeScriptMessageHandler(forName: "navigation")
             guard coordinator.bridgeHandler.webView === nsView else { return }

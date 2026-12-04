@@ -1736,6 +1736,14 @@ struct ContentView: View {
     /// subprocess (the cancel-on-switch confirm modal was removed in A1).
     private func applySelectionChange(_ newSelection: Set<SidebarSelection>,
                                       outgoing: UUID? = nil) {
+        // The study being left may have notebook writing not yet saved (§4.5):
+        // its page saves on its way out, kept alive until it has. Asked here,
+        // before reset() clears what the page said and before its serve may be
+        // stopped (stopServeIfLastProjectWindow waits for this save).
+        if BristlenoseFlags.notebookLens(), let page = bridgeHandler.webView,
+           bridgeHandler.notebookUnsaved || bridgeHandler.activeTab == .notebook {
+            NotebookQuitFlush.saveOnTheWayOut(page)
+        }
         bridgeHandler.reset()
 
         let sole = newSelection.count == 1 ? newSelection.first : nil
@@ -1903,7 +1911,9 @@ struct ContentView: View {
         switchTask?.cancel()
         guard !windowRoster.anyProjectShown(excluding: windowID) else { return }
         guard let outgoing else { return }
-        serveFleet.managers[outgoing]?.stop()
+        // A page leaving with notebook writing saves to this serve first (§4.5).
+        let fleet = serveFleet
+        NotebookQuitFlush.afterLeavingPagesSave { fleet.managers[outgoing]?.stop() }
     }
 
     // MARK: - Notification receivers (extracted to reduce body complexity)

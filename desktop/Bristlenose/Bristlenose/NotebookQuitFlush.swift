@@ -53,13 +53,45 @@ enum NotebookQuitFlush {
                         script, arguments: [:], in: nil, contentWorld: .page)
                     answer.resume((result as? Bool) ?? false)
                 } catch {
-                    log.error("notebook flush at quit failed: \(error.localizedDescription, privacy: .public)")
+                    log.error("notebook flush failed: \(error.localizedDescription, privacy: .public)")
                     answer.resume(false)
                 }
             }
             Task { @MainActor in
                 try? await Task.sleep(for: timeout)
                 answer.resume(false)
+            }
+        }
+    }
+
+    /// Pages kept alive while they save on their way out (a study switch that
+    /// builds a new web view). Without this the page went with only its own
+    /// unload save, which a browser may cut short.
+    private static var leaving: Set<WKWebView> = []
+    /// Waiting for the leaving pages' saves: a serve's stop (its page saves to it).
+    private static var afterLeaving: [() -> Void] = []
+    static func isLeaving(_ page: WKWebView) -> Bool { leaving.contains(page) }
+
+    /// Run `then` once no page is still saving on its way out (at once if none is).
+    static func afterLeavingPagesSave(_ then: @escaping () -> Void) {
+        if leaving.isEmpty { then() } else { afterLeaving.append(then) }
+    }
+
+    /// Keep `page` until its notebook is saved (at most `timeout`), then let it
+    /// go. Nothing to ask: the window has already moved on, so a failure is
+    /// logged (§4.5's sheet covers close and quit, not this).
+    static func saveOnTheWayOut(_ page: WKWebView, timeout: Duration = .seconds(2)) {
+        guard !leaving.contains(page) else { return }
+        leaving.insert(page)
+        Task { @MainActor in
+            if !(await flush(page, timeout: timeout)) {
+                log.error("notebook not saved as its page left (study switch)")
+            }
+            leaving.remove(page)
+            if leaving.isEmpty {
+                let waiting = afterLeaving
+                afterLeaving = []
+                waiting.forEach { $0() }
             }
         }
     }
@@ -86,7 +118,9 @@ enum NotebookQuitFlush {
         next: @escaping @MainActor (@escaping (Bool) -> Void) -> NSApplication.TerminateReply,
         reply: @escaping (Bool) -> Void
     ) -> NSApplication.TerminateReply {
-        let pages = given ?? reportWebViews()
+        // Pages on their way out of a study switch are in no window: asked too.
+        let open = reportWebViews()
+        let pages = given ?? (open + leaving.filter { !open.contains($0) })
         if pages.isEmpty { return next(reply) }
         Task { @MainActor in
             let saved = await flushAll(pages, timeout: timeout)

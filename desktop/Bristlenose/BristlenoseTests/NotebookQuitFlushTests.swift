@@ -61,6 +61,52 @@ struct NotebookQuitFlushTests {
         let start = clock.now // after the page has loaded: WebKit's start-up is not the quit's
         let result = await quit([hung], confirm: true)
         #expect(result == (reply: true, asked: true, next: true))
-        #expect(clock.now - start < .seconds(2)) // the timeout, not the page, decided
+        // The page never answers, so returning at all is the timeout deciding; the
+        // bound is loose because a loaded suite stretches main-actor hops (3 s seen).
+        #expect(clock.now - start < .seconds(30))
+    }
+
+    @Test func aPageOnItsWayOutSavesAndIsKeptUntilItHas() async throws {
+        let page = try await self.page("new Promise((ok) => setTimeout(() => { window.__saved = true; ok(true); }, 150))")
+        NotebookQuitFlush.saveOnTheWayOut(page)
+        NotebookQuitFlush.saveOnTheWayOut(page) // once per page
+        #expect(NotebookQuitFlush.isLeaving(page))
+        for _ in 0..<100 where NotebookQuitFlush.isLeaving(page) {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(!NotebookQuitFlush.isLeaving(page)) // let go once saved
+        #expect((try? await page.evaluateJavaScript("window.__saved === true")) as? Bool == true)
+    }
+
+    @Test func aServeIsStoppedOnlyAfterTheLeavingPageHasSaved() async throws {
+        var stopped = false
+        NotebookQuitFlush.afterLeavingPagesSave { stopped = true }
+        #expect(stopped) // nothing leaving: at once
+        stopped = false
+        let page = try await self.page("new Promise((ok) => setTimeout(() => ok(true), 150))")
+        NotebookQuitFlush.saveOnTheWayOut(page)
+        NotebookQuitFlush.afterLeavingPagesSave { stopped = true }
+        #expect(!stopped) // its save goes to that serve first
+        for _ in 0..<100 where !stopped {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(stopped)
+        #expect(!NotebookQuitFlush.isLeaving(page))
+    }
+
+    @Test func aQuitAsksThePagesOnTheirWayOutToo() async throws {
+        let page = try await self.page("new Promise((ok) => setTimeout(() => ok(false), 100))")
+        NotebookQuitFlush.saveOnTheWayOut(page, timeout: .seconds(5))
+        var asked = false
+        let reply: Bool = await withCheckedContinuation { done in
+            let answer = NotebookQuitFlush.shouldTerminate(
+                timeout: .milliseconds(500),
+                confirm: { asked = true; return false },
+                next: { _ in .terminateNow },
+                reply: { done.resume(returning: $0) })
+            if answer == .terminateNow { done.resume(returning: true) }
+        }
+        #expect(asked) // the leaving page couldn't say saved: the quit asked
+        #expect(reply == false)
     }
 }

@@ -168,7 +168,7 @@
   .seg button + button { box-shadow: inset 1px 0 0 light-dark(rgba(0,0,0,0.1), rgba(255,255,255,0.1)); }
   .seg button.on { box-shadow: none; }
   .seg button.on + button, .seg button:has(+ .on) { box-shadow: none; }
-  .gi .pop-head { margin-bottom: 8px; }
+  .gi .pop-head { margin-bottom: 12px; }
   .pane { display: none; }
   /* Performance shows the recordings' length as a figure, so the header does not repeat it */
   .pop.gi[data-cur="performance"] .sum-dur { display: none; }
@@ -273,6 +273,7 @@
   .ut .m { color: var(--muted); padding-left: 10px; }
   .ut tr.sub td { border-top: 1px solid var(--rule); padding-top: 4px; }
   .ut tr.tot td { font-weight: 600; border-top: 1px solid var(--rule); padding-top: 5px; }
+  .ut tr.grp td { color: var(--muted); padding: 10px 0 2px; }
   .foot { font-size: 11px; color: var(--muted); margin-top: 10px; line-height: 1.35; }
   .gi a.ext { color: var(--link); text-decoration: none; font-size: 13px; cursor: default; }
   .gi a.ext:hover { text-decoration: underline; }
@@ -325,7 +326,7 @@
   .gi .cb-note, .ut th, .figs span, .legend {
     font-size: 11px; line-height: 14px; letter-spacing: 0.06px; font-weight: 400;     /* Subheadline */
   }
-  .gi h4 { font-size: 11px; line-height: 14px; letter-spacing: 0.06px; font-weight: 600; } /* Subheadline, emphasized */
+  .gi h4, .ut tr.grp td { font-size: 11px; line-height: 14px; letter-spacing: 0.06px; font-weight: 600; } /* Subheadline, emphasized */
   .figs b { font-size: 15px; line-height: 20px; letter-spacing: -0.23px; font-weight: 600; } /* Title 3, emphasized */
   .chart text { font-size: 10px; letter-spacing: 0.12px; font-weight: 500; }          /* Caption 2 */
 </style>
@@ -410,7 +411,7 @@
     <h3>What changed from the first pass</h3>
     <ul>
       <li><b>It opens to the right of the row</b> (the popover's preferred edge is the row's trailing side), with the arrow on its left edge. It lies over the main window, so the projects above and below stay visible and clickable, and the arrow still says which row it belongs to. If the window is too close to the screen's right edge, AppKit flips it to the other side by itself.</li>
-      <li><b>A segmented control at the top</b>: Project, Usage, Performance. The project's header stays put under it, so you always know which study you are reading. The popover resizes to each tab: Project and Usage at 424 pt, Performance at 560 pt so the chart has room. Width and height move together on one critically damped spring (SwiftUI's <code>.smooth</code>: response 0.4 s, no bounce), the new tab fading in as the box opens. The selected segment moves at once, as an <code>NSSegmentedControl</code>'s does: only the box springs, so the control never lags the click. The arrow stays on the row. With Reduce Motion on it changes at once. In AppKit this is <code>NSPopover.contentSize</code> set inside an animation context, with <code>animates</code> on.</li>
+      <li><b>The project's header first, then a segmented control</b>: Project, Usage, Performance (revised 4 Dec). The study is what the popover is about and the tabs are views of it, so the header is the parent and the control sits under it, deciding everything below; Finder's Get Info and a System Settings pane are built the same way. The arrow points at the row from beside the study's name. The popover resizes to each tab: Project and Usage at 424 pt, Performance at 560 pt so the chart has room. Width and height move together on one critically damped spring (SwiftUI's <code>.smooth</code>: response 0.4 s, no bounce), the new tab fading in as the box opens. The selected segment moves at once, as an <code>NSSegmentedControl</code>'s does: only the box springs, so the control never lags the click. The arrow stays on the row. With Reduce Motion on it changes at once. In AppKit this is <code>NSPopover.contentSize</code> set inside an animation context, with <code>animates</code> on.</li>
       <li><b>Project, revised 2 Dec:</b> <b>Where</b> comes first. The folder is drawn as Finder draws a location (its path bar, and "Where" in its own Get Info): one item per folder with its real icon and display name (the drive, the house for the home folder, the provider for a cloud location), grey chevrons, never <code>~/…</code>. Short of room, the leading items drop their names and keep their icons; the folder itself keeps its name longest. Each item is clickable and reveals that folder: <code>NSPathControl</code>. The full POSIX path is the tooltip. The Show in Finder button stays at the bottom as well. <b>Tokens</b> is the Usage tab's total, so the two agree, and it follows Settings ▸ Show analysis usage (Estimated cost when that is chosen, no row when Off). <b>LLM Model</b> replaces <i>AI</i>: the provider, then the highest-tier model the run used (here every call was Sonnet 4.6; a run that mixed models names the top one, and the Usage tab lists each). <b>Agents</b> is the last section: a Finder-style checkbox (the same act as Turn On/Off Agent Access) and one line under it.</li>
       <li><b>Long paths, measured (4 Dec).</b> The HIG: a long path "hides names between the first and last items". AppKit's own <code>NSPathControl</code>, rendered on this Mac with a six-folder path, keeps the first name and the last two at 380 pt; at 240 pt it drops every name but the last and cuts that one at its end ("Bristlenos"); at 140 pt it crops the last item off. So the stock control loses the end you most need. This keeps both ends, in four steps: middle names go (icons stay, from the left); then the middle folders fold into one <b>…</b> item that opens a menu of them (the pop-up path control's menu, click it); then the first item keeps only its icon; last, the folder's own name truncates in the middle. Hover any icon for its name. <i>Not swipeable:</i> no Mac path control scrolls sideways, and a scrolled path hides the very ends this keeps. The stock control also roots a path in the home folder at the home folder ("cassio", not Macintosh HD), and a OneDrive path at "OneDrive"; both are drawn that way here. The "Folder" label is gone: the path has the section's full width.
         <div class="pathspec" id="pathspec"></div></li>
@@ -423,19 +424,21 @@
       <li><b>Project</b> is the first pass's content. <b>Recordings opens by default</b> and lists the files analysed; <b>Not used</b> and <b>Left alone</b> start closed. Past its ceiling (about eight file rows) the <b>Files</b> section scrolls on its own, and Analysis and Where stay in view (4b).</li>
       <li><b>Size follows the content, and the height is the user's to change (2 Dec).</b> Each tab's width is measured from what it holds: Project's widest row, or an average file name +20% beside its duration, whichever is wider; Usage's table at its natural width; Performance the chart's. The default height fits up to <b>8 recordings</b>; past 8 the Files area shows eight and a half rows (the half row says there is more) and scrolls, so a 20-recording study opens no taller than an 8-recording one. <b>Drag the bottom edge</b> to change the height: the Files area takes the difference, from three rows to everything it holds, and the choice holds across tab switches. Like a window edge there is no visible grip; the cursor changes, to a one-way arrow at either limit (AppKit's <code>resizeUp</code>/<code>resizeDown</code>). <i>Build note:</i> <code>NSPopover</code> has no user resize, so this is a bottom-edge tracking area setting <code>contentSize</code>; the dragged height is worth remembering app-wide, as Finder remembers its windows' sizes.</li>
       <li><b>Width: 424 pt (first measurement).</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
-      <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the Settings sentence cut to half its words: "List-price estimate, in US dollars. Your provider has the bill." That makes it a new key, unless Settings takes the short version too. Under it, a link to the provider's own billing page, where the real bill, usage and limits live: the URL already registered as <code>LLMProvider.links.billing</code> (<code>bristlenose/data/provider-links.json</code>, <code>claude.billing</code>, <code>chatgpt.billing</code>, <code>gemini.billing</code>), falling back to <code>links.console</code> for Azure, whose billing is in the organisation's portal. Settings' own link goes to the Keys page, the wrong place here. Link text is new: one key, <code>{{provider}} billing and usage</code>. No link for a local (Ollama) run.</li>
+      <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal; then <b>After the run</b>, the work the report does once it is open: Signals, AutoCode (one row per codebook applied, here the UXR codebook the house default applies once Screens has read a product study) and Screens (read on this Mac by Apple's Vision framework, so time and no tokens, listed for the same reason Transcribing is); then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the Settings sentence cut to half its words: "List-price estimate, in US dollars. Your provider has the bill." That makes it a new key, unless Settings takes the short version too. Under it, a link to the provider's own billing page, where the real bill, usage and limits live: the URL already registered as <code>LLMProvider.links.billing</code> (<code>bristlenose/data/provider-links.json</code>, <code>claude.billing</code>, <code>chatgpt.billing</code>, <code>gemini.billing</code>), falling back to <code>links.console</code> for Azure, whose billing is in the organisation's portal. Settings' own link goes to the Keys page, the wrong place here. Link text is new: one key, <code>{{provider}} billing and usage</code>. No link for a local (Ollama) run.</li>
       <li><b>Performance</b> leaves the recordings' length out of the header line, because its own figure says it ("1 h 32 min, Recordings"). <b>Performance</b> is the Run Inspector's Pipeline Gantt (<code>run_inspector.py</code>, the <code>--dev</code> page) cut down: one hue for work on this Mac, one for the AI, minutes on the axis, and three figures above it (time taken, length of the recordings, speed against real time).</li>
     </ul>
     <h3>Data: all on disk after a run (numbers here are the real Talismanic run of 21 Nov 2026, file names anonymised)</h3>
     <div class="scroll"><table>
       <tr><th>Shown</th><th>Source</th><th>Note</th></tr>
       <tr><td>Per-stage model, tokens, cost</td><td><code>llm-calls.jsonl</code>: <code>stage</code>, <code>gen_ai.request.model</code>, token counts, <code>cost_usd_actual_estimate</code>; already summed by <code>run_inspector.cost_by_stage</code></td><td>Stage subtotals add to the <code>run_completed</code> line exactly ($1.1997). The call log stays on disk: Get Info shows sums, never prompts, never per-call rows.</td></tr>
-      <tr><td>Signals row</td><td>the same file, <code>serve_signal_elaboration</code></td><td>Spent by the report after the run, so it is outside the 5-second row line. AutoCode would sit beside it.</td></tr>
+      <tr><td>Signals row</td><td>the same file, <code>serve_signal_elaboration</code></td><td>Spent by the report after the run, so it is outside the 5-second row line.</td></tr>
+      <tr><td>AutoCode rows</td><td>the same file, <code>serve_autocode</code>, one row per codebook</td><td>Its calls carry their own run id (<code>autocode-reapply-…</code>), so "this run's" AutoCode is every call since the newest run started, by <code>ts</code>. Talismanic's log has none: the row borrows project-ikea's one apply (3 calls, 23.4K tokens, $0.10).</td></tr>
+      <tr><td>Screens row</td><td>no tokens; the screen-text job reads with Vision on this Mac</td><td>Its time is held in memory only (<code>ScreenTextJob.rate</code>), so the row shows no time and the chart leaves it out.</td></tr>
       <tr><td>Timeline</td><td><code>run_progress</code> lines, <code>run_inspector.reconstruct_stages</code></td><td>Topics and quotes run per session together, and the progress lines name only the first, so the chart draws them as one bar ("Finding quotes"). The first 64 s (reading files, extracting audio) have no stage name on the wire.</td></tr>
       <tr><td>Recording length, speed</td><td>serve DB, <code>sessions.duration_seconds</code></td><td>1 h 32 min of recordings in 9 min 24 s: 9.8 times real time.</td></tr>
     </table></div>
     <h3>New words (each needs a key in 21 locales)</h3>
-    <p>Tab names <span class="newcopy">Project</span>, <span class="newcopy">Usage</span>, <span class="newcopy">Performance</span>; column heads <span class="newcopy">Stage</span>, <span class="newcopy">Model</span> (<i>Tokens</i> and <i>Estimated cost</i> are shipped); <span class="newcopy">Analysis</span>, <span class="newcopy">Total</span>; <span class="newcopy">Analysed in</span>, <span class="newcopy">Recordings</span>, <span class="newcopy">Faster than real time</span>; <span class="newcopy">Preparing recordings</span>; legend <span class="newcopy">This Mac</span>. Stage names are the shipped <code>desktop.chrome.stage.*</code> keys.</p>
+    <p>Tab names <span class="newcopy">Project</span>, <span class="newcopy">Usage</span>, <span class="newcopy">Performance</span>; column heads <span class="newcopy">Stage</span>, <span class="newcopy">Model</span> (<i>Tokens</i> and <i>Estimated cost</i> are shipped); <span class="newcopy">Analysis</span>, <span class="newcopy">After the run</span>, <span class="newcopy">Total</span>; <span class="newcopy">Analysed in</span>, <span class="newcopy">Recordings</span>, <span class="newcopy">Faster than real time</span>; <span class="newcopy">Preparing recordings</span>; legend <span class="newcopy">This Mac</span>. Stage names are the shipped <code>desktop.chrome.stage.*</code> keys, <i>discussion</i> renamed to <span class="newcopy">Discussion guide</span>; <i>Signals</i>, <i>AutoCode</i> and <i>Screens</i> are shipped; the codebook's name is data.</p>
     <h3>Open questions</h3>
     <ul>
       <li><b>Show analysis usage set to Off</b>: hide the Usage tab, or keep it? The setting was written for the 5-second row line; Get Info is asked for. Proposed: keep the tab and let the setting govern only the row.</li>
@@ -461,7 +464,8 @@
       <li><b>Two tabs, Project and Usage.</b> Usage answers "how much" and "how long" in one place: four figures (time taken, speed against real time, tokens, estimated cost), then the table, then the timeline.</li>
       <li><b>Two standard controls, not one hybrid.</b> The first 5a put a bar column inside the table, with a bar spanning two rows and an axis row in the middle of the table: web-shaped. Now the table is a plain table (the Usage tab's, plus the two stages that took time and no tokens) and the chart is a separate Swift Chart under a rule, at the popover's full width, its rows in the table's order so the eye can cross between them.</li>
       <li><b>Finding topics and Finding quotes ran together</b>, per session, so one bar covers both rows. In Swift Charts that is a <code>RectangleMark</code> spanning two bands rather than a <code>BarMark</code> per row; the timeline does not invent a split it does not know.</li>
-      <li><b>Signals</b> runs after the analysis, in the report, so it is in the table and not on this run's timeline.</li>
+      <li><b>After the run</b> (Signals, AutoCode, Screens) is in the table and not on the chart: those jobs start when the report opens, sometimes hours after the run, and the chart and <i>Analysed in</i> measure the run.</li>
+      <li><b>Discussion guide</b> replaces "Matching quotes to questions" as the stage's name: the shipped <code>desktop.chrome.stage.discussion</code> renamed, so the sidebar's progress row during a run says it too (21 locales). It is the report section the stage fills, a name researchers already read.</li>
       <li><b>Width</b> is the table's natural width; the chart takes it, so nothing gets wider than the Usage tab of 4c.</li>
       <li><b>Open:</b> the Tokens and Estimated cost figures repeat the Total row below them. Keep the four figures (the brief asked for big numbers at the top), or keep only the two time figures, since the table already ends in the totals.</li>
     </ul>
@@ -718,7 +722,7 @@
 const STUDIES = {
   talismanic: {
     name: "Talismanic", icon: "p-drop", summary: "3 sessions · 3 participants · 1 h 32 min",
-    analysed: "21 Nov 2026 at 10:45", took: "9 min 24 s", usageTotal: "204K tokens", ai: "Claude", model: "Sonnet 4.6", transcription: "Whisper",
+    analysed: "21 Nov 2026 at 10:45", took: "9 min 24 s", usageTotal: "227K tokens", ai: "Claude", model: "Sonnet 4.6", transcription: "Whisper",
     recordings: [
       ["2026-09-27 1035 — Object UR session.mp4", "37:53"],
       ["p1 Fermentation Jar - MicrosoftTeams-video.mp4", "18:12"],
@@ -764,9 +768,16 @@ const USAGE = [
   ["Finding topics", "Sonnet 4.6", 25673, 1919, 3, 0.1058],
   ["Finding quotes", "Sonnet 4.6", 29233, 28342, 3, 0.5128],
   ["Grouping themes", "Sonnet 4.6", 14186, 1475, 2, 0.0647],
-  ["Matching quotes to questions", "Sonnet 4.6", 30614, 10981, 9, 0.2565],
+  ["Discussion guide", "Sonnet 4.6", 30614, 10981, 9, 0.2565],
 ];
 const SIGNALS = ["Signals", "Sonnet 4.6", 11703, 2897, 2, 0.0786];
+/* AutoCode: Talismanic's log has none, so these are project-ikea's one apply of
+   the UXR codebook (26 Nov 2026, serve_autocode: 3 calls). Screens is read on
+   this Mac by Apple's Vision framework: time, no tokens. */
+const AUTOCODE = ["AutoCode · UXR codebook", "Sonnet 4.6", 20879, 2511, 3, 0.1003];
+const SCREENS = ["Screens", "Vision", null, null, null, null];
+const AFTER = [SIGNALS, AUTOCODE, SCREENS];
+const afterHead = cols => `<tr class="grp"><td colspan="${cols}"><span class="newcopy">After the run</span></td></tr>`;
 
 /* Timeline, seconds from run start: [label, start, end, where] */
 const TIMELINE = [
@@ -775,7 +786,7 @@ const TIMELINE = [
   ["Identifying speakers", 266, 267, "ai"],
   ["Finding quotes", 267, 490, "ai"],
   ["Grouping themes", 490, 503, "ai"],
-  ["Matching quotes to questions", 503, 563, "ai"],
+  ["Discussion guide", 503, 563, "ai"],
   ["Building report", 563, 564, "mac"],
 ];
 
@@ -834,12 +845,12 @@ function usagePane() {
   };
   const sum = rows => rows.reduce((a, r) => [a[0] + (r[2] || 0) + (r[3] || 0), a[1] + (r[5] || 0)], [0, 0]);
   const [aTok, aUsd] = sum(USAGE);
-  const [tTok, tUsd] = sum(USAGE.concat([SIGNALS]));
+  const [tTok, tUsd] = sum(USAGE.concat(AFTER));
   return `<table class="ut">
       <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th></tr>
       ${USAGE.map(row).join("")}
       <tr class="sub"><td>Analysis</td><td></td><td class="n">${k(aTok)}</td><td class="n">${usd(aUsd)}</td></tr>
-      ${row(SIGNALS)}
+      ${afterHead(4)}${AFTER.map(row).join("")}
       <tr class="tot"><td>Total</td><td></td><td class="n">${k(tTok)}</td><td class="n">${usd(tUsd)}</td></tr>
     </table>
     <div class="foot newcopy">List-price estimate, in US dollars. Your provider has the bill.</div>
@@ -880,7 +891,7 @@ const COMBINED = [
   ["Finding topics", "Sonnet 4.6", 25673, 1919, 3, 0.1058, 267, 490, "ai", 2],
   ["Finding quotes", "Sonnet 4.6", 29233, 28342, 3, 0.5128, null, null, "ai", 0],
   ["Grouping themes", "Sonnet 4.6", 14186, 1475, 2, 0.0647, 490, 503, "ai", 1],
-  ["Matching quotes to questions", "Sonnet 4.6", 30614, 10981, 9, 0.2565, 503, 563, "ai", 1],
+  ["Discussion guide", "Sonnet 4.6", 30614, 10981, 9, 0.2565, 503, 563, "ai", 1],
   ["Building report", "", null, null, null, null, 563, 564, "mac", 1],
 ];
 function combinedPane() {
@@ -891,7 +902,7 @@ function combinedPane() {
     return `<tr title="${esc(tip)}"><td>${lbl}</td><td class="m">${esc(r[1])}</td><td class="n">${tok}</td><td class="n">${usd(r[5])}</td></tr>`;
   };
   const sum = rows => rows.reduce((a, r) => [a[0] + (r[2] || 0) + (r[3] || 0), a[1] + (r[5] || 0)], [0, 0]);
-  const [aTok, aUsd] = sum(COMBINED), [tTok, tUsd] = sum(COMBINED.concat([SIGNALS]));
+  const [aTok, aUsd] = sum(COMBINED), [tTok, tUsd] = sum(COMBINED.concat(AFTER));
   return `<div class="figs four">
       <div><b>9 min 24 s</b><span class="newcopy">Analysed in</span></div>
       <div><b>9.8×</b><span class="newcopy">Faster than real time</span></div>
@@ -902,7 +913,7 @@ function combinedPane() {
       <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th></tr>
       ${COMBINED.map(row).join("")}
       <tr class="sub"><td>Analysis</td><td></td><td class="n">${k(aTok)}</td><td class="n">${usd(aUsd)}</td></tr>
-      ${row(SIGNALS)}
+      ${afterHead(4)}${AFTER.map(row).join("")}
       <tr class="tot"><td>Total</td><td></td><td class="n">${k(tTok)}</td><td class="n">${usd(tUsd)}</td></tr>
     </table>
     <div class="chart below" data-combined></div>
@@ -1064,11 +1075,11 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
   const talis = pop.dataset.study === "talismanic";
   const combined = pop.dataset.variant === "combined";
   pop.innerHTML = `<div class="gi-clip">
+    <div class="pop-head"><button class="iconbtn" title="Choose Icon…" aria-label="Choose Icon…"><svg class="bigico"><use href="#${s.icon}"/></svg></button>
+      <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary.replace(/ · [^·]*$/, ""))}<span class="sum-dur">${esc(s.summary.match(/ · [^·]*$/)[0])}</span></span></div></div>
     <div class="seg" role="tablist"><span class="ind"></span>
       <button data-t="project">Project</button><button data-t="usage">Usage</button>${combined ? "" : '<button data-t="performance">Performance</button>'}
     </div>
-    <div class="pop-head"><button class="iconbtn" title="Choose Icon…" aria-label="Choose Icon…"><svg class="bigico"><use href="#${s.icon}"/></svg></button>
-      <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary.replace(/ · [^·]*$/, ""))}<span class="sum-dur">${esc(s.summary.match(/ · [^·]*$/)[0])}</span></span></div></div>
     <div class="pane" data-p="project">${projectPane(s)}</div>
     <div class="pane" data-p="usage">${talis ? (combined ? combinedPane() : usagePane()) : ""}</div>
     ${combined ? "" : `<div class="pane" data-p="performance">${talis ? perfPane(TAB_W.performance) : ""}</div>`}</div>`;

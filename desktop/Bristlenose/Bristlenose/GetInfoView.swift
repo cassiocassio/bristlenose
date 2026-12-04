@@ -278,11 +278,19 @@ private struct IconButton: NSViewRepresentable {
 // MARK: - Formatting
 
 enum GetInfoFormat {
+    /// The app's language with the Mac's region: an English UI on a British Mac
+    /// writes "21 Nov 2026", not "Nov 21, 2026". The bare language code alone
+    /// would take the language's default region.
+    static func formatLocale(_ language: String) -> Locale {
+        guard let region = Locale.current.region?.identifier else { return Locale(identifier: language) }
+        return Locale(identifier: "\(language)_\(region)")
+    }
+
     /// The Mac's own date form, relative where it can be: "Today at 09:12",
     /// "21 Nov 2026 at 10:45".
     static func date(_ d: Date, locale: String) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: locale)
+        f.locale = formatLocale(locale)
         f.dateStyle = .medium
         f.timeStyle = .short
         f.doesRelativeDateFormatting = true
@@ -293,21 +301,21 @@ enum GetInfoFormat {
     static func dayRange(_ a: Date, _ b: Date, locale: String) -> String {
         if Calendar.current.isDate(a, inSameDayAs: b) { return day(a, locale: locale) }
         return (min(a, b)..<max(a, b)).formatted(
-            Date.IntervalFormatStyle(date: .abbreviated, time: .omitted).locale(Locale(identifier: locale)))
+            Date.IntervalFormatStyle(date: .abbreviated, time: .omitted).locale(formatLocale(locale)))
     }
 
     static func day(_ d: Date, locale: String) -> String {
-        d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(Locale(identifier: locale)))
+        d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(formatLocale(locale)))
     }
 
-    /// A run's length with seconds, in the Mac's localised units ("9 min 24 s"
-    /// in the house form; Foundation chooses each language's abbreviations).
+    /// A run's length with seconds, in the Mac's localised narrow units ("9m 24s"
+    /// in English, beside the house "1h 31m"; Foundation writes each language's).
     /// Swift-only: no other language renders it, so it is not a shared format.
     static func runLength(_ seconds: TimeInterval, locale: String) -> String {
         let total = Int(seconds.rounded())
         let style = Duration.UnitsFormatStyle(allowedUnits: total >= 3600 ? [.hours, .minutes] : [.minutes, .seconds],
-                                              width: .abbreviated)
-        return Duration.seconds(total).formatted(style.locale(Locale(identifier: locale)))
+                                              width: .narrow)
+        return Duration.seconds(total).formatted(style.locale(formatLocale(locale)))
     }
 
     static func tokens(_ n: Int, locale: String) -> String {
@@ -599,7 +607,11 @@ struct GetInfoPathBar: View {
 
     private static func items(for url: URL) -> [Item] {
         let comps = url.standardizedFileURL.pathComponents
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.pathComponents
+        // The real home folder: under the sandbox `homeDirectoryForCurrentUser`
+        // is the app's container, which no study lives in.
+        let homePath = getpwuid(getuid()).flatMap { $0.pointee.pw_dir.map { String(cString: $0) } }
+            ?? FileManager.default.homeDirectoryForCurrentUser.path
+        let home = URL(fileURLWithPath: homePath).standardizedFileURL.pathComponents
         var start = 1
         if comps.starts(with: home) {
             start = home.count - 1
@@ -838,31 +850,48 @@ struct GetInfoPerformancePane: View {
         }
     }
 
+    /// The stage names are our own column, beside a chart that draws only bars,
+    /// gridlines and the time axis: Swift Charts set its category labels inside
+    /// the plot, over the bars (rendered 4 Dec 2026). Rows match one for one.
     private var chart: some View {
         let end = data.timeline.map(\.end).max() ?? 0
         let ax = Self.axis(for: end)
         let hours = ax.max > 3600
-        return Chart(data.timeline) { span in
-            BarMark(xStart: .value(i18n.t("desktop.getInfo.ranFor"), span.start),
-                    xEnd: .value(i18n.t("desktop.getInfo.ranFor"), max(span.end, span.start + ax.max / 250)),
-                    y: .value(i18n.t("desktop.getInfo.colStage"), GetInfoFormat.stageLabel(span.stage, i18n: i18n)),
-                    height: .fixed(9))
-                .foregroundStyle(span.usesAI ? Color.accentColor : Color.secondary)
-                .cornerRadius(2)
-                .accessibilityLabel(GetInfoFormat.stageLabel(span.stage, i18n: i18n))
-                .accessibilityValue(GetInfoFormat.runLength(span.duration, locale: loc))
-        }
-        .chartXScale(domain: 0...ax.max)
-        .chartXAxis {
-            AxisMarks(values: Array(stride(from: 0, through: ax.max, by: ax.step))) { v in
-                AxisGridLine()
-                AxisValueLabel {
-                    if let s = v.as(Double.self) { Text(hours ? (s / 3600).formatted() : Int(s / 60).formatted()) }
+        let rowH: CGFloat = 17
+        return HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .trailing, spacing: 0) {
+                ForEach(data.timeline) { span in
+                    Text(GetInfoFormat.stageLabel(span.stage, i18n: i18n))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .frame(height: rowH)
                 }
             }
+            .fixedSize()
+            .accessibilityHidden(true)
+            Chart(data.timeline) { span in
+                BarMark(xStart: .value(i18n.t("desktop.getInfo.ranFor"), span.start),
+                        xEnd: .value(i18n.t("desktop.getInfo.ranFor"), max(span.end, span.start + ax.max / 250)),
+                        y: .value(i18n.t("desktop.getInfo.colStage"), span.id),
+                        height: .fixed(9))
+                    .foregroundStyle(span.usesAI ? Color.accentColor : Color.secondary)
+                    .cornerRadius(2)
+                    .accessibilityLabel(GetInfoFormat.stageLabel(span.stage, i18n: i18n))
+                    .accessibilityValue(GetInfoFormat.runLength(span.duration, locale: loc))
+            }
+            .chartXScale(domain: 0...ax.max)
+            .chartYScale(domain: data.timeline.map(\.id))
+            .chartYAxis(.hidden)
+            .chartXAxis {
+                AxisMarks(values: Array(stride(from: 0, through: ax.max, by: ax.step))) { v in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let s = v.as(Double.self) { Text(hours ? (s / 3600).formatted() : Int(s / 60).formatted()) }
+                    }
+                }
+            }
+            .chartXAxisLabel(i18n.t(hours ? "desktop.getInfo.axisHours" : "desktop.getInfo.axisMinutes"), alignment: .trailing)
+            .chartPlotStyle { $0.frame(height: CGFloat(data.timeline.count) * rowH) }
         }
-        .chartXAxisLabel(i18n.t(hours ? "desktop.getInfo.axisHours" : "desktop.getInfo.axisMinutes"), alignment: .trailing)
-        .frame(height: CGFloat(data.timeline.count) * 17 + 34)
     }
 
     private var legend: some View {

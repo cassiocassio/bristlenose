@@ -532,7 +532,7 @@
       <div class="desk"><div class="pop gi side" data-tab="usage" data-study="talismanic" data-state="running" data-detached="0,0"></div></div>
     </div>
     <div class="frame">
-      <div class="frame-bar"><b>6d · Running</b> · Performance · the bar grows; the stages to come wait, greyed</div>
+      <div class="frame-bar"><b>6d · Running</b> · Performance · a slow run: the bar grows, the axis steps 10 → 15 → 20 min, the window keeps its size</div>
       <div class="desk"><div class="pop gi side" data-tab="performance" data-study="talismanic" data-state="running" data-detached="0,0"></div></div>
     </div>
     <div class="frame">
@@ -557,6 +557,7 @@
       <li><b>Which recording is in work (6b) is not on the wire yet.</b> <code>run_progress</code> carries counts, and the manifest records a session when it finishes, not when it starts; up to three sessions (<code>llm_concurrency</code>) run at once and finish in any order. So the app can tell done from not done, and the frame shimmers the not-done ones in the current stage. To name the ones actually in flight, the pipeline would record a session's start. With three at most, three shimmers is within "a few".</li>
       <li><b>A skipped recording moves to Left alone (6b).</b> Here a screen recording turns out to have no sound: its row flies to the closed Left alone line and lands on its count ("2 other files"), the gap closes behind it, and Recordings reads "3 being analysed". The reason ("no sound") is its tooltip; the Left alone list would carry it once opened. With Reduce Motion the counts just change. <i>To settle:</i> which skips count as "left alone" and which as failures (a recording that could not be read at all is a partial run, 6g, not a skip).</li>
       <li><b>Failed (6e)</b> shows what the run spent before it stopped: three stages' tokens and $0.88, the stage that hit the wall marked with the error glyph and no numbers (a refused call costs nothing), the rest greyed. Nothing else shows that a failed run cost money. Signals and AutoCode are absent: they belong to a finished run. <i>Open, yours:</i> after a failed re-run, Project's Analysis section describes the report you are looking at (the last complete run) while Usage and Performance describe this attempt, labelled by its state line. Proposed as drawn.</li>
+      <li><b>The time axis rescales; the window does not (6d).</b> The chart keeps its width and the axis changes inside it. Its maximum is a clock step (5, 10, 15, 20, 30, 60 min, then 2, 3, 6 h), each with its own tick interval (2 min up to 10, 5 min to 20, 10 to 30, 15 to 60), not the 1-2-5 series: durations are read on a clock, and 10 → 15 shrinks the bars by a third where 10 → 20 would halve them. It takes the first step above the run's predicted total (<code>run_progress.predicted_total_seconds</code>, revised as the run goes) or the elapsed time, divided by 0.9, so it moves up while the bar is still short of the edge; it only moves up during a run; the bars and gridlines compress on the window's spring (Reduce Motion: at once); and when the run ends it settles on the step that fits the real total, so a finished 9 min 24 s sits on 10 min (4d). 6d is a deliberately slow run (Finding quotes until 13 min 40 s; the prediction starts at the real run's 408 s): watch it step to 15 at 7 min 20 s and to 20 at 11 min 50 s. Swift Charts: <code>chartXScale(domain: 0...max)</code> with <code>AxisMarks(values: .stride(by: step))</code>, animated on <code>max</code>.</li>
       <li><b>Stopped (6f)</b>: the bars end where it stopped, "Ran for" replaces "Analysed in", the stages it never reached are greyed. No speed figure: a speed is only meaningful for a finished run.</li>
       <li><b>Partial (6g)</b>: the two recordings that failed keep their place in Recordings with a warning glyph in place of the document icon, and the summary says "18 of 20 sessions analysed" (shipped). They are not moved to Left alone: they were meant to be analysed and were not, which is news.</li>
       <li><b>The resize affordance.</b> Since Lion (10.7) a Mac window has no visible grip: the pointer becomes a resize cursor at an edge that resizes, a one-way arrow at a limit, and that is the affordance Mac users expect; a drawn grip would look foreign. The window has a second, better one: the <b>zoom button</b>. On the Mac, zoom means "fit the content", so on the Project tab the green button sizes the window to show every file and returns it to your size on a second click (<code>windowWillUseStandardFrame</code> returns the content's height); on Usage and Performance, whose height is fixed, it is disabled. Try it on 6g, which has 20 recordings. The half row at the foot of the Files list still says there is more.</li>
@@ -928,7 +929,8 @@ function fileRows(list, failed = [], skip = -1) {
    no state line at all (Schema E). */
 const STATE = {
   transcribed: { kind: "transcribed", T: 266, line: "Transcribed" },
-  running: { kind: "running", T: 300, extra: ["Screen recording 0412.mov", "12:04"] },
+  running: { kind: "running", T: 300, extra: ["Screen recording 0412.mov", "12:04"],
+    span: { "Finding topics": [267, 820], "Finding quotes": [267, 820] } }, // a slow run, to show the axis rescale
   failed: { kind: "failed", T: 490, fail: "Grouping themes", glyph: "err", line: "Claude out of credit" },
   stopped: { kind: "stopped", T: 400, line: "Stopped" },
   partial: { kind: "partial", glyph: "warn", line: "Partial run", failedFiles: [4, 11], summary: "18 of 20 sessions analysed" },
@@ -940,8 +942,9 @@ const SPAN = { "Transcribing": [64, 266], "Identifying speakers": [266, 267], "F
 const fmtS = sec => `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s`;
 /* a stage at time T: done, active (running), cut (stopped in it), failed,
    pending (still to come), not reached (the run ended first), or omitted */
+const spanOf = (st, label) => (st && st.span && st.span[label]) || SPAN[label];
 function stageStatus(st, label) {
-  const [a, b] = SPAN[label];
+  const [a, b] = spanOf(st, label);
   if (st.kind === "transcribed") return a >= st.T ? "omit" : "done";
   if (b <= st.T) return "done";
   if (st.kind === "failed" && label === st.fail) return "failed";
@@ -950,8 +953,8 @@ function stageStatus(st, label) {
 }
 /* the share of a stage's calls finished by T: a call's tokens and cost land
    in llm-calls.jsonl when it finishes, so usage rises a call at a time */
-function callsDone(label, calls, T) {
-  const [a, b] = SPAN[label];
+function callsDone(label, calls, T, st) {
+  const [a, b] = spanOf(st, label);
   if (T >= b) return calls;
   return Math.max(0, Math.floor(((T - a) / (b - a)) * calls));
 }
@@ -967,7 +970,7 @@ function recSummary(s, st, n) {
    manifest records a session when it finishes. Drawn as if it recorded a
    session's start too; up to llm_concurrency (3) at once. */
 function markInWork(pop, T) {
-  const d = callsDone("Finding quotes", 3, T);
+  const d = callsDone("Finding quotes", 3, T, STATE.running);
   const rec = pop.querySelector('summary[data-sum="rec"]'); if (!rec) return;
   rec.parentElement.querySelectorAll('.list .file[data-i]:not([data-skip]) .nm').forEach(nm => {
     const i = +nm.parentElement.dataset.i;
@@ -1022,8 +1025,9 @@ function stateLine(st) {
 }
 /* RunProgressSubtitle's shape: stage verb · per-session fraction · ETA */
 function runningLine(T) {
-  const n = Math.min(3, 1 + Math.floor((T - 267) / (223 / 3)));
-  const left = Math.ceil((563 - T) / 60);
+  const [a, b] = STATE.running.span["Finding quotes"];
+  const n = Math.min(3, 1 + Math.floor((T - a) / ((b - a) / 3)));
+  const left = Math.ceil((predicted(T) - T) / 60);
   return `Finding quotes · ${n} of 3 · ${left < 1 ? "<1 min left" : `~${left} min left`}`;
 }
 
@@ -1034,7 +1038,7 @@ function usageState(st) {
     if (status === "omit") return "";
     let tok = "–", cost = "–";
     if (r[2] != null && status !== "pending" && status !== "notReached") {
-      const f = r[4] ? callsDone(r[0], r[4], st.T) / r[4] : 1;
+      const f = r[4] ? callsDone(r[0], r[4], st.T, st) / r[4] : 1;
       const t = Math.round((r[2] + r[3]) * f), c = r[5] * f;
       aTok += t; aUsd += c;
       tok = t ? k(t) : "–"; cost = t ? usd(c) : "–";
@@ -1053,30 +1057,61 @@ function usageState(st) {
     <div class="foot" style="margin-top:6px"><a class="ext newcopy" href="https://platform.claude.com/settings/billing" onclick="return false">Claude billing and usage</a></div>`;
 }
 
+/* The time axis: a duration's tidy maxima are a clock's (5, 10, 15, 20, 30,
+   60 min, then hours), each with its tick step. The axis takes the first step
+   above the run's predicted total (run_progress.predicted_total_seconds) or the
+   elapsed time, whichever is larger, divided by 0.9: so it moves up a step
+   while the bar is still short of the edge. During a run it only moves up. */
+const AXIS = [[300, 60], [600, 120], [900, 300], [1200, 300], [1800, 600], [3600, 900], [7200, 1800], [10800, 3600], [21600, 3600]];
+const axisFor = sec => (AXIS.find(([m]) => m >= sec) || AXIS[AXIS.length - 1])[0];
+const stepFor = span => (AXIS.find(([m]) => m === span) || AXIS[AXIS.length - 1])[1];
+/* the run's live prediction: it starts at the real run's first estimate (408 s)
+   and is revised upwards as the slow stage drags on */
+const predicted = T => Math.max(408, T + 104);
+const axisTarget = (st, T) => st.kind === "running" ? axisFor(Math.max(predicted(T), T) / 0.9) : axisFor(Math.max(st.T, 1) / 0.9);
+function gridSVG(span, step, lw, pw, top, h) {
+  const hours = span > 3600;
+  let g = "";
+  for (let t = 0; t <= span + 0.5; t += step) {
+    const xx = lw + (t / span) * pw;
+    const v = hours ? +(t / 3600).toFixed(1) : Math.round(t / 60);
+    g += `<line class="grid" x1="${xx}" x2="${xx}" y1="${top}" y2="${top + h}"/><text x="${xx}" y="${top + h + 12}" text-anchor="middle">${v}</text>`;
+  }
+  return g + `<text x="${lw + pw}" y="${top + h + 25}" text-anchor="end">${hours ? "h" : "min"}</text>`;
+}
+/* place every bar and the grid for a given axis maximum; called on each tick
+   (the live bar grows) and on each frame of a rescale (all of it compresses) */
+function layoutChart(svg, span, T, step) {
+  const lw = +svg.dataset.lw, pw = +svg.dataset.pw, top = +svg.dataset.top, h = +svg.dataset.h;
+  const x = t => lw + (t / span) * pw;
+  svg.querySelector(".gridg").innerHTML = gridSVG(span, step || stepFor(span), lw, pw, top, h);
+  svg.querySelectorAll("[data-a]").forEach(el => {
+    const a = +el.dataset.a, b = el.dataset.b === "live" ? T : +el.dataset.b;
+    if (el.tagName === "use") { el.setAttribute("x", x(a) - 1); return; }
+    el.setAttribute("x", x(a)); el.setAttribute("width", Math.max(2.5, x(b) - x(a)));
+  });
+}
 perfState.n = 0;
 function perfState(W, st) {
-  const labelW = 158, rowH = 17, top = 2, plotW = W - labelW - 6, span = 600, pps = plotW / span;
-  const x = t => labelW + t * pps;
+  const labelW = 158, rowH = 17, top = 2, plotW = W - labelW - 6;
+  const span = axisTarget(st, st.T), x = t => labelW + (t / span) * plotW;
   const rows = TIMELINE.filter(([label]) => stageStatus(st, label) !== "omit");
   const gid = `shim-${++perfState.n}`; // unique: a gradient inside a hidden pane draws nothing
   let g = `<defs><linearGradient id="${gid}" gradientUnits="objectBoundingBox" x1="-1" x2="0">
       <stop offset="0.33" style="stop-color:var(--muted)"/><stop offset="0.5" style="stop-color:color-mix(in srgb, var(--muted) 80%, white)"/><stop offset="0.67" style="stop-color:var(--muted)"/>
       ${reduceMotion.matches ? "" : '<animate attributeName="x1" values="-1;1;1" keyTimes="0;0.6667;1" dur="2.7s" repeatCount="indefinite"/><animate attributeName="x2" values="0;2;2" keyTimes="0;0.6667;1" dur="2.7s" repeatCount="indefinite"/>'}
     </linearGradient></defs>`;
-  for (let m = 0; m <= 10; m += 2) {
-    const xx = x(m * 60);
-    g += `<line class="grid" x1="${xx}" x2="${xx}" y1="${top}" y2="${top + rows.length * rowH}"/>`;
-    g += `<text x="${xx}" y="${top + rows.length * rowH + 12}" text-anchor="middle">${m}</text>`;
-  }
-  g += `<text x="${labelW + plotW}" y="${top + rows.length * rowH + 25}" text-anchor="end">min</text>`;
-  rows.forEach(([label, a, b, where, isNew], i) => {
+  g += `<g class="gridg">${gridSVG(span, stepFor(span), labelW, plotW, top, rows.length * rowH)}</g>`;
+  rows.forEach(([label, a, b, where], i) => {
     const y = top + i * rowH, status = stageStatus(st, label);
     const fill = status === "active" ? ` style="fill:url(#${gid})"` : (status === "pending" || status === "notReached") ? ' style="fill:var(--tertiary)"' : "";
     g += `<text x="${labelW - 8}" y="${y + rowH / 2 + 4}" text-anchor="end"${fill}>${esc(label)}</text>`;
     const cls = where === "ai" ? "c-ai" : "c-mac";
-    if (status === "done") g += `<rect class="${cls}" x="${x(a)}" y="${y + 4}" width="${Math.max(2.5, x(b) - x(a))}" height="9" rx="2"/>`;
-    if (status === "active" || status === "cut") g += `<rect class="${cls}"${status === "active" ? ` data-live="bar" data-a="${a}" data-pps="${pps}"` : ""} x="${x(a)}" y="${y + 4}" width="${Math.max(2.5, (st.T - a) * pps)}" height="9" rx="2"/>`;
-    if (status === "failed") g += `<use href="#err" x="${x(a) - 1}" y="${y + 2.5}" width="12" height="12"/>`;
+    const end = status === "active" ? "live" : status === "cut" ? st.T : b;
+    const right = end === "live" ? st.T : end;
+    if (status === "done" || status === "active" || status === "cut")
+      g += `<rect class="${cls}" data-a="${a}" data-b="${end}" x="${x(a)}" y="${y + 4}" width="${Math.max(2.5, x(right) - x(a))}" height="9" rx="2"/>`;
+    if (status === "failed") g += `<use href="#err" data-a="${a}" x="${x(a) - 1}" y="${y + 2.5}" width="12" height="12"/>`;
   });
   const H = top + rows.length * rowH + 28;
   const done = st.kind === "running" ? "Running for" : "Ran for";
@@ -1084,7 +1119,8 @@ function perfState(W, st) {
       <div><b class="fix"><span data-live="elapsed">${fmtS(st.T)}</span><span class="sizer" aria-hidden="true">00 min 00 s</span></b><span class="newcopy">${done}</span></div>
       <div><b>1 h 32 min</b><span class="newcopy">Recordings</span></div>
     </div>
-    <div class="chart"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Analysis timeline">${g}</svg></div>
+    <div class="chart"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Analysis timeline"
+      data-lw="${labelW}" data-pw="${plotW}" data-top="${top}" data-h="${rows.length * rowH}" data-span="${span}">${g}</svg></div>
     <div class="legend"><span><i class="c-mac"></i><span class="newcopy">This Mac</span></span><span><i class="c-ai"></i>Claude</span></div>`;
 }
 
@@ -1549,19 +1585,30 @@ window.addEventListener("resize", () => truncateMiddle(document));
   let T = STATE.running.T;
   pops.forEach(pop => markInWork(pop, T));
   setInterval(() => {
-    T = T >= 480 ? 300 : T + 10;
+    T = T >= 800 ? 300 : T + 10;
     pops.forEach(pop => {
       markInWork(pop, T);
       if (T === 300) unskipFile(pop);
       if (T === 340) skipFile(pop, true);
       pop.querySelectorAll('[data-live="line"]').forEach(e => { e.textContent = runningLine(T); });
       pop.querySelectorAll('[data-live="elapsed"]').forEach(e => { e.textContent = fmtS(T); });
-      pop.querySelectorAll('[data-live="bar"]').forEach(r => r.setAttribute("width", Math.max(2.5, (T - +r.dataset.a) * +r.dataset.pps)));
+      pop.querySelectorAll(".chart svg[data-span]").forEach(svg => {
+        const from = +svg.dataset.span, to = T === 300 ? axisTarget(STATE.running, T) : Math.max(from, axisTarget(STATE.running, T));
+        svg.dataset.span = to;
+        if (to === from || T === 300 || reduceMotion.matches || !svg.getClientRects().length) return layoutChart(svg, to, T);
+        const t0 = performance.now(), w = 2 * Math.PI / 0.4, T0 = T;
+        const frame = now => {
+          const e = Math.min(1, (now - t0) / SPRING_MS), q = e >= 1 ? 1 : 1 - Math.exp(-w * e * SPRING_MS / 1000) * (1 + w * e * SPRING_MS / 1000);
+          layoutChart(svg, from + (to - from) * q, T0, stepFor(to));
+          if (e < 1) requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      });
       let tt = 0, tu = 0;
       pop.querySelectorAll(".ut tr[data-row]").forEach(tr => {
         const r = USAGE[+tr.dataset.row];
-        if (r[2] == null || tr.classList.contains("dim") && !(T >= SPAN[r[0]][0])) return;
-        const f = callsDone(r[0], r[4], T) / r[4], t = Math.round((r[2] + r[3]) * f);
+        if (r[2] == null || tr.classList.contains("dim") && !(T >= spanOf(STATE.running, r[0])[0])) return;
+        const f = callsDone(r[0], r[4], T, STATE.running) / r[4], t = Math.round((r[2] + r[3]) * f);
         tt += t; tu += r[5] * f;
         tr.querySelector('[data-live="tok"]').textContent = t ? k(t) : "–";
         tr.querySelector('[data-live="usd"]').textContent = t ? usd(r[5] * f) : "–";

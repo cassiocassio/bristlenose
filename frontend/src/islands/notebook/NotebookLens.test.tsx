@@ -304,6 +304,8 @@ describe("a quote's grip moves it, and every block selected with it", () => {
     // After it: a press on a card's title, or a grip press whose drag starts in
     // the title's text, is the card's own drag, never a move of blocks.
     const titles = dom.querySelectorAll(".bn-nb-embed-title");
+    const bNow = blockStart(view.state.doc as never, 4); // b, where it landed
+    view.posAtCoords = () => ({ pos: bNow, inside: bNow });
     fireEvent.mouseDown(titles[1], { button: 0 });
     act(() => {
       titles[1].closest(".react-renderer")!.dispatchEvent(dragEvent("dragstart", 350));
@@ -367,5 +369,117 @@ describe("another window's change", () => {
     await new Promise((r) => setTimeout(r, 50));
     // (An earlier test's lens may still save into this stub: only this page counts.)
     expect(puts.filter((p) => p.includes("Opening"))).toEqual([]);
+  }, 40000);
+});
+
+describe("Show in Notebook", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, "", "/");
+    cleanup();
+  });
+
+  it("opens with the quote's block selected, then lets the address go", async () => {
+    const row = (blockId: string, quoteId: string) => ({
+      blockId, kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null,
+      quote: { id: quoteId, participant: "p1", session: "s1", start: 1, end: 2, text: "t" },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+                { type: "paragraph", content: [{ type: "text", text: "Between" }] },
+                { type: "evidence", attrs: { blockId: "b" } },
+              ],
+            },
+            blocks: [row("a", "q-p1-1"), row("b", "q-p1-2")],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    window.history.replaceState(null, "", "/report/notebook/#quote=q-p1-2");
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    type State = {
+      selection: { toJSON: () => { type: string; anchor: number } };
+      doc: { nodeAt: (p: number) => { attrs: { blockId: string } } | null };
+    };
+    const state = () => (dom.editor as unknown as { state: State }).state;
+    await waitFor(() => expect(window.location.hash).toBe(""));
+    const sel = state().selection.toJSON();
+    expect(sel.type).toBe("node");
+    expect(state().doc.nodeAt(sel.anchor)?.attrs.blockId).toBe("b");
+    expect(window.location.pathname).toBe("/report/notebook/");
+  }, 40000);
+});
+
+describe("the Mac's Format menu", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  it("formats the page's text and moves its blocks, but not while a field elsewhere has the keyboard", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "paragraph", content: [{ type: "text", text: "One" }] },
+                { type: "paragraph", content: [{ type: "text", text: "Two" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+              ],
+            },
+            blocks: [{ blockId: "a", kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null }],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const ed = dom.editor as unknown as {
+      commands: { setTextSelection: (r: { from: number; to: number }) => void };
+      getJSON: () => { content: { content?: { text: string; marks?: { type: string }[] }[] }[] };
+      getText: () => string;
+    };
+    const menu = (action: string) =>
+      act(() => {
+        window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action } }));
+      });
+    // "Two" (title 0–7, "One" 7–12, "Two" from 13).
+    act(() => ed.commands.setTextSelection({ from: 13, to: 16 }));
+    menu("formatBold");
+    expect(ed.getJSON().content[2].content?.[0].marks?.map((m) => m.type)).toEqual(["bold"]);
+    menu("moveBlockUp");
+    expect(ed.getText().replace(/\n+/g, " ").trim()).toBe("Study Two One");
+    // A quote card's own title has the keyboard: the menu's key is that field's.
+    act(() => ed.commands.setTextSelection({ from: 9, to: 9 })); // in "Two", which could move
+    const title = await waitFor(() => dom.querySelector<HTMLInputElement>(".bn-nb-embed-title")!);
+    title.focus();
+    menu("moveBlockDown");
+    expect(ed.getText().replace(/\n+/g, " ").trim()).toBe("Study Two One");
+    // A field outside the page has the keyboard: the menu's key is that field's.
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    field.focus();
+    menu("moveBlockDown");
+    expect(ed.getText().replace(/\n+/g, " ").trim()).toBe("Study Two One");
+    field.remove();
   }, 40000);
 });

@@ -68,5 +68,19 @@
     "conflict": "Oppdaterer …"
   },
   "addToNotebook": "Legg til i notatbok",
-  "removeFromNotebook": "Fjern fra notatbok"
+  "removeFromNotebook": "Fjern fra notatbok",
+  "showInNotebook": "Vis i notatbok",
+  "format": {
+    "bold": "Fet",
+    "italic": "Kursiv",
+    "highlight": "Uthev",
+    "heading": "Overskrift",
+    "moveBlockUp": "Flytt blokk opp",
+    "moveBlockDown": "Flytt blokk ned"
+  },
+  "quit": {
+    "message": "Notatboken har endringer som ikke er lagret.",
+    "detail": "Det du har skrevet siden sist den ble lagret, går tapt hvis du avslutter nå.",
+    "quitAnyway": "Avslutt likevel"
+  }
 }

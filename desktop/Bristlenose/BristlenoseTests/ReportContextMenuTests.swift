@@ -43,8 +43,9 @@ struct ReportContextMenuTests {
     }
 
     private func apply(_ m: NSMenu, _ target: ContextTarget?, editing: Bool = false) {
+        // The lens on, whatever this machine's defaults say (found by review).
         ReportContextMenu.apply(to: m, target: target, isEditing: editing, t: t,
-                                plural: { "\(t($0)):\($1)" },
+                                plural: { "\(t($0)):\($1)" }, notebookLens: true,
                                 receiver: Receiver(), action: #selector(Receiver.pick(_:)))
     }
 
@@ -222,6 +223,41 @@ struct ReportContextMenuTests {
         apply(all, ContextTarget(seq: 1, place: nil,
                                  card: ContextCard(domId: "q", starred: true, unstar: true, count: 2, place: nil)))
         #expect(titles(all).first == "unstarCount:2")
+    }
+
+    /// The notebook (docs/design-notebook.md §13): the card's toggle, named for
+    /// what it will do, and Show in Notebook only for a quote that is in it.
+    @Test func aCardOffersTheNotebookWhereItHasOne() {
+        let out = pageMenu
+        apply(out, ContextTarget(seq: 1, place: nil, card: ContextCard(
+            domId: "q", starred: false, place: nil, notebook: .init(removes: false, here: false))))
+        #expect(titles(out).prefix(6) == ["star", "hide", "addTag", "—", "addToNotebook", "—"])
+        #expect(!titles(out).contains("showInNotebook"))
+        #expect(commands(out).contains(.toggleNotebook))
+
+        let inIt = pageMenu
+        apply(inIt, ContextTarget(seq: 1, place: nil, card: ContextCard(
+            domId: "q", starred: false, place: nil, notebook: .init(removes: true, here: true))))
+        #expect(titles(inIt).prefix(7) == ["star", "hide", "addTag", "—", "removeFromNotebook", "showInNotebook", "—"])
+        #expect(commands(inIt).contains(.showInNotebook))
+    }
+
+    @Test func noNotebookItemsWhileTheLensIsOffOrTheCardHasNone() {
+        let card = ContextCard(domId: "q", starred: false, place: nil, notebook: .init(removes: true, here: true))
+        let off = ReportContextMenu.cardGroups(card, t: { $0 }, notebookLens: false).flatMap { $0 }
+        #expect(!off.contains { $0.1 == .toggleNotebook || $0.1 == .showInNotebook })
+        let none = ReportContextMenu.cardGroups(ContextCard(domId: "q", starred: false, place: nil), t: { $0 })
+            .flatMap { $0 }
+        #expect(!none.contains { $0.1 == .toggleNotebook })
+    }
+
+    /// The page's report of a card carries its notebook state; an older page's doesn't.
+    @Test func theCardsNotebookStateDecodes() throws {
+        let with = try JSONDecoder().decode(ContextCard.self, from: Data(
+            #"{"domId":"q","starred":false,"notebook":{"removes":true,"here":false}}"#.utf8))
+        #expect(with.notebook == .init(removes: true, here: false))
+        let without = try JSONDecoder().decode(ContextCard.self, from: Data(#"{"domId":"q","starred":false}"#.utf8))
+        #expect(without.notebook == nil)
     }
 
     /// A link inside a card (its timecode, its badge) gets the link's menu.

@@ -68,5 +68,19 @@
     "conflict": "Aktualisieren…"
   },
   "addToNotebook": "Zum Notizbuch hinzufügen",
-  "removeFromNotebook": "Aus dem Notizbuch entfernen"
+  "removeFromNotebook": "Aus dem Notizbuch entfernen",
+  "showInNotebook": "Im Notizbuch zeigen",
+  "format": {
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "highlight": "Hervorheben",
+    "heading": "Überschrift",
+    "moveBlockUp": "Block nach oben bewegen",
+    "moveBlockDown": "Block nach unten bewegen"
+  },
+  "quit": {
+    "message": "Das Notizbuch hat nicht gesicherte Änderungen.",
+    "detail": "Was Sie seit dem letzten Sichern geschrieben haben, geht verloren, wenn Sie jetzt beenden.",
+    "quitAnyway": "Trotzdem beenden"
+  }
 }

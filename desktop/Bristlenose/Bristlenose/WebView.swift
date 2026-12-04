@@ -61,6 +61,8 @@ final class BristlenoseWebView: WKWebView {
         case .star: handler.menuAction("star")
         case .hide: handler.menuAction("hide")
         case .addTag: handler.menuAction("addTag")
+        case .toggleNotebook: handler.menuAction("toggleNotebook")
+        case .showInNotebook: handler.menuAction("showInNotebook")
         case .copyQuote(let domId): handler.menuAction("copyQuote", payload: ["domId": domId])
         case .reload: handler.reloadWebView()
         }

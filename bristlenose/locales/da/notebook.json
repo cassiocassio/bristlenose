@@ -68,5 +68,19 @@
     "conflict": "Opdaterer…"
   },
   "addToNotebook": "Føj til notesbog",
-  "removeFromNotebook": "Fjern fra notesbog"
+  "removeFromNotebook": "Fjern fra notesbog",
+  "showInNotebook": "Vis i notesbog",
+  "format": {
+    "bold": "Fed",
+    "italic": "Kursiv",
+    "highlight": "Fremhæv",
+    "heading": "Overskrift",
+    "moveBlockUp": "Flyt blok op",
+    "moveBlockDown": "Flyt blok ned"
+  },
+  "quit": {
+    "message": "Notesbogen har ændringer, der ikke er gemt.",
+    "detail": "Det, du har skrevet siden sidste gang, den blev gemt, går tabt, hvis du afslutter nu.",
+    "quitAnyway": "Afslut alligevel"
+  }
 }

@@ -30,6 +30,12 @@ export async function flushOpenNotebook(): Promise<boolean> {
   return flusher ? flusher() : true;
 }
 
+// The Mac app asks this at quit (NotebookQuitFlush.swift): save what is open,
+// and say whether everything is on the server. Installed with the notebook's
+// code, so a page that never opened a notebook has nothing to answer for.
+(window as unknown as { bnFlushNotebook?: () => Promise<boolean> }).bnFlushNotebook = () =>
+  flushOpenNotebook().catch(() => false);
+
 export function resetNotebookFlushForTests(): void {
   flusher = null;
   blocks.clear();

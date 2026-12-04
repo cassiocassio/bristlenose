@@ -46,6 +46,9 @@ struct MenuCommands: Commands {
     /// documented fallback is applies-on-next-launch (Safari-acceptable).
     @AppStorage(DiagnosticsPreference.key)
     private var showDiagnosticsMenu: Bool = DiagnosticsPreference.defaultValue
+    /// The Notebook lens, in progress (BristlenoseFlags.notebookLens): its Format menu.
+    @AppStorage(BristlenoseFlags.notebookLensKey)
+    private var notebookLens: Bool = BristlenoseFlags.notebookLensDefault
 
     /// The key window's bridge. Read once here and handed down as a plain
     /// `@ObservedObject` to each section, so the sections keep observing
@@ -83,6 +86,16 @@ struct MenuCommands: Commands {
 
         CommandGroup(replacing: .toolbar) {
             ViewMenuContent(bridgeHandler: bridgeHandler, i18n: i18n)
+        }
+
+        // Format (docs/design-notebook.md §13): the notebook editor's commands,
+        // in the system's Format menu, between Edit and View. The whole group is
+        // gated, so with the lens off there is no empty Format menu.
+        if notebookLens {
+            CommandGroup(after: .textFormatting) {
+                FormatMenuContent(bridgeHandler: bridgeHandler, i18n: i18n,
+                                  textEditing: TextEditingWatcher.shared)
+            }
         }
 
         // CommandMenu titles stay in English (see doc comment above).
@@ -480,6 +493,63 @@ private struct CustomMenus: Commands {
     }
 }
 
+// MARK: - Format menu
+
+/// The notebook's formatting and block moves (docs/design-notebook.md §13),
+/// present while the Notebook lens is switched on and live only on it. Each
+/// item sends a menu action the lens's editor runs (`NotebookLens.tsx`). The
+/// shortcuts are the editor's own: while the report has the keyboard, the page
+/// takes the key first and it never reaches the menu twice; while a native
+/// field has it, the items dim. Add Link… and Insert… wait for the editor's
+/// own link and insert surfaces.
+private struct FormatMenuContent: View {
+    @ObservedObject var bridgeHandler: BridgeHandler
+    @ObservedObject var i18n: I18n
+    /// A native field (a sidebar rename, a search box) with the keyboard: ⌘B
+    /// and ⌘I there are the field's, never the notebook's (found by review).
+    @ObservedObject var textEditing: TextEditingWatcher
+
+    private var onNotebook: Bool {
+        bridgeHandler.canDispatch && bridgeHandler.activeTab == .notebook && !textEditing.isEditing
+    }
+
+    var body: some View {
+        Group {
+            Button(i18n.t("notebook.format.bold"), systemImage: "bold") {
+                bridgeHandler.menuAction("formatBold")
+            }
+            .keyboardShortcut("b", modifiers: .command)
+            .disabled(!onNotebook)
+            Button(i18n.t("notebook.format.italic"), systemImage: "italic") {
+                bridgeHandler.menuAction("formatItalic")
+            }
+            .keyboardShortcut("i", modifiers: .command)
+            .disabled(!onNotebook)
+            Button(i18n.t("notebook.format.highlight"), systemImage: "highlighter") {
+                bridgeHandler.menuAction("formatHighlight")
+            }
+            .keyboardShortcut("h", modifiers: [.command, .shift])
+            .disabled(!onNotebook)
+            Button(i18n.t("notebook.format.heading"), systemImage: "textformat.size") {
+                bridgeHandler.menuAction("formatHeading")
+            }
+            .keyboardShortcut("2", modifiers: [.command, .option])
+            .disabled(!onNotebook)
+            Divider()
+            Button(i18n.t("notebook.format.moveBlockUp"), systemImage: "arrow.up") {
+                bridgeHandler.menuAction("moveBlockUp")
+            }
+            .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+            .disabled(!onNotebook)
+            Button(i18n.t("notebook.format.moveBlockDown"), systemImage: "arrow.down") {
+                bridgeHandler.menuAction("moveBlockDown")
+            }
+            .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+            .disabled(!onNotebook)
+        }
+    }
+}
+
 // MARK: - App menu (Bristlenose)
 
 private struct AppMenuContent: View {
@@ -552,6 +622,14 @@ private struct FileMenuContent: View {
     @ObservedObject var serveManager: ServeManager
     @FocusedValue(\.windowCommands) private var windowCommands
     @Environment(\.openWindow) private var openWindow
+    /// The Notebook lens, in progress (BristlenoseFlags.notebookLens).
+    @AppStorage(BristlenoseFlags.notebookLensKey)
+    private var notebookLens: Bool = BristlenoseFlags.notebookLensDefault
+
+    /// The notebook's exports act on the lens on screen, as Screens' do.
+    private var onNotebook: Bool {
+        bridgeHandler.canDispatch && bridgeHandler.activeTab == .notebook
+    }
 
     /// The study the front window is on, if any.
     ///
@@ -740,6 +818,26 @@ private struct FileMenuContent: View {
             bridgeHandler.menuAction("copyScreens")
         }
         .disabled(!bridgeHandler.canDispatch || bridgeHandler.activeTab != .screens)
+
+        // The notebook's own outputs (docs/design-notebook.md §13), dimmed off its
+        // lens like the Screens rows. The names question is the export popover's
+        // (asked first, owner 3 Dec 2026); from here names are shown, and the
+        // dialog's name check stops before any leaves.
+        if notebookLens {
+            Button(i18n.t("notebook.exportNotebook"), systemImage: "text.book.closed") {
+                bridgeHandler.menuAction("exportNotebook", payload: ["format": "html"])
+            }
+            .disabled(!onNotebook)
+            Menu(i18n.t("notebook.saveNotebookAs")) {
+                Button(i18n.t("notebook.saveAsMarkdown")) {
+                    bridgeHandler.menuAction("exportNotebook", payload: ["format": "md"])
+                }
+                Button(i18n.t("notebook.saveAsWord")) {
+                    bridgeHandler.menuAction("exportNotebook", payload: ["format": "docx"])
+                }
+            }
+            .disabled(!onNotebook)
+        }
 
         // "Export Anonymised…" was removed here on 28 Jul 2026: anonymise is a
         // checkbox on the export save panel itself (`ExportAccessoryView`, attached
@@ -1729,6 +1827,9 @@ enum LensStep {
 private struct QuotesMenuContent: View {
     @ObservedObject var bridgeHandler: BridgeHandler
     @ObservedObject var i18n: I18n
+    /// The Notebook lens, in progress (BristlenoseFlags.notebookLens).
+    @AppStorage(BristlenoseFlags.notebookLensKey)
+    private var notebookLens: Bool = BristlenoseFlags.notebookLensDefault
     @FocusedValue(\.windowCommands) private var windowCommands
 
     /// `commandTab`, not `activeTab`: every item here dispatches through
@@ -1807,6 +1908,25 @@ private struct QuotesMenuContent: View {
             bridgeHandler.menuAction("hide")
         }
         .disabled(!hasTarget)
+
+        // The notebook (docs/design-notebook.md §13): the card's toggle and `n`.
+        // The title says what it will do, as Star⇄Unstar does; the SPA says
+        // which (`notebook-action-state`). Show in Notebook opens the lens on
+        // the focused quote's block.
+        if notebookLens {
+            Button(
+                i18n.t(bridgeHandler.notebookActionRemoves ? "notebook.removeFromNotebook" : "notebook.addToNotebook"),
+                systemImage: bridgeHandler.notebookActionRemoves ? "text.book.closed" : "text.book.closed.fill"
+            ) {
+                bridgeHandler.menuAction("toggleNotebook")
+            }
+            .disabled(!hasTarget)
+
+            Button(i18n.t("notebook.showInNotebook"), systemImage: "arrow.right.circle") {
+                bridgeHandler.menuAction("showInNotebook")
+            }
+            .disabled(!hasFocus || !bridgeHandler.focusedQuoteInNotebook)
+        }
 
         // Add Tag opens the tag input on the focused quote specifically, so it
         // stays focus-gated (unlike the bulk-capable Star/Hide/Apply above).

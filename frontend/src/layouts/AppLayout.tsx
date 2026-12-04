@@ -177,6 +177,9 @@ const FigJamExportPanel = lazy(() =>
 // loads just after first paint, which keeps it out of the first-paint budget.
 // Export Notebook… / Save Notebook As, from the Mac's native Export popover
 // (design-notebook.md §12.3, §13): the same dialog the web menu opens.
+const NotebookMenuState = lazy(() =>
+  import("../islands/notebook/NotebookToggle").then((m) => ({ default: m.NotebookMenuState })),
+);
 const NotebookExportDialog = lazy(() =>
   import("../islands/notebook/NotebookExportDialog").then((m) => ({ default: m.NotebookExportDialog })),
 );
@@ -1153,6 +1156,12 @@ function AppShell() {
       <Suspense fallback={null}>
         <ExportDialog open={exportOpen} onClose={toggleExport} initialAnonymise={exportAnonymise} />
       </Suspense>
+      {/* The Mac's Quotes menu reads Add or Remove from this (§13). */}
+      {embedded && featureFlags.notebook ? (
+        <Suspense fallback={null}>
+          <NotebookMenuState focusedId={focusedId} selectedIds={selectedIds} />
+        </Suspense>
+      ) : null}
       {notebookExport ? (
         <Suspense fallback={null}>
           <NotebookExportDialog

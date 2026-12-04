@@ -67,6 +67,8 @@ enum ReportContextMenu {
         case goTo(WindowPlace)
         case newWindow(WindowPlace)
         case star, hide, addTag
+        /// The notebook (docs/design-notebook.md §13): the card's toggle, and its block.
+        case toggleNotebook, showInNotebook
         case copyQuote(String)
         case reload
     }
@@ -98,6 +100,7 @@ enum ReportContextMenu {
     static func apply(
         to menu: NSMenu, target: ContextTarget?, isEditing: Bool,
         t: (String) -> String, plural: (String, Int) -> String = { key, _ in key },
+        notebookLens: Bool = BristlenoseFlags.notebookLens(),
         receiver: AnyObject, action: Selector
     ) {
         removeNeverKept(from: menu)
@@ -111,7 +114,7 @@ enum ReportContextMenu {
             }
         }
 
-        let ours = isEditing ? [] : groups(for: target, t: t, plural: plural)
+        let ours = isEditing ? [] : groups(for: target, t: t, plural: plural, notebookLens: notebookLens)
         let place = target?.place != nil
 
         // Reload Report: in WebKit's Reload's place on a page or text menu,
@@ -175,11 +178,12 @@ enum ReportContextMenu {
 
     static func groups(
         for target: ContextTarget?, t: (String) -> String,
-        plural: (String, Int) -> String = { key, _ in key }
+        plural: (String, Int) -> String = { key, _ in key },
+        notebookLens: Bool = true
     ) -> [Group] {
         guard let target else { return [] }
         if let place = target.place { return placeGroups(place, here: target.here, t: t) }
-        if let card = target.card { return cardGroups(card, t: t, plural: plural) }
+        if let card = target.card { return cardGroups(card, t: t, plural: plural, notebookLens: notebookLens) }
         return []
     }
 
@@ -214,7 +218,8 @@ enum ReportContextMenu {
     /// ("Star 3 Quotes"), so the item says what choosing it does.
     static func cardGroups(
         _ card: ContextCard, t: (String) -> String,
-        plural: (String, Int) -> String = { key, _ in key }
+        plural: (String, Int) -> String = { key, _ in key },
+        notebookLens: Bool = true
     ) -> [Group] {
         let base = card.unstar ? "unstar" : "star"
         let star = card.count > 0
@@ -229,6 +234,15 @@ enum ReportContextMenu {
             ],
             [(copy, .copyQuote(card.domId))],
         ]
+        // The notebook (§13), where the card offers it and the lens is on: the
+        // toggle says what it will do, as Star does; Show only for a quote in it.
+        if notebookLens, let notebook = card.notebook {
+            var items: Group = [
+                (t(notebook.removes ? "notebook.removeFromNotebook" : "notebook.addToNotebook"), .toggleNotebook),
+            ]
+            if notebook.here { items.append((t("notebook.showInNotebook"), .showInNotebook)) }
+            groups.insert(items, at: 1)
+        }
         if let place = card.place, !place.path.isEmpty {
             groups.append([
                 (t("desktop.menu.quotes.revealInTranscript"),

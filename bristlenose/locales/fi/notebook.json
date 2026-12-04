@@ -68,5 +68,19 @@
     "conflict": "Päivitetään…"
   },
   "addToNotebook": "Lisää muistikirjaan",
-  "removeFromNotebook": "Poista muistikirjasta"
+  "removeFromNotebook": "Poista muistikirjasta",
+  "showInNotebook": "Näytä muistikirjassa",
+  "format": {
+    "bold": "Lihavoitu",
+    "italic": "Kursivoitu",
+    "highlight": "Korosta",
+    "heading": "Otsikko",
+    "moveBlockUp": "Siirrä lohkoa ylös",
+    "moveBlockDown": "Siirrä lohkoa alas"
+  },
+  "quit": {
+    "message": "Muistikirjassa on tallentamattomia muutoksia.",
+    "detail": "Viimeisen tallennuksen jälkeen kirjoittamasi tekstit menetetään, jos lopetat nyt.",
+    "quitAnyway": "Lopeta silti"
+  }
 }

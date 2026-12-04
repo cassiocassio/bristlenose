@@ -78,5 +78,19 @@
     "conflict": "Aktualizowanie…"
   },
   "addToNotebook": "Dodaj do notatnika",
-  "removeFromNotebook": "Usuń z notatnika"
+  "removeFromNotebook": "Usuń z notatnika",
+  "showInNotebook": "Pokaż w notatniku",
+  "format": {
+    "bold": "Pogrubienie",
+    "italic": "Kursywa",
+    "highlight": "Wyróżnij",
+    "heading": "Nagłówek",
+    "moveBlockUp": "Przenieś blok w górę",
+    "moveBlockDown": "Przenieś blok w dół"
+  },
+  "quit": {
+    "message": "Notatnik ma niezachowane zmiany.",
+    "detail": "Jeśli zakończysz teraz, stracisz to, co zostało napisane od ostatniego zachowania.",
+    "quitAnyway": "Zakończ mimo to"
+  }
 }

@@ -13,7 +13,7 @@ import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import { baseExtensions } from "./schema";
 import { EvidenceGuard } from "./evidence";
-import { BlockSelection, BlockSelectionExt, blockStart, carriedFrom, isCarrying, moveBlocks } from "./blockSelection";
+import { BlockSelection, BlockSelectionExt, blockStart, carriedFrom, isCarrying, moveBlockBy, moveBlocks } from "./blockSelection";
 
 const PlainEvidence = Node.create({
   name: "evidence",
@@ -277,5 +277,61 @@ describe("a drag of blocks", () => {
     editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
     cardDom(editor, 2).dispatchEvent(ev("dragstart", transfer()));
     expect(isCarrying()).toBe(false);
+  });
+});
+
+describe("⌥⌘↑ and ⌥⌘↓ move a block (Format ▸ Move Block Up / Down)", () => {
+  const heading = (text: string) => ({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] });
+  const altCmd = (e: Editor, key: string) => {
+    const k = new KeyboardEvent("keydown", { key, altKey: true, metaKey: true, bubbles: true, cancelable: true });
+    e.view.dom.dispatchEvent(k);
+    return k.defaultPrevented;
+  };
+
+  it("moves the caret's block, and the caret stays where it was in its words", () => {
+    const { editor } = makeEditor();
+    const at = blockStart(editor.state.doc, 4) + 1 + 3; // "Mid|dle"
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)));
+    expect(altCmd(editor, "ArrowUp")).toBe(true);
+    expect(order(editor)).toBe("Findings Lead [a] Middle [b] [c] End");
+    const $c = editor.state.selection.$head;
+    expect($c.parent.textContent).toBe("Middle");
+    expect($c.parentOffset).toBe(3);
+  });
+
+  it("keeps only the moving end of a selection that reaches into another block", () => {
+    const { editor } = makeEditor([para("A long first paragraph"), para("Short")]);
+    const doc = editor.state.doc;
+    const anchor = blockStart(doc, 1) + 1 + 10; // in the long one
+    const head = blockStart(doc, 2) + 1 + 2; // "Sh|ort"
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, anchor, head)));
+    expect(() => editor.view.dispatch(moveBlockBy(editor.state, true)!)).not.toThrow();
+    expect(order(editor)).toBe("Findings Short A long first paragraph");
+    const sel = editor.state.selection;
+    expect(sel.empty).toBe(true);
+    expect(sel.$head.parent.textContent).toBe("Short");
+    expect(sel.$head.parentOffset).toBe(2);
+  });
+
+  it("moves a selection of blocks as one, and stops under the title and at the end", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    expect(altCmd(editor, "ArrowDown")).toBe(true);
+    expect(order(editor)).toBe("Findings Lead Middle [a] [b] [c] End");
+    expect(selected(editor)).toBe("3-4");
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 1, 1)));
+    expect(moveBlockBy(editor.state, true)).toBeNull(); // the title stays first
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 6, 6)));
+    expect(moveBlockBy(editor.state, false)).toBeNull();
+  });
+
+  it("moves a heading with its section, past the neighbouring section", () => {
+    const { editor } = makeEditor([heading("One"), para("a1"), heading("Two"), para("b1"), para("b2"), heading("Three")]);
+    const inTwo = blockStart(editor.state.doc, 3) + 2;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, inTwo)));
+    editor.view.dispatch(moveBlockBy(editor.state, true)!);
+    expect(order(editor)).toBe("Findings Two b1 b2 One a1 Three");
+    editor.view.dispatch(moveBlockBy(editor.state, false)!);
+    expect(order(editor)).toBe("Findings One a1 Two b1 b2 Three");
   });
 });

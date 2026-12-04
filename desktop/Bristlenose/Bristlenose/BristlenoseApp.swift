@@ -93,12 +93,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsWindow.shared.show()
     }
 
-    /// ⌘Q, Dock ▸ Quit and logout. Saves an API key pasted into Settings and not
-    /// yet committed, then quits; the run and serve teardown stays on
+    /// ⌘Q, Dock ▸ Quit and logout. Saves the open notebooks (asking if one
+    /// can't be saved, `NotebookQuitFlush`), then an API key pasted into Settings
+    /// and not yet committed, then quits; the run and serve teardown stays on
     /// `willTerminate`, which follows the reply. See `APIKeyQuitSave`.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         MainActor.assumeIsolated {
-            APIKeyQuitSave.shared.shouldTerminate { sender.reply(toApplicationShouldTerminate: $0) }
+            guard BristlenoseFlags.notebookLens() else {
+                return APIKeyQuitSave.shared.shouldTerminate { sender.reply(toApplicationShouldTerminate: $0) }
+            }
+            return NotebookQuitFlush.shouldTerminate(
+                next: { APIKeyQuitSave.shared.shouldTerminate(reply: $0) },
+                reply: { sender.reply(toApplicationShouldTerminate: $0) })
         }
     }
 }
@@ -219,6 +225,7 @@ struct BristlenoseApp: App {
                     // VoiceOver from the model (once, not once per window), so the
                     // model needs the translator. Idempotent across windows.
                     ProviderProblemModel.shared.i18n = i18n
+                    NotebookQuitFlush.i18n = i18n
                     // Dock-icon click with no project window open — see
                     // `AppDelegate.applicationShouldHandleReopen`.
                     appDelegate.openProjectWindow = { openWindow(id: "main") }

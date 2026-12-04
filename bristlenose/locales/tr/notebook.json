@@ -68,5 +68,19 @@
     "conflict": "Güncelleniyor…"
   },
   "addToNotebook": "Not Defterine ekle",
-  "removeFromNotebook": "Not Defterinden kaldır"
+  "removeFromNotebook": "Not Defterinden kaldır",
+  "showInNotebook": "Not Defterinde göster",
+  "format": {
+    "bold": "Kalın",
+    "italic": "İtalik",
+    "highlight": "Vurgula",
+    "heading": "Başlık",
+    "moveBlockUp": "Bloğu yukarı taşı",
+    "moveBlockDown": "Bloğu aşağı taşı"
+  },
+  "quit": {
+    "message": "Not defterinde kaydedilmemiş değişiklikler var.",
+    "detail": "Şimdi çıkarsanız son kaydetmeden bu yana yazdıklarınız kaybolur.",
+    "quitAnyway": "Yine de çık"
+  }
 }

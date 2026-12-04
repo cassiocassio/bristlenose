@@ -63,5 +63,19 @@
     "conflict": "更新中…"
   },
   "addToNotebook": "ノートに追加",
-  "removeFromNotebook": "ノートから削除"
+  "removeFromNotebook": "ノートから削除",
+  "showInNotebook": "ノートで表示",
+  "format": {
+    "bold": "ボールド",
+    "italic": "イタリック",
+    "highlight": "ハイライト",
+    "heading": "見出し",
+    "moveBlockUp": "ブロックを上に移動",
+    "moveBlockDown": "ブロックを下に移動"
+  },
+  "quit": {
+    "message": "ノートに保存されていない変更があります。",
+    "detail": "今終了すると、最後に保存してから書いた内容は失われます。",
+    "quitAnyway": "このまま終了"
+  }
 }

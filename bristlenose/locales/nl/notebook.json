@@ -68,5 +68,19 @@
     "conflict": "Bijwerken…"
   },
   "addToNotebook": "Aan notitieboek toevoegen",
-  "removeFromNotebook": "Uit notitieboek verwijderen"
+  "removeFromNotebook": "Uit notitieboek verwijderen",
+  "showInNotebook": "Toon in notitieboek",
+  "format": {
+    "bold": "Vet",
+    "italic": "Cursief",
+    "highlight": "Markeer",
+    "heading": "Kop",
+    "moveBlockUp": "Verplaats blok omhoog",
+    "moveBlockDown": "Verplaats blok omlaag"
+  },
+  "quit": {
+    "message": "Het notitieboek heeft wijzigingen die niet zijn bewaard.",
+    "detail": "Wat je sinds de laatste keer bewaren hebt geschreven, gaat verloren als je nu stopt.",
+    "quitAnyway": "Toch stoppen"
+  }
 }

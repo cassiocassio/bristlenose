@@ -92,8 +92,19 @@ const ARROW_DIRECTIONS: Record<string, Direction | undefined> = {
  * item it ever adds; one omission and a quote the user can no longer see gets
  * starred, hidden, or silently dropped from the selection.
  */
+/** `n` and Quotes ▸ Add to / Remove from Notebook (docs/design-notebook.md
+ *  §13): in if any target is out, else out. The notebook's code loads on use. */
+function toggleNotebookFor(targets: string[], quotes: { dom_id: string; in_notebook?: boolean }[]): void {
+  if (!targets.length) return;
+  void import("../islands/notebook/NotebookToggle").then(({ toggleInNotebook }) =>
+    toggleInNotebook(targets, (id) => !!quotes.find((q) => q.dom_id === id)?.in_notebook),
+  );
+}
+
 const QUOTE_SCOPED_MENU_ACTIONS = new Set([
   "star",
+  "toggleNotebook",
+  "showInNotebook",
   "hide",
   "addTag",
   "applyLastTag",
@@ -743,13 +754,7 @@ export function useKeyboardShortcuts({
         const targets = selected.size > 0 ? Array.from(selected) : focused ? [focused] : [];
         if (targets.length > 0) {
           e.preventDefault();
-          void import("../islands/notebook/NotebookToggle").then(({ isInNotebook, setInNotebook }) => {
-            const s = storeRef.current;
-            const fromServer = (id: string) => !!s.quotes.find((q) => q.dom_id === id)?.in_notebook;
-            const inNow = (id: string) => isInNotebook(id, fromServer(id));
-            // One rule, as the star's: if every target is in, take them out; else put them in.
-            void setInNotebook(targets, !targets.every(inNow), fromServer);
-          });
+          toggleNotebookFor(targets, storeRef.current.quotes);
           return;
         }
       }
@@ -806,6 +811,20 @@ export function useKeyboardShortcuts({
         case "star":
           handleStar();
           break;
+        case "toggleNotebook": {
+          // Quotes ▸ Add to / Remove from Notebook: what `n` does (§13).
+          if (!featureFlags.notebook || isExportMode()) break;
+          const focused = scopedFocus();
+          const selected = scopedSelection();
+          toggleNotebookFor(selected.size > 0 ? Array.from(selected) : focused ? [focused] : [], storeRef.current.quotes);
+          break;
+        }
+        case "showInNotebook": {
+          // Quotes ▸ Show in Notebook: the lens, with the focused quote's block selected.
+          const fid = scopedFocus();
+          if (fid && featureFlags.notebook) navigate(`/report/notebook/#quote=${encodeURIComponent(fid)}`);
+          break;
+        }
         case "hide":
           handleHide();
           break;
@@ -944,6 +963,18 @@ export function useKeyboardShortcuts({
         const selection = inSelection ? scopedSelection() : new Set<string>();
         read.card.unstar = starActionIsUnstar(selection, domId, storeRef.current.starred);
         read.card.count = selection.size;
+        // The notebook, as each card's own button shows it (its answer stands for a
+        // change made here before the quotes load hears of it).
+        // A selected quote the lens isn't drawing (filtered out meanwhile) goes by the
+        // quotes load, as the action itself does (found by review).
+        const inNotebook = (id: string) => {
+          const btn = document.getElementById(id)?.querySelector(".notebook-btn");
+          return btn ? btn.classList.contains("in-notebook") : !!storeRef.current.quotes.find((q) => q.dom_id === id)?.in_notebook;
+        };
+        if (target instanceof Element && target.closest("blockquote.quote-card")?.querySelector(".notebook-btn")) {
+          const targets = selection.size > 0 ? Array.from(selection) : [domId];
+          read.card.notebook = { removes: targets.every(inNotebook), here: inNotebook(domId) };
+        }
       }
       postContextTarget(read);
     };

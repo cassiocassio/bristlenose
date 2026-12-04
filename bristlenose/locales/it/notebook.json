@@ -68,5 +68,19 @@
     "conflict": "Aggiornamento…"
   },
   "addToNotebook": "Aggiungi al taccuino",
-  "removeFromNotebook": "Rimuovi dal taccuino"
+  "removeFromNotebook": "Rimuovi dal taccuino",
+  "showInNotebook": "Mostra nel taccuino",
+  "format": {
+    "bold": "Grassetto",
+    "italic": "Corsivo",
+    "highlight": "Evidenzia",
+    "heading": "Intestazione",
+    "moveBlockUp": "Sposta blocco su",
+    "moveBlockDown": "Sposta blocco giù"
+  },
+  "quit": {
+    "message": "Il taccuino ha modifiche non salvate.",
+    "detail": "Ciò che hai scritto dall’ultimo salvataggio andrà perso se esci ora.",
+    "quitAnyway": "Esci comunque"
+  }
 }

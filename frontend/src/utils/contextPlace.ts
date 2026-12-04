@@ -43,6 +43,11 @@ export interface ContextCard {
   count: number;
   /** The card's own transcript place (its speaker link's), for Show in Transcript. */
   place: ContextPlace | null;
+  /** The notebook items (docs/design-notebook.md §13), where the card offers the
+   *  notebook: whether Add to Notebook would take its targets out instead, and
+   *  whether this card's quote is in it (Show in Notebook). Filled in with
+   *  `unstar`; absent where the card has no notebook button. */
+  notebook?: { removes: boolean; here: boolean };
 }
 
 /** Spread onto the element that carries the click: `<a {...placeProps(p)}>`. Written in the Mac

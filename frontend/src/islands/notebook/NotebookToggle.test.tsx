@@ -6,8 +6,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { NotebookToggle, isInNotebook, noteMembership, setInNotebook } from "./NotebookToggle";
+import { NotebookMenuState, NotebookToggle, isInNotebook, noteMembership, setInNotebook } from "./NotebookToggle";
 import { getUndoState, undo } from "../../contexts/UndoStore";
+import { initFromQuotes } from "../../contexts/QuotesContext";
+import { postNotebookActionState } from "../../shims/bridge";
+
+vi.mock("../../shims/bridge", async (orig) => ({
+  ...(await orig<typeof import("../../shims/bridge")>()),
+  postNotebookActionState: vi.fn(),
+}));
 
 function respond(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -138,5 +145,33 @@ describe("NotebookToggle", () => {
     expect(isInNotebook("q-p1-80", true)).toBe(true); // it has
     // ...and later it says out (the block was deleted in the editor elsewhere).
     expect(isInNotebook("q-p1-80", false)).toBe(false);
+  });
+});
+
+// §13: what the Mac's Quotes menu is told, so its item reads Add or Remove and
+// Show in Notebook dims when the focused quote isn't there.
+describe("NotebookMenuState", () => {
+  const q = (dom_id: string, in_notebook: boolean) =>
+    ({
+      dom_id, text: "t", participant_id: "p1", session_id: "s1", speaker_name: "p1",
+      start_timecode: 1, end_timecode: 2, tags: [], deleted_badges: [], proposed_tags: [], in_notebook,
+    }) as unknown as Parameters<typeof initFromQuotes>[0][number];
+  const last = () => {
+    const calls = vi.mocked(postNotebookActionState).mock.calls;
+    return calls[calls.length - 1];
+  };
+
+  it("says Remove only when every target is in, and follows a change made here", () => {
+    initFromQuotes([q("q-m-1", true), q("q-m-2", false)]);
+    const view = render(<NotebookMenuState focusedId="q-m-1" selectedIds={new Set()} />);
+    expect(last()).toEqual([true, true]);
+    view.rerender(<NotebookMenuState focusedId="q-m-2" selectedIds={new Set()} />);
+    expect(last()).toEqual([false, false]); // not in: Add, and nothing to show
+    view.rerender(<NotebookMenuState focusedId="q-m-1" selectedIds={new Set(["q-m-1", "q-m-2"])} />);
+    expect(last()).toEqual([false, true]); // one of the two is out: the item adds
+    act(() => noteMembership(["q-m-2"], true));
+    expect(last()).toEqual([true, true]);
+    view.rerender(<NotebookMenuState focusedId={null} selectedIds={new Set()} />);
+    expect(last()).toEqual([false, false]); // nothing to act on
   });
 });

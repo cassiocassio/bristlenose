@@ -68,5 +68,19 @@
     "conflict": "A atualizar…"
   },
   "addToNotebook": "Adicionar ao caderno",
-  "removeFromNotebook": "Remover do caderno"
+  "removeFromNotebook": "Remover do caderno",
+  "showInNotebook": "Mostrar no caderno",
+  "format": {
+    "bold": "Negrito",
+    "italic": "Itálico",
+    "highlight": "Destacar",
+    "heading": "Título",
+    "moveBlockUp": "Mover bloco para cima",
+    "moveBlockDown": "Mover bloco para baixo"
+  },
+  "quit": {
+    "message": "O caderno tem alterações não guardadas.",
+    "detail": "O que escreveu desde a última vez que foi guardado perde-se se sair agora.",
+    "quitAnyway": "Sair mesmo assim"
+  }
 }

@@ -63,5 +63,19 @@
     "conflict": "업데이트 중…"
   },
   "addToNotebook": "노트에 추가",
-  "removeFromNotebook": "노트에서 제거"
+  "removeFromNotebook": "노트에서 제거",
+  "showInNotebook": "노트에서 보기",
+  "format": {
+    "bold": "볼드체",
+    "italic": "이탤릭체",
+    "highlight": "하이라이트",
+    "heading": "제목",
+    "moveBlockUp": "블록을 위로 이동",
+    "moveBlockDown": "블록을 아래로 이동"
+  },
+  "quit": {
+    "message": "노트에 저장되지 않은 변경 사항이 있습니다.",
+    "detail": "지금 종료하면 마지막으로 저장한 이후에 작성한 내용이 사라집니다.",
+    "quitAnyway": "그래도 종료"
+  }
 }

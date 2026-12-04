@@ -68,5 +68,19 @@
     "conflict": "S’està actualitzant…"
   },
   "addToNotebook": "Afegeix a la llibreta",
-  "removeFromNotebook": "Treu de la llibreta"
+  "removeFromNotebook": "Treu de la llibreta",
+  "showInNotebook": "Mostra-ho a la llibreta",
+  "format": {
+    "bold": "Negreta",
+    "italic": "Cursiva",
+    "highlight": "Ressalta",
+    "heading": "Encapçalament",
+    "moveBlockUp": "Mou el bloc amunt",
+    "moveBlockDown": "Mou el bloc avall"
+  },
+  "quit": {
+    "message": "La llibreta té canvis sense desar.",
+    "detail": "El que has escrit des de l’últim desament es perdrà si surts ara.",
+    "quitAnyway": "Surt igualment"
+  }
 }

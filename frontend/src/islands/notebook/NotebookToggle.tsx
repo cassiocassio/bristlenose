@@ -10,7 +10,7 @@
  * `featureFlags.notebook` is off.
  */
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "../../i18n";
 import { Icon } from "../../components/Icon";
@@ -18,6 +18,8 @@ import { pushUndo } from "../../contexts/UndoStore";
 import { toast } from "../../utils/toast";
 import { getNotebook, newClientId, NotebookRequestError, postQuoteBlock, removeQuoteBlock } from "./notebookApi";
 import { ensureNotebookStrings } from "./notebookStrings";
+import { useQuotesStore } from "../../contexts/QuotesContext";
+import { postNotebookActionState } from "../../shims/bridge";
 import "./notebook-toggle.css";
 
 // ── Membership: what a click made true, over what the quotes load said ──────
@@ -144,6 +146,34 @@ export async function setInNotebook(
       redo: () => setInNotebook(landed, on, () => !on, false),
     });
   }
+}
+
+/** Are all these quotes in the notebook? (None given: no.) */
+export function allInNotebook(domIds: string[], fromServer: (id: string) => boolean): boolean {
+  return domIds.length > 0 && domIds.every((id) => isInNotebook(id, fromServer(id)));
+}
+
+/** `n`, and Quotes ▸ Add to / Remove from Notebook: one rule, as the star's.
+ *  If every target is in, take them out; else put them in. */
+export function toggleInNotebook(domIds: string[], fromServer: (id: string) => boolean): Promise<void> {
+  return setInNotebook(domIds, !allInNotebook(domIds, fromServer), fromServer);
+}
+
+/**
+ * For the Mac's Quotes menu (§13): whether its notebook item would take the
+ * targets out (so it reads Remove from Notebook) and whether the focused quote
+ * is in the notebook (so Show in Notebook can act). Lazy, in this chunk, so
+ * first paint pays nothing for it; it draws nothing.
+ */
+export function NotebookMenuState({ focusedId, selectedIds }: { focusedId: string | null; selectedIds: Set<string> }) {
+  useSyncExternalStore(subscribe, () => version);
+  const { quotes } = useQuotesStore();
+  const fromServer = (id: string) => !!quotes.find((q) => q.dom_id === id)?.in_notebook;
+  const targets = selectedIds.size > 0 ? Array.from(selectedIds) : focusedId ? [focusedId] : [];
+  const remove = allInNotebook(targets, fromServer);
+  const focusedIn = focusedId !== null && isInNotebook(focusedId, fromServer(focusedId));
+  useEffect(() => postNotebookActionState(remove, focusedIn), [remove, focusedIn]);
+  return null;
 }
 
 // ── The button ──────────────────────────────────────────────────────────────

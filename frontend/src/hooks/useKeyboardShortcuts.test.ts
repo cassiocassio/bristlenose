@@ -28,6 +28,10 @@ import { isFocusMode, _resetFocusMode } from "../contexts/FocusModeStore";
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts";
 import { patchTags } from "../utils/api";
 
+// The notebook's toggle loads on use; here it records what it was asked.
+const nbToggle = vi.hoisted(() => ({ toggleInNotebook: vi.fn(async () => {}) }));
+vi.mock("../islands/notebook/NotebookToggle", () => nbToggle);
+
 // Mock API calls (addTag calls patchTags internally).
 vi.mock("../utils/api", () => ({
   toastSaveFailed: vi.fn(),
@@ -744,6 +748,68 @@ describe("useKeyboardShortcuts", () => {
       const { router, unmount } = renderWithProviders();
       act(() => reveal());
       expect(router.state.location.pathname).toBe("/report/quotes/");
+      unmount();
+    });
+  });
+
+  // docs/design-notebook.md §13: the Quotes menu's notebook items.
+  describe("Quotes ▸ Add to Notebook and Show in Notebook", () => {
+    const quote = {
+      dom_id: "q-p2-61", text: "It was hidden", participant_id: "p2", session_id: "s3",
+      speaker_name: "p2", start_timecode: 61.7, end_timecode: 64, tags: [], deleted_badges: [],
+      proposed_tags: [], in_notebook: true,
+    } as unknown as Parameters<typeof initFromQuotes>[0][number];
+    const menu = (action: string) =>
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action } }));
+
+    it("toggles the focused quote, as n does, by the server's word on it", async () => {
+      nbToggle.toggleInNotebook.mockClear();
+      initFromQuotes([quote]);
+      const { getCtx, unmount } = renderWithProviders();
+      act(() => getCtx().setFocus("q-p2-61", { scroll: false }));
+      act(() => menu("toggleNotebook"));
+      await vi.waitFor(() => expect(nbToggle.toggleInNotebook).toHaveBeenCalledTimes(1));
+      const [targets, fromServer] = nbToggle.toggleInNotebook.mock.calls[0] as unknown as [string[], (id: string) => boolean];
+      expect(targets).toEqual(["q-p2-61"]);
+      expect(fromServer("q-p2-61")).toBe(true);
+      unmount();
+    });
+
+    it("n does what the menu item does", async () => {
+      nbToggle.toggleInNotebook.mockClear();
+      initFromQuotes([quote]);
+      const { getCtx, unmount } = renderWithProviders();
+      act(() => getCtx().setFocus("q-p2-61", { scroll: false }));
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true }));
+      });
+      await vi.waitFor(() => expect(nbToggle.toggleInNotebook).toHaveBeenCalledTimes(1));
+      expect((nbToggle.toggleInNotebook.mock.calls[0] as unknown as [string[]])[0]).toEqual(["q-p2-61"]);
+      unmount();
+    });
+
+    it("opens the notebook on the focused quote's block", () => {
+      initFromQuotes([quote]);
+      const { getCtx, router, unmount } = renderWithProviders();
+      act(() => getCtx().setFocus("q-p2-61", { scroll: false }));
+      act(() => menu("showInNotebook"));
+      expect(router.state.location.pathname).toBe("/report/notebook/");
+      expect(router.state.location.hash).toBe("#quote=q-p2-61");
+      unmount();
+    });
+
+    it("does nothing off a lens of quote cards", async () => {
+      nbToggle.toggleInNotebook.mockClear();
+      initFromQuotes([quote]);
+      const { getCtx, router, unmount } = renderWithProviders(undefined, "/report/sessions/");
+      act(() => getCtx().setFocus("q-p2-61", { scroll: false }));
+      act(() => {
+        menu("toggleNotebook");
+        menu("showInNotebook");
+      });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(nbToggle.toggleInNotebook).not.toHaveBeenCalled();
+      expect(router.state.location.pathname).toBe("/report/sessions/");
       unmount();
     });
   });
@@ -1616,6 +1682,38 @@ describe("a right-click tells the Mac app what it landed on", () => {
     act(() => { b.querySelector(".quote-text")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
     expect(getCtx().focusedId).toBe("q-b");
     expect(targets()[0].card).toMatchObject({ domId: "q-b" });
+    unmount();
+  });
+
+  it("says whether the card's notebook item adds or removes, by each card's own button", () => {
+    const { getCtx, unmount } = renderWithProviders();
+    const withButton = (id: string, inIt: boolean) => {
+      const el = card(id);
+      el.insertAdjacentHTML("beforeend", `<button class="notebook-btn${inIt ? " in-notebook" : ""}"></button>`);
+      return el;
+    };
+    const a = withButton("q-a", true);
+    withButton("q-b", false);
+    const bare = card("q-c"); // no notebook button: no notebook items
+    act(() => { a.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect(targets()[0].card).toMatchObject({ notebook: { removes: true, here: true } });
+    act(() => { getCtx().toggleSelection("q-a"); getCtx().toggleSelection("q-b"); });
+    act(() => { a.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect(targets()[1].card).toMatchObject({ notebook: { removes: false, here: true } });
+    act(() => { bare.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect((targets()[2].card as { notebook?: unknown }).notebook).toBeUndefined();
+    // A selected quote the lens isn't drawing goes by the quotes load, as the action does.
+    act(() => {
+      initFromQuotes([{
+        dom_id: "q-gone", text: "t", participant_id: "p1", session_id: "s1", speaker_name: "p1",
+        start_timecode: 1, end_timecode: 2, tags: [], deleted_badges: [], proposed_tags: [], in_notebook: true,
+      } as unknown as Parameters<typeof initFromQuotes>[0][number]]);
+      getCtx().clearSelection();
+      getCtx().toggleSelection("q-a");
+      getCtx().toggleSelection("q-gone");
+    });
+    act(() => { a.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    expect(targets()[3].card).toMatchObject({ notebook: { removes: true, here: true } });
     unmount();
   });
 

@@ -63,5 +63,19 @@
     "conflict": "正在更新⋯"
   },
   "addToNotebook": "加入筆記本",
-  "removeFromNotebook": "從筆記本移除"
+  "removeFromNotebook": "從筆記本移除",
+  "showInNotebook": "在筆記本中顯示",
+  "format": {
+    "bold": "粗體",
+    "italic": "斜體",
+    "highlight": "醒目提示",
+    "heading": "標題",
+    "moveBlockUp": "將區塊上移",
+    "moveBlockDown": "將區塊下移"
+  },
+  "quit": {
+    "message": "筆記本有尚未儲存的變更。",
+    "detail": "如果現在結束，上次儲存後所寫的內容將會遺失。",
+    "quitAnyway": "仍要結束"
+  }
 }

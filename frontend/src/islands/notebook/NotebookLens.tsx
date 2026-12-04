@@ -32,7 +32,7 @@ import { toggleStar } from "../../contexts/QuotesContext";
 import type { QuoteResponse } from "../../utils/types";
 import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
 import { EvidenceGuard, FROM_SERVER, evidenceNode } from "./evidence";
-import { BlockSelectionExt } from "./blockSelection";
+import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { NotebookSaver, type SaveState } from "./saver";
 import {
   dismissNotice,
@@ -512,6 +512,52 @@ function NotebookEditor({
     // Carried text is not the server's, so it is never taken as already saved.
     if (editor && !carried) saver.baseline();
   }, [editor, saver, carried]);
+  // The Mac's Format menu (§13). Only for the page's own text: while a card's
+  // title or note has the keyboard, the menu's key is that field's, not ours.
+  useEffect(() => {
+    if (!editor) return;
+    const onMenu = (e: Event) => {
+      const action = (e as CustomEvent<{ action?: string }>).detail?.action;
+      if (!action || !editor.isEditable) return;
+      const here = document.activeElement;
+      if (here && here !== document.body && !editor.view.dom.contains(here)) return;
+      if (here instanceof HTMLInputElement || here instanceof HTMLTextAreaElement) return;
+      // No scroll on focus: the caret is where the researcher left it (and
+      // TipTap's deferred scroll throws in jsdom; found by review).
+      const run = editor.chain().focus(null, { scrollIntoView: false });
+      if (action === "formatBold") run.toggleBold().run();
+      else if (action === "formatItalic") run.toggleItalic().run();
+      else if (action === "formatHighlight") run.toggleHighlight().run();
+      else if (action === "formatHeading") run.toggleHeading({ level: 2 }).run();
+      else if (action === "moveBlockUp" || action === "moveBlockDown") {
+        const tr = moveBlockBy(editor.state, action === "moveBlockUp");
+        if (tr) editor.view.dispatch(tr);
+      }
+    };
+    window.addEventListener("bn:menu-action", onMenu);
+    return () => window.removeEventListener("bn:menu-action", onMenu);
+  }, [editor]);
+
+  // Quotes ▸ Show in Notebook arrives as #quote=<id> (§13): that quote's block,
+  // selected and in view, once its row has loaded. The hash then goes, so a
+  // reload or Back doesn't select it again.
+  useEffect(() => {
+    const m = /^#quote=(.+)$/.exec(window.location.hash);
+    if (!editor || !m) return;
+    const want = decodeURIComponent(m[1]);
+    let at = -1;
+    editor.state.doc.forEach((n, pos) => {
+      if (at < 0 && n.type.name === "evidence" && blocks.get(String(n.attrs.blockId))?.quote?.id === want) at = pos;
+    });
+    if (at < 0) {
+      // Not in this notebook (taken out meanwhile): let the address go once it has loaded.
+      if (blocks.size) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      return;
+    }
+    editor.chain().setNodeSelection(at).scrollIntoView().focus(null, { scrollIntoView: false }).run();
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }, [editor, blocks]);
+
   // Text a closed editor could not send: merge the server's evidence changes into
   // it, then save it. Once per editor.
   const carriedDone = useRef(false);

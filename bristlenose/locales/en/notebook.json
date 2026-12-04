@@ -68,5 +68,19 @@
     "conflict": "Updating…"
   },
   "addToNotebook": "Add to Notebook",
-  "removeFromNotebook": "Remove from Notebook"
+  "removeFromNotebook": "Remove from Notebook",
+  "showInNotebook": "Show in Notebook",
+  "format": {
+    "bold": "Bold",
+    "italic": "Italic",
+    "highlight": "Highlight",
+    "heading": "Heading",
+    "moveBlockUp": "Move Block Up",
+    "moveBlockDown": "Move Block Down"
+  },
+  "quit": {
+    "message": "The notebook has unsaved changes.",
+    "detail": "What you wrote since it was last saved will be lost if you quit now.",
+    "quitAnyway": "Quit Anyway"
+  }
 }

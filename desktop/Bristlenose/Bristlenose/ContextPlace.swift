@@ -42,13 +42,25 @@ struct ContextCard: Codable, Hashable {
     let count: Int
     /// The card's own transcript place, its speaker link's.
     let place: ContextPlace?
+    /// The notebook items (docs/design-notebook.md §13), where the card offers
+    /// the notebook: nil where it doesn't.
+    let notebook: Notebook?
 
-    init(domId: String, starred: Bool, unstar: Bool? = nil, count: Int = 0, place: ContextPlace?) {
+    struct Notebook: Codable, Hashable {
+        /// Add to Notebook would take its targets out: they are all in.
+        let removes: Bool
+        /// This card's quote is in the notebook (Show in Notebook).
+        let here: Bool
+    }
+
+    init(domId: String, starred: Bool, unstar: Bool? = nil, count: Int = 0, place: ContextPlace?,
+         notebook: Notebook? = nil) {
         self.domId = domId
         self.starred = starred
         self.unstar = unstar ?? starred
         self.count = count
         self.place = place
+        self.notebook = notebook
     }
 
     init(from decoder: Decoder) throws {
@@ -57,7 +69,8 @@ struct ContextCard: Codable, Hashable {
         self.init(domId: try c.decode(String.self, forKey: .domId), starred: starred,
                   unstar: try c.decodeIfPresent(Bool.self, forKey: .unstar),
                   count: try c.decodeIfPresent(Int.self, forKey: .count) ?? 0,
-                  place: try c.decodeIfPresent(ContextPlace.self, forKey: .place))
+                  place: try c.decodeIfPresent(ContextPlace.self, forKey: .place),
+                  notebook: try c.decodeIfPresent(Notebook.self, forKey: .notebook))
     }
 }
 

@@ -68,5 +68,19 @@
     "conflict": "Uppdaterar…"
   },
   "addToNotebook": "Lägg till i anteckningsbok",
-  "removeFromNotebook": "Ta bort från anteckningsbok"
+  "removeFromNotebook": "Ta bort från anteckningsbok",
+  "showInNotebook": "Visa i anteckningsbok",
+  "format": {
+    "bold": "Fet",
+    "italic": "Kursiv",
+    "highlight": "Färgmarkera",
+    "heading": "Rubrik",
+    "moveBlockUp": "Flytta block uppåt",
+    "moveBlockDown": "Flytta block nedåt"
+  },
+  "quit": {
+    "message": "Anteckningsboken har ändringar som inte har sparats.",
+    "detail": "Det du har skrivit sedan den senast sparades går förlorat om du avslutar nu.",
+    "quitAnyway": "Avsluta ändå"
+  }
 }

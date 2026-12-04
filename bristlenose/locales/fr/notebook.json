@@ -68,5 +68,19 @@
     "conflict": "Mise à jour…"
   },
   "addToNotebook": "Ajouter au carnet",
-  "removeFromNotebook": "Retirer du carnet"
+  "removeFromNotebook": "Retirer du carnet",
+  "showInNotebook": "Afficher dans le carnet",
+  "format": {
+    "bold": "Gras",
+    "italic": "Italique",
+    "highlight": "Surligner",
+    "heading": "Titre",
+    "moveBlockUp": "Monter le bloc",
+    "moveBlockDown": "Descendre le bloc"
+  },
+  "quit": {
+    "message": "Le carnet contient des modifications non enregistrées.",
+    "detail": "Ce que vous avez écrit depuis le dernier enregistrement sera perdu si vous quittez maintenant.",
+    "quitAnyway": "Quitter quand même"
+  }
 }

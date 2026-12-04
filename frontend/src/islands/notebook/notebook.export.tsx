@@ -25,6 +25,12 @@ export function isInNotebook(_domId: string, fromServer: boolean): boolean {
 
 export async function setInNotebook(): Promise<void> {}
 
+export async function toggleInNotebook(): Promise<void> {}
+
+export function NotebookMenuState(_props: { focusedId: string | null; selectedIds: Set<string> }) {
+  return null;
+}
+
 export function noteMembership(): void {}
 
 export function NotebookExportMenu(_props: {

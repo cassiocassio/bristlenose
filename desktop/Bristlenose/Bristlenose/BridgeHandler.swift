@@ -164,6 +164,13 @@ final class BridgeHandler: ObservableObject {
     /// starred map to derive it locally).
     @Published var starActionIsUnstar = false
 
+    /// Quotes ▸ Add to Notebook would take its targets out (they are all in the
+    /// notebook), so it reads Remove from Notebook; and whether the focused quote
+    /// is in the notebook, for Show in Notebook. Owned by the SPA's
+    /// `notebook-action-state` (docs/design-notebook.md §13).
+    @Published var notebookActionRemoves = false
+    @Published var focusedQuoteInNotebook = false
+
     /// Name of the last-applied tag this session, or nil if none. Drives the
     /// "Apply <name>" menu label and its disabled state. Pushed via
     /// `quote-action-state`.
@@ -1459,6 +1466,10 @@ final class BridgeHandler: ObservableObject {
             if let n = body["selected"] as? Int { selectedQuoteCount = n }
             if let n = body["starred"] as? Int { starredQuoteCount = n }
 
+        case "notebook-action-state":
+            notebookActionRemoves = body["removes"] as? Bool ?? false
+            focusedQuoteInNotebook = body["focusedIn"] as? Bool ?? false
+
         case "quote-action-state":
             // Derived Star⇄Unstar intent + last-tag name for the Quotes menu.
             starActionIsUnstar = body["starIsUnstar"] as? Bool ?? false
@@ -1831,6 +1842,8 @@ final class BridgeHandler: ObservableObject {
         totalQuoteCount = 0
         starredQuoteCount = 0
         starActionIsUnstar = false
+        notebookActionRemoves = false
+        focusedQuoteInNotebook = false
         lastTagName = nil
         hasPlayer = false
         playerPlaying = false

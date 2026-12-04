@@ -78,5 +78,19 @@
     "conflict": "Aktualizace…"
   },
   "addToNotebook": "Přidat do zápisníku",
-  "removeFromNotebook": "Odebrat ze zápisníku"
+  "removeFromNotebook": "Odebrat ze zápisníku",
+  "showInNotebook": "Zobrazit v zápisníku",
+  "format": {
+    "bold": "Tučné",
+    "italic": "Kurzíva",
+    "highlight": "Zvýraznit",
+    "heading": "Nadpis",
+    "moveBlockUp": "Posunout blok nahoru",
+    "moveBlockDown": "Posunout blok dolů"
+  },
+  "quit": {
+    "message": "Zápisník obsahuje neuložené změny.",
+    "detail": "Pokud aplikaci teď ukončíte, přijdete o to, co jste napsali od posledního uložení.",
+    "quitAnyway": "Přesto ukončit"
+  }
 }

@@ -238,6 +238,66 @@ export function moveBlocks(state: EditorState, lo: number, hi: number, gap: numb
   return tr.setMeta("uiEvent", "drop").scrollIntoView();
 }
 
+const isHeading = (node: PMNode) => node.type.name === "heading";
+
+/** A heading moves with its section: the blocks under it, up to the next heading. */
+export function sectionSpan(doc: PMNode, index: number): number {
+  if (!isHeading(doc.child(index))) return 1;
+  let j = index + 1;
+  while (j < doc.childCount && !isHeading(doc.child(j))) j++;
+  return j - index;
+}
+
+/**
+ * ⌥⌘↑ and ⌥⌘↓ (Format ▸ Move Block Up / Down; §7.3's alternative to a drag):
+ * the selected blocks one place up or down, or the block the caret is in, a
+ * heading with its section, past the neighbouring section when it is one. The
+ * caret stays where it was in the text. Null at the page's ends.
+ */
+export function moveBlockBy(state: EditorState, up: boolean) {
+  const { doc, selection } = state;
+  const many = selection instanceof BlockSelection;
+  let lo: number;
+  let hi: number;
+  if (selection instanceof BlockSelection) {
+    [lo, hi] = selection.range;
+  } else {
+    if (selection instanceof NodeSelection && selection.$from.depth === 0) lo = selection.$from.index(0);
+    else if (selection.$head.depth >= 1) lo = selection.$head.index(0);
+    else return null;
+    if (lo < 1) return null;
+    hi = lo + sectionSpan(doc, lo) - 1;
+  }
+  const section = !many && isHeading(doc.child(lo));
+  let gap: number;
+  if (up) {
+    let j = lo - 1;
+    if (j < 1) return null;
+    if (section) while (j > 1 && !isHeading(doc.child(j))) j--;
+    gap = j;
+  } else {
+    const j = hi + 1;
+    if (j > doc.childCount - 1) return null;
+    gap = section && isHeading(doc.child(j)) ? j + sectionSpan(doc, j) : j + 1;
+  }
+  const tr = moveBlocks(state, lo, hi, gap);
+  if (!tr) return null;
+  if (selection instanceof TextSelection) {
+    // The caret stays where it was in the moved words. A selection reaching into
+    // another block keeps only its moving end (found by review: its other end
+    // is not in the moved block, and mapped as if it were it could fall outside
+    // the page).
+    const from = blockStart(doc, lo);
+    const span = blockStart(doc, hi) + doc.child(hi).nodeSize - from; // the moved blocks' size
+    const to = blockStart(tr.doc, gap < lo ? gap : gap - (hi - lo + 1));
+    const inside = (p: number) => p > from && p < from + span;
+    const head = to + (selection.head - from);
+    const anchor = inside(selection.anchor) ? to + (selection.anchor - from) : head;
+    tr.setSelection(TextSelection.create(tr.doc, anchor, head));
+  }
+  return tr.setMeta("uiEvent", null);
+}
+
 const key = new PluginKey<number | null>("bnBlockSelection");
 
 function setGap(view: EditorView, gap: number | null) {
@@ -305,6 +365,12 @@ export const BlockSelectionExt = Extension.create({
           handleTextInput: (view) => view.state.selection instanceof BlockSelection,
           handleKeyDown: (view, event) => {
             const sel = view.state.selection;
+            if ((event.key === "ArrowUp" || event.key === "ArrowDown") && event.altKey && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
+              if (!view.editable) return false;
+              const tr = moveBlockBy(view.state, event.key === "ArrowUp");
+              if (tr) view.dispatch(tr);
+              return true; // at an end too: the key is the page's, not the browser's
+            }
             if ((event.key === "ArrowUp" || event.key === "ArrowDown") && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
               const next = extendedSelection(view, event.key === "ArrowDown");
               if (next === null) return false;

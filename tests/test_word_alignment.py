@@ -144,11 +144,21 @@ def test_matches_the_real_numba_and_scipy_versions_where_installed():
     }
     original_dtw, original_median = originals["dtw_cpu"], originals["median_filter"]
     assert original_dtw is not wa.dtw_cpu and original_median is not wa.median_filter
-    for x in [*_dtw_inputs(), _full_window()]:
-        assert np.array_equal(original_dtw(x.copy()), wa.dtw_cpu(x.copy())), x.shape
-    for x, width in _median_inputs():
-        want, got = original_median(x.copy(), width), wa.median_filter(x.copy(), width)
-        assert want.dtype == got.dtype and np.array_equal(want, got), (x.shape, width)
+    # The original numba `dtw_cpu` looks `backtrace` up in its module when it compiles: with
+    # the module patched (stage 5 ran earlier in this process), numba would meet the numpy
+    # `backtrace` and fail to type it. So the originals go back for the comparison.
+    patched = {name: getattr(timing, name) for name in originals}
+    for name, fn in originals.items():
+        setattr(timing, name, fn)
+    try:
+        for x in [*_dtw_inputs(), _full_window()]:
+            assert np.array_equal(original_dtw(x.copy()), wa.dtw_cpu(x.copy())), x.shape
+        for x, width in _median_inputs():
+            want, got = original_median(x.copy(), width), wa.median_filter(x.copy(), width)
+            assert want.dtype == got.dtype and np.array_equal(want, got), (x.shape, width)
+    finally:
+        for name, fn in patched.items():
+            setattr(timing, name, fn)
 
 
 _WITHOUT_NUMBA_OR_SCIPY = textwrap.dedent(

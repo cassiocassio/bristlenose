@@ -370,7 +370,7 @@
     <button onclick="document.documentElement.style.colorScheme=''">Auto</button>
   </div>
 
-  <h2>Current proposal (2 Dec): Get Info with three tabs</h2>
+  <h2>Current proposal (2 Dec, confirmed 4 Dec): Get Info with three tabs</h2>
   <div class="frames" style="grid-template-columns: 1fr; overflow-x: auto;">
 
     <div class="frame">
@@ -409,6 +409,7 @@
   <div class="commentary">
     <div class="lbl">COMMENTARY · the tabbed Get Info (owner's brief, 2 Dec 2026). Click the segments and disclosure triangles: every frame is live.</div>
     <h3>What changed from the first pass</h3>
+    <p><b>Three tabs stay (owner, 4 Dec):</b> Usage is about cost, Performance is about time. Putting both in one tab (5a, below) was too much for one view.</p>
     <ul>
       <li><b>It opens to the right of the row</b> (the popover's preferred edge is the row's trailing side), with the arrow on its left edge. It lies over the main window, so the projects above and below stay visible and clickable, and the arrow still says which row it belongs to. If the window is too close to the screen's right edge, AppKit flips it to the other side by itself.</li>
       <li><b>The project's header first, then a segmented control</b>: Project, Usage, Performance (revised 4 Dec). The study is what the popover is about and the tabs are views of it, so the header is the parent and the control sits under it, deciding everything below; Finder's Get Info and a System Settings pane are built the same way. The arrow points at the row from beside the study's name. The popover resizes to each tab: Project and Usage at 424 pt, Performance at 560 pt so the chart has room. Width and height move together on one critically damped spring (SwiftUI's <code>.smooth</code>: response 0.4 s, no bounce), the new tab fading in as the box opens. The selected segment moves at once, as an <code>NSSegmentedControl</code>'s does: only the box springs, so the control never lags the click. The arrow stays on the row. With Reduce Motion on it changes at once. In AppKit this is <code>NSPopover.contentSize</code> set inside an animation context, with <code>animates</code> on.</li>
@@ -448,7 +449,7 @@
     </ul>
   </div>
 
-  <h2>Iteration (2 Dec): Usage and Performance as one tab</h2>
+  <h2>Tried and set aside (4 Dec): Usage and Performance as one tab</h2>
   <div class="frames" style="grid-template-columns: 1fr; overflow-x: auto;">
     <div class="frame">
       <div class="frame-bar"><b>5a · Usage</b> · Talismanic · figures, then the table (stage, model, tokens, estimated cost), then the timeline in the same row order</div>
@@ -459,7 +460,7 @@
     </div>
   </div>
   <div class="commentary">
-    <div class="lbl">COMMENTARY · 5a, the combined tab, redrawn 4 Dec as a table above a chart. 4a–4d stay above for comparison.</div>
+    <div class="lbl">COMMENTARY · 5a, the combined tab, redrawn 4 Dec as a table above a chart. SET ASIDE 4 Dec: too much in one view; Usage stays about cost and Performance about time (4c, 4d). Kept as the record of the experiment.</div>
     <ul>
       <li><b>Two tabs, Project and Usage.</b> Usage answers "how much" and "how long" in one place: four figures (time taken, speed against real time, tokens, estimated cost), then the table, then the timeline.</li>
       <li><b>Two standard controls, not one hybrid.</b> The first 5a put a bar column inside the table, with a bar spanning two rows and an axis row in the middle of the table: web-shaped. Now the table is a plain table (the Usage tab's, plus the two stages that took time and no tokens) and the chart is a separate Swift Chart under a rule, at the popover's full width, its rows in the table's order so the eye can cross between them.</li>
@@ -467,7 +468,7 @@
       <li><b>After the run</b> (Signals, AutoCode, Screens) is in the table and not on the chart: those jobs start when the report opens, sometimes hours after the run, and the chart and <i>Analysed in</i> measure the run.</li>
       <li><b>Discussion guide</b> replaces "Matching quotes to questions" as the stage's name: the shipped <code>desktop.chrome.stage.discussion</code> renamed, so the sidebar's progress row during a run says it too (21 locales). It is the report section the stage fills, a name researchers already read.</li>
       <li><b>Width</b> is the table's natural width; the chart takes it, so nothing gets wider than the Usage tab of 4c.</li>
-      <li><b>Open:</b> the Tokens and Estimated cost figures repeat the Total row below them. Keep the four figures (the brief asked for big numbers at the top), or keep only the two time figures, since the table already ends in the totals.</li>
+      <li><b>Why it was set aside:</b> one tab answering two questions needed four figures, a table and a chart, and the cost figures repeated the table's Total row. Separate, each tab answers one question with one control.</li>
     </ul>
   </div>
 

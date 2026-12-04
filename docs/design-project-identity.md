@@ -468,8 +468,10 @@ stored nowhere, so nothing in the Keychain is per-project today. Should a
 later phase add one, the house rule applies: write the new item, never
 delete the old.
 
-The report title and the export filename already come from the row's name,
-not the folder, and are unchanged.
+The report title and the export filename come from the row's name, not the
+folder. _Corrected 4 Dec 2026:_ this said they "already" did, which was not
+true: the report kept the folder's name from its first analysis until a
+sidebar rename began reaching the serve (`docs/design-project-name.md`).
 
 ## 11a. As built, 15 Oct 2026 — where phase 2 departed from this note
 

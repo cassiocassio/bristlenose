@@ -1,6 +1,6 @@
 # One project name
 
-_Plan, 2 Dec 2026. Status: **plan, reviewed; building from 4 Dec 2026.** Reviewed for
+_Plan, 2 Dec 2026. Status: **implemented 4 Dec 2026**; the [implementation record](#implementation-record) at the end says where the code departs from the plan. Reviewed for
 correctness against the code, for proportion, and for test placement; the
 [review record](#review-record) says what each review changed. Every "today"
 below was read from the code on 2 Dec 2026; once anything is built, the code
@@ -374,3 +374,65 @@ Three independent reviews of the first draft, 2 Dec 2026.
 - Cut the 401 and export-coverage tests, which derived sweeps already cover.
 - Cut the call-count assertions.
 - Moved the mutation pass out of the test list, into the pre-commit step.
+
+## Implementation record
+
+Built 4 Dec 2026 in five commits, in the plan's order:
+
+1. `6860a8108`: the endpoint.
+2. `67cd84f64`: the report's store and bridge call.
+3. `0c8acee43`: `-p` from the Mac.
+4. `38d713cef`: the Mac's push.
+5. The commit carrying this record: an added study's name, and Locate.
+
+**Where the code departs from the plan:**
+
+- **The Mac does not adopt the stored name.** It trims the name before
+  sending it, exactly as the endpoint trims, so the stored name is always the
+  name sent and there is nothing to adopt. The response's `name` is still
+  returned, and is what the report is told.
+- **The rename is observed by the window (`ContentView`), not by the fleet.**
+  A fleet observing renames would answer renames posted by other tests'
+  project indexes and, with no handshake directory set, write the real app's
+  handshake file. Each window answers with one sync; a sync is idempotent.
+- **The report's store also reads `/info` again when a run ends**
+  (LastRunStore's `refreshKey`). Before, the Codebooks nav re-read the name
+  with its books after a run; a first analysis can turn an `"Untitled"` row
+  into the real name.
+- **The Codebooks nav takes the floor book's title from the store at render.**
+  It stopped reading `/info` with its books, so a rename reaches it without a
+  re-read.
+- **The bridge-call check covers every call, not only `projectRenamed`.**
+  `tests/test_bridge_call_parity.py` fails if any
+  `window.__bristlenose?.<method>` the Mac calls is not installed by
+  `bridge.ts`. Today that is eight methods.
+- **Copies are recognised only when they arrive beside their original.** A
+  Finder duplicate added while the original is not in the sidebar has no
+  `copied_from`, so it takes the study's stored name, as a clone from another
+  Mac does. The two cannot be told apart from the folder alone.
+
+**Verified:**
+
+- `tests/test_serve_project_rename.py`: 12 tests. They cover every server
+  reader, the name rules, an unchanged name, healing, a 404 and the temp
+  file.
+- Vitest: the whole suite, 252 files.
+- Swift: the new suites `PipelineRunnerArgumentsTests`,
+  `ProjectNameSyncTests` and `StudyNameTests`, with the neighbouring
+  `ServeFleetHandshakeLabelTests`, `ProjectIndexTests` and `LocateFlowTests`.
+- Mutation passes on the endpoint (7 of 7 caught) and on the report's store
+  and bridge (4 of 4 caught).
+- The full gates on the finished tree:
+  - Swift: `desktop/scripts/test-swift.sh`, 3940 passed, 0 failed.
+  - Python: 11708 passed; the one failure,
+    `test_preflight_whisper.py::TestHostOwnsDownload::test_the_run_itself_refuses_when_the_pack_vanished_after_preflight`,
+    fails on an untouched commit too.
+  - ruff and mypy: clean.
+
+**Not verified:**
+
+- The rename by hand in the running app (human QA, above).
+- The Swift mutants, which each need a rebuild.
+- That build included other sessions' uncommitted Swift edits
+  (`BristlenoseApp.swift`, `WelcomeWindow.swift` and others), so it shows
+  this work green beside them, not alone.

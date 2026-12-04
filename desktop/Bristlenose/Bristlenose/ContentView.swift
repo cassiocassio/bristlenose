@@ -2566,8 +2566,10 @@ struct ContentView: View {
         if directories.count == 1 && files.isEmpty {
             // Single folder — classic mode, scan everything in it.
             let url = directories[0]
+            // An analysed study keeps the name it was given; a copy, or a
+            // folder of interviews, takes the folder's (StudyName).
             let project = projectIndex.addProject(
-                name: url.lastPathComponent, path: url.path, intoFolder: folderID
+                name: StudyName.forNewRow(folder: url), path: url.path, intoFolder: folderID
             )
             projectIndex.captureStudyID(id: project.id, folder: url)
             selection = [.project(project.id)]
@@ -3036,11 +3038,12 @@ struct ContentView: View {
                 return
             }
             projectIndex.relocateProject(id: id, newPath: folder.path)
-            // Only a row still called by its placeholder name takes the folder's: a name the
-            // researcher typed stays (ruling 10).
+            // Only a row still called by its placeholder name takes a new one: a name the
+            // researcher typed stays (ruling 10). It takes the study's own name, or for a
+            // copy the folder's (StudyName).
             if let current = projectIndex.projects.first(where: { $0.id == id })?.name,
                PlaceholderName.isDefault(current, base: i18n.t("desktop.chrome.newProject")) {
-                projectIndex.renameProject(id: id, newName: folder.lastPathComponent)
+                projectIndex.renameProject(id: id, newName: StudyName.forNewRow(folder: folder))
             }
             projectIndex.captureStudyID(id: id, folder: folder)
             selection = [.project(id)]

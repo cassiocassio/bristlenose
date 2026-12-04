@@ -107,6 +107,21 @@ final class LocateFlow {
         }
     }
 
+    /// The names the Spotlight fallback searches for, in order: the folder's as
+    /// last seen, then the row's. A row's name need not be its folder's (it is
+    /// Bristlenose's own, docs/design-project-name.md §4), so searching only by
+    /// the row's name missed a folder that kept its name.
+    nonisolated static func nameSearchTerms(name: String, lastSeenPath: String) -> [String] {
+        let folder = lastSeenPath.isEmpty ? "" : URL(fileURLWithPath: lastSeenPath).lastPathComponent
+        var terms: [String] = []
+        for term in [folder, name] where !term.isEmpty && !terms.contains(where: {
+            $0.compare(term, options: .caseInsensitive) == .orderedSame
+        }) {
+            terms.append(term)
+        }
+        return terms
+    }
+
     /// Run the full flow. Calls `completion` exactly once on the main actor.
     /// `confirm` is shown when the Spotlight one-shot finds a unique match —
     /// the caller renders the sheet (Use This Folder / Choose Different… /
@@ -133,7 +148,10 @@ final class LocateFlow {
                 }
             }
             if candidate == nil, !ambiguous {
-                candidate = await spotlight.findUniqueMatch(for: project.name)
+                for name in Self.nameSearchTerms(name: project.name, lastSeenPath: project.lastSeenPath) {
+                    candidate = await spotlight.findUniqueMatch(for: name)
+                    if candidate != nil { break }
+                }
             }
             if let candidate {
                 let choice = await confirm(candidate)

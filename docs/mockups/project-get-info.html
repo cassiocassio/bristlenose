@@ -216,6 +216,8 @@
   .ut tr.sub td { border-top: 1px solid var(--rule); padding-top: 4px; }
   .ut tr.tot td { font-weight: 600; border-top: 1px solid var(--rule); padding-top: 5px; }
   .foot { font-size: 11px; color: var(--muted); margin-top: 10px; line-height: 1.35; }
+  .gi a.ext { color: var(--link); text-decoration: none; font-size: 13px; cursor: default; }
+  .gi a.ext:hover { text-decoration: underline; }
 
   /* Performance: three figures (caption above value, as Screen Time and Health do),
      then a small Swift-Charts-style timeline */
@@ -312,7 +314,7 @@
       <li><b>The agents line needs data the app does not keep yet.</b> "Last asked" comes from <code>ServeFleet.lastAgentCallAt</code>, which is held in memory per serve; Settings ▸ MCP Agents says so ("Last asked is remembered only while a project is open"). So "Last asked: Never" would be untrue after a relaunch. To say whether an agent has ever read the study, the time needs saving per project (beside the access flag in <code>projects.json</code>). "Just now" (under five minutes, the sidebar's threshold) covers "being read now". The words are shipped: <i>Last asked</i>, <i>Never</i>, <i>Just now</i>.</li>
       <li><b>Project</b> is the first pass's content. <b>Recordings opens by default</b> and lists the files analysed; <b>Not used</b> and <b>Left alone</b> start closed. Past its ceiling (about eight file rows) the <b>Files</b> section scrolls on its own, and Analysis and Where stay in view (4b).</li>
       <li><b>Width: 424 pt.</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
-      <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the shipped Settings sentence, word for word.</li>
+      <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the shipped Settings sentence, word for word. Under it, a link to the provider's own billing page, where the real bill, usage and limits live: the URL already registered as <code>LLMProvider.links.billing</code> (<code>bristlenose/data/provider-links.json</code>, <code>claude.billing</code>, <code>chatgpt.billing</code>, <code>gemini.billing</code>), falling back to <code>links.console</code> for Azure, whose billing is in the organisation's portal. Settings' own link goes to the Keys page, the wrong place here. Link text is new: one key, <code>{{provider}} billing and usage</code>. No link for a local (Ollama) run.</li>
       <li><b>Performance</b> is the Run Inspector's Pipeline Gantt (<code>run_inspector.py</code>, the <code>--dev</code> page) cut down: one hue for work on this Mac, one for the AI, minutes on the axis, and three figures above it (time taken, length of the recordings, speed against real time).</li>
     </ul>
     <h3>Data: all on disk after a run (numbers here are the real Talismanic run of 21 Nov 2026, file names anonymised)</h3>
@@ -694,7 +696,8 @@ function usagePane() {
       ${row(SIGNALS)}
       <tr class="tot"><td>Total</td><td></td><td class="n">${k(tTok)}</td><td class="n">${usd(tUsd)}</td></tr>
     </table>
-    <div class="foot">Cost is estimated at the provider's list price in US dollars; your provider's console shows what you were actually charged.</div>`;
+    <div class="foot">Cost is estimated at the provider's list price in US dollars; your provider's console shows what you were actually charged.</div>
+    <div class="foot" style="margin-top:6px"><a class="ext newcopy" href="https://platform.claude.com/settings/billing" title="https://platform.claude.com/settings/billing" onclick="return false">Claude billing and usage</a></div>`;
 }
 
 function perfPane(W) {

@@ -492,6 +492,17 @@ final class ServeFleet: ObservableObject {
     /// than PUTting to a port.
     var applyAgentScope: (ServeManager, Bool) -> Void = { $0.setAgentScope(readable: $1) }
 
+    /// How the sidebar's name reaches a serve. A test records the calls rather
+    /// than PATCHing a port. A stored change is announced so the window showing
+    /// the project tells its report (docs/design-project-name.md §3).
+    var applyProjectName: (UUID, ServeManager, String) -> Void = { id, manager, name in
+        manager.pushProjectName(name) { stored in
+            NotificationCenter.default.post(
+                name: .bristlenoseProjectNameStored, object: nil,
+                userInfo: ["id": id, "name": stored])
+        }
+    }
+
     /// Re-derive the handshake from the window roster and write it.
     ///
     /// One file, one writer, and no owner to designate. Called whenever any
@@ -589,6 +600,16 @@ final class ServeFleet: ObservableObject {
         // rather than computing a second opinion of it. "Open to agents: N"
         // is then the same set the gate closes on, by construction.
         if readable != readableProjects { readableProjects = readable }
+
+        // The sidebar's name, to every running serve on every sync, as the gate
+        // above is sent: one sync covers a rename, a serve that was down when
+        // the researcher renamed, a failed push, and a restored `--clean`
+        // output that put the old name back. An unchanged name costs the serve
+        // nothing (docs/design-project-name.md §3).
+        for (id, manager) in managers where manager.runningPort != nil {
+            guard let name = nameByID?(id) else { continue }
+            applyProjectName(id, manager, name)
+        }
     }
 
     /// Mirror the facts that are about the app rather than a sidecar.

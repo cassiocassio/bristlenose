@@ -1006,6 +1006,20 @@ struct ContentView: View {
             }
             if let id = selectedProjectID { serveFleet.front(id) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .bristlenoseProjectRenamed)) { _ in
+            // A sidebar rename: the handshake names it and the serve is sent it
+            // (docs/design-project-name.md §3). Observed here, not in the fleet,
+            // so a fleet a test makes never answers another test's rename. Every
+            // window syncs; a sync is idempotent.
+            serveFleet.syncHandshake()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .bristlenoseProjectNameStored)) { note in
+            // The serve stored a rename of the project this window shows.
+            guard let id = note.userInfo?["id"] as? UUID,
+                  let name = note.userInfo?["name"] as? String,
+                  Self.soleProject(in: selection) == id else { return }
+            bridgeHandler.projectRenamed(name)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .bristlenosePaletteChanged)) { _ in
             // Colour-palette picker changed — apply live to the report webview
             // (runtime data-color-theme swap, no serve restart).

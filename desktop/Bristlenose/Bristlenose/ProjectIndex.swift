@@ -653,10 +653,19 @@ final class ProjectIndex: ObservableObject {
 
     /// Rename a project by ID.
     /// The name is de-duplicated if it clashes with another project.
+    /// Posts `.bristlenoseProjectRenamed` when the name changed, so the fleet
+    /// tells the project's serve and the report follows
+    /// (docs/design-project-name.md §3). The de-duplicated name ("Pilot 2") is
+    /// the one that travels: the report says what the sidebar says.
     func renameProject(id: UUID, newName: String) {
         guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
+        let before = projects[index].name
         projects[index].name = uniqueName(newName, excluding: id)
         save()
+        if projects[index].name != before {
+            NotificationCenter.default.post(
+                name: .bristlenoseProjectRenamed, object: nil, userInfo: ["id": id])
+        }
     }
 
     /// Set the SF Symbol icon for a project.
@@ -1972,6 +1981,17 @@ extension Notification.Name {
     /// re-syncs the MCP handshake file for the fronted project — turning
     /// access off deletes it (revocation is a file write, design §3.1).
     static let bristlenoseAgentAccessChanged = Notification.Name("bristlenoseAgentAccessChanged")
+}
+
+extension Notification.Name {
+    /// A project's sidebar name changed (`ProjectIndex.renameProject`).
+    /// `userInfo["id"]: UUID`. The fleet re-syncs: the MCP handshake carries the
+    /// new name and the project's serve is sent it (docs/design-project-name.md §3).
+    static let bristlenoseProjectRenamed = Notification.Name("bristlenoseProjectRenamed")
+    /// A serve stored a new name for its project (the rename PATCH answered
+    /// `changed: true`). `userInfo["id"]: UUID`, `["name"]: String`. A window
+    /// showing that project tells its report.
+    static let bristlenoseProjectNameStored = Notification.Name("bristlenoseProjectNameStored")
 }
 
 extension Notification.Name {

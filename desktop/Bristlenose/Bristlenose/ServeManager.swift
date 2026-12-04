@@ -352,6 +352,50 @@ final class ServeManager: ObservableObject {
         }.resume()
     }
 
+    /// Where the rename goes, on the same terms as `agentScopeURL`: only while
+    /// the serve is running and is not going away. Project 1, as every other
+    /// call here: the serve holds one study.
+    var projectNameURL: URL? {
+        guard case .running(let port) = state else { return nil }
+        if case .external? = mode {} else if process == nil { return nil }
+        return URL(string: "http://127.0.0.1:\(port)/api/projects/1")
+    }
+
+    /// Send the sidebar's name for this serve's project
+    /// (`PATCH /api/projects/1`, docs/design-project-name.md §3). Sent on
+    /// every fleet sync, as the agent-scope PUT is: the serve does nothing for
+    /// an unchanged name, and the next sync retries a failure, so a rename
+    /// made while the serve was down, a failed push or a restored `--clean`
+    /// output is put right within one poll. `onStored` runs on the main actor
+    /// with the stored name when the serve changed something.
+    ///
+    /// Trimmed as the serve trims, so the two store the same name; an empty
+    /// name is not sent (the serve would refuse it on every sync).
+    func pushProjectName(_ name: String, onStored: @escaping @Sendable @MainActor (String) -> Void) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let url = projectNameURL, let token = authToken else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["name": trimmed])
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            let answer = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            if let error {
+                Self.scopeLog.error("project-name PATCH failed: \(error.localizedDescription, privacy: .public)")
+                return
+            }
+            guard status == 200, let stored = answer?["name"] as? String else {
+                Self.scopeLog.error("project-name PATCH not honoured — status=\(status, privacy: .public)")
+                return
+            }
+            if answer?["changed"] as? Bool == true {
+                Task { @MainActor in onStored(stored) }
+            }
+        }.resume()
+    }
+
     /// Non-isolated so the `URLSession` completion (which runs off the main
     /// actor) can log without hopping.
     private static let scopeLog = Logger(subsystem: "app.bristlenose", category: "serve")

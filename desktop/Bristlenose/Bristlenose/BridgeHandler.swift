@@ -1280,6 +1280,21 @@ final class BridgeHandler: ObservableObject {
         }
     }
 
+    /// The serve stored a new name for the project this window shows: the
+    /// report's header, Tag sidebar, Codebooks and tab title take it
+    /// (`ProjectNameStore`, docs/design-project-name.md §3).
+    func projectRenamed(_ name: String) {
+        guard let webView else { return }
+        Task {
+            try? await webView.callAsyncJavaScript(
+                "window.__bristlenose?.projectRenamed?.(name)",
+                arguments: ["name": name],
+                in: nil,
+                in: .page
+            )
+        }
+    }
+
     // MARK: - Places and new windows (the report's right-click)
 
     /// Opens a new window on this window's study, at a place. Set by

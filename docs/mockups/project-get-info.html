@@ -145,12 +145,20 @@
   .gi-grip { position: absolute; left: 12px; right: 12px; bottom: -3px; height: 7px; cursor: ns-resize; z-index: 3; }
   .gi-grip[data-lim="min"] { cursor: s-resize; }
   .gi-grip[data-lim="max"] { cursor: n-resize; }
-  .pop.gi:not([data-cur="project"]) .gi-grip { pointer-events: none; }
+  .pop.gi:not([data-cur="project"]) .gi-grip, .pop.gi:not(.detached) .gi-grip { pointer-events: none; }
   .gi-clip .pane { transition: opacity 0.18s ease 0.06s; }
   .gi-clip .pane.enter { opacity: 0; transition: none; }
   .gi::before { left: 30px; }
+  /* The standard tab view (NSTabView / SwiftUI TabView), as AppKit drew it on
+     this Mac, macOS 27, 4 Dec: a faintly filled rounded box with a hairline edge,
+     the tab control centred across its top edge, content inset 10 pt a side.
+     Fill measured from the render: light #ececec on #f6f6f6, dark #262626 on #2b2b2b. */
+  .tabview { position: relative; }
+  .tabbox { background: light-dark(rgba(0,0,0,0.035), rgba(0,0,0,0.12)); border: 1px solid var(--rule);
+    border-radius: 7px; padding: 21px 10px 10px; margin-top: -11px; }
+  .gi-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
   .seg {
-    position: relative; display: flex; margin: 0 auto 12px; width: max-content;
+    position: relative; z-index: 1; display: flex; margin: 0 auto; width: max-content;
     background: light-dark(rgba(0,0,0,0.06), rgba(255,255,255,0.08));
     border-radius: 7px; padding: 2px; gap: 0;
   }
@@ -168,7 +176,7 @@
   .seg button + button { box-shadow: inset 1px 0 0 light-dark(rgba(0,0,0,0.1), rgba(255,255,255,0.1)); }
   .seg button.on { box-shadow: none; }
   .seg button.on + button, .seg button:has(+ .on) { box-shadow: none; }
-  .gi .pop-head { margin-bottom: 12px; }
+  .gi .pop-head { margin-bottom: 10px; }
   .pane { display: none; }
   /* Performance shows the recordings' length as a figure, so the header does not repeat it */
   .pop.gi[data-cur="performance"] .sum-dur { display: none; }
@@ -438,14 +446,14 @@
       <li><b>AppKit gives this.</b> <code>NSPopoverDelegate.popoverShouldDetach(_:)</code> returns true and AppKit makes the window; or <code>detachableWindow(for:)</code> returns our own, which is the route if we want the title, the buttons and a saved size. Calendar's event popovers detach this way. Nothing in the app uses it yet, so it joins the AppKit spike (with the popover re-centring on a height change).</li>
       <li><b>One window per project, and it stays on its project</b>, as Finder's Get Info windows do. Choosing another project in the sidebar does not change it (4e: Kiosk selected, the window still Talismanic). ⌘I on a project whose window is open brings that window forward instead of opening a popover. A window that follows the selection is Finder's Inspector (⌥⌘I), not proposed.</li>
       <li><b>An ordinary window</b>, not a floating panel: it can go behind the main window, appears in the Window menu, closes with ⌘W, and Escape does not close it (Escape closes the popover). Not reopened at relaunch.</li>
-      <li><b>Sizing becomes native.</b> The window's bottom edge is a real resize edge, so the tracking-area workaround the attached popover needs is not needed here, and the re-centring risk does not apply. Switching tabs still animates the width, as a Settings window does between its panes.</li>
+      <li><b>Only the window resizes, and only on the Project tab (owner, 4 Dec).</b> A resize edge should show more of something, and only Project has something hidden: past eight recordings the Files list scrolls, and a taller window shows them all. Usage and Performance always show everything at their natural size, so their heights are fixed and their edges give no resize cursor (each tab sets the window's content minimum and maximum; equal on those two). Project's range runs from three file rows to the whole list, or the screen's height if that comes first. Switching tabs springs to the other tab's size; coming back to Project returns to the height you dragged. Try it in 4e: drag its bottom edge. <b>The popover itself does not resize</b>: it is the glance, at the default height of eight recordings. That drops the one piece of custom resizing code the design needed (a popover has no user resize in AppKit) and the re-centring risk with it, for the drag at least.</li>
       <li><b>It is the place to watch a run</b>: kept open, it updates live (the running states are the next frames to draw). A popover that closes on the next click could not.</li>
       <li><b>Title-bar buttons</b> drawn as Finder's Get Info has them (close, minimise, no zoom). <i>To check in the spike:</i> which buttons AppKit gives a detached popover's own window. New string: <span class="newcopy">{{{{name}}}} Info</span>.</li>
     </ul>
     <p><b>Three tabs stay (owner, 4 Dec):</b> Usage is about cost, Performance is about time. Putting both in one tab (5a, below) was too much for one view.</p>
     <ul>
       <li><b>It opens to the right of the row</b> (the popover's preferred edge is the row's trailing side), with the arrow on its left edge. It lies over the main window, so the projects above and below stay visible and clickable, and the arrow still says which row it belongs to. If the window is too close to the screen's right edge, AppKit flips it to the other side by itself.</li>
-      <li><b>The project's header first, then a segmented control</b>: Project, Usage, Performance (revised 4 Dec). The study is what the popover is about and the tabs are views of it, so the header is the parent and the control sits under it, deciding everything below; Finder's Get Info and a System Settings pane are built the same way. The arrow points at the row from beside the study's name. The popover resizes to each tab: Project and Usage at 424 pt, Performance at 560 pt so the chart has room. Width and height move together on one critically damped spring (SwiftUI's <code>.smooth</code>: response 0.4 s, no bounce), the new tab fading in as the box opens. The selected segment moves at once, as an <code>NSSegmentedControl</code>'s does: only the box springs, so the control never lags the click. The arrow stays on the row. With Reduce Motion on it changes at once. In AppKit this is <code>NSPopover.contentSize</code> set inside an animation context, with <code>animates</code> on.</li>
+      <li><b>The project's header first, then a standard tab view</b>: Project, Usage, Performance (revised 4 Dec). The study is what the popover is about and the tabs are views of it, so the header is the parent. The tabs are AppKit's own tab view (<code>NSTabView</code>, SwiftUI <code>TabView</code>), rendered on this Mac to get it right: the tab control centred across the top edge of a faintly filled, rounded box, the content inset 10 pt a side. Whatever is inside the box belongs to the selected tab; whatever is outside belongs to the project. So <b>Show in Finder</b> sits under the box, on every tab, because it acts on the project; the billing link stays inside Usage. The box adds about 22 pt to each tab's width. The section rules inside the Project tab are kept for now; with the box's fill they may be better as plain space (to judge by eye). The arrow points at the row from beside the study's name. The popover resizes to each tab: Project and Usage at 424 pt, Performance at 560 pt so the chart has room. Width and height move together on one critically damped spring (SwiftUI's <code>.smooth</code>: response 0.4 s, no bounce), the new tab fading in as the box opens. The selected segment moves at once, as an <code>NSSegmentedControl</code>'s does: only the box springs, so the control never lags the click. The arrow stays on the row. With Reduce Motion on it changes at once. In AppKit this is <code>NSPopover.contentSize</code> set inside an animation context, with <code>animates</code> on.</li>
       <li><b>Project, revised 2 Dec:</b> <b>Where</b> comes first. The folder is drawn as Finder draws a location (its path bar, and "Where" in its own Get Info): one item per folder with its real icon and display name (the drive, the house for the home folder, the provider for a cloud location), grey chevrons, never <code>~/…</code>. Short of room, the leading items drop their names and keep their icons; the folder itself keeps its name longest. Each item is clickable and reveals that folder: <code>NSPathControl</code>. The full POSIX path is the tooltip. The Show in Finder button stays at the bottom as well. <b>Tokens</b> is the Usage tab's total, so the two agree, and it follows Settings ▸ Show analysis usage (Estimated cost when that is chosen, no row when Off). <b>LLM Model</b> replaces <i>AI</i>: the provider, then the highest-tier model the run used (here every call was Sonnet 4.6; a run that mixed models names the top one, and the Usage tab lists each). <b>Agents</b> is the last section: a Finder-style checkbox (the same act as Turn On/Off Agent Access) and one line under it.</li>
       <li><b>Long paths, measured (4 Dec).</b> The HIG: a long path "hides names between the first and last items". AppKit's own <code>NSPathControl</code>, rendered on this Mac with a six-folder path, keeps the first name and the last two at 380 pt; at 240 pt it drops every name but the last and cuts that one at its end ("Bristlenos"); at 140 pt it crops the last item off. So the stock control loses the end you most need. This keeps both ends, in four steps: middle names go (icons stay, from the left); then the middle folders fold into one <b>…</b> item that opens a menu of them (the pop-up path control's menu, click it); then the first item keeps only its icon; last, the folder's own name truncates in the middle. Hover any icon for its name. <i>Not swipeable:</i> no Mac path control scrolls sideways, and a scrolled path hides the very ends this keeps. The stock control also roots a path in the home folder at the home folder ("cassio", not Macintosh HD), and a OneDrive path at "OneDrive"; both are drawn that way here. The "Folder" label is gone: the path has the section's full width.
         <div class="pathspec" id="pathspec"></div></li>
@@ -456,7 +464,7 @@
       <li><b>Cloud paths:</b> measured on this Mac, the file system's display names give <i>Macintosh HD › Users › cassio › Library › CloudStorage › OneDrive-Personal</i>, which a stock <code>NSPathControl</code> would show in full. Finder starts a cloud location at the provider (its sidebar says <i>OneDrive</i>), so the app sets the path items itself from the File Provider root, as 4b shows. <i>To check in Finder:</i> what its path bar shows for a folder inside OneDrive.</li>
       <li><b>The agents line needs data the app does not keep yet.</b> "Last asked" comes from <code>ServeFleet.lastAgentCallAt</code>, which is held in memory per serve; Settings ▸ MCP Agents says so ("Last asked is remembered only while a project is open"). So "Last asked: Never" would be untrue after a relaunch. To say whether an agent has ever read the study, the time needs saving per project (beside the access flag in <code>projects.json</code>). "Just now" (under five minutes, the sidebar's threshold) covers "being read now". The words are shipped: <i>Last asked</i>, <i>Never</i>, <i>Just now</i>.</li>
       <li><b>Project</b> is the first pass's content. <b>Recordings opens by default</b> and lists the files analysed; <b>Not used</b> and <b>Left alone</b> start closed. Past its ceiling (about eight file rows) the <b>Files</b> section scrolls on its own, and Analysis and Where stay in view (4b).</li>
-      <li><b>Size follows the content, and the height is the user's to change (2 Dec).</b> Each tab's width is measured from what it holds: Project's widest row, or an average file name +20% beside its duration, whichever is wider; Usage's table at its natural width; Performance the chart's. The default height fits up to <b>8 recordings</b>; past 8 the Files area shows eight and a half rows (the half row says there is more) and scrolls, so a 20-recording study opens no taller than an 8-recording one. <b>Drag the bottom edge</b> to change the height: the Files area takes the difference, from three rows to everything it holds, and the choice holds across tab switches. Like a window edge there is no visible grip; the cursor changes, to a one-way arrow at either limit (AppKit's <code>resizeUp</code>/<code>resizeDown</code>). <i>Build note:</i> <code>NSPopover</code> has no user resize, so this is a bottom-edge tracking area setting <code>contentSize</code>; the dragged height is worth remembering app-wide, as Finder remembers its windows' sizes.</li>
+      <li><b>Size follows the content, and the height is the user's to change (2 Dec).</b> Each tab's width is measured from what it holds: Project's widest row, or an average file name +20% beside its duration, whichever is wider; Usage's table at its natural width; Performance the chart's. The default height fits up to <b>8 recordings</b>; past 8 the Files area shows eight and a half rows (the half row says there is more) and scrolls, so a 20-recording study opens no taller than an 8-recording one. <i>Revised 4 Dec:</i> the height drag belongs to the detached window only (see above); the Files area takes the difference, the cursor turns to a one-way arrow at either limit, and the dragged height is worth remembering app-wide, as Finder remembers its windows' sizes.</li>
       <li><b>Width: 424 pt (first measurement).</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
       <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal; then <b>After the run</b>, the work the report does once it is open: Signals, AutoCode (one row per codebook applied, here the UXR codebook the house default applies once Screens has read a product study) and Screens (read on this Mac by Apple's Vision framework, so time and no tokens, listed for the same reason Transcribing is); then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the Settings sentence cut to half its words: "List-price estimate, in US dollars. Your provider has the bill." That makes it a new key, unless Settings takes the short version too. Under it, a link to the provider's own billing page, where the real bill, usage and limits live: the URL already registered as <code>LLMProvider.links.billing</code> (<code>bristlenose/data/provider-links.json</code>, <code>claude.billing</code>, <code>chatgpt.billing</code>, <code>gemini.billing</code>), falling back to <code>links.console</code> for Azure, whose billing is in the organisation's portal. Settings' own link goes to the Keys page, the wrong place here. Link text is new: one key, <code>{{provider}} billing and usage</code>. No link for a local (Ollama) run.</li>
       <li><b>Performance</b> leaves the recordings' length out of the header line, because its own figure says it ("1 h 32 min, Recordings"). <b>Performance</b> is the Run Inspector's Pipeline Gantt (<code>run_inspector.py</code>, the <code>--dev</code> page) cut down: one hue for work on this Mac, one for the AI, minutes on the axis, and three figures above it (time taken, length of the recordings, speed against real time).</li>
@@ -868,7 +876,7 @@ function projectPane(s) {
         <div class="cb-note">${asked}</div>
       </div>
     </div></div>
-    <div class="btn-row"><span class="btn-sm">Show in Finder</span></div>`;
+`;
 }
 
 function usagePane() {
@@ -1087,6 +1095,7 @@ function truncateMiddle(root) {
 
 /* Content width per tab (the popover adds 16 pt padding each side): Project and
    Usage at 392 (424 pt popover), Performance at 528 (560 pt) so the chart has room. */
+const BOX = 22; // the tab view box: 10 pt inset + 1 pt edge, each side
 const TAB_W = { project: 392, usage: 392, performance: 528 };
 
 /* A critically-damped spring, as SwiftUI's .smooth (response 0.4 s, no bounce),
@@ -1111,12 +1120,13 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
   pop.innerHTML = `<div class="gi-clip">
     <div class="pop-head"><button class="iconbtn" title="Choose Icon…" aria-label="Choose Icon…"><svg class="bigico"><use href="#${s.icon}"/></svg></button>
       <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary.replace(/ · [^·]*$/, ""))}<span class="sum-dur">${esc(s.summary.match(/ · [^·]*$/)[0])}</span></span></div></div>
-    <div class="seg" role="tablist"><span class="ind"></span>
+    <div class="tabview"><div class="seg" role="tablist"><span class="ind"></span>
       <button data-t="project">Project</button><button data-t="usage">Usage</button>${combined ? "" : '<button data-t="performance">Performance</button>'}
-    </div>
+    </div><div class="tabbox">
     <div class="pane" data-p="project">${projectPane(s)}</div>
     <div class="pane" data-p="usage">${talis ? (combined ? combinedPane() : usagePane()) : ""}</div>
-    ${combined ? "" : `<div class="pane" data-p="performance">${talis ? perfPane(TAB_W.performance) : ""}</div>`}</div>`;
+    ${combined ? "" : `<div class="pane" data-p="performance">${talis ? perfPane(TAB_W.performance) : ""}</div>`}</div></div>
+    <div class="gi-foot"><span class="btn-sm">Show in Finder</span></div></div>`;
   const clip = pop.querySelector(".gi-clip"), ind = pop.querySelector(".seg .ind");
   let current = null, settle = null, filesH = null; // filesH: the height the user dragged to
   const W = {};
@@ -1188,10 +1198,10 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     const w = needWidth(t);
     const cc = pop.querySelector(`.pane[data-p="${t}"] .chart[data-combined]`);
     if (cc && !cc.firstChild) cc.innerHTML = combinedChart(w);
-    clip.style.width = w + "px"; clip.style.height = "auto";
+    clip.style.width = (w + BOX) + "px"; clip.style.height = "auto";
     fitPaths(pop); truncateMiddle(pop);
     if (t === "project") sizeFiles();
-    const to = { w, h: clip.offsetHeight };
+    const to = { w: w + BOX, h: clip.offsetHeight };
     if (!animate) { clip.style.height = ""; placeIndicator(); return finish(); }
     // spring from the old box to the new one; the new content fades in as it opens
     const pane = pop.querySelector(".pane.on");
@@ -1249,6 +1259,7 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
   });
   tb.querySelector(".c").addEventListener("click", () => {
     pop.classList.remove("detached"); off = { x: 0, y: 0 };
+    filesH = null; if (current === "project") sizeFiles(); finish();
     pop.style.transition = reduceMotion.matches ? "none" : `transform ${SPRING_MS}ms ${springEase}`; place();
   });
   // drag the bottom edge: the Files area takes the difference, from 3 rows to all of it

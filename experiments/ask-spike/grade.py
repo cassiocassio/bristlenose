@@ -89,14 +89,13 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         why = (f"card {previews[-1]['count'] if previews else None} → {row.get('card_state')}; "
                f"hid {len(hid)}; Edit menu, Ask key {row.get('edit_undo_title')!r}, report key "
                f"{row.get('edit_undo_title_report_key')!r}, app active {row.get('app_active')}; chips {toks(after)}")
-        # Q4 (states doc): Edit ▸ Undo after the click, with the Ask window in
-        # front. Measurable only if the control (report window in front) reads
-        # "Undo Hide"; when it doesn't, reading NSMenu titles from outside
-        # doesn't see SwiftUI's label, and Q4 needs a hand check.
-        if row.get("edit_undo_title_report_key") == "Undo Hide":
-            ok = ok and row.get("edit_undo_title") == "Undo Hide"
-        else:
-            why += "; Q4 unmeasured (control also reads Undo)"
+        # Q4 (states doc): ⌘Z through the menu bar with the Ask window in front
+        # must undo the hide. Menu titles can't be read from outside; the key can.
+        by_key = row.get("undo_by_key")
+        if by_key is not None:
+            q4 = bool(row.get("ask_is_key")) and by_key.get("handled") and by_key.get("restored")
+            ok = ok and q4
+            why += f"; Q4 ⌘Z with Ask in front: handled {by_key.get('handled')}, restored {by_key.get('restored')}, Ask key {row.get('ask_is_key')}"
         if conv == "10":
             undo = row.get("after_undo") or {}
             restored = set(undo.get("hiddenIds") or []) == before_hidden

@@ -148,8 +148,25 @@ final class AskHarness {
                         }
                         await shoot(session, dir: dir, tag: "\(tag)-clicked")
                         if conv.id == "10" || conv.id == "h9" {
-                            session.bridge?.menuAction("undo")
+                            // Q4, measured as a person does it: ⌘Z through the
+                            // menu bar with the Ask window in front.
+                            window?.makeKeyAndOrderFront(nil)
+                            NSApp.activate(ignoringOtherApps: true)
+                            try? await Task.sleep(for: .milliseconds(500))
+                            row["ask_is_key"] = NSApp.keyWindow?.title == "Ask"
+                            row["first_responder"] = NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
+                            let chosen = chooseEditUndo()
+                            row["edit_menu_first"] = ["title": chosen.title, "enabled": chosen.enabled, "chosen": chosen.chosen]
+                            let handled = chosen.chosen || pressCommandZ()
                             try? await Task.sleep(for: .milliseconds(1500))
+                            let afterKey = await snapshot(session)
+                            let before = Set((row["before"] as? [String: Any])?["hiddenIds"] as? [String] ?? [])
+                            row["undo_by_key"] = ["handled": handled,
+                                                  "restored": Set(afterKey["hiddenIds"] as? [String] ?? []) == before]
+                            if Set(afterKey["hiddenIds"] as? [String] ?? []) != before {
+                                session.bridge?.menuAction("undo")   // put the study back regardless
+                                try? await Task.sleep(for: .milliseconds(1500))
+                            }
                             row["after_undo"] = await snapshot(session)
                         }
                     }
@@ -226,6 +243,29 @@ final class AskHarness {
             try? await Task.sleep(for: .milliseconds(100))
         }
         return "timed out"
+    }
+
+    /// ⌘Z through the main menu, as the keyboard would send it.
+    /// Open the Edit menu the way a click does (its delegate refreshes the
+    /// SwiftUI items), then choose its first item if it reads "Undo Hide".
+    private func chooseEditUndo() -> (title: String, enabled: Bool, chosen: Bool) {
+        guard let edit = NSApp.mainMenu?.items.first(where: { $0.title == "Edit" })?.submenu else { return ("", false, false) }
+        edit.delegate?.menuNeedsUpdate?(edit)
+        edit.update()
+        guard let item = edit.items.first else { return ("", false, false) }
+        let title = item.title, enabled = item.isEnabled
+        guard enabled, title.hasPrefix("Undo") else { return (title, enabled, false) }
+        edit.performActionForItem(at: 0)
+        return (title, enabled, true)
+    }
+
+    private func pressCommandZ() -> Bool {
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                                           timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: NSApp.keyWindow?.windowNumber ?? 0, context: nil,
+                                           characters: "z", charactersIgnoringModifiers: "z",
+                                           isARepeat: false, keyCode: 6) else { return false }
+        return NSApp.mainMenu?.performKeyEquivalent(with: event) ?? false
     }
 
     private func editUndoTitle() -> String {

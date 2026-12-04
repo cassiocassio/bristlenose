@@ -1714,6 +1714,16 @@ struct ContentView: View {
 
     /// Open this window's seeded study if it has none selected yet.
     private func applySeedSelection() {
+        #if DEBUG
+        // ask-spike harness: `-BristlenoseAskProjectID <uuid>` opens this
+        // launch's window on that study, whatever was restored; never saved.
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-BristlenoseAskProjectID"), i + 1 < args.count,
+           let id = UUID(uuidString: args[i + 1]), projectIndex.projects.contains(where: { $0.id == id }) {
+            selection = [.project(id)]
+            return
+        }
+        #endif
         if let wanted = WindowSeed.projectToOpen(
             seed: seed, selectionIsEmpty: selection.isEmpty,
             knownProjects: Set(projectIndex.projects.map(\.id))) {

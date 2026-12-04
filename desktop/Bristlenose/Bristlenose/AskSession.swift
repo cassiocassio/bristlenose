@@ -846,6 +846,11 @@ final class AskSession: ObservableObject {
 
     func confirm(_ preview: AskPreview) {
         guard !busy, preview.state == .waiting || preview.state == .failed else { return }
+        // States Q4, the spike's answer (owner to confirm): pressing the card's
+        // button takes the keyboard out of the composer, so the next ⌘Z undoes
+        // the hide, not typing in the composer. Clicking back in the composer
+        // gives ⌘Z back to the typing.
+        if let key = NSApp.keyWindow, key.title == "Ask" { key.makeFirstResponder(nil) }
         updatePreview(preview.id, .applying)
         Task {
             do {
@@ -1548,6 +1553,13 @@ final class AskHost: ObservableObject {
             session.reset()
             session = AskSession(bridge: bridge)
         }
+    }
+
+    /// The report the Ask window drives, when the Ask window is the key
+    /// window; nil otherwise. The menu bar reads it (MenuCommands).
+    static func reportBehindKeyAskWindow() -> BridgeHandler? {
+        guard let key = NSApp.keyWindow, key.title == "Ask" else { return nil }
+        return shared.session.bridge
     }
 
     /// The window's report was reset (another study selected, or reloaded):

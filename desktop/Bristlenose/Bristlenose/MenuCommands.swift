@@ -59,7 +59,14 @@ struct MenuCommands: Commands {
     /// window is frontmost — see `BridgeHandler.unattached`, whose default
     /// state dims exactly the items that need a window.
     private var bridgeHandler: BridgeHandler {
-        focusedBridge ?? PopoutOwners.owner(of: NSApp.keyWindow) ?? .unattached
+        #if DEBUG
+        // ask-spike: with the Ask window in front, its report is the one the
+        // menu bar acts on (Edit ▸ Undo Hide after a card's hide, states Q4).
+        // The window's focused value is not always delivered (after an app
+        // switch it arrived empty and Undo was dimmed), so ask the host too.
+        if let ask = AskHost.reportBehindKeyAskWindow() { return focusedBridge ?? ask }
+        #endif
+        return focusedBridge ?? PopoutOwners.owner(of: NSApp.keyWindow) ?? .unattached
     }
 
     var body: some Commands {
@@ -816,6 +823,16 @@ private struct UndoRedoMenuContent: View {
         return bridgeHandler.undoLabel ?? i18n.t("desktop.menu.edit.undo")
     }
 
+    /// The report's web editor takes ⌘Z only while its own window has the
+    /// keyboard. With the Ask window in front it doesn't, so the menu keeps
+    /// Undo and routes it to the report (ask-spike; elsewhere unchanged).
+    private var reportHasKeyboard: Bool {
+        #if DEBUG
+        if AskHost.reportBehindKeyAskWindow() != nil { return false }
+        #endif
+        return true
+    }
+
     /// The report's undo needs a live channel; a pending sidebar removal is
     /// native and does not (R70: `canUndo` outlives a dead sidecar).
     private func route(textEditing: Bool) -> EditUndoRoute {
@@ -827,10 +844,13 @@ private struct UndoRedoMenuContent: View {
     var body: some View {
         // `isEditing` is a report mirror too, and survives a dead sidecar; with
         // no channel there is no editor to hand ⌘Z to (R70).
-        if !(bridgeHandler.canDispatch && bridgeHandler.isEditing) {
+        if !(bridgeHandler.canDispatch && bridgeHandler.isEditing && reportHasKeyboard) {
             Button(undoLabel, systemImage: "arrow.uturn.backward") {
                 // Asked now, not read from the published flag: a field focused
                 // by code is first responder before any update has told the menu.
+                #if DEBUG
+                AskSession.log.notice("ask q4: undo route \(String(describing: route(textEditing: TextEditingFocus.isEditing())), privacy: .public) canUndo \(bridgeHandler.canUndo, privacy: .public) attached \(bridgeHandler !== BridgeHandler.unattached, privacy: .public)")
+                #endif
                 switch route(textEditing: TextEditingFocus.isEditing()) {
                 case .textField: TextEditingFocus.undo()
                 case .removal: removalStore.undoLastRemoval()

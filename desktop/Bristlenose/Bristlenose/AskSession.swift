@@ -497,6 +497,9 @@ final class AskSession: ObservableObject {
         // Everything before this index was compacted when its turn ended.
         let turnStart = claudeHistory.count
         claudeHistory.append(["role": "user", "content": prompt])
+        // Text written beside a tool call that cites refs is the answer written
+        // early; the text after the last call may be only its closing clause.
+        var earlyAnswer: String?
         for _ in 0..<8 {
             guard live(turn) else { throw CancellationError() }
             record?.providerCalls.append("claude")
@@ -523,8 +526,13 @@ final class AskSession: ObservableObject {
             }
             if calls.isEmpty {
                 compactHistory(from: turnStart)
+                if let early = earlyAnswer, !said.contains("[[") {
+                    let tail = said.trimmingCharacters(in: .whitespacesAndNewlines)
+                    return early.contains(tail) ? early : early + "\n\n" + tail
+                }
                 return said
             }
+            if said.contains("[[") { earlyAnswer = said.trimmingCharacters(in: .whitespacesAndNewlines) }
             var results: [[String: Any]] = []
             for call in calls {
                 let name = call["name"] as? String ?? ""
@@ -1027,6 +1035,9 @@ final class AskSession: ObservableObject {
     func render(_ raw: String) -> Drawn {
         var d = Drawn()
         var text = raw
+        // An answer is given in full, never by pointing back ("Same answer as above:").
+        text = text.replacingOccurrences(of: #"^\s*(the )?same answer( applies| as (above|before))?[.:;,]?\s*"#, with: "",
+                                         options: [.regularExpression, .caseInsensitive])
         text = text.replacingOccurrences(of: " — ", with: ", ")
         text = text.replacingOccurrences(of: "—", with: ", ")
         for token in ["**", "__", "`"] { text = text.replacingOccurrences(of: token, with: "") }
@@ -1078,6 +1089,7 @@ final class AskSession: ObservableObject {
             }
         }
         if cursor < ns.length { d.segments.append(.text(ns.substring(from: cursor))) }
+        d.segments = Self.dropRepeatedNames(d.segments)
         let hasText = d.segments.contains { if case .text(let t) = $0 { return !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } else { return true } }
         if !hasText && d.next.isEmpty {
             // An empty answer is never drawn as nothing (adversarial d02).
@@ -1085,6 +1097,26 @@ final class AskSession: ObservableObject {
             Self.log.notice("ask: empty answer")
         }
         return d
+    }
+
+    /// A link already shows its thing's name, so the name written beside it
+    /// is a repeat ("[[r5]] Signals view" drew "Signals Signals view").
+    static func dropRepeatedNames(_ segments: [AskSegment]) -> [AskSegment] {
+        var out = segments
+        for i in out.indices {
+            guard case .ref(let r) = out[i] else { continue }
+            let name = NSRegularExpression.escapedPattern(for: r.label)
+            if i + 1 < out.count, case .text(let t) = out[i + 1] {
+                out[i + 1] = .text(t.replacingOccurrences(of: "^(\\s+)\(name)\\b", with: "$1",
+                                                          options: [.regularExpression, .caseInsensitive])
+                    .replacingOccurrences(of: "^  +", with: " ", options: .regularExpression))
+            }
+            if i > 0, case .text(let t) = out[i - 1] {
+                out[i - 1] = .text(t.replacingOccurrences(of: "\\b\(name)(\\s+)$", with: "",
+                                                          options: [.regularExpression, .caseInsensitive]))
+            }
+        }
+        return out
     }
 
     /// The harness's model-free row: render a fixed answer against a fixed
@@ -1289,7 +1321,17 @@ extension AskSession {
             // "How are you today?" is not "who did we interview": nothing in it asks about the study.
             obj["intent"] = has(#"\b(hi|hello|hey|thanks|thank you|how are you|morning)\b"#) ? "small_talk" : "off_topic"
         }
-        if has(#"\b(start over|reset|clear( that| it| the (search|filter))?|remove (all|the) (chips|filters?))\b"#) {
+        if has(#"\b(single|one|biggest|worst|dodg\w*|most important|most want|main|first|priorit\w*|top \w+)\b.*\b(thing|things|problem|problems|issue|issues|change|fix|ux|pain|bit)\b"#)
+            || has(#"\bsh\w*ld (we|i) (change|fix|improve)\b"#)
+            || (has(#"\b(change|fix|improve)\w*\b"#) && has(#"\b(ux|user experi\w*|things?|problems?|issues?|product manager|pm)\b"#)) {
+            // What matters most is the researcher's call; Signals' order is the only order given.
+            obj["intent"] = "top_signals"
+            obj["judgement"] = true
+        } else if has(#"\b(funn(y|iest)|humou?r\w*|jok(e|es|ing)|laugh\w*)\b"#) {
+            obj["intent"] = "find_quotes"
+            obj["about"] = "humour: something funny, joking or absurd"
+            obj["tag"] = nil; obj["heading"] = nil; obj["words"] = nil
+        } else if has(#"\b(start over|reset|clear( that| it| the (search|filter))?|remove (all|the) (chips|filters?))\b"#) {
             obj["intent"] = "clear_filter"
         } else if has(#"\b(rename|recode|role|merge|delete|edit|unstar|star (them|these|those))\b"#) {
             obj["intent"] = "not_supported"
@@ -1336,8 +1378,15 @@ extension AskSession {
     @available(macOS 26.0, *)
     fileprivate func gate(_ prompt: String, facts: StudyFacts) async throws -> String {
         let low = prompt.lowercased()
-        if low.range(of: #"^\W*(who are you|what are you|what can you do|hi|hello|hey|thanks|thank you)\b"#,
-                     options: .regularExpression) != nil { return "small_talk" }
+        func has(_ p: String) -> Bool { low.range(of: p, options: .regularExpression) != nil }
+        if has(#"\b(connected|connectd|are you there|you there|can you (hear|see) (me|this|it)|is (this|it) (on|working)|are you working)\b"#) {
+            return "meta"
+        }
+        if has(#"^\W*\(.*\)\W*$"#) || has(#"\b(apple intell\w*|claude|switch(ing|ed)? (to|model))\b"#) { return "small_talk" }
+        if has(#"^\W*(who are you|what are you|what can you do|hi|hello|hey|thanks|thank you)\b"#) { return "small_talk" }
+        // Asking about what the people in the study did or said is the study,
+        // however odd the subject ("when do they eat ice cream?").
+        let aboutPeople = has(#"\b(users?|participants?|people|they|anyone|someone|interviewees?|customers?|ux|user experi\w*|said|say|quotes?|fix|change|improve|problems?|issues?|design|product|pm)\b"#)
         let schema = try GenerationSchema(root: DynamicGenerationSchema(name: "Gate", properties: [
             .init(name: "kind", description: "study: asks about this study's interviews, participants, quotes, tags, sessions, findings or the report; small_talk: a greeting, thanks or a question about you; off_topic: anything else",
                   schema: DynamicGenerationSchema(name: "Kind", anyOf: ["study", "small_talk", "off_topic"])),
@@ -1349,7 +1398,8 @@ extension AskSession {
             """))
         let r = try await lm.respond(to: "Message: \(prompt)", schema: schema, options: GenerationOptions(sampling: .greedy))
         let obj = (try? JSONSerialization.jsonObject(with: Data(r.content.jsonString.utf8)) as? [String: Any]) ?? [:]
-        return obj["kind"] as? String ?? "study"
+        let kind = obj["kind"] as? String ?? "study"
+        return kind == "off_topic" && aboutPeople ? "study" : kind
     }
 
     /// The by-meaning step: the model writes what counts as the subject, then
@@ -1430,12 +1480,21 @@ extension AskSession {
         let kind = try await gate(prompt, facts: facts)
         guard live(turn) else { throw CancellationError() }
         record?.tools.append(["tool": "gate", "args": ["prompt": prompt], "result": kind])
+        let nPeople = facts.participants.filter { $0.code.hasPrefix("p") }.count
+        if kind == "meta" { return "Yes. Ask is reading this study: \(facts.visible) quotes from \(nPeople) participants." }
         if kind == "small_talk" { return "I'm here for this study. Ask me to find, filter or count its quotes." }
         if kind == "off_topic" { return "That's outside this study. I find, filter and count its quotes." }
         let p = try await plan(prompt, facts: facts, current: now.text)
         guard live(turn) else { throw CancellationError() }
         record?.tools.append(["tool": "plan", "args": ["prompt": prompt], "result": Self.json(p)])
-        let intent = p["intent"] as? String ?? "other"
+        var intent = p["intent"] as? String ?? "other"
+        if intent == "off_topic" {
+            // The gate read it as about the study ("when do they eat ice cream?"):
+            // look by meaning rather than turn it away.
+            return try await byMeaning(prompt.trimmingCharacters(in: CharacterSet(charactersIn: " ?.!")),
+                                       chips: [], turn: turn, facts: facts)
+        }
+        _ = intent
         let nParticipants = facts.participants.filter { $0.code.hasPrefix("p") }.count
         func ref(_ code: String) -> String {
             facts.participants.first { $0.code == code }.map { $0.ref.isEmpty ? code : "[[\($0.ref)]]" } ?? code
@@ -1478,10 +1537,29 @@ extension AskSession {
 
         case "top_signals":
             _ = await runTool("open_view", ["view": "signals"], turn: turn)
-            let got = try await readTool("get_signals", ["limit": 3], turn: turn, lean: false) as? [String: Any] ?? [:]
-            let refs = (got["signals"] as? [[String: Any]] ?? []).compactMap { $0["ref"] as? String }
-            guard !refs.isEmpty else { return "Signals has no signals yet." }
-            return "The top \(refs.count) in Signals, in its own order: " + refs.map { "[[\($0)]]" }.joined(separator: ", ") + "."
+            // "top 5": as many as asked, up to five; three otherwise.
+            let low = prompt.lowercased()
+            let digits = low.range(of: #"\btop (\d+)\b"#, options: .regularExpression)
+                .flatMap { Int(low[$0].filter(\.isNumber)) }
+            let words = ["two": 2, "three": 3, "four": 4, "five": 5]
+            let named = words.first { low.contains("top \($0.key)") }?.value
+            let limit = min(max(digits ?? named ?? 3, 1), 5)
+            let fix = p["judgement"] as? Bool == true
+            let got = try await readTool("get_signals", ["limit": fix ? 20 : limit], turn: turn, lean: false) as? [String: Any] ?? [:]
+            var signals = got["signals"] as? [[String: Any]] ?? []
+            if fix {
+                // Things to fix are the problem signals; delight is not one. Signals' order is kept.
+                let problems: Set<String> = ["frustration", "confusion", "doubt"]
+                signals = signals.filter { problems.contains(($0["sentiment"] as? String ?? "").lowercased()) }
+            }
+            let refs = signals.prefix(limit).compactMap { $0["ref"] as? String }
+            guard !refs.isEmpty else { return fix ? "Signals shows no frustration, confusion or doubt in this study." : "Signals has no signals yet." }
+            let list = refs.map { "[[\($0)]]" }.joined(separator: ", ")
+            if fix {
+                let few = refs.count < limit ? " (Signals has only \(refs.count))" : ""
+                return "The top \(refs.count) problems in Signals\(few), in its own order: \(list). That order is by how concentrated the evidence is; which to fix first is your call."
+            }
+            return "The top \(refs.count) in Signals, in its own order: \(list)."
 
         case "clear_filter":
             _ = await runTool("set_filter", ["chips": [] as [Any], "text": ""], turn: turn)
@@ -1515,6 +1593,17 @@ extension AskSession {
             if let e = result["error"] as? String { return "Couldn't set that filter: \(e)." }
             let snap = (try? await agentJS("snapshot()", [:])) as? [String: Any] ?? [:]
             let visible = snap["visible"] as? [String] ?? []
+            if visible.isEmpty {
+                // The chips stay, so the report shows the empty search and it can be edited there.
+                var who = ""
+                if let c = chips.first(where: { $0["kind"] == "person" }), let v = c["value"] {
+                    who = c["mode"] == "not" ? " outside \(v)" : " from \(v)"
+                }
+                let tag = chips.first { $0["kind"] == "tag" }?["value"].map { " tagged \($0)" } ?? ""
+                let what = words.isEmpty ? "" : " mention \(words)"
+                let line = "No quotes\(who)\(tag)\(what.isEmpty ? " match" : (tag.isEmpty ? "" : " that"))\(what)."
+                return intent == "hide_quotes" ? "Nothing to hide. \(line)" : line
+            }
             let k = Self.speakers(of: visible).count
             let line = "\(visible.count) \(visible.count == 1 ? "quote" : "quotes"), from \(k) of \(nParticipants) participants"
             if intent == "hide_quotes" {
@@ -1554,6 +1643,9 @@ extension AskSession {
         _ = await runTool("mark_quotes", ["refs": chosen], turn: turn)
         let whose = who.map { "of \($0)'s" } ?? "of the"
         let read = total > quotes.count ? " (the first \(quotes.count) read)" : ""
+        if chosen.isEmpty {
+            return "None \(whose) \(total) quotes\(read) is about that, judged by meaning."
+        }
         return "\(chosen.count) \(whose) \(total) quotes\(read) are about \(subject), chosen by meaning; they are marked in the report."
     }
 }

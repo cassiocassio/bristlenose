@@ -89,3 +89,11 @@ Smaller than the perf review's estimate: with the cache working, re-reading hist
 - Should the Claude route require Claude to be the study's selected provider, or is choosing Claude in the pop-up the consent?
 - Apple's cloud model: worth asking Apple what capability the app needs?
 - Q4: a hand check of Edit ▸ Undo Hide with the Ask window in front.
+
+## The owner's own questions (4 Dec 2026, early)
+
+The owner's chat ("are we connected?", the funniest thing said, ice cream, the one thing to change, the worst bit of UX, a remark about switching model, what a product manager would fix, the top 5 to fix) was added as harness conversations o1 and o2. The screenshot that raised it came from an Xcode-launched spike build older than plan-then-act; the current build had its own faults, now fixed:
+
+- **Apple Intelligence:** "connected?" answers yes with the counts; questions about what people said or did are the study, however odd the subject (ice cream is judged by meaning and found absent); "funniest" is a by-meaning search; "what to change / worst / what a PM would fix / top N" open Signals and list its problem signals only (frustration, confusion, doubt) in its own order, up to five, with the line that the order is by concentration and the choice is the researcher's. A search with no matches keeps its chips and names them ("No quotes from p3 mention bag.").
+- **Claude:** answers those questions instead of refusing (problem signals only, in Signals' order, up to five); a tone judgement such as "funniest" marks quotes in one line without describing them; a name is no longer doubled beside its link ("Signals Signals"); "Same answer as above" openers are dropped; an answer written before the turn's last step is drawn, not only the closing clause after it.
+- **Still Claude's own:** on "the single thing to change" it twice named the second problem signal (confusion at checkout) as the first, passing over a theme (frustration at Aesthetics vs. Functionality), though it lists them correctly when asked for three; and it says ice cream is absent without searching in that turn. Apple's app-written lines don't have either fault.

@@ -53,6 +53,12 @@ final class AskHarness {
         .init(id: "v5", turns: ["Where were people puzzled?"]),
         // A long topic conversation, for the cost of history (compaction on and off).
         .init(id: "r", turns: ["how are you today?", "find a recipe for a dry martini?", "thanks!", "Quotes tagged frustration"]),
+        // The owner's own chat (4 Dec 2026): meta, playful, absent topic, and two "what matters most".
+        .init(id: "o1", turns: ["are we connectd?", "what's the funniest thing any user said, even if they didn't mean it?",
+                                "when do they eat ice cream?", "what's the sinlge thing we shuld change aboug the ux?",
+                                "waht's the single worst bit of ux from the users pov?", "(switching to apple intellligence)"]),
+        .init(id: "o2", turns: ["What would my product manager most want to fix?",
+                                "What's the dodgiest user experince? give me the top 5 thigns to fix"]),
         .init(id: "t8", turns: ["Show me everything on delivery", "What did people say about price?",
                                 "Everything about the configurator", "Anything on stock availability?",
                                 "What about the shopping bag?", "And the homepage?",

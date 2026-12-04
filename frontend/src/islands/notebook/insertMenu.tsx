@@ -32,6 +32,9 @@ export interface Trigger {
   to: number;
   /** In a list item: no Heading or Divider (they don't fit inside a list). */
   inList: boolean;
+  /** A full-width mark straight after another character: shown only while
+   *  something matches, as it is often plain punctuation ("男性／女性"). */
+  loose?: boolean;
 }
 
 /** Full-width forms, as a Japanese or Chinese keyboard types them. */
@@ -56,7 +59,12 @@ export function triggerAt(state: EditorState): Trigger | null {
   // "# " at the start of a line makes a heading: wait for the next character.
   if (kind === "#" && m[3] === "" && before.trim() === mark) return null;
   const length = 1 + m[3].length;
-  return { kind, query: m[3], from: $c.pos - length, to: $c.pos, inList: $c.depth > 1 };
+  // Mid-sentence, a full-width mark opens the menu only once a word follows
+  // it: "男性／" then Return is a new line, not a heading (review).
+  const prev = before[before.length - length - 1];
+  const loose = m[2] !== undefined && prev !== undefined && !/[\s\u00a0]/.test(prev);
+  if (loose && m[3] === "") return null;
+  return { kind, query: m[3], from: $c.pos - length, to: $c.pos, inList: $c.depth > 1, ...(loose ? { loose } : {}) };
 }
 
 interface MenuState {
@@ -283,7 +291,9 @@ export function InsertMenu({
   // How many rows the word left, said once typing settles (§7.3): what a
   // VoiceOver user cannot see. Quotes' search says it the same way, in the
   // same words (`toolbar.matching`, useSearchAnnouncement.ts).
-  const open = menu !== null && editable;
+  // A loose trigger with nothing left is plain punctuation: say nothing, as
+  // nothing is shown (review: "0 matching" at every pause through a paragraph).
+  const open = menu !== null && editable && !(menu.loose && rows.length === 0);
   useEffect(() => {
     if (!open) return;
     const timer = setTimeout(

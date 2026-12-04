@@ -101,6 +101,9 @@ describe("where the menu opens", () => {
     // Chinese and Japanese have no spaces: a full-width mark opens it after any character.
     expect(at("调研＠ma")).toMatchObject({ kind: "@", query: "ma" });
     expect(at("信頼の＃信")).toMatchObject({ kind: "#", query: "信" });
+    // ...but only once a word follows it: mid-sentence it is often punctuation.
+    expect(at("男性／")).toBeNull();
+    expect(at("男性 ／")).toMatchObject({ kind: "/", query: "" }); // after a space, at once
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3)).insertText(" /"));
     expect(triggerAt(editor.state)).toBeNull(); // the title
   });
@@ -333,6 +336,25 @@ describe("what VoiceOver hears", () => {
     typeIn(editor, " "); // the word ended: the menu shut, nothing more is said
     act(() => vi.advanceTimersByTime(MENU_ANNOUNCE_DELAY_MS * 2));
     expect(said).toHaveLength(2);
+  });
+
+  it("nothing for a full-width mark that is only punctuation, and Return stays a new line", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("男性");
+    vi.useFakeTimers();
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "／");
+    act(() => vi.advanceTimersByTime(MENU_ANNOUNCE_DELAY_MS * 2));
+    typeIn(editor, "女性の意見");
+    act(() => vi.advanceTimersByTime(MENU_ANNOUNCE_DELAY_MS * 2));
+    expect(said).toEqual([]);
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+    // Return after the mark: a new line, the text kept, no heading made.
+    typeIn(editor, "／");
+    key(editor, "Enter");
+    const blocks = editor.getJSON().content ?? [];
+    expect(blocks.map((b) => b.type)).toEqual(["title", "paragraph", "paragraph"]);
+    expect(editor.getText()).toContain("男性／女性の意見／");
   });
 });
 

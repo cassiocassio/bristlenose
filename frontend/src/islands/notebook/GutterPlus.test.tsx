@@ -37,6 +37,11 @@ function makeEditor() {
     },
   });
   editors.push(editor);
+  // The report's centre column, 0–1000 (the + stays inside it).
+  const column = document.createElement("div");
+  column.className = "center";
+  column.getBoundingClientRect = () => rect(0, 0, 1000, 900);
+  column.append(editor.view.dom.parentElement ?? editor.view.dom);
   const page = editor.view.dom;
   page.getBoundingClientRect = () => rect(200, 0, 600, 40 * page.children.length);
   Array.from(page.children).forEach((kid, i) => {
@@ -83,6 +88,40 @@ describe("the gutter's +", () => {
     expect(view.container.querySelector(".bn-nb-plus")).toBeNull();
   });
 
+  it("stays through the margin between two blocks, beside the one above", () => {
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    const one = editor.view.dom.children[1] as HTMLElement;
+    one.getBoundingClientRect = () => rect(200, 40, 600, 70); // a 10 px margin below it
+    point(300, 75);
+    expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).toBe(42);
+  });
+
+  it("follows its block when the page moves under a still pointer, and keeps inside the column", () => {
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50);
+    const one = editor.view.dom.children[1] as HTMLElement;
+    one.getBoundingClientRect = () => rect(200, 44, 600, 84); // a clip opened above: no transaction
+    point(301, 50);
+    expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).toBe(46);
+    // A column too narrow for the gutter: none rather than over the sidebar.
+    (editor.view.dom.closest(".center") as HTMLElement).getBoundingClientRect = () => rect(180, 0, 1000, 900);
+    point(302, 50);
+    expect(view.container.querySelector(".bn-nb-plus")).toBeNull();
+  });
+
+  it("leaves no + behind when the page turns read-only and back", () => {
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50);
+    view.rerender(<GutterPlus editor={editor as unknown as ReactEditor} editable={false} />);
+    view.rerender(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    expect(view.container.querySelector(".bn-nb-plus")).toBeNull();
+    point(300, 50); // and it comes back for the same block
+    expect(view.container.querySelector(".bn-nb-plus")).not.toBeNull();
+  });
+
   it("is not offered beside the title, or while a button is held", () => {
     const editor = makeEditor();
     const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
@@ -111,5 +150,10 @@ describe("the gutter's +", () => {
       fireEvent.mouseDown(plus);
     });
     expect(editor.state.doc.childCount).toBe(3);
+    // The + went with the click; back on the page, it is offered again for that block.
+    expect(view.container.querySelector(".bn-nb-plus")).toBeNull();
+    editor.setEditable(true, false);
+    point(300, 50);
+    expect(view.container.querySelector(".bn-nb-plus")).not.toBeNull();
   });
 });

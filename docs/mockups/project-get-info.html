@@ -170,6 +170,16 @@
   .gi [data-p="project"] .kv .k { color: var(--muted); text-align: right; }
   .gi [data-p="project"] .btn-row { grid-column: 1 / -1; }
   .gi .file { font-size: 13px; }
+  /* the folder path reveals the folder, as clicking a path control does */
+  .gi .path { cursor: default; }
+  .gi .path:hover { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; }
+  .gi .pico { width: 14px; height: 14px; color: var(--blue); vertical-align: -2px; margin-right: 5px; }
+  /* Finder Get Info's checkbox: 14 pt, accent fill when on */
+  .gi .cb { display: inline-flex; gap: 6px; align-items: center; }
+  .gi .cb input { appearance: none; margin: 0; width: 14px; height: 14px; border-radius: 3.5px; flex: none;
+    background: light-dark(#fff, rgba(255,255,255,0.12)); box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.25), 0 0.5px 1px rgba(0,0,0,0.12); }
+  .gi .cb input:checked { background: var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.5 7.2 6 9.6l4.6-5.2' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat; box-shadow: none; }
+  .gi .cb-note { font-size: 11px; color: var(--muted); margin: 2px 0 0 20px; }
 
   /* disclosures: the stroked chevron of macOS 11 and later */
   .gi details > summary { list-style: none; cursor: default; display: inline-flex; gap: 4px; align-items: center; }
@@ -287,6 +297,8 @@
     <h3>What changed from the first pass</h3>
     <ul>
       <li><b>A segmented control at the top</b>: Project, Usage, Performance. The project's header stays put under it, so you always know which study you are reading. Every tab has the same width, so switching never jumps sideways; the height follows the tab, as an <code>NSPopover</code> resizing to its content does.</li>
+      <li><b>Project, revised 2 Dec:</b> <b>Where</b> comes first, and clicking the folder path reveals it in Finder (the path-control idiom; the Show in Finder button stays at the bottom as well). <b>Analysed</b> reads "took 9 minutes · 204K tokens": the total is the Usage tab's, so the two agree, and it follows Settings ▸ Show analysis usage (the cost when that is chosen, nothing when Off). <b>LLM Model</b> replaces <i>AI</i>: the provider, then the highest-tier model the run used (here every call was Sonnet 4.6; a run that mixed models names the top one, and the Usage tab lists each). <b>Agents</b> is the last section: a Finder-style checkbox (the same act as Turn On/Off Agent Access) and one line under it.</li>
+      <li><b>The agents line needs data the app does not keep yet.</b> "Last asked" comes from <code>ServeFleet.lastAgentCallAt</code>, which is held in memory per serve; Settings ▸ MCP Agents says so ("Last asked is remembered only while a project is open"). So "Last asked: Never" would be untrue after a relaunch. To say whether an agent has ever read the study, the time needs saving per project (beside the access flag in <code>projects.json</code>). "Just now" (under five minutes, the sidebar's threshold) covers "being read now". The words are shipped: <i>Last asked</i>, <i>Never</i>, <i>Just now</i>.</li>
       <li><b>Project</b> is the first pass's content. <b>Recordings opens by default</b> and lists the files analysed; <b>Not used</b> and <b>Left alone</b> start closed. Past its ceiling (about eight file rows) the <b>Files</b> section scrolls on its own, and Analysis and Where stay in view (4b).</li>
       <li><b>Width: 424 pt.</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
       <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the shipped Settings sentence, word for word.</li>
@@ -562,7 +574,7 @@
 const STUDIES = {
   talismanic: {
     name: "Talismanic", summary: "3 sessions · 3 participants · 1 h 32 min",
-    analysed: "21 Nov 2026, 10:45", took: "9 min", ai: "Claude", transcription: "Whisper",
+    analysed: "21 Nov 2026, 10:45", took: "9 minutes", usageTotal: "204K tokens", ai: "Claude", model: "Sonnet 4.6", transcription: "Whisper",
     recordings: [
       ["2026-09-27 1035 — Object UR session.mp4", "37:53"],
       ["p1 Fermentation Jar - MicrosoftTeams-video.mp4", "18:12"],
@@ -570,11 +582,11 @@ const STUDIES = {
     ],
     notUsed: null,
     leftAlone: [["Discussion guide.docx", "24 KB"]],
-    folder: "~/Research/Talismanic", agent: "Off",
+    folder: "~/Research/Talismanic", agent: true, lastAsked: "2 hours ago",
   },
   checkout: {
     name: "Checkout study", summary: "20 sessions · 21 participants · 14 h 06 min",
-    analysed: "3 Nov 2026, 09:40", took: "48 min", ai: "ChatGPT", transcription: "Teams transcript (12), Whisper (8)",
+    analysed: "3 Nov 2026, 09:40", took: "48 minutes", usageTotal: "612K tokens", ai: "ChatGPT", model: "GPT-5.6 Terra", transcription: "Teams transcript (12), Whisper (8)",
     recordings: [
       ["P01 Checkout interview.mp4","41:02"],["P02 Checkout interview.mp4","38:47"],
       ["2026-10-14 0930 P03.mp4","44:10"],["P04 Sam - MicrosoftTeams-video.mp4","52:31"],
@@ -592,7 +604,7 @@ const STUDIES = {
       ["audioAlexExample11470811890.m4a","184 KB"],["audioSamSample21470811890.m4a","278 KB"]]],
     leftAlone: [["double_click_to_convert_01.zoom","2 KB"],["playback.m3u","1 KB"],["Consent forms.pdf","1.2 MB"],
       ["Screener.xlsx","88 KB"],["Notes P03.txt","4 KB"],["Thumbs.db","12 KB"]],
-    folder: "~/Library/CloudStorage/OneDrive…/Checkout", agent: "On",
+    folder: "~/Library/CloudStorage/OneDrive…/Checkout", agent: false, lastAsked: null,
   },
 };
 
@@ -632,19 +644,25 @@ function fileRows(list) {
 function projectPane(s) {
   const nu = s.notUsed ? `<div class="k">Not used</div><div class="v"><details><summary>${esc(s.notUsed[0])}</summary>${fileRows(s.notUsed[1])}<div class="fsec-foot">Zoom saved one track per person. The combined audio was transcribed.</div></details></div>` : "";
   const la = s.leftAlone && s.leftAlone.length ? `<div class="k">Left alone</div><div class="v"><details><summary>${s.leftAlone.length} other file${s.leftAlone.length > 1 ? "s" : ""}</summary>${fileRows(s.leftAlone)}<div class="fsec-foot"><a href="#" style="color:var(--link);text-decoration:none">Supported formats</a></div></details></div>` : "";
+  const asked = s.lastAsked ? `Last asked ${esc(s.lastAsked)}` : "Last asked: Never";
   return `
+    <div class="info-sec"><h4>Where</h4><div class="kv">
+      <div class="k">Folder</div><div class="v"><span class="path" title="Show in Finder"><svg class="pico"><use href="#folder"/></svg>${esc(s.folder)}</span></div>
+    </div></div>
     <div class="info-sec"><h4>Analysis</h4><div class="kv">
-      <div class="k">Analysed</div><div class="v">${esc(s.analysed)} <small>· took ${esc(s.took)}</small></div>
-      <div class="k">AI</div><div class="v">${esc(s.ai)}</div>
+      <div class="k">Analysed</div><div class="v">${esc(s.analysed)} <small>· took ${esc(s.took)} · ${esc(s.usageTotal)}</small></div>
+      <div class="k newcopy">LLM Model</div><div class="v">${esc(s.ai)} <small>· ${esc(s.model)}</small></div>
       <div class="k">Transcription</div><div class="v">${esc(s.transcription)}</div>
     </div></div>
     <div class="info-sec"><h4>Files</h4><div class="files-scroll"><div class="kv">
       <div class="k">Recordings</div><div class="v"><details open><summary>${s.recordings.length} analysed</summary>${fileRows(s.recordings)}</details></div>
       ${nu}${la}
     </div></div></div>
-    <div class="info-sec"><h4>Where</h4><div class="kv">
-      <div class="k">Folder</div><div class="v">${esc(s.folder)}</div>
-      <div class="k">Agent access</div><div class="v">${esc(s.agent)}</div>
+    <div class="info-sec"><h4 class="newcopy" style="outline-offset:0">Agents</h4><div class="kv">
+      <div class="k"></div><div class="v">
+        <label class="cb"><input type="checkbox"${s.agent ? " checked" : ""}><span class="newcopy">Agent access</span></label>
+        <div class="cb-note">${asked}</div>
+      </div>
     </div></div>
     <div class="btn-row"><span class="btn-sm">Show in Finder</span></div>`;
 }

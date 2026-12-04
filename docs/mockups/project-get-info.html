@@ -309,6 +309,22 @@
   .split .sb .row { width: 250px; }
   .split .mainwin { background: light-dark(#fff, #1e1e1e); padding: 20px 0 24px 10px; overflow: hidden; }
   .pop.gi.side { margin: 0; }
+  /* Drag the popover off and it becomes its own window (NSPopover detaching,
+     as Calendar's event popovers do): the arrow goes as it peels away, and on
+     release it gains a title bar, a window's corners and a window's shadow. */
+  .split .mainwin { overflow: visible; }
+  .pop.gi.side::before { transition: opacity 0.15s; }
+  .pop.gi.peeling::before, .pop.gi.detached::before { opacity: 0; }
+  .pop.gi.peeling { box-shadow: 0 16px 40px rgba(0,0,0,0.24); }
+  .pop.gi.detached { z-index: 4; border-radius: 12px; padding-top: 0;
+    background: light-dark(#f6f6f8, #2c2c2e); box-shadow: 0 0 0 0.5px rgba(0,0,0,0.25), 0 22px 56px rgba(0,0,0,0.3); }
+  .gi-tb { display: none; position: relative; height: 28px; align-items: center; justify-content: center; margin: 0 -16px 8px; cursor: default; }
+  .pop.gi.detached .gi-tb { display: flex; }
+  .gi-tb .tl { position: absolute; left: 9px; top: 8px; display: flex; gap: 8px; }
+  .gi-tb .tl i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.18); }
+  .gi-tb .tl .c { background: #ff5f57; } .gi-tb .tl .m { background: #febc2e; }
+  .gi-tb .tl .z { background: light-dark(#d9d9dc, #4a4a4d); }   /* Finder's Get Info: no zoom */
+  .gi-tb .tt { font-size: 13px; line-height: 16px; letter-spacing: -0.08px; font-weight: 600; color: var(--ink); }
   .pop.gi.side::before { top: 30px; left: -8px; border-top: 0; border-right: 0;
     border-left: 1px solid var(--pop-edge); border-bottom: 1px solid var(--pop-edge); }
   /* ── HIG macOS text styles, the only type in the Get Info popover ──────────
@@ -404,11 +420,28 @@
         <div class="mainwin"><div class="pop gi side" data-tab="performance" data-study="talismanic"></div></div>
       </div>
     </div>
+
+    <div class="frame">
+      <div class="frame-bar"><b>4e · Its own window</b> · Talismanic's Get Info dragged off its row; Kiosk is now selected and the window stays on Talismanic</div>
+      <div class="split" style="min-height:680px">
+        <div class="sb"><div class="row"><svg class="ico"><use href="#p-hexagon"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div><div class="row"><svg class="ico"><use href="#p-drop"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#p-diamond"/></svg><div><div class="name">Banking pilot</div></div><div class="count">4</div></div><div class="row sel"><svg class="ico"><use href="#p-bolt"/></svg><div><div class="name">Kiosk</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#p-star"/></svg><div><div class="name">Diary study</div></div><div class="count">12</div></div><div class="row"><svg class="ico"><use href="#p-heart"/></svg><div><div class="name">Onboarding v2</div></div><div class="count">8</div></div></div>
+        <div class="mainwin"><div class="pop gi side" data-tab="project" data-study="talismanic" data-detached="150,24"></div></div>
+      </div>
+    </div>
   </div>
 
   <div class="commentary">
     <div class="lbl">COMMENTARY · the tabbed Get Info (owner's brief, 2 Dec 2026). Click the segments and disclosure triangles: every frame is live.</div>
     <h3>What changed from the first pass</h3>
+    <p><b>A popover you can drag off into its own window (owner, 4 Dec).</b> ⌘I or Get Info opens it as a popover on the row, for a glance. Drag it by its background and it lets go of the row: the arrow goes, and where you drop it, it becomes a window titled "Talismanic Info", Finder's naming (4e). <b>Try it on any frame:</b> drag a popover more than 40 pt and let go; less, and it springs back. The red button puts it back here; in the app it closes the window.</p>
+    <ul>
+      <li><b>AppKit gives this.</b> <code>NSPopoverDelegate.popoverShouldDetach(_:)</code> returns true and AppKit makes the window; or <code>detachableWindow(for:)</code> returns our own, which is the route if we want the title, the buttons and a saved size. Calendar's event popovers detach this way. Nothing in the app uses it yet, so it joins the AppKit spike (with the popover re-centring on a height change).</li>
+      <li><b>One window per project, and it stays on its project</b>, as Finder's Get Info windows do. Choosing another project in the sidebar does not change it (4e: Kiosk selected, the window still Talismanic). ⌘I on a project whose window is open brings that window forward instead of opening a popover. A window that follows the selection is Finder's Inspector (⌥⌘I), not proposed.</li>
+      <li><b>An ordinary window</b>, not a floating panel: it can go behind the main window, appears in the Window menu, closes with ⌘W, and Escape does not close it (Escape closes the popover). Not reopened at relaunch.</li>
+      <li><b>Sizing becomes native.</b> The window's bottom edge is a real resize edge, so the tracking-area workaround the attached popover needs is not needed here, and the re-centring risk does not apply. Switching tabs still animates the width, as a Settings window does between its panes.</li>
+      <li><b>It is the place to watch a run</b>: kept open, it updates live (the running states are the next frames to draw). A popover that closes on the next click could not.</li>
+      <li><b>Title-bar buttons</b> drawn as Finder's Get Info has them (close, minimise, no zoom). <i>To check in the spike:</i> which buttons AppKit gives a detached popover's own window. New string: <span class="newcopy">{{{{name}}}} Info</span>.</li>
+    </ul>
     <p><b>Three tabs stay (owner, 4 Dec):</b> Usage is about cost, Performance is about time. Putting both in one tab (5a, below) was too much for one view.</p>
     <ul>
       <li><b>It opens to the right of the row</b> (the popover's preferred edge is the row's trailing side), with the arrow on its left edge. It lies over the main window, so the projects above and below stay visible and clickable, and the arrow still says which row it belongs to. If the window is too close to the screen's right edge, AppKit flips it to the other side by itself.</li>
@@ -439,7 +472,7 @@
       <tr><td>Recording length, speed</td><td>serve DB, <code>sessions.duration_seconds</code></td><td>1 h 32 min of recordings in 9 min 24 s: 9.8 times real time.</td></tr>
     </table></div>
     <h3>New words (each needs a key in 21 locales)</h3>
-    <p>Tab names <span class="newcopy">Project</span>, <span class="newcopy">Usage</span>, <span class="newcopy">Performance</span>; column heads <span class="newcopy">Stage</span>, <span class="newcopy">Model</span> (<i>Tokens</i> and <i>Estimated cost</i> are shipped); <span class="newcopy">Analysis</span>, <span class="newcopy">After the run</span>, <span class="newcopy">Total</span>; <span class="newcopy">Analysed in</span>, <span class="newcopy">Recordings</span>, <span class="newcopy">Faster than real time</span>; <span class="newcopy">Preparing recordings</span>; legend <span class="newcopy">This Mac</span>. Stage names are the shipped <code>desktop.chrome.stage.*</code> keys, <i>discussion</i> renamed to <span class="newcopy">Discussion guide</span>; <i>Signals</i>, <i>AutoCode</i> and <i>Screens</i> are shipped; the codebook's name is data.</p>
+    <p>Tab names <span class="newcopy">Project</span>, <span class="newcopy">Usage</span>, <span class="newcopy">Performance</span>; column heads <span class="newcopy">Stage</span>, <span class="newcopy">Model</span> (<i>Tokens</i> and <i>Estimated cost</i> are shipped); <span class="newcopy">Analysis</span>, <span class="newcopy">After the run</span>, <span class="newcopy">Total</span>; window title <span class="newcopy">{{name}} Info</span>; <span class="newcopy">Analysed in</span>, <span class="newcopy">Recordings</span>, <span class="newcopy">Faster than real time</span>; <span class="newcopy">Preparing recordings</span>; legend <span class="newcopy">This Mac</span>. Stage names are the shipped <code>desktop.chrome.stage.*</code> keys, <i>discussion</i> renamed to <span class="newcopy">Discussion guide</span>; <i>Signals</i>, <i>AutoCode</i> and <i>Screens</i> are shipped; the codebook's name is data.</p>
     <h3>Open questions</h3>
     <ul>
       <li><b>Show analysis usage set to Off</b>: hide the Usage tab, or keep it? The setting was written for the 5-second row line; Get Info is asked for. Proposed: keep the tab and let the setting govern only the row.</li>
@@ -1179,6 +1212,45 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     });
   };
   pop.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => show(b.dataset.t)));
+  /* Detach: drag the popover by its background. Past 40 px it lets go of the
+     row and becomes a window where you drop it; short of that it springs back.
+     A detached window moves by any background too, as Get Info's does. The
+     close button puts it back on its row here, so it can be tried again; in
+     the app it closes the window. */
+  const tb = document.createElement("div"); tb.className = "gi-tb";
+  tb.innerHTML = `<span class="tl"><i class="c" title="Close"></i><i class="m" title="Minimise"></i><i class="z"></i></span><span class="tt newcopy">${esc(s.name)} Info</span>`;
+  pop.prepend(tb);
+  let off = { x: 0, y: 0 };
+  const place = () => { pop.style.transform = off.x || off.y ? `translate(${off.x}px, ${off.y}px)` : ""; };
+  if (pop.dataset.detached) { pop.classList.add("detached"); const [x, y] = pop.dataset.detached.split(",").map(Number); off = { x, y }; place(); }
+  const NOT = "button, a, input, label, summary, .pc, .gi-grip, .ipick, .pmenu, .tl i";
+  pop.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || e.target.closest(NOT)) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY, o0 = { ...off }, wasDetached = pop.classList.contains("detached");
+    let moved = false;
+    try { pop.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+    pop.style.transition = "none";
+    const move = ev => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      moved = true; off = { x: o0.x + dx, y: o0.y + dy }; place();
+      if (!wasDetached) pop.classList.add("peeling");
+    };
+    const up = () => {
+      pop.removeEventListener("pointermove", move); pop.removeEventListener("pointerup", up);
+      pop.classList.remove("peeling");
+      if (!moved || wasDetached) return;
+      if (Math.hypot(off.x, off.y) > 40) { pop.classList.add("detached"); finish(); return; }
+      off = { x: 0, y: 0 };
+      pop.style.transition = reduceMotion.matches ? "none" : `transform ${SPRING_MS}ms ${springEase}`; place();
+    };
+    pop.addEventListener("pointermove", move); pop.addEventListener("pointerup", up);
+  });
+  tb.querySelector(".c").addEventListener("click", () => {
+    pop.classList.remove("detached"); off = { x: 0, y: 0 };
+    pop.style.transition = reduceMotion.matches ? "none" : `transform ${SPRING_MS}ms ${springEase}`; place();
+  });
   // drag the bottom edge: the Files area takes the difference, from 3 rows to all of it
   const grip = document.createElement("div"); grip.className = "gi-grip"; pop.appendChild(grip);
   const limit = (h, g) => h <= g.min + 0.5 ? "min" : h >= g.natural - 0.5 ? "max" : "";

@@ -136,23 +136,31 @@
      projects: mean 24.1 characters, so the list is sized for 29 (see the
      commentary). Set once here; every tab shares it so switching never jumps. */
   :root { --gi-w: 424px; }
-  .gi { width: var(--gi-w); padding: 10px 16px 12px; }
+  .gi { width: max-content; padding: 10px 16px 12px; }
+  /* The popover's content box. Its width and height change per tab, on a spring;
+     the arrow (::before on .gi) sits outside it, so clipping never cuts the arrow. */
+  .gi-clip { overflow: hidden; }
+  .gi-clip .pane { transition: opacity 0.18s ease 0.06s; }
+  .gi-clip .pane.enter { opacity: 0; transition: none; }
   .gi::before { left: 30px; }
   .seg {
-    display: flex; margin: 0 auto 12px; width: max-content;
+    position: relative; display: flex; margin: 0 auto 12px; width: max-content;
     background: light-dark(rgba(0,0,0,0.06), rgba(255,255,255,0.08));
     border-radius: 7px; padding: 2px; gap: 0;
   }
+  .seg .ind {
+    position: absolute; top: 2px; bottom: 2px; left: 0; width: 0; border-radius: 5px;
+    background: light-dark(#fff, #636366);
+    box-shadow: 0 0.5px 1.5px rgba(0,0,0,0.22), 0 0 0 0.5px rgba(0,0,0,0.05);
+  }
   .seg button {
+    position: relative; z-index: 1;
     font: 13px -apple-system, BlinkMacSystemFont, sans-serif; color: var(--ink);
     border: 0; background: transparent; padding: 2px 12px; border-radius: 5px; cursor: default;
     line-height: 18px;
   }
   .seg button + button { box-shadow: inset 1px 0 0 light-dark(rgba(0,0,0,0.1), rgba(255,255,255,0.1)); }
-  .seg button.on {
-    background: light-dark(#fff, #636366);
-    box-shadow: 0 0.5px 1.5px rgba(0,0,0,0.22), 0 0 0 0.5px rgba(0,0,0,0.05);
-  }
+  .seg button.on { box-shadow: none; }
   .seg button.on + button, .seg button:has(+ .on) { box-shadow: none; }
   .gi .pop-head { margin-bottom: 8px; }
   .pane { display: none; }
@@ -241,8 +249,8 @@
   .h-current { margin-top: 30px; }
   /* the popover opens from the row's trailing edge (NSPopover preferredEdge .maxX):
      the arrow is on its left, it covers the main window, never the other projects */
-  .split { display: grid; grid-template-columns: 274px 1fr; min-height: 560px; min-width: 760px; }
-  .frame:has(.split) { min-width: 762px; }
+  .split { display: grid; grid-template-columns: 274px 1fr; min-height: 580px; min-width: 900px; }
+  .frame:has(.split) { min-width: 902px; }
   .split .sb { background: var(--sidebar); padding: 10px 12px; border-right: 1px solid var(--rule); }
   .split .sb .row { width: 250px; }
   .split .mainwin { background: light-dark(#fff, #1e1e1e); padding: 20px 0 24px 10px; overflow: hidden; }
@@ -309,12 +317,12 @@
     <h3>What changed from the first pass</h3>
     <ul>
       <li><b>It opens to the right of the row</b> (the popover's preferred edge is the row's trailing side), with the arrow on its left edge. It lies over the main window, so the projects above and below stay visible and clickable, and the arrow still says which row it belongs to. If the window is too close to the screen's right edge, AppKit flips it to the other side by itself.</li>
-      <li><b>A segmented control at the top</b>: Project, Usage, Performance. The project's header stays put under it, so you always know which study you are reading. Every tab has the same width, so switching never jumps sideways; the height follows the tab, as an <code>NSPopover</code> resizing to its content does.</li>
+      <li><b>A segmented control at the top</b>: Project, Usage, Performance. The project's header stays put under it, so you always know which study you are reading. The popover resizes to each tab: Project and Usage at 424 pt, Performance at 560 pt so the chart has room. Width and height move together on one critically damped spring (SwiftUI's <code>.smooth</code>: response 0.4 s, no bounce), the new tab fading in as the box opens, and the selected segment slides across on the same spring. The arrow stays on the row. With Reduce Motion on it changes at once. In AppKit this is <code>NSPopover.contentSize</code> set inside an animation context, with <code>animates</code> on.</li>
       <li><b>Project, revised 2 Dec:</b> <b>Where</b> comes first, and clicking the folder path reveals it in Finder (the path-control idiom; the Show in Finder button stays at the bottom as well). <b>Analysed</b> reads "took 9 minutes · 204K tokens": the total is the Usage tab's, so the two agree, and it follows Settings ▸ Show analysis usage (the cost when that is chosen, nothing when Off). <b>LLM Model</b> replaces <i>AI</i>: the provider, then the highest-tier model the run used (here every call was Sonnet 4.6; a run that mixed models names the top one, and the Usage tab lists each). <b>Agents</b> is the last section: a Finder-style checkbox (the same act as Turn On/Off Agent Access) and one line under it.</li>
       <li><b>The agents line needs data the app does not keep yet.</b> "Last asked" comes from <code>ServeFleet.lastAgentCallAt</code>, which is held in memory per serve; Settings ▸ MCP Agents says so ("Last asked is remembered only while a project is open"). So "Last asked: Never" would be untrue after a relaunch. To say whether an agent has ever read the study, the time needs saving per project (beside the access flag in <code>projects.json</code>). "Just now" (under five minutes, the sidebar's threshold) covers "being read now". The words are shipped: <i>Last asked</i>, <i>Never</i>, <i>Just now</i>.</li>
       <li><b>Project</b> is the first pass's content. <b>Recordings opens by default</b> and lists the files analysed; <b>Not used</b> and <b>Left alone</b> start closed. Past its ceiling (about eight file rows) the <b>Files</b> section scrolls on its own, and Analysis and Where stay in view (4b).</li>
       <li><b>Width: 424 pt.</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
-      <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the shipped Settings sentence, word for word. Under it, a link to the provider's own billing page, where the real bill, usage and limits live: the URL already registered as <code>LLMProvider.links.billing</code> (<code>bristlenose/data/provider-links.json</code>, <code>claude.billing</code>, <code>chatgpt.billing</code>, <code>gemini.billing</code>), falling back to <code>links.console</code> for Azure, whose billing is in the organisation's portal. Settings' own link goes to the Keys page, the wrong place here. Link text is new: one key, <code>{{provider}} billing and usage</code>. No link for a local (Ollama) run.</li>
+      <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the Settings sentence cut to half its words: "List-price estimate, in US dollars. Your provider has the bill." That makes it a new key, unless Settings takes the short version too. Under it, a link to the provider's own billing page, where the real bill, usage and limits live: the URL already registered as <code>LLMProvider.links.billing</code> (<code>bristlenose/data/provider-links.json</code>, <code>claude.billing</code>, <code>chatgpt.billing</code>, <code>gemini.billing</code>), falling back to <code>links.console</code> for Azure, whose billing is in the organisation's portal. Settings' own link goes to the Keys page, the wrong place here. Link text is new: one key, <code>{{provider}} billing and usage</code>. No link for a local (Ollama) run.</li>
       <li><b>Performance</b> is the Run Inspector's Pipeline Gantt (<code>run_inspector.py</code>, the <code>--dev</code> page) cut down: one hue for work on this Mac, one for the AI, minutes on the axis, and three figures above it (time taken, length of the recordings, speed against real time).</li>
     </ul>
     <h3>Data: all on disk after a run (numbers here are the real Talismanic run of 21 Nov 2026, file names anonymised)</h3>
@@ -696,7 +704,7 @@ function usagePane() {
       ${row(SIGNALS)}
       <tr class="tot"><td>Total</td><td></td><td class="n">${k(tTok)}</td><td class="n">${usd(tUsd)}</td></tr>
     </table>
-    <div class="foot">Cost is estimated at the provider's list price in US dollars; your provider's console shows what you were actually charged.</div>
+    <div class="foot newcopy">List-price estimate, in US dollars. Your provider has the bill.</div>
     <div class="foot" style="margin-top:6px"><a class="ext newcopy" href="https://platform.claude.com/settings/billing" title="https://platform.claude.com/settings/billing" onclick="return false">Claude billing and usage</a></div>`;
 }
 
@@ -743,23 +751,73 @@ function truncateMiddle(root) {
   });
 }
 
+/* Content width per tab (the popover adds 16 pt padding each side): Project and
+   Usage at 392 (424 pt popover), Performance at 528 (560 pt) so the chart has room. */
+const TAB_W = { project: 392, usage: 392, performance: 528 };
+
+/* A critically-damped spring, as SwiftUI's .smooth (response 0.4 s, no bounce),
+   sampled into a CSS linear() easing. Settles inside 0.55 s. */
+const SPRING_MS = 550;
+const springEase = (() => {
+  const w = 2 * Math.PI / 0.4, pts = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = (i / 40) * SPRING_MS / 1000;
+    pts.push((1 - Math.exp(-w * t) * (1 + w * t)).toFixed(4));
+  }
+  pts[pts.length - 1] = "1";
+  const css = `linear(${pts.join(", ")})`;
+  return CSS.supports("transition-timing-function", css) ? css : "cubic-bezier(0.2, 0.9, 0.25, 1)";
+})();
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
 document.querySelectorAll(".pop.gi").forEach(pop => {
   const s = STUDIES[pop.dataset.study];
   const talis = pop.dataset.study === "talismanic";
-  pop.innerHTML = `
-    <div class="seg" role="tablist">
+  pop.innerHTML = `<div class="gi-clip">
+    <div class="seg" role="tablist"><span class="ind"></span>
       <button data-t="project">Project</button><button data-t="usage">Usage</button><button data-t="performance">Performance</button>
     </div>
     <div class="pop-head"><svg class="bigico"><use href="#folder"/></svg>
       <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary)}</span></div></div>
     <div class="pane" data-p="project">${projectPane(s)}</div>
     <div class="pane" data-p="usage">${talis ? usagePane() : ""}</div>
-    <div class="pane" data-p="performance">${talis ? perfPane(pop.clientWidth - 32) : ""}</div>`;
+    <div class="pane" data-p="performance">${talis ? perfPane(TAB_W.performance) : ""}</div></div>`;
+  const clip = pop.querySelector(".gi-clip"), ind = pop.querySelector(".seg .ind");
+  let current = null, settle = null;
+  const placeIndicator = () => {
+    const on = pop.querySelector(".seg button.on");
+    ind.style.transform = `translateX(${on.offsetLeft}px)`;
+    ind.style.width = on.offsetWidth + "px";
+  };
   const show = t => {
     if (!talis && t !== "project") return; // 4b only carries the Project tab's data
+    if (t === current) return;
+    const animate = current !== null && !reduceMotion.matches;
+    const from = { w: clip.offsetWidth, h: clip.offsetHeight };
+    current = t;
     pop.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
     pop.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.dataset.p === t));
+    // measure the new tab at its own width, natural height
+    clearTimeout(settle);
+    clip.style.transition = "none"; ind.style.transition = "none";
+    clip.style.width = TAB_W[t] + "px"; clip.style.height = "auto";
     truncateMiddle(pop);
+    const to = { w: TAB_W[t], h: clip.offsetHeight };
+    if (!animate) { clip.style.height = ""; placeIndicator(); return finish(); }
+    // spring from the old box to the new one; the new content fades in as it opens
+    const pane = pop.querySelector(".pane.on");
+    pane.classList.add("enter");
+    clip.style.width = from.w + "px"; clip.style.height = from.h + "px";
+    void clip.offsetWidth;
+    const tr = `width ${SPRING_MS}ms ${springEase}, height ${SPRING_MS}ms ${springEase}`;
+    clip.style.transition = tr;
+    ind.style.transition = `transform ${SPRING_MS}ms ${springEase}, width ${SPRING_MS}ms ${springEase}`;
+    clip.style.width = to.w + "px"; clip.style.height = to.h + "px";
+    pane.classList.remove("enter");
+    placeIndicator();
+    settle = setTimeout(() => { clip.style.transition = "none"; clip.style.height = ""; finish(); }, SPRING_MS + 20);
+  };
+  const finish = () => {
     requestAnimationFrame(() => {
       truncateMiddle(pop); // again once layout has settled
       pop.querySelectorAll(".files-scroll").forEach(fs => fs.classList.toggle("more",
@@ -767,6 +825,7 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     });
   };
   pop.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => show(b.dataset.t)));
+  addEventListener("resize", placeIndicator);
   pop.querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => truncateMiddle(d)));
   show(pop.dataset.tab);
 });

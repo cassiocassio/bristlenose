@@ -170,10 +170,15 @@ struct GetInfoView: View {
                     .tabItem { Text(i18n.t("desktop.getInfo.tabPerformance")) }
                     .tag(GetInfoModel.Tab.performance)
             }
+            // The classic boxed tab view, asked for by name: in a real popover on recent
+            // macOS the automatic style drew no tabs at all (owner's screenshot, 4 Dec
+            // 2026), leaving Usage and Performance unreachable.
+            .tabViewStyle(.grouped)
             .fixedSize(horizontal: true, vertical: !model.isWindow || model.tab != .project)
             HStack {
                 Spacer()
                 Button(i18n.t("desktop.menu.project.showInFinder")) { model.onShowInFinder() }
+                    .buttonStyle(.bordered)   // a push button; the popover's default drew a link
             }
         }
         .padding(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))

@@ -22,6 +22,19 @@ final class BristlenoseWebView: WKWebView {
     /// Set in `WebView.makeNSView`, for the right-click menu's Reload Report.
     weak var i18n: I18n?
 
+    /// Its window's close waits for the notebook's save when it has unsaved
+    /// writing (`NotebookCloseGuard`; it changes nothing otherwise).
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window, BristlenoseFlags.notebookLens() else { return }
+        NotebookCloseGuard.install(on: window, page: self) { [weak self] in
+            guard let handler = self?.bridgeHandler else { return false }
+            // On the Notebook lens the page is asked whatever it last said: the
+            // last keystroke can beat its message (found by review).
+            return handler.notebookUnsaved || handler.activeTab == .notebook
+        }
+    }
+
     /// What the page said the latest right-click landed on. Written by the
     /// Coordinator as the message arrives, which is before WebKit asks for the
     /// menu (measured 30 of 30, 8–71 ms ahead); reset when a new document loads.

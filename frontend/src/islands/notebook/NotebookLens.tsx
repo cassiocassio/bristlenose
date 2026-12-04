@@ -33,7 +33,7 @@ import type { QuoteResponse } from "../../utils/types";
 import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
 import { EvidenceGuard, FROM_SERVER, REMOVE_EVIDENCE, evidenceNode } from "./evidence";
 import { NodeSelection } from "@tiptap/pm/state";
-import { postNotebookUndoState } from "../../shims/bridge";
+import { postNotebookUndoState } from "./notebookBridge";
 import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { FormatBar } from "./FormatBar";
@@ -56,7 +56,7 @@ import {
 } from "./notebookApi";
 import "./notebook.css";
 import { ensureNotebookStrings } from "./notebookStrings";
-import { setNotebookBlock, setNotebookFlusher } from "./notebookFlush";
+import { setNotebookBlock, setNotebookDirty, setNotebookFlusher } from "./notebookFlush";
 
 const LEASE_RENEW_MS = 30_000;
 /** Save states the status line names, by key; the others are said by a banner. */
@@ -632,6 +632,14 @@ function NotebookEditor({
     window.addEventListener("bn:menu-action", onMenu);
     return () => window.removeEventListener("bn:menu-action", onMenu);
   }, [editor]);
+
+  // The Mac holds a window's close for the save while this has writing not yet
+  // on the server (§4.5, NotebookCloseGuard.swift); otherwise closing is as ever.
+  // With the text waiting anywhere else (notebookFlush.ts tells it all).
+  useEffect(() => {
+    setNotebookDirty(saver.hasUnsaved);
+  }, [saver, saveState]);
+  useEffect(() => () => setNotebookDirty(false), []);
 
   // Edit ▸ Undo and Redo while writing here (§13): the app keeps the items and
   // runs the editor's own history through them. A card's title or note has its

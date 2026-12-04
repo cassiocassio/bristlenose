@@ -83,6 +83,10 @@
     "detail": "Ce que vous avez écrit depuis le dernier enregistrement sera perdu si vous quittez maintenant.",
     "quitAnyway": "Quitter quand même"
   },
+  "close": {
+    "detail": "Ce que vous avez écrit depuis le dernier enregistrement sera perdu si vous fermez la fenêtre maintenant.",
+    "closeAnyway": "Fermer quand même"
+  },
   "insert": {
     "tag": "Étiquette",
     "divider": "Séparateur",

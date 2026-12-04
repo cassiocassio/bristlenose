@@ -19,7 +19,7 @@ import { toast } from "../../utils/toast";
 import { getNotebook, newClientId, NotebookRequestError, postQuoteBlock, removeQuoteBlock } from "./notebookApi";
 import { ensureNotebookStrings } from "./notebookStrings";
 import { useQuotesStore } from "../../contexts/QuotesContext";
-import { postNotebookActionState } from "../../shims/bridge";
+import { postNotebookActionState } from "./notebookBridge";
 import "./notebook-toggle.css";
 
 // ── Membership: what a click made true, over what the quotes load said ──────

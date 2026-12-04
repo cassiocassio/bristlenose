@@ -5,7 +5,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { resetNotebookFlushForTests, setNotebookBlock, setNotebookFlusher } from "./notebookFlush";
+import { resetNotebookFlushForTests, setNotebookBlock, setNotebookDirty, setNotebookFlusher } from "./notebookFlush";
 
 const ask = () => (window as unknown as { bnFlushNotebook: () => Promise<boolean> }).bnFlushNotebook();
 
@@ -26,5 +26,26 @@ describe("the page's answer at quit", () => {
     setNotebookBlock("loading", false);
     setNotebookFlusher(() => Promise.reject(new Error("offline")));
     expect(await ask()).toBe(false);
+  });
+});
+
+describe("what the window close hears", () => {
+  afterEach(() => {
+    resetNotebookFlushForTests();
+    delete (window as unknown as Record<string, unknown>).webkit;
+  });
+
+  it("is unsaved for the open editor's changes and for text waiting anywhere else, as a quit is", () => {
+    const told: boolean[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string; unsaved: boolean }) => m.type === "notebook-save-state" && told.push(m.unsaved) } },
+    };
+    setNotebookDirty(true);
+    setNotebookDirty(false);
+    // The lens has gone, but a closed editor's text is still retrying:
+    setNotebookBlock("detached", true);
+    setNotebookDirty(false);
+    setNotebookBlock("detached", false);
+    expect(told).toEqual([true, false, true, false]);
   });
 });

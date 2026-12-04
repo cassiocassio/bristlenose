@@ -83,6 +83,10 @@
     "detail": "Det, du har skrevet siden sidste gang, den blev gemt, går tabt, hvis du afslutter nu.",
     "quitAnyway": "Afslut alligevel"
   },
+  "close": {
+    "detail": "Det, du har skrevet siden sidste gang, den blev gemt, går tabt, hvis du lukker vinduet nu.",
+    "closeAnyway": "Luk alligevel"
+  },
   "insert": {
     "tag": "Tag",
     "divider": "Skillelinje",

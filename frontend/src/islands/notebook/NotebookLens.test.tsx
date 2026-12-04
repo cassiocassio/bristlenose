@@ -627,3 +627,38 @@ describe("Edit ▸ Undo while writing in the notebook", () => {
     expect(dom.editor.getText()).toContain("MORE");
   }, 40000);
 });
+
+describe("the Mac's window close", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (window as unknown as Record<string, unknown>).webkit;
+    cleanup();
+  });
+
+  it("hears when the notebook has writing not yet saved, and when it is saved", async () => {
+    const posted: { type: string; unsaved?: boolean }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) return respond(notebook("Lead"));
+        return respond({ held: true });
+      }),
+    );
+    const view = render(<NotebookLens />);
+    const dom = await editorDom();
+    const unsaved = () => {
+      const states = posted.filter((m) => m.type === "notebook-save-state");
+      return states[states.length - 1]?.unsaved;
+    };
+    await waitFor(() => expect(unsaved()).toBe(false));
+    type(dom, "NEW WORDS");
+    expect(unsaved()).toBe(true);
+    await waitFor(() => expect(unsaved()).toBe(false), { timeout: 5000 });
+    view.unmount();
+    expect(unsaved()).toBe(false); // a lens that has gone holds no close
+  }, 40000);
+});

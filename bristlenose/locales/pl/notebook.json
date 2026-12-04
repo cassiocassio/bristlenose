@@ -93,6 +93,10 @@
     "detail": "Jeśli zakończysz teraz, stracisz to, co zostało napisane od ostatniego zachowania.",
     "quitAnyway": "Zakończ mimo to"
   },
+  "close": {
+    "detail": "Jeśli zamkniesz teraz okno, stracisz to, co zostało napisane od ostatniego zachowania.",
+    "closeAnyway": "Zamknij mimo to"
+  },
   "insert": {
     "tag": "Tag",
     "divider": "Separator",

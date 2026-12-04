@@ -83,6 +83,10 @@
     "detail": "Wat je sinds de laatste keer bewaren hebt geschreven, gaat verloren als je nu stopt.",
     "quitAnyway": "Toch stoppen"
   },
+  "close": {
+    "detail": "Wat je sinds de laatste keer bewaren hebt geschreven, gaat verloren als je het venster nu sluit.",
+    "closeAnyway": "Toch sluiten"
+  },
   "insert": {
     "tag": "Tag",
     "divider": "Scheidingslijn",

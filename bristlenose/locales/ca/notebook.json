@@ -83,6 +83,10 @@
     "detail": "El que has escrit des de l’últim desament es perdrà si surts ara.",
     "quitAnyway": "Surt igualment"
   },
+  "close": {
+    "detail": "El que has escrit des de l’últim desament es perdrà si tanques la finestra ara.",
+    "closeAnyway": "Tanca igualment"
+  },
   "insert": {
     "tag": "Etiqueta",
     "divider": "Separador",

@@ -83,6 +83,10 @@
     "detail": "Det du har skrevet siden sist den ble lagret, går tapt hvis du avslutter nå.",
     "quitAnyway": "Avslutt likevel"
   },
+  "close": {
+    "detail": "Det du har skrevet siden sist den ble lagret, går tapt hvis du lukker vinduet nå.",
+    "closeAnyway": "Lukk likevel"
+  },
   "insert": {
     "tag": "Tagg",
     "divider": "Skillelinje",

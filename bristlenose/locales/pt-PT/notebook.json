@@ -83,6 +83,10 @@
     "detail": "O que escreveu desde a última vez que foi guardado perde-se se sair agora.",
     "quitAnyway": "Sair mesmo assim"
   },
+  "close": {
+    "detail": "O que escreveu desde a última vez que foi guardado perde-se se fechar a janela agora.",
+    "closeAnyway": "Fechar mesmo assim"
+  },
   "insert": {
     "tag": "Etiqueta",
     "divider": "Divisor",

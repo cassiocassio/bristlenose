@@ -78,6 +78,10 @@
     "detail": "如果現在結束，上次儲存後所寫的內容將會遺失。",
     "quitAnyway": "仍要結束"
   },
+  "close": {
+    "detail": "如果現在關閉視窗，上次儲存後所寫的內容將會遺失。",
+    "closeAnyway": "仍要關閉"
+  },
   "insert": {
     "tag": "標籤",
     "divider": "分隔線",

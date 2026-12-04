@@ -83,6 +83,10 @@
     "detail": "Şimdi çıkarsanız son kaydetmeden bu yana yazdıklarınız kaybolur.",
     "quitAnyway": "Yine de çık"
   },
+  "close": {
+    "detail": "Pencereyi şimdi kapatırsanız son kaydetmeden bu yana yazdıklarınız kaybolur.",
+    "closeAnyway": "Yine de kapat"
+  },
   "insert": {
     "tag": "Etiket",
     "divider": "Ayırıcı",

@@ -9,10 +9,10 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NotebookMenuState, NotebookToggle, isInNotebook, noteMembership, setInNotebook } from "./NotebookToggle";
 import { getUndoState, undo } from "../../contexts/UndoStore";
 import { initFromQuotes } from "../../contexts/QuotesContext";
-import { postNotebookActionState } from "../../shims/bridge";
+import { postNotebookActionState } from "./notebookBridge";
 
-vi.mock("../../shims/bridge", async (orig) => ({
-  ...(await orig<typeof import("../../shims/bridge")>()),
+vi.mock("./notebookBridge", async (orig) => ({
+  ...(await orig<typeof import("./notebookBridge")>()),
   postNotebookActionState: vi.fn(),
 }));
 

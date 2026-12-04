@@ -83,6 +83,10 @@
     "detail": "What you wrote since it was last saved will be lost if you quit now.",
     "quitAnyway": "Quit Anyway"
   },
+  "close": {
+    "detail": "What you wrote since it was last saved will be lost if you close the window now.",
+    "closeAnyway": "Close Anyway"
+  },
   "insert": {
     "tag": "Tag",
     "divider": "Divider",

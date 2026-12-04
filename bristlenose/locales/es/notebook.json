@@ -83,6 +83,10 @@
     "detail": "Lo que has escrito desde la última vez que se guardó se perderá si sales ahora.",
     "quitAnyway": "Salir de todos modos"
   },
+  "close": {
+    "detail": "Lo que has escrito desde la última vez que se guardó se perderá si cierras la ventana ahora.",
+    "closeAnyway": "Cerrar de todos modos"
+  },
   "insert": {
     "tag": "Etiqueta",
     "divider": "Separador",

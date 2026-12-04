@@ -83,6 +83,10 @@
     "detail": "Was Sie seit dem letzten Sichern geschrieben haben, geht verloren, wenn Sie jetzt beenden.",
     "quitAnyway": "Trotzdem beenden"
   },
+  "close": {
+    "detail": "Was Sie seit dem letzten Sichern geschrieben haben, geht verloren, wenn Sie das Fenster jetzt schließen.",
+    "closeAnyway": "Trotzdem schließen"
+  },
   "insert": {
     "tag": "Tag",
     "divider": "Trennlinie",

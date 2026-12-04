@@ -83,6 +83,10 @@
     "detail": "Ciò che hai scritto dall’ultimo salvataggio andrà perso se esci ora.",
     "quitAnyway": "Esci comunque"
   },
+  "close": {
+    "detail": "Ciò che hai scritto dall’ultimo salvataggio andrà perso se chiudi la finestra ora.",
+    "closeAnyway": "Chiudi comunque"
+  },
   "insert": {
     "tag": "Tag",
     "divider": "Separatore",

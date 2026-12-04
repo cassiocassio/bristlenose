@@ -169,6 +169,10 @@ final class BridgeHandler: ObservableObject {
     /// is in the notebook, for Show in Notebook. Owned by the SPA's
     /// `notebook-action-state` (docs/design-notebook.md §13).
     @Published var notebookActionRemoves = false
+    /// The notebook has writing not yet on the server, open or still retrying
+    /// (`notebook-save-state`): closing the window waits for its save
+    /// (`NotebookCloseGuard`).
+    @Published var notebookUnsaved = false
     /// The notebook editor's own history (`notebook-undo-state`, §13): Edit ▸
     /// Undo and Redo stay while the researcher writes in the notebook.
     @Published var notebookCanUndo = false
@@ -1474,6 +1478,9 @@ final class BridgeHandler: ObservableObject {
             if let n = body["selected"] as? Int { selectedQuoteCount = n }
             if let n = body["starred"] as? Int { starredQuoteCount = n }
 
+        case "notebook-save-state":
+            notebookUnsaved = body["unsaved"] as? Bool ?? false
+
         case "notebook-undo-state":
             notebookCanUndo = body["canUndo"] as? Bool ?? false
             notebookCanRedo = body["canRedo"] as? Bool ?? false
@@ -1858,6 +1865,7 @@ final class BridgeHandler: ObservableObject {
         starActionIsUnstar = false
         notebookActionRemoves = false
         focusedQuoteInNotebook = false
+        notebookUnsaved = false
         notebookCanUndo = false
         notebookCanRedo = false
         notebookUndoLabel = nil

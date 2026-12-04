@@ -83,6 +83,10 @@
     "detail": "O que você escreveu desde o último salvamento será perdido se encerrar agora.",
     "quitAnyway": "Encerrar mesmo assim"
   },
+  "close": {
+    "detail": "O que você escreveu desde o último salvamento será perdido se fechar a janela agora.",
+    "closeAnyway": "Fechar mesmo assim"
+  },
   "insert": {
     "tag": "Etiqueta",
     "divider": "Divisor",

@@ -226,6 +226,7 @@ struct BristlenoseApp: App {
                     // model needs the translator. Idempotent across windows.
                     ProviderProblemModel.shared.i18n = i18n
                     NotebookQuitFlush.i18n = i18n
+                    NotebookCloseGuard.i18n = i18n
                     // Dock-icon click with no project window open — see
                     // `AppDelegate.applicationShouldHandleReopen`.
                     appDelegate.openProjectWindow = { openWindow(id: "main") }

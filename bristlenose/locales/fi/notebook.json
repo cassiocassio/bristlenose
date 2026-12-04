@@ -83,6 +83,10 @@
     "detail": "Viimeisen tallennuksen jälkeen kirjoittamasi tekstit menetetään, jos lopetat nyt.",
     "quitAnyway": "Lopeta silti"
   },
+  "close": {
+    "detail": "Viimeisen tallennuksen jälkeen kirjoittamasi tekstit menetetään, jos suljet ikkunan nyt.",
+    "closeAnyway": "Sulje silti"
+  },
   "insert": {
     "tag": "Tunniste",
     "divider": "Erotin",

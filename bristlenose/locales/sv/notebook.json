@@ -83,6 +83,10 @@
     "detail": "Det du har skrivit sedan den senast sparades går förlorat om du avslutar nu.",
     "quitAnyway": "Avsluta ändå"
   },
+  "close": {
+    "detail": "Det du har skrivit sedan den senast sparades går förlorat om du stänger fönstret nu.",
+    "closeAnyway": "Stäng ändå"
+  },
   "insert": {
     "tag": "Tagg",
     "divider": "Avdelare",

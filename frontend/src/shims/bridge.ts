@@ -52,6 +52,7 @@ export type BridgeMessage =
   | { type: "focus-change"; quoteId: string | null }
   | { type: "quote-action-state"; starIsUnstar: boolean; lastTagName: string | null }
   | { type: "notebook-action-state"; removes: boolean; focusedIn: boolean }
+  | { type: "notebook-save-state"; unsaved: boolean }
   | { type: "notebook-undo-state"; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null }
   | { type: "lens-subtitle"; tab: string; subtitle: string }
   | { type: "quotes-filter"; searchQuery: string; viewMode: string; tokens: WireToken[] }
@@ -330,30 +331,8 @@ export function postCodebookPage(
  * owns this logic; native chrome only renders the resulting label. No-ops
  * outside WKWebView.
  */
-/**
- * Push what the Quotes menu's notebook items need (docs/design-notebook.md §13):
- * whether Add to Notebook would take its targets out instead (they are all in,
- * so it reads Remove from Notebook), and whether the focused quote is in the
- * notebook (Show in Notebook). No-ops outside WKWebView.
- */
-export function postNotebookActionState(removes: boolean, focusedIn: boolean): void {
-  postNativeMessage({ type: "notebook-action-state", removes, focusedIn });
-}
 
-/**
- * Whether the notebook's own undo and redo can act (docs/design-notebook.md
- * §13): Edit ▸ Undo stays in the menu while the researcher writes there, and
- * runs the editor's undo. False while a card's title or note has the keyboard,
- * whose undo is the field's own. No-ops outside WKWebView.
- */
-export function postNotebookUndoState(
-  canUndo: boolean,
-  canRedo: boolean,
-  undoLabel: string | null = null,
-  redoLabel: string | null = null,
-): void {
-  postNativeMessage({ type: "notebook-undo-state", canUndo, canRedo, undoLabel, redoLabel });
-}
+
 
 export function postQuoteActionState(
   starIsUnstar: boolean,

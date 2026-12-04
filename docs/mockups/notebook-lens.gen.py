@@ -385,6 +385,8 @@ html.bn-alt .nb-btn .ico-note { display: block; }
    bleed so the fill frames the block; grey when the window is inactive, as everywhere. */
 .nb-block.bn-selected { background: var(--bn-selection-bg); border-radius: var(--bn-radius-md); box-shadow: 0 0 0 6px var(--bn-selection-bg); }
 .bn-window-inactive .nb-block.bn-selected { background: var(--bn-selection-bg-inactive); box-shadow: 0 0 0 6px var(--bn-selection-bg-inactive); }
+/* While a grip drags a selection of several, every block it carries fades where it was. */
+.nb-block.nb-carried { opacity: .4; }
 .nb-handle {
   position: absolute; left: -30px; top: var(--nb-ctl-top); width: 20px; height: 22px; border-radius: 4px;
   display: grid; place-items: center; color: var(--bn-colour-muted); opacity: 0; cursor: grab;
@@ -912,7 +914,7 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
     <li><b>Two voices: A + B for the moment</b> (owner, 3 Dec, provisional): the researcher's words are commentary, every object from the data or the analysis is evidence. Two treatments to compare with the <b>voices</b> switch: <b>A</b> sets the commentary (title, headings, prose, an object's title and note) in the editorial serif the signal cards use; <b>B</b> indents the evidence by <code>--bn-space-xl</code>, so the commentary sits on the outer margin and the evidence reads as quoted. <b>A catch with A:</b> inside a signal card the serif is already the <i>model's</i> claim, and the card renders unchanged in the notebook, so under A the researcher's prose and Bristlenose's claim share a typeface on the same page. B has no such clash.</li>
     <li><b>Outline type and icons</b> (owner, 3 Dec): icons are always the pale idle-icon grey, a step below the text, so they read as support, and they stay pale on hover and on the current row. Type comes from the Contents sidebar: the title is its <code>.toc-heading</code> (label size, emphasis, a rule beneath, never the current row), headings are <code>.toc-link</code> (label size, light weight, text colour), and the objects and prose under them are the same in the muted colour.</li>
     <li><b>Close from the outline</b> (owner, 3 Dec): each row has a tiny pale-grey × at the far right, in a gutter every row keeps; hover the edge and close, close, close without selecting. A heading's × removes the heading only; its blocks join the section above.</li>
-    <li><b>Select and delete:</b> click an object or its grip to select the block (the shipped <code>.bn-selected</code> fill; grey when the window is inactive), Shift-click to extend, ⌘-click to add, Esc in text selects the block you are in, Delete or Backspace removes the selection.</li>
+    <li><b>Select and delete:</b> click an object or its grip to select the block (the shipped <code>.bn-selected</code> fill; grey when the window is inactive), Shift-click to extend, ⌘-click to add, Esc in text selects the block you are in, Delete or Backspace removes the selection. Shift-↑ and Shift-↓ extend a block selection by a block; in text they select to the field’s edge first, and pressed again there the selection becomes whole blocks. Dragging the grip of a block in a selection of several moves the whole selection, in order, and it stays selected where it lands.</li>
     <li>A quote is in the notebook <b>once</b>. Its button stays on the card as a marker (a book with a tick, in the accent, always visible like a starred star) and <b>works as a toggle</b>: hover shows a book with a minus, and a click takes it out of the notebook without going there. The card menu offers Show in Notebook and Remove from Notebook. A second drop moves the existing block, and <code>/</code> lists it dimmed and takes you to it.</li>
     <li>Removing asks nothing: Edit ▸ Undo brings the block back with the researcher's title and note (undo isn't drawn here). Removing also drops the pin, unless the quote is starred, edited or tagged.</li>
   </ul>
@@ -1384,6 +1386,9 @@ doc.addEventListener("mousedown", e => {
   if (blocks[i].t === "h1") return;
   if (!e.target.closest(".nb-handle")) e.preventDefault(); // no text selection inside the object
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  // The grip of a block already in a selection of several: keep the selection, so a drag
+  // carries all of it (owner, 4 Dec). A click without a drag selects this block alone.
+  if (e.target.closest(".nb-handle") && sel.size > 1 && sel.has(i) && !e.shiftKey && !e.metaKey) { gripClick = i; return; }
   if (e.shiftKey && selAnchor != null) {
     const a = Math.min(selAnchor, i), z = Math.max(selAnchor, i), r = [];
     for (let k = a; k <= z; k++) r.push(k);
@@ -1393,6 +1398,28 @@ doc.addEventListener("mousedown", e => {
   } else { setSel([i]); selAnchor = i; }
 });
 $("#view-notebook").addEventListener("mousedown", e => { if (!e.target.closest("#nbDoc > .nb-block") && sel.size) setSel([]); });
+let gripClick = null;
+doc.addEventListener("click", () => { if (gripClick != null) { const i = gripClick; gripClick = null; setSel([i]); selAnchor = i; } });
+
+// Shift-↑ and Shift-↓ extend a block selection by a block, from its anchor (owner, 4 Dec),
+// as in Finder and Notion: the far end moves, and coming back past the anchor shrinks it.
+function extendSel(down) {
+  const list = [...sel].sort((a, b) => a - b), lo = list[0], hi = list[list.length - 1];
+  const anchor = selAnchor != null && sel.has(selAnchor) ? selAnchor : (down ? lo : hi);
+  const head = anchor === lo ? hi : anchor === hi ? lo : (down ? hi : lo);
+  const next = Math.max(1, Math.min(blocks.length - 1, head + (down ? 1 : -1)));
+  const a = Math.min(anchor, next), z = Math.max(anchor, next), r = [];
+  for (let k = a; k <= z; k++) r.push(k);
+  setSel(r); selAnchor = anchor;
+  const el = $('#nbDoc > .nb-block[data-i="' + next + '"]'); if (el) el.scrollIntoView({ block: "nearest" });
+}
+// Is the caret (the moving end of a text selection) at the start, or the end, of this field?
+function atEdge(el, down) {
+  const s = getSelection(); if (!s.rangeCount || !el.contains(s.focusNode)) return false;
+  const r = document.createRange(); r.selectNodeContents(el);
+  if (down) r.setStart(s.focusNode, s.focusOffset); else r.setEnd(s.focusNode, s.focusOffset);
+  return !r.toString().length;
+}
 
 // Each block edits on its own, and a browser selection cannot leave the block it started in.
 // So, as Notion does: dragging text past the block's edge turns into selecting whole blocks.
@@ -1434,6 +1461,7 @@ addEventListener("keydown", e => {
   const ae = document.activeElement;
   if (ae && (ae.isContentEditable || /INPUT|TEXTAREA/.test(ae.tagName))) return;
   if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); deleteSelected(); }
+  else if (e.shiftKey && !e.metaKey && !e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); extendSel(e.key === "ArrowDown"); }
   else if (e.key === "Escape") setSel([]);
   else if (e.metaKey && (e.key === "a" || e.key === "A")) { e.preventDefault(); setSel(allBlocks()); }
 });
@@ -1451,6 +1479,15 @@ doc.addEventListener("keydown", e => {
     }
   }
   if (e.altKey && e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); keyMove(blockIndexOf(e.target), e.key === "ArrowUp"); return; }
+  // Shift-↑/↓ selects text to the field's edge first; pressed again there, the selection
+  // becomes whole blocks, this one and the next (owner, 4 Dec).
+  if (e.shiftKey && !e.metaKey && !e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && e.target.isContentEditable) {
+    const down = e.key === "ArrowDown", i = blockIndexOf(e.target), j = i + (down ? 1 : -1);
+    if (i >= 1 && j >= 1 && j < blocks.length && atEdge(e.target, down)) {
+      e.preventDefault(); getSelection().removeAllRanges(); e.target.blur();
+      setSel([Math.min(i, j), Math.max(i, j)]); selAnchor = i; return;
+    }
+  }
   const t = e.target;
   // An object's title is a heading: Return goes on to body text, its note. Return in the
   // note starts a body paragraph after the object. Shift-Return breaks a line in the note.
@@ -1859,7 +1896,7 @@ qg.addEventListener("contextmenu", e => {
 });
 
 // ── Drag and drop ────────────────────────────────────────
-let dragRef = null, moveIdx = null, springT = null;
+let dragRef = null, moveIdx = null, moveSet = null, springT = null;
 qg.addEventListener("dragstart", e => {
   const card = e.target.closest(".quote-card"); if (!card) return;
   const q = QBY[card.dataset.q]; dragRef = { t: "quote", ref: q.id };
@@ -1871,8 +1908,12 @@ doc.addEventListener("dragstart", e => {
   const h = e.target.closest(".nb-handle"); if (!h) return;
   moveIdx = blockIndexOf(h); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "");
   const blk = h.closest(".nb-block"); e.dataTransfer.setDragImage(blk, 20, 12);
+  // One grip, a selection of several: the drag carries the whole selection (owner, 4 Dec).
+  gripClick = null;
+  moveSet = sel.size > 1 && sel.has(moveIdx) ? [...sel].sort((a, b) => a - b) : null;
+  if (moveSet) moveSet.forEach(k => $('#nbDoc > .nb-block[data-i="' + k + '"]').classList.add("nb-carried"));
 });
-addEventListener("dragend", () => { dragRef = null; moveIdx = null; navDrag = null; hideIns(); clearSpring(); hideNvIns(); nav.classList.remove("peek"); $$(".nv-item.dragging").forEach(n => n.classList.remove("dragging")); });
+addEventListener("dragend", () => { dragRef = null; moveIdx = null; moveSet = null; $$(".nb-carried").forEach(n => n.classList.remove("nb-carried")); navDrag = null; hideIns(); clearSpring(); hideNvIns(); nav.classList.remove("peek"); $$(".nv-item.dragging").forEach(n => n.classList.remove("dragging")); });
 
 const row = $("#nbRow");
 function clearSpring() { clearTimeout(springT); springT = null; row.classList.remove("drop-hover"); }
@@ -1903,8 +1944,12 @@ page.addEventListener("drop", e => {
   if (!dragRef && moveIdx == null) return;
   e.preventDefault(); const k = gapIndex(e.clientY); hideIns();
   if (dragRef) { addBlock({ t: dragRef.t, ref: dragRef.ref, title: "", note: "" }, k); }
+  else if (moveSet) {
+    const n = moveSet.length, at = moveSelected(moveSet, k);
+    if (at != null) { settle(at, n); const r = []; for (let q = at; q < at + n; q++) r.push(q); setSel(r); selAnchor = at; }
+  }
   else { const at = moveBlocks(moveIdx, 1, k); if (at != null) settle(at, 1); }
-  dragRef = null; moveIdx = null;
+  dragRef = null; moveIdx = null; moveSet = null;
 });
 
 // ── Outline: in the page's margin, three widths, drag to reorder ──
@@ -2080,6 +2125,20 @@ function moveBlocks(i, n, to) {
   to += normalizeTitle(to === 0);
   ensureTrailingP(); renderNotebook();
   return to;
+}
+// Several selected blocks, in reading order, to the gap before index `to`. A run dropped
+// into its own span stays where it is. The blocks land together, in their order.
+function moveSelected(list, to) {
+  const lo = list[0], hi = list[list.length - 1];
+  if (hi - lo === list.length - 1 && to >= lo && to <= hi + 1) return null;
+  const seg = list.map(k => blocks[k]);
+  let at = to - list.filter(k => k < to).length;
+  for (let q = list.length - 1; q >= 0; q--) blocks.splice(list[q], 1);
+  if (at === 0 && !isText(seg[0])) at = 1; // an object lands under the title
+  blocks.splice(at, 0, ...seg);
+  at += normalizeTitle(at === 0);
+  ensureTrailingP(); renderNotebook();
+  return at;
 }
 function settle(at, n) {
   goTo(at);

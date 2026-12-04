@@ -5,7 +5,8 @@
  * An `evidence` node carries only its block id; what it shows comes from the
  * notebook's block rows. The guard refuses any transaction that removes an
  * evidence node unless the transaction says the removal was meant: Delete or
- * Backspace on a selection, `n`, Cut, an undo, or a change from the server. An
+ * Backspace on a selection, `n`, Cut, a drop that moves it, an undo, or a change
+ * from the server. An
  * input method, dictation or a spelling replacement arrives as text input, and
  * a range typed over would otherwise take every evidence block in it with it,
  * and unpin its quote at the next import.
@@ -50,14 +51,20 @@ export function evidenceNode(view: ComponentType<ReactNodeViewProps>) {
         stopEvent: ({ event }) => {
           // While blocks are being moved, the drag over a card is the document's,
           // so they can be dropped there too (blockSelection.ts).
-          if (isCarrying() && (event.type.startsWith("drag") || event.type === "drop")) return false;
+          // A drag that starts inside a card (its text, a link) stays the card's.
+          if (isCarrying() && event.type !== "dragstart" && (event.type.startsWith("drag") || event.type === "drop")) return false;
           const target = event.target as HTMLElement | null;
           const onGrip = !!target?.closest?.("[data-drag-handle]");
           if (event.type === "mousedown") pressedGrip = onGrip;
           // A press on the grip makes the whole card draggable, so the drag starts
           // on the card, not the grip: it is still the grip's drag (measured in
           // Chromium, 4 Dec 2026: every grip drag was being swallowed here).
-          if (event.type === "dragstart") return !pressedGrip;
+          if (event.type === "dragstart") {
+            const fromGrip =
+              pressedGrip && (onGrip || !!target?.matches?.(".node-evidence, [data-node-view-wrapper]"));
+            pressedGrip = false; // one press, one drag
+            return !fromGrip;
+          }
           return !onGrip;
         },
         // The card redraws its own DOM; ProseMirror must never read that back
@@ -156,9 +163,10 @@ export const EvidenceGuard = Extension.create<GuardOptions>({
           return false;
         },
         props: {
-          // A drag that moves evidence takes it out where it was: it is not a second copy.
+          // A drag under way that moves evidence takes it out where it was: it is
+          // not a second copy. A paste, or a drag from elsewhere, is stripped.
           transformPasted: (slice, view) =>
-            view.dragging?.move ? slice : withoutHeldEvidence(slice, view.state.doc),
+            isCarrying() && view.dragging?.move ? slice : withoutHeldEvidence(slice, view.state.doc),
           handleKeyDown: (view, event) => {
             const { selection } = view.state;
             // Backspace at the start of the line after a block, or Delete at the end of

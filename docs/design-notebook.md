@@ -444,9 +444,9 @@ The existing `TabTests`, `LensItemTests` and `test_tab_route_parity.py` must go 
 
 ### 9.4 Selection and copy
 
-- Block selection draws with `.bn-selected`.
+- A selected quote draws with `.bn-selected`; several blocks selected together draw with `.bn-nb-in-selection`, the same fill.
 - **Shift-↑ and Shift-↓ extend a selection of blocks** (owner, 4 Dec 2026), a block at a time from its anchor, as Finder and Notion do: the far end moves, and coming back past the anchor shrinks it. From a selected quote they start one. In text they are the browser's (a text selection crosses paragraphs on its own) until the next block is one the caret can't enter, a quote or a rule; there the selection becomes this block and the next. The title is never in a selection of blocks.
-- **One grip moves the whole selection** (owner, 4 Dec 2026). Dragging the grip of a block in a selection of several moves all of it, in reading order, to the gap nearest the pointer, and it stays selected there. A grip outside the selection moves its own block. A line shows where it will land; the blocks it carries fade while it moves. A click on the grip without a drag selects that block alone.
+- **One grip moves the whole selection** (owner, 4 Dec 2026). Dragging the grip of a block in a selection of several moves all of it, in reading order, to the gap nearest the pointer, and it stays selected there. A grip outside the selection moves its own block. A line shows where it will land; when it carries several, they fade while it moves. A click on the grip without a drag selects that block alone.
 - **Copying evidence** puts three things on the pasteboard:
   - the reference with `study_id`;
   - text in Copy Quotes' form;
@@ -969,3 +969,13 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
   - **WebKit:** Playwright's WebKit accepts every dragover but never delivers the drop, so WebKit ran the same path with dispatched events: single and multiple moves and their undo all work. **A real drag in the Mac app is owed** (the drag probe, §13).
   - **Tests:** 9 in `blockSelection.test.ts`, one through the real lens in `NotebookLens.test.tsx`; each of the 11 fixes was undone alone and a test failed.
 - **The mockup's grip moves blocks of every kind; the built editor's grips are on quotes only**, as before. A selection of blocks that holds text moves with it when its quote's grip is dragged.
+- **Reviewed on Fable; fixed:**
+  - **A drag that lost its card** (the server took it out mid-drag) never ended, and a later paste of a quote the page held went in as a second card. The next press, key or paste now ends it, and the paste guard stands down only for a drag that is still under way.
+  - **A drag begun in a card's own text** (its title, a link) stays the card's; only a press on the grip, dragging the card, moves blocks.
+  - **A window that is only reading** no longer shows the drop line or the fade.
+  - **Dictation or an input method** can't replace a selection of blocks (typing already couldn't).
+- **Found by that review, outside this change, and fixed:**
+  - **Another window's removal of a quote never reached this one.** The lens took the server's page with a plain `setContent`, which the evidence guard refused, and then recorded the stale page as agreed. It now applies the server's page as a server change.
+  - **For 800 ms after every load, and on every read-only flip, the page counted as unsaved**, because TipTap announces `setEditable` as an edit. A change from another window in that time was let go by. `setEditable` no longer announces.
+  - The first commit of this work broke the type check (`affinity` on a test stub); fixed.
+- **Not pinned by a test:** that ⌥ can't copy a quote by dragging (the browser drag modifiers don't reach jsdom), and the edge-of-line rule in text (jsdom draws no lines).

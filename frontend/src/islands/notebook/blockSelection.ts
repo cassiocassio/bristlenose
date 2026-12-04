@@ -258,6 +258,17 @@ export const BlockSelectionExt = Extension.create({
     return [
       new Plugin<number | null>({
         key,
+        // A drag whose card left the page mid-way (the server took it out) ends
+        // with no dragend here. The next press or key, or a dragend anywhere,
+        // ends it, so the guard on pasted quotes never stays switched off.
+        view: (editorView) => {
+          const backstop = () => {
+            if (carry) endCarry(editorView);
+          };
+          const types = ["mousedown", "keydown", "dragend"] as const;
+          types.forEach((t) => window.addEventListener(t, backstop, true));
+          return { destroy: () => types.forEach((t) => window.removeEventListener(t, backstop, true)) };
+        },
         state: {
           init: () => null,
           apply: (tr, gap) => {
@@ -289,6 +300,9 @@ export const BlockSelectionExt = Extension.create({
             }
             return decos.length ? DecorationSet.create(state.doc, decos) : null;
           },
+          // Dictation, an input method or a spelling fix arrives as text input, not
+          // a key: it never replaces a selection of blocks either.
+          handleTextInput: (view) => view.state.selection instanceof BlockSelection,
           handleKeyDown: (view, event) => {
             const sel = view.state.selection;
             if ((event.key === "ArrowUp" || event.key === "ArrowDown") && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
@@ -304,7 +318,19 @@ export const BlockSelectionExt = Extension.create({
           // one block, which the server keeps only once.
           dragCopies: () => (carry?.evidence ? false : (undefined as unknown as boolean)),
           handleDOMEvents: {
+            compositionstart: (view, event) => {
+              if (!(view.state.selection instanceof BlockSelection)) return false;
+              event.preventDefault();
+              return true;
+            },
+            // A paste is never a drop: whatever a lost drag left behind ends here.
+            paste: (view) => {
+              if (carry) endCarry(view);
+              return false;
+            },
             dragstart: (view, event) => {
+              // A window that is only reading moves nothing: no fade, no line.
+              if (!view.editable) return false;
               const range = carriedFrom(view, event.target as Node | null);
               const sel = view.state.selection;
               let evidence = range ? holdsEvidence(view.state.doc, range[0], range[1]) : false;

@@ -11,7 +11,26 @@ vi.mock("../quoteCardHost", () => ({
   useReportQuotes: () => ({ store: { starred: {} }, byId: new Map(), failed: false, loaded: true }),
   useQuoteCards: () => ({ renderCard: () => null }),
 }));
-vi.mock("../../contexts/ConditionStore", () => ({ useNotebookRevision: () => null }));
+// The condition poll's notebook revision, as a store the lens subscribes to.
+const mockRevision = vi.hoisted(() => {
+  let value: number | null = null;
+  const subs = new Set<() => void>();
+  return {
+    get: () => value,
+    set(v: number | null) {
+      value = v;
+      subs.forEach((f) => f());
+    },
+    sub(f: () => void) {
+      subs.add(f);
+      return () => void subs.delete(f);
+    },
+  };
+});
+vi.mock("../../contexts/ConditionStore", async () => {
+  const React = await import("react");
+  return { useNotebookRevision: () => React.useSyncExternalStore(mockRevision.sub, mockRevision.get) };
+});
 vi.mock("../../contexts/QuotesContext", () => ({ toggleStar: () => {} }));
 
 import { NotebookLens } from "./NotebookLens";
@@ -262,6 +281,11 @@ describe("a quote's grip moves it, and every block selected with it", () => {
       cardDom.dispatchEvent(dragEvent("dragstart", 350));
     });
     expect(view.dragging).toBeTruthy(); // the document took the drag
+    // A drag begun in a card's own text (here quote c's title) is the card's,
+    // even while blocks are on the move: it never takes over this one.
+    act(() => {
+      dom.querySelectorAll(".bn-nb-embed-title")[2].dispatchEvent(dragEvent("dragstart", 520));
+    });
     // Over quote c, in its top half: they land above it. The drag over a card
     // is the document's while blocks are moved, or there would be no drop there.
     const overC = dom.querySelectorAll(".bn-nb-evidence")[2];
@@ -276,5 +300,72 @@ describe("a quote's grip moves it, and every block selected with it", () => {
     expect(order()).toBe("Study Lead End [a] [b] [c]");
     expect(dom.querySelectorAll(".bn-nb-in-selection").length).toBe(2);
     expect(dom.querySelector(".bn-nb-drop-line")).toBeNull();
+    await new Promise((r) => setTimeout(r, 80)); // ProseMirror lets its drag record go after 50 ms
+    // After it: a press on a card's title, or a grip press whose drag starts in
+    // the title's text, is the card's own drag, never a move of blocks.
+    const titles = dom.querySelectorAll(".bn-nb-embed-title");
+    fireEvent.mouseDown(titles[1], { button: 0 });
+    act(() => {
+      titles[1].closest(".react-renderer")!.dispatchEvent(dragEvent("dragstart", 350));
+    });
+    expect(view.dragging).toBeNull();
+    fireEvent.mouseDown(dom.querySelectorAll(".bn-nb-grip")[1], { button: 0 });
+    act(() => {
+      titles[1].dispatchEvent(dragEvent("dragstart", 350));
+    });
+    expect(view.dragging).toBeNull();
+  }, 40000);
+});
+
+describe("another window's change", () => {
+  afterEach(() => {
+    mockRevision.set(null);
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  it("takes out a quote the other window removed, and never sends it back", async () => {
+    const withCard = {
+      type: "doc",
+      content: [
+        { type: "title", content: [{ type: "text", text: "Study" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Opening" }] },
+        { type: "evidence", attrs: { blockId: "a" } },
+        { type: "paragraph" },
+      ],
+    };
+    const without = {
+      type: "doc",
+      content: [
+        { type: "title", content: [{ type: "text", text: "Study" }] },
+        { type: "paragraph", content: [{ type: "text", text: "Opening, rewritten elsewhere" }] },
+        { type: "paragraph" },
+      ],
+    };
+    const blockA = { blockId: "a", kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null };
+    let server: object = { ...notebook(""), doc: withCard, blocks: [blockA] };
+    const puts: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          puts.push(String(init.body));
+          return respond({ revision: 3, lineage: "L", dropped: [] });
+        }
+        if (url.includes("/notebook?client=")) return respond(server);
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await waitFor(() => expect(dom.querySelector("[data-node-view-wrapper]")).not.toBeNull());
+    server = { ...notebook(""), doc: without, revision: 2, blocks: [] };
+    act(() => mockRevision.set(2));
+    await waitFor(() => expect(dom.editor.getText()).toContain("rewritten elsewhere"));
+    expect(dom.querySelector("[data-node-view-wrapper]")).toBeNull();
+    expect(screen.queryByText("Evidence can’t be typed over.")).toBeNull();
+    await new Promise((r) => setTimeout(r, 50));
+    // (An earlier test's lens may still save into this stub: only this page counts.)
+    expect(puts.filter((p) => p.includes("Opening"))).toEqual([]);
   }, 40000);
 });

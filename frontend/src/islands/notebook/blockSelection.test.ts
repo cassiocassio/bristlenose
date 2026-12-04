@@ -10,9 +10,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Editor, Node } from "@tiptap/core";
 import { UndoRedo } from "@tiptap/extensions";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { baseExtensions } from "./schema";
 import { EvidenceGuard } from "./evidence";
-import { BlockSelection, BlockSelectionExt, blockStart, moveBlocks } from "./blockSelection";
+import { BlockSelection, BlockSelectionExt, blockStart, carriedFrom, isCarrying, moveBlocks } from "./blockSelection";
 
 const PlainEvidence = Node.create({
   name: "evidence",
@@ -114,7 +115,7 @@ describe("Shift-↑ and Shift-↓ extend a selection of blocks", () => {
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, endOf(1))));
     shiftDown(editor);
     expect(selected(editor)).toBe("1-2"); // "Lead" and the card under it
-    // Before a paragraph, text selection crosses on its own: the key is left alone.
+    // The start of "Middle", going up into card b.
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, endOf(4) - 6)));
     shiftUp(editor);
     expect(selected(editor)).toBe("4-3");
@@ -139,6 +140,10 @@ describe("Shift-↑ and Shift-↓ extend a selection of blocks", () => {
     selectCard(editor, 2);
     shiftDown(editor);
     shiftDown(editor);
+    // Dictation and input methods arrive as text input: refused too.
+    let typed = false;
+    editor.view.someProp("handleTextInput", (f) => (typed = !!f(editor.view, 0, 0, "x", () => editor.state.tr)));
+    expect(typed).toBe(true);
     // A letter is taken before the browser can type it over the blocks.
     const x = new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true });
     editor.view.dom.dispatchEvent(x);
@@ -165,11 +170,11 @@ describe("a drag of text that spans a quote", () => {
       Object.defineProperty(e, "dataTransfer", { value: transfer });
       return e;
     };
-    view.posAtCoords = () => ({ pos: from + 1, inside: -1 }); // the press is in the selection
+    view.posAtCoords = () => ({ pos: from + 1, inside: -1, affinity: 0 as const }); // the press is in the selection
     view.dom.dispatchEvent(ev("dragstart"));
     expect(view.dragging).toBeTruthy();
     const target = blockStart(editor.state.doc, 4) + 2; // inside "Far"
-    view.posAtCoords = () => ({ pos: target, inside: -1 });
+    view.posAtCoords = () => ({ pos: target, inside: -1, affinity: 0 as const });
     view.dom.dispatchEvent(ev("drop"));
     expect(order(editor).match(/\[a\]/g)).toEqual(["[a]"]);
     // "ad", quote a and "Ta" land inside "Far"; what was around them joins up.
@@ -207,5 +212,70 @@ describe("a selection of blocks moves together", () => {
     expect(selected(editor)).toBe("3-2");
     const json = editor.state.selection.toJSON();
     expect(selected({ state: { selection: Selection.fromJSON(editor.state.doc, json) } } as Editor)).toBe("3-2");
+  });
+});
+
+describe("a drag of blocks", () => {
+  const transfer = () => ({ setData: vi.fn(), getData: () => "", clearData: vi.fn(), types: [], files: [], effectAllowed: "", dropEffect: "" });
+  const ev = (type: string, dt: object, y = 5) => {
+    const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: y });
+    Object.defineProperty(e, "dataTransfer", { value: dt });
+    return e;
+  };
+  const cardDom = (editor: Editor, index: number) => {
+    // jsdom lays nothing out: the pointer is over this card, as a browser says.
+    const at = blockStart(editor.state.doc, index);
+    editor.view.posAtCoords = () => ({ pos: at, inside: at, affinity: 0 as const });
+    return editor.view.nodeDOM(at) as HTMLElement;
+  };
+
+  it("carries the selection from a grip in it, and only its own card from a grip outside", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    const c = cardDom(editor, 5);
+    c.setAttribute("draggable", "true"); // as ProseMirror sets it for the press
+    expect(carriedFrom(editor.view, cardDom(editor, 3))).toEqual([2, 3]);
+    expect(carriedFrom(editor.view, c)).toEqual([5, 5]);
+  });
+
+  it("ends when a drag is lost (its card taken away mid-drag): the next key, press or paste", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", transfer()));
+    expect(isCarrying()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "v", metaKey: true }));
+    expect(isCarrying()).toBe(false);
+    // ProseMirror's own record of the drag can outlive it; a paste of a quote the
+    // page holds is still taken out, never a second card.
+    expect(editor.view.dragging).toBeTruthy();
+    const held = new Slice(Fragment.from(editor.state.doc.child(2)), 0, 0);
+    let pasted = held;
+    editor.view.someProp("transformPasted", (f) => {
+      pasted = f(pasted, editor.view, false);
+    });
+    expect(pasted.content.childCount).toBe(0);
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", transfer()));
+    window.dispatchEvent(new MouseEvent("mousedown"));
+    expect(isCarrying()).toBe(false);
+  });
+
+  it("moves nothing when the page changed under it", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    const dt = transfer();
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
+    editor.view.dispatch(editor.state.tr.insertText("!", blockStart(editor.state.doc, 6) + 1));
+    editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 0 as const });
+    editor.view.dom.dispatchEvent(ev("drop", dt, 99999));
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] !End");
+    expect(isCarrying()).toBe(false);
+  });
+
+  it("is never started in a window that is only reading", () => {
+    const { editor } = makeEditor();
+    editor.setEditable(false);
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", transfer()));
+    expect(isCarrying()).toBe(false);
   });
 });

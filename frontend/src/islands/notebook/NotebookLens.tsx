@@ -179,6 +179,20 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   );
 }
 
+/** Show the server's notebook in place of this one: a change from the server,
+ *  so the evidence guard lets it take out quotes another window removed (a bare
+ *  setContent was refused, and the stale page then counted as agreed), and
+ *  never undone here. No update is emitted: it is not this window's edit. */
+function takeServerDoc(editor: Editor, doc: NotebookDocNode): void {
+  const node = editor.schema.nodeFromJSON(doc);
+  const tr = editor.state.tr
+    .replaceWith(0, editor.state.doc.content.size, node.content)
+    .setMeta(FROM_SERVER, true)
+    .setMeta("addToHistory", false)
+    .setMeta("preventUpdate", true);
+  editor.view.dispatch(tr);
+}
+
 /** The lens: loads the notebook, then mounts the editor with it. */
 export function NotebookLens() {
   const { t } = useTranslation("notebook", STRINGS_OPTS);
@@ -503,7 +517,9 @@ function NotebookEditor({
   const carriedDone = useRef(false);
 
   useEffect(() => {
-    editor?.setEditable(!readOnly);
+    // Not an edit: TipTap would otherwise announce it as one, and the saver
+    // would count the page unsaved and let a change from elsewhere go by.
+    editor?.setEditable(!readOnly, false);
   }, [editor, readOnly]);
 
   /** Fetch the server's notebook and apply its evidence changes to the live
@@ -531,9 +547,7 @@ function NotebookEditor({
         if (saver.hasUnsaved) return;
         // Not the editor: show the server's notebook as it is, and send nothing back,
         // so a window that is only reading can never push stale text over newer.
-        editor.commands.setContent(server.doc as unknown as Record<string, unknown>, {
-          emitUpdate: false,
-        });
+        takeServerDoc(editor, server.doc);
         setBlocks(blocksMap(server.blocks));
         setNotice(server.removedNotice);
         agreedIds.current = serverIds;
@@ -551,9 +565,7 @@ function NotebookEditor({
           return;
         }
         // Nothing of ours unsent: take the server's notebook as it is.
-        editor.commands.setContent(server.doc as unknown as Record<string, unknown>, {
-          emitUpdate: false,
-        });
+        takeServerDoc(editor, server.doc);
         setBlocks(blocksMap(server.blocks));
         setNotice(server.removedNotice);
         agreedIds.current = serverIds;

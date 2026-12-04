@@ -1,0 +1,211 @@
+/**
+ * Blocks selected and moved together (docs/design-notebook.md §9.4; owner,
+ * 4 Dec 2026). What a researcher would notice: Shift-↓ that does nothing on a
+ * quote, a selection that swallows the title, two selected quotes of which a
+ * drag moves only one, a move that loses a quote, or an undo that can't put
+ * the page back.
+ */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Editor, Node } from "@tiptap/core";
+import { UndoRedo } from "@tiptap/extensions";
+import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import { baseExtensions } from "./schema";
+import { EvidenceGuard } from "./evidence";
+import { BlockSelection, BlockSelectionExt, blockStart, moveBlocks } from "./blockSelection";
+
+const PlainEvidence = Node.create({
+  name: "evidence",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: true,
+  addAttributes: () => ({ blockId: { default: null } }),
+  parseHTML: () => [{ tag: "div[data-bn-evidence]" }],
+  renderHTML: ({ node }) => ["div", { "data-bn-evidence": node.attrs.blockId }],
+});
+
+const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+const card = (id: string) => ({ type: "evidence", attrs: { blockId: id } });
+
+let editors: Editor[] = [];
+afterEach(() => {
+  editors.forEach((e) => e.destroy());
+  editors = [];
+});
+
+/** Title, "Lead", card a, card b, "Middle", card c, "End": blocks 0–6. */
+const PAGE = [para("Lead"), card("a"), card("b"), para("Middle"), card("c"), para("End")];
+
+function makeEditor(blocks: object[] = PAGE) {
+  const onRefused = vi.fn();
+  const editor = new Editor({
+    extensions: [...baseExtensions(), PlainEvidence, EvidenceGuard.configure({ onRefused }), BlockSelectionExt, UndoRedo],
+    content: {
+      type: "doc",
+      content: [{ type: "title", content: [{ type: "text", text: "Findings" }] }, ...blocks],
+    },
+  });
+  editors.push(editor);
+  return { editor, onRefused };
+}
+
+/** The page in block order: text by its words, cards by their id. */
+function order(editor: Editor): string {
+  const out: string[] = [];
+  editor.state.doc.forEach((n) => out.push(n.type.name === "evidence" ? `[${n.attrs.blockId}]` : n.textContent));
+  return out.join(" ");
+}
+
+/** What is selected, as block indices: "2-3", or "node 2", or "text". */
+function selected(editor: Editor): string {
+  const s = editor.state.selection;
+  if (s instanceof BlockSelection) return `${s.anchorBlock}-${s.headBlock}`;
+  if (s instanceof NodeSelection) return `node ${s.$from.index(0)}`;
+  return "text";
+}
+
+function press(editor: Editor, key: string, opts: KeyboardEventInit = {}) {
+  editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...opts }));
+}
+const shiftDown = (e: Editor) => press(e, "ArrowDown", { shiftKey: true });
+const shiftUp = (e: Editor) => press(e, "ArrowUp", { shiftKey: true });
+
+function selectCard(editor: Editor, index: number) {
+  editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, blockStart(editor.state.doc, index))));
+}
+
+describe("Shift-↑ and Shift-↓ extend a selection of blocks", () => {
+  it("start from a selected card, grow a block at a time, and shrink back to the card", () => {
+    const { editor } = makeEditor();
+    selectCard(editor, 2);
+    shiftDown(editor);
+    expect(selected(editor)).toBe("2-3");
+    shiftDown(editor);
+    expect(selected(editor)).toBe("2-4");
+    shiftUp(editor);
+    shiftUp(editor);
+    // Back at the anchor: the card alone, selected as a card is anywhere else.
+    expect(selected(editor)).toBe("node 2");
+    shiftUp(editor);
+    expect(selected(editor)).toBe("2-1"); // past the anchor, the other way
+  });
+
+  it("never take in the title, and hold at the page's ends", () => {
+    const { editor } = makeEditor();
+    selectCard(editor, 2);
+    shiftUp(editor);
+    shiftUp(editor);
+    expect(selected(editor)).toBe("2-1");
+    shiftDown(editor);
+    shiftDown(editor);
+    shiftDown(editor);
+    shiftDown(editor);
+    shiftDown(editor);
+    shiftDown(editor);
+    expect(selected(editor)).toBe("2-6");
+  });
+
+  it("from text, are the browser's until the next block is a card; there the selection becomes blocks", () => {
+    const { editor } = makeEditor();
+    // jsdom draws no lines: say the caret is on the paragraph's edge line.
+    editor.view.endOfTextblock = () => true;
+    const endOf = (index: number) => blockStart(editor.state.doc, index) + editor.state.doc.child(index).nodeSize - 1;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, endOf(1))));
+    shiftDown(editor);
+    expect(selected(editor)).toBe("1-2"); // "Lead" and the card under it
+    // Before a paragraph, text selection crosses on its own: the key is left alone.
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, endOf(4) - 6)));
+    shiftUp(editor);
+    expect(selected(editor)).toBe("4-3");
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2)));
+    shiftDown(editor); // in the title: never a block selection
+    expect(selected(editor)).toBe("text");
+  });
+
+  it("leave text to text: before a paragraph, the browser extends the text selection", () => {
+    const { editor } = makeEditor([para("One"), para("Two"), card("a")]);
+    editor.view.endOfTextblock = () => true;
+    const end = 1 + "Findings".length + 2 + "One".length; // the end of "One"
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, end)));
+    const key = new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true, cancelable: true });
+    editor.view.dom.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(false);
+    expect(selected(editor)).toBe("text");
+  });
+
+  it("is never typed over; Delete removes the blocks, quotes and all", () => {
+    const { editor, onRefused } = makeEditor();
+    selectCard(editor, 2);
+    shiftDown(editor);
+    shiftDown(editor);
+    // A letter is taken before the browser can type it over the blocks.
+    const x = new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true });
+    editor.view.dom.dispatchEvent(x);
+    expect(x.defaultPrevented).toBe(true);
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+    press(editor, "Delete");
+    expect(order(editor)).toBe("Findings Lead [c] End");
+    expect(onRefused).not.toHaveBeenCalled();
+  });
+});
+
+describe("a drag of text that spans a quote", () => {
+  it("moves the quote with the text, never leaving it behind or dropping it", () => {
+    const { editor } = makeEditor([para("Lead"), card("a"), para("Tail"), para("Far")]);
+    const view = editor.view;
+    const doc = editor.state.doc;
+    // From inside "Lead" to inside "Tail", across quote a.
+    const from = blockStart(doc, 1) + 3;
+    const to = blockStart(doc, 3) + 3;
+    view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, from, to)));
+    const transfer = { setData: vi.fn(), getData: () => "", clearData: vi.fn(), types: [], files: [], effectAllowed: "", dropEffect: "" };
+    const ev = (type: string) => {
+      const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+      Object.defineProperty(e, "dataTransfer", { value: transfer });
+      return e;
+    };
+    view.posAtCoords = () => ({ pos: from + 1, inside: -1 }); // the press is in the selection
+    view.dom.dispatchEvent(ev("dragstart"));
+    expect(view.dragging).toBeTruthy();
+    const target = blockStart(editor.state.doc, 4) + 2; // inside "Far"
+    view.posAtCoords = () => ({ pos: target, inside: -1 });
+    view.dom.dispatchEvent(ev("drop"));
+    expect(order(editor).match(/\[a\]/g)).toEqual(["[a]"]);
+    // "ad", quote a and "Ta" land inside "Far"; what was around them joins up.
+    expect(order(editor)).toBe("Findings Leil Fad [a] Taar");
+  });
+});
+
+describe("a selection of blocks moves together", () => {
+  it("lands in its order at the gap, stays selected, and moving it onto itself is nothing", () => {
+    const { editor } = makeEditor();
+    expect(moveBlocks(editor.state, 2, 3, 3)).toBeNull();
+    expect(moveBlocks(editor.state, 2, 3, 4)).toBeNull();
+    editor.view.dispatch(moveBlocks(editor.state, 2, 3, 6)!);
+    expect(order(editor)).toBe("Findings Lead Middle [c] [a] [b] End");
+    expect(selected(editor)).toBe("4-5");
+    editor.view.dispatch(moveBlocks(editor.state, 4, 5, 1)!);
+    expect(order(editor)).toBe("Findings [a] [b] Lead Middle [c] End");
+    expect(selected(editor)).toBe("1-2");
+  });
+
+  it("is put back, selection and all, by one undo", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    editor.view.dispatch(moveBlocks(editor.state, 2, 3, 7)!);
+    expect(order(editor)).toBe("Findings Lead Middle [c] End [a] [b]");
+    editor.commands.undo();
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+    expect(selected(editor)).toBe("2-3");
+  });
+
+  it("keeps the same blocks selected through an edit before them, and through JSON", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 3, 2)));
+    editor.view.dispatch(editor.state.tr.insertText(" more", 1 + "Findings".length));
+    expect(selected(editor)).toBe("3-2");
+    const json = editor.state.selection.toJSON();
+    expect(selected({ state: { selection: Selection.fromJSON(editor.state.doc, json) } } as Editor)).toBe("3-2");
+  });
+});

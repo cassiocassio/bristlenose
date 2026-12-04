@@ -17,11 +17,15 @@ import { NodeSelection, Plugin, PluginKey, type Transaction } from "@tiptap/pm/s
 import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
 import type { ComponentType } from "react";
 import type { ReactNodeViewProps } from "@tiptap/react";
+import { isCarrying } from "./blockSelection";
 
 /** Transaction meta that marks an evidence removal as deliberate. */
 export const REMOVE_EVIDENCE = "bnRemoveEvidence";
 /** Transaction meta for changes that came from the server, never undone locally. */
 export const FROM_SERVER = "bnFromServer";
+
+/** Did the last press in a card land on its grip? (One pointer, so one flag.) */
+let pressedGrip = false;
 
 export function evidenceNode(view: ComponentType<ReactNodeViewProps>) {
   return Node.create({
@@ -44,8 +48,17 @@ export function evidenceNode(view: ComponentType<ReactNodeViewProps>) {
         // note fields) are the card's, not the document's; only the drag handle
         // starts a document drag.
         stopEvent: ({ event }) => {
+          // While blocks are being moved, the drag over a card is the document's,
+          // so they can be dropped there too (blockSelection.ts).
+          if (isCarrying() && (event.type.startsWith("drag") || event.type === "drop")) return false;
           const target = event.target as HTMLElement | null;
-          return !target?.closest?.("[data-drag-handle]");
+          const onGrip = !!target?.closest?.("[data-drag-handle]");
+          if (event.type === "mousedown") pressedGrip = onGrip;
+          // A press on the grip makes the whole card draggable, so the drag starts
+          // on the card, not the grip: it is still the grip's drag (measured in
+          // Chromium, 4 Dec 2026: every grip drag was being swallowed here).
+          if (event.type === "dragstart") return !pressedGrip;
+          return !onGrip;
         },
         // The card redraws its own DOM; ProseMirror must never read that back
         // as an edit, or it re-parses the node and steals the card's caret.
@@ -143,7 +156,9 @@ export const EvidenceGuard = Extension.create<GuardOptions>({
           return false;
         },
         props: {
-          transformPasted: (slice, view) => withoutHeldEvidence(slice, view.state.doc),
+          // A drag that moves evidence takes it out where it was: it is not a second copy.
+          transformPasted: (slice, view) =>
+            view.dragging?.move ? slice : withoutHeldEvidence(slice, view.state.doc),
           handleKeyDown: (view, event) => {
             const { selection } = view.state;
             // Backspace at the start of the line after a block, or Delete at the end of

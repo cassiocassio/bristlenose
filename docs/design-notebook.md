@@ -445,6 +445,8 @@ The existing `TabTests`, `LensItemTests` and `test_tab_route_parity.py` must go 
 ### 9.4 Selection and copy
 
 - Block selection draws with `.bn-selected`.
+- **Shift-↑ and Shift-↓ extend a selection of blocks** (owner, 4 Dec 2026), a block at a time from its anchor, as Finder and Notion do: the far end moves, and coming back past the anchor shrinks it. From a selected quote they start one. In text they are the browser's (a text selection crosses paragraphs on its own) until the next block is one the caret can't enter, a quote or a rule; there the selection becomes this block and the next. The title is never in a selection of blocks.
+- **One grip moves the whole selection** (owner, 4 Dec 2026). Dragging the grip of a block in a selection of several moves all of it, in reading order, to the gap nearest the pointer, and it stays selected there. A grip outside the selection moves its own block. A line shows where it will land; the blocks it carries fade while it moves. A click on the grip without a drag selects that block alone.
 - **Copying evidence** puts three things on the pasteboard:
   - the reference with `study_id`;
   - text in Copy Quotes' form;
@@ -952,3 +954,18 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
   - Running the Mac app (the owner's Cmd+R).
   - §13's menus, Format menu, Undo routing, close flush, drag probe and the native Export popover's notebook rows.
 - **The native Export popover** (Mac toolbar) on the Notebook lens shows Export Notebook… and Save Notebook As ▸ Markdown, Word in place of Export Report…, under its own names switch, which already sat first (4 Dec 2026). It sends `exportNotebook` with the format and the names choice; the SPA opens the same dialog the web menu does. The Mac now loads the `notebook` locale namespace for these rows, so they use the web menu's own strings. Built and tested (Swift build, I18n tests, a web test of the action); not yet run in the app.
+
+### Blocks selected and moved together, 4 Dec 2026
+
+- **The owner's two rules** (§9.4): Shift-↑/↓ extend a selection of blocks, and one grip drags every selected block. The mockup has both (`docs/mockups/notebook-lens.gen.py`, on main).
+- **A selection of blocks** is its own ProseMirror selection (`blockSelection.ts`), whole top-level blocks from an anchor to a head, as BlockNote and prosemirror-tables do it. It draws each block with the report's selection fill, survives edits around it, and one undo puts back both the order and the selection.
+- **Found while building it: no grip drag had ever moved a quote.** Two faults, each enough on its own:
+  - The press on a grip makes the whole card draggable, so the browser starts the drag on the card, not the grip, and the card's event filter swallowed it (measured in Chromium).
+  - A drop runs the paste guard, which takes out any quote the page already holds, so a moved quote would have been inserted as nothing.
+
+  Both are fixed. A drag over a card now reaches the page, and a drag that moves evidence always moves it (⌥ can't make a second card for one block).
+- **Checked:**
+  - **Chromium, a real pointer:** two selected quotes dragged by one grip land together and stay selected; a single quote moves; a drop onto the selection itself does nothing; a grip click selects its block alone; Shift-↑/↓ from a quote and from text; the order survives a reload.
+  - **WebKit:** Playwright's WebKit accepts every dragover but never delivers the drop, so WebKit ran the same path with dispatched events: single and multiple moves and their undo all work. **A real drag in the Mac app is owed** (the drag probe, §13).
+  - **Tests:** 9 in `blockSelection.test.ts`, one through the real lens in `NotebookLens.test.tsx`; each of the 11 fixes was undone alone and a test failed.
+- **The mockup's grip moves blocks of every kind; the built editor's grips are on quotes only**, as before. A selection of blocks that holds text moves with it when its quote's grip is dragged.

@@ -32,6 +32,7 @@ import { toggleStar } from "../../contexts/QuotesContext";
 import type { QuoteResponse } from "../../utils/types";
 import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
 import { EvidenceGuard, FROM_SERVER, evidenceNode } from "./evidence";
+import { BlockSelectionExt } from "./blockSelection";
 import { NotebookSaver, type SaveState } from "./saver";
 import {
   dismissNotice,
@@ -479,6 +480,7 @@ function NotebookEditor({
           return false;
         },
       }),
+      BlockSelectionExt,
       UndoRedo,
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "title" ? t("titlePlaceholder") : ""),

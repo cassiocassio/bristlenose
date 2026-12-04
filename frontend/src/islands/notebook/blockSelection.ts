@@ -1,0 +1,353 @@
+/**
+ * Whole blocks selected together, and moved together (docs/design-notebook.md
+ * §9.4; owner, 4 Dec 2026).
+ *
+ * - **Shift-↑ and Shift-↓** grow and shrink a selection of blocks from its
+ *   anchor, a block at a time, as in Finder and Notion. From a selected block
+ *   they start one. From text they are the browser's until the text can go no
+ *   further (the next block is a quote, a screen or a rule, which text can't
+ *   enter); there, the selection becomes this block and the next.
+ * - **One grip, several blocks:** dragging the grip of a block in the selection
+ *   moves the whole selection, in its order, to the gap nearest the pointer, and
+ *   it stays selected there. A grip outside the selection moves its own block.
+ *   A line shows where it will land.
+ *
+ * The title is never in a selection of blocks: it is the document's first line
+ * by rule, and nothing lands above it.
+ */
+
+import { Extension } from "@tiptap/core";
+import {
+  NodeSelection,
+  Plugin,
+  PluginKey,
+  Selection,
+  TextSelection,
+  type EditorState,
+  type SelectionBookmark,
+} from "@tiptap/pm/state";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Mappable } from "@tiptap/pm/transform";
+
+/** Where top-level block ``index`` starts. */
+export function blockStart(doc: PMNode, index: number): number {
+  let pos = 0;
+  for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
+  return pos;
+}
+
+/** The top-level blocks from ``anchorBlock`` to ``headBlock`` (child indices). */
+export class BlockSelection extends Selection {
+  readonly anchorBlock: number;
+  readonly headBlock: number;
+
+  constructor(doc: PMNode, anchorBlock: number, headBlock: number) {
+    const lo = Math.min(anchorBlock, headBlock);
+    const hi = Math.max(anchorBlock, headBlock);
+    const $from = doc.resolve(blockStart(doc, lo));
+    const $to = doc.resolve(blockStart(doc, hi) + doc.child(hi).nodeSize);
+    const forward = headBlock >= anchorBlock;
+    super(forward ? $from : $to, forward ? $to : $from);
+    this.anchorBlock = anchorBlock;
+    this.headBlock = headBlock;
+  }
+
+  /** The block indices, first to last. */
+  get range(): [number, number] {
+    return [Math.min(this.anchorBlock, this.headBlock), Math.max(this.anchorBlock, this.headBlock)];
+  }
+
+  map(doc: PMNode, mapping: Mappable): Selection {
+    const from = mapping.map(this.from, 1);
+    const to = mapping.map(this.to, -1);
+    const sel = fromBoundaries(doc, this.head >= this.anchor ? from : to, this.head >= this.anchor ? to : from);
+    return sel ?? Selection.near(doc.resolve(Math.min(from, doc.content.size)));
+  }
+
+  eq(other: Selection): boolean {
+    return other instanceof BlockSelection && other.anchor === this.anchor && other.head === this.head;
+  }
+
+  toJSON() {
+    return { type: "bnBlocks", anchor: this.anchorBlock, head: this.headBlock };
+  }
+
+  static fromJSON(doc: PMNode, json: { anchor: number; head: number }): Selection {
+    return within(doc, json.anchor, json.head) ?? Selection.atStart(doc);
+  }
+
+  getBookmark(): SelectionBookmark {
+    return new BlockBookmark(this.anchor, this.head);
+  }
+}
+// Like a node selection: the blocks are drawn selected, and no text is.
+BlockSelection.prototype.visible = false;
+Selection.jsonID("bnBlocks", BlockSelection);
+
+/** A selection of blocks ``a``–``b`` if both are blocks after the title. */
+function within(doc: PMNode, a: number, b: number): BlockSelection | null {
+  const last = doc.childCount - 1;
+  if (a < 1 || b < 1 || a > last || b > last) return null;
+  return new BlockSelection(doc, a, b);
+}
+
+/** The blocks between two top-level boundaries, or null if they aren't whole blocks. */
+function fromBoundaries(doc: PMNode, anchor: number, head: number): BlockSelection | null {
+  if (anchor === head || anchor < 0 || head < 0 || anchor > doc.content.size || head > doc.content.size) return null;
+  const $a = doc.resolve(anchor);
+  const $h = doc.resolve(head);
+  if ($a.depth !== 0 || $h.depth !== 0) return null;
+  return head > anchor ? within(doc, $a.index(0), $h.index(0) - 1) : within(doc, $a.index(0) - 1, $h.index(0));
+}
+
+class BlockBookmark implements SelectionBookmark {
+  constructor(
+    readonly anchor: number,
+    readonly head: number,
+  ) {}
+  map(mapping: Mappable): SelectionBookmark {
+    return new BlockBookmark(mapping.map(this.anchor), mapping.map(this.head));
+  }
+  resolve(doc: PMNode): Selection {
+    return fromBoundaries(doc, this.anchor, this.head) ?? Selection.near(doc.resolve(Math.min(this.head, doc.content.size)));
+  }
+}
+
+/** One block selected: a quote, screen or rule as the node selection it is
+ *  elsewhere (its keys and drawing are that selection's), text as a block. */
+function single(doc: PMNode, index: number): Selection {
+  const node = doc.child(index);
+  return node.isAtom && NodeSelection.isSelectable(node)
+    ? NodeSelection.create(doc, blockStart(doc, index))
+    : new BlockSelection(doc, index, index);
+}
+
+/** Text the caret can't enter: a quote, a screen, a rule. */
+const closed = (node: PMNode) => node.isAtom || node.isLeaf;
+
+/**
+ * Shift-↑/↓: the selection one block further, ``"stay"`` at the document's
+ * edge, or null to leave the key to the browser.
+ */
+export function extendedSelection(view: EditorView, down: boolean): Selection | "stay" | null {
+  const { doc, selection } = view.state;
+  const last = doc.childCount - 1;
+  const step = down ? 1 : -1;
+  let anchor: number;
+  let head: number;
+  if (selection instanceof BlockSelection) {
+    anchor = selection.anchorBlock;
+    head = selection.headBlock;
+  } else if (selection instanceof NodeSelection && selection.$from.depth === 0) {
+    anchor = head = selection.$from.index(0);
+    if (anchor < 1) return null;
+  } else if (selection instanceof TextSelection) {
+    const $head = selection.$head;
+    if ($head.depth === 0) return null;
+    const here = $head.index(0);
+    const there = here + step;
+    if (here < 1 || there < 1 || there > last || !closed(doc.child(there))) return null;
+    // Only at the edge of this block's last (or first) line of text.
+    if (!view.endOfTextblock(down ? "down" : "up")) return null;
+    const beyond = Selection.findFrom(doc.resolve(down ? $head.after($head.depth) : $head.before($head.depth)), step, true);
+    const edge = down ? blockStart(doc, here) + doc.child(here).nodeSize : blockStart(doc, here);
+    if (beyond && (down ? beyond.from < edge : beyond.from > edge)) return null;
+    const from = selection.$anchor.depth === 0 ? here : Math.max(1, selection.$anchor.index(0));
+    return new BlockSelection(doc, from, there);
+  } else {
+    return null;
+  }
+  const next = head + step;
+  if (next < 1 || next > last) return "stay";
+  return next === anchor ? single(doc, anchor) : new BlockSelection(doc, anchor, next);
+}
+
+// ── Moving blocks by their grip ──────────────────────────────────────────
+
+/** The drag under way inside the document (one pointer, so one at a time): the
+ *  blocks it carries, taken when it starts, and the document it started in. */
+interface Carry {
+  range: [number, number] | null;
+  evidence: boolean;
+  doc: PMNode;
+}
+let carry: Carry | null = null;
+
+/** For a block's node view: let the drag through to the document while blocks
+ *  are being moved, so they can be dropped over a card as well as text. */
+export function isCarrying(): boolean {
+  return carry !== null;
+}
+
+/** The gap (0…childCount) a drop at ``clientY`` lands in: before the first
+ *  block whose middle is below the pointer. Never above the title. */
+export function gapAt(view: EditorView, clientY: number): number {
+  const { doc } = view.state;
+  let pos = 0;
+  for (let i = 0; i < doc.childCount; i++) {
+    const dom = view.nodeDOM(pos) as HTMLElement | null;
+    const r = dom?.getBoundingClientRect?.();
+    if (r && clientY < r.top + r.height / 2) return Math.max(1, i);
+    pos += doc.child(i).nodeSize;
+  }
+  return doc.childCount;
+}
+
+/** The top-level block whose DOM holds ``target``, or -1. */
+function blockOf(view: EditorView, target: Node | null): number {
+  const { doc } = view.state;
+  let pos = 0;
+  for (let i = 0; i < doc.childCount; i++) {
+    const dom = view.nodeDOM(pos);
+    if (target && dom && dom.contains(target)) return i;
+    pos += doc.child(i).nodeSize;
+  }
+  return -1;
+}
+
+/** The blocks a drag from ``target`` carries: the selection of blocks when the
+ *  grip is in it, else the grip's own block when it is a quote or other card.
+ *  Null for any other drag (text), which is ProseMirror's own. */
+export function carriedFrom(view: EditorView, target: Node | null): [number, number] | null {
+  const i = blockOf(view, target);
+  if (i < 1) return null;
+  const sel = view.state.selection;
+  if (sel instanceof BlockSelection && i >= sel.range[0] && i <= sel.range[1]) return sel.range;
+  const node = view.state.doc.child(i);
+  return node.isAtom && target instanceof Element && target.closest("[data-node-view-wrapper], [draggable]") ? [i, i] : null;
+}
+
+const holdsEvidence = (doc: PMNode, lo: number, hi: number) => {
+  for (let i = lo; i <= hi; i++) if (doc.child(i).type.name === "evidence") return true;
+  return false;
+};
+
+/** Move blocks ``lo``–``hi`` to ``gap``; null when that is where they are. */
+export function moveBlocks(state: EditorState, lo: number, hi: number, gap: number) {
+  if (gap >= lo && gap <= hi + 1) return null;
+  const { doc } = state;
+  const from = blockStart(doc, lo);
+  const to = blockStart(doc, hi) + doc.child(hi).nodeSize;
+  const content = doc.slice(from, to).content;
+  const tr = state.tr.delete(from, to);
+  tr.insert(tr.mapping.map(blockStart(doc, gap)), content);
+  const n = hi - lo + 1;
+  const first = gap < lo ? gap : gap - n;
+  tr.setSelection(n === 1 ? single(tr.doc, first) : new BlockSelection(tr.doc, first, first + n - 1));
+  return tr.setMeta("uiEvent", "drop").scrollIntoView();
+}
+
+const key = new PluginKey<number | null>("bnBlockSelection");
+
+function setGap(view: EditorView, gap: number | null) {
+  if (key.getState(view.state) !== gap) view.dispatch(view.state.tr.setMeta(key, gap));
+}
+
+function endCarry(view: EditorView) {
+  carry = null;
+  view.dom.classList.remove("bn-nb-carrying");
+  setGap(view, null);
+}
+
+export const BlockSelectionExt = Extension.create({
+  name: "bnBlockSelection",
+  // Before the editor's keymaps and the evidence guard: Shift-arrows are ours first.
+  priority: 1001,
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<number | null>({
+        key,
+        state: {
+          init: () => null,
+          apply: (tr, gap) => {
+            const meta = tr.getMeta(key) as number | null | undefined;
+            if (meta !== undefined) return meta;
+            return gap === null || !tr.docChanged ? gap : null;
+          },
+        },
+        props: {
+          decorations: (state) => {
+            const decos: Decoration[] = [];
+            const sel = state.selection;
+            if (sel instanceof BlockSelection) {
+              state.doc.nodesBetween(sel.from, sel.to, (node, pos) => {
+                decos.push(Decoration.node(pos, pos + node.nodeSize, { class: "bn-nb-in-selection" }));
+                return false;
+              });
+            }
+            const gap = key.getState(state);
+            if (gap !== null && gap !== undefined) {
+              decos.push(
+                Decoration.widget(blockStart(state.doc, gap), () => {
+                  const line = document.createElement("div");
+                  line.className = "bn-nb-drop-line";
+                  line.setAttribute("aria-hidden", "true");
+                  return line;
+                }, { key: "bn-drop", side: -1 }),
+              );
+            }
+            return decos.length ? DecorationSet.create(state.doc, decos) : null;
+          },
+          handleKeyDown: (view, event) => {
+            const sel = view.state.selection;
+            if ((event.key === "ArrowUp" || event.key === "ArrowDown") && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
+              const next = extendedSelection(view, event.key === "ArrowDown");
+              if (next === null) return false;
+              if (next !== "stay") view.dispatch(view.state.tr.setSelection(next).scrollIntoView());
+              return true;
+            }
+            // Typing never replaces a selection of blocks; Delete and Backspace do.
+            return sel instanceof BlockSelection && event.key.length === 1 && !event.metaKey && !event.ctrlKey;
+          },
+          // A drag of evidence always moves it: a copy would be a second card for
+          // one block, which the server keeps only once.
+          dragCopies: () => (carry?.evidence ? false : (undefined as unknown as boolean)),
+          handleDOMEvents: {
+            dragstart: (view, event) => {
+              const range = carriedFrom(view, event.target as Node | null);
+              const sel = view.state.selection;
+              let evidence = range ? holdsEvidence(view.state.doc, range[0], range[1]) : false;
+              if (!range && !sel.empty) {
+                view.state.doc.nodesBetween(sel.from, sel.to, (n) => {
+                  if (n.type.name === "evidence") evidence = true;
+                  return !evidence;
+                });
+              }
+              carry = { range, evidence, doc: view.state.doc };
+              // Fade what it carries, once the browser has taken its picture of the drag.
+              if (range && range[1] > range[0]) setTimeout(() => carry && view.dom.classList.add("bn-nb-carrying"), 0);
+              return false;
+            },
+            dragover: (view, event) => {
+              if (!carry?.range) return false;
+              setGap(view, gapAt(view, event.clientY));
+              return false;
+            },
+            dragleave: (view, event) => {
+              const to = event.relatedTarget as Node | null;
+              if (carry && !(to && view.dom.contains(to))) setGap(view, null);
+              return false;
+            },
+            dragend: (view) => {
+              endCarry(view);
+              return false;
+            },
+          },
+          handleDrop: (view, event, _slice, moved) => {
+            const was = carry;
+            endCarry(view);
+            if (!was?.range || !moved) return false;
+            // The document changed under the drag (the server's word arrived): the
+            // blocks it started with may not be where they were. Move nothing.
+            if (was.doc !== view.state.doc) return true;
+            const tr = moveBlocks(view.state, was.range[0], was.range[1], gapAt(view, event.clientY));
+            if (tr) view.dispatch(tr);
+            view.focus();
+            return true;
+          },
+        },
+      }),
+    ];
+  },
+});

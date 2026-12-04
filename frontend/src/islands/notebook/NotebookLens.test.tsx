@@ -174,3 +174,107 @@ describe("the notebook lens keeps the researcher's text", () => {
     expect(screen.queryByRole("button", { name: "Discard Mine" })).toBeNull();
   }, 40000);
 });
+
+describe("a quote's grip moves it, and every block selected with it", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    cleanup();
+  });
+
+  const block = (blockId: string) => ({
+    blockId,
+    kind: "quote",
+    title: "",
+    note: "",
+    clipOpen: false,
+    attached: true,
+    status: "ok",
+    reason: null,
+  });
+
+  it("drags from the grip (not swallowed by the card), and two selected quotes land together", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "paragraph", content: [{ type: "text", text: "Lead" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+                { type: "evidence", attrs: { blockId: "b" } },
+                { type: "paragraph", content: [{ type: "text", text: "End" }] },
+                { type: "evidence", attrs: { blockId: "c" } },
+              ],
+            },
+            blocks: [block("a"), block("b"), block("c")],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const { BlockSelection, blockStart } = await import("./blockSelection");
+    type View = {
+      state: { doc: { forEach: (f: (n: { type: { name: string }; attrs: { blockId: string }; textContent: string }) => void) => void }; tr: { setSelection: (s: unknown) => unknown } };
+      dispatch: (tr: unknown) => void;
+      dragging: unknown;
+      posAtCoords: () => { pos: number; inside: number };
+    };
+    const view = (dom.editor as unknown as { view: View }).view;
+    const order = () => {
+      const out: string[] = [];
+      view.state.doc.forEach((n) => out.push(n.type.name === "evidence" ? `[${n.attrs.blockId}]` : n.textContent));
+      return out.join(" ");
+    };
+    await waitFor(() => expect(dom.querySelectorAll(".bn-nb-grip").length).toBe(3));
+    // Quotes a and b selected together (Shift-↓ from a, as a researcher would).
+    act(() => view.dispatch(view.state.tr.setSelection(new BlockSelection(view.state.doc as never, 2, 3))));
+
+    // jsdom lays nothing out: give each top-level block a 100 px row.
+    const rows = [...dom.children];
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const i = rows.indexOf(this);
+      return { top: i * 100, height: 100, bottom: i * 100 + 100, left: 0, right: 600, width: 600, x: 0, y: i * 100, toJSON: () => ({}) } as DOMRect;
+    });
+    // The pointer is over quote b, as a browser reports for its grip.
+    const atB = blockStart(view.state.doc as never, 3);
+    view.posAtCoords = () => ({ pos: atB, inside: atB });
+
+    const transfer = { setData: vi.fn(), getData: () => "", clearData: vi.fn(), types: [], files: [], effectAllowed: "", dropEffect: "" };
+    const dragEvent = (type: string, y: number) => {
+      const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 50, clientY: y });
+      Object.defineProperty(e, "dataTransfer", { value: transfer });
+      return e;
+    };
+    // The press is on b's grip; the browser then starts the drag on the card,
+    // which ProseMirror made draggable for that press.
+    const grip = dom.querySelectorAll(".bn-nb-grip")[1];
+    const cardDom = grip.closest(".react-renderer") ?? grip.parentElement!.parentElement!;
+    fireEvent.mouseDown(grip, { button: 0 });
+    act(() => {
+      cardDom.dispatchEvent(dragEvent("dragstart", 350));
+    });
+    expect(view.dragging).toBeTruthy(); // the document took the drag
+    // Over quote c, in its top half: they land above it. The drag over a card
+    // is the document's while blocks are moved, or there would be no drop there.
+    const overC = dom.querySelectorAll(".bn-nb-evidence")[2];
+    act(() => {
+      overC.dispatchEvent(dragEvent("dragover", 520));
+    });
+    expect(dom.querySelector(".bn-nb-drop-line")).not.toBeNull();
+    act(() => {
+      overC.dispatchEvent(dragEvent("drop", 520));
+      cardDom.dispatchEvent(dragEvent("dragend", 520));
+    });
+    expect(order()).toBe("Study Lead End [a] [b] [c]");
+    expect(dom.querySelectorAll(".bn-nb-in-selection").length).toBe(2);
+    expect(dom.querySelector(".bn-nb-drop-line")).toBeNull();
+  }, 40000);
+});

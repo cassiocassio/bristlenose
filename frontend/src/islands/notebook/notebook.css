@@ -61,6 +61,34 @@
   border-radius: var(--bn-radius-md);
 }
 
+/* Blocks selected together (Shift-arrows; blockSelection.ts): the shipped
+   selection fill, bled out so it frames each block, as the mockup draws it. */
+.bn-nb-doc > .bn-nb-in-selection {
+  background: var(--bn-selection-bg);
+  border-radius: var(--bn-radius-md);
+  box-shadow: 0 0 0 6px var(--bn-selection-bg);
+}
+.bn-window-inactive .bn-nb-doc > .bn-nb-in-selection {
+  background: var(--bn-selection-bg-inactive);
+  box-shadow: 0 0 0 6px var(--bn-selection-bg-inactive);
+}
+/* While a grip drags them, the blocks it carries fade where they were. */
+.bn-nb-doc.bn-nb-carrying > .bn-nb-in-selection { opacity: 0.4; }
+/* Where a moved block will land: a line in the gap, taking no room. */
+.bn-nb-drop-line {
+  position: relative;
+  block-size: 0;
+}
+.bn-nb-drop-line::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: -1px;
+  block-size: 2px;
+  border-radius: 1px;
+  background: var(--bn-colour-accent);
+}
+
 /* The grip sits in a gutter the block always keeps, so hover never moves the page. */
 .bn-nb-grip {
   position: absolute;

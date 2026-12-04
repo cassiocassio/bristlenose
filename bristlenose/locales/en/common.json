@@ -794,7 +794,12 @@
       "tidy": "Undo Tidy",
       "moveQuote": "Undo Move Quote",
       "addToNotebook": "Undo Add to Notebook",
-      "removeFromNotebook": "Undo Remove from Notebook"
+      "removeFromNotebook": "Undo Remove from Notebook",
+      "typing": "Undo Typing",
+      "moveBlock": "Undo Move Block",
+      "paste": "Undo Paste",
+      "cut": "Undo Cut",
+      "format": "Undo Formatting"
     },
     "redo": {
       "renameModerator": "Redo Rename Moderator",
@@ -820,7 +825,12 @@
       "tidy": "Redo Tidy",
       "moveQuote": "Redo Move Quote",
       "addToNotebook": "Redo Add to Notebook",
-      "removeFromNotebook": "Redo Remove from Notebook"
+      "removeFromNotebook": "Redo Remove from Notebook",
+      "typing": "Redo Typing",
+      "moveBlock": "Redo Move Block",
+      "paste": "Redo Paste",
+      "cut": "Redo Cut",
+      "format": "Redo Formatting"
     }
   },
   "sync": {

@@ -574,7 +574,7 @@ describe("Edit ▸ Undo while writing in the notebook", () => {
   });
 
   it("tells the app what can be undone, and undoes through the menu", async () => {
-    const posted: { type: string; canUndo?: boolean; canRedo?: boolean }[] = [];
+    const posted: { type: string; canUndo?: boolean; canRedo?: boolean; undoLabel?: string | null; redoLabel?: string | null }[] = [];
     (window as unknown as Record<string, unknown>).webkit = {
       messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
     };
@@ -607,14 +607,14 @@ describe("Edit ▸ Undo while writing in the notebook", () => {
     };
     await waitFor(() => expect(undoState()).toMatchObject({ canUndo: false, canRedo: false }));
     type(dom, "MORE");
-    expect(undoState()).toMatchObject({ canUndo: true, canRedo: false });
+    expect(undoState()).toMatchObject({ canUndo: true, canRedo: false, undoLabel: "Undo Typing", redoLabel: null });
     const menu = (action: string) =>
       act(() => {
         window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action } }));
       });
     menu("notebookUndo");
     expect(dom.editor.getText()).not.toContain("MORE");
-    expect(undoState()).toMatchObject({ canRedo: true });
+    expect(undoState()).toMatchObject({ canRedo: true, redoLabel: "Redo Typing" });
     menu("notebookRedo");
     expect(dom.editor.getText()).toContain("MORE");
     expect(undoState()).toMatchObject({ canUndo: true });

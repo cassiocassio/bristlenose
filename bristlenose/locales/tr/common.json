@@ -791,7 +791,12 @@
       "tidy": "D\u00fczenlemeyi Geri Al",
       "moveQuote": "Al\u0131nt\u0131y\u0131 Ta\u015f\u0131may\u0131 Geri Al",
       "addToNotebook": "Not Defterine Eklemeyi Geri Al",
-      "removeFromNotebook": "Not Defterinden Kaldırmayı Geri Al"
+      "removeFromNotebook": "Not Defterinden Kaldırmayı Geri Al",
+      "typing": "Yazmayı Geri Al",
+      "moveBlock": "Bloğu Taşımayı Geri Al",
+      "paste": "Yapıştırmayı Geri Al",
+      "cut": "Kesmeyi Geri Al",
+      "format": "Biçimlendirmeyi Geri Al"
     },
     "redo": {
       "renameModerator": "Moderatörün Adını Değiştirmeyi Yinele",
@@ -817,7 +822,12 @@
       "tidy": "D\u00fczenlemeyi Yinele",
       "moveQuote": "Al\u0131nt\u0131y\u0131 Ta\u015f\u0131may\u0131 Yinele",
       "addToNotebook": "Not Defterine Eklemeyi Yinele",
-      "removeFromNotebook": "Not Defterinden Kaldırmayı Yinele"
+      "removeFromNotebook": "Not Defterinden Kaldırmayı Yinele",
+      "typing": "Yazmayı Yinele",
+      "moveBlock": "Bloğu Taşımayı Yinele",
+      "paste": "Yapıştırmayı Yinele",
+      "cut": "Kesmeyi Yinele",
+      "format": "Biçimlendirmeyi Yinele"
     }
   },
   "sync": {

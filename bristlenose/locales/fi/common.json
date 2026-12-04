@@ -791,7 +791,12 @@
       "tidy": "Peru siivous",
       "moveQuote": "Peru sitaatin siirto",
       "addToNotebook": "Peru muistikirjaan lisäys",
-      "removeFromNotebook": "Peru muistikirjasta poisto"
+      "removeFromNotebook": "Peru muistikirjasta poisto",
+      "typing": "Peru kirjoitus",
+      "moveBlock": "Peru lohkon siirto",
+      "paste": "Peru sijoitus",
+      "cut": "Peru leikkaus",
+      "format": "Peru muotoilu"
     },
     "redo": {
       "renameModerator": "Nimeä moderaattori sittenkin uudelleen",
@@ -817,7 +822,12 @@
       "tidy": "Siivoa sittenkin",
       "moveQuote": "Siirr\u00e4 sitaatti sittenkin",
       "addToNotebook": "Lisää muistikirjaan sittenkin",
-      "removeFromNotebook": "Poista muistikirjasta sittenkin"
+      "removeFromNotebook": "Poista muistikirjasta sittenkin",
+      "typing": "Kirjoita sittenkin",
+      "moveBlock": "Siirrä lohko sittenkin",
+      "paste": "Sijoita sittenkin",
+      "cut": "Leikkaa sittenkin",
+      "format": "Muotoile sittenkin"
     }
   },
   "sync": {

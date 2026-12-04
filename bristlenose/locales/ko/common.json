@@ -754,7 +754,12 @@
       "tidy": "\uc815\ub9ac \uc2e4\ud589 \ucde8\uc18c",
       "moveQuote": "\uc778\uc6a9\ubb38 \uc774\ub3d9 \uc2e4\ud589 \ucde8\uc18c",
       "addToNotebook": "노트에 추가 실행 취소",
-      "removeFromNotebook": "노트에서 제거 실행 취소"
+      "removeFromNotebook": "노트에서 제거 실행 취소",
+      "typing": "입력 실행 취소",
+      "moveBlock": "블록 이동 실행 취소",
+      "paste": "붙여넣기 실행 취소",
+      "cut": "오려두기 실행 취소",
+      "format": "서식 실행 취소"
     },
     "redo": {
       "renameModerator": "진행자 이름 변경 복귀",
@@ -780,7 +785,12 @@
       "tidy": "\uc815\ub9ac \ubcf5\uadc0",
       "moveQuote": "\uc778\uc6a9\ubb38 \uc774\ub3d9 \ubcf5\uadc0",
       "addToNotebook": "노트에 추가 복귀",
-      "removeFromNotebook": "노트에서 제거 복귀"
+      "removeFromNotebook": "노트에서 제거 복귀",
+      "typing": "입력 복귀",
+      "moveBlock": "블록 이동 복귀",
+      "paste": "붙여넣기 복귀",
+      "cut": "오려두기 복귀",
+      "format": "서식 복귀"
     }
   },
   "sync": {

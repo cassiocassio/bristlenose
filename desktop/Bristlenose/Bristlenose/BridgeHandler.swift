@@ -173,6 +173,10 @@ final class BridgeHandler: ObservableObject {
     /// Undo and Redo stay while the researcher writes in the notebook.
     @Published var notebookCanUndo = false
     @Published var notebookCanRedo = false
+    /// "Undo Typing", "Undo Move Block"…, already in the reader's language; nil
+    /// reads the plain verb.
+    @Published var notebookUndoLabel: String?
+    @Published var notebookRedoLabel: String?
     @Published var focusedQuoteInNotebook = false
 
     /// Name of the last-applied tag this session, or nil if none. Drives the
@@ -1473,6 +1477,8 @@ final class BridgeHandler: ObservableObject {
         case "notebook-undo-state":
             notebookCanUndo = body["canUndo"] as? Bool ?? false
             notebookCanRedo = body["canRedo"] as? Bool ?? false
+            notebookUndoLabel = body["undoLabel"] as? String  // JS null → nil
+            notebookRedoLabel = body["redoLabel"] as? String
 
         case "notebook-action-state":
             notebookActionRemoves = body["removes"] as? Bool ?? false
@@ -1854,6 +1860,8 @@ final class BridgeHandler: ObservableObject {
         focusedQuoteInNotebook = false
         notebookCanUndo = false
         notebookCanRedo = false
+        notebookUndoLabel = nil
+        notebookRedoLabel = nil
         lastTagName = nil
         hasPlayer = false
         playerPlaying = false

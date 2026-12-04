@@ -791,7 +791,12 @@
       "tidy": "Desf\u00e9s endre\u00e7ar",
       "moveQuote": "Desfés el moviment de la cita",
       "addToNotebook": "Desfés afegir a la llibreta",
-      "removeFromNotebook": "Desfés treure de la llibreta"
+      "removeFromNotebook": "Desfés treure de la llibreta",
+      "typing": "Desfés l’escriptura",
+      "moveBlock": "Desfés el moviment del bloc",
+      "paste": "Desfés l’enganxada",
+      "cut": "Desfés el retall",
+      "format": "Desfés el format"
     },
     "redo": {
       "renameModerator": "Refés el canvi de nom del moderador",
@@ -817,7 +822,12 @@
       "tidy": "Ref\u00e9s endre\u00e7ar",
       "moveQuote": "Refés el moviment de la cita",
       "addToNotebook": "Refés afegir a la llibreta",
-      "removeFromNotebook": "Refés treure de la llibreta"
+      "removeFromNotebook": "Refés treure de la llibreta",
+      "typing": "Refés l’escriptura",
+      "moveBlock": "Refés el moviment del bloc",
+      "paste": "Refés l’enganxada",
+      "cut": "Refés el retall",
+      "format": "Refés el format"
     }
   },
   "sync": {

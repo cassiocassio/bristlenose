@@ -791,7 +791,12 @@
       "tidy": "Fortryd Ryd op",
       "moveQuote": "Fortryd Flyt citat",
       "addToNotebook": "Fortryd Føj til notesbog",
-      "removeFromNotebook": "Fortryd Fjern fra notesbog"
+      "removeFromNotebook": "Fortryd Fjern fra notesbog",
+      "typing": "Fortryd Skrivning",
+      "moveBlock": "Fortryd Flyt blok",
+      "paste": "Fortryd Indsæt",
+      "cut": "Fortryd Klip",
+      "format": "Fortryd Formatering"
     },
     "redo": {
       "renameModerator": "Gentag Omdøb moderator",
@@ -817,7 +822,12 @@
       "tidy": "Gentag Ryd op",
       "moveQuote": "Gentag Flyt citat",
       "addToNotebook": "Gentag Føj til notesbog",
-      "removeFromNotebook": "Gentag Fjern fra notesbog"
+      "removeFromNotebook": "Gentag Fjern fra notesbog",
+      "typing": "Gentag Skrivning",
+      "moveBlock": "Gentag Flyt blok",
+      "paste": "Gentag Indsæt",
+      "cut": "Gentag Klip",
+      "format": "Gentag Formatering"
     }
   },
   "sync": {

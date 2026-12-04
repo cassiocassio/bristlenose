@@ -791,7 +791,12 @@
       "tidy": "\u00c5ngra St\u00e4da upp",
       "moveQuote": "\u00c5ngra Flytta citat",
       "addToNotebook": "Ångra Lägg till i anteckningsbok",
-      "removeFromNotebook": "Ångra Ta bort från anteckningsbok"
+      "removeFromNotebook": "Ångra Ta bort från anteckningsbok",
+      "typing": "Ångra Skrivning",
+      "moveBlock": "Ångra Flytta block",
+      "paste": "Ångra Klistra in",
+      "cut": "Ångra Klipp ut",
+      "format": "Ångra Formatering"
     },
     "redo": {
       "renameModerator": "Gör om Byt namn på moderator",
@@ -817,7 +822,12 @@
       "tidy": "G\u00f6r om St\u00e4da upp",
       "moveQuote": "G\u00f6r om Flytta citat",
       "addToNotebook": "Gör om Lägg till i anteckningsbok",
-      "removeFromNotebook": "Gör om Ta bort från anteckningsbok"
+      "removeFromNotebook": "Gör om Ta bort från anteckningsbok",
+      "typing": "Gör om Skrivning",
+      "moveBlock": "Gör om Flytta block",
+      "paste": "Gör om Klistra in",
+      "cut": "Gör om Klipp ut",
+      "format": "Gör om Formatering"
     }
   },
   "sync": {

@@ -37,6 +37,7 @@ import { postNotebookUndoState } from "../../shims/bridge";
 import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { FormatBar } from "./FormatBar";
+import { UndoNamesExt, undoNames } from "./undoNames";
 import { LiveMention, LiveTag, chipNames, setChipNames } from "./chips";
 import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMenu";
 import { getCodebook, getPeople } from "../../utils/api";
@@ -507,6 +508,7 @@ function NotebookEditor({
       }),
       BlockSelectionExt,
       UndoRedo,
+      UndoNamesExt,
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "title" ? t("titlePlaceholder") : ""),
         showOnlyCurrent: false,
@@ -645,10 +647,14 @@ function NotebookEditor({
       const field = inField();
       const canUndo = !field && editor.isEditable && editor.can().undo();
       const canRedo = !field && editor.isEditable && editor.can().redo();
-      const now = `${canUndo}${canRedo}`;
+      // "Undo Typing", "Undo Move Block"… as the report's own undo names its acts.
+      const names = undoNames(editor.state);
+      const undoLabel = canUndo && names.undo ? i18n.t(`common:undo.undo.${names.undo}`) : null;
+      const redoLabel = canRedo && names.redo ? i18n.t(`common:undo.redo.${names.redo}`) : null;
+      const now = `${canUndo}${canRedo}${undoLabel}${redoLabel}`;
       if (now === last) return;
       last = now;
-      postNotebookUndoState(canUndo, canRedo);
+      postNotebookUndoState(canUndo, canRedo, undoLabel, redoLabel);
     };
     const onMenu = (e: Event) => {
       const action = (e as CustomEvent<{ action?: string }>).detail?.action;

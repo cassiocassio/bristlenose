@@ -870,7 +870,12 @@
       "tidy": "Odvolat akci Uklidit",
       "moveQuote": "Odvolat akci P\u0159esunout cit\u00e1t",
       "addToNotebook": "Odvolat akci Přidat do zápisníku",
-      "removeFromNotebook": "Odvolat akci Odebrat ze zápisníku"
+      "removeFromNotebook": "Odvolat akci Odebrat ze zápisníku",
+      "typing": "Odvolat akci Psaní",
+      "moveBlock": "Odvolat akci Přesunout blok",
+      "paste": "Odvolat akci Vložit",
+      "cut": "Odvolat akci Vyjmout",
+      "format": "Odvolat akci Formátovat"
     },
     "redo": {
       "renameModerator": "Opakovat akci Přejmenovat moderátora",
@@ -896,7 +901,12 @@
       "tidy": "Opakovat akci Uklidit",
       "moveQuote": "Opakovat akci P\u0159esunout cit\u00e1t",
       "addToNotebook": "Opakovat akci Přidat do zápisníku",
-      "removeFromNotebook": "Opakovat akci Odebrat ze zápisníku"
+      "removeFromNotebook": "Opakovat akci Odebrat ze zápisníku",
+      "typing": "Opakovat akci Psaní",
+      "moveBlock": "Opakovat akci Přesunout blok",
+      "paste": "Opakovat akci Vložit",
+      "cut": "Opakovat akci Vyjmout",
+      "format": "Opakovat akci Formátovat"
     }
   },
   "sync": {

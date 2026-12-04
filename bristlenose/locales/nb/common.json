@@ -791,7 +791,12 @@
       "tidy": "Angre opprydding",
       "moveQuote": "Angre flytting av sitat",
       "addToNotebook": "Angre tillegging i notatbok",
-      "removeFromNotebook": "Angre fjerning fra notatbok"
+      "removeFromNotebook": "Angre fjerning fra notatbok",
+      "typing": "Angre skriving",
+      "moveBlock": "Angre flytting av blokk",
+      "paste": "Angre innliming",
+      "cut": "Angre klipping",
+      "format": "Angre formatering"
     },
     "redo": {
       "renameModerator": "Utfør navneendring for moderator likevel",
@@ -817,7 +822,12 @@
       "tidy": "Utf\u00f8r opprydding likevel",
       "moveQuote": "Utfør flytting av sitat likevel",
       "addToNotebook": "Utfør tillegging i notatbok likevel",
-      "removeFromNotebook": "Utfør fjerning fra notatbok likevel"
+      "removeFromNotebook": "Utfør fjerning fra notatbok likevel",
+      "typing": "Utfør skriving likevel",
+      "moveBlock": "Utfør flytting av blokk likevel",
+      "paste": "Utfør innliming likevel",
+      "cut": "Utfør klipping likevel",
+      "format": "Utfør formatering likevel"
     }
   },
   "sync": {

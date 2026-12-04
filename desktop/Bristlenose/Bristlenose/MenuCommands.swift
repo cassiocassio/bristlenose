@@ -924,12 +924,14 @@ private struct UndoRedoMenuContent: View {
 
     var body: some View {
         if writingInNotebook {
-            Button(i18n.t("desktop.menu.edit.undo"), systemImage: "arrow.uturn.backward") {
+            Button(bridgeHandler.notebookUndoLabel ?? i18n.t("desktop.menu.edit.undo"),
+                   systemImage: "arrow.uturn.backward") {
                 bridgeHandler.menuAction("notebookUndo")
             }
             .keyboardShortcut("z", modifiers: .command)
             .disabled(!bridgeHandler.notebookCanUndo)
-            Button(i18n.t("desktop.menu.edit.redo"), systemImage: "arrow.uturn.forward") {
+            Button(bridgeHandler.notebookRedoLabel ?? i18n.t("desktop.menu.edit.redo"),
+                   systemImage: "arrow.uturn.forward") {
                 bridgeHandler.menuAction("notebookRedo")
             }
             .keyboardShortcut("z", modifiers: [.command, .shift])

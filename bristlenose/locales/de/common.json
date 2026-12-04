@@ -791,7 +791,12 @@
       "tidy": "Aufr\u00e4umen widerrufen",
       "moveQuote": "Zitat bewegen widerrufen",
       "addToNotebook": "Zum Notizbuch hinzufügen widerrufen",
-      "removeFromNotebook": "Aus dem Notizbuch entfernen widerrufen"
+      "removeFromNotebook": "Aus dem Notizbuch entfernen widerrufen",
+      "typing": "Eingabe widerrufen",
+      "moveBlock": "Block bewegen widerrufen",
+      "paste": "Einsetzen widerrufen",
+      "cut": "Ausschneiden widerrufen",
+      "format": "Formatieren widerrufen"
     },
     "redo": {
       "renameModerator": "Moderator umbenennen wiederholen",
@@ -817,7 +822,12 @@
       "tidy": "Aufr\u00e4umen wiederholen",
       "moveQuote": "Zitat bewegen wiederholen",
       "addToNotebook": "Zum Notizbuch hinzufügen wiederholen",
-      "removeFromNotebook": "Aus dem Notizbuch entfernen wiederholen"
+      "removeFromNotebook": "Aus dem Notizbuch entfernen wiederholen",
+      "typing": "Eingabe wiederholen",
+      "moveBlock": "Block bewegen wiederholen",
+      "paste": "Einsetzen wiederholen",
+      "cut": "Ausschneiden wiederholen",
+      "format": "Formatieren wiederholen"
     }
   },
   "sync": {

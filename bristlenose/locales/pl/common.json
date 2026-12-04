@@ -881,7 +881,12 @@
       "tidy": "Cofnij porz\u0105dkowanie",
       "moveQuote": "Cofnij przeniesienie cytatu",
       "addToNotebook": "Cofnij dodanie do notatnika",
-      "removeFromNotebook": "Cofnij usunięcie z notatnika"
+      "removeFromNotebook": "Cofnij usunięcie z notatnika",
+      "typing": "Cofnij pisanie",
+      "moveBlock": "Cofnij przeniesienie bloku",
+      "paste": "Cofnij wklejanie",
+      "cut": "Cofnij wycinanie",
+      "format": "Cofnij formatowanie"
     },
     "redo": {
       "renameModerator": "Przywróć zmianę imienia moderatora",
@@ -907,7 +912,12 @@
       "tidy": "Przywr\u00f3\u0107 porz\u0105dkowanie",
       "moveQuote": "Przywróć przeniesienie cytatu",
       "addToNotebook": "Przywróć dodanie do notatnika",
-      "removeFromNotebook": "Przywróć usunięcie z notatnika"
+      "removeFromNotebook": "Przywróć usunięcie z notatnika",
+      "typing": "Przywróć pisanie",
+      "moveBlock": "Przywróć przeniesienie bloku",
+      "paste": "Przywróć wklejanie",
+      "cut": "Przywróć wycinanie",
+      "format": "Przywróć formatowanie"
     }
   },
   "sync": {

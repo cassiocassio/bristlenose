@@ -791,7 +791,12 @@
       "tidy": "Herstel opruimen",
       "moveQuote": "Herstel citaat verplaatsen",
       "addToNotebook": "Herstel aan notitieboek toevoegen",
-      "removeFromNotebook": "Herstel uit notitieboek verwijderen"
+      "removeFromNotebook": "Herstel uit notitieboek verwijderen",
+      "typing": "Herstel typen",
+      "moveBlock": "Herstel blok verplaatsen",
+      "paste": "Herstel plakken",
+      "cut": "Herstel knippen",
+      "format": "Herstel opmaak"
     },
     "redo": {
       "renameModerator": "Opnieuw naam moderator wijzigen",
@@ -817,7 +822,12 @@
       "tidy": "Opnieuw opruimen",
       "moveQuote": "Opnieuw citaat verplaatsen",
       "addToNotebook": "Opnieuw aan notitieboek toevoegen",
-      "removeFromNotebook": "Opnieuw uit notitieboek verwijderen"
+      "removeFromNotebook": "Opnieuw uit notitieboek verwijderen",
+      "typing": "Opnieuw typen",
+      "moveBlock": "Opnieuw blok verplaatsen",
+      "paste": "Opnieuw plakken",
+      "cut": "Opnieuw knippen",
+      "format": "Opnieuw opmaak"
     }
   },
   "sync": {

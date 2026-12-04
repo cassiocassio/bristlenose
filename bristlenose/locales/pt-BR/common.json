@@ -791,7 +791,12 @@
       "tidy": "Desfazer Arrumar",
       "moveQuote": "Desfazer Mover citação",
       "addToNotebook": "Desfazer Adicionar ao Caderno",
-      "removeFromNotebook": "Desfazer Remover do Caderno"
+      "removeFromNotebook": "Desfazer Remover do Caderno",
+      "typing": "Desfazer Digitação",
+      "moveBlock": "Desfazer Mover bloco",
+      "paste": "Desfazer Colar",
+      "cut": "Desfazer Cortar",
+      "format": "Desfazer Formatação"
     },
     "redo": {
       "renameModerator": "Refazer Renomear moderador",
@@ -817,7 +822,12 @@
       "tidy": "Refazer Arrumar",
       "moveQuote": "Refazer Mover citação",
       "addToNotebook": "Refazer Adicionar ao Caderno",
-      "removeFromNotebook": "Refazer Remover do Caderno"
+      "removeFromNotebook": "Refazer Remover do Caderno",
+      "typing": "Refazer Digitação",
+      "moveBlock": "Refazer Mover bloco",
+      "paste": "Refazer Colar",
+      "cut": "Refazer Cortar",
+      "format": "Refazer Formatação"
     }
   },
   "sync": {

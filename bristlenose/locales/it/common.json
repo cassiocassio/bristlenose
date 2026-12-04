@@ -791,7 +791,12 @@
       "tidy": "Annulla Riordina",
       "moveQuote": "Annulla Sposta citazione",
       "addToNotebook": "Annulla Aggiungi al taccuino",
-      "removeFromNotebook": "Annulla Rimuovi dal taccuino"
+      "removeFromNotebook": "Annulla Rimuovi dal taccuino",
+      "typing": "Annulla Digitazione",
+      "moveBlock": "Annulla Sposta blocco",
+      "paste": "Annulla Incolla",
+      "cut": "Annulla Taglia",
+      "format": "Annulla Formattazione"
     },
     "redo": {
       "renameModerator": "Ripristina Rinomina moderatore",
@@ -817,7 +822,12 @@
       "tidy": "Ripristina Riordina",
       "moveQuote": "Ripristina Sposta citazione",
       "addToNotebook": "Ripristina Aggiungi al taccuino",
-      "removeFromNotebook": "Ripristina Rimuovi dal taccuino"
+      "removeFromNotebook": "Ripristina Rimuovi dal taccuino",
+      "typing": "Ripristina Digitazione",
+      "moveBlock": "Ripristina Sposta blocco",
+      "paste": "Ripristina Incolla",
+      "cut": "Ripristina Taglia",
+      "format": "Ripristina Formattazione"
     }
   },
   "sync": {

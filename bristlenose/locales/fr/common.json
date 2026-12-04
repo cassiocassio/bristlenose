@@ -791,7 +791,12 @@
       "tidy": "Annuler le rangement",
       "moveQuote": "Annuler le d\u00e9placement du verbatim",
       "addToNotebook": "Annuler l’ajout au carnet",
-      "removeFromNotebook": "Annuler le retrait du carnet"
+      "removeFromNotebook": "Annuler le retrait du carnet",
+      "typing": "Annuler la saisie",
+      "moveBlock": "Annuler le déplacement du bloc",
+      "paste": "Annuler le collage",
+      "cut": "Annuler Couper",
+      "format": "Annuler la mise en forme"
     },
     "redo": {
       "renameModerator": "Rétablir le changement de nom de l’animateur",
@@ -817,7 +822,12 @@
       "tidy": "R\u00e9tablir le rangement",
       "moveQuote": "R\u00e9tablir le d\u00e9placement du verbatim",
       "addToNotebook": "Rétablir l’ajout au carnet",
-      "removeFromNotebook": "Rétablir le retrait du carnet"
+      "removeFromNotebook": "Rétablir le retrait du carnet",
+      "typing": "Rétablir la saisie",
+      "moveBlock": "Rétablir le déplacement du bloc",
+      "paste": "Rétablir le collage",
+      "cut": "Rétablir Couper",
+      "format": "Rétablir la mise en forme"
     }
   },
   "sync": {

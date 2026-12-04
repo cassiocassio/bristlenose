@@ -754,7 +754,12 @@
       "tidy": "\u9084\u539f\u6574\u7406",
       "moveQuote": "\u9084\u539f\u79fb\u52d5\u5f15\u8ff0",
       "addToNotebook": "還原加入筆記本",
-      "removeFromNotebook": "還原從筆記本移除"
+      "removeFromNotebook": "還原從筆記本移除",
+      "typing": "還原輸入",
+      "moveBlock": "還原移動區塊",
+      "paste": "還原貼上",
+      "cut": "還原剪下",
+      "format": "還原格式"
     },
     "redo": {
       "renameModerator": "重做重新命名主持人",
@@ -780,7 +785,12 @@
       "tidy": "\u91cd\u505a\u6574\u7406",
       "moveQuote": "\u91cd\u505a\u79fb\u52d5\u5f15\u8ff0",
       "addToNotebook": "重做加入筆記本",
-      "removeFromNotebook": "重做從筆記本移除"
+      "removeFromNotebook": "重做從筆記本移除",
+      "typing": "重做輸入",
+      "moveBlock": "重做移動區塊",
+      "paste": "重做貼上",
+      "cut": "重做剪下",
+      "format": "重做格式"
     }
   },
   "sync": {

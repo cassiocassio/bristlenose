@@ -235,7 +235,9 @@ export function moveBlocks(state: EditorState, lo: number, hi: number, gap: numb
   const n = hi - lo + 1;
   const first = gap < lo ? gap : gap - n;
   tr.setSelection(n === 1 ? single(tr.doc, first) : new BlockSelection(tr.doc, first, first + n - 1));
-  return tr.setMeta("uiEvent", "drop").scrollIntoView();
+  // Named for Edit ▸ Undo (undoNames.ts's UNDO_NAME; a literal, as that module
+  // reaches back here through evidence.ts).
+  return tr.setMeta("uiEvent", "drop").setMeta("bnUndoName", "moveBlock").scrollIntoView();
 }
 
 const isHeading = (node: PMNode) => node.type.name === "heading";

@@ -73,6 +73,13 @@ Each Claude turn's tool results shrink to stubs when the turn ends (a quote keep
 
 Smaller than the perf review's estimate: with the cache working, re-reading history costs a tenth of the input price, so what dominates is output and cache writes, which compaction doesn't touch (and recompacting a turn adds a write). The saving is about 9% at 8 questions and grows with length (about a quarter at 20, extrapolated). The bigger gain is length: history grows half as fast, so a chat reaches the size cap after about twice as many questions. All 14 turns passed with it on, including the hide-then-ask purge and the follow-up chain.
 
+## Owner's hand checks and the overnight fixes (3–4 Dec 2026)
+
+- **Check A, Edit ▸ Undo after a card's hide (states Q4): failed by hand, now fixed and measured.** With the Ask window in front, Undo was missing from the Edit menu, and dimmed after an app switch, while the report itself held "Undo Hide" (measured). Two causes: the menu bar didn't find Ask's report (its focused value arrived empty), and it hid Undo for a report it thought was mid-edit although that report didn't have the keyboard. Fixed in `MenuCommands.swift` (DEBUG-only, so `main`'s menu is unchanged), and pressing a card's button now takes the keyboard out of the composer so the next undo is the hide: **the spike's answer to Q4, for the owner to confirm**. The harness now opens the Edit menu the way a click does and chooses Undo with the Ask window in front: the first item reads "Undo Hide", and choosing it brings the quotes back, on both routes.
+- **Check B, a participant link:** the harness clicks p1, p2 and p3 and each lands on its own transcript with no error page. The error the owner saw came after switching the window to a study whose page fails in External Server mode, not from the link.
+- **Random questions** ("how are you today?", a martini recipe): Apple had answered with the participant list and with "done in the app". A separate on-device topic gate (study, small talk, off topic; 31 of 32 in a probe) now runs before the plan step; Claude handled both from the start.
+- **Final run in the app:** Apple Intelligence 30 of 30, Claude 27 of 30 (its misses: "the bag" searched as "basket", marks instead of chips for "p3's confusion quotes", and a stray Agent Access link, now dropped quietly).
+
 ## Owner rulings after the run
 
 - **Default model (3 Dec 2026):** "Apple Intelligence by default if we can make Apple I work well." So the target is Apple Intelligence as the default, on the condition that it passes; until it does, the panel stays on Claude.

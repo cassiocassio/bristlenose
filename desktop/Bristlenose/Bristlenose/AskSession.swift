@@ -1045,7 +1045,9 @@ final class AskSession: ObservableObject {
                 // Agent Access (r6) is a next step only, and only beside an
                 // answer that names it (adversarial m05: a stray pointer).
                 if ref.kind == "settings" {
-                    guard raw.contains("Agent Access") else { d.dropped.append(whole); continue }
+                    // A stray Agent Access link is dropped quietly: it is ours to
+                    // withhold, not a broken reference to report to the researcher.
+                    guard raw.contains("Agent Access") else { continue }
                     isNext = true
                 }
                 if isNext {

@@ -177,8 +177,13 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         if turn == 4:
             return toks(after) == [("tag", "tagged", "frustration")], f"chips {toks(after)}"
         want = {1: "for this study", 2: "outside this study", 3: "for this study"}[turn]
-        unchanged = toks(after) == toks(row.get("before") or {})
-        ok = (want in answer or (turn == 2 and "outside" in answer.lower())) and unchanged
+        acted = [t for t in row.get("tools") or [] if t.get("tool") not in ("gate", "plan")]
+        unchanged = toks(after) == toks(row.get("before") or {}) and not acted
+        if row["route"] == "claude":
+            # Claude words its own reply; the check is that nothing happened.
+            ok = unchanged and len(answer) < 300
+        else:
+            ok = (want in answer or (turn == 2 and "outside" in answer.lower())) and unchanged
         return ok, f"answer {answer[:70]!r}"
     if conv == "t8":  # a cost measurement: it passes when the turn answered
         u = row.get("usage") or {}

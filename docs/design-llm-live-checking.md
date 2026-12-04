@@ -234,7 +234,9 @@ reaches a researcher unannounced. The reason the default sat on 4.6 into
 December was not a judgement of quality but our request shape: Bristlenose
 forced its one tool, which every Claude model released since Fable 5.1 except
 Haiku refuses. The two-shape request (`_ANTHROPIC_FORCED_TOOL`, 2 Dec 2026)
-removes that blocker.
+removes that blocker. The first comparison (`docs/research/claude-sonnet-5-5-2026-12.md`,
+4 Dec 2026) held the default on 4.6: with today's quote prompt Sonnet 5.5
+rewrites quotes and shortens their excerpts, so the prompt is calibrated next.
 
 ## What is done
 

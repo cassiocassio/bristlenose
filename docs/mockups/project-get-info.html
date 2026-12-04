@@ -292,6 +292,12 @@
   .figs div { display: flex; flex-direction: column-reverse; }
   .figs b { font-variant-numeric: tabular-nums; }
   .figs span { font-size: 11px; color: var(--muted); }
+  /* a live figure keeps one width: the value and its widest form ("00 min 00 s",
+     tabular figures) share a cell, so nothing beside it moves as it counts.
+     SwiftUI: .monospacedDigit() and a hidden template in the same ZStack. */
+  .figs b.fix { display: grid; }
+  .figs b.fix > span { grid-area: 1 / 1; font: inherit; color: inherit; }
+  .figs b.fix > .sizer { visibility: hidden; }
   .chart svg { display: block; overflow: visible; }
   .chart text { font: 500 10px -apple-system, BlinkMacSystemFont, sans-serif; fill: var(--muted); font-variant-numeric: tabular-nums; }
   .chart .grid { stroke: var(--rule); stroke-width: 1; }
@@ -1075,7 +1081,7 @@ function perfState(W, st) {
   const H = top + rows.length * rowH + 28;
   const done = st.kind === "running" ? "Running for" : "Ran for";
   return `<div class="figs">
-      <div><b data-live="elapsed">${fmtS(st.T)}</b><span class="newcopy">${done}</span></div>
+      <div><b class="fix"><span data-live="elapsed">${fmtS(st.T)}</span><span class="sizer" aria-hidden="true">00 min 00 s</span></b><span class="newcopy">${done}</span></div>
       <div><b>1 h 32 min</b><span class="newcopy">Recordings</span></div>
     </div>
     <div class="chart"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Analysis timeline">${g}</svg></div>

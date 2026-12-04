@@ -140,6 +140,12 @@
   /* The popover's content box. Its width and height change per tab, on a spring;
      the arrow (::before on .gi) sits outside it, so clipping never cuts the arrow. */
   .gi-clip { overflow: hidden; }
+  /* the bottom edge resizes the height, as a window edge does: no visible grip,
+     the cursor says it. One-way arrows at the limits, as AppKit's resize cursors. */
+  .gi-grip { position: absolute; left: 12px; right: 12px; bottom: -3px; height: 7px; cursor: ns-resize; z-index: 3; }
+  .gi-grip[data-lim="min"] { cursor: s-resize; }
+  .gi-grip[data-lim="max"] { cursor: n-resize; }
+  .pop.gi:not([data-cur="project"]) .gi-grip { pointer-events: none; }
   .gi-clip .pane { transition: opacity 0.18s ease 0.06s; }
   .gi-clip .pane.enter { opacity: 0; transition: none; }
   .gi::before { left: 30px; }
@@ -224,7 +230,7 @@
      the scroller is the system's overlay one, shown only while scrolling */
   .files-scroll {
     grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 3px 8px; align-items: baseline;
-    max-height: calc(8.5 * 20px); overflow-y: auto; overscroll-behavior: contain;
+    overflow-y: auto; overscroll-behavior: contain; /* max-height set by script: 8 recordings, or the user's drag */
   }
   .files-scroll.more { mask-image: linear-gradient(#000 calc(100% - 14px), transparent); }
 
@@ -261,6 +267,13 @@
   .c-mac { fill: light-dark(#8e8e93, #8e8e93); background: light-dark(#8e8e93, #8e8e93); }
   .c-ai { fill: var(--blue); background: var(--blue); }
   .h-current { margin-top: 30px; }
+  /* 5a: the combined table, a timeline column on the right */
+  .ut .tl { padding: 0 0 0 12px; width: 168px; vertical-align: middle; }
+  .ut .tl svg { display: block; overflow: visible; }
+  .ut tr.axis td { padding: 0; }
+  .ut .tl .grid { stroke: var(--rule); stroke-width: 1; }
+  .ut .tl text { font: 500 10px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: 0.12px; fill: var(--muted); }
+  .figs.four { gap: 22px; }
   /* the popover opens from the row's trailing edge (NSPopover preferredEdge .maxX):
      the arrow is on its left, it covers the main window, never the other projects */
   .split { display: grid; grid-template-columns: 274px 1fr; min-height: 580px; min-width: 900px; }
@@ -366,7 +379,8 @@
       <li><b>Cloud paths:</b> measured on this Mac, the file system's display names give <i>Macintosh HD › Users › cassio › Library › CloudStorage › OneDrive-Personal</i>, which a stock <code>NSPathControl</code> would show in full. Finder starts a cloud location at the provider (its sidebar says <i>OneDrive</i>), so the app sets the path items itself from the File Provider root, as 4b shows. <i>To check in Finder:</i> what its path bar shows for a folder inside OneDrive.</li>
       <li><b>The agents line needs data the app does not keep yet.</b> "Last asked" comes from <code>ServeFleet.lastAgentCallAt</code>, which is held in memory per serve; Settings ▸ MCP Agents says so ("Last asked is remembered only while a project is open"). So "Last asked: Never" would be untrue after a relaunch. To say whether an agent has ever read the study, the time needs saving per project (beside the access flag in <code>projects.json</code>). "Just now" (under five minutes, the sidebar's threshold) covers "being read now". The words are shipped: <i>Last asked</i>, <i>Never</i>, <i>Just now</i>.</li>
       <li><b>Project</b> is the first pass's content. <b>Recordings opens by default</b> and lists the files analysed; <b>Not used</b> and <b>Left alone</b> start closed. Past its ceiling (about eight file rows) the <b>Files</b> section scrolls on its own, and Analysis and Where stay in view (4b).</li>
-      <li><b>Width: 424 pt.</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
+      <li><b>Size follows the content, and the height is the user's to change (2 Dec).</b> Each tab's width is measured from what it holds: Project's widest row, or an average file name +20% beside its duration, whichever is wider; Usage's table at its natural width; Performance the chart's. The default height fits up to <b>8 recordings</b>; past 8 the Files area shows eight and a half rows (the half row says there is more) and scrolls, so a 20-recording study opens no taller than an 8-recording one. <b>Drag the bottom edge</b> to change the height: the Files area takes the difference, from three rows to everything it holds, and the choice holds across tab switches. Like a window edge there is no visible grip; the cursor changes, to a one-way arrow at either limit (AppKit's <code>resizeUp</code>/<code>resizeDown</code>). <i>Build note:</i> <code>NSPopover</code> has no user resize, so this is a bottom-edge tracking area setting <code>contentSize</code>; the dragged height is worth remembering app-wide, as Finder remembers its windows' sizes.</li>
+      <li><b>Width: 424 pt (first measurement).</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
       <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the Settings sentence cut to half its words: "List-price estimate, in US dollars. Your provider has the bill." That makes it a new key, unless Settings takes the short version too. Under it, a link to the provider's own billing page, where the real bill, usage and limits live: the URL already registered as <code>LLMProvider.links.billing</code> (<code>bristlenose/data/provider-links.json</code>, <code>claude.billing</code>, <code>chatgpt.billing</code>, <code>gemini.billing</code>), falling back to <code>links.console</code> for Azure, whose billing is in the organisation's portal. Settings' own link goes to the Keys page, the wrong place here. Link text is new: one key, <code>{{provider}} billing and usage</code>. No link for a local (Ollama) run.</li>
       <li><b>Performance</b> is the Run Inspector's Pipeline Gantt (<code>run_inspector.py</code>, the <code>--dev</code> page) cut down: one hue for work on this Mac, one for the AI, minutes on the axis, and three figures above it (time taken, length of the recordings, speed against real time).</li>
     </ul>
@@ -386,6 +400,27 @@
       <li><b>Model names</b>: "Sonnet 4.6" is the vendor's product name, which is more than the first pass allowed (provider only, model behind Diagnostics). The owner asked for models here, so this tab shows them.</li>
       <li><b>Which run</b>: the newest run only, never a total across runs (the 18 Nov rule). A run served from cache shows its own zero, which says something true ("nothing was spent").</li>
       <li><b>Local runs</b> (Ollama): the Model column names the model, and costs read "–".</li>
+    </ul>
+  </div>
+
+  <h2>Iteration (2 Dec): Usage and Performance as one tab</h2>
+  <div class="frames" style="grid-template-columns: 1fr; overflow-x: auto;">
+    <div class="frame">
+      <div class="frame-bar"><b>5a · Usage</b> · Talismanic · the table and the timeline as one: stage, model, tokens, estimated cost, and when it ran</div>
+      <div class="split">
+        <div class="sb"><div class="row"><svg class="ico"><use href="#p-hexagon"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div><div class="row sel"><svg class="ico"><use href="#p-drop"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#p-diamond"/></svg><div><div class="name">Banking pilot</div></div><div class="count">4</div></div><div class="row"><svg class="ico"><use href="#p-bolt"/></svg><div><div class="name">Kiosk</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#p-star"/></svg><div><div class="name">Diary study</div></div><div class="count">12</div></div><div class="row"><svg class="ico"><use href="#p-heart"/></svg><div><div class="name">Onboarding v2</div></div><div class="count">8</div></div></div>
+        <div class="mainwin"><div class="pop gi side" data-tab="usage" data-study="talismanic" data-variant="combined"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="commentary">
+    <div class="lbl">COMMENTARY · 5a, the combined tab. 4a–4d stay above for comparison.</div>
+    <ul>
+      <li><b>Two tabs, Project and Usage.</b> Usage now answers both "how much" and "how long" in one place: four figures at the top (time taken, speed against real time, tokens, estimated cost), then one table where each stage has its model, tokens and cost, and its bar on a shared time axis.</li>
+      <li><b>Rows are the Usage tab's</b>, plus the two stages that took time and no tokens (preparing, building the report). <b>Finding topics and Finding quotes ran together</b>, per session, so one bar spans both rows rather than the two being merged into one row or the timeline inventing a split it does not know.</li>
+      <li><b>Signals</b> runs after the analysis, in the report, so it has tokens and cost but no bar on this run's timeline.</li>
+      <li><b>Width</b> is the table's natural width with a 168 pt timeline column; the bars share one axis and the gridlines run unbroken through the rows, as Swift Charts' <code>BarMark(xStart:xEnd:y:)</code> with an <code>AxisGridLine</code> would draw them.</li>
+      <li><b>Figures:</b> Title 3, emphasized, captions Subheadline above, as on the Performance tab. "Recordings 1 h 32 min" is left out: the header already says it.</li>
     </ul>
   </div>
 
@@ -779,6 +814,58 @@ function perfPane(W) {
     <div class="legend"><span><i class="c-mac"></i><span class="newcopy">This Mac</span></span><span><i class="c-ai"></i>Claude</span></div>`;
 }
 
+/* 5a: Usage and Performance in one table. [label, model, in, out, calls, usd, start, end, where, span] */
+const COMBINED = [
+  ["Preparing recordings", "", null, null, null, null, 0, 64, "mac", 1, true],
+  ["Transcribing", "Whisper", null, null, null, null, 64, 266, "mac", 1],
+  ["Identifying speakers", "Sonnet 4.6", 36748, 9978, 8, 0.2599, 266, 267, "ai", 1],
+  ["Finding topics", "Sonnet 4.6", 25673, 1919, 3, 0.1058, 267, 490, "ai", 2],
+  ["Finding quotes", "Sonnet 4.6", 29233, 28342, 3, 0.5128, null, null, "ai", 0],
+  ["Grouping themes", "Sonnet 4.6", 14186, 1475, 2, 0.0647, 490, 503, "ai", 1],
+  ["Matching quotes to questions", "Sonnet 4.6", 30614, 10981, 9, 0.2565, 503, 563, "ai", 1],
+  ["Building report", "", null, null, null, null, 563, 564, "mac", 1],
+];
+function combinedPane() {
+  const TW = 168, ROW = 20, SPAN = 600, x = t => (t / SPAN) * TW;
+  const grid = h => [0, 2, 4, 6, 8, 10].map(m => `<line class="grid" x1="${x(m * 60)}" x2="${x(m * 60)}" y1="0" y2="${h}"/>`).join("");
+  const bar = (a, b, where, h) => {
+    const y = h > ROW ? 4 : 5.5, bh = h > ROW ? h - 8 : 9;
+    return `<rect class="${where === "ai" ? "c-ai" : "c-mac"}" x="${x(a)}" y="${y}" width="${Math.max(2.5, x(b) - x(a))}" height="${bh}" rx="2"/>`;
+  };
+  const tl = (r) => {
+    if (r[9] === 0) return "";                       // covered by the row above's rowspan
+    const h = ROW * r[9];
+    return `<td class="tl"${r[9] > 1 ? ` rowspan="${r[9]}"` : ""}><svg width="${TW}" height="${h}">${grid(h)}${bar(r[6], r[7], r[8], h)}<title>${esc(r[9] > 1 ? "Finding topics and quotes, together" : r[0])}: ${Math.round(r[7] - r[6])} s</title></svg></td>`;
+  };
+  const row = r => {
+    const tok = r[2] == null ? "–" : k(r[2] + r[3]);
+    const tip = r[2] == null ? (r[1] ? "On this Mac" : "") : `${grp(r[2])} in · ${grp(r[3])} out · ${r[4]} call${r[4] > 1 ? "s" : ""}`;
+    const lbl = r[10] ? `<span style="text-decoration:underline dashed var(--blue);text-underline-offset:3px">${esc(r[0])}</span>` : esc(r[0]);
+    return `<tr title="${esc(tip)}" style="height:${ROW}px"><td>${lbl}</td><td class="m">${esc(r[1])}</td><td class="n">${tok}</td><td class="n">${usd(r[5])}</td>${tl(r)}</tr>`;
+  };
+  const sum = rows => rows.reduce((a, r) => [a[0] + (r[2] || 0) + (r[3] || 0), a[1] + (r[5] || 0)], [0, 0]);
+  const [aTok, aUsd] = sum(COMBINED), [tTok, tUsd] = sum(COMBINED.concat([SIGNALS]));
+  const ticks = [0, 2, 4, 6, 8, 10].map(m => `<text x="${x(m * 60)}" y="11" text-anchor="middle">${m}</text>`).join("")
+    + `<text x="${TW}" y="23" text-anchor="end">min</text>`;
+  return `<div class="figs four">
+      <div><b>9 min 24 s</b><span class="newcopy">Took</span></div>
+      <div><b>9.8×</b><span class="newcopy">Faster than real time</span></div>
+      <div><b>${k(tTok)}</b><span>Tokens</span></div>
+      <div><b>${usd(tUsd)}</b><span>Estimated cost</span></div>
+    </div>
+    <table class="ut">
+      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th><th class="tl"></th></tr>
+      ${COMBINED.map(row).join("")}
+      <tr class="axis"><td colspan="4"></td><td class="tl"><svg width="${TW}" height="26">${ticks}</svg></td></tr>
+      <tr class="sub"><td>Analysis</td><td></td><td class="n">${k(aTok)}</td><td class="n">${usd(aUsd)}</td><td></td></tr>
+      <tr title="${esc(`${grp(SIGNALS[2])} in · ${grp(SIGNALS[3])} out · ${SIGNALS[4]} calls`)}"><td>Signals</td><td class="m">Sonnet 4.6</td><td class="n">${k(SIGNALS[2] + SIGNALS[3])}</td><td class="n">${usd(SIGNALS[5])}</td><td></td></tr>
+      <tr class="tot"><td>Total</td><td></td><td class="n">${k(tTok)}</td><td class="n">${usd(tUsd)}</td><td></td></tr>
+    </table>
+    <div class="legend"><span><i class="c-mac"></i><span class="newcopy">This Mac</span></span><span><i class="c-ai"></i>Claude</span></div>
+    <div class="foot newcopy">List-price estimate, in US dollars. Your provider has the bill.</div>
+    <div class="foot" style="margin-top:6px"><a class="ext newcopy" href="https://platform.claude.com/settings/billing" onclick="return false">Claude billing and usage</a></div>`;
+}
+
 /* Path control fitting, as NSPathControl does: leading items lose their names first. */
 function fitPaths(root) {
   root.querySelectorAll(".pathctl").forEach(pc => {
@@ -831,17 +918,67 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 document.querySelectorAll(".pop.gi").forEach(pop => {
   const s = STUDIES[pop.dataset.study];
   const talis = pop.dataset.study === "talismanic";
+  const combined = pop.dataset.variant === "combined";
   pop.innerHTML = `<div class="gi-clip">
     <div class="seg" role="tablist"><span class="ind"></span>
-      <button data-t="project">Project</button><button data-t="usage">Usage</button><button data-t="performance">Performance</button>
+      <button data-t="project">Project</button><button data-t="usage">Usage</button>${combined ? "" : '<button data-t="performance">Performance</button>'}
     </div>
     <div class="pop-head"><svg class="bigico"><use href="#${s.icon}"/></svg>
       <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary)}</span></div></div>
     <div class="pane" data-p="project">${projectPane(s)}</div>
-    <div class="pane" data-p="usage">${talis ? usagePane() : ""}</div>
-    <div class="pane" data-p="performance">${talis ? perfPane(TAB_W.performance) : ""}</div></div>`;
+    <div class="pane" data-p="usage">${talis ? (combined ? combinedPane() : usagePane()) : ""}</div>
+    ${combined ? "" : `<div class="pane" data-p="performance">${talis ? perfPane(TAB_W.performance) : ""}</div>`}</div>`;
   const clip = pop.querySelector(".gi-clip"), ind = pop.querySelector(".seg .ind");
-  let current = null, settle = null;
+  let current = null, settle = null, filesH = null; // filesH: the height the user dragged to
+  const W = {};
+  /* Each tab's width from its content: Project's widest row, or a 29-character
+     file name (the average name +20%) with its duration, whichever is wider;
+     Usage's table at its natural width; Performance the chart's width. */
+  const needWidth = t => {
+    if (W[t]) return W[t];
+    if (t === "performance") return (W[t] = TAB_W.performance);
+    const pane = pop.querySelector(`.pane[data-p="${t}"]`);
+    const was = clip.style.width; clip.style.width = "1200px";
+    let need;
+    if (t === "usage") {
+      const tb = pane.querySelector(".ut"); tb.style.width = "max-content";
+      need = tb.getBoundingClientRect().width; tb.style.width = "";
+    } else {
+      const label = Math.max(...[...pane.querySelectorAll(".kv .k")].map(k => k.getBoundingClientRect().width));
+      const valueW = Math.max(...[...pane.querySelectorAll(".kv .v")].filter(v => !v.querySelector(".pathctl, details"))
+        .map(v => { // the value's own width: shrink-wrapped, unwrapped
+          Object.assign(v.style, { justifySelf: "start", width: "max-content", whiteSpace: "nowrap" });
+          const w = v.getBoundingClientRect().width;
+          Object.assign(v.style, { justifySelf: "", width: "", whiteSpace: "" });
+          return w; }));
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.font = "13px -apple-system, BlinkMacSystemFont, sans-serif";
+      const fileW = 11 + 8 + ctx.measureText("P01 Checkout interview 01.mp4").width + 8 + 40;
+      need = label + 8 + Math.max(valueW, fileW);
+    }
+    clip.style.width = was;
+    return (W[t] = Math.ceil(need));
+  };
+  /* The Files area's rows, for the default height and the drag limits. */
+  const filesGeom = () => {
+    const fs = pop.querySelector('.pane[data-p="project"] .files-scroll');
+    if (!fs || !fs.offsetParent) return null;
+    const rows = [...fs.querySelectorAll(".v details > .list")[0]?.querySelectorAll(".file") || []];
+    const prev = fs.style.maxHeight; fs.style.maxHeight = "none";
+    const natural = fs.scrollHeight;
+    const top = fs.getBoundingClientRect().top - fs.scrollTop;
+    const rowH = rows.length > 1 ? rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top : 20;
+    const head = rows.length ? rows[0].getBoundingClientRect().top - top : 0;
+    fs.style.maxHeight = prev;
+    return { fs, n: rows.length, natural, rowH, head, min: Math.min(natural, head + 3 * rowH) };
+  };
+  /* Default: tall enough for 8 recordings; past 8, eight and a half rows (the
+     half row says the list goes on) and the list scrolls. A drag overrides it. */
+  const sizeFiles = () => {
+    const g = filesGeom(); if (!g) return;
+    if (filesH != null) { g.fs.style.maxHeight = Math.min(filesH, g.natural) + "px"; return; }
+    g.fs.style.maxHeight = g.n > 8 ? (g.head + 8.5 * g.rowH) + "px" : "none";
+  };
   const placeIndicator = () => {
     const on = pop.querySelector(".seg button.on");
     ind.style.transform = `translateX(${on.offsetLeft}px)`;
@@ -858,9 +995,12 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     // measure the new tab at its own width, natural height
     clearTimeout(settle);
     clip.style.transition = "none"; ind.style.transition = "none";
-    clip.style.width = TAB_W[t] + "px"; clip.style.height = "auto";
+    pop.dataset.cur = t;
+    const w = needWidth(t);
+    clip.style.width = w + "px"; clip.style.height = "auto";
     fitPaths(pop); truncateMiddle(pop);
-    const to = { w: TAB_W[t], h: clip.offsetHeight };
+    if (t === "project") sizeFiles();
+    const to = { w, h: clip.offsetHeight };
     if (!animate) { clip.style.height = ""; placeIndicator(); return finish(); }
     // spring from the old box to the new one; the new content fades in as it opens
     const pane = pop.querySelector(".pane.on");
@@ -884,8 +1024,24 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     });
   };
   pop.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => show(b.dataset.t)));
+  // drag the bottom edge: the Files area takes the difference, from 3 rows to all of it
+  const grip = document.createElement("div"); grip.className = "gi-grip"; pop.appendChild(grip);
+  const limit = (h, g) => h <= g.min + 0.5 ? "min" : h >= g.natural - 0.5 ? "max" : "";
+  grip.addEventListener("pointerenter", () => { const g = filesGeom(); if (g) grip.dataset.lim = limit(g.fs.clientHeight, g); });
+  grip.addEventListener("pointerdown", e => {
+    const g = filesGeom(); if (!g) return;
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    const y0 = e.clientY, h0 = g.fs.clientHeight;
+    clip.style.transition = "none"; clip.style.height = "";
+    const move = ev => {
+      const h = Math.max(g.min, Math.min(g.natural, h0 + ev.clientY - y0));
+      filesH = h; g.fs.style.maxHeight = h + "px"; grip.dataset.lim = limit(h, g); finish();
+    };
+    const up = () => { grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); };
+    grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up);
+  });
   addEventListener("resize", placeIndicator);
-  pop.querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => truncateMiddle(d)));
+  pop.querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => { truncateMiddle(d); if (current === "project") sizeFiles(); finish(); }));
   show(pop.dataset.tab);
 });
 window.addEventListener("resize", () => truncateMiddle(document));

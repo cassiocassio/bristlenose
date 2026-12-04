@@ -7,7 +7,8 @@ import { filterStateOf, useQuotesStore } from "../contexts/QuotesContext";
 import { useLocaleStore } from "../i18n/LocaleStore";
 import { postLensSubtitle, postQuotesFilter } from "../shims/bridge";
 import { tokensToWire } from "../utils/searchBridge";
-import { apiGet, getCodebook } from "../utils/api";
+import { getCodebook } from "../utils/api";
+import { useProjectName } from "../contexts/ProjectNameStore";
 import { isEmbedded } from "../utils/embedded";
 import { filterQuotes } from "../utils/filter";
 import {
@@ -75,18 +76,7 @@ export function LensSubtitleSync(): null {
   const screensCount = useScreensCount();
   const [codebook, setCodebook] = useState<CodebookResponse | null>(null);
   const { t } = useTranslation();
-  const [projectName, setProjectName] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    apiGet<{ project_name: string }>("/info")
-      .then((info) => {
-        if (!cancelled) setProjectName(info.project_name || null);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const projectName = useProjectName();
   const onCodebook = tab === "codebook";
 
   // Codebook is fetched, not a reactive store — load on mount, refetch when

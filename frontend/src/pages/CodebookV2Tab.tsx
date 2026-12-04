@@ -28,10 +28,10 @@
  * a conditional route is a second thing to get wrong.
  */
 
-import { lazy, useEffect, useState } from "react";
+import { lazy, useEffect } from "react";
 import { useProjectId } from "../hooks/useProjectId";
 import { startLastRunPolling, useLastRun } from "../contexts/LastRunStore";
-import { apiGet } from "../utils/api";
+import { useProjectName } from "../contexts/ProjectNameStore";
 
 const CodebookV2 = lazy(() =>
   import("../islands/CodebookV2").then((m) => ({ default: m.CodebookV2 })),
@@ -40,16 +40,10 @@ const CodebookV2 = lazy(() =>
 export function CodebookV2Tab() {
   const projectId = useProjectId();
   const { refreshKey } = useLastRun();
-  const [projectName, setProjectName] = useState<string | undefined>(undefined);
+  const projectName = useProjectName() ?? undefined;
 
   useEffect(() => {
     startLastRunPolling(projectId);
-  }, [projectId]);
-
-  useEffect(() => {
-    apiGet<{ project_name: string }>("/info")
-      .then((info) => setProjectName(info.project_name))
-      .catch(() => setProjectName(undefined));
   }, [projectId]);
 
   return (

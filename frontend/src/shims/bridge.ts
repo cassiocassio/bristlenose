@@ -18,6 +18,7 @@ import { isSupportedLocale } from "../i18n/index";
 import type { WireSuggestionRow, WireSuggestions, WireToken } from "../utils/searchBridge";
 import type { BadgeStyles } from "../utils/badgeStyle";
 import { getUndoState } from "../contexts/UndoStore";
+import { setProjectName } from "../contexts/ProjectNameStore";
 import type { WirePersonPicker } from "../utils/personPickerBridge";
 import type { ContextPlace, ContextTarget } from "../utils/contextPlace";
 
@@ -592,6 +593,7 @@ export interface BridgeDeps {
  * The namespace provides:
  * - `menuAction(action, payload?)` — dispatches a CustomEvent for React hooks
  * - `getState()` — returns a live BridgeState snapshot
+ * - `projectRenamed(name)` — the serve stored a rename; the report shows it
  */
 export function installBridge(deps: BridgeDeps): void {
   if (!isEmbedded()) return;
@@ -614,6 +616,16 @@ export function installBridge(deps: BridgeDeps): void {
         hasPlayer: deps.getHasPlayer(),
         playerPlaying: deps.getPlayerPlaying(),
       };
+    },
+
+    /**
+     * Called by native after the serve has stored a rename
+     * (`PATCH /api/projects/{id}` answered 2xx with `changed: true`), in every
+     * window showing that project. Sets the name every part of the report
+     * shows (contexts/ProjectNameStore.ts); docs/design-project-name.md §3.
+     */
+    projectRenamed(name: unknown): void {
+      if (typeof name === "string" && name.trim()) setProjectName(name);
     },
 
     /** Called by native shell to push locale changes. */

@@ -21,7 +21,8 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { apiGet, getCodebook } from "../utils/api";
+import { getCodebook } from "../utils/api";
+import { useProjectName } from "../contexts/ProjectNameStore";
 import { getGroupBg } from "../utils/colours";
 import { countColumnStyle } from "../utils/countColumn";
 import type {
@@ -324,7 +325,7 @@ function findTagInCodebook(
 export function TagSidebar() {
   const { t } = useTranslation();
   const [codebook, setCodebook] = useState<CodebookResponse | null>(null);
-  const [projectName, setProjectName] = useState<string | null>(null);
+  const projectName = useProjectName();
   const [search, setSearch] = useState("");
   // The toolbar search's rules (searchMatch.ts), so the two boxes in this lens
   // agree: "zoe" finds "Zoë" here too, and a word matches from its start.
@@ -354,15 +355,6 @@ export function TagSidebar() {
   // (contexts/AutoCodePlaybackView.ts, `useLiveCodebook`).
   useEffect(() => {
     stampedRead(getCodebook).then(setCodebook).catch(() => {});
-  }, []);
-
-  // Fetch project name to title the floor codebook "<project> tags" (same /info
-  // pattern as CodebookSidebar / Header). Falls back to the generic label until it
-  // loads or in the static (non-serve) render.
-  useEffect(() => {
-    apiGet<{ project_name: string }>("/info")
-      .then((info) => setProjectName(info.project_name))
-      .catch(() => {});
   }, []);
 
   // Hydrate hidden tag groups once per session — guarded in the store, so a

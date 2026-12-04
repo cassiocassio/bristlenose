@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { _resetEmbeddedCache } from "../utils/embedded";
+import { getProjectName, resetProjectNameStore } from "../contexts/ProjectNameStore";
 import {
   postTimelineState,
   postQuoteEditsState,
@@ -211,6 +212,19 @@ describe("installBridge", () => {
     // A bogus palette is a no-op — the last valid attribute stands.
     ns.setColorPalette("neon");
     expect(document.documentElement.getAttribute("data-color-theme")).toBe("edo");
+  });
+
+  it("projectRenamed sets the name the report shows, and ignores a non-name", () => {
+    setEmbedded(true);
+    resetProjectNameStore();
+    installBridge(STUB_DEPS);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ns = (window as any).__bristlenose;
+    ns.projectRenamed("Opholdsstue renamed");
+    expect(getProjectName()).toBe("Opholdsstue renamed");
+    ns.projectRenamed("   ");
+    ns.projectRenamed(42);
+    expect(getProjectName()).toBe("Opholdsstue renamed");
   });
 
   it("getState returns live values from deps", () => {

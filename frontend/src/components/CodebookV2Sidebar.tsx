@@ -51,7 +51,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  apiGet,
   getCodebook,
   getCodebookTemplates,
   getFrameworkStates,
@@ -62,6 +61,7 @@ import { resolveSelectedId, selectCodebookV2, useCodebookV2Store } from "../cont
 import { adoptFrameworkDisabled } from "../contexts/SidebarStore";
 import { addJob, getJobs, newJobId, removeJob } from "../contexts/ActivityStore";
 import { liveTentativeTotal, stampedRead, usePlayback } from "../contexts/AutoCodePlaybackView";
+import { useProjectName } from "../contexts/ProjectNameStore";
 import { isExportMode } from "../utils/exportData";
 import i18n from "../i18n";
 
@@ -288,16 +288,15 @@ export function CodebookV2Sidebar() {
     // One pass. `/codebook/templates` is SERVER_ONLY, so it is absent from an
     // export — tolerated separately (Q14): unavailable offline is not the same
     // as broken, and the navigator must still list what the reader has.
-    // `/info` carries the project name, which the codebook payload does not,
-    // and is the same source the shipped sidebar reads it from.
+    // The project's name is not read here: the floor book's title takes it
+    // from ProjectNameStore at render (`shown`), so a rename reaches it.
     Promise.all([
       stampedRead(getCodebook),
       getCodebookTemplates().catch(() => null),
       getFrameworkStates(),
-      apiGet<{ project_name: string }>("/info").catch(() => null),
     ])
-      .then(([codebook, templates, states, info]) => {
-        const built = buildBooks(codebook, templates, states, info?.project_name ?? "");
+      .then(([codebook, templates, states]) => {
+        const built = buildBooks(codebook, templates, states, "");
         setRead(codebook);
         setBooks(built);
         adoptFrameworkDisabled(new Set(disabledIds(built)));
@@ -390,13 +389,15 @@ export function CodebookV2Sidebar() {
     );
   }, [setSearchParams]);
 
+  const projectName = useProjectName();
   const shown = useMemo(
     () =>
       books?.map((b) => {
         const live = b.id ? liveTentativeTotal(playback, b.id, read) : null;
-        return live === null ? b : { ...b, pending: live };
+        const named = b.floor ? { ...b, title: floorBookTitle(projectName ?? "") } : b;
+        return live === null ? named : { ...named, pending: live };
       }) ?? null,
-    [books, playback, read],
+    [books, playback, read, projectName],
   );
 
   // The rows that have shown a count since this navigator mounted, so their slot
@@ -488,6 +489,13 @@ export function CodebookV2Sidebar() {
  * built-in is derived from an ABSENT AUTHOR, never a hardcoded id list — a
  * hardcoded list files the next built-in under Frameworks silently.
  */
+/** The floor book's title: "Project ‘X’ tags", or "Your tags" before the name is known. */
+function floorBookTitle(projectName: string): string {
+  return projectName
+    ? i18n.t("codebook.projectTagsHeading", { project: projectName })
+    : i18n.t("codebook.yourTags");
+}
+
 export function buildBooks(
   codebook: CodebookResponse,
   templates: TemplateListResponse | null,
@@ -514,9 +522,7 @@ export function buildBooks(
   const rows: V2NavBook[] = [
     {
       id: "",
-      title: projectName
-        ? i18n.t("codebook.projectTagsHeading", { project: projectName })
-        : i18n.t("codebook.yourTags"),
+      title: floorBookTitle(projectName),
       provenance: "",
       provenanceIsPerson: false,
       floor: true,

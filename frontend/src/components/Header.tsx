@@ -2,7 +2,8 @@
  * Header — report header with logo, project name, and metadata.
  *
  * Replicates bristlenose/theme/templates/report_header.html.
- * Fetches project info from `/api/projects/{id}/info`.
+ * Fetches project info from `/api/projects/{id}/info` for its counts; the
+ * name comes from ProjectNameStore, so a rename shows here at once.
  * Reuses existing CSS classes from atoms/logo.css.
  */
 
@@ -12,6 +13,7 @@ import { apiGet } from "../utils/api";
 import { getExportData, isExportMode } from "../utils/exportData";
 import { useProjectId } from "../hooks/useProjectId";
 import { useNavBarMode } from "../contexts/TocShowing";
+import { useProjectName } from "../contexts/ProjectNameStore";
 import { NavTools, type NavToolsProps } from "./NavTools";
 
 interface ProjectInfo {
@@ -41,6 +43,8 @@ export function Header(tools: NavToolsProps = {}) {
   const iconsUp = useNavBarMode() === "iconsUp";
   const projectId = useProjectId();
   const [info, setInfo] = useState<ProjectInfo | null>(null);
+  // The name from the one store a rename reaches (ProjectNameStore); `info` is for the counts.
+  const projectName = useProjectName();
 
   useEffect(() => {
     apiGet<ProjectInfo>(`/info`)
@@ -72,7 +76,7 @@ export function Header(tools: NavToolsProps = {}) {
           <span className="header-title">
             <span className="header-logotype">Bristlenose</span>{" "}
             <span className="header-project">
-              {info ? info.project_name : ""}
+              {projectName ?? ""}
             </span>
           </span>
         </div>

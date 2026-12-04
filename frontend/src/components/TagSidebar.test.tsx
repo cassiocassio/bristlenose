@@ -252,6 +252,7 @@ import {
   getFrameworkStates,
   getHiddenTagGroups,
 } from "../utils/api";
+import { resetProjectNameStore, setProjectName } from "../contexts/ProjectNameStore";
 
 describe("TagSidebar", () => {
   beforeEach(() => {
@@ -265,6 +266,19 @@ describe("TagSidebar", () => {
     vi.mocked(getHiddenTagGroups).mockResolvedValue([]);
     vi.mocked(getFrameworkStates).mockResolvedValue({});
     vi.mocked(apiGet).mockResolvedValue({ project_name: "ikea3" });
+    resetProjectNameStore();
+  });
+
+  it("a rename reaches the floor codebook's heading without a reload", async () => {
+    // The defect (docs/design-project-name.md): renamed in the Mac sidebar, the
+    // heading kept the folder's name from the first analysis.
+    render(<TagSidebar />);
+    expect(await screen.findByText(/ikea3/)).toBeTruthy();
+
+    act(() => setProjectName("Opholdsstue renamed"));
+
+    expect(await screen.findByText(/Opholdsstue renamed/)).toBeTruthy();
+    expect(screen.queryByText(/ikea3/)).toBeNull();
   });
 
   it("shows a tag that is on a quote but not yet in the fetched codebook", async () => {
@@ -432,6 +446,7 @@ describe("TagSidebar summary line (as shipped)", () => {
     vi.mocked(getHiddenTagGroups).mockResolvedValue([]);
     vi.mocked(getFrameworkStates).mockResolvedValue({});
     vi.mocked(apiGet).mockResolvedValue({ project_name: "ikea3" });
+    resetProjectNameStore();
   });
 
   const line = () => document.querySelector(".tag-sidebar-subtitle")?.textContent ?? "";
@@ -507,6 +522,7 @@ describe("TagSidebar sentiment order (D15)", () => {
     vi.mocked(getHiddenTagGroups).mockResolvedValue([]);
     vi.mocked(getFrameworkStates).mockResolvedValue({});
     vi.mocked(apiGet).mockResolvedValue({ project_name: "ikea3" });
+    resetProjectNameStore();
     const sentiment: CodebookGroupResponse = {
       id: 1, name: "Sentiment", subtitle: "", colour_set: "sentiment", order: 0,
       tags: YAML_ORDER.map((name, i) => ({ id: 100 + i, name, count: 1, colour_index: i })),

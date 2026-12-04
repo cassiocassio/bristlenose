@@ -31,6 +31,21 @@ D4_CASES = [
 ]
 
 
+# Sub-question 2: the "Unavailable" cases. (fixture, title, narrow changes it?, note)
+Q2_CASES = [
+    ("unreachable", "Mistyped resource name (host not found)", True,
+     "The one case here that is a setting the researcher got wrong, and it never clears by waiting. "
+     "Today: orange \u201cUnavailable\u201d and \u201cCheck your connection\u201d, which sends them to their Wi-Fi, not the address."),
+    ("timedOut", "Check timed out", False,
+     "Usually a slow network or a busy Azure; trying again usually works. Not a setting to change."),
+    ("throttled", "Azure throttling (429)", False,
+     "Azure answered, so the app is connected. \u201cNot connected\u201d would sit over \u201cYour key is fine, try again in a minute\u201d: "
+     "the same contradiction D4 removes, moved somewhere else."),
+    ("outage", "Azure outage (503)", False,
+     "Azure answered with an error; connected, Azure at fault. Waiting is the fix."),
+]
+
+
 def pic(stem: str, cls: str) -> str:
     return (f'<picture><source srcset="{PNG}{stem}-dark.png" media="(prefers-color-scheme: dark)">'
             f'<img class="{cls}" src="{PNG}{stem}-light.png" alt="{html.escape(stem)}"></picture>')
@@ -56,6 +71,15 @@ def main() -> None:
             f'<section><h3>{html.escape(title)}</h3><div class="row">'
             + frame("Settings ▸ LLM Provider (Mac)", "today", pic(f"today-{stem}", "pane"))
             + frame("Settings ▸ LLM Provider (Mac)", "proposed", pic(f"d4-{stem}", "pane"))
+            + f'</div><div class="commentary"><p>{html.escape(note)}</p></div></section>')
+    q2 = []
+    for stem, title, narrow_changes, note in Q2_CASES:
+        q2.append(
+            f'<section><h3>{html.escape(title)}</h3><div class="row">'
+            + frame("Today", "today", pic(f"today-{stem}", "pane"))
+            + frame("Wide: every Unavailable reads Not connected", "proposed", pic(f"wide-{stem}", "pane"))
+            + frame("Narrow: only a setting the researcher got wrong", "proposed" if narrow_changes else "today",
+                    pic(f"{'wide' if narrow_changes else 'today'}-{stem}", "pane"))
             + f'</div><div class="commentary"><p>{html.escape(note)}</p></div></section>')
     deploy = ('<div class="row">'
               + frame("Sidebar row and its popover (Mac)", "today", run_pic("deploy-today"))
@@ -107,6 +131,23 @@ gains no case, the red dot stays, and other providers keep “Invalid key”. Vo
 </div>
 {"".join(d4)}
 
+<h2>1b. The \u201cUnavailable\u201d cases (D4's sub-question)</h2>
+<div class="commentary">
+<p><b>What is being decided.</b> D4 changes the red \u201cInvalid key\u201d label. These four cases carry a different,
+orange label, \u201cUnavailable\u201d, because the app learned nothing about the key. Should any of them also read
+\u201cNot connected\u201d?</p>
+<p><b>Wide</b> relabels all four. Cheap (the label follows the status), but it calls a throttled or failing Azure
+\u201cnot connected\u201d when it answered, and it puts the same words under two dot colours (red for D4's cases, orange here).
+<b>Narrow</b> relabels only a host that cannot be found, the one case that is the researcher's setting; it needs the
+label chosen from the failure, not the status. <b>Neither</b> keeps today's \u201cUnavailable\u201d for all four.</p>
+<p><b>Context that matters more than the label:</b> for a mistyped resource the sentence is the bigger problem.
+\u201cCouldn't reach Azure OpenAI. Check your connection.\u201d points at the network; the design's S6,
+\u201cCouldn't find that endpoint. Check the address.\u201d, points at the fix. That is a new string, not drawn here.</p>
+<p><b>Recommendation:</b> Neither for now. D4 fixes the contradiction a researcher actually sees; these four are honest
+as \u201cUnavailable\u201d, and the mistyped resource is better fixed by S6 than by its label.</p>
+</div>
+{"".join(q2)}
+
 <h2>2. A run with a wrong deployment name</h2>
 {deploy}
 <div class="commentary">
@@ -128,13 +169,13 @@ the Mac reads instead of the text, is a larger change and not drawn.</p>
 
 <h2>Questions</h2>
 <div class="commentary"><ol>
-<li><b>D4:</b> “Not connected” on every Azure failure, 401 included? (Design recommends yes.)</li>
-<li><b>Host not found and timeouts</b> show “Unavailable” (orange). Leave them, or bring them under “Not connected” too?
-Throttling and outages share that status, so this would need the label chosen per sentence there as well.</li>
+<li><b>D4:</b> decided yes (4 Dec). Still to confirm: the 401 (a rejected key) included?</li>
+<li><b>The \u201cUnavailable\u201d cases</b> (section 1b): wide, narrow, or neither? (Recommended: neither, and S6 for the mistyped resource.)</li>
 <li><b>Wrong deployment:</b> A now (no new words, fits the reliability phase), B with the D4 strings, or both in sequence?</li>
 </ol>
 <table><tr><th>Key</th><th>English</th><th>Needed by</th></tr>
-<tr><td><code>desktop.llmSettings.status.azureNotConnected</code> (proposed name)</td><td>Not connected</td><td>D4</td></tr>
+<tr><td><code>desktop.llmSettings.status.notConnected</code></td><td>Not connected (the 21 translations already exist as <code>accounts.notConnected</code>)</td><td>D4, decided 4 Dec</td></tr>
+<tr><td><code>desktop.llmSettings.validation.azureHostNotFound</code> (proposed name)</td><td>Couldn\u2019t find that endpoint. Check the address.</td><td>S6, optional</td></tr>
 <tr><td><code>desktop.pipeline.failure.azureDeploymentNotFound</code> (proposed name)</td><td>No deployment named “{{{{name}}}}” on this resource. Key and endpoint are fine; check the name.</td><td>Option B</td></tr>
 </table></div>
 </body></html>

@@ -80,6 +80,11 @@ struct AzureScenarioRenderTests {
 
     /// English, with `desktop.llmSettings.status.invalid` reading `label`.
     private func i18nWithInvalidLabel(_ label: String) throws -> I18n {
+        try i18nWithStatusLabels(["invalid": label])
+    }
+
+    /// English, with the named `desktop.llmSettings.status.*` labels replaced.
+    private func i18nWithStatusLabels(_ labels: [String: String]) throws -> I18n {
         let source = try #require(I18n.findLocalesDirectory())
         let copy = FileManager.default.temporaryDirectory
             .appendingPathComponent("azure-d4-locales-\(UUID().uuidString)")
@@ -88,15 +93,19 @@ struct AzureScenarioRenderTests {
         var root = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         var settings = try #require(root["llmSettings"] as? [String: Any])
         var status = try #require(settings["status"] as? [String: Any])
-        #expect(status["invalid"] as? String == "Invalid key")
-        status["invalid"] = label
+        for (key, label) in labels {
+            #expect(status[key] is String, "no shipped label desktop.llmSettings.status.\(key)")
+            status[key] = label
+        }
         settings["status"] = status
         root["llmSettings"] = settings
         try JSONSerialization.data(withJSONObject: root).write(to: file)
         let i18n = I18n()
         i18n.configure(localesDirectory: copy)
         i18n.setLocale("en")
-        #expect(i18n.t("desktop.llmSettings.status.invalid") == label)
+        for (key, label) in labels {
+            #expect(i18n.t("desktop.llmSettings.status.\(key)") == label)
+        }
         return i18n
     }
 
@@ -111,6 +120,27 @@ struct AzureScenarioRenderTests {
             let verdict = await fixture.verdict()
             for dark in [false, true] {
                 for (stage, i18n) in [("today", today), ("d4", proposed)] {
+                    let pane = LLMSettingsView(measuring: .azure, scenario: verdict).environmentObject(i18n)
+                    try await snapshot(pane, name: "\(stage)-\(fixture.rawValue)-\(dark ? "dark" : "light")",
+                                       width: 660, fitHeight: true, dark: dark)
+                }
+            }
+        }
+    }
+
+    /// Sub-question 2 of the D4 mockup: the "Unavailable" cases. `wide` reads
+    /// "Not connected" for every Azure `.unavailable` as well as D4's `.invalid`;
+    /// the narrow option is drawn on the page from these same frames (today's
+    /// for throttling and outages, `wide` for the rest).
+    @Test("D4 sub-question: the Unavailable cases", .enabled(if: proposalsEnabled))
+    func unavailableLabel() async throws {
+        let today = try englishI18n()
+        let wide = try i18nWithStatusLabels(["invalid": "Not connected", "unavailable": "Not connected"])
+        let cases: [AzureScenarioFixture] = [.unreachable, .timedOut, .throttled, .outage]
+        for fixture in cases {
+            let verdict = await fixture.verdict()
+            for dark in [false, true] {
+                for (stage, i18n) in [("today", today), ("wide", wide)] {
                     let pane = LLMSettingsView(measuring: .azure, scenario: verdict).environmentObject(i18n)
                     try await snapshot(pane, name: "\(stage)-\(fixture.rawValue)-\(dark ? "dark" : "light")",
                                        width: 660, fitHeight: true, dark: dark)

@@ -47,12 +47,12 @@ struct AskPanelView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    if session.bridge == nil {
-                        Text("Chat needs an open study.")
-                            .foregroundStyle(.secondary)
-                    }
                     ForEach(session.items) { item in
                         AskRow(item: item, session: session, latestLive: isLatestLive(item)).id(item.id)
+                    }
+                    if let line = reachLine {
+                        Text(line)
+                            .foregroundStyle(.secondary)
                     }
                     if session.busy {
                         ProgressView()
@@ -127,8 +127,18 @@ struct AskPanelView: View {
     }
 
     private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && session.bridge != nil
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && session.reach == .ready
             && !session.isApplying
+    }
+
+    /// Why a question can't go yet, said before it is typed, not after.
+    private var reachLine: String? {
+        switch session.reach {
+        case .ready: return nil
+        case .noStudy: return "Open a study to ask about it."
+        case .loading: return "Waiting for the study's report to load."
+        case .notShowing: return "This study's report isn't showing, so there's nothing to ask about yet."
+        }
     }
 
     private func send() {

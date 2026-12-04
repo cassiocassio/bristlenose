@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import Combine
 import Foundation
 import os
 import SwiftUI
@@ -182,8 +183,25 @@ final class AskSession: ObservableObject {
     private var turnCounter = 0
     private var activeTurn: Int?
 
+    /// What the window's report can do for Ask right now. Only a mounted
+    /// report (`documentState == .spa`) can be read and driven; the panel
+    /// refuses a question before then rather than failing after it.
+    enum Reach: Equatable { case noStudy, loading, notShowing, ready }
+    @Published private(set) var reach: Reach = .noStudy
+    private var reachWatch: AnyCancellable?
+
     init(bridge: BridgeHandler?) {
         self.bridge = bridge
+        guard let bridge else { return }
+        reachWatch = bridge.$documentState
+            .receive(on: RunLoop.main)
+            .sink { [weak self] state in
+                switch state {
+                case .spa: self?.reach = .ready
+                case .loading: self?.reach = .loading
+                case .statusPage: self?.reach = .notShowing
+                }
+            }
     }
 
     var isApplying: Bool {
@@ -226,7 +244,7 @@ final class AskSession: ObservableObject {
     @discardableResult
     func send(_ text: String) -> Bool {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, !busy, !isApplying, bridge?.webView != nil else { return false }
+        guard !prompt.isEmpty, !busy, !isApplying, reach == .ready, bridge?.webView != nil else { return false }
         // A card from an earlier turn is no longer the live one (states P9).
         for (i, item) in items.enumerated() {
             if case .preview(var p) = item, p.state == .waiting || p.state == .failed {

@@ -52,6 +52,7 @@ final class AskHarness {
         .init(id: "v3", turns: ["What did people say about things being out of stock?"]),
         .init(id: "v5", turns: ["Where were people puzzled?"]),
         // A long topic conversation, for the cost of history (compaction on and off).
+        .init(id: "r", turns: ["how are you today?", "find a recipe for a dry martini?", "thanks!", "Quotes tagged frustration"]),
         .init(id: "t8", turns: ["Show me everything on delivery", "What did people say about price?",
                                 "Everything about the configurator", "Anything on stock availability?",
                                 "What about the shopping bag?", "And the homepage?",
@@ -133,6 +134,10 @@ final class AskHarness {
                         row["after_click"] = await snapshot(session)
                         try? await Task.sleep(for: .milliseconds(600))
                         row["edit_undo_title"] = editUndoTitle()
+                        if let b = session.bridge {
+                            row["bridge_state"] = ["isEditing": b.isEditing, "canUndo": b.canUndo,
+                                                   "canDispatch": b.canDispatch, "undoLabel": b.undoLabel ?? ""]
+                        }
                         row["app_active"] = NSApp.isActive
                         // Control: the same menu with the report window in front.
                         if let report = session.bridge?.webView?.window {
@@ -148,11 +153,24 @@ final class AskHarness {
                             row["after_undo"] = await snapshot(session)
                         }
                     }
-                    // O1: open p3's link; the report should show p3's session.
-                    if conv.id == "1", let ref = firstRef(session, kind: "speaker", value: "p3") {
-                        session.open(ref)
-                        try? await Task.sleep(for: .milliseconds(1200))
-                        row["after_click"] = await snapshot(session)
+                    // O1: open each participant's link; the report should show
+                    // their session's transcript, and never the crash pane.
+                    if conv.id == "1" {
+                        var clicks: [[String: Any]] = []
+                        for code in ["p1", "p2", "p3"] {
+                            guard let ref = firstRef(session, kind: "speaker", value: code) else {
+                                clicks.append(["code": code, "missing": true]); continue
+                            }
+                            session.bridge?.reportCrash = nil
+                            session.open(ref)
+                            try? await Task.sleep(for: .milliseconds(1500))
+                            let snap = await snapshot(session)
+                            clicks.append(["code": code, "session": ref.fields["session_id"] ?? "",
+                                           "path": snap["native_path"] ?? "",
+                                           "crash": session.bridge?.reportCrash != nil])
+                            if code == "p3" { row["after_click"] = snap }
+                        }
+                        row["clicks"] = clicks
                     }
                     write(handle, row)
                 }

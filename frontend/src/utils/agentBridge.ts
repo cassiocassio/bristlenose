@@ -232,6 +232,11 @@ export function agentSnapshot() {
     marked,
     visible: visibleQuoteIds(),
     totalQuotes: getQuotesSnapshot().quotes.filter((q) => !getQuotesSnapshot().hidden[q.dom_id]).length,
+    focus: (() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el || el === document.body) return null;
+      return `${el.tagName.toLowerCase()}${el.className ? "." + String(el.className).split(" ")[0] : ""}${el.isContentEditable ? "[editable]" : ""}`;
+    })(),
     hiddenIds: agentHiddenIds(),
     undo: { canUndo: undo.canUndo, action: undo.undoAction, pushes: undo.pushes },
   };

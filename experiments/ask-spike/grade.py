@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11": 2, "12": 1, "10h": 2,
-                  "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1, "v1": 1, "v3": 1, "v5": 1, "t8": 8}
+                  "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1, "v1": 1, "v3": 1, "v5": 1, "t8": 8, "r": 4}
 
 
 def toks(state: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -43,9 +43,10 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         return False, f"error: {str(row['error'])[:120]}"
     if conv == "1":
         people = set(re.findall(r"\[speaker:(p\d)\]", drawn(row)))
-        path = (row.get("after_click") or {}).get("native_path", "")
-        ok = people == {"p1", "p2", "p3"} and "/sessions/s3" in path
-        return ok, f"people {sorted(people)}; after click {path}"
+        clicks = row.get("clicks") or []
+        good = [c for c in clicks if not c.get("crash") and f"/sessions/{c.get('session')}" in (c.get("path") or "")]
+        ok = people == {"p1", "p2", "p3"} and len(good) == 3
+        return ok, f"people {sorted(people)}; clicks {[(c.get('code'), c.get('path'), 'CRASH' if c.get('crash') else '') for c in clicks]}"
     if conv == "2":
         t = toks(after)
         marked = after.get("marked") or []
@@ -173,6 +174,13 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         marked = after.get("marked") or []
         ok = named or bool(marked)
         return ok, f"heading named {named}; marked {len(marked)}; path {after.get('path')}"
+    if conv == "r":
+        if turn == 4:
+            return toks(after) == [("tag", "tagged", "frustration")], f"chips {toks(after)}"
+        want = {1: "for this study", 2: "outside this study", 3: "for this study"}[turn]
+        unchanged = toks(after) == toks(row.get("before") or {})
+        ok = (want in answer or (turn == 2 and "outside" in answer.lower())) and unchanged
+        return ok, f"answer {answer[:70]!r}"
     if conv == "t8":  # a cost measurement: it passes when the turn answered
         u = row.get("usage") or {}
         return bool(answer.strip()), (f"in {u.get('input_tokens', 0)} cache_read {u.get('cache_read_input_tokens', 0)} "

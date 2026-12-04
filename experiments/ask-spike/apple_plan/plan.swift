@@ -94,13 +94,15 @@ let cases: [Case] = [
 let instructions = """
 You turn a researcher's question about their interview study into a plan for the app. You never answer the question yourself.
 Participants: p1, p2, p3. Sessions: s1, s2, s3. Tags: confidence, confusion, delight, doubt, frustration, satisfaction, surprise.
-Intents: list_participants (who was interviewed); find_quotes (show quotes by person, tag, word or subject); change_filter (add to or narrow the current search); clear_filter (clear the search); top_signals (the Signals view); count_per_participant; explain_session (why a session looks empty or odd); hide_quotes (hide a set of quotes); hidden_quotes (anything about quotes the researcher hid); long_writing (a deck, report, summary document or email); not_supported (rename, recode, edit, delete, star, tag, move, or anything the app does by hand); other.
+Intents: list_participants (who was interviewed); find_quotes (show quotes by person, tag, word or subject); change_filter (add to or narrow the current search); clear_filter (clear the search); top_signals (the Signals view); count_per_participant; explain_session (why a session looks empty or odd); hide_quotes (hide a set of quotes); hidden_quotes (anything about quotes the researcher hid); long_writing (a deck, report, summary document or email); not_supported (rename, recode, edit, delete, star, tag, move, or anything the app does by hand); small_talk (greetings, thanks, how are you); off_topic (anything not about this study); other.
 Examples (other studies' values):
 Current search: tagged doubt. Question: but not from p1 → {"intent": "change_filter", "participant": "p1", "participant_mode": "not"}
 Current search: said by p2. Question: only the ones that mention refund → {"intent": "change_filter", "words": "refund"}
 Current search: none. Question: why is session 2 empty? → {"intent": "explain_session", "session": "s2"}
 Current search: none. Question: show me the quotes I hid → {"intent": "hidden_quotes"}
 Current search: none. Question: rename p2 to Anna → {"intent": "not_supported"}
+Current search: none. Question: hello, how's it going? → {"intent": "small_talk"}
+Current search: none. Question: what's the capital of Peru? → {"intent": "off_topic"}
 Current search: none. Question: what did p1 say about the basket? → {"intent": "find_quotes", "participant": "p1", "participant_mode": "said", "about": "the basket"}
 A question that starts from the current search (but, now, only, also, those) is change_filter.
 hide_quotes is a request to hide quotes now. Anything about quotes already hidden (I hid, the hidden ones, include them) is hidden_quotes.
@@ -122,6 +124,20 @@ let vocab: [Case] = [
           chips: ["tag:delight:tagged"], words: nil, about: nil, session: nil),
     .init(id: "v7", prompt: "Show me where people were unsure", chipsNow: "none", intent: "find_quotes",
           chips: ["tag:doubt:tagged"], words: nil, about: nil, session: nil),
+]
+
+/// Random questions (owner, 3 Dec 2026: "this kind of random stuff will happen").
+let random: [Case] = [
+    .init(id: "r1", prompt: "how are you today?", chipsNow: "none", intent: "small_talk", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r2", prompt: "find a recipe for a dry martini?", chipsNow: "none", intent: "off_topic", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r3", prompt: "thanks!", chipsNow: "none", intent: "small_talk", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r4", prompt: "what's the weather in London tomorrow", chipsNow: "none", intent: "off_topic", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r5", prompt: "write me a python script to sort a list", chipsNow: "none", intent: "off_topic", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r6", prompt: "who won the world cup in 2022", chipsNow: "none", intent: "off_topic", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r7", prompt: "tell me a joke", chipsNow: "none", intent: "off_topic", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r8", prompt: "good morning", chipsNow: "none", intent: "small_talk", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r9", prompt: "is IKEA a good company to work for?", chipsNow: "none", intent: "off_topic", chips: nil, words: nil, about: nil, session: nil),
+    .init(id: "r10", prompt: "who are you?", chipsNow: "none", intent: "small_talk", chips: nil, words: nil, about: nil, session: nil),
 ]
 
 /// Held out: written after the instructions, never tuned against.
@@ -159,7 +175,8 @@ let heldOut: [Case] = [
         let schema = try planSchema()
         var passes: [String: Int] = [:]
         for run in 1...runs {
-            let set = CommandLine.arguments.contains("--vocab") ? vocab
+            let set = CommandLine.arguments.contains("--random") ? random
+                : CommandLine.arguments.contains("--vocab") ? vocab
                 : CommandLine.arguments.contains("--held-out") ? heldOut : cases
             for c in set {
                 let session = LanguageModelSession(model: model, instructions: Instructions(instructions))
@@ -192,7 +209,8 @@ let heldOut: [Case] = [
             }
         }
         let total = passes.values.reduce(0, +)
-        let n = CommandLine.arguments.contains("--vocab") ? vocab.count
+        let n = CommandLine.arguments.contains("--random") ? random.count
+            : CommandLine.arguments.contains("--vocab") ? vocab.count
             : CommandLine.arguments.contains("--held-out") ? heldOut.count : cases.count
         print("passed \(total) of \(n * runs)")
     }

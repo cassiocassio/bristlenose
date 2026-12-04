@@ -263,7 +263,6 @@
     grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 3px 8px; align-items: baseline;
     overflow-y: auto; overscroll-behavior: contain; /* max-height set by script: 8 recordings, or the user's drag */
   }
-  .files-scroll.more { mask-image: linear-gradient(#000 calc(100% - 14px), transparent); }
 
   /* Usage: a plain table, numbers right-aligned in tabular figures */
   .ut { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -298,12 +297,8 @@
   .c-mac { fill: light-dark(#8e8e93, #8e8e93); background: light-dark(#8e8e93, #8e8e93); }
   .c-ai { fill: var(--blue); background: var(--blue); }
   .h-current { margin-top: 30px; }
-  /* 5a: the combined table, a timeline column on the right */
-  .ut .tl { padding: 0 0 0 12px; width: 168px; vertical-align: middle; }
-  .ut .tl svg { display: block; overflow: visible; }
-  .ut tr.axis td { padding: 0; }
-  .ut .tl .grid { stroke: var(--rule); stroke-width: 1; }
-  .ut .tl text { font: 500 10px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: 0.12px; fill: var(--muted); }
+  /* 5a: the table, then its own chart under it, rows in the same order */
+  .chart.below { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--rule); }
   .figs.four { gap: 22px; }
   /* the popover opens from the row's trailing edge (NSPopover preferredEdge .maxX):
      the arrow is on its left, it covers the main window, never the other projects */
@@ -415,13 +410,14 @@
     <h3>What changed from the first pass</h3>
     <ul>
       <li><b>It opens to the right of the row</b> (the popover's preferred edge is the row's trailing side), with the arrow on its left edge. It lies over the main window, so the projects above and below stay visible and clickable, and the arrow still says which row it belongs to. If the window is too close to the screen's right edge, AppKit flips it to the other side by itself.</li>
-      <li><b>A segmented control at the top</b>: Project, Usage, Performance. The project's header stays put under it, so you always know which study you are reading. The popover resizes to each tab: Project and Usage at 424 pt, Performance at 560 pt so the chart has room. Width and height move together on one critically damped spring (SwiftUI's <code>.smooth</code>: response 0.4 s, no bounce), the new tab fading in as the box opens, and the selected segment slides across on the same spring. The arrow stays on the row. With Reduce Motion on it changes at once. In AppKit this is <code>NSPopover.contentSize</code> set inside an animation context, with <code>animates</code> on.</li>
-      <li><b>Project, revised 2 Dec:</b> <b>Where</b> comes first. The folder is drawn as Finder draws a location (its path bar, and "Where" in its own Get Info): one item per folder with its real icon and display name (the drive, the house for the home folder, the provider for a cloud location), grey chevrons, never <code>~/…</code>. Short of room, the leading items drop their names and keep their icons; the folder itself keeps its name longest. Each item is clickable and reveals that folder: <code>NSPathControl</code>. The full POSIX path is the tooltip. The Show in Finder button stays at the bottom as well. <b>Analysed</b> reads "took 9 minutes · 204K tokens": the total is the Usage tab's, so the two agree, and it follows Settings ▸ Show analysis usage (the cost when that is chosen, nothing when Off). <b>LLM Model</b> replaces <i>AI</i>: the provider, then the highest-tier model the run used (here every call was Sonnet 4.6; a run that mixed models names the top one, and the Usage tab lists each). <b>Agents</b> is the last section: a Finder-style checkbox (the same act as Turn On/Off Agent Access) and one line under it.</li>
+      <li><b>A segmented control at the top</b>: Project, Usage, Performance. The project's header stays put under it, so you always know which study you are reading. The popover resizes to each tab: Project and Usage at 424 pt, Performance at 560 pt so the chart has room. Width and height move together on one critically damped spring (SwiftUI's <code>.smooth</code>: response 0.4 s, no bounce), the new tab fading in as the box opens. The selected segment moves at once, as an <code>NSSegmentedControl</code>'s does: only the box springs, so the control never lags the click. The arrow stays on the row. With Reduce Motion on it changes at once. In AppKit this is <code>NSPopover.contentSize</code> set inside an animation context, with <code>animates</code> on.</li>
+      <li><b>Project, revised 2 Dec:</b> <b>Where</b> comes first. The folder is drawn as Finder draws a location (its path bar, and "Where" in its own Get Info): one item per folder with its real icon and display name (the drive, the house for the home folder, the provider for a cloud location), grey chevrons, never <code>~/…</code>. Short of room, the leading items drop their names and keep their icons; the folder itself keeps its name longest. Each item is clickable and reveals that folder: <code>NSPathControl</code>. The full POSIX path is the tooltip. The Show in Finder button stays at the bottom as well. <b>Tokens</b> is the Usage tab's total, so the two agree, and it follows Settings ▸ Show analysis usage (Estimated cost when that is chosen, no row when Off). <b>LLM Model</b> replaces <i>AI</i>: the provider, then the highest-tier model the run used (here every call was Sonnet 4.6; a run that mixed models names the top one, and the Usage tab lists each). <b>Agents</b> is the last section: a Finder-style checkbox (the same act as Turn On/Off Agent Access) and one line under it.</li>
       <li><b>Long paths, measured (4 Dec).</b> The HIG: a long path "hides names between the first and last items". AppKit's own <code>NSPathControl</code>, rendered on this Mac with a six-folder path, keeps the first name and the last two at 380 pt; at 240 pt it drops every name but the last and cuts that one at its end ("Bristlenos"); at 140 pt it crops the last item off. So the stock control loses the end you most need. This keeps both ends, in four steps: middle names go (icons stay, from the left); then the middle folders fold into one <b>…</b> item that opens a menu of them (the pop-up path control's menu, click it); then the first item keeps only its icon; last, the folder's own name truncates in the middle. Hover any icon for its name. <i>Not swipeable:</i> no Mac path control scrolls sideways, and a scrolled path hides the very ends this keeps. The stock control also roots a path in the home folder at the home folder ("cassio", not Macintosh HD), and a OneDrive path at "OneDrive"; both are drawn that way here. The "Folder" label is gone: the path has the section's full width.
         <div class="pathspec" id="pathspec"></div></li>
       <li><b>The header icon opens the icon picker</b> (click it): the shipped <code>IconPickerPopover</code>, 10 columns of 32 pt with the selected icon tinted and outlined in the accent colour, as a popover off the icon over Get Info. Choosing one flips the icon in the header and on the sidebar row together (<code>SidebarIconFlip</code>). Hover shows a faint backing and the tooltip "Choose Icon…" (the menu item's own words, no new string); Tab reaches it and Space opens it. Finder's precedent: the icon in Get Info is where you change an item's icon. The grid holds all 100 palette entries with their real labels as tooltips; a browser cannot draw SF Symbols, so the figurative ones show a placeholder.</li>
-      <li><b>Analysis</b> gives the run's facts a line each, in Body: Analysed (the date), Took, Tokens (or Estimated cost, per the setting).</li>
-      <li><b>History</b> (new), Finder's Created / Modified / Last opened idea applied to a study, every date already on disk: <i>Interviews</i>, the range of the recordings' dates (serve DB <code>sessions.session_date</code>); <i>Added</i>, when Bristlenose first saw the study (<code>study.json</code> <code>minted_at</code>, <code>projects.json</code> <code>created_at</code>); <i>Edited</i>, the researcher's last change (newest of <code>quote_edits</code>, <code>heading_edits</code>, starred/hidden quotes); <i>Opened</i> (<code>projects.json</code> <code>last_opened</code>); <i>Runs</i>, closed, only when there is more than one: each run's date, outcome and time from <code>pipeline-events.jsonl</code> (4b has four). Caveat: a Re-analyse sets the output folder aside, so runs before it leave the log. Not kept anywhere today: when an agent last asked (memory only) and when the report was exported.</li>
+      <li><b>Analysis</b> gives the run's facts a line each, in Body: Analysed (the date), Analysed in, Tokens (or Estimated cost, per the setting). The run's length has one name and one form everywhere it appears (Project, the Runs list, Usage): <i>Analysed in</i>, "9 min 24 s". <i>To check before building:</i> the shared <code>duration_human</code> format (<code>docs/design-shared-formats.md</code>) has no seconds, so this is either a new format or the house one.</li>
+      <li><b>Review fixes (4 Dec).</b> Dates in the Mac's own form, "21 Nov 2026 at 10:45", "Today at 09:12". <i>Opened</i> is now <i>Last opened</i>, Finder's word. The agents note has one form, "Last asked: 2 hours ago" and "Last asked: Never". "Claude · Sonnet 4.6" is one size throughout. The Files list no longer fades at its foot: the half row already says there is more.</li>
+      <li><b>History</b> (new), Finder's Created / Modified / Last opened idea applied to a study, every date already on disk: <i>Interviews</i>, the range of the recordings' dates (serve DB <code>sessions.session_date</code>); <i>Added</i>, when Bristlenose first saw the study (<code>study.json</code> <code>minted_at</code>, <code>projects.json</code> <code>created_at</code>); <i>Edited</i>, the researcher's last change (newest of <code>quote_edits</code>, <code>heading_edits</code>, starred/hidden quotes); <i>Last opened</i> (<code>projects.json</code> <code>last_opened</code>); <i>Runs</i>, closed, only when there is more than one: each run's date, outcome and time from <code>pipeline-events.jsonl</code> (4b has four). Caveat: a Re-analyse sets the output folder aside, so runs before it leave the log. Not kept anywhere today: when an agent last asked (memory only) and when the report was exported.</li>
       <li><b>Cloud paths:</b> measured on this Mac, the file system's display names give <i>Macintosh HD › Users › cassio › Library › CloudStorage › OneDrive-Personal</i>, which a stock <code>NSPathControl</code> would show in full. Finder starts a cloud location at the provider (its sidebar says <i>OneDrive</i>), so the app sets the path items itself from the File Provider root, as 4b shows. <i>To check in Finder:</i> what its path bar shows for a folder inside OneDrive.</li>
       <li><b>The agents line needs data the app does not keep yet.</b> "Last asked" comes from <code>ServeFleet.lastAgentCallAt</code>, which is held in memory per serve; Settings ▸ MCP Agents says so ("Last asked is remembered only while a project is open"). So "Last asked: Never" would be untrue after a relaunch. To say whether an agent has ever read the study, the time needs saving per project (beside the access flag in <code>projects.json</code>). "Just now" (under five minutes, the sidebar's threshold) covers "being read now". The words are shipped: <i>Last asked</i>, <i>Never</i>, <i>Just now</i>.</li>
       <li><b>Project</b> is the first pass's content. <b>Recordings opens by default</b> and lists the files analysed; <b>Not used</b> and <b>Left alone</b> start closed. Past its ceiling (about eight file rows) the <b>Files</b> section scrolls on its own, and Analysis and Where stay in view (4b).</li>
@@ -439,7 +435,7 @@
       <tr><td>Recording length, speed</td><td>serve DB, <code>sessions.duration_seconds</code></td><td>1 h 32 min of recordings in 9 min 24 s: 9.8 times real time.</td></tr>
     </table></div>
     <h3>New words (each needs a key in 21 locales)</h3>
-    <p>Tab names <span class="newcopy">Project</span>, <span class="newcopy">Usage</span>, <span class="newcopy">Performance</span>; column heads <span class="newcopy">Stage</span>, <span class="newcopy">Model</span> (<i>Tokens</i> and <i>Estimated cost</i> are shipped); <span class="newcopy">Analysis</span>, <span class="newcopy">Total</span>; <span class="newcopy">Took</span>, <span class="newcopy">Recordings</span>, <span class="newcopy">Faster than real time</span>; <span class="newcopy">Preparing recordings</span>; legend <span class="newcopy">This Mac</span>. Stage names are the shipped <code>desktop.chrome.stage.*</code> keys.</p>
+    <p>Tab names <span class="newcopy">Project</span>, <span class="newcopy">Usage</span>, <span class="newcopy">Performance</span>; column heads <span class="newcopy">Stage</span>, <span class="newcopy">Model</span> (<i>Tokens</i> and <i>Estimated cost</i> are shipped); <span class="newcopy">Analysis</span>, <span class="newcopy">Total</span>; <span class="newcopy">Analysed in</span>, <span class="newcopy">Recordings</span>, <span class="newcopy">Faster than real time</span>; <span class="newcopy">Preparing recordings</span>; legend <span class="newcopy">This Mac</span>. Stage names are the shipped <code>desktop.chrome.stage.*</code> keys.</p>
     <h3>Open questions</h3>
     <ul>
       <li><b>Show analysis usage set to Off</b>: hide the Usage tab, or keep it? The setting was written for the 5-second row line; Get Info is asked for. Proposed: keep the tab and let the setting govern only the row.</li>
@@ -452,7 +448,7 @@
   <h2>Iteration (2 Dec): Usage and Performance as one tab</h2>
   <div class="frames" style="grid-template-columns: 1fr; overflow-x: auto;">
     <div class="frame">
-      <div class="frame-bar"><b>5a · Usage</b> · Talismanic · the table and the timeline as one: stage, model, tokens, estimated cost, and when it ran</div>
+      <div class="frame-bar"><b>5a · Usage</b> · Talismanic · figures, then the table (stage, model, tokens, estimated cost), then the timeline in the same row order</div>
       <div class="split">
         <div class="sb"><div class="row"><svg class="ico"><use href="#p-hexagon"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div><div class="row sel"><svg class="ico"><use href="#p-drop"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#p-diamond"/></svg><div><div class="name">Banking pilot</div></div><div class="count">4</div></div><div class="row"><svg class="ico"><use href="#p-bolt"/></svg><div><div class="name">Kiosk</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#p-star"/></svg><div><div class="name">Diary study</div></div><div class="count">12</div></div><div class="row"><svg class="ico"><use href="#p-heart"/></svg><div><div class="name">Onboarding v2</div></div><div class="count">8</div></div></div>
         <div class="mainwin"><div class="pop gi side" data-tab="usage" data-study="talismanic" data-variant="combined"></div></div>
@@ -460,13 +456,14 @@
     </div>
   </div>
   <div class="commentary">
-    <div class="lbl">COMMENTARY · 5a, the combined tab. 4a–4d stay above for comparison.</div>
+    <div class="lbl">COMMENTARY · 5a, the combined tab, redrawn 4 Dec as a table above a chart. 4a–4d stay above for comparison.</div>
     <ul>
-      <li><b>Two tabs, Project and Usage.</b> Usage now answers both "how much" and "how long" in one place: four figures at the top (time taken, speed against real time, tokens, estimated cost), then one table where each stage has its model, tokens and cost, and its bar on a shared time axis.</li>
-      <li><b>Rows are the Usage tab's</b>, plus the two stages that took time and no tokens (preparing, building the report). <b>Finding topics and Finding quotes ran together</b>, per session, so one bar spans both rows rather than the two being merged into one row or the timeline inventing a split it does not know.</li>
-      <li><b>Signals</b> runs after the analysis, in the report, so it has tokens and cost but no bar on this run's timeline.</li>
-      <li><b>Width</b> is the table's natural width with a 168 pt timeline column; the bars share one axis and the gridlines run unbroken through the rows, as Swift Charts' <code>BarMark(xStart:xEnd:y:)</code> with an <code>AxisGridLine</code> would draw them.</li>
-      <li><b>Figures:</b> Title 3, emphasized, captions Subheadline above, as on the Performance tab. "Recordings 1 h 32 min" is left out: the header already says it.</li>
+      <li><b>Two tabs, Project and Usage.</b> Usage answers "how much" and "how long" in one place: four figures (time taken, speed against real time, tokens, estimated cost), then the table, then the timeline.</li>
+      <li><b>Two standard controls, not one hybrid.</b> The first 5a put a bar column inside the table, with a bar spanning two rows and an axis row in the middle of the table: web-shaped. Now the table is a plain table (the Usage tab's, plus the two stages that took time and no tokens) and the chart is a separate Swift Chart under a rule, at the popover's full width, its rows in the table's order so the eye can cross between them.</li>
+      <li><b>Finding topics and Finding quotes ran together</b>, per session, so one bar covers both rows. In Swift Charts that is a <code>RectangleMark</code> spanning two bands rather than a <code>BarMark</code> per row; the timeline does not invent a split it does not know.</li>
+      <li><b>Signals</b> runs after the analysis, in the report, so it is in the table and not on this run's timeline.</li>
+      <li><b>Width</b> is the table's natural width; the chart takes it, so nothing gets wider than the Usage tab of 4c.</li>
+      <li><b>Open:</b> the Tokens and Estimated cost figures repeat the Total row below them. Keep the four figures (the brief asked for big numbers at the top), or keep only the two time figures, since the table already ends in the totals.</li>
     </ul>
   </div>
 
@@ -721,7 +718,7 @@
 const STUDIES = {
   talismanic: {
     name: "Talismanic", icon: "p-drop", summary: "3 sessions · 3 participants · 1 h 32 min",
-    analysed: "21 Nov 2026, 10:45", took: "9 minutes", usageTotal: "204K tokens", ai: "Claude", model: "Sonnet 4.6", transcription: "Whisper",
+    analysed: "21 Nov 2026 at 10:45", took: "9 min 24 s", usageTotal: "204K tokens", ai: "Claude", model: "Sonnet 4.6", transcription: "Whisper",
     recordings: [
       ["2026-09-27 1035 — Object UR session.mp4", "37:53"],
       ["p1 Fermentation Jar - MicrosoftTeams-video.mp4", "18:12"],
@@ -730,12 +727,12 @@ const STUDIES = {
     notUsed: null,
     leftAlone: [["Discussion guide.docx", "24 KB"]],
     folder: [["cassio","i-home"],["Research","i-folder"],["Talismanic","i-folder"]], posix: "~/Research/Talismanic",
-    history: { interviews: "9 May – 27 Sep 2026", added: "16 Nov 2026", edited: "21 Nov 2026, 13:28", opened: "Today, 09:12",
-      runs: [["21 Nov 2026, 10:45", "Analysed", "9 minutes"]] }, agent: true, lastAsked: "2 hours ago",
+    history: { interviews: "9 May – 27 Sep 2026", added: "16 Nov 2026", edited: "21 Nov 2026 at 13:28", opened: "Today at 09:12",
+      runs: [["21 Nov 2026 at 10:45", "Analysed", "9 min 24 s"]] }, agent: true, lastAsked: "2 hours ago",
   },
   checkout: {
     name: "Checkout study", icon: "p-hexagon", summary: "20 sessions · 21 participants · 14 h 06 min",
-    analysed: "3 Nov 2026, 09:40", took: "48 minutes", usageTotal: "612K tokens", ai: "ChatGPT", model: "GPT-5.6 Terra", transcription: "Teams transcript (12), Whisper (8)",
+    analysed: "3 Nov 2026 at 09:40", took: "48 min 12 s", usageTotal: "612K tokens", ai: "ChatGPT", model: "GPT-5.6 Terra", transcription: "Teams transcript (12), Whisper (8)",
     recordings: [
       ["P01 Checkout interview.mp4","41:02"],["P02 Checkout interview.mp4","38:47"],
       ["2026-10-14 0930 P03.mp4","44:10"],["P04 Sam - MicrosoftTeams-video.mp4","52:31"],
@@ -754,9 +751,9 @@ const STUDIES = {
     leftAlone: [["double_click_to_convert_01.zoom","2 KB"],["playback.m3u","1 KB"],["Consent forms.pdf","1.2 MB"],
       ["Screener.xlsx","88 KB"],["Notes P03.txt","4 KB"],["Thumbs.db","12 KB"]],
     folder: [["OneDrive","i-onedrive"],["Clients","i-folder"],["Acme Retail","i-folder"],["2026","i-folder"],["Checkout redesign","i-folder"],["Interviews","i-folder"]], posix: "~/Library/CloudStorage/OneDrive-Personal/Clients/Acme Retail/2026/Checkout redesign/Interviews",
-    history: { interviews: "14 – 28 Oct 2026", added: "26 Oct 2026", edited: "Yesterday, 17:40", opened: "Today, 08:55",
-      runs: [["3 Nov 2026, 09:40", "Analysed", "48 minutes"], ["28 Oct 2026, 16:02", "Stopped", "12 minutes"],
-             ["27 Oct 2026, 11:15", "Out of credit", "6 minutes"], ["27 Oct 2026, 10:58", "Transcribed", "21 minutes"]] }, agent: false, lastAsked: null,
+    history: { interviews: "14 – 28 Oct 2026", added: "26 Oct 2026", edited: "Yesterday at 17:40", opened: "Today at 08:55",
+      runs: [["3 Nov 2026 at 09:40", "Analysed", "48 min 12 s"], ["28 Oct 2026 at 16:02", "Stopped", "12 min 3 s"],
+             ["27 Oct 2026 at 11:15", "Out of credit", "6 min 40 s"], ["27 Oct 2026 at 10:58", "Transcribed", "21 min 5 s"]] }, agent: false, lastAsked: null,
   },
 };
 
@@ -796,23 +793,23 @@ function fileRows(list) {
 function projectPane(s) {
   const nu = s.notUsed ? `<div class="k">Not used</div><div class="v"><details><summary>${esc(s.notUsed[0])}</summary>${fileRows(s.notUsed[1])}<div class="fsec-foot">Zoom saved one track per person. The combined audio was transcribed.</div></details></div>` : "";
   const la = s.leftAlone && s.leftAlone.length ? `<div class="k">Left alone</div><div class="v"><details><summary>${s.leftAlone.length} other file${s.leftAlone.length > 1 ? "s" : ""}</summary>${fileRows(s.leftAlone)}<div class="fsec-foot"><a href="#" style="color:var(--link);text-decoration:none">Supported formats</a></div></details></div>` : "";
-  const asked = s.lastAsked ? `Last asked ${esc(s.lastAsked)}` : "Last asked: Never";
+  const asked = `Last asked: ${s.lastAsked ? esc(s.lastAsked) : "Never"}`;
   return `
     <div class="info-sec"><h4>Where</h4><div class="kv">
       <div class="pathrow">${pathHTML(s.folder, s.posix)}</div>
     </div></div>
     <div class="info-sec"><h4>Analysis</h4><div class="kv">
       <div class="k">Analysed</div><div class="v">${esc(s.analysed)}</div>
-      <div class="k newcopy">Took</div><div class="v">${esc(s.took)}</div>
+      <div class="k newcopy">Analysed in</div><div class="v">${esc(s.took)}</div>
       <div class="k">Tokens</div><div class="v">${esc(s.usageTotal.replace(" tokens", ""))}</div>
-      <div class="k newcopy">LLM Model</div><div class="v">${esc(s.ai)} <small>· ${esc(s.model)}</small></div>
+      <div class="k newcopy">LLM Model</div><div class="v">${esc(s.ai)} · ${esc(s.model)}</div>
       <div class="k">Transcription</div><div class="v">${esc(s.transcription)}</div>
     </div></div>
     <div class="info-sec"><h4 class="newcopy" style="outline-offset:0">History</h4><div class="kv">
       <div class="k newcopy">Interviews</div><div class="v">${esc(s.history.interviews)}</div>
       <div class="k newcopy">Added</div><div class="v">${esc(s.history.added)}</div>
       <div class="k newcopy">Edited</div><div class="v">${esc(s.history.edited)}</div>
-      <div class="k newcopy">Opened</div><div class="v">${esc(s.history.opened)}</div>
+      <div class="k newcopy">Last opened</div><div class="v">${esc(s.history.opened)}</div>
       ${s.history.runs.length > 1 ? `<div class="k newcopy">Runs</div><div class="v"><details><summary>${s.history.runs.length} runs</summary><div class="list">${
         s.history.runs.map(([d, o, t]) => `<div class="run"><span>${esc(d)}</span><span class="ro">${esc(o)}</span><span class="rt">${esc(t)}</span></div>`).join("")}</div></details></div>` : ""}
     </div></div>
@@ -887,27 +884,14 @@ const COMBINED = [
   ["Building report", "", null, null, null, null, 563, 564, "mac", 1],
 ];
 function combinedPane() {
-  const TW = 168, ROW = 20, SPAN = 600, x = t => (t / SPAN) * TW;
-  const grid = h => [0, 2, 4, 6, 8, 10].map(m => `<line class="grid" x1="${x(m * 60)}" x2="${x(m * 60)}" y1="0" y2="${h}"/>`).join("");
-  const bar = (a, b, where, h) => {
-    const y = h > ROW ? 4 : 5.5, bh = h > ROW ? h - 8 : 9;
-    return `<rect class="${where === "ai" ? "c-ai" : "c-mac"}" x="${x(a)}" y="${y}" width="${Math.max(2.5, x(b) - x(a))}" height="${bh}" rx="2"/>`;
-  };
-  const tl = (r) => {
-    if (r[9] === 0) return "";                       // covered by the row above's rowspan
-    const h = ROW * r[9];
-    return `<td class="tl"${r[9] > 1 ? ` rowspan="${r[9]}"` : ""}><svg width="${TW}" height="${h}">${grid(h)}${bar(r[6], r[7], r[8], h)}<title>${esc(r[9] > 1 ? "Finding topics and quotes, together" : r[0])}: ${Math.round(r[7] - r[6])} s</title></svg></td>`;
-  };
   const row = r => {
     const tok = r[2] == null ? "–" : k(r[2] + r[3]);
     const tip = r[2] == null ? (r[1] ? "On this Mac" : "") : `${grp(r[2])} in · ${grp(r[3])} out · ${r[4]} call${r[4] > 1 ? "s" : ""}`;
     const lbl = r[10] ? `<span style="text-decoration:underline dashed var(--blue);text-underline-offset:3px">${esc(r[0])}</span>` : esc(r[0]);
-    return `<tr title="${esc(tip)}" style="height:${ROW}px"><td>${lbl}</td><td class="m">${esc(r[1])}</td><td class="n">${tok}</td><td class="n">${usd(r[5])}</td>${tl(r)}</tr>`;
+    return `<tr title="${esc(tip)}"><td>${lbl}</td><td class="m">${esc(r[1])}</td><td class="n">${tok}</td><td class="n">${usd(r[5])}</td></tr>`;
   };
   const sum = rows => rows.reduce((a, r) => [a[0] + (r[2] || 0) + (r[3] || 0), a[1] + (r[5] || 0)], [0, 0]);
   const [aTok, aUsd] = sum(COMBINED), [tTok, tUsd] = sum(COMBINED.concat([SIGNALS]));
-  const ticks = [0, 2, 4, 6, 8, 10].map(m => `<text x="${x(m * 60)}" y="11" text-anchor="middle">${m}</text>`).join("")
-    + `<text x="${TW}" y="23" text-anchor="end">min</text>`;
   return `<div class="figs four">
       <div><b>9 min 24 s</b><span class="newcopy">Analysed in</span></div>
       <div><b>9.8×</b><span class="newcopy">Faster than real time</span></div>
@@ -915,16 +899,40 @@ function combinedPane() {
       <div><b>${usd(tUsd)}</b><span>Estimated cost</span></div>
     </div>
     <table class="ut">
-      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th><th class="tl"></th></tr>
+      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th></tr>
       ${COMBINED.map(row).join("")}
-      <tr class="axis"><td colspan="4"></td><td class="tl"><svg width="${TW}" height="26">${ticks}</svg></td></tr>
-      <tr class="sub"><td>Analysis</td><td></td><td class="n">${k(aTok)}</td><td class="n">${usd(aUsd)}</td><td></td></tr>
-      <tr title="${esc(`${grp(SIGNALS[2])} in · ${grp(SIGNALS[3])} out · ${SIGNALS[4]} calls`)}"><td>Signals</td><td class="m">Sonnet 4.6</td><td class="n">${k(SIGNALS[2] + SIGNALS[3])}</td><td class="n">${usd(SIGNALS[5])}</td><td></td></tr>
-      <tr class="tot"><td>Total</td><td></td><td class="n">${k(tTok)}</td><td class="n">${usd(tUsd)}</td><td></td></tr>
+      <tr class="sub"><td>Analysis</td><td></td><td class="n">${k(aTok)}</td><td class="n">${usd(aUsd)}</td></tr>
+      ${row(SIGNALS)}
+      <tr class="tot"><td>Total</td><td></td><td class="n">${k(tTok)}</td><td class="n">${usd(tUsd)}</td></tr>
     </table>
+    <div class="chart below" data-combined></div>
     <div class="legend"><span><i class="c-mac"></i><span class="newcopy">This Mac</span></span><span><i class="c-ai"></i>Claude</span></div>
     <div class="foot newcopy">List-price estimate, in US dollars. Your provider has the bill.</div>
-    <div class="foot" style="margin-top:6px"><a class="ext newcopy" href="https://platform.claude.com/settings/billing" onclick="return false">Claude billing and usage</a></div>`;
+    <div class="foot" style="margin-top:6px"><a class="ext newcopy" href="https://platform.claude.com/settings/billing" title="https://platform.claude.com/settings/billing" onclick="return false">Claude billing and usage</a></div>`;
+}
+/* 5a's chart: the table's Analysis rows in the table's order, drawn at the
+   popover's width once that is known. Topics and quotes ran together, so one
+   bar covers both rows (a RectangleMark across two bands, not a BarMark). */
+function combinedChart(W) {
+  const labelW = 158, rowH = 17, top = 2, plotW = W - labelW - 6, span = 600, n = COMBINED.length;
+  const x = t => labelW + (t / span) * plotW;
+  let g = "";
+  for (let m = 0; m <= 10; m += 2) {
+    const xx = x(m * 60);
+    g += `<line class="grid" x1="${xx}" x2="${xx}" y1="${top}" y2="${top + n * rowH}"/>`;
+    g += `<text x="${xx}" y="${top + n * rowH + 12}" text-anchor="middle">${m}</text>`;
+  }
+  g += `<text x="${labelW + plotW}" y="${top + n * rowH + 25}" text-anchor="end">min</text>`;
+  COMBINED.forEach((r, i) => {
+    const y = top + i * rowH;
+    g += `<text x="${labelW - 8}" y="${y + rowH / 2 + 4}" text-anchor="end"${r[10] ? ' style="text-decoration:underline dashed var(--blue);text-underline-offset:3px"' : ""}>${esc(r[0])}</text>`;
+    if (r[9] === 0) return; // drawn by the row above
+    const h = rowH * r[9], w = Math.max(2.5, x(r[7]) - x(r[6]));
+    const name = r[9] > 1 ? "Finding topics and quotes, together" : r[0];
+    g += `<rect class="${r[8] === "ai" ? "c-ai" : "c-mac"}" x="${x(r[6])}" y="${y + 4}" width="${w}" height="${h - 8}" rx="2"><title>${esc(name)}: ${Math.round(r[7] - r[6])} s</title></rect>`;
+  });
+  const H = top + n * rowH + 28;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Analysis timeline">${g}</svg>`;
 }
 
 /* IconPickerPopover.palette, all 100, read from the Swift source. A browser cannot
@@ -1130,9 +1138,11 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     pop.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.dataset.p === t));
     // measure the new tab at its own width, natural height
     clearTimeout(settle);
-    clip.style.transition = "none"; ind.style.transition = "none";
+    clip.style.transition = "none";
     pop.dataset.cur = t;
     const w = needWidth(t);
+    const cc = pop.querySelector(`.pane[data-p="${t}"] .chart[data-combined]`);
+    if (cc && !cc.firstChild) cc.innerHTML = combinedChart(w);
     clip.style.width = w + "px"; clip.style.height = "auto";
     fitPaths(pop); truncateMiddle(pop);
     if (t === "project") sizeFiles();
@@ -1145,7 +1155,6 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     void clip.offsetWidth;
     const tr = `width ${SPRING_MS}ms ${springEase}, height ${SPRING_MS}ms ${springEase}`;
     clip.style.transition = tr;
-    ind.style.transition = `transform ${SPRING_MS}ms ${springEase}, width ${SPRING_MS}ms ${springEase}`;
     clip.style.width = to.w + "px"; clip.style.height = to.h + "px";
     pane.classList.remove("enter");
     placeIndicator();
@@ -1155,8 +1164,6 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
     requestAnimationFrame(() => {
       fitPaths(pop);
       truncateMiddle(pop); // again once layout has settled
-      pop.querySelectorAll(".files-scroll").forEach(fs => fs.classList.toggle("more",
-        fs.scrollHeight > fs.clientHeight + 1 && fs.scrollTop + fs.clientHeight < fs.scrollHeight - 1));
     });
   };
   pop.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => show(b.dataset.t)));

@@ -26,8 +26,6 @@ D4_CASES = [
      "Included in D4 on purpose: Azure's own 401 says “invalid subscription key or wrong API endpoint”, so the key is never certain."),
     ("noScheme", "Endpoint without https://",
      "Decided before any request is sent; today it is also labelled “Invalid key”."),
-    ("unreachable", "Nothing answers (mistyped resource)",
-     "Unchanged by D4 as rendered: this is the “Unavailable” status, not “Invalid key”. The design lists host-not-found under D4; see question 2."),
 ]
 
 

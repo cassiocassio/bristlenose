@@ -34,7 +34,9 @@ vi.mock("../../contexts/ConditionStore", async () => {
 const quotesCtx = vi.hoisted(() => ({ toggleStar: vi.fn() }));
 vi.mock("../../contexts/QuotesContext", () => quotesCtx);
 
+import type { Editor } from "@tiptap/core";
 import { NotebookLens } from "./NotebookLens";
+import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
 
 type Ed = HTMLElement & {
   editor: {
@@ -567,21 +569,16 @@ describe("a right-click on a quote in the notebook (N18)", () => {
 });
 
 describe("Edit ▸ Undo while writing in the notebook", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    delete (window as unknown as Record<string, unknown>).webkit;
-    cleanup();
-  });
-
-  it("tells the app what can be undone, and undoes through the menu", async () => {
-    const posted: { type: string; canUndo?: boolean; canRedo?: boolean; undoLabel?: string | null; redoLabel?: string | null }[] = [];
-    (window as unknown as Record<string, unknown>).webkit = {
-      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
-    };
+  /** A page with one paragraph and one quote card; `held()` true makes a save
+   *  find the page taken by another window (it turns read-only). */
+  function renderPage(held: () => boolean = () => false) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
-        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (init?.method === "PUT") {
+          if (held()) return respond({ reason: "lease_held", detail: "lease_held" }, 409);
+          return respond({ revision: 2, lineage: "L", dropped: [] });
+        }
         if (url.includes("/notebook?client=")) {
           return respond({
             ...notebook("Lead"),
@@ -600,6 +597,20 @@ describe("Edit ▸ Undo while writing in the notebook", () => {
       }),
     );
     render(<NotebookLens />);
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (window as unknown as Record<string, unknown>).webkit;
+    cleanup();
+  });
+
+  it("tells the app what can be undone, and undoes through the menu", async () => {
+    const posted: { type: string; canUndo?: boolean; canRedo?: boolean; undoLabel?: string | null; redoLabel?: string | null }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    renderPage();
     const dom = await editorDom();
     const undoState = () => {
       const states = posted.filter((m) => m.type === "notebook-undo-state");
@@ -625,6 +636,89 @@ describe("Edit ▸ Undo while writing in the notebook", () => {
     expect(undoState()).toMatchObject({ canUndo: false, canRedo: false });
     menu("notebookUndo");
     expect(dom.editor.getText()).toContain("MORE");
+  }, 40000);
+
+  it("undoes the newest act, the page's or a card's, from the menu or a key, whatever has the focus", async () => {
+    resetUndoStore();
+    const posted: { type: string; canUndo?: boolean; undoLabel?: string | null }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    renderPage();
+    const dom = await editorDom();
+    const undoState = () => {
+      const states = posted.filter((m) => m.type === "notebook-undo-state");
+      return states[states.length - 1];
+    };
+    type(dom, "MORE");
+    // A star on a card in the page, after the typing.
+    const starred = { action: "star", undo: vi.fn(), redo: vi.fn() };
+    act(() => pushUndo(starred));
+    expect(undoState()).toMatchObject({ canUndo: true, undoLabel: "Undo Star" });
+    act(() => {
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "notebookUndo" } }));
+    });
+    await waitFor(() => expect(starred.undo).toHaveBeenCalledTimes(1));
+    expect(dom.editor.getText()).toContain("MORE");
+    expect(undoState()).toMatchObject({ canUndo: true, undoLabel: "Undo Typing" });
+    // In a browser, with a card's button (not the page) focused: the typing is
+    // the newest act left, so ⌘Z takes it rather than the report's stack.
+    // The page's undo scrolls to what it restores; jsdom draws no line boxes.
+    (dom.editor as unknown as Editor).view.coordsAtPos = () => ({ top: 0, bottom: 0, left: 0, right: 0 });
+    const button = document.createElement("button");
+    document.body.append(button);
+    act(() => button.focus());
+    const mac = /Mac|iP(hone|[oa]d)/.test(navigator.platform);
+    const press = new KeyboardEvent("keydown", { key: "z", metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true });
+    act(() => {
+      button.dispatchEvent(press);
+    });
+    expect(press.defaultPrevented).toBe(true);
+    expect(dom.editor.getText()).not.toContain("MORE");
+    expect(starred.undo).toHaveBeenCalledTimes(1);
+    button.remove();
+  }, 40000);
+
+  it("dims while a card's quote words are being edited, and names the right act once the page turns read-only", async () => {
+    resetUndoStore();
+    let held = false;
+    const posted: { type: string; canUndo?: boolean; undoLabel?: string | null }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    renderPage(() => held);
+    const dom = await editorDom();
+    const undoState = () => {
+      const states = posted.filter((m) => m.type === "notebook-undo-state");
+      return states[states.length - 1];
+    };
+    const starred = { action: "star", undo: vi.fn(), redo: vi.fn() };
+    act(() => pushUndo(starred));
+    type(dom, "MORE");
+    expect(undoState()).toMatchObject({ canUndo: true, undoLabel: "Undo Typing" });
+    // The quote's words are edited in place (EditableText): their own undo.
+    const words = document.createElement("span");
+    words.setAttribute("contenteditable", "true");
+    words.tabIndex = 0;
+    document.body.append(words);
+    act(() => words.focus());
+    expect(undoState()).toMatchObject({ canUndo: false });
+    act(() => words.blur());
+    words.remove();
+    act(() => {
+      document.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    expect(undoState()).toMatchObject({ canUndo: true, undoLabel: "Undo Typing" });
+    // The page itself is contenteditable too, and is not such a field.
+    const page = (dom.editor as unknown as Editor).view.dom;
+    page.tabIndex = 0;
+    act(() => page.focus());
+    expect(document.activeElement).toBe(page);
+    expect(undoState()).toMatchObject({ canUndo: true, undoLabel: "Undo Typing" });
+    // Another window takes the page: its typing is no longer ours to undo, the star still is.
+    held = true;
+    type(dom, "!");
+    await waitFor(() => expect(undoState()).toMatchObject({ canUndo: true, undoLabel: "Undo Star" }), { timeout: 5000 });
   }, 40000);
 });
 

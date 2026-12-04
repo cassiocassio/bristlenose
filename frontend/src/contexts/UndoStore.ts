@@ -117,6 +117,12 @@ export function useUndoState(): UndoState {
   return useSyncExternalStore(subscribe, getUndoState);
 }
 
+/** The acts Undo and Redo would take next, for the notebook's one timeline
+ *  (docs/design-notebook.md §13): it orders them against the page's own. */
+export function undoTops(): [UndoEntry | undefined, UndoEntry | undefined] {
+  return [undoStack[undoStack.length - 1], redoStack[redoStack.length - 1]];
+}
+
 /** Record an act that has just been done. A new act ends the redo branch. */
 export function pushUndo(entry: UndoEntry): void {
   undoStack.push(entry);

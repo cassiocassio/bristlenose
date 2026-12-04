@@ -38,7 +38,11 @@ import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { FormatBar } from "./FormatBar";
 import { GutterPlus } from "./GutterPlus";
-import { UndoNamesExt, undoNames } from "./undoNames";
+import { UndoNamesExt } from "./undoNames";
+import { NewestUndoKeys, newest, newestLabels, runNewest, watchUndoStore } from "./undoTimeline";
+import { subscribe as subscribeUndo } from "../../contexts/UndoStore";
+import { isEditing } from "../../utils/editing";
+import { isEmbedded } from "../../utils/embedded";
 import { LiveMention, LiveTag, chipNames, setChipNames } from "./chips";
 import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMenu";
 import { getCodebook, getPeople } from "../../utils/api";
@@ -511,6 +515,7 @@ function NotebookEditor({
       BlockSelectionExt,
       UndoRedo,
       UndoNamesExt,
+      NewestUndoKeys,
       Placeholder.configure({
         placeholder: ({ node }) => (node.type.name === "title" ? t("titlePlaceholder") : ""),
         showOnlyCurrent: false,
@@ -649,46 +654,79 @@ function NotebookEditor({
   }, [saver, saveState]);
   useEffect(() => () => setNotebookDirty(false), []);
 
-  // Edit ▸ Undo and Redo while writing here (§13): the app keeps the items and
-  // runs the editor's own history through them. A card's title or note has its
-  // own undo, so they dim while one has the keyboard.
+  // Edit ▸ Undo and Redo on this page (§13): one timeline, newest act wins,
+  // between the page's own history and the report's (star, hide, tag and edit
+  // on a card here); `undoTimeline.ts`. A card's title or note has its own
+  // undo, so they dim while one has the keyboard.
   useEffect(() => {
     if (!editor) return;
+    const unwatch = watchUndoStore(editor);
+    // A card's title, note or quote words have the keyboard: their own undo.
     const inField = () => {
       const here = document.activeElement;
-      return here instanceof HTMLInputElement || here instanceof HTMLTextAreaElement;
+      return (
+        here instanceof HTMLInputElement ||
+        here instanceof HTMLTextAreaElement ||
+        (here instanceof HTMLElement &&
+          here !== editor.view.dom &&
+          (here.isContentEditable || here.getAttribute("contenteditable") === "true"))
+      );
     };
     let last = "";
     const post = () => {
       const field = inField();
-      const canUndo = !field && editor.isEditable && editor.can().undo();
-      const canRedo = !field && editor.isEditable && editor.can().redo();
-      // "Undo Typing", "Undo Move Block"… as the report's own undo names its acts.
-      const names = undoNames(editor.state);
-      const undoLabel = canUndo && names.undo ? i18n.t(`common:undo.undo.${names.undo}`) : null;
-      const redoLabel = canRedo && names.redo ? i18n.t(`common:undo.redo.${names.redo}`) : null;
-      const now = `${canUndo}${canRedo}${undoLabel}${redoLabel}`;
-      if (now === last) return;
-      last = now;
+      const now = newestLabels(editor);
+      const canUndo = !field && now.canUndo;
+      const canRedo = !field && now.canRedo;
+      // "Undo Typing", "Undo Star"… each history's own name for its act.
+      const undoLabel = canUndo && now.undo ? i18n.t(`common:undo.undo.${now.undo}`) : null;
+      const redoLabel = canRedo && now.redo ? i18n.t(`common:undo.redo.${now.redo}`) : null;
+      const key = `${canUndo}${canRedo}${undoLabel}${redoLabel}`;
+      if (key === last) return;
+      last = key;
       postNotebookUndoState(canUndo, canRedo, undoLabel, redoLabel);
     };
     const onMenu = (e: Event) => {
       const action = (e as CustomEvent<{ action?: string }>).detail?.action;
-      if ((action !== "notebookUndo" && action !== "notebookRedo") || inField() || !editor.isEditable) return;
-      if (action === "notebookUndo") editor.commands.undo();
-      else editor.commands.redo();
+      if ((action !== "notebookUndo" && action !== "notebookRedo") || inField()) return;
+      runNewest(editor, action === "notebookUndo" ? "undo" : "redo");
     };
+    // In a browser, ⌘Z with a card's button (not the page) focused would go
+    // to the report's stack alone (UndoSync): the timeline takes it first. The
+    // page's own keys are `NewestUndoKeys`; on the Mac the key is the menu's.
+    const onKey = (e: KeyboardEvent) => {
+      if (isEmbedded() || !(e.metaKey || e.ctrlKey) || e.altKey || editor.view.hasFocus() || isEditing()) return;
+      const key = e.key.toLowerCase();
+      const kind = key === "z" ? (e.shiftKey ? "redo" : "undo") : key === "y" && e.ctrlKey && !e.metaKey ? "redo" : null;
+      if (!kind || !newest(editor, kind)) return;
+      // Claimed before it runs: the report's stack must not also take this press.
+      e.preventDefault();
+      e.stopPropagation();
+      runNewest(editor, kind);
+    };
+    const unsubscribe = subscribeUndo(post);
     post();
+    // Again once this commit's effects have run: the one that sets the page
+    // read-only comes later in this component.
+    let live = true;
+    queueMicrotask(() => live && post());
     editor.on("transaction", post);
     document.addEventListener("focusin", post);
     window.addEventListener("bn:menu-action", onMenu);
+    window.addEventListener("keydown", onKey, true);
     return () => {
+      live = false;
+      unwatch();
+      unsubscribe();
       editor.off("transaction", post);
       document.removeEventListener("focusin", post);
       window.removeEventListener("bn:menu-action", onMenu);
+      window.removeEventListener("keydown", onKey, true);
       postNotebookUndoState(false, false);
     };
-  }, [editor]);
+    // Read-only arrives with no editor event (setEditable is silent), and
+    // changes what Undo would do: the items are posted again (review).
+  }, [editor, readOnly]);
 
   // The Mac's Format menu (§13). Only for the page's own text: while a card's
   // title or note has the keyboard, the menu's key is that field's, not ours.

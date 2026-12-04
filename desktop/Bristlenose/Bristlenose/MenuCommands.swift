@@ -914,16 +914,21 @@ private struct UndoRedoMenuContent: View {
                               reportCanUndo: bridgeHandler.canDispatch && bridgeHandler.canUndo)
     }
 
-    /// Writing in the notebook (§13): the items stay, and run its own history.
-    /// The key goes to the page first, whose editor takes ⌘Z itself, so the
-    /// item never runs twice for one press.
-    private var writingInNotebook: Bool {
-        bridgeHandler.canDispatch && bridgeHandler.isEditing && bridgeHandler.activeTab == .notebook
-            && BristlenoseFlags.notebookLens()
+    /// On the Notebook lens (§13) the items are the page's: one timeline, the
+    /// newest act wins, between its own text and the report's acts on its
+    /// cards (`undoTimeline.ts`), so a star made after typing is undone first
+    /// whatever has the focus. While writing, the key goes to the page first,
+    /// whose editor takes ⌘Z itself, so the item never runs twice for one
+    /// press. A native field being edited, or a sidebar removal waiting, keeps
+    /// the report's items, which route to those first.
+    private var notebookOwnsUndo: Bool {
+        guard bridgeHandler.canDispatch, bridgeHandler.activeTab == .notebook,
+              BristlenoseFlags.notebookLens() else { return false }
+        return bridgeHandler.isEditing || (!textEditing.isEditing && !removalStore.hasPending)
     }
 
     var body: some View {
-        if writingInNotebook {
+        if notebookOwnsUndo {
             Button(bridgeHandler.notebookUndoLabel ?? i18n.t("desktop.menu.edit.undo"),
                    systemImage: "arrow.uturn.backward") {
                 bridgeHandler.menuAction("notebookUndo")

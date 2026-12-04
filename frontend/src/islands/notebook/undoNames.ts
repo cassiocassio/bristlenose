@@ -19,14 +19,21 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { AddMarkStep, AttrStep, RemoveMarkStep, ReplaceAroundStep } from "@tiptap/pm/transform";
 import { redoDepth, undoDepth } from "@tiptap/pm/history";
 import { REMOVE_EVIDENCE } from "./evidence";
+import { tick } from "./undoClock";
 
 /** Transaction meta naming the act, where the steps alone can't say (a block moved). */
 export const UNDO_NAME = "bnUndoName";
 
 export type UndoName = "typing" | "moveBlock" | "paste" | "cut" | "format" | "removeFromNotebook";
 
-/** "unknown": an event this never saw named (it reads plain Undo). */
-type Slot = UndoName | "unknown";
+/** An event's name ("unknown": one this never saw, which reads plain Undo)
+ *  and when it last changed, on the notebook's one undo clock (`undoClock.ts`):
+ *  made, typed into, undone or redone. `at` 0 is older than any act. */
+interface Slot {
+  name: UndoName | "unknown";
+  at: number;
+}
+const UNKNOWN: Slot = { name: "unknown", at: 0 };
 
 interface Names {
   undo: Slot[];
@@ -56,7 +63,7 @@ export function nameOf(tr: Transaction): UndoName {
 function fit(names: Slot[], depth: number): Slot[] {
   if (names.length === depth) return names;
   if (names.length > depth) return names.slice(names.length - depth);
-  return [...Array<Slot>(depth - names.length).fill("unknown"), ...names];
+  return [...Array<Slot>(depth - names.length).fill(UNKNOWN), ...names];
 }
 
 function step(prev: Names, tr: Transaction, before: EditorState, after: EditorState): Names {
@@ -70,17 +77,17 @@ function step(prev: Names, tr: Transaction, before: EditorState, after: EditorSt
     if (u1 < u0) {
       // An undo. Its name goes across only if an event really went to redo: an
       // event whose steps no longer apply (after a server swap) just goes.
-      if (r1 > r0) redo = [...redo, undo[undo.length - 1] ?? "unknown"];
+      if (r1 > r0) redo = [...redo, { name: (undo[undo.length - 1] ?? UNKNOWN).name, at: tick() }];
       undo = undo.slice(0, -1);
     } else if (r1 < r0) {
-      if (u1 > u0) undo = [...undo, redo[redo.length - 1] ?? "unknown"];
+      if (u1 > u0) undo = [...undo, { name: (redo[redo.length - 1] ?? UNKNOWN).name, at: tick() }];
       redo = redo.slice(0, -1);
     }
   } else if (u1 !== u0) {
-    // A new event, or one merged into the last (no change of depth, no push).
-    // At the depth limit the history adds the event and cuts its oldest ones
-    // in the same move, so the depth can even fall: the name still goes on top.
-    undo = [...undo, nameOf(tr)];
+    // A new event. At the depth limit the history adds the event and cuts its
+    // oldest ones in the same move, so the depth can even fall: the name
+    // still goes on top.
+    undo = [...undo, { name: nameOf(tr), at: tick() }];
   }
   return { undo: fit(undo, u1), redo: fit(redo, r1) };
 }
@@ -88,8 +95,14 @@ function step(prev: Names, tr: Transaction, before: EditorState, after: EditorSt
 /** The names of what Undo and Redo would do now, or null where nothing would. */
 export function undoNames(state: EditorState): { undo: UndoName | null; redo: UndoName | null } {
   const names = undoNamesKey.getState(state);
-  const known = (s: Slot | undefined) => (s && s !== "unknown" ? s : null);
+  const known = (s: Slot | undefined) => (s && s.name !== "unknown" ? s.name : null);
   return { undo: known(names?.undo[names.undo.length - 1]), redo: known(names?.redo[names.redo.length - 1]) };
+}
+
+/** When the events Undo and Redo would take last changed (`undoClock.ts`), or null. */
+export function undoTimes(state: EditorState): { undo: number | null; redo: number | null } {
+  const names = undoNamesKey.getState(state);
+  return { undo: names?.undo[names.undo.length - 1]?.at ?? null, redo: names?.redo[names.redo.length - 1]?.at ?? null };
 }
 
 export const UndoNamesExt = Extension.create({

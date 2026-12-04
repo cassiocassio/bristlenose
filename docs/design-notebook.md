@@ -695,16 +695,22 @@ Drag, video and sheet feel are a documented walk.
 ## 17. Open decisions for the owner
 
 1. ~~Does the notebook survive Re-analyse?~~ **Decided 3 Dec 2026: no** (the 23 Oct ruling); no Save Notebook As… on the confirmation (§4.7).
-2. **Clips:** a separate "Include the open clips" control, preset off by Anonymise (proposed), or always off under Anonymise?
+2. ~~**Clips:** a separate "Include the open clips" control, preset off by Anonymise?~~ **Decided 3 Dec 2026: neither.** "If the user put the clip in open, they want them to travel with the published artefact." An open clip goes with every export and every hand-off, whatever names says; there is no box to leave clips out. Built: Export Notebook… and Save Notebook As download the file with `clips/` beside it as one zip.
 3. **Screens:** app only (proposed), none, or in outputs?
 4. **`/` in the notebook**, or + and Format ▸ Insert… only?
 5. **The name check:** a list with Show (default) and Copy Anyway (proposed). For the direct Slack post, also per-hit confirmation?
 6. **The removed-with-a-session notice and markers (§6.2)** as proposed, or silent?
 7. **The sidebar count:** none in v1 (proposed), or `ok` blocks?
-8. **"Publish" as the group name:** keep it with a glossary pin per locale, or use the "Send to" family Send to Miro already uses?
+8. ~~**"Publish" as the group name?**~~ **Decided 3 Dec 2026: "Publish" for the moment**; the whole Export menu probably needs refactoring later.
 9. **"Notebook" in each language:** the local word (proposed) or the Jupyter loan?
 10. **Which channels get it**, if gated at all.
 11. **Does a quote inside an embedded signal card count as "in the notebook"?** Proposed no.
+
+**Also ruled on 3 Dec 2026 (owner):**
+- **Names are asked once, first, in the Export menu**: "Remove participant names from labels" is its first row, a switch seen before any format is chosen. The dialogs and sheets that follow ask only format questions. Built in the web menu; the mockup's sheets no longer carry the checkbox.
+- **Slack's post sheet** does not say "The text leaves out hidden quotes."
+- **The Email hand-off names the mail app** that opens `mailto:` links where the Mac can tell, or says "your email app"; never assumes Mail.
+- **The page's size** (about 1.9 MB however small the notebook) goes to 100days to shrink and minify.
 
 ## 18. Slack
 

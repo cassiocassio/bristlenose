@@ -331,7 +331,27 @@
   .gi-tb .tl { position: absolute; left: 9px; top: 8px; display: flex; gap: 8px; }
   .gi-tb .tl i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.18); }
   .gi-tb .tl .c { background: #ff5f57; } .gi-tb .tl .m { background: #febc2e; }
-  .gi-tb .tl .z { background: light-dark(#d9d9dc, #4a4a4d); }   /* Finder's Get Info: no zoom */
+  .gi-tb .tl .z { background: light-dark(#d9d9dc, #4a4a4d); }   /* no zoom where the height is fixed */
+  .pop.gi[data-cur="project"] .gi-tb .tl .z { background: #28c840; } /* zoom: fit every file */
+  /* run states: the row's own words and glyph, under the study's facts */
+  .gi-state { display: flex; gap: 4px; align-items: center; margin-top: 2px; color: var(--muted); }
+  .gi-state svg { width: 12px; height: 12px; flex: none; }
+  .ut tr.dim td { color: var(--tertiary); }
+  .ut .gl { width: 12px; height: 12px; vertical-align: -2px; margin-left: 5px; }
+  .gi .file svg.warnico { width: 11px; height: 11px; flex: none; }
+  .gi .file.failed .nm { color: var(--muted); }
+  /* the thinking shimmer (design-motion.md §4.7.1): 1.8 s sweep + 0.9 s gap,
+     band ~34%, 100°, ease-in-out. Contrast per surface: 20% here, as the chip,
+     because primary ink barely moves at 5% (to tune in the Shimmer Tuner). */
+  .shim { --sc: var(--ink); color: transparent; -webkit-background-clip: text; background-clip: text;
+    background-image: linear-gradient(100deg, var(--sc) 0 33%, color-mix(in srgb, var(--sc) 80%, white) 50%, var(--sc) 67% 100%);
+    background-size: 300% 100%; background-position: 100% 0; animation: bn-shim 2.7s infinite; }
+  .shim.m { --sc: var(--muted); }
+  @keyframes bn-shim { 0% { background-position: 100% 0; animation-timing-function: ease-in-out; } 66.67%, 100% { background-position: 0% 0; } }
+  @media (prefers-reduced-motion: reduce) { .shim { animation: none; color: var(--sc); background: none; } }
+  .runstates { display: grid; grid-template-columns: repeat(auto-fit, minmax(590px, 1fr)); gap: 22px; align-items: start; }
+  .desk { background: light-dark(#dfe3ea, #232428); padding: 22px 20px 26px; min-height: 200px; }
+  .desk .pop.gi { margin: 0 auto; }
   .gi-tb .tt { font-size: 13px; line-height: 16px; letter-spacing: -0.08px; font-weight: 600; color: var(--ink); }
   .pop.gi.side::before { top: 30px; left: -8px; border-top: 0; border-right: 0;
     border-left: 1px solid var(--pop-edge); border-bottom: 1px solid var(--pop-edge); }
@@ -346,7 +366,7 @@
   .seg button { line-height: 18px; }                                                   /* control height, not type */
   .gi .pop-head .title { font-size: 13px; line-height: 16px; font-weight: 700; }      /* Headline */
   .ut tr.tot td { font-weight: 600; }                                                   /* Body, emphasized */
-  .gi .stitle, .gi small, .gi .file .sz, .gi .fsec-foot, .gi .fsec-foot a, .gi .foot,
+  .gi .stitle, .gi .gi-state, .gi small, .gi .file .sz, .gi .fsec-foot, .gi .fsec-foot a, .gi .foot,
   .gi .cb-note, .ut th, .figs span, .legend {
     font-size: 11px; line-height: 14px; letter-spacing: 0.06px; font-weight: 400;     /* Subheadline */
   }
@@ -359,6 +379,7 @@
 <svg width="0" height="0" style="position:absolute">
   <symbol id="folder" viewBox="0 0 20 20"><path fill="currentColor" d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l1.6 1.6H16.5A1.5 1.5 0 0 1 18 7.1v7.4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5z"/></symbol>
   <symbol id="info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="var(--blue)"/><rect x="7.3" y="7" width="1.4" height="5" fill="#fff"/><rect x="7.3" y="4.3" width="1.4" height="1.4" fill="#fff"/></symbol>
+  <symbol id="err" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="light-dark(#ff3b30,#ff453a)"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></symbol>
   <symbol id="warn" viewBox="0 0 16 16"><path d="M8 1.5 15 14.5H1z" fill="var(--orange)"/><rect x="7.3" y="6" width="1.4" height="4.6" fill="#fff"/><rect x="7.3" y="11.6" width="1.4" height="1.4" fill="#fff"/></symbol>
   <symbol id="p-hexagon" viewBox="0 0 20 20"><path fill="currentColor" d="M10 2.2 16.8 6.1v7.8L10 17.8 3.2 13.9V6.1z"/></symbol>
   <symbol id="p-drop" viewBox="0 0 20 20"><path fill="currentColor" d="M10 2.5c3 3.7 5.3 6.9 5.3 9.8A5.3 5.3 0 0 1 4.7 12.3c0-2.9 2.3-6.1 5.3-9.8z"/></symbol>
@@ -448,7 +469,7 @@
       <li><b>An ordinary window</b>, not a floating panel: it can go behind the main window, appears in the Window menu, closes with ⌘W, and Escape does not close it (Escape closes the popover). Not reopened at relaunch.</li>
       <li><b>Only the window resizes, and only on the Project tab (owner, 4 Dec).</b> A resize edge should show more of something, and only Project has something hidden: past eight recordings the Files list scrolls, and a taller window shows them all. Usage and Performance always show everything at their natural size, so their heights are fixed and their edges give no resize cursor (each tab sets the window's content minimum and maximum; equal on those two). Project's range runs from three file rows to the whole list, or the screen's height if that comes first. Switching tabs springs to the other tab's size; coming back to Project returns to the height you dragged. Try it in 4e: drag its bottom edge. <b>The popover itself does not resize</b>: it is the glance, at the default height of eight recordings. That drops the one piece of custom resizing code the design needed (a popover has no user resize in AppKit) and the re-centring risk with it, for the drag at least.</li>
       <li><b>It is the place to watch a run</b>: kept open, it updates live (the running states are the next frames to draw). A popover that closes on the next click could not.</li>
-      <li><b>Title-bar buttons</b> drawn as Finder's Get Info has them (close, minimise, no zoom). <i>To check in the spike:</i> which buttons AppKit gives a detached popover's own window. New string: <span class="newcopy">{{{{name}}}} Info</span>.</li>
+      <li><b>Title-bar buttons</b>: close, minimise, and zoom on the Project tab only, where it fits every file (section 6). <i>To check in the spike:</i> which buttons AppKit gives a detached popover's own window. New string: <span class="newcopy">{{{{name}}}} Info</span>.</li>
     </ul>
     <p><b>Three tabs stay (owner, 4 Dec):</b> Usage is about cost, Performance is about time. Putting both in one tab (5a, below) was too much for one view.</p>
     <ul>
@@ -488,6 +509,54 @@
       <li><b>Which run</b>: the newest run only, never a total across runs (the 18 Nov rule). A run served from cache shows its own zero, which says something true ("nothing was spent").</li>
       <li><b>Local runs</b> (Ollama): the Model column names the model, and costs read "–".</li>
     </ul>
+  </div>
+
+  <h2>Run states in the window (4 Dec)</h2>
+  <div class="runstates">
+    <div class="frame">
+      <div class="frame-bar"><b>6a · Before</b> · transcribed, never analysed · Project</div>
+      <div class="desk"><div class="pop gi side" data-tab="project" data-study="talismanic" data-state="transcribed" data-detached="0,0"></div></div>
+    </div>
+    <div class="frame">
+      <div class="frame-bar"><b>6b · Running</b> · Project · the files in work shimmer; a recording with no sound moves to Left alone (watch; it loops)</div>
+      <div class="desk"><div class="pop gi side" data-tab="project" data-study="talismanic" data-state="running" data-detached="0,0"></div></div>
+    </div>
+    <div class="frame">
+      <div class="frame-bar"><b>6c · Running</b> · Usage · tokens and cost rise a call at a time</div>
+      <div class="desk"><div class="pop gi side" data-tab="usage" data-study="talismanic" data-state="running" data-detached="0,0"></div></div>
+    </div>
+    <div class="frame">
+      <div class="frame-bar"><b>6d · Running</b> · Performance · the bar grows; the stages to come wait, greyed</div>
+      <div class="desk"><div class="pop gi side" data-tab="performance" data-study="talismanic" data-state="running" data-detached="0,0"></div></div>
+    </div>
+    <div class="frame">
+      <div class="frame-bar"><b>6e · Failed</b> · Claude out of credit · Usage: what the run spent before it stopped</div>
+      <div class="desk"><div class="pop gi side" data-tab="usage" data-study="talismanic" data-state="failed" data-detached="0,0"></div></div>
+    </div>
+    <div class="frame">
+      <div class="frame-bar"><b>6f · Stopped</b> · by the researcher · Performance · no glyph</div>
+      <div class="desk"><div class="pop gi side" data-tab="performance" data-study="talismanic" data-state="stopped" data-detached="0,0"></div></div>
+    </div>
+    <div class="frame">
+      <div class="frame-bar"><b>6g · Partial</b> · Checkout study, 18 of 20 · Project · zoom (green) fits every file</div>
+      <div class="desk"><div class="pop gi side" data-tab="project" data-study="checkout" data-state="partial" data-detached="0,0"></div></div>
+    </div>
+  </div>
+  <div class="commentary">
+    <div class="lbl">COMMENTARY · section 6, the detached window before, during and after a run that does not finish cleanly. Live frames: 6b–6d run the clock at ten times real speed and loop.</div>
+    <ul>
+      <li><b>The state line</b> sits under the study's facts: the sidebar row's own words and glyph, nothing new. <i>Transcribed</i> and <i>Stopped</i> have no glyph (the researcher did it); <i>Claude out of credit</i> takes the error glyph (<code>xmark.circle.fill</code>, red) and <i>Partial run</i> the warning (<code>exclamationmark.triangle.fill</code>, orange), from <code>MessageKind</code> and the glyph rule in <code>design-desktop-project-status.md</code>. A clean finished run has no state line (Schema E). Where the row's glyph has a door, the line here opens the same diagnostics popover: Get Info says the outcome, the diagnostics popover explains it.</li>
+      <li><b>Running</b> uses the row's words too, <code>RunProgressSubtitle</code>'s "Finding quotes · 2 of 3 · ~3 min left", and the shimmer, because it is work with no fraction for that line; the ring stays the sidebar's (never a shimmer and a progress measure on one element). Inside the tabs the shimmer marks what is in work: the stage's name in Usage and Performance, and in Project the recordings not yet through the current stage. Stages still to come are greyed, with no bar and no numbers: a bar from the estimate would promise a length.</li>
+      <li><b>Live usage, a call at a time (6c).</b> Every AI call appends its tokens and estimated cost to <code>llm-calls.jsonl</code> as it finishes, so the numbers can rise during a run, in steps: Finding quotes is one call per session, so it jumps three times here. Nothing reads that file live today; the row shows usage only at the end. The app would tail it as it already tails <code>pipeline-events.jsonl</code>.</li>
+      <li><b>Which recording is in work (6b) is not on the wire yet.</b> <code>run_progress</code> carries counts, and the manifest records a session when it finishes, not when it starts; up to three sessions (<code>llm_concurrency</code>) run at once and finish in any order. So the app can tell done from not done, and the frame shimmers the not-done ones in the current stage. To name the ones actually in flight, the pipeline would record a session's start. With three at most, three shimmers is within "a few".</li>
+      <li><b>A skipped recording moves to Left alone (6b).</b> Here a screen recording turns out to have no sound: its row flies to the closed Left alone line and lands on its count ("2 other files"), the gap closes behind it, and Recordings reads "3 being analysed". The reason ("no sound") is its tooltip; the Left alone list would carry it once opened. With Reduce Motion the counts just change. <i>To settle:</i> which skips count as "left alone" and which as failures (a recording that could not be read at all is a partial run, 6g, not a skip).</li>
+      <li><b>Failed (6e)</b> shows what the run spent before it stopped: three stages' tokens and $0.88, the stage that hit the wall marked with the error glyph and no numbers (a refused call costs nothing), the rest greyed. Nothing else shows that a failed run cost money. Signals and AutoCode are absent: they belong to a finished run. <i>Open, yours:</i> after a failed re-run, Project's Analysis section describes the report you are looking at (the last complete run) while Usage and Performance describe this attempt, labelled by its state line. Proposed as drawn.</li>
+      <li><b>Stopped (6f)</b>: the bars end where it stopped, "Ran for" replaces "Analysed in", the stages it never reached are greyed. No speed figure: a speed is only meaningful for a finished run.</li>
+      <li><b>Partial (6g)</b>: the two recordings that failed keep their place in Recordings with a warning glyph in place of the document icon, and the summary says "18 of 20 sessions analysed" (shipped). They are not moved to Left alone: they were meant to be analysed and were not, which is news.</li>
+      <li><b>The resize affordance.</b> Since Lion (10.7) a Mac window has no visible grip: the pointer becomes a resize cursor at an edge that resizes, a one-way arrow at a limit, and that is the affordance Mac users expect; a drawn grip would look foreign. The window has a second, better one: the <b>zoom button</b>. On the Mac, zoom means "fit the content", so on the Project tab the green button sizes the window to show every file and returns it to your size on a second click (<code>windowWillUseStandardFrame</code> returns the content's height); on Usage and Performance, whose height is fixed, it is disabled. Try it on 6g, which has 20 recordings. The half row at the foot of the Files list still says there is more.</li>
+    </ul>
+    <h3>New words</h3>
+    <p><span class="newcopy">{{count}} being analysed</span>, <span class="newcopy">Running for</span>, <span class="newcopy">Ran for</span>. Everything else on the state lines is shipped: <i>Transcribed</i>, <i>Stopped</i>, <i>Partial run</i>, <i>{{provider}} out of credit</i>, <i>{{done}} of {{total}} sessions analysed</i>, and the running line's parts.</p>
   </div>
 
   <h2>Tried and set aside (4 Dec): Usage and Performance as one tab</h2>
@@ -837,25 +906,196 @@ const k = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + "K" : Strin
 const usd = v => v == null ? "–" : (v < 0.01 ? "<$0.01" : "$" + v.toFixed(2));
 const grp = n => n.toLocaleString("en-GB");
 
-function fileRows(list) {
-  return '<div class="list">' + list.map(([n, s]) =>
-    `<div class="file"><svg class="doc"><use href="#doc"/></svg><span class="nm" data-full="${esc(n)}" title="${esc(n)}"></span><span class="sz">${esc(s)}</span></div>`
+function fileRows(list, failed = [], skip = -1) {
+  return '<div class="list">' + list.map(([n, s], i) => i === skip
+    ? `<div class="file" data-i="${i}" data-skip title="${esc(n)}: no sound"><svg class="doc"><use href="#doc"/></svg><span class="nm" data-full="${esc(n)}"></span><span class="sz">${esc(s)}</span></div>`
+    : failed.includes(i)
+    ? `<div class="file failed"><svg class="warnico"><use href="#warn"/></svg><span class="nm" data-full="${esc(n)}" title="${esc(n)}"></span><span class="sz">${esc(s)}</span></div>`
+    : `<div class="file" data-i="${i}"><svg class="doc"><use href="#doc"/></svg><span class="nm" data-full="${esc(n)}" title="${esc(n)}"></span><span class="sz">${esc(s)}</span></div>`
   ).join("") + "</div>";
 }
 
-function projectPane(s) {
+/* Run states for section 6. Times are seconds into Talismanic's real run of
+   21 Nov. Words are the row's shipped ones (desktop.json chrome.* and
+   pipeline.header.*); glyphs are MessageKind's: error xmark.circle.fill red,
+   warning exclamationmark.triangle.fill orange. A clean, finished run shows
+   no state line at all (Schema E). */
+const STATE = {
+  transcribed: { kind: "transcribed", T: 266, line: "Transcribed" },
+  running: { kind: "running", T: 300, extra: ["Screen recording 0412.mov", "12:04"] },
+  failed: { kind: "failed", T: 490, fail: "Grouping themes", glyph: "err", line: "Claude out of credit" },
+  stopped: { kind: "stopped", T: 400, line: "Stopped" },
+  partial: { kind: "partial", glyph: "warn", line: "Partial run", failedFiles: [4, 11], summary: "18 of 20 sessions analysed" },
+};
+/* when each usage row ran, and how many calls it made */
+const SPAN = { "Transcribing": [64, 266], "Identifying speakers": [266, 267], "Finding topics": [267, 490],
+  "Finding quotes": [267, 490], "Grouping themes": [490, 503], "Discussion guide": [503, 563],
+  "Preparing recordings": [0, 64], "Building report": [563, 564] };
+const fmtS = sec => `${Math.floor(sec / 60)} min ${Math.round(sec % 60)} s`;
+/* a stage at time T: done, active (running), cut (stopped in it), failed,
+   pending (still to come), not reached (the run ended first), or omitted */
+function stageStatus(st, label) {
+  const [a, b] = SPAN[label];
+  if (st.kind === "transcribed") return a >= st.T ? "omit" : "done";
+  if (b <= st.T) return "done";
+  if (st.kind === "failed" && label === st.fail) return "failed";
+  if (a <= st.T) return st.kind === "running" ? "active" : "cut";
+  return st.kind === "running" ? "pending" : "notReached";
+}
+/* the share of a stage's calls finished by T: a call's tokens and cost land
+   in llm-calls.jsonl when it finishes, so usage rises a call at a time */
+function callsDone(label, calls, T) {
+  const [a, b] = SPAN[label];
+  if (T >= b) return calls;
+  return Math.max(0, Math.floor(((T - a) / (b - a)) * calls));
+}
+function recSummary(s, st, n) {
+  n = n ?? (s.recordings.length + (st && st.extra ? 1 : 0));
+  if (st && st.summary) return esc(st.summary);
+  if (st && st.kind === "transcribed") return `${n} transcribed`;
+  if (st && st.kind === "running") return `<span class="newcopy">${n} being analysed</span>`;
+  return `${n} analysed`;
+}
+/* Which recordings are in work: those not yet finished in the current stage.
+   NB the pipeline does not say this today: run_progress carries counts, the
+   manifest records a session when it finishes. Drawn as if it recorded a
+   session's start too; up to llm_concurrency (3) at once. */
+function markInWork(pop, T) {
+  const d = callsDone("Finding quotes", 3, T);
+  const rec = pop.querySelector('summary[data-sum="rec"]'); if (!rec) return;
+  rec.parentElement.querySelectorAll('.list .file[data-i]:not([data-skip]) .nm').forEach(nm => {
+    const i = +nm.parentElement.dataset.i;
+    nm.classList.toggle("shim", i >= d);
+  });
+}
+/* A recording the run skips moves from Recordings into Left alone: it flies
+   to the Left alone line (closed, so it lands on its count), its row closes up
+   behind it, and both counts change. Reduce Motion: the counts just change. */
+function skipFile(pop, animate) {
+  const row = pop.querySelector(".file[data-skip]");
+  if (!row || row.dataset.moved) return;
+  const recSum = pop.querySelector('summary[data-sum="rec"]'), leftDet = pop.querySelector('details[data-det="left"]');
+  const leftSum = leftDet.querySelector("summary"), leftList = leftDet.querySelector(".list");
+  const settle = () => {
+    row.dataset.moved = "1"; row.removeAttribute("style"); row.querySelector(".nm").classList.remove("shim");
+    leftList.append(row); counts(pop);
+  };
+  if (!animate || reduceMotion.matches || !row.offsetParent) return settle();
+  const a = row.getBoundingClientRect(), b = leftSum.getBoundingClientRect(), pr = pop.getBoundingClientRect();
+  const ghost = row.cloneNode(true);
+  Object.assign(ghost.style, { position: "absolute", left: a.left - pr.left + "px", top: a.top - pr.top + "px", width: a.width + "px",
+    margin: 0, zIndex: 5, pointerEvents: "none", transformOrigin: "left center",
+    transition: `transform ${SPRING_MS}ms ${springEase}, opacity ${SPRING_MS}ms ease-in` });
+  pop.appendChild(ghost);
+  Object.assign(row.style, { height: a.height + "px", overflow: "hidden" }); void row.offsetHeight;
+  Object.assign(row.style, { transition: `height ${SPRING_MS}ms ${springEase}, margin ${SPRING_MS}ms ${springEase}, opacity 0.12s`,
+    height: "0px", marginBottom: "0px", opacity: "0" });
+  requestAnimationFrame(() => {
+    ghost.style.transform = `translate(${b.left - a.left + 14}px, ${b.top - a.top - a.height}px) scale(0.7)`;
+    ghost.style.opacity = "0.25";
+  });
+  setTimeout(() => { ghost.remove(); settle(); }, SPRING_MS);
+}
+function unskipFile(pop) {
+  const row = pop.querySelector(".file[data-skip]");
+  if (!row || !row.dataset.moved) return;
+  delete row.dataset.moved; pop.querySelector('summary[data-sum="rec"]').parentElement.querySelector(".list").append(row); counts(pop);
+}
+function counts(pop) {
+  const s = STUDIES[pop.dataset.study], st = STATE[pop.dataset.state];
+  const rec = pop.querySelector('summary[data-sum="rec"]'), left = pop.querySelector('summary[data-sum="left"]');
+  const n = rec.parentElement.querySelectorAll(".list .file").length, m = left.parentElement.querySelectorAll(".list .file").length;
+  rec.innerHTML = recSummary(s, st, n);
+  left.textContent = `${m} other file${m > 1 ? "s" : ""}`;
+  truncateMiddle(pop);
+}
+function stateLine(st) {
+  if (st.kind === "running") return `<div class="gi-state"><span class="shim m" data-live="line">${runningLine(st.T)}</span></div>`;
+  if (!st.line) return "";
+  return `<div class="gi-state">${st.glyph ? `<svg><use href="#${st.glyph}"/></svg>` : ""}<span>${esc(st.line)}</span></div>`;
+}
+/* RunProgressSubtitle's shape: stage verb · per-session fraction · ETA */
+function runningLine(T) {
+  const n = Math.min(3, 1 + Math.floor((T - 267) / (223 / 3)));
+  const left = Math.ceil((563 - T) / 60);
+  return `Finding quotes · ${n} of 3 · ${left < 1 ? "<1 min left" : `~${left} min left`}`;
+}
+
+function usageState(st) {
+  let aTok = 0, aUsd = 0;
+  const rows = USAGE.map((r, i) => {
+    const status = stageStatus(st, r[0]);
+    if (status === "omit") return "";
+    let tok = "–", cost = "–";
+    if (r[2] != null && status !== "pending" && status !== "notReached") {
+      const f = r[4] ? callsDone(r[0], r[4], st.T) / r[4] : 1;
+      const t = Math.round((r[2] + r[3]) * f), c = r[5] * f;
+      aTok += t; aUsd += c;
+      tok = t ? k(t) : "–"; cost = t ? usd(c) : "–";
+    }
+    const dim = status === "pending" || status === "notReached";
+    const lbl = status === "active" ? `<span class="shim">${esc(r[0])}</span>` : esc(r[0]);
+    const gl = status === "failed" ? `<svg class="gl"><use href="#err"/></svg>` : "";
+    return `<tr class="${dim ? "dim" : ""}" data-row="${i}"><td>${lbl}${gl}</td><td class="m">${esc(r[1])}</td><td class="n" data-live="tok">${tok}</td><td class="n" data-live="usd">${cost}</td></tr>`;
+  }).join("");
+  return `<table class="ut">
+      <tr><th>Stage</th><th class="m" style="color:var(--muted)">Model</th><th class="n">Tokens</th><th class="n">Estimated cost</th></tr>
+      ${rows}
+      <tr class="tot"><td>Total</td><td></td><td class="n" data-live="ttok">${aTok ? k(aTok) : "–"}</td><td class="n" data-live="tusd">${aTok ? usd(aUsd) : "–"}</td></tr>
+    </table>
+    <div class="foot newcopy">List-price estimate, in US dollars. Your provider has the bill.</div>
+    <div class="foot" style="margin-top:6px"><a class="ext newcopy" href="https://platform.claude.com/settings/billing" onclick="return false">Claude billing and usage</a></div>`;
+}
+
+perfState.n = 0;
+function perfState(W, st) {
+  const labelW = 158, rowH = 17, top = 2, plotW = W - labelW - 6, span = 600, pps = plotW / span;
+  const x = t => labelW + t * pps;
+  const rows = TIMELINE.filter(([label]) => stageStatus(st, label) !== "omit");
+  const gid = `shim-${++perfState.n}`; // unique: a gradient inside a hidden pane draws nothing
+  let g = `<defs><linearGradient id="${gid}" gradientUnits="objectBoundingBox" x1="-1" x2="0">
+      <stop offset="0.33" style="stop-color:var(--muted)"/><stop offset="0.5" style="stop-color:color-mix(in srgb, var(--muted) 80%, white)"/><stop offset="0.67" style="stop-color:var(--muted)"/>
+      ${reduceMotion.matches ? "" : '<animate attributeName="x1" values="-1;1;1" keyTimes="0;0.6667;1" dur="2.7s" repeatCount="indefinite"/><animate attributeName="x2" values="0;2;2" keyTimes="0;0.6667;1" dur="2.7s" repeatCount="indefinite"/>'}
+    </linearGradient></defs>`;
+  for (let m = 0; m <= 10; m += 2) {
+    const xx = x(m * 60);
+    g += `<line class="grid" x1="${xx}" x2="${xx}" y1="${top}" y2="${top + rows.length * rowH}"/>`;
+    g += `<text x="${xx}" y="${top + rows.length * rowH + 12}" text-anchor="middle">${m}</text>`;
+  }
+  g += `<text x="${labelW + plotW}" y="${top + rows.length * rowH + 25}" text-anchor="end">min</text>`;
+  rows.forEach(([label, a, b, where, isNew], i) => {
+    const y = top + i * rowH, status = stageStatus(st, label);
+    const fill = status === "active" ? ` style="fill:url(#${gid})"` : (status === "pending" || status === "notReached") ? ' style="fill:var(--tertiary)"' : "";
+    g += `<text x="${labelW - 8}" y="${y + rowH / 2 + 4}" text-anchor="end"${fill}>${esc(label)}</text>`;
+    const cls = where === "ai" ? "c-ai" : "c-mac";
+    if (status === "done") g += `<rect class="${cls}" x="${x(a)}" y="${y + 4}" width="${Math.max(2.5, x(b) - x(a))}" height="9" rx="2"/>`;
+    if (status === "active" || status === "cut") g += `<rect class="${cls}"${status === "active" ? ` data-live="bar" data-a="${a}" data-pps="${pps}"` : ""} x="${x(a)}" y="${y + 4}" width="${Math.max(2.5, (st.T - a) * pps)}" height="9" rx="2"/>`;
+    if (status === "failed") g += `<use href="#err" x="${x(a) - 1}" y="${y + 2.5}" width="12" height="12"/>`;
+  });
+  const H = top + rows.length * rowH + 28;
+  const done = st.kind === "running" ? "Running for" : "Ran for";
+  return `<div class="figs">
+      <div><b data-live="elapsed">${fmtS(st.T)}</b><span class="newcopy">${done}</span></div>
+      <div><b>1 h 32 min</b><span class="newcopy">Recordings</span></div>
+    </div>
+    <div class="chart"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Analysis timeline">${g}</svg></div>
+    <div class="legend"><span><i class="c-mac"></i><span class="newcopy">This Mac</span></span><span><i class="c-ai"></i>Claude</span></div>`;
+}
+
+function projectPane(s, st) {
   const nu = s.notUsed ? `<div class="k">Not used</div><div class="v"><details><summary>${esc(s.notUsed[0])}</summary>${fileRows(s.notUsed[1])}<div class="fsec-foot">Zoom saved one track per person. The combined audio was transcribed.</div></details></div>` : "";
-  const la = s.leftAlone && s.leftAlone.length ? `<div class="k">Left alone</div><div class="v"><details><summary>${s.leftAlone.length} other file${s.leftAlone.length > 1 ? "s" : ""}</summary>${fileRows(s.leftAlone)}<div class="fsec-foot"><a href="#" style="color:var(--link);text-decoration:none">Supported formats</a></div></details></div>` : "";
+  const la = s.leftAlone && s.leftAlone.length ? `<div class="k">Left alone</div><div class="v"><details data-det="left"><summary data-sum="left">${s.leftAlone.length} other file${s.leftAlone.length > 1 ? "s" : ""}</summary>${fileRows(s.leftAlone)}<div class="fsec-foot"><a href="#" style="color:var(--link);text-decoration:none">Supported formats</a></div></details></div>` : "";
   const asked = `Last asked: ${s.lastAsked ? esc(s.lastAsked) : "Never"}`;
   return `
     <div class="info-sec"><h4>Where</h4><div class="kv">
       <div class="pathrow">${pathHTML(s.folder, s.posix)}</div>
     </div></div>
     <div class="info-sec"><h4>Analysis</h4><div class="kv">
+      ${st && st.kind === "transcribed" ? `<div class="k">Transcribed</div><div class="v">3 Dec 2026 at 16:20</div>` : `
       <div class="k">Analysed</div><div class="v">${esc(s.analysed)}</div>
       <div class="k newcopy">Analysed in</div><div class="v">${esc(s.took)}</div>
       <div class="k">Tokens</div><div class="v">${esc(s.usageTotal.replace(" tokens", ""))}</div>
-      <div class="k newcopy">LLM Model</div><div class="v">${esc(s.ai)} · ${esc(s.model)}</div>
+      <div class="k newcopy">LLM Model</div><div class="v">${esc(s.ai)} · ${esc(s.model)}</div>`}
       <div class="k">Transcription</div><div class="v">${esc(s.transcription)}</div>
     </div></div>
     <div class="info-sec"><h4 class="newcopy" style="outline-offset:0">History</h4><div class="kv">
@@ -867,7 +1107,7 @@ function projectPane(s) {
         s.history.runs.map(([d, o, t]) => `<div class="run"><span>${esc(d)}</span><span class="ro">${esc(o)}</span><span class="rt">${esc(t)}</span></div>`).join("")}</div></details></div>` : ""}
     </div></div>
     <div class="info-sec"><h4>Files</h4><div class="files-scroll"><div class="kv">
-      <div class="k">Recordings</div><div class="v"><details open><summary>${s.recordings.length} analysed</summary>${fileRows(s.recordings)}</details></div>
+      <div class="k">Recordings</div><div class="v"><details open><summary data-sum="rec">${recSummary(s, st)}</summary>${fileRows(st && st.extra ? s.recordings.concat([st.extra]) : s.recordings, st && st.failedFiles || [], st && st.extra ? s.recordings.length : -1)}</details></div>
       ${nu}${la}
     </div></div></div>
     <div class="info-sec"><h4 class="newcopy" style="outline-offset:0">Agents</h4><div class="kv">
@@ -1117,15 +1357,16 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
   const s = STUDIES[pop.dataset.study];
   const talis = pop.dataset.study === "talismanic";
   const combined = pop.dataset.variant === "combined";
+  const st = pop.dataset.state ? STATE[pop.dataset.state] : null;
   pop.innerHTML = `<div class="gi-clip">
     <div class="pop-head"><button class="iconbtn" title="Choose Icon…" aria-label="Choose Icon…"><svg class="bigico"><use href="#${s.icon}"/></svg></button>
-      <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary.replace(/ · [^·]*$/, ""))}<span class="sum-dur">${esc(s.summary.match(/ · [^·]*$/)[0])}</span></span></div></div>
+      <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary.replace(/ · [^·]*$/, ""))}<span class="sum-dur">${esc(s.summary.match(/ · [^·]*$/)[0])}</span></span>${st ? stateLine(st) : ""}</div></div>
     <div class="tabview"><div class="seg" role="tablist"><span class="ind"></span>
       <button data-t="project">Project</button><button data-t="usage">Usage</button>${combined ? "" : '<button data-t="performance">Performance</button>'}
     </div><div class="tabbox">
-    <div class="pane" data-p="project">${projectPane(s)}</div>
-    <div class="pane" data-p="usage">${talis ? (combined ? combinedPane() : usagePane()) : ""}</div>
-    ${combined ? "" : `<div class="pane" data-p="performance">${talis ? perfPane(TAB_W.performance) : ""}</div>`}</div></div>
+    <div class="pane" data-p="project">${projectPane(s, st)}</div>
+    <div class="pane" data-p="usage">${talis ? (combined ? combinedPane() : st ? usageState(st) : usagePane()) : ""}</div>
+    ${combined ? "" : `<div class="pane" data-p="performance">${talis ? (st ? perfState(TAB_W.performance, st) : perfPane(TAB_W.performance)) : ""}</div>`}</div></div>
     <div class="gi-foot"><span class="btn-sm">Show in Finder</span></div></div>`;
   const clip = pop.querySelector(".gi-clip"), ind = pop.querySelector(".seg .ind");
   let current = null, settle = null, filesH = null; // filesH: the height the user dragged to
@@ -1233,7 +1474,7 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
   let off = { x: 0, y: 0 };
   const place = () => { pop.style.transform = off.x || off.y ? `translate(${off.x}px, ${off.y}px)` : ""; };
   if (pop.dataset.detached) { pop.classList.add("detached"); const [x, y] = pop.dataset.detached.split(",").map(Number); off = { x, y }; place(); }
-  const NOT = "button, a, input, label, summary, .pc, .gi-grip, .ipick, .pmenu, .tl i";
+  const NOT = "button, a, input, label, summary, .pc, .gi-grip, .ipick, .pmenu, .tl i, .gi-tb .tl";
   pop.addEventListener("pointerdown", e => {
     if (e.button !== 0 || e.target.closest(NOT)) return;
     e.preventDefault();
@@ -1256,6 +1497,15 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
       pop.style.transition = reduceMotion.matches ? "none" : `transform ${SPRING_MS}ms ${springEase}`; place();
     };
     pop.addEventListener("pointermove", move); pop.addEventListener("pointerup", up);
+  });
+  /* Zoom (the green button) is the Mac's "fit the content": on the Project tab
+     it sizes the window to show every file, and back to your size. */
+  let zoomPrev = null;
+  tb.querySelector(".z").addEventListener("click", () => {
+    if (current !== "project") return;
+    const g = filesGeom(); if (!g) return;
+    if (filesH != null && filesH >= g.natural - 0.5) filesH = zoomPrev; else { zoomPrev = filesH; filesH = g.natural; }
+    sizeFiles(); finish();
   });
   tb.querySelector(".c").addEventListener("click", () => {
     pop.classList.remove("detached"); off = { x: 0, y: 0 };
@@ -1283,6 +1533,37 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
   show(pop.dataset.tab);
 });
 window.addEventListener("resize", () => truncateMiddle(document));
+/* Running frames: the run's clock advances 10 s per real second (sped up for
+   the mockup), looping through Finding topics and quotes. Bars and the
+   elapsed figure grow continuously; tokens and cost move only when a call
+   finishes, as llm-calls.jsonl would let them. */
+(() => {
+  const pops = [...document.querySelectorAll('.pop.gi[data-state="running"]')];
+  if (!pops.length) return;
+  let T = STATE.running.T;
+  pops.forEach(pop => markInWork(pop, T));
+  setInterval(() => {
+    T = T >= 480 ? 300 : T + 10;
+    pops.forEach(pop => {
+      markInWork(pop, T);
+      if (T === 300) unskipFile(pop);
+      if (T === 340) skipFile(pop, true);
+      pop.querySelectorAll('[data-live="line"]').forEach(e => { e.textContent = runningLine(T); });
+      pop.querySelectorAll('[data-live="elapsed"]').forEach(e => { e.textContent = fmtS(T); });
+      pop.querySelectorAll('[data-live="bar"]').forEach(r => r.setAttribute("width", Math.max(2.5, (T - +r.dataset.a) * +r.dataset.pps)));
+      let tt = 0, tu = 0;
+      pop.querySelectorAll(".ut tr[data-row]").forEach(tr => {
+        const r = USAGE[+tr.dataset.row];
+        if (r[2] == null || tr.classList.contains("dim") && !(T >= SPAN[r[0]][0])) return;
+        const f = callsDone(r[0], r[4], T) / r[4], t = Math.round((r[2] + r[3]) * f);
+        tt += t; tu += r[5] * f;
+        tr.querySelector('[data-live="tok"]').textContent = t ? k(t) : "–";
+        tr.querySelector('[data-live="usd"]').textContent = t ? usd(r[5] * f) : "–";
+      });
+      const ttok = pop.querySelector('[data-live="ttok"]'); if (ttok) { ttok.textContent = tt ? k(tt) : "–"; pop.querySelector('[data-live="tusd"]').textContent = tt ? usd(tu) : "–"; }
+    });
+  }, 1000);
+})();
 (() => {
   const host = document.getElementById("pathspec"); if (!host) return;
   const items = STUDIES.checkout.folder;

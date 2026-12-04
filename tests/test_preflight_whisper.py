@@ -1046,10 +1046,12 @@ class TestHostOwnsDownload:
         monkeypatch.setenv("_BRISTLENOSE_WHISPER_HOST_OWNS", "1")
         monkeypatch.setenv("BRISTLENOSE_WHISPER_MODEL_DIR", str(tmp_path))  # no pack
         settings = _settings()
-        # The model must be missing by every route, whatever this machine's own cache holds.
+        # The model must be missing by every route, whatever this machine's own cache holds:
+        # a developer Mac with the pinned snapshot cached would load it (correctly) and go on
+        # to read the audio, so the snapshot route is closed too.
         with _on_backend("mlx"), patch("bristlenose.utils.hardware.detect_hardware"), patch(
             "bristlenose.preflight.whisper.cache_state", return_value="missing"
-        ):
+        ), patch("bristlenose.utils.package_install.pinned_snapshot_dir", return_value=None):
             with pytest.raises(WhisperHostOwnsError):
                 s05_transcribe._init_mlx_backend(settings)(tmp_path / "p1.wav", settings)
 

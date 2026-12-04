@@ -4539,13 +4539,36 @@ private struct ExportPopoverContent: View {
 
             Divider().padding(.horizontal, 10)
 
-            ExportPopoverRow(
-                icon: "square.and.arrow.up",
-                title: i18n.t("desktop.menu.file.exportReport"),
-                subtitle: i18n.t("desktop.menu.quotes.reportHint")
-            ) { dispatch("exportReport") }
-            // The File menu's twin gate (R61): the SPA refuses a partial report.
-            .disabled(!bridgeHandler.canExportReport)
+            if bridgeHandler.activeTab == .notebook {
+                // The notebook's own outputs; Export Report… stays in File (owner,
+                // 3 Dec 2026). The names switch above applies, chosen first. The SPA
+                // opens the dialog (`exportNotebook` in AppLayout), as the web menu does.
+                ExportPopoverRow(
+                    icon: "square.and.arrow.up",
+                    title: i18n.t("notebook.exportNotebook"),
+                    subtitle: i18n.t("notebook.exportNotebookHint")
+                ) { dispatch("exportNotebook", ["format": "html"]) }
+                ExportPopoverDisclosureRow(
+                    icon: "doc.text",
+                    title: i18n.t("notebook.saveNotebookAs"),
+                    subtitle: ""
+                ) {
+                    ExportPopoverSubRow(title: i18n.t("notebook.saveAsMarkdown")) {
+                        dispatch("exportNotebook", ["format": "md"])
+                    }
+                    ExportPopoverSubRow(title: i18n.t("notebook.saveAsWord")) {
+                        dispatch("exportNotebook", ["format": "docx"])
+                    }
+                }
+            } else {
+                ExportPopoverRow(
+                    icon: "square.and.arrow.up",
+                    title: i18n.t("desktop.menu.file.exportReport"),
+                    subtitle: i18n.t("desktop.menu.quotes.reportHint")
+                ) { dispatch("exportReport") }
+                // The File menu's twin gate (R61): the SPA refuses a partial report.
+                .disabled(!bridgeHandler.canExportReport)
+            }
 
             if bridgeHandler.activeTab == .quotes {
                 // Copy Quotes: a plain "copy all visible" action by default; it
@@ -4768,9 +4791,12 @@ private struct ExportPopoverDisclosureRow<Content: View>: View {
                         .frame(width: 18)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(title)
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        // A row may have no hint (Save Notebook As): no empty line.
+                        if !subtitle.isEmpty {
+                            Text(subtitle)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right")

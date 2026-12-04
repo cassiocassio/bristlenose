@@ -951,3 +951,4 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
 - **Not done:**
   - Running the Mac app (the owner's Cmd+R).
   - §13's menus, Format menu, Undo routing, close flush, drag probe and the native Export popover's notebook rows.
+- **The native Export popover** (Mac toolbar) on the Notebook lens shows Export Notebook… and Save Notebook As ▸ Markdown, Word in place of Export Report…, under its own names switch, which already sat first (4 Dec 2026). It sends `exportNotebook` with the format and the names choice; the SPA opens the same dialog the web menu does. The Mac now loads the `notebook` locale namespace for these rows, so they use the web menu's own strings. Built and tested (Swift build, I18n tests, a web test of the action); not yet run in the app.

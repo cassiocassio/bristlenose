@@ -175,6 +175,11 @@ const FigJamExportPanel = lazy(() =>
 // rather than with it: together ~8 kB gzip of the first-paint budget (24 Oct 2026).
 // Lazy like Miro, FigJam and Settings: it mounts closed with the layout and
 // loads just after first paint, which keeps it out of the first-paint budget.
+// Export Notebook… / Save Notebook As, from the Mac's native Export popover
+// (design-notebook.md §12.3, §13): the same dialog the web menu opens.
+const NotebookExportDialog = lazy(() =>
+  import("../islands/notebook/NotebookExportDialog").then((m) => ({ default: m.NotebookExportDialog })),
+);
 const ExportDialog = lazy(() =>
   import("../components/ExportDialog").then((m) => ({ default: m.ExportDialog })),
 );
@@ -218,6 +223,10 @@ function AppShell() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportAnonymise, setExportAnonymise] = useState(false);
+  const [notebookExport, setNotebookExport] = useState<{
+    format: "html" | "md" | "docx";
+    anonymise: boolean;
+  } | null>(null);
   const [miroOpen, setMiroOpen] = useState(false);
   const [figjamOpen, setFigjamOpen] = useState(false);
   const projectId = useProjectId();
@@ -648,6 +657,14 @@ function AppShell() {
             setExportAnonymise(anon);
             setExportOpen(true);
           }
+          break;
+        }
+        case "exportNotebook": {
+          // The Mac's native Export popover on the Notebook lens: names were chosen
+          // there, first (owner, 3 Dec 2026), and ride the payload with the format.
+          const p = (payload ?? {}) as { anonymise?: boolean; format?: string };
+          const format = p.format === "md" || p.format === "docx" ? p.format : "html";
+          setNotebookExport({ format, anonymise: p.anonymise ?? false });
           break;
         }
         case "sendToMiro":
@@ -1136,6 +1153,15 @@ function AppShell() {
       <Suspense fallback={null}>
         <ExportDialog open={exportOpen} onClose={toggleExport} initialAnonymise={exportAnonymise} />
       </Suspense>
+      {notebookExport ? (
+        <Suspense fallback={null}>
+          <NotebookExportDialog
+            format={notebookExport.format}
+            anonymise={notebookExport.anonymise}
+            onClose={() => setNotebookExport(null)}
+          />
+        </Suspense>
+      ) : null}
       {featureFlags.figjamExport && (
         <Suspense fallback={null}>
           <FigJamExportPanel open={figjamOpen} onClose={toggleFigJam} />

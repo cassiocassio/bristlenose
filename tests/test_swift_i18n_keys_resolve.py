@@ -33,7 +33,7 @@ _LOCALES = _ROOT / "bristlenose" / "locales"
 
 # Mirrors `I18n.namespaces`; asserted against the Swift source below so the two
 # cannot drift apart silently.
-LOADED_NAMESPACES = {"common", "settings", "enums", "desktop"}
+LOADED_NAMESPACES = {"common", "settings", "enums", "desktop", "notebook"}
 
 # Matches a key WHEREVER it appears, not only inside `t(...)`.
 #

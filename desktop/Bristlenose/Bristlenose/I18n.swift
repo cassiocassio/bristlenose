@@ -40,7 +40,9 @@ final class I18n: ObservableObject {
     private static let fallbackBase: [String: String] = ["zh-Hant-HK": "zh-Hant"]
 
     /// Namespaces to load — must match the JSON filenames in bristlenose/locales/.
-    private static let namespaces = ["common", "settings", "enums", "desktop"]
+    /// `notebook` since 3 Dec 2026: the native Export popover's notebook rows
+    /// read the web menu's own strings (design-notebook.md §13).
+    private static let namespaces = ["common", "settings", "enums", "desktop", "notebook"]
 
     /// The namespaces that exist in `bristlenose/locales/` and are
     /// deliberately not loaded here — they belong to the CLI and the server,

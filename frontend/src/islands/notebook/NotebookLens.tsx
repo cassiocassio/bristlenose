@@ -37,10 +37,12 @@ import { postNotebookUndoState } from "./notebookBridge";
 import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { FormatBar } from "./FormatBar";
+import { GutterPlus } from "./GutterPlus";
 import { UndoNamesExt, undoNames } from "./undoNames";
 import { LiveMention, LiveTag, chipNames, setChipNames } from "./chips";
 import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMenu";
 import { getCodebook, getPeople } from "../../utils/api";
+import { getTagBg } from "../../utils/colours";
 import { NotebookSaver, type SaveState } from "./saver";
 import {
   dismissNotice,
@@ -591,15 +593,21 @@ function NotebookEditor({
         role: roleOf(code),
       }));
       list.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-      const tagList: TagItem[] = [...(book?.groups ?? []).flatMap((g) => g.tags ?? []), ...(book?.ungrouped ?? [])]
-        .filter((tag) => typeof tag?.id === "number" && typeof tag.name === "string")
-        .map((tag) => ({ id: tag.id, name: tag.name }));
+      const tagList: TagItem[] = [
+        ...(book?.groups ?? []).flatMap((g) => (g.tags ?? []).map((tag) => ({ tag, set: g.colour_set }))),
+        ...(book?.ungrouped ?? []).map((tag) => ({ tag, set: "" })),
+      ]
+        .filter(({ tag }) => typeof tag?.id === "number" && typeof tag.name === "string")
+        // Coloured as Quotes colours a researcher's tag: its group's tint, or
+        // the plain badge for a tag with no group colour (Uncategorised).
+        .map(({ tag, set }) => ({ id: tag.id, name: tag.name, bg: set ? getTagBg(set, tag.colour_index ?? 0) : undefined }));
       const before = chipNames();
       if (who) setPeople(list);
       if (book) setTags(tagList);
       setChipNames({
         people: who ? new Map(list.filter((p) => p.name).map((p) => [p.code, p.name])) : before.people,
         tags: book ? new Map(tagList.map((tag) => [tag.id, tag.name])) : before.tags,
+        tints: book ? new Map(tagList.map((tag) => [tag.id, tag.bg ?? ""])) : before.tints,
       });
       });
     void load();
@@ -1024,6 +1032,7 @@ function NotebookEditor({
       </NotebookContext.Provider>
       {editor ? <FormatBar editor={editor} editable={!readOnly} /> : null}
       {editor ? <InsertMenu editor={editor} people={people} tags={tags} editable={!readOnly} /> : null}
+      {editor ? <GutterPlus editor={editor} editable={!readOnly} /> : null}
       <p className="bn-nb-save" role="status" aria-live="polite">
         {status ||
           (saver.stranded

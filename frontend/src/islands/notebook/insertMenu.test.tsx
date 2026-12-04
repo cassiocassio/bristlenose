@@ -93,6 +93,11 @@ describe("where the menu opens", () => {
     expect(at("#")).toBeNull(); // "# " makes a heading: wait
     expect(at("a/b")).toBeNull(); // not starting a word: a path, a date
     expect(at("me@x")).toBeNull(); // an email address
+    expect(at("ＭＡ ＠ma")).toMatchObject({ kind: "@", query: "ma" }); // a Japanese keyboard's full-width @
+    expect(at("／")).toMatchObject({ kind: "/" });
+    // Chinese and Japanese have no spaces: a full-width mark opens it after any character.
+    expect(at("调研＠ma")).toMatchObject({ kind: "@", query: "ma" });
+    expect(at("信頼の＃信")).toMatchObject({ kind: "#", query: "信" });
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3)).insertText(" /"));
     expect(triggerAt(editor.state)).toBeNull(); // the title
   });
@@ -140,11 +145,12 @@ describe("the menu", () => {
     const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
     typeIn(editor, "about #t");
     const options = view.container.querySelectorAll('[role="option"]');
-    expect([...options].map((o) => o.textContent)).toEqual(["#trust"]);
+    expect([...options].map((o) => o.textContent)).toEqual(["trust"]); // the tag's own pill
+    expect(options[0].querySelector(".badge.badge-user")).not.toBeNull(); // the shipped researcher-tag pill
     act(() => {
       fireEvent.mouseDown(options[0]);
     });
-    expect(editor.view.dom.querySelector(".bn-nb-tag")!.textContent).toBe("#trust");
+    expect(editor.view.dom.querySelector(".bn-nb-tag")!.textContent).toBe("trust"); // a pill, as in Quotes
     typeIn(editor, "/");
     expect(view.container.querySelector('[role="listbox"]')).not.toBeNull();
     expect(key(editor, "Escape")).toBe(true);
@@ -275,5 +281,77 @@ describe("chips in the page", () => {
       editor.view.someProp("handleTextInput", (f) => f(editor.view, at + 1, at + 1, " ", () => editor.state.tr));
     });
     expect(editor.getJSON().content?.[1].type).toBe("heading");
+  });
+
+  it('"＃ " from a Japanese keyboard makes a heading too', () => {
+    const editor = makeEditor();
+    const at = editor.state.doc.content.size - 1;
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)).insertText("＃"));
+      editor.view.someProp("handleTextInput", (f) => f(editor.view, at + 1, at + 1, " ", () => editor.state.tr));
+    });
+    expect(editor.getJSON().content?.[1].type).toBe("heading");
+  });
+
+  it("a tag the codebook no longer has still reads as a tag, never as nothing", () => {
+    setChipNames({ people: new Map(), tags: new Map() });
+    const editor = makeEditor("Said ");
+    act(() => {
+      editor.commands.insertContentAt(editor.state.doc.content.size - 1, [{ type: "tag", attrs: { tagId: 404 } }]);
+    });
+    const chip = editor.view.dom.querySelector(".bn-nb-tag")!;
+    expect(chip.textContent).toBe("#");
+    // The shipped badge alone: no second chip style competing with it.
+    expect(chip.className).toBe("bn-nb-tag badge badge-user");
+  });
+});
+
+describe("the menu in its places", () => {
+  it("opens after a soft line break, as after a space", () => {
+    const editor = makeEditor();
+    act(() => {
+      editor.commands.setContent({
+        type: "doc",
+        content: [
+          { type: "title", content: [{ type: "text", text: "Findings" }] },
+          { type: "paragraph", content: [{ type: "text", text: "line" }, { type: "hardBreak" }, { type: "text", text: "@p" }] },
+        ],
+      });
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, editor.state.doc.content.size - 1)));
+    });
+    expect(triggerAt(editor.state)).toMatchObject({ kind: "@", query: "p" });
+  });
+
+  it("offers no Heading or Divider inside a list, where neither fits", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    act(() => {
+      editor.commands.setContent({
+        type: "doc",
+        content: [
+          { type: "title", content: [{ type: "text", text: "Findings" }] },
+          { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph" }] }] },
+        ],
+      });
+    });
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "/");
+    expect([...view.container.querySelectorAll('[role="option"]')].map((r) => r.textContent)).toEqual(["@People", "#Tag"]);
+  });
+
+  it("names each role's people as a group of the list, for VoiceOver", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "@");
+    const groups = [...view.container.querySelectorAll('[role="group"]')];
+    const name = (g: Element) => document.getElementById(g.getAttribute("aria-labelledby")!)?.textContent;
+    expect(groups.map(name)).toEqual(["Participants", "Moderators"]);
+    expect(groups[0].querySelectorAll('[role="option"]')).toHaveLength(2);
+    expect(view.container.querySelector('[role="option"]')!.getAttribute("aria-label")).toBe("p1 María");
+    // The shipped person badge, in a row of its own layout (in the glyph column it was clipped).
+    const first = view.container.querySelector('[role="option"]')!;
+    expect(first.querySelector(".bn-person-badge")).not.toBeNull();
+    expect(first.classList.contains("bn-nb-insert-drawn")).toBe(true);
   });
 });

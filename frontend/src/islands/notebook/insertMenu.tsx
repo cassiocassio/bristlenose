@@ -19,6 +19,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Extension, textblockTypeInputRule, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { PersonBadge } from "../../components/PersonBadge";
 
 export type TriggerKind = "/" | "@" | "#";
 
@@ -28,7 +29,12 @@ export interface Trigger {
   /** Where the trigger character is, and the caret. */
   from: number;
   to: number;
+  /** In a list item: no Heading or Divider (they don't fit inside a list). */
+  inList: boolean;
 }
+
+/** Full-width forms, as a Japanese or Chinese keyboard types them. */
+const WIDE: Record<string, TriggerKind> = { "\uff0f": "/", "\uff20": "@", "\uff03": "#" };
 
 /** The trigger the caret is in, if any. */
 export function triggerAt(state: EditorState): Trigger | null {
@@ -36,13 +42,20 @@ export function triggerAt(state: EditorState): Trigger | null {
   if (!(sel instanceof TextSelection) || !sel.empty) return null;
   const $c = sel.$from;
   if (!$c.parent.isTextblock || $c.parent.type.name === "title") return null;
-  const before = $c.parent.textBetween(0, $c.parentOffset, undefined, "\ufffc");
-  const m = /(^|[\s\u00a0])([/@#])([^\s\u00a0\ufffc/@#]*)$/.exec(before);
+  // A soft line break starts a word as a space does; a chip doesn't.
+  const before = $c.parent.textBetween(0, $c.parentOffset, undefined, (leaf) =>
+    leaf.type.name === "hardBreak" ? "\n" : "\ufffc",
+  );
+  // A half-width mark starts a word; a full-width one opens the menu after
+  // any character, as Chinese and Japanese are written without spaces.
+  const m = /(?:(?:^|[\s\u00a0])([/@#])|([\uff0f\uff20\uff03]))([^\s\u00a0\ufffc/@#\uff0f\uff20\uff03]*)$/.exec(before);
   if (!m) return null;
+  const mark = m[1] ?? m[2];
+  const kind = WIDE[mark] ?? (mark as TriggerKind);
   // "# " at the start of a line makes a heading: wait for the next character.
-  if (m[2] === "#" && m[3] === "" && before.trim() === "#") return null;
+  if (kind === "#" && m[3] === "" && before.trim() === mark) return null;
   const length = 1 + m[3].length;
-  return { kind: m[2] as TriggerKind, query: m[3], from: $c.pos - length, to: $c.pos };
+  return { kind, query: m[3], from: $c.pos - length, to: $c.pos, inList: $c.depth > 1 };
 }
 
 interface MenuState {
@@ -66,7 +79,7 @@ export const InsertMenuExt = Extension.create({
   // schema's only heading is level 2, whose own rule wants "## ").
   addInputRules() {
     const heading = this.editor.schema.nodes.heading;
-    return heading ? [textblockTypeInputRule({ find: /^#\s$/, type: heading, getAttributes: { level: 2 } })] : [];
+    return heading ? [textblockTypeInputRule({ find: /^[#\uff03]\s$/, type: heading, getAttributes: { level: 2 } })] : [];
   },
   priority: 1002, // its keys before the block selection's and the editor's
   addProseMirrorPlugins() {
@@ -120,6 +133,8 @@ export interface Person {
 export interface TagItem {
   id: number;
   name: string;
+  /** Its group's tint (getTagBg), for the shipped badge. */
+  bg?: string;
 }
 
 interface Row {
@@ -130,6 +145,8 @@ interface Row {
   group?: string;
   /** What VoiceOver reads, where the face carries meaning (a speaker's code). */
   spoken?: string;
+  /** Drawn in place of face and label: a person badge, a tag pill. */
+  drawn?: ReactNode;
   run: () => void;
 }
 
@@ -184,7 +201,7 @@ export function InsertMenu({
         { key: "people", face: "@", label: t("common:search.suggest.people"), run: retype("@") },
         { key: "tag", face: "#", label: t("insert.tag"), run: retype("#") },
         { key: "divider", face: "—", label: t("insert.divider"), run: () => replace().setHorizontalRule().run() },
-      ];
+      ].filter((r) => !menu.inList || (r.key !== "heading" && r.key !== "divider")); // a list holds neither (review)
       // Four fixed rows: a word starting with what was typed ("di" is Divider,
       // not heaDIng).
       return out.filter((r) => r.label.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)));
@@ -204,6 +221,8 @@ export function InsertMenu({
             face: <span className="bn-nb-insert-code">{p.code}</span>,
             label: p.name, // the code is beside it already (a nameless moderator reads "m1")
             spoken: `${p.code} ${p.name}`.trim(),
+            // The shipped person badge, as the mockup's @ list draws it.
+            drawn: <PersonBadge code={p.code} role={p.role} name={p.name || undefined} />,
             group: k === 0 ? groups[role] : undefined,
             run: () =>
               replace()
@@ -220,6 +239,12 @@ export function InsertMenu({
         key: `t-${tag.id}`,
         face: "#",
         label: tag.name,
+        // The shipped tag badge in its group's tint, as the mockup's # list draws it.
+        drawn: (
+          <span className="badge badge-user" style={tag.bg ? { background: tag.bg } : undefined}>
+            {tag.name}
+          </span>
+        ),
         run: () =>
           replace()
             .insertContent([{ type: "tag", attrs: { tagId: tag.id } }, { type: "text", text: " " }])
@@ -276,43 +301,65 @@ export function InsertMenu({
     const c = editor.view.coordsAtPos(menu.from);
     // Below the trigger, or above it when the line is near the window's foot
     // (the last line, where writing happens); never past the right edge.
-    const tall = Math.min(rows.length * 24 + 16, 352);
+    // Its height, generously: a drawn row (a badge) is taller than a plain
+    // one, and a role group adds its heading. Capped as the stylesheet caps it.
+    const tall = Math.min(rows.reduce((h, r) => h + (r.drawn ? 30 : 26) + (r.group ? 24 : 0), 16), 352);
     const top = c.bottom + 4 + tall > window.innerHeight && c.top - 4 - tall > 0 ? c.top - 4 - tall : c.bottom + 4;
     place = { top, left: Math.max(4, Math.min(c.left, window.innerWidth - 240)) };
   } catch {
     place = null;
   }
   if (!place) return null;
-  return (
-    <ul className="bn-nb-insert" id="bn-nb-insert" role="listbox" aria-label={t("insert.label")} style={place}>
-      {rows.map((r, k) => (
-        <li key={r.key} role="presentation">
-          {r.group ? (
-            <div className="bn-nb-insert-group" role="presentation">
-              {r.group}
-            </div>
-          ) : null}
-          <div
-            id={`bn-nb-insert-${k}`}
-            role="option"
-            aria-selected={k === at}
-            className="bn-nb-insert-row"
-            tabIndex={-1}
-            aria-label={r.spoken}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              r.run();
-            }}
-            // A move, not an arrival: a menu opening under a resting pointer keeps its first row.
-            onMouseMove={() => k !== at && setActive(k)}
-          >
+  // Rows into sections: the people's role groups, or one unnamed section.
+  const sections: { name?: string; first: number; rows: { row: Row; k: number }[] }[] = [];
+  rows.forEach((row, k) => {
+    if (row.group || !sections.length) sections.push({ name: row.group, first: k, rows: [] });
+    sections[sections.length - 1].rows.push({ row, k });
+  });
+  const option = (r: Row, k: number) => (
+    <li key={r.key} role="presentation">
+      <div
+        id={`bn-nb-insert-${k}`}
+        role="option"
+        aria-selected={k === at}
+        className={`bn-nb-insert-row${r.drawn ? " bn-nb-insert-drawn" : ""}`}
+        tabIndex={-1}
+        aria-label={r.spoken}
+        onMouseDown={(e) => {
+          e.preventDefault();
+          r.run();
+        }}
+        // A move, not an arrival: a menu opening under a resting pointer keeps its first row.
+        onMouseMove={() => k !== at && setActive(k)}
+      >
+        {r.drawn ?? (
+          <>
             <span className="bn-nb-insert-face" aria-hidden="true">
               {r.face}
             </span>
             {r.label}
-          </div>
-        </li>
-      ))}
+          </>
+        )}
+      </div>
+    </li>
+  );
+  return (
+    <ul className="bn-nb-insert" id="bn-nb-insert" role="listbox" aria-label={t("insert.label")} style={place}>
+      {sections.map((section) =>
+        section.name ? (
+          // The people's roles, named for VoiceOver as groups of the list (review).
+          <li key={section.name} role="group" aria-labelledby={`bn-nb-insert-g-${section.first}`}>
+            <div className="bn-nb-insert-group" id={`bn-nb-insert-g-${section.first}`}>
+              {section.name}
+            </div>
+            <ul role="none" className="bn-nb-insert-sub">
+              {section.rows.map(({ row, k }) => option(row, k))}
+            </ul>
+          </li>
+        ) : (
+          section.rows.map(({ row, k }) => option(row, k))
+        ),
+      )}
     </ul>
   );
 }

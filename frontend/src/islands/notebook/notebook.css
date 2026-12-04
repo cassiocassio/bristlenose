@@ -290,6 +290,10 @@
 .bn-nb-insert-row[aria-selected="true"] { background: var(--bn-colour-accent); color: #fff; }
 .bn-nb-insert-face { font-family: var(--bn-font-mono); text-align: center; }
 .bn-nb-insert-code { font-size: var(--bn-text-badge); }
+.bn-nb-insert-sub { margin: 0; padding: 0; list-style: none; }
+/* A row drawn by a shipped component (person badge, tag pill): one cell, not
+   the glyph-and-label grid, or the badge is clipped to the glyph's column. */
+.bn-nb-insert-row.bn-nb-insert-drawn { display: flex; }
 .bn-nb-insert-group {
   padding: 6px 10px 2px;
   font-size: var(--bn-text-caption);
@@ -297,3 +301,23 @@
   color: var(--bn-colour-muted);
 }
 @media print { .bn-nb-insert { display: none; } }
+
+/* The gutter's + (§9.2, the mockup's .nb-plus): beside the block under the
+   pointer, in the idle-icon grey, the hover fill as the mockup draws it. */
+.bn-nb-plus {
+  position: fixed;
+  z-index: 30;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--bn-radius-sm);
+  background: none;
+  color: var(--bn-colour-muted);
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.bn-nb-plus:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
+@media print { .bn-nb-plus { display: none; } }

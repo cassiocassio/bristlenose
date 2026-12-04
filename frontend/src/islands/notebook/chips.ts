@@ -13,6 +13,8 @@ export interface ChipNames {
   people: Map<string, string>;
   /** Tag id → its name. */
   tags: Map<number, string>;
+  /** Tag id → its group's tint, as the shipped badge draws it (getTagBg). */
+  tints?: Map<number, string>;
 }
 
 let names: ChipNames = { people: new Map(), tags: new Map() };
@@ -35,13 +37,14 @@ function watch(draw: () => void): () => void {
 }
 
 /** A plain DOM node view whose text follows the names as they arrive or change. */
-function liveChip(className: string, text: () => string, label: () => string) {
+function liveChip(className: string, text: () => string, label: () => string, tint?: () => string | undefined) {
   const dom = document.createElement("span");
-  dom.className = `bn-nb-chip ${className}`;
+  dom.className = className;
   dom.contentEditable = "false";
   const draw = () => {
     dom.textContent = text();
     dom.setAttribute("aria-label", label());
+    if (tint) dom.style.background = tint() ?? "";
   };
   draw();
   const stop = watch(draw);
@@ -60,7 +63,7 @@ export const LiveMention = Mention.extend({
     return ({ node }) => {
       const code = String(node.attrs.code ?? "");
       const name = () => names.people.get(code);
-      return liveChip("bn-nb-mention", () => (name() ? `@${name()}` : `@${code}`), () => name() ?? code);
+      return liveChip("bn-nb-chip bn-nb-mention", () => (name() ? `@${name()}` : `@${code}`), () => name() ?? code);
     };
   },
 });
@@ -71,7 +74,9 @@ export const LiveTag = TagChip.extend({
     return ({ node }) => {
       const id = Number(node.attrs.tagId);
       const name = () => names.tags.get(id) ?? "";
-      return liveChip("bn-nb-tag", () => `#${name()}`, name);
+      // The shipped tag badge, in its group's tint (the mockup's chipTag). A
+      // tag not (or no longer) in the codebook still shows it is one: "#".
+      return liveChip("bn-nb-tag badge badge-user", () => name() || "#", name, () => names.tints?.get(id));
     };
   },
 });

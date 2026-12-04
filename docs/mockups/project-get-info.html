@@ -237,6 +237,16 @@
   .c-mac { fill: light-dark(#8e8e93, #8e8e93); background: light-dark(#8e8e93, #8e8e93); }
   .c-ai { fill: var(--blue); background: var(--blue); }
   .h-current { margin-top: 30px; }
+  /* the popover opens from the row's trailing edge (NSPopover preferredEdge .maxX):
+     the arrow is on its left, it covers the main window, never the other projects */
+  .split { display: grid; grid-template-columns: 274px 1fr; min-height: 560px; min-width: 760px; }
+  .frame:has(.split) { min-width: 762px; }
+  .split .sb { background: var(--sidebar); padding: 10px 12px; border-right: 1px solid var(--rule); }
+  .split .sb .row { width: 250px; }
+  .split .mainwin { background: light-dark(#fff, #1e1e1e); padding: 20px 0 24px 10px; overflow: hidden; }
+  .pop.gi.side { margin: 0; }
+  .pop.gi.side::before { top: 30px; left: -8px; border-top: 0; border-right: 0;
+    border-left: 1px solid var(--pop-edge); border-bottom: 1px solid var(--pop-edge); }
 </style>
 </head>
 <body>
@@ -257,37 +267,37 @@
   </div>
 
   <h2>Current proposal (2 Dec): Get Info with three tabs</h2>
-  <div class="frames" style="grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));">
+  <div class="frames" style="grid-template-columns: 1fr; overflow-x: auto;">
 
     <div class="frame">
-      <div class="frame-bar"><b>4a · Project</b> · Talismanic, 3 recordings · Recordings open, Left alone closed</div>
-      <div class="stage">
-        <div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div>
-        <div class="pop gi" data-tab="project" data-study="talismanic"></div>
+      <div class="frame-bar"><b>4a · Project</b> · Talismanic, 3 recordings · Recordings open, Left alone closed · opens to the right of the row</div>
+      <div class="split">
+        <div class="sb"><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div><div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Banking pilot</div></div><div class="count">4</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Kiosk</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Diary study</div></div><div class="count">12</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Onboarding v2</div></div><div class="count">8</div></div></div>
+        <div class="mainwin"><div class="pop gi side" data-tab="project" data-study="talismanic"></div></div>
       </div>
     </div>
 
     <div class="frame">
-      <div class="frame-bar"><b>4b · Project</b> · Checkout study, 20 recordings · the Files area scrolls, Not used and Left alone closed</div>
-      <div class="stage">
-        <div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div>
-        <div class="pop gi" data-tab="project" data-study="checkout"></div>
+      <div class="frame-bar"><b>4b · Project</b> · Checkout study, 20 recordings · the Files area scrolls, Not used and Left alone closed · opens to the right of the row</div>
+      <div class="split">
+        <div class="sb"><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div><div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Banking pilot</div></div><div class="count">4</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Kiosk</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Diary study</div></div><div class="count">12</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Onboarding v2</div></div><div class="count">8</div></div></div>
+        <div class="mainwin"><div class="pop gi side" data-tab="project" data-study="checkout"></div></div>
       </div>
     </div>
 
     <div class="frame">
-      <div class="frame-bar"><b>4c · Usage</b> · Talismanic · every stage that called a model, with its total</div>
-      <div class="stage">
-        <div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div>
-        <div class="pop gi" data-tab="usage" data-study="talismanic"></div>
+      <div class="frame-bar"><b>4c · Usage</b> · Talismanic · every stage that called a model, with its total · opens to the right of the row</div>
+      <div class="split">
+        <div class="sb"><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div><div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Banking pilot</div></div><div class="count">4</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Kiosk</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Diary study</div></div><div class="count">12</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Onboarding v2</div></div><div class="count">8</div></div></div>
+        <div class="mainwin"><div class="pop gi side" data-tab="usage" data-study="talismanic"></div></div>
       </div>
     </div>
 
     <div class="frame">
-      <div class="frame-bar"><b>4d · Performance</b> · Talismanic · the Run Inspector's timeline, small</div>
-      <div class="stage">
-        <div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div>
-        <div class="pop gi" data-tab="performance" data-study="talismanic"></div>
+      <div class="frame-bar"><b>4d · Performance</b> · Talismanic · the Run Inspector's timeline, small · opens to the right of the row</div>
+      <div class="split">
+        <div class="sb"><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Checkout study</div></div><div class="count">20</div></div><div class="row sel"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Talismanic</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Banking pilot</div></div><div class="count">4</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Kiosk</div></div><div class="count">3</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Diary study</div></div><div class="count">12</div></div><div class="row"><svg class="ico"><use href="#folder"/></svg><div><div class="name">Onboarding v2</div></div><div class="count">8</div></div></div>
+        <div class="mainwin"><div class="pop gi side" data-tab="performance" data-study="talismanic"></div></div>
       </div>
     </div>
   </div>
@@ -296,6 +306,7 @@
     <div class="lbl">COMMENTARY · the tabbed Get Info (owner's brief, 2 Dec 2026). Click the segments and disclosure triangles: every frame is live.</div>
     <h3>What changed from the first pass</h3>
     <ul>
+      <li><b>It opens to the right of the row</b> (the popover's preferred edge is the row's trailing side), with the arrow on its left edge. It lies over the main window, so the projects above and below stay visible and clickable, and the arrow still says which row it belongs to. If the window is too close to the screen's right edge, AppKit flips it to the other side by itself.</li>
       <li><b>A segmented control at the top</b>: Project, Usage, Performance. The project's header stays put under it, so you always know which study you are reading. Every tab has the same width, so switching never jumps sideways; the height follows the tab, as an <code>NSPopover</code> resizing to its content does.</li>
       <li><b>Project, revised 2 Dec:</b> <b>Where</b> comes first, and clicking the folder path reveals it in Finder (the path-control idiom; the Show in Finder button stays at the bottom as well). <b>Analysed</b> reads "took 9 minutes · 204K tokens": the total is the Usage tab's, so the two agree, and it follows Settings ▸ Show analysis usage (the cost when that is chosen, nothing when Off). <b>LLM Model</b> replaces <i>AI</i>: the provider, then the highest-tier model the run used (here every call was Sonnet 4.6; a run that mixed models names the top one, and the Usage tab lists each). <b>Agents</b> is the last section: a Finder-style checkbox (the same act as Turn On/Off Agent Access) and one line under it.</li>
       <li><b>The agents line needs data the app does not keep yet.</b> "Last asked" comes from <code>ServeFleet.lastAgentCallAt</code>, which is held in memory per serve; Settings ▸ MCP Agents says so ("Last asked is remembered only while a project is open"). So "Last asked: Never" would be untrue after a relaunch. To say whether an agent has ever read the study, the time needs saving per project (beside the access flag in <code>projects.json</code>). "Just now" (under five minutes, the sidebar's threshold) covers "being read now". The words are shipped: <i>Last asked</i>, <i>Never</i>, <i>Just now</i>.</li>

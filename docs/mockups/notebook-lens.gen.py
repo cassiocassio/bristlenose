@@ -779,10 +779,10 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
           <div>
             <div id="pubSummary"></div>
             <details class="pub-disclose"><summary>Show Text</summary><div id="pubPrev" class="pub-prev" data-base="pub-prev" aria-label="Text"></div></details>
-            <label class="pub-check"><input type="checkbox" id="pubAnon"> Remove participant names from labels</label>
+            <input type="checkbox" id="pubAnon" hidden><!-- names: set once, in the Export menu (owner, 3 Dec) -->
           </div>
           <span class="pub-lbl" id="pubClipsLbl">Clips:</span>
-          <div id="pubClipsWrap"><label class="pub-check slk-clipson"><input type="checkbox" id="pubClipsOn"> <span id="pubClipsOnLbl"></span></label>
+          <div id="pubClipsWrap"><input type="checkbox" id="pubClipsOn" checked hidden><span id="pubClipsOnLbl" hidden></span><!-- open clips travel (owner, 3 Dec) -->
             <div id="pubClips" class="pub-clips" aria-label="Clips"></div></div>
         </div>
         <p class="pub-notice" id="pubNotice"></p>
@@ -824,7 +824,7 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
             <input type="checkbox" id="slkAnon" checked hidden>
           </div>
           <span class="pub-lbl" id="slkClipsLbl">Clips:</span>
-          <div><label class="pub-check slk-clipson"><input type="checkbox" id="slkClipsOn" checked> <span id="slkClipsOnLbl"></span></label>
+          <div><input type="checkbox" id="slkClipsOn" checked hidden><span id="slkClipsOnLbl" hidden></span><!-- open clips travel (owner, 3 Dec) -->
             <div id="slkClips" class="pub-clips" aria-label="Clips"></div></div>
         </div>
         <div class="slk-reach" id="slkReach"></div>
@@ -851,7 +851,7 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
     </div></div>
     <div id="mkSheetVeil"><div id="mkSheet">
       <h3 id="sheetTitle"></h3>
-      <label><input type="checkbox" id="sheetAnon"> Remove participant names from labels</label>
+      <input type="checkbox" id="sheetAnon" hidden><!-- names: set once, in the Export menu (owner, 3 Dec) -->
       <div id="mkPrev"></div>
       <div class="mk-btnrow"><button id="sheetClips" hidden style="margin-right:auto">Show Clips in Finder</button><button id="sheetCancel">Cancel</button><button class="primary" id="sheetGo"></button></div>
     </div></div>
@@ -2226,12 +2226,15 @@ let sheetMode = null;
 // one button, Copy Text, and Copy Text Again on the done step in case the clipboard is used
 // meanwhile; a summary line with the text behind a disclosure; the steps named up front; no
 // promises about how the other app behaves; a preparing state while the clips are cut.
+// The app that opens mailto: links, by name: the Mac can tell (NSWorkspace's
+// urlForApplication(toOpen:)); where it can't, "your email app" (owner, 3 Dec).
+const MAIL_APP = "Mail";
 const PUB_DEST = {
   "Slack": { mode: "md", where: "In Slack you’ll paste the text, then drag in the clips.", then: "Then, in Slack:",
     steps: ["Paste the text into a message in the channel.", "Drag the clips below into the same message.", "Send it."] },
   "Teams": { mode: "rich", where: "In Teams you’ll paste the text, then drag in the clips.", then: "Then, in Teams:",
     steps: ["Paste the text into a new post in the channel.", "Drag the clips below into the same post.", "Post it."] },
-  "Email": { mode: "rich", mail: true, where: "Bristlenose starts a new email in Mail with the text and the clips attached.", then: "Then, in Mail:",
+  "Email": { mode: "rich", mail: true, where: "Bristlenose starts a new email in " + MAIL_APP + " with the text and the clips attached.", then: "Then, in " + MAIL_APP + ":",
     steps: ["Address it, check it, and send it. A long clip may be too large for some mail servers."] },
   "Google Docs or Word": { mode: "rich", where: "In your document you’ll paste the text. A document can’t play video, so keep the clips beside it.", then: "Then, in your document:",
     steps: ["Paste the text into the document.", "Put the clips below beside it, and link to them."] },
@@ -2261,7 +2264,7 @@ function openPubSheet(dest) {
   pubDest = dest; const d = PUB_DEST[dest], clips = openClips();
   $("#pubTitle").textContent = "Publish to " + dest;
   $("#pubSummary").textContent = textSummary();
-  $("#pubAnon").checked = exportAnon; $("#pubClipsOn").checked = !exportAnon; pubNamesOK = false; $("#pubNames").hidden = true;
+  $("#pubAnon").checked = exportAnon; $("#pubClipsOn").checked = true; pubNamesOK = false; $("#pubNames").hidden = true;
   pubDrawClips();
   $("#pubGo").textContent = d.mail ? "Create Email" : "Copy Text";
   $("#pubGo").disabled = false; $("#pubSpin").hidden = true; $("#pubError").hidden = true;
@@ -2276,7 +2279,7 @@ let pubNamesOK = false;
 function pubClipsLive() { return $("#pubClipsOn").checked ? openClips() : []; }
 function pubDrawClips() {
   const clips = openClips(), anon = !$("#pubClipsOn").checked, d = PUB_DEST[pubDest], live = clips.length && !anon;
-  $("#pubIntro").textContent = d.mail ? (live ? d.where : "Bristlenose starts a new email in Mail with the text.") : live
+  $("#pubIntro").textContent = d.mail ? (live ? d.where : "Bristlenose starts a new email in " + MAIL_APP + " with the text.") : live
     ? "Bristlenose copies the text and prepares the clips you’ve opened. " + d.where
     : "Bristlenose copies the text. " + d.where.split(/[,.]/)[0] + ".";
   $("#pubClipsLbl").hidden = $("#pubClipsWrap").hidden = !clips.length;
@@ -2331,7 +2334,7 @@ function pubCommit() {
   $("#pubGo").disabled = true; $("#pubSpin").hidden = !n;
   clearTimeout(pubTimer);
   pubTimer = setTimeout(() => {
-    $("#pubSaved").textContent = d.mail ? "A new email is ready in Mail." : "Text copied." + (n ? " " + n + (n === 1 ? " clip is" : " clips are") + " ready." : "");
+    $("#pubSaved").textContent = d.mail ? "A new email is ready in " + MAIL_APP + "." : "Text copied." + (n ? " " + n + (n === 1 ? " clip is" : " clips are") + " ready." : "");
     $("#pubThen").textContent = d.then;
     $("#pubSteps").innerHTML = d.steps.filter(st => n || !/clip/i.test(st)).map(st => "<li>" + esc(st) + "</li>").join("");
     $("#pubDrag").hidden = d.mail || !n;
@@ -2347,7 +2350,7 @@ $("#pubCancel").onclick = $("#pubDoneBtn").onclick = closePub;
 $("#pubAgain").onclick = () => { const b = $("#pubAgain"); b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy Text Again"; }, 1200); };
 $("#pubFinder").onclick = () => {}; // reveals the folder in Finder; nothing to draw here
 // Anonymise presets the clips off (faces and voices), and the researcher can tick them back on.
-$("#pubAnon").addEventListener("change", () => { $("#pubClipsOn").checked = !$("#pubAnon").checked; pubNamesOK = false; $("#pubNames").hidden = true; $("#pubGo").disabled = false; pubDrawClips(); renderPreview(); });
+$("#pubAnon").addEventListener("change", () => { pubNamesOK = false; $("#pubNames").hidden = true; $("#pubGo").disabled = false; pubDrawClips(); renderPreview(); });
 $("#pubClipsOn").addEventListener("change", () => { pubDrawClips(); renderPreview(); });
 $("#pubNamesAnyway").onclick = () => { pubNamesOK = true; $("#pubNames").hidden = true; $("#pubGo").disabled = false; pubCommit(); };
 $("#pubNamesShow").onclick = () => { closePub(); showNameHits(); };
@@ -2425,7 +2428,6 @@ function slkReach() {
   const who = c.kind === "private" ? "Members of <b>" + esc(ch) + "</b>" : "Everyone in <b>" + esc(ch) + "</b>, including guests,";
   let h = "<span>" + who + (n ? " can watch these clips." : " can read this.") + " Participant labels show codes" + (n ? "; clips show their faces and voices." : ".") + "</span>";
   if (c.kind === "ext") h += '<span class="slk-ext">' + ic("building-2") + "This channel is shared with " + esc(c.org) + ". People there will see the post too.</span>";
-  h += "<span>The text leaves out hidden quotes.</span>";
   $("#slkReach").innerHTML = h;
 }
 // The direct post never sends a name field, but the researcher's own words go as written,

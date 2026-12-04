@@ -170,6 +170,8 @@
   .seg button.on + button, .seg button:has(+ .on) { box-shadow: none; }
   .gi .pop-head { margin-bottom: 8px; }
   .pane { display: none; }
+  /* Performance shows the recordings' length as a figure, so the header does not repeat it */
+  .pop.gi[data-cur="performance"] .sum-dur { display: none; }
   .pane.on { display: block; }
 
   /* Project pane = one NSGridView-style grid: the label column fits the widest
@@ -399,7 +401,7 @@
       <li><b>Size follows the content, and the height is the user's to change (2 Dec).</b> Each tab's width is measured from what it holds: Project's widest row, or an average file name +20% beside its duration, whichever is wider; Usage's table at its natural width; Performance the chart's. The default height fits up to <b>8 recordings</b>; past 8 the Files area shows eight and a half rows (the half row says there is more) and scrolls, so a 20-recording study opens no taller than an 8-recording one. <b>Drag the bottom edge</b> to change the height: the Files area takes the difference, from three rows to everything it holds, and the choice holds across tab switches. Like a window edge there is no visible grip; the cursor changes, to a one-way arrow at either limit (AppKit's <code>resizeUp</code>/<code>resizeDown</code>). <i>Build note:</i> <code>NSPopover</code> has no user resize, so this is a bottom-edge tracking area setting <code>contentSize</code>; the dragged height is worth remembering app-wide, as Finder remembers its windows' sizes.</li>
       <li><b>Width: 424 pt (first measurement).</b> Over 422 recordings and transcripts in the owner's projects, the mean name is 24.1 characters (median 18, 90th percentile 45). Plus 20% gives 29 characters, 192 px at 13 pt, which alone would make the panel about 377 pt wide. The Usage table is wider (391 px at its natural size), so it sets the width. At 424 pt the file column holds about 36 characters. Longer names truncate in the middle and keep their extension, as Finder's do; hover shows the whole name. The label column fits its widest label (one grid for the whole tab, as <code>NSGridView</code> does), so a longer German label widens it instead of wrapping.</li>
       <li><b>Usage</b> lists every stage that called a model: the shipped stage names, model, tokens (input plus output; hover for the split and the call count) and estimated cost. The analysis gets a subtotal, then Signals (run by the report afterwards), then a total. Transcription is listed so the free, on-this-Mac part of the work is visible too. The footnote is the Settings sentence cut to half its words: "List-price estimate, in US dollars. Your provider has the bill." That makes it a new key, unless Settings takes the short version too. Under it, a link to the provider's own billing page, where the real bill, usage and limits live: the URL already registered as <code>LLMProvider.links.billing</code> (<code>bristlenose/data/provider-links.json</code>, <code>claude.billing</code>, <code>chatgpt.billing</code>, <code>gemini.billing</code>), falling back to <code>links.console</code> for Azure, whose billing is in the organisation's portal. Settings' own link goes to the Keys page, the wrong place here. Link text is new: one key, <code>{{provider}} billing and usage</code>. No link for a local (Ollama) run.</li>
-      <li><b>Performance</b> is the Run Inspector's Pipeline Gantt (<code>run_inspector.py</code>, the <code>--dev</code> page) cut down: one hue for work on this Mac, one for the AI, minutes on the axis, and three figures above it (time taken, length of the recordings, speed against real time).</li>
+      <li><b>Performance</b> leaves the recordings' length out of the header line, because its own figure says it ("1 h 32 min, Recordings"). <b>Performance</b> is the Run Inspector's Pipeline Gantt (<code>run_inspector.py</code>, the <code>--dev</code> page) cut down: one hue for work on this Mac, one for the AI, minutes on the axis, and three figures above it (time taken, length of the recordings, speed against real time).</li>
     </ul>
     <h3>Data: all on disk after a run (numbers here are the real Talismanic run of 21 Nov 2026, file names anonymised)</h3>
     <div class="scroll"><table>
@@ -996,7 +998,7 @@ document.querySelectorAll(".pop.gi").forEach(pop => {
       <button data-t="project">Project</button><button data-t="usage">Usage</button>${combined ? "" : '<button data-t="performance">Performance</button>'}
     </div>
     <div class="pop-head"><svg class="bigico"><use href="#${s.icon}"/></svg>
-      <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary)}</span></div></div>
+      <div class="title">${esc(s.name)}<br><span class="stitle">${esc(s.summary.replace(/ · [^·]*$/, ""))}<span class="sum-dur">${esc(s.summary.match(/ · [^·]*$/)[0])}</span></span></div></div>
     <div class="pane" data-p="project">${projectPane(s)}</div>
     <div class="pane" data-p="usage">${talis ? (combined ? combinedPane() : usagePane()) : ""}</div>
     ${combined ? "" : `<div class="pane" data-p="performance">${talis ? perfPane(TAB_W.performance) : ""}</div>`}</div>`;

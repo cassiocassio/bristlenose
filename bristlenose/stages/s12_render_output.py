@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -287,8 +289,11 @@ def write_pipeline_metadata(
 ) -> Path:
     """Write pipeline metadata JSON so render can recover the project name.
 
-    Written once at the start of run/analyze. The file lives alongside
-    the intermediate JSON (e.g. ``.bristlenose/intermediate/metadata.json``).
+    Written at the start of run/analyze, and by the serve's rename endpoint
+    (``PATCH /api/projects/{id}``, docs/design-project-name.md §2). Two
+    writers share the file, so it is replaced atomically: a reader never sees
+    half a name. The file lives alongside the intermediate JSON
+    (``.bristlenose/intermediate/metadata.json``).
 
     Returns:
         Path to the written file.
@@ -299,11 +304,20 @@ def write_pipeline_metadata(
     intermediate_dir = paths.intermediate_dir
     intermediate_dir.mkdir(parents=True, exist_ok=True)
     path = intermediate_dir / "metadata.json"
-    path.write_text(
-        json.dumps({"project_name": project_name}, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    _replace_text(path, json.dumps({"project_name": project_name}, indent=2) + "\n")
     return path
+
+
+def _replace_text(path: Path, text: str) -> None:
+    """Write ``text`` to a temp file beside ``path``, then rename it over."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def read_pipeline_metadata(output_dir: Path) -> dict[str, str]:

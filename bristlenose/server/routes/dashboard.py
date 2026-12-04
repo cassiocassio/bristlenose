@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from bristlenose.output_paths import project_output_dir
 from bristlenose.server import speaker_slots
 from bristlenose.server.export_core import pick_featured_quotes
 from bristlenose.server.grounding import quote_dom_id
@@ -24,6 +25,10 @@ from bristlenose.server.models import (
 )
 from bristlenose.server.models import Session as SessionModel
 from bristlenose.server.speaker_slots import slot_map
+from bristlenose.stages.s12_render_output import (
+    read_pipeline_metadata,
+    write_pipeline_metadata,
+)
 from bristlenose.utils.timecodes import format_duration_human, format_duration_human_cell, iso_utc
 
 router = APIRouter(prefix="/api")
@@ -690,5 +695,63 @@ def get_project_info(
             participant_count=participant_codes,
             pii_redacted=bool(project.pii_redacted),
         )
+    finally:
+        db.close()
+
+
+class ProjectRenameRequest(BaseModel):
+    """The name the researcher gave the project (the Mac sidebar's)."""
+
+    name: str
+
+
+class ProjectRenameResponse(BaseModel):
+    """The name as stored, and whether this call changed anything."""
+
+    name: str
+    changed: bool
+
+
+@router.patch(
+    "/projects/{project_id}", response_model=ProjectRenameResponse,
+)
+def rename_project(
+    project_id: int,
+    body: ProjectRenameRequest,
+    request: Request,
+) -> ProjectRenameResponse:
+    """Rename the project: the report's name and the study's own copy of it.
+
+    The one writer of ``projects.name`` after a row is created. The importer
+    heals the name only from ``"Untitled"`` so that it never overwrites this
+    (``server/gotchas.md``). The Mac sends it on every fleet sync, so an
+    unchanged name must cost nothing and say so (docs/design-project-name.md §2).
+
+    The rule is the sidebar's and no stricter: strip, and refuse an empty
+    name. A rule the sidebar does not share would refuse a name on every sync.
+
+    ``metadata.json`` is written first and the database second, so a failure
+    between them leaves the copy that travels with the folder right, and the
+    next sync heals the database. It is found under the serve's own folder,
+    never ``Project.output_dir``, which is a stored hint.
+    """
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="A project name cannot be empty.")
+    db = _get_db(request)
+    try:
+        project = _check_project(db, project_id)
+        changed = False
+        project_dir = request.app.state.project_dir
+        if project_dir is not None:
+            output_dir = project_output_dir(project_dir)
+            if read_pipeline_metadata(output_dir).get("project_name") != name:
+                write_pipeline_metadata(output_dir, name)
+                changed = True
+        if project.name != name:
+            project.name = name
+            db.commit()
+            changed = True
+        return ProjectRenameResponse(name=name, changed=changed)
     finally:
         db.close()

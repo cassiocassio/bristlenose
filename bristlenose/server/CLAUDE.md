@@ -22,6 +22,7 @@ bristlenose/server/
     tapestry.py   — GET /api/projects/{id}/tapestry (timeline slice under each Sessions row, and its closed strip), …/turn-frames, …/transcription-quality; full note: gotchas.md § Route notes from the layout tree
     screens.py    — GET /api/projects/{id}/screens, …/screens/still, …/screens/status, …/screens/arrangements (the Screens lens; participants' screens are bearer-only and SERVER_ONLY in the export); full note: gotchas.md § Route notes from the layout tree
     quotes.py     — GET /api/projects/{id}/quotes (quotes grouped by section/theme)
+    dashboard.py  — GET /api/projects/{id}/dashboard, …/info (the report's name), PATCH /api/projects/{id} (rename: the one writer of `projects.name` after a row is created, and of the study's `metadata.json` name; the Mac pushes the sidebar name on every fleet sync, docs/design-project-name.md)
     data.py       — 12 data API endpoints (Phase 1 researcher state sync)
     autocode.py   — 10 AutoCode endpoints (start, status, jobs in flight, cancel, proposals, accept/deny, accept-all/deny-all, recut)
     codebook_builder.py — 5 dynamic-codebook-builder endpoints (per-tag prompt cultivation)
@@ -236,7 +237,7 @@ Tests: `tests/test_server_lifecycle.py` (unit + 1 SIGTERM-delivery smoke test).
 
 - **The SPA always reads project 1, but the importer can create a second row — and when it does, the report…**
 - **A study's own database holds one study, found by its marker — never by path (15 Oct 2026).**
-- **The match branch also heals `name`/`slug` — but ONLY from the `"Untitled"` sentinel.**
+- **The match branch also heals `name`/`slug` — but ONLY from the `"Untitled"` sentinel; the rename endpoint is the writer it protects.**
 - **Transcript headers carry the path relative to the input folder, subfolder included**
 - **`session_segments.json` is PRE-merge; the transcript `.txt` and the DB are POST-merge — never join them by…**
 

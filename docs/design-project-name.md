@@ -1,6 +1,6 @@
 # One project name
 
-_Plan, 2 Dec 2026. Status: **plan, reviewed, not built.** Reviewed for
+_Plan, 2 Dec 2026. Status: **plan, reviewed; building from 4 Dec 2026.** Reviewed for
 correctness against the code, for proportion, and for test placement; the
 [review record](#review-record) says what each review changed. Every "today"
 below was read from the code on 2 Dec 2026; once anything is built, the code
@@ -254,7 +254,9 @@ sees today's behaviour.
 - **The dead DB slug** (`importer.py:487`, `:506`; read only by the admin
   column list). Separate cleanup.
 
-## Open question for the owner
+## Decided: a de-duplication suffix goes into the study
+
+**Owner, 4 Dec 2026: (a), push it.**
 
 **Does a de-duplication suffix belong in the study?** `uniqueName` makes a
 second "Pilot" in the sidebar "Pilot 2". Under §3 that study's report would

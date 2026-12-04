@@ -370,6 +370,31 @@ cc -Wno-deprecated-declarations -dynamiclib -framework Accelerate -o "$A/Content
 sign_app "$A" "$ENTS"
 reject_case "plain BLAS import from Accelerate" "✗.*Accelerate imports.*_cblas_sgemm" "$D"
 
+# --- the same name linked through libBLAS (-lblas, the Fortran-build fallback) --
+# nm labels it "(from libBLAS)", which a match on "(from Accelerate)" let through.
+D=$WORK/a2; mkdir -p "$D"; A=$(build_app "$D")
+printf 'extern void dgemm_(void);\nvoid f(void){dgemm_();}\n' > "$WORK/lblas.c"
+cc -dynamiclib -lblas -o "$A/Contents/Resources/bristlenose-sidecar/liblblas_fixture.dylib" "$WORK/lblas.c" 2>/dev/null
+sign_app "$A" "$ENTS"
+reject_case "plain BLAS import through libBLAS" "✗.*Accelerate imports.*_dgemm_" "$D"
+
+# --- a JIT import (the sidecar lost its JIT entitlements on 1 Dec 2026) --------
+D=$WORK/a3; mkdir -p "$D"; A=$(build_app "$D")
+printf '#include <pthread.h>\nvoid f(void){pthread_jit_write_protect_np(0);}\n' > "$WORK/jit.c"
+cc -dynamiclib -o "$A/Contents/Resources/bristlenose-sidecar/libjit_fixture.dylib" "$WORK/jit.c" 2>/dev/null
+sign_app "$A" "$ENTS"
+reject_case "JIT import" "✗.*Accelerate imports.*_pthread_jit_write_protect_np" "$D"
+
+# --- nm cannot read the binaries: "could not run", never clean ----------------
+# A broken toolchain used to pass the rejected 7297 archive. BN_NM points the
+# check at a stub that fails the way nm does with a missing Xcode.
+D=$WORK/a4; mkdir -p "$D"; A=$(build_app "$D"); sign_app "$A" "$ENTS"
+printf '#!/bin/sh\necho "xcrun: error: invalid active developer path" >&2\nexit 1\n' > "$WORK/nm-broken"
+chmod +x "$WORK/nm-broken"
+export BN_NM="$WORK/nm-broken"
+reject_case "nm fails → scan could not run" "✗.*Accelerate imports.*could not run" "$D"
+unset BN_NM
+
 # --- positive controls: the intact fixture passes every row above ------------
 # Without these, a row that always fails passes its negative case. The output is
 # captured once and read with a herestring, not a pipe: under pipefail `grep -q`
@@ -391,7 +416,7 @@ expect_row_passes "no print entitlement → row passes" "✓.*host print.*absent
 expect_row_passes "no extension in today's build → row passes" "✓.*extensions.*none in this build"
 expect_row_passes "no extension → BA adapter row passes" "✓.*BA adapter.*no extension"
 expect_row_passes "no models folder → row passes" "✓.*bundled model.*no Resources/models"
-expect_row_passes "no plain Accelerate import → row passes" "✓.*Accelerate imports.*no plain BLAS"
+expect_row_passes "no plain Accelerate import → row passes" "✓.*Accelerate imports.*no plain Accelerate import and no JIT"
 
 # --- 9. usage: not a pkg ------------------------------------------------------
 if "$GATE" "$WORK/nope.pkg" >/dev/null 2>&1; then

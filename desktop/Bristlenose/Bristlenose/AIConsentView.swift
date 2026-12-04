@@ -258,7 +258,7 @@ struct AIConsentView: View {
             }
             .toggleStyle(.checkbox)
             .disabled(NewsPreferences.isManaged(NewsPreferences.countsKey))
-            // "Details." ends the caption as a link run of its own, the way the
+            // "Details." ends the explanation as a link run of its own, the way the
             // footnote's policy link is drawn (`GeneralSettingsView.explanation`).
             Text(GeneralSettingsView.explanation(
                 i18n.t("desktop.aiConsent.countsExplain"),

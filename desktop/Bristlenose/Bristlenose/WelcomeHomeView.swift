@@ -223,6 +223,9 @@ private enum WelcomeContent {
         // that it is unreachable from the UI: `piiEnabled` is read by PIIModelPack and handed to the
         // sidecar by BristlenoseShared.childEnvironment, but NOTHING WRITES IT — there is no Privacy
         // control — so it is false on every Mac and redaction remains CLI-only (`--redact-pii`).
+        // And in the App Store build it never reaches the sidecar even when set
+        // (`PIIModelPack.currentEnvironment` returns nothing for that channel, 1 Dec 2026), so a
+        // control there would be a dead switch: restore this line for the .dmg channel only.
         // (The Tip cell likewise skips /docs/redact-pii.html for being CLI-only.)
         // Restore this line when a control ships. Verify with `grep -rn 'piiEnabled' Bristlenose/`:
         // a second, WRITING call site is the signal — this comment cannot tell you, it only rots.

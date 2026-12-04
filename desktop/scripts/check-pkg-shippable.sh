@@ -473,19 +473,25 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 6h. No plain BLAS/LAPACK import from Accelerate — App Review rejection, 1 Dec 2026
+# 6h. No plain Accelerate import and no JIT — App Review rejection, 1 Dec 2026
 #
 # Build 7297 was rejected (2.5.1, non-public API): scipy imported 43 BLAS/LAPACK
 # names from Accelerate by their plain spellings. scipy left in bf997b4e7; only the
 # spec's excludes kept it out. check-accelerate-imports.sh scans every Mach-O and
-# allows MLX's three BNNS names. 7297's archive fails it with 43, 7324's passes.
+# allows MLX's three BNNS names. 7297's archive fails it with 44 (the 43, plus its
+# libllvmlite: the same pass refuses JIT, whose entitlements left that day); 7349
+# passes. Exit 1 is a forbidden import, 2 a scan that could not run.
 # ---------------------------------------------------------------------------
-# Assigned inside the `if`: a bare `ACC_OUT=$(…)` that fails ends the gate under
+# `|| ACC_RC=$?`, never a bare `ACC_OUT=$(…)`: one that fails ends the gate under
 # set -e before the row prints (the negative harness case caught exactly that).
-if ACC_OUT=$("$SCRIPT_DIR/check-accelerate-imports.sh" "$APP" 2>&1); then
+ACC_RC=0
+ACC_OUT=$("$SCRIPT_DIR/check-accelerate-imports.sh" "$APP" 2>&1) || ACC_RC=$?
+if [ "$ACC_RC" -eq 0 ]; then
     ok "Accelerate imports" "$ACC_OUT"
+elif [ "$ACC_RC" -eq 1 ]; then
+    die "Accelerate imports" "$(head -1 <<<"$ACC_OUT") — App Review rejects plain names (2.5.1), and JIT is killed in the sandbox; first: $(sed -n 2p <<<"$ACC_OUT" | tr -s ' \t' ' ')"
 else
-    die "Accelerate imports" "$(head -1 <<<"$ACC_OUT") — App Review rejects these (2.5.1); first: $(sed -n 2p <<<"$ACC_OUT" | tr -s ' \t' ' ')"
+    die "Accelerate imports" "the scan could not run (exit $ACC_RC), nothing was checked: $(head -1 <<<"$ACC_OUT")"
 fi
 
 # ---------------------------------------------------------------------------
@@ -553,7 +559,8 @@ SCANNER="$SCRIPT_DIR/check-sidecar-appstore-strings.sh"
 if [ ! -d "$SIDECAR" ]; then
     die "§2.5.2 string scan" "no sidecar at Contents/Resources/bristlenose-sidecar"
 elif [ ! -x "$SCANNER" ]; then
-    skip "§2.5.2 string scan" "scanner not executable at $SCANNER"
+    # die, not skip: a skip left the package SHIPPABLE with nothing scanned.
+    die "§2.5.2 string scan" "scanner not executable at $SCANNER, nothing was checked"
 else
     # Plain output (BN_REPORT=0), and the verdict told by exit code. Until 1 Dec 2026
     # this printed `tail -2` of the boxed report, which is the box's border: a ✗ on
@@ -568,7 +575,9 @@ else
     elif [ "$PYZ_RC" -eq 1 ] && [ -n "$CARRIERS" ]; then
         die "§2.5.2 string scan" "literal found (exit 1) — App Review rejects it: $CARRIERS"
     else
-        PYZ_WHY=$(grep -E '^(error|Error|Traceback)|Error:' "$WORK/pyz.log" | tail -1)
+        # `|| true`: a scanner killed with no error line leaves grep nothing to
+        # match, and under set -e that ended the gate with no row and no reason.
+        PYZ_WHY=$(grep -E '^(error|Error|Traceback)|Error:' "$WORK/pyz.log" | tail -1 || true)
         die "§2.5.2 string scan" "the scan could not run (exit $PYZ_RC), nothing was checked: ${PYZ_WHY:-$(grep -v '^\s*$' "$WORK/pyz.log" | tail -1)}"
     fi
 fi

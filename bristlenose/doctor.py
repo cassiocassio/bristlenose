@@ -1804,7 +1804,8 @@ def check_bundle_presidio() -> CheckResult:
     lives in the PYZ). This builds the same registry ``AnalyzerEngine`` builds,
     without the spaCy weights, which are not bundled (they arrive after install).
 
-    Absence is legal outside the app bundle: the PII extra is optional.
+    presidio is a core dependency, so its absence outside the app bundle means a
+    hand-pruned environment; that is reported, not failed. In the bundle it fails.
     """
     import importlib.util
     import sys
@@ -1818,7 +1819,7 @@ def check_bundle_presidio() -> CheckResult:
                 fix_key="bundle_dir_missing",
             )
         return CheckResult(status=CheckStatus.OK, label=label,
-                           detail="PII extra not installed (legal outside the app bundle)")
+                           detail="presidio_analyzer not installed (a core dependency; reinstall bristlenose)")
     try:
         from presidio_analyzer.recognizer_registry import RecognizerRegistryProvider
 

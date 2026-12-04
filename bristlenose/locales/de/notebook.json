@@ -82,5 +82,11 @@
     "message": "Das Notizbuch hat nicht gesicherte Änderungen.",
     "detail": "Was Sie seit dem letzten Sichern geschrieben haben, geht verloren, wenn Sie jetzt beenden.",
     "quitAnyway": "Trotzdem beenden"
+  },
+  "insert": {
+    "tag": "Tag",
+    "divider": "Trennlinie",
+    "label": "Einfügen",
+    "menuItem": "Einfügen…"
   }
 }

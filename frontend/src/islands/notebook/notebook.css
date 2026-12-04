@@ -257,3 +257,43 @@
   padding: 0 4px;
   border-radius: 2px;
 }
+
+/* The insert menu (§9.2, the mockup's #mkPop): a menu panel under the trigger,
+   the row it would take in the accent, as a Mac menu draws it. Theme tokens
+   (a light-dark() here would be rewritten by the build; see .bn-nb-fmt). */
+.bn-nb-insert {
+  position: fixed;
+  z-index: 110;
+  min-inline-size: 11rem;
+  max-block-size: 22rem;
+  overflow: auto;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border-radius: var(--bn-radius-lg, 8px);
+  font-size: var(--bn-text-label);
+  background: var(--bn-colour-bg);
+  color: var(--bn-colour-text);
+  border: 1px solid var(--bn-colour-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.bn-nb-insert-row {
+  display: grid;
+  grid-template-columns: 1.25rem auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--bn-radius-sm);
+  white-space: nowrap;
+  cursor: default;
+}
+.bn-nb-insert-row[aria-selected="true"] { background: var(--bn-colour-accent); color: #fff; }
+.bn-nb-insert-face { font-family: var(--bn-font-mono); text-align: center; }
+.bn-nb-insert-code { font-size: var(--bn-text-badge); }
+.bn-nb-insert-group {
+  padding: 6px 10px 2px;
+  font-size: var(--bn-text-caption);
+  font-weight: var(--bn-weight-emphasis);
+  color: var(--bn-colour-muted);
+}
+@media print { .bn-nb-insert { display: none; } }

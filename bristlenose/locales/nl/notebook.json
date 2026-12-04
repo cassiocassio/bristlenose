@@ -82,5 +82,11 @@
     "message": "Het notitieboek heeft wijzigingen die niet zijn bewaard.",
     "detail": "Wat je sinds de laatste keer bewaren hebt geschreven, gaat verloren als je nu stopt.",
     "quitAnyway": "Toch stoppen"
+  },
+  "insert": {
+    "tag": "Tag",
+    "divider": "Scheidingslijn",
+    "label": "Invoegen",
+    "menuItem": "Invoegen…"
   }
 }

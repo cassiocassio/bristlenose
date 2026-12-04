@@ -82,5 +82,11 @@
     "message": "Notatboken har endringer som ikke er lagret.",
     "detail": "Det du har skrevet siden sist den ble lagret, går tapt hvis du avslutter nå.",
     "quitAnyway": "Avslutt likevel"
+  },
+  "insert": {
+    "tag": "Tagg",
+    "divider": "Skillelinje",
+    "label": "Sett inn",
+    "menuItem": "Sett inn…"
   }
 }

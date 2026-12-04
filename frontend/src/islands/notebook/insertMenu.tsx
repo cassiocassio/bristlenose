@@ -1,0 +1,318 @@
+/**
+ * The insert menu (docs/design-notebook.md §9.2, §9.3; the mockup's `/`, `@`
+ * and `#` popover): typed at the start of a word in the page's text.
+ *
+ * - `/` offers Heading, People ›, Tag ›, Divider. People and Tag turn the
+ *   menu into the `@` and `#` ones, as typing them would.
+ * - `@` lists the study's people, participants then moderators then
+ *   observers, and puts a person chip in.
+ * - `#` lists the codebook's tags and puts a tag chip in. A lone `#` at the
+ *   start of a line waits for the next character: "# " makes a heading.
+ *
+ * Typing after the trigger filters; ↑/↓ choose, Return or Tab takes it,
+ * Escape closes it for that word. The editor keeps the keyboard throughout
+ * (`aria-activedescendant` names the row). Not in the title. Screens › and
+ * Signals › wait for their server route and, for screens, the app.
+ */
+
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Extension, textblockTypeInputRule, type Editor } from "@tiptap/core";
+import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+
+export type TriggerKind = "/" | "@" | "#";
+
+export interface Trigger {
+  kind: TriggerKind;
+  query: string;
+  /** Where the trigger character is, and the caret. */
+  from: number;
+  to: number;
+}
+
+/** The trigger the caret is in, if any. */
+export function triggerAt(state: EditorState): Trigger | null {
+  const sel = state.selection;
+  if (!(sel instanceof TextSelection) || !sel.empty) return null;
+  const $c = sel.$from;
+  if (!$c.parent.isTextblock || $c.parent.type.name === "title") return null;
+  const before = $c.parent.textBetween(0, $c.parentOffset, undefined, "\ufffc");
+  const m = /(^|[\s\u00a0])([/@#])([^\s\u00a0\ufffc/@#]*)$/.exec(before);
+  if (!m) return null;
+  // "# " at the start of a line makes a heading: wait for the next character.
+  if (m[2] === "#" && m[3] === "" && before.trim() === "#") return null;
+  const length = 1 + m[3].length;
+  return { kind: m[2] as TriggerKind, query: m[3], from: $c.pos - length, to: $c.pos };
+}
+
+interface MenuState {
+  trigger: Trigger | null;
+  /** The trigger closed with Escape: shut until the caret leaves that word. */
+  dismissedAt: number | null;
+}
+
+export const insertKey = new PluginKey<MenuState>("bnInsertMenu");
+
+/** What the open menu does with the keys the editor hears (set by the menu). */
+interface Controller {
+  move: (by: number) => void;
+  choose: () => boolean;
+}
+let controller: Controller | null = null;
+
+export const InsertMenuExt = Extension.create({
+  name: "bnInsertMenu",
+  // "# " starting a line makes a heading, as the menu's # glyph teaches (the
+  // schema's only heading is level 2, whose own rule wants "## ").
+  addInputRules() {
+    const heading = this.editor.schema.nodes.heading;
+    return heading ? [textblockTypeInputRule({ find: /^#\s$/, type: heading, getAttributes: { level: 2 } })] : [];
+  },
+  priority: 1002, // its keys before the block selection's and the editor's
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<MenuState>({
+        key: insertKey,
+        state: {
+          init: () => ({ trigger: null, dismissedAt: null }),
+          apply: (tr, prev, _old, next) => {
+            const dismiss = tr.getMeta(insertKey) as { dismiss: number } | undefined;
+            const found = triggerAt(next);
+            const mappedDismissal = prev.dismissedAt === null ? null : tr.mapping.map(prev.dismissedAt);
+            const dismissedAt = dismiss ? dismiss.dismiss : found && mappedDismissal === found.from ? mappedDismissal : null;
+            if (!found || found.from === dismissedAt) return { trigger: null, dismissedAt };
+            // It opens on typing only: not when the caret lands after an old "@p"
+            // or an undo brings one back (review: Return then took a row).
+            const typed = tr.docChanged && tr.getMeta("history$") === undefined;
+            const stillOpen = prev.trigger !== null && tr.mapping.map(prev.trigger.from) === found.from;
+            return { trigger: typed || stillOpen ? found : null, dismissedAt };
+          },
+        },
+        props: {
+          handleKeyDown: (view, event) => {
+            const menu = insertKey.getState(view.state);
+            if (!menu?.trigger || !controller || event.metaKey || event.ctrlKey || event.altKey) return false;
+            if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !event.shiftKey) {
+              controller.move(event.key === "ArrowDown" ? 1 : -1);
+              return true;
+            }
+            if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) return controller.choose();
+            if (event.key === "Escape") {
+              // The menu's alone: not also the report's Escape (search, selection…).
+              event.stopPropagation();
+              view.dispatch(view.state.tr.setMeta(insertKey, { dismiss: menu.trigger.from }));
+              return true;
+            }
+            return false;
+          },
+        },
+      }),
+    ];
+  },
+});
+
+export interface Person {
+  code: string;
+  name: string;
+  role: "participant" | "moderator" | "observer";
+}
+
+export interface TagItem {
+  id: number;
+  name: string;
+}
+
+interface Row {
+  key: string;
+  face: ReactNode;
+  label: string;
+  /** A heading row above this one: the people's role groups. */
+  group?: string;
+  /** What VoiceOver reads, where the face carries meaning (a speaker's code). */
+  spoken?: string;
+  run: () => void;
+}
+
+const ROLE_ORDER: Person["role"][] = ["participant", "moderator", "observer"];
+
+/** The menu, drawn under the trigger while the caret is in one. */
+export function InsertMenu({
+  editor,
+  people,
+  tags,
+  editable,
+}: {
+  editor: Editor;
+  people: Person[];
+  tags: TagItem[];
+  editable: boolean;
+}) {
+  const { t } = useTranslation("notebook");
+  const [menu, setMenu] = useState<Trigger | null>(null);
+  // The row it would take, for this menu and query: a new query starts at the top.
+  const [choice, setChoice] = useState<{ of: string; index: number }>({ of: "", index: 0 });
+
+  useEffect(() => {
+    const read = () => setMenu(editor.isEditable ? (insertKey.getState(editor.state)?.trigger ?? null) : null);
+    // Fixed under its trigger: drawn again as the page scrolls or the window resizes.
+    const redraw = () => setMenu((m) => (m ? { ...m } : m));
+    editor.on("transaction", read);
+    window.addEventListener("scroll", redraw, true);
+    window.addEventListener("resize", redraw);
+    return () => {
+      editor.off("transaction", read);
+      window.removeEventListener("scroll", redraw, true);
+      window.removeEventListener("resize", redraw);
+    };
+  }, [editor]);
+
+  const of = menu ? `${menu.kind}${menu.query}` : "";
+  const active = choice.of === of ? choice.index : 0;
+  const setActive = (next: number | ((a: number) => number)) =>
+    setChoice((c) => ({ of, index: typeof next === "function" ? next(c.of === of ? c.index : 0) : next }));
+
+  const rows = useMemo<Row[]>(() => {
+    if (!menu) return [];
+    const q = menu.query.toLowerCase();
+    const has = (s: string) => s.toLowerCase().includes(q);
+    const replace = () => editor.chain().focus(null, { scrollIntoView: false }).deleteRange({ from: menu.from, to: menu.to });
+    const retype = (to: TriggerKind) => () =>
+      editor.chain().focus(null, { scrollIntoView: false }).insertContentAt({ from: menu.from, to: menu.to }, to).run();
+    if (menu.kind === "/") {
+      const out: Row[] = [
+        { key: "heading", face: "#", label: t("format.heading"), run: () => replace().setNode("heading", { level: 2 }).run() },
+        { key: "people", face: "@", label: t("common:search.suggest.people"), run: retype("@") },
+        { key: "tag", face: "#", label: t("insert.tag"), run: retype("#") },
+        { key: "divider", face: "—", label: t("insert.divider"), run: () => replace().setHorizontalRule().run() },
+      ];
+      // Four fixed rows: a word starting with what was typed ("di" is Divider,
+      // not heaDIng).
+      return out.filter((r) => r.label.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)));
+    }
+    if (menu.kind === "@") {
+      const groups: Record<Person["role"], string> = {
+        participant: t("common:dashboard.colParticipants"),
+        moderator: t("common:transcript.moderators"),
+        observer: t("common:transcript.observers"),
+      };
+      const out: Row[] = [];
+      for (const role of ROLE_ORDER) {
+        const mine = people.filter((p) => p.role === role && has(`${p.code} ${p.name}`));
+        mine.forEach((p, k) =>
+          out.push({
+            key: `p-${p.code}`,
+            face: <span className="bn-nb-insert-code">{p.code}</span>,
+            label: p.name, // the code is beside it already (a nameless moderator reads "m1")
+            spoken: `${p.code} ${p.name}`.trim(),
+            group: k === 0 ? groups[role] : undefined,
+            run: () =>
+              replace()
+                .insertContent([{ type: "mention", attrs: { code: p.code } }, { type: "text", text: " " }])
+                .run(),
+          }),
+        );
+      }
+      return out;
+    }
+    return tags
+      .filter((tag) => has(tag.name))
+      .map((tag) => ({
+        key: `t-${tag.id}`,
+        face: "#",
+        label: tag.name,
+        run: () =>
+          replace()
+            .insertContent([{ type: "tag", attrs: { tagId: tag.id } }, { type: "text", text: " " }])
+            .run(),
+      }));
+  }, [menu, people, tags, editor, t]);
+
+  const at = rows.length ? Math.min(active, rows.length - 1) : 0;
+
+  // The editor keeps the keyboard; the menu takes ↑ ↓ Return Tab while open.
+  useEffect(() => {
+    if (!rows.length) {
+      controller = null;
+      return;
+    }
+    controller = {
+      move: (by) =>
+        setChoice((c) => ({
+          of,
+          index: (Math.min(c.of === of ? c.index : 0, rows.length - 1) + by + rows.length) % rows.length,
+        })),
+      choose: () => {
+        if (editor.isEditable) rows[at]?.run();
+        return true;
+      },
+    };
+    return () => {
+      controller = null;
+    };
+  }, [rows, at, of, editor]);
+
+  // The row it would take stays in view in a long list (40 tags).
+  useEffect(() => {
+    document.getElementById(`bn-nb-insert-${at}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [at, rows.length]);
+
+  // The page names the row it would take, for VoiceOver (§7.3).
+  useEffect(() => {
+    const dom = editor.view.dom;
+    if (rows.length) {
+      dom.setAttribute("aria-controls", "bn-nb-insert");
+      dom.setAttribute("aria-activedescendant", `bn-nb-insert-${at}`);
+      dom.setAttribute("aria-expanded", "true");
+    } else {
+      dom.removeAttribute("aria-controls");
+      dom.removeAttribute("aria-activedescendant");
+      dom.removeAttribute("aria-expanded");
+    }
+  }, [editor, rows.length, at]);
+
+  if (!menu || !rows.length || !editable) return null;
+  let place: { top: number; left: number } | null = null;
+  try {
+    const c = editor.view.coordsAtPos(menu.from);
+    // Below the trigger, or above it when the line is near the window's foot
+    // (the last line, where writing happens); never past the right edge.
+    const tall = Math.min(rows.length * 24 + 16, 352);
+    const top = c.bottom + 4 + tall > window.innerHeight && c.top - 4 - tall > 0 ? c.top - 4 - tall : c.bottom + 4;
+    place = { top, left: Math.max(4, Math.min(c.left, window.innerWidth - 240)) };
+  } catch {
+    place = null;
+  }
+  if (!place) return null;
+  return (
+    <ul className="bn-nb-insert" id="bn-nb-insert" role="listbox" aria-label={t("insert.label")} style={place}>
+      {rows.map((r, k) => (
+        <li key={r.key} role="presentation">
+          {r.group ? (
+            <div className="bn-nb-insert-group" role="presentation">
+              {r.group}
+            </div>
+          ) : null}
+          <div
+            id={`bn-nb-insert-${k}`}
+            role="option"
+            aria-selected={k === at}
+            className="bn-nb-insert-row"
+            tabIndex={-1}
+            aria-label={r.spoken}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              r.run();
+            }}
+            // A move, not an arrival: a menu opening under a resting pointer keeps its first row.
+            onMouseMove={() => k !== at && setActive(k)}
+          >
+            <span className="bn-nb-insert-face" aria-hidden="true">
+              {r.face}
+            </span>
+            {r.label}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

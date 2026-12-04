@@ -82,5 +82,11 @@
     "message": "The notebook has unsaved changes.",
     "detail": "What you wrote since it was last saved will be lost if you quit now.",
     "quitAnyway": "Quit Anyway"
+  },
+  "insert": {
+    "tag": "Tag",
+    "divider": "Divider",
+    "label": "Insert",
+    "menuItem": "Insert…"
   }
 }

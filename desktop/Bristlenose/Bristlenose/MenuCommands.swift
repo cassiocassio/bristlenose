@@ -500,8 +500,7 @@ private struct CustomMenus: Commands {
 /// item sends a menu action the lens's editor runs (`NotebookLens.tsx`). The
 /// shortcuts are the editor's own: while the report has the keyboard, the page
 /// takes the key first and it never reaches the menu twice; while a native
-/// field has it, the items dim. Add Link… and Insert… wait for the editor's
-/// own link and insert surfaces.
+/// field has it, the items dim. Add Link… waits for a link field.
 private struct FormatMenuContent: View {
     @ObservedObject var bridgeHandler: BridgeHandler
     @ObservedObject var i18n: I18n
@@ -534,6 +533,11 @@ private struct FormatMenuContent: View {
                 bridgeHandler.menuAction("formatHeading")
             }
             .keyboardShortcut("2", modifiers: [.command, .option])
+            .disabled(!onNotebook)
+            Button(i18n.t("notebook.insert.menuItem"), systemImage: "plus.square") {
+                bridgeHandler.menuAction("formatInsert")
+            }
+            .keyboardShortcut("i", modifiers: [.command, .shift])
             .disabled(!onNotebook)
             Divider()
             Button(i18n.t("notebook.format.moveBlockUp"), systemImage: "arrow.up") {

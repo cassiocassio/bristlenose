@@ -82,5 +82,11 @@
     "message": "Le carnet contient des modifications non enregistrées.",
     "detail": "Ce que vous avez écrit depuis le dernier enregistrement sera perdu si vous quittez maintenant.",
     "quitAnyway": "Quitter quand même"
+  },
+  "insert": {
+    "tag": "Étiquette",
+    "divider": "Séparateur",
+    "label": "Insérer",
+    "menuItem": "Insérer…"
   }
 }

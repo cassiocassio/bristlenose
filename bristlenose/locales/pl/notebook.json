@@ -92,5 +92,11 @@
     "message": "Notatnik ma niezachowane zmiany.",
     "detail": "Jeśli zakończysz teraz, stracisz to, co zostało napisane od ostatniego zachowania.",
     "quitAnyway": "Zakończ mimo to"
+  },
+  "insert": {
+    "tag": "Tag",
+    "divider": "Separator",
+    "label": "Wstaw",
+    "menuItem": "Wstaw…"
   }
 }

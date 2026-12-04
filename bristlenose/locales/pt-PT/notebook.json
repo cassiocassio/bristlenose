@@ -82,5 +82,11 @@
     "message": "O caderno tem alterações não guardadas.",
     "detail": "O que escreveu desde a última vez que foi guardado perde-se se sair agora.",
     "quitAnyway": "Sair mesmo assim"
+  },
+  "insert": {
+    "tag": "Etiqueta",
+    "divider": "Divisor",
+    "label": "Inserir",
+    "menuItem": "Inserir…"
   }
 }

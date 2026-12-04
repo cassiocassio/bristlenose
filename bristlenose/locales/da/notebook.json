@@ -82,5 +82,11 @@
     "message": "Notesbogen har ændringer, der ikke er gemt.",
     "detail": "Det, du har skrevet siden sidste gang, den blev gemt, går tabt, hvis du afslutter nu.",
     "quitAnyway": "Afslut alligevel"
+  },
+  "insert": {
+    "tag": "Tag",
+    "divider": "Skillelinje",
+    "label": "Indsæt",
+    "menuItem": "Indsæt…"
   }
 }

@@ -82,5 +82,11 @@
     "message": "Anteckningsboken har ändringar som inte har sparats.",
     "detail": "Det du har skrivit sedan den senast sparades går förlorat om du avslutar nu.",
     "quitAnyway": "Avsluta ändå"
+  },
+  "insert": {
+    "tag": "Tagg",
+    "divider": "Avdelare",
+    "label": "Infoga",
+    "menuItem": "Infoga…"
   }
 }

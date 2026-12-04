@@ -77,5 +77,11 @@
     "message": "筆記本有尚未儲存的變更。",
     "detail": "如果現在結束，上次儲存後所寫的內容將會遺失。",
     "quitAnyway": "仍要結束"
+  },
+  "insert": {
+    "tag": "標籤",
+    "divider": "分隔線",
+    "label": "插入",
+    "menuItem": "插入⋯"
   }
 }

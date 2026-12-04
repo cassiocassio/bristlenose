@@ -91,8 +91,14 @@ export const Mention = Node.create({
   inline: true,
   atom: true,
   selectable: false,
-  addAttributes: () => ({ code: { default: null } }),
+  // Read back from the drawn chip, or a cut and paste loses the code (and the
+  // server refuses the save; found by review, 4 Dec 2026).
+  addAttributes: () => ({
+    code: { default: null, parseHTML: (el) => el.getAttribute("data-bn-mention") },
+  }),
   parseHTML: () => [{ tag: "span[data-bn-mention]" }],
+  // As plain text (a copy into Mail or Slack): the code, never nothing.
+  renderText: ({ node }) => `@${String(node.attrs.code ?? "")}`,
   renderHTML: ({ node }) => [
     "span",
     { "data-bn-mention": node.attrs.code, class: "bn-nb-chip bn-nb-mention" },
@@ -107,7 +113,15 @@ export const TagChip = Node.create({
   inline: true,
   atom: true,
   selectable: false,
-  addAttributes: () => ({ tagId: { default: null } }),
+  addAttributes: () => ({
+    tagId: {
+      default: null,
+      parseHTML: (el) => {
+        const id = Number(el.getAttribute("data-bn-tag"));
+        return Number.isInteger(id) && id > 0 ? id : null;
+      },
+    },
+  }),
   parseHTML: () => [{ tag: "span[data-bn-tag]" }],
   renderHTML: ({ node }) => ["span", { "data-bn-tag": String(node.attrs.tagId), class: "bn-nb-chip bn-nb-tag" }, ""],
 });

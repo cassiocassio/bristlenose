@@ -82,5 +82,11 @@
     "message": "Il taccuino ha modifiche non salvate.",
     "detail": "Ciò che hai scritto dall’ultimo salvataggio andrà perso se esci ora.",
     "quitAnyway": "Esci comunque"
+  },
+  "insert": {
+    "tag": "Tag",
+    "divider": "Separatore",
+    "label": "Inserisci",
+    "menuItem": "Inserisci…"
   }
 }

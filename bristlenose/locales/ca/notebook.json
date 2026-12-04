@@ -82,5 +82,11 @@
     "message": "La llibreta té canvis sense desar.",
     "detail": "El que has escrit des de l’últim desament es perdrà si surts ara.",
     "quitAnyway": "Surt igualment"
+  },
+  "insert": {
+    "tag": "Etiqueta",
+    "divider": "Separador",
+    "label": "Insereix",
+    "menuItem": "Insereix…"
   }
 }

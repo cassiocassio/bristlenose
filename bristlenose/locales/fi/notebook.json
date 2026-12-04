@@ -82,5 +82,11 @@
     "message": "Muistikirjassa on tallentamattomia muutoksia.",
     "detail": "Viimeisen tallennuksen jälkeen kirjoittamasi tekstit menetetään, jos lopetat nyt.",
     "quitAnyway": "Lopeta silti"
+  },
+  "insert": {
+    "tag": "Tunniste",
+    "divider": "Erotin",
+    "label": "Lisää",
+    "menuItem": "Lisää…"
   }
 }

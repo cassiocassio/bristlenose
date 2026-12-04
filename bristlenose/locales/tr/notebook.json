@@ -82,5 +82,11 @@
     "message": "Not defterinde kaydedilmemiş değişiklikler var.",
     "detail": "Şimdi çıkarsanız son kaydetmeden bu yana yazdıklarınız kaybolur.",
     "quitAnyway": "Yine de çık"
+  },
+  "insert": {
+    "tag": "Etiket",
+    "divider": "Ayırıcı",
+    "label": "Ekle",
+    "menuItem": "Ekle…"
   }
 }

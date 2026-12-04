@@ -1,0 +1,279 @@
+/**
+ * The insert menu and the chips it puts in (docs/design-notebook.md §9.2, §9.3,
+ * §5.2). What a researcher would notice: a menu flashing at every "# " heading,
+ * a chip that keeps an old name after a rename, a menu that takes Return from
+ * the sentence being written, or one that opens in the title.
+ */
+
+import { afterEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { Editor } from "@tiptap/core";
+import { TextSelection } from "@tiptap/pm/state";
+import { closeHistory } from "@tiptap/pm/history";
+import { UndoRedo } from "@tiptap/extensions";
+import { baseExtensions, toServerDoc } from "./schema";
+import type { NotebookDocNode } from "./notebookApi";
+import { LiveMention, LiveTag, setChipNames } from "./chips";
+import { InsertMenu, InsertMenuExt, triggerAt, type Person, type TagItem } from "./insertMenu";
+import { ensureNotebookStrings } from "./notebookStrings";
+
+let editors: Editor[] = [];
+afterEach(() => {
+  cleanup();
+  editors.forEach((e) => e.destroy());
+  editors = [];
+  setChipNames({ people: new Map(), tags: new Map() });
+});
+
+const PEOPLE: Person[] = [
+  { code: "m1", name: "Rosa", role: "moderator" },
+  { code: "p1", name: "María", role: "participant" },
+  { code: "p2", name: "Jorge", role: "participant" },
+];
+const TAGS: TagItem[] = [
+  { id: 7, name: "pricing" },
+  { id: 9, name: "trust" },
+];
+
+function makeEditor(text = "") {
+  const editor = new Editor({
+    extensions: [
+      ...baseExtensions().filter((e) => e.name !== "mention" && e.name !== "tag"),
+      LiveMention,
+      LiveTag,
+      InsertMenuExt,
+      UndoRedo,
+    ],
+    content: {
+      type: "doc",
+      content: [
+        { type: "title", content: [{ type: "text", text: "Findings" }] },
+        text ? { type: "paragraph", content: [{ type: "text", text }] } : { type: "paragraph" },
+      ],
+    },
+  });
+  editor.view.coordsAtPos = () => ({ top: 100, bottom: 116, left: 50, right: 58 });
+  editors.push(editor);
+  return editor;
+}
+
+/** Type at the end of the page's paragraph (11 is its start). */
+function typeIn(editor: Editor, text: string) {
+  const end = editor.state.doc.content.size - 1;
+  act(() => {
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, end)).insertText(text));
+  });
+}
+
+function key(editor: Editor, k: string) {
+  const e = new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true });
+  act(() => {
+    editor.view.dom.dispatchEvent(e);
+  });
+  return e.defaultPrevented;
+}
+
+describe("where the menu opens", () => {
+  it("at /, @ and # starting a word in the page, never in the title or for a heading", () => {
+    const editor = makeEditor("word");
+    const at = (text: string) => {
+      editor.commands.setContent({
+        type: "doc",
+        content: [
+          { type: "title", content: [{ type: "text", text: "Findings" }] },
+          { type: "paragraph", content: [{ type: "text", text }] },
+        ],
+      });
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, editor.state.doc.content.size - 1)));
+      return triggerAt(editor.state);
+    };
+    expect(at("/")).toMatchObject({ kind: "/", query: "" });
+    expect(at("see @ma")).toMatchObject({ kind: "@", query: "ma" });
+    expect(at("about #pri")).toMatchObject({ kind: "#", query: "pri" });
+    expect(at("#")).toBeNull(); // "# " makes a heading: wait
+    expect(at("a/b")).toBeNull(); // not starting a word: a path, a date
+    expect(at("me@x")).toBeNull(); // an email address
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3)).insertText(" /"));
+    expect(triggerAt(editor.state)).toBeNull(); // the title
+  });
+});
+
+describe("the menu", () => {
+  it("/ offers the four rows; Heading makes the line a heading", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "/");
+    const rows = () => [...view.container.querySelectorAll('[role="option"]')].map((r) => r.textContent);
+    expect(rows()).toEqual(["#Heading", "@People", "#Tag", "—Divider"]);
+    typeIn(editor, "di");
+    expect(rows()).toEqual(["—Divider"]);
+    expect(key(editor, "Enter")).toBe(true);
+    expect(editor.getJSON().content?.map((n) => n.type)).toContain("horizontalRule");
+    expect(editor.getText()).not.toContain("/di");
+  });
+
+  it("@ lists people by role, and puts the chosen one in as a chip that follows renames", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("Said ");
+    setChipNames({ people: new Map([["p2", "Jorge"]]), tags: new Map() });
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "@");
+    const text = view.container.querySelector('[role="listbox"]')!.textContent;
+    expect(text).toMatch(/Participants.*p1María.*p2Jorge.*Moderators.*m1Rosa/);
+    key(editor, "ArrowDown");
+    expect(editor.view.dom.getAttribute("aria-activedescendant")).toBe("bn-nb-insert-1");
+    expect(key(editor, "Enter")).toBe(true);
+    const para = editor.getJSON().content?.[1];
+    expect(para?.content?.[1]).toEqual({ type: "mention", attrs: { code: "p2" } });
+    const chip = editor.view.dom.querySelector(".bn-nb-mention")!;
+    expect(chip.textContent).toBe("@Jorge");
+    act(() => setChipNames({ people: new Map([["p2", "Jorge M."]]), tags: new Map() }));
+    expect(chip.textContent).toBe("@Jorge M.");
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+  });
+
+  it("# lists tags; a click takes one; Escape shuts it for that word and Return types on", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    setChipNames({ people: new Map(), tags: new Map([[9, "trust"]]) });
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "about #t");
+    const options = view.container.querySelectorAll('[role="option"]');
+    expect([...options].map((o) => o.textContent)).toEqual(["#trust"]);
+    act(() => {
+      fireEvent.mouseDown(options[0]);
+    });
+    expect(editor.view.dom.querySelector(".bn-nb-tag")!.textContent).toBe("#trust");
+    typeIn(editor, "/");
+    expect(view.container.querySelector('[role="listbox"]')).not.toBeNull();
+    expect(key(editor, "Escape")).toBe(true);
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+    expect(editor.view.dom.getAttribute("aria-activedescendant")).toBeNull();
+    // Still that word: "/d" would offer Divider, but it was shut.
+    typeIn(editor, "d");
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+    const lines = editor.state.doc.childCount;
+    key(editor, "Enter"); // the editor's own: a new line
+    expect(editor.state.doc.childCount).toBe(lines + 1);
+  });
+
+  it("People and Tag in the / menu turn it into the @ and # menus", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "/peo");
+    key(editor, "Enter");
+    expect(editor.getText()).toMatch(/@$/);
+    expect(view.container.querySelector('[role="listbox"]')!.textContent).toContain("María");
+    typeIn(editor, " /ta");
+    key(editor, "Tab");
+    expect(view.container.querySelector('[role="listbox"]')!.textContent).toContain("pricing");
+  });
+
+  it("opens on typing only: not when the caret lands after an old trigger, nor on an undo", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("ask @p");
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, editor.state.doc.content.size - 1)));
+    });
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+    const lines = editor.state.doc.childCount;
+    key(editor, "Enter"); // the researcher's new line, not a chip
+    expect(editor.state.doc.childCount).toBe(lines + 1);
+
+    // Choose a row, then undo it: "/di" comes back, the menu doesn't.
+    typeIn(editor, "/di");
+    act(() => editor.view.dispatch(closeHistory(editor.state.tr)));
+    key(editor, "Enter");
+    expect(editor.getText()).not.toContain("/di");
+    act(() => {
+      editor.commands.undo();
+    });
+    expect(editor.getText()).toContain("/di");
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+  });
+
+  it("keeps Escape to itself", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const host = document.body.appendChild(document.createElement("div"));
+    host.appendChild(editor.view.dom); // in the page, as the lens's is, so a key can bubble
+    render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "/");
+    let reached = false;
+    const app = () => (reached = true);
+    document.addEventListener("keydown", app);
+    key(editor, "Escape");
+    document.removeEventListener("keydown", app);
+    expect(reached).toBe(false); // the report's Escape (search, selection) never hears it
+    host.remove();
+  });
+
+  it("opens above the line at the window's foot, where writing happens", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const foot = window.innerHeight - 20;
+    editor.view.coordsAtPos = () => ({ top: foot, bottom: foot + 16, left: 50, right: 58 });
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "/");
+    const menu = view.container.querySelector<HTMLElement>(".bn-nb-insert")!;
+    expect(parseFloat(menu.style.top)).toBeLessThan(foot);
+  });
+
+  it("takes no row on a page that is only being read", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "/");
+    view.rerender(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable={false} />);
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+  });
+});
+
+describe("chips in the page", () => {
+  it("survive a cut and paste with their code and id, so the save still goes", () => {
+    const editor = makeEditor("Said ");
+    act(() => {
+      editor.commands.insertContentAt(editor.state.doc.content.size - 1, [
+        { type: "mention", attrs: { code: "p2" } },
+        { type: "text", text: " " },
+        { type: "tag", attrs: { tagId: 9 } },
+      ]);
+    });
+    const html = editor.getHTML();
+    const again = makeEditor();
+    act(() => {
+      again.commands.setContent(html);
+    });
+    const para = (toServerDoc(again.getJSON() as unknown as NotebookDocNode).content ?? [])[1];
+    expect(para.content?.filter((n) => n.type !== "text")).toEqual([
+      { type: "mention", attrs: { code: "p2" } },
+      { type: "tag", attrs: { tagId: 9 } },
+    ]);
+  });
+
+  it("read as their names in plain text, never as nothing", () => {
+    setChipNames({ people: new Map([["p2", "Jorge"]]), tags: new Map([[9, "trust"]]) });
+    const editor = makeEditor("Said ");
+    act(() => {
+      editor.commands.insertContentAt(editor.state.doc.content.size - 1, [
+        { type: "mention", attrs: { code: "p2" } },
+        { type: "text", text: " " },
+        { type: "tag", attrs: { tagId: 9 } },
+      ]);
+    });
+    expect(editor.getText()).toContain("Said @Jorge #trust");
+  });
+
+  it('"# " starting a line makes a heading, as the menu\'s # teaches', () => {
+    const editor = makeEditor();
+    const at = editor.state.doc.content.size - 1;
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)).insertText("#"));
+      editor.view.someProp("handleTextInput", (f) => f(editor.view, at + 1, at + 1, " ", () => editor.state.tr));
+    });
+    expect(editor.getJSON().content?.[1].type).toBe("heading");
+  });
+});

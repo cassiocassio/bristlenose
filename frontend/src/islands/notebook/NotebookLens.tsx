@@ -37,6 +37,9 @@ import { postNotebookUndoState } from "../../shims/bridge";
 import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { FormatBar } from "./FormatBar";
+import { LiveMention, LiveTag, chipNames, setChipNames } from "./chips";
+import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMenu";
+import { getCodebook, getPeople } from "../../utils/api";
 import { NotebookSaver, type SaveState } from "./saver";
 import {
   dismissNotice,
@@ -484,7 +487,11 @@ function NotebookEditor({
 
   const editor = useEditor({
     extensions: [
-      ...baseExtensions(),
+      // Person and tag chips drawn live, by code and id (chips.ts).
+      ...baseExtensions().filter((e) => e.name !== "mention" && e.name !== "tag"),
+      LiveMention,
+      LiveTag,
+      InsertMenuExt,
       evidenceNode(EvidenceView),
       EvidenceGuard.configure({
         onRefused: () => setStatus(t("cannotTypeOver")),
@@ -559,6 +566,70 @@ function NotebookEditor({
     window.addEventListener("bn:menu-action", onMenu);
     return () => window.removeEventListener("bn:menu-action", onMenu);
   }, [editor, host]);
+
+  // The study's people and tags, for the @ and # menus and the chips' names.
+  const [people, setPeople] = useState<Person[]>([]);
+  const [tags, setTags] = useState<TagItem[]>([]);
+  useEffect(() => {
+    let live = true;
+    // The role is the code's (p, m, o), as anonymise.py reads it: `/people`'s
+    // `role` is a person's job title (found by review).
+    const roleOf = (code: string): Person["role"] =>
+      code.startsWith("m") ? "moderator" : code.startsWith("o") ? "observer" : "participant";
+    const load = () =>
+      Promise.all([getPeople().catch(() => null), getCodebook().catch(() => null)]).then(([who, book]) => {
+      // A read that failed keeps what was read before: chips never go blank on a hiccup.
+      if (!live || (!who && !book)) return;
+      // An answer of another shape (an error body) gives no people and no tags.
+      const list: Person[] = Object.entries(who && typeof who === "object" ? who : {})
+        .filter(([, p]) => p && typeof p === "object")
+        .map(([code, p]) => ({
+        code,
+        name: p.short_name || p.full_name || "",
+        role: roleOf(code),
+      }));
+      list.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+      const tagList: TagItem[] = [...(book?.groups ?? []).flatMap((g) => g.tags ?? []), ...(book?.ungrouped ?? [])]
+        .filter((tag) => typeof tag?.id === "number" && typeof tag.name === "string")
+        .map((tag) => ({ id: tag.id, name: tag.name }));
+      const before = chipNames();
+      if (who) setPeople(list);
+      if (book) setTags(tagList);
+      setChipNames({
+        people: who ? new Map(list.filter((p) => p.name).map((p) => [p.code, p.name])) : before.people,
+        tags: book ? new Map(tagList.map((tag) => [tag.id, tag.name])) : before.tags,
+      });
+      });
+    void load();
+    // A tag added, renamed or merged elsewhere; a person renamed while away.
+    const onVisible = () => document.visibilityState === "visible" && void load();
+    document.addEventListener("bn:tags-changed", load);
+    window.addEventListener("codebook-changed", load);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      live = false;
+      document.removeEventListener("bn:tags-changed", load);
+      window.removeEventListener("codebook-changed", load);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  // Format ▸ Insert… (⌘⇧I, §9.2): a "/" at the caret, which opens the menu.
+  useEffect(() => {
+    if (!editor) return;
+    const onMenu = (e: Event) => {
+      if ((e as CustomEvent<{ action?: string }>).detail?.action !== "formatInsert" || !editor.isEditable) return;
+      // A quote's title or note has the keyboard: ⇧⌘I is not the page's then.
+      const here = document.activeElement;
+      if (here instanceof HTMLInputElement || here instanceof HTMLTextAreaElement) return;
+      const { $from, empty } = editor.state.selection;
+      if (!empty || !$from.parent.isTextblock || $from.parent.type.name === "title") return;
+      const before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
+      editor.chain().focus(null, { scrollIntoView: false }).insertContent(before && !/\s$/.test(before) ? " /" : "/").run();
+    };
+    window.addEventListener("bn:menu-action", onMenu);
+    return () => window.removeEventListener("bn:menu-action", onMenu);
+  }, [editor]);
 
   // Edit ▸ Undo and Redo while writing here (§13): the app keeps the items and
   // runs the editor's own history through them. A card's title or note has its
@@ -938,6 +1009,7 @@ function NotebookEditor({
         <EditorContent editor={editor} />
       </NotebookContext.Provider>
       {editor ? <FormatBar editor={editor} editable={!readOnly} /> : null}
+      {editor ? <InsertMenu editor={editor} people={people} tags={tags} editable={!readOnly} /> : null}
       <p className="bn-nb-save" role="status" aria-live="polite">
         {status ||
           (saver.stranded

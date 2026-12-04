@@ -82,5 +82,11 @@
     "message": "O caderno tem alterações não salvas.",
     "detail": "O que você escreveu desde o último salvamento será perdido se encerrar agora.",
     "quitAnyway": "Encerrar mesmo assim"
+  },
+  "insert": {
+    "tag": "Etiqueta",
+    "divider": "Divisor",
+    "label": "Inserir",
+    "menuItem": "Inserir…"
   }
 }

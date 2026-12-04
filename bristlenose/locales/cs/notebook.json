@@ -92,5 +92,11 @@
     "message": "Zápisník obsahuje neuložené změny.",
     "detail": "Pokud aplikaci teď ukončíte, přijdete o to, co jste napsali od posledního uložení.",
     "quitAnyway": "Přesto ukončit"
+  },
+  "insert": {
+    "tag": "Štítek",
+    "divider": "Oddělovač",
+    "label": "Vložit",
+    "menuItem": "Vložit…"
   }
 }

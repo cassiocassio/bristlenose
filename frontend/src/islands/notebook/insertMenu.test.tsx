@@ -5,7 +5,7 @@
  * the sentence being written, or one that opens in the title.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
@@ -14,8 +14,11 @@ import { UndoRedo } from "@tiptap/extensions";
 import { baseExtensions, toServerDoc } from "./schema";
 import type { NotebookDocNode } from "./notebookApi";
 import { LiveMention, LiveTag, setChipNames } from "./chips";
-import { InsertMenu, InsertMenuExt, triggerAt, type Person, type TagItem } from "./insertMenu";
+import { InsertMenu, InsertMenuExt, MENU_ANNOUNCE_DELAY_MS, triggerAt, type Person, type TagItem } from "./insertMenu";
 import { ensureNotebookStrings } from "./notebookStrings";
+
+const said = vi.hoisted(() => [] as string[]);
+vi.mock("../../utils/announce", () => ({ announce: (m: string) => said.push(m) }));
 
 let editors: Editor[] = [];
 afterEach(() => {
@@ -303,6 +306,33 @@ describe("chips in the page", () => {
     expect(chip.textContent).toBe("#");
     // The shipped badge alone: no second chip style competing with it.
     expect(chip.className).toBe("bn-nb-tag badge badge-user");
+  });
+});
+
+describe("what VoiceOver hears", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    said.length = 0;
+  });
+
+  it("the count of rows the word leaves, once typing settles, as Quotes' search says it", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor("Said ");
+    vi.useFakeTimers();
+    render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "@");
+    act(() => vi.advanceTimersByTime(MENU_ANNOUNCE_DELAY_MS / 2));
+    typeIn(editor, "J"); // still typing: nothing said yet
+    act(() => vi.advanceTimersByTime(MENU_ANNOUNCE_DELAY_MS / 2));
+    expect(said).toEqual([]);
+    act(() => vi.advanceTimersByTime(MENU_ANNOUNCE_DELAY_MS));
+    expect(said).toEqual(["1 matching"]); // Jorge
+    typeIn(editor, "zz");
+    act(() => vi.advanceTimersByTime(MENU_ANNOUNCE_DELAY_MS));
+    expect(said).toEqual(["1 matching", "0 matching"]); // nothing left is worth saying too
+    typeIn(editor, " "); // the word ended: the menu shut, nothing more is said
+    act(() => vi.advanceTimersByTime(MENU_ANNOUNCE_DELAY_MS * 2));
+    expect(said).toHaveLength(2);
   });
 });
 

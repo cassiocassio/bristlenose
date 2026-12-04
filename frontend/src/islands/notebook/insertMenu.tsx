@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { Extension, textblockTypeInputRule, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { PersonBadge } from "../../components/PersonBadge";
+import { announce } from "../../utils/announce";
 
 export type TriggerKind = "/" | "@" | "#";
 
@@ -153,6 +154,9 @@ interface Row {
 const ROLE_ORDER: Person["role"][] = ["participant", "moderator", "observer"];
 
 /** The menu, drawn under the trigger while the caret is in one. */
+/** Long enough that typing a word says one count, not one per letter. */
+export const MENU_ANNOUNCE_DELAY_MS = 500;
+
 export function InsertMenu({
   editor,
   people,
@@ -275,6 +279,19 @@ export function InsertMenu({
       controller = null;
     };
   }, [rows, at, of, editor]);
+
+  // How many rows the word left, said once typing settles (§7.3): what a
+  // VoiceOver user cannot see. Quotes' search says it the same way, in the
+  // same words (`toolbar.matching`, useSearchAnnouncement.ts).
+  const open = menu !== null && editable;
+  useEffect(() => {
+    if (!open) return;
+    const timer = setTimeout(
+      () => announce(t("toolbar.matching", { ns: "common", count: rows.length })),
+      MENU_ANNOUNCE_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [open, of, rows.length, t]);
 
   // The row it would take stays in view in a long list (40 tags).
   useEffect(() => {

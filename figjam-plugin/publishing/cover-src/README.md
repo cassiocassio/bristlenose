@@ -2,7 +2,7 @@
 
 `cover.html` is a 1920×1080 page; `sections.png` and `themes.png` are
 screenshots of the plugin drawing `../sample-board.json` in a real FigJam file
-(Figma MCP `get_screenshot`, 19 Oct 2026). `fish.png` is the app icon.
+(Figma MCP `get_screenshot`, 19 Oct 2026). `fish.png` is the v1 app icon, 512 px, square and flat (the app icon's gradient and fish layers, no glass): the page rounds its corners.
 
 Render it with the Playwright the e2e suite already installs:
 

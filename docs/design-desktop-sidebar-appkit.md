@@ -191,6 +191,26 @@ so **no unit test can catch any of them**; they're on-device acceptance only. _(
 Escape reverts · **click-away commits** (`controlTextDidEndEditing`, `:727`) · empty string reverts to
 the prior name, never writes a blank label.
 
+**Click-away is two paths (5 Dec 2026).** A click on the outline ends the edit by taking first
+responder. A click on a toolbar button or the report did not: neither takes first responder, so the
+field stayed open. `watchForClickAway()` installs a window-scoped local mouse-down monitor for the
+life of the edit; a click that hit-tests outside the outline calls `makeFirstResponder(outlineView)`,
+which commits as Escape's path does without `cancellingEdit`. Clicks on the outline are left to the
+table. Switching window or app leaves the edit open, as any text field does.
+
+**The field opens borderless and filled (5 Dec 2026).** `beginRename` makes the label editable with
+`drawsBackground` + `.textBackgroundColor` and the exterior focus ring: the white edit box Finder and
+Mail show. It used to turn on `isBezeled` + `.squareBezel`, which insets the text 4pt on every side
+and grows the field 16pt → 24pt (measured): with the name pinned to the cell's top and the status
+line hung from its bottom, the name jumped and the status line was pushed down as editing began.
+Two traps on the way to the fill: `field.drawsBackground` drops a label's 2pt alignment inset, so
+Auto Layout moves the frame and the text 2pt right (the renamable cells' name is a
+`SidebarNameField`, which keeps its label insets); and a fill on the field *editor* instead draws
+off screen but shows as the row's grey in the app, because a field that draws no background is
+rendered with the sidebar's vibrancy, its contents included. Pinned by
+`theNameStaysPutWhenItsFieldOpens` (where the drawn ink begins) and `theOpenNameHasAnEditBoxFill`
+(the fill, and `allowsVibrancy` false).
+
 **Trigger plumbing.** `ProjectIndex.pendingRename: UUID?` (`ProjectIndex.swift`; consumed by `maybeStartRename()` in `ProjectSidebarOutline.swift`; `NewItemFallback` in `WindowCommandFocus.swift` feeds it when no window is open) mirrors
 `pendingIconReveal` — a one-shot, non-persisted signal consumed by the controller off the tail of
 `update()` (`:543-549`). All four entry points plus rename-on-create feed it or `beginRename` directly.

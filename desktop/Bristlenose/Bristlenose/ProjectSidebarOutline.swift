@@ -252,6 +252,49 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
     }
 }
 
+/// An `NSEvent` local monitor that is removed when this is released, so whoever
+/// holds it cannot leave one behind: set the property to nil, or let the owner go.
+/// Every event is passed on; `handle` only watches.
+final class LocalEventMonitor {
+    private var token: Any?
+
+    init(matching mask: NSEvent.EventTypeMask, handle: @escaping (NSEvent) -> Void) {
+        token = NSEvent.addLocalMonitorForEvents(matching: mask) { event in
+            handle(event)
+            return event
+        }
+    }
+
+    deinit {
+        if let token { NSEvent.removeMonitor(token) }
+    }
+}
+
+/// A row's name: a label that turns into its own edit box for an inline rename.
+///
+/// The edit box is the field drawing its own background, which is how Finder's and
+/// Mail's sidebars do it, and the only way the white survives on screen: a field that
+/// draws no background is rendered with the sidebar's vibrancy, and so is any fill
+/// inside it (a fill set on the field editor showed as the row's grey, 5 Dec 2026).
+/// The catch is that `drawsBackground` also drops a label's 2pt alignment inset, so
+/// Auto Layout would move the frame, and the text, 2pt right as editing began. This
+/// keeps the inset the field had as a label, so the name does not move
+/// (`theNameStaysPutWhenItsFieldOpens`).
+final class SidebarNameField: NSTextField {
+    /// The alignment insets this field had as a label, kept for its whole life.
+    private var labelInsets: NSEdgeInsets?
+
+    static func label(_ text: String) -> SidebarNameField {
+        let field = SidebarNameField(labelWithString: text)
+        field.labelInsets = field.alignmentRectInsets
+        return field
+    }
+
+    override var alignmentRectInsets: NSEdgeInsets {
+        labelInsets ?? super.alignmentRectInsets
+    }
+}
+
 /// `NSOutlineView` subclass that forwards Return / Enter to a closure so the
 /// controller can begin inline rename on the selected row (the Finder idiom).
 /// Falls through to `super` when unhandled, preserving default key behaviour
@@ -967,12 +1010,17 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         guard let cell = outlineView.view(atColumn: 0, row: row, makeIfNecessary: true) as? NSTableCellView,
               let field = cell.textField else { return }
         editingNodeID = id
+        // Borderless, filled, with the focus ring, as Finder's list view and Mail's
+        // sidebar edit in place. A bezeled field (what this was until 5 Dec 2026)
+        // insets its text 4pt on every side and grows from 16pt to 24pt, so the name
+        // jumped right and down and the status line was pushed off the row as editing
+        // began. The fill is safe from the 2pt shift it would otherwise cause because
+        // the field is a `SidebarNameField` (see there).
         field.isEditable = true
         field.isSelectable = true
-        field.isBordered = true
-        field.isBezeled = true
-        field.bezelStyle = .squareBezel
         field.drawsBackground = true
+        field.backgroundColor = .textBackgroundColor
+        field.focusRingType = .exterior
         field.delegate = self
         // Canonical view-based begin: `editColumn` engages the table's editing
         // session, installs the window field editor as first responder, and selects
@@ -987,7 +1035,46 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             restoreLabelChrome(field)
             return
         }
+        watchForClickAway()
     }
+
+    /// While a name is open, a click anywhere else in this window ends the edit and
+    /// keeps the name, as a click on another row always has.
+    ///
+    /// The outline's own clicks end it by taking first responder. A toolbar button
+    /// never takes first responder, and a click on the report didn't either (seen
+    /// 5 Dec 2026), so the field stayed open under a click that should have closed
+    /// it. Window-scoped for the reason `SidebarDeselectMonitor` is: a local monitor
+    /// sees every window's clicks. Removed when the edit ends (`controlTextDidEndEditing`).
+    private func watchForClickAway() {
+        clickAwayWatch = LocalEventMonitor(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] event in
+            MainActor.assumeIsolated { self?.endRenameIfClickedAway(event) }
+        }
+    }
+
+    /// Ends the open rename, keeping the typed name, when `event` is a click in this
+    /// window that is not on the outline. A click on the outline (another row, the
+    /// field itself, empty space) is left to the table, which already handles it.
+    /// Internal so a test can hand it a click.
+    func endRenameIfClickedAway(_ event: NSEvent) {
+        guard editingNodeID != nil,
+              let window = outlineView.window, event.window === window,
+              let content = window.contentView else { return }
+        // What the click landed on, by hit-testing: the sidebar footer is drawn over
+        // the table's bounds on macOS 26, so "inside the outline's rect" would count a
+        // click on Send Feedback as on the outline. Nil (the title bar, the toolbar)
+        // is outside.
+        let point = content.superview?.convert(event.locationInWindow, from: nil)
+            ?? event.locationInWindow
+        if let hit = content.hitTest(point), hit.isDescendant(of: outlineView) { return }
+        // As Escape does, without `cancellingEdit`: `controlTextDidEndEditing` commits.
+        window.makeFirstResponder(outlineView)
+    }
+
+    /// The click-away watch for the open rename (`watchForClickAway`), or nil.
+    private var clickAwayWatch: LocalEventMonitor?
 
     /// Return-key / menu-triggered rename of the sole selected renamable row.
     @discardableResult
@@ -1156,9 +1243,8 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
     private func restoreLabelChrome(_ field: NSTextField) {
         field.isEditable = false
         field.isSelectable = false
-        field.isBordered = false
-        field.isBezeled = false
         field.drawsBackground = false
+        field.focusRingType = .none
         field.delegate = nil
     }
 
@@ -1185,6 +1271,7 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         // re-enters `update()`, which must see `editingNodeID == nil` to reload.
         editingNodeID = nil
         cancellingEdit = false
+        clickAwayWatch = nil
         restoreLabelChrome(field)
 
         guard let id else { return }
@@ -2165,7 +2252,7 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         // Default palette leaves it nil so system backgroundStyle tinting still fires.
         imageView.contentTintColor = dimmed ? .secondaryLabelColor : SidebarPalette.accentOverride
         imageView.translatesAutoresizingMaskIntoConstraints = false
-        let textField = NSTextField(labelWithString: text)
+        let textField = SidebarNameField.label(text)
         if dimmed {
             textField.textColor = .secondaryLabelColor
         } else if let ink = SidebarPalette.inkOverride {
@@ -3220,7 +3307,7 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         imageView.contentTintColor = available ? SidebarPalette.accentOverride : .secondaryLabelColor
         imageView.translatesAutoresizingMaskIntoConstraints = false
 
-        let nameField = NSTextField(labelWithString: name)
+        let nameField = SidebarNameField.label(name)
         nameField.font = ProjectCellSpec.titleFont
         // `available ? .labelColor` was the existing forced-labelColor baseline —
         // preserve on Default via the `?? .labelColor` fallback; Edo shifts to Ink.

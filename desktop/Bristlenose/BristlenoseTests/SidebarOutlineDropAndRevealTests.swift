@@ -476,6 +476,161 @@ struct SidebarOutlineDropAndRevealTests {
         #expect(field.textField?.currentEditor()?.string == "Half-typ", "the typing was lost")
     }
 
+    // MARK: - Opening and leaving a name (5 Dec 2026)
+
+    /// The name jumped as its field opened: a bezeled field insets its text 4pt
+    /// and grows 16pt → 24pt, moving the name and pushing the status line down.
+    /// Measured on the drawn pixels, not on frames: an editable field has no
+    /// intrinsic width and different alignment insets, so its frame differs from
+    /// the label's by 2pt even when the text it draws does not move.
+    @Test func theNameStaysPutWhenItsFieldOpens() throws {
+        let rig = OutlineRig(); defer { rig.cleanup() }
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 240, height: 600),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)   // dark ink on a light ground
+        window.contentView = rig.controller.view
+        defer { window.close() }
+        let a = rig.index.addProject(name: "A study with a name", path: "")
+        rig.index.consumeIconReveal(a.id)
+        rig.publish(selection: [.project(a.id)])
+        let label = try #require(cell(rig, a.id)?.textField)
+        let labelHeight = label.frame.height
+        let before = try #require(nameInk(rig, a.id), "no name drawn before the rename")
+
+        rig.index.pendingRename = a.id
+        rig.publish(selection: [.project(a.id)])
+        let field = try #require(cell(rig, a.id)?.textField)
+        try #require(field.currentEditor() != nil, "the rename did not open")
+        rig.controller.view.layoutSubtreeIfNeeded()
+        let during = try #require(nameInk(rig, a.id), "no name drawn during the rename")
+
+        #expect(field.frame.height == labelHeight, "the name field grew as it opened")
+        #expect(abs(during.x - before.x) < 1 && abs(during.y - before.y) < 1,
+                "the name moved as its field opened: ink began at \(before), now at \(during)")
+    }
+
+    /// The open name reads as an edit box: a text-background fill across the
+    /// field, past the end of the name, as Finder's and Mail's do. Seen on 5 Dec
+    /// 2026: a fill set on the field editor drew here but showed on screen as the
+    /// row's grey, because a field that draws no background is rendered with the
+    /// sidebar's vibrancy, fill and all. Off screen there is no vibrancy to see, so
+    /// the test asks AppKit whether the field would be drawn with it.
+    @Test func theOpenNameHasAnEditBoxFill() throws {
+        let rig = OutlineRig(); defer { rig.cleanup() }
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 240, height: 600),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentView = rig.controller.view
+        defer { window.close() }
+        let a = rig.index.addProject(name: "A", path: "")
+        rig.index.consumeIconReveal(a.id)
+        rig.index.pendingRename = a.id
+        rig.publish(selection: [.project(a.id)])
+        let c = try #require(cell(rig, a.id))
+        let field = try #require(c.textField)
+        try #require(field.currentEditor() != nil, "the rename did not open")
+        c.layoutSubtreeIfNeeded()
+        #expect(!field.allowsVibrancy, "the open name is drawn with the sidebar's vibrancy, so its fill reads as the row's grey")
+
+        // A point inside the field, well right of the one-letter name.
+        let f = field.frame
+        let point = NSPoint(x: f.maxX - 10, y: f.midY)
+        let rep = try #require(c.bitmapImageRepForCachingDisplay(in: c.bounds))
+        c.cacheDisplay(in: c.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / c.bounds.width
+        let py = c.isFlipped ? point.y : c.bounds.height - point.y
+        let colour = try #require(rep.colorAt(x: Int(point.x * scale), y: Int(py * scale))?
+            .usingColorSpace(.sRGB))
+        let expected = try #require(NSColor.textBackgroundColor.usingColorSpace(.sRGB))
+        #expect(colour.alphaComponent > 0.9
+                && abs(colour.redComponent - expected.redComponent) < 0.05
+                && abs(colour.greenComponent - expected.greenComponent) < 0.05
+                && abs(colour.blueComponent - expected.blueComponent) < 0.05,
+                "no edit-box fill past the name: \(colour) at \(point) in field \(f)")
+    }
+
+    /// Where the name's ink begins in its cell (leftmost and topmost dark pixel,
+    /// in points from the cell's top-left), right of the icon.
+    private func nameInk(_ rig: OutlineRig, _ id: UUID) -> NSPoint? {
+        guard let cell = cell(rig, id), let icon = cell.imageView,
+              let rep = cell.bitmapImageRepForCachingDisplay(in: cell.bounds) else { return nil }
+        cell.cacheDisplay(in: cell.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / cell.bounds.width
+        let startX = Int((icon.frame.maxX + 1) * scale)
+        var left = Int.max, top = Int.max
+        for py in 0..<rep.pixelsHigh {
+            for px in startX..<rep.pixelsWide {
+                guard let c = rep.colorAt(x: px, y: py)?.usingColorSpace(.sRGB),
+                      c.alphaComponent > 0.5,
+                      0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent < 0.35
+                else { continue }
+                left = min(left, px)
+                top = min(top, py)
+            }
+        }
+        guard left != .max else { return nil }
+        return NSPoint(x: CGFloat(left) / scale, y: CGFloat(top) / scale)
+    }
+
+    /// A window with the sidebar on the left and, beside it, a button standing in
+    /// for the toolbar and the report: things that never take first responder.
+    private func renamingBesideAButton() throws -> (OutlineRig, NSWindow, NSButton, a: UUID) {
+        let rig = OutlineRig()
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 480, height: 600),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: 480, height: 600))
+        rig.controller.view.frame = NSRect(x: 0, y: 0, width: 240, height: 600)
+        content.addSubview(rig.controller.view)
+        let button = NSButton(title: "Export", target: nil, action: nil)
+        button.refusesFirstResponder = true
+        button.frame = NSRect(x: 300, y: 280, width: 100, height: 30)
+        content.addSubview(button)
+        window.contentView = content
+        let a = rig.index.addProject(name: "A", path: "")
+        rig.index.consumeIconReveal(a.id)
+        rig.index.pendingRename = a.id
+        rig.publish(selection: [.project(a.id)])
+        let editor = try #require(cell(rig, a.id)?.textField?.currentEditor(), "the rename did not open")
+        editor.string = "Renamed"
+        return (rig, window, button, a.id)
+    }
+
+    private func click(at windowPoint: NSPoint, in window: NSWindow) throws -> NSEvent {
+        try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: windowPoint, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+            clickCount: 1, pressure: 1))
+    }
+
+    @Test func aClickOutsideTheSidebarKeepsTheTypedName() throws {
+        let (rig, window, button, a) = try renamingBesideAButton()
+        defer { window.close(); rig.cleanup() }
+        let onButton = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+
+        rig.controller.endRenameIfClickedAway(try click(at: onButton, in: window))
+
+        #expect(cell(rig, a)?.textField?.currentEditor() == nil, "the name stayed open")
+        #expect(rig.index.projects.first { $0.id == a }?.name == "Renamed", "the typed name was lost")
+    }
+
+    /// A click on the sidebar is the table's to handle (it ends the edit itself
+    /// when it should); the click-away watch leaves it alone.
+    @Test func aClickOnTheSidebarIsLeftToTheTable() throws {
+        let (rig, window, _, a) = try renamingBesideAButton()
+        defer { window.close(); rig.cleanup() }
+        let row = try #require(rig.row(of: a))
+        let r = rig.outlineView.rect(ofRow: row)
+        let onRow = rig.outlineView.convert(NSPoint(x: r.midX, y: r.midY), to: nil)
+
+        rig.controller.endRenameIfClickedAway(try click(at: onRow, in: window))
+
+        #expect(cell(rig, a)?.textField?.currentEditor()?.string == "Renamed",
+                "a click on the sidebar closed the name from outside the table")
+    }
+
     /// Rows that come or go would move under the field, so the list waits for
     /// the name, as it did before.
     @Test func aStudyAddedWhileANameIsTypedWaitsForTheName() throws {

@@ -19,7 +19,7 @@ user only while the board is open. Design and decisions:
 - `src/app.ts`, `src/app.html`, `src/app.css` — the panel
 - `src/index.ts`, `src/index.html` — the app URL Miro loads unseen; opens the panel
 - `hosting/.htaccess` — lifts the website's no-framing headers for this folder only
-- `icons/outline.svg`, `icons/colored.svg` — the toolbar (one colour) and app-panel icons Miro's app settings take: square SVG under 5,000 bytes. The fish is the website favicon's simplified glyph (the v1 app icon's fish with fewer fin rays), because the full-detail fish is about 19 KB and smears at 24 px. `colored.svg` sits it on the app icon's Prussian gradient at the app icon's 81% scale. `outline.svg` fills the frame in Miro's ink, `#050038`. The panel heading in `src/app.html` repeats `colored.svg` inline
+- `icons/outline.svg`, `icons/colored.svg` — the toolbar (one colour) and app-panel icons Miro's app settings take: square SVG under 5,000 bytes. The fish is the website favicon's simplified glyph (the v1 app icon's fish with fewer fin rays), because the full-detail fish is about 19 KB and smears at 24 px. `colored.svg` sits it on the app icon's Prussian gradient at the app icon's 81% scale. `outline.svg` fills the frame in Miro's ink, `#050038`. The panel heading in `src/app.html` is not bound by that limit, so it carries the full-detail fish (the app icon's layer SVGs) on the same squircle
 - The board file is read by `figjam-plugin/src/board.ts` and `clipboard.ts`, imported as they are
 
 ## The layout contract

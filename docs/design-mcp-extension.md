@@ -1379,16 +1379,19 @@ the constraint was found.
 
 > **Moved 5 Dec 2026 (owner): the menu item is now `Project ▸ Connect an
 > Agent…`**, directly under Turn On/Off Agent Access, the two in their own group.
-> The app menu is for what the app is; agents are a side feature, so Mail's
-> *Add Account…* was the wrong precedent. The right one is Xcode's *Product ▸
-> Scheme ▸ Manage Schemes…*: the management command beside the command that
-> uses it. The pair reads in order (let this study be read, then set up what
-> reads it), so a researcher who turns access on with nothing installed passes
-> the setup route on the way, and no "you haven't set up an agent" hint is
-> needed. That hint could never be honest anyway: whether an agent is installed
-> is unknowable. The item stays enabled with no project window, because it only
-> opens Settings, and stays out of the sidebar's context menu, which is about the
-> clicked row. Settings ▸ MCP Agents and the Welcome tip are unchanged.
+> This departs from Apple's habit on purpose: Calendar's *Add Account…* and
+> Safari's *Safari Extensions…* keep app-wide setup in the app menu, and no
+> precedent puts it beside the command it serves. The reason is the reading
+> order. The pair reads let this study be read, then set up what reads it, so a
+> researcher who turns access on with nothing installed passes the setup route
+> on the way, and no "you haven't set up an agent" hint is needed. That hint
+> could never be honest anyway: whether an agent is installed is unknowable.
+> The pair shows whatever the sidebar selection is (a folder selected dims Turn
+> On Agent Access, it doesn't hide it), Connect an Agent… stays enabled with no
+> project window because it only opens Settings, and it stays out of the
+> sidebar's context menu, which is about the clicked row. Its glyph is
+> `puzzlepiece.extension`, so the pair doesn't show two antennas. Settings ▸ MCP
+> Agents and the Welcome tip are unchanged.
 
 > **SHIPPED as decided** (`be325728`), with the menu string settled at
 > **`Connect an Agent…`** rather than "Connect MCP agent…" — the plain word
@@ -1544,7 +1547,9 @@ setting parallelism aside.
 **`Turn On Agent Access` ⇄ `Turn Off Agent Access`.** Title case, no ellipsis,
 no vendor name, in both the project context menu and its Project-menu twin.
 Locale keys `menu.project.turnOnAgentAccess` / `turnOffAgentAccess` × 20 full
-locales; `menu.project.connectAgent` retires with the sheet.
+locales; `menu.project.connectAgent` retires with the sheet. *(Revived 5 Dec
+2026 with a new meaning: the Project-menu route to Settings ▸ MCP Agents, see
+§3.7's "Moved 5 Dec 2026" note.)*
 
 **Verb swap, not a checkmark** — decided on strings extracted from shipping
 binaries, not recollection. Music.app ships *both* `Turn On Home Sharing` and

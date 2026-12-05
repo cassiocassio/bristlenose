@@ -1360,13 +1360,56 @@ private struct ProjectMenuContent: View {
     }
 
     /// Is there a window for this command to act in? Every item in this menu
-    /// acts on the front window's sidebar selection, so all of them dim when no
-    /// project window is frontmost — the same rule the View menu's Hide/Show
+    /// but one acts on the front window's sidebar selection, so they dim when
+    /// no project window is frontmost — the same rule the View menu's Hide/Show
     /// Projects has followed since Stage 1. Composed with each item's own
     /// selection guard, which still reads app-global `BridgeHandler` state
-    /// until Stage 3a makes it per-window.
+    /// until Stage 3a makes it per-window. The exception is Connect an Agent…
+    /// (`agentGroup`), which only opens Settings and so never dims.
     private func enabled(_ command: WindowCommand) -> Bool {
         command.isEnabled(hasKeyWindow: windowCommands != nil)
+    }
+
+    /// Turn On/Off Agent Access, then Connect an Agent…, in both branches of
+    /// `body` (project selected or folder selected), so neither vanishes
+    /// with the selection. The caller supplies the dividers around it.
+    @ViewBuilder private var agentGroup: some View {
+        // HIG: every context-menu item is also reachable from the menu
+        // bar. Turn On/Off Agent Access — the context menu's verb swap
+        // (§3.6a). Opposite visibility rule to the context menu: menus
+        // dim, context menus hide. Rename's single-selection guard, the
+        // antenna on both label states (the sidebar badge's glyph), and
+        // deliberately NO keyboard shortcut — exposure is a deliberate act,
+        // and accelerators are for things fired without looking.
+        Button(selectedProjectAccessOn
+                   ? i18n.t("desktop.menu.project.turnOffAgentAccess")
+                   : i18n.t("desktop.menu.project.turnOnAgentAccess"),
+               systemImage: "antenna.radiowaves.left.and.right") {
+            if let project = selectedProject {
+                projectIndex.setAgentAccess(id: project.id, enabled: !project.agentAccess)
+            }
+        }
+        .disabled(!selectedProjectCanShare)
+
+        // Connect an Agent… — directly under the per-project switch, so the
+        // pair reads in order: let this study be read, then set up what reads
+        // it. Moved from the app menu on 5 Dec 2026. Apple's own apps keep
+        // app-wide setup in the app menu (Calendar's Add Account…, Safari
+        // Extensions…); this departs on purpose, because for a side feature
+        // the researcher meets setup at the moment they turn access on, with
+        // no "no agent installed" hint we could never make honest.
+        //
+        // App-level, so it ignores the selection and the key-window gate: it
+        // only opens Settings ▸ MCP Agents, which works with no project window
+        // at all. Plain word here, "MCP" on the pane. `puzzlepiece.extension`,
+        // not a second antenna: what you install there is an extension or
+        // plugin, and two adjacent items don't share a glyph (see Show
+        // Transcripts in Finder below). Not in the sidebar's context menu:
+        // that one is about the row you clicked.
+        Button(i18n.t("desktop.menu.project.connectAgent"),
+               systemImage: "puzzlepiece.extension") {
+            SettingsWindow.shared.show(pane: .mcpAgents)
+        }
     }
 
     var body: some View {
@@ -1395,6 +1438,12 @@ private struct ProjectMenuContent: View {
             // Button(i18n.t("desktop.menu.folder.archive"), systemImage: "archivebox") {
             //     // a real handler
             // }
+
+            // The agent group shows here too, so it never vanishes with the
+            // selection: menus dim, context menus hide. A folder is not a
+            // study, so Turn On Agent Access dims; Connect an Agent… works.
+            Divider()
+            agentGroup
 
             Divider()
 
@@ -1451,41 +1500,7 @@ private struct ProjectMenuContent: View {
             // would equate revealing files locally with letting a vendor read
             // them.
             Divider()
-
-            // HIG: every context-menu item is also reachable from the menu
-            // bar. Turn On/Off Agent Access — the context menu's verb swap
-            // (§3.6a). Opposite visibility rule to the context menu: menus
-            // dim, context menus hide. Rename's single-selection guard, the
-            // antenna on both label states, and deliberately NO keyboard
-            // shortcut — exposure is a deliberate act, and accelerators are
-            // for things fired without looking.
-            Button(selectedProjectAccessOn
-                       ? i18n.t("desktop.menu.project.turnOffAgentAccess")
-                       : i18n.t("desktop.menu.project.turnOnAgentAccess"),
-                   systemImage: "antenna.radiowaves.left.and.right") {
-                if let project = selectedProject {
-                    projectIndex.setAgentAccess(id: project.id, enabled: !project.agentAccess)
-                }
-            }
-            .disabled(!selectedProjectCanShare)
-
-            // Connect an Agent… — directly under the per-project switch, so
-            // the pair reads in order: let this study be read, then set up
-            // what reads it. The Xcode shape (Product ▸ Scheme ▸ Manage
-            // Schemes… beside the schemes it manages). Moved from the app
-            // menu on 5 Dec 2026: agents are a side feature, not what the
-            // app is, so Mail's Add Account… was the wrong precedent.
-            //
-            // App-level, so it ignores the selection and the key-window
-            // gate: it only opens Settings ▸ MCP Agents, which works with
-            // no project window at all. Plain word here, "MCP" on the pane.
-            // Not in the sidebar's context menu: that one is about the row
-            // you clicked.
-            Button(i18n.t("desktop.menu.project.connectAgent"),
-                   systemImage: "antenna.radiowaves.left.and.right") {
-                SettingsWindow.shared.show(pane: .mcpAgents)
-            }
-
+            agentGroup
             Divider()
 
             Button(i18n.t("desktop.menu.project.rename"), systemImage: "pencil") {

@@ -347,6 +347,18 @@ reverses. Earlier wording is kept where it explains why._
     on another monitor, or the only copy of a participant's SQL they must read word by word ("I
     have done both of these in the last 6 months"). The guess must not choose illegible as an
     opening gambit; the researcher may. Kept until the screen is returned to automatic.
+  - **A density control of its own, the second control** (the owner, 5 Dec 2026): the Screens cards
+    are the small quotes, built to get many on the screen, so the lens gets a density like the
+    Quotes lens's Display menu, with its own value and its own numbers: the quote text size, 11 to
+    15px, today's 13 in the middle. The card widens with its text to hold about eight English
+    words a line. Measured on 100 trial-study quotes in the Mac's system font: today's card holds
+    7.5 at 13px in a 243px text column; eight needs a column of 19.8 × the text size (224px at 11,
+    258 at 13, 292 at 15), and the card adds 96px of padding and timecode. A density change keeps
+    the researcher's number of columns and the screengrab gives or takes the difference; the corner
+    then snaps to whole columns of the new width. With sensible first guesses for both, density
+    (how the quotes read) and the corner (how many sit beside the screen) are the two controls that
+    serve any context, from an aide-memoire to the only copy of a participant's SQL. Mocked up in
+    the same page.
   - Still open: which corner carries the grip (the mockup's bottom-right, the columns' side, against
     the owner's first-said bottom-left); a drag remembered per screen on the server (the Mac app
     clears `localStorage` at quit); cards for lines on the left half, whose leaders would cross the

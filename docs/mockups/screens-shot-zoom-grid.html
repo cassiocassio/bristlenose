@@ -32,7 +32,7 @@
   .grip { position: absolute; width: 22px; height: 22px; cursor: ew-resize; border-radius: 4px; touch-action: none; }
   .grip::before { content: ""; position: absolute; inset: 5px; border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); border-radius: 0 0 3px 0; }
   .grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .q { position: absolute; width: 340px; background: var(--card); border-radius: 6px; padding: 10px 12px; box-sizing: border-box; overflow: hidden; }
+  .q { position: absolute; background: var(--card); border-radius: 6px; padding: 10px 12px; box-sizing: border-box; overflow: hidden; }
   .q i { display: block; height: 8px; background: color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 2px; margin-bottom: 7px; }
   .q.linked { box-shadow: inset 3px 0 0 var(--accent); }
   .snapmark { position: absolute; height: 10px; width: 2px; background: var(--accent); }
@@ -72,6 +72,7 @@
   </select></label>
   <label>Automatic guess: body text no bigger than <input id="ceil" type="range" min="11" max="20" step="1" value="14"> <span id="ceilv"></span></label>
   <label>and no smaller than <input id="comfort" type="range" min="6" max="14" step="0.5" value="8.5"> <span id="comfortv"></span></label>
+  <label>Quote density (text size) <input id="dens" type="range" min="11" max="15" step="0.5" value="13"> <span id="densv"></span></label>
   <button id="auto">Back to automatic</button>
 </header>
 <div class="readout" id="readout"></div>
@@ -92,7 +93,8 @@
     <tr><td>No bigger than</td><td>14px</td><td>The guess never grows the screengrab past this; spare room becomes quote columns, up to three. Replaces "never zoom up".</td></tr>
     <tr><td>No smaller than</td><td>8.5px, the limit of legibility</td><td>The guess adds columns only while body text stays this big; if even one column would take it under, the guess is no columns and the quotes run underneath. Not a comfortable 11: most of the time the researcher knows what was tested and the screengrab is a reminder, so the guess favours quotes beside it.</td></tr>
   </table>
-  <p><b>The grid.</b> A quote column is one card (340) and one gutter (32): a unit of 372. The screengrab's width is the stage less 0–3 units, or the "no bigger than" width when that is smaller. Dragging the corner snaps to those widths.</p>
+  <p><b>Density, the second control.</b> The Screens cards are the small quotes, built to get many on the screen, so they get their own density, as the Quotes lens has: the text size, 11 to 15px (13, today's, in the middle). The card widens with its text to keep about eight English words a line (measured: today's card holds 7.5 at 13px in a 243px column; eight needs 19.8 × the text size). A density change keeps the number of columns the researcher has, and the screengrab gives or takes the difference (at most 68px a column across the whole range); the corner then snaps to whole columns of the new width. Two controls, each answering one question: how the quotes read, and how many sit beside the screen.</p>
+  <p><b>The grid.</b> A quote column is one card and one gutter: 386px at 13px. The screengrab's width is the stage less 0–3 units, or the "no bigger than" width when that is smaller. Dragging the corner snaps to those widths.</p>
   <p><b>The automatic pick.</b> The fewest columns that hold every quote beside the screengrab, without body text falling under 8.5px. A drag is kept until the researcher returns the screen to automatic.</p>
   <table>
     <tr><th>Still to decide</th><th>Mockup's guess</th></tr>
@@ -104,7 +106,12 @@
 </section>
 
 <script>
-const UNIT = 372, MAXK = 3, FALLBACK_MIN = 0.5, MIN_SHOT = 200;
+const MAXK = 3, FALLBACK_MIN = 0.5, MIN_SHOT = 200, GUTTER = 32;
+// Eight English words a line: the text column is 19.8 × the text size (measured on 100 trial-study
+// quotes in the Mac's system font: 11px→224, 13px→258, 15px→292); the card adds 96px of padding and
+// timecode; a column is a card and a gutter.
+const cardW = (px) => Math.round(19.8 * px) + 96;
+let UNIT = cardW(13) + GUTTER;
 const $ = (id) => document.getElementById(id);
 let chosenK = null; // null = automatic
 let drag = null;
@@ -113,6 +120,7 @@ function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) /
 
 function params() {
   const S = +$("win").value;
+  UNIT = cardW(+$("dens").value) + GUTTER;
   const [fw, fh, line] = $("cap").value.split(",").map(Number);
   const ceil = +$("ceil").value, comfort = Math.min(ceil, +$("comfort").value);
   const n = +$("nq").value;
@@ -160,6 +168,7 @@ function textPx(p, W) { return p.line ? (p.line * W) / p.fw : null; }
 function draw() {
   const p = params();
   $("ceilv").textContent = p.ceil + "px"; $("comfortv").textContent = p.comfort + "px";
+  $("densv").textContent = $("dens").value + "px, card " + (UNIT - GUTTER) + "px";
   const sts = states(p);
   const auto = autoK(p, sts);
   const sn = snaps(p);
@@ -188,7 +197,7 @@ function draw() {
   pg.innerHTML = inner; shot.append(pg); stage.append(shot);
   // cards: beside, column by column, then underneath across the width
   const cols = Math.min(k, Math.floor((p.S - showW) / UNIT));
-  const x0 = showW + 32;
+  const x0 = showW + GUTTER;
   let i = 0;
   for (let c = 0; c < cols; c++) {
     let y = 0;
@@ -233,7 +242,7 @@ function draw() {
 
 function addCard(stage, x, y, h, linked) {
   const q = document.createElement("div"); q.className = "q" + (linked ? " linked" : "");
-  Object.assign(q.style, { left: x + "px", top: y + "px", height: h + "px" });
+  Object.assign(q.style, { left: x + "px", top: y + "px", height: h + "px", width: UNIT - GUTTER + "px" });
   q.innerHTML = "<i></i>".repeat(Math.max(1, Math.floor((h - 20) / 15)));
   stage.append(q);
 }
@@ -254,6 +263,8 @@ function startDrag(e, p, sn, startW) {
 }
 
 for (const id of ["win", "cap", "nq", "comfort", "ceil"]) $(id).addEventListener("input", () => { chosenK = null; draw(); });
+// Density keeps the researcher's column count: the screengrab gives or takes the difference.
+$("dens").addEventListener("input", draw);
 $("auto").addEventListener("click", () => { chosenK = null; draw(); });
 addEventListener("resize", draw);
 draw();

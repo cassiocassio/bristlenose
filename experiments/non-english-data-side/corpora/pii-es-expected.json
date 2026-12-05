@@ -1,0 +1,45 @@
+{
+ "note": "in_scope: entity types Bristlenose's redaction targets (_DEFAULT_ENTITIES in s07_pii_removal.py). out_of_scope: planted, but not targeted in any language, so a miss there is the design, not the language.",
+ "in_scope": {
+  "PERSON": [
+   "Lucía Fernández Ortega",
+   "Andrés Villaseñor",
+   "Guadalupe Ortega Ramírez",
+   "Rodrigo Salinas",
+   "Daniela",
+   "Beto",
+   "Alberto Fernández",
+   "Mariana Ibarra"
+  ],
+  "EMAIL_ADDRESS": [
+   "lucia.fernandez.o@gmail.com",
+   "lfernandez@hospitalesangeles.com.mx"
+  ],
+  "PHONE_NUMBER": [
+   "55 4821 9037",
+   "+52 1 33 1755 2604"
+  ],
+  "CREDIT_CARD": [
+   "4111 1111 1111 1111"
+  ]
+ },
+ "out_of_scope": {
+  "ADDRESS": [
+   "Calle Durango 214",
+   "Roma Norte",
+   "06700",
+   "Avenida Chapultepec 1520"
+  ],
+  "NATIONAL_ID": [
+   "OEGR580312MDFRRD09",
+   "4385 7712 019"
+  ],
+  "ORGANISATION": [
+   "Hospital Ángeles del Pedregal",
+   "Bimbo"
+  ],
+  "PLACE": [
+   "Guadalajara"
+  ]
+ }
+}

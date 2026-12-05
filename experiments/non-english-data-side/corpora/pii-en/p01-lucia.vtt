@@ -1,0 +1,41 @@
+WEBVTT
+
+NOTE FICTION. English control: the Spanish pii-es interview translated, with
+NOTE the same invented names, numbers and addresses, so a difference in what
+NOTE is redacted is the language and not the items. See ../pii-en-expected.json.
+
+00:00:02.000 --> 00:00:09.000
+<v Moderator>Thanks for coming in, Lucía. Before we start, could you confirm your full name and what you do, for the recording?
+
+00:00:10.000 --> 00:00:31.000
+<v Lucía>Sure. My name is Lucía Fernández Ortega, I'm a nurse at Hospital Ángeles del Pedregal. I've been there about six years, nearly always on the night shift.
+
+00:00:32.000 --> 00:00:38.000
+<v Moderator>And I'm Andrés Villaseñor, from Brújula Research. Tell me, how do you use the medical appointments app?
+
+00:00:39.000 --> 00:01:05.000
+<v Lucía>Well, mostly for my mum's appointments, Guadalupe Ortega Ramírez, who has type 2 diabetes and sees the endocrinologist every month. I set up her account with my email, lucia.fernandez.o@gmail.com, because she can't use a phone.
+
+00:01:06.000 --> 00:01:10.000
+<v Moderator>And what happened the last time you tried to book?
+
+00:01:11.000 --> 00:01:40.000
+<v Lucía>It asked for a contact number and I put mine, 55 4821 9037, but then they called my husband, Rodrigo Salinas, on +52 1 33 1755 2604, and he knew nothing about it. And the confirmation went to an old address, Calle Durango 214, colonia Roma Norte, postcode 06700.
+
+00:01:41.000 --> 00:01:46.000
+<v Moderator>That sounds frustrating. How did you sort it out?
+
+00:01:47.000 --> 00:02:20.000
+<v Lucía>I wrote to support. A girl answered, Daniela, very kind, and she asked for my mum's CURP to verify, OEGR580312MDFRRD09, and her IMSS social security number, 4385 7712 019. Honestly I felt uneasy sending that over chat.
+
+00:02:21.000 --> 00:02:26.000
+<v Moderator>I see. And who else in your family uses the app?
+
+00:02:27.000 --> 00:02:58.000
+<v Lucía>My brother Beto, Alberto Fernández, who lives in Guadalajara, on Avenida Chapultepec 1520. He uses it for his rehab sessions since the accident. And my sister-in-law Mariana Ibarra, who works at Bimbo, too.
+
+00:02:59.000 --> 00:03:04.000
+<v Moderator>Anything else you'd like to tell me?
+
+00:03:05.000 --> 00:03:35.000
+<v Lucía>That I was born on 14 February 1989 and the app asks for the date every time, every time! And that I paid for the appointment with the card 4111 1111 1111 1111 and the receipt never reached my work email, lfernandez@hospitalesangeles.com.mx.

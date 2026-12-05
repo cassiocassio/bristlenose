@@ -1,0 +1,40 @@
+{
+ "note": "in_scope: entity types Bristlenose's redaction targets (_DEFAULT_ENTITIES in s07_pii_removal.py). out_of_scope: planted, but not targeted in any language, so a miss there is the design, not the language.",
+ "in_scope": {
+  "PERSON": [
+   "佐藤美咲",
+   "鈴木健太",
+   "佐藤和子",
+   "高橋翔太",
+   "山本",
+   "佐藤大輔",
+   "中村恵美"
+  ],
+  "EMAIL_ADDRESS": [
+   "misaki.sato88@gmail.com",
+   "m-sato@sapporo-hosp.example.jp"
+  ],
+  "PHONE_NUMBER": [
+   "090-4821-9037",
+   "080-1755-2604"
+  ],
+  "CREDIT_CARD": [
+   "4111 1111 1111 1111"
+  ]
+ },
+ "out_of_scope": {
+  "ADDRESS": [
+   "札幌市中央区北3条西4丁目1-2"
+  ],
+  "NATIONAL_ID": [
+   "4385 7712 0193"
+  ],
+  "ORGANISATION": [
+   "札幌市立病院",
+   "セイコーマート"
+  ],
+  "PLACE": [
+   "旭川市"
+  ]
+ }
+}

@@ -27,8 +27,8 @@ An `NSPanel` made by `AboutWindowPresenter` (titled, closable, full-size content
 
 ### Owed outside this repo
 
-- **App Review notes:** one line describing the two hidden gestures (clicking the version line, Option-clicking the icon). App Review's rule against "hidden, dormant, or undocumented features" is the constraint; a display-only gesture is the mildest kind, and disclosing it is the remedy.
-- **Website docs:** one line saying the same, so neither gesture is undocumented.
+- **App Review notes**, for the first submission that carries this window: *"And for a smile: in About Bristlenose, Option-click the fish to meet a real one."* There to make the reviewer smile, not as a defence: App Review's rule against hidden or undocumented features is about real functionality a reviewer would miss (a press-and-hold that opens a menu, say), and an Easter egg that swaps a picture isn't that (owner, 5 Dec 2026). The clickable version line is About This Mac's own idiom and needs no note. The notes stood at 3,960 of App Store Connect's 4,000 characters on 1 Dec, so the line needs a trim elsewhere.
+- **Website docs:** optional; the same line could sit on the About or help page if it earns a place.
 
 ### Next
 

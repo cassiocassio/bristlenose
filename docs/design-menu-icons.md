@@ -148,6 +148,8 @@ Folder-selected variant:
 | Item | Candidate SF Symbol | Note | First tier |
 |---|---|---|---|
 | Rename | `pencil` | universal edit | 2 |
+| Turn On Agent Access (dimmed) | `antenna.radiowaves.left.and.right` | **shipped**; a folder isn't a study, so it dims | **1** |
+| Connect an Agent… | `puzzlepiece.extension` | **shipped 5 Dec 2026**; never dims | **1** |
 | Archive (disabled) | `archivebox` | Mail | 2 |
 | Delete (⌘⌫, destructive) | `trash` | **consequence signal** | **1** |
 
@@ -157,6 +159,8 @@ Project variant:
 |---|---|---|---|
 | Show in Finder (⇧⌘R) | `folder` (alt `arrow.up.forward.app`) | reveal-in-Finder idiom | **1** |
 | Locate | `location.magnifyingglass` (alt `magnifyingglass`) | find-missing | 2 |
+| Turn On/Off Agent Access | `antenna.radiowaves.left.and.right` | **shipped**; matches the sidebar badge | **1** |
+| Connect an Agent… | `puzzlepiece.extension` | **shipped 5 Dec 2026**; opens Settings ▸ MCP Agents. Not the antenna: one glyph, one meaning in a group | **1** |
 | Rename | `pencil` | universal | 2 |
 | Move to ▸ | `folder` (alt `arrow.right`) | move-to-folder | 2 |
 | Stop Analysis (⌘.) | `stop.circle` (alt `xmark.circle`) | transport stop | 2 |

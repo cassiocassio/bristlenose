@@ -239,8 +239,9 @@
    ones, drawn over it). Softer and tighter than a tooltip's, so two cards overlapping in a stack
    read as two clean edges rather than a smudge. A first value; a lab will tune it. Cards in the list
    under the screengrab sit in the page's flow and carry none, as on the Quotes lens.
-   The wrapper is also the card's paper: floating cards overlap by design (the cascade), so a rule
-   that clears the card's own background must never make a stack see-through. Focus Mode does
+   The wrapper is also the card's paper: floating cards can overlap (one placed by hand, a debug
+   build's cascade), so a rule that clears the card's own background must never make a stack
+   see-through. Focus Mode does
    exactly that (templates/focus-mode.css dissolves .quote-card to transparent, and its class lives
    on <html>, so it reaches this lens); before this, a stack in Focus Mode drew its quotes' text
    over one another (5 Dec 2026). Under an opaque card this paper is never seen. Pinned by

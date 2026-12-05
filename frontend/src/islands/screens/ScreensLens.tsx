@@ -59,6 +59,7 @@ import {
   customFrame,
   edgeFor,
   gutterX,
+  bandLeaderPath,
   intentFromRect,
   leaderPath,
   LIST_GAP,
@@ -1414,6 +1415,17 @@ function ScreenBoard(props: BoardProps) {
     if (shotRef.current) ro.observe(shotRef.current);
     return () => ro.disconnect();
   }, [measure, src]);
+  // A spill held while the researcher worked in a margin card (the placement below) is let go when
+  // focus leaves: re-lay on the next frame, once :focus-within no longer matches.
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const onOut = () => requestAnimationFrame(() => {
+      if (alive.current) bump();
+    });
+    board.addEventListener("focusout", onOut);
+    return () => board.removeEventListener("focusout", onOut);
+  }, []);
 
   // An arrangement change the researcher did not make by dropping a card here (Tidy, an undo, a
   // redo, Return to automatic) glides every card to its new place; a drop or a freeze just lands.
@@ -1478,7 +1490,18 @@ function ScreenBoard(props: BoardProps) {
     }
     let next: Laid;
     if (!shown) {
-      const comp = composeBoard(pins.map((p) => ({ id: p.dom_id, height: height(p.dom_id), anchor: boxOf(p) })), geo.mode, { W: geo.W, H: geo.H }, layout);
+      // While the researcher works in a margin card (its tag input open, its text being edited), a
+      // card's height may change, and a re-spill would move a card between the column and the band
+      // below — different parents, so it would remount and lose what was being typed. Hold the last
+      // spill until focus leaves the board's margins (the focusout below re-lays it then).
+      const busy = !!boardRef.current?.querySelector(
+        ".screens-col .screens-card:focus-within, .screens-band .screens-card:focus-within, .screens-col .quote-card.editing, .screens-band .quote-card.editing",
+      );
+      const prev = laid?.comp;
+      const hold = layout === "spill" && busy && prev?.layout === "spill"
+        ? new Set(pins.map((p) => p.dom_id).filter((d) => prev.at[d]?.edge === "B" && edgeOf.get(d) === "B" && edgeFor(boxOf(pinByDom.get(d)!), geo.mode) !== "B"))
+        : undefined;
+      const comp = composeBoard(pins.map((p) => ({ id: p.dom_id, height: height(p.dom_id), anchor: boxOf(p) })), geo.mode, { W: geo.W, H: geo.H }, layout, hold);
       next = { comp, pos: {}, band: comp.band, colH: Math.max(geo.H, comp.colBottom), boardMin: 0, lanes: {} };
       if (lanesOn) {
         // The columns run long beside the list: the screengrab's row keeps its own height (the
@@ -1546,6 +1569,16 @@ function ScreenBoard(props: BoardProps) {
     const next: { id: string; d: string; end: [number, number] }[] = [];
     // "beside-list": the side columns' leaders, routed in the gutter in the cards' order down it.
     const routed: { id: string; side: "L" | "R"; card: { left: number; top: number; width: number; height: number }; elem: { left: number; top: number; width: number; height: number } }[] = [];
+    // The band below's cards, so a leader from its second line keeps off its first (bandLeaderPath).
+    const bandB = new Map<string, { left: number; top: number; width: number; height: number }>();
+    if (laid.comp) {
+      for (const p of pins) {
+        const el = laid.comp.at[p.dom_id]?.edge === "B" ? cardEls.current.get(p.dom_id) : undefined;
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        bandB.set(p.dom_id, { left: r.left - bb.left, top: r.top - bb.top, width: r.width, height: r.height });
+      }
+    }
     for (const p of pins) {
       const d = p.dom_id;
       let edge: Edge | undefined;
@@ -1568,6 +1601,10 @@ function ScreenBoard(props: BoardProps) {
       };
       if (laid.comp?.layout === "beside-list" && (edge === "L" || edge === "R")) {
         routed.push({ id: d, side: edge, card, elem });
+        continue;
+      }
+      if (edge === "B" && bandB.has(d)) {
+        next.push({ id: d, ...bandLeaderPath(card, elem, [...bandB].filter(([o]) => o !== d).map(([, r]) => r)) });
         continue;
       }
       next.push({ id: d, ...leaderPath(card, elem, edge, laid.comp?.strip[d]) });

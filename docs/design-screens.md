@@ -325,9 +325,10 @@ reverses. Earlier wording is kept where it explains why._
     in order: **no leader over a card, then no crossings, then the shortest lines.** A leader leaves
     its card's facing edge into the gutter, so it does not cross a card in its own column; ordering
     by the lines keeps leaders from crossing; a drafting leader (straight where the line is level
-    with or under the card, else a shoulder and one straight run) keeps them short. The one place
-    the first rule can fail is a band long enough to wrap onto a second line, where a first-line
-    card's leader passes the second line's cards; rare by the band rule, and not yet solved.
+    with or under the card, else a shoulder and one straight run) keeps them short. A band long
+    enough to wrap onto a second line (common in the band below since the spill) routes a
+    second-line card's leader along the gap between the lines and up a gap between the first
+    line's cards (`bandLeaderPath`, 5 Dec 2026), so it crosses none of them.
   - **Over the screengrab a leader follows its paper, not the board** (R3, the owner's pick, 15 Oct
     2026; `experiments/screens-lens/leader-styles.md` §7). The line takes the half of the palette's
     accent that reads on the screengrab's own paper — a white site on a dark board gets the light
@@ -369,7 +370,12 @@ reverses. Earlier wording is kept where it explains why._
     A column keeps what fits beside the screengrab, whole and in its lines' order; while it would
     run past the screengrab's foot (or 320px, whichever is taller), the card whose line is farthest
     from the column goes to the band below, among that band's cards in its line's order, with the
-    band's vertical leader. One card always stays. _Reverses the 15 Oct cascade ("stacks are
+    band's vertical leader. One card always stays. A card whose line sits low rises until its foot
+    is at the screengrab's (its leader takes the elbow), so no card overruns alone and the spill
+    answers only a pile-up; and while the researcher works in a margin card (its tag input open,
+    its text being edited) the spill holds as it was, until focus leaves, because a card moved
+    between the column and the band is remounted and would lose what was being typed (review,
+    5 Dec 2026). _Reverses the 15 Oct cascade ("stacks are
     internal, and cascade … as the original Mac windows did in 1984"): a covered window shows its
     title bar, a covered quote shows two lines and stops mid-sentence (50% of the linked quotes'
     text hidden on a measured screen), and a leader could start under the card in front, so it

@@ -788,6 +788,10 @@ describe("a keyboard route to every card", () => {
       await waitFor(() => expect(container.querySelectorAll(".screens-card")).toHaveLength(3));
       await waitFor(() => expect(container.querySelector(".screens-band-b .screens-card")).not.toBeNull());
       expect(container.querySelector(".screens-col-r.stacked")).toBeNull(); // no card covers another
+      // Placed, not parked hidden at the origin.
+      await waitFor(() => {
+        for (const c of container.querySelectorAll<HTMLElement>(".screens-band-b .screens-card")) expect(c.style.visibility).not.toBe("hidden");
+      });
       const cards = [...container.querySelectorAll<HTMLElement>(".screens-card")];
       for (const card of cards) {
         const reach = [...card.querySelectorAll<HTMLElement>("button, a[href]")].filter(tabbable);
@@ -2538,9 +2542,19 @@ describe("the board's layout", () => {
     fireEvent.change(select, { target: { value: "beside-list" } });
     await waitFor(() => expect(container.querySelector(".screens-lanes .screens-card")).not.toBeNull());
     expect(container.querySelector(".screens-loose")).toBeNull();
-    // The list's card has a place in the board, and the pick outlives a remount.
+    // The list's card has a place in the board.
     const lane = container.querySelector<HTMLElement>(".screens-lanes .screens-card")!;
     await waitFor(() => expect(lane.style.visibility).not.toBe("hidden"));
-    expect(localStorage.getItem("bristlenose-screens-debug-layout")).toBe("beside-list");
+  });
+
+  it("keeps a debug build's pick when the lens mounts again", async () => {
+    flag.__BRISTLENOSE_DEBUG_BUILD__ = true;
+    const first = await renderBoard();
+    fireEvent.change(first.container.querySelector(".screens-debug-layout select")!, { target: { value: "run-long" } });
+    first.unmount();
+    resetBoardLayout(); // a fresh page: only storage remembers
+    mockApi(screensResponse());
+    const again = render(<ScreensLens />);
+    await waitFor(() => expect(again.container.querySelector<HTMLSelectElement>(".screens-debug-layout select")?.value).toBe("run-long"));
   });
 });

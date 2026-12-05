@@ -16,6 +16,7 @@ import {
   BOARD_LAYOUTS,
   DEFAULT_LAYOUT,
   gutterX,
+  bandLeaderPath,
   LIST_GAP,
   placeLanes,
   routedLeaderPath,
@@ -627,6 +628,7 @@ describe("board layouts", () => {
         const sides = cards.filter((c) => comp.at[c.id].edge === "L" || comp.at[c.id].edge === "R");
         const sideRects = Object.fromEntries(sides.map((c) => [c.id, rects[c.id]]));
         expect(overlapsAny(sideRects), `${mode} seed ${seed}`).toBe(false);
+        expect(overlapsAny(rects), `${mode} seed ${seed}: bands too`).toBe(false);
         // And beside it: a column of more than one card ends by the screengrab's foot.
         for (const side of ["L", "R"] as const) {
           if (sides.filter((c) => comp.at[c.id].edge === side).length > 1) {
@@ -649,6 +651,53 @@ describe("board layouts", () => {
     // One card always stays, however tall.
     const giant = composeBoard([{ ...crowded()[0], height: 900 }], "r", ONE_COL, "spill");
     expect(giant.at.near1.edge).toBe("R");
+  });
+
+  // Review, 5 Dec 2026: a card whose line sits low overran the column on its own, and the spill sent
+  // away cards that fitted while that card still ran past the screengrab's foot.
+  it("lifts a low card to the screengrab's foot rather than spilling the cards that fit", () => {
+    const s = { W: 800, H: 600 };
+    const cards: BoardCard[] = [0.1, 0.3, 0.5, 0.86].map((y, i) => ({
+      id: `c${i}`, height: 120, anchor: { x: 0.9 - i * 0.01, y, w: 0.05, h: 0.03 },
+    }));
+    const comp = composeBoard(cards, "r", s, "spill");
+    for (const c of cards) expect(comp.at[c.id].edge, c.id).toBe("R");
+    expect(comp.colBottom).toBeLessThanOrEqual(s.H);
+    expect(comp.at.c3.top).toBe(s.H - 120);
+  });
+
+  it("holds a spill while the researcher works in a card, whatever the heights now say", () => {
+    const first = composeBoard(crowded(), "r", ONE_COL, "spill");
+    expect(first.at.far.edge).toBe("B");
+    // The cards shrink (a tag removed, a quote trimmed): without a hold, everything would fit again.
+    const small = crowded().map((c) => ({ ...c, height: 80 }));
+    expect(composeBoard(small, "r", ONE_COL, "spill").at.far.edge).toBe("R");
+    expect(composeBoard(small, "r", ONE_COL, "spill", new Set(["far"])).at.far.edge).toBe("B");
+    // And a card grows: the held column keeps its cards rather than spill one more.
+    const big = crowded().map((c) => ({ ...c, height: 400 }));
+    const held = composeBoard(big, "r", ONE_COL, "spill", new Set(["far"]));
+    expect([held.at.near1.edge, held.at.near2.edge]).toEqual(["R", "R"]);
+    // A hold never empties a column.
+    const all = composeBoard(crowded(), "r", ONE_COL, "spill", new Set(["near1", "near2", "far"]));
+    expect(Object.values(all.at).some((sp) => sp.edge === "R")).toBe(true);
+  });
+
+  it("keeps a second-line band leader off the first line's cards", () => {
+    const element: Rect = { left: 300, top: 200, width: 60, height: 10 };
+    const blocker: Rect = { left: 150, top: 500, width: CARD_W, height: 120 }; // first line, over the line's x
+    const card: Rect = { left: 200, top: 632, width: CARD_W, height: 100 }; // second line
+    const p = bandLeaderPath(card, element, [blocker]);
+    const xs = [...p.d.matchAll(/[ML](-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    // Every vertical run that passes the first line's height does so outside the blocker.
+    for (let i = 1; i < xs.length; i++) {
+      const [x0, y0] = xs[i - 1], [x1, y1] = xs[i];
+      if (x0 === x1 && Math.min(y0, y1) < blocker.top + blocker.height && Math.max(y0, y1) > blocker.top) {
+        expect(x0 <= blocker.left || x0 >= blocker.left + blocker.width, p.d).toBe(true);
+      }
+    }
+    expect(p.end).toEqual([330, 213]);
+    // Nothing in the way: the plain band leader.
+    expect(bandLeaderPath(card, element, [])).toEqual(leaderPath(card, element, "B"));
   });
 
   it("runs long without stacking: every card whole, in its lines' order, past the screengrab's foot", () => {

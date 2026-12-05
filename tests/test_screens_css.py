@@ -109,7 +109,7 @@ def test_the_leader_halo_is_never_softened_by_opacity() -> None:
 
 
 def test_a_floating_card_has_its_own_opaque_paper() -> None:
-    """Floating cards overlap by design (the cascade, docs/design-screens.md S5), so the card's own
+    """Floating cards can overlap (one placed by hand, a debug build's cascade), so the card's own
     background is not enough: Focus Mode dissolves `.quote-card` to transparent and its class lives
     on <html>, which reached this lens and drew a stack's quotes over one another (5 Dec 2026).
     The wrapper in a column, a band and the free layer each carries the page's opaque paper."""

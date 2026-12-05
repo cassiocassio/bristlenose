@@ -256,6 +256,28 @@ export function routedLeaderPath(card: Rect, element: Rect, side: Side, gx: numb
   return { d: `M${nx},${ny} L${gx},${ny} L${gx},${hy} L${hx},${hy}`, end: [hx, hy], routed: true };
 }
 
+/**
+ * The leader from a card in the band below to its line, kept off the band's other cards. A band
+ * that wraps puts cards on a second line under the first, and the straight (or shouldered) leader
+ * would run up through a first-line card's text. Then it leaves the card's top into the gap
+ * between the lines, runs along it to the nearest gap between the cards above, up that gap and over
+ * the screengrab to the line's height, and across to it. `others`: the band's other cards.
+ */
+export function bandLeaderPath(card: Rect, element: Rect, others: Rect[]): { d: string; end: [number, number] } {
+  const plain = leaderPath(card, element, "B");
+  const hx = element.left + element.width / 2;
+  const hy = element.top + element.height + 3;
+  const above = others.filter((o) => o.top + o.height <= card.top);
+  const blocks = (x: number) => above.some((o) => x > o.left - 2 && x < o.left + o.width + 2 && o.top < card.top && o.top + o.height > hy);
+  const nx = clamp(hx, card.left + LEADER_INSET, card.left + card.width - LEADER_INSET);
+  if (!blocks(nx) && !blocks(hx)) return plain;
+  const gaps = above.flatMap((o) => [o.left - GUTTER / 2, o.left + o.width + GUTTER / 2]).filter((x) => !blocks(x));
+  if (!gaps.length) return plain;
+  const gx = gaps.reduce((a, b) => (Math.abs(b - hx) < Math.abs(a - hx) ? b : a));
+  const gy = card.top - GUTTER / 2;
+  return { d: `M${nx},${card.top} L${nx},${gy} L${gx},${gy} L${gx},${hy} L${hx},${hy}`, end: [hx, hy] };
+}
+
 /** The gap between list cards, across and down (--bn-space-md). */
 export const LIST_GAP = 16;
 
@@ -350,14 +372,21 @@ const centreY = (b: Box) => b.y + b.h / 2;
 
 /**
  * Where every linked card goes, for a screengrab of `shot` px in `mode`. Cards come in time order,
- * which breaks ties; columns are ordered by their lines' heights and stack (with the diagonal
- * stagger) when they run long; bands by their lines left to right.
+ * which breaks ties; columns are ordered by their lines' heights; bands by their lines left to
+ * right. What a column does when its cards will not fit beside the screengrab is `layout`'s
+ * (BoardLayout): by default it spills to the band below.
+ *
+ * `hold` ("spill" only): the cards to keep in the band below, and every other card in its column,
+ * whatever the heights now say. The lens passes the last spill while the researcher is working in a
+ * card (its tag input open, its text being edited): a column and the band are different parents, so
+ * a card that changed edge then would be remounted and lose what was being typed.
  */
 export function composeBoard(
   cards: BoardCard[],
   mode: Mode,
   shot: { W: number; H: number },
   layout: BoardLayout = DEFAULT_LAYOUT,
+  hold?: ReadonlySet<string>,
 ): Composition {
   const at: Record<string, Spot> = {};
   const stacked: Record<Side, boolean> = { L: false, R: false };
@@ -374,7 +403,22 @@ export function composeBoard(
       .map((c, i) => ({ c, i, want: Math.max(0, centreY(c.anchor) * shot.H - 20) }))
       .sort((a, b) => a.want - b.want || a.i - b.i);
     if (!col.length) continue;
+    if (layout === "spill" && hold) {
+      // The held spill, as it was; one card always stays beside the screengrab.
+      const kept = col.filter((x) => !hold.has(x.c.id));
+      const keep = kept.length ? kept : col.slice(0, 1);
+      for (const x of col) if (!keep.includes(x)) spilled.add(x.c.id);
+      col = keep;
+    }
     if (layout === "spill") {
+      // A card whose line sits low may rise until its foot is at the screengrab's (its leader takes
+      // the elbow), so a card never overruns the column on its own and the spill below only ever
+      // answers a pile-up. Without it the loop sent away cards that fitted and still overran
+      // (review, 5 Dec 2026).
+      const budget = Math.max(shot.H, 320);
+      col = col.map((x) => ({ ...x, want: Math.max(0, Math.min(x.want, budget - x.c.height)) }));
+    }
+    if (layout === "spill" && !hold) {
       // Keep what fits beside the screengrab, whole; send the card whose line is farthest from the
       // column to the band below (the lowest line on a tie), until the rest fit. One always stays.
       const far = (x: (typeof col)[number]) => (side === "R" ? 1 - (x.c.anchor.x + x.c.anchor.w) : x.c.anchor.x);

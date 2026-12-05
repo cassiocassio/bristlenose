@@ -1680,6 +1680,56 @@ def _session_list(sids: Iterable[str]) -> str:
     return ", ".join(ordered)
 
 
+#: A session whose quotes per unit of transcript length fall below this share of
+#: the study's median is named as having few quotes. A warning, never a failure
+#: (owner, 5 Dec 2026): a failure is retried on every run, and a session that is
+#: thin for a lasting reason (FOSSDA s5, most of its participant's speech filed
+#: under the moderator) would come back thin each time, paid for again, with the
+#: quotes it did get thrown away.
+_THIN_SESSION_SHARE = 0.25
+#: Below this many sessions the study has no median worth comparing against.
+_THIN_SESSION_MIN_STUDY = 3
+
+
+def _thin_sessions(
+    quotes: Iterable[ExtractedQuote],
+    transcripts: Iterable[PiiCleanTranscript],
+    failed: Iterable[str] = (),
+) -> list[str]:
+    """Sessions with implausibly few quotes for their length, against their own study.
+
+    Measured 5 Dec 2026, ChatGPT at scale: one pass gave FOSSDA s9 a single quote
+    where the other eleven gave 22–29, with no failure and nothing said. Length is
+    ``reading_length`` over every turn, so Japanese counts by characters. A failed
+    session is left out: it has already been said, as "no quotes".
+    """
+    from statistics import median
+
+    from bristlenose.stages.s06_merge_transcript import reading_length
+
+    failed = set(failed)
+    lengths = {
+        t.session_id: sum(reading_length(s.text) for s in t.segments)
+        for t in transcripts if t.session_id not in failed
+    }
+    lengths = {sid: n for sid, n in lengths.items() if n > 0}
+    if len(lengths) < _THIN_SESSION_MIN_STUDY:
+        return []
+    counts: dict[str, int] = {}
+    for q in quotes:
+        counts[q.session_id] = counts.get(q.session_id, 0) + 1
+    density = {sid: counts.get(sid, 0) / n for sid, n in lengths.items()}
+    floor = _THIN_SESSION_SHARE * median(density.values())
+    thin = [sid for sid, d in density.items() if d < floor]
+    for sid in thin:
+        logger.warning(
+            "quote_extraction_thin_session | session=%s | quotes=%d | length=%.0f | "
+            "study_median_per_1k=%.2f",
+            sid, counts.get(sid, 0), lengths[sid], 1000 * floor / _THIN_SESSION_SHARE,
+        )
+    return thin
+
+
 def _quote_shortfall(outcome: StageOutcome, dropped: dict[str, int]) -> tuple[str, str]:
     """What stage 9 lost, in plain words: ``(no_quotes, left_out)``, ``""`` for none.
 
@@ -1713,10 +1763,13 @@ def _print_quote_shortfall(
 
 def _summary_warning(
     outcome: StageOutcome, dropped: dict[str, int], errors: list[str], provider: str,
+    thin: Sequence[str] = (),
 ) -> str:
-    """What follows "Done with warnings —": the sessions with no quotes first."""
+    """What follows "Done with warnings —": the sessions with no quotes first,
+    then those with few (``_thin_sessions``)."""
     no_quotes, left_out = _quote_shortfall(outcome, dropped)
-    return no_quotes or _short_reason(errors, provider)[0] or left_out
+    few = f"few quotes from {_session_list(thin)}" if thin else ""
+    return no_quotes or few or _short_reason(errors, provider)[0] or left_out
 
 
 def _discussion_warning(record: DiscussionRecord, outcome: StageOutcome) -> RunWarning | None:
@@ -3743,6 +3796,12 @@ class Pipeline:
             #: run's warning: otherwise one salvaged quote would hold the study at "Done
             #: with warnings" on every unchanged re-run, with nothing the researcher can do.
             _cached_quote_drops: dict[str, int] = {}
+            #: Sessions with few quotes for their length, over the whole study (cached
+            #: ones too: the median needs them all). Every one is printed under the
+            #: step; only those extracted by THIS run reach "Done with warnings", for
+            #: the reason given for `_cached_quote_drops` above.
+            _thin_q: list[str] = []
+            _thin_q_fresh: list[str] = []
             _eq_path = intermediate / "extracted_quotes.json"
             # Quotes depend on the transcripts as well as the topic map. With
             # only the map watched, a changed transcript whose boundaries came
@@ -3810,6 +3869,9 @@ class Pipeline:
                 ))
                 if _left_out_line := _quote_shortfall(StageOutcome(), _cached_quote_drops)[1]:
                     _print_warn(_left_out_line)
+                _thin_q = _thin_sessions(all_quotes, clean_transcripts)
+                if _thin_q:
+                    _print_warn(f"Few quotes from {_session_list(_thin_q)}")
             else:
                 self._stage_runs(STAGE_QUOTES)
                 # Per-session resume: keep the sessions whose transcript and
@@ -3969,9 +4031,17 @@ class Pipeline:
                     )
                 else:
                     _msg_9 = f"Extracted {count_noun(len(all_quotes), 'quote')}"
+                _thin_q = _thin_sessions(
+                    all_quotes, clean_transcripts,
+                    (f.session_id for f in _fresh_quote_outcome.failed if f.session_id),
+                )
+                _fresh_q_sids = {t.session_id for t in _remaining_transcripts_q} | set(
+                    _chain_quote_fps
+                )
+                _thin_q_fresh = [sid for sid in _thin_q if sid in _fresh_q_sids]
                 if _quote_errors and len(all_quotes) == 0:
                     _print_error_step(_msg_9, _quotes_elapsed)
-                elif _quote_errors or _quote_drops:
+                elif _quote_errors or _quote_drops or _thin_q_fresh:
                     _print_warn_step(_msg_9, _quotes_elapsed)
                 else:
                     _print_step(_msg_9, _quotes_elapsed)
@@ -3984,6 +4054,8 @@ class Pipeline:
                     _fresh_quote_outcome, {**_cached_quote_drops, **_quote_drops},
                     _quote_errors, self.settings.llm_provider,
                 )
+                if _thin_q:
+                    _print_warn(f"Few quotes from {_session_list(_thin_q)}")
             # ── Quote outcome rollup + abandon check ───────────────────
             # MUST run BEFORE mark_stage_complete: if we mark the stage
             # complete first and then raise, the manifest poisons the next
@@ -4307,10 +4379,12 @@ class Pipeline:
             _p_error, _p_error_link = _short_reason(
                 _quote_errors or _seg_errors, self.settings.llm_provider,
             )
-        elif len(all_quotes) > 0 and (_quote_errors or _seg_errors or _quote_drops):
+        elif len(all_quotes) > 0 and (
+            _quote_errors or _seg_errors or _quote_drops or _thin_q_fresh
+        ):
             _p_warning = _summary_warning(
                 _fresh_quote_outcome, _quote_drops, _quote_errors or _seg_errors,
-                self.settings.llm_provider,
+                self.settings.llm_provider, thin=_thin_q_fresh,
             )
         _p_warning = self._end_warning(_p_error, _p_warning)
 
@@ -4959,9 +5033,13 @@ class Pipeline:
                 )
             _quotes_elapsed_a = time.perf_counter() - t0
             _msg_9a = f"Extracted {count_noun(len(all_quotes), 'quote')}"
+            _thin_a = _thin_sessions(
+                all_quotes, clean_transcripts,
+                (f.session_id for f in _quote_outcome_a.failed if f.session_id),
+            )
             if _quote_errors_a and len(all_quotes) == 0:
                 _print_error_step(_msg_9a, _quotes_elapsed_a)
-            elif _quote_errors_a or _quote_drops_a:
+            elif _quote_errors_a or _quote_drops_a or _thin_a:
                 _print_warn_step(_msg_9a, _quotes_elapsed_a)
             else:
                 _print_step(_msg_9a, _quotes_elapsed_a)
@@ -4969,6 +5047,8 @@ class Pipeline:
                 _quote_outcome_a, _quote_drops_a, _quote_errors_a,
                 self.settings.llm_provider,
             )
+            if _thin_a:
+                _print_warn(f"Few quotes from {_session_list(_thin_a)}")
 
             # ── Cluster + group ──
             status.update("[dim]Clustering and grouping...[/dim]")
@@ -5098,10 +5178,12 @@ class Pipeline:
             _p_error_a, _p_error_link_a = _short_reason(
                 _quote_errors_a or _seg_errors_a, self.settings.llm_provider,
             )
-        elif len(all_quotes) > 0 and (_quote_errors_a or _seg_errors_a or _quote_drops_a):
+        elif len(all_quotes) > 0 and (
+            _quote_errors_a or _seg_errors_a or _quote_drops_a or _thin_a
+        ):
             _p_warning_a = _summary_warning(
                 _quote_outcome_a, _quote_drops_a, _quote_errors_a or _seg_errors_a,
-                self.settings.llm_provider,
+                self.settings.llm_provider, thin=_thin_a,
             )
         _p_warning_a = self._end_warning(_p_error_a, _p_warning_a)
 

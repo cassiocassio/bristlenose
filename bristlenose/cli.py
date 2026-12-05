@@ -1082,14 +1082,37 @@ def _ran_but_found_nothing(result: object) -> bool:
     return getattr(result, "llm_calls", 0) > 0 and getattr(result, "total_quotes", 0) == 0
 
 
+def _print_quote_retry(summary: object, folder: Path | None) -> None:
+    """``Run bristlenose run interviews/ again to retry s9.`` (owner, 5 Dec 2026).
+
+    Only for ``run``, whose next pass retries the failed sessions alone; the
+    folder is named as the failure banner names it.
+    """
+    from bristlenose.events import PipelineSummary
+    from bristlenose.pipeline import _session_list
+
+    if folder is None or not isinstance(summary, PipelineSummary) or summary.quotes is None:
+        return
+    lost = [f.session_id for f in summary.quotes.failed if f.session_id]
+    if not lost:
+        return
+    retry_cmd = _typed("bristlenose run", f"{folder.name or folder}/")
+    console.print(f"  Run [bold]{retry_cmd}[/bold] again to retry {_session_list(lost)}.")
+
+
 def _print_pipeline_summary(
     result: object,
     *,
     serve_url: str | None = None,
     quiet_errors: bool = False,
     sessions_line: bool = True,
+    retry_folder: Path | None = None,
 ) -> None:
     """Print a clean summary after any pipeline command.
+
+    *retry_folder* is the folder ``run`` was given: when a session's quote
+    extraction failed, the summary says how to retry it, since ``run`` again
+    does that session and only that one (its manifest records it FAILED).
 
     A run that analysed fewer sessions than it set out to ends "Done with
     warnings — 8 of 10 sessions analysed" when nothing more specific was said
@@ -1200,6 +1223,7 @@ def _print_pipeline_summary(
         time_str = f" in {_format_duration(elapsed)}" if elapsed else ""
         console.print()
         _say(MessageKind.WARNING, f"Done with warnings{time_str} — {p_warning}", indent="  ")
+        _print_quote_retry(getattr(result, "summary", None), retry_folder)
     elif elapsed:
         console.print()
         _say(MessageKind.SUCCESS, f"Done in {_format_duration(elapsed)}", indent="  ")
@@ -2045,13 +2069,13 @@ def run(
     # (no terminal on stdin/stdout: cron, pipe, CI) behaves the same, because a
     # blocking server there would never exit. BR-27.
     if no_serve or not _stdin_is_a_terminal():
-        _print_pipeline_summary(result)
+        _print_pipeline_summary(result, retry_folder=input_dir)
         return
 
     try:
         port = _find_open_port()
     except RuntimeError:
-        _print_pipeline_summary(result)
+        _print_pipeline_summary(result, retry_folder=input_dir)
         last = DEFAULT_SERVE_PORT + PORT_SCAN_ATTEMPTS - 1
         _say(MessageKind.WARNING, f"No available port ({DEFAULT_SERVE_PORT}–{last})", indent="  ")
         return
@@ -2059,7 +2083,7 @@ def run(
     serve_url = f"http://127.0.0.1:{port}/report/"
     if port != DEFAULT_SERVE_PORT:
         console.print(f"  [dim]Port {DEFAULT_SERVE_PORT} in use, trying {port}… ok[/dim]")
-    _print_pipeline_summary(result, serve_url=serve_url)
+    _print_pipeline_summary(result, serve_url=serve_url, retry_folder=input_dir)
     if dev:
         console.print("  [dim]Dev mode: responsive playground enabled[/dim]")
     console.print("  [dim]Press Ctrl-C to stop the server[/dim]")

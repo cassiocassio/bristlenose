@@ -199,6 +199,8 @@ def _run_pipeline_with_one_failing_session(
     n: int = 3,
     runs: int = 1,
     extraction_calls: list[list[str]] | None = None,
+    quote_counts: dict[str, int] | None = None,
+    results: list | None = None,
 ) -> Path:
     """Drive the real ``Pipeline.run`` where exactly one session fails at
     ``failing_stage`` ('s08' or 's09'). Returns the output dir.
@@ -270,7 +272,8 @@ def _run_pipeline_with_one_failing_session(
             if failing_stage == "s09" and t.session_id == failing_sid:
                 failed.append(_failure(t.session_id, "quote_extraction"))
                 continue
-            quotes.extend(_quote(t.session_id, n) for n in range(4))
+            n_quotes = (quote_counts or {}).get(t.session_id, 4)
+            quotes.extend(_quote(t.session_id, n) for n in range(n_quotes))
         return quotes, StageOutcome(
             attempted=len(transcripts),
             succeeded=len(transcripts) - len(failed),
@@ -310,7 +313,9 @@ def _run_pipeline_with_one_failing_session(
         patch("bristlenose.llm.client.LLMClient", MagicMock()),
     ):
         for _ in range(runs):
-            asyncio.run(pipeline.run(input_dir, output_dir))
+            result = asyncio.run(pipeline.run(input_dir, output_dir))
+            if results is not None:
+                results.append(result)
 
     assert sids  # sanity: the fixture built sessions at all
     return output_dir
@@ -405,3 +410,30 @@ def test_a_failed_session_is_retried_on_the_next_run(tmp_path: Path) -> None:
 
 # These drive the whole pipeline to test other stages (conftest.no_discussion_stage).
 pytestmark = pytest.mark.usefixtures("no_discussion_stage")
+
+
+# ---------------------------------------------------------------------------
+# A session that comes back nearly empty (5 Dec 2026, ChatGPT at scale)
+# ---------------------------------------------------------------------------
+
+
+def test_a_thin_session_is_named_once_and_still_cached(tmp_path: Path) -> None:
+    """One quote where its study gets eight per session of the same length: the run
+    ends "Done with warnings — few quotes from s2", and the session is cached, not
+    failed (owner: a warning, never a failure). An unchanged re-run serves it from
+    cache and does not hold the study at "Done with warnings" for it again, as for
+    quotes left out (owner call 48).
+    """
+    calls: list[list[str]] = []
+    results: list = []
+    output_dir = _run_pipeline_with_one_failing_session(
+        tmp_path, failing_stage="none", runs=2, extraction_calls=calls,
+        quote_counts={"s1": 8, "s2": 1, "s3": 8}, results=results,
+    )
+
+    assert results[0].pipeline_warning == "few quotes from s2"
+    manifest = load_manifest(output_dir)
+    assert manifest is not None
+    assert get_completed_session_ids(manifest, STAGE_QUOTE_EXTRACTION) == {"s1", "s2", "s3"}
+    assert calls == [["s1", "s2", "s3"]], "a thin session is not retried"
+    assert results[1].pipeline_warning == ""

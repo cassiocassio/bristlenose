@@ -86,6 +86,7 @@ def _drive(
     beside: str | None = None, topics_fail: bool = False, quotes_fail: bool = False,
     cluster_fail: str | None = None, settings_kw: dict | None = None,
     engine_for: Callable[[str], tuple[str | None, str | None]] | None = None,
+    quote_counts: dict[str, int] | None = None,
 ) -> PipelineResult | None:
     input_dir = tmp_path / "input"
     input_dir.mkdir(exist_ok=True)
@@ -160,7 +161,8 @@ def _drive(
         # differ from the run's, as a real model's do.
         base = 10 if mode == "analyze" else 0
         quotes = [_quote(t.session_id, t.participant_id, base + n)
-                  for t in transcripts for n in range(3)]
+                  for t in transcripts
+                  for n in range((quote_counts or {}).get(t.session_id, 3))]
         if quotes_fail:
             return [], StageOutcome(attempted=len(transcripts), succeeded=0, failed=[
                 StageFailure(session_id=t.session_id, cause=Cause(
@@ -1259,3 +1261,14 @@ def test_analyze_prices_only_the_new_session_too(tmp_path: Path) -> None:
 
 def test_a_first_run_still_prices_every_session(tmp_path: Path) -> None:
     assert _estimates(tmp_path, "run", 4) == [4]
+
+
+def test_analyze_names_a_session_that_came_back_without_quotes(tmp_path: Path) -> None:
+    """A session ``analyze`` extracted nothing from, with no failure, is named at the
+    end of the run as having few quotes (owner, 5 Dec 2026), as ``run`` names it."""
+    _drive(tmp_path, "run", 3, {})
+
+    result = _drive(tmp_path, "analyze", 3, {}, quote_counts={"s2": 0})
+
+    assert result is not None
+    assert result.pipeline_warning == "few quotes from s2"

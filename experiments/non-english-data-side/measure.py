@@ -94,10 +94,7 @@ def verbatim(quote: str, text: str, cjk: bool) -> str:
     return "joined" if share >= 0.9 else ("altered" if share >= 0.5 else "invented")
 
 
-def transcripts(out: Path) -> tuple[str, dict[str, str], dict[str, dict[str, str]]]:
-    folder = out / "transcripts-cooked"
-    if not folder.is_dir():
-        folder = out / "transcripts-raw"
+def _read(folder: Path) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
     texts, roles = {}, {}
     for f in sorted(folder.glob("s*.txt")):
         body, codes = [], {}
@@ -109,9 +106,29 @@ def transcripts(out: Path) -> tuple[str, dict[str, str], dict[str, dict[str, str
             if name:
                 codes[name] = code
             body.append(said)
-        texts[f.stem] = norm(" ".join(body))
+        # A bracketed marker ([NAME], [inaudible]) is dropped on both sides, as in quotes.
+        texts[f.stem] = norm(re.sub(r"\[[^\]]*\]", " ", " ".join(body)))
         roles[f.stem] = codes
+    return texts, roles
+
+
+def transcripts(out: Path) -> tuple[str, dict[str, str], dict[str, dict[str, str]]]:
+    """Text the model saw (cooked if redacted, else raw); roles always from raw,
+    because the cooked transcript leaves out the voice names."""
+    folder = out / "transcripts-cooked"
+    if not folder.is_dir():
+        folder = out / "transcripts-raw"
+    texts, _ = _read(folder)
+    _, roles = _read(out / "transcripts-raw")
     return folder.name, texts, roles
+
+
+def _read_raw_inaudible(out: Path) -> list[str]:
+    """The transcript text the model saw, lower-cased, markers kept."""
+    folder = out / "transcripts-cooked"
+    if not folder.is_dir():
+        folder = out / "transcripts-raw"
+    return [f.read_text(encoding="utf-8").lower() for f in sorted(folder.glob("s*.txt"))]
 
 
 def measure(lang: str, out: Path) -> dict:
@@ -131,6 +148,8 @@ def measure(lang: str, out: Path) -> dict:
     ]
     placeholders = sum(len(_PLACEHOLDER.findall(q["text"])) for q in quotes)
     quotes_with_placeholder = sum(bool(_PLACEHOLDER.search(q["text"])) for q in quotes)
+    inaudible_in_quotes = sum(q["text"].lower().count("[inaudible") for q in quotes)
+    inaudible_in_source = sum(t.count("inaudible") for t in _read_raw_inaudible(out))
 
     fields: dict[str, list[str]] = {
         "s08 topic_label (boundaries)": [
@@ -167,6 +186,8 @@ def measure(lang: str, out: Path) -> dict:
         "not_verbatim": bad,
         "placeholders_in_quotes": placeholders,
         "quotes_with_placeholder": quotes_with_placeholder,
+        "inaudible_in_quotes": inaudible_in_quotes,
+        "inaudible_in_transcript_seen": inaudible_in_source,
         "generated_language": lang_counts,
         "generated_samples": {k: v[:4] for k, v in fields.items()},
         "roles": role_ok,
@@ -184,6 +205,8 @@ def main() -> None:
         print(f"quotes {r['quotes']}  text {r['verbatim_text']}  excerpt {r['verbatim_excerpt']}")
         print(f"placeholders in quotes: {r['placeholders_in_quotes']} "
               f"in {r['quotes_with_placeholder']} quotes")
+        print(f"[inaudible] in quotes: {r['inaudible_in_quotes']}, "
+              f"in the transcript the model saw: {r['inaudible_in_transcript_seen']}")
         print(f"roles: {r['roles']}")
         for k, v in r["generated_language"].items():
             print(f"  {k:<30} {v}   e.g. {r['generated_samples'][k][:3]}")

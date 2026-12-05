@@ -1,15 +1,18 @@
 # Analysis on Spanish and Japanese interviews — 5 Dec 2026
 
-**Status:** part 1 (no LLM spend) done; part 2 (ChatGPT runs) awaiting the
-owner's go-ahead. Harness and corpora: `experiments/non-english-data-side/`.
+**Status:** done. Local checks, then 10 ChatGPT runs ($1.44 estimated).
+Harness and corpora: `experiments/non-english-data-side/`.
 
-**Outcome so far:** PII redaction is the gap that bites, and it bites in two
-directions. On Japanese it misses six of seven planted names. On Spanish it
-catches the names but replaces about a fifth of ordinary speech with `[NAME]`,
-so the research data is destroyed instead of protected. Two smaller gaps on
-the backlog are already fixed (native-script speaker names, the CJK
-quote-length filter); two places still count Japanese words by spaces and
-report wrong numbers.
+**Outcome:** without redaction the analysis is sound in Spanish and
+Japanese at the shipped ChatGPT default: 103 of 103 quotes verbatim, roles
+right, labels and themes in the interface language. The researcher lead-ins
+on quote cards stay English. PII redaction is the gap that bites, in two
+directions. On Japanese it misses six of seven planted names, four of which
+reach the report's quotes, and it removes the participants' closing requests.
+On Spanish it catches the names but replaces about a fifth of ordinary speech
+with `[NAME]`, which the model then quotes as `[inaudible]`. Two backlog
+gaps were already fixed (native-script speaker names, the CJK quote-length
+filter); the word counts behind speaker roles and coverage were fixed here.
 
 ## Why we looked
 
@@ -108,7 +111,8 @@ Both coverage calculations count words with `len(text.split())`:
 `bristlenose/coverage.py:45` (static report) and
 `bristlenose/server/routes/dashboard.py:328` (the SPA dashboard). For
 Japanese, "% of the transcript in the report / moderator / omitted" is a
-share of turns, not of words. To be confirmed with the Japanese runs in part 2.
+share of turns, not of words, and every Japanese turn is under the
+fragment threshold. Fixed 5 Dec 2026 (see "What changed").
 
 ## 5. Generated language, Spanish interviews, English interface (free)
 
@@ -122,27 +126,80 @@ no `--lang`, 5 Dec 2026, $0.14 estimated) measured with `measure.py`:
   of school"*), seven theme titles and descriptions. Expected: with an
   English interface no steer is sent (`output_language.py`).
 
-## Part 2: proposed ChatGPT runs (not run yet)
+## 6. ChatGPT runs: Spanish and Japanese at the shipped default (paid)
 
 gpt-5.6-terra as shipped, `bristlenose run` on copies of the VTT folders
-(exercises subtitle parsing, speaker ID and, with `--redact-pii`, stage 7),
-interface language set with `--lang`.
+(subtitle parsing, speaker ID and, with `--redact-pii`, stage 7), interface
+language set with `BRISTLENOSE_LANG`. 10 runs, **$1.44 estimated** in all
+(per run $0.06–$0.20 estimated), 5 Dec 2026. Each run's `measure.json` sits
+beside its output folder.
 
-| run | corpus | `--lang` | redact | passes | estimated |
-|---|---|---|---|---|---|
-| A | escuela | es | no | 2 | $0.30 |
-| B | sapporo | ja | no | 2 | $0.40 |
-| C | sapporo | en | no | 1 | $0.20 |
-| D | escuela | es | yes | 1 | $0.15 |
-| E | sapporo | ja | yes | 1 | $0.20 |
-| F | pii-es, pii-ja, pii-en | es, ja, en | yes | 1 each | $0.25 |
+| run | corpus | interface | redact | quotes | verbatim | labels | lead-ins |
+|---|---|---|---|---|---|---|---|
+| A1, A2 | escuela | es | no | 18, 18 | all exact | Spanish | English (5 of 5) |
+| B1, B2 | sapporo | ja | no | 21, 21 | all exact | Japanese | 1 Japanese, 1 English |
+| C | sapporo | en | no | 22 | all exact | English | English |
+| D | escuela | es | yes | 18 | 16 exact | Spanish | English (4) |
+| E | sapporo | ja | yes | 19 | all exact | Japanese | none |
+| F | pii-es / pii-ja / pii-en | es / ja / en | yes | 6 / 5 / 6 | 5 / 5 / 5 exact | in language | none |
 
-About $1.50 estimated in all, stop at $3. Per-run figure from `t56-es`
-($0.14 estimated for the two Spanish sessions); Japanese assumed about 40%
-more tokens.
+"Labels" covers every model-written section label, quote topic, screen
+cluster, theme title and description; "lead-ins" are the researcher-context
+brackets on quote cards. Roles came out right in all 18 sessions.
 
-What each answers. A, B: verbatim quotes and labels under the steer, and
-whether the unsteered researcher lead-ins stay English beside Spanish or
-Japanese labels. C: the English-interface case for Japanese. D, E: what the
-quotes, themes and report look like when a fifth of the text is `[NAME]`.
-F: whether names the redaction missed reach quotes and labels.
+- **Without redaction the analysis is sound in both languages.** Every quote
+  is verbatim (the Unicode-aware check: 103 of 103), and the interface-language
+  steer works: Spanish and Japanese labels, themes and descriptions, including
+  "未分類" for Uncategorised. With an English interface on Japanese interviews,
+  labels are English and quotes stay Japanese and verbatim.
+- **The lead-ins do not follow the steer.** Quote extraction is not steered
+  (a gap already recorded in `bristlenose/llm/output_language.py`), and the
+  runs show what it costs: Spanish cards carry English brackets ("When asked
+  what he would tell himself two years earlier") under Spanish headings, every
+  time; Japanese was split one and one.
+- **Spanish with redaction: the model turns `[NAME]` into `[inaudible]`.**
+  The quote prompt says to mark unclear speech as `[inaudible]`, and a
+  sentence cut up by stray `[NAME]` placeholders reads as unclear speech:
+  12 of the 18 quotes in run D carry `[inaudible]`, against none in the
+  transcript, and the report shows *"Dieciocho mil [inaudible], sin contar
+  uniformes…"*. A redaction now reads as a recording fault. In English,
+  where `[NAME]` replaces real names, placeholders were kept as written
+  (10 in pii-en, no `[inaudible]`). The cause is stage 7, not the prompt.
+- **Japanese with redaction: the closing requests are gone.** Both
+  participants' final asks (the local-shops filter and winter hours; design
+  for business travellers) were one span tagged as a person and reach the
+  model as `[NAME]。`, so run E has no quote for either; runs B1 and B2 quote
+  both.
+- **Japanese with redaction: missed names reach the report.** In pii-ja four
+  of the planted family names (佐藤和子, 高橋翔太, 佐藤大輔, 中村恵美) are
+  printed in the report's quotes with redaction on; the participant's own name
+  and an introducer's were not quoted. A Japanese address also survives, as it
+  does in every language (out of scope).
+
+## What changed (5 Dec 2026)
+
+Word counting is now script-aware in three places, using `reading_length`
+(a no-space character counts 0.4 of a word, as quote extraction already does):
+
+- **Speaker-ID facts and the rule-based roles** (`s05b_identify_speakers.py`),
+  which also count `？` and a sentence-final か (`どう感じましたか。`) as a
+  question; `そうですか。` ("I see") is not. On the sapporo demo the facts now
+  read moderator *"11 turns, 94 words (23%), 9 questions"*, participant
+  *"306 words (77%), 0 questions"*, instead of identical lines.
+- **Coverage** in the static report (`coverage.py`) and on the dashboard
+  (`server/routes/dashboard.py`), and the dashboard's words-spoken total.
+  A Japanese answer is no longer one "word", so the moderator share is a share
+  of speech and long answers are not listed as fragments.
+
+## Proposed, not done
+
+- **PII redaction by language.** Stage 7 runs an English model on every
+  transcript. Japanese leaks names into the report and loses the closing
+  requests; Spanish loses a fifth of the speech and then reads as inaudible.
+  A fix needs a language per transcript (VTT input carries none) and a
+  matching model or recognizer set, which is design work. Until then, the
+  honest minimum is to refuse or warn when `--redact-pii` meets a transcript
+  that is not English.
+- **Steer the lead-ins.** Add the output-language sentence to quote
+  extraction, measured on these same corpora so the verbatim count is shown
+  to hold (it is 103 of 103 unsteered).

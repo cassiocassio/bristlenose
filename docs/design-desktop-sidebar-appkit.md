@@ -332,6 +332,7 @@ Genuine-selection (active lens forced into `selectedRowIndexes` for the pixel-ex
 - `design-desktop-nav-toolbar-rearrangement.md` (§0 posture, §2.2 parked rewrite, §3.1 lens-vs-selection)
 - The sidebar-apocalypse forensic analysis (gitignored handoff notes; commit `7bf0e96`) — the drag-drop structural analysis this fixes
 - `docs/design-project-sidebar.md` (row anatomy, project index)
+- `docs/design-finder-tags.md` (proposed: Finder-tag dots column, trailing-slot order, antenna slot)
 - The diagnosis distillation (gitignored review notes) — the chain that led here
 - Apple sample: **"Navigating Hierarchical Data Using Outline and Split Views"** (the canonical `NSOutlineView` source-list + split-view sample)
 - API: `NSOutlineView`, `NSOutlineViewDelegate` (`isGroupItem`, `viewFor:`), `NSTableView.selectionHighlightStyle/.sourceList`, `.floatsGroupRows`, `.rowSizeStyle`, `NSTableCellView`/`backgroundStyle`, `NSViewControllerRepresentable`

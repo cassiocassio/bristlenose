@@ -211,7 +211,7 @@ private enum WelcomeContent {
         .init(key: "tools.miro", href: docs + "miro-app.html", illustration: .miro),
         // The only slot whose first step is setup, so the primary CTA opens the control
         // (Settings ▸ MCP Agents) rather than a docs page — same destination as the
-        // Bristlenose ▸ Connect an Agent… menu item, and the same "…" that says it opens
+        // Project ▸ Connect an Agent… menu item, and the same "…" that says it opens
         // something here. The docs keep their route as the second link.
         .init(key: "tools.agent", href: "", href2: docs + "connect-an-agent.html",
               illustration: .agentChat, primaryDestination: .mcpAgentsSettings),

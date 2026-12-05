@@ -973,7 +973,7 @@ Two fixes, both cheap:
 
 ### 3.4 What the researcher does
 
-> **As shipped, step 1 is:** **Bristlenose ▸ Connect an Agent…** (or ⌘, →
+> **As shipped, step 1 is:** **Project ▸ Connect an Agent…** (or ⌘, →
 > **MCP Agents**) → the Claude Desktop tab. There is no per-project sheet. Step
 > 0 is the one this list predates: **turn Agent Access on** for the project,
 > from its right-click menu. Steps 2 and 3 are accurate as written, with one
@@ -1376,6 +1376,19 @@ Agents**, with `Bristlenose ▸ Connect an Agent…` as a route to it and a
 Welcome-screen entry for discovery. This supersedes the "split by lifetime"
 recommendation below; the reasoning that produced it is kept because it is how
 the constraint was found.
+
+> **Moved 5 Dec 2026 (owner): the menu item is now `Project ▸ Connect an
+> Agent…`**, directly under Turn On/Off Agent Access, the two in their own group.
+> The app menu is for what the app is; agents are a side feature, so Mail's
+> *Add Account…* was the wrong precedent. The right one is Xcode's *Product ▸
+> Scheme ▸ Manage Schemes…*: the management command beside the command that
+> uses it. The pair reads in order (let this study be read, then set up what
+> reads it), so a researcher who turns access on with nothing installed passes
+> the setup route on the way, and no "you haven't set up an agent" hint is
+> needed. That hint could never be honest anyway: whether an agent is installed
+> is unknowable. The item stays enabled with no project window, because it only
+> opens Settings, and stays out of the sidebar's context menu, which is about the
+> clicked row. Settings ▸ MCP Agents and the Welcome tip are unchanged.
 
 > **SHIPPED as decided** (`be325728`), with the menu string settled at
 > **`Connect an Agent…`** rather than "Connect MCP agent…" — the plain word

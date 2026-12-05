@@ -18,7 +18,6 @@
     "app": {
       "about": "Tietoja Bristlenosesta",
       "aiPrivacy": "Tekoäly ja yksityisyys…",
-      "connectAgent": "Yhdist\u00e4 agentti\u2026",
       "settings": "Asetukset…"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "Näytä Finderissa",
       "turnOnAgentAccess": "Ota agenttien k\u00e4ytt\u00f6oikeus k\u00e4ytt\u00f6\u00f6n",
       "turnOffAgentAccess": "Poista agenttien k\u00e4ytt\u00f6oikeus k\u00e4yt\u00f6st\u00e4",
+      "connectAgent": "Yhdist\u00e4 agentti\u2026",
       "rename": "Nimeä uudelleen…",
       "moveTo": "Siirrä kohteeseen",
       "noFolder": "Ei kansiota",

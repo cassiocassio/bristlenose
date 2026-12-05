@@ -18,7 +18,6 @@
     "app": {
       "about": "Over Bristlenose",
       "aiPrivacy": "AI en privacy…",
-      "connectAgent": "Een agent verbinden\u2026",
       "settings": "Instellingen…"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "Toon in Finder",
       "turnOnAgentAccess": "Agenttoegang inschakelen",
       "turnOffAgentAccess": "Agenttoegang uitschakelen",
+      "connectAgent": "Een agent verbinden\u2026",
       "rename": "Wijzig naam…",
       "moveTo": "Verplaats naar",
       "noFolder": "Geen map",

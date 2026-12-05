@@ -18,7 +18,6 @@
     "app": {
       "about": "Bristlenose 정보",
       "aiPrivacy": "AI 및 개인정보…",
-      "connectAgent": "\uc5d0\uc774\uc804\ud2b8 \uc5f0\uacb0\u2026",
       "settings": "\uc124\uc815\u2026"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "Finder에서 보기",
       "turnOnAgentAccess": "\uc5d0\uc774\uc804\ud2b8 \uc811\uadfc \ucf1c\uae30",
       "turnOffAgentAccess": "\uc5d0\uc774\uc804\ud2b8 \uc811\uadfc \ub044\uae30",
+      "connectAgent": "\uc5d0\uc774\uc804\ud2b8 \uc5f0\uacb0\u2026",
       "rename": "이름 변경…",
       "moveTo": "이동",
       "noFolder": "폴더 없음",

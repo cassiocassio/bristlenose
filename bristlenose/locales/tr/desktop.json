@@ -18,7 +18,6 @@
     "app": {
       "about": "Bristlenose Hakkında",
       "aiPrivacy": "Yapay Zekâ ve Gizlilik…",
-      "connectAgent": "Ajan Ba\u011fla\u2026",
       "settings": "Ayarlar…"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "Finder’da Göster",
       "turnOnAgentAccess": "Ajan Eri\u015fimini A\u00e7",
       "turnOffAgentAccess": "Ajan Eri\u015fimini Kapat",
+      "connectAgent": "Ajan Ba\u011fla\u2026",
       "rename": "Yeniden Adlandır…",
       "moveTo": "Şuraya Taşı",
       "noFolder": "Klasör Yok",

@@ -18,7 +18,6 @@
     "app": {
       "about": "Om Bristlenose",
       "aiPrivacy": "AI og anonymitet…",
-      "connectAgent": "Forbind en agent\u2026",
       "settings": "Indstillinger…"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "Vis i Finder",
       "turnOnAgentAccess": "Sl\u00e5 agentadgang til",
       "turnOffAgentAccess": "Sl\u00e5 agentadgang fra",
+      "connectAgent": "Forbind en agent\u2026",
       "rename": "Omdøb…",
       "moveTo": "Flyt til",
       "noFolder": "Ingen mappe",

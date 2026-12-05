@@ -18,7 +18,6 @@
     "app": {
       "about": "Bristlenose — informacje",
       "aiPrivacy": "AI i prywatność…",
-      "connectAgent": "Po\u0142\u0105cz agenta\u2026",
       "settings": "Ustawienia…"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "Pokaż w Finderze",
       "turnOnAgentAccess": "W\u0142\u0105cz dost\u0119p agent\u00f3w",
       "turnOffAgentAccess": "Wy\u0142\u0105cz dost\u0119p agent\u00f3w",
+      "connectAgent": "Po\u0142\u0105cz agenta\u2026",
       "rename": "Zmień nazwę…",
       "moveTo": "Przenieś do",
       "noFolder": "Bez folderu",

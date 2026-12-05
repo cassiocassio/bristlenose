@@ -18,7 +18,6 @@
     "app": {
       "about": "關於 Bristlenose",
       "aiPrivacy": "AI 與隱私⋯",
-      "connectAgent": "\u9023\u63a5\u4ee3\u7406\u22ef",
       "settings": "設定⋯"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "在 Finder 中顯示",
       "turnOnAgentAccess": "\u958b\u555f\u4ee3\u7406\u5b58\u53d6",
       "turnOffAgentAccess": "\u95dc\u9589\u4ee3\u7406\u5b58\u53d6",
+      "connectAgent": "\u9023\u63a5\u4ee3\u7406\u22ef",
       "rename": "重新命名⋯",
       "moveTo": "移動到",
       "noFolder": "無檔案夾",

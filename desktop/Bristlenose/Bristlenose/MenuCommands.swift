@@ -492,18 +492,8 @@ private struct AppMenuContent: View {
         }
         .disabled(!WindowCommand.showAIConsent.isEnabled(hasKeyWindow: windowCommands != nil))
 
-        Divider()
-
-        // Connect an Agent… — the plain word where discovery happens; the
-        // pane it opens says MCP everywhere (the precise word where the
-        // work happens). Honest that it only opens Settings — the same
-        // shape as Mail's Add Account…, which also opens a pane. Setup is
-        // a once-ever, app-level act, so it lives in the app menu, not the
-        // project menu (that one gets the per-project verb swap).
-        Button(i18n.t("desktop.menu.app.connectAgent"),
-               systemImage: "antenna.radiowaves.left.and.right") {
-            SettingsWindow.shared.show(pane: .mcpAgents)
-        }
+        // Connect an Agent… lived here until 5 Dec 2026; it is now in the
+        // Project menu beside Turn On Agent Access (see ProjectMenuContent).
     }
 }
 
@@ -1456,6 +1446,12 @@ private struct ProjectMenuContent: View {
                     && !bridgeHandler.selectedProjectNeedsFolderAccess)
                 || !enabled(.locateProject))
 
+            // The agent pair is its own group, as Turn On Agent Access is in
+            // the sidebar's context menu (§3.6a): beside Show in Finder it
+            // would equate revealing files locally with letting a vendor read
+            // them.
+            Divider()
+
             // HIG: every context-menu item is also reachable from the menu
             // bar. Turn On/Off Agent Access — the context menu's verb swap
             // (§3.6a). Opposite visibility rule to the context menu: menus
@@ -1472,6 +1468,25 @@ private struct ProjectMenuContent: View {
                 }
             }
             .disabled(!selectedProjectCanShare)
+
+            // Connect an Agent… — directly under the per-project switch, so
+            // the pair reads in order: let this study be read, then set up
+            // what reads it. The Xcode shape (Product ▸ Scheme ▸ Manage
+            // Schemes… beside the schemes it manages). Moved from the app
+            // menu on 5 Dec 2026: agents are a side feature, not what the
+            // app is, so Mail's Add Account… was the wrong precedent.
+            //
+            // App-level, so it ignores the selection and the key-window
+            // gate: it only opens Settings ▸ MCP Agents, which works with
+            // no project window at all. Plain word here, "MCP" on the pane.
+            // Not in the sidebar's context menu: that one is about the row
+            // you clicked.
+            Button(i18n.t("desktop.menu.project.connectAgent"),
+                   systemImage: "antenna.radiowaves.left.and.right") {
+                SettingsWindow.shared.show(pane: .mcpAgents)
+            }
+
+            Divider()
 
             Button(i18n.t("desktop.menu.project.rename"), systemImage: "pencil") {
                 windowCommands?.perform(.renameProject)

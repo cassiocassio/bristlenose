@@ -393,8 +393,8 @@ read-only `/mcp/` endpoint. Native surface since the extension shipped
   HIDDEN unless `AgentAccessPolicy.canShare` (locatable AND analysed —
   session count or `lastPipelineRunAt`) and `mcpMounted`. Menu-bar twin
   (`ProjectMenuContent`): same strings, DIMS instead (opposite rule),
-  antenna icon, no shortcut. `Bristlenose ▸ Connect an Agent…` opens the
-  pane. "No agent installed" is never a gate — unknowable, and access is
+  antenna icon, no shortcut. `Project ▸ Connect an Agent…`, directly below
+  it in its own group, opens the pane (in the app menu until 5 Dec 2026). "No agent installed" is never a gate — unknowable, and access is
   a permission, not a connection.
 - **"Close windows when quitting an application" decides whether a relaunch restores
   windows, and the factory default is to RESTORE.** System Settings ▸ Desktop &

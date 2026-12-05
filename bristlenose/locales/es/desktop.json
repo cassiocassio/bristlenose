@@ -18,7 +18,6 @@
     "app": {
       "about": "Acerca de Bristlenose",
       "aiPrivacy": "IA y privacidad…",
-      "connectAgent": "Conectar un agente\u2026",
       "settings": "Ajustes\u2026"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "Mostrar en Finder",
       "turnOnAgentAccess": "Activar acceso de agentes",
       "turnOffAgentAccess": "Desactivar acceso de agentes",
+      "connectAgent": "Conectar un agente\u2026",
       "rename": "Renombrar…",
       "moveTo": "Mover a",
       "noFolder": "Sin carpeta",

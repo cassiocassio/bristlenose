@@ -9,7 +9,7 @@ import SwiftUI
 // A bare `Settings.Pane` here would resolve to SwiftUI's `Settings` and fail.
 
 // Stable identifiers for the six Settings panes (also used for deep-linking —
-// e.g. the welcome "Setup →" opens `.llm`; Bristlenose ▸ Connect an Agent…
+// e.g. the welcome "Setup →" opens `.llm`; Project ▸ Connect an Agent…
 // opens `.mcpAgents`).
 extension PkgSettings.PaneIdentifier {
     static let general = Self("general")

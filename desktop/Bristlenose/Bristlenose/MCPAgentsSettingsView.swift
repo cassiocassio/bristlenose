@@ -261,7 +261,7 @@ struct MCPAgentsSettingsView: View {
         // the project" reading the receipt exists to prevent. Too rarely:
         // `show(pane:)` early-returns when the pane is already active and
         // `showWindow` never touches the view hierarchy, so ⌘W then ⌘, may
-        // leave a stale one, and `Bristlenose ▸ Connect an Agent…` with the
+        // leave a stale one, and `Project ▸ Connect an Agent…` with the
         // pane already open is a guaranteed no-op.
         //
         // Both failures came from hanging a lifetime on a third-party

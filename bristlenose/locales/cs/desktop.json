@@ -18,7 +18,6 @@
     "app": {
       "about": "O aplikaci Bristlenose",
       "aiPrivacy": "AI a soukromí…",
-      "connectAgent": "P\u0159ipojit agenta\u2026",
       "settings": "Nastaven\u00ed\u2026"
     },
     "file": {
@@ -95,6 +94,7 @@
       "showInFinder": "Zobrazit ve Finderu",
       "turnOnAgentAccess": "Zapnout p\u0159\u00edstup agent\u016f",
       "turnOffAgentAccess": "Vypnout p\u0159\u00edstup agent\u016f",
+      "connectAgent": "P\u0159ipojit agenta\u2026",
       "rename": "Přejmenovat…",
       "moveTo": "Přesunout do",
       "noFolder": "Žádná složka",

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-05T14:08:35Z",
+  "generated_at": "2026-12-05T14:46:48Z",
   "source": "aggregated by scripts/regenerate-cohort-baselines.py from maintainer dogfood runs; medians and counts only, no per-call rows",
   "cohorts": [
     {
@@ -321,9 +321,9 @@
       ],
       "model_family": "gpt-6.1-terra",
       "model_major": "0",
-      "median_input_tokens": 7975,
-      "median_output_tokens": 583,
-      "sample_count": 10
+      "median_input_tokens": 7216,
+      "median_output_tokens": 535,
+      "sample_count": 27
     },
     {
       "stage_id": "s09_quote_extraction",
@@ -336,7 +336,20 @@
       "model_major": "0",
       "median_input_tokens": 8448,
       "median_output_tokens": 7995,
-      "sample_count": 11
+      "sample_count": 27
+    },
+    {
+      "stage_id": "s11_thematic_grouping",
+      "prompt_id": "thematic-grouping",
+      "prompt_version": "0.1.1",
+      "prompt_versions_contributing": [
+        "0.1.1"
+      ],
+      "model_family": "gpt-6.1-terra",
+      "model_major": "0",
+      "median_input_tokens": 4528,
+      "median_output_tokens": 745,
+      "sample_count": 5
     },
     {
       "stage_id": "s11b_discussion",
@@ -347,9 +360,9 @@
       ],
       "model_family": "gpt-6.1-terra",
       "model_major": "0",
-      "median_input_tokens": 4488,
-      "median_output_tokens": 773,
-      "sample_count": 14
+      "median_input_tokens": 4331,
+      "median_output_tokens": 730,
+      "sample_count": 37
     },
     {
       "stage_id": "s11c_discussion_classify",
@@ -360,9 +373,9 @@
       ],
       "model_family": "gpt-6.1-terra",
       "model_major": "0",
-      "median_input_tokens": 1377,
-      "median_output_tokens": 338,
-      "sample_count": 10
+      "median_input_tokens": 1385,
+      "median_output_tokens": 605,
+      "sample_count": 27
     }
   ]
 }

@@ -351,6 +351,28 @@ Ruled out: `_has_participant_speech` is not the cause (s3's segments are
 untagged, which hits that function's legacy branch and returns True), and it is
 not a transcription failure (805 segments of real text).
 
+## 5. December 2026: ChatGPT on the current prompt, 12 passes each
+
+Measured 5 Dec 2026 with quote-extraction 0.3.0, so these passes are **not**
+comparable with §1's padded table, which used the September prompt. Full
+account: `docs/research/chatgpt-at-scale-2026-12.md`.
+
+| | single ≥70% | union ≥70% | text also ≥0.90 | fragile tail |
+|---|---:|---:|---:|---:|
+| `gpt-6.1-terra` (default since 5 Dec), `__dec5-default` | 84.5% | **92.3%** (worst 68.2%) | 53.2% | 0.0% |
+| `gpt-5.6-luna` (picker), `__dec5-shipped` | 78.6% | **91.2%** (worst 88.0%) | 33.3% | 1.2% |
+| `gpt-5.6-terra`, `__dec5-shipped`, 4 passes | 88.6% | 97.3% | 21.0% | 1.4% |
+
+- Both picker models clear the ≥90% union target on the mean.
+- 6.1 Terra's worst pass is one where s9 came back with **1 quote** (22–29 in
+  every other pass), with no deadline line and no stage failure. Leave it out
+  and the mean is 94.7%.
+- Luna has 3 of 11 re-runs below 90%. It also wrote one `minutes-as-hours`
+  timecode in 48 calls on the padded prompt; the guard logged and repaired it.
+- 6.1 Terra's `__dec5-default` passes ran as three groups of four
+  (`__dec5-default-1..3`) and were copied in order, so pass 1 of group 1 is
+  the reference.
+
 ---
 
 ## Limits of this measurement, stated rather than discovered later

@@ -492,6 +492,47 @@ class TestShippedBaselinesServeNewUsers:
             f"{model} x{n}: forecast ${forecast:.2f}, measured ${actual:.2f}"
         )
 
+    # Whole-run token totals of `analyze` at the ChatGPT default, 5 Dec 2026, on
+    # the four public studies (docs/research/chatgpt-at-scale-2026-12.md). These
+    # are the HELD-OUT set: the gpt-6.1-terra rows were built from a second,
+    # independent run of each study, so this is not a run scored against itself.
+    # The forecast multiplies one per-session median by the session count and
+    # never sees a transcript's length, which on these runs is most of the cost
+    # ($0.017 + $0.0077 per 1k transcript tokens a session, R^2 0.80). So it
+    # reads low on long interviews and high on short ones, and more rows cannot
+    # fix that; the xfails flip when the forecast learns length.
+    _LENGTH_BLIND = pytest.mark.xfail(
+        strict=True, reason="forecast counts sessions, not transcript length"
+    )
+    _CHATGPT_MEASURED = [
+        pytest.param("gpt-6.1-terra", 3, 90_952, 44_081, id="talismanic-3x4.5k-words"),
+        pytest.param("gpt-6.1-terra", 10, 379_191, 159_378, id="fossda-10x4.9k-words",
+                     marks=_LENGTH_BLIND),
+        pytest.param("gpt-6.1-terra", 2, 19_947, 7_925, id="escuela-2x500-words",
+                     marks=_LENGTH_BLIND),
+        pytest.param("gpt-6.1-terra", 2, 22_796, 10_160, id="sapporo-2x1.7k-chars",
+                     marks=_LENGTH_BLIND),
+    ]
+
+    @pytest.mark.parametrize(("model", "n", "inp", "out"), _CHATGPT_MEASURED)
+    def test_chatgpt_forecast_is_near_what_the_run_cost(
+        self, model: str, n: int, inp: int, out: int, tmp_path,
+    ) -> None:
+        """Within 1.5x either way, as for Gemini."""
+        from bristlenose.llm.pricing import (
+            _load_baselines,
+            estimate_cost,
+            estimate_pipeline_cost,
+        )
+
+        _load_baselines.cache_clear()
+        actual = estimate_cost(model, inp, out)
+        forecast = estimate_pipeline_cost(model, n, run_dir=tmp_path)
+        assert actual and forecast
+        assert actual / 1.5 <= forecast <= actual * 1.5, (
+            f"{model} x{n}: forecast ${forecast:.2f}, measured ${actual:.2f}"
+        )
+
     def test_discussion_calls_are_counted_per_session(self, tmp_path) -> None:
         """s11b routes quotes in batches of 25, so a run makes about one call
         per session (9, 13 and 3 on 10, 10 and 2 FOSSDA sessions). Its rows

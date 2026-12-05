@@ -609,6 +609,12 @@ class QualityRating(BaseModel):
 # absent — the 5 Sep call, for a different reason. Those passes were 3.8 Flash;
 # the default became 4 Hydrogen on 2 Dec 2026, which has no stability passes
 # yet (docs/research/gemini-4-hydrogen-2026-12.md), so unrated still holds.
+# ChatGPT was re-measured on 5 Dec 2026, 12 passes each on the current prompt
+# (FINDINGS.md §5, docs/research/chatgpt-at-scale-2026-12.md): 6.1 Terra 92.3%
+# union / 84.5% single / 0.0% fragile, and its quotes keep their words (53%
+# text-stable against 21% for 5.6 Terra). 5.6 Luna 91.2% / 78.6% / 1.2%, with
+# 3 of 11 re-runs under 90%. That is evidence for a Luna rating, not the
+# rating: Luna stays unrated until someone makes that editorial call.
 #
 # `source` stays `editorial` on every cell. What was measured is *recovery
 # stability*, one dimension; text stability is poor on all three and the corpus,

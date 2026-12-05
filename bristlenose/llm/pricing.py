@@ -53,9 +53,15 @@ PRICING: dict[str, tuple[float, float]] = {
     "claude-sonnet-4-20250514": (3.0, 15.0),
     "claude-haiku-3-5-20241022": (0.80, 4.0),
     # OpenAI (ChatGPT) — verified against developers.openai.com/api/docs/models
-    # on 2026-09-04.
+    # on 2026-09-04; the GPT-6 rows and the 5.6-sol fix against the pricing
+    # page on 2026-12-05 (standard tier). 5.6-sol read $4/$20 until then,
+    # a Fast-tier figure for another model; the page says $5/$30.
+    "gpt-6.2-astra": (8.0, 40.0),
+    "gpt-6.2-sol": (2.0, 10.0),
+    "gpt-6.1-terra": (1.0, 5.0),
+    "gpt-6-luna": (0.10, 0.50),
     "gpt-6-astra": (10.0, 50.0),
-    "gpt-5.6-sol": (4.0, 20.0),
+    "gpt-5.6-sol": (5.0, 30.0),
     "gpt-5.6-terra": (2.0, 12.0),
     "gpt-5.6-luna": (0.20, 1.20),
     # Legacy — still selectable, and still the Azure picker's list.
@@ -93,6 +99,10 @@ _MODEL_PROVIDER: dict[str, str] = {
     "claude-opus-4-8": "anthropic",
     "claude-sonnet-4-20250514": "anthropic",
     "claude-haiku-3-5-20241022": "anthropic",
+    "gpt-6.2-astra": "openai",
+    "gpt-6.2-sol": "openai",
+    "gpt-6.1-terra": "openai",
+    "gpt-6-luna": "openai",
     "gpt-6-astra": "openai",
     "gpt-5.6-sol": "openai",
     "gpt-5.6-terra": "openai",
@@ -191,7 +201,8 @@ def _baseline_lookup(family: str, major: str) -> list[dict[str, Any]]:
     tokens a transcript is. ``claude-sonnet-5`` is priced but unseen, and
     before this it forecast ``None`` while ``claude-sonnet-4`` rows sat in
     the same file. Step 3 covers a family we have never measured at all,
-    such as ``gpt-5.6-terra``, a current provider default.
+    such as ``gpt-5.6-terra`` before 5 Dec 2026, when it was the ChatGPT
+    default.
     """
     rows = _load_baselines()
 

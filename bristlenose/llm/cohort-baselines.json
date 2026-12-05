@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-02T10:23:30Z",
+  "generated_at": "2026-12-05T14:08:35Z",
   "source": "aggregated by scripts/regenerate-cohort-baselines.py from maintainer dogfood runs; medians and counts only, no per-call rows",
   "cohorts": [
     {
@@ -311,6 +311,58 @@
       "median_input_tokens": 1281,
       "median_output_tokens": 1900,
       "sample_count": 12
+    },
+    {
+      "stage_id": "s08_topic_segmentation",
+      "prompt_id": "topic-segmentation",
+      "prompt_version": "0.1.1",
+      "prompt_versions_contributing": [
+        "0.1.1"
+      ],
+      "model_family": "gpt-6.1-terra",
+      "model_major": "0",
+      "median_input_tokens": 7975,
+      "median_output_tokens": 583,
+      "sample_count": 10
+    },
+    {
+      "stage_id": "s09_quote_extraction",
+      "prompt_id": "quote-extraction",
+      "prompt_version": "0.3.0",
+      "prompt_versions_contributing": [
+        "0.3.0"
+      ],
+      "model_family": "gpt-6.1-terra",
+      "model_major": "0",
+      "median_input_tokens": 8448,
+      "median_output_tokens": 7995,
+      "sample_count": 11
+    },
+    {
+      "stage_id": "s11b_discussion",
+      "prompt_id": "discussion-consolidate",
+      "prompt_version": "1.0.0",
+      "prompt_versions_contributing": [
+        "1.0.0"
+      ],
+      "model_family": "gpt-6.1-terra",
+      "model_major": "0",
+      "median_input_tokens": 4488,
+      "median_output_tokens": 773,
+      "sample_count": 14
+    },
+    {
+      "stage_id": "s11c_discussion_classify",
+      "prompt_id": "discussion-classify-turns",
+      "prompt_version": "1.0.0",
+      "prompt_versions_contributing": [
+        "1.0.0"
+      ],
+      "model_family": "gpt-6.1-terra",
+      "model_major": "0",
+      "median_input_tokens": 1377,
+      "median_output_tokens": 338,
+      "sample_count": 10
     }
   ]
 }

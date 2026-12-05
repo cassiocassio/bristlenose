@@ -71,7 +71,13 @@ PROVIDERS: dict[str, ProviderSpec] = {
                 "ChatGPT API key",
             ),
         ],
-        default_model="gpt-5.6-terra",
+        # Moved to gpt-6.1-terra on 5 Dec 2026, at its own default reasoning
+        # effort (medium; we send none). On all ten FOSSDA interviews 91% of
+        # its quotes were word for word against 23% for gpt-5.6-terra, which
+        # cut quotes without marking it, at $1.21 against $2.06 estimated.
+        # It is ~4x slower and some s09 calls stall to the 570 s deadline.
+        # docs/research/chatgpt-gpt-6-1-terra-2026-12.md.
+        default_model="gpt-6.1-terra",
         sdk_module="openai",
         pricing_url="https://developers.openai.com/api/docs/pricing",
     ),

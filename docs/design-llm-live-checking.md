@@ -250,6 +250,7 @@ rewrites quotes and shortens their excerpts, so the prompt is calibrated next.
 | Sonnet 5 tried and **reverted** to 4.6, receipt beside the value | `c3a34866` | 5/5 live failures |
 | Gemini default → `gemini-3.8-flash`; picker flash + `3.5-flash-lite`; Pro dropped | `8efcf2dc` | live pass; 2.5 pair 404 |
 | Gemini default → `gemini-4-hydrogen` at medium thinking (2 Dec 2026); picker hydrogen + `3.5-flash-lite` | this change | live pass 2/2; ten-interview comparison in `docs/research/gemini-4-hydrogen-2026-12.md` |
+| ChatGPT default `gpt-5.6-terra` → `gpt-6.1-terra` at its own default effort (5 Dec 2026); picker 6.1 terra + `5.6-luna`; `gpt-6-luna` kept out (it invents quote text) | this change | six-stage live pass; ten-interview comparison and stability passes in `docs/research/chatgpt-gpt-6-1-terra-2026-12.md` |
 | Claude gets two request shapes: forced tool for every model that existed before Sonnet 5.5 (`_ANTHROPIC_FORCED_TOOL`, unchanged requests); tool_choice auto + strict tool for the rest, so the latest Sonnet can run at all | this change (2 Dec 2026) | six stages live, all PASS: forced shape on sonnet-4-6, haiku-4-5, opus-4-8 and opus-5 (opus-5 still shape-repaired); auto + strict on sonnet-5-5, opus-5-5 and haiku-5-5. Before it, sonnet-5-5, opus-5-5 and fable-5-2 got a 400 at the first stage while their preflight passed |
 | Pricing corrected and covered; test asserts arithmetic not rates | `52fccede` | — |
 | `mcp` refusals keep their reason on 2.1 (base class, not a refactor) | `e6a161c3` | 73/73 on a scratch venv at 2.1.1 |

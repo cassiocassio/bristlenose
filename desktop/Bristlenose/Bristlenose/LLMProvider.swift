@@ -52,7 +52,7 @@ enum LLMProvider: String, CaseIterable, Identifiable {
     var defaultModel: String {
         switch self {
         case .claude: "claude-sonnet-4-6"
-        case .chatGPT: "gpt-5.6-terra"
+        case .chatGPT: "gpt-6.1-terra"
         case .gemini: "gemini-4-hydrogen"
         // Azure addresses a DEPLOYMENT, not a model — `client.py` resolves
         // `azure_deployment or ""` and never reads llm_model, and Python's
@@ -73,7 +73,7 @@ enum LLMProvider: String, CaseIterable, Identifiable {
     var availableModels: [String] {
         switch self {
         case .claude: ["claude-sonnet-4-6", "claude-haiku-4-5-20251001", "claude-opus-5"]
-        case .chatGPT: ["gpt-5.6-terra", "gpt-5.6-luna"]
+        case .chatGPT: ["gpt-6.1-terra", "gpt-5.6-luna"]
         case .gemini: ["gemini-4-hydrogen", "gemini-3.5-flash-lite"]
         case .azure: ["gpt-4o", "gpt-4o-mini"]
         case .ollama: OllamaCatalog.curated.map(\.tag)

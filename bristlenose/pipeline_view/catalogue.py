@@ -171,7 +171,7 @@ _LLM_BACKENDS: list[BackendOption] = [
             ),
         ],
         models=[
-            ModelOption(id="gpt-5.6-terra", display="GPT-5.6 Terra", default=True),
+            ModelOption(id="gpt-6.1-terra", display="GPT-6.1 Terra", default=True),
             ModelOption(id="gpt-5.6-luna", display="GPT-5.6 Luna"),
         ],
     ),
@@ -588,7 +588,11 @@ class QualityRating(BaseModel):
 # (Sonnet 4 → 4.6, Opus 4 → 5, gpt-4o → GPT-5.6 Terra) the judgement is about
 # the *class* — a vendor's flagship handling this stage — and the successor
 # holds the same role; all three ran the full six-template fixture live on
-# 4–5 Sep. Haiku and Luna are new to this table in a cheaper class nobody has
+# 4–5 Sep. GPT-5.6 Terra → 6.1 Terra moved the same way on 5 Dec 2026, and
+# with measurement behind it: 6.1 Terra's quotes were word for word 91% of the
+# time on FOSSDA against 23%, and it passed the six-stage live check
+# (docs/research/chatgpt-gpt-6-1-terra-2026-12.md).
+# Haiku and Luna are new to this table in a cheaper class nobody has
 # an opinion about yet. Unrated is the honest state, not a gap to fill: the
 # eval harness (design-pluggable-llm-routing.md §3, its canonical home) flips cells to
 # `internal_bench` when it ships.
@@ -625,7 +629,7 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("speaker_identification", "claude", "claude-opus-5"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("speaker_identification", "openai", "gpt-5.6-terra"): QualityRating(
+    ("speaker_identification", "openai", "gpt-6.1-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
     # ── topic_segmentation — structural; similar profile to speaker_id ──
@@ -635,7 +639,7 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("topic_segmentation", "claude", "claude-opus-5"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("topic_segmentation", "openai", "gpt-5.6-terra"): QualityRating(
+    ("topic_segmentation", "openai", "gpt-6.1-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
     # ── quote_extraction — high-stakes; longest prompts, smallest-model risk ──
@@ -645,7 +649,7 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("quote_extraction", "claude", "claude-opus-5"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("quote_extraction", "openai", "gpt-5.6-terra"): QualityRating(
+    ("quote_extraction", "openai", "gpt-6.1-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
     # ── quote_clustering — high-stakes; nuance matters ──
@@ -655,7 +659,7 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("quote_clustering", "claude", "claude-opus-5"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("quote_clustering", "openai", "gpt-5.6-terra"): QualityRating(
+    ("quote_clustering", "openai", "gpt-6.1-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
     # ── thematic_grouping — high-stakes synthesis; small-model drift highest ──
@@ -665,7 +669,7 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("thematic_grouping", "claude", "claude-opus-5"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("thematic_grouping", "openai", "gpt-5.6-terra"): QualityRating(
+    ("thematic_grouping", "openai", "gpt-6.1-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
     # ── discussion — cross-session synthesis like thematic grouping; the same
@@ -676,7 +680,7 @@ _LLM_QUALITY: dict[tuple[str, str, str], QualityRating] = {
     ("discussion", "claude", "claude-opus-5"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
-    ("discussion", "openai", "gpt-5.6-terra"): QualityRating(
+    ("discussion", "openai", "gpt-6.1-terra"): QualityRating(
         rating="excellent", source="editorial", recommended=True
     ),
 }

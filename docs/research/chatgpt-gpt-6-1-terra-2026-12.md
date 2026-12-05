@@ -6,8 +6,12 @@ measured, it is the most faithful to what participants said and the cheapest
 one that is usable. Today's default rewrites three quarters of its quotes
 without marking the changes. The costs of the move: a full analysis takes
 about four times longer, one quote-extraction call in two or three stalls
-until the 570 s deadline cancels it, and it makes too many small themes. No
-product code changes until the owner agrees.
+until the 570 s deadline cancels it, and it makes too many small themes.
+**The owner agreed the same day, and the default moved on 5 Dec 2026**: the
+registry, the Mac picker (6.1 Terra and 5.6 Luna; gpt-6-luna kept out), price
+rows for the GPT-6 models, the gpt-5.6-sol price fix, and forecast rows from
+the full-FOSSDA medium run. The six-stage live check passed for both picker
+models. The stalls and the theme count are open follow-ups (below).
 
 ## Why we looked
 
@@ -231,7 +235,9 @@ Switch the ChatGPT default to `gpt-6.1-terra`, at its own default effort
 Leave the picker's second slot (`gpt-5.6-luna`) as it is for now. It was not
 measured here, and its successor gpt-6-luna invents quotes.
 
-Two follow-ups, separate from the switch:
+## Open follow-ups
+
+Two follow-ups, separate from the switch, both still open:
 
 - **The stalls.** One option is to stream the quote-extraction call, so that a
   slow answer is told apart from a dead one before 570 s. Another is to start

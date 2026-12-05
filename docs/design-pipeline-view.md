@@ -31,7 +31,9 @@ trued-against: HEAD@main on 2026-09-12
   that actually ran, marked untested. The `(current)` badge was the only true
   thing in the group. Now: Claude → Sonnet 4.6 / Opus 5 / Haiku 4.5, ChatGPT →
   GPT-5.6 Terra / Luna, Gemini → 3.8 Flash / 3.5 Flash-Lite (3.8 Flash
-  became 4 Hydrogen on 2 Dec 2026, `docs/research/gemini-4-hydrogen-2026-12.md`).
+  became 4 Hydrogen on 2 Dec 2026, `docs/research/gemini-4-hydrogen-2026-12.md`;
+  5.6 Terra became 6.1 Terra on 5 Dec 2026,
+  `docs/research/chatgpt-gpt-6-1-terra-2026-12.md`).
   **Gemini ships unrated**, and so do Haiku and Luna: the retired `good` was a
   judgement about a *Pro*-class model, and carrying it onto Flash would assert
   something nobody measured. Where a rating did move (Sonnet 4 → 4.6, Opus 4 →
@@ -137,7 +139,7 @@ v1.9 flagged only Claude `recommended=true` — the one cell with evidence.
 | Claude | Sonnet 4.6 | ✓ | excellent | **true** | **true** |
 | Claude | Opus 5 | ✓ | excellent | false | **true** |
 | Claude | Haiku 4.5 | ✓ | — untested | false | false |
-| ChatGPT | GPT-5.6 Terra | ✓ | excellent | false | **true** |
+| ChatGPT | GPT-6.1 Terra | ✓ | excellent | false | **true** |
 | ChatGPT | GPT-5.6 Luna | ✓ | — untested | false | false |
 | Gemini | 4 Hydrogen | ✓ | — untested | false | false |
 | Gemini | 3.5 Flash-Lite | ✓ | — untested | false | false |

@@ -333,12 +333,15 @@ reverses. Earlier wording is kept where it explains why._
     headline); too few lines takes the recording's figure; no text, at most one recording pixel per
     CSS pixel. Measured on the trial studies: per-screen estimates within a recording vary about
     ±15% (p10–p90), under one grid step; unweighted, one hero screen read 42px against 21.6px.
-  - **The guess keeps body text between 11 and 14px** on the researcher's screen (the OCR box,
+  - **The guess keeps body text between 8.5 and 14px** on the researcher's screen (the OCR box,
     roughly the font size): never bigger than 14 (spare room becomes quote columns, so a 3× phone
-    capture is not blown up on a 5K iMac), and no column added that would take it under 11 (the
-    owner chose 11 over 8.5: readable without effort, not with it). The fewest columns that hold
-    every quote, within those limits; if even one column breaks the floor, none, and the quotes run
-    underneath.
+    capture is not blown up on a 5K iMac), and no column added that would take it under 8.5, the
+    limit of legibility. The fewest columns that hold every quote, within those limits; if even one
+    column breaks the floor, none, and the quotes run underneath. Why 8.5 and not a comfortable 11
+    (the owner chose 11 first and reversed it the same day): more than
+    half the time the researcher knows what was being tested, and the screengrab is a reminder;
+    reading every word of it is the exception, and that is what the drag is for. So the guess
+    favours quotes beside the screen over a bigger screengrab.
   - **A drag on the screengrab's corner snaps to every grid width, with no text limit**, smaller or
     bigger than the guess: the screengrab may be an aide-memoire of a site the researcher has open
     on another monitor, or the only copy of a participant's SQL they must read word by word ("I

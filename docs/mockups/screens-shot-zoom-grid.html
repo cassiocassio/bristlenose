@@ -71,7 +71,7 @@
     <option value="60">60 (10 users × 10 minutes)</option>
   </select></label>
   <label>Automatic guess: body text no bigger than <input id="ceil" type="range" min="11" max="20" step="1" value="14"> <span id="ceilv"></span></label>
-  <label>and no smaller than <input id="comfort" type="range" min="8" max="14" step="0.5" value="11"> <span id="comfortv"></span></label>
+  <label>and no smaller than <input id="comfort" type="range" min="6" max="14" step="0.5" value="8.5"> <span id="comfortv"></span></label>
   <button id="auto">Back to automatic</button>
 </header>
 <div class="readout" id="readout"></div>
@@ -90,10 +90,10 @@
   <table>
     <tr><th>Limit</th><th>Mockup's guess</th><th>What it does</th></tr>
     <tr><td>No bigger than</td><td>14px</td><td>The guess never grows the screengrab past this; spare room becomes quote columns, up to three. Replaces "never zoom up".</td></tr>
-    <tr><td>No smaller than</td><td>11px</td><td>The guess adds columns only while body text stays this big; if even one column would take it under, the guess is no columns and the quotes run underneath.</td></tr>
+    <tr><td>No smaller than</td><td>8.5px, the limit of legibility</td><td>The guess adds columns only while body text stays this big; if even one column would take it under, the guess is no columns and the quotes run underneath. Not a comfortable 11: most of the time the researcher knows what was tested and the screengrab is a reminder, so the guess favours quotes beside it.</td></tr>
   </table>
   <p><b>The grid.</b> A quote column is one card (340) and one gutter (32): a unit of 372. The screengrab's width is the stage less 0–3 units, or the "no bigger than" width when that is smaller. Dragging the corner snaps to those widths.</p>
-  <p><b>The automatic pick.</b> The fewest columns that hold every quote beside the screengrab, without body text falling under 11px. A drag is kept until the researcher returns the screen to automatic.</p>
+  <p><b>The automatic pick.</b> The fewest columns that hold every quote beside the screengrab, without body text falling under 8.5px. A drag is kept until the researcher returns the screen to automatic.</p>
   <table>
     <tr><th>Still to decide</th><th>Mockup's guess</th></tr>
     <tr><td>Which corner carries the grip</td><td>bottom-right (the side the columns are on)</td></tr>

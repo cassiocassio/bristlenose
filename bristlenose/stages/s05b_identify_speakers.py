@@ -15,6 +15,7 @@ from bristlenose.models import (
     TranscriptSegment,
 )
 from bristlenose.people import is_generic_label
+from bristlenose.stages.s06_merge_transcript import reading_length
 
 
 @dataclass
@@ -170,6 +171,17 @@ _QUOTED_RE = re.compile(r"[\"\u201c\u201d][^\"\u201c\u201d]{3,}[\"\u201c\u201d]"
 _COLLEAGUE_RE = re.compile(
     r"my (colleague|co-?moderator|co-?researcher|note-?taker)|joined by my", re.IGNORECASE
 )
+# Japanese asks with the particle か at the end of the sentence, usually closed by 。
+# rather than a question mark (どう感じましたか。). そうですか。 and そうか。 are "I see",
+# the listener's acknowledgement, not a question.
+_JA_QUESTION_RE = re.compile(r"(?<!そうです)(?<!そう)か[。.]?$")
+
+
+def _is_question(stripped: str) -> bool:
+    """Whether a turn ends as a question, in any script."""
+    return stripped.endswith(("?", "？")) or bool(_JA_QUESTION_RE.search(stripped))
+
+
 #: A phrase hit is capped per segment so a long speech cannot win on volume alone.
 _PHRASE_HITS_PER_SEGMENT_CAP = 2
 
@@ -183,10 +195,10 @@ def _count_speakers(segments: list[TranscriptSegment]) -> dict[str, _SpeakerStat
         text = seg.text
         stats.segment_count += 1
         stats.total_duration += seg.end_time - seg.start_time
-        stats.total_words += len(text.split())
+        stats.total_words += reading_length(text)
 
         stripped = text.strip()
-        if stripped.endswith("?") and not _TAG_QUESTION_RE.search(stripped):
+        if _is_question(stripped) and not _TAG_QUESTION_RE.search(stripped):
             stats.question_count += 1
 
         if _COLLEAGUE_RE.search(text):
@@ -217,7 +229,7 @@ def speaker_facts(segments: list[TranscriptSegment]) -> str:
     for label, s in speakers.items():
         share = round(100 * s.total_words / total_words)
         lines.append(
-            f"- {label}: {s.segment_count} turns, {s.total_words} words ({share}% of words), "
+            f"- {label}: {s.segment_count} turns, {round(s.total_words)} words ({share}% of words), "
             f"{s.question_count} questions, {s.host_phrase_hits} host-style opening-script "
             f"phrases, {s.guest_phrase_hits} guest-style"
             + (", spoke first" if label == first else "")
@@ -701,7 +713,7 @@ class _SpeakerStats:
         self.label = label
         self.segment_count = 0
         self.total_duration = 0.0
-        self.total_words = 0
+        self.total_words = 0.0
         self.question_count = 0
         self.host_phrase_hits = 0
         self.guest_phrase_hits = 0

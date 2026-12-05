@@ -283,3 +283,30 @@ def test_speaker_labels_from_the_transcript_reach_the_model_inside_envelopes() -
     asyncio.run(identify_speaker_roles_llm(segs, client))
     user_prompt = client.analyze.call_args.kwargs["user_prompt"]
     assert "<untrusted_speaker_facts_" in user_prompt and "<untrusted_speaker_list_" in user_prompt
+
+
+def test_japanese_turns_are_counted_by_characters_and_ask_with_ka() -> None:
+    """Japanese has no spaces and asks with か。, not "?".
+
+    Counting by spaces made every turn one word and found no questions, so the
+    model was told the two speakers were indistinguishable ("11 words (50%),
+    0 questions" each, on the sapporo demo, 5 Dec 2026).
+    """
+    facts = speaker_facts(_session([
+        ("A", "最近そのアプリを使ったときのことを教えてもらえますか。"),
+        ("B", "先週、出張で札幌に行ったときに使いました。夜遅くに開いているお店を探していたんですけど、"
+              "地元の人が行くような店はほとんど出てこなくて、チェーン店ばかりでした。"),
+        ("A", "そのときどう感じましたか。"),
+        ("B", "正直がっかりしました。結局、同僚に聞いて店を決めました。"),
+        ("A", "そうですか。"),
+    ]))
+    lines = dict(line.split(": ", 1) for line in facts.splitlines())
+    assert "3 turns" in lines["- A"] and "2 questions" in lines["- A"]  # "そうですか。" is "I see"
+    assert "0 questions" in lines["- B"]
+    share = {k: int(v.split("(")[1].split("%")[0]) for k, v in lines.items()}
+    assert share["- A"] < 35 < share["- B"]
+
+
+def test_a_full_width_question_mark_is_a_question() -> None:
+    facts = speaker_facts(_session([("A", "それは何ですか？"), ("B", "地図です。")]))
+    assert "- A: 1 turns" in facts and "1 questions" in facts.splitlines()[0]

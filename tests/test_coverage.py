@@ -285,3 +285,25 @@ class TestFragmentThreshold:
     def test_threshold_is_three(self) -> None:
         """Fragment threshold should be 3 words."""
         assert FRAGMENT_THRESHOLD == 3
+
+
+def test_japanese_coverage_is_a_share_of_words_not_turns() -> None:
+    """A short Japanese question and a long answer are not one word each.
+
+    Counting by spaces made each unspaced turn one word, so the moderator's
+    share was the share of turns and every answer was an omitted "fragment".
+    """
+    answer = (
+        "地元の人が行ってる店を、ちゃんと上に出してほしい。おすすめじゃなくて、"
+        "近くの常連が多い店みたいなフィルターがほしいです。"
+    )
+    transcript = _make_transcript("s1", [
+        _make_segment(0.0, "どう感じましたか。", "m1", SpeakerRole.RESEARCHER),
+        _make_segment(10.0, answer),
+    ])
+    result = calculate_coverage([transcript], [])
+    assert result.pct_moderator < 20  # was 50: one "word" each
+    assert result.pct_omitted > 80
+    omitted = result.omitted_by_session["s1"]
+    assert len(omitted.full_segments) == 1  # the answer, not a fragment
+    assert omitted.fragment_counts == []

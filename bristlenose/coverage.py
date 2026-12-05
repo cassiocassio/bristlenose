@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from bristlenose.models import ExtractedQuote, FullTranscript, format_timecode
+from bristlenose.stages.s06_merge_transcript import reading_length
 
 # Segments with this many words or fewer are collapsed into fragment summaries
 FRAGMENT_THRESHOLD = 3
@@ -40,9 +41,13 @@ class CoverageStats:
     omitted_by_session: dict[str, SessionOmitted] = field(default_factory=dict)
 
 
-def _word_count(text: str) -> int:
-    """Count words in text."""
-    return len(text.split())
+def _word_count(text: str) -> float:
+    """Words in text, counting a no-space script (Japanese, Chinese) by characters.
+
+    Splitting on spaces would make each unspaced Japanese turn one word, so coverage
+    became a share of turns and every turn a fragment.
+    """
+    return reading_length(text)
 
 
 def _is_moderator_code(code: str) -> bool:
@@ -83,10 +88,10 @@ def calculate_coverage(
         quote_ranges[sid].append((q.start_timecode, q.end_timecode))
 
     # Process all segments
-    participant_words_total = 0
-    participant_words_in_quotes = 0
-    moderator_words_total = 0
-    omitted_by_session: dict[str, list[tuple[str, str, int, str, int]]] = {}
+    participant_words_total = 0.0
+    participant_words_in_quotes = 0.0
+    moderator_words_total = 0.0
+    omitted_by_session: dict[str, list[tuple[str, str, int, str, float]]] = {}
 
     for transcript in transcripts:
         session_id = transcript.session_id

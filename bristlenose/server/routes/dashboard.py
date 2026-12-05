@@ -25,6 +25,7 @@ from bristlenose.server.models import (
 )
 from bristlenose.server.models import Session as SessionModel
 from bristlenose.server.speaker_slots import slot_map
+from bristlenose.stages.s06_merge_transcript import reading_length
 from bristlenose.stages.s12_render_output import (
     read_pipeline_metadata,
     write_pipeline_metadata,
@@ -312,11 +313,11 @@ def _calculate_coverage(
     }
 
     # Walk segments
-    participant_words_total = 0
-    participant_words_in_quotes = 0
-    moderator_words_total = 0
+    participant_words_total = 0.0
+    participant_words_in_quotes = 0.0
+    moderator_words_total = 0.0
     # string_session_id → list of (speaker_code, start_time, text, word_count)
-    omitted_raw: dict[str, list[tuple[str, float, str, int]]] = {}
+    omitted_raw: dict[str, list[tuple[str, float, str, float]]] = {}
 
     for seg in segments:
         info = session_map.get(seg.session_id)
@@ -325,7 +326,8 @@ def _calculate_coverage(
         str_sid = info[0]
         code = seg.speaker_code
         text = seg.text
-        wc = len(text.split())
+        # Characters of an unspaced script count as words (Japanese, Chinese).
+        wc = reading_length(text)
 
         team = is_team_by_tag.get((str_sid, code))
         if team if team is not None else _is_moderator_code(code):
@@ -464,12 +466,12 @@ def get_dashboard(
         # until route C Phase 1 (the importer copies it from
         # session-speakers.json v2), and it is still absent for output from
         # before that file, so the read-time count is the one that always works.
-        total_words = sum(
-            len(text.split())
+        total_words = round(sum(
+            reading_length(text)
             for (text,) in db.query(TranscriptSegment.text).filter(
                 TranscriptSegment.session_id.in_([s.id for s in sessions]),
             )
-        )
+        ))
 
         slots = slot_map(db, project_id)
         for sess in sessions:

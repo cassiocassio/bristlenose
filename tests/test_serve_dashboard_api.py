@@ -95,15 +95,41 @@ class TestDashboardStats:
         dashboard hid the card.
         """
         from bristlenose.server.models import TranscriptSegment
+        from bristlenose.stages.s06_merge_transcript import reading_length
 
         db = app_fx.state.db_factory()
         try:
-            expected = sum(len(t.split()) for (t,) in db.query(TranscriptSegment.text))
+            expected = round(
+                sum(reading_length(t) for (t,) in db.query(TranscriptSegment.text))
+            )
         finally:
             db.close()
         assert expected > 0, "fixture has no transcript words; this test asserts nothing"
         data = client.get("/api/projects/1/dashboard").json()
         assert data["stats"]["total_words"] == expected
+
+    def test_total_words_counts_japanese_by_characters(self, app_fx, client: TestClient) -> None:
+        """An unspaced Japanese turn is many words, not one (counted as 0.4 a character)."""
+        from bristlenose.server.models import Session as SessionModel
+        from bristlenose.server.models import TranscriptSegment
+        from bristlenose.stages.s06_merge_transcript import reading_length
+
+        before = client.get("/api/projects/1/dashboard").json()["stats"]["total_words"]
+        text = "地元の人が行ってる店を、ちゃんと上に出してほしいです。"  # 26 characters
+        db = app_fx.state.db_factory()
+        try:
+            sess = db.query(SessionModel).first()
+            assert sess is not None
+            db.add(TranscriptSegment(
+                session_id=sess.id, speaker_code="p1", start_time=900.0, end_time=905.0,
+                text=text,
+            ))
+            db.commit()
+        finally:
+            db.close()
+        after = client.get("/api/projects/1/dashboard").json()["stats"]["total_words"]
+        assert after - before == pytest.approx(reading_length(text), abs=1)
+        assert after - before > 5  # by spaces it was 1
 
     def test_ai_tags_count(self, client: TestClient) -> None:
         data = client.get("/api/projects/1/dashboard").json()
@@ -457,6 +483,35 @@ class TestDashboardCoverage:
         assert cov is not None, "the smoke fixture has transcript segments; coverage went missing"
         expected = {"pct_in_report", "pct_moderator", "pct_omitted", "omitted_by_session"}
         assert set(cov.keys()) == expected
+
+    def test_a_long_japanese_turn_is_omitted_text_not_a_fragment(
+        self, app_fx, client: TestClient,
+    ) -> None:
+        """Unspaced Japanese is counted by characters, so a whole answer is not one "word".
+
+        Counting by spaces put every Japanese turn under the fragment threshold.
+        """
+        from bristlenose.server.models import Session as SessionModel
+        from bristlenose.server.models import TranscriptSegment
+
+        text = "地元の人が行ってる店を、ちゃんと上に出してほしいです。"
+        db = app_fx.state.db_factory()
+        try:
+            sess = db.query(SessionModel).first()
+            assert sess is not None
+            db.add(TranscriptSegment(
+                session_id=sess.id, speaker_code="p1", start_time=900.0, end_time=905.0,
+                text=text,
+            ))
+            db.commit()
+        finally:
+            db.close()
+        cov = client.get("/api/projects/1/dashboard").json()["coverage"]
+        assert cov is not None
+        full = [seg["text"] for s in cov["omitted_by_session"] for seg in s["full_segments"]]
+        frags = "".join(s["fragments_html"] for s in cov["omitted_by_session"])
+        assert text in full
+        assert "地元" not in frags
 
     def test_coverage_percentages_are_integers(self, client: TestClient) -> None:
         data = client.get("/api/projects/1/dashboard").json()

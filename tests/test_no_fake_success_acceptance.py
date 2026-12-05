@@ -48,7 +48,7 @@ from pathlib import Path
 
 import pytest
 
-from bristlenose.config import BristlenoseSettings
+from bristlenose.config import BristlenoseSettings, load_settings
 from bristlenose.output_paths import OutputPaths
 from bristlenose.pipeline import Pipeline
 from bristlenose.stages.s06_merge_transcript import RAW_README_NAME
@@ -109,10 +109,10 @@ def _distinctive_word(text: str) -> str:
 
 
 def _first_quote(result) -> object | None:
-    """First quote found in any screen cluster (defensive against empties)."""
-    for cluster in result.screen_clusters:
-        if cluster.quotes:
-            return cluster.quotes[0]
+    """First quote in any report section, screens then themes (defensive against empties)."""
+    for section in [*result.screen_clusters, *result.theme_groups]:
+        if section.quotes:
+            return section.quotes[0]
     return None
 
 
@@ -123,7 +123,10 @@ def _run_pipeline(input_file: Path, provider: str, tmp_path: Path):
     shutil.copy2(input_file, input_dir / input_file.name)
     output_dir = input_dir / "bristlenose-output"
 
-    settings = BristlenoseSettings(llm_provider=provider)
+    # load_settings, as the CLI does: it fills the provider's default model. A bare
+    # BristlenoseSettings(llm_provider="openai") keeps the Anthropic default model and
+    # sends it to OpenAI, so the openai legs could only fail with model_not_found.
+    settings = load_settings(llm_provider=provider)
     pipeline = Pipeline(settings=settings)
     result = asyncio.run(pipeline.run(input_dir, output_dir))
     return result, OutputPaths(output_dir, result.project_name)
@@ -147,8 +150,11 @@ def _assert_no_fake_success(result, out: OutputPaths) -> None:
     # 4. Quotes were actually extracted — the headline fake-success is
     #    "Analysed" with zero quotes on a completed run.
     assert result.total_quotes > 0, "0 quotes extracted on a completed run"
-    clustered = sum(len(c.quotes) for c in result.screen_clusters)
-    assert clustered > 0, "quotes extracted but none placed in a cluster"
+    # Every quote lands in exactly one section, a screen or a theme. An interview
+    # that is not a usability test has no screens (FOSSDA: "Clustered 0 screens"),
+    # so a quote placed in neither is the fake success, not an empty screen list.
+    placed = sum(len(c.quotes) for c in [*result.screen_clusters, *result.theme_groups])
+    assert placed > 0, "quotes extracted but none placed in a report section"
 
     # 5. Theming produced groups that actually contain quotes.
     assert result.theme_groups, "no theme groups"

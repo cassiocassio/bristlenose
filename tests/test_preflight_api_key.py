@@ -406,6 +406,64 @@ class TestValidateOpenaiSDKExceptions:
         assert result.error_class == "rate_limit"
 
 
+# OpenAI's own reply to a key past its "Monthly spend limit", captured 5 Dec 2026 from a
+# real key with a $0.10 hard limit (the key id and org/project query trimmed from the URL).
+# The type is OpenAI's billing word, the code is new: a reader that needs
+# code == "insufficient_quota" misses it.
+_KEY_SPEND_LIMIT_BODY = {"error": {
+    "message": "Your API key has reached its configured spend limit. Update your limit at "
+               "https://platform.openai.com/goto/api-keys/key_X.",
+    "type": "insufficient_quota", "param": None, "code": "api_key_spend_limit_exceeded",
+}}
+# The account-balance form, as the classifier's tests have long carried it (not recaptured).
+_ACCOUNT_QUOTA_BODY = {"error": {
+    "message": "You exceeded your current quota, please check your plan and billing details.",
+    "type": "insufficient_quota", "param": None, "code": "insufficient_quota",
+}}
+
+
+def _sdk_429(body: dict, *, bare_str: bool = False):
+    """The RateLimitError the openai SDK really raises for ``body``.
+
+    Built by the SDK's own ``_make_status_error_from_response``, which unwraps the
+    ``error`` envelope: ``exc.body`` is the inner dict and ``exc.code`` / ``exc.type``
+    carry its fields. ``bare_str`` gives the newer SDKs' form, whose ``str(exc)`` is
+    "Error code: 429" with no body words (``failure_classifier.sdk_error_text``);
+    ``pyproject`` allows any ``openai>=1.50``, so a fresh install meets it.
+    """
+    import httpx
+    import openai
+
+    req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+    resp = httpx.Response(429, request=req, json=body)
+    if bare_str:
+        return openai.RateLimitError("Error code: 429", response=resp, body=body["error"])
+    exc = openai.OpenAI(api_key="k")._make_status_error_from_response(resp)
+    assert isinstance(exc, openai.RateLimitError)
+    return exc
+
+
+class TestOpenAIOutOfMoneyRealShapes:
+    """Both of OpenAI's out-of-money 429s, in the shape the SDK really raises."""
+
+    @pytest.mark.parametrize("body", [_KEY_SPEND_LIMIT_BODY, _ACCOUNT_QUOTA_BODY],
+                             ids=["key-spend-limit", "account-quota"])
+    @pytest.mark.parametrize("bare_str", [False, True], ids=["sdk-3.26", "newer-sdk"])
+    def test_key_check_says_billing_empty(self, monkeypatch, body, bare_str):
+        import openai
+        client = MagicMock()
+        client.chat.completions.create.side_effect = _sdk_429(body, bare_str=bare_str)
+        monkeypatch.setattr(openai, "OpenAI", lambda **kw: client)
+        result = _validate_openai("sk-key", "gpt-4o-mini")
+        assert not result.ok
+        assert result.error_class == "billing_empty"
+
+    def test_error_code_reader_sees_the_unwrapped_body(self):
+        assert _openai_error_code(_sdk_429(_KEY_SPEND_LIMIT_BODY)) == (
+            "api_key_spend_limit_exceeded"
+        )
+
+
 class TestValidateAzure:
     def _patched_client(self, monkeypatch, exc=None):
         import openai

@@ -360,16 +360,21 @@ def _validate_anthropic(
 
 
 def _openai_error_code(exc: BaseException) -> str | None:
-    """Safely read ``exc.body["error"]["code"]`` from an openai SDK exception.
+    """Safely read the error ``code`` from an openai SDK exception.
 
-    Recent SDK versions sometimes wrap the body; guard against non-dict shapes.
-    Same body schema is used by Azure (shares the openai SDK), so this helper
-    is reused there.
+    The SDK unwraps the ``error`` envelope: ``exc.body`` is the inner dict and
+    ``exc.code`` its code, so that is read first. Until 5 Dec 2026 this read only
+    ``exc.body["error"]["code"]``, a shape the SDK never builds, and returned None for
+    every real exception (the tests built the body by hand). The wrapped form is kept
+    for a body that arrives some other way. Azure shares the openai SDK and this helper.
     """
+    code = getattr(exc, "code", None)
+    if isinstance(code, str):
+        return code
     body = getattr(exc, "body", None)
     if not isinstance(body, dict):
         return None
-    error = body.get("error")
+    error = body.get("error", body)
     if not isinstance(error, dict):
         return None
     code = error.get("code")
@@ -434,12 +439,20 @@ def _validate_openai(
     except openai.AuthenticationError as exc:
         return ValidationResult(ok=False, error_class="invalid_key", raw_message=str(exc))
     except openai.RateLimitError as exc:
-        # OpenAI overloads 429 — billing-empty is signalled by the
-        # ``insufficient_quota`` code in the response body. Read the
-        # structured field; the substring fallback covers SDK versions
-        # that don't surface ``exc.body`` as a dict.
-        code = _openai_error_code(exc)
-        if code == "insufficient_quota" or "insufficient_quota" in str(exc):
+        # OpenAI overloads 429: out of money is the billing ``type``
+        # ``insufficient_quota``, with the code ``insufficient_quota`` (the account)
+        # or ``api_key_spend_limit_exceeded`` (the key's own limit, captured 5 Dec
+        # 2026). The run's classifier decides, so the check and the run agree (as
+        # ``_model_unavailable`` does); the substring stays for an exception with no
+        # fields. Until 5 Dec this read ``code == "insufficient_quota"`` and
+        # ``str(exc)``, which caught the key limit only while the SDK put the body in
+        # ``str(exc)``, and newer SDKs do not.
+        from bristlenose.llm.failure_classifier import LLMFailureKind, classify_exception
+
+        if (
+            classify_exception("openai", exc) is LLMFailureKind.OUT_OF_CREDIT
+            or "insufficient_quota" in str(exc)
+        ):
             return ValidationResult(
                 ok=False, error_class="billing_empty", raw_message=str(exc)
             )

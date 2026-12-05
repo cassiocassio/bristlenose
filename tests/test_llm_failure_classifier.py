@@ -200,6 +200,30 @@ class TestClassifyException:
             LLMFailureKind.OUT_OF_CREDIT
         )
 
+    @pytest.mark.parametrize("bare_str", [False, True], ids=["sdk-3.26", "newer-sdk"])
+    def test_openai_key_spend_limit_real_reply(self, bare_str: bool) -> None:
+        # OpenAI's reply to a key past its "Monthly spend limit", captured 5 Dec 2026
+        # from a real key with a $0.10 hard limit. The account still had money, but the
+        # run can go no further, so it is out of credit, not a rate limit to wait out.
+        # The code is new; only the type says billing, so this pins the type being read.
+        import httpx
+        import openai
+
+        body = {"error": {
+            "message": "Your API key has reached its configured spend limit. Update your "
+                       "limit at https://platform.openai.com/goto/api-keys/key_X.",
+            "type": "insufficient_quota", "param": None,
+            "code": "api_key_spend_limit_exceeded",
+        }}
+        req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        resp = httpx.Response(429, request=req, json=body)
+        exc = (
+            openai.RateLimitError("Error code: 429", response=resp, body=body["error"])
+            if bare_str
+            else openai.OpenAI(api_key="k")._make_status_error_from_response(resp)
+        )
+        assert classify_exception("openai", exc) == LLMFailureKind.OUT_OF_CREDIT
+
     def test_gemini_permission_denied_shape(self) -> None:
         class FakeGeminiError(Exception):
             status_code = 403

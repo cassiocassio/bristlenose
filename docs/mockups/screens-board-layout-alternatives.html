@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screens board: layout algorithm alternatives</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Quick/loose mockup (bn-mockup skill): hand-rolled tokens, schematic screengrab, invented quotes.
+   The algorithms are ports of frontend/src/islands/screens/layout.ts (placeColumn, placeRow,
+   edgeFor, leaderPath) plus the candidate variants. Card heights are MEASURED from the rendered
+   cards at CARD_W, as the lens does, so the overlaps are the real algorithm's, not drawn by hand. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --text: #1a1a1a; --muted: #6b7280; --border: #e5e7eb;
+  --quote-bg: #f9fafb; --accent: #2563eb; --badge-bg: #f3f4f6; --shadow: rgba(0,0,0,.14);
+  --hatch: #e8e1cf; --rule: #b8a77a; --bad: #b42318; --ok: #067647;
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 13px; color: var(--text); background: var(--bg);
+}
+body { margin: 0; padding: 24px 32px 80px; max-width: 1480px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 16px; font-weight: 600; margin: 0; }
+p { line-height: 1.5; max-width: 78ch; margin: 0 0 8px; }
+code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+.key { display: flex; gap: 20px; align-items: center; margin: 12px 0 20px; color: var(--muted); }
+.key .sw { display: inline-block; width: 26px; height: 14px; vertical-align: -3px; margin-right: 6px; }
+.key .sw.art { border: 1px solid var(--border); background: var(--bg); }
+.key .sw.com { border: 4px solid transparent; border-left: 3px solid var(--rule);
+  background: linear-gradient(var(--bg), var(--bg)) padding-box, repeating-linear-gradient(135deg, var(--hatch) 0 4px, transparent 4px 8px) border-box; }
+.controls { position: sticky; top: 0; z-index: 50; background: var(--bg); padding: 10px 0; border-bottom: 1px solid var(--border);
+  display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+.controls label { display: inline-flex; gap: 6px; align-items: center; }
+.controls .group { display: inline-flex; gap: 12px; }
+
+.variant { margin: 36px 0 0; }
+.frame { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.chrome { display: flex; justify-content: space-between; gap: 12px; padding: 6px 12px; background: #f3f4f6;
+  border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.chrome b { color: var(--text); font-weight: 600; }
+.viewport { position: relative; overflow: hidden; padding: 16px; }
+.stage { position: absolute; left: 16px; top: 16px; transform-origin: 0 0; }
+
+/* the schematic screengrab */
+.shot { position: absolute; border: 1px solid var(--border); border-radius: 6px; background: #fff; overflow: hidden; }
+.shot .ui { position: absolute; background: #eef0f3; border-radius: 3px; }
+.shot .ui.dark { background: #dfe3e8; }
+.shot .ui.blue { background: #cfdcf5; }
+.hl { position: absolute; border: 1.5px solid var(--accent); border-radius: 3px; background: rgba(37,99,235,.06); }
+
+/* the card: the shipped quote card's shape, at CARD_W */
+.card { position: absolute; width: 340px; box-sizing: border-box; border-radius: 6px;
+  box-shadow: 0 1px 2px var(--shadow), 0 2px 6px rgba(0,0,0,.07); }
+.card.flow { box-shadow: none; }
+.card .q { background: var(--quote-bg); border-left: 1px solid var(--border); border-radius: 0 6px 6px 0;
+  padding: 8px 32px 8px 16px; }
+.card.focus-leak .q { background: transparent; border-left-color: rgba(229,231,235,.4); }
+.card.focus-leak .tc, .card.focus-leak .tags { opacity: .14; }
+.card .row { display: flex; gap: 6px; align-items: baseline; }
+.card .tc { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--accent); flex: none; }
+.card .body { margin: 0; font-size: 13px; line-height: 1.45; }
+.card .code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; border: 1px solid var(--border);
+  border-radius: 3px; padding: 0 3px; color: var(--muted); }
+.card .tags { display: flex; gap: 4px; margin: 5px 0 0 46px; }
+.card .badge { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; background: var(--badge-bg);
+  padding: 1px 5px; border-radius: 3px; color: var(--muted); }
+.card .star { position: absolute; top: 6px; right: 8px; color: #c4c8cf; font-size: 13px; }
+.card.front { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+svg.leaders { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 500; }
+svg.leaders path { fill: none; stroke: var(--accent); stroke-width: 1.25; }
+svg.leaders path.casing { stroke: #fff; stroke-width: 4; }
+svg.leaders circle { fill: var(--accent); }
+.fold { position: absolute; left: 0; right: 0; border-top: 1px dashed #c9ced6; }
+.fold span { position: absolute; right: 0; top: -16px; font-size: 10px; color: var(--muted); background: var(--bg); padding: 0 4px; }
+
+.metrics { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px; border-top: 1px solid var(--border);
+  font-size: 12px; color: var(--muted); background: #fbfbfc; }
+.metrics b { color: var(--text); font-variant-numeric: tabular-nums; }
+.metrics .bad b { color: var(--bad); }
+.metrics .ok b { color: var(--ok); }
+
+.commentary { margin-top: 10px; border: 7px solid transparent; border-left: 3px solid var(--rule);
+  background: linear-gradient(var(--bg), var(--bg)) padding-box, repeating-linear-gradient(135deg, var(--hatch) 0 5px, transparent 5px 10px) border-box;
+  padding: 10px 14px; }
+.commentary .label { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 10px; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--rule); margin-bottom: 4px; }
+.commentary ul { margin: 4px 0 0; padding-left: 18px; line-height: 1.5; max-width: 96ch; }
+.tag-bd { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 9px; margin-right: 4px; }
+.tag-bd.design { background: #e0ecff; color: #1849a9; }
+.tag-bd.bug { background: #fee4e2; color: #912018; }
+.tag-bd.gap { background: #fef0c7; color: #93370d; }
+.tag-bd.new { background: #dcfae6; color: #085d3a; }
+#measure { position: absolute; left: -9999px; top: 0; }
+table.sum { border-collapse: collapse; margin: 8px 0 0; font-size: 12px; }
+table.sum th, table.sum td { border-bottom: 1px solid var(--border); padding: 5px 12px 5px 0; text-align: left; vertical-align: top; }
+table.sum td.n { font-variant-numeric: tabular-nums; text-align: right; }
+</style>
+</head>
+<body>
+
+<h1>Screens board: why quotes overlap, and five ways to lay them out</h1>
+<p class="mono" style="color:var(--muted)">4 Dec 2026 · quick/loose schematic · algorithms ported from <code>frontend/src/islands/screens/layout.ts</code> · card heights measured from the rendered cards · quotes invented</p>
+
+<div class="key"><span><span class="sw art"></span>Artefact: the board as each algorithm draws it</span><span><span class="sw com"></span>Commentary: what is by design, what is not</span></div>
+
+<div class="controls">
+  <div class="group">Stage:
+    <label><input type="radio" name="mode" value="r" checked> one column (1100px stage, navigator open)</label>
+    <label><input type="radio" name="mode" value="lr"> two columns (1400px stage, navigator hidden)</label>
+  </div>
+  <label><input type="checkbox" id="leak" checked> Focus Mode on (as in the screenshots) — applies to A</label>
+</div>
+
+<div id="variants"></div>
+
+<div class="commentary" style="margin-top:40px">
+  <div class="label">Commentary · comparison at the selected stage</div>
+  <table class="sum" id="sum"></table>
+  <p style="margin-top:10px">“Quote text hidden” samples every card on a 4px grid and counts the points under a card drawn later.
+  “Leader lands on another card” is a leader whose start point is covered by a later card, so it visibly ends in the wrong quote.
+  “List starts” is the y of the first unlinked card below the board: the scroll cost of an algorithm that refuses to overlap.</p>
+</div>
+
+<div id="measure"></div>
+
+<script>
+// ── Constants, as layout.ts ─────────────────────────────────────────────────
+const CARD_W = 340, COLUMN_GUTTER = 32, STAGGER_STEP = 8, STAGGER_STEPS = 3, MAX_STAGGER = 24;
+const COLUMN_W = CARD_W + MAX_STAGGER, GUTTER = 12, MIN_STEP = 46, BAND_X = 0.2, BAND_Y = 0.15;
+const SHOULDER = 12, LEADER_INSET = 12, LIST_GAP = 16, BOARD_TO_LIST = 24;
+
+// ── Data: four linked quotes and six unlinked, shaped like the Shopping Bag screen ──
+const LINKED = [
+  { id: "a", tc: "13:21", who: "p1", box: { x: 0.04, y: 0.13, w: 0.14, h: 0.06 }, tags: ["Confidence", "convention"],
+    text: "I think the basket makes sense, because you already have the idea of putting things in a bag as you walk round the shop. I first thought it was a marketplace thing, but no, it's fine. It reads like the bag you carry in the store, and that made sense to me straight away." },
+  { id: "b", tc: "14:14", who: "p1", box: { x: 0.14, y: 0.55, w: 0.13, h: 0.03 }, tags: ["Surprise", "content requirement"],
+    text: "So I've got options here. It's going to cost me ten pounds to deliver, or I can pick it up from the store. I hadn't noticed that was a choice. I thought it was online only." },
+  { id: "c", tc: "15:40", who: "p1", box: { x: 0.91, y: 0.30, w: 0.07, h: 0.03 }, tags: ["Confusion", "interaction design"],
+    text: "Right, they're useful. So now I can carry on to checkout, or sign in. I probably wouldn't sign in, unless I was coming back to buy again. I'd just carry on as a guest. It already has my postcode. I wanted it delivered, so can I not have it delivered? Now I'm a bit lost. I thought I could choose delivery on the last page, and now it's asking me to collect. I'm not sure which one I picked, or whether I picked at all." },
+  { id: "d", tc: "14:41", who: "p1", box: { x: 0.59, y: 0.49, w: 0.2, h: 0.03 }, tags: ["Confusion", "information design"],
+    text: "Oh, I misread that. I have to spend ten more to get it delivered at all. That confuses me, because it says it's a minimum. I've already got five in the basket, so now I'm unsure what happens if I press continue, because that doesn't add up. I'd expect it to tell me before I get this far. If I press continue, will it add the delivery, or will it stop me? I don't want to find out by paying." },
+];
+const LOOSE = [
+  { id: "l1", tc: "13:40", who: "p1", tags: ["Confidence"], text: "If it were a different site it might feel odd, because you expect a cart. Before checkout what I care about is delivery, and how much it's going to cost." },
+  { id: "l2", tc: "27:48", who: "p3", tags: ["Frustration", "scope creep"], text: "They also offer someone to assemble it for a fee. I find that a bit much for a piece this small." },
+  { id: "l3", tc: "28:56", who: "p3", tags: ["Doubt", "brand identity"], text: "I'm probably not their typical customer. It has worked for them for years, so I can see why they keep it." },
+  { id: "l4", tc: "29:44", who: "p3", tags: ["Confidence"], text: "Honestly I like doing it myself. For a kitchen I'd pay someone, but not for this." },
+  { id: "l5", tc: "30:14", who: "p3", tags: ["Frustration", "content requirement"], text: "They don't say what delivery costs at this stage. Maybe the more I buy the cheaper it gets, but I can't tell. It depends on weight and size and I don't know either of those yet." },
+  { id: "l6", tc: "31:43", who: "p3", tags: ["Frustration", "content requirement"], text: "I'd carry on to find out more, but they say some parts aren't in the store. Then I'd want it delivered, and I still don't know the price, so I wouldn't register yet." },
+];
+
+function cardHTML(q) {
+  return `<div class="q"><div class="row"><span class="tc">[${q.tc}]</span><p class="body">“${q.text}” <span class="code">${q.who}</span></p></div>`
+    + `<div class="tags">${q.tags.map((t) => `<span class="badge">${t}</span>`).join("")}</div></div><span class="star">★</span>`;
+}
+
+// Measure heights at CARD_W, as the lens does (offsetHeight).
+const H = {};
+(function measure() {
+  const m = document.getElementById("measure");
+  for (const q of [...LINKED, ...LOOSE]) {
+    const el = document.createElement("div");
+    el.className = "card"; el.style.position = "static"; el.innerHTML = cardHTML(q);
+    m.appendChild(el); H[q.id] = el.offsetHeight;
+  }
+  m.innerHTML = "";
+})();
+
+// ── Ports of layout.ts ─────────────────────────────────────────────────────
+const cx = (b) => b.x + b.w / 2, cy = (b) => b.y + b.h / 2;
+function edgeFor(box, mode) {
+  if (cx(box) >= BAND_X && cx(box) <= 1 - BAND_X) { if (cy(box) < BAND_Y) return "T"; if (cy(box) > 1 - BAND_Y) return "B"; }
+  return mode === "lr" && cx(box) < 0.5 ? "L" : "R";
+}
+function placeColumn(cards, limit, allowStack) {
+  const placed = []; let y = 0;
+  for (const c of cards) { const top = Math.max(c.want, y); placed.push(top); y = top + c.height + GUTTER; }
+  const last = cards[cards.length - 1], budget = Math.max(limit, 320);
+  const overflow = placed[placed.length - 1] + last.height > budget;
+  if (!allowStack || !overflow || cards.length < 2) return { tops: placed, stacked: false };
+  const start = Math.max(0, Math.min(cards[0].want, budget - last.height - MIN_STEP * (cards.length - 1)));
+  const step = Math.max(MIN_STEP, (budget - start - last.height) / (cards.length - 1));
+  return { tops: cards.map((_, i) => start + i * step), stacked: true };
+}
+function placeRow(cards, limit) {
+  const lefts = [], tops = []; let x = 0, lineTop = 0, lineH = 0;
+  for (const c of cards) {
+    let left = Math.min(Math.max(c.want, x), Math.max(x, limit - c.width));
+    if (left + c.width > limit && x > 0) { lineTop += lineH + GUTTER; lineH = 0; x = 0; left = Math.min(Math.max(0, c.want), Math.max(0, limit - c.width)); }
+    left = Math.max(0, left); lefts.push(left); tops.push(lineTop); lineH = Math.max(lineH, c.height); x = left + c.width + GUTTER;
+  }
+  return { lefts, tops, height: cards.length ? lineTop + lineH : 0 };
+}
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// leaderPath, returning points. `visibleBottom` (A′ only) keeps the start on the card's exposed strip.
+function leaderPts(card, el, edge, visibleBottom) {
+  if (edge === "T" || edge === "B") {
+    const down = edge === "T", ny = down ? card.top + card.height : card.top, hx = el.left + el.width / 2;
+    const hy = down ? el.top - 3 : el.top + el.height + 3, lo = card.left + LEADER_INSET, hi = card.left + card.width - LEADER_INSET;
+    if (hx >= lo && hx <= hi) return [[hx, ny], [hx, hy]];
+    const nx = clamp(hx, lo, hi), sy = ny + (down ? SHOULDER : -SHOULDER);
+    return [[nx, ny], [nx, sy], [hx, hy]];
+  }
+  const fromRight = edge === "L", nx = fromRight ? card.left + card.width : card.left;
+  const hx = fromRight ? el.left - 3 : el.left + el.width + 3, hy = el.top + el.height / 2;
+  const bottom = visibleBottom ?? card.top + card.height;
+  if (hy >= card.top + LEADER_INSET && hy <= bottom - LEADER_INSET) return [[nx, hy], [hx, hy]];
+  const ny = card.top + 16, sx = nx + (fromRight ? SHOULDER : -SHOULDER);
+  return [[nx, ny], [sx, ny], [hx, hy]];
+}
+
+// ── Geometry for a stage ───────────────────────────────────────────────────
+function geom(mode, stage) {
+  if (mode === "lr") { const W = stage - 2 * (COLUMN_W + COLUMN_GUTTER); return { mode, stage, shotX: COLUMN_W + COLUMN_GUTTER, W, H: Math.round(W * 0.57), colL: 0, colR: COLUMN_W + COLUMN_GUTTER + W + COLUMN_GUTTER }; }
+  const W = stage - (COLUMN_W + COLUMN_GUTTER); return { mode, stage, shotX: 0, W, H: Math.round(W * 0.57), colL: null, colR: W + COLUMN_GUTTER };
+}
+const elRect = (g, b, top) => ({ left: g.shotX + b.x * g.W, top: top + b.y * g.H, width: b.w * g.W, height: b.h * g.H });
+
+// Lay unlinked cards out in lanes (the list's fixed 340px tracks, shortest lane first: grid-lanes).
+function laneList(lanes) {
+  const out = [];
+  for (const q of LOOSE) {
+    lanes.sort((a, b) => a.y - b.y || a.x - b.x);
+    const lane = lanes[0];
+    out.push({ id: q.id, q, left: lane.x, top: lane.y, width: CARD_W, height: H[q.id], z: 1, flow: true });
+    lane.y += H[q.id] + LIST_GAP;
+  }
+  return out;
+}
+function fullWidthLanes(g, y) {
+  const n = Math.max(1, Math.floor((g.stage + LIST_GAP) / (CARD_W + LIST_GAP)));
+  return Array.from({ length: n }, (_, i) => ({ x: i * (CARD_W + LIST_GAP), y }));
+}
+
+// ── The variants ───────────────────────────────────────────────────────────
+// Each returns { cards: [...], leaders: [{pts, own}], shotTop, height, foldY? }
+function columnsOf(g) {
+  const sides = { L: [], R: [] }, bands = { T: [], B: [] };
+  LINKED.forEach((q, i) => {
+    const e = edgeFor(q.box, g.mode);
+    if (e === "L" || e === "R") sides[e].push({ q, i, want: Math.max(0, cy(q.box) * g.H - 20), height: H[q.id] });
+    else bands[e].push({ q, i });
+  });
+  for (const s of ["L", "R"]) sides[s].sort((a, b) => a.want - b.want || a.i - b.i);
+  return { sides, bands };
+}
+function colX(g, side, k) { return side === "L" ? g.colL + MAX_STAGGER - k * STAGGER_STEP : g.colR + k * STAGGER_STEP; }
+
+function variantCascade(g, { leak, fixLeader }) {
+  const { sides } = columnsOf(g), cards = [], leaders = [];
+  let colBottom = 0;
+  for (const side of ["L", "R"]) {
+    const col = sides[side]; if (!col.length) continue;
+    const { tops, stacked } = placeColumn(col, g.H, true);
+    col.forEach((c, i) => {
+      const k = stacked ? i % (STAGGER_STEPS + 1) : 0;
+      cards.push({ id: c.q.id, q: c.q, side, left: colX(g, side, k), top: tops[i], width: CARD_W, height: c.height, z: 2 + i, leak, nextTop: stacked && i < col.length - 1 ? tops[i + 1] : null });
+      colBottom = Math.max(colBottom, tops[i] + c.height);
+    });
+  }
+  for (const c of cards) leaders.push({ own: c.id, pts: leaderPts(c, elRect(g, c.q.box, 0), c.side, fixLeader && c.nextTop != null ? c.nextTop : undefined) });
+  const listTop = Math.max(g.H, colBottom) + BOARD_TO_LIST;
+  cards.push(...laneList(fullWidthLanes(g, listTop)));
+  return { cards, leaders, listTop };
+}
+
+function variantRunLong(g) {
+  const { sides } = columnsOf(g), cards = [], leaders = [];
+  let colBottom = 0;
+  for (const side of ["L", "R"]) {
+    const col = sides[side]; if (!col.length) continue;
+    const { tops } = placeColumn(col, g.H, false);
+    col.forEach((c, i) => { cards.push({ id: c.q.id, q: c.q, side, left: colX(g, side, 0), top: tops[i], width: CARD_W, height: c.height, z: 2 + i }); colBottom = Math.max(colBottom, tops[i] + c.height); });
+  }
+  for (const c of cards) leaders.push({ own: c.id, pts: leaderPts(c, elRect(g, c.q.box, 0), c.side) });
+  const listTop = Math.max(g.H, colBottom) + BOARD_TO_LIST;
+  cards.push(...laneList(fullWidthLanes(g, listTop)));
+  return { cards, leaders, listTop, foldY: g.H };
+}
+
+// C: columns run long; the list fills the screengrab's track below it, and each column carries on as
+// a list lane under its last card. Leaders that leave a card's level route in the gutter (po-leaders).
+function variantBesideList(g) {
+  const { sides } = columnsOf(g), cards = [], leaders = [];
+  const colBottoms = {};
+  for (const side of ["L", "R"]) {
+    const col = sides[side]; if (!col.length) continue;
+    const { tops } = placeColumn(col, g.H, false);
+    let routed = 0;
+    col.forEach((c, i) => {
+      const card = { id: c.q.id, q: c.q, side, left: colX(g, side, 0), top: tops[i], width: CARD_W, height: c.height, z: 2 + i };
+      cards.push(card); colBottoms[side] = tops[i] + c.height;
+      const el = elRect(g, c.q.box, 0), hy = el.top + el.height / 2;
+      const fromRight = side === "L", nx = fromRight ? card.left + card.width : card.left, hx = fromRight ? el.left - 3 : el.left + el.width + 3;
+      if (hy >= card.top + LEADER_INSET && hy <= card.top + card.height - LEADER_INSET) { leaders.push({ own: card.id, pts: [[nx, hy], [hx, hy]] }); return; }
+      const shotEdge = fromRight ? g.shotX : g.shotX + g.W, gutterFar = fromRight ? shotEdge - COLUMN_GUTTER : shotEdge + COLUMN_GUTTER;
+      const gx = fromRight ? gutterFar + 8 + routed * 5 : gutterFar - 8 - routed * 5; routed++;
+      const ny = card.top + 16;
+      leaders.push({ own: card.id, pts: [[nx, ny], [gx, ny], [gx, hy], [hx, hy]] });
+    });
+  }
+  const lanes = [];
+  const mid = Math.max(1, Math.floor((g.W + LIST_GAP) / (CARD_W + LIST_GAP)));
+  for (let i = 0; i < mid; i++) lanes.push({ x: g.shotX + i * (CARD_W + LIST_GAP), y: g.H + BOARD_TO_LIST });
+  if (g.colL != null) lanes.push({ x: colX(g, "L", 0), y: (colBottoms.L ?? g.H) + BOARD_TO_LIST });
+  lanes.push({ x: colX(g, "R", 0), y: (colBottoms.R ?? g.H) + BOARD_TO_LIST });
+  cards.push(...laneList(lanes));
+  return { cards, leaders, listTop: g.H + BOARD_TO_LIST, foldY: g.H };
+}
+
+// D: a column keeps only what fits beside the screengrab without overlap; the cards whose lines are
+// farthest from it spill to the band below, in their lines' order, with vertical leaders.
+function variantSpill(g) {
+  const { sides } = columnsOf(g), cards = [], leaders = [], spilled = [];
+  let colBottom = 0;
+  for (const side of ["L", "R"]) {
+    let col = sides[side].slice(); if (!col.length) continue;
+    const dist = (c) => side === "R" ? 1 - (c.q.box.x + c.q.box.w) : c.q.box.x;
+    for (;;) {
+      const { tops } = placeColumn(col, g.H, false);
+      if (col.length <= 1 || tops[tops.length - 1] + col[col.length - 1].height <= Math.max(g.H, 320)) {
+        col.forEach((c, i) => { cards.push({ id: c.q.id, q: c.q, side, left: colX(g, side, 0), top: tops[i], width: CARD_W, height: c.height, z: 2 + i }); colBottom = Math.max(colBottom, tops[i] + c.height); });
+        break;
+      }
+      const far = col.reduce((a, b) => (dist(b) > dist(a) || (dist(b) === dist(a) && b.want > a.want) ? b : a));
+      spilled.push(far); col = col.filter((c) => c !== far);
+    }
+  }
+  for (const c of cards) leaders.push({ own: c.id, pts: leaderPts(c, elRect(g, c.q.box, 0), c.side) });
+  spilled.sort((a, b) => cx(a.q.box) - cx(b.q.box));
+  const bandTop = g.H + COLUMN_GUTTER;
+  const { lefts, tops, height } = placeRow(spilled.map((c) => ({ want: cx(c.q.box) * g.W - CARD_W / 2, width: CARD_W, height: c.height })), g.W);
+  spilled.forEach((c, i) => {
+    const card = { id: c.q.id, q: c.q, side: "B", left: g.shotX + lefts[i], top: bandTop + tops[i], width: CARD_W, height: c.height, z: 2 };
+    cards.push(card); leaders.push({ own: card.id, pts: leaderPts(card, elRect(g, c.q.box, 0), "B") });
+  });
+  const listTop = Math.max(colBottom, spilled.length ? bandTop + height : g.H) + BOARD_TO_LIST;
+  cards.push(...laneList(fullWidthLanes(g, listTop)));
+  return { cards, leaders, listTop, foldY: g.H };
+}
+
+const VARIANTS = [
+  { key: "A", title: "A — today: cascade (placeColumn), as in your screenshots", run: (g, o) => variantCascade(g, { leak: o.leak, fixLeader: false }),
+    notes: [
+      ["bug", "Text over text. Focus Mode's card dissolve (<code>templates/focus-mode.css</code>: <code>.bn-focus-mode blockquote.quote-card { background: transparent }</code>) reaches Screens because the class lives on <code>&lt;html&gt;</code> and Screens draws the shipped QuoteCard. On Quotes the cards never overlap, so transparent was safe; on Screens they overlap by design. The tell in the screenshots: timecodes and tags ghosted to 0.14, Focus's recede. <code>design-focus-mode.md</code> scopes Focus to Quotes and Signals and calls the leak onto Signals “an undesigned half-state”: Screens is the same leak."],
+      ["design", "Overlap itself is by design: <code>design-screens.md</code> S5 “Stacks are internal, and cascade” (owner, 15 Oct: “as the original Mac windows did in 1984”). The column's budget is the screengrab's height; overflow is spread evenly, min step <code>MIN_STEP</code> 46px."],
+      ["gap", "Not by design: a 1984 window shows a title bar when covered; a covered quote card shows its first two or three lines and is cut mid-sentence. With two tall cards and a short screengrab the step falls to the 46px floor (screenshot 1): the earlier card shows one line."],
+      ["gap", "Not covered by the doc's leader rules: the leader starts at its line's height on the card's edge, which a later card may cover, so the line visibly ends in the wrong quote (screenshot 1, “join or log in”). “No leader over a card” holds; “a leader lands on its own card” is not a rule yet."],
+    ] },
+  { key: "A2", title: "A′ — cascade kept, minimum fix: opaque floating cards, leader on the exposed strip", run: (g) => variantCascade(g, { leak: false, fixLeader: true }),
+    notes: [
+      ["new", "Give the floating wrapper its own paper (<code>.screens-col .screens-card, .screens-band .screens-card, .screens-free .screens-card { background: var(--bn-colour-bg) }</code>, radius matched), so no rule that clears the card's own background can make a stack transparent. A base rule, not a focus/selection state, so <code>tests/test_screens_css.py</code>'s gate is untouched. Or scope Focus Mode's dissolve to <code>.quote-group</code>."],
+      ["new", "In <code>leaderPath</code>, clamp a stacked card's start to the strip a later card leaves exposed (<code>top … nextTop</code>), else the shoulder at <code>top + 16</code>, which is always exposed."],
+      ["design", "Everything else as shipped. Still hides most of every covered quote: reading the column is one click per card."],
+    ] },
+  { key: "B", title: "B — run long: no stacking; the column runs past the screengrab and the list starts under it", run: (g) => variantRunLong(g),
+    notes: [
+      ["new", "<code>placeColumn</code> without the stacking branch: every card whole, in its lines' order, a <code>GUTTER</code> apart. The smallest change to the algorithm (delete ~8 lines); reverses S5's cascade."],
+      ["design", "Keeps every other S5 rule: never over the screengrab, cards one size, no clamping, order by line, leaders from the facing edge."],
+      ["gap", "Cost: the unlinked list is pushed down by the column's overrun, and a low card's drafting leader runs a long diagonal back up across the gutter. The dashed line marks the screengrab's foot."],
+    ] },
+  { key: "C", title: "C — run long beside the list: the list fills the screengrab's track, columns carry on as lanes; leaders route in the gutter", run: (g) => variantBesideList(g),
+    notes: [
+      ["new", "Boundary labelling with port-orthogonal leaders (the po-leader family): a leader that cannot go straight steps out into the gutter, runs vertically there, then across. Leaders keep to the gutter, so the list cards under the screengrab are never crossed, and ordering cards by their lines keeps the vertical runs from crossing (nested by offset)."],
+      ["new", "The list starts right under the screengrab, in its track; each side column carries on as a list lane once its own cards end. No vertical space is lost to the overrun."],
+      ["gap", "Grid change: the board's grid gains a list area in the shot track (<code>\"l shot r\" / \"l list r\"</code>), so the list is no longer one full-width block below the board. At two columns the shot track holds one lane, so the list is narrower until the columns end. Custom arrangements (intent relative to the screengrab) are unaffected."],
+    ] },
+  { key: "D", title: "D — spill: a column keeps what fits beside the screengrab; the farthest lines' cards go to the band below", run: (g) => variantSpill(g),
+    notes: [
+      ["new", "Uses the bottom band S5 already has, and the vertical leaders it already draws. Which card spills: the one whose line is farthest from the column (in one-column mode, the lines in the left half, whose leaders would otherwise cross the whole screengrab)."],
+      ["design", "Respects “cards around the screengrab, never over it” and “bands wrap rather than overlap”."],
+      ["gap", "Breaks the band rule's intent (top/bottom bands “kept to clear cases”, a line in the bottom 15%): a card about a mid-page line now sits under the screengrab with a long vertical leader across it. Where a card goes now depends on its neighbours' heights, so adding a tag can move a card to another edge."],
+    ] },
+];
+
+// ── Measure an outcome ─────────────────────────────────────────────────────
+const inside = (p, r, pad = 0) => p[0] > r.left + pad && p[0] < r.left + r.width - pad && p[1] > r.top + pad && p[1] < r.top + r.height - pad;
+function metrics(out, g) {
+  const floating = out.cards;
+  let total = 0, hidden = 0;
+  for (const c of floating) {
+    for (let x = c.left + 2; x < c.left + c.width; x += 4) for (let y = c.top + 2; y < c.top + c.height; y += 4) {
+      if (c.flow) continue; total++; if (floating.some((o) => o !== c && o.z > c.z && inside([x, y], o))) hidden++;
+    }
+  }
+  let wrong = 0, over = 0, longest = 0;
+  for (const l of out.leaders) {
+    const own = floating.find((c) => c.id === l.own);
+    const s = l.pts[0], probe = [s[0] + (s[0] <= own.left + 1 ? 3 : -3), s[1]];
+    if (floating.some((o) => o !== own && o.z > own.z && inside(probe, o))) wrong++;
+    let len = 0, crossed = false;
+    for (let i = 1; i < l.pts.length; i++) {
+      const [x0, y0] = l.pts[i - 1], [x1, y1] = l.pts[i], d = Math.hypot(x1 - x0, y1 - y0); len += d;
+      for (let t = 0; t <= d; t += 3) {
+        const p = [x0 + (x1 - x0) * t / d, y0 + (y1 - y0) * t / d];
+        if (floating.some((o) => o !== own && inside(p, o, 1))) crossed = true;
+      }
+    }
+    if (crossed) over++;
+    longest = Math.max(longest, len);
+  }
+  const bottom = Math.max(...floating.map((c) => c.top + c.height));
+  return { hiddenPct: total ? Math.round(100 * hidden / total) : 0, wrong, over, longest: Math.round(longest), listTop: Math.round(out.listTop), bottom: Math.round(bottom) };
+}
+
+// ── Draw ───────────────────────────────────────────────────────────────────
+function drawShot(g) {
+  const ui = [
+    [0, 0, 1, .07, "dark"], [.03, .12, .17, .08, "blue"], [.03, .24, .6, .2, ""], [.03, .5, .6, .3, ""], [.68, .12, .3, .5, ""],
+    [.69, .6, .28, .1, "blue"], [.7, .3, .26, .04, ""], [.7, .74, .26, .2, "dark"],
+  ];
+  return `<div class="shot" style="left:${g.shotX}px;top:0;width:${g.W}px;height:${g.H}px">`
+    + ui.map(([x, y, w, h, k]) => `<div class="ui ${k}" style="left:${x * g.W}px;top:${y * g.H}px;width:${w * g.W}px;height:${h * g.H}px"></div>`).join("")
+    + `</div>` + LINKED.map((q) => { const r = elRect(g, q.box, 0); return `<div class="hl" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"></div>`; }).join("");
+}
+
+function render() {
+  const mode = document.querySelector("input[name=mode]:checked").value;
+  const leak = document.getElementById("leak").checked;
+  const g = geom(mode, mode === "lr" ? 1400 : 1100);
+  const host = document.getElementById("variants");
+  host.innerHTML = "";
+  const rows = [];
+  for (const v of VARIANTS) {
+    const out = v.run(g, { leak });
+    const m = metrics(out, g);
+    rows.push([v, m]);
+    const sec = document.createElement("section"); sec.className = "variant";
+    const leaders = out.leaders.map((l) => {
+      const d = "M" + l.pts.map((p) => p.join(",")).join(" L");
+      const e = l.pts[l.pts.length - 1];
+      return `<path class="casing" d="${d}"/><path d="${d}"/><circle cx="${e[0]}" cy="${e[1]}" r="2.5"/>`;
+    }).join("");
+    const cardsHTML = out.cards.map((c) => `<div class="card${c.flow ? " flow" : ""}${c.leak ? " focus-leak" : ""}" style="left:${c.left}px;top:${c.top}px;z-index:${c.z}">${cardHTML(c.q)}</div>`).join("");
+    const fold = out.foldY != null ? `<div class="fold" style="top:${out.foldY}px;left:0;width:${g.stage}px"><span>screengrab's foot</span></div>` : "";
+    sec.innerHTML = `
+      <div class="frame">
+        <div class="chrome"><b>${v.title}</b><span>stage ${g.stage}px · screengrab ${g.W}×${g.H}</span></div>
+        <div class="viewport"><div class="stage" style="width:${g.stage}px;height:${m.bottom}px">${drawShot(g)}${fold}${cardsHTML}
+          <svg class="leaders" width="${g.stage}" height="${m.bottom}">${leaders}</svg></div></div>
+        <div class="metrics">
+          <span class="${m.hiddenPct > 0 ? "bad" : "ok"}">quote text hidden: <b>${m.hiddenPct}%</b>${v.key === "A" && leak ? " (drawn through: text over text)" : ""}</span>
+          <span class="${m.wrong ? "bad" : "ok"}">leader lands on another card: <b>${m.wrong}</b></span>
+          <span class="${m.over ? "bad" : "ok"}">leader crosses another card: <b>${m.over}</b></span>
+          <span>longest leader: <b>${m.longest}px</b></span>
+          <span>list starts at: <b>${m.listTop}px</b></span>
+          <span>page height: <b>${m.bottom}px</b></span>
+        </div>
+      </div>
+      <div class="commentary"><div class="label">Commentary</div><ul>${v.notes.map(([k, t]) => `<li><span class="tag-bd ${k}">${{ design: "by design", bug: "bug", gap: "gap / cost", new: "proposal" }[k]}</span>${t}</li>`).join("")}</ul></div>`;
+    host.appendChild(sec);
+    const vp = sec.querySelector(".viewport"), stage = sec.querySelector(".stage");
+    const s = Math.min(1, (vp.clientWidth - 32) / g.stage);
+    stage.style.transform = `scale(${s})`;
+    vp.style.height = `${m.bottom * s + 32}px`;
+  }
+  document.getElementById("sum").innerHTML = `<tr><th>Variant</th><th>text hidden</th><th>wrong-card leaders</th><th>leaders over a card</th><th>longest leader</th><th>list starts</th></tr>`
+    + rows.map(([v, m]) => `<tr><td>${v.title.split(":")[0]}</td><td class="n">${m.hiddenPct}%</td><td class="n">${m.wrong}</td><td class="n">${m.over}</td><td class="n">${m.longest}px</td><td class="n">${m.listTop}px</td></tr>`).join("");
+}
+document.querySelectorAll("input").forEach((i) => i.addEventListener("change", render));
+window.addEventListener("resize", () => { clearTimeout(window.__t); window.__t = setTimeout(render, 120); });
+render();
+</script>
+</body>
+</html>

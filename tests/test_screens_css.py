@@ -106,3 +106,24 @@ def test_the_leader_halo_is_never_softened_by_opacity() -> None:
     for sel, body in casing:
         assert not re.search(r"(^|[;\s])(stroke-|fill-)?opacity\s*:|filter\s*:\s*opacity", body), sel
 
+
+
+def test_a_floating_card_has_its_own_opaque_paper() -> None:
+    """Floating cards overlap by design (the cascade, docs/design-screens.md S5), so the card's own
+    background is not enough: Focus Mode dissolves `.quote-card` to transparent and its class lives
+    on <html>, which reached this lens and drew a stack's quotes over one another (5 Dec 2026).
+    The wrapper in a column, a band and the free layer each carries the page's opaque paper."""
+    text = re.sub(r"/\*.*?\*/", "", CSS.read_text(encoding="utf-8"), flags=re.S)
+    papered = set()
+    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        decls = {
+            d.split(":", 1)[0].strip().lower(): d.split(":", 1)[1].strip()
+            for d in body.split(";") if ":" in d
+        }
+        if decls.get("background") != "var(--bn-colour-bg)":
+            continue
+        for part in sel.split(","):
+            part = " ".join(part.split())
+            if re.fullmatch(r"\.screens-(col|band|free) \.screens-card", part):
+                papered.add(part.split()[0])
+    assert papered == {".screens-col", ".screens-band", ".screens-free"}

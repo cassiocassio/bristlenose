@@ -58,7 +58,7 @@ board on real data.
   guide (`[`, ⌥⌘L, the rail button; `navPanel.ts`); failures arrive as reason codes (rendered by
   one English map then; localised since, `ScreensLens.tsx` `failedText`); the poll is capped and
   stops on `not_read`, and a run's completion re-reads. §6.8: a press brings a card to the front
-  (never hover), and stacks cascade (S5) — the pickers are gone. §6.9 was settled on 15 Oct 2026: the arrangement is kept in the project's
+  (never hover), and stacks cascade (S5; since 5 Dec 2026 a full column spills to the band below instead) — the pickers are gone. §6.9 was settled on 15 Oct 2026: the arrangement is kept in the project's
   own database (S5, "Saved in the project's database"), so it follows the project, not the port.
 - **Owed before it leaves Diagnostics** (security review, 14 Oct). _Paid the night of 14 Oct except where "Out of Diagnostics" below lists it as still owed._ The Diagnostics switch does not
   yet say it reads shared screens (§4.7's sentence; the help text is a 21-locale change). The index
@@ -365,14 +365,26 @@ reverses. Earlier wording is kept where it explains why._
     in and out — does not flip back and forth. At a change each card glides from its old place to
     its new one (FLIP); under reduced motion it moves at once; the leaders are measured again when
     the glide ends.
-  - **Stacks are internal, and cascade** (the owner, 15 Oct 2026: *"as the original Mac windows did
-    in 1984"* — you can see how many there are, they read as separate elements, and each card's
-    left-edge grip stays exposed). When a column runs past the screengrab its cards overlap, evenly
-    stepped down, and each later card steps `STAGGER_STEP` (8px) away from the screengrab — the left
-    column leftward, the right rightward — cascading three steps and starting again; the column is
-    sized for the widest step, so no card enters the gutter. Bands wrap onto a further line rather
-    than overlap, so they never stagger. Nothing else marks a stack. _Reverses "stacks are straight"
-    (the diagonal was prototyped and dropped on 14 Oct) and every stack-only visual._
+  - **A full column spills to the band below; no card covers another** (the owner, 5 Dec 2026).
+    A column keeps what fits beside the screengrab, whole and in its lines' order; while it would
+    run past the screengrab's foot (or 320px, whichever is taller), the card whose line is farthest
+    from the column goes to the band below, among that band's cards in its line's order, with the
+    band's vertical leader. One card always stays. _Reverses the 15 Oct cascade ("stacks are
+    internal, and cascade … as the original Mac windows did in 1984"): a covered window shows its
+    title bar, a covered quote shows two lines and stops mid-sentence (50% of the linked quotes'
+    text hidden on a measured screen), and a leader could start under the card in front, so it
+    seemed to belong to the wrong quote. Measured with the alternatives in
+    `docs/mockups/screens-board-layout-alternatives.html`._ Cost, accepted: a card about a mid-page
+    line can sit under the screengrab, and where a card goes depends on its neighbours' heights.
+    **The other four layouts stay, for a debug build only** (`layout.ts` `BoardLayout`;
+    `utils/debugBuild.ts`): a Layout menu on the sub line picks the cascade, the cascade with each
+    leader kept on its card's showing strip, a column that runs long, or a column that runs long
+    beside the list (the list filling the screengrab's track, leaders routed in the gutter). No
+    researcher sees the menu, and a pick left in storage is ignored outside a debug build.
+  - **Floating cards carry their own paper** (5 Dec 2026): a card in a column, a band or the free
+    layer has an opaque background on its wrapper, so a rule that clears the card's own (Focus
+    Mode's dissolve, whose class lives on `<html>` and so reaches this lens) cannot make a card
+    see-through where cards meet. Pinned by `tests/test_screens_css.py`.
 - **Moving a card from the keyboard** (WCAG 2.1.1, 15 Oct, review): **⌥ + an arrow** moves the
   focused card one step (`MOVE_STEP`, 24px): ↑/↓ along its edge beside the screengrab, ←/→ along a
   band above or below it, ←/→ beside it to the other side; a card dropped over the screengrab moves
@@ -849,8 +861,8 @@ can answer it cheaply, and decides whether S1–S6 appear at all.
 7. **Should the hover thumbnails share the sampling?** The text-diff moments are where the screen
    changed in a way a person reads.
 8. ~~**On the board, hover or click to bring a quote to the front, and straight or diagonal stacks?**~~
-   Settled 14 Oct 2026: click, and straight (§2, S5). _Stacks reversed on 15 Oct: they cascade
-   (S5); and any press on a card brings it to the front._
+   Settled 14 Oct 2026: click, and straight (§2, S5). _Stacks reversed on 15 Oct (they cascade), and gone on 5 Dec (a full column spills;
+   S5). Any press on a card brings it to the front._
 9. ~~**Whose arrangement is it?** A rearranged board is a researcher edit; is it saved per project like
    other edits, and does it reach the export one day?~~ Settled 15 Oct 2026: per project, in its
    database, like the other edits (S5). ~~The export question stays open with question 6.~~ The

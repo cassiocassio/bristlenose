@@ -238,8 +238,15 @@
    for all, on the wrapper (so the card's own .bn-focused shadow and dark-mode ring stay the shared
    ones, drawn over it). Softer and tighter than a tooltip's, so two cards overlapping in a stack
    read as two clean edges rather than a smudge. A first value; a lab will tune it. Cards in the list
-   under the screengrab sit in the page's flow and carry none, as on the Quotes lens. */
+   under the screengrab sit in the page's flow and carry none, as on the Quotes lens.
+   The wrapper is also the card's paper: floating cards overlap by design (the cascade), so a rule
+   that clears the card's own background must never make a stack see-through. Focus Mode does
+   exactly that (templates/focus-mode.css dissolves .quote-card to transparent, and its class lives
+   on <html>, so it reaches this lens); before this, a stack in Focus Mode drew its quotes' text
+   over one another (5 Dec 2026). Under an opaque card this paper is never seen. Pinned by
+   tests/test_screens_css.py. */
 .screens-col .screens-card, .screens-band .screens-card, .screens-free .screens-card {
+  background: var(--bn-colour-bg);
   box-shadow: 0 1px 2px var(--bn-colour-shadow), 0 2px 6px color-mix(in srgb, var(--bn-colour-shadow) 50%, transparent);
 }
 .screens-stage .screens-card .quote-body { font-size: var(--bn-text-label); line-height: var(--bn-text-label-lh); }
@@ -323,3 +330,15 @@ svg.screens-leaders .lead-shot circle { stroke: var(--screens-paper); stroke-wid
 @media (prefers-reduced-motion: reduce) {
   .screens-hl, .screens-slide { transition: none; }
 }
+
+/* "beside-list" (a debug build's layout, layout.ts BoardLayout): the list's cards in lanes inside
+   the board, under the screengrab and under each column's last card. List cards: no shadow. */
+.screens-lanes { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.screens-lanes .screens-card { position: absolute; pointer-events: auto; }
+
+/* The debug build's Layout menu (utils/debugBuild.ts): never shown to a researcher. */
+.screens-debug-layout {
+  flex: none; display: inline-flex; gap: var(--bn-space-xs); align-items: baseline;
+  font-size: var(--bn-text-caption); color: var(--bn-colour-muted);
+}
+.screens-debug-layout select { font: inherit; }

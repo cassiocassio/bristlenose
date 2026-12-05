@@ -11,6 +11,7 @@ import { FocusProvider, useFocus } from "../../contexts/FocusContext";
 import { arrangementFor, CARD_W, COLUMN_GUTTER, MOVE_STEP, resetArrangementMemory, type Arrangement } from "./layout";
 import { resetScreensNav, screensNavState, toggleScreensNav } from "./navPanel";
 import { useScreensCount } from "./screensCount";
+import { resetBoardLayout } from "./layoutChoice";
 
 vi.mock("../../utils/announce", () => ({ announce: vi.fn(), setAnnounceElement: vi.fn() }));
 // jsdom has no canvas and resolves no CSS variable, so the paper sampler and the accent probe are
@@ -134,6 +135,7 @@ beforeEach(() => {
   resetScreensNav();
   resetLiveResize();
   resetUndoStore();
+  resetBoardLayout();
   vi.mocked(getCodebook).mockResolvedValue({ all_tag_names: [], groups: [], ungrouped: [] } as never);
   serverArrangements = [];
   // The fake server keeps what is PUT to it, one version per write, as the route does.
@@ -766,9 +768,9 @@ describe("a keyboard route to every card", () => {
     return true;
   }
 
-  it("reaches a control in every card, a stacked column's included", async () => {
+  it("reaches a control in every card, a spilled column's included", async () => {
     // A stage wide enough for one column, a screengrab, and cards tall enough that three pinned
-    // close together must stack.
+    // close together will not fit beside it: the default layout spills them to the band below.
     const w = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
     const h = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
     const oh = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
@@ -784,7 +786,8 @@ describe("a keyboard route to every card", () => {
       mockApi(screensResponse({ screens: [{ key: "url:/x", name: "/x", quotes: 3, tabs: [stack] }] }));
       const { container } = render(<ScreensLens />);
       await waitFor(() => expect(container.querySelectorAll(".screens-card")).toHaveLength(3));
-      await waitFor(() => expect(container.querySelector(".screens-col-r.stacked")).not.toBeNull());
+      await waitFor(() => expect(container.querySelector(".screens-band-b .screens-card")).not.toBeNull());
+      expect(container.querySelector(".screens-col-r.stacked")).toBeNull(); // no card covers another
       const cards = [...container.querySelectorAll<HTMLElement>(".screens-card")];
       for (const card of cards) {
         const reach = [...card.querySelectorAll<HTMLElement>("button, a[href]")].filter(tabbable);
@@ -2491,5 +2494,53 @@ describe("a screengrab that failed once (R91)", () => {
     render(<ScreensLens />);
     await waitFor(() => expect(document.querySelector("img.screens-slide.is-current")).not.toBeNull());
     expect(screen.queryByText("Screenshot unavailable.")).toBeNull();
+  });
+});
+
+
+// The owner, 5 Dec 2026: researchers get the spill layout and no menu; a debug build may pick any
+// of the five (layout.ts BoardLayout) to compare them on a real study.
+describe("the board's layout", () => {
+  const flag = window as unknown as Record<string, unknown>;
+  afterEach(() => {
+    delete flag.__BRISTLENOSE_DEBUG_BUILD__;
+  });
+
+  async function renderBoard() {
+    const w = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+    const h = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    const oh = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
+    onTestFinished(() => {
+      w.mockRestore();
+      h.mockRestore();
+      oh.mockRestore();
+    });
+    mockApi(screensResponse());
+    const r = render(<ScreensLens />);
+    await waitFor(() => expect(r.container.querySelectorAll(".screens-card")).toHaveLength(2));
+    return r;
+  }
+
+  it("offers a researcher no Layout menu, and ignores a pick a debug session left behind", async () => {
+    localStorage.setItem("bristlenose-screens-debug-layout", "beside-list");
+    const { container } = await renderBoard();
+    expect(container.querySelector(".screens-debug-layout")).toBeNull();
+    await waitFor(() => expect(container.querySelector(".screens-loose .screens-card")).not.toBeNull());
+    expect(container.querySelector(".screens-lanes")).toBeNull();
+  });
+
+  it("offers the Layout menu in a debug build, and lays the list in lanes beside the column", async () => {
+    flag.__BRISTLENOSE_DEBUG_BUILD__ = true;
+    const { container } = await renderBoard();
+    const select = container.querySelector<HTMLSelectElement>(".screens-debug-layout select")!;
+    expect(select.value).toBe("spill");
+    expect([...select.options].map((o) => o.value)).toEqual(["spill", "cascade", "cascade-strip", "run-long", "beside-list"]);
+    fireEvent.change(select, { target: { value: "beside-list" } });
+    await waitFor(() => expect(container.querySelector(".screens-lanes .screens-card")).not.toBeNull());
+    expect(container.querySelector(".screens-loose")).toBeNull();
+    // The list's card has a place in the board, and the pick outlives a remount.
+    const lane = container.querySelector<HTMLElement>(".screens-lanes .screens-card")!;
+    await waitFor(() => expect(lane.style.visibility).not.toBe("hidden"));
+    expect(localStorage.getItem("bristlenose-screens-debug-layout")).toBe("beside-list");
   });
 });

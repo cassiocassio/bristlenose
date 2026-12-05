@@ -165,6 +165,13 @@ struct WebView: NSViewRepresentable {
         // one (docs/design-people.md § UX iteration 3).
         scripts.append("window.__BRISTLENOSE_NATIVE_PERSON_PICKER__ = true;")
 
+        // A Debug build (Cmd+R) says so, for comparison tools no researcher sees: the Screens
+        // lens's Layout menu (`frontend/src/utils/debugBuild.ts`). Release builds — the App
+        // Store, TestFlight and the Developer-ID beta — never carry it.
+        #if DEBUG
+        scripts.append("window.__BRISTLENOSE_DEBUG_BUILD__ = true;")
+        #endif
+
         // The AppKit sidebar draws AutoCode's progress and endings, so the report draws no
         // AutoCode pop-up of its own (landing plan D38, D40, D51); `hostShowsAutoCode()` in
         // `frontend/src/utils/embedded.ts`. The SwiftUI sidebar does not, and keeps it. The

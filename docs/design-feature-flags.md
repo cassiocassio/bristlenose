@@ -209,6 +209,7 @@ monkeypatch).
 | `isExportMode()` (`utils/exportData.ts`) | `window.BRISTLENOSE_EXPORT` | opened from an exported HTML file |
 | `isDesktop()` (`utils/platform.ts`) | `<html data-platform="desktop">` | server says the host is the desktop app |
 | `__BRISTLENOSE_DEV__` (inline read in `NavBar.tsx`, `AppLayout.tsx`) | script tag injected by `create_app` when `dev` | responsive playground |
+| `isDebugBuild()` (`utils/debugBuild.ts`, not cached) | `window.__BRISTLENOSE_DEBUG_BUILD__` (injected by `WebView.swift` under `#if DEBUG`) or `__BRISTLENOSE_DEV__` | the Mac Debug build or `serve --dev`: tier D in the SPA. Never App Store, TestFlight, the Developer-ID beta, plain `serve` or an export. First user: the Screens lens's Layout menu (5 Dec 2026) |
 
 All three helpers cache on first read, so a test that needs a different mode
 sets the global *before* the first call or resets the module. `isEmbedded()`

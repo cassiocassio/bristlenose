@@ -15,9 +15,12 @@
  *   automatic leaders do not cross.
  * - Widths, by mode: two side columns ("lr"), one on the right ("r"), or rows above and below
  *   ("rows"). The mode changes only at a threshold, with HYSTERESIS.
- * - A column that would run past the screengrab stacks, and each later card in a stack steps
- *   diagonally down and away from the screengrab (STAGGER_STEP), as the 1984 Mac cascaded windows:
- *   you can count them, they read as separate cards, and each one's left-edge grip shows.
+ * - A column that would run past the screengrab SPILLS (the default, the owner, 5 Dec 2026): it keeps
+ *   what fits beside the screengrab without overlap, and the cards whose lines are farthest from it
+ *   go to the band below, in their lines' order. No card covers another. The other layouts
+ *   (BoardLayout) are kept for comparison in a debug build only: the 15 Oct cascade, the cascade
+ *   with its leaders kept on each card's exposed strip, a column that runs long, and a column that
+ *   runs long beside the list with its leaders routed in the gutter.
  * - Arrangement: automatic until the researcher drags a card; then the whole board is custom, every
  *   card frozen where it was as INTENT relative to the screengrab, and nothing re-flows until Tidy.
  */
@@ -46,6 +49,26 @@ export const GUTTER = 12;
 export const MIN_STEP = 46;
 
 export type Side = "L" | "R";
+
+/**
+ * How an automatic column that will not fit beside the screengrab is laid out
+ * (docs/mockups/screens-board-layout-alternatives.html, the five measured on one screen):
+ * - "spill": the column keeps what fits; the farthest lines' cards go to the band below. Default.
+ * - "cascade": the column is squeezed to the screengrab's height and its cards overlap, stepping
+ *   down and away from it (STAGGER_STEP), as the 1984 Mac cascaded windows (15 Oct 2026).
+ * - "cascade-strip": the cascade, with each leader kept on the strip of its card a later one leaves
+ *   showing, so no leader ends inside the wrong quote.
+ * - "run-long": no stacking: the column runs past the screengrab's foot, the list starts under it.
+ * - "beside-list": the column runs long beside the list, which fills the screengrab's track; a
+ *   leader that cannot go straight steps into the gutter and runs there (routedLeaderPath).
+ * Only "spill" reaches a researcher; the others are a debug build's choice.
+ */
+export type BoardLayout = "spill" | "cascade" | "cascade-strip" | "run-long" | "beside-list";
+export const DEFAULT_LAYOUT: BoardLayout = "spill";
+export const BOARD_LAYOUTS: readonly BoardLayout[] = ["spill", "cascade", "cascade-strip", "run-long", "beside-list"];
+export function isBoardLayout(v: unknown): v is BoardLayout {
+  return typeof v === "string" && (BOARD_LAYOUTS as readonly string[]).includes(v);
+}
 /** The four edges of the screengrab a card can annotate. */
 export type Edge = "L" | "R" | "T" | "B";
 /** The board's arrangement for a stage width: two side columns, one (right), or rows. */
@@ -123,6 +146,7 @@ export interface Placed {
 export function placeColumn(
   cards: { want: number; height: number }[],
   limit: number,
+  stack = true,
 ): { placed: Placed[]; stacked: boolean; bottom: number } {
   if (cards.length === 0) return { placed: [], stacked: false, bottom: 0 };
   const placed: Placed[] = [];
@@ -135,7 +159,7 @@ export function placeColumn(
   const last = cards[cards.length - 1];
   const budget = Math.max(limit, 320);
   const overflow = placed[placed.length - 1].top + last.height > budget;
-  if (!overflow || cards.length < 2) {
+  if (!stack || !overflow || cards.length < 2) {
     return { placed, stacked: false, bottom: placed[placed.length - 1].top + last.height };
   }
   const start = Math.max(0, Math.min(cards[0].want, budget - last.height - MIN_STEP * (cards.length - 1)));
@@ -170,7 +194,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * same point and their leaders fan into it. `edge` is the edge of the screengrab the card annotates;
  * without one (a card dropped over the screengrab) the side facing the line is used.
  */
-export function leaderPath(card: Rect, element: Rect, edge?: Edge): { d: string; end: [number, number] } {
+export function leaderPath(card: Rect, element: Rect, edge?: Edge, strip?: number): { d: string; end: [number, number] } {
   const vertical = edge === "T" || edge === "B";
   if (vertical) {
     const down = edge === "T";
@@ -188,12 +212,67 @@ export function leaderPath(card: Rect, element: Rect, edge?: Edge): { d: string;
   const nx = fromRight ? card.left + card.width : card.left;
   const hx = fromRight ? element.left - 3 : element.left + element.width + 3;
   const hy = element.top + element.height / 2;
-  if (hy >= card.top + LEADER_INSET && hy <= card.top + card.height - LEADER_INSET) {
+  // `strip`: how much of the card shows under the next card of a stack ("cascade-strip"). A leader
+  // that starts lower would start on, and seem to belong to, the card in front.
+  const shown = Math.min(card.height, strip ?? card.height);
+  if (hy >= card.top + LEADER_INSET && hy <= card.top + shown - LEADER_INSET) {
     return { d: `M${nx},${hy} L${hx},${hy}`, end: [hx, hy] };
   }
   const ny = card.top + 16;
   const sx = nx + (fromRight ? SHOULDER : -SHOULDER);
   return { d: `M${nx},${ny} L${sx},${ny} L${hx},${hy}`, end: [hx, hy] };
+}
+
+/** How far apart neighbouring routed leaders run in a gutter, and how far the outermost keeps from
+ *  its edges. */
+export const ROUTE_STEP = 5;
+const ROUTE_INSET = 6;
+
+/**
+ * Where the k-th routed leader of a side runs in the gutter between its column and the screengrab
+ * ("beside-list"). Taken in the cards' order down the column, each lower card's run is nearer the
+ * screengrab, so a higher card's shoulder never crosses a lower card's run.
+ */
+export function gutterX(side: Side, shotEdge: number, k: number): number {
+  const reach = Math.min(k * ROUTE_STEP, COLUMN_GUTTER - 2 * ROUTE_INSET);
+  return side === "R" ? shotEdge + COLUMN_GUTTER - ROUTE_INSET - reach : shotEdge - COLUMN_GUTTER + ROUTE_INSET + reach;
+}
+
+/**
+ * A port-orthogonal leader ("beside-list"): straight where the line is level with the card, else
+ * out of the card's facing edge into the gutter at `gx`, along the gutter to the line's height, and
+ * across to the line. It never leaves the gutter beside a card, so it crosses no card in the list.
+ * `routed` says whether it needed the gutter (and so took one of its runs).
+ */
+export function routedLeaderPath(card: Rect, element: Rect, side: Side, gx: number): { d: string; end: [number, number]; routed: boolean } {
+  const fromRight = side === "L";
+  const nx = fromRight ? card.left + card.width : card.left;
+  const hx = fromRight ? element.left - 3 : element.left + element.width + 3;
+  const hy = element.top + element.height / 2;
+  if (hy >= card.top + LEADER_INSET && hy <= card.top + card.height - LEADER_INSET) {
+    return { d: `M${nx},${hy} L${hx},${hy}`, end: [hx, hy], routed: false };
+  }
+  const ny = card.top + 16;
+  return { d: `M${nx},${ny} L${gx},${ny} L${gx},${hy} L${hx},${hy}`, end: [hx, hy], routed: true };
+}
+
+/** The gap between list cards, across and down (--bn-space-md). */
+export const LIST_GAP = 16;
+
+/**
+ * Lanes for the list ("beside-list"): each card, in time order, to the lane whose foot is highest,
+ * the leftmost on a tie — as the list's grid-lanes packs. A lane is `{ x, y }`, where its cards
+ * start. Returns each card's top-left.
+ */
+export function placeLanes(heights: number[], lanes: { x: number; y: number }[]): { left: number; top: number }[] {
+  const feet = lanes.map((l) => ({ ...l }));
+  return heights.map((h) => {
+    let best = feet[0];
+    for (const l of feet) if (l.y < best.y || (l.y === best.y && l.x < best.x)) best = l;
+    const at = { left: best.x, top: best.y };
+    best.y += h + LIST_GAP;
+    return at;
+  });
 }
 
 // ── A band above or below the screengrab ───────────────────────────────────
@@ -253,6 +332,12 @@ export interface Spot {
 
 export interface Composition {
   at: Record<string, Spot>;
+  /** Which layout made it. */
+  layout: BoardLayout;
+  /** "cascade-strip": how much of each covered card shows above the next one in its stack. */
+  strip: Record<string, number>;
+  /** How far each side column runs down from the screengrab's top (0 for a side with no card). */
+  sideBottom: Record<Side, number>;
   stacked: Record<Side, boolean>;
   /** How far the side columns run down from the screengrab's top. */
   colBottom: number;
@@ -268,30 +353,56 @@ const centreY = (b: Box) => b.y + b.h / 2;
  * which breaks ties; columns are ordered by their lines' heights and stack (with the diagonal
  * stagger) when they run long; bands by their lines left to right.
  */
-export function composeBoard(cards: BoardCard[], mode: Mode, shot: { W: number; H: number }): Composition {
+export function composeBoard(
+  cards: BoardCard[],
+  mode: Mode,
+  shot: { W: number; H: number },
+  layout: BoardLayout = DEFAULT_LAYOUT,
+): Composition {
   const at: Record<string, Spot> = {};
   const stacked: Record<Side, boolean> = { L: false, R: false };
   const band: Record<"T" | "B", number> = { T: 0, B: 0 };
+  const strip: Record<string, number> = {};
+  const sideBottom: Record<Side, number> = { L: 0, R: 0 };
+  const stack = layout === "cascade" || layout === "cascade-strip";
+  // "spill": a card sent from its column to the band below.
+  const spilled = new Set<string>();
   let colBottom = 0;
   for (const side of ["L", "R"] as Side[]) {
-    const col = cards
+    let col = cards
       .filter((c) => edgeFor(c.anchor, mode) === side)
       .map((c, i) => ({ c, i, want: Math.max(0, centreY(c.anchor) * shot.H - 20) }))
       .sort((a, b) => a.want - b.want || a.i - b.i);
     if (!col.length) continue;
-    const { placed, stacked: st, bottom } = placeColumn(col.map((x) => ({ want: x.want, height: x.c.height })), shot.H);
+    if (layout === "spill") {
+      // Keep what fits beside the screengrab, whole; send the card whose line is farthest from the
+      // column to the band below (the lowest line on a tie), until the rest fit. One always stays.
+      const far = (x: (typeof col)[number]) => (side === "R" ? 1 - (x.c.anchor.x + x.c.anchor.w) : x.c.anchor.x);
+      const budget = Math.max(shot.H, 320);
+      for (;;) {
+        const { bottom } = placeColumn(col.map((x) => ({ want: x.want, height: x.c.height })), shot.H, false);
+        if (col.length < 2 || bottom <= budget) break;
+        const out = col.reduce((a, b) => (far(b) > far(a) || (far(b) === far(a) && b.want > a.want) ? b : a));
+        spilled.add(out.c.id);
+        col = col.filter((x) => x !== out);
+      }
+    }
+    const { placed, stacked: st, bottom } = placeColumn(col.map((x) => ({ want: x.want, height: x.c.height })), shot.H, stack);
     col.forEach((x, i) => {
       const k = st ? i % (STAGGER_STEPS + 1) : 0;
       const left = side === "L" ? MAX_STAGGER - k * STAGGER_STEP : k * STAGGER_STEP;
       at[x.c.id] = { edge: side, top: placed[i].top, left, z: 2 + i };
+      if (st && layout === "cascade-strip" && i < col.length - 1) strip[x.c.id] = placed[i + 1].top - placed[i].top;
     });
     stacked[side] = st;
+    sideBottom[side] = bottom;
     colBottom = Math.max(colBottom, bottom);
   }
+  const edgeOf = (c: BoardCard): Edge => (spilled.has(c.id) ? "B" : edgeFor(c.anchor, mode));
   for (const edge of ["T", "B"] as const) {
     const row = cards
       .map((c, i) => ({ c, i }))
-      .filter((x) => edgeFor(x.c.anchor, mode) === edge)
+      .filter((x) => edgeOf(x.c) === edge)
       .sort((a, b) => centreX(a.c.anchor) - centreX(b.c.anchor) || a.i - b.i);
     if (!row.length) continue;
     const { lefts, tops, height } = placeRow(
@@ -301,7 +412,7 @@ export function composeBoard(cards: BoardCard[], mode: Mode, shot: { W: number; 
     row.forEach((x, i) => (at[x.c.id] = { edge, top: tops[i], left: lefts[i], z: 2 }));
     band[edge] = height;
   }
-  return { at, stacked, colBottom, band };
+  return { at, layout, strip, sideBottom, stacked, colBottom, band };
 }
 
 // ── Arrangement: automatic, or the researcher's ─────────────────────────────

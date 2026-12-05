@@ -13,6 +13,12 @@ import {
   COLUMN_W,
   composeBoard,
   customFrame,
+  BOARD_LAYOUTS,
+  DEFAULT_LAYOUT,
+  gutterX,
+  LIST_GAP,
+  placeLanes,
+  routedLeaderPath,
   edgeFor,
   HYSTERESIS,
   intentFromRect,
@@ -279,18 +285,18 @@ describe("composeBoard", () => {
     expect(byLeft).toEqual(["c1", "c3", "c2", "c0"]);
   });
 
-  // The owner, 15 Oct 2026: as the 1984 Mac cascaded its windows — you can count them, they read as
+  // The cascade, a debug build's layout since 5 Dec 2026. The owner, 15 Oct 2026: as the 1984 Mac cascaded its windows — you can count them, they read as
   // separate cards, and each one's left-edge grip shows.
   it("steps each later card of a stack diagonally away from the screengrab, within its column", () => {
     const tall = (side: number) => Array.from({ length: 6 }, (_, i) => ({
       id: `s${i}`, height: 150, anchor: { x: side, y: 0.1 + i * 0.02, w: 0.05, h: 0.02 },
     }));
-    const right = composeBoard(tall(0.8), "lr", { W: 700, H: 400 });
+    const right = composeBoard(tall(0.8), "lr", { W: 700, H: 400 }, "cascade");
     expect(right.stacked.R).toBe(true);
     const r = [0, 1, 2, 3, 4].map((i) => right.at[`s${i}`]);
     expect(r.map((s) => s.left)).toEqual([0, STAGGER_STEP, 2 * STAGGER_STEP, 3 * STAGGER_STEP, 0]); // away = right; the cascade restarts
     for (let i = 1; i < 4; i++) expect(r[i].top).toBeGreaterThan(r[i - 1].top); // and down
-    const left = composeBoard(tall(0.05), "lr", { W: 700, H: 400 });
+    const left = composeBoard(tall(0.05), "lr", { W: 700, H: 400 }, "cascade");
     const l = [0, 1, 2].map((i) => left.at[`s${i}`].left);
     expect(l).toEqual([MAX_STAGGER, MAX_STAGGER - STAGGER_STEP, MAX_STAGGER - 2 * STAGGER_STEP]); // away = left
     for (const s of Object.values(left.at)) expect(s.left + CARD_W).toBeLessThanOrEqual(COLUMN_W); // never into the gutter
@@ -302,7 +308,7 @@ describe("composeBoard", () => {
       for (const c of cards) expect(overlaps(rects[c.id], guarded), `${side} ${c.id}`).toBe(false);
     }
     // A column with room does not stagger: every card flush to the gutter.
-    const calm = composeBoard([tall(0.05)[0]], "lr", { W: 700, H: 400 });
+    const calm = composeBoard([tall(0.05)[0]], "lr", { W: 700, H: 400 }, "cascade");
     expect(calm.at.s0.left).toBe(MAX_STAGGER);
   });
 });
@@ -591,5 +597,122 @@ describe("arrangement storage", () => {
     setArrangement("1", "url:/x", "s1", { a: edge("L", 0.3) });
     expect(arrangementFor("2", "url:/x", "s1")).toBeNull();
     expect(topZ("2")).toBe(30);
+  });
+});
+
+
+// ── The layouts (the owner, 5 Dec 2026: spill for everyone; the rest a debug build's choice) ──
+// docs/mockups/screens-board-layout-alternatives.html measures all five on one screen.
+
+/** Three tall cards about lines down the right of the page, one of them far to the left. */
+const crowded = (): BoardCard[] => [
+  { id: "near1", height: 220, anchor: { x: 0.9, y: 0.25, w: 0.06, h: 0.03 } },
+  { id: "far", height: 200, anchor: { x: 0.1, y: 0.5, w: 0.1, h: 0.03 } },
+  { id: "near2", height: 240, anchor: { x: 0.7, y: 0.45, w: 0.15, h: 0.03 } },
+];
+const ONE_COL = { W: 700, H: 400 };
+const overlapsAny = (rects: Record<string, Rect>) =>
+  Object.entries(rects).some(([a, ra]) => Object.entries(rects).some(([b, rb]) => a < b && overlaps(ra, rb)));
+
+describe("board layouts", () => {
+  it("spills by default: no card covers another, and none sits over the screengrab, in any mode", () => {
+    expect(DEFAULT_LAYOUT).toBe("spill");
+    for (const mode of ["lr", "r", "rows"] as Mode[]) {
+      for (let seed = 1; seed <= 25; seed++) {
+        const cards = lines(1 + (seed % 9), seed);
+        const comp = composeBoard(cards, mode, SIZES[mode]);
+        expect(comp.layout).toBe("spill");
+        expect(comp.stacked).toEqual({ L: false, R: false });
+        const { shot, cards: rects } = boardRects(comp, cards, mode, SIZES[mode]);
+        const sides = cards.filter((c) => comp.at[c.id].edge === "L" || comp.at[c.id].edge === "R");
+        const sideRects = Object.fromEntries(sides.map((c) => [c.id, rects[c.id]]));
+        expect(overlapsAny(sideRects), `${mode} seed ${seed}`).toBe(false);
+        // And beside it: a column of more than one card ends by the screengrab's foot.
+        for (const side of ["L", "R"] as const) {
+          if (sides.filter((c) => comp.at[c.id].edge === side).length > 1) {
+            expect(comp.sideBottom[side], `${mode} seed ${seed} ${side}`).toBeLessThanOrEqual(Math.max(SIZES[mode].H, 320));
+          }
+        }
+        for (const c of cards) expect(overlaps(rects[c.id], shot), `${mode} seed ${seed} ${c.id}`).toBe(false);
+      }
+    }
+  });
+
+  it("keeps what fits beside the screengrab and sends the farthest line's card to the band below", () => {
+    const comp = composeBoard(crowded(), "r", ONE_COL, "spill");
+    expect(comp.at.far.edge).toBe("B"); // its line is in the left half, farthest from the right column
+    expect(comp.at.near1.edge).toBe("R");
+    expect(comp.colBottom).toBeLessThanOrEqual(ONE_COL.H);
+    // A column with room spills nothing.
+    const calm = composeBoard([crowded()[0]], "r", ONE_COL, "spill");
+    expect(calm.at.near1.edge).toBe("R");
+    // One card always stays, however tall.
+    const giant = composeBoard([{ ...crowded()[0], height: 900 }], "r", ONE_COL, "spill");
+    expect(giant.at.near1.edge).toBe("R");
+  });
+
+  it("runs long without stacking: every card whole, in its lines' order, past the screengrab's foot", () => {
+    for (const layout of ["run-long", "beside-list"] as const) {
+      const cards = crowded();
+      const comp = composeBoard(cards, "r", ONE_COL, layout);
+      expect(comp.stacked.R, layout).toBe(false);
+      expect(comp.colBottom, layout).toBeGreaterThan(ONE_COL.H);
+      expect(comp.sideBottom.R, layout).toBe(comp.colBottom);
+      const tops = ["near1", "near2", "far"].map((d) => comp.at[d].top);
+      expect(tops[1]).toBeGreaterThanOrEqual(tops[0] + 220);
+      expect(tops[2]).toBeGreaterThanOrEqual(tops[1] + 240);
+    }
+  });
+
+  it("cascade-strip records how much of each covered card shows, and keeps its leader there", () => {
+    const comp = composeBoard(crowded(), "r", ONE_COL, "cascade-strip");
+    expect(comp.stacked.R).toBe(true);
+    const order = ["near1", "near2", "far"];
+    expect(comp.strip.near1).toBeCloseTo(comp.at.near2.top - comp.at.near1.top, 6);
+    expect(comp.strip.far).toBeUndefined(); // the front card shows whole
+    // A line level with the covered part of a card: the leader leaves from the strip instead.
+    const card: Rect = { left: 500, top: 100, width: CARD_W, height: 220 };
+    const line: Rect = { left: 100, top: 280, width: 40, height: 10 };
+    const plain = leaderPath(card, line, "R");
+    const kept = leaderPath(card, line, "R", 60);
+    expect(plain.d.startsWith("M500,285")).toBe(true); // straight, at the line's height: under the next card
+    expect(kept.d.startsWith("M500,116")).toBe(true); // the shoulder, on the strip
+    expect(order.every((d) => d in comp.at)).toBe(true);
+    // The plain cascade keeps no strips.
+    expect(composeBoard(crowded(), "r", ONE_COL, "cascade").strip).toEqual({});
+  });
+
+  it("routes a leader that cannot go straight through the gutter, nearer the screengrab for a lower card", () => {
+    const shotRight = 700;
+    const elem: Rect = { left: 600, top: 50, width: 40, height: 10 };
+    const card = (top: number): Rect => ({ left: shotRight + COLUMN_GUTTER, top, width: CARD_W, height: 150 });
+    const level = routedLeaderPath(card(0), elem, "R", gutterX("R", shotRight, 0));
+    expect(level.routed).toBe(false);
+    const xs = [0, 1, 2].map((k) => gutterX("R", shotRight, k));
+    for (const x of xs) expect(x > shotRight && x < shotRight + COLUMN_GUTTER).toBe(true);
+    expect(xs[1]).toBeLessThan(xs[0]); // a lower card's run is nearer the screengrab
+    const low = routedLeaderPath(card(400), elem, "R", xs[0]);
+    expect(low.routed).toBe(true);
+    // Out of the card, along the gutter, across to the line: the run stays in the gutter.
+    expect(low.d).toBe(`M${shotRight + COLUMN_GUTTER},416 L${xs[0]},416 L${xs[0]},55 L643,55`);
+    // The left side mirrors it, and the runs never leave the gutter however many there are.
+    for (let k = 0; k < 12; k++) {
+      const x = gutterX("L", 400, k);
+      expect(x > 400 - COLUMN_GUTTER && x < 400).toBe(true);
+    }
+  });
+
+  it("packs the list into the lane whose foot is highest, the leftmost on a tie", () => {
+    const at = placeLanes([100, 50, 80, 30, 60], [{ x: 0, y: 500 }, { x: 356, y: 500 }, { x: 800, y: 200 }]);
+    expect(at[0]).toEqual({ left: 800, top: 200 }); // the column's lane starts highest
+    expect(at[1]).toEqual({ left: 800, top: 200 + 100 + LIST_GAP });
+    expect(at[2]).toEqual({ left: 800, top: 382 }); // foot 382 < 500
+    expect(at[3]).toEqual({ left: 800, top: 382 + 80 + LIST_GAP }); // foot 478 < 500
+    expect(at[4]).toEqual({ left: 0, top: 500 }); // foot 524: the leftmost of the two at 500
+  });
+
+  it("knows the five layouts, and makes each one's composition", () => {
+    expect(BOARD_LAYOUTS).toEqual(["spill", "cascade", "cascade-strip", "run-long", "beside-list"]);
+    for (const layout of BOARD_LAYOUTS) expect(composeBoard(crowded(), "r", ONE_COL, layout).layout).toBe(layout);
   });
 });

@@ -58,8 +58,13 @@ import {
   composeBoard,
   customFrame,
   edgeFor,
+  gutterX,
   intentFromRect,
   leaderPath,
+  LIST_GAP,
+  MAX_STAGGER,
+  placeLanes,
+  routedLeaderPath,
   loadArrangements,
   migrateArrangement,
   reloadArrangements,
@@ -72,6 +77,7 @@ import {
   versionKey,
   type Arrangement,
   type BoardCard,
+  type BoardLayout,
   type Composition,
   type Edge,
   type Intent,
@@ -85,6 +91,8 @@ import { postScreensArrangement } from "../../shims/bridge";
 import { reportScreensNav, useScreensNav } from "./navPanel";
 import { setScreensCount, ZERO_SCREENS_COUNT } from "./screensCount";
 import { featureFlags } from "../../utils/featureFlags";
+import { isDebugBuild } from "../../utils/debugBuild";
+import { setBoardLayout, useBoardLayout } from "./layoutChoice";
 import { choosePaper, papers, readAccents, samplePaper, type Rgb } from "./paper";
 import "./screens.css";
 import { isPathScreen, screenRef, screensArrival, screenTitle, stillUrl } from "./screenModel";
@@ -1037,7 +1045,23 @@ interface Laid {
   colH: number;
   /** The board's least height, so a card placed low is not cut off. */
   boardMin: number;
+  /** "beside-list": each listed card's top-left in the board, in the lanes under and beside the
+   *  screengrab. Otherwise empty: the list flows under the board. */
+  lanes: Record<string, { left: number; top: number }>;
 }
+
+/** The debug build's Layout menu (layoutChoice.ts): the five layouts measured side by side in
+ *  docs/mockups/screens-board-layout-alternatives.html, under that page's letters. English only:
+ *  no researcher sees it. */
+const LAYOUT_LABELS: Record<BoardLayout, string> = {
+  spill: "D · Spill to the band (default)",
+  cascade: "A · Cascade",
+  "cascade-strip": "A′ · Cascade, leader on its strip",
+  "run-long": "B · Run long",
+  "beside-list": "C · Run long beside the list",
+};
+/** Between the screengrab (or the band under it) and the list's lanes, in "beside-list". */
+const LANES_TOP = 24;
 
 /** How long a card glides from its old place to its new one (ms). */
 const GLIDE_MS = 260;
@@ -1149,6 +1173,9 @@ function ScreenBoard(props: BoardProps) {
   const { t } = useTranslation();
   const { projectId, screen, tabIdx, byId, store, said } = props;
   const { setFocus, registerVisibleQuoteIds, clearSelection, toggleSelection, setAnchor } = useFocus();
+  // Which layout the automatic board uses: always "spill" for a researcher (layoutChoice.ts).
+  const layout = useBoardLayout();
+  const debug = isDebugBuild();
   const tab = screen.tabs[tabIdx];
   const multi = screen.tabs.length > 1;
   const slides = useStills(screen.tabs, tabIdx, 1600);
@@ -1334,7 +1361,14 @@ function ScreenBoard(props: BoardProps) {
   // after the board went custom) waits in the list until Tidy.
   const placed = shown && placeable ? said.filter((d) => d in shown && d !== dragging) : [];
   const edgeCards: BoardCard[] = showCustom ? [] : pins.map((p) => ({ id: p.dom_id, height: 0, anchor: boxOf(p) }));
-  const edgeOf = new Map<string, Edge>(edgeCards.map((c) => [c.id, edgeFor(c.anchor, mode)]));
+  // A card's edge is its line's, except a card "spill" sent from a full column to the band below,
+  // which only the measured composition knows.
+  const spillEdge = (c: BoardCard): Edge => {
+    const e = edgeFor(c.anchor, mode);
+    const at = laid?.comp?.layout === "spill" ? laid.comp.at[c.id] : undefined;
+    return (e === "L" || e === "R") && at?.edge === "B" ? "B" : e;
+  };
+  const edgeOf = new Map<string, Edge>(edgeCards.map((c) => [c.id, spillEdge(c)]));
   const onEdge = (e: Edge) => edgeCards.filter((c) => edgeOf.get(c.id) === e).map((c) => c.id);
   const frameSides = shown ? customFrame(placed.map((d) => ({ intent: shown[d], height: 0 }))) : null;
   const columns = frameSides
@@ -1343,6 +1377,9 @@ function ScreenBoard(props: BoardProps) {
   const inMargin = new Set(showCustom ? placed : edgeCards.map((c) => c.id));
   // Everything else said here: under the screengrab, in time order.
   const listed = said.filter((d) => !inMargin.has(d) && d !== dragging);
+  // "beside-list" lays the list out in lanes inside the board; every other layout, and a custom
+  // board, keeps it flowing under the board.
+  const lanesOn = !showCustom && placeable && layout === "beside-list" && mode !== "rows";
 
   // Measure the stage and the showing screengrab, and pick the mode (with hysteresis: the previous
   // mode is part of the answer). During a live resize only the stage, for the scale.
@@ -1405,8 +1442,9 @@ function ScreenBoard(props: BoardProps) {
   // below starts under the taller of the screengrab and its side columns, as in the grid.
   const autoSpots = () => {
     const g = geo!;
-    const comp = composeBoard(pins.map((p) => ({ id: p.dom_id, height: height(p.dom_id), anchor: boxOf(p) })), g.mode, { W: g.W, H: g.H });
-    const below = Math.max(0, comp.colBottom - g.H);
+    const comp = composeBoard(pins.map((p) => ({ id: p.dom_id, height: height(p.dom_id), anchor: boxOf(p) })), g.mode, { W: g.W, H: g.H }, layout);
+    // "beside-list" keeps the screengrab's row its own height: the band below starts under it.
+    const below = layout === "beside-list" ? 0 : Math.max(0, comp.colBottom - g.H);
     return (d: string, z: number): Intent => autoIntent(comp.at[d], height(d), { W: g.W, H: g.H }, comp.band.T, z, below);
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1440,8 +1478,22 @@ function ScreenBoard(props: BoardProps) {
     }
     let next: Laid;
     if (!shown) {
-      const comp = composeBoard(pins.map((p) => ({ id: p.dom_id, height: height(p.dom_id), anchor: boxOf(p) })), geo.mode, { W: geo.W, H: geo.H });
-      next = { comp, pos: {}, band: comp.band, colH: Math.max(geo.H, comp.colBottom), boardMin: 0 };
+      const comp = composeBoard(pins.map((p) => ({ id: p.dom_id, height: height(p.dom_id), anchor: boxOf(p) })), geo.mode, { W: geo.W, H: geo.H }, layout);
+      next = { comp, pos: {}, band: comp.band, colH: Math.max(geo.H, comp.colBottom), boardMin: 0, lanes: {} };
+      if (lanesOn) {
+        // The columns run long beside the list: the screengrab's row keeps its own height (the
+        // column's cards overflow their track), the list fills the screengrab's track under it and
+        // the band below, and each column carries on as a lane under its last card.
+        next.colH = geo.H;
+        const gap = CARD_W + LIST_GAP;
+        const top = geo.sy + geo.H + (comp.band.B ? COLUMN_GUTTER + comp.band.B : 0) + LANES_TOP;
+        const lanes = Array.from({ length: Math.max(1, Math.floor((geo.W + LIST_GAP) / gap)) }, (_, i) => ({ x: geo.sx + i * gap, y: top }));
+        if (columns === "l" || columns === "lr") lanes.push({ x: MAX_STAGGER, y: geo.sy + comp.sideBottom.L + LIST_GAP });
+        if (columns === "r" || columns === "lr") lanes.push({ x: geo.sx + geo.W + COLUMN_GUTTER, y: geo.sy + comp.sideBottom.R + LIST_GAP });
+        const at = placeLanes(listed.map(height), lanes);
+        listed.forEach((d, i) => (next.lanes[d] = at[i]));
+        next.boardMin = Math.max(geo.sy + comp.colBottom, ...listed.map((d, i) => at[i].top + height(d)));
+      }
     } else {
       const cards = placed.map((d) => ({ id: d, intent: shown[d], height: height(d) }));
       const f = customFrame(cards);
@@ -1453,7 +1505,7 @@ function ScreenBoard(props: BoardProps) {
         pos[c.id] = { left: Math.max(0, r.left), top: Math.max(0, r.top) };
         boardMin = Math.max(boardMin, pos[c.id].top + c.height);
       }
-      next = { comp: null, pos, band: { T: f.T, B: f.B }, colH: geo.H, boardMin };
+      next = { comp: null, pos, band: { T: f.T, B: f.B }, colH: geo.H, boardMin, lanes: {} };
     }
     const same = laid !== null && JSON.stringify(laid) === JSON.stringify(next);
     settled.current = same;
@@ -1492,6 +1544,8 @@ function ScreenBoard(props: BoardProps) {
     if (!geo || !geo.H || !board || !laid) return;
     const bb = board.getBoundingClientRect();
     const next: { id: string; d: string; end: [number, number] }[] = [];
+    // "beside-list": the side columns' leaders, routed in the gutter in the cards' order down it.
+    const routed: { id: string; side: "L" | "R"; card: { left: number; top: number; width: number; height: number }; elem: { left: number; top: number; width: number; height: number } }[] = [];
     for (const p of pins) {
       const d = p.dom_id;
       let edge: Edge | undefined;
@@ -1512,7 +1566,20 @@ function ScreenBoard(props: BoardProps) {
         left: geo.sx + geo.ix + p.box[0] * geo.iw, top: geo.sy + geo.iy + p.box[1] * geo.ih,
         width: p.box[2] * geo.iw, height: p.box[3] * geo.ih,
       };
-      next.push({ id: d, ...leaderPath(card, elem, edge) });
+      if (laid.comp?.layout === "beside-list" && (edge === "L" || edge === "R")) {
+        routed.push({ id: d, side: edge, card, elem });
+        continue;
+      }
+      next.push({ id: d, ...leaderPath(card, elem, edge, laid.comp?.strip[d]) });
+    }
+    for (const side of ["L", "R"] as const) {
+      const shotEdge = side === "R" ? geo.sx + geo.W : geo.sx;
+      let k = 0;
+      for (const r of routed.filter((x) => x.side === side).sort((a, b) => a.card.top - b.card.top)) {
+        const { d: path, end, routed: used } = routedLeaderPath(r.card, r.elem, side, gutterX(side, shotEdge, k));
+        if (used) k++;
+        next.push({ id: r.id, d: path, end });
+      }
     }
     setLeaders((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
   });
@@ -1844,6 +1911,10 @@ function ScreenBoard(props: BoardProps) {
     const s = laid?.comp?.at[dom];
     return s ? ({ top: s.top, left: s.left, width: CARD_W, "--stack": s.z } as React.CSSProperties) : hidden;
   };
+  const inLane = (dom: string): React.CSSProperties => {
+    const p = laid?.lanes[dom];
+    return p ? { left: p.left, top: p.top, width: CARD_W } : hidden;
+  };
   const inBand = (dom: string): React.CSSProperties => {
     const s = laid?.comp?.at[dom];
     return s ? { left: s.left, top: s.top, width: CARD_W } : hidden;
@@ -1983,6 +2054,17 @@ function ScreenBoard(props: BoardProps) {
             <span className="screens-arrangement-act" aria-hidden="true">{t("screens.tidy")}</span>
           </button>
         )}
+        {debug && (
+          // A debug build only (utils/debugBuild.ts): compare the layouts on a real study.
+          <label className="screens-debug-layout">
+            Layout
+            <select value={layout} onChange={(e) => setBoardLayout(e.target.value as BoardLayout)}>
+              {(Object.keys(LAYOUT_LABELS) as BoardLayout[]).map((k) => (
+                <option key={k} value={k}>{LAYOUT_LABELS[k]}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </p>
       <NotesList lines={props.problems} />
       <div className={`screens-stage${drag ? " dragging" : ""}`} ref={stageRef}>
@@ -2080,13 +2162,16 @@ function ScreenBoard(props: BoardProps) {
                 ))
               )}
             </svg>
+            {lanesOn && <div className="screens-lanes">{listed.map((d) => cardFor(d, inLane(d)))}</div>}
             <div className="screens-free">
               {free.map((d) => cardFor(d, freeStyle(d)))}
             </div>
           </div>
-          <div className="screens-loose">
-            {listed.map((d) => cardFor(d, {}))}
-          </div>
+          {!lanesOn && (
+            <div className="screens-loose">
+              {listed.map((d) => cardFor(d, {}))}
+            </div>
+          )}
         </div>
         {menu && <BoardMenu {...menu} onClose={closeMenu} />}
       </div>

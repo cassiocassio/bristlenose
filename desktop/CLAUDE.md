@@ -512,7 +512,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - Safari Web Inspector for WKWebView debugging
 - Web Inspector
 
-**Platform APIs, policy and sign-in** (14) — [full entries](gotchas.md#platform-apis-policy-and-sign-in)
+**Platform APIs, policy and sign-in** (15) — [full entries](gotchas.md#platform-apis-policy-and-sign-in)
 
 - `import Security` does NOT re-export Foundation on macOS 15 SDK
 - "This application does not support printing. Please contact the application's…
@@ -528,6 +528,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - Printing is post-v1 (owner, 23 Oct 2026): no `com.apple.security.print`, no File ▸…
 - Consent version bumping
 - A Claude Desktop extension's id includes `author.name`: changing it installs a second copy (13 Nov 2026); "Unknown developer" on its Plugins row is not fixable by us (14 Nov 2026)
+- A rebuilt Debug app shows its OLD icon after an icon change (Dock, `NSApp.applicationIconImage`): the icon cache is keyed on path; `touch` + `lsregister -f` the `.app`
 
 **Tests, harnesses and verification** (15) — [full entries](gotchas.md#tests-harnesses-and-verification)
 

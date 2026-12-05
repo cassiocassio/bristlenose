@@ -314,6 +314,40 @@ reverses. Earlier wording is kept where it explains why._
   on the right, from 876px; below that, rows. Those thresholds keep the screengrab at least 480px
   wide (`MIN_SHOT_W`, `layout.ts`); they follow from `CARD_W`. A column with no cards takes no room.
   A card the researcher drags may go anywhere, over the screengrab included: that is their choice.
+- **The screengrab's size: a guess from its text, then the researcher's drag** (the owner, 5 Dec
+  2026; decided, not yet built). Today the screengrab takes whatever width the columns leave, and a
+  screen with no linked quote has no column, so it fills the stage and every quote drops into the
+  list below (an IKEA screen in the Mac app, 5 Dec: "over-zoomed into and quotes underneath and not
+  around the side"). The decided shape, mocked up in `docs/mockups/screens-shot-zoom-grid.html`:
+  - **An implicit grid.** A quote column is a card and a gutter (372px); the screengrab's width is
+    the stage less 0–3 columns, and the quotes beside it fill those columns before running on
+    underneath.
+  - **The first guess is sized by the page's text as it will be seen**, not by the device: a
+    recording's pixel size cannot tell a 2× Mac from a 3× iPhone, Windows at 150% or a Teams call
+    that resampled any of them into 1080p, and the researcher may analyse on a bigger or smaller
+    screen than the one recorded. The screen index already holds every OCR line with its box, so
+    the body text's height as captured is measured after all of that. The estimate is the
+    character-weighted median line height (a headline has few characters), anchored on the
+    recording (the device's scale and the call's resampling belong to the recording), which a
+    screen with ten or more lines may move by at most a third (a checkout page of terms, a hero of
+    headline); too few lines takes the recording's figure; no text, at most one recording pixel per
+    CSS pixel. Measured on the trial studies: per-screen estimates within a recording vary about
+    ±15% (p10–p90), under one grid step; unweighted, one hero screen read 42px against 21.6px.
+  - **The guess keeps body text between 11 and 14px** on the researcher's screen (the OCR box,
+    roughly the font size): never bigger than 14 (spare room becomes quote columns, so a 3× phone
+    capture is not blown up on a 5K iMac), and no column added that would take it under 11 (the
+    owner chose 11 over 8.5: readable without effort, not with it). The fewest columns that hold
+    every quote, within those limits; if even one column breaks the floor, none, and the quotes run
+    underneath.
+  - **A drag on the screengrab's corner snaps to every grid width, with no text limit**, smaller or
+    bigger than the guess: the screengrab may be an aide-memoire of a site the researcher has open
+    on another monitor, or the only copy of a participant's SQL they must read word by word ("I
+    have done both of these in the last 6 months"). The guess must not choose illegible as an
+    opening gambit; the researcher may. Kept until the screen is returned to automatic.
+  - Still open: which corner carries the grip (the mockup's bottom-right, the columns' side, against
+    the owner's first-said bottom-left); a drag remembered per screen on the server (the Mac app
+    clears `localStorage` at quit); cards for lines on the left half, whose leaders would cross the
+    screengrab if all columns are on the right.
 - **Placement is boundary labelling** (the owner, 15 Oct 2026): annotations all around the artefact,
   as on an architect's drawing or a UX redline. `layout.ts` (`edgeFor`, `composeBoard`).
   - **Four edges.** A linked card goes to the band nearest its line: left for a line in the left

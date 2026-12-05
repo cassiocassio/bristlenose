@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screens: the screengrab's size on the quote grid, by measured text height</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#fff, #1c1c1e); --ink: light-dark(#1d1d1f, #e8e8ea); --muted: light-dark(#6e6e73, #98989d);
+    --line: light-dark(#d2d2d7, #3a3a3c); --card: light-dark(#f5f5f7, #2c2c2e); --accent: #0a84ff; --warn: #d70015; --ok: #248a3d;
+    --page: #fafafa; --pageink: #8e8e94; font: 13px/1.4 -apple-system, system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--ink); }
+  header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+  header h1 { font-size: 14px; margin: 0 12px 0 0; }
+  label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+  select, input, button { font: inherit; }
+  .readout { font-variant-numeric: tabular-nums; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 4px 20px; border-bottom: 1px solid var(--line); }
+  .readout b { font-weight: 600; }
+  .bad { color: var(--warn); } .good { color: var(--ok); }
+  .key { padding: 6px 16px; color: var(--muted); font-size: 12px; }
+  /* ── The artefact ── */
+  .frame { margin: 8px 16px 16px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .frame .bar { font-size: 11px; color: var(--muted); padding: 4px 10px; border-bottom: 1px solid var(--line); background: light-dark(#f2f2f4, #232325); }
+  .viewport { position: relative; overflow: hidden; }
+  .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .slot { position: absolute; top: 0; border-left: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent); pointer-events: none; }
+  .shot { position: absolute; left: 0; top: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--page); overflow: hidden; }
+  .shot .pg { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-sizing: border-box; }
+  .pg .hero { background: #2f6b4f; border-radius: 4px; }
+  .pg .tx { background: var(--pageink); border-radius: 2px; }
+  .pg .h { background: #4a4a50; border-radius: 2px; }
+  .pg .tiles { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .pg .tile { background: #c9c3b8; aspect-ratio: 4/3; border-radius: 3px; }
+  .grip { position: absolute; width: 22px; height: 22px; cursor: ew-resize; border-radius: 4px; touch-action: none; }
+  .grip::before { content: ""; position: absolute; inset: 5px; border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); border-radius: 0 0 3px 0; }
+  .grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .q { position: absolute; width: 340px; background: var(--card); border-radius: 6px; padding: 10px 12px; box-sizing: border-box; overflow: hidden; }
+  .q i { display: block; height: 8px; background: color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 2px; margin-bottom: 7px; }
+  .q.linked { box-shadow: inset 3px 0 0 var(--accent); }
+  .snapmark { position: absolute; height: 10px; width: 2px; background: var(--accent); }
+  .snapmark.off { background: var(--warn); opacity: .5; }
+  /* ── Commentary ── */
+  .commentary { margin: 16px; padding: 14px 18px; max-width: 920px;
+    border: 7px solid transparent; border-left: 3px solid var(--muted);
+    background: linear-gradient(var(--bg), var(--bg)) padding-box, repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 30%, transparent) 0 5px, transparent 5px 10px) border-box; }
+  .commentary .tag { font: 11px ui-monospace, Menlo, monospace; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .commentary table { border-collapse: collapse; margin: 8px 0; }
+  .commentary td, .commentary th { border-bottom: 1px solid var(--line); padding: 4px 12px 4px 0; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Screengrab size on the quote grid</h1>
+  <label>Window <select id="win">
+    <option value="960">14" MacBook, both sidebars open (stage ≈ 960)</option>
+    <option value="1240" selected>14" MacBook, screens list hidden (≈ 1240)</option>
+    <option value="1460">16" MacBook, sidebar hidden (≈ 1460)</option>
+    <option value="2000">27" display (≈ 2000)</option>
+    <option value="2600">5K iMac, sidebar hidden (≈ 2600)</option>
+  </select></label>
+  <label>Capture <select id="cap">
+    <option value="3456,2234,35">Mac Screen Recording, 16" retina: 3456×2234, body line 35px (measured, project-ikea)</option>
+    <option value="1920,1080,19.5" selected>Teams / Zoom 1080p of a shared screen: body line 19.5px (measured, 3 studies)</option>
+    <option value="1920,1080,13">Teams 1080p of a code site, 9pt monospace: body line 13px (assumed)</option>
+    <option value="1920,1080,16">Windows at 100%, recorded natively at 1920: body line 16px (assumed)</option>
+    <option value="1179,2556,51">iPhone screen recording, 3×: 1179×2556, body line 51px (assumed)</option>
+    <option value="1920,1080,0">Too little text to measure (a talking head, an art site)</option>
+  </select></label>
+  <label>Quotes on this screen <select id="nq">
+    <option value="1">1 (one user, one thing)</option>
+    <option value="6">6</option>
+    <option value="24" selected>24</option>
+    <option value="60">60 (10 users × 10 minutes)</option>
+  </select></label>
+  <label>Automatic guess: body text no bigger than <input id="ceil" type="range" min="11" max="20" step="1" value="14"> <span id="ceilv"></span></label>
+  <label>and no smaller than <input id="comfort" type="range" min="8" max="14" step="0.5" value="11"> <span id="comfortv"></span></label>
+  <button id="auto">Back to automatic</button>
+</header>
+<div class="readout" id="readout"></div>
+<div class="key">Artefact below (drag the corner of the screengrab, or focus it and press ← →). Commentary under it, hatched.</div>
+<div class="frame">
+  <div class="bar" id="bar"></div>
+  <div class="viewport" id="vp"><div class="stage" id="stage"></div></div>
+</div>
+
+<section class="commentary">
+  <div class="tag">Commentary</div>
+  <p><b>Size by the text as the researcher will see it, not by the device.</b> A recording's pixel size cannot say whether it came from a 2× Mac, a 3× iPhone, Windows at 150%, or a Teams call that resampled any of those into 1080p. But the screen index already holds every line of text it read, with its box, as a fraction of the frame: the height of the page's body text <i>as captured</i> is measured, after every scaling and resampling on the way. The board picks the screengrab's width so that body text lands at a chosen size on the researcher's screen. A 3× phone capture on a 5K iMac is never blown up, because its text would be enormous; a 9pt code site is allowed to grow, because its text is small.</p>
+  <p><b>The measurement.</b> The median height of the screen's OCR lines, weighted by characters so a few headings do not move it, as a fraction of the frame's height. Measured on the trial studies (character-weighted p50): Teams and Zoom 1080p shares 1.6–1.9% of the frame (17–20px of 1080); the Mac retina recordings 1.4–1.6% (35px of 2234). A screen with fewer than about ten lines has no usable median; it falls back to showing the recording one pixel to one point, at most.</p>
+  <p><b>Headlines and legal copy.</b> The OCR reads both, so the estimate weights by characters (a headline has few) and leans on the recording rather than the single screen: the device's scale and the call's resampling belong to the recording, and only the page's own type varies from screen to screen. Measured per screen (character-weighted median per moment, p10/p50/p90, in recording pixels): project-ikea s2 17.1/19.5/20.0, again s2 16.7/17.1/19.8, again s3 18.4/20.0/23.5 — about ±15%, under one grid step. Unweighted, one IKEA hero screen read 42px against 21.6px weighted. The rule: the recording's median, which a screen with enough lines (ten or more) may move by at most a third, so a checkout page full of terms or a hero page full of headline cannot run away; a screen with too few lines takes the recording's figure; a recording with no text falls back to 1:1.</p>
+  <p><b>Two limits, for the automatic guess only</b>, in body-text pixels on the researcher's screen (the OCR box, roughly the font size). A drag has none: it snaps to every grid width, smaller or bigger, because only the researcher knows whether the screengrab is an aide-memoire of a site they have open on their other monitor, or the only copy of a participant's SQL they must read word by word. Red snap ticks are widths the guess would not pick, not widths the drag refuses.</p>
+  <table>
+    <tr><th>Limit</th><th>Mockup's guess</th><th>What it does</th></tr>
+    <tr><td>No bigger than</td><td>14px</td><td>The guess never grows the screengrab past this; spare room becomes quote columns, up to three. Replaces "never zoom up".</td></tr>
+    <tr><td>No smaller than</td><td>11px</td><td>The guess adds columns only while body text stays this big; if even one column would take it under, the guess is no columns and the quotes run underneath.</td></tr>
+  </table>
+  <p><b>The grid.</b> A quote column is one card (340) and one gutter (32): a unit of 372. The screengrab's width is the stage less 0–3 units, or the "no bigger than" width when that is smaller. Dragging the corner snaps to those widths.</p>
+  <p><b>The automatic pick.</b> The fewest columns that hold every quote beside the screengrab, without body text falling under 11px. A drag is kept until the researcher returns the screen to automatic.</p>
+  <table>
+    <tr><th>Still to decide</th><th>Mockup's guess</th></tr>
+    <tr><td>Which corner carries the grip</td><td>bottom-right (the side the columns are on)</td></tr>
+    <tr><td>Where a drag is remembered</td><td>per screen, on the server</td></tr>
+    <tr><td>Measured per screen or per recording</td><td>the recording's median, moved by a screen's own by at most a third</td></tr>
+    <tr><td>Lines on the left half of the page</td><td>their cards go right too; the leader crosses the screengrab</td></tr>
+  </table>
+</section>
+
+<script>
+const UNIT = 372, MAXK = 3, FALLBACK_MIN = 0.5, MIN_SHOT = 200;
+const $ = (id) => document.getElementById(id);
+let chosenK = null; // null = automatic
+let drag = null;
+
+function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+function params() {
+  const S = +$("win").value;
+  const [fw, fh, line] = $("cap").value.split(",").map(Number);
+  const ceil = +$("ceil").value, comfort = Math.min(ceil, +$("comfort").value);
+  const n = +$("nq").value;
+  const r = rnd(7 + n);
+  const heights = Array.from({ length: n }, () => Math.round(70 + r() * 170));
+  // The width (CSS px) at which body text shows at `px`: the frame shown at scale px/line.
+  const at = (px) => (line ? (fw * px) / line : null);
+  const maxW = line ? at(ceil) : fw;                // 1:1 when there is no text to measure
+  const comfyW = line ? at(comfort) : fw * FALLBACK_MIN;
+  return { S, fw, fh, line, aspect: fh / fw, ceil, comfort, n, heights, maxW, comfyW };
+}
+
+// The automatic guess's states: the grid widths, capped where body text would be too big.
+function states(p) {
+  const out = [];
+  for (let k = 0; k <= MAXK; k++) {
+    const room = p.S - k * UNIT;
+    if (room < MIN_SHOT) break;
+    const W = Math.min(room, p.maxW);
+    out.push({ k, W, ok: true, comfy: W >= p.comfyW - 1e-6 });
+  }
+  return out;
+}
+// The drag's snap widths: every grid width, whatever the text size; the researcher can see it.
+function snaps(p) {
+  const out = [];
+  for (let k = 0; k <= MAXK; k++) { const W = p.S - k * UNIT; if (W >= MIN_SHOT) out.push({ k, W }); }
+  return out;
+}
+
+const capacity = (p, st) => st.k * st.W * p.aspect;
+
+function autoK(p, sts) {
+  if (!p.n) return 0;
+  const total = p.heights.reduce((a, h) => a + h + 12, 0);
+  const comfy = sts.filter((s) => s.comfy && s.k >= 1);
+  const fits = comfy.find((s) => capacity(p, s) >= total);
+  if (fits) return fits.k;
+  if (comfy.length) return comfy[comfy.length - 1].k;
+  return 0; // no column keeps the text readable: the screengrab gets the width, quotes run underneath
+}
+
+function textPx(p, W) { return p.line ? (p.line * W) / p.fw : null; }
+
+function draw() {
+  const p = params();
+  $("ceilv").textContent = p.ceil + "px"; $("comfortv").textContent = p.comfort + "px";
+  const sts = states(p);
+  const auto = autoK(p, sts);
+  const sn = snaps(p);
+  let k = chosenK ?? auto;
+  if (chosenK !== null && !sn.find((s) => s.k === k)) k = auto;
+  const st = chosenK !== null ? sn.find((s) => s.k === k) : (sts.find((s) => s.k === k) ?? sts[0]);
+  const showW = drag ? drag.w : st.W, showH = showW * p.aspect;
+  const stage = $("stage");
+  stage.innerHTML = "";
+  stage.style.width = p.S + "px";
+  for (let i = 1; i <= MAXK; i++) {
+    const x = p.S - i * UNIT; if (x <= 0) break;
+    const s = document.createElement("div"); s.className = "slot"; s.style.left = x + "px"; s.style.height = "100%"; stage.append(s);
+  }
+  // the screengrab: a page drawn in the recording's own pixels, scaled to the shown width
+  const shot = document.createElement("div"); shot.className = "shot";
+  Object.assign(shot.style, { width: showW + "px", height: showH + "px" });
+  const pg = document.createElement("div"); pg.className = "pg";
+  const z = showW / p.fw, L = p.line || 18, gap = L * 0.6;
+  Object.assign(pg.style, { width: p.fw + "px", transform: `scale(${z})`, padding: L * 2 + "px" });
+  const bar = (w, h, cls = "tx") => `<div class="${cls}" style="width:${w}%;height:${h}px;margin-bottom:${gap}px"></div>`;
+  let inner = `<div class="hero" style="height:${p.fh * 0.22}px;margin-bottom:${L}px"></div>` + bar(40, L * 1.8, "h");
+  if (p.line) for (let i = 0; i < 6; i++) inner += bar(70 + (i * 13) % 28, L * 0.7);
+  inner += `<div class="tiles" style="gap:${L}px;margin:${L}px 0">${'<div class="tile"></div>'.repeat(8)}</div>` + bar(30, L * 1.8, "h");
+  if (p.line) for (let i = 0; i < 60; i++) inner += bar(60 + (i * 17) % 38, L * 0.7);
+  pg.innerHTML = inner; shot.append(pg); stage.append(shot);
+  // cards: beside, column by column, then underneath across the width
+  const cols = Math.min(k, Math.floor((p.S - showW) / UNIT));
+  const x0 = showW + 32;
+  let i = 0;
+  for (let c = 0; c < cols; c++) {
+    let y = 0;
+    while (i < p.n && (y === 0 || y + p.heights[i] <= showH)) { addCard(stage, x0 + c * UNIT, y, p.heights[i], true); y += p.heights[i] + 12; i++; }
+  }
+  const beside = i;
+  const lanes = Math.max(1, Math.floor((p.S + 32) / UNIT));
+  const feet = Array(lanes).fill(showH + 40);
+  for (; i < p.n; i++) { const l = feet.indexOf(Math.min(...feet)); addCard(stage, l * UNIT, feet[l], p.heights[i], false); feet[l] += p.heights[i] + 12; }
+  const total = Math.max(showH, ...feet, ...Array.from(stage.querySelectorAll(".q"), (q) => q.offsetTop + q.offsetHeight));
+  for (const s of sn) {
+    const t = document.createElement("div"); t.className = "snapmark" + (p.line && (p.line * s.W) / p.fw < p.comfort ? " off" : "");
+    Object.assign(t.style, { left: s.W - 1 + "px", top: showH + 4 + "px" }); stage.append(t);
+  }
+  const tp = textPx(p, showW);
+  const g = document.createElement("div"); g.className = "grip"; g.tabIndex = 0; g.setAttribute("role", "slider");
+  g.setAttribute("aria-label", "Screengrab size");
+  g.setAttribute("aria-valuetext", `${cols} quote columns beside it` + (tp ? `, body text ${tp.toFixed(0)} pixels` : ""));
+  Object.assign(g.style, { left: showW - 20 + "px", top: showH - 20 + "px" });
+  g.addEventListener("pointerdown", (e) => startDrag(e, p, sn, showW));
+  g.addEventListener("keydown", (e) => {
+    const okK = sn.map((s) => s.k), at = okK.indexOf(k);
+    let next = null;
+    if (e.key === "ArrowLeft" && at < okK.length - 1) next = okK[at + 1];
+    if (e.key === "ArrowRight" && at > 0) next = okK[at - 1];
+    if (next !== null) { chosenK = next; draw(); $("stage").querySelector(".grip").focus(); e.preventDefault(); }
+  });
+  stage.append(g);
+  const avail = $("vp").clientWidth || 1000, sc = Math.min(1, avail / p.S);
+  stage.style.transform = `scale(${sc})`;
+  $("vp").style.height = Math.ceil((total + 20) * sc) + "px";
+  $("bar").textContent = `stage ${p.S}px · drawn at ${Math.round(sc * 100)}% to fit this page`;
+  const cls = tp === null ? "" : tp < p.comfort - 0.01 ? "bad" : tp > p.ceil + 0.01 ? "" : "good";
+  $("readout").innerHTML =
+    `<span>Pick: <b>${chosenK === null ? "automatic" : "by hand"}</b>, ${cols} column${cols === 1 ? "" : "s"} beside</span>` +
+    `<span>Screengrab <b>${Math.round(showW)}px</b> (${Math.round(z * 100)}% of the recording's pixels)</span>` +
+    `<span>Body text on screen ≈ <b class="${cls}">${tp === null ? "not measured" : tp.toFixed(1) + "px"}</b></span>` +
+    `<span>Quotes beside: <b>${beside}</b> of ${p.n}</span>` +
+    `<span>Automatic guess: ${auto} column${auto === 1 ? "" : "s"}</span>` +
+    `<span>Drag snaps: ${sn.map((s) => `<span class="${p.line && (p.line * s.W) / p.fw < p.comfort ? "bad" : ""}">${s.k}→${Math.round(s.W)}</span>`).join(" · ")}</span>`;
+}
+
+function addCard(stage, x, y, h, linked) {
+  const q = document.createElement("div"); q.className = "q" + (linked ? " linked" : "");
+  Object.assign(q.style, { left: x + "px", top: y + "px", height: h + "px" });
+  q.innerHTML = "<i></i>".repeat(Math.max(1, Math.floor((h - 20) / 15)));
+  stage.append(q);
+}
+
+function startDrag(e, p, sn, startW) {
+  e.preventDefault();
+  const sc = parseFloat($("stage").style.transform.replace("scale(", "")) || 1;
+  const startX = e.clientX;
+  const lo = Math.min(...sn.map((s) => s.W)), hi = p.S;
+  drag = { w: startW };
+  const move = (ev) => { drag.w = Math.max(lo, Math.min(hi, startW + (ev.clientX - startX) / sc)); draw(); };
+  const up = () => {
+    removeEventListener("pointermove", move); removeEventListener("pointerup", up);
+    const near = sn.length ? sn.reduce((a, b) => (Math.abs(b.W - drag.w) < Math.abs(a.W - drag.w) ? b : a)) : null;
+    drag = null; chosenK = near ? near.k : null; draw();
+  };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
+}
+
+for (const id of ["win", "cap", "nq", "comfort", "ceil"]) $(id).addEventListener("input", () => { chosenK = null; draw(); });
+$("auto").addEventListener("click", () => { chosenK = null; draw(); });
+addEventListener("resize", draw);
+draw();
+</script>
+</body>
+</html>

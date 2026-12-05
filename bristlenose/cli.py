@@ -134,6 +134,37 @@ def _stdin_is_a_terminal() -> bool:
     return bool(getattr(sys.stdin, "isatty", lambda: False)() and sys.stdout.isatty())
 
 
+def _project_name_for_run(
+    given: str | None, output_dir: Path, fallback: str,
+) -> tuple[str, bool]:
+    """The name a run or analyze gives its project, and whether it was given.
+
+    ``-p`` names or renames the project. Without it the project keeps the name
+    its ``metadata.json`` already holds, so a re-run never resets a name to the
+    folder's (the name is Bristlenose's own, ruling 10); only a project with no
+    stored name takes ``fallback``. The second value says the name was chosen
+    with ``-p``, now or by the run that stored it, and is written back so the
+    importer applies it to the report (docs/design-project-name.md).
+
+    Read before anything moves the output aside: ``--clean`` stashes the
+    folder that holds the stored name.
+    """
+    if given is not None:
+        name = given.strip()
+        if not name:
+            # The rename endpoint's rule, so a name the CLI accepts is one the
+            # report can hold.
+            _say(MessageKind.ERROR, "A project name cannot be empty.")
+            raise typer.Exit(2)
+        return name, True
+    from bristlenose.stages.s12_render_output import stored_project_name
+
+    stored, stored_given = stored_project_name(output_dir)
+    if stored is not None:
+        return stored, stored_given
+    return fallback, False
+
+
 def _confirm_clean_discards(output_dir: Path, project: str) -> None:
     """Ask before `--clean` discards the researcher's work on a report.
 
@@ -1514,7 +1545,7 @@ def run(
     ] = None,
     project_name: Annotated[
         str | None,
-        typer.Option("--project", "-p", help="Name of the research project (defaults to input folder name)."),
+        typer.Option("--project", "-p", help="Name the project, or rename it (default: the name it already has, else the input folder's name)."),
     ] = None,
     whisper_backend: Annotated[
         str | None,
@@ -1682,13 +1713,19 @@ def run(
             )
             raise typer.Exit(1)
 
+    # Above the --clean prompt, which names the project, and the stash, which
+    # moves the stored name aside.
+    project_name, project_name_given = _project_name_for_run(
+        project_name, output_dir, input_dir.resolve().name,
+    )
+
     # The Mac asks before it starts a Re-analyse (its counted sheet) and runs
     # us hosted, so only a terminal run is asked here (R113, decision #135).
     if output_exists and clean and not yes:
         from bristlenose.config import hosted_by_desktop
 
         if not hosted_by_desktop():
-            _confirm_clean_discards(output_dir, project_name or input_dir.resolve().name)
+            _confirm_clean_discards(output_dir, project_name)
 
     if redact_pii and retain_pii:
         _say(MessageKind.ERROR, "Cannot use both --redact-pii and --retain-pii.")
@@ -1696,9 +1733,6 @@ def run(
 
     if codebook is not None:
         _validate_codebook_slug(codebook)
-
-    if project_name is None:
-        project_name = input_dir.resolve().name
 
     settings_kwargs: dict[str, object] = {
         "input_dir": input_dir,
@@ -1870,7 +1904,7 @@ def run(
         estimator, on_event = _build_estimator(settings)
         pipeline = Pipeline(
             settings, verbose=verbose, on_event=on_event,
-            estimator=estimator,
+            estimator=estimator, project_name_given=project_name_given,
         )
         # The stash is settled in `finally`, not in the handlers: the failure paths
         # below each raise `typer.Exit`, and every one of them — plus KeyboardInterrupt,
@@ -2171,7 +2205,7 @@ def analyze(
     ] = None,
     project_name: Annotated[
         str | None,
-        typer.Option("--project", "-p", help="Name of the research project (defaults to input folder name)."),
+        typer.Option("--project", "-p", help="Name the project, or rename it (default: the name it already has, else the project folder's name)."),
     ] = None,
     llm_provider: Annotated[
         str | None,
@@ -2219,20 +2253,19 @@ def analyze(
     if codebook is not None:
         _validate_codebook_slug(codebook)
 
-    if project_name is None:
-        # A project's own transcripts folder is not its name: `analyze
-        # <p>/bristlenose-output/transcripts-raw` used to call the project
-        # "transcripts-raw", and every render removes the reports of names
-        # that are not the current one — so that run deleted the project's
-        # real report. Take the recorded name, then the project folder.
-        from bristlenose.stages.s12_render_output import read_pipeline_metadata
-
-        project_name = read_pipeline_metadata(output_dir).get("project_name")
-        inside_output = transcripts_dir.resolve().parent == output_dir.resolve()
-        if not project_name and inside_output and output_dir.name == "bristlenose-output":
-            project_name = output_dir.resolve().parent.name
-        if not project_name:
-            project_name = transcripts_dir.resolve().name
+    # A project's own transcripts folder is not its name: `analyze
+    # <p>/bristlenose-output/transcripts-raw` used to call the project
+    # "transcripts-raw", and every render removes the reports of names that
+    # are not the current one — so that run deleted the project's real report.
+    # Take the recorded name, then the project folder.
+    inside_output = transcripts_dir.resolve().parent == output_dir.resolve()
+    if inside_output and output_dir.name == "bristlenose-output":
+        fallback_name = output_dir.resolve().parent.name
+    else:
+        fallback_name = transcripts_dir.resolve().name
+    project_name, project_name_given = _project_name_for_run(
+        project_name, output_dir, fallback_name,
+    )
 
     settings_kwargs: dict[str, object] = {
         "output_dir": output_dir,
@@ -2273,7 +2306,7 @@ def analyze(
     estimator, on_event = _build_estimator(settings)
     pipeline = Pipeline(
         settings, verbose=verbose, on_event=on_event,
-        estimator=estimator,
+        estimator=estimator, project_name_given=project_name_given,
     )
     try:
         with run_lifecycle(output_dir, KindEnum.ANALYZE) as _run_handle:
@@ -3787,7 +3820,7 @@ def _help_commands() -> None:
     console.print("  via LLM, groups by screen and theme, renders HTML + Markdown reports.")
     console.print("  -o, --output DIR         Output directory (default:")
     console.print("                           <input-dir>/bristlenose-output)")
-    console.print("  -p, --project NAME       Project name for the report header")
+    console.print("  -p, --project NAME       Name or rename the project (later runs keep it)")
     console.print("  -b, --whisper-backend    auto | mlx | faster-whisper")
     console.print("  -w, --whisper-model      tiny | base | small | medium | large-v3 | large-v3-turbo")
     console.print("  -l, --llm               claude | chatgpt | azure | gemini | local | any-llm")
@@ -3809,7 +3842,7 @@ def _help_commands() -> None:
     console.print("[bold]bristlenose analyze[/bold] <transcripts-dir> \\[options]")
     console.print("  LLM analysis on existing .txt transcripts. Skips transcription.")
     console.print("  -o, --output DIR         Output directory")
-    console.print("  -p, --project NAME       Project name")
+    console.print("  -p, --project NAME       Name or rename the project")
     console.print("  -l, --llm               LLM provider")
     console.print("  -v, --verbose           Verbose logging")
     console.print()

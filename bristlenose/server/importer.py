@@ -69,6 +69,7 @@ from bristlenose.speaker_labels import (
 from bristlenose.speaker_labels import (
     without_speaker_label as _without_speaker_label,
 )
+from bristlenose.stages.s12_render_output import NAME_GIVEN_KEY
 from bristlenose.utils.fs import is_os_metadata
 from bristlenose.utils.markdown import REDACTED_SOURCE
 from bristlenose.utils.text import count_noun
@@ -437,9 +438,15 @@ def _find_or_create_project(
     # --- Read metadata ---------------------------------------------------
     metadata_path = intermediate / "metadata.json"
     project_name = "Untitled"
+    name_given = False
     meta = _read_intermediate_json(metadata_path)
     if isinstance(meta, dict):
         project_name = meta.get("project_name", "Untitled")
+        name_given = (
+            meta.get(NAME_GIVEN_KEY) is True
+            and isinstance(project_name, str)
+            and bool(project_name.strip())
+        )
 
     # --- Find or create project ------------------------------------------
     if _is_the_studys_own_database(db, output_dir):
@@ -502,6 +509,14 @@ def _find_or_create_project(
         # default and the match branch above never refreshed it. Scoped to the
         # default sentinel so this can't clobber an intentionally-set name.
         if project.name == "Untitled" and project_name != "Untitled":
+            project.name = project_name
+            project.slug = project_name.lower().replace(" ", "-")[:100]
+        # A run given its name with `-p` renames the report too. Only that run:
+        # the rename endpoint writes its name into metadata.json (without the
+        # flag), so a flagged name never differs from one it set. One race remains, and the Mac's next
+        # sync closes it: a rename committed after this import read
+        # metadata.json and before it writes the row (docs/design-project-name.md).
+        elif name_given and project.name != project_name:
             project.name = project_name
             project.slug = project_name.lower().replace(" ", "-")[:100]
     return project, project_dir, output_dir

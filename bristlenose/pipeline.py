@@ -1838,9 +1838,14 @@ class Pipeline:
         verbose: bool = False,
         on_event: Callable[[PipelineEvent], None] | None = None,
         estimator: TimingEstimator | None = None,
+        *,
+        project_name_given: bool = False,
     ) -> None:
         self.settings = settings
         self.verbose = verbose
+        # The CLI was told the name with -p, or kept one that was: recorded in
+        # metadata.json so the report takes it (docs/design-project-name.md).
+        self._project_name_given = project_name_given
         # timing is imported for annotations only (TYPE_CHECKING), keeping
         # the lazy-import pattern at runtime.
         self._on_event = on_event
@@ -2347,7 +2352,9 @@ class Pipeline:
         shoal_feed.start(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         self._configure_logging(output_dir)
-        write_pipeline_metadata(output_dir, self.settings.project_name)
+        write_pipeline_metadata(
+            output_dir, self.settings.project_name, name_given=self._project_name_given
+        )
 
         # ── Manifest tracking ────────────────────────────────────
         # Load existing manifest for resume, or create fresh. The previous
@@ -4734,7 +4741,9 @@ class Pipeline:
         self._summary = PipelineSummary()
         output_dir.mkdir(parents=True, exist_ok=True)
         self._configure_logging(output_dir)
-        write_pipeline_metadata(output_dir, self.settings.project_name)
+        write_pipeline_metadata(
+            output_dir, self.settings.project_name, name_given=self._project_name_given
+        )
 
         # Load existing transcripts from text files. One with no timecoded
         # line is refused by name in the files bucket, as `run` refuses a

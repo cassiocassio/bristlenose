@@ -283,9 +283,17 @@ def write_intermediate_json(
     return path
 
 
+#: Set in ``metadata.json`` when the run was given its name with ``-p``. The
+#: importer then makes the report take that name, which it otherwise heals only
+#: from ``"Untitled"`` (docs/design-project-name.md, "CLI renames").
+NAME_GIVEN_KEY = "project_name_given"
+
+
 def write_pipeline_metadata(
     output_dir: Path,
     project_name: str,
+    *,
+    name_given: bool = False,
 ) -> Path:
     """Write pipeline metadata JSON so render can recover the project name.
 
@@ -294,6 +302,10 @@ def write_pipeline_metadata(
     writers share the file, so it is replaced atomically: a reader never sees
     half a name. The file lives alongside the intermediate JSON
     (``.bristlenose/intermediate/metadata.json``).
+
+    ``name_given`` records that the name was chosen with ``-p`` (or kept from
+    a run that was), so the importer applies it to the report. The endpoint
+    writes without it: it has put the name in the database itself.
 
     Returns:
         Path to the written file.
@@ -304,8 +316,24 @@ def write_pipeline_metadata(
     intermediate_dir = paths.intermediate_dir
     intermediate_dir.mkdir(parents=True, exist_ok=True)
     path = intermediate_dir / "metadata.json"
-    _replace_text(path, json.dumps({"project_name": project_name}, indent=2) + "\n")
+    data: dict[str, object] = {"project_name": project_name}
+    if name_given:
+        data[NAME_GIVEN_KEY] = True
+    _replace_text(path, json.dumps(data, indent=2) + "\n")
     return path
+
+
+def stored_project_name(output_dir: Path) -> tuple[str | None, bool]:
+    """The name ``metadata.json`` holds, and whether it was given with ``-p``.
+
+    ``(None, False)`` when there is no usable name: no file, an unreadable
+    one, or a blank or non-text value.
+    """
+    meta: dict[str, object] = dict(read_pipeline_metadata(output_dir))
+    name = meta.get("project_name")
+    if not isinstance(name, str) or not name.strip():
+        return None, False
+    return name, meta.get(NAME_GIVEN_KEY) is True
 
 
 def _replace_text(path: Path, text: str) -> None:

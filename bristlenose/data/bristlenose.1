@@ -230,7 +230,10 @@ Show command help and exit.
 Output directory. Default: \fIbristlenose-output/\fR inside the input folder.
 .TP
 .BR \-p ", " \-\-project " " \fINAME\fR
-Project name for the report header. Defaults to the input folder name.
+Name the project, or rename it. The name appears in the report and its
+filename, and later runs keep it: without \fB\-p\fR, a run uses the name the
+project already has. A project analysed for the first time takes the input
+folder's name.
 .TP
 .BR \-b ", " \-\-whisper\-backend " " \fIBACKEND\fR
 Transcription backend: \fBauto\fR (detect hardware), \fBmlx\fR (Apple Silicon GPU),
@@ -350,7 +353,9 @@ Output directory. Default: parent of \fItranscripts-dir\fR if it's named
 \fIbristlenose-output/\fR alongside.
 .TP
 .BR \-p ", " \-\-project " " \fINAME\fR
-Project name.
+Name the project, or rename it, as for \fBrun\fR. Without it, the project
+keeps the name it already has; one analysed for the first time takes its
+folder's name.
 .TP
 .BR \-l ", " \-\-llm " " \fIPROVIDER\fR
 LLM provider. Same values as for \fBrun\fR.

@@ -724,10 +724,14 @@ def rename_project(
 ) -> ProjectRenameResponse:
     """Rename the project: the report's name and the study's own copy of it.
 
-    The one writer of ``projects.name`` after a row is created. The importer
-    heals the name only from ``"Untitled"`` so that it never overwrites this
-    (``server/gotchas.md``). The Mac sends it on every fleet sync, so an
-    unchanged name must cost nothing and say so (docs/design-project-name.md §2).
+    The one writer of ``projects.name`` after a row is created, beside the
+    importer's two narrow heals: from ``"Untitled"``, and to a name a run was
+    given with ``-p`` (flagged in ``metadata.json``). Writing the name into
+    ``metadata.json`` too is what stops an import overwriting the rename: a
+    flagged name then is this name (``server/gotchas.md``). Without a project
+    folder only the database is written, and a stale flagged name would win
+    the next import; the Mac always serves a folder. The Mac sends this on every fleet sync, so
+    an unchanged name must cost nothing and say so (docs/design-project-name.md §2).
 
     The rule is the sidebar's and no stricter: strip, and refuse an empty
     name. A rule the sidebar does not share would refuse a name on every sync.

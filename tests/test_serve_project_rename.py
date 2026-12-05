@@ -82,6 +82,31 @@ def test_a_reimport_keeps_the_rename(study) -> None:
     assert client.get("/api/projects/1/info").json()["project_name"] == "Renamed Study"
 
 
+def test_a_rename_outlasts_a_name_given_with_p(study) -> None:
+    """A run given ``-p`` flags its name, and the import applies it (the CLI
+    rename). The endpoint must put its own name into ``metadata.json``, or
+    every later import would put the ``-p`` name back over the rename."""
+    from bristlenose.stages.s12_render_output import write_pipeline_metadata
+
+    root, app, client = study
+    write_pipeline_metadata(root / "bristlenose-output", "Given With P", name_given=True)
+    db = app.state.db_factory()
+    try:
+        assert import_project(db, root).name == "Given With P"
+        db.commit()
+    finally:
+        db.close()
+
+    client.patch("/api/projects/1", json={"name": "Renamed Study"})
+    db = app.state.db_factory()
+    try:
+        assert import_project(db, root).name == "Renamed Study"
+        db.commit()
+    finally:
+        db.close()
+    assert client.get("/api/projects/1/info").json()["project_name"] == "Renamed Study"
+
+
 @pytest.mark.skipif(not _FRONTEND_BUILT, reason="frontend build not found")
 def test_the_html_export_carries_the_rename(study) -> None:
     _, _, client = study

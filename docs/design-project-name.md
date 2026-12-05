@@ -244,13 +244,8 @@ sees today's behaviour.
   `run` and `analyze` always pass a name, so neither consults it; `transcribe`
   does, but nothing it writes keeps the name. It looks like a fifth source and
   is not one.
-- **CLI renames.** `run -p New` on an existing project rewrites
-  `metadata.json`, the manifest and the report filename, but not the report's
-  own name (the importer guard), and `run` without `-p` resets
-  `metadata.json` to the folder name. Both are today's behaviour. Fixing them
-  means `run` keeping the stored name (as `analyze` does, `cli.py:2230`) and a
-  CLI path into the DB that respects the guard: a separate change with its own
-  docs (man page, README, website `docs-src/cli.md`), not this one.
+- **CLI renames.** Left out of this plan, and done separately on 5 Dec 2026:
+  see [CLI renames](#cli-renames-5-dec-2026) at the end.
 - **The dead DB slug** (`importer.py:487`, `:506`; read only by the admin
   column list). Separate cleanup.
 
@@ -328,7 +323,8 @@ to fail a test.
 
 - Renaming the folder, and any name-follows-folder behaviour.
 - A rename control inside the report.
-- The CLI rename path and the dead slug (both under "Left alone").
+- The dead slug (under "Left alone"). The CLI rename path, also listed
+  there, was done on 5 Dec 2026 (below).
 - A three-way merge for the two accepted rows.
 
 ## Review record
@@ -436,3 +432,50 @@ Built 4 Dec 2026 in five commits, in the plan's order:
 - That build included other sessions' uncommitted Swift edits
   (`BristlenoseApp.swift`, `WelcomeWindow.swift` and others), so it shows
   this work green beside them, not alone.
+
+## CLI renames (5 Dec 2026)
+
+The CLI half "Left alone" owed. Before it, `run` without `-p` reset
+`metadata.json` to the input folder's name on every run, and `run -p New`
+renamed the report file on disk but not the report, because the importer
+heals `projects.name` only from `"Untitled"`.
+
+- **`run` keeps the stored name, as `analyze` already did.** One helper,
+  `_project_name_for_run` in `cli.py`, serves both commands: `-p` if given,
+  else `metadata.json`'s name, else the folder's (the input folder for `run`;
+  for `analyze`, the project folder when the transcripts sit inside its
+  output, else the transcripts folder). It runs above the `--clean` prompt,
+  which names the project, and before the stash moves the output, and with
+  it the stored name, aside. A blank `-p` is refused, the endpoint's rule.
+- **An explicit `-p` reaches the report through the import, by a flag.**
+  The run writes `"project_name_given": true` into `metadata.json`
+  (`NAME_GIVEN_KEY` in `s12_render_output.py`), and keeps it on a later run
+  without `-p` that keeps the name, so a second run before the serve next
+  imports does not lose the rename. The importer's `"Untitled"` heal is
+  unchanged; beside it, a flagged name that differs from the row's is
+  applied. The rename endpoint writes its name into `metadata.json` (without
+  the flag) before the database, so a flagged name never differs from a name
+  it set, and an import never overwrites one.
+- **Why not the endpoint's writer from the CLI.** The CLI would have to open
+  the study's database itself: run its migrations, find the study's row by
+  marker as the importer does, and write it while a serve may hold it. The
+  flag keeps one writer of the database per process that already opens it.
+- **The race with a running serve's import.** An import reads
+  `metadata.json` at its start and writes the row later; nothing locks the
+  row between the two. A Mac rename committed in that window (metadata and
+  database both written) is reverted by that import to the run's `-p` name.
+  The Mac's next sync, within 20 s, sees the database differ and writes the
+  sidebar name again. Only a run given `-p` opens the window, and only while
+  `metadata.json` still holds that run's name; the rename replaces it, so the
+  import after the sync leaves the name alone.
+- **The Mac passes `-p` on every run** (§1), so its runs carry the flag; the
+  import then gives the report the sidebar name the run was given, which is
+  what the sync would have done.
+- **Not covered:** a Finder copy run from the CLI keeps its original's name
+  (nothing on the CLI tells a copy from a clone, as on the Mac without the
+  original beside it). `-p` names it.
+
+Docs: `-p` help, `man/bristlenose.1` (`run` and `analyze`), `README.md`. The
+website's `docs-src/cli.md` is owed.
+
+Tests: `tests/test_cli_project_name.py`.

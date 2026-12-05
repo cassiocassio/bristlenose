@@ -322,7 +322,7 @@ Override the output location with `--output`: `bristlenose run interviews/ -o /e
 ### More commands
 
 ```bash
-bristlenose run interviews -p "Q1 Usability Study"    # name the project
+bristlenose run interviews -p "Q1 Usability Study"    # name or rename the project; later runs keep the name
 bristlenose transcribe interviews                        # transcribe, no LLM
 bristlenose run interviews --whisper-language cy      # pin the spoken language (detected per file by default)
 bristlenose run interviews --no-serve               # finish without starting the report server (a run with no terminal, such as cron or CI, never starts it)

@@ -167,12 +167,6 @@ def menu(items: list) -> str:
             out.append('<div class="msep"></div>')
         elif it == "ROW":
             out.append(colour_row())
-        elif isinstance(it, tuple) and it[0] == "HOT":
-            out.append('<div class="mi hot">' + esc(it[1]) + '<span class="chev">›</span></div>')
-        elif isinstance(it, tuple) and it[0] == "CHK":
-            mark = "✓" if it[2] else ""
-            out.append('<div class="mi"><span class="chk">' + mark + '</span><i class="mdot c'
-                       + str(it[1]) + '"></i>' + esc(it[3]) + "</div>")
         elif isinstance(it, tuple):
             out.append('<div class="mi">' + esc(t(it[0])) + '<span class="chev">›</span></div>')
         else:
@@ -197,24 +191,6 @@ FOLDER_MENU = [
     "ROW", "-",
     "desktop.menu.folder.delete",
 ]
-
-
-# The menu-bar-twin alternative: a standard submenu of seven checkable colours.
-# "Finder Tags" is NEW COPY (no key yet). The colour names are the system's own
-# localised label names (NSWorkspace.fileLabels), not ours: drawn here in English.
-SUB_PARENT = [
-    "desktop.getInfo.menuItem", "desktop.menu.project.showInFinder",
-    "desktop.menu.project.rename", "desktop.menu.project.chooseIcon",
-    ("desktop.menu.project.moveTo",), ("HOT", "Finder Tags"),
-]
-SUB_COLOURS = [("CHK", 6, True, "Red"), ("CHK", 7, True, "Orange"), ("CHK", 5, False, "Yellow"),
-               ("CHK", 2, False, "Green"), ("CHK", 4, True, "Blue"), ("CHK", 3, False, "Purple"),
-               ("CHK", 1, False, "Grey")]
-
-
-def submenu_pair() -> str:
-    return ('<div class="mpair">' + menu(SUB_PARENT)
-            + '<div class="msub">' + menu(SUB_COLOURS) + "</div></div>")
 
 
 def sidebar(mode: str, cast: list[tuple]) -> str:
@@ -273,19 +249,19 @@ SECTIONS = [
       "expanded folder, so scrolling or opening a folder never moves a column.",
       "Widths are not changing (owner, 5 Dec 2026): 200 / 220 / 300 stay, and names "
       "truncate. Try <b>200 min</b>: the narrowest nested name loses about 29 px."]),
-    ("3 · Context menus, flag on",
+    ("3 · Context menus, flag on: AppKit's palette menu",
      [frame("project row · " + t("desktop.menu.project.turnOffAgentAccess").lower(), menu(PROJECT_MENU)),
       frame("sidebar folder", menu(FOLDER_MENU))],
-     ["Finder's seven-colour row, in its own group, in both menus. Same row for a project "
-      "(writes the folder's real Finder tags) and a sidebar folder (writes "
-      "<code>Folder.colours</code> in the index). No <b>Finder Tags…</b> item in the first "
-      "cut: Finder already edits tag names, and the item would be new copy.",
-      "Drawn at rest only. <b>Not measured:</b> Finder's dot size and spacing in a menu, how it "
-      "marks a colour already applied, its hover mark and the tag-name line under the row, "
-      "and what it does with a multiple selection. Those come from watching Finder on "
-      "scratch folders, then go in the states × events table before the row is built.",
-      "The row is a custom <code>NSMenuItem</code> view, so keyboard and VoiceOver are ours "
-      "to build: each dot needs an accessibility label and a way to reach it by arrow key."]),
+     ["Finder's row of colours is a public AppKit control: "
+      "<code>NSMenu.palette(colors:titles:selectionHandler:)</code>, macOS 14+. Each dot is a "
+      "real menu item titled with the system's colour name, several can be on at once, and "
+      "an item can show mixed for a multiple selection. The same palette serves a project "
+      "(the folder's real Finder tags) and a sidebar folder (<code>Folder.colours</code>), "
+      "and the same control is the menu-bar twin, in the Project menu.",
+      "AppKit draws it, so these dots only stand in: size and gap scaled from a Finder "
+      "screenshot. <b>Not seen yet:</b> how it marks applied and mixed colours, and its "
+      "keyboard and VoiceOver behaviour.",
+      "No <b>Tags…</b> item in the first cut: Finder already edits tag names."]),
     ("4 · A run in progress",
      [frame("today · the ring wins the slot", sidebar("today", RUN_CAST)),
       frame("B · flag on · ring and antenna both show", sidebar("whenany", RUN_CAST))],
@@ -295,17 +271,7 @@ SECTIONS = [
       "B moves the antenna to the title line, so the ring keeps the subtitle slot and both "
       "show. The dots and the count do not move when a run starts or ends: the ring lives "
       "on the line below them. A run does not widen anything."]),
-    ("5 · The menu-bar twin: a submenu of seven colours",
-     [frame("project row · NEW COPY: Finder Tags", submenu_pair())],
-     ["The Mac review's blocker: a custom colour-row view gets no arrow keys, no VoiceOver "
-      "and no menu-bar twin unless we build all three, and Finder's own row has the same "
-      "keyboard gap. A standard submenu of seven checkable items gets them free, shows "
-      "which colours are applied (the check), and can sit in the Project menu too.",
-      "The colour names would come from the system's localised label names, so no new "
-      "locale keys for them. <b>Finder Tags</b> itself is new copy, in all locales.",
-      "Proposal: the submenu is the first cut, in both menus and the menu bar; the colour "
-      "row in section 3 becomes a later mouse shortcut, if it earns its place."]),
-    ("6 · Considered: antenna slot on every row",
+    ("5 · Considered: antenna slot on every row",
      [frame("A · slot always reserved", sidebar("always", CAST))],
      ["Everything aligns, as in B2. The cost: an empty antenna-wide gap on every row of "
       "every user, including the many who never turn on agent access. That gap comes out "
@@ -313,7 +279,7 @@ SECTIONS = [
       "Panel study's 104 is three digits: it widens its own slot and pushes only its own "
       "dots in. Studies run 10 to 20 interviews, so this is the rare case, and it degrades "
       "on one row rather than clipping."]),
-    ("7 · Considered: antenna as a badge on the project icon",
+    ("6 · Considered: antenna as a badge on the project icon",
      [frame("C · antenna leaves the trailing edge", sidebar("badge", CAST))],
      ["The antenna becomes a small badge on the identity icon, so the trailing edge holds "
       "only count and dots and aligns with no reserved slot.",
@@ -408,14 +374,10 @@ body.dark .menu{background:rgba(44,43,48,.96);color:rgba(255,255,255,.88);
 .mi{display:flex;align-items:center;height:24px;padding:0 10px;border-radius:6px;}
 .chev{margin-left:auto;opacity:.55;font-size:15px;}
 .msep{height:1px;margin:5px 10px;background:rgba(127,127,127,.28);}
-.mrow{gap:7px;--rowbg:transparent;}
+.mrow{gap:9px;height:32px;--rowbg:transparent;}
+.mi.mrow .mdot{width:15px;height:15px;margin-right:0;}
 .mdot{width:13px;height:13px;border-radius:50%;flex:none;
   background:color-mix(in srgb,var(--dc) 80%,white);box-shadow:inset 0 0 0 .5px var(--dc);}
-.mi.hot{background:var(--accent);color:#fff;}
-.chk{width:12px;flex:none;font-size:12px;margin-right:4px;}
-.mi .mdot{margin-right:7px;}
-.mpair{display:flex;align-items:flex-start;}
-.msub{margin:118px 0 0 -6px;}
 .ring{flex:none;display:flex;margin-left:auto;margin-top:-2px;}
 .rtrack{fill:none;stroke:var(--sb-3);stroke-width:2;}
 .rfill{fill:none;stroke:var(--accent);stroke-width:2;}
@@ -449,9 +411,9 @@ EVIDENCE = [
     ("Indent 14 pt per level", "<code>outlineView.indentationPerLevel = 14</code>"),
     ("Column 200 min / 220 ideal / 300 max (unchanged, owner 5 Dec 2026)", "<code>SidebarAutoCollapse</code> in DetailFloor.swift"),
     ("Menu items and their order; agent-access group; folder menu", "<code>buildProjectMenu</code>, <code>buildFolderMenu</code> in ProjectSidebarOutline.swift; strings from <code>locales/en/desktop.json</code>"),
-    ("Menu colour row: red, orange, yellow, green, blue, purple, grey", "Finder's order. <b>Dot size, gap, applied and hover marks not measured</b>"),
+    ("Menu colour row: red to grey; ~15 pt dots, ~9 pt gaps", "AppKit's palette menu draws it; order and size from a 2x Finder screenshot, 5 Dec 2026. <b>Applied, mixed and hover marks not seen</b>"),
     ("Run ring 16 pt, 2 pt stroke, tertiary track, accent fill; ring beats antenna in the subtitle slot", "<code>SidebarActivityRing.side</code>, <code>lineWidth</code>; <code>cellRightSlot</code>"),
-    ("Submenu colour names", "The system's localised label names (<code>NSWorkspace.fileLabels</code>); <b>Finder Tags</b> is new copy"),
+    ("Palette colour titles", "The system's label names (<code>NSWorkspace.fileLabels</code>), probed 5 Dec 2026"),
     ("Menu shape and material", "<b>Approximate</b>: macOS 26 radius and item height by eye"),
     ("Dot 10 pt, step 5 pt, right-aligned, last-stored tag in front", "Measured from a 2x Finder list-view screenshot, 5 Dec 2026; order read from <code>kMDItemUserTags</code>"),
     ("Dot fill ≈ system colour + 20% white; edge ≈ system colour", "Fitted to dark-mode pixels; <b>light mode not measured</b>"),

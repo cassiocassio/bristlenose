@@ -111,14 +111,19 @@ antenna (`cellRightSlot`: ring, then copy, then antenna; an accepted hole). Unde
 antenna is on the title line, so the ring keeps its slot and both show; the dots and
 count do not move when a run starts or ends (mockup § 4).
 
-**Menus.** A standard **Finder Tags** submenu of seven checkable colours, in the project
-and folder context menus and as a twin in the Project menu bar menu (mockup § 5). It
-gets arrow keys, type-select, VoiceOver and the menu-bar twin the HIG asks for at no
-cost, and the check shows which colours are applied. Colour names from the system's
-localised label names (`NSWorkspace.fileLabels`, unverified as current), so no keys for
-them. Finder's seven-dot row (mockup § 3) is a custom `NSMenuItem` view with none of
-that unless we build it, and Finder's own row has the same keyboard gap: parked as a
-later mouse shortcut.
+**Menus: AppKit's palette menu, the control Finder uses.** `NSMenu.palette(colors:titles:
+selectionHandler:)` (macOS 14+, under our macOS 15 floor) builds Finder's row of colour
+dots as real `NSMenuItem`s, set as the submenu of a menu item and drawn inline in its
+place. Probed 5 Dec 2026 by building one: seven items titled with the colour names,
+`presentationStyle == .palette`, `selectionMode == .selectAny` (several colours at
+once), `selectedItems` settable to show which colours are applied, and an item's state
+can be `.mixed` (a multiple selection that disagrees). Colour titles come from the
+system (`NSWorkspace.fileLabels`), so no locale keys for them. The same palette goes in
+the project and folder context menus and, as the menu-bar twin, the Project menu (the
+header says `presentationStyle` is not honoured on the app's main menu itself; a
+submenu of one of its items should be fine, unverified). Not probed headlessly: how it
+draws the applied and mixed states, arrow-key and VoiceOver behaviour, and what the
+presenting item's title is used for (probably spoken, not drawn).
 
 ## First cut
 
@@ -131,10 +136,10 @@ Every step behind `BristlenoseFinderTags`.
    write path, so nothing can be lost. This is the slice to look at for real before
    going further.
 3. **Setting colours:** the write path (re-read, carry over, read back), `Folder.colours`,
-   the Finder Tags submenu in both context menus and the Project menu, and undo, landing
+   the palette menu in both context menus and the Project menu, and undo, landing
    together so projects and folders get colours on the same day.
 
-Parked: Finder's seven-dot menu row, a **Finder Tags…** token-field popover, a Get Info
+Parked: a **Finder Tags…** item and token-field popover (Finder's **Tags…**), a Get Info
 token field, tag suggestions. Finder already edits tag names.
 
 ## Review (5 Dec 2026)
@@ -142,7 +147,8 @@ token field, tag suggestions. Finder already edits tag names.
 Two independent reviews (a Mac-native taste pass and a parsimony pass) of this plan and
 the mockup. Taken up above: the parked flag; read-only first; read per activation, never
 in a cell; skip unreachable projects; the whole-index rule; the run ring; the submenu as
-the menu and its menu-bar twin; undo; VoiceOver in the first visible slice; no drive
+a menu with a menu-bar twin (now the native palette menu, which also answers the
+Mac review's keyboard and VoiceOver blocker); undo; VoiceOver in the first visible slice; no drive
 copy until a drive is seen dropping tags. Not taken up, owner's call:
 
 - **Dots that hug the name, no aligned column** (parsimony): no count slot, no antenna
@@ -168,5 +174,6 @@ copy until a drive is seen dropping tags. Not taken up, owner's call:
   the blue selection in a key window and on the grey one in a window that is not key,
   more than three tags, colourless and same-colour tags, and what each cloud service and
   drive format does (record findings dated, not as promises).
-- **New copy:** **Finder Tags** (the submenu title) needs a key in all locales. A "this
+- **New copy:** the palette's presenting item needs a title (probably spoken by
+  VoiceOver, not drawn); if so, **Finder Tags** needs a key in all locales. A "this
   drive doesn't keep Finder tags" line is not written until a drive is seen dropping them.

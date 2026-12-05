@@ -197,9 +197,11 @@ Word counting is now script-aware in three places, using `reading_length`
   transcript. Japanese leaks names into the report and loses the closing
   requests; Spanish loses a fifth of the speech and then reads as inaudible.
   A fix needs a language per transcript (VTT input carries none) and a
-  matching model or recognizer set, which is design work. Until then, the
-  honest minimum is to refuse or warn when `--redact-pii` meets a transcript
-  that is not English.
+  matching model or recognizer set, which is design work. The cheap
+  alternative is to refuse or warn when `--redact-pii` meets a transcript
+  that is not English. **Deferred by the owner, 5 Dec 2026:** it needs its
+  own session with its own testing, it is not for the Mac app (which does not
+  offer redaction), and it is not a priority now.
 - **Steer the lead-ins.** Add the output-language sentence to quote
   extraction, measured on these same corpora so the verbatim count is shown
   to hold (it is 103 of 103 unsteered).

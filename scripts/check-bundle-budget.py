@@ -72,7 +72,14 @@ STATIC = ROOT / "bristlenose/server/static"
 # `npm audit --omit=dev` now blocks on it, so the old version is not an option.
 # Measured on one tree, i18next the only difference: 222,849 B -> 225,201 B in the
 # same 38 chunks (+2,352 B). Nothing else moved. The shell-import trim is still owed.
-BUDGET_BYTES = 226 * 1000
+# Raised 226 -> 230 kB on 5 Dec 2026, owner's call, to release 0.50.0 rather than
+# trim. The react-router security bump (2 Dec) left 144 B; then the "New" marker
+# (e4621c281) and report filenames in any script (fd6f24972) took CI to 226,177 B
+# (scheduled run, 4 Dec), and one store for the project's name (67cd84f64) to
+# 226,358 B in the same 38 chunks, measured locally on 5 Dec with react-router
+# 7.18.7. 230 kB leaves ~3.6 kB for the snagging-list waves to Feb 2027, so the
+# next raise is a decision, not a surprise. The shell-import trim is still owed.
+BUDGET_BYTES = 230 * 1000
 
 # Both forms the entry document uses to make the browser fetch a chunk before
 # first paint. A `<link rel="prefetch">` would NOT belong here; nothing emits

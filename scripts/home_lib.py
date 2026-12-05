@@ -59,9 +59,27 @@ def release_board():
 
 # ---- links -----------------------------------------------------------------
 
+# The only outside places a link may go: fixed prefixes written here, never taken from data. Mirrored
+# in home-page.js (EXTERNAL_PREFIXES); tests/test_home_page.py fails if the two lists part.
+EXTERNAL_PREFIXES = (
+    "https://github.com/cassiocassio/",
+    "https://pypi.org/project/bristlenose/",
+    "https://snapcraft.io/bristlenose",
+    "https://copr.fedorainfracloud.org/coprs/",
+    "https://appstoreconnect.apple.com/apps/6790750936",
+    "https://developer.apple.com/account",
+    "https://bristlenose.app/",
+)
+GH = "https://github.com/cassiocassio/bristlenose"
+HOME_PORT = 8686                      # scripts/home-serve.py PORT; a test pins the two together
+LOCAL_KEYS = ("counts", "release", "bugs", "launch", "visitors", "days")
+LOCAL_LINKS: dict[str, str] = {}      # key -> absolute .html path; home.py writes it to links.json for the server
+
+
 def safe_link(url: str | None) -> str | None:
-    """A `file:` URL, or `http://localhost|127.0.0.1[:port]/...`. Anything else is not a link.
-    The page applies the same rule again; this is the first of two checks."""
+    """A `file:` URL, `http://localhost|127.0.0.1[:port]/...`, or an https URL that starts with one of
+    EXTERNAL_PREFIXES. Anything else is not a link. The page applies the same rule again; this is the
+    first of two checks."""
     if not url:
         return None
     try:
@@ -72,12 +90,21 @@ def safe_link(url: str | None) -> str | None:
         return url
     if u.scheme == "http" and u.hostname in ("localhost", "127.0.0.1") and not u.username:
         return url
+    if u.scheme == "https" and not u.username and u.port is None and url.startswith(EXTERNAL_PREFIXES):
+        return url
     return None
 
 
-def file_link(path: Path | str) -> str | None:
+def file_link(path: Path | str, key: str | None = None) -> str | None:
+    """A link to a local dashboard file. With a key it goes through the home server (Safari will not
+    follow a link from an http page to a file: URL), and is registered for links.json."""
     p = Path(path)
-    return p.resolve().as_uri() if p.exists() else None
+    if not p.exists():
+        return None
+    if key in LOCAL_KEYS:
+        LOCAL_LINKS[key] = str(p.resolve())
+        return f"http://localhost:{HOME_PORT}/d/{key}"
+    return p.resolve().as_uri()
 
 
 # ---- the panel skeleton -----------------------------------------------------
@@ -119,13 +146,14 @@ def build_page(panels: list[dict], built_at: float) -> str:
     csp = (f"default-src 'none'; script-src '{_hash(fresh_js)}' '{_hash(page_js)}'; style-src 'unsafe-inline'; "
            "img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'")
     model = {"built_at": built_at, "panels": panels}
-    slots = ("__CSP__", "__BOARD_TOKENS__", "__HOME_DATA__", "__HOME_FRESHNESS_JS__", "__HOME_PAGE_JS__")
+    slots = ("__CSP__", "__BOARD_TOKENS__", "__HOME_THEME__", "__HOME_DATA__", "__HOME_FRESHNESS_JS__", "__HOME_PAGE_JS__")
     for slot in slots:
         if tpl.count(slot) != 1:
             raise RuntimeError(f"the template must carry {slot} exactly once")
     # The data goes in LAST: whatever a stranger typed into it is never searched for a slot name.
     out = tpl.replace("__CSP__", csp, 1)
     out = out.replace("__BOARD_TOKENS__", rb.board_tokens(), 1)
+    out = out.replace("__HOME_THEME__", (HERE / "home-theme-carbon.css").read_text(encoding="utf-8"), 1)
     out = out.replace("__HOME_FRESHNESS_JS__", fresh_js, 1)
     out = out.replace("__HOME_PAGE_JS__", page_js, 1)
     return out.replace("__HOME_DATA__", rb.inline_json(model), 1)
@@ -149,15 +177,15 @@ def read_installs(website_repo: Path, counts_dir: Path, now: float | None = None
     common = {"span": 2, "as_of_label": "counted", "max_age": _BEAT_OK, "refreshable": True,
               "src": "Totals the host counted, pulled by counts-refresh.sh. Only opted-in installs are described; "
                      "the rest are a count."}
+    link = file_link(counts_dir / "dashboard.html", "counts")        # first, so every early return below still has its tab
     try:
         mod = _dashboard_module(website_repo)
     except (ImportError, OSError, SyntaxError):
-        return nodata(pid, title, error=ERR["missing_tool"], **common)
+        return nodata(pid, title, link=link, error=ERR["missing_tool"], **common)
     try:
         d = mod.load(counts_dir)
     except (SystemExit, Exception):  # noqa: BLE001 - a borrowed script's SystemExit must not end the run
-        return unknown(pid, title, "unexpected", **common)
-    link = file_link(counts_dir / "dashboard.html")
+        return unknown(pid, title, "unexpected", link=link, **common)
     if "counts.csv" in d.missing or "heartbeat" in d.missing:
         return nodata(pid, title, link=link, **common)
     if d.heartbeat is None:
@@ -276,7 +304,7 @@ def read_release(out_dir: Path, current_version: str | None = None) -> dict:
     common = {"span": 2, "as_of_label": "run", "max_age": 30 * 86400, "refreshable": False,
               "src": "The release board's own model (no network). Open the board for the run picker and replay."}
     model = read_json(Path(out_dir) / "release" / "board.json")
-    link = file_link(Path(out_dir) / "release" / "board.html")
+    link = file_link(Path(out_dir) / "release" / "board.html", "release")
     if model is None:
         return nodata(pid, title, link=link, **common)
     try:
@@ -314,7 +342,13 @@ def read_release(out_dir: Path, current_version: str | None = None) -> dict:
         facts.append(f"{verified} of {len(cards)} channels verified (the rest are not ok, skipped or could not be looked at).")
     if current_version and current_version != version:
         facts.append(f"This board is for {version}; the current version is {current_version}.")
-    body = [{"kind": "text", "text": f"{version} \u00b7 {phase}"},
+    station_links = {"pypi": "https://pypi.org/project/bristlenose/", "github": f"{GH}/releases/tag/v{version}",
+                     "homebrew": "https://github.com/cassiocassio/homebrew-bristlenose", "snap": "https://snapcraft.io/bristlenose",
+                     "testflight": "https://appstoreconnect.apple.com/apps/6790750936/testflight"}
+    for s_ in stations:
+        if s_["name"] in station_links:
+            s_["link"] = safe_link(station_links[s_["name"]])
+    body = [{"kind": "text", "text": f"{version} \u00b7 {phase}", "link": safe_link(f"{GH}/releases/tag/v{version}")},
             {"kind": "stations", "items": stations,
              "aria": "Release channels: " + ", ".join(f"{s_['name']} {s_.get('note') or s_['state'] or 'not verified'}" for s_ in stations)}]
     return panel(pid, title, link=link, as_of=as_of, body=body, facts=facts, **common)
@@ -369,6 +403,7 @@ def read_tests(live_file: Path, out_dir: Path, head_commit_epoch=_UNSET) -> dict
     `head_commit_epoch`: omit it to skip the commit comparison; None means git could not be read."""
     pid, title = "tests", "Tests and CI"
     common = {"as_of_label": "run", "max_age": 24 * 3600, "refreshable": False,
+              "link": safe_link(f"{GH}/actions/workflows/ci.yml"), "link_note": "Opens the CI workflow on GitHub",
               "src": "The last complete pytest run (the live results file) and the newest completed CI run on main."}
     cache = Path(out_dir) / "tests.json"
     live_m = mtime(live_file)
@@ -409,9 +444,12 @@ def read_tests(live_file: Path, out_dir: Path, head_commit_epoch=_UNSET) -> dict
         facts.append("CI status has not been read.")
     else:
         c = ci["conclusion"]
-        tone = "ok" if c == "success" else "bad" if c == "failure" else ""
+        tone = "ok" if c == "success" else "bad" if c in ("failure", "timed_out", "startup_failure") else ""   # cancelled: a newer push replaced it
         event = ci.get("event")
-        pills.append({"text": f"CI on main: {c} ({ci['headSha'][:7]}{', ' + event if isinstance(event, str) and event else ''})", "tone": tone})
+        run_url = ci.get("url") if isinstance(ci.get("url"), str) and ci["url"].startswith(f"{GH}/actions/runs/") else None
+        ci_url = safe_link(run_url) or f"{GH}/actions/workflows/ci.yml"
+        pills.append({"text": f"CI on main: {c} ({ci['headSha'][:7]}{', ' + event if isinstance(event, str) and event else ''})", "tone": tone,
+                      "link": safe_link(ci_url)})
         ci_epoch = iso_z_to_epoch(ci["createdAt"])
         body.append({"kind": "age", "label": "CI run", "epoch": ci_epoch})
     if head_commit_epoch is None:
@@ -445,7 +483,7 @@ def read_bugs(campaign_dir: Path) -> dict:
     common = {"span": 2, "as_of_label": "changed", "max_age": 3 * 86400, "refreshable": False,
               "src": "Reads bug-campaign/state.json. Dashed grey: the straight-line plan."}
     f = Path(campaign_dir) / "state.json"
-    link = file_link(Path(campaign_dir) / "campaign.html")
+    link = file_link(Path(campaign_dir) / "campaign.html", "bugs")
     state = read_json(f)
     if state is None:
         return nodata(pid, title, link=link, **common)
@@ -479,7 +517,7 @@ def read_launch(launch_dir: Path) -> dict:
     common = {"as_of_label": "changed", "max_age": 7 * 86400, "refreshable": False,
               "src": "launch-tracker.data.json. The rejection-checklist items are on the tracker page, not counted here."}
     f = Path(launch_dir) / "launch-tracker.data.json"
-    link = file_link(Path(launch_dir) / "launch-tracker.html")
+    link = file_link(Path(launch_dir) / "launch-tracker.html", "launch")
     data = read_json(f)
     if data is None:
         return nodata(pid, title, link=link, **common)
@@ -508,20 +546,55 @@ _PULL_FRESH = 3600           # a host read newer than this was just made: runnin
 
 
 def parse_host_output(text: str) -> dict | None:
-    """The host's `key=value` lines, strictly: at most 4 KB, known keys only, values plain ASCII digits.
+    """The host's `key=value` lines, strictly: at most 64 KB, known keys only, values plain ASCII digits.
     Anything else is None, and the caller records 'unexpected' - the text itself, which a compromised
     host could shape, is never kept or shown."""
-    if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > 4096:
+    if not isinstance(text, str) or len(text.encode("utf-8", "replace")) > 65536:
         return None
     out = {}
+    messages = []
     for line in text.splitlines():
         if not line.strip():
             continue
         k, sep, v = line.partition("=")
+        if sep and k == "m":                                   # one written message: a JSON list, checked field by field
+            msg = _parse_message(v)
+            if len(messages) >= 8:
+                return None                                    # the host never prints more than eight: this is not our host
+            if msg is not None:                                # one empty or odd message must not cost the whole read
+                messages.append(msg)
+            continue
         if not sep or k not in HOST_KEYS or k in out or not _INT.fullmatch(v):
             return None
         out[k] = int(v)
-    return out if all(k in out for k in HOST_KEYS) else None
+    if not all(k in out for k in HOST_KEYS):
+        return None
+    out["messages"] = messages
+    return out
+
+
+_MSG_TIME = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$")
+
+
+def _parse_message(raw: str) -> dict | None:
+    """One feedback message as the host printed it: [time, rating, kind, version, text]. The text is a
+    stranger's; it is kept as plain text only (control characters dropped, 300 characters at most)."""
+    try:
+        t, rating, kind, version, text = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    if not all(isinstance(x, str) for x in (t, rating, kind, version, text)) or not _MSG_TIME.match(t):
+        return None
+    try:
+        epoch = datetime.strptime(t, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return None
+    clean = "".join(ch for ch in text if ch.isprintable())[:300].strip()
+    if not clean:
+        return None
+    return {"epoch": epoch, "rating": rating if rating in RATINGS else "other",
+            "kind": kind if kind in ("feedback", "problem") else "other",
+            "version": version if _VERSION.match(version) else "", "text": clean}
 
 
 def host_state(out_dir: Path) -> tuple[str, dict | None]:
@@ -598,10 +671,11 @@ RATINGS = ("hate", "dislike", "neutral", "like", "love")
 
 
 def read_feedback(out_dir: Path, configured: bool = True, now: float | None = None) -> dict:
-    """Counts computed on the host: messages never reach this Mac. Zero ratings is NO DATA."""
+    """Counts computed on the host, plus the last eight written messages (truncated; the page opens each
+    on click). The messages are people's own words: they are text only, never markup. Zero ratings is NO DATA."""
     pid, title = "feedback", "User feedback"
     common = {"as_of_label": "pulled", "max_age": 36 * 3600, "refreshable": True,
-              "src": "Rating counts from the host's feedback file. The messages stay on the host."}
+              "src": "Counts and the last eight written messages, read from the host's feedback file and kept here as text only."}
     early, st = _host_gate(pid, title, out_dir, configured, common)
     if early:
         return early
@@ -620,6 +694,12 @@ def read_feedback(out_dir: Path, configured: bool = True, now: float | None = No
             {"kind": "bars", "items": items,
              "aria": "Ratings: " + ", ".join(f"{i['l']} {i['n']}" for i in items)},
             {"kind": "age", "label": "Latest rating", "epoch": d["newest_epoch"] or None}]
+    msgs = d.get("messages") if isinstance(d.get("messages"), list) else []
+    if msgs:
+        body.append({"kind": "messages", "items": [
+            {"epoch": m["epoch"], "rating": m["rating"], "problem": m["kind"] == "problem", "version": m["version"],
+             "text": m["text"], "short": (m["text"][:90].rstrip() + "\u2026") if len(m["text"]) > 90 else m["text"]}
+            for m in msgs if isinstance(m, dict)]})
     facts = [f"{neg} negative, {pos} positive, all versions together"]
     p = panel(pid, title, as_of=float(lg["fetched_at"]), body=body, facts=facts, **common)
     if err:
@@ -640,7 +720,9 @@ def read_expiries(config_list: list, out_dir: Path, now: float | None = None) ->
     for item in config_list if isinstance(config_list, list) else []:
         try:
             d = datetime.strptime(item["date"], "%Y-%m-%d").replace(tzinfo=timezone.utc)
-            rows.append({"what": str(item["what"]), "epoch": d.timestamp() + 86399})
+            rows.append({"what": str(item["what"]), "epoch": d.timestamp() + 86399,
+                         "link": safe_link(item.get("link")) or _EXPIRY_LINKS.get(str(item["what"])),
+                         "lead": _small_int(item.get("lead_days"), 14), "fix": _short(item.get("fix"))})
         except (KeyError, TypeError, ValueError):
             rows.append({"what": str(item.get("what", "?")) if isinstance(item, dict) else "?", "epoch": None})
     _kind, st = host_state(out_dir)
@@ -649,17 +731,156 @@ def read_expiries(config_list: list, out_dir: Path, now: float | None = None) ->
         news = st["last_good"]["data"].get("news_expires_epoch") or None
         kw = {"stateless": False, "as_of": float(st["last_good"]["fetched_at"]), "as_of_label": "read", "max_age": 36 * 3600,
               "refreshable": _pull_refreshable(st, now)}
-    rows.append({"what": "News file (re-sign and redeploy)", "epoch": news})
+    rows.append({"what": "News file (re-sign and redeploy)", "epoch": news, "link": safe_link("https://bristlenose.app/app/news"),
+                 "lead": 14, "fix": "re-sign and redeploy"})
     rows.sort(key=lambda r: (r["epoch"] is None, r["epoch"] or 0))
     return panel(pid, title, body=[{"kind": "expiries", "rows": rows}],
                  facts=["After the news file expires every installed app ignores it."],
                  src="Dates from the private config; the news file's expiry from the last host read.", **kw)
 
 
+def _small_int(v, default: int) -> int:
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 365 else default
+
+
+def _short(v) -> str:
+    return v.strip()[:80] if isinstance(v, str) else ""
+
+
+_EXPIRY_LINKS = {
+    "Copr token": "https://copr.fedorainfracloud.org/coprs/",
+    "Mac App Store certificate and profile": "https://developer.apple.com/account/resources/certificates/list",
+}
+
+
+# ---- the "need to know" box: built from the other panels and the owner's own lists -----------------------
+
+def _panel(panels: list[dict], pid: str) -> dict | None:
+    return next((p for p in panels if p.get("id") == pid), None)
+
+
+def read_issues(out_dir: Path) -> dict | None:
+    """issues.json: {as_of, open, newest_epoch}. Counts only; an issue's title is a stranger's text and is not kept."""
+    d = read_json(Path(out_dir) / "issues.json")
+    if (isinstance(d, dict) and all(isinstance(d.get(k), int) and not isinstance(d.get(k), bool) and d[k] >= 0
+                                    for k in ("open", "newest_epoch", "new_7d", "untriaged"))
+            and isinstance(d.get("as_of"), (int, float)) and d["as_of"] == d["as_of"]):
+        return d
+    return None
+
+
+def read_needs(panels: list[dict], needs_cfg: dict | None, now: float, issues: dict | None = None) -> dict:
+    """The box that says what to do today. A line is here only if a person is waiting, a clock is running,
+    something is stuck, or a decision is owed; a number that merely moved stays in its own panel.
+    It draws on the panels already read (so it is as old as the oldest of them, and says so) and on the
+    owner's own lists in the config: `waiting` ({what, since}), `reminders` ({date, text}) and
+    `not_checked` (things this page cannot see). What it cannot check, it says it cannot check."""
+    cfg = needs_cfg if isinstance(needs_cfg, dict) else {}
+    waiting, stuck, quiet = [], [], []
+    for w in cfg.get("waiting", []) if isinstance(cfg.get("waiting"), list) else []:
+        try:
+            since = datetime.strptime(w["since"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+            waiting.append({"text": _short(w["what"]), "since": since, "link": safe_link(w.get("link"))})
+        except (KeyError, TypeError, ValueError):
+            continue
+    if issues and issues["open"] > 0:
+        n, u, w = issues["open"], issues["untriaged"], issues["new_7d"]
+        extra = ", ".join(x for x in (f"{u} untriaged" if u else "", f"{w} new this week" if w else "") if x)
+        waiting.append({"text": f"{n} open GitHub {'issue' if n == 1 else 'issues'}" + (f": {extra}" if extra else ""), "hot": u > 0,
+                        "since": float(issues["newest_epoch"]) or None, "link": safe_link(f"{GH}/issues")})
+    elif issues:
+        quiet.append("GitHub issues: none open")
+    tests = _panel(panels, "tests")
+    for b in (tests or {}).get("body", []):
+        for pill in b.get("items", []) if b.get("kind") == "pills" else []:
+            if pill.get("tone") == "bad" and str(pill.get("text", "")).startswith("CI on main"):
+                stuck.append({"text": "CI on main is red", "hot": True, "link": safe_link(f"{GH}/actions/workflows/ci.yml")})
+    rel = _panel(panels, "release")
+    if rel and any("not verified" in str(f) for f in rel.get("facts", [])):
+        first = next((b.get("text") for b in rel.get("body", []) if b.get("kind") == "text"), "")
+        ver = str(first).split(" ")[0] if first else "the release"
+        stuck.append({"text": f"{ver}: channels not verified", "hot": True, "link": next((b.get("link") for b in rel.get("body", []) if b.get("kind") == "text"), None)})
+    bugs = _panel(panels, "bugs")
+    for b in (bugs or {}).get("body", []):
+        for k in b.get("items", []) if b.get("kind") == "kpis" else []:
+            if "design decision" in str(k.get("l", "")) and isinstance(k.get("n"), int) and k["n"] > 0:
+                stuck.append({"text": f"{k['n']} bugs wait on a design decision", "hot": False, "link": bugs.get("link")})
+    for r in cfg.get("reminders", []) if isinstance(cfg.get("reminders"), list) else []:
+        try:
+            due = datetime.strptime(r["date"], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+        except (KeyError, TypeError, ValueError):
+            continue
+        if due <= now:
+            stuck.insert(0, {"text": "Decision owed: " + _short(r.get("text")), "hot": True, "since": due, "link": safe_link(r.get("link"))})
+    exp = _panel(panels, "expiries")
+    clocks = []
+    for row in next((b.get("rows", []) for b in (exp or {}).get("body", []) if b.get("kind") == "expiries"), []):
+        if isinstance(row.get("epoch"), (int, float)):
+            clocks.append({k: row.get(k) for k in ("what", "epoch", "link", "lead", "fix")})
+    fb = _panel(panels, "feedback")
+    if fb and fb.get("status") == "ok" and fb.get("facts"):
+        quiet.append("Feedback: " + str(fb["facts"][0]))
+    body = [{"kind": "need", "waiting": waiting, "stuck": stuck, "clocks": clocks, "quiet": quiet,
+             "not_checked": [_short(x) for x in cfg.get("not_checked", []) if isinstance(x, str)][:8]}]
+    return panel("need", "Need to know", span=2, body=body, stateless=True,
+                 src="Built from the other panels, each of which shows its own age, and the lists in the config. Marked \u25b2 only when you can act today.")
+
+
 # ---- panel 2: website visitors (a link only) ------------------------------------------------
 
-def read_visitors(port: int = 8210) -> dict:
-    return panel("visitors", "Website visitors", stateless=True, link=f"http://localhost:{port}/_local/visitors.html",
-                 link_note="Opens the GoAccess report; logs in to the host each time",
-                 body=[{"kind": "text", "text": "Opens the visitors report (needs the website's docs-site server running)."}],
-                 facts=["Every look logs in to the host, so this page never opens it by itself."])
+def summarise_visitors(report_html: str) -> dict | None:
+    """The few numbers the panel shows, taken from the JSON a GoAccess report embeds (`var json_data=`).
+    Nothing else is kept: no addresses, no paths, no user agents. None when the report is not one."""
+    marker = "var json_data="
+    i = report_html.find(marker)
+    if i < 0:
+        return None
+    try:
+        data, _ = json.JSONDecoder().raw_decode(report_html[i + len(marker):])
+        g = data["general"]
+        days = []
+        for r in data["visitors"]["data"]:
+            day = datetime.strptime(r["data"], "%Y%m%d")
+            days.append((day, int(r["visitors"]["count"])))
+        days.sort()
+        dmg = 0
+        for r in data.get("static_requests", {}).get("data", []):
+            if re.fullmatch(r"/dmg/Bristlenose[-0-9.]*\.dmg", str(r.get("data", "")).split("?", 1)[0]):
+                dmg += int(r["visitors"]["count"])
+        return {"unique": int(g["unique_visitors"]), "valid": int(g["valid_requests"]), "dropped": int(g["excluded_hits"]),
+                "start": days[0][0].strftime("%Y-%m-%d") if days else None, "end": days[-1][0].strftime("%Y-%m-%d") if days else None,
+                "daily": [n for _, n in days], "dmg": dmg}
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+        return None
+
+
+def read_visitors(out_dir: Path | None = None, port: int = 8210) -> dict:
+    """Website visitors, as a mini version of the visitors report. The numbers come from `visitors.json`
+    (summarise_visitors, written by the visitors job); without it the panel is the link it used to be.
+    The report's own filters apply: browsers only, bots and the owner's own visits dropped."""
+    link = f"http://localhost:{port}/_local/visitors.html"
+    note = "Opens the full GoAccess report (needs the website's docs-site server; logs in to the host)"
+    if out_dir:
+        saved_report = file_link(Path(out_dir) / "visitors.html", "visitors")           # the daily pull, served by the home server
+        if saved_report:
+            link, note = saved_report, "Opens the full GoAccess report as pulled (addresses shortened by the report itself)"
+    saved = read_json(Path(out_dir) / "visitors.json") if out_dir else None
+    if (not isinstance(saved, dict) or not isinstance(saved.get("as_of"), (int, float)) or saved["as_of"] != saved["as_of"]
+            or not all(isinstance(saved.get(k), int) and not isinstance(saved.get(k), bool) for k in ("unique", "valid", "dropped", "dmg"))
+            or not isinstance(saved.get("daily"), list) or not all(isinstance(n, int) and n >= 0 for n in saved["daily"])):
+        return panel("visitors", "Website visitors", stateless=True, link=link, link_note=note,
+                     body=[{"kind": "text", "text": "No visitor counts have been pulled yet."}],
+                     facts=["The next refresh pulls them from the host once a day."])
+    daily, top = saved["daily"], max([1] + saved["daily"])
+    span = f"{saved.get('start')} to {saved.get('end')}" if saved.get("start") and saved.get("end") else "the logged week"
+    body = [{"kind": "kpis", "items": [
+                {"n": saved["unique"], "l": "visitors, real browsers"},
+                {"n": saved["dmg"], "l": "downloaded the .dmg"},
+                {"n": saved["dropped"], "l": "hits dropped (bots, you)"}]},
+            {"kind": "line", "points": daily, "top": top, "plan": False,
+             "first_label": saved.get("start") or "", "last_label": saved.get("end") or "",
+             "aria": f"Visitors per day, {span}: " + ", ".join(str(n) for n in daily)}]
+    return panel("visitors", "Website visitors", link=link, link_note=note, as_of=float(saved["as_of"]), as_of_label="pulled",
+                 max_age=36 * 3600, refreshable=True, body=body,
+                 facts=[f"{span}. The host keeps about a week of logs, so this is the most the page can ever show."],
+                 src="Counted from the host's access logs by the website's visitors script; only these totals are kept here.")

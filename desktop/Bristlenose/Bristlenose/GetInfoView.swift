@@ -81,6 +81,12 @@ final class GetInfoModel: ObservableObject {
     /// `.maxX` popover re-centres on its arrow when its height changes, which
     /// would slide the tabs under the pointer (measured 4 Dec 2026).
     @Published var popoverPaneHeight: CGFloat?
+    /// The Project pane's height in the window, as it now is (the drag and
+    /// zoom change it), so the other tabs keep it too and a tab switch leaves
+    /// the window where it is, as the popover does (owner, 5 Dec 2026: the
+    /// window resizing on every switch was too much movement). A tab taller
+    /// than Project still grows the window.
+    @Published var windowPaneHeight: CGFloat?
     /// In the window, how much of the Files list is scrolled out of sight:
     /// the window's deepest is its height plus this (zoom and the drag stop
     /// there). Not published: nothing redraws on it.
@@ -179,13 +185,7 @@ struct GetInfoPaneWidth: ViewModifier {
 }
 
 private struct GetInfoPaneWidthKey: EnvironmentKey { static let defaultValue = GetInfoView.paneWidth }
-private struct GetInfoUsageGapKey: EnvironmentKey { static let defaultValue: CGFloat = 12 }
-extension EnvironmentValues {
-    var getInfoUsageGap: CGFloat {
-        get { self[GetInfoUsageGapKey.self] }
-        set { self[GetInfoUsageGapKey.self] = newValue }
-    }
-}
+
 extension EnvironmentValues {
     var getInfoPaneWidth: CGFloat {
         get { self[GetInfoPaneWidthKey.self] }
@@ -203,9 +203,6 @@ struct GetInfoWindowRoot: View {
     var body: some View {
         GetInfoView(model: model)
             .environment(\.getInfoInWindow, true)
-            // Top-aligned in whatever height the hosting view has, never
-            // centred: a taller host left a well above the header (5 Dec 2026).
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -278,9 +275,6 @@ struct GetInfoView: View {
             }
             .fixedSize(horizontal: true, vertical: !inWindow || model.tab != .project)
             .environment(\.getInfoPaneWidth, max(GetInfoView.paneWidth, usageFloor))
-            // The pane's spare width over the table's natural width, shared
-            // across the three gaps between its four columns.
-            .environment(\.getInfoUsageGap, 12 + max(0, GetInfoView.paneWidth - usageFloor) / 3)
             // The Usage table at its natural size, never drawn: its width in
             // this language is the floor for every tab's width.
             .background(alignment: .topLeading) {
@@ -309,8 +303,17 @@ struct GetInfoView: View {
         if inWindow {
             // No infinite height: the window is as deep as the Files list
             // fully open and no deeper (owner, 5 Dec 2026: it could be pulled
-            // into an empty well below the content).
-            padded
+            // into an empty well below the content). The other tabs take
+            // Project's height as their minimum, so switching moves nothing.
+            if measure {
+                padded.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+                    // Only while Project is in front: leaving it, its pane
+                    // shrinks to its natural height before it goes.
+                    if model.tab == .project { model.windowPaneHeight = h }
+                }
+            } else {
+                padded.frame(minHeight: model.windowPaneHeight ?? model.popoverPaneHeight, alignment: .top)
+            }
         } else if measure {
             padded.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
                 if model.popoverPaneHeight == nil || h > (model.popoverPaneHeight ?? 0) { model.popoverPaneHeight = h }
@@ -885,7 +888,6 @@ struct GetInfoUsagePane: View {
     /// Mid-run, no calls yet is not "none were recorded".
     var running = false
     @EnvironmentObject private var i18n: I18n
-    @Environment(\.getInfoUsageGap) private var usageGap
     private var loc: String { i18n.locale }
 
     var body: some View {
@@ -893,7 +895,7 @@ struct GetInfoUsagePane: View {
             if data.newest == nil {
                 Text(i18n.t("desktop.getInfo.notAnalysedYet")).foregroundStyle(.secondary)
             } else {
-                GetInfoUsageTable(data: data, gap: usageGap)
+                GetInfoUsageTable(data: data)
                 if data.runRows.isEmpty, !running {
                     Text(i18n.t("desktop.getInfo.noUsage")).font(.subheadline).foregroundStyle(.secondary).padding(.top, 6)
                 }
@@ -915,10 +917,6 @@ struct GetInfoUsagePane: View {
 /// its natural width in the current language is the floor for every tab.
 struct GetInfoUsageTable: View {
     let data: GetInfoData
-    /// Between columns: the natural 12 pt, plus an even share of the pane's
-    /// spare width, so the table fills the pane without squeezing a column
-    /// (owner, 5 Dec 2026: flexible columns cut "Identifying speakers").
-    var gap: CGFloat = 12
     @EnvironmentObject private var i18n: I18n
     private var loc: String { i18n.locale }
 
@@ -928,9 +926,12 @@ struct GetInfoUsageTable: View {
         let afterTokens = data.afterRows.reduce(0) { $0 + $1.tokens }
         let afterCost = data.afterRows.compactMap(\.costUSD).reduce(0, +)
         let totalCost: Double? = data.analysisCost.map { $0 + afterCost } ?? (afterCost > 0 ? afterCost : nil)
-        return Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: gap, verticalSpacing: 3) {
+        return Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 3) {
             GridRow {
-                head("desktop.getInfo.colStage")
+                // Stage takes the pane's spare width; the others stay their
+                // content's width, so no column is squeezed to share it
+                // (owner, 5 Dec 2026: the phase names are the long ones).
+                head("desktop.getInfo.colStage").frame(maxWidth: .infinity, alignment: .leading)
                 head("desktop.getInfo.colModel")
                 head("desktop.getInfo.tokens").gridColumnAlignment(.trailing)
                 head("desktop.getInfo.colCost").gridColumnAlignment(.trailing)

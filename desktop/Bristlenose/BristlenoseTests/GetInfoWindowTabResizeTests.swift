@@ -54,13 +54,11 @@ struct GetInfoWindowTabResizeTests {
             minW = min(minW, heights.isEmpty ? minW : window.frame.width)
             minH = min(minH, heights.min() ?? minH)
             let after = window.frame.size
-            // Growing to a taller tab animates: some frames fall between the
-            // two heights. SwiftUI, hosting as the window's content
-            // view, once moved it to Project's full height in one step (5 Dec 2026).
-            if after.height > before.height + 20 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                let between = heights.filter { $0 > before.height + 1 && $0 < after.height - 1 }
-                #expect(between.count >= 2, "jumped, did not animate: \(from)→\(to) \(before.height)→\(after.height) steps \(heights)")
-            }
+            // A switch leaves the window where it is, as the popover does: the
+            // other tabs take Project's height (owner, 5 Dec 2026: the window
+            // resizing on every switch was too much movement).
+            #expect(abs(after.height - before.height) <= 1 && heights.allSatisfy { abs($0 - before.height) <= 1 },
+                    "moved on \(from)→\(to): \(before.height)→\(after.height) steps \(heights)")
             settled[to, default: []].insert(Int(after.height.rounded()))
             // The content starts under the title bar and ends inside the
             // window: on 5 Dec 2026 it sat under the title bar with an empty
@@ -81,11 +79,62 @@ struct GetInfoWindowTabResizeTests {
                     "collapsed: \(log.last!)")
             #expect(after.height > 150 && after.width > 300, "settled too small: \(log.last!)")
         }
-        // The window really follows the tab: each tab settles at one height
-        // every time, and they are not all the same (a fit that did nothing
-        // would leave every tab at the first one's height).
-        #expect(settled.values.allSatisfy { $0.count == 1 }, "a tab settled at different heights: \(log)")
-        #expect(Set(settled.values.flatMap { $0 }).count > 1, "every tab the same height: \(log)")
+        #expect(Set(settled.values.flatMap { $0 }).count == 1, "tabs settled at different heights: \(log)")
+    }
+
+    /// German phase names are long: the window must widen to the Usage
+    /// table's natural width so none is cut (owner, 5 Dec 2026, "Wird
+    /// transkrib…").
+    @Test func germanUsageTableIsNeverSqueezed() async throws {
+        let (project, i18n) = try fixture("German")
+        var shown: GetInfoModel?
+        GetInfoPresenter.shared.show(project: project, anchor: .zero, of: NSView(), i18n: i18n) { m in
+            m.projectProvider = { project }
+            shown = m
+        }
+        let model = try #require(shown)
+        defer { GetInfoPresenter.shared.close(projectID: project.id) }
+        for _ in 0..<40 where model.data == nil { try await Task.sleep(nanoseconds: 50_000_000) }
+        model.tab = .usage
+        try await Task.sleep(nanoseconds: 900_000_000)
+        // Switched live, as the Settings language picker does.
+        i18n.setLocale("de")
+        try await Task.sleep(nanoseconds: 900_000_000)
+        let window = try #require(NSApp.windows.first { $0.title.hasPrefix(project.name) })
+        let table = NSHostingView(rootView: GetInfoUsageTable(data: try #require(model.data)).fixedSize().environmentObject(i18n))
+        let natural = table.fittingSize.width
+        // The pane's insets either side: 16 pt of window margin, 10 of pane padding.
+        #expect(window.frame.width >= natural + 2 * (16 + 10) - 1,
+                "window \(window.frame.width) for a table \(natural) wide")
+    }
+
+    @Test func germanUsageTableIsNeverSqueezedInThePopover() async throws {
+        let (project, i18n) = try fixture("GermanPop")
+        i18n.setLocale("de")
+        let host = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 700, height: 700), styleMask: [.titled],
+                            backing: .buffered, defer: false)
+        host.isReleasedWhenClosed = false
+        let anchor = NSView(frame: NSRect(x: 20, y: 400, width: 240, height: 28))
+        host.contentView!.addSubview(anchor)
+        host.orderFrontRegardless()
+        defer { host.close() }
+        var shown: GetInfoModel?
+        GetInfoPresenter.shared.popoverBehavior = .applicationDefined
+        defer { GetInfoPresenter.shared.popoverBehavior = .transient }
+        GetInfoPresenter.shared.show(project: project, anchor: anchor.bounds, of: anchor, i18n: i18n) { m in
+            m.projectProvider = { project }
+            shown = m
+        }
+        let model = try #require(shown)
+        defer { GetInfoPresenter.shared.close(projectID: project.id) }
+        let popover = try #require(GetInfoPresenter.shared.popover)
+        for _ in 0..<40 where model.data == nil { try await Task.sleep(nanoseconds: 50_000_000) }
+        model.tab = .usage
+        try await Task.sleep(nanoseconds: 900_000_000)
+        let table = NSHostingView(rootView: GetInfoUsageTable(data: try #require(model.data)).fixedSize().environmentObject(i18n))
+        let natural = table.fittingSize.width
+        let width = popover.contentViewController?.view.frame.width ?? 0
+        #expect(width >= natural + 2 * (16 + 10) - 1, "popover \(width) (contentSize \(popover.contentSize)) for a table \(natural) wide")
     }
 
     @Test func openedAsAWindowTabSwitchesNeverCollapse() async throws {
@@ -136,6 +185,14 @@ struct GetInfoWindowTabResizeTests {
         for _ in 0..<40 where model.data == nil { try await Task.sleep(nanoseconds: 50_000_000) }
         try await Task.sleep(nanoseconds: 700_000_000)
         print("TORNOFF popover \(popFrame.size) window \(window.frame.size)")
+        // Torn off on Usage, the window fits Usage, not the popover's height
+        // (which is its tallest tab's).
+        model.tab = .usage
+        try await Task.sleep(nanoseconds: 900_000_000)
+        let content = try #require(window.contentViewController?.children.first?.view)
+        let titleBar = window.frame.height - window.contentLayoutRect.height
+        #expect(abs(window.frame.height - (content.fittingSize.height + titleBar)) <= 1,
+                "window \(window.frame.height) for Usage \(content.fittingSize.height) + \(titleBar)")
         try await assertTabSwitches(model, window)
         // Project's deepest is every file showing, never an empty well.
         model.tab = .project

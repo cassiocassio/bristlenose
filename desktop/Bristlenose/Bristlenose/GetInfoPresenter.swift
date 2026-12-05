@@ -197,9 +197,11 @@ final class GetInfoPresenter: NSObject, NSPopoverDelegate, NSWindowDelegate {
         // Not reopened at relaunch: it is a glance kept open, not a document.
         w.isRestorable = false
         let entry = Entry(window: w, model: model, host: host, foot: foot)
-        // Each tab change sizes the window to the tab, keeping its top edge, as
-        // a Settings window does between its panes; Project returns to the
-        // height it was left at. Zoom means "fit the content" on the Mac, so
+        // Each tab change fits the window to the tab, keeping its top edge.
+        // The other tabs are as tall as Project's pane (`windowPaneHeight`),
+        // so in practice the window stays put, as the popover does; only a
+        // tab taller than Project moves it. Project returns to the height it
+        // was left at. Zoom means "fit the content" on the Mac, so
         // it is offered only where the content has a height to fit (Project).
         // Skips the value it is subscribed with: the window starts at the
         // popover's size (or its own fitting size), and AppKit is still
@@ -220,8 +222,27 @@ final class GetInfoPresenter: NSObject, NSPopoverDelegate, NSWindowDelegate {
             guard let i18n else { return }
             w?.title = i18n.t("desktop.getInfo.windowTitle", ["name": name])
         }
-        entry.watch = AnyCancellable { tabs.cancel(); title.cancel() }
+        // The width follows the content too when no tab changes: a language
+        // switched live, or new figures, can widen the Usage table, which sets
+        // every tab's width (German, 5 Dec 2026: 422 pt in a 412 pt pane).
+        let widen = Publishers.Merge(i18n.$locale.dropFirst().map { _ in () }, model.$data.dropFirst().map { _ in () })
+            .sink { [weak self, weak entry] in
+                DispatchQueue.main.async {
+                    guard let self, let entry else { return }
+                    self.fitWidth(entry)
+                }
+            }
+        entry.watch = AnyCancellable { tabs.cancel(); title.cancel(); widen.cancel() }
         windows[model.project.id] = entry
+        // A tear-off starts at the popover's size, which is its tallest tab's
+        // (a popover keeps one height): fit the tab in front once the window
+        // is up, or a shorter tab sits in a well (5 Dec 2026). Not a pin to
+        // the top: a flexible root has no natural height, and the content
+        // then slid under the title bar while the window moved.
+        DispatchQueue.main.async { [weak self, weak entry] in
+            guard let self, let entry else { return }
+            self.fit(entry, tab: model.tab, height: model.tab == .project ? entry.projectHeight : nil)
+        }
         return w
     }
 
@@ -266,6 +287,17 @@ final class GetInfoPresenter: NSObject, NSPopoverDelegate, NSWindowDelegate {
         // On Project, once the window has reached it, the Files list takes
         // the window's height (the drag, zoom, a returning height).
         entry.foot.isActive = tab == .project
+    }
+
+    /// Match the window's width to the content's, keeping its height and
+    /// top edge.
+    private func fitWidth(_ entry: Entry) {
+        entry.host.view.layoutSubtreeIfNeeded()
+        let width = entry.host.view.fittingSize.width
+        guard width >= 100, abs(width - entry.window.frame.width) > 0.5 else { return }
+        var frame = entry.window.frame
+        frame.size.width = width
+        entry.window.setFrame(frame, display: true)
     }
 
     /// The window frame for SwiftUI content of `size`. The content runs under

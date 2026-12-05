@@ -1446,5 +1446,11 @@
     "axisHours": "小時",
     "notAnalysedYet": "尚未分析。",
     "noUsage": "這次執行沒有記錄任何 AI 呼叫。"
+  },
+
+  "about": {
+    "version": "版本{{version}}",
+    "build": "版號{{build}}",
+    "directDownload": "直接下載"
   }
 }

@@ -15,7 +15,8 @@ import Foundation
 /// - Footer overlay in `ContentView`: `#if DEBUG` only (never in TestFlight /
 ///   App Store builds — the line leaks branch names and looks unprofessional
 ///   to end users).
-/// - About menu "Build Info…" sheet: always visible, copyable.
+/// - About window: each click on the version line moves it on through the
+///   build and channel, then the commit and build date (`AboutWindow.swift`).
 /// - `os.Logger` line at app launch: always emitted to Console.app, helping
 ///   archaeology when a user posts a screenshot of the *app* without the
 ///   diagnostic line visible.
@@ -54,20 +55,5 @@ struct BuildInfo {
         let sandbox = sandboxEnabled ? "on" : "off"
         let hr = hardenedRuntimeEnabled ? "on" : "off"
         return "v\(appVersion) · \(gitBranch) · \(gitSHA) · \(configuration) · sandbox=\(sandbox) HR=\(hr) · sidecar=\(sidecar)"
-    }
-
-    /// Multi-line block for the About > Build Info sheet — same data plus
-    /// build number and build date for support-bundle paste-ability.
-    func detailed(sidecar: String) -> String {
-        """
-        Bristlenose \(appVersion) (\(buildNumber))
-        Branch:        \(gitBranch)
-        Commit:        \(gitSHA)
-        Configuration: \(configuration)
-        Sandbox:       \(sandboxEnabled ? "on" : "off")
-        Hardened RT:   \(hardenedRuntimeEnabled ? "on" : "off")
-        Sidecar:       \(sidecar)
-        Built:         \(buildDate)
-        """
     }
 }

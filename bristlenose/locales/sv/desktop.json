@@ -1503,5 +1503,11 @@
     "axisHours": "tim",
     "notAnalysedYet": "Inte analyserat ännu.",
     "noUsage": "Inga AI-anrop registrerades för den här körningen."
+  },
+
+  "about": {
+    "version": "Version {{version}}",
+    "build": "Bygge {{build}}",
+    "directDownload": "Direkt nedladdning"
   }
 }

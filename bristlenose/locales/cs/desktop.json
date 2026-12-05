@@ -1596,5 +1596,11 @@
     "axisHours": "h",
     "notAnalysedYet": "Zatím neanalyzováno.",
     "noUsage": "Pro tento běh nebyla zaznamenána žádná volání AI."
+  },
+
+  "about": {
+    "version": "Verze {{version}}",
+    "build": "Sestava {{build}}",
+    "directDownload": "Přímé stažení"
   }
 }

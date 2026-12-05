@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About Bristlenose — directions</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f3f0, #1c1c1e);
+    --ink: light-dark(#1d1d1f, #f2f2f2);
+    --muted: light-dark(#6e6e73, #a1a1a6);
+    --rule: light-dark(#d2d2d7, #3a3a3c);
+    --hatch: light-dark(#d9d6cf, #3a3a3c);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px clamp(12px, 4vw, 40px) 80px; background: var(--page); color: var(--ink);
+         font: 14px/1.5 var(--font); }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  h2 { font-size: 17px; font-weight: 600; margin: 48px 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+  .key { display: flex; gap: 24px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .key span::before { content: ""; display: inline-block; width: 14px; height: 10px; margin-right: 6px;
+                      vertical-align: -1px; border: 1px solid var(--rule); }
+  .key .k-art::before { background: light-dark(#cfd8e3, #2c3440); }
+  .key .k-com::before { background: repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 6px); }
+
+  /* ── Artefact zone: a desktop with the window on it, light and dark ─────── */
+  .stage { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+  .desk { border-radius: 10px; padding: 36px clamp(12px, 4vw, 44px); min-width: min(400px, 100%); display: flex; flex-direction: column;
+          align-items: center; gap: 10px; color: var(--ink); }
+  .desk.light { color-scheme: light; background: linear-gradient(160deg, #cfd8e3, #e9e4da); }
+  .desk.dark  { color-scheme: dark;  background: linear-gradient(160deg, #1f2a38, #2d2a33); }
+  .desk .cap { font: 11px var(--mono); color: light-dark(#4a5563, #9aa6b5); align-self: flex-start; }
+
+  /* The window itself — every colour inside re-declared so a forced scheme reads */
+  .win { --w-bg: light-dark(#ffffff, #2b2b2d); --w-ink: light-dark(#1d1d1f, #f5f5f7);
+         --w-2: light-dark(#6e6e73, #a1a1a6); --w-3: light-dark(#8e8e93, #8d8d92);
+         --w-btn: light-dark(#ffffff, #48484a); --w-btn-b: light-dark(#d1d1d6, #5a5a5e);
+         --w-link: light-dark(#0a64d8, #4aa3ff); --w-sep: light-dark(#e5e5ea, #3a3a3c);
+         background: var(--w-bg); color: var(--w-ink); font-family: var(--font);
+         border-radius: 20px; box-shadow: 0 0 0 0.5px light-dark(rgba(0,0,0,.18), rgba(255,255,255,.12)),
+                                           0 22px 50px rgba(0,0,0,.28);
+         position: relative; text-align: center; }
+  .lights { position: absolute; top: 15px; left: 16px; display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; background: light-dark(#dcdcdc, #555558);
+              box-shadow: inset 0 0 0 0.5px rgba(0,0,0,.12); }
+  .lights i:first-child { background: #ff5f57; }
+  .icon { display: block; margin: 0 auto; } /* the macOS render carries its own shape, glass and shadow */
+  .name { font-weight: 700; }
+  .w-2 { color: var(--w-2); }
+  .w-3 { color: var(--w-3); }
+  a.lk { color: var(--w-link); text-decoration: none; }
+
+  /* A — Apple's standard panel, credits replaced */
+  .std { width: 290px; padding: 46px 24px 22px; font-size: 11px; line-height: 1.45; }
+  .std .icon { width: 64px; height: 64px; margin-bottom: 10px; }
+  .std .name { font-size: 14px; margin-bottom: 2px; }
+  .std .credits { margin: 12px 0 10px; }
+  .std .credits p { margin: 0 0 6px; }
+
+  /* B — custom window, Ghostty pattern: tagline, label/value rows, buttons */
+  .cus { width: 320px; padding: 48px 28px 22px; }
+  .cus .icon { width: 128px; height: 128px; margin-bottom: 12px; }
+  .cus .name { font-size: 22px; letter-spacing: -0.01em; }
+  .cus .tag { font-size: 12px; margin-top: 2px; }
+  .rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; row-gap: 1px;
+          margin: 18px auto 0; font-size: 12px; width: max-content; }
+  .rows dt { text-align: right; color: var(--w-2); }
+  .rows dd { margin: 0; text-align: left; font-variant-numeric: tabular-nums; }
+  .rows dd.mono { font-family: var(--mono); font-size: 11.5px; }
+  .rows .opt { color: var(--w-3); }
+  .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+  .btn { font: 13px var(--font); color: var(--w-ink); background: var(--w-btn); border: 0.5px solid var(--w-btn-b);
+         border-radius: 7px; padding: 4px 14px; box-shadow: 0 0.5px 1px rgba(0,0,0,.08); white-space: nowrap; }
+  .foot { margin-top: 18px; padding-top: 12px; border-top: 0.5px solid var(--w-sep); font-size: 10.5px; line-height: 1.5; }
+  .foot .links { margin-bottom: 3px; }
+
+  /* C — custom window, Claude pattern: stacked full-width buttons */
+  .stk { width: 300px; padding: 52px 30px 26px; }
+  .stk .icon { width: 96px; height: 96px; margin-bottom: 14px; }
+  .stk .name { font-size: 24px; letter-spacing: -0.015em; }
+  .stk .ver { font-size: 13px; margin-top: 6px; line-height: 1.6; }
+  .stk .btn { display: block; width: 100%; padding: 9px 14px; font-size: 14px; border-radius: 10px; }
+  .stk .btns { flex-direction: column; gap: 10px; margin-top: 22px; }
+  .stk .foot { border-top: 0; padding-top: 0; margin-top: 16px; }
+
+  /* ── Commentary zone ───────────────────────────────────────────────────── */
+  .com { margin-top: 16px; max-width: 900px; padding: 14px 18px; color: var(--ink);
+         border: 7px solid transparent; border-left: 3px solid var(--rule);
+         background: linear-gradient(var(--page), var(--page)) padding-box,
+                     repeating-linear-gradient(135deg, var(--hatch) 0 5px, transparent 5px 10px) border-box; }
+  .com::before { content: "Commentary"; display: block; font: 10px var(--mono); letter-spacing: .08em;
+                 text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .com p, .com li { margin: 0 0 6px; }
+  .com ul { margin: 0; padding-left: 18px; }
+  .com table { border-collapse: collapse; font-size: 13px; margin: 6px 0 4px; }
+  .com th, .com td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .com th { font-weight: 600; }
+  code { font: 12px var(--mono); }
+  .new { font: 10px var(--mono); padding: 1px 5px; border-radius: 4px; background: light-dark(#fde9c6, #4a3a17); }
+
+  /* D — only what you can't get elsewhere; build behind the version */
+  .min { width: 300px; padding: 46px 24px 20px; font-size: 11px; line-height: 1.45; }
+  .min .icon { width: 100px; height: 100px; margin-bottom: 8px; }
+  .min .name { font-size: 15px; margin-bottom: 3px; }
+  .min .ver { font-size: 11.5px; font-variant-numeric: tabular-nums; cursor: default;
+              user-select: text; -webkit-user-select: text; min-height: 1.45em; }
+  .min .ver .mono { font-family: var(--mono); font-size: 10.5px; }
+  .min .foot a, .min .foot span { white-space: nowrap; }
+  .min .foot a.lk { color: inherit; }
+  .min .foot a.lk:hover { color: var(--w-link); }
+  .min .icon { position: relative; }
+  /* The egg sits on the tile, not the canvas: 412 of 512 px, 50 px margin, corner ~26% (measured). */
+  .min .icon::after { content: ""; position: absolute; inset: 9.77%; border-radius: 26%;
+                      background: var(--egg) center / cover no-repeat; opacity: 0; transition: opacity .35s ease; }
+  .min .icon.egg-on::after { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .min .icon::after { transition: none; } }
+  .min .foot { border-top: 0; margin-top: 14px; padding-top: 0; font-size: 10.5px; }
+  .min.sized { display: flex; flex-direction: column; justify-content: center; padding-top: 34px; padding-bottom: 14px; }
+  .ratio-desk { min-width: 0; }
+  .set-aside { font: 11px var(--mono); color: var(--muted); font-weight: 400; margin-left: 6px; }
+</style>
+</head>
+<body>
+
+<h1>About Bristlenose — directions</h1>
+<p class="lede">Today the About panel's credits area is the Build Info dump (branch, commit, sandbox, hardened runtime, sidecar), so every App Store user sees developer diagnostics. Below: three replacements, from the smallest change to a custom window, each in light and dark. Models: Reminders and ChatGPT (A), Ghostty (B), Claude (C), Transmit and About This Mac (D). <strong>D is the direction from the 5 Dec review</strong>; B and C are kept below for the record.</p>
+<div class="key"><span class="k-art">Artefact: what ships</span><span class="k-com">Commentary: why, and what's open</span></div>
+
+<!-- ═══════════════════════════ D ═══════════════════════════ -->
+<h2>D · Only what you can't get elsewhere</h2>
+<div class="stage">
+  __D_LIVE__
+  __D_BUILD__
+  __D_COMMIT__
+  __D_EGG__
+  __D_DARK__
+</div>
+<div class="com">
+  <p><strong>The About window holds facts no other place in the app gives you,</strong> and nothing the menus already do. Help, Release Notes, Acknowledgements and Send Feedback all live in the Help menu, where Mac users look for them, so they are not repeated here as buttons or links. Big buttons in an About window are an Electron habit, not a Mac one.</p>
+  <ul>
+    <li><strong>Click the version, round and round.</strong> Each click moves the line on: version → build and channel → commit and build date → version, as About This Mac's version line does. Support can say "click the version number". Option-click is kept for the egg on the icon. The first frame is live: click its version line.</li>
+    <li><strong>Hidden gestures need disclosing to App Review.</strong> App Review forbids "hidden, dormant, or undocumented features" (the research found it at 2.5.19 in the current guidelines; older text had it at 2.3.1). A display-only swap is mild, and developers report a hidden gesture accepted once the review notes described it. So: one line in the review notes covering both (clicking the version line, Option-clicking the icon), and one line in the website docs. The egg only swaps a picture, which is the gentlest kind.</li>
+    <li><strong>Apple's own default puts the build in the panel</strong>, as a parenthetical after the version. D moves it behind a click: a departure from the stock panel, with About This Mac as the precedent. Apple has also published a custom About window of its own (the FancyAbout sample, 2012), so a custom scene is within the grain. The HIG asks only for copyright and version, which D has.</li>
+    <li><strong>No sidecar line, anywhere in About.</strong> A shipped build always reads <code>bundled</code>, so it tells a user or support nothing; it only varies in dev builds (<code>dev-sidecar</code>, <code>external:N</code>). It stays in the launch log line and the debug overlay. Sandbox and Hardened Runtime go the same way: always on in a shipped build.</li>
+    <li><strong>The channel rides with the build</strong>, as Transmit's store build writes <code>(MAS)</code>: App Store or Direct (the .dmg). The app already knows which, through <code>DistributionChannel</code>. With the channel here, the Build Info dump can leave the About window and support loses nothing it needs.</li>
+    <li><strong>One link, and it doesn't look like one.</strong> "AGPL-3.0" sits grey in the copyright line and turns blue only under the pointer; it opens the repository on GitHub, where the licence and the code are. People who know and care will follow it; nobody else needs a "Source code" link. "All rights reserved" is gone: it has had no legal effect since 2000, and it contradicts the AGPL.</li>
+    <li><strong>Easter egg: Option-click the icon</strong> and it crossfades to the photographic bristlenose from the icon exploration (L7, the one that failed as an icon because it smudges below 64&nbsp;pt; at 80&nbsp;pt it holds). Click again to go back. The live frame does it; the fifth frame shows it.</li>
+    <li><strong>The egg fits the tile:</strong> the photo is cut to the icon's square tile and laid exactly over it (the tile is 412 of 512 px in the macOS render, with a 50 px margin; its corner measures about 26%), so the window keeps its size and nothing below moves. The L7 raster has its own corners baked in on white; it is trimmed 4% from the centre so no white reaches inside the corner (checked pixel by pixel), and none shows as a fringe in dark mode.</li>
+    <li><strong>No tagline.</strong> "User Research Analysis" is the store's marketing line, not something you can't find elsewhere.</li>
+    <li>For VoiceOver the version line is one element whose label reads all three values, so nothing is hidden from it. (Corrected 5 Dec: this said Build Info… keeps the full block; that menu item had already been removed, so the version line is now where a shipped build shows its provenance.)</li>
+  </ul>
+</div>
+
+<!-- ═══════════════════════════ Proportions ═══════════════════════════ -->
+<h2>D · Proportions</h2>
+<div class="stage">
+  __P_NAT__
+  __P_32__
+  __P_GOLDL__
+  __P_SQ__
+  __P_GOLDP__
+</div>
+<div class="com">
+  <p><strong>Same content, five shapes.</strong> The window is fixed-size, so its proportion is a choice, not a consequence. Each frame holds the same icon, name, version line and footer, centred; the caption gives width × height in points.</p>
+  <table>
+    <tr><th>Model</th><th>Shape, measured roughly from the screenshots</th></tr>
+    <tr><td>Ghostty</td><td>about 2:3, portrait</td></tr>
+    <tr><td>Claude for Mac</td><td>about 4:5, portrait</td></tr>
+    <tr><td>Excel, Transmit (store build)</td><td>near square</td></tr>
+    <tr><td>ChatGPT</td><td>about 5:4</td></tr>
+    <tr><td>Reminders (Apple's standard panel)</td><td>about 3:2, landscape</td></tr>
+    <tr><td>Nova</td><td>about 16:9: two columns, identity left, status right</td></tr>
+  </table>
+  <ul>
+    <li><strong>Content-fitted (≈5:4)</strong> is what D gives with no proportion imposed, and it is ChatGPT's shape.</li>
+    <li><strong>3:2 and golden landscape</strong> read as Apple's own panel: the eye goes across, the icon floats in air. With four lines of content they look generous rather than empty.</li>
+    <li><strong>Square</strong> is the Transmit shape: the most object-like, the window becomes a tile.</li>
+    <li><strong>Golden portrait</strong> is the Ghostty and Claude family. It wants more content than D has (Ghostty fills it with a tagline and three rows; Claude with two big buttons); with D's four lines the space has nothing to hold.</li>
+  </ul>
+</div>
+
+<h2>Earlier directions</h2>
+<p class="lede">Set aside on 5 Dec: big buttons duplicate the Help menu, and the build number belongs behind the version. A survives as the fallback if a custom window is not worth a scene.</p>
+
+<!-- ═══════════════════════════ A ═══════════════════════════ -->
+<h2>A · Apple's standard panel, honest credits</h2>
+<div class="stage">
+  __A_LIGHT__
+  __A_DARK__
+</div>
+<div class="com">
+  <p><strong>Smallest change.</strong> Still <code>orderFrontStandardAboutPanel</code>; only the <code>.credits</code> attributed string changes, from the monospaced dump to the store subtitle plus three links (an attributed string's <code>.link</code> runs are clickable in the standard panel). Version line comes from Apple, localised by AppKit, so it costs no keys.</p>
+  <p>Diagnostics stay where they already are: <strong>Build Info…</strong>, the next item in the Bristlenose menu, with its Copy button.</p>
+  <p>Limit: Apple's layout is fixed. No buttons, no rows, the icon is drawn at 64&nbsp;pt.</p>
+</div>
+
+<!-- ═══════════════════════════ B ═══════════════════════════ -->
+<h2>B · Custom window, Ghostty pattern<span class="set-aside">set aside</span></h2>
+<div class="stage">
+  __B_LIGHT__
+  __B_DARK__
+  __B_OPT__
+</div>
+<div class="com">
+  <p><strong>A small SwiftUI <code>Window</code> scene</strong>, fixed size, close button only. Icon at 128&nbsp;pt, store subtitle as the tagline, a label/value block, two buttons, then a quiet footer.</p>
+  <ul>
+    <li><strong>Third frame: Option held.</strong> Holding ⌥ while the window is open adds Commit and Sidecar rows in grey (the Mac idiom for "more detail", as in the Apple menu's System Information). It saves support from asking "which build?" without showing everyone a SHA. <span class="new">invention</span> — drop it if Build Info… is enough.</li>
+    <li><strong>Released</strong> would read <code>BuildInfo.buildDate</code>. That is when the build was made, which for a store build is the release day ±1. If that's not honest enough, say "Built".</li>
+    <li>Buttons wrap rather than shrink, so a long German "Bristlenose-Hilfe" / "Versionshinweise" pair drops to two lines instead of truncating.</li>
+  </ul>
+</div>
+
+<!-- ═══════════════════════════ C ═══════════════════════════ -->
+<h2>C · Custom window, Claude pattern<span class="set-aside">set aside</span></h2>
+<div class="stage">
+  __C_LIGHT__
+  __C_DARK__
+</div>
+<div class="com">
+  <p><strong>Fewer facts, bigger doors.</strong> Version and date as two plain lines, then two full-width buttons stacked: Help and Send Feedback. Stacked full-width buttons are the safest shape for 21 locales, since nothing shares a row.</p>
+  <p>Send Feedback opens the same sheet as Help ▸ Send Feedback…; from the About window it has no project window to attach to, so it would take the same fallback path that menu item already has.</p>
+  <p>Claude's window sets its name in a brand serif. Bristlenose has no wordmark face in the app, so this draws the name in the system font; a brand face would be a new asset.</p>
+</div>
+
+<!-- ═══════════════════════════ Shared ═══════════════════════════ -->
+<h2>Words in D: shipped or new</h2>
+<div class="com">
+  <table>
+    <tr><th>Text</th><th>Source</th></tr>
+    <tr><td>Version 0.49.0</td><td><span class="new">new key</span> <code>desktop.about.version</code> ("Version %@"). AppKit's own string can't be reused outside its panel.</td></tr>
+    <tr><td>Build 7349 · App Store / Direct</td><td><span class="new">new keys</span> for "Build %@" and the two channel names. "App Store" is Apple's name for its store in each language, so it follows the vendor-terms register.</td></tr>
+    <tr><td>22f586f · built 29 Nov 2026 (Option-click)</td><td><span class="new">new key</span> "built %@"; the date is formatted by the system, the SHA is never translated.</td></tr>
+    <tr><td>AGPL-3.0</td><td>A licence name, never translated; links to the repository.</td></tr>
+    <tr><td>© 2026 Martin Storey</td><td>Shipped, shortened: <code>NSHumanReadableCopyright</code> in the pbxproj, without "All rights reserved."</td></tr>
+  </table>
+</div>
+
+<h2>Words in A–C: shipped or new</h2>
+<div class="com">
+  <table>
+    <tr><th>Text</th><th>Source</th></tr>
+    <tr><td>User Research Analysis</td><td>Shipped: App Store subtitle, already in 22 store locales. Not yet an app key; it would become one (<code>desktop.about.tagline</code>) copied from the listing files.</td></tr>
+    <tr><td>Bristlenose Help · Release Notes · Acknowledgements · Send Feedback…</td><td>Shipped: <code>desktop.menu.help.*</code>, same URLs as the Help menu.</td></tr>
+    <tr><td>Version 0.49.0 (7349)</td><td>A: AppKit's own. B, C: <span class="new">new key</span> <code>desktop.about.version</code> ("Version %@ (%@)").</td></tr>
+    <tr><td>Version · Build · Released</td><td>B only: <span class="new">3 new keys</span>. "Help" alone would be a 4th; B uses the shipped "Bristlenose Help" instead.</td></tr>
+    <tr><td>Commit · Sidecar</td><td>B with ⌥ only: English-only diagnostic labels, like the Build Info sheet today.</td></tr>
+    <tr><td>Source code</td><td><span class="new">new key</span>, B only. See the licence question below.</td></tr>
+    <tr><td>Copyright © 2026 Martin Storey. All rights reserved.</td><td>Shipped: <code>NSHumanReadableCopyright</code> in the pbxproj.</td></tr>
+  </table>
+</div>
+
+<h2>Open questions</h2>
+<div class="com">
+  <ul>
+    <li><strong>Which direction?</strong> A is an afternoon (one Swift block, one key). B and C are a new window scene plus 1–5 keys across 21 locales.</li>
+    <li><strong>A source link.</strong> The code is AGPL-3.0, and the AGPL asks that people using it be offered the source. A "Source code" link in the footer (B) does that in the one place people look. Worth having in A's credits too?</li>
+    <li><strong>"All rights reserved"</strong> sits oddly beside AGPL. Under the CLA you can license the store build however you like, so it isn't wrong — but "© 2026 Martin Storey" alone reads more like the project. Keep as is?</li>
+    <li><strong>Excel's licence line</strong> ("Licence: Microsoft 365 Subscription") has a Bristlenose twin: the subscription state from StoreKit. Useful for support; not drawn here because it would be the first place the app names the subscription outside Settings.</li>
+    <li><strong>Icon:</strong> the new <code>AppIcon.icon</code> from the logo design session (in the app target since 12:46 on 5 Dec, not yet committed). Compiled with <code>actool</code> from Xcode 27.2 into a probe app and rendered by macOS itself (<code>NSWorkspace.icon(forFile:)</code>), so the shape, glass and shadow are the system's, not CSS. Both frames use the default icon style; the darker gradient <code>icon.json</code> declares for dark appears only when the user's icon style is Dark, which this render can't reach without changing system settings.</li>
+  </ul>
+</div>
+
+<script>
+  // The live D frame: each click moves the version line on, round and round.
+  document.querySelectorAll('.ver[data-cycle]').forEach(function (el) {
+    var states = JSON.parse(el.getAttribute('data-cycle'));
+    var i = 0;
+    el.addEventListener('click', function (e) {
+      if (window.getSelection().toString()) return;
+      i = (i + 1) % states.length;
+      el.innerHTML = states[i];
+    });
+  });
+  document.querySelectorAll('.icon[data-egg]').forEach(function (el) {
+    el.addEventListener('click', function (e) {
+      if (e.altKey || el.classList.contains('egg-on')) el.classList.toggle('egg-on');
+    });
+  });
+</script>
+</body>
+</html>

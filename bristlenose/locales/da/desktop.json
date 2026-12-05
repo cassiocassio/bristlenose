@@ -1503,5 +1503,11 @@
     "axisHours": "t",
     "notAnalysedYet": "Ikke analyseret endnu.",
     "noUsage": "Der blev ikke registreret nogen AI-kald for denne kørsel."
+  },
+
+  "about": {
+    "version": "Version {{version}}",
+    "build": "Build {{build}}",
+    "directDownload": "Direkte download"
   }
 }

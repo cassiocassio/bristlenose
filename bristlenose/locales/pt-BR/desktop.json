@@ -1503,5 +1503,11 @@
     "axisHours": "h",
     "notAnalysedYet": "Ainda não analisado.",
     "noUsage": "Nenhuma chamada de IA foi registrada nesta execução."
+  },
+
+  "about": {
+    "version": "Versão {{version}}",
+    "build": "Compilação {{build}}",
+    "directDownload": "Download direto"
   }
 }

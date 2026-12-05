@@ -1617,5 +1617,11 @@
     "axisHours": "год",
     "notAnalysedYet": "Ще не проаналізовано.",
     "noUsage": "Для цього запуску не зареєстровано звернень до ШІ."
+  },
+
+  "about": {
+    "version": "Версія {{version}}",
+    "build": "Збірка {{build}}",
+    "directDownload": "Пряме завантаження"
   }
 }

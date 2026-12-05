@@ -64,7 +64,7 @@ struct MenuCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
-            AppMenuContent(serveManager: serveManager, i18n: i18n)
+            AppMenuContent(i18n: i18n)
         }
 
         CommandGroup(replacing: .newItem) {
@@ -474,39 +474,15 @@ private struct CustomMenus: Commands {
 // MARK: - App menu (Bristlenose)
 
 private struct AppMenuContent: View {
-    @ObservedObject var serveManager: ServeManager
     @ObservedObject var i18n: I18n
     @FocusedValue(\.windowCommands) private var windowCommands
 
     var body: some View {
+        // Our own About window, not AppKit's standard panel: only what you
+        // can't get elsewhere, the build behind a click on the version. The
+        // full provenance block stays in Build Info… (`AboutWindow.swift`).
         Button(i18n.t("desktop.menu.app.about")) {
-            let buildNumber = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
-            var options: [NSApplication.AboutPanelOptionKey: Any] = [:]
-
-            if let version = serveManager.serverVersion {
-                var versionString = version
-                if let build = buildNumber {
-                    versionString += " (\(build))"
-                }
-                options[.applicationVersion] = versionString
-            }
-
-            // Stash the BuildInfo block in the standard panel's Credits area
-            // so users posting an "About" screenshot already include enough
-            // provenance to disambiguate the build.
-            let credits = BuildInfo.current.detailed(
-                sidecar: serveManager.mode?.shortSummary ?? "?"
-            )
-            options[.credits] = NSAttributedString(
-                string: credits,
-                attributes: [
-                    .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular),
-                    .foregroundColor: NSColor.secondaryLabelColor,
-                ]
-            )
-
-            options[.version] = ""
-            NSApp.orderFrontStandardAboutPanel(options: options)
+            AboutWindowPresenter.shared.show(i18n: i18n)
         }
 
         Divider()

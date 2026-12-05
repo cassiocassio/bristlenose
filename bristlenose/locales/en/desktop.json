@@ -1509,5 +1509,12 @@
     "axisHours": "h",
     "notAnalysedYet": "Not analysed yet.",
     "noUsage": "No AI calls were recorded for this run."
+  },
+
+  "about": {
+    "_comment_channel": "How this copy was installed, shown after the build number in the About window: Build 7349 · Direct download. Version and Build follow Apple's own wording (AppKit InfoPanel, loginwindow).",
+    "version": "Version {{version}}",
+    "build": "Build {{build}}",
+    "directDownload": "Direct download"
   }
 }

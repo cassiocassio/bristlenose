@@ -1446,5 +1446,11 @@
     "axisHours": "時間",
     "notAnalysedYet": "まだ分析されていません。",
     "noUsage": "この実行では AI の呼び出しは記録されていません。"
+  },
+
+  "about": {
+    "version": "バージョン{{version}}",
+    "build": "ビルド{{build}}",
+    "directDownload": "直接ダウンロード"
   }
 }

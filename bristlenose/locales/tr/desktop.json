@@ -1503,5 +1503,11 @@
     "axisHours": "sa",
     "notAnalysedYet": "Henüz analiz edilmedi.",
     "noUsage": "Bu çalıştırmada kaydedilmiş yapay zekâ çağrısı yok."
+  },
+
+  "about": {
+    "version": "Sürüm {{version}}",
+    "build": "Geliştirme {{build}}",
+    "directDownload": "Doğrudan indirme"
   }
 }

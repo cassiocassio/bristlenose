@@ -670,7 +670,7 @@
 				INFOPLIST_FILE = "Bristlenose-OAuth-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Martin Storey. All rights reserved.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Martin Storey";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -721,7 +721,7 @@
 				INFOPLIST_FILE = "Bristlenose-OAuth-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 Martin Storey. All rights reserved.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Martin Storey";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

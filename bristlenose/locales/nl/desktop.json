@@ -1503,5 +1503,11 @@
     "axisHours": "u",
     "notAnalysedYet": "Nog niet geanalyseerd.",
     "noUsage": "Er zijn geen AI-aanroepen vastgelegd voor deze run."
+  },
+
+  "about": {
+    "version": "Versie {{version}}",
+    "build": "Build {{build}}",
+    "directDownload": "Directe download"
   }
 }

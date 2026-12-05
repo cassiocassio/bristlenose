@@ -1503,5 +1503,11 @@
     "axisHours": "Std.",
     "notAnalysedYet": "Noch nicht analysiert.",
     "noUsage": "Für diesen Durchlauf wurden keine KI-Aufrufe erfasst."
+  },
+
+  "about": {
+    "version": "Version {{version}}",
+    "build": "Build {{build}}",
+    "directDownload": "Direkter Download"
   }
 }

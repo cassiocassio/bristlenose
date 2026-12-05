@@ -1503,5 +1503,11 @@
     "axisHours": "h",
     "notAnalysedYet": "Ei vielä analysoitu.",
     "noUsage": "Tästä ajosta ei kirjattu tekoälykutsuja."
+  },
+
+  "about": {
+    "version": "Versio {{version}}",
+    "build": "Build {{build}}",
+    "directDownload": "Suora lataus"
   }
 }

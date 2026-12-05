@@ -1503,5 +1503,11 @@
     "axisHours": "t",
     "notAnalysedYet": "Ikke analysert ennå.",
     "noUsage": "Ingen AI-kall ble registrert for denne kjøringen."
+  },
+
+  "about": {
+    "version": "Versjon {{version}}",
+    "build": "Bygg {{build}}",
+    "directDownload": "Direkte nedlasting"
   }
 }

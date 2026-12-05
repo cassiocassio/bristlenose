@@ -1060,21 +1060,21 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
     /// Internal so a test can hand it a click.
     func endRenameIfClickedAway(_ event: NSEvent) {
         guard editingNodeID != nil,
-              let window = outlineView.window, event.window === window,
-              let content = window.contentView else { return }
+              let window = outlineView.window, event.window === window else { return }
         // What the click landed on, by hit-testing: the sidebar footer is drawn over
         // the table's bounds on macOS 26, so "inside the outline's rect" would count a
-        // click on Send Feedback as on the outline. Nil (the title bar, the toolbar)
-        // is outside.
-        let point = content.superview?.convert(event.locationInWindow, from: nil)
-            ?? event.locationInWindow
-        if let hit = content.hitTest(point), hit.isDescendant(of: outlineView) { return }
+        // click on Send Feedback as on the outline. Hit-tested from the window's frame
+        // view, so a toolbar button over a scrolled list is the button, not the row
+        // beneath it (`SidebarClickTarget.view(hitBy:in:)`).
+        if let hit = SidebarClickTarget.view(hitBy: event, in: window),
+           hit.isDescendant(of: outlineView) { return }
         // As Escape does, without `cancellingEdit`: `controlTextDidEndEditing` commits.
         window.makeFirstResponder(outlineView)
     }
 
     /// The click-away watch for the open rename (`watchForClickAway`), or nil.
-    private var clickAwayWatch: LocalEventMonitor?
+    /// Readable so a test can see it go when the edit ends.
+    private(set) var clickAwayWatch: LocalEventMonitor?
 
     /// Return-key / menu-triggered rename of the sole selected renamable row.
     @discardableResult

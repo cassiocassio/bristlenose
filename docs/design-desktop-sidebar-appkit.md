@@ -196,7 +196,12 @@ responder. A click on a toolbar button or the report did not: neither takes firs
 field stayed open. `watchForClickAway()` installs a window-scoped local mouse-down monitor for the
 life of the edit; a click that hit-tests outside the outline calls `makeFirstResponder(outlineView)`,
 which commits as Escape's path does without `cancellingEdit`. Clicks on the outline are left to the
-table. Switching window or app leaves the edit open, as any text field does.
+table. Switching window or app leaves the edit open, as any text field does. The hit test starts at
+the window's frame view (`SidebarClickTarget.view(hitBy:in:)`, shared with the empty-space deselect),
+not the content view: the list runs up under the toolbar, so over a scrolled list the content view
+answers "a row" for a click on a toolbar button. Pinned by `aToolbarButtonOverTheListEndsTheName`;
+`aRealClickOffTheSidebarEndsTheNameAndTheWatch` sends a click through `NSApp` so the monitor itself
+is exercised, and its removal with the edit.
 
 **The field opens borderless and filled (5 Dec 2026).** `beginRename` makes the label editable with
 `drawsBackground` + `.textBackgroundColor` and the exterior focus ring: the white edit box Finder and

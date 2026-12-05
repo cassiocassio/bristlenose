@@ -543,7 +543,13 @@ struct SidebarOutlineDropAndRevealTests {
         let py = c.isFlipped ? point.y : c.bounds.height - point.y
         let colour = try #require(rep.colorAt(x: Int(point.x * scale), y: Int(py * scale))?
             .usingColorSpace(.sRGB))
-        let expected = try #require(NSColor.textBackgroundColor.usingColorSpace(.sRGB))
+        // Resolved in the field's own (light) appearance: resolved bare it follows the
+        // app's, which on a Mac in Dark Mode is near-black against a white pixel.
+        var resolved: NSColor?
+        field.effectiveAppearance.performAsCurrentDrawingAppearance {
+            resolved = NSColor.textBackgroundColor.usingColorSpace(.sRGB)
+        }
+        let expected = try #require(resolved)
         #expect(colour.alphaComponent > 0.9
                 && abs(colour.redComponent - expected.redComponent) < 0.05
                 && abs(colour.greenComponent - expected.greenComponent) < 0.05
@@ -614,6 +620,65 @@ struct SidebarOutlineDropAndRevealTests {
 
         #expect(cell(rig, a)?.textField?.currentEditor() == nil, "the name stayed open")
         #expect(rig.index.projects.first { $0.id == a }?.name == "Renamed", "the typed name was lost")
+    }
+
+    /// The watch is a real event monitor: a click sent through the app, as a user's
+    /// is, ends the name, and the monitor goes with the edit. (The tests around this
+    /// one hand the click to the handler directly, so they would pass with no
+    /// monitor installed at all.)
+    @Test func aRealClickOffTheSidebarEndsTheNameAndTheWatch() throws {
+        let (rig, window, _, a) = try renamingBesideAButton()
+        defer { window.close(); rig.cleanup() }
+        #expect(rig.controller.clickAwayWatch != nil, "no click-away watch while the name is open")
+
+        // Empty window background beside the sidebar: a plain view, so the click
+        // starts no control's tracking loop.
+        NSApp.sendEvent(try click(at: NSPoint(x: 420, y: 80), in: window))
+
+        #expect(cell(rig, a)?.textField?.currentEditor() == nil, "the name stayed open")
+        #expect(rig.index.projects.first { $0.id == a }?.name == "Renamed", "the typed name was lost")
+        #expect(rig.controller.clickAwayWatch == nil, "the click-away watch outlived the edit")
+    }
+
+    /// The list runs up under the toolbar, so once it is scrolled a toolbar button
+    /// sits over a row. A click on the button is a click off the sidebar, though the
+    /// content view alone would answer "a row" (review of 5 Dec 2026).
+    @Test func aToolbarButtonOverTheListEndsTheName() throws {
+        let rig = OutlineRig()
+        let window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: 240, height: 600),
+                              styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = rig.controller.view
+        defer { window.close(); rig.cleanup() }
+        // Rows from the very top, under the title bar, as a scrolled list's are.
+        let scroll = try #require(rig.outlineView.enclosingScrollView)
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsetsZero
+        let button = NSButton(title: "Toggle", target: nil, action: nil)
+        button.frame = NSRect(x: 0, y: 0, width: 100, height: 24)
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.view = button
+        accessory.layoutAttribute = .bottom
+        window.addTitlebarAccessoryViewController(accessory)
+        let ids = (0..<12).map { rig.index.addProject(name: "Study \($0)", path: "").id }
+        ids.forEach { rig.index.consumeIconReveal($0) }
+        let renamed = try #require(ids.last)
+        rig.index.pendingRename = renamed
+        rig.publish(selection: [.project(renamed)])
+        window.contentView?.superview?.layoutSubtreeIfNeeded()
+        let editor = try #require(cell(rig, renamed)?.textField?.currentEditor(), "the rename did not open")
+        editor.string = "Renamed"
+
+        let onButton = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        // The situation, checked: under the button, the content view finds a row.
+        let content = try #require(window.contentView)
+        let under = try #require(content.hitTest(content.superview?.convert(onButton, from: nil) ?? onButton))
+        try #require(under.isDescendant(of: rig.outlineView), "no row under the button: \(under)")
+
+        rig.controller.endRenameIfClickedAway(try click(at: onButton, in: window))
+
+        #expect(cell(rig, renamed)?.textField?.currentEditor() == nil, "a toolbar click left the name open")
+        #expect(rig.index.projects.first { $0.id == renamed }?.name == "Renamed", "the typed name was lost")
     }
 
     /// A click on the sidebar is the table's to handle (it ends the edit itself

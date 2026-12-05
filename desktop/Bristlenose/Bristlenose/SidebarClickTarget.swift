@@ -9,6 +9,16 @@ import AppKit
 /// over the list (on macOS 26 the list slides under the sidebar footer, so Send Feedback sits
 /// inside the table's bounds, below the last row) is not the table and never clears the selection.
 enum SidebarClickTarget {
+    /// The view a click in `window` landed on, asked of the window's frame view rather than its
+    /// content view, as AppKit itself dispatches it. The sidebar list runs up under the toolbar
+    /// (`ContentView`'s `.ignoresSafeArea`), so when it is scrolled a toolbar button sits over a
+    /// row, and the content view alone would answer with the row (5 Dec 2026).
+    static func view(hitBy event: NSEvent, in window: NSWindow) -> NSView? {
+        guard let frame = window.contentView?.superview ?? window.contentView else { return nil }
+        return frame.hitTest(frame.superview?.convert(event.locationInWindow, from: nil)
+                             ?? event.locationInWindow)
+    }
+
     /// The table the view is, or is inside; nil for a view outside any table, and for a table's own
     /// ancestors (its clip view and scroll view), which are not on the list.
     static func enclosingTableView(of view: NSView) -> NSTableView? {

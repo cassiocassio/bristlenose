@@ -54,16 +54,14 @@ private struct SidebarDeselectMonitor: NSViewRepresentable {
             guard let window = event.window,
                   // Our window, or none of our business — see the type doc.
                   window === host?.window,
-                  let content = window.contentView,
                   // What the click landed on. Asked first and answered by hit-testing, which is
                   // cheap: nearly every click is on the report, and finding the sidebar table by
                   // walking the whole window's view tree first cost ~190 ms a click (Debug trace,
                   // 4 Nov 2026). A click on something drawn over the table (on macOS 26 the list
                   // slides under the sidebar footer, so Send Feedback is inside the table's bounds,
-                  // below the last row) is not on the table, so it never clears the selection.
-                  let hit = content.hitTest(
-                      content.superview?.convert(event.locationInWindow, from: nil)
-                          ?? event.locationInWindow),
+                  // below the last row; a toolbar button sits over a scrolled list) is not on the
+                  // table, so it never clears the selection.
+                  let hit = SidebarClickTarget.view(hitBy: event, in: window),
                   let tableView = SidebarClickTarget.enclosingTableView(of: hit) else { return }
             let point = tableView.convert(event.locationInWindow, from: nil)
             // Only act when click is inside the table view but below all rows.

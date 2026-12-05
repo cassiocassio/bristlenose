@@ -1462,7 +1462,7 @@
     "agents": "Agents",
     "analysed": "Analysed",
     "analysedIn": "Analysed in",
-    "ranFor": "Ran for",
+    "ranFor": "Run time",
     "tokens": "Tokens",
     "estimatedCost": "Estimated cost",
     "llmModel": "LLM Model",

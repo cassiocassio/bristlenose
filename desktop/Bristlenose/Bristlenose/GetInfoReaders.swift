@@ -306,6 +306,19 @@ struct GetInfoDBFacts: Equatable {
         let isTranscript: Bool
         var name: String { (path as NSString).lastPathComponent }
         var id: String { path }
+        /// The containing folder's name: what tells apart recordings that share
+        /// a file name (Zoom saves every local recording as `zoom_0.mp4`, each
+        /// in a folder named for its meeting).
+        var folder: String { ((path as NSString).deletingLastPathComponent as NSString).lastPathComponent }
+    }
+
+    /// The name each recording shows in Get Info: its file name, or, where
+    /// two or more recordings share that name, its folder's name.
+    static func displayNames(_ recordings: [Recording]) -> [String: String] {
+        let counts = Dictionary(recordings.map { ($0.name, 1) }, uniquingKeysWith: +)
+        return Dictionary(recordings.map { r in
+            (r.id, counts[r.name, default: 0] > 1 && !r.folder.isEmpty ? r.folder : r.name)
+        }, uniquingKeysWith: { a, _ in a })
     }
     var sessionCount = 0
     var participantCount = 0

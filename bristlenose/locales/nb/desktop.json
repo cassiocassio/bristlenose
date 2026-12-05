@@ -1456,7 +1456,7 @@
     "agents": "Agenter",
     "analysed": "Analysert",
     "analysedIn": "Analysert på",
-    "ranFor": "Kjørte i",
+    "ranFor": "Kjøretid",
     "tokens": "Tokens",
     "estimatedCost": "Anslått kostnad",
     "llmModel": "LLM-modell",

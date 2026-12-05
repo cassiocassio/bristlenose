@@ -215,6 +215,18 @@ struct GetInfoReadersTests {
         #expect(f.recordings[0].duration == 1092, "a transcript takes its session's length")
     }
 
+    @Test func recordingsThatShareAFileNameShowTheirFolders() {
+        let r: [GetInfoDBFacts.Recording] = [
+            .init(path: "/s/2026-10-22 09.51.39 Martin's Zoom Meeting/zoom_0.mp4", duration: nil, isTranscript: false),
+            .init(path: "/s/2026-10-23 14.02.10 Martin's Zoom Meeting/zoom_0.mp4", duration: nil, isTranscript: false),
+            .init(path: "/s/p3 kitchen.mp4", duration: nil, isTranscript: false),
+        ]
+        let n = GetInfoDBFacts.displayNames(r)
+        #expect(n[r[0].id] == "2026-10-22 09.51.39 Martin's Zoom Meeting")
+        #expect(n[r[1].id] == "2026-10-23 14.02.10 Martin's Zoom Meeting")
+        #expect(n[r[2].id] == "p3 kitchen.mp4", "a name nobody shares stays the file's own")
+    }
+
     @Test func aStageThatComesBackIsTwoSpans() {
         let spans = RunHistoryReader.timeline(marks: [("download", 0), ("transcribe", 10), ("download", 20), ("transcribe", 30)], end: 40)
         #expect(Set(spans.map(\.id)).count == spans.count)

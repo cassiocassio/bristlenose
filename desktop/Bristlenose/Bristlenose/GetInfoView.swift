@@ -71,14 +71,29 @@ final class GetInfoModel: ObservableObject {
 
     @Published var project: Project
     @Published var data: GetInfoData?
-    @Published var tab: Tab = .project
+    /// Opens on the tab the researcher last left for this study (owner,
+    /// 5 Dec 2026: ⌘I, close, ⌘I should come back to Performance). For the
+    /// app's session, not across a relaunch.
+    @Published var tab: Tab = .project { didSet { Self.lastTab[project.id] = tab } }
+    private static var lastTab: [UUID: Tab] = [:]
     @Published var stateLine: GetInfoStateLine?
-    /// Set once the window is detached: the Files list may then take the height.
-    @Published var isWindow = false
     /// The Project pane's height in the popover, so every tab keeps it: a
     /// `.maxX` popover re-centres on its arrow when its height changes, which
     /// would slide the tabs under the pointer (measured 4 Dec 2026).
     @Published var popoverPaneHeight: CGFloat?
+    /// In the window, how much of the Files list is scrolled out of sight:
+    /// the window's deepest is its height plus this (zoom and the drag stop
+    /// there). Not published: nothing redraws on it.
+    var filesHidden: CGFloat = 0
+    /// How much the Files list can give up before it is down to three rows:
+    /// the window's shallowest is its height less this.
+    var filesSpare: CGFloat = 0
+    /// What the researcher has opened on the Project tab. On the model so a
+    /// tear-off keeps it: the window draws a new view, whose own state would
+    /// start closed again.
+    @Published var recordingsOpen = true
+    @Published var notUsedOpen = false
+    @Published var runsOpen = false
 
     var projectProvider: () -> Project? = { nil }
     var stateProvider: () -> GetInfoStateLine? = { nil }
@@ -94,7 +109,10 @@ final class GetInfoModel: ObservableObject {
     /// Closes the window when the study has left the sidebar.
     var onGone: () -> Void = {}
 
-    init(project: Project) { self.project = project }
+    init(project: Project) {
+        self.project = project
+        tab = Self.lastTab[project.id] ?? .project
+    }
 
     func start() {
         refresh()
@@ -152,9 +170,83 @@ final class GetInfoModel: ObservableObject {
 
 // MARK: - The view
 
+/// Every tab's width: the shared one Get Info sets in the environment.
+struct GetInfoPaneWidth: ViewModifier {
+    @Environment(\.getInfoPaneWidth) private var width
+    func body(content: Content) -> some View {
+        content.frame(width: width, alignment: .leading)
+    }
+}
+
+private struct GetInfoPaneWidthKey: EnvironmentKey { static let defaultValue = GetInfoView.paneWidth }
+private struct GetInfoUsageGapKey: EnvironmentKey { static let defaultValue: CGFloat = 12 }
+extension EnvironmentValues {
+    var getInfoUsageGap: CGFloat {
+        get { self[GetInfoUsageGapKey.self] }
+        set { self[GetInfoUsageGapKey.self] = newValue }
+    }
+}
+extension EnvironmentValues {
+    var getInfoPaneWidth: CGFloat {
+        get { self[GetInfoPaneWidthKey.self] }
+        set { self[GetInfoPaneWidthKey.self] = newValue }
+    }
+}
+
+/// The detached window's root. The glass behind it and the fade to opaque
+/// are the window's own (`GetInfoPresenter.makeWindow`): the hosting view
+/// sits inside a container, never as the window's content view, or SwiftUI
+/// resizes the window itself to each tab in one step.
+struct GetInfoWindowRoot: View {
+    @ObservedObject var model: GetInfoModel
+
+    var body: some View {
+        GetInfoView(model: model)
+            .environment(\.getInfoInWindow, true)
+            // Top-aligned in whatever height the hosting view has, never
+            // centred: a taller host left a well above the header (5 Dec 2026).
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// True in the detached window's view, false in the popover's. A property of
+/// each view, never of the shared model: AppKit shows the popover and its
+/// detached window together during the drag, and a flag on the model switched
+/// the popover's own content to the window's unbounded layout mid-drag (the
+/// crash of 5 Dec 2026). Apple's note on `detachableWindow(for:)`: the two
+/// "cannot share a content view".
+private struct GetInfoInWindowKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var getInfoInWindow: Bool {
+        get { self[GetInfoInWindowKey.self] }
+        set { self[GetInfoInWindowKey.self] = newValue }
+    }
+}
+
 struct GetInfoView: View {
     @ObservedObject var model: GetInfoModel
     @EnvironmentObject private var i18n: I18n
+    @Environment(\.getInfoInWindow) private var inWindow
+    @State private var usageFloor: CGFloat = 0
+
+    /// A card-sized change of state: 200 ms, ease-out, the duration
+    /// `docs/design-motion.md` gives a card or modal appearing (R4, R7, R8).
+    /// The web's motion tokens are CSS and do not reach AppKit.
+    static let tearOffFade: Double = 0.2
+
+    /// One width for every tab, so a tab switch changes only the height
+    /// (owner, 5 Dec 2026): a 470 pt window, chosen by eye across studies.
+    /// Never narrower than the Usage table in the current language, measured
+    /// hidden (`usageFloor`): no language squeezes its labels or figures.
+    /// File names truncate (user data may); the path folds its middle folders.
+    static let paneWidth: CGFloat = 412
+
+
+    /// The tab box's fill: a light platter, as Calendar's Info panel sets its
+    /// text on, so the content reads more clearly than the glass around it.
+    /// The grouped box's own fill is darker and lets more show through (owner
+    /// review, 5 Dec 2026; chosen from four on real glass).
+    static var platter: some View { Color(nsColor: .controlBackgroundColor).opacity(0.7) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -163,10 +255,10 @@ struct GetInfoView: View {
                 pane(GetInfoProjectPane(model: model, data: model.data ?? GetInfoData()), measure: true)
                     .tabItem { Text(i18n.t("desktop.getInfo.tabProject")) }
                     .tag(GetInfoModel.Tab.project)
-                pane(GetInfoUsagePane(data: model.data ?? GetInfoData()), measure: false)
+                pane(GetInfoUsagePane(data: model.data ?? GetInfoData(), running: model.stateLine?.running == true), measure: false)
                     .tabItem { Text(i18n.t("desktop.getInfo.tabUsage")) }
                     .tag(GetInfoModel.Tab.usage)
-                pane(GetInfoPerformancePane(data: model.data ?? GetInfoData()), measure: false)
+                pane(GetInfoPerformancePane(data: model.data ?? GetInfoData(), running: model.stateLine?.running == true), measure: false)
                     .tabItem { Text(i18n.t("desktop.getInfo.tabPerformance")) }
                     .tag(GetInfoModel.Tab.performance)
             }
@@ -174,7 +266,30 @@ struct GetInfoView: View {
             // macOS the automatic style drew no tabs at all (owner's screenshot, 4 Dec
             // 2026), leaving Usage and Performance unreachable.
             .tabViewStyle(.grouped)
-            .fixedSize(horizontal: true, vertical: !model.isWindow || model.tab != .project)
+            // Behind the whole box, not each tab's content: on the content it
+            // left a band under the tabs, a rim at the edges, and in the
+            // popover the glass still showed below a short tab (owner's
+            // screenshots, 5 Dec 2026). The box starts halfway down the tab
+            // control (22 pt high at the regular size).
+            .background {
+                GetInfoView.platter
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .padding(.top, 11)
+            }
+            .fixedSize(horizontal: true, vertical: !inWindow || model.tab != .project)
+            .environment(\.getInfoPaneWidth, max(GetInfoView.paneWidth, usageFloor))
+            // The pane's spare width over the table's natural width, shared
+            // across the three gaps between its four columns.
+            .environment(\.getInfoUsageGap, 12 + max(0, GetInfoView.paneWidth - usageFloor) / 3)
+            // The Usage table at its natural size, never drawn: its width in
+            // this language is the floor for every tab's width.
+            .background(alignment: .topLeading) {
+                GetInfoUsageTable(data: model.data ?? GetInfoData())
+                    .fixedSize()
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { usageFloor = $0.rounded(.up) }
+            }
             HStack {
                 Spacer()
                 Button(i18n.t("desktop.menu.project.showInFinder")) { model.onShowInFinder() }
@@ -183,7 +298,7 @@ struct GetInfoView: View {
         }
         .padding(EdgeInsets(top: 12, leading: 16, bottom: 14, trailing: 16))
         .fixedSize(horizontal: true, vertical: false)
-        .frame(maxHeight: model.isWindow && model.tab == .project ? .infinity : nil, alignment: .top)
+        .frame(alignment: .top)
     }
 
     /// Each tab's content, top-aligned. In the popover, the Project pane's height
@@ -191,8 +306,11 @@ struct GetInfoView: View {
     @ViewBuilder
     private func pane<V: View>(_ content: V, measure: Bool) -> some View {
         let padded = content.padding(10).frame(maxWidth: .infinity, alignment: .topLeading)
-        if model.isWindow {
-            padded.frame(maxHeight: .infinity, alignment: .top)
+        if inWindow {
+            // No infinite height: the window is as deep as the Files list
+            // fully open and no deeper (owner, 5 Dec 2026: it could be pulled
+            // into an empty well below the content).
+            padded
         } else if measure {
             padded.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
                 if model.popoverPaneHeight == nil || h > (model.popoverPaneHeight ?? 0) { model.popoverPaneHeight = h }
@@ -231,13 +349,13 @@ struct GetInfoView: View {
         }
     }
 
-    /// "3 sessions · 3 participants · 1h 32m". Performance shows the length as
-    /// a figure, so its header leaves it out.
+    /// "3 sessions · 3 participants · 1h 32m", the same on every tab, so the
+    /// header holds still when the tab changes (owner, 5 Dec 2026).
     private var factsLine: String? {
         guard let db = model.data?.db, db.sessionCount > 0 else { return nil }
         var parts = [i18n.plural("desktop.runBanner.sessions", count: db.sessionCount)]
         if db.participantCount > 0 { parts.append(i18n.plural("desktop.getInfo.participants", count: db.participantCount)) }
-        if db.totalDuration > 0, model.tab != .performance { parts.append(DurationFormat.human(seconds: db.totalDuration)) }
+        if db.totalDuration > 0 { parts.append(DurationFormat.human(seconds: db.totalDuration)) }
         return parts.joined(separator: " · ")
     }
 }
@@ -370,9 +488,9 @@ struct GetInfoProjectPane: View {
     @ObservedObject var model: GetInfoModel
     let data: GetInfoData
     @EnvironmentObject private var i18n: I18n
-    @State private var recordingsOpen = true
-    @State private var notUsedOpen = false
-    @State private var runsOpen = false
+    @Environment(\.getInfoInWindow) private var inWindow
+    @State private var contentH: CGFloat = 0
+    @State private var visibleH: CGFloat = 0
 
     private var loc: String { i18n.locale }
 
@@ -391,8 +509,10 @@ struct GetInfoProjectPane: View {
             analysisRows
             head("desktop.getInfo.history")
             historyRows
-            head("desktop.getInfo.files")
-            filesRows
+            if hasFileRows {
+                head("desktop.getInfo.files")
+                filesRows
+            }
             if model.agentsOffered() {
                 head("desktop.getInfo.agents")
                 GridRow {
@@ -400,9 +520,18 @@ struct GetInfoProjectPane: View {
                     agentsSection
                 }
             }
+            // Zero height: the value column takes any width the grid is given
+            // beyond its content (the tab box is as wide as its widest tab).
+            // Without it a short tab, such as one mid-run with no files yet,
+            // shared the slack between both columns and the labels drifted
+            // right (owner's screenshot, 5 Dec 2026).
+            GridRow {
+                Color.clear.frame(width: 0, height: 0)
+                Color.clear.frame(maxWidth: .infinity).frame(height: 0)
+            }
         }
         .font(.body)
-        .frame(minWidth: 330, alignment: .leading)
+        .modifier(GetInfoPaneWidth())
     }
 
     private func head(_ key: String, first: Bool = false) -> some View {
@@ -425,9 +554,17 @@ struct GetInfoProjectPane: View {
             } else if n.outcome == "completed" {
                 if let ended = n.ended { row("desktop.getInfo.analysed", GetInfoFormat.date(ended, locale: loc)) }
                 if let d = n.duration { row("desktop.getInfo.analysedIn", GetInfoFormat.runLength(d, locale: loc)) }
-            } else if let d = n.duration
-                        ?? (model.stateLine?.running == true ? n.started.map({ Date().timeIntervalSince($0) }) : nil)
-                        ?? data.timeline.last?.end {
+            } else if n.duration == nil, model.stateLine?.running == true, let start = n.started {
+                // Live: the clock ticks while the popover is open (the model
+                // refreshes on events, not per second).
+                GridRow {
+                    Text(i18n.t("desktop.getInfo.ranFor")).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        Text(GetInfoFormat.runLength(max(0, ctx.date.timeIntervalSince(start)), locale: loc))
+                            .monospacedDigit()
+                    }
+                }
+            } else if let d = n.duration ?? data.timeline.last?.end {
                 // A run with no end that is not running was stranded (a crash, a
                 // power cut): its last recorded moment, never a clock that grows.
                 row("desktop.getInfo.ranFor", GetInfoFormat.runLength(d, locale: loc))
@@ -460,7 +597,7 @@ struct GetInfoProjectPane: View {
         if data.runs.count > 1 {
             GridRow {
                 Text(i18n.t("desktop.getInfo.runs")).foregroundStyle(.secondary)
-                DisclosureGroup(isExpanded: $runsOpen) {
+                DisclosureGroup(isExpanded: $model.runsOpen) {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(data.runs.reversed().enumerated()), id: \.offset) { _, r in
                             HStack(spacing: 10) {
@@ -487,18 +624,28 @@ struct GetInfoProjectPane: View {
         }
     }
 
+    private var fileFailures: [SessionFailure] {
+        data.newest?.summary?.allFailures.filter { !$0.isOverflowPlaceholder && $0.sourceFile != nil } ?? []
+    }
+
+    /// Mid-run the database is being rebuilt and has no recordings yet: no
+    /// heading over nothing.
+    private var hasFileRows: Bool {
+        !data.db.recordings.isEmpty || !fileFailures.isEmpty || (data.newest?.summary?.ingest?.leftAlone ?? 0) > 0
+    }
+
     /// Recordings (open), Not used (closed), Left alone (a count: the names are
     /// only in the run's log today). In the popover the list stops at eight and
     /// a half rows (the half row says there is more); in the window it takes the
     /// window's height.
     @ViewBuilder private var filesRows: some View {
-        let failures = data.newest?.summary?.allFailures.filter { !$0.isOverflowPlaceholder && $0.sourceFile != nil } ?? []
+        let failures = fileFailures
         let leftAlone = data.newest?.summary?.ingest?.leftAlone ?? 0
         Group {
             if !data.db.recordings.isEmpty {
                 GridRow {
                     Text(i18n.t("desktop.getInfo.recordings")).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
-                    DisclosureGroup(isExpanded: $recordingsOpen) {
+                    DisclosureGroup(isExpanded: $model.recordingsOpen) {
                         recordingsList
                     } label: {
                         Text(i18n.plural("desktop.getInfo.recordingsAnalysed", count: data.db.recordings.count))
@@ -508,7 +655,7 @@ struct GetInfoProjectPane: View {
             if !failures.isEmpty {
                 GridRow {
                     Text(i18n.t("desktop.getInfo.notUsed")).foregroundStyle(.secondary)
-                    DisclosureGroup(isExpanded: $notUsedOpen) {
+                    DisclosureGroup(isExpanded: $model.notUsedOpen) {
                         VStack(alignment: .leading, spacing: 2) {
                             ForEach(Array(failures.enumerated()), id: \.offset) { _, f in
                                 fileRow(name: (f.sourceFile! as NSString).lastPathComponent, detail: nil,
@@ -528,19 +675,31 @@ struct GetInfoProjectPane: View {
 
     private var recordingsList: some View {
         let rowH: CGFloat = 20
+        let names = GetInfoDBFacts.displayNames(data.db.recordings)
         let list = VStack(alignment: .leading, spacing: 2) {
             ForEach(data.db.recordings) { r in
-                fileRow(name: r.name, detail: r.duration.map { GetInfoFormat.clock($0) }, warning: false, tip: nil)
+                let shown = names[r.id] ?? r.name
+                fileRow(name: shown, detail: r.duration.map { GetInfoFormat.clock($0) }, warning: false,
+                        tip: shown == r.name ? nil : "\(r.folder)/\(r.name)")
             }
         }
         return Group {
-            if model.isWindow {
+            if inWindow {
                 // Ideal is the popover's height, so a window opens (and returns
                 // to Project) at eight and a half rows; the drag takes it from
-                // three rows to the whole list.
-                ScrollView { list }.frame(minHeight: rowH * 3,
+                // three rows to the whole list, and no further.
+                ScrollView {
+                    list.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentH = $0 }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+                    model.filesHidden = max(0, contentH - h)
+                    model.filesSpare = max(0, h - rowH * Double(min(data.db.recordings.count, 3)))
+                    visibleH = h
+                }
+                .onChange(of: contentH) { _, c in model.filesHidden = max(0, c - visibleH) }
+                .frame(minHeight: rowH * Double(min(data.db.recordings.count, 3)),
                                           idealHeight: rowH * min(Double(data.db.recordings.count), 8.5),
-                                          maxHeight: .infinity)
+                                          maxHeight: rowH * Double(max(data.db.recordings.count, 3)) + 4)
             } else if data.db.recordings.count > 8 {
                 ScrollView { list }.frame(height: rowH * 8.5)
             } else {
@@ -553,12 +712,15 @@ struct GetInfoProjectPane: View {
         HStack(spacing: 6) {
             Image(systemName: warning ? MessageKind.warning.symbolName : "doc")
                 .foregroundStyle(warning ? MessageKind.warning.tint : .secondary).imageScale(.small)
-            Text(name).lineLimit(1).truncationMode(.middle).foregroundStyle(warning ? .secondary : .primary)
+            // From the end: platforms put the title and date first and a fixed
+            // tail last ("-Meeting Recording.mp4"), so the end is what to lose.
+            Text(name).lineLimit(1).truncationMode(.tail).foregroundStyle(warning ? .secondary : .primary)
             Spacer(minLength: 6)
             if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondary).monospacedDigit() }
         }
         .help(tip ?? name)
         .frame(height: 18)
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var agentsSection: some View {
@@ -591,9 +753,13 @@ extension GetInfoFormat {
 /// One item per folder, with its real icon and display name, grey chevrons
 /// between; each reveals its folder. Rooted at the home folder, or at a cloud
 /// provider's folder, as `NSPathControl` and Finder do. Short of room it keeps
-/// both ends, in four steps (`ViewThatFits`): the middle names drop to icons,
-/// then fold into "…" (a menu of them), then the first item keeps only its
-/// icon, last the folder's own name truncates in the middle.
+/// both ends, in steps (`ViewThatFits`): the middle names drop to icons one
+/// at a time from the root end, then fold into "…" (a menu of them), then
+/// the first item keeps only its icon, last the folder's own name truncates
+/// in the middle. Not the stock `NSPathControl`: measured 4 Dec 2026, short
+/// of room it keeps only the last name and then cuts that, losing the end the
+/// researcher most needs, and it cannot root a cloud path at its provider
+/// (`docs/mockups/project-get-info.html`, "Long paths, measured").
 struct GetInfoPathBar: View {
     let url: URL
     private let all: [Item]
@@ -637,12 +803,22 @@ struct GetInfoPathBar: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             bar(all, iconOnly: [])
-            bar(all, iconOnly: Set(all.dropFirst().dropLast().map(\.id)))
+            // One middle name at a time, from the root end: the folders
+            // nearest the study keep their names while there is room.
+            ForEach(Array(middleSteps.enumerated()), id: \.offset) { _, iconOnly in
+                bar(all, iconOnly: iconOnly)
+            }
             folded(all, firstIconOnly: false)
             folded(all, firstIconOnly: true)
             folded(all, firstIconOnly: true, squeeze: true)
         }
         .help(url.path)
+    }
+
+    /// The middle items shown as icons only, one more per step.
+    private var middleSteps: [Set<String>] {
+        let middle = all.dropFirst().dropLast().map(\.id)
+        return middle.indices.map { Set(middle[...$0]) }
     }
 
     private func bar(_ all: [Item], iconOnly: Set<String>) -> some View {
@@ -706,7 +882,10 @@ struct GetInfoPathBar: View {
 
 struct GetInfoUsagePane: View {
     let data: GetInfoData
+    /// Mid-run, no calls yet is not "none were recorded".
+    var running = false
     @EnvironmentObject private var i18n: I18n
+    @Environment(\.getInfoUsageGap) private var usageGap
     private var loc: String { i18n.locale }
 
     var body: some View {
@@ -714,8 +893,8 @@ struct GetInfoUsagePane: View {
             if data.newest == nil {
                 Text(i18n.t("desktop.getInfo.notAnalysedYet")).foregroundStyle(.secondary)
             } else {
-                table
-                if data.runRows.isEmpty {
+                GetInfoUsageTable(data: data, gap: usageGap)
+                if data.runRows.isEmpty, !running {
                     Text(i18n.t("desktop.getInfo.noUsage")).font(.subheadline).foregroundStyle(.secondary).padding(.top, 6)
                 }
                 Text(i18n.t("desktop.getInfo.footnote")).font(.subheadline).foregroundStyle(.secondary).padding(.top, 10)
@@ -727,13 +906,29 @@ struct GetInfoUsagePane: View {
         }
         .font(.body)
         .monospacedDigit()
+        .modifier(GetInfoPaneWidth())
     }
+
+}
+
+/// The Usage tab's table on its own, so Get Info can also measure it hidden:
+/// its natural width in the current language is the floor for every tab.
+struct GetInfoUsageTable: View {
+    let data: GetInfoData
+    /// Between columns: the natural 12 pt, plus an even share of the pane's
+    /// spare width, so the table fills the pane without squeezing a column
+    /// (owner, 5 Dec 2026: flexible columns cut "Identifying speakers").
+    var gap: CGFloat = 12
+    @EnvironmentObject private var i18n: I18n
+    private var loc: String { i18n.locale }
+
+    var body: some View { table.font(.body).monospacedDigit() }
 
     private var table: some View {
         let afterTokens = data.afterRows.reduce(0) { $0 + $1.tokens }
         let afterCost = data.afterRows.compactMap(\.costUSD).reduce(0, +)
         let totalCost: Double? = data.analysisCost.map { $0 + afterCost } ?? (afterCost > 0 ? afterCost : nil)
-        return Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 3) {
+        return Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: gap, verticalSpacing: 3) {
             GridRow {
                 head("desktop.getInfo.colStage")
                 head("desktop.getInfo.colModel")
@@ -803,6 +998,9 @@ struct GetInfoUsagePane: View {
 
 struct GetInfoPerformancePane: View {
     let data: GetInfoData
+    /// A run in progress: its run time ticks (from its start, while the state
+    /// line says running; a stranded run with no end never ticks).
+    var running = false
     @EnvironmentObject private var i18n: I18n
     private var loc: String { i18n.locale }
 
@@ -826,27 +1024,46 @@ struct GetInfoPerformancePane: View {
                 figures(n)
                 chart
                 legend
+            } else if let n = data.newest, n.duration != nil || (running && n.started != nil) {
+                // An attempt that ended before its first stage mark (stopped
+                // early, say): its length, and no chart. "Not analysed yet"
+                // would be false for a study with an older report.
+                figures(n)
             } else {
                 Text(i18n.t("desktop.getInfo.notAnalysedYet")).foregroundStyle(.secondary)
             }
         }
-        .frame(width: 528, alignment: .leading)
+        .modifier(GetInfoPaneWidth())
     }
 
     private func figures(_ n: RunRecord) -> some View {
+        let live = n.duration == nil && running && n.started != nil
         let length = n.duration ?? data.timeline.last?.end ?? 0
         return HStack(alignment: .top, spacing: 22) {
-            figure(GetInfoFormat.runLength(length, locale: loc),
-                   n.outcome == "completed" ? "desktop.getInfo.analysedIn" : "desktop.getInfo.ranFor")
+            if live, let start = n.started {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    figure(GetInfoFormat.runLength(max(0, ctx.date.timeIntervalSince(start)), locale: loc),
+                           "desktop.getInfo.ranFor")
+                }
+            } else {
+                figure(GetInfoFormat.runLength(length, locale: loc),
+                       n.outcome == "completed" ? "desktop.getInfo.analysedIn" : "desktop.getInfo.ranFor")
+            }
             if data.db.totalDuration > 0 {
                 figure(DurationFormat.human(seconds: data.db.totalDuration), "desktop.getInfo.recordings")
-                if n.outcome == "completed", length > 0 {
+                // A re-run served from the cache finishes in seconds: thousands
+                // of times "faster than real time" says nothing true (owner's
+                // screenshot, 5 Dec 2026: 3,570.1x for a 2 s re-run).
+                if n.outcome == "completed", length > 0, data.db.totalDuration / length <= Self.speedCeiling {
                     figure((data.db.totalDuration / length).formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: loc))) + "×",
                            "desktop.getInfo.fasterThanRealTime")
                 }
             }
         }
     }
+
+    /// Above this the run did not do the work (a cache hit), so no speed figure.
+    static let speedCeiling: Double = 100
 
     private func figure(_ value: String, _ captionKey: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {

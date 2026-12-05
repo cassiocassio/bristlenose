@@ -91,6 +91,22 @@ most-used one offered first. `merge-tags` takes `source_ids`. Once undo exists, 
 3. **Select All scope: the page, not the focused group.** Recommend the page, as Select All in
    Finder selects the window.
 
+## Where it goes in the snagging waves
+
+Two weeks is too big for one snagging week, which is a mix of small fixes. The two waves before
+Christmas are low risk only (the 13 Dec build is the store candidate), and the undo adds a table
+and endpoints, so none of it goes before January. Proposed (wave dates from the owner's
+eight-week plan), in two halves that each ship on their own:
+
+| Wave | Pieces | Size | Risk |
+|---|---|---|---|
+| 4 · Vixen (11–17 Jan) | 1 select several, 2 move by drag, 4 merge several. Confirmations stay, and merge still says it cannot be undone | 4 to 5 days | Frontend plus two bulk endpoints; no schema change |
+| 5 · Comet (18–24 Jan) | 3 undo for every codebook change (the trash table); then owner decision 1 applies | about 3 days | A new table; gets a week of real use before the 1 Feb store submission |
+| any, low risk | stretch 5 (paste a column) and 6 (CSV and `.qdc` export) | a day each | Read-only or additive |
+
+Stretch 7 to 9 (imports, arrow keys) wait for a researcher to ask. If the December calls say manual
+tagging matters even less than thought, keep Comet's undo (it is the safety) and let Vixen slip.
+
 ## Stretch, ranked
 
 | # | Goal | Size | Value | Notes |

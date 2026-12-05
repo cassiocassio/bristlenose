@@ -35,6 +35,13 @@ const FAILURES: Record<string, Failure> = {
     key: "codebook.autocodeFailure.outOfCredit",
     fallback: "Your AI provider account is out of credit.",
   },
+  // The key's own spend limit (ChatGPT), not the account: adding credit does
+  // not lift it, so the sentence names the key.
+  key_spend_limit: {
+    kind: "error",
+    key: "codebook.autocodeFailure.keySpendLimit",
+    fallback: "Your AI provider key reached its spend limit.",
+  },
   rate_limited: {
     kind: "warning",
     key: "codebook.autocodeFailure.rateLimited",

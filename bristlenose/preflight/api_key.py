@@ -449,10 +449,13 @@ def _validate_openai(
         # ``str(exc)``, and newer SDKs do not.
         from bristlenose.llm.failure_classifier import LLMFailureKind, classify_exception
 
-        if (
-            classify_exception("openai", exc) is LLMFailureKind.OUT_OF_CREDIT
-            or "insufficient_quota" in str(exc)
-        ):
+        kind = classify_exception("openai", exc)
+        if kind is LLMFailureKind.KEY_SPEND_LIMIT:
+            # The key's own limit, not the account: "top up" would not help.
+            return ValidationResult(
+                ok=False, error_class="key_spend_limit", raw_message=str(exc)
+            )
+        if kind is LLMFailureKind.OUT_OF_CREDIT or "insufficient_quota" in str(exc):
             return ValidationResult(
                 ok=False, error_class="billing_empty", raw_message=str(exc)
             )

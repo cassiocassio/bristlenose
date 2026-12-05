@@ -379,6 +379,7 @@
       "authGeneric": "\u60a8\u7684 API \u91d1\u9470\u906d\u5230\u62d2\u7d55\u3002",
       "outOfCredit": "{{provider}} \u7684\u984d\u5ea6\u5df2\u7528\u76e1\u3002",
       "outOfCreditGeneric": "\u60a8\u7684 AI \u4f9b\u61c9\u5546\u5e33\u6236\u984d\u5ea6\u5df2\u7528\u76e1\u3002",
+      "keySpendLimit": "您的 {{provider}} 金鑰已達支出上限。",
       "network": "\u7121\u6cd5\u9023\u7dda\u81f3 {{provider}}\u3002\u8acb\u6aa2\u67e5\u60a8\u7684\u7db2\u8def\u9023\u7dda\u3002",
       "networkGeneric": "\u7121\u6cd5\u9023\u7dda\u81f3 AI \u4f9b\u61c9\u5546\u3002\u8acb\u6aa2\u67e5\u60a8\u7684\u7db2\u8def\u9023\u7dda\u3002",
       "quota": "\u5df2\u9054 {{provider}} \u7684\u901f\u7387\u4e0a\u9650\u3002\u8acb\u7a0d\u5f8c\u518d\u8a66\u3002",
@@ -435,6 +436,8 @@
         "serveFailed": "無法開啟",
         "someStepsFailed": "部分步驟失敗",
         "failedOutOfCredit": "{{provider}} 額度用盡",
+        "failedKeySpendLimit": "{{provider}} 金鑰已達支出上限",
+        "failedKeySpendLimitGeneric": "已達支出上限",
         "failedNetwork": "無法連線到 {{provider}}",
         "failedNetworkGeneric": "沒有網路連線",
         "failedApiServer": "{{provider}} 無法使用",
@@ -895,6 +898,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} \u7684\u984d\u5ea6\u5df2\u7528\u76e1\u3002\u91d1\u9470\u6c92\u6709\u554f\u984c\uff0c\u8acb\u70ba\u5e33\u6236\u5145\u503c\u5f8c\u518d\u4f7f\u7528\u3002",
+      "keySpendLimit": "您的 {{provider}} 金鑰已達到為它設定的支出上限。請提高上限後再使用。",
       "keyRejected": "{{provider}} \u62d2\u7d55\u4e86\u9019\u628a\u91d1\u9470\uff08{{status}}\uff09\u3002\u5b83\u53ef\u80fd\u5df2\u88ab\u522a\u9664\u3001\u66f4\u63db\uff0c\u6216\u5f9e\u672a\u53d6\u5f97\u6b0a\u9650\u3002\u8acb\u5728\u4f9b\u61c9\u5546\u63a7\u5236\u53f0\u7522\u751f\u65b0\u91d1\u9470\u3002",
       "rateLimited": "{{provider}} \u76ee\u524d\u5df2\u9054\u901f\u7387\u4e0a\u9650\uff08429\uff09\u3002\u91d1\u9470\u6c92\u6709\u554f\u984c\uff0c\u8acb\u4e00\u5206\u9418\u5f8c\u518d\u8a66\u3002",
       "httpStatus": "{{provider}} \u56de\u50b3 HTTP {{status}}\u3002",
@@ -950,6 +954,7 @@
       "unavailable": "無法使用",
       "checking": "正在檢查⋯",
       "outOfCredit": "額度用盡",
+      "keySpendLimit": "已達支出上限",
       "local": "本機",
       "keyNotSaved": "金鑰未儲存"
     },
@@ -1046,7 +1051,13 @@
       "title": "此網路無法連線至 {{provider}}。",
       "body": "請嘗試其他網路。"
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · 已達支出上限",
+      "title": "您的 {{provider}} 金鑰已達支出上限",
+      "body": "請提高這組金鑰的上限，以執行新的分析或編碼。"
+    },
     "openSettings": "開啟「設定」⋯",
+    "raiseLimit": "提高上限⋯",
     "hide": "隱藏 {{provider}} 通知",
     "hideTooltip": "隱藏",
     "hint": "顯示詳細資訊與動作",

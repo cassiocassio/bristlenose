@@ -245,6 +245,14 @@ enum LLMValidator {
         }
     }
 
+    /// The sentence beside a cached out-of-credit verdict that a run found to be the
+    /// key's own spend limit (ChatGPT). Not from a check: ChatGPT's free model list
+    /// answers 200 for such a key (5 Dec 2026), so only a run sees it, and the pill's
+    /// record is the witness Settings reads (`ProviderProblemModel.recordsKeySpendLimit`).
+    static func keySpendLimitExplanation(provider: LLMProvider) -> FailureMessage {
+        .keyed(Self.V + "keySpendLimit", vars: ["provider": provider.displayName])
+    }
+
     /// Map an HTTP status code to a `ProviderStatus` + user-visible
     /// error string. Pure function — exposed `internal` so unit tests
     /// can drive it without spinning up URLSession.

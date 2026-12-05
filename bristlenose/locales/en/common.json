@@ -539,6 +539,7 @@
     "noTagsInCodebook": "This codebook has no tags.",
     "autocodeFailure": {
       "outOfCredit": "Your AI provider account is out of credit.",
+      "keySpendLimit": "Your AI provider key reached its spend limit.",
       "rateLimited": "Rate limited, so tagging stopped. Try again soon.",
       "invalidKey": "Your API key was rejected.",
       "serverError": "The AI provider is unavailable. Try again shortly.",

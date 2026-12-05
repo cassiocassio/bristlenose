@@ -1320,6 +1320,18 @@ def _print_pipeline_failure(
                 "[bold]bristlenose use provider:model[/bold]",
                 highlight=False,
             )
+    elif category == CauseCategoryEnum.OUT_OF_CREDIT and getattr(cause, "key_spend_limit", None):
+        # The key's own spend limit (ChatGPT's per-key "Monthly spend limit"), not
+        # the account: topping up changes nothing, so the banner says so and sends
+        # the researcher to the keys page instead of billing (owner, 5 Dec 2026).
+        _say(MessageKind.ERROR, f"Your {provider_display} key reached its spend limit.")
+        console.print(
+            "  The limit is on this key, so adding credit to your account won't lift it."
+        )
+        billing = billing_for(provider_key) if provider_key else None
+        if billing:
+            console.print(f"  Raise it at {billing.keys_url}")
+        console.print(f"  then run  [bold]{retry_cmd}[/bold]  again.")
     elif category == CauseCategoryEnum.OUT_OF_CREDIT:
         _say(MessageKind.ERROR, f"Your {provider_display} account ran out of credit.")
         billing = billing_for(provider_key) if provider_key else None

@@ -600,6 +600,9 @@ class TestLLMFailureKindContract:
 
         assert set(_swift_failure_kinds()) == {
             LLMFailureKind.OUT_OF_CREDIT.value,
+            # A key at its own spend limit (owner, 5 Dec 2026): billing too, as
+            # terminal as an empty account, with its own words and button.
+            LLMFailureKind.KEY_SPEND_LIMIT.value,
             LLMFailureKind.INVALID_KEY.value,
         }, (
             "the set of kinds that raise the provider-problem pill changed: a rate "

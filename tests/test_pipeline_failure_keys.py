@@ -86,13 +86,18 @@ def _swift_english() -> dict[str, str]:
 #: translated, so it passes through rather than being re-described.
 _MOMENT_KEYS = {"stranded", "launchFailed", "cliExited"}
 
+# A category's second sentence, for a cause the category alone cannot tell apart:
+# `keySpendLimit` is `outOfCredit` when the key reached its own spend limit, where
+# "add credit" would not help (`FailureMessage.keySpendLimitKey`, 5 Dec 2026).
+_VARIANT_KEYS = {"keySpendLimit"}
+
 
 def _expected_keys() -> set[str]:
     leaves = _leaves()
     naming = _names_provider()
     keys = set(leaves.values())
     keys |= {leaves[case] + "Generic" for case in naming}
-    return keys | _MOMENT_KEYS
+    return keys | _MOMENT_KEYS | _VARIANT_KEYS
 
 
 def _full_locales() -> list[str]:

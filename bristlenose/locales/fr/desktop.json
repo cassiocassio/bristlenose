@@ -404,6 +404,7 @@
       "authGeneric": "Votre cl\u00e9 d'API a \u00e9t\u00e9 refus\u00e9e.",
       "outOfCredit": "{{provider}} n\u2019a plus de cr\u00e9dit.",
       "outOfCreditGeneric": "Le cr\u00e9dit de votre compte fournisseur d'IA est \u00e9puis\u00e9.",
+      "keySpendLimit": "Votre clé {{provider}} a atteint son plafond de dépenses.",
       "network": "Impossible de joindre {{provider}}. V\u00e9rifiez votre connexion.",
       "networkGeneric": "Impossible de joindre le fournisseur d'IA. V\u00e9rifiez votre connexion.",
       "quota": "Limite de d\u00e9bit de {{provider}} atteinte. R\u00e9essayez bient\u00f4t.",
@@ -460,6 +461,8 @@
         "serveFailed": "Ouverture impossible",
         "someStepsFailed": "Certaines étapes ont échoué",
         "failedOutOfCredit": "Crédit {{provider}} épuisé",
+        "failedKeySpendLimit": "Clé {{provider}} au plafond de dépenses",
+        "failedKeySpendLimitGeneric": "Plafond de dépenses atteint",
         "failedNetwork": "{{provider}} injoignable",
         "failedNetworkGeneric": "Pas de connexion",
         "failedApiServer": "{{provider}} indisponible",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} n\u2019a plus de cr\u00e9dit. Votre cl\u00e9 est correcte \u2014 rechargez votre compte pour l\u2019utiliser.",
+      "keySpendLimit": "Votre clé {{provider}} a atteint le plafond de dépenses défini pour elle. Relevez le plafond pour l’utiliser à nouveau.",
       "keyRejected": "{{provider}} a refus\u00e9 cette cl\u00e9 ({{status}}). Elle a pu \u00eatre supprim\u00e9e, renouvel\u00e9e, ou n\u2019avoir jamais eu acc\u00e8s \u2014 g\u00e9n\u00e9rez-en une nouvelle dans le tableau de bord du fournisseur.",
       "rateLimited": "{{provider}} applique une limite de d\u00e9bit en ce moment (429). Votre cl\u00e9 est correcte \u2014 r\u00e9essayez dans une minute.",
       "httpStatus": "{{provider}} a renvoy\u00e9 HTTP {{status}}.",
@@ -978,6 +982,7 @@
       "unavailable": "Indisponible",
       "checking": "Vérification…",
       "outOfCredit": "Crédit épuisé",
+      "keySpendLimit": "Plafond de dépenses atteint",
       "local": "Local",
       "keyNotSaved": "Clé non enregistrée"
     },
@@ -1074,7 +1079,13 @@
       "title": "Ce réseau ne peut pas joindre {{provider}}.",
       "body": "Essayez un autre réseau."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · plafond de dépenses atteint",
+      "title": "Votre clé {{provider}} a atteint son plafond de dépenses",
+      "body": "Relevez le plafond de cette clé pour lancer une nouvelle analyse ou un nouveau codage."
+    },
     "openSettings": "Ouvrir les Réglages…",
+    "raiseLimit": "Relever le plafond…",
     "hide": "Masquer l’avis {{provider}}",
     "hideTooltip": "Masquer",
     "hint": "Affiche les détails et les actions",

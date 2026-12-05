@@ -404,6 +404,7 @@
       "authGeneric": "Je API-sleutel is geweigerd.",
       "outOfCredit": "{{provider}} heeft geen tegoed meer.",
       "outOfCreditGeneric": "Het tegoed van je AI-provideraccount is op.",
+      "keySpendLimit": "Je {{provider}}-sleutel heeft zijn uitgavenlimiet bereikt.",
       "network": "Kan {{provider}} niet bereiken. Controleer je verbinding.",
       "networkGeneric": "Kan de AI-provider niet bereiken. Controleer je verbinding.",
       "quota": "Snelheidslimiet van {{provider}} bereikt. Probeer het straks opnieuw.",
@@ -460,6 +461,8 @@
         "serveFailed": "Openen mislukt",
         "someStepsFailed": "Enkele stappen mislukt",
         "failedOutOfCredit": "{{provider}}: geen tegoed",
+        "failedKeySpendLimit": "{{provider}}-sleutel op uitgavenlimiet",
+        "failedKeySpendLimitGeneric": "Uitgavenlimiet bereikt",
         "failedNetwork": "{{provider}} onbereikbaar",
         "failedNetworkGeneric": "Geen verbinding",
         "failedApiServer": "{{provider}} niet beschikbaar",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} heeft geen tegoed meer. Je sleutel is in orde \u2014 vul je account aan om hem te gebruiken.",
+      "keySpendLimit": "Je {{provider}}-sleutel heeft de uitgavenlimiet bereikt die erop is ingesteld. Verhoog de limiet om hem weer te gebruiken.",
       "keyRejected": "{{provider}} heeft deze sleutel geweigerd ({{status}}). Hij kan verwijderd of vervangen zijn, of nooit toegang hebben gehad \u2014 maak een nieuwe aan in het dashboard van de provider.",
       "rateLimited": "{{provider}} hanteert op dit moment een snelheidslimiet (429). Je sleutel is in orde \u2014 probeer het over een minuut opnieuw.",
       "httpStatus": "{{provider}} gaf HTTP {{status}} terug.",
@@ -978,6 +982,7 @@
       "unavailable": "Niet beschikbaar",
       "checking": "Controleren…",
       "outOfCredit": "Geen tegoed",
+      "keySpendLimit": "Uitgavenlimiet bereikt",
       "local": "Lokaal",
       "keyNotSaved": "Sleutel niet bewaard"
     },
@@ -1074,7 +1079,13 @@
       "title": "Dit netwerk kan {{provider}} niet bereiken.",
       "body": "Probeer een ander netwerk."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · uitgavenlimiet bereikt",
+      "title": "Je {{provider}}-sleutel heeft zijn uitgavenlimiet bereikt",
+      "body": "Verhoog de limiet van deze sleutel om een nieuwe analyse of codering uit te voeren."
+    },
     "openSettings": "Open Instellingen…",
+    "raiseLimit": "Verhoog limiet…",
     "hide": "Verberg de melding van {{provider}}",
     "hideTooltip": "Verberg",
     "hint": "Toont details en acties",

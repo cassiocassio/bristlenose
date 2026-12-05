@@ -168,6 +168,7 @@ extension FailureMessage {
         "desktop.pipeline.failure.authGeneric": "Your API key was rejected.",
         "desktop.pipeline.failure.outOfCredit": "{{provider}} is out of credit.",
         "desktop.pipeline.failure.outOfCreditGeneric": "Your AI provider account is out of credit.",
+        "desktop.pipeline.failure.keySpendLimit": "Your {{provider}} key reached its spend limit.",
         "desktop.pipeline.failure.network": "Couldn't reach {{provider}}. Check your connection.",
         "desktop.pipeline.failure.networkGeneric": "Couldn't reach the AI provider. Check your connection.",
         "desktop.pipeline.failure.quota": "{{provider}} rate limit reached. Try again soon.",
@@ -198,6 +199,7 @@ extension FailureMessage {
         "desktop.boot.failure.exitedBeforeReady": "Bristlenose stopped before it finished starting (code {{status}}).\n{{details}}",
         "desktop.llmSettings.revalidating": "Last validation was rejected — re-checking…",
         "desktop.llmSettings.validation.outOfCredit": "{{provider}} is out of credit. Your key is fine — top up your account to use it.",
+        "desktop.llmSettings.validation.keySpendLimit": "Your {{provider}} key reached the spend limit set on it. Raise the limit to use it again.",
         "desktop.llmSettings.validation.keyRejected": "{{provider}} rejected this key ({{status}}). It may have been deleted, rotated, or never had access — generate a new key in your provider dashboard.",
         "desktop.llmSettings.validation.rateLimited": "{{provider}} is rate-limited right now (429). Your key is fine — try again in a minute.",
         "desktop.llmSettings.validation.httpStatus": "{{provider}} returned HTTP {{status}}.",
@@ -235,6 +237,24 @@ extension FailureMessage {
 
     /// The spawn-threw moment's key, which the sidebar row reads as "Couldn’t start".
     static let launchFailedKey = "desktop.pipeline.failure.launchFailed"
+
+    /// Out of credit because the key reached its own spend limit (ChatGPT's per-key
+    /// "Monthly spend limit"), not because the account ran dry. Category stays
+    /// `.outOfCredit` (same retry rules, same pill weight); this key is how every
+    /// surface after it tells the two apart, since adding credit does not lift the
+    /// key's limit and the remedy is raising it (owner, 5 Dec 2026).
+    static let keySpendLimitKey = "desktop.pipeline.failure.keySpendLimit"
+
+    /// The failed run's sentence for a key at its spend limit. Nil without a
+    /// provider: the sentence is about one provider's key, and the generic
+    /// out-of-credit sentence is the honest fallback.
+    static func keySpendLimit(providerName: String?) -> FailureMessage? {
+        guard let providerName else { return nil }
+        return keyed(keySpendLimitKey, vars: ["provider": providerName])
+    }
+
+    /// Whether a failure is the key-spend-limit one.
+    var isKeySpendLimit: Bool { key == Self.keySpendLimitKey }
 
     /// `englishSentences[key]` with its variables filled in. Falls back to the
     /// key rather than trapping — a missing entry must not take out a failure

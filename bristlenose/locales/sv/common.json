@@ -537,6 +537,7 @@
     "noTagsInCodebook": "Den h\u00e4r kodboken har inga taggar.",
     "autocodeFailure": {
       "outOfCredit": "Ditt konto hos AI-leverant\u00f6ren har slut p\u00e5 kredit.",
+      "keySpendLimit": "Din nyckel hos AI-leverantören har nått sin utgiftsgräns.",
       "rateLimited": "Hastighetsgr\u00e4ns n\u00e5dd. Taggning stoppad. F\u00f6rs\u00f6k igen snart.",
       "invalidKey": "Din API-nyckel avvisades.",
       "serverError": "AI-leverant\u00f6ren \u00e4r otillg\u00e4nglig. F\u00f6rs\u00f6k igen snart.",

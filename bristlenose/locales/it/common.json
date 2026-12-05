@@ -537,6 +537,7 @@
     "noTagsInCodebook": "Questo codebook non ha tag.",
     "autocodeFailure": {
       "outOfCredit": "Il credito del tuo account del fornitore di IA \u00e8 esaurito.",
+      "keySpendLimit": "La tua chiave del fornitore di IA ha raggiunto il limite di spesa.",
       "rateLimited": "Limite di richieste raggiunto: etichettatura interrotta. Riprova a breve.",
       "invalidKey": "La tua chiave API \u00e8 stata rifiutata.",
       "serverError": "Il fornitore di IA non \u00e8 disponibile. Riprova a breve.",

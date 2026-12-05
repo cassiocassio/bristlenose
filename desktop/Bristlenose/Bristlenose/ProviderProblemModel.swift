@@ -491,6 +491,20 @@ final class ProviderProblemModel: ObservableObject {
         }
     }
 
+    /// Whether the stored record says the key held now for `provider` reached its own
+    /// spend limit. Settings reads it beside the cached `.outOfCredit` verdict, which is
+    /// the same for both walls: ChatGPT's free key check cannot see either.
+    static func recordsKeySpendLimit(
+        provider: LLMProvider, key: String, defaults: UserDefaults = .standard
+    ) -> Bool {
+        guard let record = load(from: defaults),
+              record.provider == provider.rawValue,
+              record.condition == .keySpendLimit
+        else { return false }
+        if let was = record.keyFingerprint, was != LLMValidator.keyFingerprint(key) { return false }
+        return true
+    }
+
     /// Drop a verdict that a working call contradicts: out of credit, or a key
     /// rejected. (A run that made an LLM call with this key proves both false.)
     /// Cleared, not replaced with `.ok`: a run that finished from cache made no
@@ -542,6 +556,7 @@ extension ProviderProblemCondition {
         switch self {
         case .keyRejected: return "Key rejected (error)"
         case .outOfCredit: return "Out of credit (warning)"
+        case .keySpendLimit: return "Key spend limit (warning)"
         case .networkBlocks: return "Network blocks it (warning)"
         }
     }

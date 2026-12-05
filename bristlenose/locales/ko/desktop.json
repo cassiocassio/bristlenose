@@ -379,6 +379,7 @@
       "authGeneric": "API \ud0a4\uac00 \uac70\ubd80\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
       "outOfCredit": "{{provider}}\uc758 \ud06c\ub808\ub527\uc774 \uc18c\uc9c4\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
       "outOfCreditGeneric": "AI \uc81c\uacf5\uc790 \uacc4\uc815\uc758 \ud06c\ub808\ub527\uc774 \uc18c\uc9c4\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
+      "keySpendLimit": "{{provider}} 키가 지출 한도에 도달했습니다.",
       "network": "{{provider}}\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \uc5f0\uacb0\uc744 \ud655\uc778\ud558\uc138\uc694.",
       "networkGeneric": "AI \uc81c\uacf5\uc790\uc5d0 \uc5f0\uacb0\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \uc5f0\uacb0\uc744 \ud655\uc778\ud558\uc138\uc694.",
       "quota": "{{provider}}\uc758 \uc694\uccad \ud55c\ub3c4\uc5d0 \ub3c4\ub2ec\ud588\uc2b5\ub2c8\ub2e4. \uc7a0\uc2dc \ud6c4 \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.",
@@ -435,6 +436,8 @@
         "serveFailed": "열 수 없음",
         "someStepsFailed": "일부 단계 실패",
         "failedOutOfCredit": "{{provider}} 크레딧 소진",
+        "failedKeySpendLimit": "{{provider}} 키 지출 한도 도달",
+        "failedKeySpendLimitGeneric": "지출 한도 도달",
         "failedNetwork": "{{provider}}에 연결할 수 없음",
         "failedNetworkGeneric": "연결 없음",
         "failedApiServer": "{{provider}} 사용 불가",
@@ -895,6 +898,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}}\uc758 \ud06c\ub808\ub527\uc774 \uc18c\uc9c4\ub418\uc5c8\uc2b5\ub2c8\ub2e4. \ud0a4\ub294 \uc815\uc0c1\uc785\ub2c8\ub2e4. \uacc4\uc815\uc5d0 \ud06c\ub808\ub527\uc744 \ucda9\uc804\ud558\uc138\uc694.",
+      "keySpendLimit": "{{provider}} 키가 설정된 지출 한도에 도달했습니다. 다시 사용하려면 한도를 올리세요.",
       "keyRejected": "{{provider}}\uac00 \uc774 \ud0a4\ub97c \uac70\ubd80\ud588\uc2b5\ub2c8\ub2e4({{status}}). \uc0ad\uc81c\ub418\uc5c8\uac70\ub098 \uad50\uccb4\ub418\uc5c8\uc744 \uc218 \uc788\uc73c\uba70, \uc560\ucd08\uc5d0 \uad8c\ud55c\uc774 \uc5c6\uc5c8\uc744 \uc218\ub3c4 \uc788\uc2b5\ub2c8\ub2e4. \uc81c\uacf5\uc790 \ub300\uc2dc\ubcf4\ub4dc\uc5d0\uc11c \uc0c8 \ud0a4\ub97c \ub9cc\ub4dc\uc138\uc694.",
       "rateLimited": "\uc9c0\uae08 {{provider}}\uc758 \uc694\uccad \ud55c\ub3c4\uac00 \uc801\uc6a9 \uc911\uc785\ub2c8\ub2e4(429). \ud0a4\ub294 \uc815\uc0c1\uc785\ub2c8\ub2e4. 1\ubd84 \ub4a4\uc5d0 \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.",
       "httpStatus": "{{provider}}\uac00 HTTP {{status}}\ub97c \ubc18\ud658\ud588\uc2b5\ub2c8\ub2e4.",
@@ -950,6 +954,7 @@
       "unavailable": "사용 불가",
       "checking": "확인 중…",
       "outOfCredit": "크레딧 소진",
+      "keySpendLimit": "지출 한도 도달",
       "local": "로컬",
       "keyNotSaved": "키가 저장되지 않음"
     },
@@ -1046,7 +1051,13 @@
       "title": "이 네트워크에서는 {{provider}}에 연결할 수 없습니다.",
       "body": "다른 네트워크를 사용해 보세요."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · 지출 한도 도달",
+      "title": "{{provider}} 키가 지출 한도에 도달했습니다",
+      "body": "새 분석이나 코딩을 실행하려면 이 키의 한도를 올리세요."
+    },
     "openSettings": "설정 열기…",
+    "raiseLimit": "한도 올리기…",
     "hide": "{{provider}} 알림 숨기기",
     "hideTooltip": "숨기기",
     "hint": "세부 정보와 동작을 표시합니다",

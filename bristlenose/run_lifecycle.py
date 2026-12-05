@@ -590,6 +590,11 @@ _AUTH_RE = re.compile(
 # the documented `billing_error`. `insufficient_quota` lives HERE, not in
 # `_RATE_RE` — for OpenAI it means terminal billing, matching the structured
 # classifier (a transient rate-limit says "rate limit" / "429" instead).
+# A key past its own spend limit (ChatGPT): the code, or the sentence it comes with
+# (captured 5 Dec 2026). Before `_CREDIT_RE`, whose `insufficient_quota` it shares.
+_KEY_SPEND_LIMIT_RE = re.compile(
+    r"\b(api_key_spend_limit_exceeded|reached its configured spend limit)\b"
+)
 _CREDIT_RE = re.compile(
     r"\b(credit balance|insufficient_quota|exceeded your current quota|billing_error)\b"
 )
@@ -602,6 +607,8 @@ _API_SERVER_RE = re.compile(r"\b(internal server|500|502|503|504)\b")
 # adapter onto the (Swift-mirrored) CauseCategoryEnum vocabulary.
 _LLM_KIND_TO_CAUSE = {
     _LLMFailureKind.OUT_OF_CREDIT: CauseCategoryEnum.OUT_OF_CREDIT,
+    # Out of credit as far as the run is concerned; the cause says which wall.
+    _LLMFailureKind.KEY_SPEND_LIMIT: CauseCategoryEnum.OUT_OF_CREDIT,
     _LLMFailureKind.INVALID_KEY: CauseCategoryEnum.AUTH,
     _LLMFailureKind.RATE_LIMITED: CauseCategoryEnum.QUOTA,
     _LLMFailureKind.SERVER_ERROR: CauseCategoryEnum.API_SERVER,
@@ -744,6 +751,10 @@ def categorise_exception(exc: BaseException, *, provider: str | None = None) -> 
         from bristlenose.llm.failure_classifier import classify_exception
 
         kind = classify_exception(provider, exc)
+        if kind is _LLMFailureKind.KEY_SPEND_LIMIT:
+            return Cause(
+                category=CauseCategoryEnum.OUT_OF_CREDIT, message=msg, key_spend_limit=True
+            )
         if (mapped := _LLM_KIND_TO_CAUSE.get(kind)) is not None:
             return Cause(category=mapped, message=msg)
 
@@ -759,7 +770,12 @@ def categorise_exception(exc: BaseException, *, provider: str | None = None) -> 
             return Cause(category=CauseCategoryEnum.NETWORK, message=msg)
 
     # Text fallbacks — LLM errors that bubbled up as bare strings with no HTTP
-    # status for the classifier to read. Credit before rate-limit.
+    # status for the classifier to read. Credit before rate-limit, and a key's own
+    # spend limit before credit.
+    if _KEY_SPEND_LIMIT_RE.search(haystack):
+        return Cause(
+            category=CauseCategoryEnum.OUT_OF_CREDIT, message=msg, key_spend_limit=True
+        )
     if _CREDIT_RE.search(haystack):
         return Cause(category=CauseCategoryEnum.OUT_OF_CREDIT, message=msg)
     if _AUTH_RE.search(haystack):
@@ -808,7 +824,8 @@ def _build_cause(
     ``http_status`` lands in ``cause.code`` so the desktop can render the
     HTTP status independently of the message.
     """
-    category = categorise_exception(exc, provider=provider).category
+    categorised = categorise_exception(exc, provider=provider)
+    category = categorised.category
     if _is_content_blocked(exc):
         # A provider's filter or refusal is "the provider declined this request", whatever the
         # status or lack of one made of it (N168); `unknown` told the researcher nothing.
@@ -900,6 +917,11 @@ def _build_cause(
         message=message,
         session_id=session_id,
         model_host=model_host,
+        key_spend_limit=(
+            True
+            if categorised.key_spend_limit and category is CauseCategoryEnum.OUT_OF_CREDIT
+            else None
+        ),
     )
 
 

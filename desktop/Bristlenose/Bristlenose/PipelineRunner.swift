@@ -3326,7 +3326,7 @@ final class PipelineRunner: ObservableObject {
         let activeProvider = runProvider ?? self.activeProvider()
         let category: PipelineFailureCategory
         let summary: FailureMessage
-        if let (cat, msg, causeProvider) = derived {
+        if let (cat, msg, causeProvider, keySpendLimit) = derived {
             category = cat
             // The log's own record of the provider wins, so the live sentence
             // and the one read back after a relaunch name the same provider.
@@ -3341,13 +3341,21 @@ final class PipelineRunner: ObservableObject {
             // The run's provider rides along (unused by `resolved`) so the
             // sidebar row can say "Gemini key rejected" without re-deriving
             // it at display time, when the user may have switched.
-            summary = Self.failureSummary(category: cat, message: msg, provider: namedProvider)
+            summary = Self.failureSummary(
+                category: cat, message: msg, provider: namedProvider, keySpendLimit: keySpendLimit)
         } else {
             category = Self.categoriseFailure(
                 lines: lines, exitStatus: status, projectName: project?.name,
                 provider: activeProvider
             )
-            summary = FailureMessage.failure(for: category, provider: activeProvider)
+            // The run's key check says "Your ChatGPT key has reached its spend limit."
+            // and exits before the lifecycle opens, so only the tail knows.
+            if category == .outOfCredit, Self.tailSaysKeySpendLimit(lines),
+               let keyLimit = FailureMessage.keySpendLimit(providerName: activeProvider?.displayName) {
+                summary = keyLimit
+            } else {
+                summary = FailureMessage.failure(for: category, provider: activeProvider)
+            }
         }
         Self.logger.warning(
             """
@@ -3378,7 +3386,8 @@ final class PipelineRunner: ObservableObject {
         // one this app spawned and timed.
         let ownedAndTimed = liveProgress != nil && !(liveProgress?.attachedFromOrphan ?? false)
         if let condition = ProviderProblemCondition.fromRun(
-            category: category, structured: derived != nil && ownedAndTimed
+            category: category, structured: derived != nil && ownedAndTimed,
+            keySpendLimit: summary.isKeySpendLimit
         ) {
             // The run's own provider, or nobody: a run started with none recorded
             // (the app's default was unset and Python chose its own) must not blame
@@ -3590,6 +3599,9 @@ final class PipelineRunner: ObservableObject {
         // hand, so it needs no provider here: `activeProvider` is nil until a
         // gesture writes it, which a first Claude key never does.
         if matches(tail, #"no api credit"#) { return .outOfCredit }
+        // The key check's sentence for a key past its own spend limit (ChatGPT),
+        // before the rate-limit arm below, which its "limit" must not reach.
+        if matches(tail, #"key has reached its spend limit"#) { return .outOfCredit }
         // `rate[ -]limit`: the preflight says "rate-limiting this account".
         if matches(tail, #"rate[ -]limit|quota|\b429\b"#) { return .quota }
         // The local model's server is down: the setup check prints "Ollama isn't
@@ -3716,16 +3728,24 @@ final class PipelineRunner: ObservableObject {
     /// One function so a Diagnostics fixture built from a recorded cause shows
     /// exactly what a real run's would (`AzureScenarioFixture`).
     static func failureSummary(
-        category: PipelineFailureCategory, message: String?, provider: LLMProvider?
+        category: PipelineFailureCategory, message: String?, provider: LLMProvider?,
+        keySpendLimit: Bool = false
     ) -> FailureMessage {
-        message.map {
+        if keySpendLimit, category == .outOfCredit,
+           let keyLimit = FailureMessage.keySpendLimit(providerName: provider?.displayName) {
+            // The key's own limit, not the account: Python's message is a class
+            // name and the category's sentence would say "add credit", which does
+            // not lift it.
+            return keyLimit
+        }
+        return message.map {
             FailureMessage(vars: provider.map { ["provider": $0.displayName] } ?? [:], english: $0)
         } ?? FailureMessage.failure(for: category, provider: provider)
     }
 
     private static func deriveFailureFromEvents(
         project: Project, spawnedAt: Date?, attachedFromOrphan: Bool
-    ) -> (PipelineFailureCategory, String?, LLMProvider?)? {
+    ) -> (PipelineFailureCategory, String?, LLMProvider?, Bool)? {
         let eventsURL = URL(fileURLWithPath: project.path)
             .appendingPathComponent("bristlenose-output")
             .appendingPathComponent(".bristlenose")
@@ -3747,7 +3767,14 @@ final class PipelineRunner: ObservableObject {
             )
             return nil
         }
-        return (cause.category, cause.message, cause.llmProvider)
+        return (cause.category, cause.message, cause.llmProvider, cause.isKeySpendLimit)
+    }
+
+    /// The key check's sentence for a key at its own spend limit
+    /// (`preflight.api_key.key_spend_limit`), or the provider's own words.
+    static func tailSaysKeySpendLimit(_ lines: [String]) -> Bool {
+        let tail = lines.suffix(40).joined(separator: "\n").lowercased()
+        return matches(tail, #"key has reached its spend limit|api_key_spend_limit_exceeded|reached its configured spend limit"#)
     }
 
     private static func matches(_ haystack: String, _ pattern: String) -> Bool {

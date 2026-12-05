@@ -404,6 +404,7 @@
       "authGeneric": "API-n\u00f8kkelen din ble avvist.",
       "outOfCredit": "{{provider}} er tom for kreditt.",
       "outOfCreditGeneric": "Kontoen din hos KI-leverand\u00f8ren er tom for kreditt.",
+      "keySpendLimit": "{{provider}}-nøkkelen din har nådd forbruksgrensen sin.",
       "network": "Kunne ikke n\u00e5 {{provider}}. Sjekk tilkoblingen din.",
       "networkGeneric": "Kunne ikke n\u00e5 KI-leverand\u00f8ren. Sjekk tilkoblingen din.",
       "quota": "Hastighetsgrensen for {{provider}} er n\u00e5dd. Pr\u00f8v igjen snart.",
@@ -460,6 +461,8 @@
         "serveFailed": "Kunne ikke åpne",
         "someStepsFailed": "Noen trinn mislyktes",
         "failedOutOfCredit": "{{provider}}: tom for kreditt",
+        "failedKeySpendLimit": "{{provider}}-nøkkel ved forbruksgrensen",
+        "failedKeySpendLimitGeneric": "Forbruksgrense nådd",
         "failedNetwork": "Når ikke {{provider}}",
         "failedNetworkGeneric": "Ingen tilkobling",
         "failedApiServer": "{{provider}} utilgjengelig",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} er tom for kreditt. N\u00f8kkelen din er i orden \u2013 fyll p\u00e5 kontoen for \u00e5 bruke den.",
+      "keySpendLimit": "{{provider}}-nøkkelen din har nådd forbruksgrensen som er satt for den. Øk grensen for å bruke den igjen.",
       "keyRejected": "{{provider}} avviste denne n\u00f8kkelen ({{status}}). Den kan v\u00e6re slettet, byttet ut eller aldri ha hatt tilgang \u2013 lag en ny i leverand\u00f8rens dashbord.",
       "rateLimited": "{{provider}} er hastighetsbegrenset akkurat n\u00e5 (429). N\u00f8kkelen din er i orden \u2013 pr\u00f8v igjen om et minutt.",
       "httpStatus": "{{provider}} returnerte HTTP {{status}}.",
@@ -978,6 +982,7 @@
       "unavailable": "Utilgjengelig",
       "checking": "Sjekker…",
       "outOfCredit": "Tom for kreditt",
+      "keySpendLimit": "Forbruksgrense nådd",
       "local": "Lokal",
       "keyNotSaved": "Nøkkel ikke lagret"
     },
@@ -1074,7 +1079,13 @@
       "title": "Dette nettverket kan ikke nå {{provider}}.",
       "body": "Prøv et annet nettverk."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · forbruksgrense nådd",
+      "title": "{{provider}}-nøkkelen din har nådd forbruksgrensen sin",
+      "body": "Øk grensen for denne nøkkelen for å kjøre ny analyse eller koding."
+    },
     "openSettings": "Åpne Innstillinger…",
+    "raiseLimit": "Øk grensen…",
     "hide": "Skjul varselet fra {{provider}}",
     "hideTooltip": "Skjul",
     "hint": "Viser detaljer og handlinger",

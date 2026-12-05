@@ -453,6 +453,7 @@
       "authGeneric": "V\u00e1\u0161 kl\u00ed\u010d API byl odm\u00edtnut.",
       "outOfCredit": "{{provider}} nem\u00e1 kredit.",
       "outOfCreditGeneric": "Na \u00fa\u010dtu poskytovatele AI do\u0161el kredit.",
+      "keySpendLimit": "Váš klíč {{provider}} dosáhl limitu útraty.",
       "network": "Nepoda\u0159ilo se spojit s poskytovatelem {{provider}}. Zkontrolujte p\u0159ipojen\u00ed.",
       "networkGeneric": "Nepoda\u0159ilo se spojit s poskytovatelem AI. Zkontrolujte p\u0159ipojen\u00ed.",
       "quota": "Dosa\u017een limit po\u017eadavk\u016f poskytovatele {{provider}}. Zkuste to brzy znovu.",
@@ -509,6 +510,8 @@
         "serveFailed": "Nelze otevřít",
         "someStepsFailed": "Některé kroky selhaly",
         "failedOutOfCredit": "{{provider}}: došel kredit",
+        "failedKeySpendLimit": "Klíč {{provider}} na limitu útraty",
+        "failedKeySpendLimitGeneric": "Limit útraty vyčerpán",
         "failedNetwork": "{{provider}}: bez spojení",
         "failedNetworkGeneric": "Bez připojení",
         "failedApiServer": "{{provider}} nedostupný",
@@ -978,6 +981,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} nem\u00e1 kredit. Kl\u00ed\u010d je v po\u0159\u00e1dku \u2013 dobijte \u00fa\u010det, abyste jej mohli pou\u017e\u00edvat.",
+      "keySpendLimit": "Váš klíč {{provider}} dosáhl nastaveného limitu útraty. Zvyšte limit, abyste jej mohli znovu používat.",
       "keyRejected": "{{provider}} tento kl\u00ed\u010d odm\u00edtl ({{status}}). Mohl b\u00fdt smaz\u00e1n, obnoven, nebo nikdy nem\u011bl p\u0159\u00edstup \u2013 vygenerujte nov\u00fd v konzoli poskytovatele.",
       "rateLimited": "{{provider}} nyn\u00ed omezuje po\u010det po\u017eadavk\u016f (429). Kl\u00ed\u010d je v po\u0159\u00e1dku \u2013 zkuste to za minutu.",
       "httpStatus": "{{provider}} vr\u00e1til HTTP {{status}}.",
@@ -1033,6 +1037,7 @@
       "unavailable": "Nedostupné",
       "checking": "Kontrola…",
       "outOfCredit": "Bez kreditu",
+      "keySpendLimit": "Limit útraty vyčerpán",
       "local": "Místní",
       "keyNotSaved": "Klíč neuložen"
     },
@@ -1129,7 +1134,13 @@
       "title": "Tato síť se nemůže spojit s {{provider}}.",
       "body": "Zkuste jinou síť."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · limit útraty vyčerpán",
+      "title": "Váš klíč {{provider}} dosáhl limitu útraty",
+      "body": "Zvyšte limit tohoto klíče, abyste mohli spustit novou analýzu nebo kódování."
+    },
     "openSettings": "Otevřít Nastavení…",
+    "raiseLimit": "Zvýšit limit…",
     "hide": "Skrýt oznámení {{provider}}",
     "hideTooltip": "Skrýt",
     "hint": "Zobrazí podrobnosti a akce",

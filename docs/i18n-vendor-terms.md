@@ -14,6 +14,10 @@
 
 `bristlenose/locales/vendor-terms.json` is the only table: per vendor, per locale, the `label` users see, the `stem` every string in that vendor's `keys` list must carry, and the `evidence` grade. `tests/test_vendor_plugin_terms.py` pins it (a new language fails until both vendors have a row); the Swift `VendorPluginWordTests` (3 tests) checks that the button keys resolve in every language, that the longest label fits the pane, and that the Claude reinstall how-to names the tab's own Reinstall button. `label` is pinned for Claude only (inside `claudeReinstallHow`); the ChatGPT labels are reference data, not asserted. The JSON covers "plugin" for these two vendors only; other vendor labels (Miro, Figma, Zoom, Teams) follow the same rule and have no data yet. macOS's own labels follow `.claude/agents/i18n-review.md` § 6c, not this.
 
+## ChatGPT's "spend limit" (5 Dec 2026)
+
+The second vendor word in the table: `chatgpt_spend_limit`, the per-key "Monthly spend limit" a ChatGPT key can hit while its account still has credit. Its eight keys (pill, title, Settings status and explanation, failed-run sentence, label and row, AutoCode) describe the limit and never quote OpenAI's label, so each language uses its own noun, recorded as the row's `stem` with evidence `own-noun`; only English's label was seen on OpenAI's platform. `tests/test_key_spend_limit_strings.py` checks the stem in every key in every language. A string that one day quotes the label (a "find Monthly spend limit" how-to) must take OpenAI's own word, checked per language as for "plugin" above.
+
 ## Why not the platform glossary
 
 The Apple/Microsoft glossary settles generic words (window, paste, zoom). Measured in Apple's 3,275 system loctables: no string translates "Plug-in", and Apple's noun for the category is "Extension" (Microsoft's corpus was not measured). For a vendor's own feature name the only authority is the vendor.

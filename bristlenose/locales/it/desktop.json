@@ -404,6 +404,7 @@
       "authGeneric": "La tua chiave API \u00e8 stata rifiutata.",
       "outOfCredit": "{{provider}} ha esaurito il credito.",
       "outOfCreditGeneric": "Il credito del tuo account del fornitore di IA \u00e8 esaurito.",
+      "keySpendLimit": "La tua chiave {{provider}} ha raggiunto il limite di spesa.",
       "network": "Impossibile raggiungere {{provider}}. Controlla la connessione.",
       "networkGeneric": "Impossibile raggiungere il fornitore di IA. Controlla la connessione.",
       "quota": "Limite di richieste di {{provider}} raggiunto. Riprova a breve.",
@@ -460,6 +461,8 @@
         "serveFailed": "Apertura non riuscita",
         "someStepsFailed": "Alcuni passaggi non riusciti",
         "failedOutOfCredit": "{{provider}}: credito esaurito",
+        "failedKeySpendLimit": "Chiave {{provider}} al limite di spesa",
+        "failedKeySpendLimitGeneric": "Limite di spesa raggiunto",
         "failedNetwork": "{{provider}} non raggiungibile",
         "failedNetworkGeneric": "Nessuna connessione",
         "failedApiServer": "{{provider}} non disponibile",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} ha esaurito il credito. La chiave \u00e8 corretta: ricarica l\u2019account per usarla.",
+      "keySpendLimit": "La tua chiave {{provider}} ha raggiunto il limite di spesa impostato. Aumenta il limite per usarla di nuovo.",
       "keyRejected": "{{provider}} ha rifiutato questa chiave ({{status}}). Potrebbe essere stata eliminata, ruotata o non aver mai avuto accesso: generane una nuova nella console del fornitore.",
       "rateLimited": "{{provider}} applica un limite di richieste in questo momento (429). La chiave \u00e8 corretta: riprova tra un minuto.",
       "httpStatus": "{{provider}} ha restituito HTTP {{status}}.",
@@ -978,6 +982,7 @@
       "unavailable": "Non disponibile",
       "checking": "Verifica in corso…",
       "outOfCredit": "Credito esaurito",
+      "keySpendLimit": "Limite di spesa raggiunto",
       "local": "Locale",
       "keyNotSaved": "Chiave non salvata"
     },
@@ -1074,7 +1079,13 @@
       "title": "Questa rete non riesce a raggiungere {{provider}}.",
       "body": "Prova con un'altra rete."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · limite di spesa raggiunto",
+      "title": "La tua chiave {{provider}} ha raggiunto il limite di spesa",
+      "body": "Aumenta il limite di questa chiave per eseguire nuove analisi o codifiche."
+    },
     "openSettings": "Apri Impostazioni…",
+    "raiseLimit": "Aumenta limite…",
     "hide": "Nascondi l’avviso di {{provider}}",
     "hideTooltip": "Nascondi",
     "hint": "Mostra dettagli e azioni",

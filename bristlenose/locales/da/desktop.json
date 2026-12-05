@@ -404,6 +404,7 @@
       "authGeneric": "Din API-n\u00f8gle blev afvist.",
       "outOfCredit": "{{provider}} har ingen kredit.",
       "outOfCreditGeneric": "Din konto hos AI-udbyderen er l\u00f8bet t\u00f8r for kredit.",
+      "keySpendLimit": "Din {{provider}}-nøgle har nået sin forbrugsgrænse.",
       "network": "Kunne ikke n\u00e5 {{provider}}. Tjek din forbindelse.",
       "networkGeneric": "Kunne ikke n\u00e5 AI-udbyderen. Tjek din forbindelse.",
       "quota": "Hastighedsgr\u00e6nsen for {{provider}} er n\u00e5et. Pr\u00f8v igen snart.",
@@ -460,6 +461,8 @@
         "serveFailed": "Kunne ikke åbne",
         "someStepsFailed": "Nogle trin mislykkedes",
         "failedOutOfCredit": "{{provider}}: ingen kredit",
+        "failedKeySpendLimit": "{{provider}}-nøgle ved forbrugsgrænsen",
+        "failedKeySpendLimitGeneric": "Forbrugsgrænse nået",
         "failedNetwork": "Kan ikke nå {{provider}}",
         "failedNetworkGeneric": "Ingen forbindelse",
         "failedApiServer": "{{provider}} utilgængelig",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} har ingen kredit. Din n\u00f8gle er fin \u2014 fyld kontoen op for at bruge den.",
+      "keySpendLimit": "Din {{provider}}-nøgle har nået den forbrugsgrænse, der er sat på den. Hæv grænsen for at bruge den igen.",
       "keyRejected": "{{provider}} afviste denne n\u00f8gle ({{status}}). Den kan v\u00e6re slettet, udskiftet eller aldrig have haft adgang \u2014 generer en ny i udbyderens dashboard.",
       "rateLimited": "{{provider}} er hastighedsbegr\u00e6nset lige nu (429). Din n\u00f8gle er fin \u2014 pr\u00f8v igen om et minut.",
       "httpStatus": "{{provider}} returnerede HTTP {{status}}.",
@@ -978,6 +982,7 @@
       "unavailable": "Ikke tilgængelig",
       "checking": "Tjekker…",
       "outOfCredit": "Ingen kredit tilbage",
+      "keySpendLimit": "Forbrugsgrænse nået",
       "local": "Lokal",
       "keyNotSaved": "Nøgle ikke gemt"
     },
@@ -1074,7 +1079,13 @@
       "title": "Dette netværk kan ikke nå {{provider}}.",
       "body": "Prøv et andet netværk."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · forbrugsgrænse nået",
+      "title": "Din {{provider}}-nøgle har nået sin forbrugsgrænse",
+      "body": "Hæv grænsen for denne nøgle for at køre ny analyse eller kodning."
+    },
     "openSettings": "Åbn Indstillinger…",
+    "raiseLimit": "Hæv grænsen…",
     "hide": "Skjul meddelelsen fra {{provider}}",
     "hideTooltip": "Skjul",
     "hint": "Viser detaljer og handlinger",

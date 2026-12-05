@@ -347,8 +347,12 @@ struct ProjectDiagnosticPopover: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // A key at its own spend limit is out of credit to the run, but the
+            // label says which wall: adding credit would not lift it.
             Text(i18n.t("desktop.pipeline.diagnostic.categoryLine",
-                        ["category": i18n.t(category.labelKey)]))
+                        ["category": i18n.t(message.isKeySpendLimit
+                                            ? "desktop.pipeline.diagnostic.header.failedKeySpendLimitGeneric"
+                                            : category.labelKey)]))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)

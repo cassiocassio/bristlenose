@@ -446,17 +446,19 @@ def _sdk_429(body: dict, *, bare_str: bool = False):
 class TestOpenAIOutOfMoneyRealShapes:
     """Both of OpenAI's out-of-money 429s, in the shape the SDK really raises."""
 
-    @pytest.mark.parametrize("body", [_KEY_SPEND_LIMIT_BODY, _ACCOUNT_QUOTA_BODY],
-                             ids=["key-spend-limit", "account-quota"])
+    @pytest.mark.parametrize(("body", "error_class"), [
+        (_KEY_SPEND_LIMIT_BODY, "key_spend_limit"),  # the key's own limit: raise it
+        (_ACCOUNT_QUOTA_BODY, "billing_empty"),  # the account: top it up
+    ], ids=["key-spend-limit", "account-quota"])
     @pytest.mark.parametrize("bare_str", [False, True], ids=["sdk-3.26", "newer-sdk"])
-    def test_key_check_says_billing_empty(self, monkeypatch, body, bare_str):
+    def test_key_check_names_which_wall(self, monkeypatch, body, error_class, bare_str):
         import openai
         client = MagicMock()
         client.chat.completions.create.side_effect = _sdk_429(body, bare_str=bare_str)
         monkeypatch.setattr(openai, "OpenAI", lambda **kw: client)
         result = _validate_openai("sk-key", "gpt-4o-mini")
         assert not result.ok
-        assert result.error_class == "billing_empty"
+        assert result.error_class == error_class
 
     def test_error_code_reader_sees_the_unwrapped_body(self):
         assert _openai_error_code(_sdk_429(_KEY_SPEND_LIMIT_BODY)) == (

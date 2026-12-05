@@ -118,9 +118,16 @@ enum EventLogReader {
         /// does. Read back so a relaunch still names the provider ("Gemini key
         /// rejected"), which is the fact the researcher acts on.
         var provider: String? = nil
+        /// True when an out-of-credit cause is the key's own spend limit (Python
+        /// `Cause.key_spend_limit`): the run's sentence then names the key, not the
+        /// account. Absent from older logs, which read as plain out of credit.
+        var keySpendLimit: Bool? = nil
 
         /// The provider as the app knows it, or nil for an unknown id.
         var llmProvider: LLMProvider? { provider.flatMap(LLMProvider.init(rawValue:)) }
+
+        /// The key-spend-limit case: an out-of-credit cause that says so.
+        var isKeySpendLimit: Bool { category == .outOfCredit && keySpendLimit == true }
 
         enum CodingKeys: String, CodingKey {
             case category
@@ -128,6 +135,7 @@ enum EventLogReader {
             case signalName = "signal_name"
             case exitCode = "exit_code"
             case provider
+            case keySpendLimit = "key_spend_limit"
         }
     }
 
@@ -342,6 +350,11 @@ enum EventLogReader {
             let summary: FailureMessage
             if let code = event.cause?.exitCode {
                 summary = .keyed("desktop.pipeline.failure.cliExited", vars: ["code": String(code)])
+            } else if event.cause?.isKeySpendLimit == true,
+                      let keyLimit = FailureMessage.keySpendLimit(providerName: provider?.displayName) {
+                // Not the account but the key's own limit: our sentence, since
+                // Python's message is a class name that says nothing of either.
+                summary = keyLimit
             } else {
                 summary = event.cause?.message.map {
                     FailureMessage(vars: provider.map { ["provider": $0.displayName] } ?? [:],

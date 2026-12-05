@@ -47,6 +47,10 @@ struct LLMSettingsView: View {
     /// reading *now* — this is the pane the language is changed from, so a
     /// sentence frozen at check time would sit there in the outgoing language.
     @State private var statusErrors: [LLMProvider: FailureMessage] = [:]
+    /// Providers whose out-of-credit verdict is the key's own spend limit, as the
+    /// pill's record says for the key held now. Read with the cache; only shown
+    /// while the status is still `.outOfCredit`.
+    @State private var keySpendLimitProviders: Set<LLMProvider> = []
     @State private var validationTasks: [LLMProvider: Task<Void, Never>] = [:]
     @State private var lastVerifiedTick: Date = .now  // forces relative-time refresh
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -305,7 +309,9 @@ struct LLMSettingsView: View {
                         case .status(let status):
                             HStack(spacing: 6) {
                                 statusIndicator(for: provider, dotSize: 10)
-                                Text(provider.statusLabel(for: status, i18n: i18n))
+                                Text(provider.statusLabel(
+                                    for: status, keySpendLimit: keySpendLimitProviders.contains(provider),
+                                    i18n: i18n))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -346,7 +352,10 @@ struct LLMSettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         statusIndicator(for: selectedProvider, dotSize: 12)
-                        Text(selectedProvider.statusLabel(for: statusFor(selectedProvider), i18n: i18n))
+                        Text(selectedProvider.statusLabel(
+                            for: statusFor(selectedProvider),
+                            keySpendLimit: keySpendLimitProviders.contains(selectedProvider),
+                            i18n: i18n))
                             .foregroundStyle(.secondary)
                     }
                     .animation(
@@ -1143,9 +1152,20 @@ struct LLMSettingsView: View {
         }
         if let cached = LLMValidator.cachedVerdict(provider: provider, key: stored) {
             statuses[provider] = cached.status
+            // A run found this key at its own spend limit (ChatGPT): the free
+            // Settings check cannot see it, so the pill's record is the witness.
+            let atLimit = cached == .outOfCredit
+                && ProviderProblemModel.recordsKeySpendLimit(provider: provider, key: stored)
+            if atLimit {
+                keySpendLimitProviders.insert(provider)
+            } else {
+                keySpendLimitProviders.remove(provider)
+            }
             statusErrors[provider] =
                 (cached == .invalid)
                 ? .keyed("desktop.llmSettings.revalidating")
+                : atLimit
+                ? LLMValidator.keySpendLimitExplanation(provider: provider)
                 : nil
         } else {
             // Key present but no cached verdict yet. Leave the existing status

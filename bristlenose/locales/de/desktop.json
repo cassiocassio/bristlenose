@@ -404,6 +404,7 @@
       "authGeneric": "Ihr API-Schl\u00fcssel wurde abgelehnt.",
       "outOfCredit": "{{provider}} hat kein Guthaben mehr.",
       "outOfCreditGeneric": "Das Guthaben Ihres KI-Anbieter-Kontos ist aufgebraucht.",
+      "keySpendLimit": "Ihr {{provider}}-Schlüssel hat sein Ausgabenlimit erreicht.",
       "network": "{{provider}} nicht erreichbar. Pr\u00fcfen Sie Ihre Verbindung.",
       "networkGeneric": "KI-Anbieter nicht erreichbar. Pr\u00fcfen Sie Ihre Verbindung.",
       "quota": "Ratenlimit von {{provider}} erreicht. Versuchen Sie es bald erneut.",
@@ -460,6 +461,8 @@
         "serveFailed": "Öffnen fehlgeschlagen",
         "someStepsFailed": "Einige Schritte fehlgeschlagen",
         "failedOutOfCredit": "{{provider}}: kein Guthaben",
+        "failedKeySpendLimit": "{{provider}}-Schlüssel am Ausgabenlimit",
+        "failedKeySpendLimitGeneric": "Ausgabenlimit erreicht",
         "failedNetwork": "{{provider}} nicht erreichbar",
         "failedNetworkGeneric": "Keine Verbindung",
         "failedApiServer": "{{provider}} nicht verfügbar",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} hat kein Guthaben. Ihr Schl\u00fcssel ist in Ordnung \u2013 laden Sie Ihr Konto auf, um ihn zu nutzen.",
+      "keySpendLimit": "Ihr {{provider}}-Schlüssel hat das für ihn festgelegte Ausgabenlimit erreicht. Erhöhen Sie das Limit, um ihn wieder zu nutzen.",
       "keyRejected": "{{provider}} hat diesen Schl\u00fcssel abgelehnt ({{status}}). Er wurde m\u00f6glicherweise gel\u00f6scht, ersetzt oder hatte nie Zugriff \u2013 erzeugen Sie einen neuen im Dashboard des Anbieters.",
       "rateLimited": "{{provider}} ist derzeit ratenbegrenzt (429). Ihr Schl\u00fcssel ist in Ordnung \u2013 versuchen Sie es in einer Minute erneut.",
       "httpStatus": "{{provider}} hat HTTP {{status}} zur\u00fcckgegeben.",
@@ -978,6 +982,7 @@
       "unavailable": "Nicht verfügbar",
       "checking": "Wird geprüft…",
       "outOfCredit": "Kein Guthaben",
+      "keySpendLimit": "Ausgabenlimit erreicht",
       "local": "Lokal",
       "keyNotSaved": "Schlüssel nicht gespeichert"
     },
@@ -1074,7 +1079,13 @@
       "title": "Dieses Netzwerk kann {{provider}} nicht erreichen.",
       "body": "Versuchen Sie es mit einem anderen Netzwerk."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · Ausgabenlimit erreicht",
+      "title": "Ihr {{provider}}-Schlüssel hat sein Ausgabenlimit erreicht",
+      "body": "Erhöhen Sie das Limit dieses Schlüssels, um neue Analysen oder Kodierungen auszuführen."
+    },
     "openSettings": "Einstellungen öffnen…",
+    "raiseLimit": "Limit erhöhen…",
     "hide": "Hinweis zu {{provider}} ausblenden",
     "hideTooltip": "Ausblenden",
     "hint": "Zeigt Details und Aktionen",

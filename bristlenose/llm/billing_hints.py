@@ -114,6 +114,7 @@ def billing_for(provider: str) -> ProviderBilling | None:
 # Keys are the four buckets finding 24 calls out:
 #   - "invalid_key"       — auth failure (bad key, deleted key, wrong project)
 #   - "billing_empty"     — key valid, balance zero (provider-specific status codes)
+#   - "key_spend_limit"   — key valid, its own spend limit reached (ChatGPT)
 #   - "model_unavailable" — key valid, requested model not enabled for this org
 #   - "rate_limit"        — too many requests; retry later
 #
@@ -172,7 +173,7 @@ def recovery_message(
         return t("preflight.api_key.network", message=safe_message)
 
     if facts is None or error_class not in {
-        "invalid_key", "billing_empty", "model_unavailable", "rate_limit",
+        "invalid_key", "billing_empty", "key_spend_limit", "model_unavailable", "rate_limit",
     }:
         return t("preflight.api_key.generic", message=safe_message)
 
@@ -204,6 +205,9 @@ def recovery_message(
     key = {
         "invalid_key": "preflight.api_key.rejected_invalid_key",
         "billing_empty": "preflight.api_key.no_credit",
+        # The key's own spend limit (ChatGPT): raise it on the keys page, since
+        # topping up the account does not lift it.
+        "key_spend_limit": "preflight.api_key.key_spend_limit",
         "model_unavailable": "preflight.api_key.model_unavailable",
         "rate_limit": "preflight.api_key.rate_limit",
     }[error_class]

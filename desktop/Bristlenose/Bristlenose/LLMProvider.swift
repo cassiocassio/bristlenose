@@ -94,10 +94,17 @@ enum LLMProvider: String, CaseIterable, Identifiable {
     /// User-facing label for a status, with provider-specific overrides.
     /// Ollama swaps "Online" for "Local" — both healthy, but "Local"
     /// names the actual privacy property the user picked Ollama for.
+    ///
+    /// `keySpendLimit`: the out-of-credit verdict is the key's own spend limit
+    /// (ChatGPT), so the label says that instead of "Out of credit".
     @MainActor
-    func statusLabel(for status: ProviderStatus, i18n: I18n) -> String {
+    func statusLabel(for status: ProviderStatus, keySpendLimit: Bool = false,
+                     i18n: I18n) -> String {
         if self == .ollama && status == .online {
             return i18n.t("desktop.llmSettings.status.local")
+        }
+        if keySpendLimit && status == .outOfCredit {
+            return i18n.t("desktop.llmSettings.status.keySpendLimit")
         }
         return status.label(i18n)
     }

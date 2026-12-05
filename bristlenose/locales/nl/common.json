@@ -537,6 +537,7 @@
     "noTagsInCodebook": "Dit codeboek heeft geen tags.",
     "autocodeFailure": {
       "outOfCredit": "Het tegoed van je AI-provideraccount is op.",
+      "keySpendLimit": "Je sleutel bij de AI-provider heeft zijn uitgavenlimiet bereikt.",
       "rateLimited": "Snelheidslimiet bereikt. Taggen gestopt. Probeer het straks opnieuw.",
       "invalidKey": "Je API-sleutel is geweigerd.",
       "serverError": "De AI-provider is niet beschikbaar. Probeer het straks opnieuw.",

@@ -66,9 +66,9 @@ logger = logging.getLogger(__name__)
 DEBOUNCE_S = 10.0
 CAP_S = 60.0
 
-#: The failure kinds that a retry cannot mend: fix the key or add credit first.
-#: Rate limits, outages and a stopped pass are not here: they pass.
-KEY_OR_CREDIT_KINDS = frozenset({"invalid_key", "out_of_credit"})
+#: The failure kinds that a retry cannot mend: fix the key, add credit or raise the
+#: key's spend limit first. Rate limits, outages and a stopped pass are not here: they pass.
+KEY_OR_CREDIT_KINDS = frozenset({"invalid_key", "out_of_credit", "key_spend_limit"})
 
 #: How long that hold lasts. A key mended where this process cannot see it (``bristlenose
 #: configure`` in another terminal while a CLI ``serve`` runs) changes nothing the

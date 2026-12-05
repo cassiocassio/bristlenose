@@ -202,6 +202,7 @@ private struct PillBody: View {
         switch action {
         case .switchProvider: return i18n.t("desktop.outOfCredit.switchProvider")
         case .addFunds: return i18n.t("desktop.outOfCredit.addFunds")
+        case .raiseLimit: return i18n.t("desktop.providerProblem.raiseLimit")
         case .openSettings: return i18n.t("desktop.providerProblem.openSettings")
         }
     }
@@ -220,6 +221,15 @@ private struct PillBody: View {
             } else {
                 Logger(subsystem: "app.bristlenose", category: "provider-problem")
                     .notice("Add funds for \(provider.rawValue, privacy: .public) has no billing or console link: nothing opened")
+            }
+        case .raiseLimit:
+            // The keys page, where a key's spend limit is set (registered as
+            // `chatgpt.keys` in `bristlenose/data/provider-links.json`).
+            if let url = provider.links.console {
+                NSWorkspace.shared.open(url)
+            } else {
+                Logger(subsystem: "app.bristlenose", category: "provider-problem")
+                    .notice("Raise limit for \(provider.rawValue, privacy: .public) has no console link: nothing opened")
             }
         }
     }

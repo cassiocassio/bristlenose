@@ -404,6 +404,7 @@
       "authGeneric": "API-avaimesi hyl\u00e4ttiin.",
       "outOfCredit": "Palvelun {{provider}} saldo on lopussa.",
       "outOfCreditGeneric": "Teko\u00e4lypalvelun tilisi krediitit ovat loppuneet.",
+      "keySpendLimit": "Palvelun {{provider}} avaimesi on saavuttanut kulutusrajansa.",
       "network": "Palveluun {{provider}} ei saatu yhteytt\u00e4. Tarkista verkkoyhteys.",
       "networkGeneric": "Teko\u00e4lypalveluun ei saatu yhteytt\u00e4. Tarkista verkkoyhteys.",
       "quota": "Palvelun {{provider}} pyynt\u00f6raja saavutettiin. Yrit\u00e4 pian uudelleen.",
@@ -460,6 +461,8 @@
         "serveFailed": "Avaaminen epäonnistui",
         "someStepsFailed": "Osa vaiheista epäonnistui",
         "failedOutOfCredit": "{{provider}}: saldo loppu",
+        "failedKeySpendLimit": "Palvelun {{provider}} avain kulutusrajalla",
+        "failedKeySpendLimitGeneric": "Kulutusraja täynnä",
         "failedNetwork": "Ei yhteyttä: {{provider}}",
         "failedNetworkGeneric": "Ei yhteyttä",
         "failedApiServer": "{{provider}} ei käytettävissä",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "Palvelun {{provider}} saldo on lopussa. Avain on kunnossa \u2013 lis\u00e4\u00e4 tilille saldoa k\u00e4ytt\u00e4\u00e4ksesi sit\u00e4.",
+      "keySpendLimit": "Palvelun {{provider}} avaimesi on saavuttanut sille asetetun kulutusrajan. Nosta rajaa käyttääksesi sitä taas.",
       "keyRejected": "{{provider}} hylk\u00e4si t\u00e4m\u00e4n avaimen ({{status}}). Se on voitu poistaa tai vaihtaa, tai sill\u00e4 ei ole koskaan ollut oikeuksia \u2013 luo uusi palveluntarjoajan hallintan\u00e4kym\u00e4ss\u00e4.",
       "rateLimited": "Palvelu {{provider}} rajoittaa pyynt\u00f6j\u00e4 juuri nyt (429). Avain on kunnossa \u2013 yrit\u00e4 minuutin kuluttua uudelleen.",
       "httpStatus": "{{provider}} palautti HTTP {{status}}.",
@@ -978,6 +982,7 @@
       "unavailable": "Ei käytettävissä",
       "checking": "Tarkistetaan…",
       "outOfCredit": "Saldo lopussa",
+      "keySpendLimit": "Kulutusraja täynnä",
       "local": "Paikallinen",
       "keyNotSaved": "Avainta ei tallennettu"
     },
@@ -1074,7 +1079,13 @@
       "title": "Tämä verkko ei tavoita palvelua {{provider}}.",
       "body": "Kokeile toista verkkoa."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · kulutusraja täynnä",
+      "title": "Palvelun {{provider}} avaimesi on saavuttanut kulutusrajansa",
+      "body": "Nosta tämän avaimen rajaa, jotta voit tehdä uusia analyyseja tai koodauksia."
+    },
     "openSettings": "Avaa Asetukset…",
+    "raiseLimit": "Nosta rajaa…",
     "hide": "Piilota palvelun {{provider}} ilmoitus",
     "hideTooltip": "Piilota",
     "hint": "Näyttää tiedot ja toiminnot",

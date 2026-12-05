@@ -296,6 +296,13 @@ class Cause(BaseModel):
     #: category-specific slot, additive like ``reason``: the Mac app doesn't run
     #: any-llm and its decoder ignores the key.
     model_host: str | None = None
+    #: True when ``category`` is ``OUT_OF_CREDIT`` because the key reached its own
+    #: spend limit (ChatGPT's per-key "Monthly spend limit"), not because the
+    #: account ran dry. The remedy differs: raise the limit on the key, since adding
+    #: credit to the account does not lift it. None otherwise. Another
+    #: category-specific slot, additive like ``reason``: an older reader ignores it
+    #: and says "out of credit", which is the old behaviour.
+    key_spend_limit: bool | None = None
     stage: str | None = None
     session_id: str | None = None
     exit_code: int | None = None

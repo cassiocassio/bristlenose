@@ -537,6 +537,7 @@
     "noTagsInCodebook": "Dieses Codebuch hat keine Tags.",
     "autocodeFailure": {
       "outOfCredit": "Das Guthaben Ihres KI-Anbieter-Kontos ist aufgebraucht.",
+      "keySpendLimit": "Ihr Schlüssel beim KI-Anbieter hat sein Ausgabenlimit erreicht.",
       "rateLimited": "Ratenlimit erreicht. Verschlagwortung gestoppt. Versuchen Sie es bald erneut.",
       "invalidKey": "Ihr API-Schl\u00fcssel wurde abgelehnt.",
       "serverError": "Der KI-Anbieter ist nicht erreichbar. Versuchen Sie es in K\u00fcrze erneut.",

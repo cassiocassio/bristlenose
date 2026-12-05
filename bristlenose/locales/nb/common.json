@@ -537,6 +537,7 @@
     "noTagsInCodebook": "Denne kodeboken har ingen tagger.",
     "autocodeFailure": {
       "outOfCredit": "Kontoen din hos KI-leverand\u00f8ren er tom for kreditt.",
+      "keySpendLimit": "Nøkkelen din hos KI-leverandøren har nådd forbruksgrensen sin.",
       "rateLimited": "Hastighetsgrense n\u00e5dd. Merking stoppet. Pr\u00f8v igjen snart.",
       "invalidKey": "API-n\u00f8kkelen din ble avvist.",
       "serverError": "KI-leverand\u00f8ren er utilgjengelig. Pr\u00f8v igjen snart.",

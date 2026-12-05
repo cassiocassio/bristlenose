@@ -109,6 +109,15 @@ enum SidebarSubtitleText {
             vars = ["provider": provider]
             return withProvider
         }
+        if messageKey == FailureMessage.keySpendLimitKey {
+            // The key reached its own spend limit: the row names the key, since
+            // "out of credit" would send the researcher to add credit, which does
+            // not lift it. Without a provider, the label alone.
+            key = named("desktop.pipeline.diagnostic.header.failedKeySpendLimit",
+                        else: "desktop.pipeline.diagnostic.header.failedKeySpendLimitGeneric")
+            let value = i18n.t(key, vars)
+            return value == key ? i18n.t(fallback) : value
+        }
         switch messageKey {
         case EventLogReader.stranded.key:
             return i18n.t("desktop.pipeline.diagnostic.header.interrupted")
@@ -238,9 +247,14 @@ enum SidebarSubtitleText {
             return i18n.t("desktop.chrome.pipeline.partialRun")
         case .failed:
             let fallback = "desktop.pipeline.diagnostic.header.failed"
-            guard let category = line.pipelineCategory else { return i18n.t(fallback) }
-            let value = i18n.t(category.labelKey)
-            return value == category.labelKey ? i18n.t(fallback) : value
+            // The key's own spend limit says so, not "Out of credit": topping up
+            // the account would not lift it.
+            let labelKey = line.failureKind == "key_spend_limit"
+                ? "desktop.pipeline.diagnostic.header.failedKeySpendLimitGeneric"
+                : line.pipelineCategory?.labelKey
+            guard let labelKey else { return i18n.t(fallback) }
+            let value = i18n.t(labelKey)
+            return value == labelKey ? i18n.t(fallback) : value
         }
     }
 

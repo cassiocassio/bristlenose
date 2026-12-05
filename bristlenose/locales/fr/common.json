@@ -537,6 +537,7 @@
     "noTagsInCodebook": "Ce codebook ne contient aucune \u00e9tiquette.",
     "autocodeFailure": {
       "outOfCredit": "Le cr\u00e9dit de votre compte fournisseur d'IA est \u00e9puis\u00e9.",
+      "keySpendLimit": "Votre clé du fournisseur d'IA a atteint son plafond de dépenses.",
       "rateLimited": "Limite de d\u00e9bit atteinte : \u00e9tiquetage arr\u00eat\u00e9. R\u00e9essayez bient\u00f4t.",
       "invalidKey": "Votre cl\u00e9 d'API a \u00e9t\u00e9 refus\u00e9e.",
       "serverError": "Le fournisseur d'IA est indisponible. R\u00e9essayez sous peu.",

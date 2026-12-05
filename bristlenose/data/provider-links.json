@@ -170,7 +170,7 @@
     },
     {
      "id": "chatgpt.keys",
-     "purpose": "create an API key",
+     "purpose": "create an API key, and raise a key's spend limit (the key-spend-limit \"Raise limit\" target)",
      "url": "https://platform.openai.com/api-keys",
      "verified": "2026-11-21",
      "login": true,

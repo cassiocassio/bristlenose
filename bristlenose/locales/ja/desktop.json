@@ -445,6 +445,7 @@
       "authGeneric": "API\u30ad\u30fc\u304c\u62d2\u5426\u3055\u308c\u307e\u3057\u305f\u3002",
       "outOfCredit": "{{provider}} \u306e\u30af\u30ec\u30b8\u30c3\u30c8\u304c\u4e0d\u8db3\u3057\u3066\u3044\u307e\u3059\u3002",
       "outOfCreditGeneric": "AI\u30d7\u30ed\u30d0\u30a4\u30c0\u30fc\u306e\u30a2\u30ab\u30a6\u30f3\u30c8\u306e\u6b8b\u9ad8\u304c\u3042\u308a\u307e\u305b\u3093\u3002",
+      "keySpendLimit": "{{provider}} のキーが支出上限に達しました。",
       "network": "{{provider}} \u306b\u63a5\u7d9a\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002\u63a5\u7d9a\u3092\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\u3002",
       "networkGeneric": "AI\u30d7\u30ed\u30d0\u30a4\u30c0\u30fc\u306b\u63a5\u7d9a\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002\u63a5\u7d9a\u3092\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\u3002",
       "quota": "{{provider}} \u306e\u30ec\u30fc\u30c8\u5236\u9650\u306b\u9054\u3057\u307e\u3057\u305f\u3002\u3057\u3070\u3089\u304f\u3057\u3066\u304a\u8a66\u3057\u304f\u3060\u3055\u3044\u3002",
@@ -501,6 +502,8 @@
         "serveFailed": "開けませんでした",
         "someStepsFailed": "一部のステップが失敗",
         "failedOutOfCredit": "{{provider}} のクレジット不足",
+        "failedKeySpendLimit": "{{provider}} のキーが支出上限に到達",
+        "failedKeySpendLimitGeneric": "支出上限に到達",
         "failedNetwork": "{{provider}} に接続できません",
         "failedNetworkGeneric": "接続がありません",
         "failedApiServer": "{{provider}} は利用できません",
@@ -895,6 +898,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} \u306e\u30af\u30ec\u30b8\u30c3\u30c8\u304c\u4e0d\u8db3\u3057\u3066\u3044\u307e\u3059\u3002\u30ad\u30fc\u306f\u6709\u52b9\u3067\u3059\u3002\u30a2\u30ab\u30a6\u30f3\u30c8\u306b\u30af\u30ec\u30b8\u30c3\u30c8\u3092\u8ffd\u52a0\u3057\u3066\u304f\u3060\u3055\u3044\u3002",
+      "keySpendLimit": "{{provider}} のキーが、設定された支出上限に達しました。再び使うには上限を引き上げてください。",
       "keyRejected": "{{provider}} \u304c\u3053\u306e\u30ad\u30fc\u3092\u62d2\u5426\u3057\u307e\u3057\u305f\uff08{{status}}\uff09\u3002\u524a\u9664\u30fb\u518d\u767a\u884c\u3055\u308c\u305f\u304b\u3001\u3082\u3068\u3082\u3068\u6a29\u9650\u304c\u306a\u3044\u53ef\u80fd\u6027\u304c\u3042\u308a\u307e\u3059\u3002\u30d7\u30ed\u30d0\u30a4\u30c0\u30fc\u306e\u30c0\u30c3\u30b7\u30e5\u30dc\u30fc\u30c9\u3067\u65b0\u3057\u3044\u30ad\u30fc\u3092\u4f5c\u6210\u3057\u3066\u304f\u3060\u3055\u3044\u3002",
       "rateLimited": "\u73fe\u5728 {{provider}} \u306e\u30ec\u30fc\u30c8\u5236\u9650\u4e2d\u3067\u3059\uff08429\uff09\u3002\u30ad\u30fc\u306f\u6709\u52b9\u3067\u3059\u30021 \u5206\u307b\u3069\u3057\u3066\u304a\u8a66\u3057\u304f\u3060\u3055\u3044\u3002",
       "httpStatus": "{{provider}} \u304b\u3089 HTTP {{status}} \u304c\u8fd4\u3055\u308c\u307e\u3057\u305f\u3002",
@@ -950,6 +954,7 @@
       "unavailable": "利用不可",
       "checking": "確認中…",
       "outOfCredit": "クレジット不足",
+      "keySpendLimit": "支出上限に到達",
       "local": "ローカル",
       "keyNotSaved": "キー未保存"
     },
@@ -1046,7 +1051,13 @@
       "title": "このネットワークでは{{provider}}に接続できません。",
       "body": "別のネットワークをお試しください。"
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · 支出上限に到達",
+      "title": "{{provider}} のキーが支出上限に達しました",
+      "body": "新しい分析やコーディングを実行するには、このキーの上限を引き上げてください。"
+    },
     "openSettings": "設定を開く…",
+    "raiseLimit": "上限を引き上げる…",
     "hide": "{{provider}} の通知を非表示",
     "hideTooltip": "非表示",
     "hint": "詳細と操作を表示します",

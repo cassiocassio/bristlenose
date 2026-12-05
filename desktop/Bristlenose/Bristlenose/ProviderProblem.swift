@@ -13,6 +13,11 @@ import Foundation
 enum ProviderProblemCondition: String, Codable, Equatable, CaseIterable {
     case keyRejected
     case outOfCredit
+    /// Out of credit because the key reached its own spend limit (ChatGPT's per-key
+    /// "Monthly spend limit"), not because the account ran dry. The same verdict and
+    /// weight as `outOfCredit`; only the words and the button differ, since adding
+    /// credit does not lift it (owner, 5 Dec 2026).
+    case keySpendLimit
     case networkBlocks
 
     /// The glyph and tint come from the existing five-kind vocabulary; the words
@@ -20,7 +25,7 @@ enum ProviderProblemCondition: String, Codable, Equatable, CaseIterable {
     var kind: MessageKind {
         switch self {
         case .keyRejected: return .error
-        case .outOfCredit, .networkBlocks: return .warning
+        case .outOfCredit, .keySpendLimit, .networkBlocks: return .warning
         }
     }
 
@@ -30,7 +35,7 @@ enum ProviderProblemCondition: String, Codable, Equatable, CaseIterable {
     var verdict: LLMValidator.CachedVerdict? {
         switch self {
         case .keyRejected: return .invalid
-        case .outOfCredit: return .outOfCredit
+        case .outOfCredit, .keySpendLimit: return .outOfCredit
         case .networkBlocks: return nil
         }
     }
@@ -41,6 +46,7 @@ enum ProviderProblemCondition: String, Codable, Equatable, CaseIterable {
     static func fromLLMFailureKind(_ raw: String?) -> ProviderProblemCondition? {
         switch raw {
         case "out_of_credit": return .outOfCredit
+        case "key_spend_limit": return .keySpendLimit
         case "invalid_key": return .keyRejected
         default: return nil
         }
@@ -56,10 +62,14 @@ enum ProviderProblemCondition: String, Codable, Equatable, CaseIterable {
     /// its patterns are provider-specific strings (`insufficient_quota`, "credit
     /// balance is too low") and the run's own preflight sentence, which is itself
     /// a refused call. The asymmetry is the specificity of the patterns.
-    static func fromRun(category: PipelineFailureCategory, structured: Bool)
+    ///
+    /// `keySpendLimit` says the out-of-credit failure was the key's own spend limit
+    /// (the run's sentence is `FailureMessage.keySpendLimitKey`).
+    static func fromRun(category: PipelineFailureCategory, structured: Bool,
+                        keySpendLimit: Bool = false)
         -> ProviderProblemCondition? {
         switch category {
-        case .outOfCredit: return .outOfCredit
+        case .outOfCredit: return keySpendLimit ? .keySpendLimit : .outOfCredit
         case .auth: return structured ? .keyRejected : nil
         default: return nil
         }
@@ -166,7 +176,9 @@ enum ProviderProblemRules {
     static func holds(_ record: ProviderProblemRecord,
                       verdictForItsKey verdict: LLMValidator.CachedVerdict?,
                       settingsCheckSeesCredit: Bool = true) -> Bool {
-        if verdict == .ok, record.condition == .outOfCredit, !settingsCheckSeesCredit {
+        // A key at its spend limit is the same case: ChatGPT's model list answers 200
+        // for it too (checked 5 Dec 2026).
+        if verdict == .ok, record.condition.verdict == .outOfCredit, !settingsCheckSeesCredit {
             return true
         }
         // A record of a network block is never stored (it is held in memory and clears when
@@ -180,6 +192,8 @@ enum ProviderProblemRules {
 enum ProviderProblemAction: Hashable {
     case switchProvider
     case addFunds
+    /// Opens the provider's API keys page, where a key's spend limit is raised.
+    case raiseLimit
     case openSettings
 }
 
@@ -194,6 +208,7 @@ struct ProviderProblemPresentation: Equatable {
     var pillKey: String {
         switch condition {
         case .outOfCredit: return "desktop.outOfCredit.pill"
+        case .keySpendLimit: return "desktop.providerProblem.keySpendLimit.pill"
         case .keyRejected: return "desktop.providerProblem.keyRejected.pill"
         case .networkBlocks: return "desktop.providerProblem.networkBlocks.pill"
         }
@@ -202,6 +217,7 @@ struct ProviderProblemPresentation: Equatable {
     var titleKey: String {
         switch condition {
         case .outOfCredit: return "desktop.outOfCredit.title"
+        case .keySpendLimit: return "desktop.providerProblem.keySpendLimit.title"
         case .keyRejected: return "desktop.pipeline.failure.auth"
         case .networkBlocks: return "desktop.providerProblem.networkBlocks.title"
         }
@@ -211,6 +227,7 @@ struct ProviderProblemPresentation: Equatable {
     var bodyKey: String {
         switch condition {
         case .outOfCredit: return "desktop.outOfCredit.body"
+        case .keySpendLimit: return "desktop.providerProblem.keySpendLimit.body"
         case .keyRejected: return "desktop.providerProblem.keyRejected.body"
         case .networkBlocks: return "desktop.providerProblem.networkBlocks.body"
         }
@@ -236,7 +253,7 @@ struct ProviderProblemPresentation: Equatable {
     var usesPrintfProviderFormat: Bool {
         switch condition {
         case .outOfCredit: return true
-        case .keyRejected, .networkBlocks: return false
+        case .keySpendLimit, .keyRejected, .networkBlocks: return false
         }
     }
 
@@ -254,6 +271,7 @@ struct ProviderProblemPresentation: Equatable {
     var actions: [ProviderProblemAction] {
         switch condition {
         case .outOfCredit: return [.switchProvider, .addFunds]
+        case .keySpendLimit: return [.switchProvider, .raiseLimit]
         case .keyRejected: return [.openSettings]
         case .networkBlocks: return [.switchProvider]
         }

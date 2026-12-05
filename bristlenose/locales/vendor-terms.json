@@ -256,5 +256,107 @@
     "note": "no help article exists (zh-tw, zh-hk, zh-cn are 404); app only"
    }
   }
+ },
+ "chatgpt_spend_limit": {
+  "about": "ChatGPT's per-key \"Monthly spend limit\" (platform.openai.com, API keys, a key's Edit dialog), the wall the key-spend-limit strings name. label = OpenAI's own word, seen in English only; whether OpenAI's platform translates it is not checked, so the other rows carry no label, only our own noun (evidence own-noun). Our strings describe the limit and never quote the label, so a translated noun is right; a string that quotes the label must take OpenAI's word instead. stem = a lowercase fragment every key below must contain in that language, so the noun stays one noun across the family.",
+  "checked": "2026-12-05",
+  "keys": [
+   "desktop.providerProblem.keySpendLimit.pill",
+   "desktop.providerProblem.keySpendLimit.title",
+   "desktop.llmSettings.status.keySpendLimit",
+   "desktop.llmSettings.validation.keySpendLimit",
+   "desktop.pipeline.failure.keySpendLimit",
+   "desktop.pipeline.diagnostic.header.failedKeySpendLimitGeneric",
+   "desktop.pipeline.diagnostic.header.failedKeySpendLimit",
+   "common.codebook.autocodeFailure.keySpendLimit"
+  ],
+  "locales": {
+   "ca": {
+    "stem": "límit de despesa",
+    "evidence": "own-noun"
+   },
+   "cs": {
+    "stem": "útraty",
+    "evidence": "own-noun"
+   },
+   "da": {
+    "stem": "forbrugsgrænse",
+    "evidence": "own-noun"
+   },
+   "de": {
+    "stem": "ausgabenlimit",
+    "evidence": "own-noun"
+   },
+   "en": {
+    "label": "Monthly spend limit",
+    "stem": "spend limit",
+    "evidence": "app",
+    "note": "the key's Edit dialog on platform.openai.com, seen 5 Dec 2026"
+   },
+   "es": {
+    "stem": "límite de gasto",
+    "evidence": "own-noun"
+   },
+   "fi": {
+    "stem": "kulutusraj",
+    "evidence": "own-noun"
+   },
+   "fr": {
+    "stem": "plafond de dépenses",
+    "evidence": "own-noun"
+   },
+   "it": {
+    "stem": "limite di spesa",
+    "evidence": "own-noun"
+   },
+   "ja": {
+    "stem": "支出上限",
+    "evidence": "own-noun"
+   },
+   "ko": {
+    "stem": "지출 한도",
+    "evidence": "own-noun"
+   },
+   "nb": {
+    "stem": "forbruksgrense",
+    "evidence": "own-noun"
+   },
+   "nl": {
+    "stem": "uitgavenlimiet",
+    "evidence": "own-noun"
+   },
+   "pl": {
+    "stem": "wydatków",
+    "evidence": "own-noun"
+   },
+   "pt-BR": {
+    "stem": "limite de gastos",
+    "evidence": "own-noun"
+   },
+   "pt-PT": {
+    "stem": "limite de gastos",
+    "evidence": "own-noun"
+   },
+   "ru": {
+    "stem": "расходов",
+    "evidence": "own-noun"
+   },
+   "sv": {
+    "stem": "utgiftsgräns",
+    "evidence": "own-noun"
+   },
+   "tr": {
+    "stem": "harcama limit",
+    "evidence": "own-noun"
+   },
+   "uk": {
+    "stem": "витрат",
+    "evidence": "own-noun"
+   },
+   "zh-Hant": {
+    "stem": "支出上限",
+    "evidence": "own-noun"
+   }
+  }
  }
 }

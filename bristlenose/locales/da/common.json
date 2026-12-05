@@ -537,6 +537,7 @@
     "noTagsInCodebook": "Denne kodebog har ingen tags.",
     "autocodeFailure": {
       "outOfCredit": "Din konto hos AI-udbyderen er l\u00f8bet t\u00f8r for kredit.",
+      "keySpendLimit": "Din nøgle hos AI-udbyderen har nået sin forbrugsgrænse.",
       "rateLimited": "Hastighedsgr\u00e6nse n\u00e5et. Tagging stoppet. Pr\u00f8v igen snart.",
       "invalidKey": "Din API-n\u00f8gle blev afvist.",
       "serverError": "AI-udbyderen er utilg\u00e6ngelig. Pr\u00f8v igen om lidt.",

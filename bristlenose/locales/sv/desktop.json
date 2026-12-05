@@ -404,6 +404,7 @@
       "authGeneric": "Din API-nyckel avvisades.",
       "outOfCredit": "{{provider}} har inget saldo kvar.",
       "outOfCreditGeneric": "Ditt konto hos AI-leverant\u00f6ren har slut p\u00e5 kredit.",
+      "keySpendLimit": "Din {{provider}}-nyckel har nått sin utgiftsgräns.",
       "network": "Kunde inte n\u00e5 {{provider}}. Kontrollera din anslutning.",
       "networkGeneric": "Kunde inte n\u00e5 AI-leverant\u00f6ren. Kontrollera din anslutning.",
       "quota": "Hastighetsgr\u00e4nsen f\u00f6r {{provider}} har n\u00e5tts. F\u00f6rs\u00f6k igen snart.",
@@ -460,6 +461,8 @@
         "serveFailed": "Kunde inte öppna",
         "someStepsFailed": "Vissa steg misslyckades",
         "failedOutOfCredit": "{{provider}}: slut på saldo",
+        "failedKeySpendLimit": "{{provider}}-nyckel vid utgiftsgränsen",
+        "failedKeySpendLimitGeneric": "Utgiftsgräns nådd",
         "failedNetwork": "Når inte {{provider}}",
         "failedNetworkGeneric": "Ingen anslutning",
         "failedApiServer": "{{provider}} otillgänglig",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} har inget saldo kvar. Din nyckel \u00e4r korrekt \u2013 fyll p\u00e5 kontot f\u00f6r att anv\u00e4nda den.",
+      "keySpendLimit": "Din {{provider}}-nyckel har nått den utgiftsgräns som är satt för den. Höj gränsen för att använda den igen.",
       "keyRejected": "{{provider}} avvisade den h\u00e4r nyckeln ({{status}}). Den kan ha raderats, bytts ut eller aldrig haft beh\u00f6righet \u2013 skapa en ny i leverant\u00f6rens kontrollpanel.",
       "rateLimited": "{{provider}} till\u00e4mpar en hastighetsgr\u00e4ns just nu (429). Din nyckel \u00e4r korrekt \u2013 f\u00f6rs\u00f6k igen om en minut.",
       "httpStatus": "{{provider}} returnerade HTTP {{status}}.",
@@ -978,6 +982,7 @@
       "unavailable": "Inte tillgänglig",
       "checking": "Kontrollerar…",
       "outOfCredit": "Slut på kredit",
+      "keySpendLimit": "Utgiftsgräns nådd",
       "local": "Lokal",
       "keyNotSaved": "Nyckel inte sparad"
     },
@@ -1074,7 +1079,13 @@
       "title": "Det här nätverket kan inte nå {{provider}}.",
       "body": "Prova ett annat nätverk."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · utgiftsgräns nådd",
+      "title": "Din {{provider}}-nyckel har nått sin utgiftsgräns",
+      "body": "Höj gränsen för den här nyckeln för att köra ny analys eller kodning."
+    },
     "openSettings": "Öppna Inställningar…",
+    "raiseLimit": "Höj gränsen…",
     "hide": "Dölj meddelandet från {{provider}}",
     "hideTooltip": "Dölj",
     "hint": "Visar detaljer och åtgärder",

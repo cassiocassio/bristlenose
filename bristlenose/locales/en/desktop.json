@@ -405,6 +405,7 @@
       "authGeneric": "Your API key was rejected.",
       "outOfCredit": "{{provider}} is out of credit.",
       "outOfCreditGeneric": "Your AI provider account is out of credit.",
+      "keySpendLimit": "Your {{provider}} key reached its spend limit.",
       "network": "Couldn't reach {{provider}}. Check your connection.",
       "networkGeneric": "Couldn't reach the AI provider. Check your connection.",
       "quota": "{{provider}} rate limit reached. Try again soon.",
@@ -461,6 +462,8 @@
         "serveFailed": "Couldn’t open",
         "someStepsFailed": "Some steps failed",
         "failedOutOfCredit": "{{provider}} out of credit",
+        "failedKeySpendLimit": "{{provider}} key at its spend limit",
+        "failedKeySpendLimitGeneric": "Spend limit reached",
         "failedNetwork": "Couldn’t reach {{provider}}",
         "failedNetworkGeneric": "No connection",
         "failedApiServer": "{{provider}} unavailable",
@@ -928,6 +931,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} is out of credit. Your key is fine \u2014 top up your account to use it.",
+      "keySpendLimit": "Your {{provider}} key reached the spend limit set on it. Raise the limit to use it again.",
       "keyRejected": "{{provider}} rejected this key ({{status}}). It may have been deleted, rotated, or never had access \u2014 generate a new key in your provider dashboard.",
       "rateLimited": "{{provider}} is rate-limited right now (429). Your key is fine \u2014 try again in a minute.",
       "httpStatus": "{{provider}} returned HTTP {{status}}.",
@@ -983,6 +987,7 @@
       "unavailable": "Unavailable",
       "checking": "Checking…",
       "outOfCredit": "Out of credit",
+      "keySpendLimit": "Spend limit reached",
       "local": "Local",
       "keyNotSaved": "Key not saved"
     },
@@ -1079,7 +1084,13 @@
       "title": "This network can’t reach {{provider}}.",
       "body": "Try a different network."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · spend limit reached",
+      "title": "Your {{provider}} key reached its spend limit",
+      "body": "Raise the limit on this key to run new analysis or coding."
+    },
     "openSettings": "Open Settings…",
+    "raiseLimit": "Raise limit…",
     "hide": "Hide {{provider}} notice",
     "hideTooltip": "Hide",
     "hint": "Shows details and actions",

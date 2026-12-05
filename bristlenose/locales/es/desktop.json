@@ -404,6 +404,7 @@
       "authGeneric": "Tu clave de API ha sido rechazada.",
       "outOfCredit": "{{provider}} se ha quedado sin cr\u00e9dito.",
       "outOfCreditGeneric": "Tu cuenta del proveedor de IA se ha quedado sin cr\u00e9dito.",
+      "keySpendLimit": "Tu clave de {{provider}} ha alcanzado su límite de gasto.",
       "network": "No se ha podido contactar con {{provider}}. Comprueba tu conexi\u00f3n.",
       "networkGeneric": "No se ha podido contactar con el proveedor de IA. Comprueba tu conexi\u00f3n.",
       "quota": "Se ha alcanzado el l\u00edmite de peticiones de {{provider}}. Int\u00e9ntalo pronto.",
@@ -460,6 +461,8 @@
         "serveFailed": "No se pudo abrir",
         "someStepsFailed": "Algunos pasos fallaron",
         "failedOutOfCredit": "{{provider}} sin crédito",
+        "failedKeySpendLimit": "Clave de {{provider}} en su límite de gasto",
+        "failedKeySpendLimitGeneric": "Límite de gasto alcanzado",
         "failedNetwork": "Sin acceso a {{provider}}",
         "failedNetworkGeneric": "Sin conexión",
         "failedApiServer": "{{provider}} no disponible",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} se ha quedado sin cr\u00e9dito. Tu clave es correcta: recarga la cuenta para usarla.",
+      "keySpendLimit": "Tu clave de {{provider}} ha alcanzado el límite de gasto que tiene fijado. Sube el límite para volver a usarla.",
       "keyRejected": "{{provider}} ha rechazado esta clave ({{status}}). Puede que se haya eliminado, rotado o que nunca tuviera acceso: genera una nueva en el panel del proveedor.",
       "rateLimited": "{{provider}} tiene un l\u00edmite de peticiones activo (429). Tu clave es correcta: int\u00e9ntalo dentro de un minuto.",
       "httpStatus": "{{provider}} ha devuelto HTTP {{status}}.",
@@ -978,6 +982,7 @@
       "unavailable": "No disponible",
       "checking": "Comprobando…",
       "outOfCredit": "Sin crédito",
+      "keySpendLimit": "Límite de gasto alcanzado",
       "local": "Local",
       "keyNotSaved": "Clave no guardada"
     },
@@ -1074,7 +1079,13 @@
       "title": "Esta red no puede conectar con {{provider}}.",
       "body": "Prueba con otra red."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · límite de gasto alcanzado",
+      "title": "Tu clave de {{provider}} ha alcanzado su límite de gasto",
+      "body": "Sube el límite de esta clave para ejecutar nuevos análisis o codificaciones."
+    },
     "openSettings": "Abrir Ajustes…",
+    "raiseLimit": "Subir límite…",
     "hide": "Ocultar el aviso de {{provider}}",
     "hideTooltip": "Ocultar",
     "hint": "Muestra detalles y acciones",

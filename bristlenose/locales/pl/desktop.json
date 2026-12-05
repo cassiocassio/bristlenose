@@ -454,6 +454,7 @@
       "authGeneric": "Tw\u00f3j klucz API zosta\u0142 odrzucony.",
       "outOfCredit": "{{provider}} nie ma ju\u017c \u015brodk\u00f3w.",
       "outOfCreditGeneric": "Na koncie dostawcy AI sko\u0144czy\u0142y si\u0119 \u015brodki.",
+      "keySpendLimit": "Twój klucz {{provider}} osiągnął limit wydatków.",
       "network": "Nie mo\u017cna po\u0142\u0105czy\u0107 si\u0119 z {{provider}}. Sprawd\u017a po\u0142\u0105czenie.",
       "networkGeneric": "Nie mo\u017cna po\u0142\u0105czy\u0107 si\u0119 z dostawc\u0105 AI. Sprawd\u017a po\u0142\u0105czenie.",
       "quota": "Osi\u0105gni\u0119to limit zapyta\u0144 dostawcy {{provider}}. Spr\u00f3buj wkr\u00f3tce.",
@@ -510,6 +511,8 @@
         "serveFailed": "Nie można otworzyć",
         "someStepsFailed": "Niektóre kroki nie powiodły się",
         "failedOutOfCredit": "{{provider}}: brak środków",
+        "failedKeySpendLimit": "Klucz {{provider}}: limit wydatków",
+        "failedKeySpendLimitGeneric": "Osiągnięto limit wydatków",
         "failedNetwork": "Brak połączenia z {{provider}}",
         "failedNetworkGeneric": "Brak połączenia",
         "failedApiServer": "{{provider}} niedostępny",
@@ -979,6 +982,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} nie ma ju\u017c \u015brodk\u00f3w. Klucz jest poprawny \u2013 do\u0142aduj konto, aby go u\u017cywa\u0107.",
+      "keySpendLimit": "Twój klucz {{provider}} osiągnął ustawiony dla niego limit wydatków. Podnieś limit, aby znów go używać.",
       "keyRejected": "{{provider}} odrzuci\u0142 ten klucz ({{status}}). M\u00f3g\u0142 zosta\u0107 usuni\u0119ty, wymieniony albo nigdy nie mie\u0107 dost\u0119pu \u2013 wygeneruj nowy w panelu dostawcy.",
       "rateLimited": "{{provider}} stosuje teraz limit zapyta\u0144 (429). Klucz jest poprawny \u2013 spr\u00f3buj za minut\u0119.",
       "httpStatus": "{{provider}} zwr\u00f3ci\u0142 HTTP {{status}}.",
@@ -1034,6 +1038,7 @@
       "unavailable": "Niedostępny",
       "checking": "Sprawdzanie…",
       "outOfCredit": "Brak środków",
+      "keySpendLimit": "Osiągnięto limit wydatków",
       "local": "Lokalny",
       "keyNotSaved": "Nie zapisano klucza"
     },
@@ -1130,7 +1135,13 @@
       "title": "Ta sieć nie może połączyć się z {{provider}}.",
       "body": "Spróbuj użyć innej sieci."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · limit wydatków osiągnięty",
+      "title": "Twój klucz {{provider}} osiągnął limit wydatków",
+      "body": "Podnieś limit tego klucza, aby uruchomić nową analizę lub kodowanie."
+    },
     "openSettings": "Otwórz Ustawienia…",
+    "raiseLimit": "Podnieś limit…",
     "hide": "Ukryj powiadomienie {{provider}}",
     "hideTooltip": "Ukryj",
     "hint": "Pokazuje szczegóły i działania",

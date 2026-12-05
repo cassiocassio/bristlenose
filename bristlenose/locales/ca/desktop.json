@@ -404,6 +404,7 @@
       "authGeneric": "La teva clau d'API ha estat rebutjada.",
       "outOfCredit": "{{provider}} s'ha quedat sense cr\u00e8dit.",
       "outOfCreditGeneric": "El teu compte del prove\u00efdor d'IA s'ha quedat sense cr\u00e8dit.",
+      "keySpendLimit": "La teva clau de {{provider}} ha arribat al límit de despesa.",
       "network": "No s'ha pogut contactar amb {{provider}}. Comprova la connexi\u00f3.",
       "networkGeneric": "No s'ha pogut contactar amb el prove\u00efdor d'IA. Comprova la connexi\u00f3.",
       "quota": "S'ha assolit el l\u00edmit de peticions de {{provider}}. Torna-ho a provar aviat.",
@@ -460,6 +461,8 @@
         "serveFailed": "No s’ha pogut obrir",
         "someStepsFailed": "Alguns passos han fallat",
         "failedOutOfCredit": "{{provider}} sense crèdit",
+        "failedKeySpendLimit": "Clau de {{provider}} al límit de despesa",
+        "failedKeySpendLimitGeneric": "Límit de despesa assolit",
         "failedNetwork": "{{provider}} inaccessible",
         "failedNetworkGeneric": "Sense connexió",
         "failedApiServer": "{{provider}} no disponible",
@@ -923,6 +926,7 @@
   "llmSettings": {
     "validation": {
       "outOfCredit": "{{provider}} s\u2019ha quedat sense cr\u00e8dit. La clau \u00e9s correcta: recarrega el compte per fer-la servir.",
+      "keySpendLimit": "La teva clau de {{provider}} ha arribat al límit de despesa que té fixat. Augmenta el límit per tornar-la a fer servir.",
       "keyRejected": "{{provider}} ha rebutjat aquesta clau ({{status}}). Pot haver estat esborrada, rotada o no haver tingut acc\u00e9s mai: genera\u2019n una de nova al tauler del prove\u00efdor.",
       "rateLimited": "{{provider}} t\u00e9 un l\u00edmit de peticions actiu (429). La clau \u00e9s correcta: torna-ho a provar d\u2019aqu\u00ed a un minut.",
       "httpStatus": "{{provider}} ha retornat HTTP {{status}}.",
@@ -978,6 +982,7 @@
       "unavailable": "No disponible",
       "checking": "En comprovació",
       "outOfCredit": "Sense crèdit",
+      "keySpendLimit": "Límit de despesa assolit",
       "local": "Local",
       "keyNotSaved": "Clau no desada"
     },
@@ -1074,7 +1079,13 @@
       "title": "Aquesta xarxa no pot arribar a {{provider}}.",
       "body": "Prova amb una altra xarxa."
     },
+    "keySpendLimit": {
+      "pill": "{{provider}} · límit de despesa assolit",
+      "title": "La teva clau de {{provider}} ha arribat al límit de despesa",
+      "body": "Augmenta el límit d'aquesta clau per executar noves anàlisis o codificacions."
+    },
     "openSettings": "Obre Configuració…",
+    "raiseLimit": "Augmenta el límit…",
     "hide": "Oculta l’avís de {{provider}}",
     "hideTooltip": "Oculta",
     "hint": "Mostra detalls i accions",

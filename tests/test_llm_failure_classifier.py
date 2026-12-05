@@ -203,9 +203,9 @@ class TestClassifyException:
     @pytest.mark.parametrize("bare_str", [False, True], ids=["sdk-3.26", "newer-sdk"])
     def test_openai_key_spend_limit_real_reply(self, bare_str: bool) -> None:
         # OpenAI's reply to a key past its "Monthly spend limit", captured 5 Dec 2026
-        # from a real key with a $0.10 hard limit. The account still had money, but the
-        # run can go no further, so it is out of credit, not a rate limit to wait out.
-        # The code is new; only the type says billing, so this pins the type being read.
+        # from a real key with a $0.10 hard limit. The account still had money: the
+        # run can go no further, and topping up would not lift it, so it is the key's
+        # own kind, not a rate limit to wait out and not the account's out of credit.
         import httpx
         import openai
 
@@ -222,7 +222,7 @@ class TestClassifyException:
             if bare_str
             else openai.OpenAI(api_key="k")._make_status_error_from_response(resp)
         )
-        assert classify_exception("openai", exc) == LLMFailureKind.OUT_OF_CREDIT
+        assert classify_exception("openai", exc) == LLMFailureKind.KEY_SPEND_LIMIT
 
     def test_gemini_permission_denied_shape(self) -> None:
         class FakeGeminiError(Exception):

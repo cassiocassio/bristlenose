@@ -208,6 +208,8 @@ struct AutoCodeEndedLine: Codable, Equatable {
     var pipelineCategory: PipelineFailureCategory? {
         switch failureKind {
         case "out_of_credit": return .outOfCredit
+        // The key's own spend limit: out of credit as far as the run is concerned.
+        case "key_spend_limit": return .outOfCredit
         case "invalid_key": return .auth
         case "rate_limited": return .quota
         case "server_error": return .apiServer
@@ -224,6 +226,7 @@ struct AutoCodeEndedLine: Codable, Equatable {
     var failureSentenceKey: String {
         switch failureKind {
         case "out_of_credit": return "common.codebook.autocodeFailure.outOfCredit"
+        case "key_spend_limit": return "common.codebook.autocodeFailure.keySpendLimit"
         case "rate_limited": return "common.codebook.autocodeFailure.rateLimited"
         case "invalid_key": return "common.codebook.autocodeFailure.invalidKey"
         case "server_error": return "common.codebook.autocodeFailure.serverError"

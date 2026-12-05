@@ -593,6 +593,20 @@ describe("ActivityChipStack", () => {
     expect(screen.getByText(/Rate limited/)).toBeInTheDocument();
   });
 
+  it("names the key, not the account, when a key hit its own spend limit", async () => {
+    // ChatGPT's per-key "Monthly spend limit": adding credit to the account
+    // does not lift it, so the chip must not say "out of credit".
+    mockGetStatus.mockResolvedValue(
+      makeStatus({ status: "failed", failure_kind: "key_spend_limit" }),
+    );
+
+    render(<ActivityChipStack jobs={[makeJob()]} onDismiss={vi.fn()} />);
+    await act(async () => {});
+
+    expect(screen.getByText(/key reached its spend limit/)).toBeInTheDocument();
+    expect(screen.queryByText(/out of credit/)).not.toBeInTheDocument();
+  });
+
   it("ends the failure sentence with one full stop, not two", async () => {
     // `activity.failed` closes the sentence itself, and every failure sentence
     // already ends with its own mark: the chip read "…out of credit..".

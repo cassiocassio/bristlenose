@@ -537,6 +537,7 @@
     "noTagsInCodebook": "Este libro de c\u00f3digos no tiene etiquetas.",
     "autocodeFailure": {
       "outOfCredit": "Tu cuenta del proveedor de IA se ha quedado sin cr\u00e9dito.",
+      "keySpendLimit": "Tu clave del proveedor de IA ha alcanzado su límite de gasto.",
       "rateLimited": "L\u00edmite de peticiones alcanzado: etiquetado detenido. Int\u00e9ntalo pronto.",
       "invalidKey": "Tu clave de API ha sido rechazada.",
       "serverError": "El proveedor de IA no est\u00e1 disponible. Int\u00e9ntalo en breve.",

@@ -588,6 +588,7 @@
     "noTagsInCodebook": "Tato k\u00f3dovac\u00ed kniha nem\u00e1 \u017e\u00e1dn\u00e9 \u0161t\u00edtky.",
     "autocodeFailure": {
       "outOfCredit": "Na \u00fa\u010dtu poskytovatele AI do\u0161el kredit.",
+      "keySpendLimit": "Váš klíč poskytovatele AI dosáhl limitu útraty.",
       "rateLimited": "Dosa\u017een limit po\u017eadavk\u016f. Ozna\u010dov\u00e1n\u00ed zastaveno. Zkuste to brzy znovu.",
       "invalidKey": "V\u00e1\u0161 kl\u00ed\u010d API byl odm\u00edtnut.",
       "serverError": "Poskytovatel AI je nedostupn\u00fd. Zkuste to za chv\u00edli.",

@@ -43,6 +43,12 @@ class LLMFailureKind(str, Enum):
     """Semantic classification of an LLM API failure."""
 
     OUT_OF_CREDIT = "out_of_credit"  # billing exhausted; terminal until top-up
+    # The key's own spend limit was reached (ChatGPT's per-key "Monthly spend
+    # limit"). Terminal like OUT_OF_CREDIT, but adding credit to the account does
+    # not lift it: the remedy is raising the limit on that key. Everything that
+    # treats OUT_OF_CREDIT as "the key cannot be used until someone acts" treats
+    # this the same; only the words and the link differ.
+    KEY_SPEND_LIMIT = "key_spend_limit"
     RATE_LIMITED = "rate_limited"  # transient; back off and retry
     INVALID_KEY = "invalid_key"  # auth failed; fix/replace the key
     SERVER_ERROR = "server_error"  # provider 5xx / overloaded; transient
@@ -120,6 +126,13 @@ _RULES: tuple[_Rule, ...] = (
     # Anthropic documented 402 billing_error (rarer than the 400 path).
     _Rule(LLMFailureKind.OUT_OF_CREDIT, providers=frozenset({_ANTHROPIC}),
           code=r"billing_error"),
+    # OpenAI: a key past its own spend limit. Same 429 and same ``type``
+    # (insufficient_quota) as an empty account, told apart only by ``code``, so it
+    # comes first. Captured 5 Dec 2026 from a real key with a $0.10 hard limit:
+    # "Your API key has reached its configured spend limit." The account had
+    # money; the key did not.
+    _Rule(LLMFailureKind.KEY_SPEND_LIMIT, providers=frozenset({_OPENAI}),
+          code=r"\bapi_key_spend_limit_exceeded\b"),
     # OpenAI: 429 disambiguated by code — insufficient_quota is terminal billing.
     _Rule(LLMFailureKind.OUT_OF_CREDIT, providers=frozenset({_OPENAI}),
           code=r"insufficient_quota"),

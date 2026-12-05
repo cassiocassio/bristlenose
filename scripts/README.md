@@ -162,8 +162,12 @@ node scripts/test-release-board-dom.js
 [`download-fossda.sh`](download-fossda.sh) ·
 [`scrape-apple-corpus.py`](scrape-apple-corpus.py) ·
 [`seed-zh-hant-hk.py`](seed-zh-hant-hk.py) ·
-[`generate-app-icons.py`](generate-app-icons.py) ·
 [`generate-third-party-binaries.py`](generate-third-party-binaries.py)
+
+The app icon is no longer generated here. Its source is the Icon Composer file
+`desktop/Bristlenose/Bristlenose/AppIcon.icon`, and the PNGs in
+`AppIcon.appiconset` are exports of it (the ChatGPT plugin build copies its logo
+from them).
 
 ## Acceptance
 

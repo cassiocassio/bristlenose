@@ -386,7 +386,10 @@ reverses. Earlier wording is kept where it explains why._
     `utils/debugBuild.ts`): a Layout menu on the sub line picks the cascade, the cascade with each
     leader kept on its card's showing strip, a column that runs long, or a column that runs long
     beside the list (the list filling the screengrab's track, leaders routed in the gutter). No
-    researcher sees the menu, and a pick left in storage is ignored outside a debug build.
+    researcher sees the menu, and a pick left in storage is ignored outside a debug build. They
+    are kept for good, with no removal date (owner, 5 Dec 2026), as a bench for comparing
+    layouts on real studies. Open: the column width still reserves `MAX_STAGGER` for the
+    cascade's offset, which researchers no longer get.
   - **Floating cards carry their own paper** (5 Dec 2026): a card in a column, a band or the free
     layer has an opaque background on its wrapper, so a rule that clears the card's own (Focus
     Mode's dissolve, whose class lives on `<html>` and so reaches this lens) cannot make a card

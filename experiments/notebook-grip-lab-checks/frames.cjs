@@ -50,8 +50,9 @@ const OUT = require('./_pw.cjs').outDir;
     // The lifted card while dragging: the same frame, lifted.
     await p.click('.mk-dpresets button[data-p="sortable"]'); await p.waitForTimeout(80);
     await p.keyboard.press('Escape'); await p.waitForTimeout(80); // the scattered picks off: one block
-    await pick(L, 2);
-    const g = await (await p.$$(L + ' .bn-nb-doc > .lab-block .lab-grip'))[2].boundingBox();
+    await pick(L, 3); // a quote card (block 2 is a heading, which carries its section)
+    res.pickedBeforeDrag = await p.evaluate((L) => [...document.querySelectorAll(L + ' .bn-nb-doc > .lab-block')].map((x, i) => x.classList.contains('bn-nb-in-selection') ? i : null).filter((x) => x !== null), L);
+    const g = await (await p.$$(L + ' .bn-nb-doc > .lab-block .lab-grip'))[3].boundingBox();
     await p.mouse.move(g.x + g.width / 2, g.y + 10); await p.mouse.down();
     for (let k = 1; k <= 10; k++) await p.mouse.move(g.x + 40, g.y + 10 + k * 12);
     await p.waitForTimeout(250);

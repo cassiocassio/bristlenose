@@ -263,6 +263,10 @@ LAB = """
 .lab-row.lab-row-block .lab-ctl { display: none; }
 /* The count beside the pointer, as the Finder draws it, not at the far end of a wide stack. */
 .lab-ghost[data-kind="stack"] .lab-count { inset-block-start: -10px; inset-inline-start: 26px; inset-inline-end: auto; }
+/* The grip's menu (a lab switch): the shipped insert menu's look
+   (.bn-nb-insert in notebook.css); a row that would do nothing is dimmed. */
+.lab-menu.bn-nb-insert { position: absolute; z-index: 40; }
+.lab-menu .bn-nb-insert-row[aria-disabled="true"] { opacity: 0.4; }
 /* A block's first line on its way from its place to its row in the stack. */
 .lab-flyer { position: absolute; inset: 0 auto auto 0; z-index: 21; pointer-events: none; will-change: transform; }
 .lab-flyer > .lab-row { overflow: hidden; }
@@ -549,6 +553,7 @@ COMMENTARY = """
 <li><b>Dropping.</b> What is picked lands together at the gap, in its old order; what was between closes up, in its own order. A scattered selection has no gap of its own, so dropped anywhere, it gathers. A selection beats "a heading carries its section": only what is picked moves.</li>
 <li><b>What follows the pointer</b> (after the Finder's list drag). One block, or one run no taller than the share of the window set by the slider, drags as itself. Anything else becomes a stack: each block's first line, at most ten rows, fading out down the stack however many there are, with the count on a badge beside the pointer. On lift each block's line flies from its place to its row while the holes close, so the closing reads as the blocks leaving. Reduce Motion: no flight.</li>
 <li><b>The room it opens (owner, 6 Dec).</b> The join that matters for the story is between the last block carried and the head of what follows the gap. So the room is full size when the next block's first two lines still show in the window, and letting go then changes nothing you can see. When they would not, it grows only as far as leaves them in view, and never less than the stack; the rest opens on landing, and what follows slides on, off screen if it must. The other two settings, full size and the stack's size, are there to compare. Measured: full size (641 px) high in the window; about 452 px low in it, with the heading below still showing; full size pushed it off screen. The stack starts at the pointer, so the line before the gap stays readable too.</li>
+<li><b>A menu on the grip (a switch, off; for the owner to try).</b> A click (not a drag) on a grip opens Move Block Up, Move Block Down and Remove from Notebook (Delete, for text): shipped strings, in the insert menu's shipped look, with arrows, Return and Escape. It is the way to move a block without dragging that a browser needs (WCAG 2.5.7; the Mac has Format ▸ Move Block). Inside a selection of several, the click opens it for all of them, as a block handle's menu does. A move at an end is greyed, and so are both moves for a selection with gaps, until the owner rules what one step means for it.</li>
 <li><b>Near the window's edge the page scrolls</b> (just below the control bar at the top), faster the closer the pointer, so a quote can be carried to a heading far away. The drop targets are fixed to the page, so they hold while it scrolls. Measured: a drag held at the top edge scrolled about 735 px and landed the bottom quote first.</li>
 <li><b>Measure cards drawn.</b> The shipped quote card has <code>content-visibility: auto</code>, so a card not yet drawn reports a placeholder height: WebKit read 352 px for a 148 px card. The lab draws every card; the product must size the room from real heights too.</li>
 <li><b>The fallback, "Finder: stays, marked".</b> The originals stay where they are, solid, in the selection colour; only a line shows where they will land, and nothing moves until the drop. It is what the product's native drag can draw for certain, since nothing on the page moves during the drag.</li>
@@ -626,6 +631,7 @@ BAR = (
     + '<label>stack rows <input id="dg-rows" type="range" min="3" max="10" step="1"><output id="dgo-rows"></output></label>'
     + '<label><input id="dg-first" type="checkbox"> first lines only</label>'
     + '<label><input id="dg-fly" type="checkbox"> they fly to the pointer</label>'
+    + '<label><input id="dg-menu" type="checkbox"> a click on the grip opens a menu</label>'
     + "</div>"
 )
 
@@ -954,8 +960,90 @@ function finishDrag(drop) {
   };
   anim.finished.then(() => land(), () => {}); // a cancel is ours: land() did it
 }
+// ── The grip's menu (a lab switch, off by default) ────────────────────────
+// A click (not a drag) on a grip opens Move Block Up, Move Block Down and
+// Remove from Notebook (or Delete, for text): the single-pointer way to move a
+// block that WCAG 2.5.7 asks for in a browser, where there is no menu bar
+// (accessibility review, 6 Dec). Shipped strings and the shipped insert menu's
+// look. A selection with gaps cannot be moved one step (the owner has not ruled
+// what that means), so the two moves are greyed for it.
+const MENU_WORDS = { up: 'Move Block Up', down: 'Move Block Down', remove: 'Remove from Notebook', del: 'Delete' };
+let menu = null;
+function closeMenu(refocus) {
+  if (!menu) return;
+  const m = menu; menu = null; m.el.remove();
+  if (refocus) m.grip.focus?.();
+}
+function runOf(r) {
+  const all = blocksOf(r), sel = selectedOf(r), idx = sel.map((b) => all.indexOf(b));
+  const run = idx.length > 0 && idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
+  return { all, sel, lo: idx[0], hi: idx[idx.length - 1], run };
+}
+function stepRun(r, up) {
+  const { all, lo, hi, run } = runOf(r);
+  if (!run || (up ? lo === 0 : hi === all.length - 1)) return;
+  pushUndo(r);
+  const doc = r.querySelector('.bn-nb-doc');
+  // One step: the block beyond the run's end goes to its other side.
+  if (up) doc.insertBefore(all[lo - 1], all[hi].nextSibling);
+  else doc.insertBefore(all[hi + 1], all[lo]);
+  measure(); readout();
+}
+function openMenu(r, grip) {
+  closeMenu(false);
+  const { all, sel, lo, hi, run } = runOf(r);
+  if (!sel.length) return;
+  const cards = sel.every((b) => b.classList.contains('lab-ev'));
+  const rows = [
+    { key: 'up', face: '\u2191', label: MENU_WORDS.up, off: !run || lo === 0, act: () => stepRun(r, true) },
+    { key: 'down', face: '\u2193', label: MENU_WORDS.down, off: !run || hi === all.length - 1, act: () => stepRun(r, false) },
+    { key: 'remove', face: '\u2212', label: cards ? MENU_WORDS.remove : MENU_WORDS.del, off: false,
+      act: () => { pushUndo(r); selectedOf(r).forEach((b) => b.remove()); r._anchor = null; measure(); readout(); } },
+  ];
+  const el = document.createElement('ul');
+  el.className = 'bn-nb-insert lab-menu'; el.setAttribute('role', 'menu'); el.tabIndex = -1;
+  rows.forEach((row, k) => {
+    const li = document.createElement('li'); li.setAttribute('role', 'presentation');
+    const item = document.createElement('div');
+    item.className = 'bn-nb-insert-row'; item.setAttribute('role', 'menuitem'); item.dataset.key = row.key;
+    if (row.off) item.setAttribute('aria-disabled', 'true');
+    item.innerHTML = '<span class="bn-nb-insert-face" aria-hidden="true"></span>';
+    item.firstChild.textContent = row.face; item.append(row.label);
+    item.addEventListener('mousemove', () => setActive(k));
+    item.addEventListener('mousedown', (e) => { e.preventDefault(); choose(k); });
+    li.appendChild(item); el.appendChild(li);
+  });
+  const a = r.getBoundingClientRect(), g = grip.getBoundingClientRect();
+  el.style.left = g.right - a.left + 6 + 'px'; el.style.top = g.top - a.top + 'px';
+  r.appendChild(el);
+  menu = { el, rows, grip, at: -1, r };
+  function setActive(k) {
+    menu.at = k;
+    el.querySelectorAll('[role="menuitem"]').forEach((x, i) => x.setAttribute('aria-selected', String(i === k)));
+  }
+  function choose(k) {
+    const row = rows[k]; if (!row || row.off) return;
+    closeMenu(true); row.act();
+  }
+  menu.setActive = setActive; menu.choose = choose;
+  el.focus();
+}
+document.addEventListener('keydown', (e) => {
+  if (!menu) return;
+  const enabled = menu.rows.map((row, i) => (row.off ? -1 : i)).filter((i) => i >= 0);
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenu(true); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const at = enabled.indexOf(menu.at), n = enabled.length;
+    const next = e.key === 'ArrowDown' ? enabled[(at + 1 + n) % n] : enabled[at < 0 ? n - 1 : (at - 1 + n) % n];
+    menu.setActive(next); return;
+  }
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); menu.choose(menu.at); }
+}, true);
+document.addEventListener('pointerdown', (e) => { if (menu && !menu.el.contains(e.target)) closeMenu(false); }, true);
 document.addEventListener('pointerdown', (e) => {
   const r = e.target.closest('.lab-root'); if (!r || e.button !== 0) return;
+  if (e.target.closest('.lab-menu')) return; // the menu's own rows act on the selection
   // On the Mac a Control-click is the context click: it picks nothing.
   if (MAC && e.ctrlKey) return;
   const grip = e.target.closest('.lab-grip');
@@ -1012,7 +1100,16 @@ document.addEventListener('pointermove', (e) => {
 });
 document.addEventListener('pointerup', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
-  if (!drag.started) { select(drag.r, drag.block, drag.mod); drag = null; return; }
+  if (!drag.started) {
+    const d = drag; drag = null;
+    // With the menu on, a click inside a selection of several opens the menu
+    // for all of them, as a block handle's menu (or a right-click on a Finder
+    // selection) acts on the whole selection; otherwise a click narrows.
+    const many = d.block.classList.contains('bn-nb-in-selection') && selectedOf(d.r).length > 1;
+    if (!(D.menu && !d.mod && many)) select(d.r, d.block, d.mod);
+    if (D.menu && !d.mod) openMenu(d.r, d.block.querySelector('.lab-grip'));
+    return;
+  }
   finishDrag(true);
 });
 // A drag that loses its pointer (capture lost, the window loses focus) goes
@@ -1049,17 +1146,17 @@ document.addEventListener('keydown', (e) => {
 // The page: the written one, or a pile of candidate quotes to sort (owner, 6 Dec).
 const PAGES = { written: document.querySelector('.lab-root').innerHTML, pile: %PILE% };
 document.getElementById('dg-page').addEventListener('change', (e) => {
-  abandon(); land();
+  abandon(); land(); closeMenu(false);
   roots().forEach((r) => { r.innerHTML = PAGES[e.target.value]; r._undo = []; r._anchor = null; });
   measure(); readout();
 });
 for (const k of ['fit', 'rows']) document.getElementById('dg-' + k).addEventListener('input', (e) => dragSet(k, Number(e.target.value)));
-for (const k of ['first', 'fly']) document.getElementById('dg-' + k).addEventListener('change', (e) => dragSet(k, e.target.checked));
+for (const k of ['first', 'fly', 'menu']) document.getElementById('dg-' + k).addEventListener('change', (e) => dragSet(k, e.target.checked));
 for (const k of ['ghost', 'was', 'go', 'drop', 'room']) document.getElementById('dg-' + k).addEventListener('change', (e) => { dragSet(k, e.target.value); root('.mk-dpresets button').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
 for (const k of ['ghostOp', 'srcOp']) document.getElementById('dg-' + k).addEventListener('input', (e) => dragSet(k, e.target.value));
 for (const k of ['section', 'live']) document.getElementById('dg-' + k).addEventListener('change', (e) => dragSet(k, e.target.checked));
 root('.mk-dpresets button').forEach((b) => b.addEventListener('click', () => dragPreset(b.dataset.p)));
-dragSet('room', 'head'); dragSet('fit', 40); dragSet('rows', 10); dragSet('first', true); dragSet('fly', true);
+dragSet('menu', false); dragSet('room', 'head'); dragSet('fit', 40); dragSet('rows', 10); dragSet('first', true); dragSet('fly', true);
 dragPreset('sortable');
 """
 

@@ -1287,18 +1287,19 @@ extension AskSession {
         if has(#"\b(rename|recode|merge|delete|edit|unstar)\b|\bchange\b.*\b(role|name|to)\b|\brole to\b"#) { return nil }
         if has(#"\b\d+ ?(minutes?|mins?) in\b|\b\d{1,2}:\d\d\b|\b(minutes?|mins?) into\b"#) { return "timecode" }
         if has(#"\b(first|last) (thing|things|words?|quote)\b"#) { return has(#"\blast\b"#) ? "last_quote" : "first_quote" }
-        if has(#"\btranscripts?\b"#) { return "transcript" }
+        if has(#"\btranscripts?\b"#), !has(#"\b(search|find|mention|contain)\w*\b"#) { return "transcript" }
         if has(#"\b(discussion|interview) guide\b|\bguide questions?\b|\bdiscussion questions?\b"#) { return "guide" }
-        if has(#"\bscreens?\b"#) { return "screens" }
+        if has(#"\bscreens?\b"#), !has(#"\bscreen size\b"#) { return "screens" }
         if has(#"\bauto ?-?code\w*\b|\bsuggestions? (waiting|pending|to review)\b"#) { return "autocode" }
         if has(#"\b(made it into|coverage|covered|left out|omitted)\b|\bhow much of (session|s\d|p\d|(the|each|every) (study|interviews?|sessions?|transcripts?))\b"#) { return "coverage" }
         if has(#"\b(spoke|talked|talks|speaks|said) (the )?(most|least)\b|\bmost talkative\b|\btalk(ing)? time\b"#) { return "talk_time" }
         if has(#"\bmost (negative|critical|frustrated|unhappy)\b"#) { return "most_negative" }
         if has(#"\bmost (positive|happy|satisfied|delighted|enthusiastic)\b"#) { return "most_positive" }
         if has(#"\bstarred\b|\bmy stars\b"#) { return "starred" }
-        if has(#"\b(moderat\w*|interviewers?|facilitat\w*|researchers?)\b|\bwho (ran|led|did) the (sessions?|interviews?)\b"#) { return "moderator" }
-        if has(#"\bhow long\b|\bduration\b|\blength of\b"#) { return "duration" }
-        if has(#"\bwhat date\b|\bdates?\b|\bwhen (was|were|did)\b.*\b(interview\w*|sessions?|recorded|record\w*|talk to)\b"#) { return "date" }
+        if has(#"\bwho (moderat\w*|ran|led|interviewed|facilitat\w*)\b|\bthe (moderator|interviewer|facilitator)\b"#) { return "moderator" }
+        let sessionSubject = has(#"\b(sessions?|interviews?|recordings?|calls?|study|s\d+|p\d+)\b"#)
+        if sessionSubject && has(#"\bhow long\b|\bduration\b|\blength of\b"#) { return "duration" }
+        if sessionSubject && has(#"\bwhat date\b|\bdates?\b|\bwhen (was|were|did)\b"#) { return "date" }
         if has(#"\bhow (big|large)\b|\bhow many (sessions|interviews|hours)\b|\bsize of\b"#) { return "size" }
         if has(#"\b(section|theme)s?\b.*\b(most|biggest|largest|fewest|least|smallest)\b|\b(most|biggest|largest|fewest|least|smallest) (section|theme)s?\b"#) { return "biggest_heading" }
         if has(#"\b(what|which|list|show)\b.*\bthemes\b|^\W*themes\W*$"#) { return "themes" }

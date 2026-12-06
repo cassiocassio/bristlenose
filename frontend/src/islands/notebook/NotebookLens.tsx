@@ -272,10 +272,16 @@ export function NotebookLens() {
     // A save left behind by an editor that was closed goes first, so what loads includes it.
     void drainDetached()
       .then((c) => {
-        if (c) pendingCarry.current = c;
+        // Text an editor closed on before merging it comes first: it was never
+        // sent, so nothing newer can be in the drained saver's place.
+        const kept = takeUnmerged();
+        if (c ?? kept) pendingCarry.current = c ?? kept;
         return getNotebook(client);
       })
       .then((nb) => {
+        // Unsent from here until the editor has merged it: the window's close,
+        // exports and the page's unload all wait (silent-failure review, 6 Dec).
+        setNotebookBlock("carried", pendingCarry.current !== null);
         setCarried(pendingCarry.current);
         pendingCarry.current = null;
         setNotebookBlock("loading", false);
@@ -327,16 +333,35 @@ interface Carried {
  *  into the next editor, which merges and saves it (never discarded). */
 let detached: { saver: NotebookSaver; carried: Carried } | null = null;
 
+/** Carried text whose editor closed before its merge was done. It is not sent
+ *  as it stands: it was written against an older notebook than the load it met,
+ *  so sending it could put it over another window's newer writing. The next
+ *  editor is handed it and merges it then (silent-failure review, 6 Dec). */
+let unmerged: Carried | null = null;
+
+function keepUnmerged(next: Carried | null): void {
+  unmerged = next;
+  setNotebookBlock("carried", Boolean(next));
+  if (next) window.addEventListener("beforeunload", guardUnload);
+  else if (!detached) window.removeEventListener("beforeunload", guardUnload);
+}
+
+function takeUnmerged(): Carried | null {
+  const kept = unmerged;
+  unmerged = null;
+  return kept;
+}
+
 /** While unsent text waits with no editor open, closing the page asks first. */
 function guardUnload(e: BeforeUnloadEvent): void {
-  if (detached) e.preventDefault();
+  if (detached || unmerged) e.preventDefault();
 }
 
 function setDetached(next: { saver: NotebookSaver; carried: Carried } | null): void {
   detached = next;
   setNotebookBlock("detached", Boolean(next));
   if (next) window.addEventListener("beforeunload", guardUnload);
-  else window.removeEventListener("beforeunload", guardUnload);
+  else if (!unmerged) window.removeEventListener("beforeunload", guardUnload);
 }
 
 function keepDetached(saver: NotebookSaver, carried: Carried): void {
@@ -1134,6 +1159,7 @@ function NotebookEditor({
     void merge.then(() => {
       saver.changed();
       carryMerged.current = true;
+      setNotebookBlock("carried", false);
     });
   }, [carried, editor, leaseLost, saver, syncFromServer]);
 
@@ -1193,6 +1219,14 @@ function NotebookEditor({
       // the saver keeps trying after the editor has gone (never discarded).
       const final = saver.snapshot();
       const agreed = [...agreedIds.current];
+      if (carried && !carryMerged.current) {
+        // Closed before the carried text was merged: the saver never counted
+        // it, so it would have been dropped here. Kept aside as it now stands
+        // (with anything typed since), against what it was last agreed with.
+        saver.dispose();
+        keepUnmerged({ ...final, agreed: carried.agreed, agreedProse: carried.agreedProse });
+        return;
+      }
       saver.detach(final);
       if (!saver.hasUnsaved) {
         saver.dispose();
@@ -1207,7 +1241,8 @@ function NotebookEditor({
         }
       });
     };
-  }, [saver, client]);
+    // `carried` is fixed for this editor's life (the lens remounts it per load).
+  }, [saver, client, carried]);
 
   const editHere = useCallback(async () => {
     try {

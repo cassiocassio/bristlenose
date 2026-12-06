@@ -433,6 +433,59 @@ describe("text carried from a closed editor, when another window wrote meanwhile
     await discard();
   }, 40000);
 
+  it("counts carried writing unsent until merged, and keeps it if the lens closes first", async () => {
+    // Silent-failure review, 6 Dec: while the merge's read was out, the Mac was
+    // told nothing was unsaved (its window could close), and a lens closed in
+    // that moment dropped the carried text: the saver had never counted it.
+    let down = false;
+    let hang = false;
+    let gets = 0;
+    const puts: string[] = [];
+    const posted: { type: string; unsaved?: boolean }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          puts.push(String(init.body));
+          if (down) return respond({ reason: "busy", detail: "busy" }, 503);
+          return respond({ revision: 2, lineage: "L", dropped: [] });
+        }
+        if (url.includes("/notebook?client=")) {
+          gets += 1;
+          // The second open: its load answers, its merge's read hangs.
+          if (hang && gets === 3) return new Promise<Response>(() => {});
+          return respond(notebook("", 1));
+        }
+        return respond({ held: true });
+      }),
+    );
+    const first = render(<NotebookLens />);
+    const dom = await editorDom();
+    down = true;
+    type(dom, "MY CARRIED WORDS");
+    await new Promise((r) => setTimeout(r, 1200)); // its save fails
+    first.unmount();
+    hang = true;
+    const second = render(<NotebookLens />);
+    const dom2 = await editorDom();
+    await waitFor(() => expect(gets).toBe(3)); // the merge's read is out
+    expect(dom2.editor.getText()).toContain("MY CARRIED WORDS");
+    const saveStates = posted.filter((m) => m.type === "notebook-save-state");
+    expect(saveStates[saveStates.length - 1]?.unsaved).toBe(true); // the window's close waits
+    second.unmount(); // closed before the merge was done
+    hang = false;
+    down = false;
+    render(<NotebookLens />);
+    const dom3 = await editorDom();
+    expect(dom3.editor.getText()).toContain("MY CARRIED WORDS");
+    await waitFor(() => expect(puts.some((p) => p.includes("MY CARRIED WORDS") && !down)).toBe(true), { timeout: 8000 });
+    await waitFor(() => expect(document.querySelector(".bn-nb-save")?.textContent).toBe("Saved"), { timeout: 8000 });
+    delete (window as unknown as Record<string, unknown>).webkit;
+  }, 40000);
+
   it("keeps writing held to copy when the lens is left and opened again", async () => {
     let server = notebook("", 1);
     serve(() => server, () => false);

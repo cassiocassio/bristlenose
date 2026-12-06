@@ -62,6 +62,21 @@ html[data-embedded="true"] body {
     padding-right: 0;
 }
 
+/* EXPERIMENT (6 Dec 2026), revert this one rule to undo: no rubber-band
+   bounce anywhere in the web part of the Mac app. The lens scrolls the whole
+   document and the TOC, tag sidebar, rail and minimap are `position: sticky`
+   in it, so WebKit's root overscroll carried all of them with the quotes:
+   the whole webview bounced as one sheet beside a native sidebar that
+   bounces on its own. `none` on the root stops that; on every inner scroller
+   it also stops the chrome bouncing and stops a sidebar that hits its end
+   chaining the scroll on into the page. The native-feeling end state (each
+   pane its own scroller, lens content bouncing, chrome not) is whole-app
+   geometry; see the comment above `.layout`'s min-height in sidebar.css. */
+html[data-embedded="true"],
+html[data-embedded="true"] * {
+    overscroll-behavior: none;
+}
+
 article {
     max-width: none;
     margin: 0 auto;

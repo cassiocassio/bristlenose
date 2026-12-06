@@ -128,6 +128,25 @@ def load_autocode_state(db: Any, project_id: int) -> dict[str, Any]:
     return {"jobs": rows, "pending": sum(row["pending"] for row in rows)}
 
 
+def load_session_status(db: Any, project_id: int, app_state: Any) -> dict[str, Any]:
+    """The Sessions lens's processing states, without names, paths or quote data."""
+    from types import SimpleNamespace
+
+    from bristlenose.server.models import Session as SessionModel
+    from bristlenose.server.routes.sessions import SessionResponse, _with_unread_sessions
+
+    sessions = db.query(SessionModel).filter_by(project_id=project_id).order_by(SessionModel.session_number).all()
+    rows = [SessionResponse(
+        session_id=s.session_id, session_number=s.session_number, session_date=None,
+        duration_seconds=s.duration_seconds, has_media=s.has_media, has_video=s.has_video,
+        speakers=[], journey_labels=[], journey=[], sentiment_counts={}, source_files=[],
+    ) for s in sessions]
+    request = SimpleNamespace(app=SimpleNamespace(state=app_state))
+    rows = _with_unread_sessions(rows, request)
+    return {"sessions": [{"session_id": row.session_id, "session_number": row.session_number,
+                          "state": row.state, "failure_reason": row.failure_reason} for row in rows]}
+
+
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------

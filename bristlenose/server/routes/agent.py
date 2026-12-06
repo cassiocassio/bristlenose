@@ -167,7 +167,7 @@ def agent_read(request: Request, body: _ReadRequest) -> dict[str, Any]:
     db = request.app.state.db_factory()
     try:
         try:
-            raw = run_read_tool(db, body.project_id, body.tool, body.args)
+            raw = run_read_tool(db, body.project_id, body.tool, body.args, request.app.state)
         except AgentToolError as exc:
             return {"error": str(exc), "refs": {}, "next_handle": table.next}
         except Exception:

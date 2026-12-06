@@ -34,9 +34,10 @@ logger = logging.getLogger(__name__)
 # A parameter: name, type (string | integer | boolean | enum | chips |
 # string_array), description, optional, enum. The Swift Apple route builds
 # DynamicGenerationSchema from this; ``anthropic_tools`` builds JSON schema.
-READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode")
+READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status")
 
 TOOL_SPECS: list[dict[str, Any]] = [
+    {"name": "get_session_status", "kind": "read", "description": "Sessions processing, waiting, readable or failed as shown in Sessions, with failure reasons.", "params": []},
     {"name": "get_autocode", "kind": "read", "description": "AutoCode jobs and pending visible suggestions across all confidence levels.", "params": []},
     {
         "name": "get_project_overview",
@@ -166,6 +167,7 @@ _LEAN_PARAMS = {
     "get_signals": ("limit",),
 }
 _LEAN_DESCRIPTIONS = {
+    "get_session_status": "Session processing and failure states.",
     "get_autocode": "AutoCode jobs and pending visible suggestions.",
     "get_project_overview": "Sessions, participants with quote counts, sections, themes, hidden count.",
     "search_quotes": "Visible quotes by words, participant code (p3) or tag. Shows at most 5, with the total.",
@@ -389,6 +391,10 @@ def add_handles(tool: str, result: Any, table: HandleTable) -> Any:
                 "timecode": node.get("timecode"),
                 "words": _words(node["text"]),
             })
+        elif tool == "get_session_status" and parent_key == "sessions" and "session_id" in node:
+            out["ref"] = table.issue(f"status:{node['session_id']}", {
+                "kind": "session_status", "id": node["session_id"], "number": node.get("session_number"),
+            })
         elif parent_key == "speakers" and "code" in node and node.get("role") == "participant":
             code = node["code"]
             out["ref"] = table.issue(f"p:{code}", {"kind": "speaker", "code": code, "session_id": sid})
@@ -443,7 +449,7 @@ def _str(args: dict[str, Any], name: str) -> str | None:
     return text or None
 
 
-def run_read_tool(db: Any, project_id: int, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+def run_read_tool(db: Any, project_id: int, tool: str, args: dict[str, Any], app_state: Any = None) -> dict[str, Any]:
     """Call one read tool exactly as the MCP server does, without its transport."""
     from bristlenose.server import mcp_server as m
 
@@ -451,6 +457,15 @@ def run_read_tool(db: Any, project_id: int, tool: str, args: dict[str, Any]) -> 
         raise AgentToolError(f"{tool} is not a read tool")
     args = args or {}
     try:
+        if tool in ("get_autocode", "get_session_status"):
+            from bristlenose.server.models import Project
+
+            if db.get(Project, project_id) is None:
+                raise AgentToolError("project not found")
+        if tool == "get_session_status":
+            from bristlenose.server.grounding import load_session_status
+
+            return load_session_status(db, project_id, app_state)
         if tool == "get_autocode":
             from bristlenose.server.grounding import load_autocode_state
 

@@ -78,6 +78,7 @@ struct AskRef: Equatable {
             return "\(who): \(fields["words"] ?? "")"
         case "speaker": return fields["code"] ?? "?"
         case "session": return "Session \((fields["id"] ?? "").dropFirst())"
+        case "session_status": return "Session \(fields["number"] ?? "?")"
         case "signal": return "\(fields["location"] ?? "") × \(fields["column"] ?? "")"
         case "section", "theme", "view", "settings": return fields["label"] ?? "?"
         default: return handle
@@ -676,7 +677,7 @@ final class AskSession: ObservableObject {
         var out: Any
         do {
             switch name {
-            case "get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode":
+            case "get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status":
                 out = try await readTool(name, args, turn: turn)
             case "set_filter": out = try await setFilter(args, turn: turn)
             case "set_quote_view": out = try await setQuoteView(args, turn: turn)
@@ -986,6 +987,8 @@ final class AskSession: ObservableObject {
                 }
             case "session":
                 if let sid = ref.fields["id"] { bridge.openSession(sid) }
+            case "session_status":
+                _ = await ensureLens(.sessions, turn: nil)
             case "view":
                 if let tab = Tab(rawValue: ref.fields["view"] ?? "") { _ = await ensureLens(tab, turn: nil) }
             case "settings":
@@ -1306,6 +1309,7 @@ extension AskSession {
         if has(#"\b(discussion|interview) guide\b|\bguide questions?\b|\bdiscussion questions?\b"#) { return "guide" }
         if has(#"\bscreens?\b"#), !has(#"\bscreen size\b"#) { return "screens" }
         if has(#"\bauto ?-?code\w*\b|\bsuggestions? (are |is )?(waiting|pending|to review)\b"#) { return "autocode" }
+        if has(#"\b(fail\w*|process\w*)\b"#), has(#"\b(anything|sessions?|interviews?|recordings?|process\w*)\b"#) { return "session_status" }
         if has(#"\b(made it into|coverage|covered|left out|omitted)\b|\bhow much of (session|s\d|p\d|(the|each|every) (study|interviews?|sessions?|transcripts?))\b"#) { return "coverage" }
         if has(#"\b(spoke|talked|talks|speaks|said) (the )?(most|least)\b|\bmost talkative\b|\btalk(ing)? time\b"#) { return "talk_time" }
         if has(#"\bmost (negative|critical|frustrated|unhappy)\b"#) { return "most_negative" }
@@ -1971,6 +1975,21 @@ extension AskSession {
             guard !jobs.isEmpty else { return "AutoCode has not been run yet, so no suggestions are waiting. Codebooks is where it runs." }
             let states = jobs.map { "\($0["framework_id"] as? String ?? "codebook"): \($0["status"] as? String ?? "unknown")" }.joined(separator: ", ")
             return "AutoCode: \(states). \(pending) \(pending == 1 ? "suggestion is" : "suggestions are") waiting; review them in Codebooks."
+
+        case "session_status":
+            guard let result = await runTool("get_session_status", [:], turn: turn) as? [String: Any],
+                  let sessions = result["sessions"] as? [[String: Any]] else { return "Couldn't read session status." }
+            let failed = sessions.filter { $0["state"] as? String == "failed" }
+            let waiting = sessions.filter { ["waiting", "processing"].contains($0["state"] as? String ?? "") }
+            let reasons = ["empty": "empty file", "incomplete": "incomplete file", "not_a_recording": "not a recording", "no_audio": "no audio", "no_speech": "no speech", "no_lines": "no transcript lines", "notes_only": "notes only", "no_transcript": "no transcript", "unreadable": "unreadable file"]
+            let failures = failed.map { row in
+                let n = row["session_number"] as? Int ?? 0
+                let name = (row["ref"] as? String).map { "[[\($0)]]" } ?? "session \(n)"
+                let why = reasons[row["failure_reason"] as? String ?? ""] ?? "reason not shown"
+                return "\(name) (\(why))"
+            }
+            let line = failures.isEmpty ? "Sessions shows no failed sessions." : "Failed: \(failures.joined(separator: ", "))."
+            return waiting.isEmpty ? line : line + " \(waiting.count) \(waiting.count == 1 ? "session is" : "sessions are") waiting or processing."
 
         default:
             return Self.cantPlace

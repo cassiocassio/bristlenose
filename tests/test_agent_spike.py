@@ -92,6 +92,54 @@ def test_autocode_is_not_registered_with_mcp() -> None:
     }
 
 
+def test_new_reads_refuse_missing_project() -> None:
+    import pytest
+
+    from bristlenose.server.agent import AgentToolError, run_read_tool
+    from bristlenose.server.app import create_app
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    db = create_app(project_dir=fixture, dev=True, db_url="sqlite://").state.db_factory()
+    try:
+        for tool in ("get_autocode", "get_session_status"):
+            with pytest.raises(AgentToolError, match="project not found"):
+                run_read_tool(db, 999999, tool, {})
+    finally:
+        db.close()
+
+
+def test_session_status_uses_sessions_lens_and_strips_private_fields(monkeypatch) -> None:
+    from bristlenose.server.app import create_app
+    from bristlenose.server.grounding import load_session_status
+    from bristlenose.server.routes import sessions as route
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    app = create_app(project_dir=fixture, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        def add_failure(rows, request):
+            assert request.app.state is app.state
+            return [*rows, route.SessionResponse(
+                session_id="s9", session_number=9, session_date=None, duration_seconds=0,
+                has_media=False, has_video=False, speakers=[], journey_labels=[], journey=[],
+                sentiment_counts={}, source_files=[route.SourceFileResponse(
+                    path="/private/secret.wav", filename="secret.wav", file_type="audio")],
+                state="failed", failure_reason="no_audio",
+            )]
+
+        monkeypatch.setattr(route, "_with_unread_sessions", add_failure)
+        result = load_session_status(db, 1, app.state)
+        assert result["sessions"][-1] == {"session_id": "s9", "session_number": 9,
+                                         "state": "failed", "failure_reason": "no_audio"}
+        assert "secret" not in str(result)
+        table = HandleTable(0)
+        issued = add_handles("get_session_status", result, table)
+        ref = issued["sessions"][-1]["ref"]
+        assert table.entries[ref] == {"kind": "session_status", "id": "s9", "number": 9}
+    finally:
+        db.close()
+
+
 def _refs_in(node: object) -> set[str]:
     if isinstance(node, dict):
         found = {node["ref"]} if isinstance(node.get("ref"), str) else set()

@@ -339,8 +339,14 @@ describe("the menu", () => {
     const editor = makeEditor();
     const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
     typeIn(editor, "/");
+    // Read-only as the lens makes it: the editor and the prop together.
+    act(() => editor.setEditable(false, false));
     view.rerender(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable={false} />);
     expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+    key(editor, "ArrowDown");
+    key(editor, "Enter");
+    expect(editor.getText()).toMatch(/\/$/); // no row taken, no heading made
+    expect(editor.state.doc.child(1).type.name).toBe("paragraph");
   });
 });
 

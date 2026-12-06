@@ -278,17 +278,9 @@ export function ClipPlayer({
         onError={() => started && setFailed(true)}
       >
         {/* Always a captions track; it gets the session's cues on Play (keyed, so
-            the new source loads) and is switched on when they arrive. */}
-        <track
-          key={captions ?? "none"}
-          kind="captions"
-          src={captions ?? undefined}
-          srcLang={trackLang}
-          default
-          onLoad={(e) => {
-            e.currentTarget.track.mode = "showing";
-          }}
-        />
+            the new source loads). The effect above switches it on: React attaches
+            no load listener to <track>, so an onLoad here never ran (review). */}
+        <track key={captions ?? "none"} kind="captions" src={captions ?? undefined} srcLang={trackLang} default />
       </video>
       {!started ? (
         <button type="button" className="bn-nb-clip-play" onClick={play}>

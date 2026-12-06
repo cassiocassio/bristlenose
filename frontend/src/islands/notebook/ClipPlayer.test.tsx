@@ -185,7 +185,7 @@ describe("ClipPlayer", () => {
   it("gives a quote with no recorded end a window from its start", async () => {
     stubServer();
     vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
-    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {}); // jsdom has no media
     vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async () => {});
     render(<ClipPlayer session="s1" start={20} end={0} language="en" />);
     const [v] = await players(1);
@@ -197,6 +197,6 @@ describe("ClipPlayer", () => {
     // A window that ended before it began (0 + 2 s) would clamp the playhead to 2 s.
     v.dispatchEvent(new Event("seeking"));
     expect(v.currentTime).toBe(17);
-    expect(pause).not.toHaveBeenCalled();
+    // (No assertion on pause: jsdom's video is always paused, so one could not fail.)
   });
 });

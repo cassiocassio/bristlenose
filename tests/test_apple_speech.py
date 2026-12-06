@@ -34,6 +34,7 @@ from bristlenose.apple_speech import (
 )
 from bristlenose.events import CauseCategoryEnum
 from bristlenose.models import InputSession
+from tests.conftest import write_python_script
 
 FIXTURE = Path(__file__).parent / "fixtures" / "apple-speech" / "helper-output.json"
 SUPPORTED = (
@@ -252,7 +253,7 @@ def _shebang_script(path: Path, body: str) -> Path:
     """
     if sys.platform == "win32":
         pytest.skip("a fake helper is a #! script, which Windows cannot run; the real one is a macOS binary")
-    path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
+    write_python_script(path, body)
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
     return path
 

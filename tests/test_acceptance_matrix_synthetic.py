@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import write_python_script
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "acceptance"))
 
 import run_matrix  # noqa: E402
@@ -66,8 +68,8 @@ def _fake_bristlenose(tmp_path: Path, mode: str) -> str:
     """
     writes_output, exit_code = _MODES[mode]
     script = tmp_path / "fake-bristlenose"
-    script.write_text(
-        f"#!{sys.executable}\n"
+    write_python_script(
+        script,
         "import json, shutil, sys\n"
         "from pathlib import Path\n"
         f"Path({str(tmp_path / 'invoked.json')!r}).write_text(json.dumps(sys.argv[1:]))\n"
@@ -75,7 +77,7 @@ def _fake_bristlenose(tmp_path: Path, mode: str) -> str:
         "out = Path(argv[argv.index('--output') + 1]) if '--output' in argv else None\n"
         f"if {writes_output!r} and out is not None:\n"
         f"    shutil.copytree({str(_SMOKE_OUTPUT)!r}, out, dirs_exist_ok=True)\n"
-        f"sys.exit({exit_code})\n", encoding="utf-8"
+        f"sys.exit({exit_code})\n",
     )
     script.chmod(script.stat().st_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH)
     if sys.platform == "win32":

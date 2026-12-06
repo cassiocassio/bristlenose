@@ -79,6 +79,29 @@ class AuthTestClient(TestClient):
             self.headers = httpx.Headers({"authorization": f"Bearer {token}"})
 
 
+def write_python_script(path: Path, body: str) -> Path:
+    """Write ``body`` as an executable script at ``path``, run by this Python.
+
+    A ``#!`` line naming this Python breaks when its path holds a space (a
+    worktree in ``bristlenose_branch <name>``): the kernel splits the line at
+    the space and the script cannot start, so every test that runs it fails on
+    that checkout only. Then ``path`` is a ``/bin/sh`` stub that runs this
+    Python on the body, written beside it as ``<name>.py``. The caller makes
+    ``path`` executable.
+    """
+    import shlex
+    import sys
+
+    if any(ch.isspace() for ch in sys.executable):
+        body_path = path.with_name(path.name + ".py")
+        body_path.write_text(body, encoding="utf-8")
+        stub = f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(body_path))} "$@"\n'
+        path.write_text(stub, encoding="utf-8")
+    else:
+        path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
+    return path
+
+
 def iter_transcribe_from(fake: Any, engine_for: Any = None) -> Any:
     """Turn a ``transcribe_sessions``-shaped fake into the generator the
     pipeline consumes (``iter_transcribe_sessions``, one session at a time).

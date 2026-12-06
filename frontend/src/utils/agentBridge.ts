@@ -22,6 +22,7 @@ import {
   hideQuotesLanded,
   setSearchQuery,
   setSearchTokenMode,
+  setViewMode,
 } from "../contexts/QuotesContext";
 import { getUndoState } from "../contexts/UndoStore";
 import { choiceContext } from "../components/NativeSearchSync";
@@ -118,6 +119,14 @@ export function agentSetFilter(chips: AgentChip[], query: string) {
   }
   setSearchQuery(String(query ?? ""));
   return { ...searchState(), rejected, applied: true };
+}
+
+/** Open the complete All or Starred view, clearing any narrower search. */
+export function agentSetQuoteView(mode: string) {
+  if (mode !== "all" && mode !== "starred") return { error: "unknown quote view" };
+  clearSearch();
+  setViewMode(mode);
+  return searchState();
 }
 
 // ── The transient mark ────────────────────────────────────────────────────
@@ -245,6 +254,7 @@ export function agentSnapshot() {
 export function installAgentBridge(): void {
   (window as unknown as Record<string, unknown>).__bristlenoseAgent = {
     setFilter: agentSetFilter,
+    setQuoteView: agentSetQuoteView,
     mark: agentMark,
     reveal: agentReveal,
     hide: agentHide,

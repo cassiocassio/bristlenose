@@ -134,6 +134,7 @@ final class AskHarness {
                 session.reset()
                 session.route = route
                 session.reset()
+                _ = try? await session.agentJS("setQuoteView('all')", [:])
                 _ = try? await session.agentJS("setFilter([], '')", [:])
                 _ = try? await session.agentJS("mark([])", [:])
                 let baseline = await snapshot(session)

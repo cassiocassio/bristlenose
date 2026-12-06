@@ -111,6 +111,12 @@ TOOL_SPECS: list[dict[str, Any]] = [
         ],
     },
     {
+        "name": "set_quote_view",
+        "kind": "view",
+        "description": "Show all quotes or the Starred view, clearing the current search first.",
+        "params": [{"name": "mode", "type": "enum", "enum": ["all", "starred"], "description": "The Quotes view"}],
+    },
+    {
         "name": "open_view",
         "kind": "view",
         "description": (
@@ -163,6 +169,7 @@ _LEAN_DESCRIPTIONS = {
     "search_quotes": "Visible quotes by words, participant code (p3) or tag. Shows at most 5, with the total.",
     "get_signals": "Signals in the Signals view's order.",
     "set_filter": "Set the Quotes search: chips (person said/mentions/not, tag tagged/contains/not) and text. Replaces the whole search.",
+    "set_quote_view": "Show all or starred quotes, clearing the search.",
     "open_view": "Open a view: project, sessions, quotes, codebook or signals.",
     "mark_quotes": "Mark quotes in the report by ref.",
     "preview_hide": "Show the researcher a card to hide these quotes. Nothing is hidden yet.",

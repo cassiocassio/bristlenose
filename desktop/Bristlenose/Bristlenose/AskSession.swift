@@ -679,6 +679,7 @@ final class AskSession: ObservableObject {
             case "get_project_overview", "search_quotes", "get_signals", "get_framework":
                 out = try await readTool(name, args, turn: turn)
             case "set_filter": out = try await setFilter(args, turn: turn)
+            case "set_quote_view": out = try await setQuoteView(args, turn: turn)
             case "open_view": out = try await openView(args, turn: turn)
             case "mark_quotes": out = try await markQuotes(args, turn: turn)
             case "preview_hide": out = previewHide(args)
@@ -806,6 +807,17 @@ final class AskSession: ObservableObject {
         if !text.isEmpty { parts.append("contains “\(text)”") }
         if parts.isEmpty { return "Cleared the filter in Quotes" }
         return "Filtered Quotes: \(parts.joined(separator: ", ")) (\(count))"
+    }
+
+    private func setQuoteView(_ args: [String: Any], turn: Int) async throws -> Any {
+        let mode = args["mode"] as? String ?? ""
+        guard ["all", "starred"].contains(mode) else { return ["error": "mode is all or starred"] }
+        guard await ensureLens(.quotes, turn: turn) else { return ["error": "Quotes could not be opened"] }
+        let state = try await agentJS("setQuoteView(a.mode)", ["mode": mode]) as? [String: Any] ?? [:]
+        guard live(turn) else { throw CancellationError() }
+        guard state["viewMode"] as? String == mode else { return ["error": "quote view did not change"] }
+        items.append(.step(UUID(), mode == "starred" ? "Opened Starred quotes" : "Opened all quotes"))
+        return state
     }
 
     private func openView(_ args: [String: Any], turn: Int) async throws -> Any {
@@ -1862,9 +1874,9 @@ extension AskSession {
 
         case "starred":
             let got = try await quotes(["starred_only": true, "limit": 50])
-            guard got.total > 0 else { return "No quotes are starred yet." }
-            await mark(got.rows)
-            return "\(got.total) \(got.total == 1 ? "quote is" : "quotes are") starred; marked in the report."
+            let opened = await runTool("set_quote_view", ["mode": "starred"], turn: turn) as? [String: Any] ?? [:]
+            if opened["error"] != nil { return "Couldn't open Starred quotes." }
+            return got.total == 0 ? "No quotes are starred yet. Starred is open." : "\(got.total) \(got.total == 1 ? "quote is" : "quotes are") starred; Starred is open."
 
         case "timecode":
             guard let code else { return "Whose? For example: what did p1 say about 10 minutes in?" }

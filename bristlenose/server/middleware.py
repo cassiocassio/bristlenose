@@ -6,8 +6,9 @@ Not an authentication boundary — see SECURITY.md for honest threat framing.
 
 from __future__ import annotations
 
+import hmac
 import json
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -48,6 +49,43 @@ _UNAUTHORIZED_BODY = json.dumps({"detail": "Unauthorized"}).encode()
 # cookie to the SPA's own GETs. LoopbackHostMiddleware refuses a DNS-rebound
 # page, which CORS cannot see because to the browser it is same-origin.
 AUTH_COOKIE_NAME = "bristlenose_auth"
+
+
+def _report_token_redirect(request: Request, expected: str) -> Response | None:
+    """Redeem a report-entry token without leaving it in the address bar.
+
+    This deliberately lives in middleware, ahead of the route handlers: the
+    desktop WebView must establish its cookie before the SPA asks for any
+    protected resource.  ``parse_qsl`` preserves the other query items' order;
+    a duplicate ``t`` is removed too rather than accidentally retained.
+    """
+    if request.method not in ("GET", "HEAD"):
+        return None
+    supplied = request.query_params.get("t")
+    if supplied is None or not hmac.compare_digest(supplied, expected):
+        return None
+    query = urlencode(
+        [(key, value) for key, value in parse_qsl(request.url.query, keep_blank_values=True) if key != "t"],
+        doseq=True,
+    )
+    location = request.url.path + (f"?{query}" if query else "")
+    response = Response(
+        status_code=303,
+        headers={
+            "location": location,
+            "cache-control": "no-store",
+            "referrer-policy": "no-referrer",
+        },
+    )
+    response.set_cookie(
+        key=AUTH_COOKIE_NAME,
+        value=expected,
+        httponly=True,
+        secure=False,
+        samesite="strict",
+        path="/",
+    )
+    return response
 
 # Hostnames serve answers to.  serve binds 127.0.0.1 only, and every
 # legitimate client names it by one of these: the WKWebView and every Swift /
@@ -211,6 +249,21 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         gate = getattr(request.app.state, "admin_gate", None)
         if gate is not None and is_admin:
             return await self._admin(request, call_next, gate, path)
+
+        # The report entry link is intentionally additive until the report
+        # gate is enabled: desktop can start using it before bare report URLs
+        # are refused.  Do not redeem when an already-authenticated browser
+        # carries a stray token; the gate's cookie path handles that case.
+        is_report = path == "/report" or path.startswith("/report/")
+        expected = getattr(request.app.state, "auth_token", None)
+        if (
+            is_report
+            and expected is not None
+            and request.cookies.get(AUTH_COOKIE_NAME) != expected
+        ):
+            redirect = _report_token_redirect(request, expected)
+            if redirect is not None:
+                return redirect
 
         # Fast path: only check paths that need auth.
         if not any(path.startswith(p) for p in _AUTH_REQUIRED_PREFIXES):

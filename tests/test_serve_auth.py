@@ -193,6 +193,29 @@ class TestExemptPaths:
         assert resp.status_code != 401
 
 
+class TestReportEntryToken:
+    """The first delivery is additive: bare report URLs still work."""
+
+    def test_valid_token_becomes_cookie_and_is_removed(
+        self, raw_client: TestClient, token: str
+    ) -> None:
+        response = raw_client.get(
+            f"/report/quotes/?keep=first&keep=second&t={token}&empty=",
+            follow_redirects=False,
+        )
+        assert response.status_code == 303
+        assert response.headers["location"] == "/report/quotes/?keep=first&keep=second&empty="
+        assert "bristlenose_auth=" + token in response.headers["set-cookie"]
+        assert "HttpOnly" in response.headers["set-cookie"]
+        assert "SameSite=strict" in response.headers["set-cookie"]
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["referrer-policy"] == "no-referrer"
+
+    def test_wrong_token_does_not_redirect(self, raw_client: TestClient) -> None:
+        response = raw_client.get("/report/?t=wrong", follow_redirects=False)
+        assert response.status_code != 303
+
+
 # ---------------------------------------------------------------------------
 # Constant coverage
 # ---------------------------------------------------------------------------

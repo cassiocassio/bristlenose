@@ -288,9 +288,10 @@ struct WebView: NSViewRepresentable {
 
         // Load the initial URL if provided.
         if let url {
+            let entryURL = ReportEntryURL.make(url, token: authToken)
             PerfSignpost.step("webview-load-called")
-            webView.load(URLRequest(url: url))
-            context.coordinator.lastLoadedURL = url
+            webView.load(URLRequest(url: entryURL))
+            context.coordinator.lastLoadedURL = entryURL
         }
 
         return webView
@@ -298,9 +299,11 @@ struct WebView: NSViewRepresentable {
 
     func updateNSView(_ webView: WKWebView, context: Context) {
         // Guard against SwiftUI re-render reloads — only load if URL changed.
-        guard let url, url != context.coordinator.lastLoadedURL else { return }
-        webView.load(URLRequest(url: url))
-        context.coordinator.lastLoadedURL = url
+        guard let url else { return }
+        let entryURL = ReportEntryURL.make(url, token: authToken)
+        guard entryURL != context.coordinator.lastLoadedURL else { return }
+        webView.load(URLRequest(url: entryURL))
+        context.coordinator.lastLoadedURL = entryURL
     }
 
     /// The view is going away — hand the outbound channel back, but ONLY if

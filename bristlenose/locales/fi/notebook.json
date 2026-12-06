@@ -21,10 +21,10 @@
   "tryAgain": "Yritä uudelleen",
   "unsavedChanges": "Viimeisimpiä muutoksia ei ole tallennettu.",
   "discardMine": "Hylkää omani",
-  "notAdded": "Lainausta ei voitu lisätä muistikirjaan.",
+  "notAdded": "Sitaattia ei voitu lisätä muistikirjaan.",
   "signalNotAdded": "Signaalia ei voitu lisätä muistikirjaan.",
-  "notRemoved": "Lainausta ei voitu poistaa muistikirjasta.",
-  "hiddenNotAdded": "Piilotettua lainausta ei voi lisätä muistikirjaan.",
+  "notRemoved": "Sitaattia ei voitu poistaa muistikirjasta.",
+  "hiddenNotAdded": "Piilotettua sitaattia ei voi lisätä muistikirjaan.",
   "showClip": "Näytä leike",
   "hideClip": "Piilota leike",
   "playClip": "Toista leike",
@@ -76,7 +76,7 @@
   "format": {
     "bold": "Lihavoitu",
     "italic": "Kursivoitu",
-    "highlight": "Korosta",
+    "highlight": "Korostus",
     "heading": "Otsikko",
     "moveBlockUp": "Siirrä lohkoa ylös",
     "moveBlockDown": "Siirrä lohkoa alas"

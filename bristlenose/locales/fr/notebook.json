@@ -21,10 +21,10 @@
   "tryAgain": "Réessayer",
   "unsavedChanges": "Vos dernières modifications ne sont pas enregistrées.",
   "discardMine": "Abandonner le mien",
-  "notAdded": "La citation n’a pas pu être ajoutée au carnet.",
+  "notAdded": "Le verbatim n’a pas pu être ajouté au carnet.",
   "signalNotAdded": "Le signal n’a pas pu être ajouté au carnet.",
-  "notRemoved": "La citation n’a pas pu être retirée du carnet.",
-  "hiddenNotAdded": "Une citation masquée ne peut pas aller dans le carnet.",
+  "notRemoved": "Le verbatim n’a pas pu être retiré du carnet.",
+  "hiddenNotAdded": "Un verbatim masqué ne peut pas aller dans le carnet.",
   "showClip": "Afficher l’extrait",
   "hideClip": "Masquer l’extrait",
   "playClip": "Lire l’extrait",
@@ -78,8 +78,8 @@
     "italic": "Italique",
     "highlight": "Surligner",
     "heading": "Titre",
-    "moveBlockUp": "Monter le bloc",
-    "moveBlockDown": "Descendre le bloc"
+    "moveBlockUp": "Déplacer le bloc vers le haut",
+    "moveBlockDown": "Déplacer le bloc vers le bas"
   },
   "quit": {
     "message": "Le carnet contient des modifications non enregistrées.",

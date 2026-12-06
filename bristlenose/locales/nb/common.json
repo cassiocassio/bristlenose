@@ -794,8 +794,8 @@
       "removeFromNotebook": "Angre fjerning fra notatbok",
       "typing": "Angre skriving",
       "moveBlock": "Angre flytting av blokk",
-      "paste": "Angre innliming",
-      "cut": "Angre klipping",
+      "paste": "Angre Lim inn",
+      "cut": "Angre Klipp ut",
       "format": "Angre formatering"
     },
     "redo": {
@@ -825,8 +825,8 @@
       "removeFromNotebook": "Utfør fjerning fra notatbok likevel",
       "typing": "Utfør skriving likevel",
       "moveBlock": "Utfør flytting av blokk likevel",
-      "paste": "Utfør innliming likevel",
-      "cut": "Utfør klipping likevel",
+      "paste": "Utfør Lim inn likevel",
+      "cut": "Utfør Klipp ut likevel",
       "format": "Utfør formatering likevel"
     }
   },

@@ -76,10 +76,10 @@
   "format": {
     "bold": "Grassetto",
     "italic": "Corsivo",
-    "highlight": "Evidenzia",
+    "highlight": "Evidenziato",
     "heading": "Intestazione",
-    "moveBlockUp": "Sposta blocco su",
-    "moveBlockDown": "Sposta blocco giù"
+    "moveBlockUp": "Sposta blocco in alto",
+    "moveBlockDown": "Sposta blocco in basso"
   },
   "quit": {
     "message": "Il taccuino ha modifiche non salvate.",

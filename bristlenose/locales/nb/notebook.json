@@ -74,7 +74,7 @@
   "removeFromNotebook": "Fjern fra notatbok",
   "showInNotebook": "Vis i notatbok",
   "format": {
-    "bold": "Fet",
+    "bold": "Halvfet",
     "italic": "Kursiv",
     "highlight": "Uthev",
     "heading": "Overskrift",

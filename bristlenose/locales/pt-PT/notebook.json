@@ -47,7 +47,7 @@
     "makingClips_other": "A criar os clips ({{done}} de {{count}})…",
     "clipsMissing_one": "Não foi possível criar {{count}} clip (sem gravação, ou o corte falhou). O resto está pronto.",
     "clipsMissing_other": "Não foi possível criar {{count}} clips (sem gravação, ou o corte falhou). O resto está pronto.",
-    "download": "Descarregar",
+    "download": "Transferir",
     "namesFound_one": "O seu texto pode nomear um participante ({{count}} local). Remover nomes aplica-se às etiquetas, não ao que escreveu.",
     "namesFound_other": "O seu texto pode nomear participantes ({{count}} locais). Remover nomes aplica-se às etiquetas, não ao que escreveu."
   },
@@ -76,7 +76,7 @@
   "format": {
     "bold": "Negrito",
     "italic": "Itálico",
-    "highlight": "Destacar",
+    "highlight": "Destaque",
     "heading": "Título",
     "moveBlockUp": "Mover bloco para cima",
     "moveBlockDown": "Mover bloco para baixo"

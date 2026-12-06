@@ -18,7 +18,7 @@
   "dismiss": "Kapat",
   "editHere": "Burada Düzenle",
   "editHereFailed": "Düzenleme buraya taşınamadı. Birazdan yeniden deneyin.",
-  "tryAgain": "Tekrar Dene",
+  "tryAgain": "Yeniden Dene",
   "unsavedChanges": "Son değişiklikleriniz kaydedilmedi.",
   "discardMine": "Benimkini At",
   "notAdded": "Alıntı not defterine eklenemedi.",
@@ -70,25 +70,25 @@
     "failed": "Henüz kaydedilmedi. Yeniden deneniyor.",
     "conflict": "Güncelleniyor…"
   },
-  "addToNotebook": "Not Defterine ekle",
-  "removeFromNotebook": "Not Defterinden kaldır",
-  "showInNotebook": "Not Defterinde göster",
+  "addToNotebook": "Not Defterine Ekle",
+  "removeFromNotebook": "Not Defterinden Kaldır",
+  "showInNotebook": "Not Defterinde Göster",
   "format": {
     "bold": "Kalın",
     "italic": "İtalik",
     "highlight": "Vurgula",
     "heading": "Başlık",
-    "moveBlockUp": "Bloğu yukarı taşı",
-    "moveBlockDown": "Bloğu aşağı taşı"
+    "moveBlockUp": "Bloğu Yukarı Taşı",
+    "moveBlockDown": "Bloğu Aşağı Taşı"
   },
   "quit": {
     "message": "Not defterinde kaydedilmemiş değişiklikler var.",
     "detail": "Şimdi çıkarsanız son kaydetmeden bu yana yazdıklarınız kaybolur.",
-    "quitAnyway": "Yine de çık"
+    "quitAnyway": "Yine de Çık"
   },
   "close": {
     "detail": "Pencereyi şimdi kapatırsanız son kaydetmeden bu yana yazdıklarınız kaybolur.",
-    "closeAnyway": "Yine de kapat"
+    "closeAnyway": "Yine de Kapat"
   },
   "insert": {
     "tag": "Etiket",

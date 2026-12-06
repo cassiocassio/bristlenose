@@ -76,7 +76,7 @@
   "format": {
     "bold": "Negrita",
     "italic": "Cursiva",
-    "highlight": "Resaltar",
+    "highlight": "Resaltado",
     "heading": "Encabezado",
     "moveBlockUp": "Subir bloque",
     "moveBlockDown": "Bajar bloque"

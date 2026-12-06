@@ -882,10 +882,10 @@
       "moveQuote": "Cofnij przeniesienie cytatu",
       "addToNotebook": "Cofnij dodanie do notatnika",
       "removeFromNotebook": "Cofnij usunięcie z notatnika",
-      "typing": "Cofnij pisanie",
+      "typing": "Cofnij Wpisywanie",
       "moveBlock": "Cofnij przeniesienie bloku",
-      "paste": "Cofnij wklejanie",
-      "cut": "Cofnij wycinanie",
+      "paste": "Cofnij Wklej",
+      "cut": "Cofnij Wytnij",
       "format": "Cofnij formatowanie"
     },
     "redo": {
@@ -913,10 +913,10 @@
       "moveQuote": "Przywróć przeniesienie cytatu",
       "addToNotebook": "Przywróć dodanie do notatnika",
       "removeFromNotebook": "Przywróć usunięcie z notatnika",
-      "typing": "Przywróć pisanie",
+      "typing": "Przywróć Wpisywanie",
       "moveBlock": "Przywróć przeniesienie bloku",
-      "paste": "Przywróć wklejanie",
-      "cut": "Przywróć wycinanie",
+      "paste": "Przywróć Wklej",
+      "cut": "Przywróć Wytnij",
       "format": "Przywróć formatowanie"
     }
   },

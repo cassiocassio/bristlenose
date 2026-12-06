@@ -17,6 +17,7 @@ import type { Editor } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
 import { Icon } from "../../components/Icon";
 import { blockStart } from "./blockSelection";
+import { OPEN_MENU } from "./insertMenu";
 
 interface Spot {
   index: number;
@@ -54,15 +55,15 @@ function shows(inside: Element, x: number, y: number): boolean {
   return !!top && inside.contains(top);
 }
 
-/** Start an empty line below block `index` with the insert menu open on it. */
+/** Start an empty line below block `index` with the insert menu open on it.
+ *  The line holds no "/": a grey one hints at the menu, and typing writes
+ *  ordinary text (owner, 6 Dec: the "/" the + used to type stayed in the note). */
 export function addBelow(editor: Editor, index: number): void {
   const { state } = editor;
   if (index < 0 || index >= state.doc.childCount) return; // the page changed under it
   const at = blockStart(state.doc, index) + state.doc.child(index).nodeSize;
-  const line = state.schema.nodes.paragraph.create(null, state.schema.text("/"));
-  const tr = state.tr.insert(at, line);
-  // The caret after the "/": the menu opens as it does when "/" is typed.
-  tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView();
+  const tr = state.tr.insert(at, state.schema.nodes.paragraph.create());
+  tr.setSelection(TextSelection.create(tr.doc, at + 1)).setMeta(OPEN_MENU, at).scrollIntoView();
   editor.view.dispatch(tr);
   editor.view.focus();
 }

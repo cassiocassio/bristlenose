@@ -37,6 +37,7 @@ vi.mock("../../contexts/QuotesContext", () => quotesCtx);
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { NotebookLens } from "./NotebookLens";
+import { addBelow } from "./GutterPlus";
 import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
 
 type Ed = HTMLElement & {
@@ -957,6 +958,26 @@ describe("a signal card from the insert menu", () => {
     await waitFor(() => expect(kinds(ed)).toEqual(["Study", "Lead", "evidence:S1", "Tail"]));
     const sel = ed.state.selection as unknown as { node?: { attrs: { blockId: string } } };
     expect(sel.node?.attrs.blockId).toBe("S1");
+  }, 40000);
+
+  it("shows a grey / on the line the gutter's + starts, and nowhere else", async () => {
+    stub(() => respond({ blockId: "S9", revision: 2, attached: false }));
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const ed = dom.editor as unknown as Editor;
+    ed.view.coordsAtPos = () => ({ top: 100, bottom: 116, left: 50, right: 58 });
+    act(() => addBelow(ed as never, 1)); // below "Lead"
+    await waitFor(() => {
+      const line = dom.children[2] as HTMLElement;
+      expect(line.classList.contains("bn-nb-slash-hint")).toBe(true);
+      expect(line.classList.contains("is-empty")).toBe(true); // drawn by the ::before rule
+      expect(line.textContent).toBe(""); // a hint, not text
+    });
+    // Another empty line (added without moving the caret) carries no hint.
+    act(() => {
+      ed.view.dispatch(ed.state.tr.insert(ed.state.doc.content.size, ed.schema.nodes.paragraph.create()));
+    });
+    expect(dom.querySelectorAll(".bn-nb-slash-hint")).toHaveLength(1);
   }, 40000);
 
   it("moves a card from above the line down to it, every position after it shifted", async () => {

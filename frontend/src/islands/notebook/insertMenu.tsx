@@ -20,6 +20,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Extension, textblockTypeInputRule, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import "./insert-menu.css";
 import { PersonBadge } from "../../components/PersonBadge";
 import type { SignalDisplay } from "./notebookApi";
 import { announce } from "../../utils/announce";
@@ -37,6 +39,8 @@ export interface Trigger {
   /** A full-width mark straight after another character: shown only while
    *  something matches, as it is often plain punctuation ("男性／女性"). */
   loose?: boolean;
+  /** Opened by the gutter's + on an empty line, with nothing typed. */
+  opened?: boolean;
 }
 
 /** Full-width forms, as a Japanese or Chinese keyboard types them. */
@@ -73,7 +77,15 @@ interface MenuState {
   trigger: Trigger | null;
   /** The trigger closed with Escape: shut until the caret leaves that word. */
   dismissedAt: number | null;
+  /** The empty line the gutter's + started (its position): the menu is open on
+   *  it with no "/" typed, and a grey "/" hints at it (owner, 6 Dec: a "/" put
+   *  in the text stayed there when the researcher just typed). Ends at the
+   *  first character, when the line is no longer empty or loses the caret. */
+  opened: number | null;
 }
+
+/** Transaction meta: the gutter's + opened the menu on the empty line at `open`. */
+export const OPEN_MENU = "bnOpenInsertMenu";
 
 export const insertKey = new PluginKey<MenuState>("bnInsertMenu");
 
@@ -98,21 +110,51 @@ export const InsertMenuExt = Extension.create({
       new Plugin<MenuState>({
         key: insertKey,
         state: {
-          init: () => ({ trigger: null, dismissedAt: null }),
+          init: () => ({ trigger: null, dismissedAt: null, opened: null }),
           apply: (tr, prev, _old, next) => {
             const dismiss = tr.getMeta(insertKey) as { dismiss: number } | undefined;
             const found = triggerAt(next);
             const mappedDismissal = prev.dismissedAt === null ? null : tr.mapping.map(prev.dismissedAt);
             const dismissedAt = dismiss ? dismiss.dismiss : found && mappedDismissal === found.from ? mappedDismissal : null;
-            if (!found || found.from === dismissedAt) return { trigger: null, dismissedAt };
+            // Opened by the +: holds while its line is empty and has the caret.
+            const asked = tr.getMeta(OPEN_MENU) as number | undefined;
+            let opened = asked ?? (prev.opened === null ? null : tr.mapping.map(prev.opened));
+            const $c = next.selection.$from;
+            // Only on an empty plain line: a row that turns it into a heading
+            // ends it (review: the menu stayed open on the heading).
+            if (
+              opened !== null &&
+              (dismiss || !next.selection.empty || $c.depth < 1 || $c.before($c.depth) !== opened ||
+                $c.parent.type.name !== "paragraph" || $c.parent.content.size > 0)
+            ) {
+              opened = null;
+            }
+            if (!found && opened !== null) {
+              const at = $c.pos;
+              return {
+                trigger: { kind: "/", query: "", from: at, to: at, inList: $c.depth > 1, opened: true },
+                dismissedAt,
+                opened,
+              };
+            }
+            if (!found || found.from === dismissedAt) return { trigger: null, dismissedAt, opened: null };
             // It opens on typing only: not when the caret lands after an old "@p"
             // or an undo brings one back (review: Return then took a row).
             const typed = tr.docChanged && tr.getMeta("history$") === undefined;
             const stillOpen = prev.trigger !== null && tr.mapping.map(prev.trigger.from) === found.from;
-            return { trigger: typed || stillOpen ? found : null, dismissedAt };
+            return { trigger: typed || stillOpen ? found : null, dismissedAt, opened: null };
           },
         },
         props: {
+          // A grey "/" on the line the + started: a hint that a command can be
+          // typed, never text (owner, 6 Dec). A class, so it never contends
+          // with the Placeholder's own attribute (insert-menu.css draws it).
+          decorations: (state) => {
+            const at = insertKey.getState(state)?.opened;
+            const line = at == null ? null : state.doc.nodeAt(at);
+            if (at == null || !line) return null;
+            return DecorationSet.create(state.doc, [Decoration.node(at, at + line.nodeSize, { class: "bn-nb-slash-hint" })]);
+          },
           handleKeyDown: (view, event) => {
             const menu = insertKey.getState(view.state);
             if (!menu?.trigger || !controller || event.metaKey || event.ctrlKey || event.altKey) return false;
@@ -186,8 +228,9 @@ export function InsertMenu({
 }) {
   const { t } = useTranslation("notebook");
   const [menu, setMenu] = useState<Trigger | null>(null);
-  // Signals ›: the trigger it was chosen on lists the cards; any other closes it.
-  const [sub, setSub] = useState<number | null>(null);
+  // A row's list (Signals ›, and from the +'s line People and Tag): the trigger
+  // it was chosen on shows that list; any other trigger closes it.
+  const [sub, setSub] = useState<{ from: number; list: "signals" | "@" | "#" } | null>(null);
   // The row it would take, for this menu and query: a new query starts at the top.
   const [choice, setChoice] = useState<{ of: string; index: number }>({ of: "", index: 0 });
 
@@ -209,11 +252,17 @@ export function InsertMenu({
     };
   }, [editor]);
 
-  const inSignals = menu !== null && menu.kind === "/" && sub === menu.from;
-  const of = menu ? `${menu.kind}${inSignals ? "›" : ""}${menu.query}` : "";
-  const active = choice.of === of ? choice.index : 0;
+  const subList = menu !== null && menu.kind === "/" && sub?.from === menu.from ? sub.list : null;
+  const inSignals = subList === "signals";
+  // Which list the rows are: a sub-list chosen on this trigger, or its own.
+  const list = subList ?? menu?.kind ?? "/";
+  const of = menu ? `${menu.kind}${subList ?? ""}${menu.query}` : "";
+  // The +'s untouched line has no row chosen until an arrow is pressed: its
+  // Return is a new line, as on any empty line (the researcher may just write).
+  const none = menu?.opened === true && subList === null ? -1 : 0;
+  const active = choice.of === of ? choice.index : none;
   const setActive = (next: number | ((a: number) => number)) =>
-    setChoice((c) => ({ of, index: typeof next === "function" ? next(c.of === of ? c.index : 0) : next }));
+    setChoice((c) => ({ of, index: typeof next === "function" ? next(c.of === of ? c.index : none) : next }));
 
   const rows = useMemo<Row[]>(() => {
     if (!menu) return [];
@@ -222,7 +271,10 @@ export function InsertMenu({
     const replace = () => editor.chain().focus(null, { scrollIntoView: false }).deleteRange({ from: menu.from, to: menu.to });
     const retype = (to: TriggerKind) => () =>
       editor.chain().focus(null, { scrollIntoView: false }).insertContentAt({ from: menu.from, to: menu.to }, to).run();
-    if (menu.kind === "/" && inSignals) {
+    // From the +'s line, a row opens its list in place: nothing is typed, so
+    // nothing is left behind if the list is closed (review).
+    const open = (to: "signals" | "@" | "#") => () => setSub({ from: menu.from, list: to });
+    if (inSignals) {
       // A card by its place, as the Signals lens heads it, then its label.
       return signals
         .filter((s) => has(`${s.location} ${s.label || s.group_name}`))
@@ -235,11 +287,11 @@ export function InsertMenu({
           run: () => onSignal?.(s, { from: menu.from, to: menu.to }),
         }));
     }
-    if (menu.kind === "/") {
+    if (list === "/") {
       const out: Row[] = [
         { key: "heading", face: "#", label: t("format.heading"), run: () => replace().setNode("heading", { level: 2 }).run() },
-        { key: "people", face: "@", label: t("common:search.suggest.people"), run: retype("@") },
-        { key: "tag", face: "#", label: t("insert.tag"), run: retype("#") },
+        { key: "people", face: "@", label: t("common:search.suggest.people"), run: menu.opened ? open("@") : retype("@") },
+        { key: "tag", face: "#", label: t("insert.tag"), run: menu.opened ? open("#") : retype("#") },
         { key: "divider", face: "—", label: t("insert.divider"), run: () => replace().setHorizontalRule().run() },
         ...(signals.length && onSignal
           ? [
@@ -248,7 +300,8 @@ export function InsertMenu({
                 face: "›",
                 label: t("common:nav.signals"),
                 run: () => {
-                  setSub(menu.from);
+                  if (menu.opened) return open("signals")();
+                  setSub({ from: menu.from, list: "signals" });
                   retype("/")();
                 },
               },
@@ -259,7 +312,7 @@ export function InsertMenu({
       // not heaDIng).
       return out.filter((r) => r.label.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)));
     }
-    if (menu.kind === "@") {
+    if (list === "@") {
       const groups: Record<Person["role"], string> = {
         participant: t("common:dashboard.colParticipants"),
         moderator: t("common:transcript.moderators"),
@@ -303,9 +356,10 @@ export function InsertMenu({
             .insertContent([{ type: "tag", attrs: { tagId: tag.id } }, { type: "text", text: " " }])
             .run(),
       }));
-  }, [menu, inSignals, people, tags, signals, onSignal, editor, t]);
+  }, [menu, inSignals, list, people, tags, signals, onSignal, editor, t]);
 
   const at = rows.length ? Math.min(active, rows.length - 1) : 0;
+  const chosen = at >= 0 ? at : null;
 
   // The editor keeps the keyboard; the menu takes ↑ ↓ Return Tab while open.
   useEffect(() => {
@@ -315,19 +369,23 @@ export function InsertMenu({
     }
     controller = {
       move: (by) =>
-        setChoice((c) => ({
-          of,
-          index: (Math.min(c.of === of ? c.index : 0, rows.length - 1) + by + rows.length) % rows.length,
-        })),
+        setChoice((c) => {
+          const cur = Math.min(c.of === of ? c.index : none, rows.length - 1);
+          // From no row: down is the first, up the last.
+          const index = cur < 0 ? (by > 0 ? 0 : rows.length - 1) : (cur + by + rows.length) % rows.length;
+          return { of, index };
+        }),
+      // No row chosen (the +'s untouched line): Return and Tab are the editor's.
       choose: () => {
-        if (editor.isEditable) rows[at]?.run();
+        if (chosen === null) return false;
+        if (editor.isEditable) rows[chosen]?.run();
         return true;
       },
     };
     return () => {
       controller = null;
     };
-  }, [rows, at, of, editor]);
+  }, [rows, chosen, of, none, editor]);
 
   // How many rows the word left, said once typing settles (§7.3): what a
   // VoiceOver user cannot see. Quotes' search says it the same way, in the
@@ -354,14 +412,15 @@ export function InsertMenu({
     const dom = editor.view.dom;
     if (rows.length) {
       dom.setAttribute("aria-controls", "bn-nb-insert");
-      dom.setAttribute("aria-activedescendant", `bn-nb-insert-${at}`);
+      if (chosen === null) dom.removeAttribute("aria-activedescendant");
+      else dom.setAttribute("aria-activedescendant", `bn-nb-insert-${chosen}`);
       dom.setAttribute("aria-expanded", "true");
     } else {
       dom.removeAttribute("aria-controls");
       dom.removeAttribute("aria-activedescendant");
       dom.removeAttribute("aria-expanded");
     }
-  }, [editor, rows.length, at]);
+  }, [editor, rows.length, chosen]);
 
   if (!menu || !rows.length || !editable) return null;
   let place: { top: number; left: number } | null = null;

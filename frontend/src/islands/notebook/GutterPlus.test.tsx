@@ -10,8 +10,11 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { Editor } from "@tiptap/core";
 import type { Editor as ReactEditor } from "@tiptap/react";
 import { baseExtensions } from "./schema";
-import { InsertMenuExt, insertKey } from "./insertMenu";
-import { GutterPlus } from "./GutterPlus";
+import { InsertMenu, InsertMenuExt, insertKey } from "./insertMenu";
+import { GutterPlus, addBelow } from "./GutterPlus";
+import { TextSelection } from "@tiptap/pm/state";
+import type { SignalDisplay } from "./notebookApi";
+import { ensureNotebookStrings } from "./notebookStrings";
 
 let editors: Editor[] = [];
 afterEach(() => {
@@ -71,8 +74,45 @@ describe("the gutter's +", () => {
     });
     const texts: string[] = [];
     editor.state.doc.forEach((n) => texts.push(n.textContent));
-    expect(texts).toEqual(["Findings", "One", "/", "Two"]);
-    expect(insertKey.getState(editor.state)?.trigger).toMatchObject({ kind: "/" });
+    // An empty line: no "/" in the text (owner, 6 Dec), the menu open on it.
+    expect(texts).toEqual(["Findings", "One", "", "Two"]);
+    expect(insertKey.getState(editor.state)?.trigger).toMatchObject({ kind: "/", query: "" });
+  });
+
+  it("writes ordinary text when the researcher just types, with no / left behind", () => {
+    const editor = makeEditor();
+    addBelow(editor as unknown as ReactEditor, 1);
+    const at = editor.state.selection.from;
+    editor.view.dispatch(editor.state.tr.insertText("Hello", at));
+    expect(editor.state.doc.child(2).textContent).toBe("Hello");
+    expect(insertKey.getState(editor.state)?.trigger).toBeNull(); // the menu went with the first letter
+  });
+
+  it("closes on Escape, and a / typed there afterwards opens the menu as usual", () => {
+    const editor = makeEditor();
+    document.body.append(editor.view.dom);
+    editor.view.coordsAtPos = () => ({ top: 100, bottom: 116, left: 50, right: 58 });
+    render(<InsertMenu editor={editor as unknown as ReactEditor} people={[]} tags={[]} editable />);
+    act(() => addBelow(editor as unknown as ReactEditor, 1));
+    const esc = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => {
+      editor.view.dom.dispatchEvent(esc);
+    });
+    expect(insertKey.getState(editor.state)?.trigger).toBeNull();
+    act(() => editor.view.dispatch(editor.state.tr.insertText("/")));
+    expect(insertKey.getState(editor.state)?.trigger).toMatchObject({ kind: "/", query: "" });
+    editor.view.dom.remove();
+  });
+
+  it("closes when the caret leaves the line, even for another empty one", () => {
+    const editor = makeEditor();
+    // An empty line at the end, then the + below "One".
+    editor.view.dispatch(editor.state.tr.insert(editor.state.doc.content.size, editor.schema.nodes.paragraph.create()));
+    addBelow(editor as unknown as ReactEditor, 1);
+    const last = editor.state.doc.content.size - 1;
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, last)));
+    expect(insertKey.getState(editor.state)?.opened).toBeNull();
+    expect(insertKey.getState(editor.state)?.trigger).toBeNull();
   });
 
   it("stays while the pointer crosses the gutter to it, and goes beyond the gutter", () => {
@@ -155,5 +195,103 @@ describe("the gutter's +", () => {
     editor.setEditable(true, false);
     point(300, 50);
     expect(view.container.querySelector(".bn-nb-plus")).not.toBeNull();
+  });
+});
+
+describe("the menu on the +'s line", () => {
+  const PEOPLE = [{ code: "p1", name: "Maya", role: "participant" as const }];
+  const TAGS = [{ id: 9, name: "trust" }];
+  const CARDS = [
+    { key: "theme|Costs|Sentiment", location: "Costs", label: "frustration", group_name: "Sentiment", codebook_id: "c" },
+  ] as unknown as SignalDisplay[];
+
+  function setUp() {
+    const editor = makeEditor();
+    document.body.append(editor.view.dom);
+    editor.view.coordsAtPos = () => ({ top: 100, bottom: 116, left: 50, right: 58 });
+    const chosen: string[] = [];
+    const view = render(
+      <InsertMenu
+        editor={editor as unknown as ReactEditor}
+        people={PEOPLE}
+        tags={TAGS}
+        signals={CARDS}
+        onSignal={(c) => chosen.push(c.location)}
+        editable
+      />,
+    );
+    act(() => addBelow(editor as unknown as ReactEditor, 1));
+    const press = (key: string) => {
+      const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      act(() => {
+        editor.view.dom.dispatchEvent(e);
+      });
+      return e.defaultPrevented;
+    };
+    const rows = () => [...view.container.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    const click = (text: string) =>
+      act(() => {
+        fireEvent.mouseDown([...view.container.querySelectorAll('[role="option"]')].find((o) => o.textContent === text)!);
+      });
+    const blocks = () => {
+      const out: string[] = [];
+      editor.state.doc.forEach((n) => out.push(`${n.type.name}:${n.textContent}`));
+      return out;
+    };
+    return { editor, view, press, rows, click, blocks, chosen };
+  }
+
+  it("names no row until an arrow is pressed, so Return is a new line, not a heading", async () => {
+    await ensureNotebookStrings();
+    const { editor, press, blocks } = setUp();
+    expect(editor.view.dom.getAttribute("aria-activedescendant")).toBeNull();
+    expect(press("Enter")).toBe(true); // the editor's own Return
+    expect(blocks()).toEqual(["title:Findings", "paragraph:One", "paragraph:", "paragraph:", "paragraph:Two"]);
+    editor.view.dom.remove();
+  });
+
+  it("goes from no row to the last with Up, as a menu does", async () => {
+    await ensureNotebookStrings();
+    const { editor, press, rows } = setUp();
+    press("ArrowUp");
+    expect(editor.view.dom.getAttribute("aria-activedescendant")).toBe(`bn-nb-insert-${rows().length - 1}`);
+    editor.view.dom.remove();
+  });
+
+  it("takes a row after an arrow; a heading made so closes the menu", async () => {
+    await ensureNotebookStrings();
+    const { editor, press, blocks, rows } = setUp();
+    press("ArrowDown");
+    expect(editor.view.dom.getAttribute("aria-activedescendant")).toBe("bn-nb-insert-0");
+    press("Enter");
+    expect(blocks()[2]).toBe("heading:");
+    expect(insertKey.getState(editor.state)?.trigger).toBeNull();
+    expect(rows()).toEqual([]);
+    editor.view.dom.remove();
+  });
+
+  it("opens People, Tag and Signals as lists with nothing typed, and leaves nothing when closed", async () => {
+    await ensureNotebookStrings();
+    for (const [row, first] of [["@People", "p1Maya"], ["#Tag", "trust"], ["›Signals", "Costs · frustration"]]) {
+      const { editor, press, rows, click, blocks } = setUp();
+      click(row);
+      expect(rows()[0]).toBe(first);
+      expect(blocks()[2]).toBe("paragraph:"); // no "@", "#" or "/" in the text
+      press("Escape");
+      expect(blocks()[2]).toBe("paragraph:");
+      expect(rows()).toEqual([]);
+      editor.view.dom.remove();
+      cleanup();
+    }
+  });
+
+  it("puts a tag chosen from there into the line", async () => {
+    await ensureNotebookStrings();
+    const { editor, click, blocks } = setUp();
+    click("#Tag");
+    click("trust");
+    expect(editor.state.doc.child(2).firstChild?.type.name).toBe("tag");
+    expect(blocks()).toHaveLength(4);
+    editor.view.dom.remove();
   });
 });

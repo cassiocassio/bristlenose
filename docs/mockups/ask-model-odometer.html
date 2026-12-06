@@ -67,10 +67,10 @@ html[data-mark="on"] .answer .who { display: block; }
 .send.busy { background: var(--ink); color: var(--win); font-size: 9px; }
 
 /* The pop-up: a borderless menu button, its label coloured by who is answering. */
-.popup { display: inline-flex; align-items: center; gap: 3px; color: var(--c); font-weight: 500; cursor: default; padding: 2px 4px; border-radius: 5px; }
+.popup { --c: var(--apple-v); display: inline-flex; align-items: center; gap: 3px; color: var(--c); font-weight: 500; cursor: default; padding: 2px 4px; border-radius: 5px; }
 .popup:hover { background: var(--bubble); }
 .popup .chev { font-size: 9px; color: var(--muted); }
-.popup .label { display: inline-block; white-space: pre; transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1), color 180ms; overflow: visible; }
+.popup .label { display: inline-block; white-space: pre; transition: width var(--wdur, 180ms) cubic-bezier(0.2, 0.8, 0.2, 1), color 180ms; overflow: visible; }
 .popup .glyph { width: 12px; height: 12px; display: inline-block; }
 
 /* ════ from bristlenose/theme/molecules/threshold-review.css — the odometer (RollingNumber) ════ */
@@ -111,18 +111,21 @@ html[data-mark="on"] .answer .who { display: block; }
 <body>
 <h1>Ask: the model pop-up rolls between engines</h1>
 <p class="sub">Mockup, 6 Dec 2026, quick mode. The roll is RollingNumber's CSS, unchanged, applied to the pop-up's label.</p>
+<noscript><p style="color:#c15f3c">This mockup needs JavaScript to play. The browser pane runs local files without it: open the file in Safari or Chrome.</p></noscript>
 <div class="key"><b>Artefact</b>: the framed panel and the state strip, the pixels that would ship. <b>Commentary</b>: the hatched block below.</div>
 
 <div class="controls">
   <button id="play">▶ Play the handover</button>
   <button id="step">Step</button>
   <button id="reset">Reset</button>
+  <button id="rollnow">Roll now</button>
+  <label>Speed <select id="speed"><option value="1">×1 (real)</option><option value="4" selected>×4 slower</option><option value="10">×10 slower</option></select></label>
   <label>Roll <select id="roll"><option value="word">whole label</option><option value="letters" selected>letter by letter</option></select></label>
   <label>Colour <select id="colour"><option value="vendor" selected>vendor colours</option><option value="bn">Bristlenose tokens</option><option value="none">no colour</option></select></label>
   <label>Mark on answers <select id="mark"><option value="on">on</option><option value="off" selected>off</option></select></label>
   <label>Motion <select id="motion"><option value="on" selected>on</option><option value="off">off</option></select></label>
   <label>Scheme <select id="scheme"><option value="auto">auto</option><option value="light">light</option><option value="dark">dark</option></select></label>
-  <span class="rm-note">Your system has Reduce Motion on, so the roll is a plain swap whatever the toggle says.</span>
+  <span class="rm-note">⚠ Your system has Reduce Motion on, so the roll is a plain swap whatever the toggle says.</span>
 </div>
 
 <div class="stage">
@@ -132,7 +135,7 @@ html[data-mark="on"] .answer .who { display: block; }
     <div class="composer">
       <div class="field" id="field">Ask about this study</div>
       <div class="bar">
-        <span class="popup" id="popup" aria-label="Model"><span class="label" id="label"></span><span class="chev">⌃⌄</span></span>
+        <span class="popup" id="popup" aria-label="Model"><span class="label" id="label">Apple Intelligence</span><span class="chev">⌃⌄</span></span>
         <span class="send" id="send">↑</span>
       </div>
     </div>
@@ -188,7 +191,7 @@ function measure(text) {
   const w = s.getBoundingClientRect().width; s.remove(); return w;
 }
 function draw(name) {
-  label.innerHTML = ""; label.textContent = name; label.style.width = "";
+  label.innerHTML = ""; label.textContent = name; label.style.width = ""; label.style.transitionDelay = "0ms";
   popup.style.setProperty("--c", colourFor(name));
 }
 function roll(to) {
@@ -200,6 +203,11 @@ function roll(to) {
   popup.style.setProperty("--c", colourFor(to));
   if (motionOff) { draw(to); return; }
   const w0 = measure(from), w1 = measure(to);
+  const k0 = Number(document.getElementById("speed").value);
+  label.style.setProperty("--wdur", 180 * k0 + "ms");
+  // Grow before the letters roll in; shrink only after the old ones have rolled out.
+  const rollMs = (mode === "letters" ? Math.max(from.length, to.length) * 12 + 200 : 240) * k0;
+  label.style.transitionDelay = w1 < w0 ? rollMs + "ms" : "0ms";
   label.style.width = w0 + "px"; void label.offsetWidth; label.style.width = w1 + "px";
   label.innerHTML = "";
   label.classList.toggle("letters", mode === "letters");
@@ -213,8 +221,9 @@ function roll(to) {
     const d = document.createElement("span");
     d.className = `bn-roll-digit bn-roll-digit--${dir}`;
     d.dataset.from = a; d.textContent = b;
-    d.style.setProperty("--delay", (mode === "letters" ? i * 12 : 0) + "ms");
-    d.style.setProperty("--dur", mode === "letters" ? "200ms" : "240ms");
+    const k = Number(document.getElementById("speed").value);
+    d.style.setProperty("--delay", (mode === "letters" ? i * 12 * k : 0) + "ms");
+    d.style.setProperty("--dur", (mode === "letters" ? 200 : 240) * k + "ms");
     d.style.setProperty("--from-c", colourFor(from));
     col.appendChild(d); label.appendChild(col); last = d;
   }
@@ -273,6 +282,7 @@ document.getElementById("play").onclick = play;
 document.getElementById("step").onclick = step;
 document.getElementById("reset").onclick = reset;
 popup.onclick = () => roll(current === APPLE ? CLAUDE : APPLE);
+document.getElementById("rollnow").onclick = popup.onclick;
 ["roll", "colour", "mark", "motion", "scheme"].forEach(id => document.getElementById(id).onchange = sync);
 reset(); sync();
 </script>

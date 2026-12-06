@@ -72,6 +72,43 @@ describe("toServerDoc", () => {
     expect(out.content?.[3].attrs).toEqual({ level: 2 });
   });
 
+  it("sends formatting on text only: a chip or line break in a bolded run carries none", () => {
+    // Review, 6 Dec: ⌘B over "ask @p1 ⏎ and #tag" put the mark on the chips and
+    // the soft break too; the server refuses marks on them ("carries no text or
+    // marks"), so every later save was refused.
+    const editor = new Editor({
+      extensions: baseExtensions(),
+      content: {
+        type: "doc",
+        content: [
+          { type: "title", content: [{ type: "text", text: "T" }] },
+          {
+            type: "paragraph",
+            content: [
+              { type: "text", text: "ask " },
+              { type: "mention", attrs: { code: "p1" } },
+              { type: "hardBreak" },
+              { type: "text", text: "and " },
+              { type: "tag", attrs: { tagId: 9 } },
+              { type: "text", text: " end" },
+            ],
+          },
+        ],
+      },
+    });
+    const para = editor.state.doc.child(1);
+    const start = editor.state.doc.child(0).nodeSize + 1;
+    editor.chain().setTextSelection({ from: start, to: start + para.content.size }).toggleBold().toggleHighlight().run();
+    const out = toServerDoc(editor.getJSON() as NotebookDocNode);
+    const inline = out.content?.[1].content ?? [];
+    for (const node of inline) {
+      if (node.type === "text") expect(node.marks?.map((m) => m.type).sort()).toEqual(["bold", "highlight"]);
+      else expect(node.marks, node.type).toBeUndefined();
+    }
+    expect(inline.map((n) => n.type)).toEqual(["text", "mention", "hardBreak", "text", "tag", "text"]);
+    editor.destroy();
+  });
+
   it("keeps a list's first number in the range the server accepts", () => {
     const list = (start: number): NotebookDocNode => ({
       type: "doc",

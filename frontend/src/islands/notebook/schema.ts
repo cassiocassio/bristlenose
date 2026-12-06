@@ -182,7 +182,10 @@ export function toServerDoc(node: NotebookDocNode): NotebookDocNode {
     if (Object.keys(kept).length) out.attrs = kept;
   }
   if (typeof node.text === "string") out.text = wellFormed(node.text);
-  if (node.marks?.length) {
+  // Only text carries formatting: ProseMirror marks every inline node in a
+  // bolded range, chips and soft breaks too, and the server refuses a marked
+  // chip, which stopped every later save (review, 6 Dec 2026).
+  if (node.marks?.length && node.type === "text") {
     out.marks = node.marks.map((m) => {
       const mark: { type: string; attrs?: Record<string, unknown> } = { type: m.type };
       const keys = ALLOWED_ATTRS[m.type] ?? [];

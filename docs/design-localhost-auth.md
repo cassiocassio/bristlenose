@@ -281,6 +281,10 @@ Token stashed in `os.environ["_BRISTLENOSE_AUTH_TOKEN"]` (follows `_BRISTLENOSE_
 
 ## Post-implementation updates
 
+### 6 Dec 2026: report and media entry gate
+
+Loopback is shared between local accounts. The normal serve now requires the server token on `/report` and `/media/` as well as the API. The CLI prints a `?t=` entry link; desktop constructs the same link for its top-level WebView load. Middleware exchanges it for the existing HttpOnly, SameSite=Strict cookie and redirects to the clean path, retaining other query parameters. The cookie is accepted only on own-origin GET/HEAD requests, including media ranges. This follows Jupyter's token URL and the existing `/admin` exchange; the token is reusable, not an admin-style single-use code. `serve --dev` remains ungated for the external-server development scheme. Same-user processes and root remain outside the boundary.
+
 - **`docs/private/100days.md:154`** — update the localhost auth token line to reference this design plan and mark as in-progress/done:
   ```
   - ~~**Desktop security: localhost auth token**~~ — bearer token middleware, per-session `secrets.token_urlsafe(32)`, injected into HTML + WKUserScript. Design plan: `docs/design-localhost-auth.md`

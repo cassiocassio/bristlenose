@@ -50,6 +50,39 @@ export function frameBoxes(runs: BlockBox[][]): FrameBox[] {
   return out;
 }
 
+/** An empty field nobody is typing in: its placeholder is all it shows. */
+function unusedField(el: Element): boolean {
+  return (
+    (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
+    el.placeholder !== "" &&
+    el.value === "" &&
+    el.ownerDocument.activeElement !== el
+  );
+}
+
+/** What a block's frame wraps: the block, less any unused field (a card's empty
+ *  title or note slot), so the frame hugs what shows. The slots keep their
+ *  room on the page: collapsing them would move everything below the moment a
+ *  block is selected, and move the block under the pointer as a drag starts
+ *  (owner, 6 Dec 2026: "collapse them"). */
+export function contentBox(el: HTMLElement): BlockBox {
+  const whole = el.getBoundingClientRect();
+  const field = [...el.querySelectorAll("input, textarea")].find(unusedField);
+  const parts = field?.parentElement
+    ? [...field.parentElement.children].filter(
+        (c) => !unusedField(c) && getComputedStyle(c).position !== "absolute" && c.getBoundingClientRect().height > 0,
+      )
+    : [];
+  if (!parts.length) return { top: whole.top, bottom: whole.bottom, left: whole.left, right: whole.right };
+  const rects = parts.map((c) => c.getBoundingClientRect());
+  return {
+    top: Math.min(...rects.map((r) => r.top)),
+    bottom: Math.max(...rects.map((r) => r.bottom)),
+    left: whole.left,
+    right: whole.right,
+  };
+}
+
 const LAYER = "bn-block-frame-layer";
 
 /** Draw a frame behind each element of `runs` (runs of adjacent blocks, in page
@@ -70,7 +103,7 @@ export function drawBlockFrames(host: HTMLElement, runs: HTMLElement[][]): void 
   const boxes = frameBoxes(
     runs.map((run) =>
       run.map((el) => {
-        const r = el.getBoundingClientRect();
+        const r = contentBox(el);
         return {
           top: r.top - origin.top,
           bottom: r.bottom - origin.top,

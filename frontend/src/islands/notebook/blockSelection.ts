@@ -406,11 +406,19 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
           };
           const reflow = typeof ResizeObserver === "function" ? new ResizeObserver(draw) : null;
           reflow?.observe(editorView.dom);
+          // A card's empty title or note slot joins its frame while it is typed
+          // in, and leaves it after (blockFrames.contentBox): focus is no change
+          // of the editor's state, so it is listened for.
+          // After the event, once focus has settled on its new element.
+          const focus = ["focusin", "focusout"] as const;
+          const settle = () => queueMicrotask(draw);
+          focus.forEach((t) => editorView.dom.addEventListener(t, settle));
           draw();
           return {
             update: draw,
             destroy: () => {
               types.forEach((t) => window.removeEventListener(t, backstop, true));
+              focus.forEach((t) => editorView.dom.removeEventListener(t, settle));
               reflow?.disconnect();
               if (host) drawBlockFrames(host, []);
             },

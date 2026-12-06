@@ -5,7 +5,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { drawBlockFrames, frameBoxes } from "./blockFrames";
+import { contentBox, drawBlockFrames, frameBoxes } from "./blockFrames";
 
 const box = (top: number, bottom: number, left = 0, right = 100) => ({ top, bottom, left, right });
 
@@ -30,6 +30,51 @@ describe("frameBoxes", () => {
     const boxes = frameBoxes([[box(0, 10, 20, 80), box(20, 30, 0, 100)], [box(50, 60, 10, 90)]]);
     expect(boxes.map((b) => [b.left, b.right])).toEqual([[0, 100], [0, 100], [10, 90]]);
     expect(boxes[2]).toMatchObject({ joinedStart: false, joinedEnd: false });
+  });
+});
+
+describe("contentBox", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  /** A card block: an empty title slot (0–30), the card (30–100), an empty note slot (100–130). */
+  function cardBlock() {
+    const block = document.createElement("div");
+    const title = document.createElement("input");
+    title.placeholder = "Title";
+    const card = document.createElement("div");
+    const note = document.createElement("textarea");
+    note.placeholder = "Note";
+    block.append(title, card, note);
+    document.body.append(block);
+    const at = (el: Element, top: number, bottom: number) =>
+      (el.getBoundingClientRect = () => ({ top, bottom, left: 0, right: 100, height: bottom - top }) as DOMRect);
+    at(block, 0, 130);
+    at(title, 0, 30);
+    at(card, 30, 100);
+    at(note, 100, 130);
+    return { block, title, note };
+  }
+
+  it("leaves a card's empty title and note slots out of its frame (owner, 6 Dec: collapse them)", () => {
+    const { block } = cardBlock();
+    expect(contentBox(block)).toMatchObject({ top: 30, bottom: 100 });
+  });
+
+  it("takes a slot in once it holds words, or while it is typed in", () => {
+    const { block, title, note } = cardBlock();
+    title.value = "Why they stall";
+    expect(contentBox(block)).toMatchObject({ top: 0, bottom: 100 });
+    note.focus();
+    expect(contentBox(block)).toMatchObject({ top: 0, bottom: 130 });
+  });
+
+  it("is the block's own box when it has no slots", () => {
+    const p = document.createElement("p");
+    document.body.append(p);
+    p.getBoundingClientRect = () => ({ top: 5, bottom: 25, left: 0, right: 80 }) as DOMRect;
+    expect(contentBox(p)).toEqual({ top: 5, bottom: 25, left: 0, right: 80 });
   });
 });
 

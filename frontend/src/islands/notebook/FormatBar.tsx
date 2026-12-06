@@ -70,6 +70,10 @@ export function FormatBar({ editor, editable }: { editor: Editor; editable: bool
     const dom = editor.view.dom;
     dom.addEventListener("mousedown", down);
     window.addEventListener("mouseup", up);
+    // A drag ends with dragend or a drop, and a press can end outside the
+    // window: all end the press, or the bar stayed away (review, 6 Dec).
+    const ends = ["dragend", "drop", "blur"] as const;
+    ends.forEach((e) => window.addEventListener(e, up, true));
     window.addEventListener("scroll", update, true);
     window.addEventListener("resize", update);
     // Text moves without a transaction when a card above loads or a clip opens.
@@ -79,6 +83,7 @@ export function FormatBar({ editor, editable }: { editor: Editor; editable: bool
       events.forEach((e) => editor.off(e, update));
       dom.removeEventListener("mousedown", down);
       window.removeEventListener("mouseup", up);
+      ends.forEach((e) => window.removeEventListener(e, up, true));
       window.removeEventListener("scroll", update, true);
       window.removeEventListener("resize", update);
       watch?.disconnect();
@@ -105,11 +110,15 @@ export function FormatBar({ editor, editable }: { editor: Editor; editable: bool
     </button>
   );
   const chain = () => editor.chain().focus(null, { scrollIntoView: false });
+  // A heading cannot sit in a list: made there, it split the list in two. The
+  // insert menu leaves it out in a list too (review, 6 Dec).
+  const { $from, $to } = editor.state.selection;
+  const inList = $from.depth > 1 || $to.depth > 1;
   return (
     <div className="bn-nb-fmt" aria-hidden="true" style={{ top: place.top, left: place.left }}>
       {button(t("format.bold"), editor.isActive("bold"), () => chain().toggleBold().run(), <b>B</b>)}
       {button(t("format.italic"), editor.isActive("italic"), () => chain().toggleItalic().run(), <i>I</i>)}
-      {button(t("format.heading"), editor.isActive("heading"), () => chain().toggleHeading({ level: 2 }).run(), "H")}
+      {inList ? null : button(t("format.heading"), editor.isActive("heading"), () => chain().toggleHeading({ level: 2 }).run(), "H")}
       {button(
         t("format.highlight"),
         editor.isActive("highlight"),

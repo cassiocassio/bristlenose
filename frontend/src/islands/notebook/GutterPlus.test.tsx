@@ -379,6 +379,17 @@ describe("the menu on the +'s line", () => {
     }
   });
 
+  it("shows the commands again when a / is typed after a list was opened from the +", async () => {
+    // Review, 6 Dec: Tag › then a typed "/" kept the tags up, and Return put a tag in.
+    await ensureNotebookStrings();
+    const { editor, rows, click } = setUp();
+    click("#Tag");
+    expect(rows()[0]).toBe("trust");
+    act(() => editor.view.dispatch(editor.state.tr.insertText("/")));
+    expect(rows()[0]).toContain("Heading");
+    editor.view.dom.remove();
+  });
+
   it("puts a tag chosen from there into the line", async () => {
     await ensureNotebookStrings();
     const { editor, click, blocks } = setUp();

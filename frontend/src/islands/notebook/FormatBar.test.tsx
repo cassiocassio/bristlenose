@@ -117,4 +117,38 @@ describe("the format bar's buttons", () => {
     view.rerender(<FormatBar editor={asReact(editor)} editable={false} />);
     expect(view.container.querySelector(".bn-nb-fmt")).toBeNull();
   });
+
+  it("comes back after a drag, which ends with dragend rather than a mouseup", async () => {
+    // Review, 6 Dec: after a drag the bar stayed away until the next click.
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const view = render(<FormatBar editor={asReact(editor)} editable />);
+    editor.view.posAtCoords = () => null;
+    act(() => {
+      editor.view.dom.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    act(() => {
+      window.dispatchEvent(new Event("dragend"));
+      select(editor, 11, 15);
+    });
+    expect(view.container.querySelector(".bn-nb-fmt")).not.toBeNull();
+  });
+
+  it("offers no Heading in a list, where one would split the list", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    act(() => {
+      editor.commands.setContent({
+        type: "doc",
+        content: [
+          { type: "title", content: [{ type: "text", text: "Findings" }] },
+          { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "an item" }] }] }] },
+        ],
+      });
+    });
+    const view = render(<FormatBar editor={asReact(editor)} editable />);
+    act(() => select(editor, 13, 16));
+    const labels = [...view.container.querySelectorAll(".bn-nb-fmt button")].map((b) => b.textContent);
+    expect(labels).toEqual(["B", "I", "A"]);
+  });
 });

@@ -278,6 +278,35 @@ describe("the menu", () => {
     expect(view.container.querySelector('[role="listbox"]')).toBeNull();
   });
 
+  it("replaces the whole word when the caret was moved back into it", async () => {
+    // Review, 6 Dec: "see #trux", ←, Return left "[trust] x".
+    await ensureNotebookStrings();
+    const editor = makeEditor("see");
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, " #trux");
+    act(() => {
+      const at = editor.state.selection.head - 1;
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at)));
+    });
+    expect(view.container.querySelector('[role="listbox"]')!.textContent).toContain("trust");
+    key(editor, "Enter");
+    expect(editor.getText()).not.toContain("x");
+    expect(editor.getText()).not.toContain("#tru");
+  });
+
+  it("puts nothing in from a click while an input method is composing", async () => {
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, " @");
+    const before = editor.getText();
+    Object.defineProperty(editor.view, "composing", { configurable: true, get: () => true });
+    act(() => {
+      fireEvent.mouseDown(view.container.querySelector('[role="option"]')!);
+    });
+    expect(editor.getText()).toBe(before);
+  });
+
   it("keeps Escape to itself", async () => {
     await ensureNotebookStrings();
     const editor = makeEditor();

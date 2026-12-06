@@ -89,8 +89,13 @@ export function triggerAt(state: EditorState): Trigger | null {
   const prev = before[before.length - length - 1];
   const loose = m[2] !== undefined && prev !== undefined && !/[\s\u00a0]/.test(prev);
   if (loose && m[3] === "") return null;
+  // The word runs on past the caret when it was moved back into it (to fix a
+  // typo, say): a row then replaces all of it, not only what is before the
+  // caret (review, 6 Dec: "see #trux", ←, Return left "[trust] x").
+  const after = $c.parent.textBetween($c.parentOffset, $c.parent.content.size, undefined, "\ufffc");
+  const rest = /^[^\s\u00a0\ufffc/@#\uff0f\uff20\uff03]*/.exec(after)?.[0].length ?? 0;
   return {
-    kind, query: m[3], from: $c.pos - length, to: $c.pos, inList: $c.depth > 1,
+    kind, query: m[3], from: $c.pos - length, to: $c.pos + rest, inList: $c.depth > 1,
     ...(loose ? { loose } : {}),
     ...(m[2] !== undefined ? { wide: true } : {}),
   };
@@ -263,7 +268,9 @@ export function InsertMenu({
   const [menu, setMenu] = useState<Trigger | null>(null);
   // A row's list (Signals ›, and from the +'s line People and Tag): the trigger
   // it was chosen on shows that list; any other trigger closes it.
-  const [sub, setSub] = useState<{ from: number; list: "signals" | "@" | "#" } | null>(null);
+  // `opened` is whether it was chosen in the +'s menu: a "/" typed there
+  // afterwards is a new menu, whose own rows show (review, 6 Dec).
+  const [sub, setSub] = useState<{ from: number; list: "signals" | "@" | "#"; opened: boolean } | null>(null);
   // The row it would take, for this menu and query: a new query starts at the top.
   const [choice, setChoice] = useState<{ of: string; index: number }>({ of: "", index: 0 });
 
@@ -285,7 +292,8 @@ export function InsertMenu({
     };
   }, [editor]);
 
-  const subList = menu !== null && menu.kind === "/" && sub?.from === menu.from ? sub.list : null;
+  const subList =
+    menu !== null && menu.kind === "/" && sub?.from === menu.from && sub.opened === Boolean(menu.opened) ? sub.list : null;
   const inSignals = subList === "signals";
   // Which list the rows are: a sub-list chosen on this trigger, or its own.
   const list = subList ?? menu?.kind ?? "/";
@@ -309,7 +317,7 @@ export function InsertMenu({
       editor.chain().focus(null, { scrollIntoView: false }).insertContentAt({ from: menu.from, to: menu.to }, mark(to)).run();
     // From the +'s line, a row opens its list in place: nothing is typed, so
     // nothing is left behind if the list is closed (review).
-    const open = (to: "signals" | "@" | "#") => () => setSub({ from: menu.from, list: to });
+    const open = (to: "signals" | "@" | "#") => () => setSub({ from: menu.from, list: to, opened: Boolean(menu.opened) });
     // A lone "#" at a line's start waits for "# " (a heading) and opens no menu,
     // so Tag there opens its list in place on the "/", as Signals does (review).
     const atLineStart = editor.state.doc.resolve(menu.from).parentOffset === 0;
@@ -317,7 +325,7 @@ export function InsertMenu({
       ? open("#")
       : atLineStart
         ? () => {
-            setSub({ from: menu.from, list: "#" });
+            setSub({ from: menu.from, list: "#", opened: false });
             retype("/")();
           }
         : retype("#");
@@ -348,7 +356,7 @@ export function InsertMenu({
                 label: t("common:nav.signals"),
                 run: () => {
                   if (menu.opened) return open("signals")();
-                  setSub({ from: menu.from, list: "signals" });
+                  setSub({ from: menu.from, list: "signals", opened: false });
                   retype("/")();
                 },
               },
@@ -501,6 +509,10 @@ export function InsertMenu({
         aria-label={r.spoken}
         onMouseDown={(e) => {
           e.preventDefault();
+          // Never under an input method's composition (§4.5): the row would be
+          // put in, and the method would then write its mark back after it
+          // (review, 6 Dec). The keys already wait for it.
+          if (editor.view.composing) return;
           r.run();
         }}
         // A move, not an arrival: a menu opening under a resting pointer keeps its first row.

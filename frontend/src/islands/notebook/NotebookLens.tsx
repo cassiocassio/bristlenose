@@ -942,7 +942,12 @@ function NotebookEditor({
       if (action === "formatBold") run.toggleBold().run();
       else if (action === "formatItalic") run.toggleItalic().run();
       else if (action === "formatHighlight") run.toggleHighlight().run();
-      else if (action === "formatHeading") run.toggleHeading({ level: 2 }).run();
+      else if (action === "formatHeading") {
+        // Not in a list, where a heading splits it (the bar and the insert menu
+        // leave it out there too).
+        const { $from, $to } = editor.state.selection;
+        if ($from.depth <= 1 && $to.depth <= 1) run.toggleHeading({ level: 2 }).run();
+      }
       else if (action === "moveBlockUp" || action === "moveBlockDown") {
         const tr = moveBlockBy(editor.state, action === "moveBlockUp");
         if (tr) editor.view.dispatch(tr);

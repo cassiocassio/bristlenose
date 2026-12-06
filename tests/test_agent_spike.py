@@ -22,6 +22,32 @@ def test_escape_breaks_markers_in_every_string() -> None:
     assert out["n"] == 3
 
 
+def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from bristlenose.server import speaker_slots
+    from bristlenose.server.grounding import load_discussion_state, quote_dom_id
+    from bristlenose.server.routes import discussion
+
+    visible = SimpleNamespace(participant_id="p1", start_timecode=12.0, ordinal=0)
+    visible_id = quote_dom_id("p1", 12.0, 0)
+    record = {"guide": True, "sections": [{"id": "s1", "title": "Guide", "items": [
+        {"id": "s1.1", "terse": "Question", "verbatim": "Planned?", "source": "planned", "asks": []},
+        {"id": "a1", "verbatim": "Raw moderator turn", "source": "asked", "asks": []},
+    ]}], "quotes": [
+        {"dom_id": visible_id, "text": "visible evidence", "participant": "p1", "session": "s1"},
+        {"dom_id": "hidden", "text": "hidden evidence", "participant": "p2", "session": "s2"},
+        {"text": "unmatched evidence", "participant": "p3", "session": "s3"},
+    ]}
+    monkeypatch.setattr(discussion, "get_discussion_payload", lambda *args: discussion.DiscussionResponse(status="ready", record=record))
+    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *args: [visible])
+    result = load_discussion_state(None, 1, None)
+    assert [q["quote_id"] for q in result["quotes"]] == [visible_id]
+    assert [i["id"] for i in result["sections"][0]["items"]] == ["s1.1"]
+    assert "hidden evidence" not in str(result) and "unmatched evidence" not in str(result)
+    assert "Raw moderator turn" not in str(result)
+
+
 def test_handles_start_after_the_fixed_refs_and_dedupe() -> None:
     table = HandleTable(0)
     result = {"quotes": [

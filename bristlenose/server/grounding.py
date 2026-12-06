@@ -147,6 +147,38 @@ def load_session_status(db: Any, project_id: int, app_state: Any) -> dict[str, A
                           "state": row.state, "failure_reason": row.failure_reason} for row in rows]}
 
 
+def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[str, Any]:
+    """Guide items and territory evidence, limited to quotes Ask may read.
+
+    The Discussion lens sends hidden quotes to its own store for instant undo.
+    Ask must filter at this boundary, before handing anything to a model.
+    """
+    from bristlenose.server.routes.discussion import get_discussion_payload
+    from bristlenose.server.speaker_slots import analysis_quotes
+
+    payload = get_discussion_payload(db, project_id, project_dir)
+    record = payload.record
+    if record is None:
+        return {"status": payload.status}
+    visible = {quote_dom_id(q.participant_id, q.start_timecode, q.ordinal)
+               for q in analysis_quotes(db, project_id)}
+    sections = []
+    for section in record.get("sections", []):
+        items = [{"id": item.get("id"), "label": item.get("terse"),
+                  "question": item.get("verbatim"), "source": item.get("source"),
+                  "asks": [{"turn": a.get("turn"), "session": a.get("session")}
+                           for a in item.get("asks", [])]}
+                 for item in section.get("items", []) if item.get("source") in ("planned", "both")]
+        sections.append({"id": section.get("id"), "title": section.get("title"), "items": items})
+    quotes = [{"quote_id": q["dom_id"], "text": q.get("text", ""),
+               "participant": q.get("participant"), "session_id": q.get("session"),
+               "timecode": q.get("time"), "section": q.get("section"),
+               "after_item": q.get("after_item")}
+              for q in record.get("quotes", []) if q.get("dom_id") in visible]
+    return {"status": payload.status, "guide": record.get("guide", False),
+            "guide_problem": record.get("guide_problem", ""), "sections": sections, "quotes": quotes}
+
+
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------

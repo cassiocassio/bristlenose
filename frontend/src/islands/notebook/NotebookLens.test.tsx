@@ -35,7 +35,7 @@ const quotesCtx = vi.hoisted(() => ({ toggleStar: vi.fn() }));
 vi.mock("../../contexts/QuotesContext", () => quotesCtx);
 
 import type { Editor } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { NotebookLens } from "./NotebookLens";
 import { isInNotebook } from "./NotebookToggle";
 import { addBelow } from "./GutterPlus";
@@ -441,6 +441,96 @@ describe("the quote cards elsewhere follow the page", () => {
     act(() => editor.view.dispatch(editor.state.tr.insert(editor.state.doc.content.size, card).setMeta("uiEvent", "paste")));
     await waitFor(() => expect(holdsCard(puts[puts.length - 1])).toBe(true), { timeout: 12000 });
     await waitFor(() => expect(isInNotebook(quoteId, false)).toBe(true));
+  }, 40000);
+});
+
+describe("what assistive technology hears, and the keyboard's way below a card", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  const row = (blockId: string, quoteId: string) => ({
+    blockId, kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null,
+    quote: { id: quoteId, participant: "p9", session: "s1", start: 1, end: 2, text: "t" },
+  });
+  function serve() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "paragraph", content: [{ type: "text", text: "Lead" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+                { type: "evidence", attrs: { blockId: "b" } },
+              ],
+            },
+            blocks: [row("a", "q-p9-1"), row("b", "q-p9-2")],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+  }
+  const cardPos = (editor: Editor, id: string) => {
+    let at = -1;
+    editor.state.doc.forEach((n, pos) => {
+      if (n.type.name === "evidence" && n.attrs.blockId === id) at = pos;
+    });
+    return at;
+  };
+
+  it("says the same message again as a new announcement, and not every routine save", async () => {
+    // Review, 6 Dec: a second identical refusal changed nothing in the live
+    // region, so it was not announced; and "Saving… Saved" after every pause
+    // talked over the messages that matter.
+    serve();
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await waitFor(() => expect(dom.querySelector("[data-node-view-wrapper]")).not.toBeNull());
+    const editor = dom.editor as unknown as Editor;
+    const live = document.querySelector('.bn-sr-only[role="status"]') as HTMLElement;
+    expect(live).not.toBeNull();
+    expect(document.querySelector('.bn-nb-save[role="status"]')).toBeNull(); // the shown line is not live
+    // The routine "Saved" is shown, and not announced.
+    expect(document.querySelector(".bn-nb-save")?.textContent).toBe("Saved");
+    expect(live.textContent).toBe("");
+    const typeOver = () => {
+      const at = cardPos(editor, "a");
+      act(() => editor.view.dispatch(editor.state.tr.insertText("x", at, at + editor.state.doc.nodeAt(at)!.nodeSize)));
+    };
+    typeOver();
+    const first = live.querySelector("span");
+    expect(first?.textContent).toMatch(/^Evidence can’t be typed over\./);
+    typeOver();
+    const second = live.querySelector("span");
+    expect(second?.textContent).toBe(first?.textContent); // the same message
+    expect(second).not.toBe(first); // a new node: said again
+  }, 40000);
+
+  it("starts a line below a selected card from Format ▸ Insert…, as the + does", async () => {
+    // Review, 6 Dec: with a card selected there was no text caret, so a page
+    // ending in a card, or two cards together, had no keyboard way in between.
+    serve();
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await waitFor(() => expect(dom.querySelectorAll("[data-node-view-wrapper]").length).toBe(2));
+    const editor = dom.editor as unknown as Editor;
+    expect(dom.getAttribute("aria-multiline")).toBe("true");
+    act(() => editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, cardPos(editor, "a")))));
+    act(() => {
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "formatInsert" } }));
+    });
+    const kinds: string[] = [];
+    editor.state.doc.forEach((n) => kinds.push(n.type.name === "evidence" ? `[${n.attrs.blockId}]` : n.textContent || "_"));
+    expect(kinds).toEqual(["Study", "Lead", "[a]", "_", "[b]"]);
+    expect(editor.state.selection.$from.parent.type.name).toBe("paragraph"); // the caret is on the new line
   }, 40000);
 });
 

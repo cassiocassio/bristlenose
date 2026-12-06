@@ -36,9 +36,9 @@ import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
 import { postNotebookUndoState } from "./notebookBridge";
 import { inNotebookPage } from "../../utils/contextPlace";
-import { BlockSelectionExt, moveBlockBy } from "./blockSelection";
+import { BlockSelection, BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { FormatBar } from "./FormatBar";
-import { GutterPlus } from "./GutterPlus";
+import { GutterPlus, addBelow } from "./GutterPlus";
 import { UndoNamesExt } from "./undoNames";
 import { NewestUndoKeys, newest, newestLabels, runNewest, watchUndoStore } from "./undoTimeline";
 import { subscribe as subscribeUndo } from "../../contexts/UndoStore";
@@ -401,7 +401,14 @@ function NotebookEditor({
   }, [blocks]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved" });
   const [notice, setNotice] = useState(initial.removedNotice);
-  const [status, setStatus] = useState("");
+  // A message about an act ("can't be typed over", "nothing was moved"). `n`
+  // counts them, so the same message said twice is a new node in the live
+  // region (announced again) and restarts its clock (accessibility review, 6 Dec).
+  const [status, setStatusState] = useState({ text: "", n: 0 });
+  const setStatus = useCallback(
+    (text: string) => setStatusState((s) => ({ text, n: text ? s.n + 1 : s.n })),
+    [],
+  );
   const [leaseLost, setLeaseLost] = useState(initial.lease.heldByOther);
   const editorRef = useRef<Editor | null>(null);
   /** Block ids the server held when this editor last agreed with it. */
@@ -506,10 +513,10 @@ function NotebookEditor({
   }, [readOnly]);
   // A transient message ("can't be typed over", "taken out") gives the line back after a while.
   useEffect(() => {
-    if (!status) return;
+    if (!status.text) return;
     const timer = setTimeout(() => setStatus(""), 6000);
     return () => clearTimeout(timer);
-  }, [status]);
+  }, [status.text, status.n, setStatus]);
 
   const setClipOpen = useCallback(
     (blockId: string, open: boolean) => {
@@ -572,7 +579,7 @@ function NotebookEditor({
     ],
     content: startDoc as unknown as Record<string, unknown>,
     shouldRerenderOnTransaction: false,
-    editorProps: { attributes: { class: "bn-nb-doc", "aria-label": t("editorLabel") } },
+    editorProps: { attributes: { class: "bn-nb-doc", "aria-label": t("editorLabel"), "aria-multiline": "true" } },
     onUpdate: () => saver.changed(),
   });
   useLayoutEffect(() => {
@@ -737,7 +744,7 @@ function NotebookEditor({
         // meanwhile): said, never an unhandled rejection.
         .catch(refused);
     },
-    [editor, client, t],
+    [editor, client, t, setStatus],
   );
   useEffect(() => {
     let live = true;
@@ -797,7 +804,13 @@ function NotebookEditor({
       // A quote's title or note has the keyboard: ⇧⌘I is not the page's then.
       const here = document.activeElement;
       if (here instanceof HTMLInputElement || here instanceof HTMLTextAreaElement) return;
-      const { $from, empty } = editor.state.selection;
+      // A card or blocks selected: a new line below them, as the + beside a block
+      // makes. With no text caret there was no keyboard way to write after a card
+      // at the page's end or between two cards (accessibility review, 6 Dec).
+      const sel = editor.state.selection;
+      if (sel instanceof BlockSelection) return addBelow(editor, sel.range[1]);
+      if (sel instanceof NodeSelection && sel.$from.depth === 0) return addBelow(editor, sel.$from.index(0));
+      const { $from, empty } = sel;
       if (!empty || !$from.parent.isTextblock || $from.parent.type.name === "title") return;
       const before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
       editor.chain().focus(null, { scrollIntoView: false }).insertContent(before && !/\s$/.test(before) ? " /" : "/").run();
@@ -1173,7 +1186,7 @@ function NotebookEditor({
     setSaveState({ kind: "pending" });
     saver.resume();
     void syncFromServer();
-  }, [client, onReload, saver, syncFromServer, t]);
+  }, [client, onReload, saver, syncFromServer, t, setStatus]);
 
   const discardMine = useCallback(() => {
     saver.discard();
@@ -1194,6 +1207,14 @@ function NotebookEditor({
     () => ({ blocks, byId: host.byId, renderCard, setField, setClipOpen, readOnly }),
     [blocks, host.byId, renderCard, setField, setClipOpen, readOnly],
   );
+
+  const saveLine = saver.stranded
+    ? t("unsavedChanges")
+    : SAVE_KEYS[saveState.kind]
+      ? t(SAVE_KEYS[saveState.kind] as string)
+      : "";
+  // Only a save that went wrong is said aloud; the routine ones are shown.
+  const saveAlarm = saver.stranded || saveState.kind === "failed" || saveState.kind === "conflict" ? saveLine : "";
 
   return (
     <section className="bn-notebook" data-readonly={readOnly || undefined}>
@@ -1245,13 +1266,14 @@ function NotebookEditor({
         />
       ) : null}
       {editor ? <GutterPlus editor={editor} editable={!readOnly} /> : null}
-      <p className="bn-nb-save" role="status" aria-live="polite">
-        {status ||
-          (saver.stranded
-            ? t("unsavedChanges")
-            : SAVE_KEYS[saveState.kind]
-              ? t(SAVE_KEYS[saveState.kind] as string)
-              : "")}
+      <p className="bn-nb-save">{status.text || saveLine}</p>
+      {/* What is announced: messages about acts, each a new node, and a save
+          that went wrong. Not "Saving…" and "Saved" after every pause in
+          typing, which would talk over everything else (accessibility
+          review, 6 Dec). */}
+      <p className="bn-sr-only" role="status" aria-live="polite">
+        {status.text ? <span key={status.n}>{status.text}</span> : null}
+        {saveAlarm ? <span>{saveAlarm}</span> : null}
       </p>
     </section>
   );

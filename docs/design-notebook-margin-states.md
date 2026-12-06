@@ -274,3 +274,18 @@ From building the tables, 6 Dec 2026. **F** findings are in the product; **L** f
   - **Targets under 24 px:** the + is now 24 px (6 Dec; `tests/test_notebook_plus_size.py` holds code and stylesheet equal). The grip, 16 px wide, still relies on spacing, which it does not quite have beside the +; its size comes with the grip design the owner picks in the lab.
   - **A single-pointer move in the browser** (2.5.7): the Mac has Format ▸ Move Block; the browser has no menu bar. A click on the grip opening Move Up, Move Down, Remove from Notebook is new UI, the owner's call.
   - **Typing over a text-only block selection** is swallowed silently: it wants a message, as the card guard's.
+
+## 9. Decisions waiting on the owner (6 Dec)
+
+Each with what it would change, so an answer is enough to build it.
+
+| Decision | Options | What each changes |
+|---|---|---|
+| **The + after typing** | (a) as now: the + comes back on the next change that is not typing (a caret move, the server's), under a still pointer. (b) As Notion: it stays away until the mouse moves. | (a) nothing. (b) `GutterPlus.tsx`'s `changed` stops re-placing after a typed change until a `mousemove`; one test flips. |
+| **A drop onto another project** | (a) a copy there: the words, speaker code and timecode, with the study it came from noted, and no live link. (b) Not allowed: no highlight on another project's row. | (a) a new block kind or a pasted snapshot, a consent note (participants consented to one study; `docs/methodology/consent-gradient.md`), and the sidebar's spring-loading (filed in the launch inventory). (b) nothing beyond the sidebar drop on this project's rows. |
+| **The grip's menu** (the lab switch) | (a) build it: a click on the grip opens Move Block Up, Move Block Down, Remove. (b) leave the click as select only. | (a) the browser gets a way to move a block without dragging (WCAG 2.5.7); shipped strings; the lab's `gripmenu.cjs` is the behaviour spec. (b) the browser still lacks one; the Mac has Format ▸ Move Block. |
+| **Announcements** | approve, reword or drop the wording in §8 | approved keys go into all 21 locales, then into the live region. |
+| **One step for a selection with gaps** | (a) Move Up/Down gathers it, as a drop does. (b) Each block steps past its neighbour, gaps kept. (c) Greyed, as now. | the lab's menu and the Mac menu follow the rule; ⌘X/⌘V gathers either way. |
+| **The grip and its target** | the lab's presets A–E | the grip's size, and with it the last target under 24 px. |
+| **Shift-click after ⌘-clicks** | (a) adds the run, as now. (b) replaces the last Shift range, so it can shrink (what the Finder probably does; check by hand: list view, click A, ⌘-click D, Shift-click F, then Shift-click E). | `select()` in the lab, and the product's port. |
+| **Smaller choices** | the badge's colour (the Finder's red or the accent); a 3-point drag start (the HIG) or the house's 4 px; marking a heading's whole section on press | each is one line in the lab. |

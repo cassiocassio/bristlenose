@@ -1551,7 +1551,12 @@ extension AskSession {
         // Is it about the study at all? A separate three-way call: the plan
         // step alone always picks a study intent ("how are you?" became
         // "who was interviewed"). Probe: 31 of 32 (apple_plan/gate.swift).
-        let kind = try await gate(prompt, facts: facts)
+        let kind: String
+        if Self.factKind(prompt.lowercased(), tags: facts.tags) != nil {
+            kind = "study"
+        } else {
+            kind = try await gate(prompt, facts: facts)
+        }
         guard live(turn) else { throw CancellationError() }
         record?.tools.append(["tool": "gate", "args": ["prompt": prompt], "result": kind])
         let nPeople = facts.participants.filter { $0.code.hasPrefix("p") }.count

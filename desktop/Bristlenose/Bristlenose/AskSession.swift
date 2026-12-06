@@ -398,6 +398,9 @@ final class AskSession: ObservableObject {
         guard live(turn) else { throw CancellationError() }
         let hidden = Set(raw as? [String] ?? [])
         guard !hidden.isEmpty else { return }
+        // AutoCode counts do not carry quote ids, so a row-level redactor
+        // cannot know which old total included a quote hidden since the read.
+        claudeHistory = Self.redactAutocodeHistory(claudeHistory)
         let hiddenRefs = Set(refs.filter { $0.value.kind == "quote" && hidden.contains($0.value.fields["id"] ?? "") }.keys)
         guard !hiddenRefs.isEmpty else { return }
         for h in hiddenRefs { refs[h] = nil }
@@ -422,6 +425,47 @@ final class AskSession: ObservableObject {
             appleSession = nil
             notice("Quotes you hid are no longer shared, so Apple Intelligence starts a fresh conversation.", .info)
         }
+    }
+
+    /// Drop earlier AutoCode counts and their assistant descriptions while
+    /// retaining every tool-use/result pair. Re-reading gives current counts.
+    static func redactAutocodeHistory(_ history: [[String: Any]]) -> [[String: Any]] {
+        var result = history
+        var start = 0
+        while start < result.count {
+            var end = start + 1
+            while end < result.count {
+                if result[end]["role"] as? String == "user", result[end]["content"] is String { break }
+                end += 1
+            }
+            let ids = Set(result[start..<end].flatMap { message in
+                (message["content"] as? [[String: Any]] ?? []).compactMap { block -> String? in
+                    guard block["type"] as? String == "tool_use", block["name"] as? String == "get_autocode" else { return nil }
+                    return block["id"] as? String
+                }
+            })
+            if !ids.isEmpty {
+                for i in start..<end {
+                    guard let blocks = result[i]["content"] as? [[String: Any]] else { continue }
+                    if result[i]["role"] as? String == "assistant" {
+                        let calls = blocks.filter { $0["type"] as? String == "tool_use" }
+                        result[i]["content"] = calls.isEmpty
+                            ? [["type": "text", "text": "Earlier AutoCode details were cleared."]]
+                            : calls
+                    } else {
+                        result[i]["content"] = blocks.map { block -> [String: Any] in
+                            guard block["type"] as? String == "tool_result",
+                                  ids.contains(block["tool_use_id"] as? String ?? "") else { return block }
+                            var clean = block
+                            clean["content"] = #"{"removed":"AutoCode counts may have changed"}"#
+                            return clean
+                        }
+                    }
+                }
+            }
+            start = end
+        }
+        return result
     }
 
     /// The marker carries no quote id, so the harness's leak check stays true.

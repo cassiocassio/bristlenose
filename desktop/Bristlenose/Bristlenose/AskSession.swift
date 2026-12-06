@@ -1899,7 +1899,13 @@ extension AskSession {
                     }
                 }
             }
-            let rows = people.sorted { (counts[$0.code] ?? 0) > (counts[$1.code] ?? 0) }.map { person -> String in
+            let rows = people.sorted { a, b in
+                let aCount = counts[a.code] ?? 0, bCount = counts[b.code] ?? 0
+                if fact == "talk_time" { return aCount > bCount }
+                let aShare = a.quotes > 0 ? Double(aCount) / Double(a.quotes) : 0
+                let bShare = b.quotes > 0 ? Double(bCount) / Double(b.quotes) : 0
+                return aShare > bShare
+            }.map { person -> String in
                 let n = counts[person.code] ?? 0
                 if fact == "talk_time" { return "\(pref(person.code)) \(n)" }
                 let pct = person.quotes > 0 ? Int((Double(n) / Double(person.quotes) * 100).rounded()) : 0

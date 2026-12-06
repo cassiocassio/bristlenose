@@ -233,6 +233,9 @@ private final class WidthReadings {
 }
 
 struct ContentView: View {
+    #if DEBUG
+    @State private var askReportSize = CGSize.zero
+    #endif
 
     @Environment(\.openWindow) private var openWindow
     @EnvironmentObject var serveFleet: ServeFleet
@@ -826,9 +829,10 @@ struct ContentView: View {
         } detail: {
             detail
                 #if DEBUG
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { askReportSize = $0 }
                 .overlay(alignment: .bottomTrailing) {
                     if bridgeHandler.documentState == .spa {
-                        AskOverlay(bridge: bridgeHandler) { openWindow(id: "ask") }
+                        AskOverlay(bridge: bridgeHandler, reportSize: askReportSize) { openWindow(id: "ask") }
                     }
                 }
                 #endif

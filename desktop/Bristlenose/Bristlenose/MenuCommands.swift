@@ -979,6 +979,11 @@ private struct FindMenuContent: View {
 // MARK: - View menu
 
 private struct ViewMenuContent: View {
+    #if DEBUG
+    @ObservedObject private var askHost = AskHost.shared
+    @Environment(\.openWindow) private var openAskWindow
+    @Environment(\.dismissWindow) private var dismissAskWindow
+    #endif
     /// The lenses on which View ▸ Focus Mode is live. Each has a recede
     /// transform in `templates/focus-mode.css`; the bare `z` route gate in
     /// `useKeyboardShortcuts.ts` lists the same lenses, and the two must agree.
@@ -1072,6 +1077,32 @@ private struct ViewMenuContent: View {
     private var onScreens: Bool { bridgeHandler.commandTab == .screens }
 
     var body: some View {
+        #if DEBUG
+        Button("Show Ask") {
+            if askHost.presentation == .window { dismissAskWindow(id: "ask") }
+            askHost.attach(bridgeHandler)
+            askHost.presentation = .composer
+        }
+        .disabled(bridgeHandler.documentState != .spa || (askHost.session.bridge === bridgeHandler && askHost.presentation == .composer))
+        Button("Hide Ask") {
+            if askHost.presentation == .window { dismissAskWindow(id: "ask") }
+            askHost.attach(bridgeHandler)
+            askHost.presentation = .hidden
+        }
+        .disabled(bridgeHandler.documentState != .spa || (askHost.session.bridge === bridgeHandler && askHost.presentation == .hidden))
+        Button(askHost.presentation == .window ? "Move Ask to Report Window" : "Open Ask in New Window") {
+            if askHost.presentation == .window && askHost.session.bridge === bridgeHandler {
+                askHost.presentation = .composer
+                dismissAskWindow(id: "ask")
+            } else {
+                askHost.attach(bridgeHandler)
+                askHost.presentation = .window
+                openAskWindow(id: "ask")
+            }
+        }
+        .disabled(bridgeHandler.documentState != .spa)
+        Divider()
+        #endif
         // Lens shortcuts ⌘1 onwards — ⌘1–⌘6 for the six shipping lenses, ⌘7 for
         // Screens while Read shared screens is on, dimmed unless the front
         // window's project has shared screens to show (`screensLensAvailable`,

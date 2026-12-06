@@ -12,9 +12,20 @@ import SwiftUI
 
 struct AskWindowRoot: View {
     @ObservedObject private var host = AskHost.shared
+    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
-        AskPanelView(session: host.session, draft: $host.draft)
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button {
+                    host.presentation = .composer
+                    dismissWindow(id: "ask")
+                } label: { Image(systemName: "arrow.down.left.square") }
+                    .buttonStyle(.plain).help("Move Ask to Report Window")
+            }.padding(8)
+            AskPanelView(session: host.session, draft: $host.draft)
+        }
             .frame(minWidth: 300, idealWidth: 340, minHeight: 420)
             // The menu bar finds the front window's report through this value
             // (ContentView). Without it, Edit ▸ Undo after a hide reached no
@@ -28,8 +39,35 @@ struct AskWindowRoot: View {
 struct AskOverlay: View {
     @ObservedObject private var host = AskHost.shared
     let bridge: BridgeHandler
+    let reportSize: CGSize
     let openWindow: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("BristlenoseDebugAskSnap") private var snap = true
+    @State private var resting = CGSize.zero
+    @GestureState private var dragging = CGSize.zero
+
+    private func drag(card: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 4)
+            .updating($dragging) { value, state, _ in state = value.translation }
+            .onEnded { value in
+                if let window = bridge.webView?.window, !window.frame.contains(NSEvent.mouseLocation) {
+                    host.attach(bridge)
+                    host.presentation = .window
+                    openWindow()
+                    return
+                }
+                let width: CGFloat = card ? min(380, reportSize.width - 24) : 60
+                let height: CGFloat = card ? (host.session.items.isEmpty ? 150 : 340) : 60
+                let minX = min(0, 24 + width - reportSize.width)
+                let minY = min(0, 24 + height - reportSize.height)
+                let x = min(0, max(minX, resting.width + value.translation.width))
+                let y = min(0, max(minY, resting.height + value.translation.height))
+                withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
+                    resting = snap ? CGSize(width: x < minX / 2 ? minX : 0,
+                                            height: y < minY / 2 ? minY : 0) : CGSize(width: x, height: y)
+                }
+            }
+    }
 
     var body: some View {
         let ownsSession = host.session.bridge === bridge
@@ -39,6 +77,8 @@ struct AskOverlay: View {
                 Button {
                     host.attach(bridge)
                     withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
+                        resting.width = max(resting.width, min(0, 404 - reportSize.width))
+                        resting.height = max(resting.height, min(0, 174 - reportSize.height))
                         host.presentation = .composer
                     }
                 } label: {
@@ -47,11 +87,16 @@ struct AskOverlay: View {
                         .shadow(radius: 5, y: 2)
                 }
                 .buttonStyle(.plain).help("Ask").accessibilityLabel("Ask")
+                .simultaneousGesture(drag(card: false))
+                .contextMenu {
+                    Toggle("Snap to Corners", isOn: $snap)
+                    Button("Hide Ask") { host.attach(bridge); host.presentation = .hidden }
+                }
             } else if mode == .composer {
                 VStack(spacing: 0) {
                     HStack {
-                        Text("Ask").font(.headline)
-                        Spacer()
+                        Text("Ask").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle()).gesture(drag(card: true))
                         Button { host.session.reset(); host.draft = "" } label: { Image(systemName: "square.and.pencil") }
                             .help("New Ask Chat")
                         Button { host.presentation = .window; openWindow() } label: { Image(systemName: "arrow.up.right.square") }
@@ -69,6 +114,7 @@ struct AskOverlay: View {
             }
         }
         .padding(12)
+        .offset(x: resting.width + dragging.width, y: resting.height + dragging.height)
     }
 }
 

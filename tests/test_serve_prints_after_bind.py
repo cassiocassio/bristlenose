@@ -111,7 +111,7 @@ def test_the_report_line_keeps_the_text_the_host_parses(
     monkeypatch.setattr(cli, "_create_admitted_app", lambda *a, **k: object())
     monkeypatch.setattr(cli, "_print_mcp_connect", lambda port: None)
     result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8186", "--no-open"])
-    assert "Report: http://127.0.0.1:8186/report/" in result.output
+    assert "Report: http://127.0.0.1:8186/report/?t=" in result.output.replace("\n", "")
 
 
 def test_a_server_that_ends_before_it_starts_does_not_wait_out_the_bound(
@@ -174,5 +174,5 @@ def test_a_slow_start_still_prints_its_lines_once_it_is_bound(
     monkeypatch.setattr(cli, "_print_mcp_connect", lambda port: events.append("mcp-block"))
     result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8184", "--no-open"])
     assert result.exit_code == 0, result.output
-    assert "Report: http://127.0.0.1:8184/report/" in result.output
+    assert "Report: http://127.0.0.1:8184/report/?t=" in result.output.replace("\n", "")
     assert events == ["bound", "mcp-block"]

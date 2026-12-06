@@ -2092,7 +2092,7 @@ def run(
         _say(MessageKind.WARNING, f"No available port ({DEFAULT_SERVE_PORT}–{last})", indent="  ")
         return
 
-    serve_url = f"http://127.0.0.1:{port}/report/"
+    serve_url = _report_entry_url(port)
     if port != DEFAULT_SERVE_PORT:
         console.print(f"  [dim]Port {DEFAULT_SERVE_PORT} in use, trying {port}… ok[/dim]")
     _print_pipeline_summary(result, serve_url=serve_url, retry_folder=input_dir)
@@ -2474,7 +2474,7 @@ def _start_server(
         )
         return
 
-    report_url = f"http://127.0.0.1:{port}/report/"
+    report_url = _report_entry_url(port, dev=dev)
     if open_browser:
         _schedule_browser_open(report_url)
 
@@ -2498,6 +2498,22 @@ def _schedule_browser_open(report_url: str, *, delay_sec: float = 1.0) -> None:
         webbrowser.open(report_url)
 
     threading.Thread(target=_open, daemon=True).start()
+
+
+def _report_entry_url(port: int, *, dev: bool = False) -> str:
+    """Return the report URL a human opens, minting its token before printing.
+
+    The desktop host consumes the bare readiness URL and reads its credential
+    from the preceding redacted stdout line.  ``serve --dev`` deliberately
+    remains unauthenticated so the external-server desktop scheme works.
+    """
+    url = f"http://127.0.0.1:{port}/report/"
+    if dev or os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
+        return url
+    import secrets
+
+    token = os.environ.setdefault("_BRISTLENOSE_AUTH_TOKEN", secrets.token_urlsafe(32))
+    return f"{url}?t={token}"
 
 
 def _print_mcp_connect(port: int) -> None:
@@ -2617,7 +2633,7 @@ def _serve_dynamic_port(
             await asyncio.sleep(0.05)
         if server.started and server.servers and server.servers[0].sockets:
             actual_port = server.servers[0].sockets[0].getsockname()[1]
-            report_url = f"http://127.0.0.1:{actual_port}/report/"
+            report_url = _report_entry_url(actual_port, dev=dev)
             startup_trace.mark("socket-bound")
             console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]\n")
             _print_mcp_connect(actual_port)
@@ -2736,7 +2752,7 @@ def serve(
         raise typer.Exit(1)
     if port != 0 and dev:
         # Dev (uvicorn reload) cannot print after a bind it does not make: the lines go first.
-        report_url = f"http://127.0.0.1:{port}/report/"
+        report_url = _report_entry_url(port, dev=True)
         console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]")
         _print_mcp_connect(port)
         console.print("  [dim]Dev mode: responsive playground enabled[/dim]")

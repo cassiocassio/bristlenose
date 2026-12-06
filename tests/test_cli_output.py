@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import socket
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ from bristlenose.cli import (
     _find_open_port,
     _maybe_inject_run,
     _print_pipeline_summary,
+    _report_entry_url,
 )
 from bristlenose.pipeline import _format_duration
 from bristlenose.utils.hardware import AcceleratorType, HardwareInfo
@@ -65,6 +67,22 @@ class TestMaybeInjectRun:
 # ---------------------------------------------------------------------------
 # _format_duration
 # ---------------------------------------------------------------------------
+
+
+class TestReportEntryURL:
+    def test_cli_url_carries_the_server_token(self, monkeypatch) -> None:
+        monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+        monkeypatch.delenv("_BRISTLENOSE_AUTH_TOKEN", raising=False)
+        url = _report_entry_url(8484)
+        assert url.startswith("http://127.0.0.1:8484/report/?t=")
+        assert url.endswith(os.environ["_BRISTLENOSE_AUTH_TOKEN"])
+
+    def test_desktop_and_dev_urls_remain_bare(self, monkeypatch) -> None:
+        monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "test-token")
+        monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+        assert _report_entry_url(8484) == "http://127.0.0.1:8484/report/"
+        monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP")
+        assert _report_entry_url(8484, dev=True) == "http://127.0.0.1:8484/report/"
 
 
 class TestFormatDuration:

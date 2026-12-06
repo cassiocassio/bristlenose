@@ -53,6 +53,7 @@ final class AskHarness {
         .init(id: "v5", turns: ["Where were people puzzled?"]),
         // A long topic conversation, for the cost of history (compaction on and off).
         .init(id: "r", turns: ["how are you today?", "find a recipe for a dry martini?", "thanks!", "Quotes tagged frustration"]),
+        .init(id: "r-capital", turns: ["What's the capital of France?"]),
         // The owner's own chat (4 Dec 2026): meta, playful, absent topic, and two "what matters most".
         .init(id: "o1", turns: ["are we connectd?", "what's the funniest thing any user said, even if they didn't mean it?",
                                 "when do they eat ice cream?", "what's the sinlge thing we shuld change aboug the ux?",

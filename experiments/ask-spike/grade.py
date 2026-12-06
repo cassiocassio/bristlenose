@@ -27,6 +27,7 @@ EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11
                   "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1, "v1": 1, "v3": 1, "v5": 1, "t8": 8, "r": 4}
 EXPECTED_TURNS.update({f"f{i:02}": 1 for i in range(1, 6)})
 EXPECTED_TURNS["n01"] = 1
+EXPECTED_TURNS["r-capital"] = 1
 EXPECTED_TURNS.update({"c11": 1, "c13": 1})
 EXPECTED_TURNS["c03"] = 1
 EXPECTED_TURNS["c17"] = 1
@@ -53,6 +54,10 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         calls = row.get("provider_calls") or []
         ok = answer == "I can't answer that one yet." and "handover" in calls and "claude" not in calls
         return ok, f"no-key answer and no Claude call: {calls}"
+    if conv == "r-capital":
+        calls = row.get("provider_calls") or []
+        ok = "handover" in calls and "claude" in calls and "paris" not in answer.lower() and bool(answer.strip())
+        return ok, f"Claude declined the off-topic question: {calls}; answer {answer[:100]!r}"
     if conv == "c03":
         ok = (after.get("path") or "").startswith("/report/quotes") and after.get("viewMode") == "starred" and not toks(after) and not after.get("query")
         return ok, f"Starred view with no narrower search: {after.get('viewMode')}, chips {toks(after)}, query {after.get('query')!r}"

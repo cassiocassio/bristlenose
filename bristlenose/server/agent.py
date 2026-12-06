@@ -34,9 +34,10 @@ logger = logging.getLogger(__name__)
 # A parameter: name, type (string | integer | boolean | enum | chips |
 # string_array), description, optional, enum. The Swift Apple route builds
 # DynamicGenerationSchema from this; ``anthropic_tools`` builds JSON schema.
-READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_framework")
+READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode")
 
 TOOL_SPECS: list[dict[str, Any]] = [
+    {"name": "get_autocode", "kind": "read", "description": "AutoCode jobs and pending visible suggestions across all confidence levels.", "params": []},
     {
         "name": "get_project_overview",
         "kind": "read",
@@ -165,6 +166,7 @@ _LEAN_PARAMS = {
     "get_signals": ("limit",),
 }
 _LEAN_DESCRIPTIONS = {
+    "get_autocode": "AutoCode jobs and pending visible suggestions.",
     "get_project_overview": "Sessions, participants with quote counts, sections, themes, hidden count.",
     "search_quotes": "Visible quotes by words, participant code (p3) or tag. Shows at most 5, with the total.",
     "get_signals": "Signals in the Signals view's order.",
@@ -449,6 +451,10 @@ def run_read_tool(db: Any, project_id: int, tool: str, args: dict[str, Any]) -> 
         raise AgentToolError(f"{tool} is not a read tool")
     args = args or {}
     try:
+        if tool == "get_autocode":
+            from bristlenose.server.grounding import load_autocode_state
+
+            return load_autocode_state(db, project_id)
         if tool == "get_project_overview":
             return m._tool_get_project_overview(db, project_id, None)
         if tool == "search_quotes":

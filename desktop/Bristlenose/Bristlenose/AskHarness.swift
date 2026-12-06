@@ -76,6 +76,7 @@ final class AskHarness {
         .init(id: "c14", turns: ["Show me quotes from the checkout section"]),
         .init(id: "c15", turns: ["What was the first thing p3 said?"]),
         .init(id: "c16", turns: ["Who spoke the most?"]),
+        .init(id: "c17", turns: ["How many suggestions are waiting?"]),
         .init(id: "f01", turns: ["Did anyone mention delivery dates?"]),
         .init(id: "f02", turns: ["How long did delivery take?"]),
         .init(id: "f03", turns: ["Did participants trust the researcher?"]),

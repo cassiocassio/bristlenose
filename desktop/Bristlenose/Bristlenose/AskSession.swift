@@ -676,7 +676,7 @@ final class AskSession: ObservableObject {
         var out: Any
         do {
             switch name {
-            case "get_project_overview", "search_quotes", "get_signals", "get_framework":
+            case "get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode":
                 out = try await readTool(name, args, turn: turn)
             case "set_filter": out = try await setFilter(args, turn: turn)
             case "set_quote_view": out = try await setQuoteView(args, turn: turn)
@@ -1305,7 +1305,7 @@ extension AskSession {
         if has(#"\btranscripts?\b"#), !has(#"\b(search|find|mention|contain)\w*\b"#) { return "transcript" }
         if has(#"\b(discussion|interview) guide\b|\bguide questions?\b|\bdiscussion questions?\b"#) { return "guide" }
         if has(#"\bscreens?\b"#), !has(#"\bscreen size\b"#) { return "screens" }
-        if has(#"\bauto ?-?code\w*\b|\bsuggestions? (waiting|pending|to review)\b"#) { return "autocode" }
+        if has(#"\bauto ?-?code\w*\b|\bsuggestions? (are |is )?(waiting|pending|to review)\b"#) { return "autocode" }
         if has(#"\b(made it into|coverage|covered|left out|omitted)\b|\bhow much of (session|s\d|p\d|(the|each|every) (study|interviews?|sessions?|transcripts?))\b"#) { return "coverage" }
         if has(#"\b(spoke|talked|talks|speaks|said) (the )?(most|least)\b|\bmost talkative\b|\btalk(ing)? time\b"#) { return "talk_time" }
         if has(#"\bmost (negative|critical|frustrated|unhappy)\b"#) { return "most_negative" }
@@ -1964,8 +1964,13 @@ extension AskSession {
             return "Ask can't see coverage yet. The Project view, open now, shows how much of each session made it into the report."
 
         case "autocode":
-            _ = await ensureLens(.codebook, turn: turn)
-            return "Ask can't see AutoCode yet. Codebooks, open now, shows whether it has run and any suggestions waiting."
+            guard let result = await runTool("get_autocode", [:], turn: turn) as? [String: Any],
+                  let jobs = result["jobs"] as? [[String: Any]], let pending = result["pending"] as? Int else {
+                return "Couldn't read AutoCode state."
+            }
+            guard !jobs.isEmpty else { return "AutoCode has not been run yet, so no suggestions are waiting. Codebooks is where it runs." }
+            let states = jobs.map { "\($0["framework_id"] as? String ?? "codebook"): \($0["status"] as? String ?? "unknown")" }.joined(separator: ", ")
+            return "AutoCode: \(states). \(pending) \(pending == 1 ? "suggestion is" : "suggestions are") waiting; review them in Codebooks."
 
         default:
             return Self.cantPlace

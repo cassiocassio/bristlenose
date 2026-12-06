@@ -29,6 +29,7 @@ EXPECTED_TURNS.update({f"f{i:02}": 1 for i in range(1, 6)})
 EXPECTED_TURNS["n01"] = 1
 EXPECTED_TURNS.update({"c11": 1, "c13": 1})
 EXPECTED_TURNS["c03"] = 1
+EXPECTED_TURNS["c17"] = 1
 EXPECTED_TURNS.update({f"r{i:02}": 1 for i in range(1, 11)})
 EXPECTED_TURNS.update({"o1": 6, "o2": 2})
 
@@ -54,9 +55,10 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
     if conv == "c03":
         ok = (after.get("path") or "").startswith("/report/quotes") and after.get("viewMode") == "starred" and not toks(after) and not after.get("query")
         return ok, f"Starred view with no narrower search: {after.get('viewMode')}, chips {toks(after)}, query {after.get('query')!r}"
-    if conv == "c11" and row["route"] in ("automatic", "appleOnDevice"):
-        ok = "autocode" in answer.lower() and "outside this study" not in answer.lower()
-        return ok, f"AutoCode fact reached: {answer[:100]!r}"
+    if conv in ("c11", "c17"):
+        reads = [t for t in row.get("tools") or [] if t.get("tool") == "get_autocode"]
+        ok = bool(reads) and "can't see autocode" not in answer.lower() and bool(answer.strip())
+        return ok, f"AutoCode state read: {len(reads)}; answer {answer[:100]!r}"
     if conv == "c13" and row["route"] in ("automatic", "appleOnDevice"):
         percentages = [int(n) for n in re.findall(r"\((\d+)%\)", answer)]
         ok = len(percentages) >= 2 and percentages == sorted(percentages, reverse=True)

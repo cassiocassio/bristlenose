@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from bristlenose.server.agent import (
     FIRST_HANDLE,
     FIXED_REFS,
@@ -51,6 +53,43 @@ def test_every_tool_has_a_closed_schema() -> None:
     assert names == [t["name"] for t in TOOL_SPECS]
     for tool in anthropic_tools():
         assert tool["input_schema"]["additionalProperties"] is False
+
+
+def test_autocode_counts_only_pending_visible_review_suggestions() -> None:
+    from bristlenose.server.agent import run_read_tool
+    from bristlenose.server.app import create_app
+    from bristlenose.server.models import AutoCodeJob, ProposedTag, Quote, QuoteState, TagDefinition
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    app = create_app(project_dir=fixture, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        assert run_read_tool(db, 1, "get_autocode", {}) == {"jobs": [], "pending": 0}
+        quotes = db.query(Quote).filter_by(project_id=1).order_by(Quote.id).limit(3).all()
+        tag = db.query(TagDefinition).first()
+        assert len(quotes) == 3 and tag is not None
+        job = AutoCodeJob(project_id=1, framework_id="test", status="completed")
+        db.add(job)
+        db.flush()
+        for quote, confidence in zip(quotes, (0.8, 0.9, 0.4), strict=True):
+            db.add(ProposedTag(job_id=job.id, quote_id=quote.id, tag_definition_id=tag.id,
+                               confidence=confidence, status="pending"))
+        db.add(QuoteState(quote_id=quotes[1].id, is_hidden=True))
+        db.flush()
+        result = run_read_tool(db, 1, "get_autocode", {})
+        assert result["pending"] == 2
+        assert result["jobs"] == [{"framework_id": "test", "status": "completed", "pending": 2}]
+    finally:
+        db.close()
+
+
+def test_autocode_is_not_registered_with_mcp() -> None:
+    from bristlenose.server.mcp_server import create_mcp_server
+
+    server = create_mcp_server(lambda: None, lambda: None)
+    assert set(server._tool_manager._tools) == {
+        "get_project_overview", "search_quotes", "get_signals", "get_framework",
+    }
 
 
 def _refs_in(node: object) -> set[str]:

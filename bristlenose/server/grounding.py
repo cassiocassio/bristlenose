@@ -107,6 +107,27 @@ def coverage_sentence(coverage: dict[str, object]) -> str:
     )
 
 
+def load_autocode_state(db: Any, project_id: int) -> dict[str, Any]:
+    """Ask-only AutoCode status and pending proposals on visible evidence.
+
+    The review reads all confidence levels; hidden and role-set-aside quotes
+    are excluded just as they are from that review.
+    """
+    from bristlenose.server.models import AutoCodeJob, ProposedTag
+    from bristlenose.server.speaker_slots import analysis_quotes
+
+    jobs = db.query(AutoCodeJob).filter_by(project_id=project_id).order_by(AutoCodeJob.id).all()
+    counted = {q.id for q in analysis_quotes(db, project_id)}
+    rows = []
+    for job in jobs:
+        pending = sum(
+            p.quote_id in counted
+            for p in db.query(ProposedTag).filter_by(job_id=job.id, status="pending")
+        )
+        rows.append({"framework_id": job.framework_id, "status": job.status, "pending": pending})
+    return {"jobs": rows, "pending": sum(row["pending"] for row in rows)}
+
+
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------

@@ -1561,8 +1561,12 @@ extension AskSession {
         record?.tools.append(["tool": "gate", "args": ["prompt": prompt], "result": kind])
         let nPeople = facts.participants.filter { $0.code.hasPrefix("p") }.count
         if kind == "meta" { return "Yes. Ask is reading this study: \(facts.visible) quotes from \(nPeople) participants." }
-        if kind == "small_talk" { return "I'm here for this study. Ask me to find, filter or count its quotes." }
-        if kind == "off_topic" { return "That's outside this study. I find, filter and count its quotes." }
+        if kind == "small_talk" {
+            return route == .automatic ? Self.cantPlace : "I'm here for this study. Ask me to find, filter or count its quotes."
+        }
+        if kind == "off_topic" {
+            return route == .automatic ? Self.cantPlace : "That's outside this study. I find, filter and count its quotes."
+        }
         let p = try await plan(prompt, facts: facts, current: now.text)
         guard live(turn) else { throw CancellationError() }
         record?.tools.append(["tool": "plan", "args": ["prompt": prompt], "result": Self.json(p)])

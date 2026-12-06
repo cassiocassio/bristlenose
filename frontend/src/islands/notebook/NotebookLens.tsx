@@ -928,6 +928,11 @@ function NotebookEditor({
     let live = true;
     queueMicrotask(() => live && post());
     editor.on("transaction", post);
+    // The labels are words: say them again in a new language, and when its
+    // strings arrive after the switch (i18n review, 6 Dec: Edit ▸ Undo kept
+    // the old language until the next edit).
+    i18n.on("languageChanged", post);
+    i18n.store.on("added", post);
     document.addEventListener("focusin", post);
     window.addEventListener("bn:menu-action", onMenu);
     window.addEventListener("keydown", onKey, true);
@@ -936,6 +941,8 @@ function NotebookEditor({
       unwatch();
       unsubscribe();
       editor.off("transaction", post);
+      i18n.off("languageChanged", post);
+      i18n.store.off("added", post);
       document.removeEventListener("focusin", post);
       window.removeEventListener("bn:menu-action", onMenu);
       window.removeEventListener("keydown", onKey, true);

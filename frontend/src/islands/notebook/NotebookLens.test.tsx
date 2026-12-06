@@ -40,6 +40,7 @@ import { NotebookLens } from "./NotebookLens";
 import { isInNotebook } from "./NotebookToggle";
 import { addBelow } from "./GutterPlus";
 import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
+import i18n from "../../i18n";
 
 type Ed = HTMLElement & {
   editor: {
@@ -1099,6 +1100,33 @@ describe("Edit ▸ Undo while writing in the notebook", () => {
     // Leaving the page greys both.
     cleanup();
     expect(moveState()).toMatchObject({ canMoveUp: false, canMoveDown: false });
+  }, 40000);
+
+  it("renames the Mac's Undo item when the language's strings change", async () => {
+    // i18n review, 6 Dec: the label was posted only when the undo state
+    // changed, so after a language switch Edit ▸ Undo kept the old language
+    // until the next edit.
+    const posted: { type: string; undoLabel?: string | null }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    renderPage();
+    const dom = await editorDom();
+    const undoLabel = () => {
+      const states = posted.filter((m) => m.type === "notebook-undo-state");
+      return states[states.length - 1]?.undoLabel;
+    };
+    type(dom, "MORE");
+    expect(undoLabel()).toBe("Undo Typing");
+    try {
+      act(() => {
+        i18n.addResourceBundle("en", "common", { undo: { undo: { typing: "Undo NEW WORDS" } } }, true, true);
+      });
+      expect(undoLabel()).toBe("Undo NEW WORDS");
+    } finally {
+      i18n.addResourceBundle("en", "common", { undo: { undo: { typing: "Undo Typing" } } }, true, true);
+      delete (window as unknown as Record<string, unknown>).webkit;
+    }
   }, 40000);
 
   it("tells the app what can be undone, and undoes through the menu", async () => {

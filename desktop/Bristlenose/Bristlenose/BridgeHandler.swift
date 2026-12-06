@@ -177,6 +177,12 @@ final class BridgeHandler: ObservableObject {
     /// Undo and Redo stay while the researcher writes in the notebook.
     @Published var notebookCanUndo = false
     @Published var notebookCanRedo = false
+    /// Whether Format ▸ Move Block Up and Down would move anything
+    /// (`notebook-move-state`): greyed at the page's ends, while a card's field
+    /// has the keyboard, and on a page only being read (accessibility review,
+    /// 6 Dec 2026).
+    @Published var notebookCanMoveUp = false
+    @Published var notebookCanMoveDown = false
     /// "Undo Typing", "Undo Move Block"…, already in the reader's language; nil
     /// reads the plain verb.
     @Published var notebookUndoLabel: String?
@@ -1487,6 +1493,10 @@ final class BridgeHandler: ObservableObject {
             notebookUndoLabel = body["undoLabel"] as? String  // JS null → nil
             notebookRedoLabel = body["redoLabel"] as? String
 
+        case "notebook-move-state":
+            notebookCanMoveUp = body["canMoveUp"] as? Bool ?? false
+            notebookCanMoveDown = body["canMoveDown"] as? Bool ?? false
+
         case "notebook-action-state":
             notebookActionRemoves = body["removes"] as? Bool ?? false
             focusedQuoteInNotebook = body["focusedIn"] as? Bool ?? false
@@ -1870,6 +1880,8 @@ final class BridgeHandler: ObservableObject {
         notebookCanRedo = false
         notebookUndoLabel = nil
         notebookRedoLabel = nil
+        notebookCanMoveUp = false
+        notebookCanMoveDown = false
         lastTagName = nil
         hasPlayer = false
         playerPlaying = false

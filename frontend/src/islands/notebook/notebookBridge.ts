@@ -48,3 +48,13 @@ export function postNotebookUndoState(
 ): void {
   post({ type: "notebook-undo-state", canUndo, canRedo, undoLabel, redoLabel });
 }
+
+/**
+ * Whether Format ▸ Move Block Up and Down would move anything: greyed at the
+ * page's ends, while a card's field has the keyboard, or on a page only being
+ * read, as Mac menus grey what would do nothing (accessibility review, 6 Dec).
+ * No-ops outside WKWebView.
+ */
+export function postNotebookMoveState(canMoveUp: boolean, canMoveDown: boolean): void {
+  post({ type: "notebook-move-state", canMoveUp, canMoveDown });
+}

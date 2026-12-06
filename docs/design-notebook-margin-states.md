@@ -270,7 +270,7 @@ From building the tables, 6 Dec 2026. **F** findings are in the product; **L** f
     | `announce.selectedWithQuote` | {{count}} blocks selected, with a quote. | …when it holds a card, so Delete is not a surprise |
     | `announce.removed` | Quote taken out of the notebook. Undo puts it back. | Delete, `n`, or the card menu's Remove |
     | `plusLabel` | Add Below | the +'s name for VoiceOver's mouse tracking (it stays out of the tab order) |
-  - **Grey Move Block Up/Down at the ends** in the Mac menu: a `notebook-move-state` message beside `notebook-undo-state` (`BridgeHandler.swift`), read by `MenuCommands.swift`; needs the Swift build and the bridge contract tests run, so not done blind.
+  - **Grey Move Block Up/Down at the ends:** done (6 Dec). The page posts `notebook-move-state` beside `notebook-undo-state`; `BridgeHandler` keeps `notebookCanMoveUp`/`notebookCanMoveDown` (cleared on reset); `MenuCommands` greys each item by it. Tested on both sides (`NotebookLens.test.tsx`, `NotebookMoveStateTests.swift`), each test red with its part undone.
   - **Targets under 24 px** (the + is 22×22, the grip 16 wide): the lab's sizes (+ 24) are the fix when the look is ported.
   - **A single-pointer move in the browser** (2.5.7): the Mac has Format ▸ Move Block; the browser has no menu bar. A click on the grip opening Move Up, Move Down, Remove from Notebook is new UI, the owner's call.
   - **Typing over a text-only block selection** is swallowed silently: it wants a message, as the card guard's.

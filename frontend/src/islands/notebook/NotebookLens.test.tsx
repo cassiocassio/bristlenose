@@ -764,6 +764,33 @@ describe("Edit ▸ Undo while writing in the notebook", () => {
     cleanup();
   });
 
+  it("tells the app when Format ▸ Move Block Up and Down would move anything", async () => {
+    // Accessibility review, 6 Dec: they stayed lit at the page's ends, where the
+    // key is taken and nothing moves, so the menu said nothing either way.
+    const posted: { type: string; canMoveUp?: boolean; canMoveDown?: boolean }[] = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } },
+    };
+    renderPage();
+    const dom = await editorDom();
+    const editor = dom.editor as unknown as Editor;
+    const moveState = () => {
+      const states = posted.filter((m) => m.type === "notebook-move-state");
+      return states[states.length - 1];
+    };
+    await waitFor(() => expect(moveState()).toBeDefined());
+    // The caret in "Lead", the first block under the title: only down.
+    act(() => editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, editor.state.doc.child(0).nodeSize + 2))));
+    expect(moveState()).toMatchObject({ canMoveUp: false, canMoveDown: true });
+    // The card, the last block: only up.
+    const card = editor.state.doc.content.size - editor.state.doc.lastChild!.nodeSize;
+    act(() => editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, card))));
+    expect(moveState()).toMatchObject({ canMoveUp: true, canMoveDown: false });
+    // Leaving the page greys both.
+    cleanup();
+    expect(moveState()).toMatchObject({ canMoveUp: false, canMoveDown: false });
+  }, 40000);
+
   it("tells the app what can be undone, and undoes through the menu", async () => {
     const posted: { type: string; canUndo?: boolean; canRedo?: boolean; undoLabel?: string | null; redoLabel?: string | null }[] = [];
     (window as unknown as Record<string, unknown>).webkit = {

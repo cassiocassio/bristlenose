@@ -54,6 +54,7 @@ export type BridgeMessage =
   | { type: "notebook-action-state"; removes: boolean; focusedIn: boolean }
   | { type: "notebook-save-state"; unsaved: boolean }
   | { type: "notebook-undo-state"; canUndo: boolean; canRedo: boolean; undoLabel: string | null; redoLabel: string | null }
+  | { type: "notebook-move-state"; canMoveUp: boolean; canMoveDown: boolean }
   | { type: "lens-subtitle"; tab: string; subtitle: string }
   | { type: "quotes-filter"; searchQuery: string; viewMode: string; tokens: WireToken[] }
   | { type: "search-suggestions"; query: string; rows: WireSuggestionRow[] }

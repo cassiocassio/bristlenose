@@ -544,12 +544,12 @@ private struct FormatMenuContent: View {
                 bridgeHandler.menuAction("moveBlockUp")
             }
             .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-            .disabled(!onNotebook)
+            .disabled(!onNotebook || !bridgeHandler.notebookCanMoveUp)
             Button(i18n.t("notebook.format.moveBlockDown"), systemImage: "arrow.down") {
                 bridgeHandler.menuAction("moveBlockDown")
             }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-            .disabled(!onNotebook)
+            .disabled(!onNotebook || !bridgeHandler.notebookCanMoveDown)
         }
     }
 }

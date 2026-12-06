@@ -34,7 +34,7 @@ import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
 import { EvidenceGuard, FROM_SERVER, REMOVE_EVIDENCE, evidenceNode } from "./evidence";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
-import { postNotebookUndoState } from "./notebookBridge";
+import { postNotebookMoveState, postNotebookUndoState } from "./notebookBridge";
 import { inNotebookPage } from "../../utils/contextPlace";
 import { BlockSelection, BlockSelectionExt, moveBlockBy } from "./blockSelection";
 import { FormatBar } from "./FormatBar";
@@ -926,6 +926,36 @@ function NotebookEditor({
     window.addEventListener("bn:menu-action", onMenu);
     return () => window.removeEventListener("bn:menu-action", onMenu);
   }, [editor]);
+
+  // Format ▸ Move Block Up and Down, greyed where the handler above would do
+  // nothing: at the page's ends, with a card's field holding the keyboard, or
+  // on a page only being read (accessibility review, 6 Dec).
+  useEffect(() => {
+    if (!editor) return;
+    let last = "";
+    const post = () => {
+      const here = document.activeElement;
+      const ours =
+        !readOnly &&
+        editor.isEditable &&
+        !(here && here !== document.body && !editor.view.dom.contains(here)) &&
+        !(here instanceof HTMLInputElement || here instanceof HTMLTextAreaElement);
+      const up = ours && moveBlockBy(editor.state, true) !== null;
+      const down = ours && moveBlockBy(editor.state, false) !== null;
+      const key = `${up}${down}`;
+      if (key === last) return;
+      last = key;
+      postNotebookMoveState(up, down);
+    };
+    post();
+    editor.on("transaction", post);
+    document.addEventListener("focusin", post);
+    return () => {
+      editor.off("transaction", post);
+      document.removeEventListener("focusin", post);
+      postNotebookMoveState(false, false);
+    };
+  }, [editor, readOnly]);
 
   // Quotes ▸ Show in Notebook arrives as #quote=<id> (§13): that quote's block,
   // selected and in view, once its row has loaded. The hash then goes, so a

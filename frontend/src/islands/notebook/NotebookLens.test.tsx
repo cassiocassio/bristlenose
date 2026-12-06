@@ -378,6 +378,82 @@ describe("another window's change", () => {
   }, 40000);
 });
 
+describe("a save the server kept but whose reply was lost", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  it("is taken as this window's own, not another's: what was typed since is saved on top", async () => {
+    // Silent-failure review, 6 Dec: the next save's clash showed the server
+    // holding this window's own words, read as another window's; the banner
+    // offered only Discard Mine, which would have lost what was typed since.
+    let server = notebook("", 1) as { doc: object; revision: number };
+    let loseNext = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          const body = JSON.parse(String(init.body));
+          if (body.base_revision !== server.revision) {
+            return respond({ reason: "revision_conflict", revision: server.revision, lineage: "L" }, 409);
+          }
+          server = { ...notebook(""), doc: body.doc, revision: server.revision + 1 }; // committed
+          if (loseNext) {
+            loseNext = false;
+            throw new TypeError("Load failed"); // the reply is lost
+          }
+          return respond({ revision: server.revision, lineage: "L", dropped: [] });
+        }
+        if (url.includes("/notebook?client=")) return respond(server);
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    type(dom, "FIRST");
+    await waitFor(() => expect(loseNext).toBe(false), { timeout: 8000 }); // sent, kept, reply lost
+    type(dom, " SECOND");
+    await waitFor(() => expect(JSON.stringify(server.doc)).toContain("FIRST SECOND"), { timeout: 12000 });
+    expect(document.querySelector(".bn-nb-banner")).toBeNull();
+    await waitFor(() => expect(document.querySelector(".bn-nb-save")?.textContent).toBe("Saved"), { timeout: 8000 });
+  }, 40000);
+
+  it("still holds this window's text when another window wrote after the lost reply", async () => {
+    let server = notebook("", 1) as { doc: object; revision: number };
+    let loseNext = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          const body = JSON.parse(String(init.body));
+          if (body.base_revision !== server.revision) {
+            return respond({ reason: "revision_conflict", revision: server.revision, lineage: "L" }, 409);
+          }
+          server = { ...notebook(""), doc: body.doc, revision: server.revision + 1 };
+          if (loseNext) {
+            loseNext = false;
+            server = notebook("THEIRS", 9); // and another window wrote over it at once
+            throw new TypeError("Load failed");
+          }
+          return respond({ revision: server.revision, lineage: "L", dropped: [] });
+        }
+        if (url.includes("/notebook?client=")) return respond(server);
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    type(dom, "FIRST");
+    await waitFor(() => expect(loseNext).toBe(false), { timeout: 8000 });
+    type(dom, " SECOND");
+    await waitFor(() => expect(document.querySelector(".bn-nb-banner")).not.toBeNull(), { timeout: 12000 });
+    expect(dom.editor.getText()).toContain("FIRST SECOND");
+    act(() => screen.getByRole("button", { name: "Discard Mine" }).click()); // nothing carried into the next test
+    await waitFor(() => expect(document.querySelector(".bn-nb-banner")).toBeNull(), { timeout: 8000 });
+  }, 40000);
+});
+
 describe("text carried from a closed editor, when another window wrote meanwhile", () => {
   // Silent-failure review, 6 Dec: the merge saw nothing unsent (the saver was
   // told only after it), took the other window's text over the carried text,

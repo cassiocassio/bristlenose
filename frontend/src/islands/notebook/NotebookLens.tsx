@@ -1054,6 +1054,15 @@ function NotebookEditor({
         saver.baseline();
         return;
       }
+      // The server holds exactly what this window last sent with no reply (the
+      // connection dropped after the server kept it): this window's own save,
+      // not another's. Agree with it; what was typed since is sent on top below.
+      const lost = saver.unansweredDoc;
+      if (lost && proseOf(server.doc) === proseOf(lost) && proseOf(server.doc) !== agreedProse.current) {
+        agreedProse.current = proseOf(server.doc);
+        agreedIds.current = new Set(evidenceIds(lost));
+        saver.settleUnanswered();
+      }
       if (proseOf(server.doc) !== agreedProse.current) {
         if (unsent) {
           // Another window wrote since this one last agreed: hold this window's

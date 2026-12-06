@@ -162,6 +162,7 @@ export class NotebookSaver {
         this.revision = answer.revision;
         this.lineage = answer.lineage;
         this.lastSent = JSON.stringify({ ...body, base_revision: answer.revision });
+        this.unanswered = null;
         this.failures = 0;
         this.opts.onSaved?.(body);
         if (answer.dropped.length) this.opts.onDropped(answer.dropped);
@@ -169,6 +170,8 @@ export class NotebookSaver {
         if (!this.dirty) this.opts.onState({ kind: "saved" });
       } catch (err) {
         this.dirty = true; // never cleared by a refusal
+        // No answer at all (the connection dropped): the server may have kept it.
+        if (!(err instanceof NotebookRequestError)) this.unanswered = body.doc;
         this.handleRefusal(err);
       } finally {
         this.inFlight = null;
@@ -229,6 +232,19 @@ export class NotebookSaver {
     if (!quiet) this.opts.onState({ kind: "failed", retryInMs: wait });
     if (this.timer) clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush(), wait);
+  }
+
+  /** The document of the last save whose reply never came (the connection
+   *  dropped, not a refusal), until a save is answered. The server may have kept
+   *  it: a clash that follows, with the server holding exactly this, is this
+   *  window's own save, not another's (silent-failure review, 6 Dec). */
+  private unanswered: SaveBody["doc"] | null = null;
+  get unansweredDoc(): SaveBody["doc"] | null {
+    return this.unanswered;
+  }
+  /** The lens agreed with the server on that document: forget it. */
+  settleUnanswered(): void {
+    this.unanswered = null;
   }
 
   /** Is the saver stopped while holding text it could not send? */

@@ -10,6 +10,8 @@ import { NotebookMenuState, NotebookToggle, isInNotebook, noteMembership, setInN
 import { getUndoState, undo } from "../../contexts/UndoStore";
 import { initFromQuotes } from "../../contexts/QuotesContext";
 import { postNotebookActionState } from "./notebookBridge";
+import i18n from "../../i18n";
+import enNotebook from "@locales/en/notebook.json";
 
 vi.mock("./notebookBridge", async (orig) => ({
   ...(await orig<typeof import("./notebookBridge")>()),
@@ -26,6 +28,21 @@ describe("NotebookToggle", () => {
     calls = [];
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("relabels itself when the notebook's strings arrive after it is drawn", async () => {
+    // i18n review, 6 Dec: the notebook namespace loads late, and the Quotes
+    // lens's button kept its English label until something else redrew it.
+    render(<NotebookToggle domId="q-p1-5" inNotebook={false} />);
+    const btn = screen.getByTestId("bn-quote-q-p1-5-notebook");
+    act(() => {
+      i18n.addResourceBundle("en", "notebook", { addToNotebook: "LATE LABEL" }, true, true);
+    });
+    try {
+      expect(btn).toHaveAttribute("aria-label", "LATE LABEL");
+    } finally {
+      i18n.addResourceBundle("en", "notebook", enNotebook, true, true);
+    }
+  });
 
   it("adds the quote with the analysis id and shows it as in at once", async () => {
     vi.stubGlobal(

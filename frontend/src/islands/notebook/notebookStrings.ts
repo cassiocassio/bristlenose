@@ -8,6 +8,7 @@
  */
 
 import i18n from "../../i18n";
+import type { UseTranslationOptions } from "react-i18next";
 import enNotebook from "@locales/en/notebook.json";
 
 const LOADERS = import.meta.glob<{ default: Record<string, unknown> }>(
@@ -31,6 +32,11 @@ async function load(lang: string): Promise<void> {
     loaded.delete(lang);
   }
 }
+
+/** For every `useTranslation("notebook")`: redraw when the namespace's strings
+ *  arrive, since they load after the first paint (i18n review, 6 Dec: the
+ *  Quotes lens's Add to Notebook button kept its English label). */
+export const NOTEBOOK_STRINGS = { bindI18nStore: "added" } as UseTranslationOptions<undefined>;
 
 /** Register English and the current language's notebook strings. */
 export async function ensureNotebookStrings(): Promise<void> {

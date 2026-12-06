@@ -47,6 +47,9 @@ describe("ExportDropdown on the Notebook lens", () => {
     expect(screen.getByTestId("export-notebook-md")).toBeTruthy();
     expect(screen.getByTestId("export-notebook-docx")).toBeTruthy();
     expect(screen.queryByText("export.exportReport")).toBeNull();
+    // Whole translated sentences, never two strings glued (i18n review, 6 Dec).
+    expect(screen.getByTestId("export-notebook-md").getAttribute("aria-label")).toBe("dialog.markdownHeading");
+    expect(screen.getByTestId("export-notebook-docx").getAttribute("aria-label")).toBe("dialog.wordHeading");
   });
 
   it("is the report's export everywhere else, and while the notebook is off", async () => {

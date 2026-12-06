@@ -82,8 +82,10 @@ export function NotebookExportMenu({
       <li role="presentation" className="export-dropdown-group-label">
         {saveAs}
       </li>
-      {row("md", t("saveAsMarkdown"), "export-notebook-md", `${saveAs} ${t("saveAsMarkdown")}`)}
-      {row("docx", t("saveAsWord"), "export-notebook-docx", `${saveAs} ${t("saveAsWord")}`)}
+      {/* Whole sentences, never "Save As" glued to "Markdown…": the order and
+          the ellipsis were wrong in Japanese and Turkish (i18n review, 6 Dec). */}
+      {row("md", t("saveAsMarkdown"), "export-notebook-md", t("dialog.markdownHeading"))}
+      {row("docx", t("saveAsWord"), "export-notebook-docx", t("dialog.wordHeading"))}
     </>
   );
 }

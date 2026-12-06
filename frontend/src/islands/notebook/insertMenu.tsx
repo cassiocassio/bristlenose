@@ -18,6 +18,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { NOTEBOOK_STRINGS } from "./notebookStrings";
 import { Extension, textblockTypeInputRule, type Editor } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -264,7 +265,7 @@ export function InsertMenu({
   onSignal?: (card: SignalDisplay, range: { from: number; to: number }) => void;
   editable: boolean;
 }) {
-  const { t } = useTranslation("notebook");
+  const { t } = useTranslation("notebook", NOTEBOOK_STRINGS);
   const [menu, setMenu] = useState<Trigger | null>(null);
   // A row's list (Signals ›, and from the +'s line People and Tag): the trigger
   // it was chosen on shows that list; any other trigger closes it.

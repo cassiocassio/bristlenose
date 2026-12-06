@@ -16,6 +16,7 @@
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { NOTEBOOK_STRINGS } from "./notebookStrings";
 import type { Editor } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
 
@@ -49,7 +50,7 @@ export function formatBarPlace(editor: Editor): Place | null {
 }
 
 export function FormatBar({ editor, editable }: { editor: Editor; editable: boolean }) {
-  const { t } = useTranslation("notebook");
+  const { t } = useTranslation("notebook", NOTEBOOK_STRINGS);
   const [place, setPlace] = useState<Place | null>(null);
 
   useEffect(() => {

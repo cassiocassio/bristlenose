@@ -17,7 +17,7 @@ import { Icon } from "../../components/Icon";
 import { pushUndo } from "../../contexts/UndoStore";
 import { toast } from "../../utils/toast";
 import { getNotebook, newClientId, NotebookRequestError, postQuoteBlock, removeQuoteBlock } from "./notebookApi";
-import { ensureNotebookStrings } from "./notebookStrings";
+import { ensureNotebookStrings, NOTEBOOK_STRINGS } from "./notebookStrings";
 import { useQuotesStore } from "../../contexts/QuotesContext";
 import { postNotebookActionState } from "./notebookBridge";
 import "./notebook-toggle.css";
@@ -186,7 +186,7 @@ export function NotebookMenuState({ focusedId, selectedIds }: { focusedId: strin
 void ensureNotebookStrings();
 
 export function NotebookToggle({ domId, inNotebook }: { domId: string; inNotebook: boolean }) {
-  const { t } = useTranslation("notebook");
+  const { t } = useTranslation("notebook", NOTEBOOK_STRINGS);
   useSyncExternalStore(subscribe, () => version);
   const on = isInNotebook(domId, inNotebook);
   const busy = pending.has(domId);

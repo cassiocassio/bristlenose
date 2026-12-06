@@ -22,6 +22,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { NOTEBOOK_STRINGS } from "./notebookStrings";
 import { apiGet, apiGetText } from "../../utils/api";
 
 /** The clip export's padding (clip_manifest.apply_padding). */
@@ -154,7 +155,7 @@ export function ClipPlayer({
   end: number;
   language: string;
 }) {
-  const { t } = useTranslation("notebook");
+  const { t } = useTranslation("notebook", NOTEBOOK_STRINGS);
   // The element, kept past React's own ref clearing, so leaving can release it.
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const setVideo = useCallback((el: HTMLVideoElement | null) => {

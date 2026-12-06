@@ -71,7 +71,8 @@ LINES_SVG = (
 LAB = """
 /* ════ The lab's own controls (NEW; not the product) ════ */
 .lab-root {
-  --dot: 1.25px;        /* dot diameter */
+  --dot: 0.75px;        /* dot diameter at rest */
+  --dot-hover: 1.25px;  /* dot diameter under the pointer (owner, 6 Dec) */
   --pitch: 4px;         /* dot to dot */
   --cols: 2;            /* dot columns */
   --strip: calc(var(--cols) * var(--pitch));   /* drawn width of the dots */
@@ -137,11 +138,12 @@ LAB = """
   inset: 0; translate: none; inline-size: auto;
   background: radial-gradient(circle, currentColor 1.5px, transparent 1.6px) 0 0 / 0.5rem 0.5rem;
 }
-/* The grip's own hover: darker ink, a tint the depth of what it moves, and the
-   block it would carry framed, so "this is what moves" is seen before a press. */
-.lab-grip:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
-.lab-root:not(.lab-no-frame) .lab-block:has(.lab-grip:hover) > .lab-body { box-shadow: 0 0 0 1px var(--bn-colour-border); border-radius: var(--bn-radius-md); }
-.lab-grip:active, .lab-root.lab-press .lab-block.lab-pressed .lab-grip { cursor: grabbing; color: var(--bn-colour-accent); background: color-mix(in srgb, var(--bn-colour-accent) 10%, transparent); }
+/* The grip's own hover, kept subtle (owner, 6 Dec): the dots grow, from 0.75px
+   to 1.25px, and darken; nothing is drawn behind them. Framing the block it
+   would carry is an option, off by default. */
+.lab-grip:hover { --dot: var(--dot-hover); color: var(--bn-colour-text); }
+.lab-root.lab-frame .lab-block:has(.lab-grip:hover) > .lab-body { box-shadow: 0 0 0 1px var(--bn-colour-border); border-radius: var(--bn-radius-md); }
+.lab-grip:active, .lab-root.lab-press .lab-block.lab-pressed .lab-grip { --dot: var(--dot-hover); cursor: grabbing; color: var(--bn-colour-accent); }
 .lab-root.lab-press .lab-block.lab-pressed > .lab-ctl { opacity: 1; }
 .lab-root.lab-press .lab-block.lab-pressed > .lab-body { opacity: .45; }
 /* The 6 Dec ruling retires the evidence indent (voice B): the lab draws the
@@ -218,12 +220,12 @@ PAGE = (
 )
 
 PRESETS = {
-    "built": {"grip": "built", "dot": 1.5, "pitch": 8, "cols": 2, "hit": 16, "gap": 2, "edge": 8, "plus": 22},
-    "A": {"grip": "dots", "dot": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
-    "B": {"grip": "dots", "dot": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24},
-    "C": {"grip": "rail", "dot": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24},
-    "D": {"grip": "cap", "dot": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
-    "E": {"grip": "lines", "dot": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
+    "built": {"grip": "built", "dot": 1.5, "hover": 1.5, "pitch": 8, "cols": 2, "hit": 16, "gap": 2, "edge": 8, "plus": 22},
+    "A": {"grip": "dots", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
+    "B": {"grip": "dots", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24},
+    "C": {"grip": "rail", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24},
+    "D": {"grip": "cap", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
+    "E": {"grip": "lines", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
 }
 PRESET_NAMES = {
     "built": "As built",
@@ -238,7 +240,7 @@ JS = """
 const P = %PRESETS%;
 const root = (sel) => document.querySelectorAll(sel);
 const roots = () => root('.lab-root');
-const sliders = { dot: ['--dot', 'px'], pitch: ['--pitch', 'px'], cols: ['--cols', ''], hit: ['--grip-hit', 'px'], gap: ['--gap', 'px'], edge: ['--edge', 'px'], plus: ['--plus', 'px'] };
+const sliders = { dot: ['--dot', 'px'], hover: ['--dot-hover', 'px'], pitch: ['--pitch', 'px'], cols: ['--cols', ''], hit: ['--grip-hit', 'px'], gap: ['--gap', 'px'], edge: ['--edge', 'px'], plus: ['--plus', 'px'] };
 function set(name, v) {
   const [prop, unit] = sliders[name];
   roots().forEach((r) => r.style.setProperty(prop, v + unit));
@@ -265,7 +267,7 @@ function readout() {
 for (const n of Object.keys(sliders)) document.getElementById('in-' + n).addEventListener('input', (e) => set(n, e.target.value));
 root('.mk-presets button').forEach((b) => b.addEventListener('click', () => preset(b.dataset.p)));
 const flag = (id, cls) => document.getElementById(id).addEventListener('change', (e) => roots().forEach((r) => r.classList.toggle(cls, e.target.checked)));
-flag('show', 'lab-show'); flag('round', 'lab-plus-round'); flag('ring', 'lab-plus-ring'); flag('noframe', 'lab-no-frame');
+flag('show', 'lab-show'); flag('round', 'lab-plus-round'); flag('ring', 'lab-plus-ring'); flag('frame', 'lab-frame');
 document.getElementById('press').addEventListener('change', (e) => roots().forEach((r) => { r.classList.toggle('lab-press', e.target.checked); r.querySelectorAll('.lab-ev').forEach((b) => b.classList.toggle('lab-pressed', e.target.checked)); }));
 preset('A');
 addEventListener('resize', readout);
@@ -293,10 +295,10 @@ COMMENTARY = """
 <div class="label">Commentary · not the product</div>
 <h2>What the lab varies</h2>
 <ul>
-<li><b>Two controls, two hovers.</b> The + takes a filled square (or a round, or a ring: the toggles) and the text colour; the grip takes a tint the depth of the block, darker dots, the grab cursor, and frames the block it would carry, so what moves is seen before the press. Pressing shows the grabbing state and the block fading where it was, as a carried block does today.</li>
+<li><b>Two controls, two hovers.</b> The + takes a filled square (or a round, or a ring: the toggles) and the text colour. The grip stays subtle (owner, 6 Dec): its dots grow from 0.75px to 1.25px and darken, with the grab cursor and nothing drawn behind; framing the block it would carry is a toggle, off. Pressing shows the grabbing state and the block fading where it was, as a carried block does today.</li>
 <li><b>Space between them.</b> Each target is at least 24 px tall (the + 24×24; the grip as deep as its block), with a gap you set (8 px by default), so a reach for one cannot take the other (WCAG 2.5.8 counts spacing as well as size). The readout gives each target's size and the margin the pair uses.</li>
 <li><b>A grip as deep as the block.</b> Presets A to E run the full depth of the heading, the paragraph and the tall quote (with its clip open). "As built" is today's 24 px patch of 1.5 px dots on an 8 px pitch, for comparison.</li>
-<li><b>Closer, finer dots.</b> The sliders go from the built 1.5 px on 8 px down to a hairline texture; A starts at 1.25 px on 4 px, two columns.</li>
+<li><b>Closer, finer dots.</b> The sliders go from the built 1.5 px on 8 px down to a hairline texture; A rests at 0.75 px on 4 px, two columns, and grows to 1.25 px under the pointer.</li>
 </ul>
 <h2>Inspirations (patterns, drawn generically)</h2>
 """ + INSPIRATIONS + """
@@ -306,7 +308,7 @@ COMMENTARY = """
 <li>Dot size, pitch and the gap: the readout shows the margin the pair takes; the page-geometry change in progress gives the margin a 96 px floor, room for a 24 px +, an 8 px gap and a 16 px grip with space to spare.</li>
 <li>Should text blocks (headings, paragraphs) get a grip too? The approved mockup gives every block one; the build gives one to evidence only. The lab draws all four.</li>
 <li>The +'s hover: a filled square, a round, or a ring?</li>
-<li>Should the grip frame the block it would carry on hover (on here; "no frame" turns it off)?</li>
+<li>Should the grip frame the block it would carry on hover (off here; the toggle turns it on)?</li>
 </ol>
 <p>Contrast: the controls draw in the muted grey at full opacity while shown (§7.3, 3:1), not the idle-icon grey (1.6:1). The colours follow the palette, light and dark.</p>
 </div>
@@ -324,7 +326,8 @@ BAR = (
     '<div class="mk-bar"><div class="mk-presets">'
     + "".join(f'<button type="button" data-p="{k}">{v}</button>' for k, v in PRESET_NAMES.items())
     + "</div>"
-    + slider("dot", "dot", 0.75, 2.5, 0.25)
+    + slider("dot", "dot at rest", 0.5, 2.5, 0.25)
+    + slider("hover", "dot on hover", 0.5, 2.5, 0.25)
     + slider("pitch", "pitch", 2.5, 9, 0.5)
     + slider("cols", "columns", 1, 3, 1)
     + slider("hit", "grip width", 8, 24, 1)
@@ -335,7 +338,7 @@ BAR = (
     + '<label><input id="press" type="checkbox"> pressing the quote\'s grip</label>'
     + '<label><input id="round" type="checkbox"> round +</label>'
     + '<label><input id="ring" type="checkbox"> ring +</label>'
-    + '<label><input id="noframe" type="checkbox"> no frame on grip hover</label>'
+    + '<label><input id="frame" type="checkbox"> frame the block on grip hover</label>'
     + "</div>"
 )
 

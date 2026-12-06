@@ -81,6 +81,19 @@ const meta = process.platform === 'darwin' ? 'Meta' : 'Control'; // as the lab: 
       const pos = await p.evaluate(() => { const c = document.querySelector('.lab-ghost .lab-count').getBoundingClientRect(); const s = document.querySelector('.lab-ghost').getBoundingClientRect(); return { badgeLeft: Math.round(c.left), stackLeft: Math.round(s.left), stackRight: Math.round(s.right) }; });
       await p.keyboard.press('Escape'); await p.mouse.up(); await p.waitForTimeout(300);
       res.badge = { ...pos, pointerX: Math.round(g.x + 20), nearPointer: Math.abs(pos.badgeLeft - (g.x + 20)) < 40, errs: p._errs }; await p.close(); }
+    // 9. A heading's drag carries its section; cancelled, only the heading stays picked.
+    for (const preset of ['sortable', 'finder']) {
+      const p = await b.newPage({ viewport: { width: 1300, height: 1900 } });
+      p._errs = []; p.on('pageerror', (e) => p._errs.push(String(e)));
+      await p.goto(FILE); await p.waitForTimeout(250);
+      await p.click(`.mk-dpresets button[data-p="${preset}"]`);
+      const g = await grip(p, 4); // "What would help", with its paragraph
+      await p.mouse.move(g.x + 8, g.y + 10); await p.mouse.down();
+      await p.mouse.move(g.x + 14, g.y - 30); await p.mouse.move(g.x + 20, g.y - 90); await p.waitForTimeout(250);
+      const during = await sel(p);
+      await p.keyboard.press('Escape'); await p.mouse.up(); await p.waitForTimeout(350);
+      res['sectionCancel_' + preset] = { during, after: await sel(p), left: await left(p), errs: p._errs }; await p.close();
+    }
     console.log(name, JSON.stringify(res));
     await b.close();
   }

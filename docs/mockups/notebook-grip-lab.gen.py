@@ -808,6 +808,9 @@ function startDrag(e) {
   r.classList.add('lab-dragging');
   // What is carried is what is selected, while it is carried (the Finder keeps
   // its selection colour where the files were).
+  // What was picked before, so a cancel can put it back as it was: a heading
+  // picked alone carries its section, which is marked only while it moves.
+  d.pickedBefore = selectedOf(r);
   if (d.carried.length > 1 || D.was === 'stay') d.carried.forEach((b) => b.classList.add('bn-nb-in-selection'));
   d.carried.forEach((b) => b.classList.add('lab-carried'));
   d.others = all.filter((b) => !d.carried.includes(b));
@@ -920,6 +923,7 @@ function finishDrag(drop) {
     d.carried.forEach((b) => doc.insertBefore(b, ref));
   }
   if (k != null) { all.forEach((b) => b.classList.toggle('bn-nb-in-selection', d.carried.includes(b))); r._anchor = blocksOf(r).indexOf(d.carried[0]); }
+  else all.forEach((b) => b.classList.toggle('bn-nb-in-selection', d.pickedBefore.includes(b))); // a cancel: as it was
   measure(); readout();
   r._lastDrop = { moved, order: blocksOf(r).map((b) => b.querySelector('.lab-body').textContent.trim().slice(0, 18)) };
   const settle = D.drop === 'settle' && dur(150) > 0;

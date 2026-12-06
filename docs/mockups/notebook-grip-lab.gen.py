@@ -97,6 +97,9 @@ LAB = """
   display: grid; place-items: center; padding: 0; border: none; border-radius: var(--bn-radius-sm);
   background: none; color: var(--bn-colour-muted); cursor: pointer;
 }
+/* Placed on the seam or past it, the + overlaps the next block's box: it stays
+   above it, or the next block takes the pointer. */
+.lab-plus { position: relative; z-index: 2; }
 .lab-plus:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
 .lab-plus:active { background: var(--bn-colour-border); }
 .lab-root.lab-plus-round .lab-plus { border-radius: 50%; }
@@ -146,6 +149,27 @@ LAB = """
 .lab-grip:active, .lab-root.lab-press .lab-block.lab-pressed .lab-grip { --dot: var(--dot-hover); cursor: grabbing; color: var(--bn-colour-accent); }
 .lab-root.lab-press .lab-block.lab-pressed > .lab-ctl { opacity: 1; }
 .lab-root.lab-press .lab-block.lab-pressed > .lab-body { opacity: .45; }
+/* Where the + sits (owner, 6 Dec: it adds a block below, between this one and
+   the next, so it may belong there rather than on the block's first line).
+   --below is the measured gap to the next block (set by the lab's script). */
+.lab-root[data-plus-at="seam"] .lab-plus {
+  align-self: flex-end; margin-block-start: 0;
+  margin-block-end: calc(-1 * (var(--below, 12px) / 2) - var(--plus) / 2);
+}
+/* centred on the baseline the new line would sit on: past the gap, about a
+   line's ascent into the new line */
+.lab-root[data-plus-at="line"] .lab-plus {
+  align-self: flex-end; margin-block-start: 0;
+  margin-block-end: calc(-1 * var(--below, 12px) - 0.78em - var(--plus) / 2);
+}
+/* Where it adds, shown while the + is under the pointer: the drop line the
+   editor already draws for a block being moved (.bn-nb-drop-line), on the seam. */
+.lab-root.lab-cue .lab-block:has(.lab-plus:hover)::after {
+  content: ""; position: absolute; inset-inline: 0; block-size: 2px; border-radius: 1px;
+  inset-block-start: calc(100% + var(--below, 12px) / 2 - 1px);
+  background: var(--bn-colour-accent); pointer-events: none;
+}
+
 /* The 6 Dec ruling retires the evidence indent (voice B): the lab draws the
    quote on the page's edge, so its grip stands beside it. */
 .lab-ev .bn-nb-evidence { margin-inline-start: 0; margin-block: 0; }
@@ -269,8 +293,22 @@ root('.mk-presets button').forEach((b) => b.addEventListener('click', () => pres
 const flag = (id, cls) => document.getElementById(id).addEventListener('change', (e) => roots().forEach((r) => r.classList.toggle(cls, e.target.checked)));
 flag('show', 'lab-show'); flag('round', 'lab-plus-round'); flag('ring', 'lab-plus-ring'); flag('frame', 'lab-frame');
 document.getElementById('press').addEventListener('change', (e) => roots().forEach((r) => { r.classList.toggle('lab-press', e.target.checked); r.querySelectorAll('.lab-ev').forEach((b) => b.classList.toggle('lab-pressed', e.target.checked)); }));
+function measure() {
+  roots().forEach((r) => {
+    const blocks = [...r.querySelectorAll('.lab-block')];
+    blocks.forEach((b, i) => {
+      const next = blocks[i + 1];
+      const gap = next ? next.getBoundingClientRect().top - b.getBoundingClientRect().bottom : 14;
+      b.style.setProperty('--below', Math.max(0, Math.round(gap)) + 'px');
+    });
+  });
+}
+root('input[name=plusat]').forEach((i) => i.addEventListener('change', () => roots().forEach((r) => (r.dataset.plusAt = i.value))));
+flag('cue', 'lab-cue');
+roots().forEach((r) => { r.dataset.plusAt = 'seam'; r.classList.add('lab-cue'); });
+measure();
 preset('A');
-addEventListener('resize', readout);
+addEventListener('resize', () => { measure(); readout(); });
 """
 
 INSPIRATIONS = """
@@ -296,6 +334,7 @@ COMMENTARY = """
 <h2>What the lab varies</h2>
 <ul>
 <li><b>Two controls, two hovers.</b> The + takes a filled square (or a round, or a ring: the toggles) and the text colour. The grip stays subtle (owner, 6 Dec): its dots grow from 0.75px to 1.25px and darken, with the grab cursor and nothing drawn behind; framing the block it would carry is a toggle, off. Pressing shows the grabbing state and the block fading where it was, as a carried block does today.</li>
+<li><b>Where the + sits</b> (owner, 6 Dec): it adds a block below, between this one and the next, so it can sit where the new block goes rather than on the block's own first line. Three options: on the first line (as built), on the seam below (centred in the gap to the next block, the default here), or on the new line's baseline. While it is under the pointer, the drop line the editor already draws for a moved block marks where the new block will go (a toggle; new use of a shipped mark).</li>
 <li><b>Space between them.</b> Each target is at least 24 px tall (the + 24×24; the grip as deep as its block), with a gap you set (8 px by default), so a reach for one cannot take the other (WCAG 2.5.8 counts spacing as well as size). The readout gives each target's size and the margin the pair uses.</li>
 <li><b>A grip as deep as the block.</b> Presets A to E run the full depth of the heading, the paragraph and the tall quote (with its clip open). "As built" is today's 24 px patch of 1.5 px dots on an 8 px pitch, for comparison.</li>
 <li><b>Closer, finer dots.</b> The sliders go from the built 1.5 px on 8 px down to a hairline texture; A rests at 0.75 px on 4 px, two columns, and grows to 1.25 px under the pointer.</li>
@@ -308,6 +347,7 @@ COMMENTARY = """
 <li>Dot size, pitch and the gap: the readout shows the margin the pair takes; the page-geometry change in progress gives the margin a 96 px floor, room for a 24 px +, an 8 px gap and a 16 px grip with space to spare.</li>
 <li>Should text blocks (headings, paragraphs) get a grip too? The approved mockup gives every block one; the build gives one to evidence only. The lab draws all four.</li>
 <li>The +'s hover: a filled square, a round, or a ring?</li>
+<li>Where the + sits: the first line, the seam, or the new line's baseline? And should its hover mark where the block will go?</li>
 <li>Should the grip frame the block it would carry on hover (off here; the toggle turns it on)?</li>
 </ol>
 <p>Contrast: the controls draw in the muted grey at full opacity while shown (§7.3, 3:1), not the idle-icon grey (1.6:1). The colours follow the palette, light and dark.</p>
@@ -334,6 +374,11 @@ BAR = (
     + slider("gap", "gap", 0, 16, 1)
     + slider("edge", "to page", 0, 16, 1)
     + slider("plus", "+ size", 18, 28, 1)
+    + '<span>+ sits: '
+    + '<label><input type="radio" name="plusat" value="first"> on the first line</label> '
+    + '<label><input type="radio" name="plusat" value="seam" checked> on the seam below</label> '
+    + '<label><input type="radio" name="plusat" value="line"> on the new line\'s baseline</label></span>'
+    + '<label><input id="cue" type="checkbox" checked> show where it adds</label>'
     + '<label><input id="show" type="checkbox"> show at rest</label>'
     + '<label><input id="press" type="checkbox"> pressing the quote\'s grip</label>'
     + '<label><input id="round" type="checkbox"> round +</label>'

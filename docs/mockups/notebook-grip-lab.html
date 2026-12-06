@@ -3002,6 +3002,7 @@ p.mk-sub { margin: 0 0 14px; color: var(--bn-colour-muted); max-inline-size: 70r
 <p><b>Targets are frozen when the block lifts.</b> Each gap's catchment runs from the middle of the block above to the middle of the block below, read once from the page as it stood. With "show targets" on, the bands show while dragging, the live one stronger. Reading them from the moving page instead (the last toggle) makes the gap lag the pointer: measured in both engines, the second gap changed 45–57 px later, and over the same sweep only 3 of 5 gaps were ever offered. It did not oscillate, but the line arrives late.</p>
 <p><b>Measured</b> (Chromium and WebKit, every preset): the dragged block lands where aimed; Escape leaves the order as it was; two selected blocks move together with a "2"; nothing is left drawn after a drop or a cancel; the picture follows the pointer exactly in Chromium and within 0.82 px in WebKit; no script errors. One fault found and fixed: a block that closes up made the page shorter under the pointer and cancelled drops near the old bottom, so the page now keeps its height while a block is carried.</p>
 <p>New strings: none. The count is a number, and the label is the researcher's own words.</p>
+<p><b>States and events.</b> Every control here is specified as a state machine, with its data and a table of what each event does in each state, in <code>docs/design-notebook-margin-states.md</code>. Building those tables found three more faults in the lab, each now fixed and pinned by a test that fails without the fix: a drag that lost its pointer stayed stuck, a press during the glide copied a hidden block, and a resize left stale targets.</p>
 <h2>Inspirations (patterns, drawn generically)</h2>
 
 <div class="insp">
@@ -3137,6 +3138,11 @@ function labelOf(b) {
   return b.querySelector('.lab-body').textContent.replace(/\s+/g, ' ').trim();
 }
 let drag = null;
+// A glide still running: finished at once (and synchronously) by any new press,
+// so a second drag never copies a block hidden for the first one's glide
+// (docs/design-notebook-margin-states.md, L2).
+let landing = null;
+function land() { if (landing) { const l = landing; landing = null; l(); } }
 function startDrag(e) {
   const d = drag, r = d.r;
   d.started = true;
@@ -3254,26 +3260,37 @@ function finishDrag(drop) {
   measure(); readout();
   r._lastDrop = { moved, order: blocksOf(r).map((b) => b.querySelector('.lab-body').textContent.trim().slice(0, 18)) };
   const settle = D.drop === 'settle' && dur(150) > 0;
+  const anims = [];
   // The others glide from where they were drawn to where they are (FLIP).
   if (settle) d.others.forEach((b) => {
     const was = first.get(b), now = b.getBoundingClientRect(), dy = was.top - now.top;
-    if (Math.abs(dy) > 0.5) b.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: dur(150), easing: 'ease-out' });
+    if (Math.abs(dy) > 0.5) anims.push(b.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: dur(150), easing: 'ease-out' }));
   });
-  if (!d.ghost) return;
-  if (!settle) { d.ghost.remove(); return; }
+  if (!d.ghost || !settle) {
+    if (d.ghost) d.ghost.remove();
+    if (anims.length) landing = () => anims.forEach((x) => x.finish());
+    return;
+  }
   // The ghost lands on its block (a drop) or goes home (a cancel), then goes.
   const a = r.getBoundingClientRect(), to = d.carried[0].getBoundingClientRect();
   const pad = D.ghost === 'lifted' ? 6 : 0;
   const tx = to.left - a.left - pad, ty = to.top - a.top - pad;
   d.carried.forEach((b) => (b.style.visibility = 'hidden'));
-  const land = D.ghost === 'label' ? [{ opacity: 0 }] : [{ boxShadow: 'none' }];
-  const anim = d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: `translate(${tx}px, ${ty}px)`, ...land[0] }],
+  const arrive = D.ghost === 'label' ? { opacity: 0 } : { boxShadow: 'none' };
+  const anim = d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: `translate(${tx}px, ${ty}px)`, ...arrive }],
     { duration: dur(k == null ? 200 : 150), easing: 'ease-out', fill: 'forwards' });
-  anim.finished.then(() => { d.carried.forEach((b) => (b.style.visibility = '')); d.ghost.remove(); });
+  let done = false;
+  landing = () => {
+    if (done) return; done = true;
+    anims.forEach((x) => x.finish()); anim.cancel();
+    d.carried.forEach((b) => (b.style.visibility = '')); d.ghost.remove();
+  };
+  anim.finished.then(() => land(), () => {}); // a cancel is ours: land() did it
 }
 document.addEventListener('pointerdown', (e) => {
   const r = e.target.closest('.lab-root'); if (!r || e.button !== 0) return;
   const grip = e.target.closest('.lab-grip');
+  land();
   if (!grip) { if (!e.target.closest('.lab-ctl')) { blocksOf(r).forEach((x) => x.classList.remove('bn-nb-in-selection')); r._anchor = null; } return; }
   e.preventDefault();
   grip.setPointerCapture(e.pointerId);
@@ -3291,7 +3308,13 @@ document.addEventListener('pointerup', (e) => {
   if (!drag.started) { select(drag.r, drag.block, drag.shift); drag = null; return; }
   finishDrag(true);
 });
-document.addEventListener('pointercancel', () => { if (drag?.started) finishDrag(false); else drag = null; });
+// A drag that loses its pointer (capture lost, the window loses focus) goes
+// home; a resize makes its frozen targets stale, so it does too (L1, L3).
+const abandon = () => { if (drag?.started) finishDrag(false); else drag = null; };
+document.addEventListener('pointercancel', abandon);
+document.addEventListener('lostpointercapture', (e) => { if (drag && e.pointerId === drag.id) abandon(); });
+addEventListener('blur', abandon);
+addEventListener('resize', abandon);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag?.started) { e.preventDefault(); finishDrag(false); } });
 for (const k of ['ghost', 'was', 'go', 'drop']) document.getElementById('dg-' + k).addEventListener('change', (e) => { dragSet(k, e.target.value); root('.mk-dpresets button').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
 for (const k of ['ghostOp', 'srcOp']) document.getElementById('dg-' + k).addEventListener('input', (e) => dragSet(k, e.target.value));

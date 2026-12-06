@@ -1,0 +1,233 @@
+---
+status: proposal
+last-trued: 2026-12-06
+trued-against: HEAD@notebook-lens on 2026-12-06
+---
+
+# Notebook margin controls: data structures and state machines
+
+_6 Dec 2026. The margin's +, its grip, dragging blocks, the selection of blocks and the insert menu the + opens, each as a state machine with its data, so the backport from the grip lab (`docs/mockups/notebook-grip-lab.html`) builds every cell on purpose. Companion to `docs/design-notebook.md` §7.3, §9.2 and §9.4._
+
+**How to read the tables.** Columns are states, rows are events. A cell is `→ Next · what it does`. `—` means the event is ignored in that state, on purpose. A cell marked **F** is a finding: the product or the lab does something else today, listed under "Findings" with what it does now.
+
+**What is built and what is proposed.** "As built" means the branch at `0c1cd1302` (`GutterPlus.tsx`, `evidence.ts`, `blockSelection.ts`, `insertMenu.tsx`). Everything else is the lab's proposal, waiting on the owner's choices in the lab (the + position, the grip, the drag presets). The machines don't depend on those choices: a preset changes how a state is drawn, never which states there are.
+
+## 1. Data structures
+
+```ts
+/** A top-level block, by position. Indices go stale when the page changes, so
+ *  every holder of one also holds the document it was read from. */
+interface BlockAt {
+  index: number;     // 0 is the title; it has no + above it and no grip
+  doc: PMNode;       // the document the index belongs to
+}
+
+/** A run of whole blocks, lo..hi inclusive (a selection, or what a drag carries). */
+interface BlockRange { lo: number; hi: number; doc: PMNode }
+
+/** One gap a carried block can land in: before block `gap` (0..childCount).
+ *  Its catchment runs from the middle of the block above to the middle of the
+ *  block below, read once when the block lifts (§4: frozen targets). */
+interface Catchment { gap: number; top: number; bottom: number; seamY: number }
+
+/** House timings (docs/design-motion.md). Reduced motion sets every
+ *  duration to 0 and keeps both delays: they stop flicker, they don't move. */
+const TIMING = {
+  revealIn: { ms: 100, easing: "ease-out", delay: 0 },      // controls appear
+  revealOut: { ms: 100, easing: "ease-in", delay: 100 },    // 100ms leave grace
+  gripIntent: 80,                                           // dots grow after this
+  gripGrow: { ms: 150, easing: "ease-out" },
+  liftThreshold: 4,                                         // px before a press becomes a drag
+  makeRoom: { ms: 150, easing: "ease-out" },                // blocks part (lab presets)
+  settle: { ms: 150, easing: "ease-out" },                  // pointer drag only (§4)
+  goHome: { ms: 200, easing: "ease-out" },                  // pointer drag only
+} as const;
+
+/** Hit areas (lab, 6 Dec): three zones, not one. */
+interface Zones {
+  reveal: Rect;   // margin column + block, bridged half-way into the gaps above and below
+  plus: Rect;     // the glyph and 4px round it: 32 x 32
+  grip: Rect;     // the block's full depth, widened toward the page across the edge strip
+}
+```
+
+The state of each machine, as a discriminated union:
+
+```ts
+type Reveal =
+  | { s: "hidden" }
+  | { s: "shown"; block: BlockAt }
+  | { s: "leaving"; block: BlockAt; timer: number }               // the 100ms grace
+  | { s: "suppressed"; why: "carrying" | "readOnly" | "typing" };
+
+type Plus = { s: "rest" } | { s: "hot" } | { s: "pressed"; block: BlockAt };
+
+type Grip =
+  | { s: "rest" }
+  | { s: "intent"; timer: number }                                // cursor already "grab"
+  | { s: "hot" }                                                  // dots at --dot-hover
+  | { s: "pressed"; x0: number; y0: number; shift: boolean };
+
+type Carry =
+  | { s: "idle" }
+  | { s: "carrying"; range: BlockRange; evidence: boolean;
+      targets: Catchment[]; gap: number | null; own: number }    // own = the gap it came from
+  | { s: "settling"; anim: Animation }                             // pointer drag only
+  | { s: "goingHome"; anim: Animation };                          // pointer drag only
+
+type Selection =
+  | { s: "text" }                                                 // a caret or a text range
+  | { s: "node"; block: BlockAt }                                 // one evidence block (NodeSelection)
+  | { s: "blocks"; anchor: number; head: number; doc: PMNode };  // BlockSelection
+
+type InsertMenu =
+  | { s: "closed" }
+  | { s: "opened"; at: number; active: number | null }            // from the +: no row until an arrow
+  | { s: "typed"; kind: "/" | "@" | "#"; from: number; query: string; active: number }
+  | { s: "sub"; from: number; list: "signals" | "@" | "#"; active: number }
+  | { s: "dismissed"; at: number };                               // Escape: shut until the caret leaves that word
+```
+
+The machines touch in four places:
+- a press on the grip ends Plus and starts Grip;
+- `Carry` leaving `idle` suppresses `Reveal`;
+- a press on the + opens `InsertMenu` (`OPEN_MENU`);
+- a drop sets `Selection` to the moved blocks.
+
+## 2. Reveal: which block shows its controls
+
+One block at a time, per page. The zone is the bridged reveal zone (§1), so moving down the margin passes from one block's zone straight into the next.
+
+| Event ↓ / State → | hidden | shown(b) | leaving(b) | suppressed |
+|---|---|---|---|---|
+| pointer enters zone(b) | → shown(b) · fade in | — | → shown(b) · cancel timer | — |
+| pointer moves to zone(b′) | → shown(b′) | → shown(b′) · move, no fade | → shown(b′) · cancel timer | — |
+| pointer enters the title's zone | — | → hidden | → hidden | — |
+| pointer leaves every zone | — | → leaving(b) · start 100ms | — | — |
+| grace timer fires | — | — | → hidden · fade out | — |
+| a button is held (text selection) | — | → hidden | → hidden | — |
+| local edit (typing) | → suppressed(typing) | → suppressed(typing) | → suppressed(typing) | — |
+| remote change (server) | — | → shown(b mapped) or hidden if b went · **F3** | → hidden | — |
+| scroll | — | → hidden (as built) | → hidden | — |
+| resize | — | → hidden | → hidden | — |
+| pointer leaves the window | — | → leaving(b) | — | — |
+| carry starts | → suppressed(carrying) | → suppressed(carrying) | → suppressed(carrying) | — |
+| carry ends | — | — | — | → hidden (the next move re-shows) |
+| page becomes read-only | → suppressed(readOnly) | → suppressed(readOnly) | → suppressed(readOnly) | → suppressed(readOnly) |
+| page becomes editable | — | — | — | (readOnly) → hidden |
+| pointer moves, after typing | — | — | — | (typing) → as "pointer enters zone" |
+| + pressed | — | → hidden · menu opens | — | — |
+
+Invariants:
+- never more than one block shows controls;
+- never shown while read-only;
+- a block that no longer exists never shows (an index is checked against its document before use).
+
+## 3. The + and the grip
+
+Both live inside `Reveal = shown(b)`; leaving that state returns both to `rest`.
+
+**Plus** (a point target, 32 × 32):
+
+| Event ↓ / State → | rest | hot | pressed(b) |
+|---|---|---|---|
+| pointer enters target | → hot · fill, text colour (150ms) | — | — |
+| pointer leaves target | — | → rest | → rest · nothing added (a press dragged off is cancelled) |
+| press | — | → pressed(b) · keep the editor's focus (preventDefault) | — |
+| release inside target | — | — | → rest · if editable and b still exists: empty line below b, menu opened · **F4** |
+| page becomes read-only | → rest | → rest | → rest · nothing added |
+
+**Grip** (a strip as deep as its block):
+
+| Event ↓ / State → | rest | intent | hot | pressed |
+|---|---|---|---|---|
+| pointer enters strip | → intent · cursor "grab" at once, start 80ms | — | — | — |
+| pointer leaves strip | — | → rest · cancel timer | → rest · dots shrink (100ms ease-in) | (pointer captured) — |
+| intent timer fires | — | → hot · dots grow (150ms ease-out) | — | — |
+| press | → pressed | → pressed | → pressed | — |
+| move under 4px | — | — | — | — |
+| move 4px or more | — | — | — | → rest · Carry starts |
+| release without moving | — | — | — | → hot · select b (Shift: extend) · **F5** |
+| page becomes read-only | → rest | → rest | → rest | → rest · nothing selected |
+
+## 4. Carry: dragging blocks by the grip
+
+**What carries.** The selection of blocks, when the grip belongs to it. Otherwise the grip's own block, and a heading with its section if the owner chooses that toggle.
+
+**Targets.** The targets are frozen at the lift. A gap that opens must not move the targets under the pointer: with live targets, the gap lagged the pointer by 45–57px in both engines.
+
+The product drags natively (HTML drag and drop), because only a native drag leaves the page. So it has no `settling` or `goingHome` states: the browser drops its picture at the drop, and macOS takes a cancelled one home. Those two columns are the lab's.
+
+| Event ↓ / State → | idle | carrying | settling | goingHome |
+|---|---|---|---|---|
+| grip moves 4px (native: dragstart) | → carrying · range, frozen targets, own gap; fade/outline/collapse the source | — | — | — |
+| over gap k (native: dragover) | — | gap = k · draw the line or make room (none at `own`) | — | — |
+| leaves the page or the drop zone | — | gap = null · no line, no room | — | — |
+| release over gap k | — | k = own: → idle · nothing moves. Otherwise → settling (lab) or idle (native) · move the range before k, select it | — | — |
+| release outside the page | — | → goingHome (lab) or idle · nothing moves (native: dragend) | — | — |
+| drop on the sidebar Notebook row (native, §13, not built) | — | → idle · append to the end, flash the row | — | — |
+| Escape | — | → goingHome (lab) or idle (native cancels) | — | — |
+| pointer capture lost, window loses focus | — | → goingHome · **L1** | — | — |
+| resize | — | → goingHome · the frozen targets are stale · **L3** | — | — |
+| remote change to the page | — | map the range and targets through the change; if a carried block went: → idle, nothing moves, say so · **F2** | — | — |
+| page becomes read-only (lease lost) | — | → idle · clear the line, the fade and the room · **F1** | — | — |
+| animation ends | — | — | → idle · show the blocks | → idle · show the blocks |
+| a new press on any grip | — | — | → idle · finish the animation first, then the press · **L2** | → idle · the same |
+
+Invariants:
+- after `idle`, nothing the drag drew is left (line, slot, bands, fade, room, the page's held height);
+- a drop never makes a second copy of evidence (`dragCopies` false);
+- a drop at its own gap changes nothing and is not an undo step;
+- one drop is one undo step that puts back both the order and the selection (as built).
+
+## 5. Selection of blocks
+
+As built in `blockSelection.ts`, except Shift-click on a grip, which is the lab's proposal.
+
+| Event ↓ / State → | text | node(b) | blocks(a, h) |
+|---|---|---|---|
+| click on b's grip | → node(b) (a card, as built); blocks(b, b) for a text block's grip (lab) | → node(b′) | → node(b′) |
+| Shift-click on b's grip (lab) | → blocks(caret's block, b) | → blocks(b, b′) | → blocks(a, b′) |
+| Shift-↑ / Shift-↓ | at the edge of a block's text, toward a card: → blocks(here, card); otherwise the browser's | → blocks(b, b±1) | → blocks(a, h±1); back onto a: → node(a) for a card, blocks(a, a) for text |
+| ⌥⌘↑ / ⌥⌘↓ | moves the caret's block (a heading with its section) | moves b | moves the range, selection follows |
+| click in text | — | → text | → text |
+| typing, dictation, input method | (types) | evidence guard: refused | refused (a selection of blocks is never typed over) |
+| Delete, Backspace | (edits) | → text · block removed (deliberate) | → text · blocks removed (deliberate) |
+| drop | — | → the moved block | → the moved range |
+| remote change | — | mapped, or → text if b went | mapped, survives edits around it |
+| Escape inside a card | → node(card) (§7.3) | — | — |
+
+## 6. Insert menu (as built, `f80e19406`)
+
+| Event ↓ / State → | closed | opened(at) | typed | sub | dismissed(at) |
+|---|---|---|---|---|---|
+| + pressed | → opened(empty line) · grey "/" hint, no row active | — | — | — | — |
+| type "/", "@" or "#" at a word start | → typed | → typed | (filters) | → typed (sub ends) | if another word: → typed |
+| type other text | — | → closed · it is body text | (filters) | (filters) | — |
+| ↑ / ↓ | — | active row = first / last | moves active | moves active | — |
+| Return or Tab | — | no row: → closed, the editor's own key. A row: run it | runs the active row | runs the active row | — |
+| choose @ or # | — | → sub(list) · nothing typed | → typed(@ or #) · the "/" retyped as that mark | — | — |
+| choose Signals | — | → sub(signals) | → sub(signals) | — | — |
+| choose Heading or another block kind | — | → closed · line becomes it | → closed · trigger text replaced | → closed | — |
+| Escape | — | → closed (a "/" typed there still opens it: the dismissal maps past it) | → dismissed(at) | → dismissed(at) | — |
+| caret leaves the line or word | — | → closed | → closed | → closed | → closed |
+| page becomes read-only | — | → closed (the menu draws nothing) | → closed | → closed | — |
+
+## 7. Findings
+
+From building the tables, 6 Dec 2026. **F** findings are in the product; **L** findings are in the lab, fixed in the lab the same day.
+
+- **F1. Lease lost mid-drag: the line keeps promising a drop.** ProseMirror runs the page's own `dragover` handler whether or not the view is editable, but skips its drop handling when it is not (`prosemirror-view` `dist/index.js:3270`, `4081–4082`). So after another window takes the lease, `setGap` still draws the line. The browser refuses the drop, nothing moves, and the line gives no word why. Fix: `dragover` checks `view.editable` and ends the carry.
+- **F2. A remote change mid-drag makes the drop move nothing, silently.** `handleDrop` compares the document at the lift with the current one and does nothing if they differ (`blockSelection.ts`, `was.doc !== view.state.doc`). Any server merge during a drag cancels it, with no message. Fix: map the carried range through the transactions since the lift. Only when a carried block itself went should the drop do nothing and say so, which needs one new string.
+- **F3. The + vanishes under a resting pointer on any transaction.** `GutterPlus` hides on every editor transaction, including the server's and the drop line's own meta transactions. It comes back only on the next mouse move. Fix: hide on local edits (typing) only, and re-place on others.
+- **F4. The + acts on press.** `onMouseDown` adds the line at once, so a press can't be cancelled by moving off, and Mac buttons act on release. Fix: keep the `preventDefault` on press (focus stays in the editor), and act on a release inside the target.
+- **F5. Shift-click on a grip is not a block selection in the product.** ProseMirror treats it as a text selection. The lab extends the block selection; the keyboard has Shift-↑/↓. Owner's choice.
+- **L1. A drag lost its pointer.** Losing focus or pointer capture mid-drag left the lab stuck mid-carry. Now it goes home.
+- **L2. A press during the glide was broken.** A new press during the glide copied a block still hidden for the glide, so the picture was blank. The glide now finishes first.
+- **L3. A resize mid-drag left the frozen targets stale.** It now cancels the drag.
+
+## 8. What the backport keeps
+
+- The machines, as above, not the lab's code: the lab drives a pointer drag, and the product keeps the native one.
+- Reveal, Plus and Grip as one small reducer per page (`GutterPlus` already holds the page's one + by position). The grip moves into it, out of `.bn-nb-evidence:hover`, so text blocks can get one and the reveal zone is the same for both.
+- F1–F4 fixed with their cells, each with a test that drives the event in the state, per the reliability rule: one test per cell that was wrong.

@@ -258,3 +258,19 @@ From building the tables, 6 Dec 2026. **F** findings are in the product; **L** f
   - **No copy promise:** set `effectAllowed = 'move'`, so Option never shows the copy pointer for a drag of blocks the page keeps once.
   - **Sizing the room needs drawn cards:** the shipped card's `content-visibility: auto` gives an undrawn card a placeholder height.
   - **Open, for the owner:** whether Shift-click can shrink a range (check the Finder by hand), a plain click selecting a card (it clashes with click-to-edit), the badge's colour, a 3-point drag start, marking a heading's section on press, ⌘X/⌘V and Move Up/Down on a scattered selection, VoiceOver announcements (new strings), and a context menu on the grip.
+- From the accessibility review (6 Dec). **Done in the product:** a repeated message is announced again (each a new node in its own visually hidden live region); routine "Saving…" and "Saved" are shown, not said, and a save that went wrong is said; Format ▸ Insert… starts a line below a selected card or blocks, as the +; the editor is `aria-multiline`; selected blocks carry the shipped selection edge (4.02:1 light, 4.67:1 dark, where the fill alone is 1.11:1 and 1.14:1). **Not done, with what each needs:**
+  - **Announcements, proposed for the owner to approve** (new keys in `notebook.json`, all 21 locales; plain words, no em dash). Said through the same live region:
+
+    | Key (proposed) | English | When |
+    |---|---|---|
+    | `announce.movedUp` / `announce.movedDown` | Moved up. / Moved down. | ⌥⌘↑/↓ or the menu moved one block |
+    | `announce.movedBlocks` | {{count}} blocks moved. | a move or drop of several (CLDR plural) |
+    | `announce.atTop` / `announce.atBottom` | Already at the top. / Already at the bottom. | ⌥⌘↑/↓ at an end, where the key is taken and nothing moves |
+    | `announce.selected` | {{count}} blocks selected. | Shift-↑/↓ or a click makes a block selection (plural) |
+    | `announce.selectedWithQuote` | {{count}} blocks selected, with a quote. | …when it holds a card, so Delete is not a surprise |
+    | `announce.removed` | Quote taken out of the notebook. Undo puts it back. | Delete, `n`, or the card menu's Remove |
+    | `plusLabel` | Add Below | the +'s name for VoiceOver's mouse tracking (it stays out of the tab order) |
+  - **Grey Move Block Up/Down at the ends** in the Mac menu: a `notebook-move-state` message beside `notebook-undo-state` (`BridgeHandler.swift`), read by `MenuCommands.swift`; needs the Swift build and the bridge contract tests run, so not done blind.
+  - **Targets under 24 px** (the + is 22×22, the grip 16 wide): the lab's sizes (+ 24) are the fix when the look is ported.
+  - **A single-pointer move in the browser** (2.5.7): the Mac has Format ▸ Move Block; the browser has no menu bar. A click on the grip opening Move Up, Move Down, Remove from Notebook is new UI, the owner's call.
+  - **Typing over a text-only block selection** is swallowed silently: it wants a message, as the card guard's.

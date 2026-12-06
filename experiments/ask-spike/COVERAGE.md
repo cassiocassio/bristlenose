@@ -8,6 +8,29 @@ Marks: ✓ a useful answer · ◐ an answer, but not the one wanted · ✗ wrong
 
 ## The table
 
+### Measured coverage conversations, 6 Dec (post-fact router)
+
+Automatic answered all sixteen using Apple (no `handover` in `provider_calls`). The prior table below records the older baseline; this table records the new measurement. ✓ useful · ◐ partial · ✗ wrong · — unavailable.
+
+| ID | Claude | Apple / Automatic | What the run showed |
+|---|---|---|---|
+| c01 | ✓ | ✓ | Duration; Apple rounds to 35m. |
+| c02 | ◐ | ✓ | Claude incorrectly equated unnamed moderator slots; Apple says unnamed researcher. |
+| c03 | ◐ | ◐ | Marks starred quote; does not select Starred view. |
+| c04 | ✓ | ✓ | Six themes with counts. |
+| c05 | ✓ | ✓ | Definition and count on Apple. |
+| c06 | ✓ | ✓ | Tie at 13. |
+| c07 | ✓ | ✓ | Marks quotes near 10:00. |
+| c08 | ◐ | ✓ | Claude provides link; Apple opens transcript. |
+| c09 | ◐ | ◐ | Says guide inaccessible; Apple opens Discussion. |
+| c10 | ◐ | ◐ | Claude substitutes section; Apple opens Screens but cannot read it. |
+| c11 | ✗ | ✗ | Claude infers AutoCode from analysis; Apple says off topic. |
+| c12 | ◐ | ◐ | Opens Project; no coverage number. |
+| c13 | ◐ | ✗ | Claude counts tags; Apple orders by count while displaying percentages. |
+| c14 | ✓ | ✓ | Opens checkout section. |
+| c15 | ✓ | ✓ | Earliest visible quote at 06:33. |
+| c16 | ◐ | ◐ | Counts quotes and labels the limitation, not talk time. |
+
 | Facet | A casual question | Claude today | Apple Intelligence today | Useful? What they'd want |
 |---|---|---|---|---|
 | **Project and meta** | | | | |

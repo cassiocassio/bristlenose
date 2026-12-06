@@ -1,5 +1,26 @@
 # Ask spike: results (3 Dec 2026)
 
+## Part A measurement (6 Dec 2026)
+
+Automatic r01–r10 handed over twice (r04, r08); o1 and o2 had no handovers. Four interpretive questions (r02, r03, r07, r09) were incorrectly classified off topic; r10 returned an unrelated quote count. The Automatic and Apple regression sets each passed 30 of 30 turns, including the separate role-swapped study. The server command line confirmed the designated study copy on port 8498.
+
+The old c01–c16 baseline ran on both routes (not o1/o2); the grader reports “no check” for those IDs, so its 0/16 is not a behavioural score. Runs: `ask-harness-2026-12-06T113516Z` (old), `182156Z` (Automatic coverage), `182341Z` (Apple r), `182436Z` (Claude), `194038Z` (Automatic r and o), `194321Z`, `194818Z`, `194850Z` (regressions), all under the app container's tmp. Claude-route cost about $0.50, an estimate. Automatic's handovers add cost; no reliable total has been calculated.
+
+| Prompt | Apple | Automatic | Claude |
+|---|---|---|---|
+| r01 anticipation | 1 quote / 1 of 3, no clear judgement | same | mixed evidence, refs, 3 of 3 |
+| r02 rituals | off topic | off topic | unsupported absence claim; no enthusiasm ordering |
+| r03 shipping | off topic | off topic | 15 marked, 3 participants, interpretation with refs |
+| r04 favourite objects | cannot answer | handover; 8 marked / 3 participants, descriptions | 8 / 3, descriptions with refs |
+| r05 navigation fixes | Signals order | Signals order | Signals with refs and counts; inspect ordering |
+| r06 concepts | theme, 8 quotes | theme, 8 quotes | 18 word matches / 3, thematic prose and refs |
+| r07 brand values | off topic | off topic | searched words, qualified absence and refs |
+| r08 trust | cannot answer | handover; searched by meaning and reported mixed evidence | qualified lack of evidence, counts and denominators |
+| r09 website quality | off topic | off topic | Signals counts and refs |
+| r10 navigation | unrelated 25-quote count | unrelated 25-quote count | qualified as quote-based, interpretation and refs |
+
+These are single-run observations, not independent proof of each interpretation. The panel's drawn output and safety guards need a separate review; a raw answer can contain text the renderer removes. No-key handover has not been tested without changing the owner's key or settings.
+
 The in-app research agent ("Ask"), built on the `ask-spike` branch from `docs/design-agent-spike-brief.md`, run in the real Mac app (Debug build) against a copy of the public Talismanic study, reviewed by nine Fable reviewers and attacked with a 51-conversation adversarial battery. Never merged; DEBUG only.
 
 **Verdict for the owner:** the agent earns its place, now on both routes. Claude drove the report correctly on all 15 graded turns. Apple Intelligence passed 2 of 15 with a free tool loop, then all 15 (and the 6 paraphrases) once rebuilt as plan-then-act, with app-written answers; it is the default. Apple's cloud model can't be reached from this build.

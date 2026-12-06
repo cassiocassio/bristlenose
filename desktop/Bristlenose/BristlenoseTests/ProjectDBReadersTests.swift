@@ -239,6 +239,32 @@ struct ProjectDBReadersTests {
         #expect(counts.total == 6)
     }
 
+    /// Review, 6 Dec 2026: a signal card is a `notebook_blocks` row too, and the
+    /// sheet read "3 quotes in the notebook" for one quote and two cards. A card
+    /// is not a quote; Re-analyse discards it with the notebook, so a notebook of
+    /// cards alone counts as the writing and still asks. Run against a database
+    /// here because the Python side only checks this query's text.
+    @Test func aSignalCardIsNotAQuoteButANotebookOfThemStillAsks() throws {
+        let root = try Self.makeProject { db in
+            Self.exec(db, """
+            CREATE TABLE notebooks (id INTEGER PRIMARY KEY, project_id INTEGER, doc TEXT);
+            CREATE TABLE notebook_blocks (id INTEGER PRIMARY KEY, notebook_id INTEGER, project_id INTEGER,
+                kind TEXT, quote_id INTEGER, title TEXT, note TEXT, attached INTEGER);
+            INSERT INTO notebooks VALUES (1, 1, '{"type":"doc","content":[{"type":"title"}]}');
+            INSERT INTO notebooks VALUES (2, 2, '{"type":"doc","content":[{"type":"title"}]}');
+            INSERT INTO notebook_blocks VALUES (1, 1, 1, 'quote', 5, NULL, NULL, 1);
+            INSERT INTO notebook_blocks VALUES (2, 1, 1, 'signal', NULL, NULL, NULL, 1);
+            INSERT INTO notebook_blocks VALUES (3, 1, 1, 'signal', NULL, NULL, NULL, 1);
+            INSERT INTO notebook_blocks VALUES (4, 1, 1, 'quote', 6, NULL, NULL, 0);
+            INSERT INTO notebook_blocks VALUES (5, 2, 2, 'quote', 9, NULL, NULL, 1);
+            """)
+        }
+        defer { try? FileManager.default.removeItem(at: root) }
+        let counts = try #require(CurationCountsReader.read(projectRoot: root))
+        #expect(counts.notebookQuotes == 1, "a signal card, a detached block or another project's was counted as a quote")
+        #expect(counts.notebookWriting == 1, "a notebook of signal cards would be discarded unasked")
+    }
+
     /// N130 (decision #314, 12 Nov 2026): a name the pipeline filled in from a
     /// Zoom or Teams label is only ever a proposal, and a re-run reads it again,
     /// so it is not the researcher's to lose. Only a name a person confirmed

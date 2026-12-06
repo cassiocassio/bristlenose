@@ -289,3 +289,11 @@ Each with what it would change, so an answer is enough to build it.
 | **The grip and its target** | the lab's presets A–E | the grip's size, and with it the last target under 24 px. |
 | **Shift-click after ⌘-clicks** | (a) adds the run, as now. (b) replaces the last Shift range, so it can shrink (what the Finder probably does; check by hand: list view, click A, ⌘-click D, Shift-click F, then Shift-click E). | `select()` in the lab, and the product's port. |
 | **Smaller choices** | the badge's colour (the Finder's red or the accent); a 3-point drag start (the HIG) or the house's 4 px; marking a heading's whole section on press | each is one line in the lab. |
+
+**From the security review of the Notebook's export and share (6 Dec), for the owner.** Fixed already: the share download hands over only the export just made (b44bb7e20); the writers check a stored link again (e7b40d7da). Waiting on a ruling, because each changes what Bristlenose deletes, checks or promises:
+
+| Decision | Options | What each changes |
+|---|---|---|
+| **A withdrawal and the export folder** | (a) a purge that removes an attached quote with an open clip also deletes the files the last export recorded in `<output>/notebook/` (and any half-built folder), and marks that export stale. (b) Leave the folder, and say in SECURITY.md that a withdrawal does not reach it. | (a) `purge_quotes` calls a share cleanup; the folder is Bristlenose's own record, so deleting what it wrote is in reach. (b) a sentence in SECURITY.md and the design doc §4.6. |
+| **Names spoken in clip subtitles under Anonymise** | (a) run the name check over the cue text, and add hits to what the export sheet reports. (b) refuse an anonymised share when an edited quote's wording cannot be placed word by word (the original wording, with a name the researcher removed, would return). (c) say it in the export sheet only. | (a) and (b) in `notebook_share.py`; each needs a string. |
+| **SECURITY.md's Notebook paragraph** | approve a paragraph covering: the notebook tables in `bristlenose.db`; the `<output>/notebook/` folder; what a withdrawal reaches; that Anonymise blanks participant names only (clips keep faces and voices; subtitles and quote words are not name-checked). | public text: the owner's words. |

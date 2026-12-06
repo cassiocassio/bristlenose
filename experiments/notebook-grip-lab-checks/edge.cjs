@@ -5,7 +5,7 @@ const LIGHT = '.mk-frame:not(.dark) .lab-root', DARK = '.mk-frame.dark .lab-root
 (async () => {
   for (const [name, bt] of [['chromium', chromium], ['webkit', webkit]]) {
     const b = await bt.launch();
-    const meta = name === 'webkit' ? 'Meta' : 'Control';
+    const meta = process.platform === 'darwin' ? 'Meta' : 'Control'; // as the lab: ⌘ on the Mac
     const res = {};
     async function page(opts = {}) {
       const p = await b.newPage({ viewport: { width: 1300, height: 1900 }, reducedMotion: opts.reduce ? 'reduce' : 'no-preference' });

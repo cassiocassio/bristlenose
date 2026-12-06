@@ -4,21 +4,28 @@ const F = '.mk-frame:not(.dark) .lab-root';
 const OUT = require('./_pw.cjs').outDir;
 (async () => {
   for (const [name, bt] of [['chromium', chromium], ['webkit', webkit]]) {
-    const b = await bt.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1100 }, deviceScaleFactor: 2 });
+    const b = await bt.launch(); // Tall enough to show the whole pile below the sticky bar: a target under the
+    // bar would set off the edge autoscroll, as a real drag there would.
+    const p = await b.newPage({ viewport: { width: 1300, height: 1900 }, deviceScaleFactor: 2 });
     const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
     const order = () => p.evaluate((F) => [...document.querySelector(F).querySelectorAll('.bn-nb-doc > .lab-block')].map((x) => (x.querySelector('.quote-text') || x.querySelector('.lab-body')).textContent.trim().slice(0, 10)), F);
     const left = () => p.evaluate(() => document.querySelectorAll('.lab-ghost, .lab-flyer, .lab-drop-line, .lab-slot, .lab-carried, .lab-dragging').length);
     const sel = () => p.evaluate((F) => [...document.querySelector(F).querySelectorAll('.bn-nb-doc > .lab-block')].map((x, i) => x.classList.contains('bn-nb-in-selection') ? i : null).filter((x) => x !== null), F);
     const grip = async (i) => { const bl = (await p.$$(F + ' .bn-nb-doc > .lab-block'))[i]; await bl.evaluate((el) => el.scrollIntoView({ block: 'center' })); await bl.hover(); await p.waitForTimeout(130); return (await p.$$(F + ' .bn-nb-doc > .lab-block .lab-grip'))[i].boundingBox(); };
     const click = async (i, mod) => { const g = await grip(i); if (mod) await p.keyboard.down(mod); await p.mouse.click(g.x + g.width / 2, g.y + 10); if (mod) await p.keyboard.up(mod); };
-    const meta = name === 'webkit' ? 'Meta' : 'Control';
+    const meta = process.platform === 'darwin' ? 'Meta' : 'Control'; // as the lab: ⌘ on the Mac
     async function setup(preset) {
       await p.goto('file://' + require('./_pw.cjs').labPath); await p.waitForTimeout(250);
       await p.click(`.mk-dpresets button[data-p="${preset}"]`);
       await p.selectOption('#dg-page', 'pile'); await p.waitForTimeout(150);
     }
     async function dragTo(fromIdx, toBlockIdx, probe) {
-      const g = await grip(fromIdx);
+      // The pile's top just below the sticky bar, then no more scrolling: a
+      // target under the bar would set off the edge autoscroll, as a real drag
+      // there would.
+      await p.evaluate((F) => { const top = document.querySelector('.mk-bar').getBoundingClientRect().bottom; const b0 = document.querySelector(F + ' .bn-nb-doc > .lab-block'); scrollBy(0, b0.getBoundingClientRect().top - top - 90); }, F);
+      const bl = (await p.$$(F + ' .bn-nb-doc > .lab-block'))[fromIdx]; await bl.hover(); await p.waitForTimeout(130);
+      const g = await (await p.$$(F + ' .bn-nb-doc > .lab-block .lab-grip'))[fromIdx].boundingBox();
       const tb = await (await p.$$(F + ' .bn-nb-doc > .lab-block'))[toBlockIdx].boundingBox();
       const x = g.x + g.width / 2, y0 = g.y + 10, y1 = tb.y + tb.height + 4;
       await p.mouse.move(x, y0); await p.mouse.down();

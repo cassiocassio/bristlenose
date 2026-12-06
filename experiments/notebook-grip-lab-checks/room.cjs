@@ -6,7 +6,7 @@ const OUT = require('./_pw.cjs').outDir;
   for (const [name, bt] of [['chromium', chromium], ['webkit', webkit]]) {
     const b = await bt.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1100 }, deviceScaleFactor: 2 });
     const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
-    const meta = name === 'webkit' ? 'Meta' : 'Control';
+    const meta = process.platform === 'darwin' ? 'Meta' : 'Control'; // as the lab: ⌘ on the Mac
     const blocks = () => p.$$(F + ' .bn-nb-doc > .lab-block');
     const out = {};
     for (const room of ['head', 'full', 'stack']) {

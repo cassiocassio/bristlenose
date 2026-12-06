@@ -2910,7 +2910,8 @@ blockquote:hover .undo-btn.visible {
 .lab-row-who { flex: none; color: var(--bn-colour-muted); }
 .lab-row.lab-row-block { display: block; white-space: normal; padding: 6px; max-block-size: 8rem; overflow: hidden; }
 .lab-row.lab-row-block .lab-ctl { display: none; }
-.lab-ghost[data-kind="stack"] .lab-count { inset-block-start: -9px; inset-inline-end: -9px; }
+/* The count beside the pointer, as the Finder draws it, not at the far end of a wide stack. */
+.lab-ghost[data-kind="stack"] .lab-count { inset-block-start: -10px; inset-inline-start: 26px; inset-inline-end: auto; }
 /* A block's first line on its way from its place to its row in the stack. */
 .lab-flyer { position: absolute; inset: 0 auto auto 0; z-index: 21; pointer-events: none; will-change: transform; }
 .lab-flyer > .lab-row { overflow: hidden; }
@@ -3028,10 +3029,11 @@ p.mk-sub { margin: 0 0 14px; color: var(--bn-colour-muted); max-inline-size: 70r
 <h2>Several blocks, picked from anywhere</h2>
 <p><b>Why (owner, 6 Dec).</b> Researchers treat quotes, headings and notes as raw material to put in order for a story. They send in a batch of candidates without much thought, then pick scattered ones to delete or to drag under a new heading. Choose <i>a pile of candidates</i> under <b>Several</b> to try it (the words are invented).</p>
 <ul>
-<li><b>Picking.</b> Click a grip: that block. Cmd-click a grip, or a card's body (a card holds no page text): add or take away one. Shift-click: add the run from the last block clicked. Escape: none. Delete or Backspace removes what is picked; Cmd-Z puts it back, and undoes a move too.</li>
+<li><b>Picking, as the Finder does</b> (review, 6 Dec). Click a grip: that block, picked on the press, so a drag of a block not picked never shows the old selection lit as well. Cmd-click a grip, or a card's body (a card holds no page text): add or take away one. Shift-click: add the run from the last block clicked; Shift held as a drag starts carries that run. A press inside the selection waits for the release, so the whole selection can be dragged. A Cmd- or Shift-click in text leaves the picked blocks; a plain one clears them. On the Mac, Cmd is the toggle and a Control-click (the context click) picks nothing. Cmd-A with blocks picked picks them all. Escape: none. Delete or Backspace removes what is picked; Cmd-Z puts it back, with what was picked, and undoes a move too.</li>
 <li><b>Dropping.</b> What is picked lands together at the gap, in its old order; what was between closes up, in its own order. A scattered selection has no gap of its own, so dropped anywhere, it gathers. A selection beats "a heading carries its section": only what is picked moves.</li>
-<li><b>What follows the pointer</b> (after the Finder's list drag). One block, or one run no taller than the share of the window set by the slider, drags as itself. Anything else becomes a stack: each block's first line, at most ten rows, fading out down the stack however many there are, with the count on a badge. On lift each block's line flies from its place to its row while the holes close, so the closing reads as the blocks leaving. Reduce Motion: no flight.</li>
+<li><b>What follows the pointer</b> (after the Finder's list drag). One block, or one run no taller than the share of the window set by the slider, drags as itself. Anything else becomes a stack: each block's first line, at most ten rows, fading out down the stack however many there are, with the count on a badge beside the pointer. On lift each block's line flies from its place to its row while the holes close, so the closing reads as the blocks leaving. Reduce Motion: no flight.</li>
 <li><b>The room it opens (owner, 6 Dec).</b> The join that matters for the story is between the last block carried and the head of what follows the gap. So the room is full size when the next block's first two lines still show in the window, and letting go then changes nothing you can see. When they would not, it grows only as far as leaves them in view, and never less than the stack; the rest opens on landing, and what follows slides on, off screen if it must. The other two settings, full size and the stack's size, are there to compare. Measured: full size (641 px) high in the window; about 452 px low in it, with the heading below still showing; full size pushed it off screen. The stack starts at the pointer, so the line before the gap stays readable too.</li>
+<li><b>Near the window's edge the page scrolls</b> (just below the control bar at the top), faster the closer the pointer, so a quote can be carried to a heading far away. The drop targets are fixed to the page, so they hold while it scrolls. Measured: a drag held at the top edge scrolled about 735 px and landed the bottom quote first.</li>
 <li><b>Measure cards drawn.</b> The shipped quote card has <code>content-visibility: auto</code>, so a card not yet drawn reports a placeholder height: WebKit read 352 px for a 148 px card. The lab draws every card; the product must size the room from real heights too.</li>
 <li><b>The fallback, "Finder: stays, marked".</b> The originals stay where they are, solid, in the selection colour; only a line shows where they will land, and nothing moves until the drop. It is what the product's native drag can draw for certain, since nothing on the page moves during the drag.</li>
 <li><b>The product's drag is the browser's own,</b> and its picture is fixed when the drag starts: the flight would be drawn by the page and land where the browser's picture of the stack already is. That works inside the page; native drag stays for dropping on the sidebar's Notebook row and into other windows.</li>
@@ -3150,7 +3152,10 @@ function dragPreset(k) {
 // Picking blocks (owner, 6 Dec: a selection may have holes). A click selects
 // one; Cmd-click adds or takes one away; Shift-click adds the run from the
 // last block clicked.
-const isMeta = (e) => e.metaKey || e.ctrlKey;
+// ⌘ on the Mac, Ctrl elsewhere: on the Mac, Control-click is the secondary
+// (context) click, never a selection toggle (review, 6 Dec).
+const MAC = /Mac/.test(navigator.platform || navigator.userAgent);
+const isMeta = (e) => (MAC ? e.metaKey : e.ctrlKey);
 const selectedOf = (r) => blocksOf(r).filter((x) => x.classList.contains('bn-nb-in-selection'));
 function select(r, b, mod) {
   const all = blocksOf(r);
@@ -3164,7 +3169,11 @@ function select(r, b, mod) {
 }
 function carriedFor(r, b, mod) {
   const all = blocksOf(r);
-  if (b.classList.contains('bn-nb-in-selection')) return selectedOf(r);
+  const sel = selectedOf(r);
+  // A press selects its block at once (as the Finder does), so a heading
+  // selected alone still carries its section when that is on.
+  const lone = sel.length === 1 && sel[0] === b;
+  if (b.classList.contains('bn-nb-in-selection') && !(lone && D.section && isHeading(b))) return sel;
   // Cmd held as the drag starts: this block joins what is selected.
   if (mod === 'toggle' && selectedOf(r).length) { b.classList.add('bn-nb-in-selection'); return selectedOf(r); }
   if (D.section && isHeading(b)) {
@@ -3230,7 +3239,7 @@ function endFlight(d) {
   cancelAnimationFrame(d.raf); d.flyers.forEach((f) => f.remove()); d.flyers = null;
   if (d.ghost) d.ghost.style.visibility = '';
 }
-function pushUndo(r) { (r._undo ||= []).push(blocksOf(r)); }
+function pushUndo(r) { (r._undo ||= []).push({ order: blocksOf(r), picked: selectedOf(r) }); }
 let drag = null;
 // A glide still running: finished at once (and synchronously) by any new press,
 // so a second drag never copies a block hidden for the first one's glide
@@ -3406,7 +3415,6 @@ function finishDrag(drop) {
     d.carried.forEach((b) => doc.insertBefore(b, ref));
   }
   if (k != null) { all.forEach((b) => b.classList.toggle('bn-nb-in-selection', d.carried.includes(b))); r._anchor = blocksOf(r).indexOf(d.carried[0]); }
-  else if (d.carried.length === 1 && D.was === 'stay' && !d.wasSelected) d.carried[0].classList.remove('bn-nb-in-selection');
   measure(); readout();
   r._lastDrop = { moved, order: blocksOf(r).map((b) => b.querySelector('.lab-body').textContent.trim().slice(0, 18)) };
   const settle = D.drop === 'settle' && dur(150) > 0;
@@ -3439,6 +3447,8 @@ function finishDrag(drop) {
 }
 document.addEventListener('pointerdown', (e) => {
   const r = e.target.closest('.lab-root'); if (!r || e.button !== 0) return;
+  // On the Mac a Control-click is the context click: it picks nothing.
+  if (MAC && e.ctrlKey) return;
   const grip = e.target.closest('.lab-grip');
   land(); lastRoot = r;
   const mod = isMeta(e) ? 'toggle' : e.shiftKey ? 'extend' : null;
@@ -3446,20 +3456,50 @@ document.addEventListener('pointerdown', (e) => {
     // A card holds no page text: Cmd- or Shift-click on its body picks it.
     const card = e.target.closest('.lab-ev > .lab-body');
     if (card && mod && !e.target.closest('input, textarea, button, a')) { e.preventDefault(); select(r, card.parentElement, mod); return; }
-    if (!e.target.closest('.lab-ctl')) { blocksOf(r).forEach((x) => x.classList.remove('bn-nb-in-selection')); r._anchor = null; }
+    // A plain click in the page's text clears the blocks; a modified one does
+    // not, as in the Finder (review, 6 Dec).
+    if (!e.target.closest('.lab-ctl') && !mod) { blocksOf(r).forEach((x) => x.classList.remove('bn-nb-in-selection')); r._anchor = null; }
     return;
   }
   e.preventDefault();
   grip.setPointerCapture(e.pointerId);
   const block = grip.closest('.lab-block');
-  drag = { r, block, x0: e.clientX, y0: e.clientY, id: e.pointerId, mod, wasSelected: block.classList.contains('bn-nb-in-selection'), started: false };
+  // As the Finder does, on the press: a plain press on a block not picked picks
+  // it alone (the old selection goes at once, so a drag of it never looks like
+  // a drag of them all); Shift extends from the anchor, so a Shift-drag carries
+  // the run. A press inside the selection waits for the release, so the whole
+  // selection can still be dragged (review, 6 Dec).
+  if (mod === 'extend' || (!mod && !block.classList.contains('bn-nb-in-selection'))) select(r, block, mod);
+  drag = { r, block, x0: e.clientX, y0: e.clientY, id: e.pointerId, mod, started: false };
 });
+// Near the window's edge (the sticky bar's bottom at the top), a drag scrolls
+// the page, faster the closer it is, so a quote can be carried to a heading
+// far above or below (HIG; review, 6 Dec). The targets are frozen relative to
+// the page, so they hold while it scrolls.
+const EDGE = 56;
+function edgeSpeed(y) {
+  const top = document.querySelector('.mk-bar').getBoundingClientRect().bottom;
+  if (y < top + EDGE) return -Math.ceil((top + EDGE - y) / 4);
+  if (y > innerHeight - EDGE) return Math.ceil((y - (innerHeight - EDGE)) / 4);
+  return 0;
+}
+function autoscroll() {
+  const d = drag;
+  if (!d?.started || !d.lastE) { if (d) d.scrolling = false; return; }
+  const v = edgeSpeed(d.lastE.clientY);
+  if (!v) { d.scrolling = false; return; }
+  scrollBy(0, v);
+  moveDrag(d.lastE);
+  requestAnimationFrame(autoscroll);
+}
 document.addEventListener('pointermove', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
+  drag.lastE = { clientX: e.clientX, clientY: e.clientY };
   // The deferred-class rule (docs/design-motion.md): nothing lifts on the
   // press; the drag starts on the first move past 4px.
   if (!drag.started) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return; startDrag(e); }
   moveDrag(e);
+  if (!drag.scrolling && edgeSpeed(e.clientY)) { drag.scrolling = true; requestAnimationFrame(autoscroll); }
 });
 document.addEventListener('pointerup', (e) => {
   if (!drag || e.pointerId !== drag.id) return;
@@ -3482,10 +3522,18 @@ document.addEventListener('keydown', (e) => {
   if ((e.key === 'Delete' || e.key === 'Backspace') && selectedOf(r).length) {
     e.preventDefault(); land(); pushUndo(r); selectedOf(r).forEach((b) => b.remove()); r._anchor = null; measure(); readout(); return;
   }
+  if (isMeta(e) && e.key.toLowerCase() === 'a' && selectedOf(r).length) {
+    e.preventDefault();
+    blocksOf(r).forEach((b) => b.classList.add('bn-nb-in-selection'));
+    return;
+  }
   if (isMeta(e) && !e.shiftKey && e.key.toLowerCase() === 'z' && r._undo?.length) {
     e.preventDefault(); land();
     const doc = r.querySelector('.bn-nb-doc');
-    r._undo.pop().forEach((b) => doc.appendChild(b));
+    const { order, picked } = r._undo.pop();
+    order.forEach((b) => doc.appendChild(b));
+    // What was picked before the act is picked again, as the product's undo does.
+    blocksOf(r).forEach((b) => b.classList.toggle('bn-nb-in-selection', picked.includes(b)));
     measure(); readout();
   }
 });

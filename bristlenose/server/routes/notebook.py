@@ -373,10 +373,23 @@ async def put_notebook(project_id: int, request: Request) -> Any:
 
     from bristlenose.server.notebook_schema import limits
 
-    raw = await request.body()
     # The envelope adds the block fields to the document, so allow them room.
-    if len(raw) > limits()["doc_bytes"] + 1000 * (2 * limits()["title_note_chars"] + 200):
-        return JSONResponse(status_code=413, content={"detail": "too large", "reason": "too_large"})
+    cap = limits()["doc_bytes"] + 1000 * (2 * limits()["title_note_chars"] + 200)
+    too_large = JSONResponse(status_code=413, content={"detail": "too large", "reason": "too_large"})
+    # Refused before it is read, not after: by its declared length, and by
+    # what has arrived, so an oversized body is never held whole in memory
+    # (security review, 6 Dec 2026).
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > cap:
+        return too_large
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > cap:
+            return too_large
+        chunks.append(chunk)
+    raw = b"".join(chunks)
     try:
         envelope = _SaveEnvelope.model_validate(json.loads(raw))
     except (ValueError, TypeError, RecursionError) as exc:

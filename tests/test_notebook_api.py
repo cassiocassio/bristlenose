@@ -538,3 +538,37 @@ def test_the_row_exists_after_a_write(tmp_path: Path) -> None:
         assert db.query(Notebook).count() == 1
     finally:
         db.close()
+
+
+class TestOversizedSave:
+    """An oversized save is refused before it is held in memory (security review,
+    6 Dec 2026): by its declared length unread, and by what has arrived."""
+
+    @staticmethod
+    def _call(headers: list[tuple[bytes, bytes]], chunks: int, chunk: int) -> tuple[Any, int]:
+        import asyncio
+
+        from starlette.requests import Request
+
+        from bristlenose.server.routes.notebook import put_notebook
+
+        read = 0
+
+        async def receive() -> dict[str, Any]:
+            nonlocal read
+            read += 1
+            return {"type": "http.request", "body": b"x" * chunk, "more_body": read < chunks}
+
+        scope = {"type": "http", "method": "PUT", "path": "/api/projects/1/notebook",
+                 "headers": headers, "query_string": b""}
+        return asyncio.run(put_notebook(1, Request(scope, receive))), read
+
+    def test_a_declared_oversized_body_is_refused_unread(self) -> None:
+        response, read = self._call([(b"content-length", b"999999999")], chunks=1, chunk=10)
+        assert response.status_code == 413
+        assert read == 0
+
+    def test_an_undeclared_oversized_body_is_cut_off_once_past_the_cap(self) -> None:
+        response, read = self._call([], chunks=100, chunk=1_000_000)  # 100 MB offered
+        assert response.status_code == 413
+        assert read < 10  # stopped a few megabytes in, not at the end

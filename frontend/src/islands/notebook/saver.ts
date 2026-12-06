@@ -253,6 +253,15 @@ export class NotebookSaver {
     if (this.timer) clearTimeout(this.timer);
   }
 
+  /** Count what the editor shows as not yet on the server, without sending it:
+   *  text carried from a closed editor that the merge holds for the researcher
+   *  (another window wrote meanwhile). `changed()` cannot, as it does nothing on
+   *  a held saver, and then the line, exports and the window's close all took
+   *  the held text as saved (silent-failure review, 6 Dec). */
+  markUnsaved(): void {
+    this.dirty = true;
+  }
+
   /** The researcher chose to discard this window's unsaved text. */
   discard(): void {
     this.dirty = false;

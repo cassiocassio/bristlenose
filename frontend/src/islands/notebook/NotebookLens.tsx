@@ -980,6 +980,9 @@ function NotebookEditor({
   // Text a closed editor could not send: merge the server's evidence changes into
   // it, then save it. Once per editor.
   const carriedDone = useRef(false);
+  // Until that merge is done the carried text is unsent, whatever the saver
+  // says: it is not saveable (exports wait), and no server text may replace it.
+  const carryMerged = useRef(!carried);
 
   useEffect(() => {
     // Not an edit: TipTap would otherwise announce it as one, and the saver
@@ -1006,10 +1009,15 @@ function NotebookEditor({
         return;
       }
       const serverIds = new Set(evidenceIds(server.doc));
+      // Text carried from a closed editor is unsent until its merge is done: the
+      // saver is told of it only after this, so asking the saver alone let the
+      // server's text replace it, and the line said "Saved" (silent-failure
+      // review, 6 Dec).
+      const unsent = saver.hasUnsaved || !carryMerged.current;
       if (readOnlyRef.current) {
         // Unsaved text of ours is never replaced: the banner offers Edit Here,
         // which keeps it.
-        if (saver.hasUnsaved) return;
+        if (unsent) return;
         // Not the editor: show the server's notebook as it is, and send nothing back,
         // so a window that is only reading can never push stale text over newer.
         takeServerDoc(editor, server.doc);
@@ -1022,9 +1030,12 @@ function NotebookEditor({
         return;
       }
       if (proseOf(server.doc) !== agreedProse.current) {
-        if (saver.hasUnsaved) {
+        if (unsent) {
           // Another window wrote since this one last agreed: hold this window's
-          // text for the researcher to copy; send nothing over theirs.
+          // text for the researcher to copy; send nothing over theirs. Carried
+          // text is counted as unsent first, so the line, exports and the
+          // window's close know it is not saved.
+          if (!saver.hasUnsaved) saver.markUnsaved();
           saver.hold();
           setDiverged(true);
           return;
@@ -1154,7 +1165,6 @@ function NotebookEditor({
 
   // An export reads the saved notebook: it saves what is on screen first. Carried
   // text is not saveable until it has been merged with the server's (above).
-  const carryMerged = useRef(!carried);
   useEffect(() => {
     setNotebookFlusher(() => (carryMerged.current ? saver.flush() : Promise.resolve(false)));
     return () => setNotebookFlusher(null);

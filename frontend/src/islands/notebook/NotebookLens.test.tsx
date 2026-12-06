@@ -378,6 +378,78 @@ describe("another window's change", () => {
   }, 40000);
 });
 
+describe("text carried from a closed editor, when another window wrote meanwhile", () => {
+  // Silent-failure review, 6 Dec: the merge saw nothing unsent (the saver was
+  // told only after it), took the other window's text over the carried text,
+  // and said "Saved", with no banner. The carried text is unsent: it is held,
+  // and the banner offers it to copy.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  function serve(get: () => object, down: () => boolean) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const server = get() as { revision: number };
+        if (init?.method === "PUT") {
+          if (down()) return respond({ reason: "busy", detail: "busy" }, 503);
+          const body = JSON.parse(String(init.body));
+          if (body.base_revision !== server.revision) {
+            return respond({ reason: "revision_conflict", revision: server.revision, lineage: "L" }, 409);
+          }
+          return respond({ revision: server.revision + 1, lineage: "L", dropped: [] });
+        }
+        if (url.includes("/notebook?client=")) return respond(get());
+        return respond({ held: true });
+      }),
+    );
+  }
+
+  // The researcher's own way out, so no held text is carried into the next test.
+  async function discard() {
+    act(() => screen.getByRole("button", { name: "Discard Mine" }).click());
+    await waitFor(() => expect(document.querySelector(".bn-nb-banner")).toBeNull(), { timeout: 8000 });
+  }
+
+  it("keeps writing that never reached the server, and does not call it saved", async () => {
+    let server = notebook("", 1);
+    let down = false;
+    serve(() => server, () => down);
+    const first = render(<NotebookLens />);
+    const dom = await editorDom();
+    down = true;
+    type(dom, "MY UNSENT PARAGRAPH");
+    await new Promise((r) => setTimeout(r, 1200)); // its save fails
+    first.unmount(); // the lens closes; the text is carried
+    server = notebook("THEIRS", 5); // another window wrote meanwhile
+    down = false;
+    render(<NotebookLens />);
+    const dom2 = await editorDom();
+    await waitFor(() => expect(document.querySelector(".bn-nb-banner")).not.toBeNull(), { timeout: 8000 });
+    expect(dom2.editor.getText()).toContain("MY UNSENT PARAGRAPH");
+    expect(document.querySelector(".bn-nb-save")?.textContent).not.toBe("Saved");
+    await discard();
+  }, 40000);
+
+  it("keeps writing held to copy when the lens is left and opened again", async () => {
+    let server = notebook("", 1);
+    serve(() => server, () => false);
+    const first = render(<NotebookLens />);
+    const dom = await editorDom();
+    server = notebook("THEIRS", 5);
+    type(dom, "MY HELD WORDS");
+    await screen.findByRole("button", { name: "Discard Mine" }, { timeout: 6000 });
+    first.unmount();
+    render(<NotebookLens />);
+    const dom2 = await editorDom();
+    await waitFor(() => expect(document.querySelector(".bn-nb-banner")).not.toBeNull(), { timeout: 8000 });
+    expect(dom2.editor.getText()).toContain("MY HELD WORDS");
+    await discard();
+  }, 40000);
+});
+
 describe("the quote cards elsewhere follow the page", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -184,6 +184,8 @@ Invariants:
 
 As built in `blockSelection.ts`, except Shift-click on a grip, which is the lab's proposal.
 
+**Scattered selections are wanted (owner, 6 Dec 2026).** Researchers treat quotes, headings and notes as raw material they put in order to tell a story. They send a batch of candidate quotes in without much thought, then pick scattered ones to delete ("not that good now I see them") or to drag under a new heading ("that's the start of a chapter"). So a selection of blocks may have holes. The move rule: the selected blocks land together at the drop gap in their old order, and the blocks left behind close up in theirs (A, C, E among A–F dropped after F give B D F A C E). Cut and paste give the same result, and undo is one step. A selection beats "a heading carries its section": only what is selected moves. The table below is the run-only machine as built; the scattered one is not drawn yet.
+
 | Event ↓ / State → | text | node(b) | blocks(a, h) |
 |---|---|---|---|
 | click on b's grip | → node(b) (a card, as built); blocks(b, b) for a text block's grip (lab) | → node(b′) | → node(b′) |

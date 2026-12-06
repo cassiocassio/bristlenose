@@ -174,10 +174,16 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
       </p>
     );
   }
+  // A card with no title is named without one: "Quote by p1", never "Quote by
+  // p1:" (i18n review, 6 Dec; the untitled strings are each locale's own, cut).
+  const titled = Boolean(block?.title?.trim());
   const label = block?.quote
-    ? t("blockLabel", { code: block.quote.participant, title: block.title })
+    ? t(titled ? "blockLabel" : "blockLabelUntitled", { code: block.quote.participant, title: block.title })
     : block?.signal
-      ? t("blockLabelSignal", { label: block.signal.label || block.signal.group_name, title: block.title })
+      ? t(titled ? "blockLabelSignal" : "blockLabelSignalUntitled", {
+          label: block.signal.label || block.signal.group_name,
+          title: block.title,
+        })
       : t("blockLabelUnknown");
   return (
     <NodeViewWrapper

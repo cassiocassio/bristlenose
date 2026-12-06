@@ -124,6 +124,42 @@ describe("the notebook lens keeps the researcher's text", () => {
     await waitFor(() => expect(puts.some((p) => p.includes("PRECIOUS"))).toBe(true), { timeout: 12000 });
   }, 40000);
 
+  it("names a card without a title without a dangling colon", async () => {
+    // i18n review, 6 Dec: VoiceOver read "Quote by p1:" for every untitled card.
+    const block = (blockId: string, participant: string, title: string) => ({
+      blockId, kind: "quote", title, note: "", clipOpen: false, attached: true, status: "ok", reason: null,
+      quote: { id: `q-${participant}-1`, participant, session: "s1", start: 1, end: 2, text: "t" },
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+                { type: "evidence", attrs: { blockId: "b" } },
+              ],
+            },
+            blocks: [block("a", "p1", ""), block("b", "p2", "Why they stall")],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const cards = await waitFor(() => {
+      const found = [...dom.querySelectorAll(".bn-nb-evidence")];
+      if (found.length < 2) throw new Error("cards not drawn yet");
+      return found;
+    });
+    expect(cards.map((c) => c.getAttribute("aria-label"))).toEqual(["Quote by p1", "Quote by p2: Why they stall"]);
+  });
+
   it("keeps unsent text when the lens is left again while it is still loading", async () => {
     // Review, 6 Dec: the drained text sat in the loading lens's own ref, so
     // leaving during "Loading…" dropped it, and the quit check said "not

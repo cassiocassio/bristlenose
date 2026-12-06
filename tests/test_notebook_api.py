@@ -147,6 +147,41 @@ class TestAddingAndSaving:
         assert stale.json()["revision"] == nb["revision"] + 1
         assert "first" in json.dumps(_get(client)["doc"]), "the stale save wrote nothing"
 
+    def test_a_save_sent_again_after_its_reply_was_lost_is_answered_as_kept(
+        self, tmp_path: Path
+    ) -> None:
+        """The connection dropped after the server kept the save, so the client
+        sends it again with the same base: it is the client's own write, not a
+        clash (silent-failure review, 6 Dec 2026). Nothing changes, no bump."""
+        client = AuthTestClient(_app(tmp_path, _two_sessions()))
+        block_id = _add(client, dom("p1", 10)).json()["blockId"]
+        nb = _get(client)
+        doc = _doc(_para("kept, but the reply was lost"), _ev(block_id))
+        fields = {block_id: {"title": "The stop", "note": "", "clipOpen": False}}
+        first = _save(client, nb, doc, blocks=fields)
+        assert first.status_code == 200, first.text
+        again = _save(client, nb, doc, blocks=fields)  # the same base, the same words
+        assert again.status_code == 200, again.text
+        assert again.json() == first.json()
+        assert _get(client)["revision"] == nb["revision"] + 1  # not bumped twice
+
+    def test_a_different_save_on_the_same_old_base_is_still_a_clash(self, tmp_path: Path) -> None:
+        """Only the very save the server kept is answered as kept: anything else
+        on the old base, from this client or another, is refused as before."""
+        client = AuthTestClient(_app(tmp_path, _two_sessions()))
+        block_id = _add(client, dom("p1", 10)).json()["blockId"]
+        nb = _get(client)
+        doc = _doc(_para("kept"), _ev(block_id))
+        assert _save(client, nb, doc, blocks={block_id: {"title": "One"}}).status_code == 200
+        # The same client, other words; the same words, another title; another client.
+        other_words = _save(client, nb, _doc(_para("kept, then more"), _ev(block_id)))
+        other_title = _save(client, nb, doc, blocks={block_id: {"title": "Two"}})
+        other_client = _save(client, nb, doc, who=B)
+        for r in (other_words, other_title):
+            assert r.status_code == 409 and r.json()["reason"] == "revision_conflict", r.text
+        assert other_client.status_code == 409, other_client.text
+        assert _get(client)["blocks"][0]["title"] == "One"
+
     def test_an_unknown_block_id_is_dropped_not_refused(self, tmp_path: Path) -> None:
         """An undo can restore a node whose row has been swept; the save must
         still go through, or every later keystroke is lost."""

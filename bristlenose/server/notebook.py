@@ -546,6 +546,49 @@ def _keep_first(doc: dict[str, Any], keep: set[str]) -> dict[str, Any]:
     return {**doc, "content": content}
 
 
+def _replayed(
+    db: Session, project_id: int, req: SaveRequest, doc: dict[str, Any], block_ids: list[str]
+) -> dict[str, Any] | None:
+    """The answer to a save this server already kept, sent again, or None.
+
+    A save whose reply was lost (the connection dropped after the commit) is
+    retried with the same base revision, and would read as a clash with this
+    client's own write. When this client holds the lease, the notebook stands
+    exactly one revision past the request's base, and it holds exactly what this
+    request would write, the save is answered as kept, changing nothing
+    (silent-failure review, 6 Dec 2026). Anything else goes through the claim.
+    """
+    nb = _row(db, project_id)
+    if nb.revision != req.base_revision + 1 or nb.lease_holder != req.client:
+        return None
+    if req.lineage is not None and nb.lineage != req.lineage:
+        return None
+    stored = _loads(nb.doc) or {}
+    kept = {
+        str((n.get("attrs") or {}).get("blockId"))
+        for n in stored.get("content") or []
+        if isinstance(n, dict) and n.get("type") == "evidence"
+    }
+    if nb.doc != _dump(_keep_first(doc, kept)):
+        return None
+    rows = {r.block_id: r for r in db.query(NotebookBlock).filter_by(notebook_id=nb.id)}
+    for bid, fields in req.blocks.items():
+        row = rows.get(bid)
+        if row is None:
+            continue
+        if "title" in fields and (fields.get("title") or None) != row.title:
+            return None
+        if "note" in fields and (fields.get("note") or None) != row.note:
+            return None
+        if "clipOpen" in fields and bool(fields.get("clipOpen")) != bool(row.clip_open):
+            return None
+    dropped: list[str] = []
+    for bid in block_ids:
+        if bid not in kept and bid not in dropped:
+            dropped.append(bid)
+    return {"revision": nb.revision, "lineage": nb.lineage, "dropped": dropped}
+
+
 def save(db: Session, project: Project, req: SaveRequest) -> dict[str, Any]:
     """Write path 3. Returns the new revision and the block ids it dropped."""
     lim = schema.limits()
@@ -564,6 +607,10 @@ def save(db: Session, project: Project, req: SaveRequest) -> dict[str, Any]:
                 raise schema.NotebookInvalidError(f"blocks.{bid}.{key}", "too long or not text")
 
     _lock(db, project.id)
+    replayed = _replayed(db, project.id, req, validated.doc, validated.block_ids)
+    if replayed is not None:
+        db.commit()
+        return replayed
     nb = _claim(
         db, project.id, base_revision=req.base_revision, lineage=req.lineage, client=req.client
     )

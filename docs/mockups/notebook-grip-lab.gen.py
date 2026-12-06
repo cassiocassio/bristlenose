@@ -208,6 +208,59 @@ LAB = """
   .lab-ctl, .lab-plus, .lab-grip { transition-duration: 0s !important; }
 }
 
+/* ════ Dragging a block (lab model; the product's own drag is native) ════ */
+.lab-root { position: relative; }
+.lab-root.lab-dragging, .lab-root.lab-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+/* While a block is carried, no margin controls: the pointer is busy. */
+.lab-root.lab-dragging .lab-ctl { opacity: 0 !important; transition: none; }
+.lab-root.lab-dragging .lab-block::after { display: none; }
+/* Where it was. */
+.lab-block.lab-carried { transition: opacity 100ms ease-out; }
+.lab-root[data-was="fade"] .lab-block.lab-carried { opacity: var(--src-op, 0.4); }
+.lab-root[data-was="outline"] .lab-block.lab-carried > .lab-body { visibility: hidden; }
+.lab-root[data-was="outline"] .lab-block.lab-carried { outline: 1.5px dashed var(--bn-colour-border); outline-offset: 4px; border-radius: var(--bn-radius-md); }
+.lab-root[data-was="collapse"] .lab-block.lab-carried { display: none; }
+.lab-root[data-was="collapse"] .lab-block.lab-carried + .lab-block { margin-block-start: 0; }
+/* The page making room (gap and slot modes): blocks below the gap slide down. */
+.lab-block.lab-shifts { transition: transform 150ms ease-out; }
+/* What follows the pointer. */
+.lab-ghost { position: absolute; inset: 0 auto auto 0; z-index: 20; pointer-events: none; will-change: transform; }
+.lab-ghost .lab-ctl { display: none; }
+.lab-ghost[data-kind="snapshot"] { opacity: 0.6; }
+.lab-ghost[data-kind="lifted"] { opacity: var(--ghost-op, 1); padding: 6px; background: var(--bn-colour-bg); border-radius: var(--bn-radius-md); box-shadow: var(--bn-modal-shadow); }
+/* A lifted card is what it carries, not the room around it: no empty title or
+   note slots, and no taller than 8rem (it fades out), so it never covers the
+   page the pointer is reading. */
+.lab-ghost[data-kind="lifted"] > .bn-nb-doc { max-block-size: 8rem; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent); }
+.lab-ghost[data-kind="lifted"] > .bn-nb-doc.lab-fits { -webkit-mask-image: none; mask-image: none; }
+.lab-ghost .bn-nb-embed-title:placeholder-shown, .lab-ghost .bn-nb-note:placeholder-shown { display: none; }
+.lab-ghost[data-kind="label"] {
+  display: inline-flex; align-items: center; gap: 6px; max-inline-size: 22rem; padding: 3px 10px 3px 8px;
+  background: var(--bn-colour-bg); color: var(--bn-colour-text); border: 1px solid var(--bn-colour-border);
+  border-radius: var(--bn-radius-pill); box-shadow: var(--bn-control-raised-shadow);
+  font-size: var(--bn-text-caption); white-space: nowrap; opacity: var(--ghost-op, 0.92);
+}
+.lab-ghost[data-kind="label"] .lab-chip-text { overflow: hidden; text-overflow: ellipsis; }
+.lab-ghost[data-kind="label"] .lab-chip-grip { flex: none; inline-size: 7px; block-size: 12px; color: var(--bn-colour-muted);
+  background: radial-gradient(circle, currentColor 0.75px, transparent 1px) 0 0 / 3.5px 4px; }
+/* Several blocks: a count, as the Finder badges a drag of several files. */
+.lab-count { position: absolute; inset-block-start: -8px; inset-inline-end: -8px; min-inline-size: 18px; block-size: 18px; padding: 0 5px;
+  border-radius: var(--bn-radius-pill); background: var(--bn-colour-accent); color: #fff; font: 600 11px/18px var(--bn-font-body); text-align: center; }
+.lab-ghost[data-kind="label"] .lab-count { position: static; flex: none; }
+/* Where it goes: the editor's drop line, or a slot the size of what it carries. */
+.lab-drop-line { position: absolute; z-index: 25; block-size: 2px; border-radius: 1px; background: var(--bn-colour-accent); pointer-events: none; }
+.lab-slot { position: absolute; z-index: 1; border: 1.5px dashed var(--bn-colour-accent); border-radius: var(--bn-radius-md);
+  background: color-mix(in srgb, var(--bn-colour-accent) 6%, transparent); pointer-events: none; }
+/* "Show targets" while dragging: each gap's catchment as a band, the live one stronger, and the drop zone's edge. */
+.lab-band { position: absolute; inset-inline: 0; pointer-events: none; z-index: 0; border-block-start: 1px dashed #d98a00; background: color-mix(in srgb, #d98a00 5%, transparent); }
+.lab-band:nth-child(even of .lab-band) { background: color-mix(in srgb, #2b7de9 5%, transparent); }
+.lab-band.lab-band-live { background: color-mix(in srgb, #d98a00 16%, transparent); }
+.lab-root.lab-targets.lab-dragging { outline: 1px dashed #d98a00; outline-offset: -3px; }
+@media (prefers-reduced-motion: reduce) {
+  .lab-block.lab-shifts, .lab-block.lab-carried { transition: none !important; }
+}
+
 /* First-line offsets, per kind (the + and lines centre on the first line). */
 .lab-h2 { --first: 6px; }
 .lab-p { --first: 4px; }
@@ -229,6 +282,8 @@ p.mk-sub { margin: 0 0 14px; color: var(--bn-colour-muted); max-inline-size: 70r
 .mk-bar label { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .mk-bar input[type=range] { inline-size: 90px; }
 .mk-bar output { font: 11px var(--bn-font-mono); min-inline-size: 3.2em; color: var(--bn-colour-muted); }
+.mk-break { flex-basis: 100%; block-size: 0; }
+.mk-bar select { font: inherit; font-size: 12px; }
 .mk-presets { display: flex; flex-wrap: wrap; gap: 4px; }
 .mk-presets button { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--bn-colour-border); border-radius: 999px; background: none; color: var(--bn-colour-text); cursor: pointer; }
 .mk-presets button[aria-pressed=true] { background: var(--bn-colour-accent); border-color: var(--bn-colour-accent); color: #fff; }
@@ -257,7 +312,7 @@ def block(kind: str, body: str) -> str:
     ctl = (
         '<div class="lab-ctl">'
         f'<button type="button" class="lab-plus" aria-label="Add below" title="Click to add below">{PLUS_SVG}</button>'
-        f'<span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true">'
+        f'<span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select">'
         f'<span class="lab-lines">{LINES_SVG}</span></span>'
         "</div>"
     )
@@ -274,6 +329,12 @@ PAGE = (
     )
     + block("ev", EVIDENCE)
     + block("p", "<p>The two who carried on had been told why by a friend.</p>")
+    + block("h2", "<h2>What would help</h2>")
+    + block(
+        "p",
+        "<p>Say why before asking. One line on the screen before the form would have done it for "
+        "three of the four.</p>",
+    )
     + "</div>"
 )
 
@@ -284,6 +345,20 @@ PRESETS = {
     "C": {"grip": "rail", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24},
     "D": {"grip": "cap", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
     "E": {"grip": "lines", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
+}
+DRAG_PRESETS = {
+    "built": {"ghost": "snapshot", "was": "stay", "go": "line", "drop": "instant", "ghostOp": 0.92, "srcOp": 0.4, "section": False, "live": False},
+    "lifted": {"ghost": "lifted", "was": "fade", "go": "line", "drop": "settle", "ghostOp": 1, "srcOp": 0.35, "section": False, "live": False},
+    "sortable": {"ghost": "lifted", "was": "collapse", "go": "gap", "drop": "settle", "ghostOp": 1, "srcOp": 0.4, "section": False, "live": False},
+    "slot": {"ghost": "lifted", "was": "outline", "go": "slot", "drop": "settle", "ghostOp": 1, "srcOp": 0.4, "section": False, "live": False},
+    "chip": {"ghost": "label", "was": "fade", "go": "line", "drop": "instant", "ghostOp": 0.96, "srcOp": 0.4, "section": False, "live": False},
+}
+DRAG_NAMES = {
+    "built": "As built",
+    "lifted": "Lifted card, line",
+    "sortable": "Sortable: page makes room",
+    "slot": "Slot",
+    "chip": "Label chip",
 }
 PRESET_NAMES = {
     "built": "As built",
@@ -310,7 +385,7 @@ function preset(k) {
   const p = P[k];
   roots().forEach((r) => (r.dataset.grip = p.grip));
   for (const n of Object.keys(sliders)) set(n, p[n]);
-  root('.mk-presets button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === k)));
+  root('.mk-gpresets button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === k)));
 }
 function readout() {
   const r = document.querySelector('.lab-root');
@@ -325,7 +400,7 @@ function readout() {
     `+ glyph ${Math.round(plus.width)}×${Math.round(plus.height)}, target ${plusHit}×${plusHit} px · gap + to grip ${gap} px · grip targets (w×h of block h): ${grips.join(' · ')} · margin used ${Math.round(blocks[0].getBoundingClientRect().left - plus.left)} px`;
 }
 for (const n of Object.keys(sliders)) document.getElementById('in-' + n).addEventListener('input', (e) => set(n, e.target.value));
-root('.mk-presets button').forEach((b) => b.addEventListener('click', () => preset(b.dataset.p)));
+root('.mk-gpresets button').forEach((b) => b.addEventListener('click', () => preset(b.dataset.p)));
 const flag = (id, cls) => document.getElementById(id).addEventListener('change', (e) => roots().forEach((r) => r.classList.toggle(cls, e.target.checked)));
 flag('show', 'lab-show'); flag('round', 'lab-plus-round'); flag('ring', 'lab-plus-ring'); flag('frame', 'lab-frame');
 document.getElementById('press').addEventListener('change', (e) => roots().forEach((r) => { r.classList.toggle('lab-press', e.target.checked); r.querySelectorAll('.lab-ev').forEach((b) => b.classList.toggle('lab-pressed', e.target.checked)); }));
@@ -347,6 +422,7 @@ flag('targets', 'lab-targets');
 roots().forEach((r) => { r.dataset.plusAt = 'seam'; r.classList.add('lab-cue'); });
 measure();
 preset('A');
+%DRAG_JS%
 addEventListener('resize', () => { measure(); readout(); });
 """
 
@@ -378,6 +454,31 @@ COMMENTARY = """
 <li><b>A grip as deep as the block.</b> Presets A to E run the full depth of the heading, the paragraph and the tall quote (with its clip open). "As built" is today's 24 px patch of 1.5 px dots on an 8 px pitch, for comparison.</li>
 <li><b>Closer, finer dots.</b> The sliders go from the built 1.5 px on 8 px down to a hairline texture; A rests at 0.75 px on 4 px, two columns, and grows to 1.25 px under the pointer.</li>
 </ul>
+<h2>Hover: three zones, the house motion</h2>
+<ul>
+<li><b>Reveal zone</b> (dotted, with "show targets"): the margin column, run to the page's edge and half-way into the gaps above and below, so neighbouring blocks' zones touch. Leaving it, the controls wait 100 ms and fade out (ease-in); arriving, they come at once (ease-out). Both from <code>docs/design-motion.md</code>.</li>
+<li><b>The + is a point</b> (blue): the 24 px glyph and 4 px round it, 32 px square, with half the gap to the grip left clear.</li>
+<li><b>The grip is a strip</b> (amber): the block's full depth, widened across the strip to the page, never toward the +. The grab cursor is instant; the dots grow after the house's 80 ms hover intent for drag handles, so a pointer passing on its way does not set them off.</li>
+<li><b>Flicker, measured</b> with a pointer swept at 60 frames a second, Chromium and WebKit: before, the controls dropped out 3 times down the margin (at each gap between blocks) and for 1 or 2 frames moving out from the text to the grip; after, 0 in both.</li>
+<li>Reduced motion: no fades and no growth; the 100 ms grace and the 80 ms intent stay, as they stop flicker rather than move anything.</li>
+</ul>
+<h2>Dragging a block</h2>
+<p>Take any grip and drag (the lab gives every block one; see question 3). A click on a grip selects that block; Shift-click another extends the selection, and dragging any grip in it carries them all, with a count. Escape puts everything back. The presets are starting points; the four choices mix freely.</p>
+<table>
+<tr><th>Choice</th><th>Options</th><th>As built</th></tr>
+<tr><td>What follows the pointer</td><td>the browser's picture; a lifted card (trimmed to what it carries, no taller than 8rem, hanging from the pointer); a label (the quote's words and who said them, or the text's first words); nothing</td><td>the browser's picture</td></tr>
+<tr><td>Where it was</td><td>stays; fades (slider); an outline; closes up</td><td>stays for one block; several fade to 0.4</td></tr>
+<tr><td>Where it goes</td><td>the editor's drop line; the page makes room; room with a slot</td><td>the line</td></tr>
+<tr><td>On drop</td><td>at once; glides into place (150 ms, ease-out, the others too)</td><td>at once</td></tr>
+</table>
+<p><b>What the product's drag can draw.</b> The product uses the browser's own drag, and must: only a native drag can leave the page, for the sidebar row and other apps (§13). So:</p>
+<ul>
+<li><b>Possible natively:</b> a lifted card or a label, as a picture the page prepares once when the drag starts (<code>setDragImage</code>); every "where it was" and "where it goes" option, which are the page's own drawing while the drag passes over it.</li>
+<li><b>Not possible natively:</b> "glides into place", since the browser drops its picture at the drop; a picture that changes mid-drag; the opacity of the picture, which is the browser's. On a cancelled drag macOS usually slides the picture home itself (to confirm in the drag probe).</li>
+</ul>
+<p><b>Targets are frozen when the block lifts.</b> Each gap's catchment runs from the middle of the block above to the middle of the block below, read once from the page as it stood. With "show targets" on, the bands show while dragging, the live one stronger. Reading them from the moving page instead (the last toggle) makes the gap lag the pointer: measured in both engines, the second gap changed 45–57 px later, and over the same sweep only 3 of 5 gaps were ever offered. It did not oscillate, but the line arrives late.</p>
+<p><b>Measured</b> (Chromium and WebKit, every preset): the dragged block lands where aimed; Escape leaves the order as it was; two selected blocks move together with a "2"; nothing is left drawn after a drop or a cancel; the picture follows the pointer exactly in Chromium and within 0.82 px in WebKit; no script errors. One fault found and fixed: a block that closes up made the page shorter under the pointer and cancelled drops near the old bottom, so the page now keeps its height while a block is carried.</p>
+<p>New strings: none. The count is a number, and the label is the researcher's own words.</p>
 <h2>Inspirations (patterns, drawn generically)</h2>
 """ + INSPIRATIONS + """
 <h2>Things to decide after playing</h2>
@@ -388,6 +489,8 @@ COMMENTARY = """
 <li>The +'s hover: a filled square, a round, or a ring?</li>
 <li>Where the + sits: the first line, the seam, or the new line's baseline? And should its hover mark where the block will go?</li>
 <li>Should the grip frame the block it would carry on hover (off here; the toggle turns it on)?</li>
+<li>Dragging: what follows the pointer (the browser's picture, a lifted card, a label), what's left where it was, and whether the page makes room or shows the line?</li>
+<li>Should a heading carry its section when dragged? ⌥⌘↑/↓ on a heading already moves its section (<code>blockSelection.ts</code>); the lab's toggle tries it for the grip.</li>
 </ol>
 <p>Contrast: the controls draw in the muted grey at full opacity while shown (§7.3, 3:1), not the idle-icon grey (1.6:1). The colours follow the palette, light and dark.</p>
 </div>
@@ -401,8 +504,13 @@ def slider(name: str, label: str, lo: float, hi: float, step: float) -> str:
     )
 
 
+def choice(name: str, label: str, opts: list[tuple[str, str]]) -> str:
+    inner = "".join(f'<option value="{v}">{t}</option>' for v, t in opts)
+    return f'<label>{label} <select id="dg-{name}">{inner}</select></label>'
+
+
 BAR = (
-    '<div class="mk-bar"><div class="mk-presets">'
+    '<div class="mk-bar"><div class="mk-presets mk-gpresets">'
     + "".join(f'<button type="button" data-p="{k}">{v}</button>' for k, v in PRESET_NAMES.items())
     + "</div>"
     + slider("dot", "dot at rest", 0.5, 2.5, 0.25)
@@ -424,8 +532,232 @@ BAR = (
     + '<label><input id="round" type="checkbox"> round +</label>'
     + '<label><input id="ring" type="checkbox"> ring +</label>'
     + '<label><input id="frame" type="checkbox"> frame the block on grip hover</label>'
+    + '<span class="mk-break"></span><b>Drag</b><div class="mk-presets mk-dpresets">'
+    + "".join(f'<button type="button" data-p="{k}">{v}</button>' for k, v in DRAG_NAMES.items())
+    + "</div>"
+    + choice("ghost", "follows the pointer", [("snapshot", "the browser's picture"), ("lifted", "a lifted card"), ("label", "a label"), ("none", "nothing")])
+    + choice("was", "where it was", [("stay", "stays"), ("fade", "fades"), ("outline", "an outline"), ("collapse", "closes up")])
+    + choice("go", "where it goes", [("line", "a line"), ("gap", "the page makes room"), ("slot", "room, with a slot")])
+    + choice("drop", "on drop", [("instant", "at once"), ("settle", "glides into place")])
+    + '<label>card opacity <input id="dg-ghostOp" type="range" min="0.4" max="1" step="0.02"><output id="dgo-ghostOp"></output></label>'
+    + '<label>faded to <input id="dg-srcOp" type="range" min="0.1" max="0.8" step="0.05"><output id="dgo-srcOp"></output></label>'
+    + '<label><input id="dg-section" type="checkbox"> a heading carries its section</label>'
+    + '<label><input id="dg-live" type="checkbox"> targets from the moving page</label>'
     + "</div>"
 )
+
+DRAG_JS = r"""
+// ── Dragging a block by its grip ─────────────────────────────────────────
+// Pointer-driven, so every option can be tried; the product's drag is the
+// browser's own (HTML drag and drop), and the commentary says which options
+// that can draw.
+const DP = %DRAG_PRESETS%;
+const D = {};
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dur = (n) => (reduced() ? 0 : n);
+const blocksOf = (r) => [...r.querySelector('.bn-nb-doc').children].filter((b) => b.classList.contains('lab-block'));
+const isHeading = (b) => b.classList.contains('lab-h2');
+function dragSet(k, v) {
+  D[k] = v;
+  const el = document.getElementById('dg-' + k);
+  if (el) { if (el.type === 'checkbox') el.checked = !!v; else el.value = v; }
+  const o = document.getElementById('dgo-' + k); if (o) o.textContent = v;
+  roots().forEach((r) => {
+    r.dataset.was = D.was || '';
+    r.style.setProperty('--ghost-op', D.ghostOp); r.style.setProperty('--src-op', D.srcOp);
+  });
+}
+function dragPreset(k) {
+  for (const [n, v] of Object.entries(DP[k])) dragSet(n, v);
+  root('.mk-dpresets button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === k)));
+}
+function select(r, b, extend) {
+  const all = blocksOf(r);
+  if (!extend || r._anchor == null) {
+    all.forEach((x) => x.classList.toggle('bn-nb-in-selection', x === b)); r._anchor = all.indexOf(b); return;
+  }
+  const a = r._anchor, h = all.indexOf(b), lo = Math.min(a, h), hi = Math.max(a, h);
+  all.forEach((x, i) => x.classList.toggle('bn-nb-in-selection', i >= lo && i <= hi));
+}
+function carriedFor(r, b) {
+  const all = blocksOf(r);
+  if (b.classList.contains('bn-nb-in-selection')) return all.filter((x) => x.classList.contains('bn-nb-in-selection'));
+  if (D.section && isHeading(b)) {
+    const out = [b];
+    for (let j = all.indexOf(b) + 1; j < all.length && !isHeading(all[j]); j++) out.push(all[j]);
+    return out;
+  }
+  return [b];
+}
+const rel = (r, el) => { const a = r.getBoundingClientRect(), q = el.getBoundingClientRect(); return { top: q.top - a.top, bottom: q.bottom - a.top, left: q.left - a.left, width: q.width, height: q.height }; };
+function labelOf(b) {
+  const q = b.querySelector('.quote-text');
+  if (q) { const who = b.querySelector('.bn-speaker-badge-name'); return '“' + q.textContent.trim() + '”' + (who ? ' · ' + who.textContent : ''); }
+  return b.querySelector('.lab-body').textContent.replace(/\s+/g, ' ').trim();
+}
+let drag = null;
+function startDrag(e) {
+  const d = drag, r = d.r;
+  d.started = true;
+  d.carried = carriedFor(r, d.block);
+  const all = blocksOf(r);
+  d.origin = all.indexOf(d.carried[0]);
+  const first = d.carried[0].getBoundingClientRect(), last = d.carried[d.carried.length - 1].getBoundingClientRect();
+  const a = r.getBoundingClientRect();
+  const s = parseFloat(getComputedStyle(all[1]).marginBlockStart) || 10;
+  d.spacing = s; d.height = last.bottom - first.top;
+  // The page keeps its height while a block is carried: a block that closes up
+  // must not shorten the drop zone under the pointer (measured: it cancelled
+  // drops near the old bottom).
+  r.style.minBlockSize = a.height + 'px';
+  // The ghost is taken before the page changes (as the browser takes its picture).
+  if (D.ghost !== 'none') {
+    const g = document.createElement('div');
+    g.className = 'lab-ghost'; g.dataset.kind = D.ghost; g.setAttribute('aria-hidden', 'true');
+    if (D.ghost === 'label') {
+      g.innerHTML = '<span class="lab-chip-grip"></span><span class="lab-chip-text"></span>';
+      g.querySelector('.lab-chip-text').textContent = labelOf(d.carried[0]);
+      d.off = { x: -14, y: -18 };
+    } else {
+      const doc = document.createElement('div');
+      doc.className = 'bn-nb-doc'; doc.style.inlineSize = first.width + 'px';
+      d.carried.forEach((b) => { const c = b.cloneNode(true); c.classList.remove('bn-nb-in-selection'); doc.appendChild(c); });
+      g.appendChild(doc);
+      const pad = D.ghost === 'lifted' ? 6 : 0;
+      d.off = { x: e.clientX - first.left + pad, y: e.clientY - first.top + pad };
+      // A lifted card hangs from the pointer (its top under it), wherever down a
+      // tall block's grip it was taken.
+      if (D.ghost === 'lifted') d.off.y = Math.min(d.off.y, 18 + pad);
+    }
+    if (d.carried.length > 1) { const n = document.createElement('span'); n.className = 'lab-count'; n.textContent = d.carried.length; g.appendChild(n); }
+    r.appendChild(g); d.ghost = g;
+    const gd = g.querySelector('.bn-nb-doc'); if (gd && gd.scrollHeight <= gd.clientHeight + 1) gd.classList.add('lab-fits');
+  }
+  r.classList.add('lab-dragging');
+  d.carried.forEach((b) => b.classList.add('lab-carried'));
+  d.others = all.filter((b) => !d.carried.includes(b));
+  d.at = d.others.filter((b) => all.indexOf(b) < d.origin).length; // its own gap
+  d.others.forEach((b) => b.classList.add('lab-shifts'));
+  // Targets are read from the page as it stands once the block is lifted, and
+  // frozen: a gap that opens must not move the targets under the pointer.
+  d.geom = d.others.map((b) => rel(r, b));
+  d.line = document.createElement('div'); d.line.className = 'lab-drop-line'; d.line.hidden = true; r.appendChild(d.line);
+  d.slot = document.createElement('div'); d.slot.className = 'lab-slot'; d.slot.hidden = true; r.appendChild(d.slot);
+  d.gap = undefined; d.log = []; r._gapAt = [];
+  if (r.classList.contains('lab-targets')) drawBands(d);
+}
+const mid = (q) => (q.top + q.bottom) / 2;
+function targetAt(d, y) {
+  const geom = D.live ? d.others.map((b) => rel(d.r, b)) : d.geom;
+  for (let k = 0; k < geom.length; k++) if (y < mid(geom[k])) return k;
+  return geom.length;
+}
+function seam(d, k) {
+  const g = d.geom, s = d.spacing;
+  if (!g.length) return 0;
+  if (k === 0) return g[0].top - s / 2;
+  if (k === g.length) return g[g.length - 1].bottom + s / 2;
+  return (g[k - 1].bottom + g[k].top) / 2;
+}
+function drawBands(d) {
+  const g = d.geom, h = d.r.getBoundingClientRect().height;
+  d.bands = [];
+  for (let k = 0; k <= g.length; k++) {
+    const top = k === 0 ? 0 : mid(g[k - 1]), bottom = k === g.length ? h : mid(g[k]);
+    const band = document.createElement('div'); band.className = 'lab-band';
+    band.style.top = top + 'px'; band.style.height = bottom - top + 'px';
+    d.r.insertBefore(band, d.r.firstChild); d.bands.push(band);
+  }
+}
+function render(d) {
+  const k = d.gap, g = d.geom, room = D.go !== 'line' && k != null;
+  const own = k === d.at;
+  const shift = d.height + d.spacing;
+  d.others.forEach((b, i) => { b.style.transform = room && i >= k && !(own && D.was !== 'collapse') ? `translateY(${shift}px)` : ''; });
+  d.line.hidden = !(D.go === 'line' && k != null && !own);
+  if (!d.line.hidden) {
+    d.line.style.top = seam(d, k) - 1 + 'px'; d.line.style.left = g[0].left + 'px'; d.line.style.width = g[0].width + 'px';
+  }
+  d.slot.hidden = !(D.go === 'slot' && k != null && !(own && D.was !== 'collapse'));
+  if (!d.slot.hidden) {
+    const top = k < g.length ? g[k].top : g[g.length - 1].bottom + d.spacing;
+    d.slot.style.top = top - 4 + 'px'; d.slot.style.left = g[0].left - 4 + 'px';
+    d.slot.style.width = g[0].width + 8 + 'px'; d.slot.style.height = d.height + 8 + 'px';
+  }
+  if (d.bands) d.bands.forEach((b, i) => b.classList.toggle('lab-band-live', i === k));
+}
+function moveDrag(e) {
+  const d = drag, a = d.r.getBoundingClientRect();
+  const x = e.clientX - a.left, y = e.clientY - a.top;
+  if (d.ghost) d.ghost.style.transform = `translate(${x - d.off.x}px, ${y - d.off.y}px)`;
+  const inside = e.clientX >= a.left && e.clientX <= a.right && e.clientY >= a.top && e.clientY <= a.bottom;
+  const k = inside ? targetAt(d, y) : null;
+  if (k !== d.gap) { d.gap = k; d.log.push(k); d.r._gapLog = d.log; d.r._gapAt.push([k, Math.round(y)]); render(d); }
+}
+function finishDrag(drop) {
+  const d = drag; drag = null;
+  const r = d.r, k = drop ? d.gap : null, all = blocksOf(r);
+  const first = new Map(all.map((b) => [b, b.getBoundingClientRect()]));
+  // Undo the drag's own drawing, then put the blocks where they go.
+  d.others.forEach((b) => { b.classList.remove('lab-shifts'); b.style.transform = ''; });
+  d.carried.forEach((b) => b.classList.remove('lab-carried'));
+  r.classList.remove('lab-dragging');
+  r.style.minBlockSize = '';
+  d.line.remove(); d.slot.remove(); (d.bands || []).forEach((b) => b.remove());
+  const moved = k != null && k !== d.at;
+  if (moved) {
+    const doc = r.querySelector('.bn-nb-doc'), ref = d.others[k] || null;
+    d.carried.forEach((b) => doc.insertBefore(b, ref));
+  }
+  if (k != null) { all.forEach((b) => b.classList.toggle('bn-nb-in-selection', d.carried.includes(b))); r._anchor = blocksOf(r).indexOf(d.carried[0]); }
+  measure(); readout();
+  r._lastDrop = { moved, order: blocksOf(r).map((b) => b.querySelector('.lab-body').textContent.trim().slice(0, 18)) };
+  const settle = D.drop === 'settle' && dur(150) > 0;
+  // The others glide from where they were drawn to where they are (FLIP).
+  if (settle) d.others.forEach((b) => {
+    const was = first.get(b), now = b.getBoundingClientRect(), dy = was.top - now.top;
+    if (Math.abs(dy) > 0.5) b.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: dur(150), easing: 'ease-out' });
+  });
+  if (!d.ghost) return;
+  if (!settle) { d.ghost.remove(); return; }
+  // The ghost lands on its block (a drop) or goes home (a cancel), then goes.
+  const a = r.getBoundingClientRect(), to = d.carried[0].getBoundingClientRect();
+  const pad = D.ghost === 'lifted' ? 6 : 0;
+  const tx = to.left - a.left - pad, ty = to.top - a.top - pad;
+  d.carried.forEach((b) => (b.style.visibility = 'hidden'));
+  const land = D.ghost === 'label' ? [{ opacity: 0 }] : [{ boxShadow: 'none' }];
+  const anim = d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: `translate(${tx}px, ${ty}px)`, ...land[0] }],
+    { duration: dur(k == null ? 200 : 150), easing: 'ease-out', fill: 'forwards' });
+  anim.finished.then(() => { d.carried.forEach((b) => (b.style.visibility = '')); d.ghost.remove(); });
+}
+document.addEventListener('pointerdown', (e) => {
+  const r = e.target.closest('.lab-root'); if (!r || e.button !== 0) return;
+  const grip = e.target.closest('.lab-grip');
+  if (!grip) { if (!e.target.closest('.lab-ctl')) { blocksOf(r).forEach((x) => x.classList.remove('bn-nb-in-selection')); r._anchor = null; } return; }
+  e.preventDefault();
+  grip.setPointerCapture(e.pointerId);
+  drag = { r, block: grip.closest('.lab-block'), x0: e.clientX, y0: e.clientY, id: e.pointerId, shift: e.shiftKey, started: false };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  // The deferred-class rule (docs/design-motion.md): nothing lifts on the
+  // press; the drag starts on the first move past 4px.
+  if (!drag.started) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return; startDrag(e); }
+  moveDrag(e);
+});
+document.addEventListener('pointerup', (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.started) { select(drag.r, drag.block, drag.shift); drag = null; return; }
+  finishDrag(true);
+});
+document.addEventListener('pointercancel', () => { if (drag?.started) finishDrag(false); else drag = null; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag?.started) { e.preventDefault(); finishDrag(false); } });
+for (const k of ['ghost', 'was', 'go', 'drop']) document.getElementById('dg-' + k).addEventListener('change', (e) => { dragSet(k, e.target.value); root('.mk-dpresets button').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
+for (const k of ['ghostOp', 'srcOp']) document.getElementById('dg-' + k).addEventListener('input', (e) => dragSet(k, e.target.value));
+for (const k of ['section', 'live']) document.getElementById('dg-' + k).addEventListener('change', (e) => dragSet(k, e.target.checked));
+root('.mk-dpresets button').forEach((b) => b.addEventListener('click', () => dragPreset(b.dataset.p)));
+dragPreset('built');
+"""
 
 HTML = f"""<!DOCTYPE html>
 <html lang="en" data-color-theme="default" data-platform="desktop">
@@ -450,7 +782,7 @@ HTML = f"""<!DOCTYPE html>
 <div class="mk-frame dark"><div class="mk-title">Dark</div><div class="mk-stage lab-root">{PAGE}</div></div>
 {COMMENTARY}
 <script>
-{JS.replace("%PRESETS%", json.dumps(PRESETS))}
+{JS.replace("%PRESETS%", json.dumps(PRESETS)).replace("%DRAG_JS%", DRAG_JS.replace("%DRAG_PRESETS%", json.dumps(DRAG_PRESETS)))}
 </script>
 </body>
 </html>

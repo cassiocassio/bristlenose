@@ -2,8 +2,9 @@
  * The insert menu (docs/design-notebook.md §9.2, §9.3; the mockup's `/`, `@`
  * and `#` popover): typed at the start of a word in the page's text.
  *
- * - `/` offers Heading, People ›, Tag ›, Divider. People and Tag turn the
- *   menu into the `@` and `#` ones, as typing them would.
+ * - `/` offers Heading, People ›, Tag ›, Divider and Signals ›. People and
+ *   Tag turn the menu into the `@` and `#` ones, as typing them would;
+ *   Signals lists the study's cards and places the chosen one.
  * - `@` lists the study's people, participants then moderators then
  *   observers, and puts a person chip in.
  * - `#` lists the codebook's tags and puts a tag chip in. A lone `#` at the
@@ -11,8 +12,8 @@
  *
  * Typing after the trigger filters; ↑/↓ choose, Return or Tab takes it,
  * Escape closes it for that word. The editor keeps the keyboard throughout
- * (`aria-activedescendant` names the row). Not in the title. Screens › and
- * Signals › wait for their server route and, for screens, the app.
+ * (`aria-activedescendant` names the row). Not in the title. Screens › waits
+ * for screens (§17 question 3).
  */
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";

@@ -2,16 +2,30 @@
 status: building (on the notebook-lens branch; see §20)
 date: 2026-12-03
 revised: 2026-12-03 (two adversarial reviews, then a ten-reviewer pass); build notes to 2026-12-04
+last-trued: 2026-12-06
+trued-against: HEAD@notebook-lens on 2026-12-06
 ---
 
 # The Notebook: engineering plan
+
+## Changelog
+
+- _2026-12-06_ — trued up against the branch: status at a glance added; spec sections marked where the build differs or nothing was built; "Include the open clips" text marked superseded by decision 2; §15, §16 and §17 given statuses; §20's early "not built" lines pointed at the entries that built them. Anchors: commits "notebook: open clips travel with every export; names asked once, first", "notebook: signal cards as evidence, from the insert menu's Signals ›", "notebook: ⌘Z undoes the newest act, the page's own or a card's (§13)".
+- _2026-12-03_ — plan written, then reviewed twice.
 
 _Plan of 3 Dec 2026, being built on the `notebook-lens` branch since that day (not merged; both notebook flags are on there). **§20's build notes say what exists, what was reviewed, and what is still owed**; the plan's sections below are the spec it is built against. This is the plan to build the Notebook lens the owner designed on 3 Dec 2026 in the playable mockup `docs/mockups/notebook-lens.html` (generator beside it; its commentary lists every ruling). Read with:_
 - _`docs/design-agent-reference-format.md`: the notebook's blocks hold references in that format (§10 there);_
 - _`docs/design-notebook-slack.md`: posting a notebook to Slack;_
 - _`docs/research/notebook-video-slack-teams-2026-12.md`: clips into Slack and Teams._
 
-_**Notation.** A cell that cites a file leans on shipped behaviour, read from `main` on 3 Dec 2026. Everything else is a proposal. "Owner" marks a ruling the owner made in the mockup session; "open" marks a question still theirs._
+**Status at a glance (trued 6 Dec 2026 against the branch; §20 is the record):**
+- **Built:** storage, write paths, pinning, purge and the resolver (P2); the lens, editor, evidence guard, saver, leases and read-only states (P3, less the items below); Add to Notebook from quote cards and `n`, and the Quotes and Format menus (P4, less drop and the Signals button); the outputs engine, Export Notebook… and Save Notebook As, clips that travel, the share zip (P5, less the Publish sheets); video in place (P6); Re-analyse's count (P7); on the Mac, the rail row, the menus, Edit ▸ Undo on one timeline, and the save on quit, close and study switch; block selection and moves; the format bar; the insert menu with people, tags and Signals ›; signal cards.
+- **Drawn, awaiting the owner's yes:** Add Link… (`docs/mockups/notebook-add-link.html`); Add to Notebook on Signals cards (`docs/mockups/notebook-signal-add.html`).
+- **Not built:** the floating outline and fading chrome (§8); a drag source on quote cards and the drop on the sidebar row (§13); copying and pasting evidence as references (§9.4, §9.5); the `t` key; Unhide and Remove on hidden and gone blocks (§6.2); a newer schema opening read-only (§5.4); Screens › and screen cards; the Publish sheets; Slack (P8).
+- **Owed:** the drag probe (`experiments/notebook-drag-probe/`, ready, needs a hand); SECURITY.md's notebook account; a two-connection locking test; the glossary rows (§14); one Playwright test (§15); a lazy-chunk size cap (§5.1).
+- **Under revision:** the page's geometry and voices (§1 ruling 9, §8), by the owner's ruling of 6 Dec (being built in another session; its mockup, `docs/mockups/notebook-page-geometry.html`, is in the main checkout and not yet committed).
+
+_**Notation.** A cell that cites a file leans on shipped behaviour, read from `main` on 3 Dec 2026. Everything else is a proposal, as written on 3 Dec; §2 is `main` on that day, not the branch, and the branch's state is in §20 and the status above. "Owner" marks a ruling the owner made in the mockup session; "open" marks a question still theirs._
 
 _**Owner, 3 Dec 2026: the notebook does not survive Re-analyse.** The ruling of 23 Oct 2026 stands: Re-analyse means "throw it all away and start again", and carrying curation across it was rejected because "a fresh start must be fresh". The notebook is curation like stars and tags. The carry this plan recommended is removed, with the snapshot that existed only to draw carried quotes. The Re-analyse confirmation names the notebook among what will be discarded; no Save Notebook As… button there (owner)._
 
@@ -29,7 +43,7 @@ One editable page per project, a lens beside Quotes, Signals and the rest. The r
 5. **A quote is in the notebook at most once.** Its card button is a toggle, like the star. Remove needs no confirmation; Undo restores it.
 6. **Ways in:**
    - the card's button, the right-click menu, the `n` key;
-   - drag;
+   - drag _(not built: no quote card is a drag source yet, 6 Dec)_;
    - the block's + (adds below only).
 7. **Editing borrows from Notion, Medium and Paper:**
    - the first line is always the title;
@@ -38,9 +52,9 @@ One editable page per project, a lens beside Quotes, Signals and the rest. The r
    - `/` opens the insert menu, provisional;
    - selection runs across blocks; Delete removes a selected block;
    - hover never shifts the page;
-   - typing hides the chrome.
-8. **A floating outline** in the right margin, at three widths, with drag reordering and a pale × per row.
-9. **Two voices, A + B for now (provisional).**
+   - typing hides the chrome _(not built, 6 Dec)_.
+8. **A floating outline** in the right margin, at three widths, with drag reordering and a pale × per row. _Not built (6 Dec)._
+9. **Two voices, A + B for now (provisional).** _Under revision: the owner's ruling of 6 Dec retires the evidence indent and sets a new writing column (being built; see "Status at a glance")._
 10. **Video travels.** Open a quote's clip in place, and only open clips travel in an export.
 11. **Export rows on the Notebook lens:**
     - Export Notebook… (Self contained HTML);
@@ -89,7 +103,7 @@ SPA (one implementation, Mac web view and browser)
   NotebookLens ─ TipTap editor (lazy chunk) ─ node views (memoised) ─▶ shipped components
      the document: prose + block ids only     one lens-level quote host, by context
      saver: one in flight, BEGIN IMMEDIATE server-side, lease held by one editor
-  Quotes / Signals ─ Add to Notebook (button, n, menus, drag) ─▶ POST /notebook/blocks
+  Quotes / Signals ─ Add to Notebook (button, n, menus, drag) ─▶ POST /notebook/blocks   [plan of 3 Dec; see §20]
 serve (Python)
   notebooks (doc, revision, lineage, lease)   notebook_blocks (ref, title, note, clip…)
   _set_attached() — the one place that attaches, detaches and mints the pin
@@ -140,7 +154,7 @@ Mac — Tab.notebook · menus (File, Quotes, a new Format) · undo arm · close 
 | `kind` | `quote`, `signal`; `screen` in the app only (§5.2) |
 | `ref` | The reference object, validated on creation, never rewritten by the client |
 | `quote_id` | Foreign key `ON DELETE SET NULL` |
-| `session_id` | Foreign key `ON DELETE CASCADE`. For quotes only: a signal spans sessions and has none. |
+| `session_id` | Foreign key `ON DELETE CASCADE`. For quotes only: a signal spans sessions and has none. _Not built: migration 030 has no `session_id`; a quote's session is reached through its quote (§20)._ |
 | `analysis_gen` | §6.3 |
 | `title`, `note` | The researcher's |
 | `clip_open` | |
@@ -148,19 +162,19 @@ Mac — Tab.notebook · menus (File, Quotes, a new Format) · undo arm · close 
 | unique | (`notebook_id`, `block_id`); partial (`notebook_id`, `quote_id`) where `attached` and `quote_id` is not null |
 
 **Housekeeping:**
-- Add both tables to `_CURATION_TABLES` (N22).
+- Add both tables to `_CURATION_TABLES` (N22). _As built, only `notebook_blocks` is a curation table (§20)._
 - Migration 030 backfills `projects.analysis_gen` for existing projects (§6.3).
 
 ### 4.3 Write paths
 
-Every write path runs in **`BEGIN IMMEDIATE`** (N1). Under WAL, a read inside a deferred transaction followed by a write fails at once with `SQLITE_BUSY_SNAPSHOT` when another connection commits in between, and `busy_timeout` doesn't help. The whole transaction is retried, never one statement.
+Every write path runs in **`BEGIN IMMEDIATE`** (N1). _As built, the lock is taken by an `INSERT … ON CONFLICT DO NOTHING` on the notebook row, not `BEGIN IMMEDIATE` (§20)._ Under WAL, a read inside a deferred transaction followed by a write fails at once with `SQLITE_BUSY_SNAPSHOT` when another connection commits in between, and `busy_timeout` doesn't help. The whole transaction is retried, never one statement.
 
 1. **`POST /notebook/blocks` `{ref, place}`** is the only creator of evidence. `place` is `"end"` (from another lens) or `"detached"` (from inside the editor).
    - It validates membership (§5.3).
    - **For a quote with a detached row in this notebook, it re-attaches that row**, so the researcher's title and note come back.
    - **For a quote already attached**, it answers 409 `already_in_notebook` with that block's id. The editor moves the block; the card shows it as in.
 2. **`POST /notebook/blocks/remove` `{quoteId | blockId}`** removes the node and detaches the row. It is the Quotes card's toggle-off and the outline's ×.
-3. **`PUT /notebook` `{doc, blocks: {blockId: {title, note, clipOpen}}, base_revision, lineage, lease}`** is the editor's save.
+3. **`PUT /notebook` `{doc, blocks: {blockId: {title, note, clipOpen}}, base_revision, lineage, lease}`** is the editor's save. _As built, the field is `client`, not `lease`._
    - **A `blockId` with no row is dropped and listed in `dropped: [...]`.** The editor removes those nodes and says so. It is never a 422: that wedged the saver after an undo restored a node whose row an import had swept.
    - Rows are attached or detached to match the document. Detaches run before attaches, so a re-added quote never collides with its old block.
    - A partial-unique conflict keeps the attached sibling and lists the loser in `dropped`.
@@ -190,7 +204,7 @@ A saver that meets a reason it doesn't know never merges and never clears its di
 ### 4.5 One editor at a time, saving, and runs
 
 **A lease, not a merge.** ProseMirror merges nothing without OT or CRDT, and only evidence nodes have ids, so "merge by block" would silently let one window overwrite another's paragraphs.
-- The first editor to open takes a lease, renewed with each save and each poll; it expires after 60 s without either.
+- The first editor to open takes a lease, renewed with each save and each poll; it expires after 60 s without either. _As built, a timer renews it (`POST …/lease`), §20._
 - A second window, or a browser on `serve`, opens the notebook **read-only**, with "Being edited in another window." and an **Edit Here** button that takes the lease.
 - A taken-over editor goes read-only and keeps its unsaved text in the page until it is copied or discarded. Its next save is refused with `lease_held`.
 
@@ -210,7 +224,7 @@ The holder sees `revision` move on the poll, fetches the evidence changes, and a
 
 **Flushing on close, honestly.**
 - **On the Mac**, `windowShouldClose`, `applicationShouldTerminate` (`.terminateLater`, the `APIKeyQuitSave` precedent) and a project switch each ask the page to flush, and wait for `saved` or `unsaved`.
-  - On `unsaved`, or no answer within 2 s, the close is held with a sheet: "The notebook has unsaved changes." with **Cancel** (default) and **Close Anyway**.
+  - On `unsaved`, or no answer within 2 s, the close is held with a sheet: "The notebook has unsaved changes." with **Cancel** (default) and **Close Anyway**. _As built, no button is the default (house rule: Return must not lose the writing)._
   - There is no `sessionStorage` fallback. It lives in a non-persistent store that dies with the window (N19), so promising it would be false.
 - **In a browser**, flush on `visibilitychange`. `beforeunload` asks when there are unsaved changes; a `keepalive` fetch caps at 64 KiB, so `pagehide` is best effort only.
 
@@ -218,7 +232,7 @@ The holder sees `revision` move on the poll, fetches the evidence changes, and a
 - Notebook writes are refused (`run_in_progress`) from **the stash of a fresh run until its import commits**, and **during any import**.
 - They are not refused during an ordinary run, where stars and tags are accepted too.
 - The predicate is new: `run_in_progress()` does not cover the stash before it or the import after (N21).
-- While refused, the editor **does not accept typing**. It shows the shipped "An analysis is running" (N23) as an in-page banner, the cards' controls dim, and Add to Notebook dims in the other lenses.
+- While refused, the editor **does not accept typing**. It shows the shipped "An analysis is running" (N23) as an in-page banner, the cards' controls dim, and Add to Notebook dims in the other lenses. _Not built: a refusal toast says it instead._
 - Text typed before an ordinary import's refusal is held in the page and saved when the import ends. Across a Re-analyse there is nothing to save it into: the editor gets `notebook_replaced` and says "This notebook was discarded by Re-analyse.", keeping the old text in the page, read-only, until the researcher copies it or closes it.
 
 **Size limits**, checked before parsing (413):
@@ -252,7 +266,7 @@ The importer's stale-session block then:
 
 **Owner, 3 Dec 2026, under the ruling of 23 Oct 2026:** Re-analyse is the deliberate fresh start, and the notebook goes with the rest of the curation. Its database is stashed with the old output and discarded when the run settles, as the stars, tags and edits are. Nothing is carried.
 
-- **The confirmation names it.** Re-analyse's confirmation already lists what will be discarded and counts it. The notebook joins that list ("Your notebook: 5 quotes, about 400 words"). It is a real loss, so a study whose only curation is a notebook still confirms. `CurationCountsReader` counts `notebooks` (any document with text) and `notebook_blocks`.
+- **The confirmation names it.** Re-analyse's confirmation already lists what will be discarded and counts it. The notebook joins that list ("Your notebook: 5 quotes, about 400 words"). _As built: "1 quote in the notebook" and "The notebook's writing", counted as `notebook_quotes` and `notebook_writing` (§20)._ It is a real loss, so a study whose only curation is a notebook still confirms. `CurationCountsReader` counts `notebooks` (any document with text) and `notebook_blocks`.
 - **No export button on the confirmation** (owner). A researcher who wants to keep their writing exports it from the Notebook lens first.
 - **An open editor** across a Re-analyse gets `notebook_replaced` on its next save (§4.3) and keeps its text in the page, read-only.
 - **A failed Re-analyse** puts the old output back (`restore`), notebook included, because it never left its database.
@@ -263,14 +277,14 @@ The importer's stale-session block then:
 
 - **TipTap on ProseMirror**, imported extension by extension (never `StarterKit`), pinned exactly.
 - Loaded as the lens's lazy chunk, estimated at 95–115 kB gzipped; probe 3 measures it.
-- A hard cap, defined as "the notebook route's dynamic-import closure" in `check-bundle-budget.py`, which does not measure lazy chunks today (N17), set at the measured size plus 10%.
-- `SuggestList` (§7.4) does the positioning: no Tippy, no floating-ui.
+- A hard cap, defined as "the notebook route's dynamic-import closure" in `check-bundle-budget.py`, which does not measure lazy chunks today (N17), set at the measured size plus 10%. _Not built (owed): the script still measures first paint only._
+- `SuggestList` (§7.4) does the positioning: no Tippy, no floating-ui. _As built, there is no `SuggestList`: `insertMenu.tsx` positions itself; still no Tippy or floating-ui._
 
 ### 5.2 Schema
 
 **One source, in package data:** `bristlenose/data/notebook-schema.json`, from which the validator and the editor's schema are generated.
 
-**The contract fixture** `tests/fixtures/notebook-schema-contract.json` holds accept and reject cases that pytest and vitest both run, as `safe-url-contract.json` does. It also holds:
+_Not built as written: there is no `notebook-schema-contract.json`; vitest reads `bristlenose/data/notebook-schema.json` itself (`notebook.test.ts`), and the 409 reasons, hostile strings and name cases are not shared with it (owed)._ **The contract fixture** `tests/fixtures/notebook-schema-contract.json` holds accept and reject cases that pytest and vitest both run, as `safe-url-contract.json` does. It also holds:
 - the 409 reasons;
 - the hostile strings;
 - the name-check cases (§12.2).
@@ -307,7 +321,7 @@ The importer's stale-session block then:
 
 ### 5.4 Versions
 
-- A document from a newer schema opens read-only: "Made by a newer Bristlenose. Update to edit it."
+- A document from a newer schema opens read-only: "Made by a newer Bristlenose. Update to edit it." _Not built: `schemaVersion` is read but not gated, and the string does not exist._
 - An unknown reference kind in a row is kept and drawn as "(can't be shown in this version of Bristlenose)".
 
 ## 6. Resolving evidence
@@ -326,9 +340,9 @@ The importer's stale-session block then:
 | Status | In the page | In outputs |
 |---|---|---|
 | `ok` | The shipped component, with its title and note | Included |
-| `hidden` | Dimmed, "Hidden in Quotes.", with Unhide | Left out |
+| `hidden` | Dimmed, "Hidden in Quotes.", with Unhide _(Unhide not built)_ | Left out |
 | `set_aside` | Dimmed, "No longer a participant quote." | Left out |
-| `gone` | Rare: a notebook quote is pinned, and a removed session takes its block with it. The title and note with "No longer in the project." and **Remove**. | Left out, counted in the sheet |
+| `gone` | Rare: a notebook quote is pinned, and a removed session takes its block with it. The title and note with "No longer in the project." and **Remove** _(Remove not built; the block is deleted as text is)_. | Left out, counted in the sheet |
 | Removed with a session | A `removedEvidence` marker where each was, plus a notice at the top: "2 pieces of evidence were removed with a session. Check what you wrote around them." Dismiss removes the markers. | Nothing |
 | `unavailable` | The reason, and where to change it | Left out |
 
@@ -343,7 +357,7 @@ The importer's stale-session block then:
 ### 7.1 Node views and rendering cost
 
 - **One quote host for the whole lens:** `useReportQuotes("notebook")` and `useQuoteCards` are called once, at lens level, and passed by context.
-- **Each node view is wrapped in `memo`**, keyed on its quote object and its own flags, so a star re-renders one card, not all of them. `QuoteCard` has no `memo` today (N16).
+- **Each node view is wrapped in `memo`**, keyed on its quote object and its own flags, so a star re-renders one card, not all of them. `QuoteCard` has no `memo` today (N16). _Not built, nor `content-visibility` below; probe 1 (1,000 blocks) was not recorded as run. `shouldRerenderOnTransaction: false` is built._
 - The editor is created with `shouldRerenderOnTransaction: false`, so typing doesn't re-render the host.
 - Node-view wrappers get `content-visibility: auto` with `contain-intrinsic-size`, as Quotes does.
 - Each node view has `stopEvent` true inside the card and `ignoreMutation: () => true`, so ProseMirror never re-reads the card's own editing surface and never steals its caret.
@@ -365,7 +379,7 @@ A `filterTransaction` refuses any transaction that removes an `evidence` node un
 
 **Keys on a selected evidence block:**
 - `s` stars;
-- `t` tags;
+- `t` tags _(not built)_;
 - `n` removes from the notebook;
 - Enter enters the block (§7.3);
 - other printable keys are swallowed.
@@ -398,11 +412,11 @@ A `filterTransaction` refuses any transaction that removes an `evidence` node un
 
 ### 7.4 Refactors owed (each its own commit, its lens's tests green and unchanged)
 
-1. Move `SignalCard` into `components/`.
-2. Extract `ScreenCard`.
-3. Lift `SuggestList` out of `TagInput`.
-4. Add the video row slot to `QuoteCard`.
-5. Make the read-only walker (§12.1).
+1. Move `SignalCard` into `components/`. _Not done: the notebook lazily imports it from `SignalsPage.tsx`, and its data adapter moved to `utils/signalAdapt.ts`, which the lens uses too._
+2. Extract `ScreenCard`. _Not done (screens are not built)._
+3. Lift `SuggestList` out of `TagInput`. _Not done: the insert menu draws its own list._
+4. Add the video row slot to `QuoteCard`. _Not done: the lens's node view draws `ClipPlayer` beside the card._
+5. Make the read-only walker (§12.1). _Done: `islands/notebookPage/NotebookPage.tsx`._
 
 ## 8. The lens
 
@@ -413,14 +427,14 @@ A `filterTransaction` refuses any transaction that removes an `evidence` node un
 
 The existing `TabTests`, `LensItemTests` and `test_tab_route_parity.py` must go red on their own when a lens is added. If they don't, that is a finding about them.
 
-**Gate:** `featureFlags.notebook` and `BristlenoseFlags.notebook`. Python has no flag (N15), so its parts are **inert until used**:
+**Gate:** `featureFlags.notebook` and `BristlenoseFlags.notebook` (as built, `BristlenoseFlags.notebookLens`; both on, on the branch only). Python has no flag (N15), so its parts are **inert until used**:
 - the tables stay empty;
 - the fifth arm and the purge find no rows;
 - `GET /notebook` returns an empty notebook.
 
 **The sidebar count is open** (§17). Both the Mac and the UX reviews doubt it: no other lens row has a count, and a lone number reads as unread. The proposal: no count in v1. If the owner keeps it, it counts `ok` blocks, and VoiceOver reads it as "12 items".
 
-**The outline, two voices and fading chrome** as in the mockup, with §7.3's keyboard rules.
+**The outline, two voices and fading chrome** as in the mockup, with §7.3's keyboard rules. _The outline and fading chrome are not built; the voices are under revision (6 Dec ruling)._
 
 ## 9. Editing behaviour
 
@@ -434,19 +448,21 @@ The existing `TabTests`, `LensItemTests` and `test_tab_route_parity.py` must go 
 
 - The + adds an empty paragraph below and opens the menu.
 - `/` (provisional) and Format ▸ Insert… open it too.
-- Rows: # Heading, @ People ›, Tag, Divider, Signals ›, and Screens › in the app.
+- Rows: # Heading, @ People ›, Tag, Divider, Signals ›, and Screens › in the app. _As built (6 Dec): Heading, People, Tag, Divider and Signals; Screens › is not built (§17 question 3)._
 - No quotes are offered as you type (owner).
 - Signals and screens go through `POST … "detached"`.
 
 ### 9.3 `@` and tags
 
-`SuggestList` grouped by role, rows drawn as `PersonBadge`.
+`SuggestList` grouped by role, rows drawn as `PersonBadge`. _As built, the insert menu's own list (no `SuggestList`), grouped by role, rows drawn as the shipped `PersonBadge`._
 
 ### 9.4 Selection and copy
 
 - A selected quote draws with `.bn-selected`; several blocks selected together draw with `.bn-nb-in-selection`, the same fill.
 - **Shift-↑ and Shift-↓ extend a selection of blocks** (owner, 4 Dec 2026), a block at a time from its anchor, as Finder and Notion do: the far end moves, and coming back past the anchor shrinks it. From a selected quote they start one. In text they are the browser's (a text selection crosses paragraphs on its own) until the next block is one the caret can't enter, a quote or a rule; there the selection becomes this block and the next. The title is never in a selection of blocks.
 - **One grip moves the whole selection** (owner, 4 Dec 2026). Dragging the grip of a block in a selection of several moves all of it, in reading order, to the gap nearest the pointer, and it stays selected there. A grip outside the selection moves its own block. A line shows where it will land; when it carries several, they fade while it moves. A click on the grip without a drag selects that block alone.
+_Not built: copying evidence as references, and pasting a reference from another study (§9.5); only the paste dedupe is (§20)._
+
 - **Copying evidence** puts three things on the pasteboard:
   - the reference with `study_id`;
   - text in Copy Quotes' form;
@@ -469,7 +485,7 @@ The existing `TabTests`, `LensItemTests` and `test_tab_route_parity.py` must go 
 
 ### 9.6 Format bar and the Format menu
 
-- A selection shows B, I, H, the highlighter and link. **Built (4 Dec 2026) without the link button**: neither this spec nor the mockup draws a link field yet.
+- A selection shows B, I, H, the highlighter and link. **Built (4 Dec 2026) without the link button**: neither this spec nor the mockup draws a link field yet. _A link field is now drawn as a proposal (`docs/mockups/notebook-add-link.html`, 4 Dec), awaiting the owner's yes._
 - The Format menu (§13) is the menu path for each, and the editor's keys; the bar is pointer only.
 
 ## 10. Video in place
@@ -478,9 +494,9 @@ The first inline player (N25). No new route.
 - **`ClipPlayer`** is a `<video>` on `/media/…`, the pop-out player's own URL.
 - **Load little.** `preload="none"`, with the session's thumbnail as the poster. `src` is set on Play, and **only one player is live at a time**: starting one releases the others with `removeAttribute('src'); load()`.
 - **The window** is the quote's live start and end plus the clip export's padding.
-  - It seeks to the start and stops at the end with `requestVideoFrameCallback`, or a timer, never `timeupdate`, which overshoots by up to 250 ms into the next speaker.
+  - It seeks to the start and stops at the end with `requestVideoFrameCallback`, or a timer, never `timeupdate`, which overshoots by up to 250 ms into the next speaker. _As built, a timer always runs: WebKit never called the frame callback (§20)._
   - The window is the quote's recorded times. A trim edits a quote's words, not its times, so it does not move the window, as it doesn't the clip export's.
-- **Captions** cover the whole padded window: cues are built from the transcript's segments across it, from the live text, as a WebVTT Blob track with `kind="captions"`, `srclang` and `default`, and the clip writer's escaping (N10). Native `controls`.
+- _As built, captions are the session's own WebVTT, fetched (§20), not cues built here._ **Captions** cover the whole padded window: cues are built from the transcript's segments across it, from the live text, as a WebVTT Blob track with `kind="captions"`, `srclang` and `default`, and the clip writer's escaping (N10). Native `controls`.
 - **`Cross-Origin-Resource-Policy: same-origin`** on `/media` (N7), as general hardening of the route the player now leans on more.
 - `clip_open` is written to the row. Audio-only sessions have no triangle.
 - **Probe 5:** a 2 GB recording with 20 clips open, timing click to first frame, measuring web-process memory, and checking range requests come back 206.
@@ -494,7 +510,7 @@ The first inline player (N25). No new route.
 | **Invented, foreign or stale evidence** | <ul><li>One creator, with membership, `study_id` and `analysis_gen` checks.</li><li>A PUT cannot name a block the server didn't mint.</li><li>`project_id` on every query.</li></ul> |
 | **Consent** | <ul><li>Evidence rows deleted, and the document's nodes removed.</li><li>`secure_delete` on every connection, and a checked checkpoint (§4.6).</li><li>Pastes never insert reference text.</li><li>No participant text is stored for a block: its words are drawn live.</li></ul> |
 | **Names in the researcher's own words** | <ul><li>Anonymise covers structured fields only (N9).</li><li>**The name check** (§12.2) runs before any export or hand-off with names removed, and **before every direct Slack post, always**.</li><li>Bristlenose never sends a name field to a third party itself. What the researcher wrote is sent as written, and the check is how they find out first. SECURITY.md says it that way.</li></ul> |
-| **Faces and voices** | Clips are a separate choice from names, everywhere (§12.2). Every sheet that carries clips says so. Clip file names are `{n} {code} {timecode}.mp4`, never a block title. |
+| **Faces and voices** | _Superseded by §17 decision 2 (3 Dec): open clips always travel; there is no "Include the open clips" control. Kept as the plan read._ Clips are a separate choice from names, everywhere (§12.2). Every sheet that carries clips says so. Clip file names are `{n} {code} {timecode}.mp4`, never a block title. |
 | **Screens** | In the app only, by digest, flagged |
 | **Hidden quotes** | Every output goes through the renderer, which keeps only `ok` evidence |
 | **The report export** | **Does not embed the notebook** (§12.6). `GET /notebook` is SERVER_ONLY, and the lens is hidden under `isExportMode()`. |
@@ -514,7 +530,7 @@ The first inline player (N25). No new route.
 - `rich` (clipboard HTML);
 - `docx`;
 - `slack_blocks`;
-- `html`.
+- `html` _(as built, the HTML page is the read-only walker, not a writer)_.
 
 **The HTML writer, and Export Notebook…'s page, use a plain read-only React walker over the IR**, about 100 lines with no ProseMirror. A test asserts the export bundle contains no `prosemirror` string.
 
@@ -540,7 +556,7 @@ The first inline player (N25). No new route.
 
 **Show** marks every hit in the page, selects the first, and keeps the sheet's choice for when the researcher comes back.
 
-**Clips** are their own control, "Include the open clips", in every sheet:
+_Superseded by §17 decision 2 (3 Dec): open clips always travel; there is no "Include the open clips" control. Kept as the plan read._ **Clips** are their own control, "Include the open clips", in every sheet:
 - **Anonymise presets it off**, because removing a name hides neither a face nor a voice. The researcher can still tick it on, so codes with clips for an internal team stays possible.
 - Wherever clips are left out, the sheet says "Clips left out".
 - The Slack post has the same control. Its names are always removed (§11).
@@ -568,7 +584,7 @@ The first inline player (N25). No new route.
 ### 12.5 Publish (the v1 hand-off)
 
 As the mockup's sheet, with:
-- Include the open clips;
+- Include the open clips _(superseded: §17 decision 2)_;
 - the name check inline when names are removed (Show is the default, Copy Anyway is not);
 - the left-out counts.
 
@@ -587,7 +603,7 @@ So `GET /notebook` is **SERVER_ONLY**, and the lens is hidden under `isExportMod
 | Surface | What |
 |---|---|
 | **Sidebar row** | `text.book.closed`, "Notebook". The count is open (§8). |
-| **Drop on the row** | <ul><li>**v1: appends to the end and flashes the row, with no lens switch.**</li><li>Spring-loading would unmount the drag's own source, a DOM node in the same web view, so it is parked behind the probe.</li><li>Accepts only the reference type and `bristlenose://` URLs carrying this study's id. Project rows keep refusing.</li></ul> |
+| **Drop on the row** | <ul><li>_Not built (6 Dec): no quote card is a drag source, and the row takes no drop; the drag probe comes first._</li><li>**v1: appends to the end and flashes the row, with no lens switch.**</li><li>Spring-loading would unmount the drag's own source, a DOM node in the same web view, so it is parked behind the probe.</li><li>Accepts only the reference type and `bristlenose://` URLs carrying this study's id. Project rows keep refusing.</li></ul> |
 | **Right-click on a card** | Add to Notebook / Remove from Notebook, Show in Notebook. **A right-click on an evidence node selects it first** (posting `editing-ended`), so the app's items appear (N18). In text, WebKit's own menu (Services, Look Up, spelling) is kept. |
 | **File menu** | Export Notebook…, Publish Notebook ▸, Save Notebook As ▸, beside Export Report…, dimmed off the lens |
 | **Quotes menu** | Add to Notebook / Remove from Notebook (the title flips), Show in Notebook, `n` |
@@ -669,6 +685,8 @@ So `GET /notebook` is **SERVER_ONLY**, and the lens is hidden under `isExportMod
 
 Drag, video and sheet feel are a documented walk.
 
+**Status (6 Dec, branch):** 1 built (`test_notebook_api.py`), without the `secure_delete`-off control; 2 built, not parametrised over the three paths; 3 built, less a `run_in_progress` case; 4 built (`test_curation_counts_kinds.py`, `ProjectDBReadersTests`); 6 built in Python only; 7 built (`notebook.test.ts` and the lens's tests); 8a and 8c built (`NotebookQuitFlushTests`, `NotebookCloseGuardTests`); 8b not built (there is no drop); 9 not built (no notebook test in `e2e/`).
+
 ## 16. Phases
 
 | Phase | What | Rough size |
@@ -683,7 +701,9 @@ Drag, video and sheet feel are a documented walk.
 | **P7 Re-analyse** | The confirmation's notebook line and count, `notebook_replaced` | 1 day |
 | **P8 Slack** | `design-notebook-slack.md` | 2 weeks |
 
-**Before P3, under the UX gate,** the mockup draws each new state with its exact words:
+**Status (6 Dec, branch):** P0: probe 3 measured, probe 2 ready but not run, probes 1, 4 and 5 not recorded. P1: names rule, `secure_delete`, CORP and the walker done; `SignalCard`, `ScreenCard`, `SuggestList` and the video slot not (§7.4). P2: done. P3: done, less the outline and fading chrome. P4: done, less drop on the row and Add to Notebook on Signals cards (drawn). P5: done, less the Publish sheets. P6: done, probe 5 owed. P7: done. P8: not started.
+
+**Before P3, under the UX gate,** the mockup draws each new state with its exact words: _not met — P3 was built without these states in the mockup (owner to note)._
 - read-only during a run;
 - being edited in another window;
 - the unsaved-changes sheet;
@@ -699,14 +719,14 @@ Drag, video and sheet feel are a documented walk.
 1. ~~Does the notebook survive Re-analyse?~~ **Decided 3 Dec 2026: no** (the 23 Oct ruling); no Save Notebook As… on the confirmation (§4.7).
 2. ~~**Clips:** a separate "Include the open clips" control, preset off by Anonymise?~~ **Decided 3 Dec 2026: neither.** "If the user put the clip in open, they want them to travel with the published artefact." An open clip goes with every export and every hand-off, whatever names says; there is no box to leave clips out. Built: Export Notebook… and Save Notebook As download the file with `clips/` beside it as one zip.
 3. **Screens:** app only (proposed), none, or in outputs?
-4. **`/` in the notebook**, or + and Format ▸ Insert… only?
-5. **The name check:** a list with Show (default) and Copy Anyway (proposed). For the direct Slack post, also per-hit confirmation?
-6. **The removed-with-a-session notice and markers (§6.2)** as proposed, or silent?
-7. **The sidebar count:** none in v1 (proposed), or `ok` blocks?
+4. **`/` in the notebook**, or + and Format ▸ Insert… only? _Built on `/` (4 Dec), awaiting a ruling._
+5. **The name check:** a list with Show (default) and Copy Anyway (proposed). _Built as a count with Export Anyway, without Show (3 Dec), awaiting a ruling._ For the direct Slack post, also per-hit confirmation?
+6. **The removed-with-a-session notice and markers (§6.2)** as proposed, or silent? _Built as proposed, awaiting a ruling._
+7. **The sidebar count:** none in v1 (proposed), or `ok` blocks? _Built: none._
 8. ~~**"Publish" as the group name?**~~ **Decided 3 Dec 2026: "Publish" for the moment**; the whole Export menu probably needs refactoring later.
-9. **"Notebook" in each language:** the local word (proposed) or the Jupyter loan?
-10. **Which channels get it**, if gated at all.
-11. **Does a quote inside an embedded signal card count as "in the notebook"?** Proposed no.
+9. **"Notebook" in each language:** the local word (proposed) or the Jupyter loan? _Built on the local word, awaiting a ruling._
+10. **Which channels get it**, if gated at all. _In part (4 Dec): the branch only, for a beta build at most; nothing to the store or the regular installs for a while._
+11. **Does a quote inside an embedded signal card count as "in the notebook"?** Proposed no. _Built on no (4 Dec), awaiting a ruling._
 
 **Also ruled on 3 Dec 2026 (owner):**
 - **Names are asked once, first, in the Export menu**: "Remove participant names from labels" is its first row, a switch seen before any format is chosen. The dialogs and sheets that follow ask only format questions. Built in the web menu; the mockup's sheets no longer carry the checkbox.
@@ -720,7 +740,7 @@ Drag, video and sheet feel are a documented walk.
 - the callback is off `/api/`, with `127.0.0.1` among the probe's redirects;
 - sign-in is refused when serve is off its registered port;
 - the callback page is static and never reflects Slack's `error`;
-- codes always, the name check always, and Include the open clips;
+- codes always, the name check always, and Include the open clips _(superseded: §17 decision 2)_;
 - the grant is a non-synchronizing Keychain item (single-use refresh tokens would revoke each other across Macs), never in `.env`;
 - every file is polled, with three ending states;
 - the posting step's buttons as §13.
@@ -777,7 +797,11 @@ Drag, video and sheet feel are a documented walk.
 
 **Owner, after pass 2:** the notebook does not survive Re-analyse (the 23 Oct 2026 ruling). Removed: the carry and its file, `carry_token`, the snapshot column, the from-an-earlier-analysis state and Find in Quotes, and most of P7. Kept: `lineage` (now for `notebook_replaced`), pausing during imports, and `analysis_gen` on pasted references.
 
-## 20. Build notes (P2, 3 Dec 2026)
+## 20. Build notes, 3–4 Dec 2026
+
+_Written as the work landed; an early entry's "not built" is often built by a later one, and each such line now says where._
+
+### P2 (storage), 3 Dec 2026
 
 P2 (storage) is built on the `notebook-lens` branch: `bristlenose/server/notebook.py`, `notebook_schema.py`, `routes/notebook.py`, `data/notebook-schema.json`, migration 030, the fifth pin arm and the purge in the importer, `grounding.resolve_refs`, `secure_delete` on every connection, and `notebook_revision` on `/condition`. It was reviewed on Fable (code review and a security challenge), and every finding is fixed. Where the build differs from the text above:
 
@@ -792,7 +816,7 @@ P2 (storage) is built on the `notebook-lens` branch: `bristlenose/server/noteboo
 - **The save does its database work in a worker thread**, so a save waiting on the lock never stalls other requests. A locked database answers 503 `busy`, which the saver retries.
 - **Owed before shipping:**
   - SECURITY.md's account of the notebook and `secure_delete`;
-  - the Mac's `CurationCountsReader` counting notebook blocks;
+  - the Mac's `CurationCountsReader` counting notebook blocks _(done, P7 below)_;
   - a two-connection test that pins the locking claim (today only the review's probe shows it).
 
 ### P3 and P4 (the editor and the Quotes button), 3 Dec 2026
@@ -814,12 +838,12 @@ The lens (`frontend/src/islands/notebook/`) and the Add to Notebook button on qu
 - **Card adds and removes are on Edit ▸ Undo** ("Undo Add to Notebook"), as the star is. A selection is sent one quote at a time, in order. A refusal is said in a toast; a hidden quote has its own message. After a Re-analyse the analysis id is read again, once.
 - **A card follows the editor:** a block the editor removes stops showing as in on its card. A click's answer otherwise stands until the quotes load says something new.
 - **Kept on purpose:** switching lens keeps the lease until it expires (60 s), so a quick return keeps editing. Another window can take it at once with Edit Here.
-- **Not built yet:** the `t` key, dimming Add to Notebook during a run (a refusal toast says it instead), the Mac's native surfaces (the tab, the menus, the Format menu, undo, the flush on close), and P5's sheets.
+- **Not built yet:** the `t` key, dimming Add to Notebook during a run (a refusal toast says it instead), the Mac's native surfaces (the tab, the menus, the Format menu, undo, the flush on close), and P5's sheets. _The Mac's surfaces were built 3–4 Dec (below); the `t` key, the dimming and the Publish sheets are still not._
 - **For the owner** (from the review): whether the card button should show on cards drawn inside the notebook, where it is a second way to remove that bypasses the editor's undo; and whether `n` on a selection that is all in should remove titled, annotated blocks without confirming, as the star does. A re-add brings the title and note back, but at the end.
 
 ### P5, first half (the engine), 3 Dec 2026
 
-Built with no new UI: the names rule, the name check, the renderer and four writers, and two read-only routes. The sheets that use them (Export Notebook…, Copy as…, the hand-off) wait on open decisions 2, 5 and 8 (§17). The share encode is not built yet.
+Built with no new UI: the names rule, the name check, the renderer and four writers, and two read-only routes. The sheets that use them (Export Notebook…, Copy as…, the hand-off) wait on open decisions 2, 5 and 8 (§17). The share encode is not built yet. _Decisions 2 and 8 were ruled; the share encode and Export Notebook…'s dialogs were built (below)._
 
 - **`anonymise.py` holds the rule** (participants unnamed, codes kept, moderators and observers named), and the report export's `_anonymise_data` now calls it. Its tests are unchanged and pass. `buildLeanQuotesText` is not pinned to it yet. It is stricter (it drops the name column for every row when anonymised), so it never names a participant the rule would hide.
 - **`names.py` is the name check**, as §12.2 describes, with one refinement. A name of four letters or more that ends in a vowel also matches with that vowel replaced ("Анны" for "Анна", "Kowalskiej" for "Kowalska"). A name ending in a consonant does not, so "March" does not match "Mark". Known false positive: "Annual" at a sentence start matches "Anna". The answer gives each hit's place and offsets and **not the name itself**, so the response is not one more copy of the roster.
@@ -843,7 +867,7 @@ Reviewed on Fable; every finding below is fixed, and each fix is pinned by a tes
   - **"Done":** the text is written from the manifest and links only clips found on disk and non-empty. The job ends `completed`, or `incomplete` with the manifest numbers it could not make (`missing`; `noMedia` for those without a recording), or `cancelled` or `failed`.
   - **Clean-up:** it removes only names the last export recorded in `.notebook-export.json`, and only names of a known-good shape (`^(clips/)?[^/\\:.][^/\\:]*$`) inside the folder, a link itself and never what it points to. It refuses to run (`unsafe_folder`) when the folder or `clips/` is a link, as in a study folder received from someone else.
   - Exercised on a synthetic 2560×1440, 60 fps recording, which gave 1920×1080, 30 fps, and a researcher's own file in `clips/` survived.
-- **The page beside the clips** is `notebook.md` for now. The HTML page (the read-only walker in the export build) comes with Export Notebook…'s sheet.
+- **The page beside the clips** is `notebook.md` for now _(later `notebook.html`, the walker; below)_. The HTML page (the read-only walker in the export build) comes with Export Notebook…'s sheet.
 - **P7: Re-analyse counts the notebook.** `curation_counts.py` (the CLI's `run --clean`) and `CurationCountsReader.swift` (the Mac sheet) count:
   - `notebook_quotes`: attached blocks.
   - `notebook_writing`: 1 if the notebook holds any of the researcher's writing. That is a text node, a person or tag chip, or a title or note on a quote in it, so a notebook of chips or annotated quotes still confirms.
@@ -916,7 +940,7 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
 ### The Export menu on the Notebook lens, 3 Dec 2026
 
 - **As the owner ruled on 3 Dec** (recorded in the mockup): on the Notebook lens the toolbar's Export menu shows **Export Notebook…** ("Self-contained HTML") first, then **Save Notebook As** ▸ Markdown…, Word…. It drops Export Report…, which stays in File. Send to Miro and Send to FigJam stay. The rows are a lazy component behind `featureFlags.notebook`.
-- **Each opens one dialog** in the Export Report dialog's shape, reusing its words for what is the same thing (Remove participant names from labels, Cancel, Export).
+- **Each opens one dialog** in the Export Report dialog's shape, reusing its words for what is the same thing (Remove participant names from labels, Cancel, Export). _Superseded the same day: names are the Export menu's first row, and open clips travel (commit "notebook: open clips travel with every export; names asked once, first")._
   - **Saves first:** what is on screen is saved (`notebookFlush.ts`, registered by the open lens), so an export never carries an older draft. If it can't save, it says so and exports nothing.
   - **The name check runs first** when names are removed, for every format. A hit stops it with "Your writing may name a participant (n places). Removing names covers labels, not what you wrote." and **Export Anyway**. It never says "clean"; a study with no names to look for is simply exported.
   - **Downloads** are plain links, as the report's: `…/notebook/export.html`, `export.md` (new) and `export.docx`.
@@ -927,16 +951,16 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
   - **The override is never the default:** after the warning, Cancel is the primary button and Export Anyway / Save Anyway sits beside it, so a double click or Return can't skip the warning.
   - **Unsent text blocks an export:** while the lens is reloading, while a failed load holds carried text, while a closed editor's text is still retrying, and while carried text is not yet merged, an export says "Your latest changes aren't saved." instead of exporting the server copy.
   - **Save Notebook As says Save:** Save, Save Anyway, "couldn't be saved".
-  - **The dialog explains what it leaves out:** it carries the report's own hint (names inside quotes are not removed) and says "Clips left out".
+  - **The dialog explains what it leaves out:** it carries the report's own hint (names inside quotes are not removed) and says "Clips left out" _(superseded: clips travel)_.
   - **zh-Hant** uses 匯出, as the SPA's Export button does.
   - **Small fixes:** the menu's rows load before it first opens, so keyboard focus lands on Export Notebook…; "Save Notebook As" is a group label read with its rows.
 - **For the owner, from the review:**
-  - **Mac parity:** the native toolbar's Export popover (`ContentView.swift`) has no notebook rows. If the Mac app hides the web toolbar, these rows are not reachable there yet. This belongs with §13's native surfaces.
+  - **Mac parity:** the native toolbar's Export popover (`ContentView.swift`) has no notebook rows. If the Mac app hides the web toolbar, these rows are not reachable there yet. This belongs with §13's native surfaces. _Resolved 3 Dec: the popover has the rows (below)._
   - **A narrow race:** the check and the download read the saved notebook moments apart, so another window's save in between could add an unchecked name.
   - **A failed download is invisible,** as it is for the report's export.
 - **Provisional, for the owner:**
   - Decision 5's answer is the plan's proposal, a hit list with Export Anyway. **Show**, marking each hit in the page, is not built: the dialog gives only the count.
-  - Decision 2 (clips) does not arise here: these downloads carry no clips. The share export (clips beside the page) has no sheet yet.
+  - Decision 2 (clips) does not arise here: these downloads carry no clips _(superseded: open clips now travel, as a zip)_. The share export (clips beside the page) has no sheet yet.
   - Decision 8 ("Publish") is not drawn: no Publish rows.
 - **First paint** was raised 227 → 228 kB for the notebook's doors, with the measurement and reason recorded in `scripts/check-bundle-budget.py`.
 
@@ -952,7 +976,7 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
   - **Reviewed on Fable.** Its main finding (only the switch, not the lens, was limited to developer builds) is moot under the owner's ruling; the others are fixed above.
 - **Not done:**
   - Running the Mac app (the owner's Cmd+R).
-  - §13's menus, Format menu, Undo routing, close flush, drag probe and the native Export popover's notebook rows.
+  - §13's menus, Format menu, Undo routing, close flush, drag probe and the native Export popover's notebook rows. _All but the drag probe built later (below)._
 - **The native Export popover** (Mac toolbar) on the Notebook lens shows Export Notebook… and Save Notebook As ▸ Markdown, Word in place of Export Report…, under its own names switch, which already sat first (4 Dec 2026). It sends `exportNotebook` with the format and the names choice; the SPA opens the same dialog the web menu does. The Mac now loads the `notebook` locale namespace for these rows, so they use the web menu's own strings. Built and tested (Swift build, I18n tests, a web test of the action); not yet run in the app.
 
 ### Blocks selected and moved together, 4 Dec 2026
@@ -986,12 +1010,12 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
 - **Show in Notebook** opens the lens with the quote's block selected and in view (`/report/notebook/#quote=<id>`; the hash then goes, so a reload doesn't select it again).
 - **A card's right-click** gains the same two items (D12's card menu). The page reports them from each card's own notebook button, so a change made a moment ago counts.
 - **File menu:** Export Notebook… and Save Notebook As ▸ Markdown…, Word…, dimmed off the lens, as the Screens rows are. **Names from here are shown**: the names question is the Export popover's (asked first, owner 3 Dec), and the dialog's name check stops before anything leaves. **For the owner:** should the File menu items ask too?
-- **Format menu** (`CommandGroup(after: .textFormatting)`): Bold ⌘B, Italic ⌘I, Highlight ⇧⌘H, Heading ⌥⌘2, Move Block Up ⌥⌘↑, Move Block Down ⌥⌘↓, live on the lens. The shortcuts are the editor's own, so a key the page takes never reaches the menu twice; while a quote card's title or note has the keyboard, the menu leaves it alone. **Not built:** Add Link… and Insert… (⌘⇧I), which wait for the editor's own link and insert surfaces.
+- **Format menu** (`CommandGroup(after: .textFormatting)`): Bold ⌘B, Italic ⌘I, Highlight ⇧⌘H, Heading ⌥⌘2, Move Block Up ⌥⌘↑, Move Block Down ⌥⌘↓, live on the lens. The shortcuts are the editor's own, so a key the page takes never reaches the menu twice; while a quote card's title or note has the keyboard, the menu leaves it alone. **Not built:** Add Link… and Insert… (⌘⇧I), which wait for the editor's own link and insert surfaces. _Insert… was built with the insert menu (below); Add Link… is a proposal._
 - **Move Block Up / Down** now exist in the editor (⌥⌘↑/↓, the §7.3 alternative to a drag), as the mockup has them: the selected blocks one place, or the caret's block, a heading with its section and past the neighbouring section, the caret staying where it was.
 - **Strings:** `notebook.showInNotebook` and `notebook.format.*` in all 21 locales, written here from each locale's own words for "notebook" and the platforms' usual formatting terms. Worth a native read before any release.
 - **Checked:** the Swift suite (3,931, with the card menu's notebook items); the menu actions, the menu state, the reveal and the Format actions in vitest, each rule mutated alone (one equivalent mutant: off a quote lens there is no focused quote, so the lens gate never changes the outcome); ⌥⌘↑/↓ and the reveal with real keys in Chromium and WebKit. **Not checked:** the menus in the running app (owner's ⌘R): that the Format menu sits between Edit and View, and that ⌘B in a quote's text on the Quotes lens still does what it did.
 - **Reviewed on Fable; fixed:** a selection reaching into another block made ⌥⌘↑ throw (only its moving end is kept now); the Format menu showed empty with the lens off (the group is gated) and fired while a native field had the keyboard (its items dim then); the right-click label read an unseen selected quote as out while the action read it as in (both read the quotes load now); a Swift test depended on the machine's defaults; Turkish capitalisation, and Swedish, Russian and Ukrainian "Highlight", which read as "Select". **Open for the owner, from the review:** the two flags (the Mac's default and the SPA's build constant) must flip together, or Add to Notebook lights and does nothing; the notebook items carry no count over a selection, as Star's do; a caret in a heading moves its section, a selection of blocks moves only what it holds.
-- **Quit (§4.5):** ⌘Q now asks every report page to save its notebook (`window.bnFlushNotebook`, `NotebookQuitFlush.swift`), waits at most 2 s, and asks "The notebook has unsaved changes." when one can't say saved, with Quit Anyway and Cancel. **No button is the default**, against §4.5's "Cancel (default)": the house rule (22 Aug 2026, `docs/design-decisions.md`) never puts the default on Cancel, and gives no button the default when Return must not lose work. Escape cancels. Then the API-key save runs as before. Swift tests drive real web views: a page that saves, one that says unsaved, one that never answers (the timeout decides). **Not built:** the same on closing a window (⌘W) and on switching study.
+- **Quit (§4.5):** ⌘Q now asks every report page to save its notebook (`window.bnFlushNotebook`, `NotebookQuitFlush.swift`), waits at most 2 s, and asks "The notebook has unsaved changes." when one can't say saved, with Quit Anyway and Cancel. **No button is the default**, against §4.5's "Cancel (default)": the house rule (22 Aug 2026, `docs/design-decisions.md`) never puts the default on Cancel, and gives no button the default when Return must not lose work. Escape cancels. Then the API-key save runs as before. Swift tests drive real web views: a page that saves, one that says unsaved, one that never answers (the timeout decides). **Not built:** the same on closing a window (⌘W) and on switching study. _Both built 4 Dec (below)._
 - **Python suite in this worktree:** 21 failures, all in `test_apple_speech.py`, `test_acceptance_matrix_synthetic.py` and one `test_preflight_whisper.py` case, from this worktree's path: its name has a space, and the tests' fake helpers start with a `#!` line naming the venv's Python, which can't hold one. Not this work: in the main checkout those 20 pass (checked 4 Dec), and the Whisper preflight case fails there too, where `ffmpeg` exits 254 on its fixture.
 - **Right-click on a quote in the page (N18):** it selects the quote's block, and the app's menu offers Star, Copy Quote, Remove from Notebook and the transcript pair (Show in Transcript, Open Transcript in New Window); Hide and Add Tag act on Quotes' cards, so they are not offered there. **A departure from N18's wording:** the page does not post `editing-ended`. The card says it is the notebook's (`inNotebookLens`, in the shared context-target contract), and the app keeps its card items for such a card although the page has the keyboard. Posting "editing ended" (the first build, reviewed on Fable) outlived the menu: ⌘Z then ran the report's undo instead of the page's, Reload Report was offered mid-edit, and the message could lose a race with the menu. Now ⌘Z is the page's however the block was selected. A quote's own fields (title, note, its words being edited) keep WebKit's text menu; a second right-click on a selected quote keeps its menu; a window only reading the notebook offers no Remove. **Not covered:** a block that is loading, hidden or gone draws no quote card, so its right-click has no card items (the grip and `n` remove it). **Needs hands:** whether WebKit's own right-click word selection hides the card items in the app.
 - **Edit ▸ Undo and Redo while writing in the notebook:** the Edit menu used to drop both while report text had the keyboard. On the Notebook lens they now stay, run the editor's own history (`notebook-undo-state`, `notebookUndo`/`notebookRedo`), and dim while a quote's title or note has the keyboard (its own undo). They name the step (4 Dec 2026, `undoNames.ts`): Undo Typing, Move Block, Paste, Cut, Formatting, Remove from Notebook, in each language's own undo phrasing (`common:undo.undo.*`, 21 locales), one name per history event beside the editor's history, the first act of an event naming it (typing then a paste within half a second is one event, "Undo Typing", undoing both); where it can't be sure it reads plain Undo. Reviewed on Fable; fixed: Enter, joins and deletions were named Formatting (now only marks, attributes and wraps are), the names shifted by one each time the history hit its depth limit, an undo that undid nothing left a false Redo name, and three labels (French Couper, German Eingabe, Norwegian innliming). The newest-act-wins timeline was built later the same day (below). **First paint is now at its budget (228.0 of 228 kB):** the English undo names ship with the first page, so the next string or byte there trips the gate.

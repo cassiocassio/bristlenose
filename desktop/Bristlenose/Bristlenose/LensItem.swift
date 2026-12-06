@@ -69,7 +69,7 @@ struct LensItem: Identifiable {
     /// testable. Screens goes after Discussion, so every shipping lens keeps its
     /// number and it takes ⌘7 (`macwindow.on.rectangle`: the windows and pages
     /// a participant shared).
-    /// The Notebook row (`BristlenoseFlags.notebookLens`, default off) goes last,
+    /// The Notebook row (`BristlenoseFlags.notebookLens`; on, on the notebook-lens branch) goes last,
     /// after Screens, so no shipping lens's ⌘-number moves when it appears.
     static func lenses(screens: Bool, notebook: Bool = false) -> [LensItem] {
         var lenses: [LensItem] = [

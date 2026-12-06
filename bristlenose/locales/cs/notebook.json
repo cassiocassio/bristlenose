@@ -10,6 +10,7 @@
   "notePlaceholder": "Přidejte poznámku",
   "noteLabel": "Poznámka",
   "cannotTypeOver": "Důkaz nelze přepsat. Odeberete ho stisknutím klávesy smazat.",
+  "notMoved": "Stránka se během přetahování změnila, a proto se nic nepřesunulo.",
   "droppedBlocks_one": "{{count}} důkaz už v projektu není, a proto byl odebrán.",
   "droppedBlocks_few": "{{count}} důkazy už v projektu nejsou, a proto byly odebrány.",
   "droppedBlocks_many": "{{count}} důkazu už v projektu není, a proto bylo odebráno.",

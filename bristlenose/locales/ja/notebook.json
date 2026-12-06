@@ -10,6 +10,7 @@
   "notePlaceholder": "メモを追加",
   "noteLabel": "メモ",
   "cannotTypeOver": "根拠の上から入力することはできません。取り除くにはDeleteキーを押してください。",
+  "notMoved": "ドラッグ中にページが変更されたため、何も移動されませんでした。",
   "droppedBlocks_other": "{{count}} 件の根拠がプロジェクトになくなったため、取り除きました。",
   "removedNotice_other": "{{count}} 件の根拠がセッションとともに削除されました。その前後に書いた内容を確認してください。",
   "dismiss": "閉じる",

@@ -10,6 +10,7 @@
   "notePlaceholder": "加入備註",
   "noteLabel": "備註",
   "cannotTypeOver": "無法覆寫證據。若要移除，請按 Delete 鍵。",
+  "notMoved": "拖移時頁面已變更，因此未移動任何項目。",
   "droppedBlocks_other": "有 {{count}} 則證據已不在專案中，因此已移除。",
   "removedNotice_other": "有 {{count}} 則證據已隨場次一併移除。請檢查你在其前後所寫的內容。",
   "dismiss": "關閉",

@@ -10,6 +10,7 @@
   "notePlaceholder": "Dodaj notatkę",
   "noteLabel": "Notatka",
   "cannotTypeOver": "Nie można pisać po dowodzie. Naciśnij klawisz Delete, aby go usunąć.",
+  "notMoved": "Strona zmieniła się podczas przeciągania, więc nic nie zostało przeniesione.",
   "droppedBlocks_one": "{{count}} dowód nie należy już do projektu i został wyjęty.",
   "droppedBlocks_few": "{{count}} dowody nie należą już do projektu i zostały wyjęte.",
   "droppedBlocks_many": "{{count}} dowodów nie należy już do projektu i zostało wyjętych.",

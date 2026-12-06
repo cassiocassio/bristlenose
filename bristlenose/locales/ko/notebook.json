@@ -10,6 +10,7 @@
   "notePlaceholder": "메모 추가",
   "noteLabel": "메모",
   "cannotTypeOver": "근거 위에 입력할 수 없습니다. 제거하려면 Delete 키를 누르세요.",
+  "notMoved": "드래그하는 동안 페이지가 변경되어 아무것도 이동되지 않았습니다.",
   "droppedBlocks_other": "근거 {{count}}개가 더 이상 프로젝트에 없어 제거했습니다.",
   "removedNotice_other": "근거 {{count}}개가 세션과 함께 제거되었습니다. 그 주변에 작성한 내용을 확인하세요.",
   "dismiss": "닫기",

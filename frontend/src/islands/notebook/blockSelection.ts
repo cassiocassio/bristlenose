@@ -166,13 +166,40 @@ export function extendedSelection(view: EditorView, down: boolean): Selection | 
 // ── Moving blocks by their grip ──────────────────────────────────────────
 
 /** The drag under way inside the document (one pointer, so one at a time): the
- *  blocks it carries, taken when it starts, and the document it started in. */
+ *  blocks it carries, taken when it starts, and the document it started in.
+ *  `span` is where those blocks are now: mapped through every change made while
+ *  the drag runs (the server's merges included), so a drop moves what was
+ *  picked up, wherever it has got to (docs/design-notebook-margin-states.md, F2).
+ *  `kinds` is what was picked up, to check the blocks at `span` are still those. */
 interface Carry {
   range: [number, number] | null;
   evidence: boolean;
   doc: PMNode;
+  span: { from: number; to: number } | null;
+  kinds: { type: string; id: string | null }[];
 }
 let carry: Carry | null = null;
+
+/** The blocks a drag carries, where they are in `doc` now, or null if any of
+ *  them is gone (or something came between them) since it was picked up. */
+function carriedNow(was: Carry, doc: PMNode): [number, number] | null {
+  if (!was.range || !was.span) return null;
+  if (was.doc === doc) return was.range;
+  const { from, to } = was.span;
+  if (from >= to || to > doc.content.size) return null;
+  const $from = doc.resolve(from);
+  const $to = doc.resolve(to);
+  if ($from.depth !== 0 || $to.depth !== 0) return null;
+  const lo = $from.index(0);
+  const hi = $to.index(0) - 1;
+  if (lo < 1 || hi - lo !== was.kinds.length - 1) return null;
+  for (let i = 0; i < was.kinds.length; i++) {
+    const node = doc.child(lo + i);
+    const kind = was.kinds[i];
+    if (node.type.name !== kind.type || (kind.id !== null && String(node.attrs.blockId) !== kind.id)) return null;
+  }
+  return [lo, hi];
+}
 
 /** For a block's node view: let the drag through to the document while blocks
  *  are being moved, so they can be dropped over a card as well as text. */
@@ -312,11 +339,19 @@ function endCarry(view: EditorView) {
   setGap(view, null);
 }
 
-export const BlockSelectionExt = Extension.create({
+export interface BlockSelectionOptions {
+  /** Said in the status region when a drop moved nothing because a block it
+   *  carried left the page while it was being dragged. */
+  onMoveRefused: () => void;
+}
+
+export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
   name: "bnBlockSelection",
+  addOptions: () => ({ onMoveRefused: () => {} }),
   // Before the editor's keymaps and the evidence guard: Shift-arrows are ours first.
   priority: 1001,
   addProseMirrorPlugins() {
+    const options = this.options;
     return [
       new Plugin<number | null>({
         key,
@@ -334,6 +369,12 @@ export const BlockSelectionExt = Extension.create({
         state: {
           init: () => null,
           apply: (tr, gap) => {
+            // What a drag carries follows every change while it runs: its start
+            // stays after a block put just before it, its end before one put
+            // just after it.
+            if (carry?.span && tr.docChanged) {
+              carry.span = { from: tr.mapping.map(carry.span.from, 1), to: tr.mapping.map(carry.span.to, -1) };
+            }
             const meta = tr.getMeta(key) as number | null | undefined;
             if (meta !== undefined) return meta;
             return gap === null || !tr.docChanged ? gap : null;
@@ -408,13 +449,32 @@ export const BlockSelectionExt = Extension.create({
                   return !evidence;
                 });
               }
-              carry = { range, evidence, doc: view.state.doc };
+              const { doc } = view.state;
+              carry = {
+                range,
+                evidence,
+                doc,
+                span: range ? { from: blockStart(doc, range[0]), to: blockStart(doc, range[1]) + doc.child(range[1]).nodeSize } : null,
+                kinds: range
+                  ? Array.from({ length: range[1] - range[0] + 1 }, (_, k) => {
+                      const node = doc.child(range[0] + k);
+                      return { type: node.type.name, id: node.type.name === "evidence" ? String(node.attrs.blockId) : null };
+                    })
+                  : [],
+              };
               // Fade what it carries, once the browser has taken its picture of the drag.
               if (range && range[1] > range[0]) setTimeout(() => carry && view.dom.classList.add("bn-nb-carrying"), 0);
               return false;
             },
             dragover: (view, event) => {
               if (!carry?.range) return false;
+              // The window lost the lease mid-drag: ProseMirror runs this handler
+              // on a page that is only reading, and then refuses the drop. End the
+              // carry, so no line promises a drop that cannot happen (F1).
+              if (!view.editable) {
+                endCarry(view);
+                return false;
+              }
               setGap(view, gapAt(view, event.clientY));
               return false;
             },
@@ -432,10 +492,15 @@ export const BlockSelectionExt = Extension.create({
             const was = carry;
             endCarry(view);
             if (!was?.range || !moved) return false;
-            // The document changed under the drag (the server's word arrived): the
-            // blocks it started with may not be where they were. Move nothing.
-            if (was.doc !== view.state.doc) return true;
-            const tr = moveBlocks(view.state, was.range[0], was.range[1], gapAt(view, event.clientY));
+            // The page may have changed under the drag (the server's word
+            // arrived): move the blocks where they are now. If one of them left
+            // the page, move nothing, and say so (F2).
+            const range = carriedNow(was, view.state.doc);
+            if (!range) {
+              options.onMoveRefused();
+              return true;
+            }
+            const tr = moveBlocks(view.state, range[0], range[1], gapAt(view, event.clientY));
             if (tr) view.dispatch(tr);
             view.focus();
             return true;

@@ -10,6 +10,7 @@
   "notePlaceholder": "Add a note",
   "noteLabel": "Note",
   "cannotTypeOver": "Evidence can’t be typed over. Press Delete to remove it.",
+  "notMoved": "The page changed while you were dragging, so nothing was moved.",
   "droppedBlocks_one": "{{count}} piece of evidence is no longer in the project and was taken out.",
   "droppedBlocks_other": "{{count}} pieces of evidence are no longer in the project and were taken out.",
   "removedNotice_one": "{{count}} piece of evidence was removed with a session. Check what you wrote around it.",

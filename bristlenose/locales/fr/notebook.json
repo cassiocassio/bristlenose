@@ -10,6 +10,7 @@
   "notePlaceholder": "Ajoutez une note",
   "noteLabel": "Note",
   "cannotTypeOver": "Impossible d’écrire par-dessus un élément probant. Appuyez sur la touche de suppression pour le retirer.",
+  "notMoved": "La page a changé pendant le glisser-déposer, rien n’a donc été déplacé.",
   "droppedBlocks_one": "{{count}} élément probant n’est plus dans le projet et a été retiré.",
   "droppedBlocks_other": "{{count}} éléments probants ne sont plus dans le projet et ont été retirés.",
   "removedNotice_one": "{{count}} élément probant a été supprimé avec un entretien. Vérifiez ce que vous avez écrit autour.",

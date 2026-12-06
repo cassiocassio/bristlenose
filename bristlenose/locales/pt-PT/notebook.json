@@ -10,6 +10,7 @@
   "notePlaceholder": "Adicione uma nota",
   "noteLabel": "Nota",
   "cannotTypeOver": "Não é possível escrever por cima de uma evidência. Prima a tecla Delete para a remover.",
+  "notMoved": "A página mudou enquanto arrastava, por isso nada foi movido.",
   "droppedBlocks_one": "{{count}} evidência já não está no projeto e foi retirada.",
   "droppedBlocks_other": "{{count}} evidências já não estão no projeto e foram retiradas.",
   "removedNotice_one": "{{count}} evidência foi removida juntamente com uma sessão. Verifique o que escreveu à volta dela.",

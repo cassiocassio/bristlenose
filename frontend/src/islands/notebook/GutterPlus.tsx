@@ -14,10 +14,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { TextSelection } from "@tiptap/pm/state";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Icon } from "../../components/Icon";
 import { blockStart } from "./blockSelection";
 import { OPEN_MENU } from "./insertMenu";
+import { FROM_SERVER } from "./evidence";
 
 interface Spot {
   index: number;
@@ -72,6 +73,9 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
   const [spot, setSpot] = useState<Spot | null>(null);
   /** What is drawn, as a key: a move that changes nothing redraws nothing. */
   const drawn = useRef("");
+  /** A press on the + is held: moves with the button down keep it (it acts on
+   *  release, inside it; docs/design-notebook-margin-states.md, F4). */
+  const pressing = useRef(false);
 
   useEffect(() => {
     if (!editable) return; // nothing tracked; the render draws nothing either
@@ -82,9 +86,15 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       drawn.current = key;
       setSpot(next);
     };
-    const move = (e: MouseEvent) => {
-      // A held button is a selection or a drag, not a reach for the +.
-      if (e.buttons) return show(null);
+    /** Where the pointer last was: the + is placed again from it when the page
+     *  changes under a still pointer. */
+    let last: { clientX: number; clientY: number; buttons: number } | null = null;
+    const move = (e: { clientX: number; clientY: number; buttons: number }) => {
+      last = { clientX: e.clientX, clientY: e.clientY, buttons: e.buttons };
+      // A held button is a selection or a drag, not a reach for the +; unless
+      // it is a press on the + itself.
+      if (e.buttons) return pressing.current ? undefined : show(null);
+      pressing.current = false; // released outside the window, where no mouseup reaches us
       const page = dom.getBoundingClientRect();
       const rtl = getComputedStyle(dom).direction === "rtl";
       // The report's centre column bounds the gutter: never over a sidebar.
@@ -108,20 +118,32 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       show({ index, top, left: Math.round(left) });
     };
     const gone = () => show(null);
+    // Typing puts the + away until the pointer moves; any other change (the
+    // server's, a selection, the drop line) places it again from where the
+    // pointer is, so it never blinks out under a pointer at rest (F3).
+    const changed = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.docChanged && !transaction.getMeta(FROM_SERVER)) return gone();
+      if (last) move(last);
+    };
+    const released = () => {
+      pressing.current = false;
+    };
     window.addEventListener("mousemove", move, { passive: true });
+    window.addEventListener("mouseup", released, true);
     document.addEventListener("mouseleave", gone);
     window.addEventListener("scroll", gone, true);
     window.addEventListener("resize", gone);
-    editor.on("transaction", gone);
+    editor.on("transaction", changed);
     return () => {
       // Read-only, or a new editor: no + left over from before, at an index
       // the page may no longer have (review).
       show(null);
       window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", released, true);
       window.removeEventListener("resize", gone);
       document.removeEventListener("mouseleave", gone);
       window.removeEventListener("scroll", gone, true);
-      editor.off("transaction", gone);
+      editor.off("transaction", changed);
     };
   }, [editor, editable]);
 
@@ -133,8 +155,14 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       tabIndex={-1}
       aria-hidden="true"
       style={{ top: spot.top, left: spot.left }}
+      // The press keeps the editor's focus; the release inside the + acts, so a
+      // press moved off it is cancelled, as a Mac button is (F4).
       onMouseDown={(e) => {
         e.preventDefault();
+        pressing.current = true;
+      }}
+      onClick={() => {
+        pressing.current = false;
         if (editor.isEditable) addBelow(editor, spot.index);
         drawn.current = "";
         setSpot(null);

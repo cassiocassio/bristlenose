@@ -10,6 +10,7 @@
   "notePlaceholder": "Voeg een notitie toe",
   "noteLabel": "Notitie",
   "cannotTypeOver": "Je kunt niet over bewijs heen typen. Druk op de Delete-toets om het te verwijderen.",
+  "notMoved": "De pagina is veranderd terwijl je sleepte, dus er is niets verplaatst.",
   "droppedBlocks_one": "{{count}} bewijsstuk staat niet meer in het project en is eruit gehaald.",
   "droppedBlocks_other": "{{count}} bewijsstukken staan niet meer in het project en zijn eruit gehaald.",
   "removedNotice_one": "{{count}} bewijsstuk is samen met een sessie verwijderd. Controleer wat je eromheen hebt geschreven.",

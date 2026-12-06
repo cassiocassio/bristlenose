@@ -10,6 +10,7 @@
   "notePlaceholder": "Añade una nota",
   "noteLabel": "Nota",
   "cannotTypeOver": "No se puede escribir encima de una evidencia. Pulsa la tecla Suprimir para quitarla.",
+  "notMoved": "La página cambió mientras arrastrabas, así que no se movió nada.",
   "droppedBlocks_one": "{{count}} evidencia ya no está en el proyecto y se ha quitado.",
   "droppedBlocks_other": "{{count}} evidencias ya no están en el proyecto y se han quitado.",
   "removedNotice_one": "{{count}} evidencia se ha eliminado junto con una sesión. Revisa lo que escribiste a su alrededor.",

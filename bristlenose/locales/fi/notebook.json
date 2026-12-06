@@ -10,6 +10,7 @@
   "notePlaceholder": "Lisää muistiinpano",
   "noteLabel": "Muistiinpano",
   "cannotTypeOver": "Näytön päälle ei voi kirjoittaa. Poista se painamalla poistonäppäintä.",
+  "notMoved": "Sivu muuttui vetämisen aikana, joten mitään ei siirretty.",
   "droppedBlocks_one": "{{count}} näyttö ei ole enää projektissa, joten se poistettiin.",
   "droppedBlocks_other": "{{count}} näyttöä ei ole enää projektissa, joten ne poistettiin.",
   "removedNotice_one": "{{count}} näyttö poistettiin istunnon mukana. Tarkista, mitä kirjoitit sen ympärille.",

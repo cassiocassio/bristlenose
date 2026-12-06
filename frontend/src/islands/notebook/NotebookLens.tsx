@@ -552,7 +552,7 @@ function NotebookEditor({
           return false;
         },
       }),
-      BlockSelectionExt,
+      BlockSelectionExt.configure({ onMoveRefused: () => setStatus(t("notMoved")) }),
       UndoRedo,
       UndoNamesExt,
       NewestUndoKeys,

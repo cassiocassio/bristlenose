@@ -14,6 +14,7 @@ import { InsertMenu, InsertMenuExt, insertKey } from "./insertMenu";
 import { GutterPlus, addBelow } from "./GutterPlus";
 import { TextSelection } from "@tiptap/pm/state";
 import type { SignalDisplay } from "./notebookApi";
+import { FROM_SERVER } from "./evidence";
 import { ensureNotebookStrings } from "./notebookStrings";
 
 let editors: Editor[] = [];
@@ -53,6 +54,14 @@ function makeEditor() {
   return editor;
 }
 
+/** A press and a release on the +: a click, as the browser sends it. */
+const clickPlus = (plus: HTMLElement) =>
+  act(() => {
+    fireEvent.mouseDown(plus);
+    fireEvent.mouseUp(plus);
+    fireEvent.click(plus);
+  });
+
 const point = (x: number, y: number) =>
   act(() => {
     fireEvent.mouseMove(window, { clientX: x, clientY: y });
@@ -69,9 +78,7 @@ describe("the gutter's +", () => {
     // In the gutter, beside the block.
     expect(parseFloat(plus.style.left)).toBeLessThan(200);
     expect(parseFloat(plus.style.top)).toBe(42);
-    act(() => {
-      fireEvent.mouseDown(plus);
-    });
+    clickPlus(plus);
     const texts: string[] = [];
     editor.state.doc.forEach((n) => texts.push(n.textContent));
     // An empty line: no "/" in the text (owner, 6 Dec), the menu open on it.
@@ -173,6 +180,54 @@ describe("the gutter's +", () => {
     expect(view.container.querySelector(".bn-nb-plus")).toBeNull();
   });
 
+  // docs/design-notebook-margin-states.md, F4: it acted on the press, so a press
+  // could not be taken back by moving off it.
+  it("acts on release inside it: a press moved off and let go adds nothing", () => {
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50);
+    const plus = () => view.container.querySelector(".bn-nb-plus") as HTMLElement | null;
+    act(() => {
+      fireEvent.mouseDown(plus()!);
+    });
+    expect(editor.state.doc.childCount).toBe(3); // nothing yet
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 120, clientY: 50, buttons: 1 }); // off it, still held
+    });
+    expect(plus()).not.toBeNull(); // the + stays while its press is held
+    act(() => {
+      fireEvent.mouseUp(window); // let go elsewhere: no click
+    });
+    expect(editor.state.doc.childCount).toBe(3);
+    point(300, 50);
+    clickPlus(plus()!);
+    expect(editor.state.doc.childCount).toBe(4);
+  });
+
+  // F3: it went with every transaction, the server's included, and came back
+  // only when the pointer moved.
+  it("stays under a still pointer through the server's changes, and goes while the researcher types", () => {
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    const plus = () => view.container.querySelector(".bn-nb-plus") as HTMLElement | null;
+    point(300, 50);
+    const two = 1 + editor.state.doc.child(0).nodeSize + editor.state.doc.child(1).nodeSize + 1;
+    act(() => editor.view.dispatch(editor.state.tr.insertText("!", two).setMeta(FROM_SERVER, true)));
+    expect(plus()).not.toBeNull();
+    // The server's change moved its block: the + follows it, from the pointer at rest.
+    const one = editor.view.dom.children[1] as HTMLElement;
+    one.getBoundingClientRect = () => rect(200, 44, 600, 84);
+    act(() => editor.view.dispatch(editor.state.tr.insertText("?", two).setMeta(FROM_SERVER, true)));
+    expect(parseFloat(plus()!.style.top)).toBe(46);
+    // A selection that moves is not typing.
+    act(() => editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, two))));
+    expect(plus()).not.toBeNull();
+    act(() => editor.view.dispatch(editor.state.tr.insertText("x", two)));
+    expect(plus()).toBeNull();
+    point(300, 50);
+    expect(plus()).not.toBeNull();
+  });
+
   it("stays away from a page that is only being read", () => {
     const editor = makeEditor();
     const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable={false} />);
@@ -186,9 +241,7 @@ describe("the gutter's +", () => {
     point(300, 50);
     const plus = view.container.querySelector(".bn-nb-plus") as HTMLElement;
     editor.setEditable(false, false);
-    act(() => {
-      fireEvent.mouseDown(plus);
-    });
+    clickPlus(plus);
     expect(editor.state.doc.childCount).toBe(3);
     // The + went with the click; back on the page, it is offered again for that block.
     expect(view.container.querySelector(".bn-nb-plus")).toBeNull();

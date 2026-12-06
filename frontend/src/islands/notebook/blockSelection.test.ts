@@ -12,7 +12,7 @@ import { UndoRedo } from "@tiptap/extensions";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import { baseExtensions } from "./schema";
-import { EvidenceGuard } from "./evidence";
+import { EvidenceGuard, FROM_SERVER } from "./evidence";
 import { BlockSelection, BlockSelectionExt, blockStart, carriedFrom, isCarrying, moveBlockBy, moveBlocks } from "./blockSelection";
 
 const PlainEvidence = Node.create({
@@ -40,15 +40,22 @@ const PAGE = [para("Lead"), card("a"), card("b"), para("Middle"), card("c"), par
 
 function makeEditor(blocks: object[] = PAGE) {
   const onRefused = vi.fn();
+  const onMoveRefused = vi.fn();
   const editor = new Editor({
-    extensions: [...baseExtensions(), PlainEvidence, EvidenceGuard.configure({ onRefused }), BlockSelectionExt, UndoRedo],
+    extensions: [
+      ...baseExtensions(),
+      PlainEvidence,
+      EvidenceGuard.configure({ onRefused }),
+      BlockSelectionExt.configure({ onMoveRefused }),
+      UndoRedo,
+    ],
     content: {
       type: "doc",
       content: [{ type: "title", content: [{ type: "text", text: "Findings" }] }, ...blocks],
     },
   });
   editors.push(editor);
-  return { editor, onRefused };
+  return { editor, onRefused, onMoveRefused };
 }
 
 /** The page in block order: text by its words, cards by their id. */
@@ -259,16 +266,62 @@ describe("a drag of blocks", () => {
     expect(isCarrying()).toBe(false);
   });
 
-  it("moves nothing when the page changed under it", () => {
-    const { editor } = makeEditor();
+  // The page changing under a drag (docs/design-notebook-margin-states.md, F2):
+  // it used to move nothing, silently, whatever the change was.
+  const dropAtEnd = (editor: Editor, dt: object) => {
+    editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 0 as const });
+    editor.view.dom.dispatchEvent(ev("drop", dt, 99999));
+  };
+
+  it("moves what it carries when the page changed elsewhere under it", () => {
+    const { editor, onMoveRefused } = makeEditor();
     editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
     const dt = transfer();
     cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
     editor.view.dispatch(editor.state.tr.insertText("!", blockStart(editor.state.doc, 6) + 1));
-    editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 0 as const });
-    editor.view.dom.dispatchEvent(ev("drop", dt, 99999));
-    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] !End");
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings Lead Middle [c] !End [a] [b]");
+    expect(selected(editor)).toBe("5-6");
+    expect(onMoveRefused).not.toHaveBeenCalled();
     expect(isCarrying()).toBe(false);
+  });
+
+  it("moves what it carries from where it has got to, after the server put a block before it", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    const dt = transfer();
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
+    const added = editor.schema.nodes.paragraph.create(null, editor.schema.text("New"));
+    editor.view.dispatch(editor.state.tr.insert(blockStart(editor.state.doc, 1), added).setMeta(FROM_SERVER, true));
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings New Lead Middle [c] End [a] [b]");
+  });
+
+  it("moves nothing, and says so, when a block it carried left the page", () => {
+    const { editor, onMoveRefused } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    const dt = transfer();
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
+    const at = blockStart(editor.state.doc, 3);
+    editor.view.dispatch(editor.state.tr.delete(at, at + editor.state.doc.child(3).nodeSize).setMeta(FROM_SERVER, true));
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings Lead [a] Middle [c] End");
+    expect(onMoveRefused).toHaveBeenCalledTimes(1);
+    expect(isCarrying()).toBe(false);
+  });
+
+  it("ends when the window loses the lease mid-drag: no line promises a drop that cannot happen", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    const dt = transfer();
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
+    editor.view.dom.dispatchEvent(ev("dragover", dt, 99999));
+    expect(editor.view.dom.querySelector(".bn-nb-drop-line")).not.toBeNull();
+    editor.setEditable(false);
+    editor.view.dom.dispatchEvent(ev("dragover", dt, 99999));
+    expect(editor.view.dom.querySelector(".bn-nb-drop-line")).toBeNull();
+    expect(isCarrying()).toBe(false);
+    expect(editor.view.dom.classList.contains("bn-nb-carrying")).toBe(false);
   });
 
   it("is never started in a window that is only reading", () => {

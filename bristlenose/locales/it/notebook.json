@@ -10,6 +10,7 @@
   "notePlaceholder": "Aggiungi una nota",
   "noteLabel": "Nota",
   "cannotTypeOver": "Non puoi scrivere sopra un’evidenza. Premi il tasto Cancella per rimuoverla.",
+  "notMoved": "La pagina è cambiata mentre trascinavi, quindi non è stato spostato nulla.",
   "droppedBlocks_one": "{{count}} evidenza non è più nel progetto ed è stata tolta.",
   "droppedBlocks_other": "{{count}} evidenze non sono più nel progetto e sono state tolte.",
   "removedNotice_one": "{{count}} evidenza è stata rimossa insieme a una sessione. Controlla cosa avevi scritto intorno.",

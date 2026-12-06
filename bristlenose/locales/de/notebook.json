@@ -10,6 +10,7 @@
   "notePlaceholder": "Notiz hinzufügen",
   "noteLabel": "Notiz",
   "cannotTypeOver": "Evidenz kann nicht überschrieben werden. Drücken Sie zum Entfernen die Löschtaste.",
+  "notMoved": "Die Seite hat sich beim Ziehen geändert, daher wurde nichts verschoben.",
   "droppedBlocks_one": "{{count}} Beleg ist nicht mehr im Projekt und wurde herausgenommen.",
   "droppedBlocks_other": "{{count}} Belege sind nicht mehr im Projekt und wurden herausgenommen.",
   "removedNotice_one": "{{count}} Beleg wurde mit einem Interview entfernt. Prüfen Sie, was Sie darum herum geschrieben haben.",

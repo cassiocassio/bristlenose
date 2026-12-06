@@ -10,6 +10,7 @@
   "notePlaceholder": "Afegeix una nota",
   "noteLabel": "Nota",
   "cannotTypeOver": "No es pot escriure a sobre d’una evidència. Prem la tecla de supressió per treure-la.",
+  "notMoved": "La pàgina ha canviat mentre arrossegaves, així que no s’ha mogut res.",
   "droppedBlocks_one": "{{count}} evidència ja no és al projecte i s’ha tret.",
   "droppedBlocks_other": "{{count}} evidències ja no són al projecte i s’han tret.",
   "removedNotice_one": "{{count}} evidència s’ha eliminat amb una sessió. Revisa el que hi havies escrit al voltant.",

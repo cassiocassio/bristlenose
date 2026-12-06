@@ -10,6 +10,7 @@
   "notePlaceholder": "Legg til et notat",
   "noteLabel": "Notat",
   "cannotTypeOver": "Du kan ikke skrive over evidens. Trykk på slett-tasten for å fjerne den.",
+  "notMoved": "Siden ble endret mens du dro, så ingenting ble flyttet.",
   "droppedBlocks_one": "{{count}} evidensdel er ikke lenger i prosjektet og ble tatt ut.",
   "droppedBlocks_other": "{{count}} evidensdeler er ikke lenger i prosjektet og ble tatt ut.",
   "removedNotice_one": "{{count}} evidensdel ble fjernet sammen med en økt. Sjekk hva du skrev rundt den.",

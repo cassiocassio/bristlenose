@@ -10,6 +10,7 @@
   "notePlaceholder": "Lägg till en anteckning",
   "noteLabel": "Anteckning",
   "cannotTypeOver": "Det går inte att skriva över evidens. Tryck på backstegstangenten för att ta bort den.",
+  "notMoved": "Sidan ändrades medan du drog, så inget flyttades.",
   "droppedBlocks_one": "{{count}} evidensdel finns inte längre i projektet och har tagits bort.",
   "droppedBlocks_other": "{{count}} evidensdelar finns inte längre i projektet och har tagits bort.",
   "removedNotice_one": "{{count}} evidensdel togs bort tillsammans med en session. Kontrollera vad du skrev runt den.",

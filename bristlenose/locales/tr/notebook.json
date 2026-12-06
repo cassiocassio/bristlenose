@@ -10,6 +10,7 @@
   "notePlaceholder": "Not ekleyin",
   "noteLabel": "Not",
   "cannotTypeOver": "Kanıtın üzerine yazılamaz. Kaldırmak için Sil tuşuna basın.",
+  "notMoved": "Siz sürüklerken sayfa değişti, bu yüzden hiçbir şey taşınmadı.",
   "droppedBlocks_one": "{{count}} kanıt artık projede olmadığı için çıkarıldı.",
   "droppedBlocks_other": "{{count}} kanıt artık projede olmadığı için çıkarıldı.",
   "removedNotice_one": "{{count}} kanıt bir oturumla birlikte kaldırıldı. Çevresine yazdıklarınızı kontrol edin.",

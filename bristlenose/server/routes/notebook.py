@@ -471,6 +471,10 @@ def post_remove_block(project_id: int, body: _RemoveBlock, request: Request) -> 
         if _writes_refused(request, project.output_dir):
             return _refused_response()
         return nbk.remove_block(db, project, quote_dom_id=body.quoteId, block_id=body.blockId)
+    except OperationalError:
+        # Busy past the timeout: 503, as the save and the add answer (review, 6 Dec).
+        db.rollback()
+        return _locked()
     except nbk.NotebookConflictError as exc:
         db.rollback()
         return _conflict(exc)
@@ -498,6 +502,10 @@ def post_lease(project_id: int, body: _Lease, request: Request) -> Any:
         if body.take:
             return nbk.take_lease(db, project, body.client)
         return nbk.renew_lease(db, project, body.client)
+    except OperationalError:
+        # Busy past the timeout: 503, as the save and the add answer (review, 6 Dec).
+        db.rollback()
+        return _locked()
     finally:
         db.close()
 
@@ -509,6 +517,10 @@ def post_release_lease(project_id: int, body: _Lease, request: Request) -> Any:
         project = _check_project(db, project_id)
         nbk.release_lease(db, project, body.client)
         return {"status": "ok"}
+    except OperationalError:
+        # Busy past the timeout: 503, as the save and the add answer (review, 6 Dec).
+        db.rollback()
+        return _locked()
     finally:
         db.close()
 
@@ -521,5 +533,9 @@ def post_dismiss_notice(project_id: int, request: Request) -> Any:
         if _writes_refused(request, project.output_dir):
             return _refused_response()
         return nbk.dismiss_notice(db, project)
+    except OperationalError:
+        # Busy past the timeout: 503, as the save and the add answer (review, 6 Dec).
+        db.rollback()
+        return _locked()
     finally:
         db.close()

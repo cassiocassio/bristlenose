@@ -497,6 +497,32 @@ class TestRobustness:
         )
         assert r.status_code == 422, r.text
 
+    @pytest.mark.parametrize(
+        ("fn", "path", "body"),
+        [
+            ("remove_block", "/notebook/blocks/remove", {"quoteId": "q-p1-10"}),
+            ("take_lease", "/notebook/lease", {"client": "aaaaaaaa"}),
+            ("release_lease", "/notebook/lease/release", {"client": "aaaaaaaa"}),
+            ("dismiss_notice", "/notebook/notice/dismiss", None),
+        ],
+    )
+    def test_a_busy_database_is_busy_on_every_write(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fn: str, path: str, body: Any
+    ) -> None:
+        """Review, 6 Dec: these answered 500 where the save and the add answer
+        503 busy, so a lock held past the timeout read as a server fault."""
+        from sqlalchemy.exc import OperationalError
+
+        from bristlenose.server import notebook as nbk
+
+        def locked(*_a: Any, **_k: Any) -> Any:
+            raise OperationalError("UPDATE", {}, Exception("database is locked"))
+
+        monkeypatch.setattr(nbk, fn, locked)
+        client = AuthTestClient(_app(tmp_path, _two_sessions()), raise_server_exceptions=False)
+        r = client.post(f"/api/projects/1{path}", json=body)
+        assert (r.status_code, r.json().get("reason")) == (503, "busy"), r.text
+
     def test_the_open_editor_renews_its_lease_without_taking_anothers(self, tmp_path: Path) -> None:
         client = AuthTestClient(_app(tmp_path, _two_sessions()))
         assert client.post("/api/projects/1/notebook/lease", json={"client": A, "take": False}).json() == {"held": True}

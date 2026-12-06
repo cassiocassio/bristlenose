@@ -184,7 +184,22 @@ Invariants:
 
 As built in `blockSelection.ts`, except Shift-click on a grip, which is the lab's proposal.
 
-**Scattered selections are wanted (owner, 6 Dec 2026).** Researchers treat quotes, headings and notes as raw material they put in order to tell a story. They send a batch of candidate quotes in without much thought, then pick scattered ones to delete ("not that good now I see them") or to drag under a new heading ("that's the start of a chapter"). So a selection of blocks may have holes. The move rule: the selected blocks land together at the drop gap in their old order, and the blocks left behind close up in theirs (A, C, E among A–F dropped after F give B D F A C E). Cut and paste give the same result, and undo is one step. A selection beats "a heading carries its section": only what is selected moves. The table below is the run-only machine as built; the scattered one is not drawn yet.
+**Scattered selections are wanted (owner, 6 Dec 2026).** Researchers treat quotes, headings and notes as raw material they put in order to tell a story. They send a batch of candidate quotes in without much thought, then pick scattered ones to delete ("not that good now I see them") or to drag under a new heading ("that's the start of a chapter"). So a selection of blocks may have holes. The move rule: the selected blocks land together at the drop gap in their old order, and the blocks left behind close up in theirs (A, C, E among A–F dropped after F give B D F A C E). Cut and paste give the same result, and undo is one step. A selection beats "a heading carries its section": only what is selected moves. The table below is the run-only machine as built. The lab draws the scattered one (`notebook-grip-lab.html`, **Several**, 6 Dec), and its rows follow the table.
+
+**Scattered selection, as the lab draws it.** State `picked(set, anchor)`: any set of blocks, not the title.
+
+| Event | → |
+|---|---|
+| click on b's grip | picked({b}, b) |
+| Cmd-click on b's grip, or on a card's body | b added or taken away · anchor b |
+| Shift-click on b's grip, or on a card's body | the run anchor..b added |
+| a drag from a picked block's grip | carries the whole set, in page order |
+| a drag from an unpicked grip, Cmd held | b joins the set, then as above |
+| drop at gap k | the set lands together at k in page order; the rest close up in theirs; the set stays picked |
+| Delete, Backspace | the set removed (one undo step) |
+| Escape | picked(∅) |
+
+What follows the pointer: the blocks themselves when they are one run no taller than a set share of the window; otherwise a stack of first lines (at most ten rows, fading out, with a count badge) that the lines fly into on lift. Room made for a stack is the stack's height. The fallback ("Finder: stays, marked") leaves the originals in place in the selection colour and shows only a line.
 
 | Event ↓ / State → | text | node(b) | blocks(a, h) |
 |---|---|---|---|

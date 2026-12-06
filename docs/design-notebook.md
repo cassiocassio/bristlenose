@@ -1,12 +1,12 @@
 ---
-status: proposal
+status: building (on the notebook-lens branch; see §20)
 date: 2026-12-03
-revised: 2026-12-03 (two adversarial reviews, then a ten-reviewer pass)
+revised: 2026-12-03 (two adversarial reviews, then a ten-reviewer pass); build notes to 2026-12-04
 ---
 
 # The Notebook: engineering plan
 
-_Proposal, 3 Dec 2026. Nothing is built. This is the plan to build the Notebook lens the owner designed on 3 Dec 2026 in the playable mockup `docs/mockups/notebook-lens.html` (generator beside it; its commentary lists every ruling). Read with:_
+_Plan of 3 Dec 2026, being built on the `notebook-lens` branch since that day (not merged; both notebook flags are on there). **§20's build notes say what exists, what was reviewed, and what is still owed**; the plan's sections below are the spec it is built against. This is the plan to build the Notebook lens the owner designed on 3 Dec 2026 in the playable mockup `docs/mockups/notebook-lens.html` (generator beside it; its commentary lists every ruling). Read with:_
 - _`docs/design-agent-reference-format.md`: the notebook's blocks hold references in that format (§10 there);_
 - _`docs/design-notebook-slack.md`: posting a notebook to Slack;_
 - _`docs/research/notebook-video-slack-teams-2026-12.md`: clips into Slack and Teams._

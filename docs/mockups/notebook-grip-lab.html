@@ -2708,12 +2708,15 @@ blockquote:hover .undo-btn.visible {
 @media print { .bn-nb-insert { display: none; } }
 
 /* The gutter's + (§9.2, the mockup's .nb-plus): beside the block under the
-   pointer, in the idle-icon grey, the hover fill as the mockup draws it. */
+   pointer, in the idle-icon grey, the hover fill as the mockup draws it.
+   24 px, the least target WCAG 2.5.8 asks of a control too near another (the
+   grip) to use the spacing exception, and the size every grip design in the
+   lab draws (accessibility review, 6 Dec). PLUS_SIZE in GutterPlus.tsx matches. */
 .bn-nb-plus {
   position: fixed;
   z-index: 30;
-  inline-size: 1.375rem;
-  block-size: 1.375rem;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
   padding: 0;
   border: none;
   border-radius: var(--bn-radius-sm);

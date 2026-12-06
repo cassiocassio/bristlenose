@@ -271,6 +271,6 @@ From building the tables, 6 Dec 2026. **F** findings are in the product; **L** f
     | `announce.removed` | Quote taken out of the notebook. Undo puts it back. | Delete, `n`, or the card menu's Remove |
     | `plusLabel` | Add Below | the +'s name for VoiceOver's mouse tracking (it stays out of the tab order) |
   - **Grey Move Block Up/Down at the ends:** done (6 Dec). The page posts `notebook-move-state` beside `notebook-undo-state`; `BridgeHandler` keeps `notebookCanMoveUp`/`notebookCanMoveDown` (cleared on reset); `MenuCommands` greys each item by it. Tested on both sides (`NotebookLens.test.tsx`, `NotebookMoveStateTests.swift`), each test red with its part undone.
-  - **Targets under 24 px** (the + is 22×22, the grip 16 wide): the lab's sizes (+ 24) are the fix when the look is ported.
+  - **Targets under 24 px:** the + is now 24 px (6 Dec; `tests/test_notebook_plus_size.py` holds code and stylesheet equal). The grip, 16 px wide, still relies on spacing, which it does not quite have beside the +; its size comes with the grip design the owner picks in the lab.
   - **A single-pointer move in the browser** (2.5.7): the Mac has Format ▸ Move Block; the browser has no menu bar. A click on the grip opening Move Up, Move Down, Remove from Notebook is new UI, the owner's call.
   - **Typing over a text-only block selection** is swallowed silently: it wants a message, as the card guard's.

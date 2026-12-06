@@ -324,6 +324,12 @@ def download_notebook_share(
     dest = output_dir / "notebook"
     if share.unsafe_folder(dest):
         raise HTTPException(status_code=409, detail="unsafe_folder")
+    # Only the export just made: after a cancel or a failure, or with none made
+    # since the server started, the folder holds an earlier export, which may
+    # carry names the researcher asked to leave out, or quotes since hidden
+    # (security review, 6 Dec 2026).
+    if share.status(project_id).get("status") not in (share.COMPLETED, share.INCOMPLETE):
+        raise HTTPException(status_code=409, detail="no_finished_export")
     try:
         data = share.zip_export(dest, fmt, name)
     except FileNotFoundError:

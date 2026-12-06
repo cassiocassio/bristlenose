@@ -276,6 +276,35 @@ def test_a_clip_with_no_recording_is_named_as_missing(
     assert Path(st["folder"], "notebook.md").is_file()
 
 
+def test_only_the_export_just_finished_is_downloaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Security review, 6 Dec 2026: after a cancel (another window's, say) the
+    download handed over the folder an earlier export left, which may carry the
+    names the researcher had just asked to leave out, or quotes since hidden."""
+    monkeypatch.setattr(share, "FFmpegBackend", _FakeBackend)
+    monkeypatch.setattr(
+        "bristlenose.server.clip_backend.FFmpegBackend.check_available", lambda self: (True, "")
+    )
+    client = AuthTestClient(_app(tmp_path, _two_sessions()))
+    bid = _add(client, dom("p1", 10)).json()["blockId"]
+    nb = _get(client)
+    assert _save(client, nb, _doc(_ev(bid))).status_code == 200
+    url = "/api/projects/1/notebook/share/download?format=md"
+    with client:
+        assert client.post("/api/projects/1/notebook/share", json={"anonymise": True}).status_code == 200
+        for _ in range(100):
+            if client.get("/api/projects/1/notebook/share").json()["status"] != share.RUNNING:
+                break
+            time.sleep(0.05)
+    assert client.get(url).status_code == 200  # the export just made
+    share._jobs[1]["status"] = share.CANCELLED  # the next one was cancelled
+    cancelled = client.get(url)
+    assert cancelled.status_code == 409 and cancelled.json()["detail"] == "no_finished_export"
+    share._jobs.pop(1)  # none since the server started; the folder is from before
+    assert client.get(url).status_code == 409
+
+
 def test_the_download_is_the_chosen_file_with_its_clips_in_one_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

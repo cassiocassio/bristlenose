@@ -134,7 +134,15 @@ export function NotebookExportDialog({
   /** Make the file and its open clips together, then download them as one zip. */
   const withClips = async (total: number) => {
     setMaking({ total, done: 0 });
-    let st = await post("/notebook/share", { anonymise, locale: locale() });
+    let st: ShareStatus;
+    try {
+      st = await post("/notebook/share", { anonymise, locale: locale() });
+    } catch (e) {
+      // Not ours to cancel: another window's export may be the one running
+      // (security review, 6 Dec: closing then cancelled theirs).
+      setMaking(null);
+      throw e;
+    }
     while (st.status === "running") {
       await new Promise((r) => setTimeout(r, 800));
       if (closed.current) return;
@@ -143,7 +151,9 @@ export function NotebookExportDialog({
     }
     if (closed.current) return;
     setMaking(null);
-    if (st.status === "failed" || (st.pageMissing && format === "html")) {
+    // Downloaded only when this export finished: a cancel (from another window,
+    // say) left an earlier export in the folder (security review, 6 Dec).
+    if ((st.status !== "completed" && st.status !== "incomplete") || (st.pageMissing && format === "html")) {
       setError(t(saving ? "dialog.saveFailed" : "dialog.exportFailed"));
       return;
     }

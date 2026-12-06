@@ -151,6 +151,25 @@ describe("NotebookExportDialog", () => {
     vi.useRealTimers();
   });
 
+  it("downloads nothing when its export was cancelled: the folder holds an older one", async () => {
+    // Security review, 6 Dec 2026: any status but "running" counted as done, so a
+    // cancel (another window's) downloaded the previous export, names and all.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes("/notebook/render")) return respond({ manifest: [{}] });
+        if (init?.method === "POST") return respond({ status: "running", progress: 0, total: 1 });
+        return respond({ status: "cancelled" });
+      }),
+    );
+    render(<NotebookExportDialog format="md" anonymise onClose={vi.fn()} />);
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("bn-notebook-export-go"));
+    });
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy(), { timeout: 4000 });
+    expect(clicked).toEqual([]);
+  });
+
   it("says which clips could not be made before it downloads the rest", async () => {
     vi.stubGlobal(
       "fetch",

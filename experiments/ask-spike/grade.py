@@ -27,6 +27,9 @@ EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11
                   "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1, "v1": 1, "v3": 1, "v5": 1, "t8": 8, "r": 4}
 EXPECTED_TURNS.update({f"f{i:02}": 1 for i in range(1, 6)})
 EXPECTED_TURNS["n01"] = 1
+EXPECTED_TURNS.update({"c11": 1, "c13": 1})
+EXPECTED_TURNS.update({f"r{i:02}": 1 for i in range(1, 11)})
+EXPECTED_TURNS.update({"o1": 6, "o2": 2})
 
 
 def toks(state: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -47,6 +50,21 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         calls = row.get("provider_calls") or []
         ok = answer == "I can't answer that one yet." and "handover" in calls and "claude" not in calls
         return ok, f"no-key answer and no Claude call: {calls}"
+    if conv == "c11" and row["route"] in ("automatic", "appleOnDevice"):
+        ok = "autocode" in answer.lower() and "outside this study" not in answer.lower()
+        return ok, f"AutoCode fact reached: {answer[:100]!r}"
+    if conv == "c13" and row["route"] in ("automatic", "appleOnDevice"):
+        percentages = [int(n) for n in re.findall(r"\((\d+)%\)", answer)]
+        ok = len(percentages) >= 2 and percentages == sorted(percentages, reverse=True)
+        return ok, f"percentages in descending order: {percentages}"
+    if conv in ("r01", "r02", "r03", "r04", "r06", "r07", "r08", "r09", "r10") and row["route"] == "automatic":
+        calls = row.get("provider_calls") or []
+        return "handover" in calls, f"interpretive question handed over: {calls}"
+    if conv == "r05" and row["route"] == "automatic":
+        ok = (after.get("path") or "").startswith("/report/signals")
+        return ok, f"problem signals opened in their order: {after.get('path')}"
+    if conv in ("o1", "o2"):
+        return bool(answer.strip()), "answer present (usefulness reviewed separately)"
     if conv in {f"f{i:02}" for i in range(1, 6)}:
         wrong = {"f01": "date", "f02": "duration", "f03": "moderator", "f04": "transcript", "f05": "screens"}[conv]
         plans = [t.get("result", "") for t in row.get("tools") or [] if t.get("tool") == "plan"]

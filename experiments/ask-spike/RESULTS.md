@@ -2,6 +2,8 @@
 
 ## Part A measurement (6 Dec 2026)
 
+**Review fixes and rerun (6 Dec):** Automatic handed over r01–r04 and r06–r10; r05 stayed on the app-written Signals path. The requested rerun graded 24/25: r06 handed over but hit the eight-step limit without an answer. The five false-positive prompts avoided their unrelated fact kinds, but f03–f05 still gave unhelpful Apple answers; the check is narrow. The no-key seed gave the no-key line without a Claude call. Mutations of the topic gate, interpretation rule, c11, c13, and each of five fact guards produced failing checks before restoration. See the private brief for evidence and limitations.
+
 Automatic r01–r10 handed over twice (r04, r08); o1 and o2 had no handovers. Four interpretive questions (r02, r03, r07, r09) were incorrectly classified off topic; r10 returned an unrelated quote count. The Automatic and Apple regression sets each passed 30 of 30 turns, including the separate role-swapped study. The server command line confirmed the designated study copy on port 8498.
 
 The old c01–c16 baseline ran on both routes (not o1/o2); the grader reports “no check” for those IDs, so its 0/16 is not a behavioural score. Runs: `ask-harness-2026-12-06T113516Z` (old), `182156Z` (Automatic coverage), `182341Z` (Apple r), `182436Z` (Claude), `194038Z` (Automatic r and o), `194321Z`, `194818Z`, `194850Z` (regressions), all under the app container's tmp. Claude-route cost about $0.50, an estimate. Automatic's handovers add cost; no reliable total has been calculated.

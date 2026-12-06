@@ -1,0 +1,106 @@
+268.979 WKWebView registeredDraggedTypes (17): NSColor pasteboard type, public.png, NSFilenamesPboardType, NeXT TIFF v4.0 pasteboard type, Apple files promise pasteboard type, Apple HTML pasteboard type, NeXT Rich Text Format v1.0 pasteboard type, WebURLsWithTitlesPboardType, public.url-name, Apple URL pasteboard type, Apple Web Archive pasteboard type, Apple WebKit dummy pasteboard type, public.url, NSStringPboardType, Apple PDF pasteboard type, com.apple.webarchive, NeXT RTFD pasteboard type
+269.019 launched on macOS Version 27.0 (Build 26A428)
+269.469 page: page loaded, UA Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)
+391.233 page: dragstart ids=[q101] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+391.447 isTargeted notebook → true
+391.528 isTargeted notebook → false
+393.237 page: dragend dropEffect=none at client (-177,40)
+401.398 page: dragstart ids=[q101] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+401.613 isTargeted codebook → true
+402.668 isTargeted codebook → false
+402.669 DROP codebook (onDrop .item): 1 provider(s)
+402.669    provider[0] types: ["dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu"]
+402.669 codebook: drag pasteboard has 1 item(s)
+402.669    [0] dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu = "bristlenose://quote/q101"
+402.670    [0] public.utf8-plain-text = "I didn't know where to start, the empty screen just stared at me."
+402.670    [0] com.apple.WebKit.custom-pasteboard-data = <250 bytes> ····)····null:2adcbabd-e02e-4303-9efb-c8f9a3325c85·············text/plain·········application/x-bristlenose-quote!····{"project":"demo","ids":["q101"]}·····text
+402.670    [0] dyn.ah62d4rv4gu8yc6durvwwaz5fqmf0w7baqv4045p3eb2gc65yqzvg82pwquuhk8puqy = ""
+402.988 page: dragend dropEffect=copy at client (-179,172)
+437.293 page: dragstart ids=[q101,q102,q103] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+437.632 isTargeted notebook → true
+438.785 isTargeted notebook → false
+438.909 DROP notebook (String.self): ["I didn\'t know where to start, the empty screen just stared at me.⏎The import took ages and nothing told me it was still going.⏎Honestly I gave up and asked a colleague to set it up for me."]
+438.909 notebook: drag pasteboard has 1 item(s)
+438.909    [0] dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu = "bristlenose://quote/q101bristlenose://quote/q102bristlenose://quote/q103"
+438.909    [0] public.utf8-plain-text = "I didn't know where to start, the empty screen just stared at me.⏎The import took ages and nothing told me it was still going.⏎Honestly I gave up and asked a colleague to set it up for me."
+438.909    [0] com.apple.WebKit.custom-pasteboard-data = <341 bytes> ····)····null:2adcbabd-e02e-4303-9efb-c8f9a3325c85·············text/plain·········application/x-bristlenose-quote/····{"project":"demo","ids":["q101","q102","q1
+438.909    [0] dyn.ah62d4rv4gu8yc6durvwwaz5fqmf0w7baqv4045p3eb2gc65yqzvg82pwquuhk8puqy = ""
+439.238 page: dragend dropEffect=copy at client (-179,83)
+451.877 page: dragstart ids=[q101,q102,q103] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+452.139 isTargeted sessions → true
+453.386 isTargeted sessions → false
+453.394 sessions: drag pasteboard has 1 item(s)
+453.394    [0] dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu = "bristlenose://quote/q101bristlenose://quote/q102bristlenose://quote/q103"
+453.395    [0] public.utf8-plain-text = "I didn't know where to start, the empty screen just stared at me.⏎The import took ages and nothing told me it was still going.⏎Honestly I gave up and asked a colleague to set it up for me."
+453.395    [0] com.apple.WebKit.custom-pasteboard-data = <341 bytes> ····)····null:2adcbabd-e02e-4303-9efb-c8f9a3325c85·············text/plain·········application/x-bristlenose-quote/····{"project":"demo","ids":["q101","q102","q1
+453.395    [0] dyn.ah62d4rv4gu8yc6durvwwaz5fqmf0w7baqv4045p3eb2gc65yqzvg82pwquuhk8puqy = ""
+453.737 page: dragend dropEffect=copy at client (-179,127)
+454.582 page: dragstart ids=[q101,q102,q103] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+458.135 isTargeted projectB → true
+460.951 isTargeted projectB → false
+460.952 DROP projectB (String.self): 1 string(s)
+461.274 page: dragend dropEffect=copy at client (-179,290)
+501.921 WKWebView registeredDraggedTypes (17): NSColor pasteboard type, public.png, NSFilenamesPboardType, NeXT TIFF v4.0 pasteboard type, Apple files promise pasteboard type, Apple HTML pasteboard type, NeXT Rich Text Format v1.0 pasteboard type, WebURLsWithTitlesPboardType, public.url-name, Apple URL pasteboard type, Apple Web Archive pasteboard type, Apple WebKit dummy pasteboard type, public.url, NSStringPboardType, Apple PDF pasteboard type, com.apple.webarchive, NeXT RTFD pasteboard type
+501.958 launched on macOS Version 27.0 (Build 26A428)
+502.377 page: page loaded, UA Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)
+515.260 page: dragstart ids=[q101] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+515.487 isTargeted sessions → true
+516.271 isTargeted sessions → false
+516.274 DROP sessions (QuoteRef): 0 value(s) decoded
+516.274 sessions: drag pasteboard has 1 item(s)
+516.275    [0] dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu = "bristlenose://quote/q101"
+516.275    [0] public.utf8-plain-text = "I didn't know where to start, the empty screen just stared at me."
+516.275    [0] com.apple.WebKit.custom-pasteboard-data = <250 bytes> ····)····null:fbb2b526-f91f-426b-a648-b1de86eb2d74·············text/plain·········application/x-bristlenose-quote!····{"project":"demo","ids":["q101"]}·····text
+516.275    [0] dyn.ah62d4rv4gu8yc6durvwwaz5fqmf0w7baqv4045p3eb2gc65yqzvg82pwquuhk8puqy = ""
+516.592 page: dragend dropEffect=copy at client (-179,127)
+517.438 page: dragstart ids=[q101] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+517.654 isTargeted codebook → true
+518.438 isTargeted codebook → false
+518.439 DROP codebook (onDrop .item): 1 provider(s)
+518.439    provider[0] types: ["dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu"]
+518.439 codebook: drag pasteboard has 1 item(s)
+518.439    [0] dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu = "bristlenose://quote/q101"
+518.440    [0] public.utf8-plain-text = "I didn't know where to start, the empty screen just stared at me."
+518.440    [0] com.apple.WebKit.custom-pasteboard-data = <250 bytes> ····)····null:fbb2b526-f91f-426b-a648-b1de86eb2d74·············text/plain·········application/x-bristlenose-quote!····{"project":"demo","ids":["q101"]}·····text
+518.440    [0] dyn.ah62d4rv4gu8yc6durvwwaz5fqmf0w7baqv4045p3eb2gc65yqzvg82pwquuhk8puqy = ""
+518.440    provider[0] load dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu: 24 bytes: bristlenose://quote/q101
+518.757 page: dragend dropEffect=copy at client (-179,172)
+519.604 page: dragstart ids=[q101] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+519.821 isTargeted projectB → true
+519.904 isTargeted projectB → false
+520.637 BUTTON ACTION projectC (click or spring-load)
+520.645 selection → projectC
+522.638 isTargeted projectD → true
+523.367 hand-rolled spring-load fired on projectD
+523.370 selection → projectD
+524.474 isTargeted projectD → false
+524.483 DROP projectD (String.self): 1 string(s)
+524.794 page: dragend dropEffect=copy at client (-179,374)
+535.540 page: dragstart ids=[q101] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+535.759 isTargeted notebook → true
+535.839 isTargeted notebook → false
+537.364 page: dragend dropEffect=none at client (-179,39)
+551.957 page: dragstart ids=[q101] types=[text/uri-list] ghost=true
+552.173 isTargeted codebook → true
+552.976 isTargeted codebook → false
+552.976 DROP codebook (onDrop .item): 1 provider(s)
+552.977    provider[0] types: ["dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu"]
+552.977 codebook: drag pasteboard has 1 item(s)
+552.977    [0] dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu = "https://bristlenose.app/quote/q101"
+552.977    [0] com.apple.WebKit.custom-pasteboard-data = <106 bytes> ····)····null:fbb2b526-f91f-426b-a648-b1de86eb2d74·············text/uri-list·················text/uri-list
+552.977    [0] dyn.ah62d4rv4gu8yc6durvwwaz5fqmf0w7baqv4045p3eb2gc65yqzvg82pwquuhk8puqy = ""
+552.978    provider[0] load dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu: 34 bytes: https://bristlenose.app/quote/q101
+553.298 page: dragend dropEffect=copy at client (-179,172)
+568.958 page: dragstart ids=[q101] types=[text/uri-list] ghost=true
+570.778 page: dragend dropEffect=none at client (-179,39)
+573.248 page: dragstart ids=[q101] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+574.467 page: in-page drop: text/uri-list="https://bristlenose.app/quote/q101" | text/plain="I didn't know where to start, the empty screen just stared at me." | application/x-bristlenose-quote="{\"project\":\"demo\",\"ids\":[\"q101\"]}"
+574.471 page: dragend dropEffect=move at client (319,329)
+633.345 WKWebView registeredDraggedTypes (17): NSColor pasteboard type, public.png, NSFilenamesPboardType, NeXT TIFF v4.0 pasteboard type, Apple files promise pasteboard type, Apple HTML pasteboard type, NeXT Rich Text Format v1.0 pasteboard type, WebURLsWithTitlesPboardType, public.url-name, Apple URL pasteboard type, Apple Web Archive pasteboard type, Apple WebKit dummy pasteboard type, public.url, NSStringPboardType, Apple PDF pasteboard type, com.apple.webarchive, NeXT RTFD pasteboard type
+633.379 launched on macOS Version 27.0 (Build 26A428)
+633.888 page: page loaded, UA Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)
+637.530 page: dragstart ids=[q101] types=[text/uri-list,text/plain,application/x-bristlenose-quote] ghost=true
+637.744 isTargeted signals → true
+638.795 isTargeted signals → false
+638.802 DROP signals (LegacyURLRef dyn.ah62d4rv4gu8yc6durvwwaznwmuuha2pxsvw0e55bsmwca7d3sbwu): 1 value(s): ["bristlenose://quote/q101"]
+639.120 page: dragend dropEffect=copy at client (-179,171)

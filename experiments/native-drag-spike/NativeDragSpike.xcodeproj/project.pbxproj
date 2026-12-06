@@ -1,0 +1,223 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D5A100000000000000000001 /* NativeDragSpikeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A200000000000000000001 /* NativeDragSpikeApp.swift */; };
+		D5A100000000000000000002 /* PageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5A200000000000000000002 /* PageView.swift */; };
+		D5A100000000000000000003 /* page.html in Resources */ = {isa = PBXBuildFile; fileRef = D5A200000000000000000003 /* page.html */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		D5A200000000000000000001 /* NativeDragSpikeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeDragSpikeApp.swift; sourceTree = "<group>"; };
+		D5A200000000000000000002 /* PageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageView.swift; sourceTree = "<group>"; };
+		D5A200000000000000000003 /* page.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = page.html; sourceTree = "<group>"; };
+		D5A200000000000000000010 /* NativeDragSpike.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NativeDragSpike.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D5A300000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D5A400000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				D5A400000000000000000002 /* NativeDragSpike */,
+				D5A400000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D5A400000000000000000002 /* NativeDragSpike */ = {
+			isa = PBXGroup;
+			children = (
+				D5A200000000000000000001 /* NativeDragSpikeApp.swift */,
+				D5A200000000000000000002 /* PageView.swift */,
+				D5A200000000000000000003 /* page.html */,
+			);
+			path = NativeDragSpike;
+			sourceTree = "<group>";
+		};
+		D5A400000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D5A200000000000000000010 /* NativeDragSpike.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D5A500000000000000000001 /* NativeDragSpike */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D5A700000000000000000002 /* Build configuration list for PBXNativeTarget "NativeDragSpike" */;
+			buildPhases = (
+				D5A600000000000000000001 /* Sources */,
+				D5A300000000000000000001 /* Frameworks */,
+				D5A600000000000000000002 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NativeDragSpike;
+			productName = NativeDragSpike;
+			productReference = D5A200000000000000000010 /* NativeDragSpike.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D5A800000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = D5A700000000000000000001 /* Build configuration list for PBXProject "NativeDragSpike" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D5A400000000000000000001;
+			productRefGroup = D5A400000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D5A500000000000000000001 /* NativeDragSpike */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D5A600000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D5A100000000000000000003 /* page.html in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D5A600000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D5A100000000000000000001 /* NativeDragSpikeApp.swift in Sources */,
+				D5A100000000000000000002 /* PageView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		D5A710000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		D5A710000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		D5A720000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.bristlenose.experiments.NativeDragSpike;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D5A720000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.bristlenose.experiments.NativeDragSpike;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D5A700000000000000000001 /* Build configuration list for PBXProject "NativeDragSpike" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D5A710000000000000000001 /* Debug */,
+				D5A710000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D5A700000000000000000002 /* Build configuration list for PBXNativeTarget "NativeDragSpike" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D5A720000000000000000001 /* Debug */,
+				D5A720000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D5A800000000000000000001 /* Project object */;
+}

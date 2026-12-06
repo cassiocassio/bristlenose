@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Native drag spike page</title>
+<style>
+  :root { color-scheme: light dark; --card: #fff; --line: #d6d6d6; --ink: #1d1d1f; --sel: #0a84ff; --bg: #f5f5f7; }
+  @media (prefers-color-scheme: dark) { :root { --card: #2c2c2e; --line: #48484a; --ink: #f2f2f7; --bg: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 -apple-system, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 8px 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+  header label { white-space: nowrap; }
+  main { padding: 12px 14px 40px; max-width: 640px; }
+  .block { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 0 0 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .block.heading { font-weight: 600; font-size: 15px; background: transparent; border-style: dashed; }
+  .block.selected { outline: 2px solid var(--sel); outline-offset: -1px; }
+  .block.dragging { opacity: .35; }
+  .block .who { font-size: 11px; opacity: .6; }
+  .drop { border: 2px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center; opacity: .8; margin: 14px 0; }
+  .drop.over { border-color: var(--sel); background: color-mix(in srgb, var(--sel) 12%, transparent); }
+  /* The drag picture handed to setDragImage: a stack of first lines, max ten, fading, with a count badge. */
+  #ghost { position: fixed; left: -2000px; top: 0; width: 300px; padding: 6px; pointer-events: none; }
+  #ghost .row { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  #ghost .badge { position: absolute; top: -2px; right: -2px; min-width: 22px; height: 22px; border-radius: 11px; background: #ff3b30; color: #fff; font: 600 12px/22px -apple-system, sans-serif; text-align: center; padding: 0 6px; }
+</style>
+</head>
+<body>
+<header>
+  <strong>setData:</strong>
+  <label><input type="checkbox" id="t-uri" checked> text/uri-list</label>
+  <select id="scheme"><option value="bristlenose">bristlenose://quote/ID</option><option value="https">https://bristlenose.app/quote/ID</option></select>
+  <label><input type="checkbox" id="t-plain" checked> text/plain</label>
+  <label><input type="checkbox" id="t-custom" checked> application/x-bristlenose-quote</label>
+  <label><input type="checkbox" id="t-html"> text/html</label>
+  <label><input type="checkbox" id="ghost-on" checked> setDragImage (stack)</label>
+  <span style="opacity:.6">⌘-click to select several</span>
+</header>
+<main id="list"></main>
+<div id="ghost"></div>
+<script>
+const post = (s) => { try { window.webkit.messageHandlers.spike.postMessage(String(s)); } catch (e) { console.log(s); } };
+const BLOCKS = [
+  { id: "h1", heading: true, text: "Onboarding friction" },
+  { id: "q101", who: "P1", text: "I didn't know where to start, the empty screen just stared at me." },
+  { id: "q102", who: "P3", text: "The import took ages and nothing told me it was still going." },
+  { id: "q103", who: "P2", text: "Honestly I gave up and asked a colleague to set it up for me." },
+  { id: "h2", heading: true, text: "Trust in the analysis" },
+  { id: "q201", who: "P4", text: "I want to see the exact moment in the video before I quote it." },
+  { id: "q202", who: "P1", text: "If the tags are wrong once, I stop believing all of them." },
+  { id: "q203", who: "P5", text: "Seeing who said it, and when, is what makes it usable." },
+  { id: "q204", who: "P2", text: "I checked three quotes against the recording and they were right." },
+];
+const list = document.getElementById("list");
+const ghost = document.getElementById("ghost");
+const selected = new Set();
+const byId = (id) => BLOCKS.find(b => b.id === id);
+
+function render() {
+  list.innerHTML = "";
+  for (const b of BLOCKS) {
+    const el = document.createElement("div");
+    el.className = "block" + (b.heading ? " heading" : "") + (selected.has(b.id) ? " selected" : "");
+    el.draggable = true;
+    el.dataset.id = b.id;
+    el.innerHTML = b.heading ? b.text : `<div>${b.text}</div><div class="who">${b.who} · ${b.id}</div>`;
+    el.addEventListener("mousedown", (e) => {
+      if (e.metaKey) { selected.has(b.id) ? selected.delete(b.id) : selected.add(b.id); }
+      else if (!selected.has(b.id)) { selected.clear(); selected.add(b.id); }
+      for (const n of list.querySelectorAll(".block")) n.classList.toggle("selected", selected.has(n.dataset.id));
+    });
+    el.addEventListener("dragstart", onDragStart);
+    el.addEventListener("dragend", onDragEnd);
+    list.appendChild(el);
+    if (b.id === "q103") {
+      const drop = document.createElement("div");
+      drop.className = "drop"; drop.textContent = "In-page drop zone (control)";
+      drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+      drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+      drop.addEventListener("drop", (e) => {
+        e.preventDefault(); drop.classList.remove("over");
+        const got = [...e.dataTransfer.types].map(t => `${t}=${JSON.stringify(e.dataTransfer.getData(t)).slice(0, 80)}`);
+        post(`in-page drop: ${got.join(" | ")}`);
+      });
+      list.appendChild(drop);
+    }
+  }
+}
+
+let dragIds = [];
+function onDragStart(e) {
+  const id = e.currentTarget.dataset.id;
+  dragIds = selected.has(id) ? BLOCKS.filter(b => selected.has(b.id)).map(b => b.id) : [id];
+  const dt = e.dataTransfer;
+  dt.effectAllowed = "copyMove";
+  const scheme = document.getElementById("scheme").value;
+  const url = (q) => scheme === "https" ? `https://bristlenose.app/quote/${q}` : `bristlenose://quote/${q}`;
+  if (document.getElementById("t-uri").checked) dt.setData("text/uri-list", dragIds.map(url).join("\r\n"));
+  if (document.getElementById("t-plain").checked) dt.setData("text/plain", dragIds.map(q => byId(q).text).join("\n"));
+  if (document.getElementById("t-custom").checked) dt.setData("application/x-bristlenose-quote", JSON.stringify({ project: "demo", ids: dragIds }));
+  if (document.getElementById("t-html").checked) dt.setData("text/html", dragIds.map(q => `<blockquote>${byId(q).text}</blockquote>`).join(""));
+  if (document.getElementById("ghost-on").checked) {
+    const shown = dragIds.slice(0, 10);
+    ghost.innerHTML = shown.map((q, i) =>
+      `<div class="row" style="opacity:${(1 - i * 0.09).toFixed(2)}">${byId(q).text}</div>`).join("")
+      + (dragIds.length > 1 ? `<div class="badge">${dragIds.length}</div>` : "");
+    dt.setDragImage(ghost, 20, 14);
+  }
+  for (const n of list.querySelectorAll(".block")) n.classList.toggle("dragging", dragIds.includes(n.dataset.id));
+  post(`dragstart ids=[${dragIds}] types=[${[...dt.types]}] ghost=${document.getElementById("ghost-on").checked}`);
+}
+
+function onDragEnd(e) {
+  for (const n of list.querySelectorAll(".block")) n.classList.remove("dragging");
+  post(`dragend dropEffect=${e.dataTransfer.dropEffect} at client (${e.clientX},${e.clientY})`);
+}
+
+render();
+post("page loaded, UA " + navigator.userAgent);
+</script>
+</body>
+</html>

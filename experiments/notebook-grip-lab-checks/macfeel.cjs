@@ -94,6 +94,14 @@ const meta = process.platform === 'darwin' ? 'Meta' : 'Control'; // as the lab: 
       await p.keyboard.press('Escape'); await p.mouse.up(); await p.waitForTimeout(350);
       res['sectionCancel_' + preset] = { during, after: await sel(p), left: await left(p), errs: p._errs }; await p.close();
     }
+    // 10. A scattered selection dropped inside its own span gathers there, in order.
+    { const p = await page(); await p.click('.mk-dpresets button[data-p="finder"]'); // nothing moves while it drags
+      await click(p, 4); await click(p, 6, meta); await click(p, 8, meta);
+      const sister = await (await p.$$(F + ' .bn-nb-doc > .lab-block'))[5].boundingBox();
+      const g = await grip(p, 6, false); await p.mouse.move(g.x + 8, g.y + 10); await p.mouse.down();
+      for (let k = 1; k <= 8; k++) await p.mouse.move(g.x + 14, g.y + 10 + ((sister.y + sister.height + 3 - (g.y + 10)) * k) / 8);
+      await p.waitForTimeout(250); await p.mouse.up(); await p.waitForTimeout(350);
+      res.dropInsideOwnSpan = { order: await order(p), expected: 'Why pe|The st|Unsort|I got |My sis|If it |Check:|The co|I clos|Why do', left: await left(p), errs: p._errs }; await p.close(); }
     console.log(name, JSON.stringify(res));
     await b.close();
   }

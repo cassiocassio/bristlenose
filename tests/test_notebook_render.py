@@ -184,6 +184,31 @@ class TestRich:
         html = _render(client, "rich")["content"]
         assert "<img" not in html and "&lt;img" in html
 
+    def test_a_stored_unsafe_link_reaches_no_output_but_its_words_do(
+        self, tmp_path: Path
+    ) -> None:
+        """A study folder from someone else brings its own database, whose notebook
+        this server never validated: a javascript: link stored there must not
+        become a link in any writer (security review, 6 Dec 2026)."""
+        from bristlenose.server.models import Notebook
+
+        app, client = _study(tmp_path)
+        _write(client, _para("placeholder"))
+        bad = {"type": "text", "text": "click here",
+               "marks": [{"type": "link", "attrs": {"href": "javascript:alert(1)"}}]}
+        good = {"type": "text", "text": " and the study site",
+                "marks": [{"type": "link", "attrs": {"href": "https://example.org/study"}}]}
+        db = app.state.db_factory()
+        row = db.query(Notebook).one()
+        row.doc = json.dumps(_doc({"type": "paragraph", "content": [bad, good]}))
+        db.commit()
+        db.close()
+        for fmt in ("markdown", "rich", "slack"):  # the exported page filters its own (SAFE_HREF)
+            out = json.dumps(_render(client, fmt))
+            assert "javascript:" not in out, fmt
+            assert "click here" in out, fmt
+            assert "https://example.org/study" in out, fmt
+
 
 class TestNameCheck:
     def _doc(self, text: str) -> dict[str, Any]:

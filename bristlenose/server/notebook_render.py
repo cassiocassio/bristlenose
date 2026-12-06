@@ -40,6 +40,7 @@ from bristlenose.server.models import (
     Session as SessionModel,
 )
 from bristlenose.utils.markdown import escape_markdown_speech
+from bristlenose.utils.safe_url import safe_url_or_none
 from bristlenose.utils.text import safe_filename
 from bristlenose.utils.timecodes import format_timecode
 
@@ -213,7 +214,11 @@ def render(
                         bold="bold" in marks,
                         italic="italic" in marks,
                         highlight="highlight" in marks,
-                        href=(link.get("attrs") or {}).get("href") if link else None,
+                        # Checked again here: a study folder from someone else
+                        # brings a stored document this server never validated,
+                        # and a javascript: link would reach every writer
+                        # (security review, 6 Dec 2026). The words stay.
+                        href=safe_url_or_none((link.get("attrs") or {}).get("href")) if link else None,
                     )
                 )
             elif kind == "hardBreak":

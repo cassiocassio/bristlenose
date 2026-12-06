@@ -256,9 +256,17 @@ export function NotebookLens() {
   const [generation, setGeneration] = useState(0);
   const [stringsReady, setStringsReady] = useState(false);
   const [carried, setCarried] = useState<Carried | null>(null);
-  /** Text drained from a closed editor, kept until an editor has taken it: a
-   *  load that fails must not drop it. */
-  const pendingCarry = useRef<Carried | null>(null);
+  /** Whether this lens is still open. Text drained from a closed editor waits in
+   *  `unmerged` (module state) until a lens that is still open takes it: a load
+   *  that fails, or a lens left while loading, must not drop it (review, 6 Dec:
+   *  it waited in this lens's own ref, and went with the lens). */
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     // A failure here falls back to English keys; it must never leave the lens blank.
@@ -268,31 +276,24 @@ export function NotebookLens() {
   }, []);
 
   const reload = useCallback(() => {
-    setNotebookBlock("loading", true);
     // A save left behind by an editor that was closed goes first, so what loads includes it.
+    // What it cannot send waits in `unmerged`, unsent (the window's close,
+    // exports and the page's unload all wait), until an open lens's editor merges it.
     void drainDetached()
-      .then((c) => {
-        // Text an editor closed on before merging it comes first: it was never
-        // sent, so nothing newer can be in the drained saver's place.
-        const kept = takeUnmerged();
-        if (c ?? kept) pendingCarry.current = c ?? kept;
-        return getNotebook(client);
-      })
+      .then(() => getNotebook(client))
       .then((nb) => {
-        // Unsent from here until the editor has merged it: the window's close,
-        // exports and the page's unload all wait (silent-failure review, 6 Dec).
-        setNotebookBlock("carried", pendingCarry.current !== null);
-        setCarried(pendingCarry.current);
-        pendingCarry.current = null;
-        setNotebookBlock("loading", false);
+        // Left while loading: the text stays where it is, for the next open.
+        if (!live.current) return;
+        const carry = takeUnmerged();
+        // Unsent from here until the editor has merged it (silent-failure review, 6 Dec).
+        setNotebookBlock("carried", carry !== null);
+        setCarried(carry);
         setLoaded(nb);
         setFailed(false);
         setGeneration((g) => g + 1);
       })
       .catch(() => {
-        setFailed(true);
-        // Text carried from a closed editor waits for the next load: still unsent.
-        setNotebookBlock("loading", pendingCarry.current !== null);
+        if (live.current) setFailed(true);
       });
   }, [client]);
 
@@ -339,6 +340,10 @@ let detached: { saver: NotebookSaver; carried: Carried } | null = null;
  *  editor is handed it and merges it then (silent-failure review, 6 Dec). */
 let unmerged: Carried | null = null;
 
+/** A closed editor's saver being drained as the lens opens: still unsent until
+ *  its flush answers, so the page's close and the Mac's quit wait for it. */
+let draining = false;
+
 function keepUnmerged(next: Carried | null): void {
   unmerged = next;
   setNotebookBlock("carried", Boolean(next));
@@ -354,7 +359,7 @@ function takeUnmerged(): Carried | null {
 
 /** While unsent text waits with no editor open, closing the page asks first. */
 function guardUnload(e: BeforeUnloadEvent): void {
-  if (detached || unmerged) e.preventDefault();
+  if (detached || unmerged || draining) e.preventDefault();
 }
 
 function setDetached(next: { saver: NotebookSaver; carried: Carried } | null): void {
@@ -369,16 +374,24 @@ function keepDetached(saver: NotebookSaver, carried: Carried): void {
   setDetached({ saver, carried });
 }
 
-async function drainDetached(): Promise<Carried | null> {
+/** Send what a closed editor left unsent. What it still cannot send is kept in
+ *  `unmerged` for the next editor; it is never unguarded on the way (review,
+ *  6 Dec: the page could close, and the Mac quit, during the flush). */
+async function drainDetached(): Promise<void> {
   const pending = detached;
-  if (!pending) return null;
-  setDetached(null);
+  if (!pending) return;
+  // Not drained twice; still counted unsent (its block and the unload guard stay).
+  detached = null;
+  draining = true;
   const done = await Promise.race([
     pending.saver.flush(),
     new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000)),
   ]);
   pending.saver.dispose();
-  return done ? null : pending.carried;
+  if (!done) keepUnmerged(pending.carried);
+  draining = false;
+  // Only now is it off: sent, or held in `unmerged`. A saver kept meanwhile keeps its own.
+  if (!detached) setDetached(null);
 }
 
 /** The document's prose: everything but its evidence and withdrawal markers,

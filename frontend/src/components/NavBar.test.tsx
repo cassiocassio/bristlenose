@@ -15,6 +15,7 @@ import type { BarMode } from "../contexts/SidebarStore";
 import { resetConditionStore, startConditionPolling } from "../contexts/ConditionStore";
 import { apiGet } from "../utils/api";
 import { resetScreensAvailability } from "../islands/screens/availability";
+import { _resetExportCache } from "../utils/exportData";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -98,6 +99,23 @@ describe("NavBar", () => {
     // The Notebook lens's link is there while its flag is on (on, on the
     // notebook-lens branch; docs/design-notebook.md).
     expect(links).toHaveLength(6 + (featureFlags.notebook ? 1 : 0));
+  });
+
+  it("has no Notebook tab in an exported report", () => {
+    // The notebook is not in the export; its tab bounced the reader to Project
+    // (review, 6 Dec; docs/design-notebook.md: hidden under isExportMode()).
+    (window as unknown as Record<string, unknown>).BRISTLENOSE_EXPORT = {
+      version: 1, exported_at: "2026-12-06T00:00:00Z", health: {}, endpoints: {},
+    };
+    _resetExportCache();
+    try {
+      renderNavBar();
+      expect(screen.getByText("Quotes")).toBeInTheDocument();
+      expect(screen.queryByText("Notebook")).toBeNull();
+    } finally {
+      delete (window as unknown as Record<string, unknown>).BRISTLENOSE_EXPORT;
+      _resetExportCache();
+    }
   });
 
   it("nav is a <nav> element (not role=tablist)", () => {

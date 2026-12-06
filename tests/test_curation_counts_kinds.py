@@ -382,3 +382,26 @@ class TestThroughTheRealRoutes:
             counts = curation_counts.read(out)
 
         assert counts is not None and counts.renamed_speakers == 1
+
+
+def test_a_signal_card_is_not_counted_as_a_quote_but_still_confirms() -> None:
+    """Review, 6 Dec: "5 quotes in the notebook" for 2 quotes and 3 signal cards.
+    A signal card is not a quote; but Re-analyse discards it with the notebook,
+    so a notebook of signal cards alone still asks (it counts as the writing)."""
+    from sqlalchemy import text
+
+    from tests.test_notebook_signals import _add_signal, _cards, _key
+    from tests.test_signal_snapshot_filter import _stored_project
+
+    client = _stored_project()
+    codebook, sig = _cards(client)[0]
+    assert _add_signal(client, codebook, _key(sig)).status_code == 200
+    db = client.app.state.db_factory()
+    try:
+        def count(sql: str) -> int:
+            return int(db.execute(text(sql.format(pid=1))).scalar() or 0)
+
+        assert count(curation_counts.NOTEBOOK_QUOTES_SQL) == 0
+        assert count(curation_counts.NOTEBOOK_WRITING_SQL) == 1
+    finally:
+        db.close()

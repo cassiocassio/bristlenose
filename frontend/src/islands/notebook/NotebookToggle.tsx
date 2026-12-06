@@ -81,7 +81,9 @@ function refusalMessage(on: boolean, reason: string): string {
   return i18n.t(on ? "notebook:notAdded" : "notebook:notRemoved");
 }
 
-async function writeOne(id: string, on: boolean): Promise<boolean> {
+/** True when this click changed the notebook, "already" when it was already so
+ *  (not a failure, but nothing for Undo to take back), false when refused. */
+async function writeOne(id: string, on: boolean): Promise<boolean | "already"> {
   try {
     if (on) {
       try {
@@ -101,8 +103,8 @@ async function writeOne(id: string, on: boolean): Promise<boolean> {
   } catch (e) {
     const reason = e instanceof NotebookRequestError ? e.refusal.reason : "";
     // Already where the click wanted it: not a failure.
-    if (on && reason === "already_in_notebook") return true;
-    if (!on && reason === "not_in_notebook") return true;
+    if (on && reason === "already_in_notebook") return "already";
+    if (!on && reason === "not_in_notebook") return "already";
     toast(refusalMessage(on, reason), undefined, "warning");
     return false;
   }
@@ -131,8 +133,11 @@ export async function setInNotebook(
   for (const id of targets) {
     const ok = await writeOne(id, on);
     pending.delete(id);
-    if (ok) landed.push(id);
-    else {
+    // Only what this click changed goes on the undo stack: a quote already in
+    // the notebook keeps its place in the writing when the add is undone
+    // (review, 6 Dec: undo took it out too).
+    if (ok === true) landed.push(id);
+    else if (ok === false) {
       const was = before.get(id);
       if (was === undefined) overrides.delete(id);
       else overrides.set(id, was);

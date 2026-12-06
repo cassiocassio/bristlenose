@@ -215,10 +215,11 @@ enum CurationCountsReader {
                 WHERE q.project_id = \(pid)
                 """),
             // The Python queries (`NOTEBOOK_QUOTES_SQL`, `NOTEBOOK_WRITING_SQL`) are
-            // these, word for word: a text node, a person or tag chip, or a title or
-            // note on a quote in it is the researcher's writing.
+            // these, word for word: a text node, a person or tag chip, a signal card,
+            // or a title or note on a quote in it is the researcher's writing. A
+            // signal card is not counted as a quote.
             let notebookQuotes = count(db, tables, of: "notebook_blocks", joining: [], """
-                SELECT COUNT(*) FROM notebook_blocks WHERE attached = 1 AND project_id = \(pid)
+                SELECT COUNT(*) FROM notebook_blocks WHERE attached = 1 AND kind = 'quote' AND project_id = \(pid)
                 """),
             let notebookWriting = count(db, tables, of: "notebooks", joining: ["notebook_blocks"], """
                 SELECT COUNT(*) FROM notebooks n WHERE n.project_id = \(pid) AND (
@@ -226,7 +227,7 @@ enum CurationCountsReader {
                 OR instr(n.doc, '"type":"mention"') > 0
                 OR instr(n.doc, '"type":"tag"') > 0
                 OR EXISTS (SELECT 1 FROM notebook_blocks b WHERE b.notebook_id = n.id AND b.attached = 1
-                AND (COALESCE(b.title, '') != '' OR COALESCE(b.note, '') != '')))
+                AND (b.kind = 'signal' OR COALESCE(b.title, '') != '' OR COALESCE(b.note, '') != '')))
                 """)
         else {
             return nil

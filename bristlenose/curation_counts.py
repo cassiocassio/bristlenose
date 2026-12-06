@@ -47,15 +47,17 @@ RENAMED_SPEAKERS_SQL = (
 )
 
 
-#: The quotes in the report's notebook.
+#: The quotes in the report's notebook (not its signal cards, which are rows
+#: too: review, 6 Dec, "5 quotes" for 2 quotes and 3 cards).
 NOTEBOOK_QUOTES_SQL = (
-    "SELECT COUNT(*) FROM notebook_blocks WHERE attached = 1 AND project_id = {pid}"
+    "SELECT COUNT(*) FROM notebook_blocks WHERE attached = 1 AND kind = 'quote' AND project_id = {pid}"
 )
 
 #: 1 when the report's notebook holds any of the researcher's writing, else 0:
 #: a text node, a person or tag chip (the document is stored compact,
-#: ``notebook._dump``, so a node reads ``"type":"text"``), or a title or note on
-#: a quote in it. The Mac's two queries are these, word for word (held by
+#: ``notebook._dump``, so a node reads ``"type":"text"``), a signal card the
+#: researcher put in it (Re-analyse discards it too), or a title or note on a
+#: quote in it. The Mac's two queries are these, word for word (held by
 #: test_the_two_notebook_queries_are_the_mac_ones).
 NOTEBOOK_WRITING_SQL = (
     "SELECT COUNT(*) FROM notebooks n WHERE n.project_id = {pid} AND ("
@@ -63,7 +65,7 @@ NOTEBOOK_WRITING_SQL = (
     "OR instr(n.doc, '\"type\":\"mention\"') > 0 "
     "OR instr(n.doc, '\"type\":\"tag\"') > 0 "
     "OR EXISTS (SELECT 1 FROM notebook_blocks b WHERE b.notebook_id = n.id AND b.attached = 1 "
-    "AND (COALESCE(b.title, '') != '' OR COALESCE(b.note, '') != '')))"
+    "AND (b.kind = 'signal' OR COALESCE(b.title, '') != '' OR COALESCE(b.note, '') != '')))"
 )
 
 

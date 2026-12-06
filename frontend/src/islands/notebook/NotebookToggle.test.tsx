@@ -125,6 +125,29 @@ describe("NotebookToggle", () => {
     expect(isInNotebook("q-p1-60", true)).toBe(false);
   });
 
+  it("does not undo a quote that was already in the notebook", async () => {
+    // Three selected, one already placed in the writing: undo takes out only the
+    // two this add put in (review, 6 Dec: it took all three out).
+    const removed: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes("/notebook?client=")) return respond({ analysisGen: "g1", blocks: [], doc: {} });
+        const body = JSON.parse(String(init?.body));
+        if (url.endsWith("/notebook/blocks/remove")) {
+          removed.push(String(body.quoteId));
+          return respond({ blockId: "b", revision: 2 });
+        }
+        if (body.ref.id === "q-p1-81") return respond({ reason: "already_in_notebook" }, 409);
+        return respond({ blockId: "b", revision: 1, attached: true });
+      }),
+    );
+    await setInNotebook(["q-p1-80", "q-p1-81", "q-p1-82"], true, () => false);
+    await undo();
+    expect(removed).toEqual(["q-p1-80", "q-p1-82"]);
+    expect(isInNotebook("q-p1-81", false)).toBe(true);
+  });
+
   it("gives way to the quotes load once it says something new", () => {
     noteMembership(["q-p1-70"], true); // the editor added it
     expect(isInNotebook("q-p1-70", false)).toBe(true);

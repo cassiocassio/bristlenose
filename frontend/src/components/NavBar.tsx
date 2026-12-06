@@ -16,6 +16,7 @@ import { setNavTabs } from "../contexts/SidebarStore";
 import { useNavBarMode } from "../contexts/TocShowing";
 import { useScreensAvailable } from "../islands/screens/availability";
 import { featureFlags } from "../utils/featureFlags";
+import { isExportMode } from "../utils/exportData";
 
 interface NavBarProps {
   onExportReport?: () => void;
@@ -86,7 +87,9 @@ export function NavBar({ onExportReport, onSendToMiro, onSendToFigJam, onSetting
   const probeFull = useRef<HTMLSpanElement>(null);
   const probeCondensed = useRef<HTMLSpanElement>(null);
   const tabs = TAB_ROUTES.filter(
-    (r) => (r.lens !== "screens" || screens) && (r.lens !== "notebook" || featureFlags.notebook),
+    // No Notebook in an exported report: the notebook is not in it, and the tab
+    // only bounced the reader to Project (docs/design-notebook.md).
+    (r) => (r.lens !== "screens" || screens) && (r.lens !== "notebook" || (featureFlags.notebook && !isExportMode())),
   );
   const labelKey = tabs.map((r) => t(r.key)).join("\u0000") + (IS_DEV ? "\u0000Specimen" : "");
   useBarMeasure(navRef, ":scope > .bn-tab", probeFull, probeCondensed, setNavTabs, labelKey);

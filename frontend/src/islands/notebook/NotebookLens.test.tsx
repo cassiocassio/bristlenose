@@ -124,6 +124,79 @@ describe("the notebook lens keeps the researcher's text", () => {
     await waitFor(() => expect(puts.some((p) => p.includes("PRECIOUS"))).toBe(true), { timeout: 12000 });
   }, 40000);
 
+  it("keeps unsent text when the lens is left again while it is still loading", async () => {
+    // Review, 6 Dec: the drained text sat in the loading lens's own ref, so
+    // leaving during "Loading…" dropped it, and the quit check said "not
+    // saved" for ever after.
+    let down = false;
+    let release: (() => void) | null = null;
+    let gets = 0;
+    const puts: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          if (down) throw new TypeError("Failed to fetch");
+          puts.push(String(init.body));
+          return respond({ revision: 2, lineage: "L", dropped: [] });
+        }
+        if (url.includes("/notebook?client=")) {
+          gets += 1;
+          // The second open's load is slow: it answers only after that lens has gone.
+          if (gets === 2) return new Promise<Response>((r) => (release = () => r(respond(notebook("")))));
+          return respond(notebook(""));
+        }
+        return respond({ held: true });
+      }),
+    );
+    const first = render(<NotebookLens />);
+    const dom = await editorDom();
+    down = true;
+    type(dom, "LEFT WHILE LOADING");
+    first.unmount();
+    const second = render(<NotebookLens />);
+    await waitFor(() => expect(gets).toBe(2), { timeout: 12000 }); // drained; its load is out
+    second.unmount(); // left again during "Loading…"
+    down = false;
+    await act(async () => {
+      release?.();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    render(<NotebookLens />);
+    const dom3 = await editorDom();
+    expect(dom3.editor.getText()).toContain("LEFT WHILE LOADING");
+    await waitFor(() => expect(puts.some((p) => p.includes("LEFT WHILE LOADING"))).toBe(true), { timeout: 12000 });
+  }, 40000);
+
+  it("asks before the page closes while a closed editor's text is still being sent", async () => {
+    // Review, 6 Dec: opening the lens again took the guard off before the
+    // left-behind save had answered, so the page could close with it unsent.
+    let hangPut = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          if (hangPut) return new Promise<Response>(() => {});
+          return respond({ revision: 2, lineage: "L", dropped: [] });
+        }
+        if (url.includes("/notebook?client=")) return respond(notebook(""));
+        return respond({ held: true });
+      }),
+    );
+    const first = render(<NotebookLens />);
+    const dom = await editorDom();
+    hangPut = true;
+    type(dom, "STILL SENDING");
+    await new Promise((r) => setTimeout(r, 1200)); // its save is out, unanswered
+    first.unmount();
+    render(<NotebookLens />); // the drain waits on that save
+    await new Promise((r) => setTimeout(r, 50));
+    const e = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    await editorDom(); // the drain gives up after 8 s; the text is carried in
+  }, 40000);
+
   it("on Edit Here, holds its text rather than send it over another window's newer writing", async () => {
     let server = notebook("", 1);
     let leaseTaken = false;

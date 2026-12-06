@@ -14,18 +14,67 @@ struct AskWindowRoot: View {
     @ObservedObject private var host = AskHost.shared
 
     var body: some View {
-        AskPanelView(session: host.session)
+        AskPanelView(session: host.session, draft: $host.draft)
             .frame(minWidth: 300, idealWidth: 340, minHeight: 420)
             // The menu bar finds the front window's report through this value
             // (ContentView). Without it, Edit ▸ Undo after a hide reached no
             // report while Ask was in front (review finding 5, states Q4).
             .focusedSceneValue(\.bridge, host.session.bridge)
+            .onDisappear { if host.presentation == .window { host.presentation = .fish } }
+    }
+}
+
+/// The experimental native layer belongs to the report, not its web page.
+struct AskOverlay: View {
+    @ObservedObject private var host = AskHost.shared
+    let bridge: BridgeHandler
+    let openWindow: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let ownsSession = host.session.bridge === bridge
+        let mode = ownsSession ? host.presentation : .fish
+        Group {
+            if mode == .fish {
+                Button {
+                    host.attach(bridge)
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
+                        host.presentation = .composer
+                    }
+                } label: {
+                    Image("ask-fish").resizable().scaledToFit().frame(width: 50, height: 50)
+                        .clipShape(Circle()).padding(5).background(.regularMaterial, in: Circle())
+                        .shadow(radius: 5, y: 2)
+                }
+                .buttonStyle(.plain).help("Ask").accessibilityLabel("Ask")
+            } else if mode == .composer {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("Ask").font(.headline)
+                        Spacer()
+                        Button { host.session.reset(); host.draft = "" } label: { Image(systemName: "square.and.pencil") }
+                            .help("New Ask Chat")
+                        Button { host.presentation = .window; openWindow() } label: { Image(systemName: "arrow.up.right.square") }
+                            .help("Open Ask in New Window")
+                        Button { host.presentation = .fish } label: { Image(systemName: "xmark") }
+                            .help("Close Ask")
+                    }
+                    .buttonStyle(.plain).padding(10)
+                    AskPanelView(session: host.session, draft: $host.draft)
+                        .frame(height: host.session.items.isEmpty ? 100 : 290)
+                }
+                .frame(width: 380)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .clipShape(RoundedRectangle(cornerRadius: 16)).shadow(radius: 10, y: 4)
+            }
+        }
+        .padding(12)
     }
 }
 
 struct AskPanelView: View {
     @ObservedObject var session: AskSession
-    @State private var draft = ""
+    @Binding var draft: String
     @FocusState private var composerFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

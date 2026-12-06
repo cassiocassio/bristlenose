@@ -2109,7 +2109,10 @@ extension AskSession {
 @MainActor
 final class AskHost: ObservableObject {
     static let shared = AskHost()
+    enum Presentation { case fish, composer, window, hidden }
     @Published private(set) var session = AskSession(bridge: nil)
+    @Published var presentation: Presentation = .fish
+    @Published var draft = ""
 
     /// Point Ask at this report window. A different window starts afresh;
     /// the never-attached stand-in (no report in front) changes nothing.
@@ -2118,6 +2121,7 @@ final class AskHost: ObservableObject {
         if session.bridge !== bridge {
             session.reset()
             session = AskSession(bridge: bridge)
+            draft = ""
         }
     }
 

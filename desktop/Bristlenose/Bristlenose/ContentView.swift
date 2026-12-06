@@ -825,6 +825,13 @@ struct ContentView: View {
                 }
         } detail: {
             detail
+                #if DEBUG
+                .overlay(alignment: .bottomTrailing) {
+                    if bridgeHandler.documentState == .spa {
+                        AskOverlay(bridge: bridgeHandler) { openWindow(id: "ask") }
+                    }
+                }
+                #endif
                 .toolbar {
                     toolbarLeading
                     toolbarTrailing

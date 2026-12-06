@@ -83,6 +83,37 @@ function selectCard(editor: Editor, index: number) {
   editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, blockStart(editor.state.doc, index))));
 }
 
+describe("a selection wears the block frame (theme/molecules/block-frame.css)", () => {
+  const frames = (editor: Editor) => {
+    const layer = editor.view.dom.parentElement?.querySelector(":scope > .bn-block-frame-layer");
+    return [...(layer?.children ?? [])].map((f) =>
+      `${f.hasAttribute("data-joined-start") ? "=" : "("}${f.hasAttribute("data-joined-end") ? "=" : ")"}`,
+    );
+  };
+
+  it("draws one frame per selected block, joined between neighbours, and none once it ends", () => {
+    const { editor } = makeEditor();
+    expect(editor.view.dom.parentElement).not.toBeNull();
+    selectCard(editor, 2);
+    expect(frames(editor)).toEqual(["()"]); // a card picked alone
+    shiftDown(editor);
+    shiftDown(editor);
+    // A run of three: the middle one meets both neighbours (four square corners).
+    expect(frames(editor)).toEqual(["(=", "==", "=)"]);
+    editor.commands.setTextSelection(2);
+    expect(frames(editor)).toEqual([]);
+  });
+
+  it("takes its frames away with the editor", () => {
+    const { editor } = makeEditor();
+    const host = editor.view.dom.parentElement!;
+    selectCard(editor, 2);
+    editor.destroy();
+    editors = editors.filter((e) => e !== editor);
+    expect(host.querySelector(".bn-block-frame")).toBeNull();
+  });
+});
+
 describe("Shift-↑ and Shift-↓ extend a selection of blocks", () => {
   it("start from a selected card, grow a block at a time, and shrink back to the card", () => {
     const { editor } = makeEditor();

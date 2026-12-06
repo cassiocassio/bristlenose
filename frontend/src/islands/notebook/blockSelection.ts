@@ -29,6 +29,7 @@ import {
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode, Slice } from "@tiptap/pm/model";
 import type { Mappable } from "@tiptap/pm/transform";
+import { drawBlockFrames } from "../../utils/blockFrames";
 
 /** Where top-level block ``index`` starts. */
 export function blockStart(doc: PMNode, index: number): number {
@@ -342,6 +343,25 @@ export function moveBlockBy(state: EditorState, up: boolean) {
 
 const key = new PluginKey<number | null>("bnBlockSelection");
 
+/** The selected blocks' DOM, as one run (a selection of blocks is contiguous):
+ *  every block of a block selection, or the one top-level block a node
+ *  selection holds (a card picked by its grip). */
+function selectedBlocks(view: EditorView): HTMLElement[][] {
+  const sel = view.state.selection;
+  const run: HTMLElement[] = [];
+  if (sel instanceof BlockSelection) {
+    view.state.doc.nodesBetween(sel.from, sel.to, (_node, pos) => {
+      const dom = view.nodeDOM(pos);
+      if (dom instanceof HTMLElement) run.push(dom);
+      return false;
+    });
+  } else if (sel instanceof NodeSelection && sel.$from.depth === 0) {
+    const dom = view.nodeDOM(sel.from);
+    if (dom instanceof HTMLElement) run.push(dom);
+  }
+  return run.length ? [run] : [];
+}
+
 function setGap(view: EditorView, gap: number | null) {
   if (key.getState(view.state) !== gap) view.dispatch(view.state.tr.setMeta(key, gap));
 }
@@ -377,7 +397,24 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
           };
           const types = ["mousedown", "keydown", "dragend"] as const;
           types.forEach((t) => window.addEventListener(t, backstop, true));
-          return { destroy: () => types.forEach((t) => window.removeEventListener(t, backstop, true)) };
+          // The selection's look: the design system's block frame, drawn behind
+          // each selected block (utils/blockFrames.ts), again on every change
+          // and whenever the page reflows (a resize, a card's text arriving).
+          const host = editorView.dom.parentElement;
+          const draw = () => {
+            if (host) drawBlockFrames(host, selectedBlocks(editorView));
+          };
+          const reflow = typeof ResizeObserver === "function" ? new ResizeObserver(draw) : null;
+          reflow?.observe(editorView.dom);
+          draw();
+          return {
+            update: draw,
+            destroy: () => {
+              types.forEach((t) => window.removeEventListener(t, backstop, true));
+              reflow?.disconnect();
+              if (host) drawBlockFrames(host, []);
+            },
+          };
         },
         state: {
           init: () => null,

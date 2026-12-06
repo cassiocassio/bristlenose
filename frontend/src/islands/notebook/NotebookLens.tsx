@@ -1367,7 +1367,8 @@ function NotebookEditor({
         </div>
       ) : null}
       <NotebookContext.Provider value={ctx}>
-        <EditorContent editor={editor} />
+        {/* Hosts the selection's block frames, behind the page (theme/molecules/block-frame.css). */}
+        <EditorContent editor={editor} className="bn-block-frame-host" />
       </NotebookContext.Provider>
       {editor ? <FormatBar editor={editor} editable={!readOnly} /> : null}
       {editor ? (

@@ -1,0 +1,75 @@
+/* Molecule: block frame.
+
+   Role: shows which blocks of writing are selected, and is what a selection
+   looks like when it is picked up and dragged (the --lifted modifier adds only
+   the lift), so a drag never starts with a change of look (owner, 6 Dec 2026).
+
+   A frame is its own element, drawn on a layer behind the blocks, never a style
+   on the block itself: a block may hold a quote card, which must go on looking
+   like a quote card, and a block's own margins (which a frame cannot read) are
+   what it must reach across. The code that draws frames
+   (frontend/src/utils/blockFrames.ts) measures each block and places one frame
+   per block; this file is everything they look like.
+
+   A run of adjacent selected blocks: each block keeps its own frame, and where
+   two meet the frames join half way across the gap between them, with square
+   corners and one shared hairline. In a run of three, the middle frame has four
+   square corners. data-joined-start / data-joined-end mark a frame that meets
+   the one before / after it.
+
+   Geometry: the drawing code gives each frame the block's own box (or the
+   meeting line, at a join); the bleed is added here, so it stays a token.
+
+   Tokens: --bn-block-frame-* (tokens.css). */
+
+/* The positioned, isolated box the layer sits in: the layer goes behind the
+   blocks' text but above the page's background. */
+.bn-block-frame-host {
+  position: relative;
+  isolation: isolate;
+}
+
+.bn-block-frame-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.bn-block-frame {
+  position: absolute;
+  box-sizing: content-box;
+  padding: var(--bn-block-frame-bleed);
+  margin: calc(-1 * var(--bn-block-frame-bleed));
+  background: var(--bn-block-frame-fill);
+  border: 1px solid var(--bn-block-frame-keyline);
+  border-radius: var(--bn-block-frame-radius);
+  pointer-events: none;
+}
+
+/* Meets the frame before it: starts on the meeting line, with no bleed, square
+   corners, and its top hairline is the one the two share. */
+.bn-block-frame[data-joined-start] {
+  padding-block-start: 0;
+  margin-block-start: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* Meets the frame after it: ends on the meeting line, square, with no line of
+   its own there (the next frame's top hairline is the shared one). */
+.bn-block-frame[data-joined-end] {
+  padding-block-end: 0;
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.bn-window-inactive .bn-block-frame {
+  background: var(--bn-block-frame-fill-inactive);
+}
+
+/* Picked up: the same frame, lifted. */
+.bn-block-frame--lifted {
+  box-shadow: var(--bn-block-frame-lift);
+}

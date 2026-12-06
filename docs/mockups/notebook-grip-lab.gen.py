@@ -40,6 +40,7 @@ THEME = [
     "bristlenose/theme/atoms/toggle.css",
     "bristlenose/theme/molecules/quote-actions.css",
     "bristlenose/theme/molecules/editable-text.css",
+    "bristlenose/theme/molecules/block-frame.css",
     "frontend/src/islands/notebook/notebook-toggle.css",
 ]
 COMMITTED = "frontend/src/islands/notebook/notebook.css"
@@ -58,6 +59,21 @@ def committed(path: str) -> str:
 
 
 SHIPPED = "".join(inline(p) for p in THEME) + committed(COMMITTED)
+
+# The frames a selection wears are placed by the product's own code: compiled
+# from frontend/src/utils/blockFrames.ts with the project's TypeScript, so the
+# lab cannot draw them differently from the notebook.
+FRAMES_TS = "frontend/src/utils/blockFrames.ts"
+FRAMES_JS = subprocess.run(
+    [
+        "node", "-e",
+        "const ts=require('typescript');const fs=require('fs');"
+        "process.stdout.write(ts.transpileModule(fs.readFileSync(process.argv[1],'utf8'),"
+        "{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.ESNext}}).outputText)",
+        str(ROOT / FRAMES_TS),
+    ],
+    cwd=ROOT / "frontend", capture_output=True, text=True, check=True,
+).stdout.replace("export function", "function").replace("export {};", "")
 
 PLUS_SVG = (
     '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" '
@@ -227,7 +243,9 @@ LAB = """
 .lab-ghost { position: absolute; inset: 0 auto auto 0; z-index: 20; pointer-events: none; will-change: transform; }
 .lab-ghost .lab-ctl { display: none; }
 .lab-ghost[data-kind="snapshot"] { opacity: 0.6; }
-.lab-ghost[data-kind="lifted"] { opacity: var(--ghost-op, 1); padding: 6px; background: var(--bn-colour-bg); border-radius: var(--bn-radius-md); box-shadow: var(--bn-modal-shadow); }
+/* Lifted: the block frame the selection wore (theme/molecules/block-frame.css), lifted. */
+.lab-ghost[data-kind="lifted"] { opacity: var(--ghost-op, 1); padding: var(--bn-block-frame-bleed); background: var(--bn-block-frame-fill);
+  border: 1px solid var(--bn-block-frame-keyline); border-radius: var(--bn-block-frame-radius); box-shadow: var(--bn-block-frame-lift); }
 /* A lifted card is what it carries, not the room around it: no empty title or
    note slots, and no taller than 8rem (it fades out), so it never covers the
    page the pointer is reading. */
@@ -668,6 +686,26 @@ function dragPreset(k) {
 const MAC = /Mac/.test(navigator.platform || navigator.userAgent);
 const isMeta = (e) => (MAC ? e.metaKey : e.ctrlKey);
 const selectedOf = (r) => blocksOf(r).filter((x) => x.classList.contains('bn-nb-in-selection'));
+/* Picks wear the block frame, placed by the product's code (drawBlockFrames,
+   compiled in above): a run of adjacent picks is one run of joined frames. */
+function frameRuns(r) {
+  const runs = []; let run = [];
+  blocksOf(r).forEach((b) => {
+    // The block itself (the lab's heading, paragraph or card), as the notebook
+    // measures its own block: not the lab's wrapper, whose box holds margins.
+    if (b.classList.contains('bn-nb-in-selection')) run.push(b.querySelector('.lab-body')?.firstElementChild || b);
+    else if (run.length) { runs.push(run); run = []; }
+  });
+  if (run.length) runs.push(run);
+  return runs;
+}
+function drawFrames(r) {
+  const doc = r.querySelector('.bn-nb-doc');
+  if (!doc) return;
+  // Only when missing: re-adding a class is a mutation, and the observer below would loop.
+  if (!doc.parentElement.classList.contains('bn-block-frame-host')) doc.parentElement.classList.add('bn-block-frame-host');
+  drawBlockFrames(doc.parentElement, frameRuns(r));
+}
 function select(r, b, mod) {
   const all = blocksOf(r);
   if (mod === 'toggle') { b.classList.toggle('bn-nb-in-selection'); r._anchor = all.indexOf(b); return; }
@@ -1119,6 +1157,14 @@ document.addEventListener('pointercancel', abandon);
 document.addEventListener('lostpointercapture', (e) => { if (drag && e.pointerId === drag.id) abandon(); });
 addEventListener('blur', abandon);
 addEventListener('resize', abandon);
+/* Frames follow every pick, reorder and page swap, and a resize. */
+roots().forEach((r) => {
+  let queued = false;
+  const redraw = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; drawFrames(r); }); };
+  new MutationObserver(redraw).observe(r, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', redraw);
+  drawFrames(r);
+});
 let lastRoot = null;
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && drag?.started) { e.preventDefault(); finishDrag(false); return; }
@@ -1183,6 +1229,7 @@ HTML = f"""<!DOCTYPE html>
 <div class="mk-frame dark"><div class="mk-title">Dark</div><div class="mk-stage lab-root">{PAGE}</div></div>
 {COMMENTARY}
 <script>
+{FRAMES_JS}
 {JS.replace("%PRESETS%", json.dumps(PRESETS)).replace("%DRAG_JS%", DRAG_JS.replace("%DRAG_PRESETS%", json.dumps(DRAG_PRESETS)).replace("%PILE%", json.dumps(PILE)))}
 </script>
 </body>

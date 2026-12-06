@@ -70,6 +70,8 @@ LINES_SVG = (
 
 LAB = """
 /* ════ The lab's own controls (NEW; not the product) ════ */
+/* --dot registered, so the grip's dots can grow by transition. */
+@property --dot { syntax: "<length>"; inherits: true; initial-value: 0.75px; }
 .lab-root {
   --dot: 0.75px;        /* dot diameter at rest */
   --dot-hover: 1.25px;  /* dot diameter under the pointer (owner, 6 Dec) */
@@ -83,13 +85,25 @@ LAB = """
   --rest: 0;            /* opacity at rest (0: on hover only) */
 }
 .lab-block { position: relative; }
-/* The margin column: the + then the grip, standing off the page by --edge. */
+/* The margin column: the + then the grip. Its box is the REVEAL zone: it runs
+   to the page's edge (the --edge strip included) and half-way into the gaps
+   above and below, so neighbouring zones touch and moving down the margin or
+   out from the text to the grip never crosses dead space (flicker, measured).
+   Padding brings its children back to the block's own depth. */
 .lab-ctl {
-  position: absolute; inset-block: 0; inset-inline-end: calc(100% + var(--edge));
+  position: absolute; inset-inline-end: 100%;
+  inset-block: calc(-1 * var(--above, 0px) / 2) calc(-1 * var(--below, 0px) / 2);
+  padding-block: calc(var(--above, 0px) / 2) calc(var(--below, 0px) / 2);
+  padding-inline-end: var(--edge);
   display: flex; gap: var(--gap); align-items: stretch;
-  opacity: var(--rest); transition: opacity 120ms;
+  opacity: var(--rest);
+  /* House motion (docs/design-motion.md): leaving, a 100ms grace then an
+     ease-in fade; arriving, at once, ease-out. */
+  transition: opacity 100ms ease-in 100ms;
 }
-.lab-block:hover > .lab-ctl, .lab-root.lab-show .lab-ctl, .lab-block:focus-within > .lab-ctl { opacity: 1; }
+.lab-block:hover > .lab-ctl, .lab-root.lab-show .lab-ctl, .lab-block:focus-within > .lab-ctl {
+  opacity: 1; transition: opacity 100ms ease-out 0s;
+}
 /* The +: first line, its own hover. */
 .lab-plus {
   align-self: flex-start; margin-block-start: var(--first, 2px);
@@ -98,8 +112,10 @@ LAB = """
   background: none; color: var(--bn-colour-muted); cursor: pointer;
 }
 /* Placed on the seam or past it, the + overlaps the next block's box: it stays
-   above it, or the next block takes the pointer. */
-.lab-plus { position: relative; z-index: 2; }
+   above it, or the next block takes the pointer. Its TARGET is a point: the
+   glyph's 24px and 4px around (32px), half the gap to the grip left clear. */
+.lab-plus { position: relative; z-index: 2; transition: background-color var(--bn-transition-fast), color var(--bn-transition-fast); }
+.lab-plus::after { content: ""; position: absolute; inset: -4px; }
 .lab-plus:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
 .lab-plus:active { background: var(--bn-colour-border); }
 .lab-root.lab-plus-round .lab-plus { border-radius: 50%; }
@@ -110,6 +126,13 @@ LAB = """
   border-radius: var(--bn-radius-sm); color: var(--bn-colour-muted);
 }
 .lab-grip::before { content: ""; position: absolute; inset-block: 3px; inset-inline-start: 50%; translate: -50% 0; }
+/* The grip's TARGET is a strip: the block's full depth, widened toward the page
+   across the --edge strip (not toward the +). The cursor says grab at once;
+   the dots grow after an 80ms hover intent (docs/design-motion.md, drag
+   handles), so a pointer only passing does not set them off. */
+.lab-grip::after { content: ""; position: absolute; inset-block: 0; inset-inline: 0 calc(-1 * var(--edge)); }
+.lab-grip { transition: --dot 100ms ease-in 0s, color 100ms ease-in 0s; }
+.lab-grip:hover { transition: --dot 150ms ease-out 80ms, color 150ms ease-out 80ms; }
 /* dots: closer and finer, the full depth */
 .lab-root[data-grip="dots"] .lab-grip::before {
   inline-size: var(--strip);
@@ -174,6 +197,17 @@ LAB = """
    quote on the page's edge, so its grip stands beside it. */
 .lab-ev .bn-nb-evidence { margin-inline-start: 0; margin-block: 0; }
 .lab-block + .lab-block { margin-block-start: 0.6em; }
+/* Show the three zones: reveal (dotted grey), the +'s target (blue), the
+   grip's target (amber). */
+.lab-root.lab-targets .lab-ctl { opacity: 1; outline: 1px dotted var(--bn-colour-muted); outline-offset: -1px; }
+.lab-root.lab-targets .lab-plus::after { background: color-mix(in srgb, #2b7de9 18%, transparent); outline: 1px dashed #2b7de9; }
+.lab-root.lab-targets .lab-grip::after { background: color-mix(in srgb, #d98a00 16%, transparent); outline: 1px dashed #d98a00; }
+/* Reduced motion: no fades or growth, but the grace and intent delays stay
+   (they stop flicker; they are not motion). */
+@media (prefers-reduced-motion: reduce) {
+  .lab-ctl, .lab-plus, .lab-grip { transition-duration: 0s !important; }
+}
+
 /* First-line offsets, per kind (the + and lines centre on the first line). */
 .lab-h2 { --first: 6px; }
 .lab-p { --first: 4px; }
@@ -285,8 +319,10 @@ function readout() {
   const grips = blocks.map((b) => { const g = b.querySelector('.lab-grip').getBoundingClientRect(); const h = b.getBoundingClientRect().height; return `${Math.round(g.width)}×${Math.round(g.height)} of ${Math.round(h)}`; });
   const g0 = blocks[0].querySelector('.lab-grip').getBoundingClientRect();
   const gap = Math.round(g0.left - plus.right);
+  const ph = r.querySelector('.lab-plus'); const pa = getComputedStyle(ph, '::after');
+  const plusHit = Math.round(plus.width - 2 * parseFloat(pa.insetInlineStart || pa.left || 0));
   document.getElementById('readout').textContent =
-    `+ target ${Math.round(plus.width)}×${Math.round(plus.height)} px · gap + to grip ${gap} px · grip targets (w×h of block h): ${grips.join(' · ')} · margin used ${Math.round(blocks[0].getBoundingClientRect().left - plus.left)} px`;
+    `+ glyph ${Math.round(plus.width)}×${Math.round(plus.height)}, target ${plusHit}×${plusHit} px · gap + to grip ${gap} px · grip targets (w×h of block h): ${grips.join(' · ')} · margin used ${Math.round(blocks[0].getBoundingClientRect().left - plus.left)} px`;
 }
 for (const n of Object.keys(sliders)) document.getElementById('in-' + n).addEventListener('input', (e) => set(n, e.target.value));
 root('.mk-presets button').forEach((b) => b.addEventListener('click', () => preset(b.dataset.p)));
@@ -297,14 +333,17 @@ function measure() {
   roots().forEach((r) => {
     const blocks = [...r.querySelectorAll('.lab-block')];
     blocks.forEach((b, i) => {
-      const next = blocks[i + 1];
-      const gap = next ? next.getBoundingClientRect().top - b.getBoundingClientRect().bottom : 14;
-      b.style.setProperty('--below', Math.max(0, Math.round(gap)) + 'px');
+      const next = blocks[i + 1], prev = blocks[i - 1];
+      const below = next ? next.getBoundingClientRect().top - b.getBoundingClientRect().bottom : 14;
+      const above = prev ? b.getBoundingClientRect().top - prev.getBoundingClientRect().bottom : 14;
+      b.style.setProperty('--below', Math.max(0, Math.round(below)) + 'px');
+      b.style.setProperty('--above', Math.max(0, Math.round(above)) + 'px');
     });
   });
 }
 root('input[name=plusat]').forEach((i) => i.addEventListener('change', () => roots().forEach((r) => (r.dataset.plusAt = i.value))));
 flag('cue', 'lab-cue');
+flag('targets', 'lab-targets');
 roots().forEach((r) => { r.dataset.plusAt = 'seam'; r.classList.add('lab-cue'); });
 measure();
 preset('A');
@@ -379,6 +418,7 @@ BAR = (
     + '<label><input type="radio" name="plusat" value="seam" checked> on the seam below</label> '
     + '<label><input type="radio" name="plusat" value="line"> on the new line\'s baseline</label></span>'
     + '<label><input id="cue" type="checkbox" checked> show where it adds</label>'
+    + '<label><input id="targets" type="checkbox"> show targets</label>'
     + '<label><input id="show" type="checkbox"> show at rest</label>'
     + '<label><input id="press" type="checkbox"> pressing the quote\'s grip</label>'
     + '<label><input id="round" type="checkbox"> round +</label>'

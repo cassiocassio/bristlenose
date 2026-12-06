@@ -149,6 +149,7 @@ struct AskPanelView: View {
     private var modelPopUp: some View {
         Menu {
             Picker(selection: $session.route) {
+                Text("Automatic").tag(AskRoute.automatic)
                 Text("Apple Intelligence").tag(AskRoute.appleOnDevice)
                 Text("Claude").tag(AskRoute.claude)
             } label: { EmptyView() }

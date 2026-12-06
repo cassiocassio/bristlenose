@@ -34,11 +34,21 @@ import FoundationModels
 /// on-device route; Apple's cloud model runs only on an explicit launch
 /// argument (it traps from this build, AskProbe).
 enum AskRoute: String, CaseIterable, Identifiable {
+    /// The product route (owner ruling, 6 Dec 2026): Apple Intelligence when
+    /// it can answer, free; Claude for the rest, only with a Claude key. The
+    /// researcher never chooses. The other cases are developer routes.
+    case automatic
     case claude
     case appleCloud
     case appleOnDevice
     var id: String { rawValue }
-    var displayName: String { self == .claude ? "Claude" : "Apple Intelligence" }
+    var displayName: String {
+        switch self {
+        case .automatic: "Automatic"
+        case .claude: "Claude"
+        case .appleCloud, .appleOnDevice: "Apple Intelligence"
+        }
+    }
 }
 
 /// One thing a tool returned that the model may cite (`r7`).
@@ -151,7 +161,7 @@ final class AskSession: ObservableObject {
     /// Apple Intelligence by default (owner, 3 Dec 2026: "if we can make
     /// Apple I work well"; the planned route passed 22 of 23 in the harness).
     /// Claude, a paid provider, runs only when the researcher chooses it.
-    @Published var route: AskRoute = .appleOnDevice {
+    @Published var route: AskRoute = .automatic {
         didSet {
             guard oldValue != route else { return }
             // Applies to the next question (states E13); the pop-up is dimmed
@@ -299,6 +309,7 @@ final class AskSession: ObservableObject {
             case .claude: answer = try await claudeTurn(prompt, turn: turn)
             case .appleCloud: answer = try await appleTurn(prompt, turn: turn)
             case .appleOnDevice: answer = try await plannedTurn(prompt, turn: turn)
+            case .automatic: answer = try await automaticTurn(prompt, turn: turn)
             }
             guard live(turn) else { return }
             rec = record ?? rec
@@ -359,7 +370,7 @@ final class AskSession: ObservableObject {
         }
         let text = String(describing: error)
         if text.contains("exceededContextWindowSize") {
-            return "This question needs more room than \(model) has. Ask about a smaller part of the study, or choose another model."
+            return "This question needs more room than \(model) has. Ask about a smaller part of the study."
         }
         if text.contains("rateLimited") { return "\(model) is busy. Try again in a minute." }
         return "Couldn't get an answer from \(model). Try again."
@@ -600,6 +611,26 @@ final class AskSession: ObservableObject {
             out[k] = compact(v)
         }
         return out
+    }
+
+    // MARK: - The automatic route
+
+    /// Apple Intelligence first; Claude only for what it can't place, and only
+    /// when the researcher has a Claude key. Nothing asks them to switch.
+    private func automaticTurn(_ prompt: String, turn: Int) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *), case .available = SystemLanguageModel.default.availability {
+            let answer = try await plannedTurn(prompt, turn: turn)
+            if answer != Self.cantPlace { return answer }
+        }
+        #endif
+        guard live(turn) else { throw CancellationError() }
+        record?.providerCalls.append("handover")
+        do {
+            return try await claudeTurn(prompt, turn: turn)
+        } catch AskError.noKey {
+            return "I can't answer that one yet."
+        }
     }
 
     // MARK: - Apple route
@@ -1223,15 +1254,53 @@ extension AskSession {
         var hidden = 0
         var visible = 0
         var headings: [(label: String, ref: String, kind: String, count: Int)] = []
+        var overview: [String: Any] = [:]
     }
 
     static let plannerIntents = ["list_participants", "find_quotes", "change_filter", "clear_filter",
                                  "top_signals", "count_per_participant", "explain_session", "hide_quotes",
-                                 "hidden_quotes", "long_writing", "not_supported", "small_talk", "off_topic", "other"]
+                                 "hidden_quotes", "long_writing", "not_supported", "small_talk", "off_topic",
+                                 "study_fact", "other"]
+
+    /// What Apple Intelligence says when it can't place a question. One place,
+    /// so the choice between this and handing over to Claude is one change.
+    static let cantPlace = "Apple Intelligence can't answer that yet."
+
+    /// A question about a fact of the study, settled by its words. The plan
+    /// step picks the nearest intent rather than none ("how long was session
+    /// 2?" became a quote count), so facts never go to it (COVERAGE.md).
+    static func factKind(_ low: String, tags: [String]) -> String? {
+        func has(_ p: String) -> Bool { low.range(of: p, options: .regularExpression) != nil }
+        // A request to change something is never a fact question ("change p3's role to moderator").
+        if has(#"\b(rename|recode|merge|delete|edit|unstar)\b|\bchange\b.*\b(role|name|to)\b|\brole to\b"#) { return nil }
+        if has(#"\b\d+ ?(minutes?|mins?) in\b|\b\d{1,2}:\d\d\b|\b(minutes?|mins?) into\b"#) { return "timecode" }
+        if has(#"\b(first|last) (thing|things|words?|quote)\b"#) { return has(#"\blast\b"#) ? "last_quote" : "first_quote" }
+        if has(#"\btranscripts?\b"#) { return "transcript" }
+        if has(#"\b(discussion|interview) guide\b|\bguide questions?\b|\bdiscussion questions?\b"#) { return "guide" }
+        if has(#"\bscreens?\b"#) { return "screens" }
+        if has(#"\bauto ?-?code\w*\b|\bsuggestions? (waiting|pending|to review)\b"#) { return "autocode" }
+        if has(#"\b(made it into|coverage|covered|left out|omitted)\b|\bhow much of (session|s\d|p\d|(the|each|every) (study|interviews?|sessions?|transcripts?))\b"#) { return "coverage" }
+        if has(#"\b(spoke|talked|talks|speaks|said) (the )?(most|least)\b|\bmost talkative\b|\btalk(ing)? time\b"#) { return "talk_time" }
+        if has(#"\bmost (negative|critical|frustrated|unhappy)\b"#) { return "most_negative" }
+        if has(#"\bmost (positive|happy|satisfied|delighted|enthusiastic)\b"#) { return "most_positive" }
+        if has(#"\bstarred\b|\bmy stars\b"#) { return "starred" }
+        if has(#"\b(moderat\w*|interviewers?|facilitat\w*|researchers?)\b|\bwho (ran|led|did) the (sessions?|interviews?)\b"#) { return "moderator" }
+        if has(#"\bhow long\b|\bduration\b|\blength of\b"#) { return "duration" }
+        if has(#"\bwhat date\b|\bdates?\b|\bwhen (was|were|did)\b.*\b(interview\w*|sessions?|recorded|record\w*|talk to)\b"#) { return "date" }
+        if has(#"\bhow (big|large)\b|\bhow many (sessions|interviews|hours)\b|\bsize of\b"#) { return "size" }
+        if has(#"\b(section|theme)s?\b.*\b(most|biggest|largest|fewest|least|smallest)\b|\b(most|biggest|largest|fewest|least|smallest) (section|theme)s?\b"#) { return "biggest_heading" }
+        if has(#"\b(what|which|list|show)\b.*\bthemes\b|^\W*themes\W*$"#) { return "themes" }
+        if has(#"\b(what|which|list|show)\b.*\bsections\b|^\W*sections\W*$"#) { return "sections" }
+        if has(#"\b(frameworks?|codebooks?)\b"#), has(#"\b(which|what|using|applied|enabled|on)\b"#) { return "codebooks" }
+        if has(#"\bwhat (does|do|is)\b.*\b(mean|meaning|cover|covers)\b|\bmeaning of\b|\bdefin\w*\b"#),
+           tags.contains(where: { low.contains($0.lowercased()) }) { return "tag_meaning" }
+        return nil
+    }
 
     fileprivate func studyFacts(turn: Int) async throws -> StudyFacts {
         var f = StudyFacts()
         let overview = try await readTool("get_project_overview", [:], turn: turn, lean: false) as? [String: Any] ?? [:]
+        f.overview = overview
         for item in (overview["sessions"] as? [String: Any])?["items"] as? [[String: Any]] ?? [] {
             let sid = item["session_id"] as? String ?? ""
             f.sessions.append((sid, item["ref"] as? String ?? "", item["visible_quotes"] as? Int ?? 0))
@@ -1297,7 +1366,7 @@ extension AskSession {
             You turn a researcher's question about their interview study into a plan for the app. You never answer it yourself.
             Participants: \(codes.joined(separator: ", ")). Sessions: \(facts.sessions.map(\.id).joined(separator: ", ")). Tags: \(facts.tags.joined(separator: ", ")).
             Match the researcher's words to a tag by meaning: irritated or annoyed is frustration, puzzled is confusion. A subject that fits a section or theme by meaning goes in heading.
-            Intents: list_participants (who was interviewed); find_quotes (show quotes by person, tag, word or subject); change_filter (add to or narrow the current search); clear_filter; top_signals (the Signals view); count_per_participant; explain_session (why a session looks empty or odd); hide_quotes (hide a set of quotes now); hidden_quotes (anything about quotes already hidden); long_writing (a deck, report, summary document or email); not_supported (rename, recode, change a role, edit, delete, star, tag, move); small_talk (greetings, thanks, how are you); off_topic (anything not about this study: recipes, the weather, code, general knowledge); other.
+            Intents: list_participants (who was interviewed); find_quotes (show quotes by person, tag, word or subject); change_filter (add to or narrow the current search); clear_filter; top_signals (the Signals view); count_per_participant; explain_session (why a session looks empty or odd); hide_quotes (hide a set of quotes now); hidden_quotes (anything about quotes already hidden); long_writing (a deck, report, summary document or email); not_supported (rename, recode, change a role, edit, delete, star, tag, move); small_talk (greetings, thanks, how are you); off_topic (anything not about this study: recipes, the weather, code, general knowledge); study_fact (a fact about the study itself: lengths, dates, who moderated, the list of themes or sections, codebooks, coverage, transcripts, the guide, screens); other (anything else, or when unsure).
             Examples (other studies' values):
             Current search: tagged doubt. Question: but not from p1 → {"intent": "change_filter", "participant": "p1", "participant_mode": "not"}
             Current search: said by p2. Question: only the ones that mention refund → {"intent": "change_filter", "words": "refund"}
@@ -1316,12 +1385,17 @@ extension AskSession {
         // Word rules: what the plan step confuses, settled by the words used.
         let low = prompt.lowercased()
         func has(_ pattern: String) -> Bool { low.range(of: pattern, options: .regularExpression) != nil }
+        if let fact = Self.factKind(low, tags: facts.tags) {
+            obj["intent"] = "study_fact"
+            obj["fact"] = fact
+            return obj
+        }
         let aboutStudy = has(#"\b(who|participants?|people|interview(ed|s)?|took part|spoke|users?|sessions?|quotes?|said|say|tag|study)\b"#)
         if ["list_participants", "count_per_participant"].contains(obj["intent"] as? String ?? ""), !aboutStudy {
             // "How are you today?" is not "who did we interview": nothing in it asks about the study.
             obj["intent"] = has(#"\b(hi|hello|hey|thanks|thank you|how are you|morning)\b"#) ? "small_talk" : "off_topic"
         }
-        if has(#"\b(single|one|biggest|worst|dodg\w*|most important|most want|main|first|priorit\w*|top \w+)\b.*\b(thing|things|problem|problems|issue|issues|change|fix|ux|pain|bit)\b"#)
+        if has(#"\b(single|one|biggest|worst|dodg\w*|most important|most want|main|priorit\w*|top \w+)\b.*\b(thing|things|problem|problems|issue|issues|change|fix|ux|pain|bit)\b"#)
             || has(#"\bsh\w*ld (we|i) (change|fix|improve)\b"#)
             || (has(#"\b(change|fix|improve)\w*\b"#) && has(#"\b(ux|user experi\w*|things?|problems?|issues?|product manager|pm)\b"#)) {
             // What matters most is the researcher's call; Signals' order is the only order given.
@@ -1337,7 +1411,7 @@ extension AskSession {
             obj["intent"] = "not_supported"
         } else if has(#"\b(i hid|i've hidden|hidden|unhide)\b"#) {
             obj["intent"] = "hidden_quotes"
-        } else if has(#"\b(deck|report|write[- ]up|summary document|email|draft)\b"#) {
+        } else if has(#"\b(deck|slides|write[- ]up|summary document|email|draft)\b|\b(write|make|create|produce|prepare|build)\b.*\b(report|summary)\b"#) {
             obj["intent"] = "long_writing"
         } else if obj["intent"] as? String == "find_quotes", obj["about"] == nil, obj["tag"] == nil,
                   !has(#"\b(mention|mentions|contain|contains|word)\b"#),
@@ -1490,7 +1564,11 @@ extension AskSession {
         var intent = p["intent"] as? String ?? "other"
         if intent == "off_topic" {
             // The gate read it as about the study ("when do they eat ice cream?"):
-            // look by meaning rather than turn it away.
+            // look by meaning rather than turn it away, but only for what the
+            // people did or said; anything else isn't placed.
+            let low = prompt.lowercased()
+            guard low.range(of: #"\b(they|people|users?|participants?|anyone|someone|customers?|p\d+)\b"#,
+                            options: .regularExpression) != nil else { return Self.cantPlace }
             return try await byMeaning(prompt.trimmingCharacters(in: CharacterSet(charactersIn: " ?.!")),
                                        chips: [], turn: turn, facts: facts)
         }
@@ -1561,6 +1639,10 @@ extension AskSession {
             }
             return "The top \(refs.count) in Signals, in its own order: \(list)."
 
+        case "study_fact":
+            guard let fact = p["fact"] as? String else { return Self.cantPlace }
+            return try await factAnswer(fact, prompt: prompt, plan: p, facts: facts, turn: turn)
+
         case "clear_filter":
             _ = await runTool("set_filter", ["chips": [] as [Any], "text": ""], turn: turn)
             return "Cleared the filter; all \(facts.visible) quotes show."
@@ -1587,7 +1669,7 @@ extension AskSession {
                 return try await byMeaning(about, chips: chips, turn: turn, facts: facts)
             }
             if chips.isEmpty && words.isEmpty {
-                return "Apple Intelligence can find, filter and count quotes. For an open question, choose Claude."
+                return Self.cantPlace
             }
             let result = await runTool("set_filter", ["chips": chips, "text": words], turn: turn) as? [String: Any] ?? [:]
             if let e = result["error"] as? String { return "Couldn't set that filter: \(e)." }
@@ -1621,7 +1703,227 @@ extension AskSession {
             return "\(line)."
 
         default:
-            return "Apple Intelligence can find, filter and count quotes. For an open question, choose Claude."
+            return Self.cantPlace
+        }
+    }
+
+    static func seconds(fromTimecode tc: String) -> Int? {
+        let parts = tc.split(separator: ":").compactMap { Int($0) }
+        guard (2...3).contains(parts.count) else { return nil }
+        return parts.reduce(0) { $0 * 60 + $1 }
+    }
+
+    static func dayText(_ iso: String) -> String {
+        let parse = ISO8601DateFormatter()
+        parse.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var date = parse.date(from: iso)
+        if date == nil { parse.formatOptions = [.withInternetDateTime]; date = parse.date(from: iso) }
+        guard let date else { return iso }
+        let out = DateFormatter()
+        out.locale = Locale(identifier: "en_GB")
+        out.dateFormat = "d MMM yyyy"
+        return out.string(from: date)
+    }
+
+    /// A fact about the study, answered by the app from what the tools return.
+    /// Where no tool reaches yet, it says so and opens the view that shows it.
+    @available(macOS 26.0, *)
+    fileprivate func factAnswer(_ fact: String, prompt: String, plan p: [String: Any], facts: StudyFacts,
+                                turn: Int) async throws -> String {
+        let low = prompt.lowercased()
+        func grab(_ pattern: String) -> String? {
+            guard let r = low.range(of: pattern, options: .regularExpression) else { return nil }
+            return String(low[r]).filter(\.isNumber)
+        }
+        let people = facts.participants.filter { $0.code.hasPrefix("p") }
+        func pref(_ code: String) -> String {
+            people.first { $0.code == code }.map { $0.ref.isEmpty ? code : "[[\($0.ref)]]" } ?? code
+        }
+        let code = grab(#"\bp\d+\b"#).map { "p\($0)" } ?? (p["participant"] as? String)
+        var sid = grab(#"\bsession \d+\b|\bs\d+\b"#).map { "s\($0)" } ?? (p["session"] as? String)
+        if sid == nil, let code { sid = people.first(where: { $0.code == code })?.session }
+        let items = (facts.overview["sessions"] as? [String: Any])?["items"] as? [[String: Any]] ?? []
+        func sref(_ item: [String: Any]) -> String {
+            let id = item["session_id"] as? String ?? "?"
+            return (item["ref"] as? String).map { "[[\($0)]]" } ?? id
+        }
+        func secs(_ item: [String: Any]) -> Double { (item["duration_seconds"] as? NSNumber)?.doubleValue ?? 0 }
+        func quotes(_ args: [String: Any]) async throws -> (rows: [[String: Any]], total: Int) {
+            let r = try await readTool("search_quotes", args, turn: turn, lean: false) as? [String: Any] ?? [:]
+            let rows = r["quotes"] as? [[String: Any]] ?? []
+            return (rows, r["total_matched"] as? Int ?? rows.count)
+        }
+        func mark(_ rows: [[String: Any]]) async {
+            let refs = rows.compactMap { $0["ref"] as? String }
+            if !refs.isEmpty { _ = await runTool("mark_quotes", ["refs": refs], turn: turn) }
+        }
+        typealias Heading = (label: String, ref: String, kind: String, count: Int)
+        func hlink(_ h: Heading) -> String { h.ref.isEmpty ? h.label : "[[\(h.ref)]]" }
+        let applied = ((facts.overview["codebook"] as? [String: Any])?["applied_frameworks"] as? [[String: Any]] ?? [])
+            .filter { $0["enabled"] as? Bool ?? true }.compactMap { $0["framework_id"] as? String }
+
+        switch fact {
+        case "size":
+            let total = items.map(secs).reduce(0, +)
+            return "\(items.count) sessions, \(DurationFormat.human(seconds: total)) of recording, \(people.count) participants, \(facts.visible) quotes."
+
+        case "duration":
+            if let sid, let item = items.first(where: { $0["session_id"] as? String == sid }) {
+                return "\(sref(item)) lasted \(DurationFormat.human(seconds: secs(item)))."
+            }
+            let each = items.map { "\(sref($0)) \(DurationFormat.human(seconds: secs($0)))" }.joined(separator: ", ")
+            return "\(each); \(DurationFormat.human(seconds: items.map(secs).reduce(0, +))) in all."
+
+        case "date":
+            if let sid, let item = items.first(where: { $0["session_id"] as? String == sid }) {
+                return "\(sref(item)) was recorded on \(Self.dayText(item["session_date"] as? String ?? ""))."
+            }
+            return items.map { "\(sref($0)) \(Self.dayText($0["session_date"] as? String ?? ""))" }.joined(separator: ", ") + "."
+
+        case "moderator":
+            var named = Set<String>(), unnamed = 0
+            for item in items {
+                for sp in item["speakers"] as? [[String: Any]] ?? [] where sp["role"] as? String == "researcher" {
+                    let c = sp["code"] as? String ?? ""
+                    if c.contains("?") { unnamed += 1 } else { named.insert(c) }
+                }
+            }
+            if named.isEmpty && unnamed > 0 {
+                return "Each session has \(unnamed == items.count ? "one researcher" : "a researcher"), not named yet. Names are set in Sessions."
+            }
+            let list = named.sorted().joined(separator: ", ")
+            return unnamed > 0 ? "Researchers: \(list); \(unnamed) more not named yet." : "Researchers: \(list)."
+
+        case "themes", "sections":
+            let hs = facts.headings.filter { $0.kind == (fact == "themes" ? "theme" : "section") }
+            guard !hs.isEmpty else { return "This study has no \(fact) yet." }
+            return "\(hs.count) \(fact): " + hs.map { "\(hlink($0)) (\($0.count))" }.joined(separator: ", ") + "."
+
+        case "biggest_heading":
+            let kind = low.contains("theme") ? "theme" : "section"
+            let hs = facts.headings.filter { $0.kind == kind }
+            let small = low.range(of: #"\b(fewest|least|smallest)\b"#, options: .regularExpression) != nil
+            guard let n = small ? hs.map(\.count).min() : hs.map(\.count).max() else { return "This study has no \(kind)s yet." }
+            let top = hs.filter { $0.count == n }
+            let which = small ? "fewest" : "most"
+            if top.count == 1 { return "The \(kind) with the \(which) quotes is \(hlink(top[0])), with \(n)." }
+            return "\(top.count) \(kind)s tie for the \(which), with \(n) quotes each: " + top.map(hlink).joined(separator: ", ") + "."
+
+        case "codebooks":
+            var titles: [String] = []
+            for id in applied {
+                let fw = try await readTool("get_framework", ["framework_id": id], turn: turn, lean: false) as? [String: Any] ?? [:]
+                titles.append(fw["title"] as? String ?? id)
+            }
+            return titles.isEmpty ? "No codebook is applied to this study yet." : "Applied: " + titles.joined(separator: ", ") + "."
+
+        case "tag_meaning":
+            guard let tag = facts.tags.first(where: { low.contains($0.lowercased()) }) else { return Self.cantPlace }
+            var definition = ""
+            for id in applied + ["codebook"] where definition.isEmpty {
+                let fw = try await readTool("get_framework", ["framework_id": id], turn: turn, lean: false) as? [String: Any] ?? [:]
+                for g in fw["groups"] as? [[String: Any]] ?? [] {
+                    for t in g["tags"] as? [[String: Any]] ?? [] where (t["name"] as? String)?.lowercased() == tag.lowercased() {
+                        definition = t["definition"] as? String ?? ""
+                    }
+                }
+            }
+            let n = try await quotes(["tag": tag, "limit": 1]).total
+            let count = "\(n) \(n == 1 ? "quote is" : "quotes are") tagged \(tag)."
+            let first = definition.split(separator: ".", maxSplits: 1).first
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+            return first.isEmpty ? count : "\(tag.prefix(1).uppercased() + tag.dropFirst()): \(first). \(count)"
+
+        case "starred":
+            let got = try await quotes(["starred_only": true, "limit": 50])
+            guard got.total > 0 else { return "No quotes are starred yet." }
+            await mark(got.rows)
+            return "\(got.total) \(got.total == 1 ? "quote is" : "quotes are") starred; marked in the report."
+
+        case "timecode":
+            guard let code else { return "Whose? For example: what did p1 say about 10 minutes in?" }
+            var target: Int?
+            if let m = low.range(of: #"\b\d{1,2}:\d\d\b"#, options: .regularExpression) {
+                target = Self.seconds(fromTimecode: String(low[m]))
+            } else if let mins = grab(#"\b\d+ ?(minutes?|mins?)\b"#).flatMap({ Int($0) }) {
+                target = mins * 60
+            }
+            guard let target else { return Self.cantPlace }
+            let got = try await quotes(["participant": code, "limit": 50])
+            func start(_ q: [String: Any]) -> Int { Self.seconds(fromTimecode: q["timecode"] as? String ?? "") ?? -999 }
+            let near = got.rows.filter { q in
+                let b = Self.seconds(fromTimecode: q["end_timecode"] as? String ?? "") ?? start(q)
+                return b >= target - 120 && start(q) <= target + 120
+            }
+            let at = String(format: "%d:%02d", target / 60, target % 60)
+            if near.isEmpty {
+                guard let nearest = got.rows.min(by: { abs(start($0) - target) < abs(start($1) - target) }),
+                      let r = nearest["ref"] as? String else { return "\(pref(code)) has no quotes." }
+                await mark([nearest])
+                return "None of \(pref(code))'s quotes is within two minutes of \(at); the nearest starts at \(nearest["timecode"] as? String ?? "?"): [[\(r)]]."
+            }
+            await mark(near)
+            return "\(near.count) of \(pref(code))'s quotes \(near.count == 1 ? "falls" : "fall") within two minutes of \(at); marked in the report."
+
+        case "first_quote", "last_quote":
+            guard let code else { return "Whose? For example: what was the first thing p3 said?" }
+            let got = try await quotes(["participant": code, "limit": 50])
+            guard let q = fact == "first_quote" ? got.rows.first : got.rows.last, let r = q["ref"] as? String else {
+                return "\(pref(code)) has no quotes."
+            }
+            await mark([q])
+            let which = fact == "first_quote" ? "first" : "last"
+            return "\(pref(code))'s \(which) quote in the report, at \(q["timecode"] as? String ?? "?"): [[\(r)]]. The transcript has their talk around it."
+
+        case "transcript":
+            guard let sid, let item = items.first(where: { $0["session_id"] as? String == sid }) else {
+                return "Whose? Each participant's name opens their transcript: " + people.map { pref($0.code) }.joined(separator: ", ") + "."
+            }
+            bridge?.openSession(sid)
+            return "Opened the transcript of \(sref(item))."
+
+        case "talk_time", "most_negative", "most_positive":
+            var counts: [String: Int] = [:]
+            if fact == "talk_time" {
+                for person in people { counts[person.code] = person.quotes }
+            } else {
+                let kinds = fact == "most_negative" ? ["frustration", "confusion", "doubt"] : ["satisfaction", "delight"]
+                for k in kinds {
+                    for q in try await quotes(["sentiment": k, "limit": 50]).rows {
+                        if let who = q["participant"] as? String { counts[who, default: 0] += 1 }
+                    }
+                }
+            }
+            let rows = people.sorted { (counts[$0.code] ?? 0) > (counts[$1.code] ?? 0) }.map { person -> String in
+                let n = counts[person.code] ?? 0
+                if fact == "talk_time" { return "\(pref(person.code)) \(n)" }
+                let pct = person.quotes > 0 ? Int((Double(n) / Double(person.quotes) * 100).rounded()) : 0
+                return "\(pref(person.code)) \(n) of \(person.quotes) (\(pct)%)"
+            }.joined(separator: ", ")
+            switch fact {
+            case "talk_time": return "By quotes in the report: \(rows). Talk time isn't shown in the report yet."
+            case "most_negative": return "Quotes tagged frustration, confusion or doubt: \(rows)."
+            default: return "Quotes tagged satisfaction or delight: \(rows)."
+            }
+
+        case "guide":
+            _ = await ensureLens(.discussion, turn: turn)
+            return "Ask can't read the discussion guide yet. Discussion, open now, shows which questions were never asked."
+
+        case "screens":
+            _ = await ensureLens(.screens, turn: turn)
+            return "Ask can't see Screens yet. It's open now, with each screen's quotes."
+
+        case "coverage":
+            _ = await ensureLens(.project, turn: turn)
+            return "Ask can't see coverage yet. The Project view, open now, shows how much of each session made it into the report."
+
+        case "autocode":
+            _ = await ensureLens(.codebook, turn: turn)
+            return "Ask can't see AutoCode yet. Codebooks, open now, shows whether it has run and any suggestions waiting."
+
+        default:
+            return Self.cantPlace
         }
     }
 

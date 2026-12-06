@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Ask: the model pop-up rolls between engines (mockup, 6 Dec 2026)</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f3f3f1, #1b1b1d);
+  --win: light-dark(#ffffff, #2a2a2c);
+  --ink: light-dark(#1d1d1f, #ececee);
+  --muted: light-dark(#6e6e73, #98989d);
+  --hair: light-dark(rgba(0,0,0,.12), rgba(255,255,255,.14));
+  --bubble: light-dark(rgba(0,0,0,.06), rgba(255,255,255,.09));
+  --field: light-dark(#ffffff, #1f1f21);
+  --chip: light-dark(#e9eef8, #2c3445);
+  --chip-ink: light-dark(#1d4fa8, #9ec0ff);
+  /* Vendor colours (option A) */
+  --apple-v: light-dark(#007aff, #0a84ff);
+  --claude-v: light-dark(#c15f3c, #e08a6c);
+  /* Two Bristlenose-ish tokens that only suggest them (option B) */
+  --apple-b: light-dark(#3a6fc4, #7aa2e6);
+  --claude-b: light-dark(#a9682e, #d79a5f);
+  --hatch: light-dark(rgba(0,0,0,.07), rgba(255,255,255,.08));
+  --rule: light-dark(#b9b9b4, #555);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--page);
+}
+html[data-scheme="light"] { color-scheme: light; }
+html[data-scheme="dark"] { color-scheme: dark; }
+body { margin: 0; padding: 24px 28px 60px; background: var(--page); color: var(--ink); }
+h1 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 16px; }
+.key { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); margin-bottom: 14px; }
+.key b { color: var(--ink); font-weight: 500; }
+
+.controls {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+  padding: 10px 12px; margin: 0 -12px 18px; background: var(--page); border-bottom: 1px solid var(--hair);
+}
+.controls label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+.controls select, .controls button { font: inherit; }
+.controls button { padding: 3px 10px; }
+
+.stage { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+.frame { border-radius: 10px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,.18), 0 0 0 1px var(--hair); background: var(--win); width: 360px; }
+.chrome { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-bottom: 1px solid var(--hair); font-size: 12px; color: var(--muted); }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: light-dark(#d9d9d9, #555); display: inline-block; }
+.chrome span { margin: 0 auto; transform: translateX(-20px); font-weight: 600; color: var(--ink); }
+.convo { height: 330px; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.user { align-self: flex-end; background: var(--bubble); border-radius: 10px; padding: 6px 10px; max-width: 80%; }
+.answer { line-height: 1.45; position: relative; }
+.answer .who { display: none; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.answer .who::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: var(--c); vertical-align: 1px; }
+html[data-mark="on"] .answer .who { display: block; }
+.ref { display: inline-block; background: var(--chip); color: var(--chip-ink); border-radius: 5px; padding: 0 5px; font-size: 12px; }
+.thinking { color: var(--muted); }
+.thinking::after { content: "…"; animation: dots 1.2s steps(3) infinite; display: inline-block; width: 1em; overflow: hidden; vertical-align: bottom; }
+@keyframes dots { from { width: 0; } to { width: 1em; } }
+
+.composer { border-top: 1px solid var(--hair); padding: 10px 12px 8px; }
+.field { background: var(--field); border: 1px solid var(--hair); border-radius: 8px; padding: 7px 9px; color: var(--muted); min-height: 18px; }
+.bar { display: flex; align-items: center; justify-content: space-between; margin-top: 7px; }
+.send { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: light-dark(#007aff, #0a84ff); display: grid; place-items: center; color: #fff; font-size: 13px; }
+.send.busy { background: var(--ink); color: var(--win); font-size: 9px; }
+
+/* The pop-up: a borderless menu button, its label coloured by who is answering. */
+.popup { display: inline-flex; align-items: center; gap: 3px; color: var(--c); font-weight: 500; cursor: default; padding: 2px 4px; border-radius: 5px; }
+.popup:hover { background: var(--bubble); }
+.popup .chev { font-size: 9px; color: var(--muted); }
+.popup .label { display: inline-block; white-space: pre; transition: width 180ms cubic-bezier(0.2, 0.8, 0.2, 1), color 180ms; overflow: visible; }
+.popup .glyph { width: 12px; height: 12px; display: inline-block; }
+
+/* ════ from bristlenose/theme/molecules/threshold-review.css — the odometer (RollingNumber) ════ */
+.bn-roll-col { display: inline-block; clip-path: inset(0); }
+.bn-roll-digit { display: inline-block; position: relative; }
+.bn-roll-digit::before { content: attr(data-from); content: attr(data-from) / ""; position: absolute; left: 0; right: 0; text-align: center; color: var(--from-c, inherit); }
+.bn-roll-digit--up::before { top: -100%; }
+.bn-roll-digit--down::before { top: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) .bn-roll-digit--up { animation: bn-roll-up var(--dur, 180ms) cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--delay, 0ms); }
+  html:not([data-motion="off"]) .bn-roll-digit--down { animation: bn-roll-down var(--dur, 180ms) cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--delay, 0ms); }
+}
+@keyframes bn-roll-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes bn-roll-down { from { transform: translateY(-100%); } to { transform: none; } }
+/* ════ end ════ */
+/* Letter mode: a column's width follows the incoming letter, so the old letter is
+   left-aligned rather than centred in it. */
+.letters .bn-roll-digit::before { text-align: left; }
+
+.states { display: grid; grid-template-columns: repeat(4, max-content); gap: 12px; }
+.mini { font-size: 12px; }
+.mini .cap { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--muted); margin-bottom: 4px; }
+.mini .pill { gap: 10px; background: var(--win); border: 1px solid var(--hair); border-radius: 7px; padding: 8px; }
+
+.commentary {
+  margin-top: 26px; max-width: 760px; padding: 14px 18px; line-height: 1.5;
+  border: 7px solid transparent; border-left: 3px solid var(--rule);
+  background: linear-gradient(var(--page), var(--page)) padding-box,
+              repeating-linear-gradient(135deg, var(--hatch) 0 5px, transparent 5px 10px) border-box;
+}
+.commentary .lab { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+.commentary h2 { font-size: 14px; margin: 14px 0 4px; }
+.commentary p, .commentary li { margin: 4px 0; }
+.rm-note { display: none; color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .rm-note { display: inline; } }
+</style>
+</head>
+<body>
+<h1>Ask: the model pop-up rolls between engines</h1>
+<p class="sub">Mockup, 6 Dec 2026, quick mode. The roll is RollingNumber's CSS, unchanged, applied to the pop-up's label.</p>
+<div class="key"><b>Artefact</b>: the framed panel and the state strip, the pixels that would ship. <b>Commentary</b>: the hatched block below.</div>
+
+<div class="controls">
+  <button id="play">▶ Play the handover</button>
+  <button id="step">Step</button>
+  <button id="reset">Reset</button>
+  <label>Roll <select id="roll"><option value="word">whole label</option><option value="letters" selected>letter by letter</option></select></label>
+  <label>Colour <select id="colour"><option value="vendor" selected>vendor colours</option><option value="bn">Bristlenose tokens</option><option value="none">no colour</option></select></label>
+  <label>Mark on answers <select id="mark"><option value="on">on</option><option value="off" selected>off</option></select></label>
+  <label>Motion <select id="motion"><option value="on" selected>on</option><option value="off">off</option></select></label>
+  <label>Scheme <select id="scheme"><option value="auto">auto</option><option value="light">light</option><option value="dark">dark</option></select></label>
+  <span class="rm-note">Your system has Reduce Motion on, so the roll is a plain swap whatever the toggle says.</span>
+</div>
+
+<div class="stage">
+  <div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><span>Ask</span></div>
+    <div class="convo" id="convo"></div>
+    <div class="composer">
+      <div class="field" id="field">Ask about this study</div>
+      <div class="bar">
+        <span class="popup" id="popup" aria-label="Model"><span class="label" id="label"></span><span class="chev">⌃⌄</span></span>
+        <span class="send" id="send">↑</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="mini cap" style="margin-bottom:8px">The pop-up's four moments (static)</div>
+    <div class="states" id="states"></div>
+  </div>
+</div>
+
+<div class="commentary">
+  <div class="lab">COMMENTARY: NOT PRODUCT</div>
+  <h2>What it shows</h2>
+  <p>Ask always tries Apple Intelligence first. When the question needs more than that, the label rolls up to Claude while the answer is still being worked on, then rolls back down to Apple Intelligence when the next question is sent. Nothing asks the researcher to choose. The roll is the only sign the route changed.</p>
+  <h2>Lifted, not invented</h2>
+  <ul>
+    <li>The roll is <code>.bn-roll-col</code> / <code>.bn-roll-digit</code> and the <code>bn-roll-up</code>/<code>down</code> keyframes from <code>threshold-review.css</code>, the AutoCode review's accepted-tags count. The outgoing text is generated content with empty alternative text, so VoiceOver only ever reads the current engine, as with the count.</li>
+    <li>Direction follows RollingNumber's meaning: up for "more", here the bigger model; down for coming back.</li>
+    <li>Letter mode staggers the columns by 12 ms each, so the change runs left to right like a split-flap board. Whole-label mode is a single column: quieter.</li>
+    <li>The label's width eases between the two names. A control's label is never cut (<code>design-control-labels.md</code>), so nothing truncates mid-roll.</li>
+  </ul>
+  <h2>Open for the owner</h2>
+  <ul>
+    <li><b>Roll:</b> letter by letter (more of a moment) or the whole label (calmer)?</li>
+    <li><b>Colour:</b> vendor colours read instantly, but borrow Apple's and Anthropic's brand colours. Bristlenose tokens only suggest them. Product names are fine by the house rule; borrowed brand colours are a separate question. "No colour" leaves only the words to do the work.</li>
+    <li><b>Mark on answers:</b> a small dot and name under each answer, so scrolling back still shows who answered. Off by default, since the point is that it shouldn't matter.</li>
+    <li><b>The menu:</b> with routing automatic, what's in the pop-up's menu? Probably just "LLM Provider…", with no engine choice. That's a change from the spike, where it's a developer switch.</li>
+    <li>The answers in the panel are illustrative wording, not measured output. "s2 lasted 35m" is the real fact.</li>
+  </ul>
+</div>
+
+<script>
+const APPLE = "Apple Intelligence", CLAUDE = "Claude";
+const root = document.documentElement;
+const label = document.getElementById("label");
+const popup = document.getElementById("popup");
+const convo = document.getElementById("convo");
+const field = document.getElementById("field");
+const send = document.getElementById("send");
+let current = APPLE, timers = [], stepIdx = 0;
+
+function colourFor(name) {
+  const mode = document.getElementById("colour").value;
+  if (mode === "none") return "var(--muted)";
+  const k = name === APPLE ? "apple" : "claude";
+  return `var(--${k}-${mode === "vendor" ? "v" : "b"})`;
+}
+function measure(text) {
+  const s = document.createElement("span");
+  s.className = "label"; s.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+  s.textContent = text; popup.appendChild(s);
+  const w = s.getBoundingClientRect().width; s.remove(); return w;
+}
+function draw(name) {
+  label.innerHTML = ""; label.textContent = name; label.style.width = "";
+  popup.style.setProperty("--c", colourFor(name));
+}
+function roll(to) {
+  const from = current; if (from === to) return;
+  current = to;
+  const dir = to === CLAUDE ? "up" : "down";
+  const mode = document.getElementById("roll").value;
+  const motionOff = root.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  popup.style.setProperty("--c", colourFor(to));
+  if (motionOff) { draw(to); return; }
+  const w0 = measure(from), w1 = measure(to);
+  label.style.width = w0 + "px"; void label.offsetWidth; label.style.width = w1 + "px";
+  label.innerHTML = "";
+  label.classList.toggle("letters", mode === "letters");
+  const cols = mode === "letters" ? Math.max(from.length, to.length) : 1;
+  let last = null;
+  for (let i = 0; i < cols; i++) {
+    const a = mode === "letters" ? (from[i] || " ") : from;
+    const b = mode === "letters" ? (to[i] || " ") : to;
+    if (mode === "letters" && a === b) { label.append(b); continue; }
+    const col = document.createElement("span"); col.className = "bn-roll-col";
+    const d = document.createElement("span");
+    d.className = `bn-roll-digit bn-roll-digit--${dir}`;
+    d.dataset.from = a; d.textContent = b;
+    d.style.setProperty("--delay", (mode === "letters" ? i * 12 : 0) + "ms");
+    d.style.setProperty("--dur", mode === "letters" ? "200ms" : "240ms");
+    d.style.setProperty("--from-c", colourFor(from));
+    col.appendChild(d); label.appendChild(col); last = d;
+  }
+  // As RollingNumber does: when the roll ends, the label goes back to plain text.
+  if (last) last.addEventListener("animationend", () => { if (current === to) draw(to); }, { once: true });
+}
+function user(text) { const d = document.createElement("div"); d.className = "user"; d.textContent = text; convo.appendChild(d); convo.scrollTop = 1e6; }
+function thinking() { const d = document.createElement("div"); d.className = "answer thinking"; d.id = "thinking"; d.textContent = "Working"; convo.appendChild(d); convo.scrollTop = 1e6; }
+function answer(html, who) {
+  document.getElementById("thinking")?.remove();
+  const d = document.createElement("div"); d.className = "answer";
+  d.style.setProperty("--c", colourFor(who));
+  d.innerHTML = html + `<div class="who">${who}</div>`; convo.appendChild(d); convo.scrollTop = 1e6;
+}
+function busy(on) { send.classList.toggle("busy", on); send.textContent = on ? "■" : "↑"; }
+
+const steps = [
+  () => { field.textContent = "do users trust ikea"; },
+  () => { field.textContent = "Ask about this study"; user("do users trust ikea"); thinking(); busy(true); },
+  () => { roll(CLAUDE); },
+  () => { answer('Trust comes up in <span class="ref">11 quotes</span> from 3 of 3 participants, chosen by meaning; marked in the report. Most of it is about stock and delivery promises: <span class="ref">Stock Transparency…</span>', CLAUDE); busy(false); },
+  () => { field.textContent = "how long was session 2?"; },
+  () => { field.textContent = "Ask about this study"; user("how long was session 2?"); roll(APPLE); thinking(); busy(true); },
+  () => { answer('<span class="ref">Session 2</span> lasted 35m.', APPLE); busy(false); },
+];
+const gaps = [700, 500, 900, 1700, 900, 500, 800];
+function reset() {
+  timers.forEach(clearTimeout); timers = []; stepIdx = 0;
+  convo.innerHTML = ""; field.textContent = "Ask about this study"; busy(false);
+  current = APPLE; draw(APPLE);
+}
+function step() { if (stepIdx < steps.length) steps[stepIdx++](); }
+function play() {
+  reset(); let t = 0;
+  steps.forEach((s, i) => { t += gaps[i]; timers.push(setTimeout(() => { stepIdx = i + 1; s(); }, t)); });
+}
+function states() {
+  const box = document.getElementById("states"); box.innerHTML = "";
+  [["1 · idle", APPLE, "↑"], ["2 · Apple tries", APPLE, "■"], ["3 · handed to Claude", CLAUDE, "■"], ["4 · next question", APPLE, "■"]].forEach(([cap, name, s]) => {
+    const m = document.createElement("div"); m.className = "mini";
+    m.innerHTML = `<div class="cap">${cap}</div><div class="pill bar" style="margin:0"><span class="popup" style="--c:${colourFor(name)}"><span class="label">${name}</span><span class="chev">⌃⌄</span></span><span class="send${s === "■" ? " busy" : ""}">${s}</span></div>`;
+    box.appendChild(m);
+  });
+}
+function sync() {
+  root.dataset.mark = document.getElementById("mark").value;
+  root.dataset.motion = document.getElementById("motion").value;
+  root.dataset.scheme = document.getElementById("scheme").value;
+  popup.style.setProperty("--c", colourFor(current));
+  document.querySelectorAll(".answer:not(.thinking)").forEach(a => {
+    const who = a.querySelector(".who")?.textContent; if (who) a.style.setProperty("--c", colourFor(who));
+  });
+  states();
+}
+document.getElementById("play").onclick = play;
+document.getElementById("step").onclick = step;
+document.getElementById("reset").onclick = reset;
+popup.onclick = () => roll(current === APPLE ? CLAUDE : APPLE);
+["roll", "colour", "mark", "motion", "scheme"].forEach(id => document.getElementById(id).onchange = sync);
+reset(); sync();
+</script>
+</body>
+</html>

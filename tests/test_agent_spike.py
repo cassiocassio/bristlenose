@@ -134,6 +134,53 @@ def test_autocode_counts_only_pending_visible_review_suggestions() -> None:
         db.close()
 
 
+def test_talk_share_keeps_sessions_with_hidden_quotes_and_reports_missing() -> None:
+    from bristlenose.server.agent import run_read_tool
+    from bristlenose.server.app import create_app
+    from bristlenose.server.models import Quote, QuoteState
+    from bristlenose.server.models import Session as SessionModel
+    from bristlenose.server.speaker_slots import is_team
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    app = create_app(project_dir=fixture, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        sessions = db.query(SessionModel).filter_by(project_id=1).order_by(SessionModel.session_number).all()
+        session = next(s for s in sessions if any(not is_team(sp) for sp in s.session_speakers))
+        person = next(sp for sp in session.session_speakers if not is_team(sp))
+        for s in sessions:
+            for sp in s.session_speakers:
+                sp.pct_time_speaking = 0
+        person.pct_time_speaking = 67.5
+        quote = db.query(Quote).filter_by(project_id=1, session_id=session.session_id).first()
+        assert quote is not None
+        db.add(QuoteState(quote_id=quote.id, is_hidden=True))
+        db.flush()
+        result = run_read_tool(db, 1, "get_talk_share", {})
+        row = next(s for s in result["sessions"] if s["session_id"] == session.session_id)
+        assert row["available"] is True
+        assert any(p["code"] == person.speaker_code and p["percent_of_session"] == 67.5 for p in row["speakers"])
+        table = HandleTable(FIRST_HANDLE)
+        handled = add_handles("get_talk_share", result, table)
+        participant = next(p for s in handled["sessions"] for p in s["speakers"] if p["code"] == person.speaker_code)
+        assert table.entries[participant["ref"]]["session_id"] == session.session_id
+        assert all(not s["available"] and not s["speakers"] for s in result["sessions"] if s is not row)
+        person.pct_time_speaking = 0
+        person.words_spoken = 0
+        team = next((sp for sp in session.session_speakers if is_team(sp)), None)
+        if team is not None:
+            team.pct_time_speaking = 20
+            db.flush()
+            partial = next(s for s in run_read_tool(db, 1, "get_talk_share", {})["sessions"]
+                           if s["session_id"] == session.session_id)
+            assert next(p for p in partial["speakers"] if p["code"] == person.speaker_code)["available"] is False
+            team.pct_time_speaking = 0
+        db.flush()
+        assert all(not s["available"] for s in run_read_tool(db, 1, "get_talk_share", {})["sessions"])
+    finally:
+        db.close()
+
+
 def test_autocode_is_not_registered_with_mcp() -> None:
     from bristlenose.server.mcp_server import create_mcp_server
 
@@ -152,7 +199,7 @@ def test_new_reads_refuse_missing_project() -> None:
     fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
     db = create_app(project_dir=fixture, dev=True, db_url="sqlite://").state.db_factory()
     try:
-        for tool in ("get_autocode", "get_session_status"):
+        for tool in ("get_autocode", "get_session_status", "get_talk_share"):
             with pytest.raises(AgentToolError, match="project not found"):
                 run_read_tool(db, 999999, tool, {})
     finally:

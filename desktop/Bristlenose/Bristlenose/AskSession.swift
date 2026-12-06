@@ -745,7 +745,7 @@ final class AskSession: ObservableObject {
         var out: Any
         do {
             switch name {
-            case "get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status":
+            case "get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status", "get_talk_share":
                 out = try await readTool(name, args, turn: turn)
             case "set_filter": out = try await setFilter(args, turn: turn)
             case "set_quote_view": out = try await setQuoteView(args, turn: turn)
@@ -1992,33 +1992,48 @@ extension AskSession {
             bridge?.openSession(sid)
             return "Opened the transcript of \(sref(item))."
 
-        case "talk_time", "most_negative", "most_positive":
+        case "talk_time":
+            guard let result = await runTool("get_talk_share", [:], turn: turn) as? [String: Any],
+                  let sessions = result["sessions"] as? [[String: Any]] else { return "Couldn't read speaking time." }
+            let unavailable = sessions.filter { $0["available"] as? Bool != true }.count
+            let allSpeakers: [(Int, [String: Any])] = sessions.flatMap { session in
+                (session["speakers"] as? [[String: Any]] ?? []).map { (session["session_number"] as? Int ?? 0, $0) }
+            }
+            let missingPeople = allSpeakers.filter { $0.1["available"] as? Bool != true }.count
+            let speakers = allSpeakers.filter { $0.1["available"] as? Bool == true }.sorted { left, right in
+                let a = left.1["percent_of_session"] as? Double ?? 0
+                let b = right.1["percent_of_session"] as? Double ?? 0
+                return a == b ? left.0 < right.0 : a > b
+            }
+            guard !speakers.isEmpty else { return "Speaking-time statistics aren't available for these sessions." }
+            let rows = speakers.map { number, row -> String in
+                let who = (row["ref"] as? String).map { "[[\($0)]]" } ?? (row["code"] as? String ?? "participant")
+                let pct = row["percent_of_session"] as? Double ?? 0
+                return "\(who) (session \(number)) \(String(format: "%.1f", pct))%"
+            }.joined(separator: ", ")
+            let missing = (unavailable > 0 || missingPeople > 0) ? " Some speaking-time statistics are unavailable." : ""
+            return "Speaking time as a share of each whole session: \(rows).\(missing)"
+
+        case "most_negative", "most_positive":
             var counts: [String: Int] = [:]
-            if fact == "talk_time" {
-                for person in people { counts[person.code] = person.quotes }
-            } else {
-                let kinds = fact == "most_negative" ? ["frustration", "confusion", "doubt"] : ["satisfaction", "delight"]
-                for k in kinds {
-                    for q in try await quotes(["sentiment": k, "limit": 50]).rows {
-                        if let who = q["participant"] as? String { counts[who, default: 0] += 1 }
-                    }
+            let kinds = fact == "most_negative" ? ["frustration", "confusion", "doubt"] : ["satisfaction", "delight"]
+            for k in kinds {
+                for q in try await quotes(["sentiment": k, "limit": 50]).rows {
+                    if let who = q["participant"] as? String { counts[who, default: 0] += 1 }
                 }
             }
             let rows = people.sorted { a, b in
                 let aCount = counts[a.code] ?? 0, bCount = counts[b.code] ?? 0
-                if fact == "talk_time" { return aCount == bCount ? a.code < b.code : aCount > bCount }
                 let aShare = a.quotes > 0 ? Double(aCount) / Double(a.quotes) : 0
                 let bShare = b.quotes > 0 ? Double(bCount) / Double(b.quotes) : 0
                 if aShare != bShare { return aShare > bShare }
                 return aCount == bCount ? a.code < b.code : aCount > bCount
             }.map { person -> String in
                 let n = counts[person.code] ?? 0
-                if fact == "talk_time" { return "\(pref(person.code)) \(n)" }
                 let pct = person.quotes > 0 ? Int((Double(n) / Double(person.quotes) * 100).rounded()) : 0
                 return "\(pref(person.code)) \(n) of \(person.quotes) (\(pct)%)"
             }.joined(separator: ", ")
             switch fact {
-            case "talk_time": return "By quotes in the report: \(rows). Talk time isn't shown in the report yet."
             case "most_negative": return "Quotes tagged frustration, confusion or doubt: \(rows)."
             default: return "Quotes tagged satisfaction or delight: \(rows)."
             }

@@ -12,7 +12,9 @@ Marks: ✓ a useful answer · ◐ an answer, but not the one wanted · ✗ wrong
 
 Automatic answered all sixteen using Apple (no `handover` in `provider_calls`). The prior table below records the older baseline; this table records the new measurement. ✓ useful · ◐ partial · ✗ wrong · — unavailable.
 
-After review fixes, c11 on Automatic reaches the AutoCode limitation and c13 orders its displayed percentages (50%, 46%, 32%). Phase 1 still owes actual AutoCode state and talk-time reads.
+After review fixes, c11 on Automatic reaches the AutoCode limitation and c13 orders its displayed percentages (50%, 46%, 32%). Subsequent Phase 1 checkpoints added AutoCode state and talk-time reads; this table preserves the earlier measurement.
+
+**Talk share update:** c16 passed on Automatic, Apple and Claude (`222806Z`): speaking time as a share of each whole session, including sessions with hidden quotes. Missing stored statistics are reported as unavailable. MCP is unchanged.
 
 | ID | Claude | Apple / Automatic | What the run showed |
 |---|---|---|---|

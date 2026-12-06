@@ -147,6 +147,29 @@ def load_session_status(db: Any, project_id: int, app_state: Any) -> dict[str, A
                           "state": row.state, "failure_reason": row.failure_reason} for row in rows]}
 
 
+def load_talk_share(db: Any, project_id: int) -> dict[str, Any]:
+    """Whole-session speaking-time percentages, independent of quote visibility."""
+    from bristlenose.server.models import Session as SessionModel
+    from bristlenose.server.speaker_slots import is_team, slot_map
+
+    sessions = db.query(SessionModel).filter_by(project_id=project_id).order_by(SessionModel.session_number).all()
+    identities = slot_map(db, project_id)
+    rows = []
+    for session in sessions:
+        slots = session.session_speakers
+        # Old imports did not store these statistics. Zero for every slot is
+        # indistinguishable from missing data, so do not present it as silence.
+        available = any((sp.pct_time_speaking or 0) > 0 for sp in slots)
+        people = [{"code": identities[(session.session_id, sp.speaker_code)].code, "role": "participant",
+                   "available": bool((sp.pct_time_speaking or 0) > 0),
+                   "percent_of_session": sp.pct_time_speaking}
+                  for sp in slots if not is_team(sp)
+                  and identities[(session.session_id, sp.speaker_code)].shown] if available else []
+        rows.append({"session_id": session.session_id, "session_number": session.session_number,
+                     "available": available, "speakers": people})
+    return {"sessions": rows}
+
+
 def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[str, Any]:
     """Guide items and territory evidence, limited to quotes Ask may read.
 

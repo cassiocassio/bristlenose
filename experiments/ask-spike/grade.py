@@ -32,6 +32,7 @@ EXPECTED_TURNS.update({"c11": 1, "c13": 1})
 EXPECTED_TURNS["c03"] = 1
 EXPECTED_TURNS["c17"] = 1
 EXPECTED_TURNS["c18"] = 1
+EXPECTED_TURNS["c16"] = 1
 EXPECTED_TURNS.update({f"r{i:02}": 1 for i in range(1, 11)})
 EXPECTED_TURNS.update({"o1": 6, "o2": 2})
 
@@ -68,6 +69,10 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
     if conv == "c18":
         reads = [t for t in row.get("tools") or [] if t.get("tool") == "get_session_status"]
         return bool(reads) and bool(answer.strip()), f"session state read: {len(reads)}; answer {answer[:100]!r}"
+    if conv == "c16":
+        reads = [t for t in row.get("tools") or [] if t.get("tool") == "get_talk_share"]
+        ok = bool(reads) and "session" in answer.lower() and bool(re.search(r"\d+(?:\.\d+)?%", answer))
+        return ok, f"whole-session speaking shares read: {len(reads)}; answer {answer[:160]!r}"
     if conv == "c13" and row["route"] in ("automatic", "appleOnDevice"):
         percentages = [int(n) for n in re.findall(r"\((\d+)%\)", answer)]
         ok = len(percentages) >= 2 and percentages == sorted(percentages, reverse=True)

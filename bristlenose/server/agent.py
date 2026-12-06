@@ -34,9 +34,10 @@ logger = logging.getLogger(__name__)
 # A parameter: name, type (string | integer | boolean | enum | chips |
 # string_array), description, optional, enum. The Swift Apple route builds
 # DynamicGenerationSchema from this; ``anthropic_tools`` builds JSON schema.
-READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status")
+READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status", "get_talk_share")
 
 TOOL_SPECS: list[dict[str, Any]] = [
+    {"name": "get_talk_share", "kind": "read", "description": "Speaking time as a percentage of each whole session for each participant; reports missing statistics.", "params": []},
     {"name": "get_session_status", "kind": "read", "description": "Sessions processing, waiting, readable or failed as shown in Sessions, with failure reasons.", "params": []},
     {"name": "get_autocode", "kind": "read", "description": "AutoCode jobs and pending visible suggestions across all confidence levels.", "params": []},
     {
@@ -167,6 +168,7 @@ _LEAN_PARAMS = {
     "get_signals": ("limit",),
 }
 _LEAN_DESCRIPTIONS = {
+    "get_talk_share": "Speaking time as a percentage of each whole session.",
     "get_session_status": "Session processing and failure states.",
     "get_autocode": "AutoCode jobs and pending visible suggestions.",
     "get_project_overview": "Sessions, participants with quote counts, sections, themes, hidden count.",
@@ -457,11 +459,15 @@ def run_read_tool(db: Any, project_id: int, tool: str, args: dict[str, Any], app
         raise AgentToolError(f"{tool} is not a read tool")
     args = args or {}
     try:
-        if tool in ("get_autocode", "get_session_status"):
+        if tool in ("get_autocode", "get_session_status", "get_talk_share"):
             from bristlenose.server.models import Project
 
             if db.get(Project, project_id) is None:
                 raise AgentToolError("project not found")
+        if tool == "get_talk_share":
+            from bristlenose.server.grounding import load_talk_share
+
+            return load_talk_share(db, project_id)
         if tool == "get_session_status":
             from bristlenose.server.grounding import load_session_status
 

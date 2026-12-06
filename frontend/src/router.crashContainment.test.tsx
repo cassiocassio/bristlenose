@@ -291,13 +291,16 @@ describe("a crash in one lens", () => {
     expectContainedFallback(container);
 
     fireEvent.click(screen.getByRole("link", { name: "Sessions" }));
-    await waitFor(() =>
-      expect(screen.getByRole("link", { name: "Sessions" }).className).toContain("active"),
+    // Lazy lenses: waitFor's 1 s default was shorter than a chunk takes in a
+    // loaded full run (6 Dec 2026).
+    await waitFor(
+      () => expect(screen.getByRole("link", { name: "Sessions" }).className).toContain("active"),
+      { timeout: 5000 },
     );
     expect(within(lensArea(container)).queryByRole("alert")).toBeNull();
 
     fireEvent.click(screen.getByRole("link", { name: "Signals" }));
-    await waitFor(() => expectContainedFallback(container));
+    await waitFor(() => expectContainedFallback(container), { timeout: 5000 });
     expect(screen.getByRole("navigation")).toBeInTheDocument();
   });
 

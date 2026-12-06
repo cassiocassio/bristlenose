@@ -99,7 +99,8 @@ describe("KeylineLab", () => {
     expect(token("--bn-tentative-opacity")).toBe("0.72");
     expect(token("--bn-tentative-keyline")).toBe("1px dotted currentColor");
     expect(rule(".badge.threshold-tag-tentative")?.style.getPropertyValue("--bn-tentative-keyline")).toBe("");
-  });
+    // About 1.5 s alone; past vitest's 5 s default in some loaded full runs (6 Dec 2026).
+  }, 20_000);
 
   it("Back to shipped clears the spec from the URL", () => {
     renderAt(`/report/keyline-lab?k=${encodeURIComponent(JSON.stringify({ quote: { rest: 0.9 } }))}`);

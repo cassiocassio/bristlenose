@@ -774,7 +774,9 @@ describe("review fixes, 3 Oct 2026", () => {
     expect(screen.queryByRole("button", { name: /your guide…/ })).toBeNull(); // Normalised, with a guide
     fireEvent.click(screen.getByRole("radio", { name: "Your guide" }));
     expect(screen.getByRole("button", { name: "Replace your guide…" })).toBeInTheDocument();
-  });
+    // Two renders and a dozen role lookups: about 1.5 s alone, past vitest's
+    // 5 s default in some full parallel runs (6 Dec 2026). Not a speed check.
+  }, 20_000);
 
   it("each tab carries a key at the top, of the marks it shows", () => {
     render(<DiscussionView data={data} />);

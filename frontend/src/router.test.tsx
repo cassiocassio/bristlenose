@@ -120,7 +120,9 @@ describe("Router", () => {
     await waitFor(() => {
       const tab = screen.getByRole("link", { name: "Project" });
       expect(tab.className).toContain("active");
-    });
+      // waitFor's 1 s default was shorter than the lazy chunk takes in a loaded
+      // full run (6 Dec 2026: "expected 'bn-tab' to contain 'active'").
+    }, { timeout: 5000 });
   });
 
   it("/report/about/ redirects to project tab", async () => {
@@ -128,7 +130,9 @@ describe("Router", () => {
     await waitFor(() => {
       const tab = screen.getByRole("link", { name: "Project" });
       expect(tab.className).toContain("active");
-    });
+      // waitFor's 1 s default was shorter than the lazy chunk takes in a loaded
+      // full run (6 Dec 2026: "expected 'bn-tab' to contain 'active'").
+    }, { timeout: 5000 });
   });
 
   it("/report/sessions/s1 activates Sessions tab (prefix match)", () => {
@@ -142,7 +146,9 @@ describe("Router", () => {
     await waitFor(() => {
       const tab = screen.getByRole("link", { name: "Project" });
       expect(tab.className).toContain("active");
-    });
+      // waitFor's 1 s default was shorter than the lazy chunk takes in a loaded
+      // full run (6 Dec 2026: "expected 'bn-tab' to contain 'active'").
+    }, { timeout: 5000 });
   });
 });
 

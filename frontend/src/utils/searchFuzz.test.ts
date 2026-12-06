@@ -1088,5 +1088,8 @@ describe("performance", () => {
       matchesAll(["a".repeat(2_000)], parseQuery("a ".repeat(5_000))),
     );
     timeIt("fold 200k chars", () => fold("José straße ".repeat(16_000)));
-  });
+    // About 1.3 s alone; the PERF WARNING lines are the speed check. The test
+    // itself only proves these finish, so it may not die of vitest's 5 s
+    // default in a loaded full run (6 Dec 2026).
+  }, 30_000);
 });

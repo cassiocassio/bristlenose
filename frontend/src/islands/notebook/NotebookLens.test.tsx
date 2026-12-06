@@ -37,6 +37,7 @@ vi.mock("../../contexts/QuotesContext", () => quotesCtx);
 import type { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { NotebookLens } from "./NotebookLens";
+import { isInNotebook } from "./NotebookToggle";
 import { addBelow } from "./GutterPlus";
 import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
 
@@ -374,6 +375,72 @@ describe("another window's change", () => {
     await new Promise((r) => setTimeout(r, 50));
     // (An earlier test's lens may still save into this stub: only this page counts.)
     expect(puts.filter((p) => p.includes("Opening"))).toEqual([]);
+  }, 40000);
+});
+
+describe("the quote cards elsewhere follow the page", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  it("says a quote is back in once a card cut out is pasted in again and saved", async () => {
+    // Review, 6 Dec: a save told the cards only what left the page, so a card cut,
+    // saved, pasted back and saved left its quote offering "Add to Notebook".
+    const quoteId = "q-p9-91";
+    const row = {
+      blockId: "a", kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null,
+      quote: { id: quoteId, participant: "p9", session: "s1", start: 1, end: 2, text: "t" },
+    };
+    const puts: string[] = [];
+    let revision = 1;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          puts.push(String(init.body));
+          revision += 1;
+          return respond({ revision, lineage: "L", dropped: [] });
+        }
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+                { type: "paragraph", content: [{ type: "text", text: "End" }] },
+              ],
+            },
+            blocks: [row],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await waitFor(() => expect(dom.querySelector("[data-node-view-wrapper]")).not.toBeNull());
+    const editor = dom.editor as unknown as Editor;
+    const cardAt = () => {
+      let at = -1;
+      editor.state.doc.forEach((n, pos) => {
+        if (n.type.name === "evidence") at = pos;
+      });
+      return at;
+    };
+    const holdsCard = (body: string) => body.includes('"blockId":"a"');
+    // Cut: the card leaves the page, and once that is saved the quote is out.
+    const at = cardAt();
+    const card = editor.state.doc.nodeAt(at)!;
+    act(() => editor.view.dispatch(editor.state.tr.delete(at, at + card.nodeSize).setMeta("uiEvent", "cut")));
+    await waitFor(() => expect(puts.some((p) => !holdsCard(p))).toBe(true), { timeout: 12000 });
+    await waitFor(() => expect(isInNotebook(quoteId, true)).toBe(false));
+    // Paste: the card comes back, and once that is saved the quote is in again.
+    act(() => editor.view.dispatch(editor.state.tr.insert(editor.state.doc.content.size, card).setMeta("uiEvent", "paste")));
+    await waitFor(() => expect(holdsCard(puts[puts.length - 1])).toBe(true), { timeout: 12000 });
+    await waitFor(() => expect(isInNotebook(quoteId, false)).toBe(true));
   }, 40000);
 });
 

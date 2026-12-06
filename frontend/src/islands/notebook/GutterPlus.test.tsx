@@ -228,6 +228,47 @@ describe("the gutter's +", () => {
     expect(plus()).not.toBeNull();
   });
 
+  it("forgets the pointer once it leaves the window: a later change draws no +", () => {
+    // Review, 6 Dec: a server change or a caret move drew it again at the old
+    // spot, with the pointer outside the window.
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    const plus = () => view.container.querySelector(".bn-nb-plus") as HTMLElement | null;
+    point(300, 50);
+    expect(plus()).not.toBeNull();
+    act(() => {
+      fireEvent.mouseLeave(document);
+    });
+    expect(plus()).toBeNull();
+    act(() => editor.view.dispatch(editor.state.tr.insertText("!", 3).setMeta(FROM_SERVER, true)));
+    act(() => editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2))));
+    expect(plus()).toBeNull();
+    point(300, 50); // back in: it returns
+    expect(plus()).not.toBeNull();
+  });
+
+  it("keeps a press held through the server's change, and the release still adds the line", () => {
+    // Review, 6 Dec: a server change under a held press read the press as over,
+    // and the next held move took the + away with the click.
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    const plus = () => view.container.querySelector(".bn-nb-plus") as HTMLElement | null;
+    point(300, 50);
+    act(() => {
+      fireEvent.mouseDown(plus()!);
+    });
+    act(() => editor.view.dispatch(editor.state.tr.insertText("!", 3).setMeta(FROM_SERVER, true)));
+    act(() => {
+      fireEvent.mouseMove(window, { clientX: 301, clientY: 50, buttons: 1 }); // a 1 px tremor, still held
+    });
+    expect(plus()).not.toBeNull();
+    act(() => {
+      fireEvent.mouseUp(plus()!);
+      fireEvent.click(plus()!);
+    });
+    expect(editor.state.doc.childCount).toBe(4);
+  });
+
   it("stays away from a page that is only being read", () => {
     const editor = makeEditor();
     const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable={false} />);

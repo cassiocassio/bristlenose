@@ -88,13 +88,19 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     };
     /** Where the pointer last was: the + is placed again from it when the page
      *  changes under a still pointer. */
-    let last: { clientX: number; clientY: number; buttons: number } | null = null;
+    let last: { clientX: number; clientY: number } | null = null;
     const move = (e: { clientX: number; clientY: number; buttons: number }) => {
-      last = { clientX: e.clientX, clientY: e.clientY, buttons: e.buttons };
+      last = { clientX: e.clientX, clientY: e.clientY };
       // A held button is a selection or a drag, not a reach for the +; unless
       // it is a press on the + itself.
       if (e.buttons) return pressing.current ? undefined : show(null);
       pressing.current = false; // released outside the window, where no mouseup reaches us
+      place(e);
+    };
+    /** The + beside the block under the pointer, or none. Leaves the state of a
+     *  press alone: a change under a held press re-places the + without ending
+     *  the press (review, 6 Dec: it read the press as over, and the + went). */
+    const place = (e: { clientX: number; clientY: number }) => {
       const page = dom.getBoundingClientRect();
       const rtl = getComputedStyle(dom).direction === "rtl";
       // The report's centre column bounds the gutter: never over a sidebar.
@@ -118,19 +124,25 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       show({ index, top, left: Math.round(left) });
     };
     const gone = () => show(null);
-    // Typing puts the + away until the pointer moves; any other change (the
-    // server's, a selection, the drop line) places it again from where the
-    // pointer is, so it never blinks out under a pointer at rest (F3).
+    // The pointer left the window: nothing is under it here any more, so no
+    // later change may draw the + at where it last was (review, 6 Dec).
+    const left = () => {
+      last = null;
+      show(null);
+    };
+    // Typing puts the + away. The next change that is not typing (the server's,
+    // a caret move, the drop line), or a pointer move, places it again from
+    // where the pointer rests, so it never blinks out under a still pointer (F3).
     const changed = ({ transaction }: { transaction: Transaction }) => {
       if (transaction.docChanged && !transaction.getMeta(FROM_SERVER)) return gone();
-      if (last) move(last);
+      if (last) place(last);
     };
     const released = () => {
       pressing.current = false;
     };
     window.addEventListener("mousemove", move, { passive: true });
     window.addEventListener("mouseup", released, true);
-    document.addEventListener("mouseleave", gone);
+    document.addEventListener("mouseleave", left);
     window.addEventListener("scroll", gone, true);
     window.addEventListener("resize", gone);
     editor.on("transaction", changed);
@@ -141,7 +153,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", released, true);
       window.removeEventListener("resize", gone);
-      document.removeEventListener("mouseleave", gone);
+      document.removeEventListener("mouseleave", left);
       window.removeEventListener("scroll", gone, true);
       editor.off("transaction", changed);
     };

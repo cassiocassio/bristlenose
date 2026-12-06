@@ -194,10 +194,15 @@ describe("evidence next to the caret, and in a paste", () => {
   });
 
   it("keeps a cut card's link through the clipboard: it lands elsewhere with its id, so its title and note come back", () => {
-    // The product's own parse rule, on the stand-in node (no React view here).
-    const real = evidenceNode(() => null).config.parseHTML;
+    // The product's own clipboard rules, both ways, on the stand-in node (no React
+    // view here): what it writes to the clipboard and how it reads it back.
+    const real = evidenceNode(() => null).config;
     const editor = new Editor({
-      extensions: [...baseExtensions(), PlainEvidence.extend({ parseHTML: real }), EvidenceGuard.configure({ onRefused: vi.fn() })],
+      extensions: [
+        ...baseExtensions(),
+        PlainEvidence.extend({ parseHTML: real.parseHTML, renderHTML: real.renderHTML }),
+        EvidenceGuard.configure({ onRefused: vi.fn() }),
+      ],
       content: {
         type: "doc",
         content: [

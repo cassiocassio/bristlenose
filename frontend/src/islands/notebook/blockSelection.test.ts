@@ -320,8 +320,89 @@ describe("a drag of blocks", () => {
     editor.setEditable(false);
     editor.view.dom.dispatchEvent(ev("dragover", dt, 99999));
     expect(editor.view.dom.querySelector(".bn-nb-drop-line")).toBeNull();
-    expect(isCarrying()).toBe(false);
     expect(editor.view.dom.classList.contains("bn-nb-carrying")).toBe(false);
+    // Nor does a later drag-over draw one.
+    editor.view.dom.dispatchEvent(ev("dragover", dt, 99999));
+    expect(editor.view.dom.querySelector(".bn-nb-drop-line")).toBeNull();
+    // The drag ends with its dragend, as any drag does.
+    window.dispatchEvent(new Event("dragend")); // jsdom has no DragEvent
+    expect(isCarrying()).toBe(false);
+  });
+
+  it("moves nothing, and loses nothing, when the page was read-only for a moment mid-drag", () => {
+    // Review, 6 Dec: ending the carry on a read-only drag-over let ProseMirror's
+    // own move run once the page was editable again (a paused save resuming):
+    // it took the card out where it was and put nothing back.
+    const { editor, onMoveRefused } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 1, 2)));
+    const dt = transfer();
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
+    editor.view.dom.dispatchEvent(ev("dragover", dt, 99999));
+    editor.setEditable(false);
+    editor.view.dom.dispatchEvent(ev("dragover", dt, 99999));
+    editor.setEditable(true);
+    editor.view.dom.dispatchEvent(ev("dragover", dt, 99999));
+    expect(editor.view.dom.querySelector(".bn-nb-drop-line")).toBeNull();
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+    expect(onMoveRefused).toHaveBeenCalledTimes(1);
+    expect(isCarrying()).toBe(false);
+  });
+
+  it("moves no text either, when the page was read-only for a moment mid-drag", () => {
+    // Paragraphs only: nothing to lose, but nothing may move where no line showed.
+    const { editor, onMoveRefused } = makeEditor([para("One"), para("Two"), card("a"), para("End")]);
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 1, 2)));
+    const dt = transfer();
+    cardDom(editor, 1).dispatchEvent(ev("dragstart", dt));
+    editor.setEditable(false);
+    editor.view.dom.dispatchEvent(ev("dragover", dt, 99999));
+    editor.setEditable(true);
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings One Two [a] End");
+    expect(onMoveRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves nothing, and loses nothing, when a key ended the carry before the drop", () => {
+    // A key mid-drag ends the carry (the lost-drag backstop). The drop that
+    // follows must not fall through to ProseMirror's own move of the cards.
+    const { editor, onMoveRefused } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    const dt = transfer();
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift" }));
+    expect(isCarrying()).toBe(false);
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+    expect(onMoveRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves nothing when a card it carried was withdrawn and left its marker in the same place", () => {
+    // The span still holds two blocks, so only the check of each block's kind
+    // and id tells the marker from the card (review, 6 Dec).
+    const { editor, onMoveRefused } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    const dt = transfer();
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
+    const at = blockStart(editor.state.doc, 3);
+    const marker = editor.schema.nodes.removedEvidence.create();
+    editor.view.dispatch(editor.state.tr.replaceWith(at, at + editor.state.doc.child(3).nodeSize, marker).setMeta(FROM_SERVER, true));
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings Lead [a]  Middle [c] End");
+    expect(onMoveRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out blocks the server put exactly at either edge of what it carries", () => {
+    const { editor, onMoveRefused } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
+    const dt = transfer();
+    cardDom(editor, 2).dispatchEvent(ev("dragstart", dt));
+    const p = (text: string) => editor.schema.nodes.paragraph.create(null, editor.schema.text(text));
+    editor.view.dispatch(editor.state.tr.insert(blockStart(editor.state.doc, 2), p("X")).setMeta(FROM_SERVER, true));
+    editor.view.dispatch(editor.state.tr.insert(blockStart(editor.state.doc, 5), p("Y")).setMeta(FROM_SERVER, true));
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings Lead X Y Middle [c] End [a] [b]");
+    expect(onMoveRefused).not.toHaveBeenCalled();
   });
 
   it("is never started in a window that is only reading", () => {

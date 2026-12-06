@@ -27,7 +27,7 @@ import {
   type SelectionBookmark,
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Node as PMNode, Slice } from "@tiptap/pm/model";
 import type { Mappable } from "@tiptap/pm/transform";
 
 /** Where top-level block ``index`` starts. */
@@ -168,7 +168,8 @@ export function extendedSelection(view: EditorView, down: boolean): Selection | 
 /** The drag under way inside the document (one pointer, so one at a time): the
  *  blocks it carries, taken when it starts, and the document it started in.
  *  `span` is where those blocks are now: mapped through every change made while
- *  the drag runs (the server's merges included), so a drop moves what was
+ *  the drag runs (the server's targeted changes included; a whole-document
+ *  replace leaves it nowhere, and that drop is refused), so a drop moves what was
  *  picked up, wherever it has got to (docs/design-notebook-margin-states.md, F2).
  *  `kinds` is what was picked up, to check the blocks at `span` are still those. */
 interface Carry {
@@ -177,8 +178,20 @@ interface Carry {
   doc: PMNode;
   span: { from: number; to: number } | null;
   kinds: { type: string; id: string | null }[];
+  /** The page stopped being editable mid-drag (F1): no line is drawn, and the
+   *  drop moves nothing, even if the page is editable again by then. */
+  dead?: boolean;
 }
 let carry: Carry | null = null;
+
+const sliceHoldsEvidence = (slice: Slice) => {
+  let found = false;
+  slice.content.descendants((n) => {
+    if (n.type.name === "evidence") found = true;
+    return !found;
+  });
+  return found;
+};
 
 /** The blocks a drag carries, where they are in `doc` now, or null if any of
  *  them is gone (or something came between them) since it was picked up. */
@@ -467,12 +480,18 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
               return false;
             },
             dragover: (view, event) => {
-              if (!carry?.range) return false;
+              if (!carry?.range || carry.dead) return false;
               // The window lost the lease mid-drag: ProseMirror runs this handler
-              // on a page that is only reading, and then refuses the drop. End the
-              // carry, so no line promises a drop that cannot happen (F1).
+              // on a page that is only reading, and then refuses the drop. Put
+              // the line and the fade away, so nothing promises a drop (F1). The
+              // carry stays, marked dead, so a page editable again by the drop
+              // still moves nothing: ending it here let ProseMirror's own move
+              // run, which takes a card out where it was and puts nothing back
+              // (review, 6 Dec).
               if (!view.editable) {
-                endCarry(view);
+                carry.dead = true;
+                view.dom.classList.remove("bn-nb-carrying");
+                setGap(view, null);
                 return false;
               }
               setGap(view, gapAt(view, event.clientY));
@@ -491,6 +510,18 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
           handleDrop: (view, event, _slice, moved) => {
             const was = carry;
             endCarry(view);
+            if (was?.dead) {
+              if (moved) options.onMoveRefused();
+              return true;
+            }
+            // A move of cards with no carry left to place them (ended early by a
+            // key, a press or a paste): ProseMirror's own move would take the
+            // cards out where they were, and the guard has already stripped them
+            // from what it would put in. Move nothing (review, 6 Dec).
+            if (!was && moved && view.dragging && sliceHoldsEvidence(view.dragging.slice)) {
+              options.onMoveRefused();
+              return true;
+            }
             if (!was?.range || !moved) return false;
             // The page may have changed under the drag (the server's word
             // arrived): move the blocks where they are now. If one of them left

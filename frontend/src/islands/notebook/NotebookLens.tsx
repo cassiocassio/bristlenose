@@ -440,13 +440,22 @@ function NotebookEditor({
         onState: setSaveState,
         onSaved: (sent) => {
           const now = new Set(evidenceIds(sent.doc));
+          const quotesOf = (ids: string[]) =>
+            ids.flatMap((id) => {
+              const q = blocksRef.current.get(id)?.quote?.id;
+              return q ? [q] : [];
+            });
           // Blocks this editor took out: the quote cards stop showing them as in.
-          const removed = [...agreedIds.current].filter((id) => !now.has(id));
-          const quoteIds = removed.flatMap((id) => {
-            const q = blocksRef.current.get(id)?.quote?.id;
-            return q ? [q] : [];
-          });
-          if (quoteIds.length) void import("./NotebookToggle").then((m) => m.noteMembership(quoteIds, false));
+          const out = quotesOf([...agreedIds.current].filter((id) => !now.has(id)));
+          // And blocks it put back (a cut card pasted in again, an undone removal):
+          // the cards show them as in again (review, 6 Dec).
+          const back = quotesOf([...now].filter((id) => !agreedIds.current.has(id)));
+          if (out.length || back.length) {
+            void import("./NotebookToggle").then((m) => {
+              if (out.length) m.noteMembership(out, false);
+              if (back.length) m.noteMembership(back, true);
+            });
+          }
           agreedIds.current = now;
           agreedProse.current = proseOf(sent.doc);
         },

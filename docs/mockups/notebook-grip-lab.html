@@ -1,0 +1,2931 @@
+<!DOCTYPE html>
+<html lang="en" data-color-theme="default" data-platform="desktop">
+<head>
+<meta charset="utf-8">
+<title>Notebook · grip strip lab</title>
+<style>
+/* ════ bristlenose/theme/tokens.css — lines 1–512 ════ */
+/* Design tokens — the single source of truth for all visual decisions.
+
+   This file contains STRUCTURAL tokens (layout, spacing, radii, transitions),
+   ANALYTICAL tokens (sentiment colours, codebook tag colours, heatmap), and
+   SEMANTIC ALIASES that name a decision rather than a value (the inline
+   edit-field set below). An alias points at a palette token, so it costs no
+   per-palette maintenance and cannot drift from the palette it borrows from.
+
+   TYPOGRAPHY tokens are in tokens-typography.css (web) / tokens-desktop.css (macOS).
+   COLOUR PALETTE tokens are in colors/palette-default.css and colors/palette-edo.css.
+
+   Override palette tokens with data-color-theme="<name>" on <html>.
+   Override platform tokens with data-platform="desktop" on <html>. */
+
+:root {
+    /* Sentiment colours (v0.7+ taxonomy) — analytical, NOT theme-overridable.
+       See docs/academic-sources.html for theoretical foundations. */
+
+    /* Negative sentiments */
+    --bn-sentiment-frustration: #ea580c;
+    --bn-sentiment-frustration-bg: #fff7ed;
+    --bn-sentiment-confusion: #dc2626;
+    /* Error text — sentiment-frustration (#ea580c) is a fill hue, only 3.56:1
+       on white as body text; this darker shade clears WCAG AA (4.5:1). */
+    --bn-colour-error-text: #c2410c;
+    --bn-sentiment-confusion-bg: #fef2f2;
+    --bn-sentiment-doubt: #7c3aed;
+    --bn-sentiment-doubt-bg: #f5f3ff;
+
+    /* Neutral (investigation flag) */
+    --bn-sentiment-surprise: #d97706;
+    --bn-sentiment-surprise-bg: #fffbeb;
+
+    /* Positive sentiments */
+    --bn-sentiment-satisfaction: #16a34a;
+    --bn-sentiment-satisfaction-bg: #f0fdf4;
+    --bn-sentiment-delight: #059669;
+    --bn-sentiment-delight-bg: #ecfdf5;
+    --bn-sentiment-confidence: #2563eb;
+    --bn-sentiment-confidence-bg: #eff6ff;
+
+    /* Analysis heatmap — OKLCH colour ramp tokens */
+    --bn-heat-frustration-h: 55;
+    --bn-heat-confusion-h: 30;
+    --bn-heat-doubt-h: 295;
+    --bn-heat-surprise-h: 75;
+    --bn-heat-satisfaction-h: 155;
+    --bn-heat-delight-h: 170;
+    --bn-heat-confidence-h: 260;
+    --bn-heat-chroma: 0.12;
+    --bn-heat-l-min: 95%;
+    --bn-heat-l-max: 45%;
+    --bn-heat-depleted-h: 75;
+    --bn-heat-depleted-chroma: 0.08;
+
+    /* Codebook user-tag colours — OKLCH v5 pentadic palette.
+       5 sets at ~72° hue anchors, ±25° per set, ~12° steps.
+       Light mode: washed (pale bg, dark text).
+       Dark mode: saturated (mid-dark bg, white text).
+       See immutable-chasing-patterson plan for rationale. */
+
+    /* UX set (blue, H=225-275, anchor 250) */
+    --bn-ux-1-bg: oklch(94% 0.03 225);
+    --bn-ux-2-bg: oklch(94% 0.03 237);
+    --bn-ux-3-bg: oklch(94% 0.03 250);
+    --bn-ux-4-bg: oklch(94% 0.03 263);
+    --bn-ux-5-bg: oklch(94% 0.03 275);
+
+    /* Emotion set (red-pink, H=340-40, anchor 10) */
+    --bn-emo-1-bg: oklch(94% 0.03 340);
+    --bn-emo-2-bg: oklch(94% 0.03 352);
+    --bn-emo-3-bg: oklch(94% 0.03 4);
+    --bn-emo-4-bg: oklch(94% 0.03 16);
+    --bn-emo-5-bg: oklch(94% 0.03 28);
+    --bn-emo-6-bg: oklch(94% 0.03 40);
+
+    /* Task set (green-teal, H=130-180, anchor 155) */
+    --bn-task-1-bg: oklch(94% 0.03 130);
+    --bn-task-2-bg: oklch(94% 0.03 142);
+    --bn-task-3-bg: oklch(94% 0.03 155);
+    --bn-task-4-bg: oklch(94% 0.03 168);
+    --bn-task-5-bg: oklch(94% 0.03 180);
+
+    /* Trust set (purple, H=275-325, anchor 300) */
+    --bn-trust-1-bg: oklch(94% 0.03 275);
+    --bn-trust-2-bg: oklch(94% 0.03 287);
+    --bn-trust-3-bg: oklch(94% 0.03 300);
+    --bn-trust-4-bg: oklch(94% 0.03 313);
+    --bn-trust-5-bg: oklch(94% 0.03 325);
+
+    /* Opportunity set (amber, H=50-100, anchor 75) */
+    --bn-opp-1-bg: oklch(94% 0.03 50);
+    --bn-opp-2-bg: oklch(94% 0.03 62);
+    --bn-opp-3-bg: oklch(94% 0.03 75);
+    --bn-opp-4-bg: oklch(94% 0.03 88);
+    --bn-opp-5-bg: oklch(94% 0.03 100);
+
+    /* Sentiment set — numeric aliases for the codebook colour system.
+       Maps index-based getTagBg() to the existing named sentiment vars. */
+    --bn-sentiment-1-bg: var(--bn-sentiment-frustration-bg);
+    --bn-sentiment-2-bg: var(--bn-sentiment-confusion-bg);
+    --bn-sentiment-3-bg: var(--bn-sentiment-doubt-bg);
+    --bn-sentiment-4-bg: var(--bn-sentiment-surprise-bg);
+    --bn-sentiment-5-bg: var(--bn-sentiment-satisfaction-bg);
+    --bn-sentiment-6-bg: var(--bn-sentiment-delight-bg);
+    --bn-sentiment-7-bg: var(--bn-sentiment-confidence-bg);
+
+    /* Custom / ungrouped */
+    --bn-custom-bg: oklch(94% 0.005 260);
+
+    /* Group card background tints (very subtle set tint for codebook panel) */
+    --bn-group-ux:        oklch(97% 0.015 250);
+    --bn-group-emo:       oklch(97% 0.015 10);
+    --bn-group-task:      oklch(97% 0.015 155);
+    --bn-group-trust:     oklch(97% 0.015 300);
+    --bn-group-opp:       oklch(97% 0.015 75);
+    --bn-group-sentiment: oklch(97% 0.010 200);
+
+    /* Micro histogram bar colours (slightly more saturated than badge bg) */
+    --bn-bar-ux:        oklch(70% 0.08 250);
+    --bn-bar-emo:       oklch(70% 0.08 10);
+    --bn-bar-task:      oklch(70% 0.06 155);
+    --bn-bar-trust:     oklch(70% 0.07 300);
+    --bn-bar-opp:       oklch(72% 0.07 75);
+    --bn-bar-sentiment: oklch(65% 0.06 200);
+
+    /* Set indicator dots (saturated anchors for codebook panel) */
+    --bn-set-ux-dot: oklch(50% 0.12 250);
+    --bn-set-emo-dot: oklch(50% 0.12 10);
+    --bn-set-task-dot: oklch(50% 0.10 155);
+    --bn-set-trust-dot: oklch(50% 0.11 300);
+    --bn-set-opp-dot: oklch(52% 0.11 75);
+
+    /* Legacy sentiment colours (deprecated — kept for backward compat) */
+    --bn-colour-confusion: var(--bn-sentiment-confusion);
+    --bn-colour-confusion-bg: var(--bn-sentiment-confusion-bg);
+    --bn-colour-frustration: var(--bn-sentiment-frustration);
+    --bn-colour-frustration-bg: var(--bn-sentiment-frustration-bg);
+    --bn-colour-delight: var(--bn-sentiment-delight);
+    --bn-colour-delight-bg: var(--bn-sentiment-delight-bg);
+
+    /* Layout */
+    --bn-max-width: 52rem;
+    --bn-quote-max-width: 23rem;   /* card reading measure — ~5 words/line */
+    --bn-grid-gap: 1.25rem;        /* gap between grid columns */
+    --bn-flow-tolerance: 5em;      /* grid-lanes masonry: how much height imbalance
+                                      to tolerate before breaking reading order.
+                                      Safari 26.4+ only. Provisional — tuned on the
+                                      Phase-1 mockup, pending real-corpus validation. */
+    --bn-toolbar-height: 3rem;
+
+    /* Sidebar layout (serve-mode dual-sidebar with resizable panels) */
+    --bn-sidebar-width: 280px;   /* default panel width */
+    --bn-sidebar-min: 200px;     /* minimum resize bound */
+    --bn-sidebar-max: 480px;     /* maximum resize bound */
+    --bn-rail-width: 36px;       /* collapsed icon rail width */
+    --bn-minimap-width: 5rem;    /* minimap column incl. breathing room (80px; ~56px content + 12px each side) */
+    --bn-overlay-duration: 0.3s;   /* overlay open/close animation speed */
+
+    /* Dialogs (atoms/modal.css, components/Dialog.tsx) — the macOS sheet, measured
+       24 Oct 2026 from a stock Save sheet in light mode on macOS 27: the window
+       behind is pulled towards a light grey rather than covered in black (no
+       blur), the sheet has a ~20 pt radius and a shadow offset downward, and it
+       slides 32 pt down into place while it fades in. Dark values below are
+       a judgement, not a measurement. */
+    --bn-overlay-scrim: rgb(170 170 170 / 0.59);
+    --bn-overlay-z: 1000;
+    --bn-toast-z: 1100;                     /* a notification stays above a dialog */
+    --bn-modal-bg: var(--bn-colour-bg);
+    --bn-modal-radius: 20px;
+    --bn-modal-hairline: rgb(0 0 0 / 0.1);
+    --bn-modal-shadow-colour: rgb(0 0 0 / 0.3);
+    --bn-modal-shadow: 0 0 0 1px var(--bn-modal-hairline), 0 10px 40px var(--bn-modal-shadow-colour);
+    --bn-modal-offset: 32px;                /* the sheet drops this far into place */
+    --bn-modal-enter: 230ms;                /* the drop, and the backdrop dimming */
+    --bn-modal-enter-fade: 100ms;           /* solid early; the drop carries on */
+    --bn-modal-enter-ease: cubic-bezier(0, 0, 0.58, 1);
+    --bn-modal-exit: 240ms;                 /* rise, fade and backdrop together, linear */
+    /* Native-looking controls in a dialog: the segmented control's track and raised segment, and
+       the round help button, in the system's own greys (the Mac sheet draws the real ones). Not
+       palette colours: they are the platform's, the same in every palette. Dark below. */
+    --bn-control-track: #e8e8ed;
+    --bn-control-raised-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+    --bn-help-button-bg: #e8e8ea;
+    --bn-help-button-bg-hover: #dcdcdf;
+    --bn-help-button-bg-active: #cfcfd3;
+    --bn-help-button-ink: #1d1d1f;
+    --bn-help-button-size: 26px;
+    /* The notebook's format bar over a selection (docs/design-notebook.md §9.6):
+       a dark bar in either scheme, a shade lighter in dark (as the mockup draws
+       it). Dark below. */
+    --bn-format-bar-bg: #2b2b2d;
+    --bn-gutter-left: 2rem;        /* gap: rail/sidebar → center content */
+    --bn-gutter-right: 0.5rem;     /* gap: center content → minimap column */
+
+    /* (--bn-first-baseline retired 25 Jul 2026. It was a cross-seam datum
+       aligning webview baselines to the native sidebar's "Project" row — an
+       alignment the red-background test proved unrealisable (the webview's
+       layout viewport starts at the toolbar seam, below that native baseline).
+       With the toolbar-inset residual now 0, content and the flanking inspector
+       share one web-internal datum of --bn-space-xl below the seam; the base
+       .tag-sidebar bleed and the body top-pad already agree. See
+       organisms/sidebar.css § "First-baseline datum".) */
+
+    /* Breakpoints — reference values for @media queries across the system.
+       CSS @media can't consume var(), so use these values directly in
+       media queries and reference the token name in a comment.
+       When adding a new media query, pick from this list or add a new entry. */
+    --bn-breakpoint-compact:  500px;   /* help overlay, single-column fallback */
+    --bn-breakpoint-toolbar:  600px;   /* toolbar collapse (planned) */
+    --bn-breakpoint-content:  1100px;  /* transcript annotation margin layout */
+    --bn-breakpoint-wide:     1400px;  /* 16"+ / wide displays — dashboard featured quotes go to 5 across */
+
+    /* Spacing scale */
+    --bn-space-xs: 0.15rem;
+    --bn-space-sm: 0.35rem;
+    --bn-space-md: 0.75rem;
+    --bn-space-lg: 1.5rem;
+    --bn-space-xl: 2rem;
+    --bn-space-2xl: 3rem;
+
+    /* Signals lens — semantic spacing aliases. The card keeps one generous
+       reading rhythm even when it is one member of a compound location. */
+    --bn-signal-card-inset: var(--bn-space-2xl);
+    --bn-signal-card-section-gap: var(--bn-space-xl);
+    --bn-signal-card-evidence-gap: var(--bn-space-md);
+    --bn-signal-card-quote-inset: var(--bn-space-md);
+    --bn-signal-card-footer-gap: var(--bn-space-lg);
+    --bn-signal-card-assertion-gap: var(--bn-space-sm);
+
+    /* "New"-material marker (atoms/badge.css .bn-new-badge, the Contents dot in
+       organisms/sidebar.css). One green, two strengths: translucent highlighter
+       ink behind the word, and the solid green of the Contents dot. The word
+       is a dark green ink on the highlighter. Chosen 1 Dec 2026 in
+       docs/mockups/new-badge-led-decay.html; dark values in the block below. */
+    --bn-colour-new-highlight: #75fb4c;
+    --bn-colour-new-ink: rgb(117 251 76 / 0.55);        /* the highlighter, light paper */
+    --bn-colour-new-ink-pool: rgb(117 251 76 / 0.69);   /* ink pooled where the nib lands and lifts */
+    --bn-colour-new-ink-streak: rgb(117 251 76 / 0.09); /* felt streaks along the stroke */
+    --bn-colour-new-highlight-text: #0e5a24;            /* 7.0:1 on the ink over white */
+    /* The dismiss fade: a capacitor discharging through an LED. Brightness
+       falls as e^(-t/τ) and stops at the LED's forward voltage, τ = 230 ms,
+       dark at 277 ms. The curve itself is the bn-new-discharge keyframes. */
+    --bn-new-discharge-duration: 277ms;
+    --bn-new-dot-size: 7px;                             /* the sidebar status dot's size */
+
+    /* Radii */
+    --bn-radius-sm: 3px;
+    --bn-radius-md: 6px;
+    --bn-radius-lg: 8px;
+    --bn-radius-pill: 999px;
+
+    /* ── Inline edit fields — READ THIS BEFORE STYLING A NEW ONE ──────────
+     *
+     * An inline edit field is a piece of text the researcher can click into
+     * and retype: a theme heading, a session name, a code group's title, a
+     * code. There are exactly TWO treatments and the choice is mechanical,
+     * decided by the GROUND the field sits on, not by which lens you are in:
+     *
+     *   field on page background  →  --bn-field-edit-fill-on-page  (tints up)
+     *   field on a tinted surface →  --bn-field-edit-fill-on-tint  (blanks to
+     *                                                               neutral)
+     *
+     * Both carry --bn-field-edit-edge at 1px. The fill inverts because the
+     * ground does; the edge never changes, so the signal is one signal.
+     * Border or outline is yours to pick — outline for a span in running
+     * prose (it costs no layout and will not reflow the line), border for
+     * something that already has a box. That is a mechanism, not a meaning.
+     *
+     * DO NOT invent a third fill. Two surfaces got one each before these
+     * tokens existed (a quote-bg tint, a page-bg blank) and two more got
+     * nothing at all, which is how "is this field live?" came to have four
+     * answers on one screen.
+     *
+     * THE ONE EXEMPTION is quote cropping — `.crop-editable` and the bracket
+     * handles in molecules/editable-text.css. That is not "edit this text",
+     * it is "move this boundary", it was designed as a single signal with the
+     * burnt-amber brackets, and it keeps --bn-colour-crop-bg. Do not reach
+     * for that yellow for anything else, and do not restyle crop to match
+     * these: a different verb is allowed a different look. The token was
+     * called --bn-colour-editing-bg until 20 Sep 2026; it was renamed
+     * because a token named for a state it must not be used in is how the
+     * four-answers-on-one-screen problem started. */
+    --bn-field-edit-edge: var(--bn-colour-accent);
+    --bn-field-edit-fill-on-page: var(--bn-colour-quote-bg);
+    --bn-field-edit-fill-on-tint: var(--bn-colour-bg);
+    --bn-field-edit-radius: var(--bn-radius-sm);
+    --bn-field-edit-offset: 1px;
+
+    /* Section-divider keyline — the colour of the h2 / .section-heading /
+       .framework-section-header bottom rules and the header <hr>. Aliases
+       --bn-colour-border by default (visible); set to `transparent`
+       (globally here, or per-surface) to hide every section divider WITHOUT
+       moving anything — the 1px box still lays out, it just stops painting.
+       The reversible borders-off experiment. Table-header (th) rules keep
+       --bn-colour-border (data-grid chrome, not a section divider).
+       See docs/design-lens-template.md § Keylines. */
+    --bn-colour-keyline: var(--bn-colour-border);
+
+    /* Transitions */
+    --bn-transition-fast: 0.15s ease;
+    --bn-transition-normal: 0.2s ease;
+    --bn-transition-slow: 0.3s ease;
+
+    /* Focus Mode — the distraction-free reading state (templates/focus-mode.css,
+       docs/design-focus-mode.md). Structural, NOT palette-overridable: the whole
+       transform is colour-free by design, which is what lets it compose with
+       every palette × appearance with zero per-palette overrides. Deliberately
+       here and not in colors/_contract.css — a Focus token in the contract would
+       oblige every future palette author to answer a question the feature
+       doesn't ask. "Dusk, not a light-switch": no overshoot, no bounce — the
+       wrong register for reading evidence. */
+    --bn-focus-ghost-opacity: 0.14;
+    --bn-focus-heading-opacity: 0.4;
+    --bn-focus-dur: 320ms;
+    --bn-focus-ease: ease-in-out;
+    /* How much of a receded card's outline survives — the border is mixed
+       toward transparent by the remainder. One number for both lenses (the
+       quote card's left edge, the signal card's box and fused seam); it was a
+       literal 40% in two places until the Signals lens made it three. */
+    --bn-focus-outline-mix: 40%;
+
+    /* Arrival — the "you are here" cue on the thing a link landed on: a
+       transcript paragraph, a quote card, a group heading
+       (atoms/arrival.css, docs/design-arrival-flash.md). Seconds, not the
+       Acknowledge range, because the eye is still travelling when it starts.
+       Structural, like Focus: the colour is an alias of the palette's
+       highlight, so every palette × appearance answers through the contract
+       it already keeps. */
+    --bn-arrival-colour: var(--bn-colour-highlight);
+    --bn-arrival-duration: 5s;
+    --bn-arrival-easing: ease-out;
+
+    /* Tentative — what a proposal wears while nobody has decided it: an AutoCode
+       tag on a quote card or in Screens (atoms/badge.css .badge-proposed), the
+       review dialog's tentative counter and a row's tag that Apply would leave
+       tentative (molecules/threshold-review.css), and a name the pipeline
+       proposed and nobody has confirmed (molecules/person-badge.css
+       .bn-person-proposed, keyline only, owner 26 Nov). One line for all four:
+       dotted, not dashed, because the dots are less aggressive (owner, 25 Nov
+       2026, set in the keyline lab at /report/keyline-lab, which tunes these
+       tokens in place). currentColor resolves on the element that draws the
+       line, so each tag keeps its own ink. The tag rests at the opacity; while a
+       run lands it breathes down to the pulse low and up to the pulse high, then
+       calms back to rest (D8, docs/design-autocode-landing-plan.md). The counter
+       pulses between the same two. */
+    --bn-tentative-keyline: 1px dotted currentColor;
+    --bn-tentative-opacity: 0.72;
+    --bn-tentative-pulse-low: 0.5;
+    --bn-tentative-pulse-high: 0.78;
+
+    /* Thinking-shimmer — the "work in progress" travelling-sheen for text.
+       Shared cross-surface spec, locked 18 Jul 2026 (docs/design-motion.md
+       §4.7.1). Consuming surfaces set --bn-shimmer-base (resting text colour)
+       and --bn-shimmer-peak (the pole the band moves toward: white where text
+       is dark, the surface background where text is light) so the sheen has
+       headroom in every theme. See atoms/shimmer.css. */
+    --bn-shimmer-contrast: 5%;    /* band peak = 5% from base toward the peak pole */
+    --bn-shimmer-band: 34%;       /* feathered band width, as % of the gradient */
+    --bn-shimmer-angle: 100deg;   /* slight off-horizontal tilt */
+    --bn-shimmer-sweep: 1800ms;   /* travel time (documentation; keyframe encodes the split) */
+    --bn-shimmer-gap: 900ms;      /* dark hold between sweeps (documentation) */
+    --bn-shimmer-period: 2700ms;  /* sweep + gap — the animation duration */
+    --bn-shimmer-easing: ease-in-out;
+
+    /* Block shimmer and ghost (docs/design-motion.md §4.7.2). Contrast follows area: slabs
+       (thumbnail, card) take a third of the text value; small shapes (sparkline bars, the
+       4.5px strip) take 8%, because a third-contrast sweep cannot be seen on so few pixels.
+       The peak is a translucent ink tint laid OVER the element's own fill. */
+    --bn-skeleton-base: var(--bn-colour-badge-bg);
+    --bn-skeleton-contrast: 2.7%;
+    --bn-skeleton-contrast-small: 8%;
+    --bn-skeleton-peak: color-mix(in srgb, var(--bn-colour-text) var(--bn-skeleton-contrast), transparent);
+    --bn-skeleton-peak-small: color-mix(in srgb, var(--bn-colour-text) var(--bn-skeleton-contrast-small), transparent);
+
+    /* Legacy aliases — used by inline styles in generated HTML.
+       Theme authors: override the --bn-* versions above;
+       these aliases follow automatically. */
+    --font-body: var(--bn-font-body);
+    --font-mono: var(--bn-font-mono);
+    --colour-bg: var(--bn-colour-bg);
+    --colour-text: var(--bn-colour-text);
+    --colour-muted: var(--bn-colour-muted);
+    --colour-border: var(--bn-colour-border);
+    --colour-accent: var(--bn-colour-accent);
+    --colour-quote-bg: var(--bn-colour-quote-bg);
+    --colour-badge-bg: var(--bn-colour-badge-bg);
+    --colour-badge-text: var(--bn-colour-badge-text);
+    --colour-confusion: var(--bn-colour-confusion);
+    --colour-frustration: var(--bn-colour-frustration);
+    --colour-delight: var(--bn-colour-delight);
+    --colour-suggestion: var(--bn-colour-suggestion);
+    --max-width: var(--bn-max-width);
+}
+
+/* Dark mode overrides for analytical tokens.
+   Palette colours are handled in their own palette-*.css files. */
+
+@supports (color: light-dark(#000, #fff)) {
+    :root {
+        color-scheme: light dark;
+
+        /* "New" marker on dark paper: thinner ink, a pale green word (a dark
+           green would vanish here; 5.8:1 on the ink over #1c1c1c). */
+        --bn-colour-new-ink:            light-dark(rgb(117 251 76 / 0.55), rgb(117 251 76 / 0.32));
+        --bn-colour-new-ink-pool:       light-dark(rgb(117 251 76 / 0.69), rgb(117 251 76 / 0.46));
+        --bn-colour-new-highlight-text: light-dark(#0e5a24, #c4f7b4);
+
+        /* Native-looking dialog controls (see the light values above) */
+        --bn-control-track:          light-dark(#e8e8ed, #2c2c30);
+        --bn-help-button-bg:         light-dark(#e8e8ea, #3a3a3c);
+        --bn-help-button-bg-hover:   light-dark(#dcdcdf, #48484a);
+        --bn-help-button-bg-active:  light-dark(#cfcfd3, #545456);
+        --bn-help-button-ink:        light-dark(#1d1d1f, #f5f5f7);
+        --bn-format-bar-bg:          light-dark(#2b2b2d, #3a3a3c);
+
+        /* Sentiment colours (v0.7+ taxonomy) — foreground hues lighter on dark */
+        --bn-sentiment-frustration:      light-dark(#ea580c, #fb923c);
+        --bn-sentiment-frustration-bg:   light-dark(#fff7ed, #2d1d0e);
+        --bn-sentiment-confusion:        light-dark(#dc2626, #f87171);
+        --bn-colour-error-text:          light-dark(#c2410c, #fb923c);
+        --bn-sentiment-confusion-bg:     light-dark(#fef2f2, #2d1515);
+        --bn-sentiment-doubt:            light-dark(#7c3aed, #a78bfa);
+        --bn-sentiment-doubt-bg:         light-dark(#f5f3ff, #1e1533);
+        --bn-sentiment-surprise:         light-dark(#d97706, #fbbf24);
+        --bn-sentiment-surprise-bg:      light-dark(#fffbeb, #2d2305);
+        --bn-sentiment-satisfaction:     light-dark(#16a34a, #4ade80);
+        --bn-sentiment-satisfaction-bg:  light-dark(#f0fdf4, #0f2918);
+        --bn-sentiment-delight:          light-dark(#059669, #34d399);
+        --bn-sentiment-delight-bg:       light-dark(#ecfdf5, #0d261c);
+        --bn-sentiment-confidence:       light-dark(#2563eb, #60a5fa);
+        --bn-sentiment-confidence-bg:    light-dark(#eff6ff, #111d2e);
+
+        /* Analysis heatmap — dark mode overrides */
+        --bn-heat-chroma: light-dark(0.12, 0.10);
+        --bn-heat-l-min: light-dark(95%, 30%);
+        --bn-heat-l-max: light-dark(45%, 75%);
+        --bn-heat-depleted-chroma: light-dark(0.08, 0.06);
+
+        /* Codebook user-tag colours — dark mode: saturated bg, white text */
+        --bn-ux-1-bg: light-dark(oklch(94% 0.03 225), oklch(50% 0.12 225));
+        --bn-ux-2-bg: light-dark(oklch(94% 0.03 237), oklch(48% 0.11 237));
+        --bn-ux-3-bg: light-dark(oklch(94% 0.03 250), oklch(53% 0.12 250));
+        --bn-ux-4-bg: light-dark(oklch(94% 0.03 263), oklch(55% 0.10 263));
+        --bn-ux-5-bg: light-dark(oklch(94% 0.03 275), oklch(49% 0.11 275));
+        --bn-emo-1-bg: light-dark(oklch(94% 0.03 340), oklch(50% 0.12 340));
+        --bn-emo-2-bg: light-dark(oklch(94% 0.03 352), oklch(48% 0.11 352));
+        --bn-emo-3-bg: light-dark(oklch(94% 0.03 4), oklch(53% 0.10 4));
+        --bn-emo-4-bg: light-dark(oklch(94% 0.03 16), oklch(49% 0.12 16));
+        --bn-emo-5-bg: light-dark(oklch(94% 0.03 28), oklch(55% 0.10 28));
+        --bn-emo-6-bg: light-dark(oklch(94% 0.03 40), oklch(51% 0.11 40));
+        --bn-task-1-bg: light-dark(oklch(94% 0.03 130), oklch(50% 0.10 130));
+        --bn-task-2-bg: light-dark(oklch(94% 0.03 142), oklch(48% 0.09 142));
+        --bn-task-3-bg: light-dark(oklch(94% 0.03 155), oklch(53% 0.09 155));
+        --bn-task-4-bg: light-dark(oklch(94% 0.03 168), oklch(49% 0.10 168));
+        --bn-task-5-bg: light-dark(oklch(94% 0.03 180), oklch(51% 0.09 180));
+        --bn-trust-1-bg: light-dark(oklch(94% 0.03 275), oklch(50% 0.11 275));
+        --bn-trust-2-bg: light-dark(oklch(94% 0.03 287), oklch(48% 0.10 287));
+        --bn-trust-3-bg: light-dark(oklch(94% 0.03 300), oklch(53% 0.10 300));
+        --bn-trust-4-bg: light-dark(oklch(94% 0.03 313), oklch(49% 0.11 313));
+        --bn-trust-5-bg: light-dark(oklch(94% 0.03 325), oklch(51% 0.10 325));
+        --bn-opp-1-bg: light-dark(oklch(94% 0.03 50), oklch(52% 0.11 50));
+        --bn-opp-2-bg: light-dark(oklch(94% 0.03 62), oklch(50% 0.10 62));
+        --bn-opp-3-bg: light-dark(oklch(94% 0.03 75), oklch(54% 0.12 75));
+        --bn-opp-4-bg: light-dark(oklch(94% 0.03 88), oklch(48% 0.10 88));
+        --bn-opp-5-bg: light-dark(oklch(94% 0.03 100), oklch(51% 0.11 100));
+        --bn-custom-bg: light-dark(oklch(94% 0.005 260), oklch(52% 0.02 260));
+        /* Group card background tints */
+        --bn-group-ux:        light-dark(oklch(97% 0.015 250), oklch(22% 0.025 250));
+        --bn-group-emo:       light-dark(oklch(97% 0.015 10),  oklch(22% 0.025 10));
+        --bn-group-task:      light-dark(oklch(97% 0.015 155), oklch(22% 0.020 155));
+        --bn-group-trust:     light-dark(oklch(97% 0.015 300), oklch(22% 0.025 300));
+        --bn-group-opp:       light-dark(oklch(97% 0.015 75),  oklch(22% 0.022 75));
+        --bn-group-sentiment: light-dark(oklch(97% 0.010 200), oklch(22% 0.015 200));
+
+        /* Micro histogram bar colours */
+        --bn-bar-ux:        light-dark(oklch(70% 0.08 250), oklch(55% 0.08 250));
+        --bn-bar-emo:       light-dark(oklch(70% 0.08 10),  oklch(55% 0.08 10));
+        --bn-bar-task:      light-dark(oklch(70% 0.06 155), oklch(55% 0.06 155));
+        --bn-bar-trust:     light-dark(oklch(70% 0.07 300), oklch(55% 0.07 300));
+        --bn-bar-opp:       light-dark(oklch(72% 0.07 75),  oklch(57% 0.07 75));
+        --bn-bar-sentiment: light-dark(oklch(65% 0.06 200), oklch(50% 0.06 200));
+
+        --bn-set-ux-dot: light-dark(oklch(50% 0.12 250), oklch(60% 0.10 250));
+        --bn-set-emo-dot: light-dark(oklch(50% 0.12 10), oklch(60% 0.10 10));
+        --bn-set-task-dot: light-dark(oklch(50% 0.10 155), oklch(60% 0.08 155));
+        --bn-set-trust-dot: light-dark(oklch(50% 0.11 300), oklch(60% 0.09 300));
+        --bn-set-opp-dot: light-dark(oklch(52% 0.11 75), oklch(62% 0.09 75));
+
+        /* Legacy aliases (deprecated) */
+        --bn-colour-confusion:        var(--bn-sentiment-confusion);
+        --bn-colour-confusion-bg:     var(--bn-sentiment-confusion-bg);
+        --bn-colour-frustration:      var(--bn-sentiment-frustration);
+        --bn-colour-frustration-bg:   var(--bn-sentiment-frustration-bg);
+        --bn-colour-delight:          var(--bn-sentiment-delight);
+        --bn-colour-delight-bg:       var(--bn-sentiment-delight-bg);
+
+        /* Dialogs in dark: the page dims towards black, and the sheet is a raised
+           surface, lighter than the page, with a light hairline, the way a dark
+           macOS sheet reads. Without the lift a dark card vanished into the dimmed
+           dark report (docs/mockups/modal-crash-way-out.html, dark frame). */
+        --bn-overlay-scrim:        light-dark(rgb(170 170 170 / 0.59), rgb(0 0 0 / 0.5));
+        --bn-modal-bg:             light-dark(var(--bn-colour-bg), color-mix(in srgb, var(--bn-colour-bg), white 9%));
+        --bn-modal-hairline:       light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
+        --bn-modal-shadow-colour:  light-dark(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.6));
+    }
+
+    /* Explicit overrides — lock theme regardless of OS preference */
+    [data-theme="light"]:root { color-scheme: light; }
+    [data-theme="dark"]:root  { color-scheme: dark; }
+}
+
+/* ════ bristlenose/theme/tokens-typography.css — lines 1–101 ════ */
+/* Typography tokens — web defaults (Inter Variable from Google Fonts).
+   Desktop overrides are in tokens-desktop.css.
+
+   Scale D — 8 stops. Semantic intent:
+   - label (13px) = app's voice (chrome, UI labels, navigation, context)
+   - body  (15px) = participant's voice (quote text, transcript segments)
+
+   Archive of previous scale: tokens-typography-v1.css */
+
+:root {
+    /* Font family — Inter Variable loaded from Google Fonts (see index.html).
+       Fallback chain: Segoe UI Variable (Win 11), Segoe UI (Win 10),
+       system-ui, SF Pro (macOS), CJK families. */
+    --bn-font-body: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system,
+        "Hiragino Kaku Gothic ProN", "Hiragino Sans",   /* macOS Japanese */
+        "Yu Gothic UI",                                  /* Windows Japanese */
+        "Malgun Gothic",                                 /* Windows Korean */
+        "Apple SD Gothic Neo",                           /* macOS Korean */
+        "Noto Sans CJK JP", "Noto Sans CJK KR",         /* Linux CJK */
+        sans-serif;
+    /* One mono stack for both scales (docs/design-monospace-roles.md §4, §6). No "SF Mono" by
+       name: it resolves only on Macs with Apple's developer download, so it made the developer's
+       view differ from every researcher's. WebKit reaches the system SF Mono via ui-monospace;
+       Chromium on a Mac has no ui-monospace and takes Menlo; Windows 11 Cascadia Mono, Windows 10
+       Consolas; Linux DejaVu. The generic is last and reached nowhere measured: it is Courier in
+       Chromium on a Mac and Courier New in Windows 10's Edge. */
+    --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    --bn-font-editorial: Georgia, "Times New Roman", serif;
+
+    /* Font weight scale — tuned for variable fonts (Inter, SF Pro, Segoe UI Variable).
+       On static fonts (Win 10 Segoe UI), 370/420→400 and 490→400 — acceptable degradation. */
+    --bn-weight-light: 370;      /* subordinate text (sidebar nav links, secondary lists) */
+    --bn-weight-normal: 420;     /* body text, descriptions, quote content */
+    --bn-weight-emphasis: 490;   /* headings, labels, section titles */
+    --bn-weight-starred: 520;    /* starred quotes — pop above emphasis, below strong */
+    --bn-weight-semibold: 600;   /* a chosen word in a text-only switch (picker scope) */
+    --bn-weight-strong: 700;     /* delete buttons, page title, action glyphs */
+
+    /* Icon stroke = the stem of the text beside it, as a fraction of the font size
+       (docs/design-icon-system.md § Weight; measured on Inter and SF Pro, which agree
+       to 2%). A context set in a heavier weight sets --bn-icon-stem beside its
+       font-weight. No light value: the SPA's Inter is served 400..700, so 370 renders 400. */
+    --bn-icon-stem-normal: 0.092;
+    --bn-icon-stem-emphasis: 0.106;
+    --bn-icon-stem-starred: 0.111;
+    --bn-icon-stem-semibold: 0.127;
+    --bn-icon-stem-strong: 0.146;
+    --bn-icon-stem: var(--bn-icon-stem-normal);
+
+    /* Monospace weights — three values, chosen against measured rendering on every face the
+       stack reaches (docs/design-monospace-roles.md §6). 400–490 is Regular in Menlo, Consolas
+       and Cascadia Mono and varies only in SF Mono; Windows matches the nearest weight, so
+       Consolas turns Bold at 550 and Cascadia SemiBold at 500. */
+    --bn-weight-mono: 400;          /* every mono role at rest */
+    --bn-weight-mono-tag: 460;      /* tags, light appearance: SF Mono +9%, Regular elsewhere; 400 in dark (below) */
+    --bn-weight-mono-emphasis: 560; /* the one step up (a path that names the screen): Bold in Menlo and Consolas */
+
+    /* Typography scale — 8 stops, size + line-height pairs.
+       Line-height decreases as size increases (Bringhurst principle:
+       large letterforms provide visual anchoring, need less leading). */
+    --bn-text-micro:       0.6rem;      /* 9.6px  — delete ×, confidence badges */
+    --bn-text-micro-lh:    1.2;
+    --bn-text-badge:       0.72rem;     /* 11.5px — badges, group headers, tag counts */
+    --bn-text-badge-lh:    1.3;
+    --bn-text-caption:     0.75rem;     /* 12px   — footnotes, footer, modal footer, kbd */
+    --bn-text-caption-lh:  1.4;
+    --bn-text-label:       0.8125rem;   /* 13px   — toolbar, filters, context, timecodes (app voice) */
+    --bn-text-label-lh:    1.45;
+    --bn-text-body:        0.9375rem;   /* 15px   — quote text, transcript segments (participant voice) */
+    --bn-text-body-lh:     1.5;
+    --bn-text-heading:     1.125rem;    /* 18px   — section headings, h3, modal titles */
+    --bn-text-heading-lh:  1.3;
+    --bn-text-title:       1.375rem;    /* 22px   — page titles, h2, logotype */
+    --bn-text-title-lh:    1.25;
+    --bn-text-display:     1.75rem;     /* 28px   — report h1 */
+    --bn-text-display-lh:  1.2;
+
+    /* Signal card finding hierarchy. The title is a compact app heading;
+       the claim is the generous editorial statement beneath it. */
+    --bn-text-signal-title: 0.9375rem;
+    --bn-text-signal-title-lh: 1.5;
+    --bn-track-signal-title: 0;
+    --bn-weight-signal-title: var(--bn-weight-strong);
+    --bn-text-signal-claim: 1.29375rem;
+    --bn-text-signal-claim-lh: 1.4;
+    --bn-track-signal-claim: -0.005em;
+    --bn-weight-signal-claim: 500;
+}
+
+/* Tags drop to Regular in the dark appearance: light text on a dark tint already reads heavier,
+   and dark tags measure 6.2–9.3:1 against light's 3.1–5.2:1 (docs/design-monospace-roles.md).
+   font-weight cannot follow light-dark(), so the token follows the two scopes the palettes use. */
+[data-theme="dark"] {
+    --bn-weight-mono-tag: var(--bn-weight-mono);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bn-weight-mono-tag: var(--bn-weight-mono);
+    }
+}
+
+/* ════ bristlenose/theme/tokens-desktop.css — lines 1–71 ════ */
+/* Desktop typography overrides — SF Pro for macOS native feel.
+   Active when data-platform="desktop" is set on <html> AND the user hasn't
+   opted back to Inter. The macOS app sets data-platform via
+   BRISTLENOSE_PLATFORM=desktop; the Appearance ▸ Typography setting writes
+   BRISTLENOSE_TYPOGRAPHY, and "inter" makes the server emit
+   data-typography="inter" — which this block's :not() excludes, so the cascade
+   falls back to :root (Inter). On web/CLI neither var is set, so this never
+   matches: SF Pro is licensed for Apple platforms only, Inter ships everywhere.
+
+   SF Pro is a system font on macOS — no download needed.
+   SF Pro Text is optimised for body sizes (<20pt), SF Pro Display for headings (≥20pt).
+   -apple-system resolves to SF Pro automatically on macOS.
+
+   Scale — calibrated against the live macOS AppKit ladder via the Type Parity
+   Inspector (Debug ▸ Type Parity Inspector), macOS 26.4.1 @2x, Color LCD. Each
+   bn stop is width-matched to its measured native style (Δ ≈ 0px), so the labels
+   below are the *real* macOS styles (the old "Apple callout = 15px" label was
+   wrong — callout is 12pt):
+   - micro:   caption2     (10px)
+   - badge:   subheadline  (11px)
+   - caption: callout      (12px)
+   - label:   body         (13px)  — app voice
+   - body:    title3       (15px)  — participant voice (quotes + transcript)
+   - heading: title2       (17px)
+   - title:   title1       (22px)
+   - display: largeTitle   (26px)
+
+   Line-heights are Apple's absolute leadings expressed as size-relative ratios,
+   except body — loosened slightly by eye (1.4) for reading comfort. --bn-track-* carries Apple's per-size
+   tracking — empirically ≈0 across this range (only micro is non-zero), and
+   currently unconsumed (no letter-spacing wired yet). Sizes are kept in rem so
+   they still honour the user's root font-size; the px in each comment is the
+   value at the default 16px root (the condition this was calibrated under).
+   Re-true on a different scale/colour profile. Archive: tokens-desktop-v1.css */
+
+[data-platform="desktop"]:not([data-typography="inter"]) {
+    /* Font family — SF Pro via -apple-system, no Google Fonts needed */
+    --bn-font-body: -apple-system, "SF Pro Text", "SF Pro", system-ui,
+        "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+        sans-serif;
+    /* No --bn-font-mono override: the :root stack reaches the system SF Mono via ui-monospace. */
+
+    --bn-text-micro:       0.625rem;    /* 10px  — macOS caption2 */
+    --bn-text-micro-lh:    1.300;
+    --bn-track-micro:      0.013em;
+    --bn-text-badge:       0.6875rem;   /* 11px  — macOS subheadline */
+    --bn-text-badge-lh:    1.273;
+    --bn-track-badge:      0;
+    --bn-text-caption:     0.75rem;     /* 12px  — macOS callout */
+    --bn-text-caption-lh:  1.250;
+    --bn-track-caption:    0;
+    --bn-text-label:       0.8125rem;   /* 13px  — macOS body */
+    --bn-text-label-lh:    1.231;
+    --bn-track-label:      0;
+    --bn-text-body:        0.9375rem;   /* 15px  — macOS title3 */
+    --bn-text-body-lh:     1.4;         /* looser than title3's 1.333 — tuned by eye in the stress-bench for reading comfort (participant voice) */
+    --bn-track-body:       0;
+    --bn-text-heading:     1.0625rem;   /* 17px  — macOS title2 */
+    --bn-text-heading-lh:  1.294;
+    --bn-track-heading:    0;
+    --bn-text-title:       1.375rem;    /* 22px  — macOS title1 */
+    --bn-text-title-lh:    1.182;
+    --bn-track-title:      0;
+    --bn-text-display:     1.625rem;    /* 26px  — macOS largeTitle */
+    --bn-text-display-lh:  1.231;
+    --bn-track-display:    0;
+
+    /* Weight scale — SF Pro optical weights at same numeric values.
+       No change needed — Inter and SF Pro share the weight axis range. */
+}
+
+/* ════ bristlenose/theme/colors/palette-default.css — lines 1–182 ════ */
+/* palette-default — Bristlenose's standard blue/grey colour theme.
+   This is the web-mode default palette, loaded as :root fallback.
+   Tokens defined here are overridden by any active [data-color-theme] palette.
+
+   To create a new theme: copy this file, change the selector to
+   [data-color-theme="your-theme"], and remap every token.
+   See _contract.css for the full list of required tokens. */
+
+:root,
+[data-color-theme="default"] {
+    /* Colour palette */
+    --bn-colour-bg: #ffffff;
+    --bn-colour-text: #1a1a1a;
+    --bn-colour-muted: #6b7280;
+    --bn-colour-border: #e5e7eb;
+    --bn-colour-accent: #007aff;
+    --bn-colour-hover: #e8f0fe;
+    --bn-colour-inspector-bg: #f9f9fa;          /* Inspector chrome — Xcode Tahoe's flat inspector tint (~2% off white) */
+
+    /* Semantic surfaces */
+    --bn-colour-quote-bg: #f9fafb;
+    --bn-colour-paper: #f6f7f8;                 /* Transcript ground: a cool neutral, 1.07:1 under the sheet */
+    --bn-colour-sheet: #ffffff;                 /* A quote lifted off the paper */
+    --bn-colour-badge-bg-paper: #ebedf0;        /* Badges on the paper (#f3f4f6 vanishes there) */
+    --bn-colour-badge-bg: #f3f4f6;
+    --bn-colour-badge-text: #374151;
+    --bn-colour-user-tag-bg: #f3f4f6;
+    --bn-colour-user-tag-text: #4b5563;
+    --bn-colour-crop-bg: #fffbe6;
+    --bn-crop-handle-colour: #c4850a;
+    --bn-crop-handle-hover: #a06d08;
+    --bn-colour-active-bg: #f0fdf4;
+    --bn-colour-highlight: #fef08a;
+
+    /* Destructive action */
+    --bn-colour-negative: #dc2626;
+
+    /* Success and caution — the other two semantic kinds */
+    --bn-colour-positive: #16a34a;
+    --bn-colour-warning: #f59e0b;
+    --bn-colour-positive-text: #15803d;
+    --bn-colour-warning-text: #b45309;
+
+    /* Playback-sync glow */
+    --bn-glow-colour: rgba(0, 122, 255, 0.06);
+    --bn-glow-colour-strong: rgba(0, 122, 255, 0.11);
+
+    /* Minimap */
+    --bn-minimap-quote: #e5e7eb;
+    --bn-minimap-heading: #b0b5bd;
+    --bn-minimap-viewport-bg: rgba(0, 122, 255, 0.15);
+    --bn-minimap-viewport-border: rgba(0, 122, 255, 0.3);
+
+    /* Transcript coverage bar */
+    --bn-coverage-report: #93b4f4;
+    --bn-coverage-moderator: #d97706;
+    --bn-coverage-omitted: #d1d5db;
+
+    /* Group card background tints */
+    --bn-group-none: #f9fafb;
+
+    /* Micro histogram bar — neutral */
+    --bn-bar-none: #d1d5db;
+
+    /* Interactive elements */
+    --bn-colour-border-hover: #d1d5db;
+    --bn-colour-icon-idle: #c9ccd1;
+    --bn-colour-starred: #999;
+    --bn-colour-shadow: rgba(0, 0, 0, 0.1);
+
+    /* Focus state */
+    --bn-focus-shadow: 0 3px 12px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05);
+    --bn-focus-ring: 0 0 0 2px rgba(0, 122, 255, 0.12);
+
+    /* Hover backgrounds */
+    --bn-hover-bg: rgba(0, 0, 0, 0.04);
+    --bn-hover-bg-subtle: rgba(0, 0, 0, 0.03);
+
+    /* Selection state */
+    --bn-selection-bg: #eef4fc;
+    --bn-selection-border: #007aff;
+    --bn-selection-bg-inactive: #e5e7eb;
+    --bn-selection-border-inactive: #9ca3af;
+    /* Sidebar nav selected-row capsule — NSColor unemphasizedSelectedContentBackgroundColor,
+       sampled (no canonical Apple hex; dynamic + vibrant composite). Re-sample at OS bumps. */
+    --bn-nav-selection-bg: #efefef;
+
+    /* Sidebar overlay */
+    --bn-overlay-shadow: 4px 0 16px rgba(0, 0, 0, 0.08);
+
+    /* Legacy aliases */
+    --bn-colour-suggestion: #007aff;
+    --bn-colour-suggestion-bg: #eff6ff;
+}
+
+/* Dark mode — uses light-dark() with the color-scheme property.
+   Browsers without light-dark() support (~13%) fall back to the
+   plain light values above. */
+
+@supports (color: light-dark(#000, #fff)) {
+    :root,
+    [data-color-theme="default"] {
+        /* Colour palette */
+        --bn-colour-bg:               light-dark(#ffffff, #1c1c1c);   /* Dark: the paper, the darkest surface of the ladder (10 L*). Everything else steps away from it: quote cards, then inspector chrome, then the native sidebar */
+        --bn-colour-text:             light-dark(#1a1a1a, #e5e7eb);
+        --bn-colour-muted:            light-dark(#6b7280, #9ca3af);
+        --bn-colour-border:           light-dark(#e5e7eb, #2d2d2d);
+        --bn-colour-accent:           light-dark(#007aff, #0a84ff);
+        --bn-colour-hover:            light-dark(#e8f0fe, #1e293b);
+        --bn-colour-inspector-bg:     light-dark(#f9f9fa, #212121);   /* Inspector chrome — dark: one step up from the quote cards (12.7 L* against 11.8), neutral grey with no hue */
+
+        /* Semantic surfaces */
+        --bn-colour-quote-bg:         light-dark(#f9fafb, #1f1f1f);   /* Dark: lifted off the paper (1.5 L*) but below the inspector chrome */
+        --bn-colour-paper:            light-dark(#f6f7f8, #1c1c1c);   /* Transcript ground; dark is the page itself */
+        --bn-colour-sheet:            light-dark(#ffffff, #252525);   /* A quote lifted: 1.07:1 / 1.11:1 off the paper */
+        --bn-colour-badge-bg-paper:   light-dark(#ebedf0, #252525);
+        --bn-colour-badge-bg:         light-dark(#f3f4f6, #252525);
+        --bn-colour-badge-text:       light-dark(#374151, #d1d5db);
+        --bn-colour-user-tag-bg:      light-dark(#f3f4f6, #252525);
+        --bn-colour-user-tag-text:    light-dark(#4b5563, #d1d5db);
+        --bn-colour-crop-bg:          light-dark(#fffbe6, #2a2614);
+        --bn-crop-handle-colour:      light-dark(#c4850a, #f0b830);
+        --bn-crop-handle-hover:       light-dark(#a06d08, #f5cc60);
+        --bn-colour-active-bg:        light-dark(#f0fdf4, #0f2918);
+        --bn-colour-highlight:        light-dark(#fef08a, #854d0e);
+        --bn-colour-cited-bg:         light-dark(#fef9c3, #3b2f05);
+
+        /* Playback-sync glow */
+        --bn-glow-colour:             light-dark(rgba(0, 122, 255, 0.06), rgba(10, 132, 255, 0.12));
+        --bn-glow-colour-strong:      light-dark(rgba(0, 122, 255, 0.11), rgba(10, 132, 255, 0.2));
+
+        /* Minimap */
+        --bn-minimap-quote:           light-dark(#e5e7eb, #333333);
+        --bn-minimap-heading:         light-dark(#b0b5bd, #555555);
+        --bn-minimap-viewport-bg:     light-dark(rgba(0, 122, 255, 0.15), rgba(10, 132, 255, 0.2));
+        --bn-minimap-viewport-border: light-dark(rgba(0, 122, 255, 0.3), rgba(10, 132, 255, 0.4));
+
+        /* Transcript coverage bar */
+        --bn-coverage-report:    light-dark(#93b4f4, #4a7ecf);
+        --bn-coverage-moderator: light-dark(#d97706, #fbbf24);
+        --bn-coverage-omitted:   light-dark(#d1d5db, #4b5563);
+
+        /* Group card — neutral */
+        --bn-group-none:      light-dark(#f9fafb, #1e1e1e);
+
+        /* Micro histogram bar — neutral */
+        --bn-bar-none:      light-dark(#d1d5db, #4b5563);
+
+        /* Destructive action */
+        --bn-colour-negative:         light-dark(#dc2626, #ef4444);
+
+        /* Success and caution */
+        --bn-colour-positive:         light-dark(#16a34a, #22c55e);
+        --bn-colour-warning:          light-dark(#f59e0b, #fbbf24);
+        /* Status text: the same two kinds as small text, 4.5:1 on the inspector tint */
+        --bn-colour-positive-text:    light-dark(#15803d, #22c55e);
+        --bn-colour-warning-text:     light-dark(#b45309, #fbbf24);
+
+        /* Interactive elements */
+        --bn-colour-border-hover:     light-dark(#d1d5db, #4b5563);
+        --bn-colour-icon-idle:        light-dark(#c9ccd1, #595959);
+        --bn-colour-starred:          light-dark(#999, #ccc);
+        --bn-colour-shadow:           light-dark(rgba(0,0,0,0.1), rgba(0,0,0,0.4));
+
+        /* Focus and selection */
+        --bn-focus-ring:              0 0 0 2px light-dark(rgba(0, 122, 255, 0.12), rgba(10, 132, 255, 0.2));
+        --bn-selection-bg:            light-dark(#eef4fc, #1a2838);
+        --bn-selection-border:        light-dark(#007aff, #0a84ff);
+        --bn-selection-bg-inactive:     light-dark(#e5e7eb, #262626);
+        --bn-selection-border-inactive: light-dark(#9ca3af, #4b5563);
+        --bn-nav-selection-bg:          light-dark(#efefef, #2b2b2b);
+
+        /* Hover backgrounds */
+        --bn-hover-bg:                light-dark(rgba(0,0,0,0.04), rgba(255,255,255,0.06));
+        --bn-hover-bg-subtle:         light-dark(rgba(0,0,0,0.03), rgba(255,255,255,0.04));
+
+        /* Legacy aliases (deprecated) */
+        --bn-colour-suggestion:       light-dark(#007aff, #0a84ff);
+        --bn-colour-suggestion-bg:    light-dark(#eff6ff, #111d2e);
+    }
+}
+
+/* ════ bristlenose/theme/atoms/icon.css — lines 1–37 ════ */
+/* Atom: icon — Lucide glyphs drawn by `components/Icon.tsx`.
+   One em square by default, sitting on the text it accompanies.
+
+   Stroke is the stem of that text, never under a pixel: em resolves against the
+   text the icon sits in, so a 15 px label draws a heavier line than a 13 px one,
+   and a context in a heavier weight sets --bn-icon-stem (tokens-typography.css).
+   This beats Lucide's stroke-width="2" attribute; `nonScalingStroke` keeps the
+   width in screen pixels at any box size (docs/design-icon-system.md § Weight). */
+
+.bn-icon {
+    display: inline-block;
+    flex: none;
+    stroke-width: max(1px, calc(var(--bn-icon-stem) * 1em));
+}
+
+/* The default box, at zero specificity: a control that sizes its own icon
+   (`.bn-tp-nav svg { width: 6px }`) wins, and an icon given `px` keeps the
+   width/height attributes it was drawn with. */
+:where(.bn-icon:not(.bn-icon--px)) {
+    width: 1em;
+    height: 1em;
+}
+:where(.bn-icon) {
+    vertical-align: -0.125em;
+}
+
+/* A menu's check gutter: the tick sized to the row's text, about 9 px of
+   visible check at a 13 px label. Used by the person picker, the Export
+   menu and the search token menu, so the web app has one tick (owner,
+   6 Oct 2026; design-people.md §J8.8). Lucide's check fills two thirds of
+   its box, so 1em keeps the ~9 px the improvised 0.9em tick drew. */
+.bn-icon--menu {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+}
+
+/* ════ bristlenose/theme/atoms/badge.css — lines 1–445 ════ */
+/* Atom: badge — base badge, sentiment variants, AI and user variants */
+
+/* Every tag is one weight, separated from its kind by colour, not weight:
+   --bn-weight-mono-tag, 460 in the light appearance and 400 in dark. It was 370
+   (Light), which drew Light only on a Mac with Apple's SF Mono download and
+   Regular almost everywhere else (docs/design-monospace-roles.md §6). */
+.badge {
+    display: inline-block;
+    font-family: var(--bn-font-mono);
+    font-size: var(--bn-text-badge);
+    font-weight: var(--bn-weight-mono-tag);
+    padding: var(--bn-space-xs) 0.45rem;
+    border-radius: var(--bn-radius-sm);
+    background: var(--bn-colour-badge-bg);
+    color: var(--bn-colour-badge-text);
+}
+
+/* Sentiment variants (v0.7+ taxonomy) — see docs/academic-sources.html */
+.badge-frustration { background: var(--bn-sentiment-frustration-bg); color: var(--bn-sentiment-frustration); }
+.badge-confusion { background: var(--bn-sentiment-confusion-bg); color: var(--bn-sentiment-confusion); }
+.badge-doubt { background: var(--bn-sentiment-doubt-bg); color: var(--bn-sentiment-doubt); }
+.badge-surprise { background: var(--bn-sentiment-surprise-bg); color: var(--bn-sentiment-surprise); }
+.badge-satisfaction { background: var(--bn-sentiment-satisfaction-bg); color: var(--bn-sentiment-satisfaction); }
+.badge-delight { background: var(--bn-sentiment-delight-bg); color: var(--bn-sentiment-delight); }
+.badge-confidence { background: var(--bn-sentiment-confidence-bg); color: var(--bn-sentiment-confidence); }
+
+/* Legacy variants (deprecated — kept for backward compat with old intermediate JSON) */
+.badge-suggestion { background: var(--bn-colour-suggestion-bg); color: var(--bn-colour-suggestion); }
+.badge-frustrated { background: var(--bn-sentiment-frustration-bg); color: var(--bn-sentiment-frustration); }
+.badge-delighted { background: var(--bn-sentiment-delight-bg); color: var(--bn-sentiment-delight); }
+.badge-confused { background: var(--bn-sentiment-confusion-bg); color: var(--bn-sentiment-confusion); }
+.badge-amused { background: var(--bn-sentiment-delight-bg); color: var(--bn-sentiment-delight); }
+.badge-critical { background: var(--bn-sentiment-frustration-bg); color: var(--bn-sentiment-frustration); }
+.badge-sarcastic { background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); }
+.badge-judgment { background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); }
+.badge-narration { background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); }
+.badge-task_management { background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); }
+
+/* AI badge — deletable on hover */
+.badge-ai {
+    cursor: pointer;
+    position: relative;
+    transition: opacity var(--bn-transition-fast);
+}
+
+.badge-ai:hover {
+    opacity: 0.8;
+}
+
+/* Delete circle — white floating chip with a red ×. The React badge draws the ×
+   as an icon (.badge-ai-delete, Badge.tsx); the ::after draws it as a character
+   for the frozen static report, and steps aside when the element is present.
+   Both share one box. */
+.badge-ai::after,
+.badge-ai-delete {
+    position: absolute;
+    top: calc(-0.3rem - 1px);
+    right: calc(-0.3rem - 1px);
+    width: calc(0.875rem + 0.5px);   /* ~14.5px */
+    height: calc(0.875rem + 0.5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: var(--bn-colour-bg);
+    color: var(--bn-colour-negative);
+    border-radius: 50%;
+    font-size: var(--bn-text-micro);
+    font-weight: var(--bn-weight-strong);
+    --bn-icon-stem: var(--bn-icon-stem-strong);  /* its icon follows the text weight */
+    line-height: 1;
+    opacity: 0;
+    transition: opacity var(--bn-transition-fast);
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.badge-ai::after {
+    content: "\00d7";
+}
+
+.badge-ai:has(> .badge-ai-delete)::after {
+    content: none;
+}
+
+.badge-ai:hover::after,
+.badge-ai:hover .badge-ai-delete {
+    opacity: 1;
+}
+
+/* User tag — mode-dependent treatment.
+   Light mode: dark text on washed codebook bg (pale tint).
+   Dark mode: white text on saturated codebook bg.
+   Background colour set via inline style from codebook.js.
+   Falls back to --bn-colour-user-tag-bg when no codebook colour assigned. */
+.badge-user {
+    background: var(--bn-colour-user-tag-bg);
+    color: var(--bn-colour-text);
+    cursor: default;
+    position: relative;
+}
+
+/* Dark mode: user tags switch to white-on-saturated */
+@supports (color: light-dark(#000, #fff)) {
+    [data-theme="dark"] .badge-user {
+        color: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .badge-user {
+            color: #ffffff;
+        }
+    }
+}
+
+/* AI tag visibility toggle */
+body.hide-ai-tags .badge-ai { display: none; }
+
+.badge-user .badge-delete {
+    position: absolute;
+    top: calc(-0.3rem - 1px);
+    right: calc(-0.3rem - 1px);
+    width: calc(0.875rem + 0.5px);   /* ~14.5px */
+    height: calc(0.875rem + 0.5px);
+    background: var(--bn-colour-bg);
+    border: none;
+    border-radius: 50%;
+    color: var(--bn-colour-negative);
+    font-size: var(--bn-text-micro);
+    font-weight: var(--bn-weight-strong);
+    --bn-icon-stem: var(--bn-icon-stem-strong);  /* its icon follows the text weight */
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity var(--bn-transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.badge-user:hover .badge-delete {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Add-tag ghost button */
+.badge-add {
+    border: 1px dashed var(--bn-colour-border);
+    background: transparent;
+    color: var(--bn-colour-muted);
+    cursor: pointer;
+    transition: border-color var(--bn-transition-fast), color var(--bn-transition-fast);
+    user-select: none;
+}
+
+.badge-add:hover {
+    border-color: var(--bn-colour-accent);
+    color: var(--bn-colour-accent);
+}
+
+/* Proposed badge — the tentative keyline (AutoCode). Line, opacity and pulse are the
+   --bn-tentative-* tokens in tokens.css; this atom and molecules/threshold-review.css draw
+   them and keep no copy. The review dialog's tentative counter keeps this keyframe: it pulses
+   as it always has, except under reduced motion or with the analysis animation off. */
+@keyframes bn-proposed-pulse {
+    0%   { opacity: var(--bn-tentative-pulse-low); }
+    50%  { opacity: var(--bn-tentative-pulse-high); }
+    100% { opacity: var(--bn-tentative-pulse-low); }
+}
+
+/* D8 (docs/design-autocode-landing-plan.md): a tentative tag pulses while a run lands and for a
+   minute after, then calms to a still dotted outline over 30 s; at rest it is still. The
+   playback store (contexts/AutoCodePlayback.ts) sets `data-autocode-tentative` on the root:
+   "pulse", then "calm", then nothing. The pulse is one keyframe whose depth is a registered
+   property, so calming eases the swing down to the still opacity without restarting it: at
+   depth 1 it swings between the pulse low and high, at depth 0 it holds the resting opacity
+   (the --bn-tentative-* tokens). The
+   property does not inherit, so the 30 s transition restyles the proposed badges only, never the
+   page under the root (frontend/gotchas.md, custom properties in WebKit). No pulse under reduced
+   motion or with the app's "Show animation while analysing" off (as atoms/shimmer.css). */
+@property --bn-proposed-pulse-depth {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 1;
+}
+
+@keyframes bn-proposed-breathe {
+    0%   { opacity: calc(var(--bn-tentative-opacity) + (var(--bn-tentative-pulse-low) - var(--bn-tentative-opacity)) * var(--bn-proposed-pulse-depth)); }
+    50%  { opacity: calc(var(--bn-tentative-opacity) + (var(--bn-tentative-pulse-high) - var(--bn-tentative-opacity)) * var(--bn-proposed-pulse-depth)); }
+    100% { opacity: calc(var(--bn-tentative-opacity) + (var(--bn-tentative-pulse-low) - var(--bn-tentative-opacity)) * var(--bn-proposed-pulse-depth)); }
+}
+
+.badge-proposed {
+    opacity: var(--bn-tentative-opacity);
+    border: var(--bn-tentative-keyline);
+    cursor: pointer;
+    position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root[data-autocode-tentative="pulse"]:not([data-analysis-animation="off"]) .badge-proposed {
+        --bn-proposed-pulse-depth: 1;
+        animation: bn-proposed-breathe 3s ease-in-out infinite;
+    }
+
+    :root[data-autocode-tentative="calm"]:not([data-analysis-animation="off"]) .badge-proposed {
+        --bn-proposed-pulse-depth: 0;
+        animation: bn-proposed-breathe 3s ease-in-out infinite;
+        transition: --bn-proposed-pulse-depth 30s linear;
+    }
+}
+
+.badge-proposed:hover {
+    animation: none;
+    opacity: 1 !important;
+}
+
+/* Action pill — floating [✗ | ✓] bar at badge top-right.
+   ✗ (deny) anchored at delete-circle position, ✓ (accept) hangs right.
+   16px compartments, pill-shaped, appears on hover. */
+.badge-action-pill {
+    position: absolute;
+    top: calc(-0.3rem - 1px);              /* same vertical as delete × */
+    right: calc(-0.3rem - 1px - 1rem);     /* ✗ aligns with delete × position,
+                                              ✓ extends past badge right edge */
+    display: flex;
+    gap: 0;
+    background: var(--bn-colour-bg);
+    border-radius: var(--bn-radius-pill);   /* clamps to half-height; survives a height change */
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.06);
+    opacity: 0;
+    transition: opacity var(--bn-transition-fast);
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 1;                              /* sit above adjacent badges */
+}
+
+.badge-proposed:hover .badge-action-pill,
+.badge-proposed:focus-within .badge-action-pill {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.badge-action-deny,
+.badge-action-accept {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;       /* 16px */
+    height: 1rem;
+    font-size: var(--bn-text-micro);
+    font-weight: var(--bn-weight-strong);
+    --bn-icon-stem: var(--bn-icon-stem-strong);  /* its icon follows the text weight */
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    padding: 0;
+    transition: background var(--bn-transition-fast);
+}
+
+.badge-action-deny {
+    color: var(--bn-colour-negative);
+}
+
+.badge-action-accept {
+    color: var(--bn-colour-positive);
+    border-left: 1px solid var(--bn-colour-border);
+}
+
+.badge-action-deny:hover { background: #fef2f2; }
+.badge-action-accept:hover { background: #dcfce7; }
+
+/* Keyboard focus ring — inset (outline-offset negative) because the pill has
+   overflow:hidden, which would clip an outset ring on these 16px buttons. */
+.badge-action-deny:focus-visible,
+.badge-action-accept:focus-visible {
+    outline: 2px solid var(--bn-colour-accent);
+    outline-offset: -2px;
+}
+
+/* Dark mode: pill and action compartments */
+@supports (color: light-dark(#000, #fff)) {
+    [data-theme="dark"] .badge-action-pill {
+        background: var(--bn-colour-bg);
+    }
+    [data-theme="dark"] .badge-action-deny:hover {
+        background: rgba(220, 38, 38, 0.25);
+        color: #f87171;
+    }
+    [data-theme="dark"] .badge-action-accept:hover {
+        background: rgba(22, 163, 74, 0.25);
+        color: #4ade80;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .badge-action-pill {
+            background: var(--bn-colour-bg);
+        }
+        :root:not([data-theme="light"]) .badge-action-deny:hover {
+            background: rgba(220, 38, 38, 0.25);
+            color: #f87171;
+        }
+        :root:not([data-theme="light"]) .badge-action-accept:hover {
+            background: rgba(22, 163, 74, 0.25);
+            color: #4ade80;
+        }
+    }
+}
+
+/* Accept flash — brief brightness burst when a proposed tag is accepted.
+   Applied by React (QuoteCard) on the new user badge for ~400ms. */
+@keyframes badge-accept-flash {
+    0%   { filter: brightness(1.35); }
+    100% { filter: brightness(1); }
+}
+
+.badge-accept-flash {
+    animation: badge-accept-flash 0.4s ease-out;
+}
+
+/* Badge animations */
+@keyframes badge-fade-out {
+    to { opacity: 0; transform: scale(0.8); }
+}
+
+.badge-removing {
+    animation: badge-fade-out 0.15s ease-out forwards;
+    pointer-events: none;
+}
+
+@keyframes badge-fade-in {
+    from { opacity: 0; transform: scale(0.8); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+.badge-appearing {
+    animation: badge-fade-in 0.15s ease-out;
+}
+
+/* Bulk-tag flash — asymmetric highlight (0.2s in, 0.6s hold+out).
+   Uses box-shadow spread to avoid overriding codebook background colour. */
+@keyframes badge-bulk-flash {
+    0%   { box-shadow: 0 0 0 0 var(--bn-selection-border); }
+    25%  { box-shadow: 0 0 0 3px var(--bn-selection-border); }
+    100% { box-shadow: 0 0 0 0 var(--bn-selection-border); }
+}
+
+.badge-bulk-flash {
+    animation: badge-bulk-flash 0.8s ease-out;
+}
+
+/* "New" material marker — the word "New" after a section/theme title (Phase 3,
+   3c), marked as a researcher marks a printout: translucent highlighter ink
+   BEHIND the word, cut like a chisel-tip pen held in the hand (both ends slanted
+   at the nib's angle, top and bottom edges very slightly uneven, ink pooled where
+   the nib lands and lifts, faint felt streaks). The word keeps its own dark
+   green ink and the paper shows through the highlighter.
+
+   The stroke follows the reader's scroll, not a clock (NewBadge.tsx writes the
+   two ends): it draws left to right as the heading rises through the lower
+   third, stays whole while the heading is in the reading area (so a Contents
+   click, which lands the heading just under the toolbar, arrives at a drawn
+   word), and wipes off onward as the heading goes under the toolbar; scroll
+   back and it redraws. Scrolling never dismisses it. A click does:
+   the badge fades on the Contents dot's discharge curve (bn-new-discharge) and
+   is gone until a fresh import. Owner's choices, 1 Dec 2026:
+   docs/mockups/new-badge-led-decay.html. */
+.bn-new-badge {
+    /* The stroke's two ends, 0..1 across the word. NewBadge sets them as inline
+       style from the scroll position; drawn and whole until it does. */
+    --bn-new-from: 0;
+    --bn-new-to: 1;
+    position: relative;
+    isolation: isolate;
+    display: inline;
+    margin-left: 0.4rem;
+    padding: 0.05em 0.32em;
+    border: none;
+    background: none;
+    color: var(--bn-colour-new-highlight-text);
+    font-family: inherit;
+    font-size: var(--bn-text-body);
+    font-weight: var(--bn-weight-emphasis);
+    line-height: 1;
+    cursor: pointer;
+    vertical-align: baseline;
+}
+.bn-new-badge::before {
+    --bn-new-l: calc(var(--bn-new-from) * 100%);
+    --bn-new-r: calc(var(--bn-new-to) * 100%);
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -0.08em -0.16em -0.04em -0.2em;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(178deg, transparent 0 2px, var(--bn-colour-new-ink-streak) 2px 2.6px),
+        linear-gradient(90deg, var(--bn-colour-new-ink-pool) 0, var(--bn-colour-new-ink) 0.5em,
+                        var(--bn-colour-new-ink) calc(100% - 0.55em), var(--bn-colour-new-ink-pool) 100%);
+    /* The chisel cut. Both ends keep the nib's slant (0.32em over the stroke's
+       height), so a wipe-off leaves at the same angle the pen came down. */
+    clip-path: polygon(
+        min(var(--bn-new-r), calc(var(--bn-new-l) + 0.32em)) 7%,
+        calc((var(--bn-new-l) + var(--bn-new-r)) * 0.5) 1%,
+        var(--bn-new-r) 4%,
+        max(var(--bn-new-l), calc(var(--bn-new-r) - 0.32em)) 95%,
+        calc((var(--bn-new-l) + var(--bn-new-r)) * 0.5) 100%,
+        var(--bn-new-l) 97%);
+}
+.bn-new-badge:hover::before { filter: brightness(0.92) saturate(1.15); }
+.bn-new-badge:focus-visible {
+    outline: 2px solid var(--bn-colour-accent);
+    outline-offset: 2px;
+}
+/* Dismissed: the badge fades on the same curve as its Contents dot, leaves the
+   pointer and focus at once (NewBadge also drops it from the tab order and the
+   accessibility tree), and React removes it when the fade ends. */
+.bn-new-badge[data-dismissing] {
+    pointer-events: none;
+    animation: bn-new-discharge var(--bn-new-discharge-duration) linear forwards;
+}
+
+/* A capacitor discharging through an LED, τ = 230 ms with the LED cutting out
+   at 30% of the starting voltage: brightness b(t) = (e^(-t/τ) − 0.3) / 0.7,
+   dark at τ·ln(1/0.3) = 277 ms (--bn-new-discharge-duration), drawn as
+   opacity b^0.55 so the eye reads the fall as even. Stops sampled every 10%.
+   Shared by the badge and the Contents dot (organisms/sidebar.css), which adds
+   its glow. A colour fade moves nothing, so it plays under reduced motion too,
+   as the arrival flash does (atoms/arrival.css). */
+@keyframes bn-new-discharge {
+    0%   { opacity: 1; }
+    10%  { opacity: 0.907; }
+    20%  { opacity: 0.818; }
+    30%  { opacity: 0.732; }
+    40%  { opacity: 0.648; }
+    50%  { opacity: 0.565; }
+    60%  { opacity: 0.482; }
+    70%  { opacity: 0.397; }
+    80%  { opacity: 0.307; }
+    90%  { opacity: 0.203; }
+    95%  { opacity: 0.136; }
+    100% { opacity: 0; visibility: hidden; }
+}
+
+/* ════ bristlenose/theme/atoms/timecode.css — lines 1–108 ════ */
+/* Atom: timecode — clickable and plain timecode links */
+
+a.timecode,
+a.timecode:visited {
+    color: var(--bn-colour-accent);
+    font-family: var(--bn-font-mono);
+    font-size: var(--bn-text-label);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+span.timecode {
+    color: var(--bn-colour-accent);
+    font-family: var(--bn-font-mono);
+    font-size: var(--bn-text-label);
+}
+
+a.timecode:hover {
+    text-decoration: underline;
+}
+
+.timecode-bracket {
+    color: var(--bn-colour-muted);
+}
+
+/* --- Glow states: synced playback highlight (driven by player.js) --- */
+
+.bn-timecode-glow {
+    box-shadow: 0 0 8px 2px var(--bn-glow-colour);
+    border-left-color: var(--bn-colour-accent);
+    background-color: var(--bn-glow-colour);
+    border-radius: var(--bn-radius-sm);
+    transition: box-shadow var(--bn-transition-normal),
+                background-color var(--bn-transition-normal);
+}
+
+@keyframes bn-glow-pulse {
+    0%, 100% { box-shadow: 0 0 8px 2px var(--bn-glow-colour); }
+    50%      { box-shadow: 0 0 12px 4px var(--bn-glow-colour-strong); }
+}
+
+.bn-timecode-glow.bn-timecode-playing {
+    animation: bn-glow-pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bn-timecode-glow.bn-timecode-playing {
+        animation: none;
+    }
+}
+
+/* --- Progress fill: left border grows top-to-bottom during playback ---
+   Driven by --bn-segment-progress (0–1) set in PlayerContext.tsx.
+   Only appears on transcript segments (not report blockquotes).
+
+   Registered as NOT inherited. It is set on the playing paragraph about four times a second, and
+   an inherited custom property restyles every descendant: a paragraph of 400 word spans cost
+   about 20 layout passes a tick instead of one, and 21 ms of style and layout instead of 10
+   (measured 4 Nov 2026, experiments/perf/playback.mjs). Only the ::before below reads it. */
+@property --bn-segment-progress {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 0;
+}
+
+.transcript-segment.bn-timecode-glow {
+    position: relative;
+}
+
+.transcript-segment.bn-timecode-glow::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 3px;
+    height: calc(var(--bn-segment-progress, 0) * 100%);
+    background: var(--bn-colour-accent);
+    border-radius: 0 0 1px 1px;
+    transition: height 0.25s linear;
+    pointer-events: none;
+    z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .transcript-segment.bn-timecode-glow::before {
+        transition: none;
+    }
+}
+
+/* --- Word-level highlight: karaoke-style during playback ---
+   Driven by .bn-word-active toggled in PlayerContext.tsx.
+   Only appears when word timing data is available (Whisper sessions). */
+
+.transcript-word.bn-word-active {
+    background: color-mix(in srgb, var(--bn-colour-accent) 30%, transparent);
+    border-radius: 2px;
+    transition: background 0.1s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .transcript-word.bn-word-active {
+        text-decoration: underline;
+        text-decoration-color: var(--bn-colour-accent);
+        background: none;
+        transition: none;
+    }
+}
+
+/* ════ bristlenose/theme/molecules/person-badge.css — lines 1–217 ════ */
+/* Molecule: person-badge — two-tone split speaker badge
+ *
+ * Structure:  .bn-person-badge > .bn-speaker-badge--split
+ *               > .bn-speaker-badge-code + .bn-speaker-badge-name
+ *
+ * Display mode: data-person-display="code" on <html> hides the name half.
+ * Hover: linked badges increase contrast (name bg lightens, code text darkens).
+ */
+
+/* Wrapper — keeps backward compat with existing selectors */
+.bn-person-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    white-space: nowrap;
+}
+
+/* Split badge container */
+.bn-speaker-badge--split {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    padding: 0;
+    border-radius: var(--bn-radius-sm);
+    overflow: hidden;
+    background: none;
+    vertical-align: baseline;
+}
+
+/* Left half: code lozenge */
+.bn-speaker-badge--split .bn-speaker-badge-code {
+    font-family: var(--bn-font-mono);
+    font-size: var(--bn-text-badge);
+    padding: var(--bn-space-xs) 0.4rem;
+    background: var(--bn-colour-badge-bg);
+    color: var(--bn-colour-badge-text);
+    border: 1px solid var(--bn-colour-border);
+    border-right: none;
+    border-radius: var(--bn-radius-sm) 0 0 var(--bn-radius-sm);
+    transition: color var(--bn-transition-fast);
+}
+
+/* Right half: name */
+.bn-speaker-badge--split .bn-speaker-badge-name {
+    font-family: var(--bn-font-body);
+    font-size: var(--bn-text-badge);
+    font-weight: var(--bn-weight-emphasis);
+    padding: var(--bn-space-xs) 0.45rem var(--bn-space-xs) 0.35rem;
+    background: var(--bn-colour-quote-bg);
+    color: var(--bn-colour-text);
+    border: 1px solid var(--bn-colour-border);
+    border-left: none;
+    border-radius: 0 var(--bn-radius-sm) var(--bn-radius-sm) 0;
+    transition: background var(--bn-transition-fast);
+}
+
+/* No name available — code gets full radius */
+.bn-speaker-badge--split .bn-speaker-badge-code:last-child {
+    border-radius: var(--bn-radius-sm);
+    border-right: 1px solid var(--bn-colour-border);
+}
+
+/* --- Hover states (linked badges only) --- */
+
+/* Code-and-name: name bg lightens towards white */
+a:hover .bn-speaker-badge--split .bn-speaker-badge-name {
+    background: var(--bn-colour-bg);
+}
+
+/* Code-only / code-and-name: code text darkens towards black */
+a:hover .bn-speaker-badge--split .bn-speaker-badge-code {
+    color: var(--bn-colour-text);
+}
+
+/* --- Display mode toggle via data-person-display on <html> --- */
+
+[data-person-display="code"] .bn-speaker-badge-name {
+    display: none;
+}
+
+[data-person-display="code"] .bn-speaker-badge--split .bn-speaker-badge-code {
+    border-radius: var(--bn-radius-sm);
+    border-right: 1px solid var(--bn-colour-border);
+}
+
+/* "You are here": the badge of the session or version showing, on an ancestor (a wrapper, or the
+   radio that holds the badge). The navigator's own selection vocabulary, as .toc-link.active has
+   it: the selection fill (--bn-nav-selection-bg), emphasis weight, and accent text, no ring. Chosen
+   for the Discussion lens's session bar (option C of the badge playground, 3 Oct 2026); shared
+   since 15 Oct 2026 by the Screens lens's versions.
+   Two things the plain accent did not do, both fixed here for both lenses (accessibility review,
+   15 Oct 2026): it was the only cue (colour alone, 1.4.1), so the code takes the emphasis weight as
+   the name half already has — the non-colour cue, and the active row's own; and the accent as text
+   was 3.65:1 on the badge grey in the default light palette (1.4.3). The text is the accent mixed a
+   quarter toward the palette's own text colour, which darkens it in light and lightens it in dark.
+   Measured (code / name half, on the selection fill): default light 5.12 / 5.12, default dark
+   5.01 / 5.01, Edo light 6.38 / 6.38, Edo dark 6.20 / 6.20 — every one past 4.5:1. No token held an
+   accent that passes as text; this mix is the theme's own idiom (color-mix of two tokens). */
+.bn-person-badge-here .bn-speaker-badge-code,
+.bn-person-badge-here .bn-speaker-badge-name {
+    background: var(--bn-nav-selection-bg);
+    color: color-mix(in srgb, var(--bn-colour-accent) 75%, var(--bn-colour-text));
+    font-weight: var(--bn-weight-emphasis);
+}
+
+/* Compact: the code half alone, tight, for a row of numbers in a narrow place (the Discussion
+   lens's grid heads, decided 18 Oct 2026 — docs/design-discussion-lens-plan.md §3). The keyline
+   and the type size stay; only the line height and padding tighten. */
+.bn-person-badge-compact .bn-speaker-badge-code { line-height: 1; padding: var(--bn-space-xs) 0.3rem; }
+/* Absent: not here (not asked, did not speak). The outline only, muted ink, no fill — never
+   opacity, which took the text to 2.0:1 where it was tried. Built 18 Oct 2026 for the
+   Discussion lens's "Not asked in" line, which the plan still lists as proposed. */
+.bn-person-badge-absent .bn-speaker-badge-code { background: transparent; color: var(--bn-colour-muted); }
+
+/* Highlighted state */
+.bn-person-badge-highlighted .bn-speaker-badge-code {
+    box-shadow: 0 0 0 2px var(--bn-colour-accent);
+}
+
+/* --- Sessions grid: decomposed badge + editable name --- */
+
+.bn-session-speaker-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+}
+
+.bn-speaker-editable-name {
+    font-family: var(--bn-font-body);
+    font-size: inherit;
+    font-weight: var(--bn-weight-emphasis);
+    color: var(--bn-colour-text);
+    cursor: text;
+    border-radius: var(--bn-radius-sm);
+    padding: var(--bn-space-xs) 0.2rem;
+    min-width: 2rem;
+}
+
+.bn-speaker-editable-name:hover {
+    background: var(--bn-colour-quote-bg);
+}
+
+/* The editing state lives in `molecules/editable-text.css`, which names this
+   class alongside `.editable-text` — one rule for "a name, title or
+   description on neutral ground", so the speakers grid and the quotes lens
+   cannot drift apart. Only the metrics above are local to the speaker name.
+   An edited name carries no committed mark: italic is reserved for the
+   unidentified placeholder below (grey italic = unknown), and since migration
+   012 the confirmed state says what "you edited this" used to (owner,
+   6 Oct 2026; design-people.md §J8.8). */
+
+/* Unidentified speaker: role word shown as a muted-italic placeholder
+   (PowerPoint-title convention) to read as editable, not as a real name. */
+.bn-speaker-editable-name.unnamed {
+    font-weight: var(--bn-weight-normal);
+    font-style: italic;
+    color: var(--bn-colour-muted);
+}
+
+/* Same placeholder on the narrow-width rung, where the short form is shown
+   instead. Rehomed from `molecules/name-edit.css` when that file was deleted
+   on 20 Sep 2026: it was a bare `.unnamed` in the global sheet, and the two
+   classes above and below are its only consumers. Deliberately NOT merged
+   into one selector — the full name also drops to normal weight, the short
+   one never carried emphasis to drop. */
+.bn-speaker-name-short.unnamed {
+    font-style: italic;
+    color: var(--bn-colour-muted);
+}
+
+.bn-name-pencil {
+    all: unset;
+    cursor: pointer;
+    font-size: var(--bn-text-micro);
+    opacity: 0;
+    color: var(--bn-colour-muted);
+    transition: opacity var(--bn-transition-fast);
+    padding: 0 0.1rem;
+}
+
+.bn-session-speaker-entry:hover .bn-name-pencil {
+    opacity: 0.4;
+}
+
+.bn-name-pencil:hover {
+    opacity: 0.8 !important;
+}
+
+/* --- A proposed name (design-people.md § UX iteration 3) ---
+   A name the pipeline found, not yet a person's yes
+   (`session_speakers.name_confirmed`): one dotted ring round the whole split
+   badge, and the name in grey that darkens on hover. Saying yes in the picker
+   makes both solid. The ring is the tentative keyline every proposal wears
+   (--bn-tentative-keyline in tokens.css; owner, 26 Nov 2026), without the tag's
+   fade or pulse. The halves lose their own borders so the ring is the only
+   line — the `--split` qualifier matches the specificity of the
+   `.bn-speaker-badge-code:last-child` rule above, and later in the file wins,
+   so a code-only badge keeps no solid edge inside the dashes. */
+.bn-person-proposed .bn-speaker-badge--split {
+    border: var(--bn-tentative-keyline);
+}
+
+.bn-person-proposed .bn-speaker-badge--split .bn-speaker-badge-code,
+.bn-person-proposed .bn-speaker-badge--split .bn-speaker-badge-name {
+    border: none;
+}
+
+.bn-speaker-editable-name.proposed {
+    font-weight: var(--bn-weight-normal);
+    color: var(--bn-colour-muted);
+}
+
+.bn-session-speaker-entry:hover .bn-speaker-editable-name.proposed {
+    color: var(--bn-colour-text);
+}
+
+/* ════ bristlenose/theme/organisms/blockquote.css — lines 1–130 ════ */
+/* Organism: blockquote — base quote layout (embeddable anywhere) */
+
+blockquote {
+    margin: 0;
+    padding: var(--bn-space-sm) 1rem;
+}
+
+/* Quote card — standalone quote on the quotes page */
+blockquote.quote-card {
+    background: var(--bn-colour-quote-bg);
+    border-left: 1px solid var(--bn-colour-border);
+    margin: 0.8rem 0;
+    padding: var(--bn-space-md) 1rem;
+    border-radius: 0 var(--bn-radius-md) var(--bn-radius-md) 0;
+}
+
+blockquote .context {
+    display: block;
+    color: var(--bn-colour-muted);
+    font-size: var(--bn-text-label);
+    margin-bottom: 0.3rem;
+}
+
+/* Hanging-indent layout: timecode in left gutter, quote body indented */
+blockquote .quote-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+}
+
+blockquote .quote-row .timecode {
+    flex-shrink: 0;
+}
+
+blockquote .quote-body {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--bn-text-body);
+    line-height: var(--bn-text-body-lh);
+}
+
+blockquote .timecode {
+    color: var(--bn-colour-accent);
+    font-family: var(--bn-font-mono);
+    font-size: var(--bn-text-label);
+}
+
+blockquote .speaker {
+    color: var(--bn-colour-muted);
+    font-size: var(--bn-text-label);
+    white-space: nowrap;
+}
+
+blockquote .speaker-link {
+    color: inherit;
+    text-decoration: none;
+    transition: color var(--bn-transition-fast);
+}
+
+blockquote .speaker-link:hover {
+    color: var(--bn-colour-accent);
+}
+
+.quote-card.quote-active {
+    border-left-color: var(--bn-colour-delight);
+    background: var(--bn-colour-active-bg);
+    transition: background var(--bn-transition-slow), border-left-color var(--bn-transition-slow);
+}
+
+/* Group header — heading + hidden-quotes badge on the same line */
+.bn-group-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--bn-space-sm);
+}
+
+.quote-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.quote-group .quote-card {
+    position: relative;
+    padding-right: 4.5rem;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 250px;
+}
+
+/* Rewatch items inside quotes / friction points */
+.rewatch-participant {
+    font-weight: var(--bn-weight-emphasis);
+    margin-top: 1rem;
+    margin-bottom: 0.25rem;
+}
+
+.rewatch-item {
+    margin: 0.2rem 0 0.2rem 1.2rem;
+    font-size: var(--bn-text-label);
+}
+
+.rewatch-item .timecode {
+    font-family: var(--bn-font-mono);
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-accent);
+}
+
+.bn-reason-col {
+    display: inline-block;
+    width: 6.8rem;
+    text-align: left;
+}
+
+.rewatch-item a.timecode {
+    color: var(--bn-colour-accent);
+}
+
+.rewatch-item a.timecode:hover {
+    color: var(--bn-colour-accent);
+}
+
+.rewatch-item .speaker-link {
+    color: var(--bn-colour-text);
+    text-decoration: none;
+}
+
+.rewatch-item .speaker-link:hover {
+    color: var(--bn-colour-accent);
+}
+
+/* ════ bristlenose/theme/atoms/button.css — lines 1–165 ════ */
+/* Atom: button — edit-pencil, badge-restore, toolbar-btn
+   (star-btn, hide-btn, toolbar-btn-toggle moved to atoms/toggle.css) */
+
+/* The pencil is HIDDEN AT REST and revealed by hovering its host.
+ *
+ * It used to be permanently visible at `--bn-colour-icon-idle`, which is two
+ * separate mistakes. The first is semantic: that token is defined in
+ * `colors/_contract.css` as "Disabled/idle icon colour", and this is a live
+ * control. The second is that there was no disclosure ramp at all — the only
+ * `:hover` rule was on the pencil ITSELF, so hovering the heading did nothing
+ * and the sole state change in the control required the pointer to already be
+ * on a ~13px glyph rendering at 1.24:1 (light) / 1.44:1 (dark) median ink,
+ * measured. You had to find an invisible target to discover it was there.
+ *
+ * So: nothing at rest, `--bn-colour-muted` on host hover (4.83:1 / 7.44:1),
+ * accent on its own hover. The APPEARANCE is the discoverability signal —
+ * motion reads faster than any static contrast bump — and the heading stops
+ * carrying a permanent speck that serves nobody until hovered.
+ *
+ * This is not a new pattern: `.hide-btn` (atoms/toggle.css) and
+ * `.bn-name-pencil` (molecules/person-badge.css) already ship it. `.star-btn`
+ * deliberately does NOT adopt it — a star is a state display as well as a
+ * control, so a starred quote must read as starred without hovering.
+ */
+.edit-pencil {
+    position: absolute;
+    top: 0.65rem;
+    right: 3.35rem;
+    background: none;
+    border: none;
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-muted);
+    cursor: pointer;
+    padding: var(--bn-space-xs);
+    line-height: 1;
+    opacity: 0;
+    transition: opacity var(--bn-transition-fast), color var(--bn-transition-normal);
+}
+
+/* Revealed by hovering WHATEVER CONTAINS IT. Written parent-agnostically
+   rather than as an enumeration, because the pencil has four hosts already
+   (`h3`, `p.description`, the toc `<li>`, and `blockquote.quote-card`) and a
+   fifth should not need an edit here. The pencil is a direct child in every
+   one of them, so `:hover >` is exact — and at (0,2,0) it outranks the
+   `.edit-pencil` base rule without `!important`.
+
+   `:focus-visible` is load-bearing, not politeness: an `opacity: 0` button is
+   still in the tab order, so without it a keyboard user would land on an
+   invisible control. */
+:hover > .edit-pencil,
+.edit-pencil:focus-visible {
+    opacity: 1;
+}
+
+.edit-pencil:hover {
+    color: var(--bn-colour-accent);
+}
+
+/* Baseline-align the SVG the SPA renders — same idiom as `.toolbar-icon-svg`
+   below. The static renderer still emits U+270E as text and ignores this. */
+.edit-pencil svg {
+    vertical-align: -0.15em;
+}
+
+/* A hover-reveal is unreachable where there is no hover. The report is a
+   desktop tool, but a touch visitor must not simply lose the control. */
+@media (hover: none) {
+    .edit-pencil {
+        opacity: 1;
+    }
+}
+
+.edit-pencil-inline {
+    position: static;
+    display: inline;
+    margin-left: 0.4em;
+    vertical-align: baseline;
+    font-size: 0.75em;
+}
+
+.badge-restore {
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--bn-colour-muted);
+    font-size: var(--bn-text-label);
+    cursor: pointer;
+    padding: 0.1rem 0.25rem;
+    line-height: 1;
+    transition: color var(--bn-transition-fast);
+    flex-shrink: 0;
+}
+
+.badge-restore:hover {
+    color: var(--bn-colour-accent);
+}
+
+/* .toolbar-btn — round-rect button used for all toolbar controls.
+   Tokens: bg, border, border-hover, quote-bg, text, muted, accent.
+   Variants:
+     default       — Codebook, Copy CSV, Export names (icon + label)
+     dropdown      — Tag filter, View switcher (icon + label + arrow)
+     toggle        — .toolbar-btn-toggle: active/inactive binary state
+   Child elements:
+     .toolbar-icon     — emoji/text icon (0.95rem, muted)
+     .toolbar-icon-svg — SVG icon (muted, baseline-aligned)
+     .toolbar-arrow    — dropdown chevron SVG (muted, right side) */
+.toolbar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bn-space-sm);
+    background: var(--bn-colour-bg);
+    border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-md);
+    padding: 0.4rem 0.85rem;
+    font-family: var(--bn-font-body);
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-text);
+    cursor: pointer;
+    transition: background var(--bn-transition-fast), border-color var(--bn-transition-fast);
+}
+
+.toolbar-btn:hover {
+    background: var(--bn-colour-quote-bg);
+    border-color: var(--bn-colour-border-hover);
+}
+
+.toolbar-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.toolbar-btn:disabled:hover {
+    background: var(--bn-colour-bg);
+    border-color: var(--bn-colour-border);
+}
+
+.bn-refresh-icon-spin {
+    animation: bn-refresh-spin 0.8s linear infinite;
+    transform-origin: center;
+}
+
+@keyframes bn-refresh-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .bn-refresh-icon-spin { animation: none; }
+}
+
+.toolbar-btn .toolbar-icon {
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-muted);
+}
+
+.toolbar-btn .toolbar-icon-svg {
+    color: var(--bn-colour-muted);
+    vertical-align: -0.15em;
+}
+
+.toolbar-btn .toolbar-arrow {
+    color: var(--bn-colour-muted);
+    vertical-align: -0.05em;
+    flex-shrink: 0;
+    margin-left: -0.1rem;
+}
+
+/* ════ bristlenose/theme/atoms/toggle.css — lines 1–66 ════ */
+/* Atom: toggle — on/off icon buttons (star, hide, toolbar toggle) */
+
+.star-btn {
+    position: absolute;
+    top: 0.65rem;
+    right: 0.65rem;
+    background: none;
+    border: none;
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-icon-idle);
+    cursor: pointer;
+    padding: var(--bn-space-xs);
+    line-height: 1;
+    transition: color var(--bn-transition-normal);
+}
+
+.star-btn:hover {
+    color: var(--bn-colour-accent);
+}
+
+/* ── Hide button on quote card ─────────────────────────────────────────── */
+
+.hide-btn {
+    position: absolute;
+    top: 0.65rem;
+    right: 2rem;
+    background: none;
+    border: none;
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-icon-idle);
+    cursor: pointer;
+    padding: var(--bn-space-xs);
+    line-height: 1;
+    transition: color var(--bn-transition-normal), opacity var(--bn-transition-normal);
+    opacity: 0;
+}
+
+.quote-card:hover .hide-btn,
+.quote-card.bn-focused .hide-btn {
+    opacity: 1;
+}
+
+.hide-btn:hover {
+    color: var(--bn-colour-accent);
+}
+
+.hide-btn svg {
+    display: block;
+}
+
+/* ── Toolbar toggle variant ─────────────────────────────────────────────── */
+
+.toolbar-btn-toggle {
+    user-select: none;
+}
+
+.toolbar-btn-toggle.active {
+    background: var(--bn-colour-quote-bg);
+    border-color: var(--bn-colour-accent);
+    color: var(--bn-colour-accent);
+}
+
+.toolbar-btn-toggle:not(.active) {
+    color: var(--bn-colour-muted);
+}
+
+/* ════ bristlenose/theme/molecules/quote-actions.css — lines 1–77 ════ */
+/* Molecule: quote-actions — edit and starred state styles on .quote-card */
+
+.quote-card.starred .star-btn {
+    color: var(--bn-colour-starred);
+}
+
+.quote-card.starred {
+    font-weight: var(--bn-weight-starred);
+    /* The bar is a SECOND cue, not the mark — the glyph above is the mark and
+       keeps its full contrast in both schemes. Light reads as a gentle bracket
+       for the eye at 2.73 against the card. Dark shipped at 10.84 — four times
+       that — and the failure isn't loudness, it's ownership: at that contrast a
+       1px rule sitting in the gutter of a 2- or 3-column grid reads as a
+       DIVIDER between two quotes rather than as the left bracket of the one it
+       belongs to, so on a wide screen you can't tell which card it marks.
+       Mixing toward the card's own background pulls it back onto its card.
+
+       39% is tuned to DEFAULT, which it matches exactly: 10.84 -> 2.73, the
+       light bar's ratio. Edo lands at 2.22 against its own light reference of
+       2.72 — gentler than parity, deliberately not chased. One shared
+       percentage can't satisfy both (edo would want 49%), and edo is owed a
+       whole colour pass of its own; that it can't carry a formula tuned for
+       default is part of why it isn't the default palette. Revisit the edo
+       number in that pass, not by splitting the difference here and getting
+       neither right. The glyph plus --bn-weight-starred do the actual work in
+       both. */
+    border-left-color: light-dark(
+        var(--bn-colour-starred),
+        color-mix(in srgb, var(--bn-colour-starred) 39%, var(--bn-colour-quote-bg))
+    );
+}
+
+.quote-card.starred .context,
+.quote-card.starred .timecode,
+.quote-card.starred .speaker,
+.quote-card.starred .badges {
+    font-weight: var(--bn-weight-normal);
+}
+
+/* (editing/edited rules moved to molecules/editable-text.css) */
+
+.quote-card.star-animating {
+    transition: transform var(--bn-transition-normal);
+    z-index: 1;
+}
+
+/* ── Bulk-action hover preview ─────────────────────────────────────────── */
+
+/* Will-be-starred: star shifts toward filled state + accent blue tint */
+.quote-card.bn-preview-star .star-btn {
+    color: var(--bn-colour-accent);
+    opacity: 0.6;
+}
+
+/* Will-be-unstarred: star shifts toward idle state + pale blue wash */
+.quote-card.bn-preview-unstar .star-btn {
+    color: var(--bn-colour-accent);
+    opacity: 0.35;
+}
+
+/* Override starred quote's own star colour during unstar preview */
+.quote-card.starred.bn-preview-unstar .star-btn {
+    color: var(--bn-colour-accent);
+    opacity: 0.35;
+}
+
+/* Will-be-hidden: force hide buttons visible + accent blue, fade quote slightly */
+.quote-card.bn-preview-hide {
+    opacity: 0.85;
+    transition: opacity var(--bn-transition-fast);
+}
+
+.quote-card.bn-preview-hide .hide-btn {
+    opacity: 1;
+    color: var(--bn-colour-accent);
+}
+
+/* ════ bristlenose/theme/molecules/editable-text.css — lines 1–223 ════ */
+/* Molecule: editable-text — shared editing and committed states for
+   inline contenteditable fields (quotes, headings, names) */
+
+/* ── Editing state ──────────────────────────────────────────────────────────
+ *
+ * THREE edit idioms ship, and they differ for a reason rather than by drift:
+ *
+ *   1. CROP (`.crop-editable`, below) — yellow `--bn-colour-crop-bg`. Not
+ *      "edit this text" but "move this boundary": it reads as one signal with
+ *      the bracket handles, and it is now the only surface on which the
+ *      yellow means anything at all.
+ *
+ *   2. A CODE ON A TINTED CARD (`.tag-input-box` in atoms/input.css,
+ *      `.tag-edit-inline` in organisms/codebook-panel.css) — page background,
+ *      1px accent edge. The ground is already coloured, so the field blanks to
+ *      neutral in order to read as a field.
+ *
+ *   3. A NAME, TITLE OR DESCRIPTION ON NEUTRAL GROUND — this rule. The ground
+ *      is already page white, so the field TINTS instead.
+ *
+ * Same 1px accent edge either way; the fill inverts because the ground does.
+ *
+ * `outline`, not `border`: these are spans inside running prose, and a border
+ * would add 2px and reflow the line. `outline` is drawn outside the box and
+ * costs no layout — the same reason the codebook chip's cursor is an outline.
+ *
+ * The `[contenteditable="true"]` half is what makes this fire in the SPA AT
+ * ALL. `EditableText` never adds a class for the editing state; `.editing` is
+ * written by the frozen vanilla renderer alone (`theme/js/editing.js`,
+ * `names.js`). So for as long as this rule keyed on `.editing`, a researcher
+ * editing a theme heading in the app got the browser's own focus ring and
+ * nothing else — a styled state that had never once been seen on the surface
+ * it was written for. Key on the attribute: it IS the state, it needs no
+ * co-operation from the component, and it cannot fall out of sync.
+ */
+
+.quote-card.editing .edit-pencil {
+    color: var(--bn-colour-accent);
+}
+
+.quote-card.editing .quote-text {
+    min-width: 10rem;
+    cursor: text;
+}
+
+.editable-text[contenteditable="true"],
+.editable-text.editing,
+.bn-speaker-editable-name[contenteditable="true"] {
+    outline: 1px solid var(--bn-field-edit-edge);
+    outline-offset: var(--bn-field-edit-offset);
+    background: var(--bn-field-edit-fill-on-page);
+    border-radius: var(--bn-field-edit-radius);
+    cursor: text;
+}
+
+/* The box exists at rest so entering it moves no text — padding out, margin
+   back, net zero, the idiom `.group-title-text` already uses. Without it the
+   tint hugs the glyphs and the heading jumps by a few pixels on every edit. */
+.editable-text {
+    padding: 1px 3px;
+    margin: -1px -3px;
+}
+
+/* ── Committed state (dashed underline indicates edit was made) ─────────── */
+
+/* Deliberately NOT shared with the speaker name or the codebook, which mark
+   it not at all. A codebook name was never the model's to override; a speaker
+   name's italic was dropped on 6 Oct 2026 so that grey italic means only
+   "unknown" (`person-badge.css`). One editing signal, one committed one. */
+.editable-text.edited {
+    border-bottom: 1px dashed var(--bn-colour-muted);
+}
+
+/* ── Crop bracket handles ──────────────────────────────────────────────── */
+
+.crop-handle {
+    display: inline;
+    font-size: 1.15em;
+    font-weight: var(--bn-weight-strong);
+    color: var(--bn-crop-handle-colour);
+    cursor: col-resize;
+    user-select: none;
+    line-height: 1;
+    padding: 0 1px;
+    transition: color var(--bn-transition-fast);
+    vertical-align: baseline;
+}
+
+/* Hide smart quotes when editing — brackets replace them */
+.quote-card.editing .smart-quote {
+    display: none;
+}
+
+/* The React card's edit surface (frontend/src/utils/quoteEditSurface.ts) keeps
+   each quote mark's box while editing, so the first and last lines do not
+   move, and lays the bracket over it. A bracket away from the quote marks, in
+   trimming, sits in the gap between two words and takes no room, so dragging
+   it changes only the colour of the words, never the line breaks. */
+.quote-card.editing .bn-mark .smart-quote {
+    display: inline;
+    visibility: hidden;
+}
+
+.bn-mark,
+.bn-anchor {
+    position: relative;
+}
+
+.bn-mark > .crop-handle {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+}
+
+.bn-anchor > .crop-handle {
+    position: absolute;
+    bottom: 0;
+}
+
+.bn-anchor-start > .crop-handle {
+    right: -0.12em;
+}
+
+.bn-anchor-end > .crop-handle {
+    left: -0.12em;
+}
+
+.quote-text[contenteditable="true"] {
+    outline: none;
+}
+
+.crop-handle:hover {
+    color: var(--bn-crop-handle-hover);
+}
+
+.crop-handle.dragging {
+    color: var(--bn-colour-accent);
+}
+
+/* Delayed entrance: hidden initially, fade in after 250ms */
+.crop-handle.bracket-delayed {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.crop-handle.bracket-visible {
+    opacity: 1;
+    visibility: visible;
+    animation: bracket-fade-in 0.15s ease;
+}
+
+@keyframes bracket-fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+/* ── Crop editable span (hybrid mode contenteditable) ──────────────────── */
+
+.crop-editable {
+    background: var(--bn-colour-crop-bg);
+    padding: var(--bn-space-xs) 0;
+    border-radius: var(--bn-radius-sm);
+    outline: none;
+}
+
+/* ── Crop word spans (crop/word-span mode) ─────────────────────────────── */
+
+.crop-word {
+    display: inline;
+    transition: color var(--bn-transition-fast);
+}
+
+/* Included region wrapper: continuous yellow background covers words
+   AND inter-word spaces — prevents white gaps between word spans */
+.crop-included-region {
+    background: var(--bn-colour-crop-bg);
+    border-radius: 2px;
+    padding: 1px 0;
+}
+
+/* Excluded words: grey + strikethrough, no yellow */
+.crop-word.excluded {
+    color: var(--bn-colour-muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--bn-colour-muted);
+    text-decoration-thickness: 1px;
+    background: none;
+}
+
+/* ── Crop ellipsis (after commit) ──────────────────────────────────────── */
+
+.crop-ellipsis {
+    color: var(--bn-colour-muted);
+    user-select: none;
+    font-style: normal;
+}
+
+/* ── Undo button (replaces pencil icon for edited quotes) ──────────────── */
+
+.undo-btn {
+    position: absolute;
+    top: 0.65rem;
+    right: 3.35rem;
+    background: none;
+    border: none;
+    padding: var(--bn-space-xs);
+    font-size: var(--bn-text-label);
+    cursor: pointer;
+    color: var(--bn-colour-muted);
+    line-height: 1;
+    opacity: 0;
+    transition: opacity var(--bn-transition-fast), color var(--bn-transition-fast);
+}
+
+blockquote:hover .undo-btn.visible {
+    opacity: 1;
+}
+
+.undo-btn.visible:hover {
+    color: var(--bn-colour-accent);
+}
+
+/* ════ frontend/src/islands/notebook/notebook-toggle.css — lines 1–39 ════ */
+/* Add to Notebook on a quote card: beside star, hide and revert, in the same
+   pale idle grey; shown on hover, and always once the quote is in the notebook,
+   so the card says so (owner, 3 Dec 2026: the button stays as a marker). */
+.notebook-btn {
+  position: absolute;
+  top: 0.45rem;
+  inset-inline-end: 4.6rem;
+  background: none;
+  border: none;
+  /* 15 px icon + padding: a 24 px target (§7.3, WCAG 2.5.8). */
+  padding: 0.28rem;
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+  line-height: 0;
+  color: var(--bn-colour-icon-idle);
+  cursor: pointer;
+  opacity: 0;
+  transition: color var(--bn-transition-normal), opacity var(--bn-transition-normal);
+}
+.quote-card:hover .notebook-btn,
+.quote-card.bn-focused .notebook-btn,
+.notebook-btn:focus-visible,
+.notebook-btn.in-notebook { opacity: 1; }
+.notebook-btn:hover,
+.notebook-btn.in-notebook { color: var(--bn-colour-accent); }
+.notebook-btn[aria-disabled="true"] { cursor: progress; }
+/* A report export is read-only and a print is paper: no notebook button in either. */
+.bn-export-mode .notebook-btn { display: none; }
+@media print { .notebook-btn { display: none; } }
+@media (prefers-reduced-motion: reduce) { .notebook-btn { transition: none; } }
+
+/* The card reserves room on the right for its buttons (blockquote.css: 4.5rem for
+   star, hide and revert); with the notebook's button there too it needs a little
+   more, or the button lands on the quote's words. */
+.quote-group .quote-card:has(> .notebook-btn) { padding-inline-end: 6.2rem; }
+
+/* Screens cards move their star and hide buttons in (screens.css); this one follows. */
+.screens-stage .screens-card .notebook-btn { top: 0.3rem; inset-inline-end: 1.6rem; }
+
+/* ════ frontend/src/islands/notebook/notebook.css — as committed at HEAD ════ */
+/* The Notebook lens (docs/design-notebook.md; look: docs/mockups/notebook-lens.html).
+   Theme tokens only; the evidence is the shipped quote card with its own CSS.
+   Voices A + B (owner, 3 Dec 2026, provisional): commentary in the editorial
+   serif, evidence indented. Logical properties throughout, for right-to-left text. */
+
+.bn-notebook {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  padding-block: var(--bn-space-lg);
+  padding-inline: var(--bn-space-xl) var(--bn-space-md);
+}
+
+.bn-nb-doc {
+  outline: none;
+  font-family: var(--bn-font-editorial);
+  font-size: var(--bn-text-body);
+  line-height: 1.6;
+  color: var(--bn-colour-text);
+}
+
+.bn-nb-doc .bn-nb-title,
+.bn-nb-doc h1 {
+  font-size: var(--bn-text-display);
+  font-weight: var(--bn-weight-light);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin-block: 0 var(--bn-space-md);
+}
+
+.bn-nb-doc h2 {
+  font-size: var(--bn-text-title);
+  font-weight: var(--bn-weight-emphasis);
+  margin-block: var(--bn-space-lg) var(--bn-space-sm);
+}
+
+.bn-nb-doc p { margin-block: 0 var(--bn-space-sm); }
+.bn-nb-doc mark { background: var(--bn-colour-highlight); color: inherit; }
+.bn-nb-doc hr { border: none; border-block-start: 1px solid var(--bn-colour-border); margin-block: var(--bn-space-lg); }
+
+/* The placeholder on an empty title (Placeholder extension). */
+.bn-nb-doc .is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--bn-colour-muted);
+  float: inline-start;
+  block-size: 0;
+  pointer-events: none;
+}
+
+/* Evidence: indented (voice B), sans, the card drawn as in Quotes. */
+.bn-nb-evidence {
+  position: relative;
+  margin-block: var(--bn-space-md);
+  margin-inline-start: var(--bn-space-xl);
+  font-family: var(--bn-font-body, inherit);
+}
+
+.bn-nb-evidence.bn-selected,
+.bn-nb-evidence.ProseMirror-selectednode {
+  outline: 2px solid var(--bn-colour-accent);
+  outline-offset: 4px;
+  border-radius: var(--bn-radius-md);
+}
+
+/* Blocks selected together (Shift-arrows; blockSelection.ts): the shipped
+   selection fill, bled out so it frames each block, as the mockup draws it. */
+.bn-nb-doc > .bn-nb-in-selection {
+  background: var(--bn-selection-bg);
+  border-radius: var(--bn-radius-md);
+  box-shadow: 0 0 0 6px var(--bn-selection-bg);
+}
+.bn-window-inactive .bn-nb-doc > .bn-nb-in-selection {
+  background: var(--bn-selection-bg-inactive);
+  box-shadow: 0 0 0 6px var(--bn-selection-bg-inactive);
+}
+/* While a grip drags them, the blocks it carries fade where they were. */
+.bn-nb-doc.bn-nb-carrying > .bn-nb-in-selection { opacity: 0.4; }
+/* Where a moved block will land: a line in the gap, taking no room. */
+.bn-nb-drop-line {
+  position: relative;
+  block-size: 0;
+}
+.bn-nb-drop-line::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: -1px;
+  block-size: 2px;
+  border-radius: 1px;
+  background: var(--bn-colour-accent);
+}
+
+/* The grip sits in a gutter the block always keeps, so hover never moves the page. */
+.bn-nb-grip {
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--bn-space-lg));
+  inset-block-start: 0.25rem;
+  inline-size: 1rem;
+  block-size: 1.5rem;
+  cursor: grab;
+  opacity: 0;
+  background: radial-gradient(circle, var(--bn-colour-muted) 1.5px, transparent 1.6px) 0 0 / 0.5rem 0.5rem;
+}
+.bn-nb-evidence:hover .bn-nb-grip,
+.bn-nb-evidence:focus-within .bn-nb-grip { opacity: 1; }
+
+.bn-nb-embed-title,
+.bn-nb-note {
+  display: block;
+  inline-size: 100%;
+  border: none;
+  background: transparent;
+  color: var(--bn-colour-text);
+  font-family: var(--bn-font-editorial);
+  padding: 0;
+  resize: none;
+  line-height: 1.4;
+  min-block-size: 1.4em;
+}
+.bn-nb-embed-title { font-size: var(--bn-text-heading); font-weight: var(--bn-weight-emphasis); margin-block-end: var(--bn-space-xs); }
+.bn-nb-note { font-size: var(--bn-text-body); margin-block-start: var(--bn-space-xs); min-block-size: 1.6em; }
+.bn-nb-embed-title::placeholder,
+.bn-nb-note::placeholder { color: transparent; }
+.bn-nb-evidence:hover .bn-nb-embed-title::placeholder,
+.bn-nb-evidence:hover .bn-nb-note::placeholder,
+.bn-nb-embed-title:focus::placeholder,
+.bn-nb-note:focus::placeholder { color: var(--bn-colour-muted); }
+.bn-nb-embed-title:focus-visible,
+.bn-nb-note:focus-visible { outline: 2px solid var(--bn-colour-accent); outline-offset: 2px; border-radius: var(--bn-radius-sm); }
+
+.bn-nb-status {
+  color: var(--bn-colour-muted);
+  font-size: var(--bn-text-label);
+  padding: var(--bn-space-sm) var(--bn-space-md);
+  border-radius: var(--bn-radius-md);
+  background: var(--bn-colour-quote-bg);
+}
+
+/* Where withdrawn evidence was, until the notice is dismissed. */
+.bn-nb-removed {
+  margin-block: var(--bn-space-md);
+  margin-inline-start: var(--bn-space-xl);
+  block-size: 1.5rem;
+  border: 1px dashed var(--bn-colour-border);
+  border-radius: var(--bn-radius-md);
+}
+
+.bn-nb-chip { font-family: var(--bn-font-mono, monospace); font-size: var(--bn-text-label); padding-inline: 0.25em; border-radius: var(--bn-radius-sm); background: var(--bn-colour-hover); }
+
+.bn-nb-banner {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--bn-space-sm);
+  padding: var(--bn-space-sm) var(--bn-space-md);
+  margin-block-end: var(--bn-space-md);
+  border-radius: var(--bn-radius-md);
+  background: var(--bn-colour-quote-bg);
+  font-size: var(--bn-text-label);
+}
+.bn-nb-banner-btn {
+  font: inherit;
+  color: var(--bn-colour-accent);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.bn-nb-save {
+  margin-block-start: var(--bn-space-lg);
+  color: var(--bn-colour-muted);
+  font-size: var(--bn-text-caption);
+  min-block-size: 1.2em;
+}
+
+.bn-notebook[data-readonly] .bn-nb-doc { cursor: default; }
+
+/* Video in place (§10): the quote's moment, under its card. */
+.bn-nb-clip-toggle {
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: var(--bn-colour-accent);
+  background: none;
+  border: none;
+  padding: var(--bn-space-xs) 0;
+  min-block-size: 1.5rem; /* a 24 px target (§7.3) */
+  cursor: pointer;
+}
+.bn-nb-clip-toggle::before {
+  content: "▸" / ""; /* drawn, not read: the label says the state */
+  display: inline-block;
+  margin-inline-end: 0.35em;
+  transition: transform var(--bn-transition-normal);
+}
+.bn-nb-clip-toggle[data-open]::before { transform: rotate(90deg); }
+.bn-nb-clip { position: relative; margin-block: var(--bn-space-xs) var(--bn-space-sm); }
+.bn-nb-clip video {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 22rem;
+  background: var(--bn-colour-quote-bg);
+  border-radius: var(--bn-radius-md);
+}
+/* Centred on the poster, clear of the native controls along the bottom. */
+.bn-nb-clip-play {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: var(--bn-colour-bg);
+  background: var(--bn-colour-accent);
+  border: none;
+  border-radius: var(--bn-radius-md);
+  padding: var(--bn-space-xs) var(--bn-space-sm);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) { .bn-nb-clip-toggle::before { transition: none; } }
+@media print { .bn-nb-clip, .bn-nb-clip-toggle, .bn-nb-fmt { display: none; } }
+
+/* The format bar (§9.6), as the mockup's #mkFmt draws it: a dark bar over the
+   selection, its letters white. Fixed, from the selection's own coordinates,
+   above the sticky report toolbar (z-index 100). */
+.bn-nb-fmt {
+  position: fixed;
+  z-index: 110;
+  display: flex;
+  padding: 3px;
+  border-radius: var(--bn-radius-md);
+  transform: translateX(-50%);
+  /* A theme token: the build turns a light-dark() written here into variables
+     no page sets, and the bar came out transparent (found by looking, 4 Dec). */
+  background: var(--bn-format-bar-bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.bn-nb-fmt button {
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: #fff;
+  background: none;
+  border: none;
+  inline-size: 1.75rem;
+  block-size: 1.5rem;
+  border-radius: var(--bn-radius-sm);
+  cursor: pointer;
+}
+.bn-nb-fmt button:hover { background: rgba(255, 255, 255, 0.14); }
+/* Pressed reads apart from hover: the selection is already bold, italic… */
+.bn-nb-fmt button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.34); }
+/* The highlighter's swatch, its letter in the page's own ink, as a highlight in
+   the page is (dark on the dark highlight too, found by review). */
+.bn-nb-fmt-mark {
+  background: var(--bn-colour-highlight);
+  color: var(--bn-colour-text);
+  padding: 0 4px;
+  border-radius: 2px;
+}
+
+/* The insert menu (§9.2, the mockup's #mkPop): a menu panel under the trigger,
+   the row it would take in the accent, as a Mac menu draws it. Theme tokens
+   (a light-dark() here would be rewritten by the build; see .bn-nb-fmt). */
+.bn-nb-insert {
+  position: fixed;
+  z-index: 110;
+  min-inline-size: 11rem;
+  max-block-size: 22rem;
+  overflow: auto;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border-radius: var(--bn-radius-lg, 8px);
+  font-size: var(--bn-text-label);
+  background: var(--bn-colour-bg);
+  color: var(--bn-colour-text);
+  border: 1px solid var(--bn-colour-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.bn-nb-insert-row {
+  display: grid;
+  grid-template-columns: 1.25rem auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--bn-radius-sm);
+  white-space: nowrap;
+  cursor: default;
+}
+.bn-nb-insert-row[aria-selected="true"] { background: var(--bn-colour-accent); color: #fff; }
+.bn-nb-insert-face { font-family: var(--bn-font-mono); text-align: center; }
+.bn-nb-insert-code { font-size: var(--bn-text-badge); }
+.bn-nb-insert-sub { margin: 0; padding: 0; list-style: none; }
+/* A row drawn by a shipped component (person badge, tag pill): one cell, not
+   the glyph-and-label grid, or the badge is clipped to the glyph's column. */
+.bn-nb-insert-row.bn-nb-insert-drawn { display: flex; }
+.bn-nb-insert-group {
+  padding: 6px 10px 2px;
+  font-size: var(--bn-text-caption);
+  font-weight: var(--bn-weight-emphasis);
+  color: var(--bn-colour-muted);
+}
+@media print { .bn-nb-insert { display: none; } }
+
+/* The gutter's + (§9.2, the mockup's .nb-plus): beside the block under the
+   pointer, in the idle-icon grey, the hover fill as the mockup draws it. */
+.bn-nb-plus {
+  position: fixed;
+  z-index: 30;
+  inline-size: 1.375rem;
+  block-size: 1.375rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--bn-radius-sm);
+  background: none;
+  color: var(--bn-colour-muted);
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.bn-nb-plus:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
+@media print { .bn-nb-plus { display: none; } }
+
+
+
+/* ════ The lab's own controls (NEW; not the product) ════ */
+.lab-root {
+  --dot: 1.25px;        /* dot diameter */
+  --pitch: 4px;         /* dot to dot */
+  --cols: 2;            /* dot columns */
+  --strip: calc(var(--cols) * var(--pitch));   /* drawn width of the dots */
+  --grip-hit: 16px;     /* the grip's target width */
+  --plus: 24px;         /* the +'s target, square */
+  --gap: 8px;           /* between the + and the grip */
+  --edge: 6px;          /* between the grip and the page */
+  --rest: 0;            /* opacity at rest (0: on hover only) */
+}
+.lab-block { position: relative; }
+/* The margin column: the + then the grip, standing off the page by --edge. */
+.lab-ctl {
+  position: absolute; inset-block: 0; inset-inline-end: calc(100% + var(--edge));
+  display: flex; gap: var(--gap); align-items: stretch;
+  opacity: var(--rest); transition: opacity 120ms;
+}
+.lab-block:hover > .lab-ctl, .lab-root.lab-show .lab-ctl, .lab-block:focus-within > .lab-ctl { opacity: 1; }
+/* The +: first line, its own hover. */
+.lab-plus {
+  align-self: flex-start; margin-block-start: var(--first, 2px);
+  inline-size: var(--plus); block-size: var(--plus); flex: none;
+  display: grid; place-items: center; padding: 0; border: none; border-radius: var(--bn-radius-sm);
+  background: none; color: var(--bn-colour-muted); cursor: pointer;
+}
+.lab-plus:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
+.lab-plus:active { background: var(--bn-colour-border); }
+.lab-root.lab-plus-round .lab-plus { border-radius: 50%; }
+.lab-root.lab-plus-ring .lab-plus:hover { background: none; box-shadow: inset 0 0 0 1px var(--bn-colour-border-hover, var(--bn-colour-border)); }
+/* The grip: a target the depth of the block (or of its first line, as built). */
+.lab-grip {
+  position: relative; flex: none; inline-size: var(--grip-hit); cursor: grab;
+  border-radius: var(--bn-radius-sm); color: var(--bn-colour-muted);
+}
+.lab-grip::before { content: ""; position: absolute; inset-block: 3px; inset-inline-start: 50%; translate: -50% 0; }
+/* dots: closer and finer, the full depth */
+.lab-root[data-grip="dots"] .lab-grip::before {
+  inline-size: var(--strip);
+  background: radial-gradient(circle, currentColor calc(var(--dot) / 2), transparent calc(var(--dot) / 2 + 0.35px))
+    0 0 / var(--pitch) var(--pitch) repeat;
+}
+/* a dot cap on the first line, a hairline rail below it */
+.lab-root[data-grip="cap"] .lab-grip::before {
+  inline-size: var(--strip);
+  background:
+    radial-gradient(circle, currentColor calc(var(--dot) / 2), transparent calc(var(--dot) / 2 + 0.35px))
+      0 0 / var(--pitch) var(--pitch) repeat-x,
+    radial-gradient(circle, currentColor calc(var(--dot) / 2), transparent calc(var(--dot) / 2 + 0.35px))
+      0 var(--pitch) / var(--pitch) var(--pitch) repeat-x,
+    radial-gradient(circle, currentColor calc(var(--dot) / 2), transparent calc(var(--dot) / 2 + 0.35px))
+      0 calc(var(--pitch) * 2) / var(--pitch) var(--pitch) repeat-x,
+    linear-gradient(currentColor, currentColor) 50% calc(var(--pitch) * 3 + 4px) / 1px calc(100% - var(--pitch) * 3 - 4px) no-repeat;
+  opacity: .9;
+}
+/* a rail: one rounded bar the depth of the block */
+.lab-root[data-grip="rail"] .lab-grip::before { inline-size: 3px; border-radius: 2px; background: currentColor; opacity: .55; }
+.lab-root[data-grip="rail"] .lab-grip:hover::before { inline-size: 5px; opacity: 1; }
+/* grabber lines on the first line, the target still the full depth */
+.lab-grip .lab-lines { display: none; }
+.lab-root[data-grip="lines"] .lab-grip .lab-lines { display: grid; place-items: center; block-size: var(--plus); margin-block-start: var(--first, 2px); }
+/* as built: a 1rem x 1.5rem patch of 1.5px dots on an 8px pitch, first line only */
+.lab-root[data-grip="built"] .lab-grip { inline-size: 1rem; align-self: flex-start; block-size: 1.5rem; margin-block-start: 0.25rem; }
+.lab-root[data-grip="built"] .lab-grip::before {
+  inset: 0; translate: none; inline-size: auto;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 1.6px) 0 0 / 0.5rem 0.5rem;
+}
+/* The grip's own hover: darker ink, a tint the depth of what it moves, and the
+   block it would carry framed, so "this is what moves" is seen before a press. */
+.lab-grip:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
+.lab-root:not(.lab-no-frame) .lab-block:has(.lab-grip:hover) > .lab-body { box-shadow: 0 0 0 1px var(--bn-colour-border); border-radius: var(--bn-radius-md); }
+.lab-grip:active, .lab-root.lab-press .lab-block.lab-pressed .lab-grip { cursor: grabbing; color: var(--bn-colour-accent); background: color-mix(in srgb, var(--bn-colour-accent) 10%, transparent); }
+.lab-root.lab-press .lab-block.lab-pressed > .lab-ctl { opacity: 1; }
+.lab-root.lab-press .lab-block.lab-pressed > .lab-body { opacity: .45; }
+/* The 6 Dec ruling retires the evidence indent (voice B): the lab draws the
+   quote on the page's edge, so its grip stands beside it. */
+.lab-ev .bn-nb-evidence { margin-inline-start: 0; margin-block: 0; }
+.lab-block + .lab-block { margin-block-start: 0.6em; }
+/* First-line offsets, per kind (the + and lines centre on the first line). */
+.lab-h2 { --first: 6px; }
+.lab-p { --first: 4px; }
+.lab-ev { --first: 0px; }
+
+
+html { color-scheme: light dark; }
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bn-colour-bg); color: var(--bn-colour-text); font-family: var(--bn-font-body); font-size: var(--bn-text-body); }
+.mk-head { padding: 22px 32px 0; }
+h1.mk { font-size: 20px; font-weight: var(--bn-weight-emphasis); margin: 0 0 4px; }
+p.mk-sub { margin: 0 0 14px; color: var(--bn-colour-muted); max-inline-size: 70rem; }
+.mk-key { display: flex; gap: 18px; margin: 0 0 10px; font-size: 12px; color: var(--bn-colour-muted); }
+.mk-key span::before { content: ""; display: inline-block; inline-size: 12px; block-size: 12px; margin-inline-end: 6px; vertical-align: -2px; border: 1px solid var(--bn-colour-border); }
+.mk-key .hatch::before { background: repeating-linear-gradient(135deg, var(--bn-colour-border) 0 3px, transparent 3px 6px); }
+.mk-bar { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+  padding: 8px 32px; background: var(--bn-colour-bg); border-block: 1px solid var(--bn-colour-border); font-size: 12px; }
+.mk-bar label { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.mk-bar input[type=range] { inline-size: 90px; }
+.mk-bar output { font: 11px var(--bn-font-mono); min-inline-size: 3.2em; color: var(--bn-colour-muted); }
+.mk-presets { display: flex; flex-wrap: wrap; gap: 4px; }
+.mk-presets button { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--bn-colour-border); border-radius: 999px; background: none; color: var(--bn-colour-text); cursor: pointer; }
+.mk-presets button[aria-pressed=true] { background: var(--bn-colour-accent); border-color: var(--bn-colour-accent); color: #fff; }
+.mk-frame { margin: 18px 32px; border: 1px solid var(--bn-colour-border); border-radius: 8px; overflow: hidden; }
+.mk-frame.dark { color-scheme: dark; background: var(--bn-colour-bg); color: var(--bn-colour-text); }
+.mk-frame > .mk-title { font: 11px var(--bn-font-mono); padding: 5px 10px; background: var(--bn-colour-hover); color: var(--bn-colour-muted); border-block-end: 1px solid var(--bn-colour-border); }
+.mk-stage { padding: 30px 40px 40px 120px; }
+.mk-page { max-inline-size: 46rem; }
+.mk-read { font: 11px var(--bn-font-mono); color: var(--bn-colour-muted); padding: 0 32px; }
+.commentary { margin: 30px 32px 60px; padding: 18px 22px; border: 7px solid transparent; border-inline-start: 3px solid var(--bn-colour-border);
+  background: linear-gradient(var(--bn-colour-bg), var(--bn-colour-bg)) padding-box,
+    repeating-linear-gradient(135deg, var(--bn-colour-border) 0 5px, transparent 5px 10px) border-box; max-inline-size: 70rem; }
+.commentary .label { font: 11px var(--bn-font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--bn-colour-muted); }
+.commentary h2 { font-size: 15px; margin: 18px 0 6px; }
+.commentary li { margin-block-end: 5px; }
+.commentary table { border-collapse: collapse; font-size: 13px; }
+.commentary td, .commentary th { border: 1px solid var(--bn-colour-border); padding: 4px 8px; text-align: start; vertical-align: top; }
+.insp { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 12px; margin: 10px 0; }
+.insp figure { margin: 0; border: 1px solid var(--bn-colour-border); border-radius: 6px; padding: 10px; }
+.insp figcaption { font-size: 12px; color: var(--bn-colour-muted); margin-top: 6px; }
+.insp svg { display: block; inline-size: 100%; block-size: auto; color: var(--bn-colour-muted); }
+
+</style>
+</head>
+<body>
+<div class="mk-head">
+<h1 class="mk">Notebook · the margin's + and grip (lab, not built)</h1>
+<p class="mk-sub">Hover a block to bring up its controls; hover each one for its own state. Presets and sliders change the grip, the gap and the + live, in light and dark. The page is the committed notebook: the shipped theme and notebook.css, with a real quote block captured from the lens (its words invented).</p>
+<div class="mk-key"><span>Artefact: what would ship</span><span class="hatch">Commentary: why, and what to decide</span></div>
+</div>
+<div class="mk-bar"><div class="mk-presets"><button type="button" data-p="built">As built</button><button type="button" data-p="A">A · fine dots, full depth</button><button type="button" data-p="B">B · one dot column</button><button type="button" data-p="C">C · rail</button><button type="button" data-p="D">D · dot cap and rail</button><button type="button" data-p="E">E · grabber lines, full-depth target</button></div><label>dot <input id="in-dot" type="range" min="0.75" max="2.5" step="0.25"><output id="out-dot"></output></label><label>pitch <input id="in-pitch" type="range" min="2.5" max="9" step="0.5"><output id="out-pitch"></output></label><label>columns <input id="in-cols" type="range" min="1" max="3" step="1"><output id="out-cols"></output></label><label>grip width <input id="in-hit" type="range" min="8" max="24" step="1"><output id="out-hit"></output></label><label>gap <input id="in-gap" type="range" min="0" max="16" step="1"><output id="out-gap"></output></label><label>to page <input id="in-edge" type="range" min="0" max="16" step="1"><output id="out-edge"></output></label><label>+ size <input id="in-plus" type="range" min="18" max="28" step="1"><output id="out-plus"></output></label><label><input id="show" type="checkbox"> show at rest</label><label><input id="press" type="checkbox"> pressing the quote's grip</label><label><input id="round" type="checkbox"> round +</label><label><input id="ring" type="checkbox"> ring +</label><label><input id="noframe" type="checkbox"> no frame on grip hover</label></div>
+<p class="mk-read" id="readout"></p>
+<div class="mk-frame"><div class="mk-title">Light</div><div class="mk-stage lab-root"><div class="bn-nb-doc mk-page"><div class="lab-block lab-h2"><div class="lab-ctl"><button type="button" class="lab-plus" aria-label="Add below" title="Click to add below"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true"><span class="lab-lines"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg></span></span></div><div class="lab-body"><h2>Where people stop</h2></div></div><div class="lab-block lab-p"><div class="lab-ctl"><button type="button" class="lab-plus" aria-label="Add below" title="Click to add below"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true"><span class="lab-lines"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg></span></span></div><div class="lab-body"><p>Across the first four sessions, asking for bank details is where momentum goes. Nobody objected to the bank itself; what was missing was a reason, given before the ask.</p></div></div><div class="lab-block lab-ev"><div class="lab-ctl"><button type="button" class="lab-plus" aria-label="Add below" title="Click to add below"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true"><span class="lab-lines"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg></span></span></div><div class="lab-body"><div class="bn-nb-evidence" data-status="ok" role="group" aria-label="Quote by p1: " data-node-view-wrapper="" style="white-space: normal;"><input class="bn-nb-embed-title" placeholder="Add a title" aria-label="Title" value=""><div class="quote-group"><blockquote id="q-mock" data-timecode="02:50" data-participant="p1" class="quote-card"><div class="quote-row"><a class="timecode" href="#t=170" data-participant="p1" data-seconds="170" data-end-seconds="190" ><span class="timecode-bracket">[</span>02:50<span class="timecode-bracket">]</span></a><div class="quote-body"><span class="quote-text-wrapper"><span class="smart-quote">“</span><span class="quote-text"  data-edit-key="q-p1-170:text" style="cursor: text;">I got to the bit where it wants my bank details and I just stopped. I didn’t know why it needed them yet, and nobody had said.</span><span class="smart-quote">”</span></span> <span class="speaker"><a href="#" class="speaker-link"><span class="bn-person-badge" ><span class="bn-speaker-badge--split"><span class="bn-speaker-badge-code">p1</span><span class="bn-speaker-badge-name">Maya</span></span></span></a></span><div class="badges"><span class="badge badge-user"  style="background-color: var(--bn-sentiment-1-bg);">frustration<button class="badge-delete" aria-label="Delete frustration"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x bn-icon bn-icon-close" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M18 6 6 18"></path><path vector-effect="non-scaling-stroke" d="m6 6 12 12"></path></svg></button></span><span class="badge badge-user" >friend<button class="badge-delete" aria-label="Delete friend"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x bn-icon bn-icon-close" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M18 6 6 18"></path><path vector-effect="non-scaling-stroke" d="m6 6 12 12"></path></svg></button></span><span class="badge badge-add" role="button" tabindex="0" aria-label="Add tag" ><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus bn-icon bn-icon-add" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M5 12h14"></path><path vector-effect="non-scaling-stroke" d="M12 5v14"></path></svg></span></div></div></div><button class="hide-btn" aria-label="Hide this quote" aria-pressed="false" ><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-off bn-icon bn-icon-hide bn-icon--px" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path><path vector-effect="non-scaling-stroke" d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path><path vector-effect="non-scaling-stroke" d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path><path vector-effect="non-scaling-stroke" d="m2 2 20 20"></path></svg></button><button class="action-btn undo-btn" aria-label="Revert to original" title="Revert to original" ><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-undo-2 bn-icon bn-icon-revert" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M9 14 4 9l5-5"></path><path vector-effect="non-scaling-stroke" d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg></button><button type="button" class="action-btn notebook-btn in-notebook" aria-label="Remove from Notebook" title="Remove from Notebook" ><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-check bn-icon bn-icon-inNotebook bn-icon--px" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"></path><path vector-effect="non-scaling-stroke" d="m9 9.5 2 2 4-4"></path></svg></button><button class="star-btn" aria-label="Star this quote" aria-pressed="false" >★</button></blockquote></div><textarea class="bn-nb-note" rows="1" placeholder="Add a note" aria-label="Note"></textarea></div></div></div><div class="lab-block lab-p"><div class="lab-ctl"><button type="button" class="lab-plus" aria-label="Add below" title="Click to add below"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true"><span class="lab-lines"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg></span></span></div><div class="lab-body"><p>The two who carried on had been told why by a friend.</p></div></div></div></div></div>
+<div class="mk-frame dark"><div class="mk-title">Dark</div><div class="mk-stage lab-root"><div class="bn-nb-doc mk-page"><div class="lab-block lab-h2"><div class="lab-ctl"><button type="button" class="lab-plus" aria-label="Add below" title="Click to add below"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true"><span class="lab-lines"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg></span></span></div><div class="lab-body"><h2>Where people stop</h2></div></div><div class="lab-block lab-p"><div class="lab-ctl"><button type="button" class="lab-plus" aria-label="Add below" title="Click to add below"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true"><span class="lab-lines"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg></span></span></div><div class="lab-body"><p>Across the first four sessions, asking for bank details is where momentum goes. Nobody objected to the bank itself; what was missing was a reason, given before the ask.</p></div></div><div class="lab-block lab-ev"><div class="lab-ctl"><button type="button" class="lab-plus" aria-label="Add below" title="Click to add below"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true"><span class="lab-lines"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg></span></span></div><div class="lab-body"><div class="bn-nb-evidence" data-status="ok" role="group" aria-label="Quote by p1: " data-node-view-wrapper="" style="white-space: normal;"><input class="bn-nb-embed-title" placeholder="Add a title" aria-label="Title" value=""><div class="quote-group"><blockquote id="q-mock" data-timecode="02:50" data-participant="p1" class="quote-card"><div class="quote-row"><a class="timecode" href="#t=170" data-participant="p1" data-seconds="170" data-end-seconds="190" ><span class="timecode-bracket">[</span>02:50<span class="timecode-bracket">]</span></a><div class="quote-body"><span class="quote-text-wrapper"><span class="smart-quote">“</span><span class="quote-text"  data-edit-key="q-p1-170:text" style="cursor: text;">I got to the bit where it wants my bank details and I just stopped. I didn’t know why it needed them yet, and nobody had said.</span><span class="smart-quote">”</span></span> <span class="speaker"><a href="#" class="speaker-link"><span class="bn-person-badge" ><span class="bn-speaker-badge--split"><span class="bn-speaker-badge-code">p1</span><span class="bn-speaker-badge-name">Maya</span></span></span></a></span><div class="badges"><span class="badge badge-user"  style="background-color: var(--bn-sentiment-1-bg);">frustration<button class="badge-delete" aria-label="Delete frustration"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x bn-icon bn-icon-close" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M18 6 6 18"></path><path vector-effect="non-scaling-stroke" d="m6 6 12 12"></path></svg></button></span><span class="badge badge-user" >friend<button class="badge-delete" aria-label="Delete friend"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x bn-icon bn-icon-close" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M18 6 6 18"></path><path vector-effect="non-scaling-stroke" d="m6 6 12 12"></path></svg></button></span><span class="badge badge-add" role="button" tabindex="0" aria-label="Add tag" ><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus bn-icon bn-icon-add" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M5 12h14"></path><path vector-effect="non-scaling-stroke" d="M12 5v14"></path></svg></span></div></div></div><button class="hide-btn" aria-label="Hide this quote" aria-pressed="false" ><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye-off bn-icon bn-icon-hide bn-icon--px" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"></path><path vector-effect="non-scaling-stroke" d="M14.084 14.158a3 3 0 0 1-4.242-4.242"></path><path vector-effect="non-scaling-stroke" d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"></path><path vector-effect="non-scaling-stroke" d="m2 2 20 20"></path></svg></button><button class="action-btn undo-btn" aria-label="Revert to original" title="Revert to original" ><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-undo-2 bn-icon bn-icon-revert" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M9 14 4 9l5-5"></path><path vector-effect="non-scaling-stroke" d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg></button><button type="button" class="action-btn notebook-btn in-notebook" aria-label="Remove from Notebook" title="Remove from Notebook" ><svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-book-check bn-icon bn-icon-inNotebook bn-icon--px" focusable="false" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"></path><path vector-effect="non-scaling-stroke" d="m9 9.5 2 2 4-4"></path></svg></button><button class="star-btn" aria-label="Star this quote" aria-pressed="false" >★</button></blockquote></div><textarea class="bn-nb-note" rows="1" placeholder="Add a note" aria-label="Note"></textarea></div></div></div><div class="lab-block lab-p"><div class="lab-ctl"><button type="button" class="lab-plus" aria-label="Add below" title="Click to add below"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><span class="lab-grip" aria-label="Drag to move" title="Drag to move, click to select" draggable="true"><span class="lab-lines"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M2 3.5h8M2 6h8M2 8.5h8"/></svg></span></span></div><div class="lab-body"><p>The two who carried on had been told why by a friend.</p></div></div></div></div></div>
+
+<div class="commentary">
+<div class="label">Commentary · not the product</div>
+<h2>What the lab varies</h2>
+<ul>
+<li><b>Two controls, two hovers.</b> The + takes a filled square (or a round, or a ring: the toggles) and the text colour; the grip takes a tint the depth of the block, darker dots, the grab cursor, and frames the block it would carry, so what moves is seen before the press. Pressing shows the grabbing state and the block fading where it was, as a carried block does today.</li>
+<li><b>Space between them.</b> Each target is at least 24 px tall (the + 24×24; the grip as deep as its block), with a gap you set (8 px by default), so a reach for one cannot take the other (WCAG 2.5.8 counts spacing as well as size). The readout gives each target's size and the margin the pair uses.</li>
+<li><b>A grip as deep as the block.</b> Presets A to E run the full depth of the heading, the paragraph and the tall quote (with its clip open). "As built" is today's 24 px patch of 1.5 px dots on an 8 px pitch, for comparison.</li>
+<li><b>Closer, finer dots.</b> The sliders go from the built 1.5 px on 8 px down to a hairline texture; A starts at 1.25 px on 4 px, two columns.</li>
+</ul>
+<h2>Inspirations (patterns, drawn generically)</h2>
+
+<div class="insp">
+<figure><svg viewBox="0 0 200 70"><rect x="56" y="8" width="136" height="54" rx="4" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+<text x="10" y="22" font-size="14" fill="currentColor">+</text><g fill="currentColor"><circle cx="34" cy="13" r="1.5"/><circle cx="40" cy="13" r="1.5"/><circle cx="34" cy="19" r="1.5"/><circle cx="40" cy="19" r="1.5"/><circle cx="34" cy="25" r="1.5"/><circle cx="40" cy="25" r="1.5"/></g></svg>
+<figcaption><b>Block editors.</b> A + and a six-dot handle side by side on hover, both on the first line; the handle drags, a click opens a block menu. Compact, but the handle is short of a tall block.</figcaption></figure>
+<figure><svg viewBox="0 0 200 70"><rect x="10" y="8" width="160" height="54" rx="4" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+<path d="M178 30h12M178 35h12M178 40h12" stroke="currentColor" stroke-width="1.5"/></svg>
+<figcaption><b>Native list reordering.</b> A three-line grabber at the row's trailing edge, the row itself the target while it shows. Familiar on the Mac, but trailing, where our page's text runs.</figcaption></figure>
+<figure><svg viewBox="0 0 200 70"><rect x="30" y="8" width="160" height="54" rx="4" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+<rect x="16" y="10" width="3" height="50" rx="1.5" fill="currentColor" fill-opacity=".55"/></svg>
+<figcaption><b>Outliners and card stacks.</b> A rail the depth of the item: you see exactly what moves. Quiet at rest; it needs a clear hover so it is not read as a quote bar.</figcaption></figure>
+<figure><svg viewBox="0 0 200 70"><rect x="30" y="8" width="160" height="54" rx="4" fill="none" stroke="currentColor" stroke-opacity=".35"/>
+<g fill="currentColor"><circle cx="14" cy="12" r="1"/><circle cx="18" cy="12" r="1"/><circle cx="14" cy="16" r="1"/><circle cx="18" cy="16" r="1"/><circle cx="14" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><circle cx="14" cy="24" r="1"/><circle cx="18" cy="24" r="1"/><circle cx="14" cy="28" r="1"/><circle cx="18" cy="28" r="1"/><circle cx="14" cy="32" r="1"/><circle cx="18" cy="32" r="1"/><circle cx="14" cy="36" r="1"/><circle cx="18" cy="36" r="1"/><circle cx="14" cy="40" r="1"/><circle cx="18" cy="40" r="1"/><circle cx="14" cy="44" r="1"/><circle cx="18" cy="44" r="1"/><circle cx="14" cy="48" r="1"/><circle cx="18" cy="48" r="1"/><circle cx="14" cy="52" r="1"/><circle cx="18" cy="52" r="1"/><circle cx="14" cy="56" r="1"/><circle cx="18" cy="56" r="1"/></g></svg>
+<figcaption><b>Design tools' panels.</b> A fine dot strip down a panel's edge: a texture that says "grab here" over any length, without a glyph to read. Closest to what you asked for.</figcaption></figure>
+</div>
+
+<h2>Things to decide after playing</h2>
+<ol>
+<li>Which grip: A (fine dots), B (one column), C (rail), D (cap and rail) or E (grabber lines over a full-depth target)?</li>
+<li>Dot size, pitch and the gap: the readout shows the margin the pair takes; the page-geometry change in progress gives the margin a 96 px floor, room for a 24 px +, an 8 px gap and a 16 px grip with space to spare.</li>
+<li>Should text blocks (headings, paragraphs) get a grip too? The approved mockup gives every block one; the build gives one to evidence only. The lab draws all four.</li>
+<li>The +'s hover: a filled square, a round, or a ring?</li>
+<li>Should the grip frame the block it would carry on hover (on here; "no frame" turns it off)?</li>
+</ol>
+<p>Contrast: the controls draw in the muted grey at full opacity while shown (§7.3, 3:1), not the idle-icon grey (1.6:1). The colours follow the palette, light and dark.</p>
+</div>
+
+<script>
+
+const P = {"built": {"grip": "built", "dot": 1.5, "pitch": 8, "cols": 2, "hit": 16, "gap": 2, "edge": 8, "plus": 22}, "A": {"grip": "dots", "dot": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24}, "B": {"grip": "dots", "dot": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24}, "C": {"grip": "rail", "dot": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24}, "D": {"grip": "cap", "dot": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24}, "E": {"grip": "lines", "dot": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24}};
+const root = (sel) => document.querySelectorAll(sel);
+const roots = () => root('.lab-root');
+const sliders = { dot: ['--dot', 'px'], pitch: ['--pitch', 'px'], cols: ['--cols', ''], hit: ['--grip-hit', 'px'], gap: ['--gap', 'px'], edge: ['--edge', 'px'], plus: ['--plus', 'px'] };
+function set(name, v) {
+  const [prop, unit] = sliders[name];
+  roots().forEach((r) => r.style.setProperty(prop, v + unit));
+  const i = document.getElementById('in-' + name); if (i) i.value = v;
+  const o = document.getElementById('out-' + name); if (o) o.textContent = v + unit;
+  readout();
+}
+function preset(k) {
+  const p = P[k];
+  roots().forEach((r) => (r.dataset.grip = p.grip));
+  for (const n of Object.keys(sliders)) set(n, p[n]);
+  root('.mk-presets button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === k)));
+}
+function readout() {
+  const r = document.querySelector('.lab-root');
+  const plus = r.querySelector('.lab-plus').getBoundingClientRect();
+  const blocks = [...r.querySelectorAll('.lab-block')];
+  const grips = blocks.map((b) => { const g = b.querySelector('.lab-grip').getBoundingClientRect(); const h = b.getBoundingClientRect().height; return `${Math.round(g.width)}×${Math.round(g.height)} of ${Math.round(h)}`; });
+  const g0 = blocks[0].querySelector('.lab-grip').getBoundingClientRect();
+  const gap = Math.round(g0.left - plus.right);
+  document.getElementById('readout').textContent =
+    `+ target ${Math.round(plus.width)}×${Math.round(plus.height)} px · gap + to grip ${gap} px · grip targets (w×h of block h): ${grips.join(' · ')} · margin used ${Math.round(blocks[0].getBoundingClientRect().left - plus.left)} px`;
+}
+for (const n of Object.keys(sliders)) document.getElementById('in-' + n).addEventListener('input', (e) => set(n, e.target.value));
+root('.mk-presets button').forEach((b) => b.addEventListener('click', () => preset(b.dataset.p)));
+const flag = (id, cls) => document.getElementById(id).addEventListener('change', (e) => roots().forEach((r) => r.classList.toggle(cls, e.target.checked)));
+flag('show', 'lab-show'); flag('round', 'lab-plus-round'); flag('ring', 'lab-plus-ring'); flag('noframe', 'lab-no-frame');
+document.getElementById('press').addEventListener('change', (e) => roots().forEach((r) => { r.classList.toggle('lab-press', e.target.checked); r.querySelectorAll('.lab-ev').forEach((b) => b.classList.toggle('lab-pressed', e.target.checked)); }));
+preset('A');
+addEventListener('resize', readout);
+
+</script>
+</body>
+</html>

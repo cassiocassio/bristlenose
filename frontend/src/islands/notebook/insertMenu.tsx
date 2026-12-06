@@ -19,12 +19,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Extension, textblockTypeInputRule, type Editor } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import "./insert-menu.css";
 import { PersonBadge } from "../../components/PersonBadge";
 import type { SignalDisplay } from "./notebookApi";
 import { announce } from "../../utils/announce";
+import { FROM_SERVER } from "./evidence";
 
 export type TriggerKind = "/" | "@" | "#";
 
@@ -41,10 +42,28 @@ export interface Trigger {
   loose?: boolean;
   /** Opened by the gutter's + on an empty line, with nothing typed. */
   opened?: boolean;
+  /** Typed as a full-width mark (／＠＃): a row that types a mark again keeps
+   *  the width, or after a Chinese or Japanese character it opens nothing. */
+  wide?: boolean;
 }
 
 /** Full-width forms, as a Japanese or Chinese keyboard types them. */
 const WIDE: Record<string, TriggerKind> = { "\uff0f": "/", "\uff20": "@", "\uff03": "#" };
+
+/** Did this transaction change the document where the caret is, as typing
+ *  does (the change ends at the caret, or a wrapper it made holds it)? A change
+ *  elsewhere on the page, the server's say, does not. */
+function changedAtCaret(tr: Transaction): boolean {
+  const head = tr.selection.head;
+  let hit = false;
+  tr.mapping.maps.forEach((map, i) => {
+    const later = tr.mapping.slice(i + 1);
+    map.forEach((_oldStart, _oldEnd, newStart, newEnd) => {
+      if (later.map(newStart, -1) <= head && head <= later.map(newEnd)) hit = true;
+    });
+  });
+  return hit;
+}
 
 /** The trigger the caret is in, if any. */
 export function triggerAt(state: EditorState): Trigger | null {
@@ -70,7 +89,11 @@ export function triggerAt(state: EditorState): Trigger | null {
   const prev = before[before.length - length - 1];
   const loose = m[2] !== undefined && prev !== undefined && !/[\s\u00a0]/.test(prev);
   if (loose && m[3] === "") return null;
-  return { kind, query: m[3], from: $c.pos - length, to: $c.pos, inList: $c.depth > 1, ...(loose ? { loose } : {}) };
+  return {
+    kind, query: m[3], from: $c.pos - length, to: $c.pos, inList: $c.depth > 1,
+    ...(loose ? { loose } : {}),
+    ...(m[2] !== undefined ? { wide: true } : {}),
+  };
 }
 
 interface MenuState {
@@ -139,8 +162,18 @@ export const InsertMenuExt = Extension.create({
             }
             if (!found || found.from === dismissedAt) return { trigger: null, dismissedAt, opened: null };
             // It opens on typing only: not when the caret lands after an old "@p"
-            // or an undo brings one back (review: Return then took a row).
-            const typed = tr.docChanged && tr.getMeta("history$") === undefined;
+            // or an undo brings one back (review: Return then took a row); nor
+            // on a paste or drop that ends in "#trust", the server's change, or a
+            // block moved elsewhere, all of which left Return taking a row
+            // (review, 6 Dec). Typing is a change that ends at the caret.
+            const ui = tr.getMeta("uiEvent");
+            const typed =
+              tr.docChanged &&
+              tr.getMeta("history$") === undefined &&
+              ui !== "paste" &&
+              ui !== "drop" &&
+              !tr.getMeta(FROM_SERVER) &&
+              changedAtCaret(tr);
             const stillOpen = prev.trigger !== null && tr.mapping.map(prev.trigger.from) === found.from;
             return { trigger: typed || stillOpen ? found : null, dismissedAt, opened: null };
           },
@@ -269,11 +302,25 @@ export function InsertMenu({
     const q = menu.query.toLowerCase();
     const has = (s: string) => s.toLowerCase().includes(q);
     const replace = () => editor.chain().focus(null, { scrollIntoView: false }).deleteRange({ from: menu.from, to: menu.to });
+    // A mark typed again keeps the trigger's width (review, 6 Dec: a half-width
+    // "#" after "调研" opens nothing).
+    const mark = (k: TriggerKind) => (menu.wide ? { "/": "\uff0f", "@": "\uff20", "#": "\uff03" }[k] : k);
     const retype = (to: TriggerKind) => () =>
-      editor.chain().focus(null, { scrollIntoView: false }).insertContentAt({ from: menu.from, to: menu.to }, to).run();
+      editor.chain().focus(null, { scrollIntoView: false }).insertContentAt({ from: menu.from, to: menu.to }, mark(to)).run();
     // From the +'s line, a row opens its list in place: nothing is typed, so
     // nothing is left behind if the list is closed (review).
     const open = (to: "signals" | "@" | "#") => () => setSub({ from: menu.from, list: to });
+    // A lone "#" at a line's start waits for "# " (a heading) and opens no menu,
+    // so Tag there opens its list in place on the "/", as Signals does (review).
+    const atLineStart = editor.state.doc.resolve(menu.from).parentOffset === 0;
+    const tagRow = menu.opened
+      ? open("#")
+      : atLineStart
+        ? () => {
+            setSub({ from: menu.from, list: "#" });
+            retype("/")();
+          }
+        : retype("#");
     if (inSignals) {
       // A card by its place, as the Signals lens heads it, then its label.
       return signals
@@ -291,7 +338,7 @@ export function InsertMenu({
       const out: Row[] = [
         { key: "heading", face: "#", label: t("format.heading"), run: () => replace().setNode("heading", { level: 2 }).run() },
         { key: "people", face: "@", label: t("common:search.suggest.people"), run: menu.opened ? open("@") : retype("@") },
-        { key: "tag", face: "#", label: t("insert.tag"), run: menu.opened ? open("#") : retype("#") },
+        { key: "tag", face: "#", label: t("insert.tag"), run: tagRow },
         { key: "divider", face: "—", label: t("insert.divider"), run: () => replace().setHorizontalRule().run() },
         ...(signals.length && onSignal
           ? [

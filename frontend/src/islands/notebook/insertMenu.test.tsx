@@ -17,6 +17,7 @@ import { LiveMention, LiveTag, setChipNames } from "./chips";
 import { InsertMenu, InsertMenuExt, MENU_ANNOUNCE_DELAY_MS, triggerAt, type Person, type TagItem } from "./insertMenu";
 import type { SignalDisplay } from "./notebookApi";
 import { ensureNotebookStrings } from "./notebookStrings";
+import { FROM_SERVER } from "./evidence";
 
 const said = vi.hoisted(() => [] as string[]);
 vi.mock("../../utils/announce", () => ({ announce: (m: string) => said.push(m) }));
@@ -205,6 +206,75 @@ describe("the menu", () => {
       editor.commands.undo();
     });
     expect(editor.getText()).toContain("/di");
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+  });
+
+  it("opens the tag list from / Tag at a line's start, where a lone # waits for a heading", async () => {
+    // Review, 6 Dec: it typed a bare "#" and opened nothing; a space then made a heading.
+    await ensureNotebookStrings();
+    const editor = makeEditor();
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "/ta");
+    key(editor, "Enter");
+    expect(view.container.querySelector('[role="listbox"]')!.textContent).toContain("pricing");
+    key(editor, "ArrowDown");
+    key(editor, "Enter");
+    const chips: string[] = [];
+    editor.state.doc.descendants((n) => {
+      if (n.type.name === "tag") chips.push(String(n.attrs.tagId));
+    });
+    expect(chips.length).toBe(1);
+    expect(editor.getText()).not.toContain("/");
+  });
+
+  it("keeps a full-width mark full-width when a row types it again, so the menu opens mid-sentence", async () => {
+    // Review, 6 Dec: "调研／ta" then Tag typed a half-width "#" after "研", which opens nothing.
+    await ensureNotebookStrings();
+    const editor = makeEditor("调研");
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    typeIn(editor, "／ta");
+    key(editor, "Enter");
+    expect(editor.getText()).toMatch(/＃$/);
+    typeIn(editor, "t");
+    expect(view.container.querySelector('[role="listbox"]')!.textContent).toContain("trust");
+  });
+
+  it("does not open for a paste or the server's change: Return is a new line", async () => {
+    // Review, 6 Dec: a paste ending "#trust", or a server change while the caret
+    // sat after "#tr", opened the menu, and Return put in a tag.
+    await ensureNotebookStrings();
+    const editor = makeEditor("we discussed");
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    const end = () => editor.state.doc.content.size - 1;
+    act(() => {
+      editor.view.dispatch(
+        editor.state.tr.setSelection(TextSelection.create(editor.state.doc, end())).insertText(" #trust").setMeta("uiEvent", "paste"),
+      );
+    });
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+    // A change elsewhere on the page (the server's) while the caret rests after it.
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText("X", 11).setMeta(FROM_SERVER, true));
+    });
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+    const lines = editor.state.doc.childCount;
+    key(editor, "Enter");
+    expect(editor.state.doc.childCount).toBe(lines + 1);
+  });
+
+  it("does not open for a change elsewhere on the page while the caret rests after a trigger word", async () => {
+    // A card put at the end of the page (no paste, no server mark) reopened it too.
+    await ensureNotebookStrings();
+    const editor = makeEditor("ask #tr");
+    const view = render(<InsertMenu editor={editor as never} people={PEOPLE} tags={TAGS} editable />);
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, editor.state.doc.content.size - 1)));
+    });
+    expect(view.container.querySelector('[role="listbox"]')).toBeNull();
+    act(() => {
+      const at = editor.state.doc.content.size;
+      editor.view.dispatch(editor.state.tr.insert(at, editor.schema.nodes.paragraph.create(null, editor.schema.text("later"))));
+    });
     expect(view.container.querySelector('[role="listbox"]')).toBeNull();
   });
 

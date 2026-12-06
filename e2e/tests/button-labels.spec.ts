@@ -27,7 +27,8 @@
  * the researcher's own words (a tag, file or speaker name), which may
  * ellipsize. Our own words never may. See docs/design-control-labels.md.
  */
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test } from '../playwright.config';
 
 test.describe.configure({ mode: 'serial' });
 

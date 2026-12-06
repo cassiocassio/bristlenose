@@ -31,7 +31,8 @@
  * also truncated Codebook's keyline to the width of the column it was wrapped
  * in, which is why one assertion covers both.
  */
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test } from '../playwright.config';
 
 test.describe.configure({ mode: 'serial' });
 

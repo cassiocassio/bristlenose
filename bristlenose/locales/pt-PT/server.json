@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Abra o relatório através da ligação",
+    "body": "Este relatório abre através da ligação que `bristlenose serve` apresentou no terminal. Abra essa ligação ou inicie novamente `bristlenose serve` para obter uma nova."
+  },
   "statusPage": {
     "noRunDesktopShort": "Ainda não há entrevistas para analisar.",
     "noRunDesktopLong": "Arraste uma pasta de entrevistas para aqui para começar.",

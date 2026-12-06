@@ -194,7 +194,12 @@ class TestExemptPaths:
 
 
 class TestReportEntryToken:
-    """The first delivery is additive: bare report URLs still work."""
+    """Report links exchange their token before serving the page."""
+
+    @pytest.fixture
+    def app(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.delenv("_BRISTLENOSE_DEV", raising=False)
+        return create_app(project_dir=tmp_path, dev=False, db_url="sqlite://")
 
     def test_valid_token_becomes_cookie_and_is_removed(
         self, raw_client: TestClient, token: str
@@ -294,7 +299,7 @@ class TestCookieFallback:
         client = TestClient(app, base_url="http://127.0.0.1")
         token = app.state.auth_token
 
-        resp = client.get("/report/")
+        resp = client.get("/report/", headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code == 200
         assert resp.cookies.get(AUTH_COOKIE_NAME) == token
 

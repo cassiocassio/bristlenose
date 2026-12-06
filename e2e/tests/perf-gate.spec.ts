@@ -6,7 +6,8 @@
  * Thresholds use a doubling rule: fail at 2x baseline, warn at 1.5x.
  * See docs/design-perf-regression-gate.md for measured baselines.
  */
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test } from '../playwright.config';
 import { writeFileSync, appendFileSync } from 'fs';
 import { resolve } from 'path';
 import { execSync } from 'child_process';

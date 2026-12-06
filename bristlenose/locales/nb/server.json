@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Åpne rapporten fra lenken",
+    "body": "Rapporten åpnes fra lenken som `bristlenose serve` viste i terminalen. Åpne lenken, eller start `bristlenose serve` på nytt for å få en ny."
+  },
   "statusPage": {
     "noRunDesktopShort": "Ingen intervjuer å analysere ennå.",
     "noRunDesktopLong": "Slipp en mappe med intervjuer her for å starte.",

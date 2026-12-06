@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Otevřete zprávu pomocí odkazu",
+    "body": "Tato zpráva se otevírá odkazem, který `bristlenose serve` vypsal do terminálu. Otevřete tento odkaz nebo znovu spusťte `bristlenose serve` a získejte nový."
+  },
   "statusPage": {
     "noRunDesktopShort": "Zatím žádné rozhovory k analýze.",
     "noRunDesktopLong": "Začněte přetažením složky s rozhovory sem.",

@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Obre l’informe des del seu enllaç",
+    "body": "Aquest informe s’obre des de l’enllaç que `bristlenose serve` ha mostrat al terminal. Obre aquest enllaç o torna a iniciar `bristlenose serve` per obtenir-ne un de nou."
+  },
   "statusPage": {
     "noRunDesktopShort": "Encara no hi ha entrevistes per analitzar.",
     "noRunDesktopLong": "Arrossega-hi una carpeta d'entrevistes per començar.",

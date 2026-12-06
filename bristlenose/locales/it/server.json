@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Apri il report dal suo link",
+    "body": "Questo report si apre dal link che `bristlenose serve` ha mostrato nel terminale. Apri quel link oppure avvia di nuovo `bristlenose serve` per ottenerne uno nuovo."
+  },
   "statusPage": {
     "noRunDesktopShort": "Non ci sono ancora interviste da analizzare.",
     "noRunDesktopLong": "Trascina qui una cartella di interviste per iniziare.",

@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Open het rapport via de link",
+    "body": "Dit rapport opent via de link die `bristlenose serve` in de terminal heeft getoond. Open die link of start `bristlenose serve` opnieuw voor een nieuwe link."
+  },
   "statusPage": {
     "noRunDesktopShort": "Nog geen interviews om te analyseren.",
     "noRunDesktopLong": "Sleep hier een map met interviews om te beginnen.",

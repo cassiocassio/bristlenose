@@ -55,7 +55,7 @@ class TestAllowedExtensions:
 
 
 class TestOnlyRecordingsServed:
-    """``/media/`` is unauthenticated and rooted at the project dir, so it
+    """``/media/`` is gated and rooted at the project dir, but still
     serves recordings and nothing else. The only producer of ``/media/`` URLs
     (``_file_to_media_uri``, via the video map) points at video/audio source
     files; transcripts, subtitles, .docx and images are never requested there.
@@ -79,9 +79,7 @@ class TestOnlyRecordingsServed:
         target = tmp_path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("Sarah Jones, 07700 900123", encoding="utf-8")
-        c = TestClient(
-            create_app(project_dir=tmp_path, db_url="sqlite://"), base_url="http://127.0.0.1"
-        )
+        c = AuthTestClient(create_app(project_dir=tmp_path, db_url="sqlite://"))
         resp = c.get(f"/media/{rel}")
         assert resp.status_code == 403
         assert "Sarah Jones" not in resp.text

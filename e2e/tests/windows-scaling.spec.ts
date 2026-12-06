@@ -10,7 +10,8 @@
  * rendering (ClearType, Segoe fallback) is the VM harness's job
  * (packaging/windows/vbox-test.sh, docs/release-winget.md).
  */
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { enterReport, test } from '../playwright.config';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -72,6 +73,7 @@ for (const s of SCALINGS) {
       });
       try {
         const page = await context.newPage();
+        await enterReport(page);
         await page.goto(lens.path);
         await waitForPageReady(page);
 

@@ -18,7 +18,8 @@
  *
  * See docs/design-perf-stress-test.md for the plan.
  */
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test } from '../playwright.config';
 import { writeFileSync } from 'fs';
 import { resolve } from 'path';
 

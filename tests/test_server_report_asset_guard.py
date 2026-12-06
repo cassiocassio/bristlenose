@@ -1,10 +1,7 @@
-"""The unauthenticated file-serving routes must not leak the project's private files.
+"""The file-serving routes must not leak private files even with authentication.
 
-``/report/*`` and ``/media/*`` are deliberately outside the bearer-token gate
-(the WKWebView and ``<video>`` load them without an Authorization header), so
-the only thing standing between a local process and the files on disk is the
-path guard. These tests use a bare ``TestClient`` — no token — because that is
-exactly what such a caller has.
+``/report/*`` and ``/media/*`` are gated, and the path guard separately limits
+what an authenticated client can read. These tests exercise that guard.
 
 What must never be reachable (root ``CLAUDE.md``): ``.bristlenose/pii_summary.txt``
 and ``.bristlenose/llm-calls.jsonl``, both re-identification keys; and nothing
@@ -21,6 +18,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from bristlenose.server.app import create_app
+from tests.conftest import AuthTestClient
 
 _VITE_INDEX_HTML = """\
 <!doctype html>
@@ -78,7 +76,7 @@ def _seed_project(project_dir: Path) -> None:
 def client(
     request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[TestClient]:
-    """Unauthenticated client against the prod mount and the ``serve --dev`` mount."""
+    """Authenticated client against the prod mount and the ``serve --dev`` mount."""
     project_dir = tmp_path / "project"
     project_dir.mkdir()
     _seed_project(project_dir)
@@ -94,7 +92,7 @@ def client(
         (static_dir / "assets" / "main-abc123.js").write_text("// bundle", encoding="utf-8")
         with patch("bristlenose.server.app._STATIC_DIR", static_dir):
             app = create_app(project_dir=project_dir, dev=False, db_url="sqlite://")
-    yield TestClient(app, base_url="http://127.0.0.1")
+    yield AuthTestClient(app)
 
 
 class TestReportPrivateFilesRefused:

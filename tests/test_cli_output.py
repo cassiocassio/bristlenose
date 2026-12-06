@@ -73,16 +73,27 @@ class TestReportEntryURL:
     def test_cli_url_carries_the_server_token(self, monkeypatch) -> None:
         monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
         monkeypatch.delenv("_BRISTLENOSE_AUTH_TOKEN", raising=False)
-        url = _report_entry_url(8484)
-        assert url.startswith("http://127.0.0.1:8484/report/?t=")
+        url = _report_entry_url(18181)
+        assert url.startswith("http://127.0.0.1:18181/report/?t=")
         assert url.endswith(os.environ["_BRISTLENOSE_AUTH_TOKEN"])
 
     def test_desktop_and_dev_urls_remain_bare(self, monkeypatch) -> None:
         monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "test-token")
         monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
-        assert _report_entry_url(8484) == "http://127.0.0.1:8484/report/"
+        assert _report_entry_url(18181) == "http://127.0.0.1:18181/report/"
         monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP")
-        assert _report_entry_url(8484, dev=True) == "http://127.0.0.1:8484/report/"
+        assert _report_entry_url(18181, dev=True) == "http://127.0.0.1:18181/report/"
+
+    def test_inherited_token_is_encoded_and_empty_override_is_replaced(self, monkeypatch) -> None:
+        from urllib.parse import parse_qs, urlsplit
+
+        monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+        monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "a&é")
+        assert parse_qs(urlsplit(_report_entry_url(18181)).query) == {"t": ["a&é"]}
+        monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "")
+        url = _report_entry_url(18181)
+        assert parse_qs(urlsplit(url).query)["t"] == [os.environ["_BRISTLENOSE_AUTH_TOKEN"]]
+        assert os.environ["_BRISTLENOSE_AUTH_TOKEN"]
 
 
 class TestFormatDuration:

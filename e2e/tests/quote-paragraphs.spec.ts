@@ -10,7 +10,8 @@
  * as it found it, and it refuses to run against a server that is not the
  * smoke fixture.
  */
-import { test, expect, Page, Locator } from '@playwright/test';
+import { expect, Page, Locator } from '@playwright/test';
+import { test } from '../playwright.config';
 
 test.describe.configure({ mode: 'serial' });
 

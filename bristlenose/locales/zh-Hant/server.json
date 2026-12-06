@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "從連結開啟報告",
+    "body": "這份報告可從 `bristlenose serve` 在終端機顯示的連結開啟。請開啟該連結，或重新啟動 `bristlenose serve` 以取得新連結。"
+  },
   "statusPage": {
     "noRunDesktopShort": "還沒有可分析的訪談。",
     "noRunDesktopLong": "把訪談資料夾拖到這裡即可開始。",

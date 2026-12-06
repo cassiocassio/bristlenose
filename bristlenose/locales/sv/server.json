@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Öppna rapporten från länken",
+    "body": "Rapporten öppnas från länken som `bristlenose serve` visade i terminalen. Öppna länken eller starta `bristlenose serve` igen för att få en ny."
+  },
   "statusPage": {
     "noRunDesktopShort": "Inga intervjuer att analysera ännu.",
     "noRunDesktopLong": "Släpp en mapp med intervjuer här för att börja.",

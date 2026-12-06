@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Ouvrir le rapport depuis son lien",
+    "body": "Ce rapport s’ouvre depuis le lien affiché dans le terminal par `bristlenose serve`. Ouvrez ce lien ou relancez `bristlenose serve` pour en obtenir un nouveau."
+  },
   "statusPage": {
     "noRunDesktopShort": "Aucun entretien à analyser pour l’instant.",
     "noRunDesktopLong": "Glissez ici un dossier d’entretiens pour commencer.",

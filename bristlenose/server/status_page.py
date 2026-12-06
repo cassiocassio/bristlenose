@@ -42,7 +42,7 @@ class StatusInfo:
     short: str
     long: str | None
     # The structured cause (pre-formatted plain text) — never the log. This
-    # page is served unauthenticated on /report/*, and bristlenose.log carries
+    # page must not render the log even behind the report gate: it carries
     # absolute paths (the username), input filenames (often participant names)
     # and provider exception text that can echo prompt fragments. The log tail
     # was shown here until 28 Sep 2026.

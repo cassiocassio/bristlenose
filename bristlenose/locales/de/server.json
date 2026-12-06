@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Bericht über seinen Link öffnen",
+    "body": "Dieser Bericht wird über den Link geöffnet, den `bristlenose serve` im Terminal ausgegeben hat. Öffnen Sie diesen Link oder starten Sie `bristlenose serve` erneut, um einen neuen zu erhalten."
+  },
   "statusPage": {
     "noRunDesktopShort": "Noch keine Interviews zum Analysieren.",
     "noRunDesktopLong": "Ziehen Sie einen Ordner mit Interviews hierher, um zu beginnen.",

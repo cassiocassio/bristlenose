@@ -5,7 +5,8 @@
  * Asserts zero failures (status >= 400).
  * Catches: API regressions, broken endpoints, missing data.
  */
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../playwright.config';
 import { getAllRoutes } from '../fixtures/routes';
 
 test('no failed API requests during full navigation', async ({

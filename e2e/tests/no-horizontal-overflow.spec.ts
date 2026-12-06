@@ -7,7 +7,8 @@
  * BR-09: in German the Quotes zone title "Abschnitte" (one word, cannot wrap)
  * was clipped by its segmented control below ~540 px.
  */
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../playwright.config';
 import { discoverSessionRoutes } from '../fixtures/routes';
 
 const ROUTES = [

@@ -243,7 +243,7 @@ def test_serve_comes_up_offline_and_only_the_signals_repair_tries_the_network(
     serve = offline_serve
     port = serve.port
 
-    status, html = _get(port, "/report/")
+    status, html = _get(port, "/report/", serve.token)
     assert status == 200
     # End to end through the real CLI and HTTP: the env the app sets reaches the served
     # head. The head's own rule is pinned by
@@ -286,7 +286,7 @@ def test_serve_comes_up_offline_and_only_the_signals_repair_tries_the_network(
     assert _signals_lens_ready(serve), "Signals stayed withheld after the repair gave up"
     status, _body = _get(port, "/api/health")
     assert status == 200
-    status, _html = _get(port, "/report/")
+    status, _html = _get(port, "/report/", serve.token)
     assert status == 200
 
 

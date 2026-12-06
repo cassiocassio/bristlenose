@@ -5,7 +5,8 @@
  * SearchBox in jsdom; this proves the same flow through the served SPA, its
  * CSS and its store.
  */
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test } from '../playwright.config';
 
 test.describe.configure({ mode: 'serial' });
 

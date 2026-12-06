@@ -1235,7 +1235,7 @@ def _print_pipeline_summary(
     # disk as a sealed byproduct of stage 12, but it's not the product and we
     # don't surface its path. Failure paths print no Report: line at all.
     if serve_url:
-        console.print(f"\n  Report:  [bold cyan]{serve_url}[/bold cyan]")
+        console.print(f"\n  Report:  [bold cyan]{serve_url}[/bold cyan]", no_wrap=True, overflow="ignore")
         from urllib.parse import urlparse
 
         _print_mcp_connect(urlparse(serve_url).port or DEFAULT_SERVE_PORT)
@@ -2092,7 +2092,7 @@ def run(
         _say(MessageKind.WARNING, f"No available port ({DEFAULT_SERVE_PORT}–{last})", indent="  ")
         return
 
-    serve_url = _report_entry_url(port)
+    serve_url = _report_entry_url(port, dev=dev)
     if port != DEFAULT_SERVE_PORT:
         console.print(f"  [dim]Port {DEFAULT_SERVE_PORT} in use, trying {port}… ok[/dim]")
     _print_pipeline_summary(result, serve_url=serve_url, retry_folder=input_dir)
@@ -2511,9 +2511,14 @@ def _report_entry_url(port: int, *, dev: bool = False) -> str:
     if dev or os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
         return url
     import secrets
+    from urllib.parse import urlencode
 
     token = os.environ.setdefault("_BRISTLENOSE_AUTH_TOKEN", secrets.token_urlsafe(32))
-    return f"{url}?t={token}"
+    # create_app treats an empty inherited override as absent too.
+    if not token:
+        token = secrets.token_urlsafe(32)
+        os.environ["_BRISTLENOSE_AUTH_TOKEN"] = token
+    return f"{url}?{urlencode({'t': token})}"
 
 
 def _print_mcp_connect(port: int) -> None:
@@ -2635,7 +2640,7 @@ def _serve_dynamic_port(
             actual_port = server.servers[0].sockets[0].getsockname()[1]
             report_url = _report_entry_url(actual_port, dev=dev)
             startup_trace.mark("socket-bound")
-            console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]\n")
+            console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]\n", no_wrap=True, overflow="ignore")
             _print_mcp_connect(actual_port)
             if open_browser:
                 _schedule_browser_open(report_url, delay_sec=0.0)

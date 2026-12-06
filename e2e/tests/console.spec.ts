@@ -5,7 +5,8 @@
  * Catches: React key warnings, runtime exceptions, failed imports,
  * broken resource loads.
  */
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../playwright.config';
 import { getAllRoutes } from '../fixtures/routes';
 
 test('no console errors on any route', async ({ page, baseURL }) => {

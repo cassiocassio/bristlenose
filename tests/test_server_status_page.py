@@ -1184,7 +1184,7 @@ class TestProdIntercept:
         assert "'status-page'" in resp.text
         assert 'outcome: "failed"' in resp.text
 
-    def test_failed_run_page_omits_the_log_unauthenticated(
+    def test_failed_run_page_omits_the_log(
         self, prod_app_factory, tmp_path: Path,
     ) -> None:
         out = tmp_path / "bristlenose-output"
@@ -1195,7 +1195,7 @@ class TestProdIntercept:
         )
         _seed_failed(out, message="Provider 503 mid-stage")
         client, _ = prod_app_factory()
-        resp = TestClient(client.app, base_url="http://127.0.0.1").get("/report/")  # no token
+        resp = client.get("/report/")
         assert resp.status_code == 200
         assert "Provider 503 mid-stage" in resp.text  # the structured cause stays
         assert "Sarah Jones" not in resp.text

@@ -1,8 +1,25 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, test as base, type Page } from '@playwright/test';
 import { resolve } from 'path';
 
 const PORT = parseInt(process.env.BN_E2E_PORT ?? '8484', 10);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
+// Node-side API calls in specs must use the same default as the server.
+process.env._BRISTLENOSE_AUTH_TOKEN ??= 'test-token';
+
+export async function enterReport(page: Page): Promise<void> {
+  const token = process.env._BRISTLENOSE_AUTH_TOKEN ?? 'test-token';
+  // An inert report asset exercises the same redirect without starting the
+  // SPA only to immediately cancel its reads on the test's first navigation.
+  await page.goto(`/report/assets/bristlenose-theme.css?t=${encodeURIComponent(token)}`);
+}
+
+// Every isolated browser context enters through the same link a CLI user opens.
+export const test = base.extend<{ reportEntry: void }>({
+  reportEntry: [async ({ page }: { page: Page }, use) => {
+    await enterReport(page);
+    await use();
+  }, { auto: true }],
+});
 
 // Resolve paths relative to this config file (which lives in e2e/)
 const REPO_ROOT = resolve(__dirname, '..');
@@ -47,7 +64,8 @@ export default defineConfig({
     // (e.g. "bristlenose_branch ci-cleanup") don't break the shell split.
     command: `"${BRISTLENOSE}" serve "${FIXTURE_DIR}" --port ${PORT} --no-open`,
     port: PORT,
-    reuseExistingServer: !process.env.CI,
+    // A pre-existing serve may have a different token or code; never test it by accident.
+    reuseExistingServer: false,
     timeout: 30_000,
     // Pin the server's auth token so fixtures can send a predictable bearer.
     // Inherits _BRISTLENOSE_AUTH_TOKEN from the parent shell if set (CI uses

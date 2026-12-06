@@ -8,9 +8,15 @@ the bind succeeds, no new words.
 
 from __future__ import annotations
 
+import os
+import re
 import shutil
 import socket
+import subprocess
+import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -112,6 +118,75 @@ def test_the_report_line_keeps_the_text_the_host_parses(
     monkeypatch.setattr(cli, "_print_mcp_connect", lambda port: None)
     result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8186", "--no-open"])
     assert "Report: http://127.0.0.1:8186/report/?t=" in result.output.replace("\n", "")
+
+
+def test_desktop_line_is_bare_and_matches_the_swift_readiness_regex(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class FakeServer:
+        def __init__(self, config: Any) -> None:
+            self.started = True
+            self.servers = [SimpleNamespace(sockets=[SimpleNamespace(
+                getsockname=lambda: ("127.0.0.1", config.port),
+            )])]
+
+        async def serve(self) -> None:
+            return None
+
+    monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+    monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "test-token")
+    monkeypatch.setattr("uvicorn.Server", FakeServer)
+    monkeypatch.setattr(cli, "_create_admitted_app", lambda *a, **k: object())
+    monkeypatch.setattr(cli, "_print_mcp_connect", lambda port: None)
+    monkeypatch.setattr("bristlenose.server.lifecycle.install_parent_death_watcher", lambda: None)
+    result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8186", "--no-open"])
+    source = (Path(__file__).resolve().parents[1] / "desktop/Bristlenose/Bristlenose/ServeManager.swift").read_text(encoding="utf-8")
+    pattern = re.search(r'pattern: #"(\^\\s\*Report:.*?)/"#', source)
+    assert pattern is not None
+    line = next(line for line in result.output.splitlines() if "Report:" in line)
+    assert line.strip() == "Report: http://127.0.0.1:8186/report/"
+    assert re.match(pattern.group(1) + "/", line)
+    assert "test-token" not in result.output
+
+
+def test_entry_link_is_not_written_to_project_log(project: Path) -> None:
+    token = "report-link-log-test-token"
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    env = os.environ.copy()
+    env["_BRISTLENOSE_AUTH_TOKEN"] = token
+    env.pop("_BRISTLENOSE_HOSTED_BY_DESKTOP", None)
+    process = subprocess.Popen(
+        [sys.executable, "-m", "bristlenose", "serve", str(project), "--port", str(port), "--no-open", "--verbose"],
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        deadline = time.monotonic() + 45
+        while True:
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2):
+                    break
+            except (urllib.error.URLError, TimeoutError):
+                assert process.poll() is None and time.monotonic() < deadline, "serve did not start"
+                time.sleep(0.1)
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *args, **kwargs):
+                return None
+
+        opener = urllib.request.build_opener(NoRedirect())
+        with pytest.raises(urllib.error.HTTPError) as redirect:
+            opener.open(f"http://127.0.0.1:{port}/report/?t={token}", timeout=10)
+        assert redirect.value.code == 303
+        log = project / "bristlenose-output" / ".bristlenose" / "bristlenose.log"
+        assert log.exists()
+        assert token not in log.read_text(encoding="utf-8")
+        events = log.parent / "pipeline-events.jsonl"
+        assert events.exists()
+        assert token not in events.read_text(encoding="utf-8")
+    finally:
+        process.terminate()
+        process.wait(timeout=15)
 
 
 def test_a_server_that_ends_before_it_starts_does_not_wait_out_the_bound(

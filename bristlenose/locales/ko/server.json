@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "링크에서 보고서 열기",
+    "body": "이 보고서는 `bristlenose serve`가 터미널에 출력한 링크에서 열립니다. 해당 링크를 열거나 `bristlenose serve`를 다시 시작해 새 링크를 받으세요."
+  },
   "statusPage": {
     "noRunDesktopShort": "아직 분석할 인터뷰가 없습니다.",
     "noRunDesktopLong": "여기에 인터뷰 폴더를 드래그하여 시작하세요.",

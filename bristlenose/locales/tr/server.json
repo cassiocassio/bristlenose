@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Raporu bağlantısından açın",
+    "body": "Bu rapor, `bristlenose serve` komutunun terminalde gösterdiği bağlantıdan açılır. Bu bağlantıyı açın veya yeni bir bağlantı almak için `bristlenose serve` komutunu yeniden başlatın."
+  },
   "statusPage": {
     "noRunDesktopShort": "Henüz analiz edilecek görüşme yok.",
     "noRunDesktopLong": "Başlamak için buraya bir görüşme klasörü bırakın.",

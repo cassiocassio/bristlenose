@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "リンクからレポートを開く",
+    "body": "このレポートは、`bristlenose serve` がターミナルに表示したリンクから開きます。そのリンクを開くか、`bristlenose serve` を再実行して新しいリンクを取得してください。"
+  },
   "statusPage": {
     "noRunDesktopShort": "分析するインタビューがまだありません。",
     "noRunDesktopLong": "インタビューのフォルダをここにドラッグして始めましょう。",

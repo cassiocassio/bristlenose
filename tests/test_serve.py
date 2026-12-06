@@ -387,7 +387,7 @@ class TestProdServeReport:
             app = create_app(
                 project_dir=tmp_path, dev=False, db_url="sqlite://"
             )
-        client = TestClient(app, base_url="http://127.0.0.1")
+        client = AuthTestClient(app)
         resp = client.get("/report/assets/bristlenose-theme.css")
         assert resp.status_code == 200
         assert "color: red" not in resp.text
@@ -417,7 +417,7 @@ class TestProdServeReport:
             app = create_app(
                 project_dir=tmp_path, dev=False, db_url="sqlite://"
             )
-        client = TestClient(app, base_url="http://127.0.0.1")
+        client = AuthTestClient(app)
         resp = client.get("/report/")
         assert resp.status_code == 500
         # Error page should clearly identify the build issue

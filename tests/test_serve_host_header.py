@@ -146,12 +146,12 @@ class TestLoopbackHostAccepted:
 
     @pytest.mark.parametrize("host", ["127.0.0.1:8150", "localhost:8150"])
     def test_report_spa_still_served_with_token(self, app, client, host: str) -> None:
-        resp = client.get("/report/", headers={"host": host})
+        resp = client.get("/report/", headers={"host": host, "authorization": f"Bearer {app.state.auth_token}"})
         assert resp.status_code == 200
         assert app.state.auth_token in resp.text
 
-    def test_media_still_served(self, client) -> None:
-        resp = client.get("/media/interview.mp4", headers={"host": "127.0.0.1:8150"})
+    def test_media_still_served(self, app, client) -> None:
+        resp = client.get("/media/interview.mp4", headers={"host": "127.0.0.1:8150", "authorization": f"Bearer {app.state.auth_token}"})
         assert resp.status_code == 200
 
     def test_project_api_passes_the_host_gate(self, app, client) -> None:

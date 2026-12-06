@@ -36,6 +36,26 @@ class TestSetupLogging:
         assert isinstance(handler, logging.StreamHandler)
         assert handler.level == logging.WARNING
 
+    def test_printed_report_link_does_not_reach_the_log(self, tmp_path: Path, monkeypatch) -> None:
+        from io import StringIO
+        from types import SimpleNamespace
+
+        from rich.console import Console
+
+        from bristlenose import cli
+        from bristlenose.logging import setup_logging
+
+        token = "report-token-never-in-log"
+        setup_logging(output_dir=tmp_path, verbose=True)
+        output = StringIO()
+        monkeypatch.setattr(cli, "console", Console(file=output, width=120))
+        monkeypatch.setattr(cli, "_print_mcp_connect", lambda _port: None)
+        cli._print_pipeline_summary(
+            SimpleNamespace(), serve_url=f"http://127.0.0.1:18181/report/?t={token}"
+        )
+        assert token in output.getvalue()
+        assert token not in (tmp_path / ".bristlenose" / "bristlenose.log").read_text(encoding="utf-8")
+
     def test_terminal_verbose_sets_debug(self) -> None:
         """verbose=True sets terminal handler to DEBUG."""
         from bristlenose.logging import setup_logging

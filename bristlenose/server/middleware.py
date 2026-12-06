@@ -1,14 +1,12 @@
-"""Bearer token middleware for localhost API access control.
-
-Defence-in-depth measure against opportunistic local-process scraping.
-Not an authentication boundary — see SECURITY.md for honest threat framing.
-"""
+"""Token and cookie access control for the local server; see SECURITY.md."""
 
 from __future__ import annotations
 
 import hmac
+import html
 import json
-from urllib.parse import parse_qsl, urlencode, urlsplit
+from pathlib import PurePosixPath
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 from starlette.datastructures import Headers
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
@@ -29,9 +27,8 @@ _AUTH_EXEMPT_PREFIXES: tuple[str, ...] = (
 )
 
 # Paths that require bearer token validation.
-# NOTE: /media/ is NOT included — <video> and <audio> elements cannot send
-# Authorization headers.  Media files are protected by the path-traversal
-# guard, extension allowlist, and localhost binding instead.
+# Report and media use a separate gate below, which also accepts the cookie
+# needed by <video> and <audio> elements that cannot send custom headers.
 # /mcp is included UNCONDITIONALLY (fail closed even when the mount was
 # skipped because the mcp extra isn't installed).
 _AUTH_REQUIRED_PREFIXES: tuple[str, ...] = (
@@ -65,10 +62,23 @@ def _report_token_redirect(request: Request, expected: str) -> Response | None:
     if supplied is None or not hmac.compare_digest(supplied.encode(), expected.encode()):
         return None
     query = urlencode(
-        [(key, value) for key, value in parse_qsl(request.url.query, keep_blank_values=True) if key != "t"],
+        [
+            (key, value)
+            for key, value in parse_qsl(request.url.query, keep_blank_values=True)
+            if key != "t"
+        ],
         doseq=True,
     )
-    location = request.url.path + (f"?{query}" if query else "")
+    # Headers are Latin-1 encoded by Starlette: keep the request's escaped
+    # path, including non-ASCII names, rather than putting decoded Unicode in
+    # Location.  ASGI servers normally supply raw_path; quote is the fallback.
+    raw_path = request.scope.get("raw_path")
+    location_path = (
+        raw_path.decode("ascii")
+        if raw_path and raw_path.isascii()
+        else quote(request.url.path, safe="/")
+    )
+    location = location_path + (f"?{query}" if query else "")
     response = Response(
         status_code=303,
         headers={
@@ -201,8 +211,9 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
     and, when the desktop app hosts the server, printed to stdout for it to
     capture.
 
-    Returns a fixed 401 JSON body for all auth failures — no distinction
-    between missing/wrong token, no hints about expected format.
+    Auth failures return a fixed 401 JSON body, except report navigation paths
+    which get a generic entry page. Neither distinguishes a missing token from
+    a wrong one.
     """
 
     async def _admin(
@@ -250,20 +261,46 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         if gate is not None and is_admin:
             return await self._admin(request, call_next, gate, path)
 
-        # The report entry link is intentionally additive until the report
-        # gate is enabled: desktop can start using it before bare report URLs
-        # are refused.  Do not redeem when an already-authenticated browser
-        # carries a stray token; the gate's cookie path handles that case.
+        # --dev is deliberately ungated, including the desktop External Server scheme.
         is_report = path == "/report" or path.startswith("/report/")
+        is_media = path.startswith("/media/")
         expected = getattr(request.app.state, "auth_token", None)
-        if (
-            is_report
-            and expected is not None
-            and request.cookies.get(AUTH_COOKIE_NAME) != expected
-        ):
+        if (is_report or is_media) and not getattr(request.app.state, "dev", False):
+            if expected is None:
+                return Response(
+                    content=_UNAUTHORIZED_BODY, status_code=401, media_type="application/json"
+                )
+            if request.headers.get("authorization", "") == f"Bearer {expected}":
+                return await call_next(request)
+            if request.cookies.get(AUTH_COOKIE_NAME) == expected and _is_own_navigation(request):
+                return await call_next(request)
             redirect = _report_token_redirect(request, expected)
             if redirect is not None:
                 return redirect
+            if is_report and not PurePosixPath(path).suffix:
+                from bristlenose.i18n import get_locale, t
+
+                title = html.escape(t("server.reportGate.title"))
+                body = html.escape(t("server.reportGate.body")).replace(
+                    "`bristlenose serve`", "<code>bristlenose serve</code>"
+                )
+                return Response(
+                    content=(
+                        f'<!doctype html><html lang="{html.escape(get_locale(), quote=True)}">'
+                        '<head><meta charset="utf-8">'
+                        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                        f"<title>{title}</title><style>body{{font:16px system-ui,sans-serif;"
+                        "line-height:1.5;max-width:36rem;margin:12vh auto;padding:0 1.5rem}"
+                        "h1{font-size:1.5rem}</style></head>"
+                        f"<body><h1>{title}</h1><p>{body}</p></body></html>"
+                    ),
+                    status_code=401,
+                    media_type="text/html",
+                    headers={"Cache-Control": "no-store"},
+                )
+            return Response(
+                content=_UNAUTHORIZED_BODY, status_code=401, media_type="application/json"
+            )
 
         # Fast path: only check paths that need auth.
         if not any(path.startswith(p) for p in _AUTH_REQUIRED_PREFIXES):

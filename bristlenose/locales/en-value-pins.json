@@ -2103,6 +2103,8 @@
  "preflight.whisper.unknown_model": "04f2c6",
  "preflight.whisper.verb_downloading": "37b345",
  "preflight.whisper.verb_restarting": "c05fa2",
+ "server.reportGate.body": "aeab66",
+ "server.reportGate.title": "8ad80a",
  "server.statusPage.cancelledShort": "74ee84",
  "server.statusPage.cliExitedWithCode": "d2cd6d",
  "server.statusPage.failedShort": "4c0a00",

@@ -19,7 +19,8 @@
  * per-lens MOUNT + no-uncaught-error + no-failed-app-request signal (complementary,
  * not duplicative).
  */
-import { test, expect, Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
+import { test } from '../playwright.config';
 
 test.describe.configure({ mode: 'serial' });
 

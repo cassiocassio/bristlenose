@@ -5,7 +5,8 @@
  * have an href, and internal links resolve (no 404).
  * Catches: Dead links, broken internal navigation, orphaned routes.
  */
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from '../playwright.config';
 import { getAllRoutes } from '../fixtures/routes';
 
 test('all links have href and internal links resolve', async ({

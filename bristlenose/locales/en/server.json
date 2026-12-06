@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Open the report from its link",
+    "body": "This report opens from the link that `bristlenose serve` printed in your terminal. Open that link, or start `bristlenose serve` again to get a new one."
+  },
   "statusPage": {
     "noRunDesktopShort": "No interviews to analyse yet.",
     "noRunDesktopLong": "Drop a folder of interviews here to start.",

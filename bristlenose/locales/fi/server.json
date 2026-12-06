@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Avaa raportti sen linkistä",
+    "body": "Tämä raportti avautuu linkistä, jonka `bristlenose serve` tulosti päätteeseen. Avaa linkki tai käynnistä `bristlenose serve` uudelleen saadaksesi uuden."
+  },
   "statusPage": {
     "noRunDesktopShort": "Ei vielä analysoitavia haastatteluja.",
     "noRunDesktopLong": "Aloita pudottamalla haastattelukansio tähän.",

@@ -1,4 +1,8 @@
 {
+  "reportGate": {
+    "title": "Otwórz raport za pomocą linku",
+    "body": "Ten raport otwiera się za pomocą linku wyświetlonego w terminalu przez `bristlenose serve`. Otwórz ten link lub uruchom ponownie `bristlenose serve`, aby uzyskać nowy."
+  },
   "statusPage": {
     "noRunDesktopShort": "Brak wywiadów do analizy.",
     "noRunDesktopLong": "Przeciągnij tutaj folder z wywiadami, aby rozpocząć.",

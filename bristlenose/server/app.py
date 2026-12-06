@@ -282,8 +282,8 @@ def create_app(
         return PlainTextResponse("Internal Server Error", status_code=500)
 
     # --- Localhost access control token ---
-    # Defence-in-depth: stops opportunistic local-process API scraping.
-    # Not an authentication boundary — see SECURITY.md.
+    # Separates other local accounts from report data; same-user processes
+    # can still obtain the token. See SECURITY.md.
     # Recover existing token on uvicorn reload, or generate a fresh one.
     auth_token = os.environ.get("_BRISTLENOSE_AUTH_TOKEN") or secrets.token_urlsafe(32)
     os.environ["_BRISTLENOSE_AUTH_TOKEN"] = auth_token
@@ -322,9 +322,8 @@ def create_app(
 
         install_handshake_cleanup(app.state.mcp_instance_id)
     # Print BEFORE the "Report:" readiness line so ServeManager.swift
-    # has the token before transitioning to .running. Only for the desktop
-    # host, its one reader: a CLI serve would otherwise leave the bearer in
-    # terminal scrollback and any log its stdout is piped to.
+    # has the token before transitioning to .running. Only the desktop host
+    # reads this machine line; CLI users receive the token in the entry link.
     if os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
         print(f"[bristlenose] auth-token: {auth_token}", flush=True)
         # Tell the host when a call this sidecar makes on its own is refused (a signal
@@ -698,7 +697,7 @@ async def _read_bundle_file(root: Path, path: str) -> Response:
     )
 
 
-# Recordings only. /media/ is unauthenticated and rooted at the project dir,
+# Recordings only. /media/ is gated and rooted at the project dir,
 # and its one producer (_file_to_media_uri, via the video map) points only at
 # video/audio source files. Transcripts, subtitles, .docx and images were
 # once allowed here too — with --redact-pii on, transcripts-raw/ holds every
@@ -718,10 +717,10 @@ _REPORT_ASSET_EXTENSIONS = frozenset({
 
 
 def _contained_path(root: Path, path: str, allowed_suffixes: frozenset[str]) -> Path | None:
-    """Resolve ``path`` under ``root`` for an unauthenticated file route, or ``None``.
+    """Resolve ``path`` under ``root`` for a file route, or ``None``.
 
-    ``/report/*`` and ``/media/*`` sit outside the bearer-token gate, so this
-    is the only thing between a local process and the disk. Refuses:
+    ``/report/*`` and ``/media/*`` are also gated by middleware. This guard
+    constrains what an authenticated request can read. Refuses:
 
     - any component starting with ``.`` — ``..`` and every dot-directory,
       above all ``.bristlenose/``, which holds ``pii_summary.txt`` and

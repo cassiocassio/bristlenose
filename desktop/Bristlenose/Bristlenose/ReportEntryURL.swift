@@ -1,6 +1,6 @@
 import Foundation
 
-/// Adds the server's one-time report-entry credential to a top-level load.
+/// Adds the reusable server token to a top-level report load.
 ///
 /// The server exchanges it for an HttpOnly cookie, then redirects to this URL
 /// without the credential.  Keep this URL construction here so every report

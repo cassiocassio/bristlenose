@@ -211,9 +211,11 @@ class TestReportEntryToken:
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["referrer-policy"] == "no-referrer"
 
-    def test_wrong_token_does_not_redirect(self, raw_client: TestClient) -> None:
-        response = raw_client.get("/report/?t=wrong", follow_redirects=False)
+    @pytest.mark.parametrize("token", ["wrong", "é"])
+    def test_wrong_token_does_not_redirect(self, raw_client: TestClient, token: str) -> None:
+        response = raw_client.get("/report/", params={"t": token}, follow_redirects=False)
         assert response.status_code != 303
+        assert response.status_code != 500
 
 
 # ---------------------------------------------------------------------------

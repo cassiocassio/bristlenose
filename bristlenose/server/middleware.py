@@ -62,7 +62,7 @@ def _report_token_redirect(request: Request, expected: str) -> Response | None:
     if request.method not in ("GET", "HEAD"):
         return None
     supplied = request.query_params.get("t")
-    if supplied is None or not hmac.compare_digest(supplied, expected):
+    if supplied is None or not hmac.compare_digest(supplied.encode(), expected.encode()):
         return None
     query = urlencode(
         [(key, value) for key, value in parse_qsl(request.url.query, keep_blank_values=True) if key != "t"],

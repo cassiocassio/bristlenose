@@ -85,6 +85,8 @@ final class AskHarness {
         .init(id: "r02", turns: ["list the ikea rituals in order of enthusiasm"]),
         .init(id: "r03", turns: ["explain their mental model of shipping charges?"]),
         .init(id: "r04", turns: ["what were the favourite objects?"]),
+        // Run only with BRISTLENOSE_DEBUG_ASK_NO_KEY=1.
+        .init(id: "n01", turns: ["what were the favourite objects?"]),
         .init(id: "r05", turns: ["give me three things to fix in the navigation"]),
         .init(id: "r06", turns: ["words and concepts users invoke when asked what they feel about ikea"]),
         .init(id: "r07", turns: ["ikea brand values"]),
@@ -119,13 +121,16 @@ final class AskHarness {
         }
         AskSession.log.notice("ask harness writing to \(dir.path, privacy: .public)")
         let only = Set((convs ?? "").split(separator: ",").map(String.init))
+        func selected(_ id: String) -> Bool {
+            id == "n01" ? only.contains(id) : (only.isEmpty || only.contains(id))
+        }
 
         write(handle, ["kind": "plan", "routes": routes.map(\.rawValue),
-                       "convs": Self.conversations.map(\.id).filter { only.isEmpty || only.contains($0) }])
+                       "convs": Self.conversations.map(\.id).filter { selected($0) }])
         write(handle, renderProbe())
 
         for route in routes {
-            for conv in Self.conversations where only.isEmpty || only.contains(conv.id) {
+            for conv in Self.conversations where selected(conv.id) {
                 session.reset()
                 session.route = route
                 session.reset()

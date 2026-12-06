@@ -504,6 +504,9 @@ final class AskSession: ObservableObject {
     }
 
     private func claudeTurn(_ prompt: String, turn: Int) async throws -> String {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["BRISTLENOSE_DEBUG_ASK_NO_KEY"] == "1" { throw AskError.noKey }
+        #endif
         closeOpenTurn()
         // Everything before this index was compacted when its turn ended.
         let turnStart = claudeHistory.count

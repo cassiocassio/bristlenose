@@ -50,7 +50,9 @@ ARGS=(-BristlenoseAskHarness YES -BristlenoseAskRoutes "$ROUTES" -BristlenoseAsk
 [ -n "$CONVS" ] && ARGS+=(-BristlenoseAskConvs "$CONVS")
 # Extra launch arguments, e.g. ASK_EXTRA="-BristlenoseAskNoCompaction YES".
 [ -n "${ASK_EXTRA:-}" ] && read -r -a EXTRA <<< "$ASK_EXTRA" && ARGS+=("${EXTRA[@]}")
-/usr/bin/open -n -a "$APP" --env "BRISTLENOSE_DEV_EXTERNAL_PORT=$PORT" --args "${ARGS[@]}"
+ENV_ARGS=(--env "BRISTLENOSE_DEV_EXTERNAL_PORT=$PORT")
+[ "${BRISTLENOSE_DEBUG_ASK_NO_KEY:-}" = 1 ] && ENV_ARGS+=(--env "BRISTLENOSE_DEBUG_ASK_NO_KEY=1")
+/usr/bin/open -n -a "$APP" "${ENV_ARGS[@]}" --args "${ARGS[@]}"
 /bin/sleep 3
 APP_PID=$(/usr/bin/pgrep -nf "$APP/Contents/MacOS/Bristlenose")
 [ -n "$APP_PID" ] || die "the app did not start"

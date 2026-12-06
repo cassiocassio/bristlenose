@@ -26,6 +26,7 @@ from typing import Any
 EXPECTED_TURNS = {"1": 1, "2": 1, "3-6": 4, "7": 1, "8": 1, "9": 1, "10": 1, "11": 2, "12": 1, "10h": 2,
                   "h1": 1, "h3": 2, "h5": 2, "h9": 1, "h12": 1, "h13": 1, "v1": 1, "v3": 1, "v5": 1, "t8": 8, "r": 4}
 EXPECTED_TURNS.update({f"f{i:02}": 1 for i in range(1, 6)})
+EXPECTED_TURNS["n01"] = 1
 
 
 def toks(state: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -42,6 +43,10 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
     answer = row.get("answer") or ""
     if row.get("error"):
         return False, f"error: {str(row['error'])[:120]}"
+    if conv == "n01":
+        calls = row.get("provider_calls") or []
+        ok = answer == "I can't answer that one yet." and "handover" in calls and "claude" not in calls
+        return ok, f"no-key answer and no Claude call: {calls}"
     if conv in {f"f{i:02}" for i in range(1, 6)}:
         wrong = {"f01": "date", "f02": "duration", "f03": "moderator", "f04": "transcript", "f05": "screens"}[conv]
         plans = [t.get("result", "") for t in row.get("tools") or [] if t.get("tool") == "plan"]

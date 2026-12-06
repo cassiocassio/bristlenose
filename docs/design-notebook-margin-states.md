@@ -199,7 +199,7 @@ As built in `blockSelection.ts`, except Shift-click on a grip, which is the lab'
 | Delete, Backspace | the set removed (one undo step) |
 | Escape | picked(∅) |
 
-What follows the pointer: the blocks themselves when they are one run no taller than a set share of the window; otherwise a stack of first lines (at most ten rows, fading out, with a count badge) that the lines fly into on lift. Room made for a stack is the stack's height. The fallback ("Finder: stays, marked") leaves the originals in place in the selection colour and shows only a line.
+What follows the pointer: the blocks themselves when they are one run no taller than a set share of the window; otherwise a stack of first lines (at most ten rows, fading out, with a count badge) that the lines fly into on lift. The room a gap opens is full size while the first two lines of the block after the gap stay in the window (the join between the last block carried and what follows can be read before letting go); otherwise as much as keeps them in view, never less than the stack, and the rest opens on landing (owner, 6 Dec). Sizing it needs real heights: the shipped card's `content-visibility: auto` gives a card not yet drawn a placeholder height (WebKit: 352 px for 148), so the backport must measure drawn cards. The fallback ("Finder: stays, marked") leaves the originals in place in the selection colour and shows only a line.
 
 | Event ↓ / State → | text | node(b) | blocks(a, h) |
 |---|---|---|---|

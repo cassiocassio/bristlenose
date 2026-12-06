@@ -278,6 +278,11 @@ LAB = """
   .lab-block.lab-shifts, .lab-block.lab-carried { transition: none !important; }
 }
 
+/* Every card drawn and measured: the shipped card's content-visibility: auto
+   gives a card not yet drawn a placeholder height (WebKit read 352 px for a
+   148 px card), which would size the room wrongly. */
+.quote-group .quote-card { content-visibility: visible; }
+
 /* First-line offsets, per kind (the + and lines centre on the first line). */
 .lab-h2 { --first: 6px; }
 .lab-p { --first: 4px; }
@@ -542,7 +547,8 @@ COMMENTARY = """
 <li><b>Picking.</b> Click a grip: that block. Cmd-click a grip, or a card's body (a card holds no page text): add or take away one. Shift-click: add the run from the last block clicked. Escape: none. Delete or Backspace removes what is picked; Cmd-Z puts it back, and undoes a move too.</li>
 <li><b>Dropping.</b> What is picked lands together at the gap, in its old order; what was between closes up, in its own order. A scattered selection has no gap of its own, so dropped anywhere, it gathers. A selection beats "a heading carries its section": only what is picked moves.</li>
 <li><b>What follows the pointer</b> (after the Finder's list drag). One block, or one run no taller than the share of the window set by the slider, drags as itself. Anything else becomes a stack: each block's first line, at most ten rows, fading out down the stack however many there are, with the count on a badge. On lift each block's line flies from its place to its row while the holes close, so the closing reads as the blocks leaving. Reduce Motion: no flight.</li>
-<li><b>Room for a stack is the stack's own height,</b> not the blocks' full height: three cards opened a 500 px hole while three short rows were carried. The blocks open to full size as they land.</li>
+<li><b>The room it opens (owner, 6 Dec).</b> The join that matters for the story is between the last block carried and the head of what follows the gap. So the room is full size when the next block's first two lines still show in the window, and letting go then changes nothing you can see. When they would not, it grows only as far as leaves them in view, and never less than the stack; the rest opens on landing, and what follows slides on, off screen if it must. The other two settings, full size and the stack's size, are there to compare. Measured: full size (641 px) high in the window; about 452 px low in it, with the heading below still showing; full size pushed it off screen. The stack starts at the pointer, so the line before the gap stays readable too.</li>
+<li><b>Measure cards drawn.</b> The shipped quote card has <code>content-visibility: auto</code>, so a card not yet drawn reports a placeholder height: WebKit read 352 px for a 148 px card. The lab draws every card; the product must size the room from real heights too.</li>
 <li><b>The fallback, "Finder: stays, marked".</b> The originals stay where they are, solid, in the selection colour; only a line shows where they will land, and nothing moves until the drop. It is what the product's native drag can draw for certain, since nothing on the page moves during the drag.</li>
 <li><b>The product's drag is the browser's own,</b> and its picture is fixed when the drag starts: the flight would be drawn by the page and land where the browser's picture of the stack already is. That works inside the page; native drag stays for dropping on the sidebar's Notebook row and into other windows.</li>
 </ul>
@@ -558,7 +564,7 @@ COMMENTARY = """
 <li>Should the grip frame the block it would carry on hover (off here; the toggle turns it on)?</li>
 <li>Dragging: what follows the pointer (the browser's picture, a lifted card, a label), what's left where it was, and whether the page makes room or shows the line? <b>Owner, 6 Dec:</b> a lifted card, and the page makes room: the Sortable preset, now the lab's default. Of its parts, only the glide into place is beyond the browser's own drag (above).</li>
 <li>Should a heading carry its section when dragged? ⌥⌘↑/↓ on a heading already moves its section (<code>blockSelection.ts</code>); the lab's toggle tries it for the grip. <b>Owner, 6 Dec:</b> yes, on by default (every preset but As built, which mirrors the product's grips on cards only).</li>
-<li>Several blocks: how tall a true picture may be before it becomes a stack (40% of the window here), how many rows the stack shows (ten, as the Finder), first lines or whole blocks, and the flight on or off.</li>
+<li>Several blocks: how tall a true picture may be before it becomes a stack (40% of the window here), how many rows the stack shows (ten, as the Finder), first lines or whole blocks, the flight on or off, and the room it opens (full while the next block's head stays in view, as the owner proposed).</li>
 </ol>
 <p>Contrast: the controls draw in the muted grey at full opacity while shown (§7.3, 3:1), not the idle-icon grey (1.6:1). The colours follow the palette, light and dark.</p>
 </div>
@@ -613,6 +619,7 @@ BAR = (
     + '<label><input id="dg-live" type="checkbox"> targets from the moving page</label>'
     + '<span class="mk-break"></span><b>Several</b>'
     + choice("page", "page", [("written", "a written page"), ("pile", "a pile of candidates")])
+    + choice("room", "room it opens", [("head", "full, keeping the next block's head in view"), ("full", "full size"), ("stack", "the stack's size")])
     + '<label>a true picture up to <input id="dg-fit" type="range" min="10" max="100" step="5"><output id="dgo-fit"></output>% of the window</label>'
     + '<label>stack rows <input id="dg-rows" type="range" min="3" max="10" step="1"><output id="dgo-rows"></output></label>'
     + '<label><input id="dg-first" type="checkbox"> first lines only</label>'
@@ -765,7 +772,9 @@ function startDrag(e) {
       g.dataset.kind = 'stack';
       g.style.inlineSize = Math.min(first.width, 384) + 'px';
       d.carried.slice(0, D.rows).forEach((b, i) => { const row = rowFor(b); row.style.opacity = String(1 - i / D.rows); g.appendChild(row); });
-      d.off = { x: 18, y: 14 };
+      // Its top at the pointer, below the gap: the line before the gap stays
+      // readable, as the join into the first block carried.
+      d.off = { x: 18, y: 0 };
     } else if (D.ghost === 'label') {
       g.innerHTML = '<span class="lab-chip-grip"></span><span class="lab-chip-text"></span>';
       g.querySelector('.lab-chip-text').textContent = labelOf(d.carried[0]);
@@ -784,9 +793,8 @@ function startDrag(e) {
     if (d.carried.length > 1) { const n = document.createElement('span'); n.className = 'lab-count'; n.textContent = d.carried.length; g.appendChild(n); }
     r.appendChild(g); d.ghost = g;
     const gd = g.querySelector('.bn-nb-doc'); if (gd && gd.scrollHeight <= gd.clientHeight + 1) gd.classList.add('lab-fits');
-    // A stack opens room its own size: the gap it drops into, not the blocks'
-    // full height (500 px for three cards read as a hole). They open on landing.
-    if (d.stack) d.height = g.getBoundingClientRect().height;
+    // The stack's own height: the least room a gap opens for it (roomFor).
+    if (d.stack) d.stackH = g.getBoundingClientRect().height;
   }
   r.classList.add('lab-dragging');
   // What is carried is what is selected, while it is carried (the Finder keeps
@@ -801,6 +809,12 @@ function startDrag(e) {
   // Targets are read from the page as it stands once the block is lifted, and
   // frozen: a gap that opens must not move the targets under the pointer.
   d.geom = d.others.map((b) => rel(r, b));
+  // Each block's head: its first two lines of words (a card's after its title slot).
+  d.heads = d.others.map((b) => {
+    const words = b.querySelector('.quote-text') || b.querySelector('.lab-body > *') || b;
+    const cs = getComputedStyle(words), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+    return Math.min(b.getBoundingClientRect().height, words.getBoundingClientRect().top - b.getBoundingClientRect().top + 2 * lh);
+  });
   // The holes close (it closes up), gliding rather than jumping; added to
   // whatever room the page is making.
   d.flips = [];
@@ -837,10 +851,27 @@ function drawBands(d) {
     d.r.insertBefore(band, d.r.firstChild); d.bands.push(band);
   }
 }
+// How much room gap k opens (owner, 6 Dec). All of it when the first two lines
+// of what follows still show in the window, so the join between the last block
+// carried and the next one can be read before letting go; otherwise as much as
+// leaves those two lines in view, and never less than the stack. The rest opens
+// on landing, and what follows slides on, off screen if it must.
+function roomFor(d, k) {
+  const full = d.height, least = d.stackH || full;
+  if (D.room === 'full') return full;
+  if (D.room === 'stack') return least;
+  if (k == null || k >= d.geom.length) return full; // nothing follows
+  // The next block is pushed down from its own top by the room and one spacing.
+  const nextTop = d.r.getBoundingClientRect().top + d.geom[k].top;
+  const avail = innerHeight - nextTop - d.spacing - d.heads[k];
+  return Math.max(least, Math.min(full, avail));
+}
 function render(d) {
   const k = d.gap, g = d.geom, room = D.go !== 'line' && k != null;
   const own = k === d.at;
-  const shift = d.height + d.spacing;
+  const opens = roomFor(d, k);
+  const shift = opens + d.spacing;
+  d.r._room = { k, opens: Math.round(opens), full: Math.round(d.height), stack: Math.round(d.stackH || 0) };
   d.others.forEach((b, i) => { b.style.transform = room && i >= k && !(own && D.was !== 'collapse') ? `translateY(${shift}px)` : ''; });
   d.line.hidden = !(D.go === 'line' && k != null && !own);
   if (!d.line.hidden) {
@@ -850,7 +881,7 @@ function render(d) {
   if (!d.slot.hidden) {
     const top = k < g.length ? g[k].top : g[g.length - 1].bottom + d.spacing;
     d.slot.style.top = top - 4 + 'px'; d.slot.style.left = g[0].left - 4 + 'px';
-    d.slot.style.width = g[0].width + 8 + 'px'; d.slot.style.height = d.height + 8 + 'px';
+    d.slot.style.width = g[0].width + 8 + 'px'; d.slot.style.height = opens + 8 + 'px';
   }
   if (d.bands) d.bands.forEach((b, i) => b.classList.toggle('lab-band-live', i === k));
 }
@@ -972,11 +1003,11 @@ document.getElementById('dg-page').addEventListener('change', (e) => {
 });
 for (const k of ['fit', 'rows']) document.getElementById('dg-' + k).addEventListener('input', (e) => dragSet(k, Number(e.target.value)));
 for (const k of ['first', 'fly']) document.getElementById('dg-' + k).addEventListener('change', (e) => dragSet(k, e.target.checked));
-for (const k of ['ghost', 'was', 'go', 'drop']) document.getElementById('dg-' + k).addEventListener('change', (e) => { dragSet(k, e.target.value); root('.mk-dpresets button').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
+for (const k of ['ghost', 'was', 'go', 'drop', 'room']) document.getElementById('dg-' + k).addEventListener('change', (e) => { dragSet(k, e.target.value); root('.mk-dpresets button').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
 for (const k of ['ghostOp', 'srcOp']) document.getElementById('dg-' + k).addEventListener('input', (e) => dragSet(k, e.target.value));
 for (const k of ['section', 'live']) document.getElementById('dg-' + k).addEventListener('change', (e) => dragSet(k, e.target.checked));
 root('.mk-dpresets button').forEach((b) => b.addEventListener('click', () => dragPreset(b.dataset.p)));
-dragSet('fit', 40); dragSet('rows', 10); dragSet('first', true); dragSet('fly', true);
+dragSet('room', 'head'); dragSet('fit', 40); dragSet('rows', 10); dragSet('first', true); dragSet('fly', true);
 dragPreset('sortable');
 """
 

@@ -490,7 +490,7 @@ COMMENTARY = """
 <li>The +'s hover: a filled square, a round, or a ring?</li>
 <li>Where the + sits: the first line, the seam, or the new line's baseline? And should its hover mark where the block will go?</li>
 <li>Should the grip frame the block it would carry on hover (off here; the toggle turns it on)?</li>
-<li>Dragging: what follows the pointer (the browser's picture, a lifted card, a label), what's left where it was, and whether the page makes room or shows the line?</li>
+<li>Dragging: what follows the pointer (the browser's picture, a lifted card, a label), what's left where it was, and whether the page makes room or shows the line? <b>Owner, 6 Dec:</b> a lifted card, and the page makes room: the Sortable preset, now the lab's default. Of its parts, only the glide into place is beyond the browser's own drag (above).</li>
 <li>Should a heading carry its section when dragged? ⌥⌘↑/↓ on a heading already moves its section (<code>blockSelection.ts</code>); the lab's toggle tries it for the grip.</li>
 </ol>
 <p>Contrast: the controls draw in the muted grey at full opacity while shown (§7.3, 3:1), not the idle-icon grey (1.6:1). The colours follow the palette, light and dark.</p>
@@ -779,7 +779,7 @@ for (const k of ['ghost', 'was', 'go', 'drop']) document.getElementById('dg-' + 
 for (const k of ['ghostOp', 'srcOp']) document.getElementById('dg-' + k).addEventListener('input', (e) => dragSet(k, e.target.value));
 for (const k of ['section', 'live']) document.getElementById('dg-' + k).addEventListener('change', (e) => dragSet(k, e.target.checked));
 root('.mk-dpresets button').forEach((b) => b.addEventListener('click', () => dragPreset(b.dataset.p)));
-dragPreset('built');
+dragPreset('sortable');
 """
 
 HTML = f"""<!DOCTYPE html>

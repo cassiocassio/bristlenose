@@ -10,9 +10,17 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { Editor, Node } from "@tiptap/core";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { ALLOWED_ATTRS, BLOCK_NODES, baseExtensions, evidenceIds, toServerDoc, wellFormed } from "./schema";
-import { EvidenceGuard, REMOVE_EVIDENCE, removesEvidence, withoutHeldEvidence } from "./evidence";
+import { EvidenceGuard, REMOVE_EVIDENCE, evidenceNode, removesEvidence, withoutHeldEvidence } from "./evidence";
+import * as pmView from "@tiptap/pm/view";
+import type { EditorView } from "@tiptap/pm/view";
+import type { ResolvedPos } from "@tiptap/pm/model";
+
+// ProseMirror's own clipboard parser: exported for tests, not in its types.
+const { __parseFromClipboard } = pmView as unknown as {
+  __parseFromClipboard: (view: EditorView, text: string, html: string | null, plain: boolean, $at: ResolvedPos) => Slice | null;
+};
 import { MAX_WAIT_MS, NotebookSaver, type SaveState } from "./saver";
-import { Slice, Fragment } from "@tiptap/pm/model";
+import { DOMSerializer, Slice, Fragment } from "@tiptap/pm/model";
 import { NotebookRequestError, type NotebookDocNode, type SaveBody } from "./notebookApi";
 import schemaJson from "../../../../bristlenose/data/notebook-schema.json";
 
@@ -182,6 +190,44 @@ describe("evidence next to the caret, and in a paste", () => {
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, endOfBefore)));
     expect(press(editor, "Delete")).toBe(true);
     expect((editor.state.selection as NodeSelection).node?.type.name).toBe("evidence");
+    editor.destroy();
+  });
+
+  it("keeps a cut card's link through the clipboard: it lands elsewhere with its id, so its title and note come back", () => {
+    // The product's own parse rule, on the stand-in node (no React view here).
+    const real = evidenceNode(() => null).config.parseHTML;
+    const editor = new Editor({
+      extensions: [...baseExtensions(), PlainEvidence.extend({ parseHTML: real }), EvidenceGuard.configure({ onRefused: vi.fn() })],
+      content: {
+        type: "doc",
+        content: [
+          { type: "title", content: [{ type: "text", text: "Findings" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Before" }] },
+          { type: "evidence", attrs: { blockId: "b1" } },
+          { type: "paragraph", content: [{ type: "text", text: "After" }] },
+        ],
+      },
+    });
+    const { view } = editor;
+    view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, evidencePos(editor))));
+    // ⌘X: what the clipboard holds is the schema's HTML of the selection.
+    const box = document.createElement("div");
+    box.appendChild(DOMSerializer.fromSchema(editor.schema).serializeFragment(editor.state.selection.content().content));
+    view.dispatch(editor.state.tr.deleteSelection().setMeta("uiEvent", "cut"));
+    expect(evidenceIds(editor.getJSON() as NotebookDocNode)).toEqual([]);
+    // ⌘V at the end of "After".
+    const end = editor.state.doc.content.size - 1;
+    view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, end)));
+    const slice = __parseFromClipboard(view, "", box.innerHTML, false, editor.state.selection.$from);
+    if (!slice) throw new Error("nothing parsed");
+    let pasted = slice;
+    view.someProp("transformPasted", (f) => {
+      pasted = f(pasted, view, false);
+    });
+    view.dispatch(editor.state.tr.replaceSelection(pasted).setMeta("uiEvent", "paste"));
+    const doc = editor.getJSON() as NotebookDocNode;
+    expect(evidenceIds(doc)).toEqual(["b1"]);
+    expect((doc.content ?? []).map((n) => n.type)).toEqual(["title", "paragraph", "paragraph", "evidence"]);
     editor.destroy();
   });
 

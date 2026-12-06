@@ -1266,6 +1266,18 @@ extension AskSession {
     /// so the choice between this and handing over to Claude is one change.
     static let cantPlace = "Apple Intelligence can't answer that yet."
 
+    /// Open judgements need a reading of evidence, not the planner's nearest count.
+    static func needsInterpretation(_ prompt: String) -> Bool {
+        let low = prompt.lowercased()
+        func has(_ pattern: String) -> Bool {
+            low.range(of: pattern, options: .regularExpression) != nil
+        }
+        // This is a deterministic app fact, with a dedicated role-swap answer.
+        if has(#"\bwhy\b.*\b(session|interview)\b.*\b(empty|no quotes)\b"#) { return false }
+        return has(#"\b(explain|expalin|describe|why|any good|values|mental model|concepts?)\b|\bhow do (they|users|people)\b|\bdo (people|users|they) (like|trust|look forward|enjoy|want)\b|\bwhat do (they|users|people) (think|feel)\b"#)
+            || has(#"^\W*e(xplai?n|xpali?n|xpla?ni?n)\b"#)
+    }
+
     /// A question about a fact of the study, settled by its words. The plan
     /// step picks the nearest intent rather than none ("how long was session
     /// 2?" became a quote count), so facts never go to it (COVERAGE.md).
@@ -1547,6 +1559,7 @@ extension AskSession {
         record?.providerCalls.append("appleOnDevice-plan")
         let facts = try await studyFacts(turn: turn)
         guard live(turn) else { throw CancellationError() }
+        if route == .automatic && Self.needsInterpretation(prompt) { return Self.cantPlace }
         let now = await currentSearchText()
         // Is it about the study at all? A separate three-way call: the plan
         // step alone always picks a study intent ("how are you?" became

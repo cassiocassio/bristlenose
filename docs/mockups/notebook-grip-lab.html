@@ -2456,15 +2456,26 @@ blockquote:hover .undo-btn.visible {
 }
 
 /* Blocks selected together (Shift-arrows; blockSelection.ts): the shipped
-   selection fill, bled out so it frames each block, as the mockup draws it. */
+   selection fill, bled out so it frames each block, as the mockup draws it,
+   with the shipped selection edge on its leading side, as a selected quote in
+   Quotes has (atoms/interactive.css .bn-selected). The fill alone is about
+   1.1:1 against the page; the edge (about 4:1) is what shows a selection, and
+   while blocks are selected the caret is hidden (accessibility review, 6 Dec).
+   The edge is a second shadow, 2px past the fill on the leading side. */
 .bn-nb-doc > .bn-nb-in-selection {
   background: var(--bn-selection-bg);
   border-radius: var(--bn-radius-md);
-  box-shadow: 0 0 0 6px var(--bn-selection-bg);
+  box-shadow: 0 0 0 6px var(--bn-selection-bg), -2px 0 0 6px var(--bn-selection-border);
+}
+.bn-nb-doc:dir(rtl) > .bn-nb-in-selection {
+  box-shadow: 0 0 0 6px var(--bn-selection-bg), 2px 0 0 6px var(--bn-selection-border);
 }
 .bn-window-inactive .bn-nb-doc > .bn-nb-in-selection {
   background: var(--bn-selection-bg-inactive);
-  box-shadow: 0 0 0 6px var(--bn-selection-bg-inactive);
+  box-shadow: 0 0 0 6px var(--bn-selection-bg-inactive), -2px 0 0 6px var(--bn-selection-border-inactive);
+}
+.bn-window-inactive .bn-nb-doc:dir(rtl) > .bn-nb-in-selection {
+  box-shadow: 0 0 0 6px var(--bn-selection-bg-inactive), 2px 0 0 6px var(--bn-selection-border-inactive);
 }
 /* While a grip drags them, the blocks it carries fade where they were. */
 .bn-nb-doc.bn-nb-carrying > .bn-nb-in-selection { opacity: 0.4; }

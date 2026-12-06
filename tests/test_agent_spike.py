@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from bristlenose.server.agent import (
     FIRST_HANDLE,
     FIXED_REFS,
@@ -79,6 +81,29 @@ def test_every_tool_has_a_closed_schema() -> None:
     assert names == [t["name"] for t in TOOL_SPECS]
     for tool in anthropic_tools():
         assert tool["input_schema"]["additionalProperties"] is False
+
+
+@pytest.mark.asyncio
+async def test_final_claude_step_cannot_call_tools(monkeypatch) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from bristlenose.server import agent
+
+    response = SimpleNamespace(
+        usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+        model="test", stop_reason="end_turn", content=[],
+    )
+    create = AsyncMock(return_value=response)
+    client = SimpleNamespace(_ensure_anthropic_client=lambda: SimpleNamespace(messages=SimpleNamespace(create=create)),
+                             _record_call=Mock())
+    monkeypatch.setattr(agent, "_client", lambda *args: client)
+    settings = SimpleNamespace(anthropic_api_key="test")
+    messages = [{"role": "user", "content": "answer now"}]
+    await agent.claude_step(settings, "system", messages, final_answer=True)
+    assert "tools" not in create.await_args.kwargs
+    await agent.claude_step(settings, "system", messages)
+    assert create.await_args.kwargs["tools"]
 
 
 def test_autocode_counts_only_pending_visible_review_suggestions() -> None:

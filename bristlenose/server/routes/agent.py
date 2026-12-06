@@ -44,6 +44,7 @@ _BLOCK_TYPES = {"text", "tool_use", "tool_result"}
 class _StepRequest(BaseModel):
     messages: list[dict[str, Any]]
     project_id: int = 1
+    final_answer: bool = False
 
 
 def _check_messages(messages: list[dict[str, Any]]) -> None:
@@ -203,7 +204,8 @@ async def agent_claude_step(request: Request, body: _StepRequest) -> dict[str, A
             getattr(request.app.state, "project_dir", None),
             f"agent-{body.project_id}-{new_run_id()}",
         ):
-            return await claude_step(settings, system, body.messages, request.app.state)
+            return await claude_step(settings, system, body.messages, request.app.state,
+                                     final_answer=body.final_answer)
     except AgentToolError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:

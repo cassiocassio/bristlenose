@@ -559,12 +559,25 @@ final class AskSession: ObservableObject {
         // Text written beside a tool call that cites refs is the answer written
         // early; the text after the last call may be only its closing clause.
         var earlyAnswer: String?
-        for _ in 0..<8 {
+        var stepLimit = 8
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let i = arguments.firstIndex(of: "-BristlenoseAskStepLimit"), i + 1 < arguments.count,
+           let limit = Int(arguments[i + 1]), (1...8).contains(limit) { stepLimit = limit }
+        #endif
+        for stepNumber in 0...stepLimit {
             guard live(turn) else { throw CancellationError() }
+            let finalAnswer = stepNumber == stepLimit
+            if finalAnswer, let last = claudeHistory.indices.last,
+               var blocks = claudeHistory[last]["content"] as? [[String: Any]] {
+                record?.usage["forced_final_steps", default: 0] += 1
+                blocks.append(["type": "text", "text": "Answer the researcher's question now using only what you have read so far. State any limits. No more tools are available."])
+                claudeHistory[last]["content"] = blocks
+            }
             record?.providerCalls.append("claude")
             record?.lastSent = Self.json(claudeHistory)
             let reply = try await fetch("/api/dev/agent/claude-step", method: "POST",
-                                        body: ["messages": claudeHistory, "project_id": 1])
+                                        body: ["messages": claudeHistory, "project_id": 1, "final_answer": finalAnswer])
             guard live(turn) else { throw CancellationError() }
             guard let step = reply as? [String: Any], let content = step["content"] as? [[String: Any]] else {
                 throw AskError.badReply("claude-step")
@@ -573,21 +586,32 @@ final class AskSession: ObservableObject {
                 for (k, v) in u { if let n = v as? Int { record?.usage[k, default: 0] += n } }
             }
             let calls = content.filter { $0["type"] as? String == "tool_use" }
-            let said = content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
+            var said = content.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
+            if finalAnswer && step["stop_reason"] as? String == "max_tokens" && !said.isEmpty {
+                said += "\n\nThe answer was cut off."
+            }
             // The API refuses an empty assistant message later in the history.
             claudeHistory.append(["role": "assistant", "content":
                 calls.isEmpty && said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? [["type": "text", "text": "(no answer)"]] : content])
-            if step["stop_reason"] as? String == "max_tokens" {
+            if step["stop_reason"] as? String == "max_tokens" && !finalAnswer {
                 // A cut-off call carries partial input: never run it.
                 if !calls.isEmpty { appendStubResults(for: calls, reason: "cut off; nothing was done") }
                 throw AskError.truncated
+            }
+            if finalAnswer && !calls.isEmpty {
+                appendStubResults(for: calls, reason: "no more tools are available")
+                compactHistory(from: turnStart)
+                return earlyAnswer ?? "I couldn't form an answer from what I read. Ask a narrower question."
             }
             if calls.isEmpty {
                 compactHistory(from: turnStart)
                 if let early = earlyAnswer, !said.contains("[[") {
                     let tail = said.trimmingCharacters(in: .whitespacesAndNewlines)
                     return early.contains(tail) ? early : early + "\n\n" + tail
+                }
+                if said.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    return "I couldn't form an answer from what I read. Ask a narrower question."
                 }
                 return said
             }

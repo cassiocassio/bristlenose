@@ -548,7 +548,8 @@ def _client(settings: Any, model: str, holder: Any) -> Any:
 
 
 async def claude_step(
-    settings: Any, system: str, messages: list[dict[str, Any]], holder: Any = None
+    settings: Any, system: str, messages: list[dict[str, Any]], holder: Any = None, *,
+    final_answer: bool = False,
 ) -> dict[str, Any]:
     """One Messages API call with the sidecar's Claude key; returns the content blocks."""
     if not getattr(settings, "anthropic_api_key", ""):
@@ -560,12 +561,13 @@ async def claude_step(
     started = time.perf_counter()
     input_chars = len(system) + sum(len(str(m.get("content", ""))) for m in messages)
     try:
+        tool_options = {} if final_answer else {"tools": anthropic_tools()}
         response = await anthropic_client.messages.create(
             model=model,
             max_tokens=MAX_TOKENS,
             system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            tools=anthropic_tools(),
             messages=messages,
+            **tool_options,
         )
     except Exception:
         client._record_call(

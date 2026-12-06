@@ -74,7 +74,9 @@ def check(row: dict[str, Any], rows: list[dict[str, Any]]) -> tuple[bool, str]:
         return ok, f"percentages in descending order: {percentages}"
     if conv in ("r01", "r02", "r03", "r04", "r06", "r07", "r08", "r09", "r10") and row["route"] == "automatic":
         calls = row.get("provider_calls") or []
-        return "handover" in calls, f"interpretive question handed over: {calls}"
+        return "handover" in calls and bool(answer.strip()), f"interpretive question handed over with an answer: {calls}; {answer[:100]!r}"
+    if conv == "r06" and row["route"] == "claude":
+        return "claude" in (row.get("provider_calls") or []) and bool(answer.strip()), f"Claude answered: {answer[:100]!r}"
     if conv == "r05" and row["route"] == "automatic":
         ok = (after.get("path") or "").startswith("/report/signals")
         return ok, f"problem signals opened in their order: {after.get('path')}"

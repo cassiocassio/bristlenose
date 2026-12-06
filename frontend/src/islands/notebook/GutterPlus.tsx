@@ -32,7 +32,7 @@ interface Spot {
 /** How far into the gutter the + is drawn, and how far the pointer may stray. */
 const PLUS_OFFSET = 50;
 const GUTTER = 60;
-const PLUS_SIZE = 22;
+const PLUS_SIZE = 24; // notebook.css .bn-nb-plus, 1.5rem (WCAG 2.5.8; tests/test_notebook_plus_size.py)
 
 /** The top-level block at height `y` (blocks are in page order), or -1 above
  *  the first. The margin below a block counts as that block's, so the + does

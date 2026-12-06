@@ -86,7 +86,7 @@
   "format": {
     "bold": "Жирний",
     "italic": "Курсив",
-    "highlight": "Виділити",
+    "highlight": "Виділити кольором",
     "heading": "Заголовок",
     "moveBlockUp": "Перемістити блок угору",
     "moveBlockDown": "Перемістити блок униз"

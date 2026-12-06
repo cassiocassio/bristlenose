@@ -76,7 +76,7 @@
   "format": {
     "bold": "Fet",
     "italic": "Kursiv",
-    "highlight": "Markera",
+    "highlight": "Färgmarkera",
     "heading": "Rubrik",
     "moveBlockUp": "Flytta block uppåt",
     "moveBlockDown": "Flytta block nedåt"

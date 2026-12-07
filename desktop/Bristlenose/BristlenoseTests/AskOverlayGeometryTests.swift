@@ -50,5 +50,17 @@ struct AskOverlayGeometryTests {
                                          size: CGSize(width: 800, height: 700), height: 210)
                 == CGSize(width: -396, height: -466))
     }
+
+    @Test func fishMotionIsBoundedAndCentredOnItsPin() {
+        #expect(AskOverlayGeometry.hoverForce(location: CGPoint(x: 30, y: 30)) == .zero)
+        #expect(AskOverlayGeometry.fishOffset(.zero) == .zero)
+        let force = AskOverlayGeometry.hoverForce(location: CGPoint(x: 60, y: 30))
+        let hover = AskOverlayGeometry.fishOffset(force)
+        #expect(hover.width > 0 && hover.width < 6 && hover.height == 0)
+        let large = AskOverlayGeometry.fishOffset(CGSize(width: 1000, height: 1000))
+        #expect(hypot(large.width, large.height) <= 6)
+        #expect(AskOverlayGeometry.scrollForce(40).height > 0)
+        #expect(AskOverlayGeometry.scrollForce(-40).height < 0)
+    }
 }
 #endif

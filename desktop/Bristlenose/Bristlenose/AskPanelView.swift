@@ -112,6 +112,55 @@ private struct AskCoverageProbe: NSViewRepresentable {
     }
 }
 
+/// Observe report scrolling without consuming or modifying the event.
+private struct AskFishScrollProbe: NSViewRepresentable {
+    let bridge: BridgeHandler
+    let enabled: Bool
+    let kick: (CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> ProbeView { ProbeView() }
+    func updateNSView(_ view: ProbeView, context: Context) {
+        context.coordinator.bridge = bridge
+        context.coordinator.enabled = enabled
+        if enabled {
+            context.coordinator.kick = kick
+            context.coordinator.start()
+        } else {
+            context.coordinator.stop()
+        }
+    }
+    static func dismantleNSView(_ view: ProbeView, coordinator: Coordinator) { coordinator.stop() }
+
+    final class ProbeView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    final class Coordinator {
+        weak var bridge: BridgeHandler?
+        var enabled = false
+        var kick: ((CGFloat) -> Void)?
+        private var monitor: Any?
+
+        func start() {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self, self.enabled, let web = self.bridge?.webView,
+                      let reportWindow = web.window, event.window === reportWindow,
+                      web.bounds.contains(web.convert(event.locationInWindow, from: nil)) else { return event }
+                self.kick?(event.scrollingDeltaY)
+                return event
+            }
+        }
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            kick = nil
+        }
+    }
+}
+
 /// Geometry for the experimental card. Offsets are from the report's bottom
 /// trailing corner; screen points use AppKit's upward-positive y axis.
 enum AskOverlayGeometry {
@@ -120,6 +169,24 @@ enum AskOverlayGeometry {
     static let margin: CGFloat = 24
     static let flingThreshold: CGFloat = 450
     static let flingMinimumTravel: CGFloat = 80
+
+    /// Smoothly limit the visual displacement without moving the resting pin.
+    static func fishOffset(_ force: CGSize, limit: CGFloat = 6) -> CGSize {
+        let length = hypot(force.width, force.height)
+        guard length > 0, limit > 0 else { return .zero }
+        let scale = limit * tanh(length / limit) / length
+        return CGSize(width: force.width * scale, height: force.height * scale)
+    }
+
+    static func hoverForce(location: CGPoint, size: CGFloat = 60) -> CGSize {
+        guard size > 0 else { return .zero }
+        return CGSize(width: 7 * (location.x - size / 2) / (size / 2),
+                      height: 7 * (location.y - size / 2) / (size / 2))
+    }
+
+    static func scrollForce(_ delta: CGFloat) -> CGSize {
+        CGSize(width: 0, height: 7 * tanh(delta / 35))
+    }
 
     static func clamp(_ offset: CGSize, size: CGSize, height: CGFloat, width: CGFloat = 380) -> CGSize {
         guard size.width > 0, size.height > 0 else { return offset }
@@ -173,6 +240,9 @@ struct AskOverlay: View {
     @State private var resizeStart: (height: CGFloat, bottom: CGFloat)?
     @State private var restored = false
     @State private var movedFish = false
+    @State private var hoverForce = CGSize.zero
+    @State private var scrollForce = CGSize.zero
+    @State private var kickGeneration = 0
     @Namespace private var askSurface
 
     @ViewBuilder private var fishBackground: some View {
@@ -201,11 +271,29 @@ struct AskOverlay: View {
         savedY = Double(resting.height)
     }
 
+    private func kickFish(_ delta: CGFloat) {
+        guard !reduceMotion, dragStart == nil else { return }
+        kickGeneration += 1
+        let generation = kickGeneration
+        withAnimation(.interpolatingSpring(stiffness: 220, damping: 20)) {
+            scrollForce = AskOverlayGeometry.scrollForce(delta)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            guard generation == kickGeneration else { return }
+            withAnimation(.interpolatingSpring(stiffness: 220, damping: 20)) { scrollForce = .zero }
+        }
+    }
+
     private func drag(card: Bool) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { value in
                 if dragStart == nil { dragStart = resting }
-                if !card { movedFish = true }
+                if !card {
+                    movedFish = true
+                    hoverForce = .zero
+                    scrollForce = .zero
+                    kickGeneration += 1
+                }
                 guard let start = dragStart else { return }
                 // Do not clamp during tracking: that makes the card lag and
                 // jump when the pointer moves past a report edge.
@@ -272,8 +360,19 @@ struct AskOverlay: View {
                     Image("ask-fish").resizable().scaledToFit().frame(width: 50, height: 50)
                         .clipShape(Circle()).padding(5).background(fishBackground)
                         .shadow(radius: 5, y: 2)
+                        .offset(AskOverlayGeometry.fishOffset(CGSize(width: hoverForce.width + scrollForce.width,
+                                                                    height: hoverForce.height + scrollForce.height)))
                 }
-                .buttonStyle(.plain).help("Ask").accessibilityLabel("Ask")
+                .buttonStyle(.plain).contentShape(Rectangle()).help("Ask").accessibilityLabel("Ask")
+                .onContinuousHover { phase in
+                    guard !reduceMotion, dragStart == nil else { return }
+                    withAnimation(.interpolatingSpring(stiffness: 220, damping: 20)) {
+                        switch phase {
+                        case .active(let location): hoverForce = AskOverlayGeometry.hoverForce(location: location)
+                        case .ended: hoverForce = .zero
+                        }
+                    }
+                }
                 .simultaneousGesture(drag(card: false))
                 .contextMenu {
                     Button("Hide Ask") { host.attach(bridge); host.presentation = .hidden }
@@ -305,6 +404,8 @@ struct AskOverlay: View {
         }
         .padding(12)
         .offset(x: resting.width, y: resting.height)
+        .background(AskFishScrollProbe(bridge: bridge, enabled: mode == .fish && !reduceMotion && dragStart == nil,
+                                       kick: kickFish))
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.4, dampingFraction: 0.8), value: mode)
         .onAppear {
             guard !restored else { return }
@@ -318,6 +419,9 @@ struct AskOverlay: View {
             let card = host.session.bridge === bridge && host.presentation == .composer
             resting = AskOverlayGeometry.clamp(resting, size: size, height: card ? cardHeight : 60,
                                                width: card ? AskOverlayGeometry.width : 60)
+        }
+        .onChange(of: reduceMotion) { _, enabled in
+            if enabled { hoverForce = .zero; scrollForce = .zero; kickGeneration += 1 }
         }
     }
 }

@@ -238,6 +238,40 @@ def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[st
             "guide_problem": record.get("guide_problem", ""), "sections": sections, "quotes": quotes}
 
 
+def load_screens_state(request: Any, db: Any, project_id: int) -> dict[str, Any]:
+    """Screen names and visible quote IDs, without stills or raw screen text.
+
+    The lens includes hidden quotes for its own controls. Recheck eligibility
+    here, and fail closed on duplicate DOM IDs or a mismatched session. This
+    helper is not registered as an Ask or MCP tool.
+    """
+    from collections import Counter
+
+    from bristlenose.server.routes.screens import derive_project_screens
+    from bristlenose.server.speaker_slots import analysis_quotes, evidence_quotes
+
+    payload, _ = derive_project_screens(request, db, project_id)
+    evidence = evidence_quotes(db, project_id)
+    def dom_id(q: Any) -> str:
+        return quote_dom_id(q.participant_id, q.start_timecode, q.ordinal)
+
+    counts = Counter(dom_id(q) for q in evidence)
+    allowed = {dom_id(q): q.session_id for q in analysis_quotes(db, project_id) if counts[dom_id(q)] == 1}
+    screens = []
+    for screen in payload.get("screens", []) if payload.get("enabled", False) else []:
+        tabs = []
+        for tab in screen.get("tabs", []):
+            session = tab.get("session_id")
+            candidates = [p.get("dom_id") for p in tab.get("pins", [])] + tab.get("loose", [])
+            ids = list(dict.fromkeys(qid for qid in candidates if qid in allowed and allowed[qid] == session))
+            tabs.append({"session_id": session, "quote_ids": ids})
+        screens.append({"key": screen.get("key"), "name": screen.get("name"), "tabs": tabs})
+    return {"enabled": payload.get("enabled", False), "unavailable": payload.get("unavailable"),
+            "pending": payload.get("pending", False), "videos": payload.get("videos", 0),
+            "indexed": payload.get("indexed", 0), "failed_count": len(payload.get("failed", {})),
+            "blank_count": len(payload.get("blank", [])), "screens": screens}
+
+
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------

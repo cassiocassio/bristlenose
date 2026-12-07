@@ -50,6 +50,80 @@ def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> N
     assert "Raw moderator turn" not in str(result)
 
 
+def test_screens_grounding_keeps_only_unambiguous_visible_session_matches(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from bristlenose.server import speaker_slots
+    from bristlenose.server.grounding import load_screens_state, quote_dom_id
+    from bristlenose.server.routes import screens
+
+    def quote(participant: str, start: float, session: str) -> SimpleNamespace:
+        return SimpleNamespace(participant_id=participant, start_timecode=start, ordinal=0, session_id=session)
+
+    visible = quote("p1", 12, "s1")
+    hidden = quote("p2", 20, "s1")
+    duplicate = quote("p3", 30, "s1")
+    hidden_duplicate = quote("p3", 30, "s2")
+    good = quote_dom_id("p1", 12, 0)
+    ambiguous = quote_dom_id("p3", 30, 0)
+    payload = {"enabled": True, "pending": True, "videos": 2, "indexed": 1,
+               "failed": {"s2": "private failure detail"}, "blank": [], "screens": [
+                   {"key": "page:one", "name": "Shopping bag", "quotes": 99, "tabs": [
+                       {"session_id": "s1", "crop": [1, 2, 3, 4], "heading": "raw OCR",
+                        "pins": [{"dom_id": good, "line": "raw OCR line", "phrase": "raw OCR phrase"},
+                                 {"dom_id": quote_dom_id("p2", 20, 0)}, {"dom_id": ambiguous}],
+                        "loose": [good, "unknown"]},
+                       {"session_id": "s2", "pins": [{"dom_id": good}], "loose": []},
+                   ]}]}
+    monkeypatch.setattr(screens, "derive_project_screens", lambda *args: (payload, {}))
+    monkeypatch.setattr(speaker_slots, "evidence_quotes", lambda *args: [visible, hidden, duplicate, hidden_duplicate])
+    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *args: [visible, duplicate])
+    out = load_screens_state(None, None, 1)
+    assert out["pending"] is True and out["indexed"] == 1 and out["failed_count"] == 1
+    assert out["screens"] == [{"key": "page:one", "name": "Shopping bag", "tabs": [
+        {"session_id": "s1", "quote_ids": [good]}, {"session_id": "s2", "quote_ids": []}]}]
+    assert "raw OCR" not in str(out) and "private failure detail" not in str(out)
+
+
+def test_screens_grounding_reports_disabled_without_claiming_screens(monkeypatch) -> None:
+    from bristlenose.server import speaker_slots
+    from bristlenose.server.grounding import load_screens_state
+    from bristlenose.server.routes import screens
+
+    monkeypatch.setattr(screens, "derive_project_screens", lambda *args: (
+        {"enabled": False, "screens": [{"key": "stale", "name": "Stale", "tabs": []}]}, {}))
+    monkeypatch.setattr(speaker_slots, "evidence_quotes", lambda *args: [])
+    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *args: [])
+    result = load_screens_state(None, None, 1)
+    assert result["enabled"] is False and result["screens"] == []
+
+
+def test_screens_grounding_uses_real_hidden_quote_state(monkeypatch) -> None:
+    from bristlenose.server.app import create_app
+    from bristlenose.server.grounding import load_screens_state, quote_dom_id
+    from bristlenose.server.models import QuoteState
+    from bristlenose.server.routes import screens
+    from bristlenose.server.speaker_slots import analysis_quotes
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    app = create_app(project_dir=fixture, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        quotes = analysis_quotes(db, 1)
+        visible = quotes[0]
+        hidden = next(q for q in quotes[1:] if q.session_id == visible.session_id)
+        ids = [quote_dom_id(q.participant_id, q.start_timecode, q.ordinal) for q in (visible, hidden)]
+        assert ids[0] != ids[1]
+        db.add(QuoteState(quote_id=hidden.id, is_hidden=True))
+        db.flush()
+        payload = {"enabled": True, "screens": [{"key": "page:one", "name": "Shop", "tabs": [
+            {"session_id": visible.session_id, "pins": [], "loose": ids}]}]}
+        monkeypatch.setattr(screens, "derive_project_screens", lambda *args: (payload, {}))
+        assert load_screens_state(None, db, 1)["screens"][0]["tabs"][0]["quote_ids"] == [ids[0]]
+    finally:
+        db.close()
+
+
 def test_handles_start_after_the_fixed_refs_and_dedupe() -> None:
     table = HandleTable(0)
     result = {"quotes": [

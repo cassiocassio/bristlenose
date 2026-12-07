@@ -578,6 +578,63 @@ def load_screens_state(request: Any, db: Any, project_id: int) -> dict[str, Any]
             "blank_count": len(payload.get("blank", [])), "screens": screens}
 
 
+def match_screens_topic(payload: dict[str, Any], topic: str) -> dict[str, Any]:
+    """Find literal phrases in titles the Screens lens displays, locally only.
+
+    Return positions in this exact response, not screen keys or screen text.
+    Callers must re-read/revalidate before using a result: positions are not
+    durable references. This helper is not registered as an Ask or MCP tool.
+    """
+    import unicodedata
+
+    if payload.get("enabled") is not True or payload.get("unavailable", "missing") is not None:
+        return {"status": "unavailable", "complete": False, "positions": []}
+    screens = payload.get("screens")
+    if not isinstance(screens, list):
+        return {"status": "unavailable", "complete": False, "positions": []}
+
+    videos, indexed = payload.get("videos"), payload.get("indexed")
+    failed, pending = payload.get("failed"), payload.get("pending")
+    complete = (type(videos) is int and type(indexed) is int and 0 <= indexed <= videos
+                and indexed == videos and isinstance(failed, dict) and not failed
+                and pending is False)
+
+    def words(value: Any) -> tuple[str, ...]:
+        if not isinstance(value, str):
+            return ()
+        return tuple(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", value).casefold()))
+
+    needle = words(topic)
+    if not needle:
+        return {"status": "invalid_query", "complete": complete, "positions": []}
+    positions: list[int] = []
+    for i, screen in enumerate(screens):
+        if not isinstance(screen, dict):
+            complete = False
+            continue
+        key, name, tabs = screen.get("key"), screen.get("name"), screen.get("tabs")
+        if not isinstance(key, str) or not isinstance(name, str) or not isinstance(tabs, list):
+            complete = False
+            continue
+        if any(not isinstance(tab, dict) or not isinstance(tab.get("heading"), str) for tab in tabs):
+            complete = False
+            continue
+        headings = list(dict.fromkeys(tab["heading"] for tab in tabs if tab["heading"]))
+        # Section titles and non-path names are displayed as the name. For
+        # path screens, each version uses its heading and the navigator
+        # combines distinct headings, falling back to the path only when
+        # no heading exists (screenModel.ts: screenTitle).
+        titles = ([" · ".join(headings), *headings] if headings else [name]) if (
+            not key.startswith("section:") and name.startswith("/")) else [name]
+        for title in titles:
+            haystack = words(title)
+            if any(haystack[j:j + len(needle)] == needle for j in range(len(haystack) - len(needle) + 1)):
+                positions.append(i)
+                break
+    status = "matched" if positions else "no_match" if complete else "incomplete"
+    return {"status": status, "complete": complete, "positions": positions}
+
+
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------

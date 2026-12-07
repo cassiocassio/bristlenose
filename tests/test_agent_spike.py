@@ -434,6 +434,49 @@ def test_screens_grounding_withholds_cached_screens_when_unavailable(monkeypatch
     assert result["indexed"] == 1 and result["screens"] == []
 
 
+def test_screens_literal_matching_uses_displayed_titles_without_returning_them() -> None:
+    from bristlenose.server.grounding import match_screens_topic
+
+    def screen(key: str, name: str, *headings: str) -> dict:
+        return {"key": key, "name": name, "tabs": [{"heading": h} for h in headings]}
+
+    state = {"enabled": True, "unavailable": None, "pending": False, "videos": 2, "indexed": 2,
+             "failed": {}, "screens": [
+                 screen("section:1", "Shopping bag", "Never displayed"),
+                 screen("url:/private/cart", "/private/cart", "Shopping Bag", "Delivery", "Shopping Bag"),
+                 screen("url:/private/other", "/private/other", "Shopping Bag"),
+                 screen("url:/fallback", "/fallback"),
+                 screen("title:pay", "payment"),
+             ]}
+    result = match_screens_topic(state, "SHOPPING ＢＡＧ")
+    assert result == {"status": "matched", "complete": True, "positions": [0, 1, 2]}
+    assert match_screens_topic(state, "delivery")["positions"] == [1]
+    assert match_screens_topic(state, "fallback")["positions"] == [3]
+    assert match_screens_topic(state, "payment")["positions"] == [4]
+    assert match_screens_topic(state, "never displayed")["status"] == "no_match"
+    assert match_screens_topic(state, "private")["status"] == "no_match"
+    assert match_screens_topic(state, "shop")["status"] == "no_match"
+    assert match_screens_topic(state, "  ")["status"] == "invalid_query"
+    assert "Shopping" not in str(result) and "private" not in str(result)
+
+
+def test_screens_literal_matching_reports_incomplete_and_unavailable() -> None:
+    from bristlenose.server.grounding import match_screens_topic
+
+    state = {"enabled": True, "unavailable": None, "pending": False, "videos": 2, "indexed": 2,
+             "failed": {}, "screens": [{"key": "title:shop", "name": "Shop", "tabs": []}]}
+    for changed in ({"pending": True}, {"indexed": 1}, {"failed": {"s1": "error"}}, {"videos": None},
+                    {"screens": [{"key": "x", "name": "X", "tabs": [{"heading": None}]}]}):
+        partial = {**state, **changed}
+        assert match_screens_topic(partial, "absent")["status"] == "incomplete"
+        assert match_screens_topic(partial, "absent")["complete"] is False
+    partial = {**state, "pending": True}
+    assert match_screens_topic(partial, "shop") == {"status": "matched", "complete": False, "positions": [0]}
+    for changed in ({"enabled": False}, {"unavailable": "no_job"}, {"screens": None}):
+        assert match_screens_topic({**state, **changed}, "shop") == {
+            "status": "unavailable", "complete": False, "positions": []}
+
+
 def test_screens_grounding_uses_real_hidden_quote_state(monkeypatch) -> None:
     from bristlenose.server.app import create_app
     from bristlenose.server.grounding import load_screens_state, quote_dom_id

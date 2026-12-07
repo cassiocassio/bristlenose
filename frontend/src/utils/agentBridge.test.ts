@@ -4,7 +4,7 @@ import { resetSignalStore, setSignals } from "../contexts/SignalStore";
 import { publishQuoteGrouping, resetQuoteGroupingSlot } from "../contexts/QuoteGroupingSlot";
 import type { UnifiedSignal } from "./types";
 import { signalDomId } from "./signalDedup";
-import { agentCancelReveal, agentClearReveal, agentReveal, agentSetQuoteView, askUncoveredDelta, clearAskScrollSpace } from "./agentBridge";
+import { agentCancelReveal, agentClearReveal, agentReveal, agentSetQuoteView, agentSnapshot, agentUpdateCoveredRect, askUncoveredDelta, clearAskScrollSpace } from "./agentBridge";
 
 describe("Ask quote views", () => {
   beforeEach(() => resetStore());
@@ -38,6 +38,23 @@ describe("Ask pending reveal", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(await pending).toBeNull();
     expect(heading.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("uses the newest card rectangle while a heading is mounting", async () => {
+    const base = { x: 0, y: 400, width: 300, height: 90, viewWidth: window.innerWidth, viewHeight: window.innerHeight };
+    const pending = agentReveal({ kind: "section", label: "Checkout", covered: base });
+    agentUpdateCoveredRect({ ...base, y: 250, height: 240 });
+    const heading = document.createElement("h3");
+    heading.id = "section-1";
+    heading.textContent = "Checkout";
+    Object.defineProperty(heading, "offsetParent", { value: document.body });
+    heading.scrollIntoView = vi.fn();
+    heading.getBoundingClientRect = () => new DOMRect(100, 100, 100, 30);
+    document.body.append(heading);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toBe("section-1");
+    await vi.advanceTimersByTimeAsync(200);
+    expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);
   });
 
   it("lets a new reveal replace a still-pending one", async () => {
@@ -224,6 +241,95 @@ describe("Ask reveal at page ends", () => {
     clearAskScrollSpace();
     expect(center.style.paddingBottom).toBe("20px");
     expect(center.style.getPropertyPriority("padding-bottom")).toBe("important");
+  });
+
+  it("uses the grown rectangle before the first correction", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    const covered = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    agentUpdateCoveredRect({ ...covered, y: 250, height: 240 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+    expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);
+  });
+
+  it("re-clears a settled target when the card grows", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    const covered = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    agentUpdateCoveredRect({ ...covered, y: 250, height: 240 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+    expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);
+  });
+
+  it.each(["wheel", "touchmove", "keydown", "pointerdown"])("does not re-clear after researcher %s", async (type) => {
+    scroll = 300;
+    const target = targetAt(600);
+    const covered = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(200);
+    window.dispatchEvent(new Event(type));
+    agentUpdateCoveredRect({ ...covered, y: 250, height: 240 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect(agentSnapshot().lastAskReveal).toBeNull();
+  });
+
+  it("updates only the newest target and ignores invalid rectangles", async () => {
+    scroll = 300;
+    const first = targetAt(600);
+    const second = document.createElement("div");
+    second.id = "q-p2-20";
+    second.scrollIntoView = vi.fn();
+    second.getBoundingClientRect = () => new DOMRect(100, 600 + parseFloat(center.style.paddingTop) - 5 - scroll, 100, 30);
+    center.append(second);
+    const covered = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: first.id, covered });
+    await vi.advanceTimersByTimeAsync(200);
+    await agentReveal({ kind: "quote", id: second.id, covered });
+    await vi.advanceTimersByTimeAsync(200);
+    const firstRect = vi.spyOn(first, "getBoundingClientRect");
+    agentUpdateCoveredRect({ ...covered, y: Number.NaN });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    agentUpdateCoveredRect({ ...covered, y: 250, height: 240 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(firstRect).not.toHaveBeenCalled();
+    expect(second.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+    expect(agentSnapshot().lastAskReveal?.id).toBe(second.id);
+  });
+
+  it("does not resume a removed target when a rectangle changes", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    const covered = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(200);
+    target.remove();
+    agentUpdateCoveredRect({ ...covered, y: 250, height: 240 });
+    center.append(target);
+    agentUpdateCoveredRect({ ...covered, y: 200, height: 290 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+  });
+
+  it("does not re-clear after a native card gesture or closing Ask", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    const covered = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
+    for (const cancel of [agentCancelReveal, agentClearReveal]) {
+      await agentReveal({ kind: "quote", id: target.id, covered });
+      await vi.advanceTimersByTimeAsync(200);
+      cancel();
+      agentUpdateCoveredRect({ ...covered, y: 250, height: 240 });
+      await vi.advanceTimersByTimeAsync(600);
+      expect(window.scrollBy).not.toHaveBeenCalled();
+    }
   });
 
   it("stops a scheduled correction when the native card is moved", async () => {

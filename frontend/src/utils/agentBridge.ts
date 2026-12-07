@@ -204,10 +204,19 @@ export function askUncoveredDelta(target: DOMRect, covered: DOMRect, viewportHei
 }
 
 let cancelAskReveal: (() => void) | undefined;
+let updateAskCover: ((covered: AskCoveredRect) => void) | undefined;
 
 /** A native Ask gesture takes precedence over a pending report jump. */
 export function agentCancelReveal(): void {
   cancelAskReveal?.();
+}
+
+/** Update only a still-owned reveal; a researcher action permanently cancels it. */
+export function agentUpdateCoveredRect(covered: AskCoveredRect): void {
+  if (!covered || typeof covered !== "object" ||
+      ![covered.x, covered.y, covered.width, covered.height, covered.viewWidth, covered.viewHeight].every(Number.isFinite) ||
+      covered.width <= 0 || covered.height <= 0 || covered.viewWidth <= 0 || covered.viewHeight <= 0) return;
+  updateAskCover?.(covered);
 }
 type AskScrollSpace = {
   center: HTMLElement; baseTop: number; baseBottom: number; top: number; bottom: number;
@@ -275,12 +284,16 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
   const generation = ++revealGeneration;
   lastAskReveal = null;
   const userInput = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+  let latestCover = target.covered;
+  const updatePendingCover = (covered: AskCoveredRect) => { latestCover = covered; };
+  updateAskCover = updatePendingCover;
   const cleanupPending = () => {
     for (const type of userInput) window.removeEventListener(type, cancelPending);
     if (cancelAskReveal === cancelPending) cancelAskReveal = undefined;
   };
   const cancelPending = () => {
     if (generation === revealGeneration) revealGeneration++;
+    if (updateAskCover === updatePendingCover) updateAskCover = undefined;
     cleanupPending();
   };
   for (const type of userInput) window.addEventListener(type, cancelPending, { passive: true });
@@ -349,44 +362,65 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
     }
+  } catch (error) {
+    if (updateAskCover === updatePendingCover) updateAskCover = undefined;
+    throw error;
   } finally {
     cleanupPending();
   }
-  if (!el || generation !== revealGeneration) return null;
-  const cover = target.covered;
+  if (!el || generation !== revealGeneration) {
+    if (updateAskCover === updatePendingCover) updateAskCover = undefined;
+    return null;
+  }
+  const cover = latestCover;
   if (!cover || cover.viewWidth <= 0 || cover.viewHeight <= 0) {
+    if (updateAskCover === updatePendingCover) updateAskCover = undefined;
     clearAskScrollSpace();
     el.scrollIntoView({ block: "center", behavior: "smooth" });
   } else {
     // Resolve lazy layout first, then correct after the scroll has settled.
     // Stop as soon as the researcher takes control or a newer jump starts.
-    const sx = window.innerWidth / cover.viewWidth, sy = window.innerHeight / cover.viewHeight;
-    const card = new DOMRect(cover.x * sx, cover.y * sy, cover.width * sx, cover.height * sy);
+    const rectFor = (next: AskCoveredRect) => {
+      const sx = window.innerWidth / next.viewWidth, sy = window.innerHeight / next.viewHeight;
+      return new DOMRect(next.x * sx, next.y * sy, next.width * sx, next.height * sy);
+    };
+    let card = rectFor(cover);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let passes = 0;
-    const stop = () => {
+    const record = () => {
+      if (!el?.isConnected) return;
+      const rect = el.getBoundingClientRect();
+      lastAskReveal = { id: el.id, target: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+        covered: { left: card.left, top: card.top, right: card.right, bottom: card.bottom },
+        overlap: rect.left < card.right && rect.right > card.left && rect.top < card.bottom && rect.bottom > card.top,
+        anchorVisible: rect.top >= 80 && rect.top + Math.min(rect.height, 40) <= window.innerHeight - 16 &&
+          !(rect.left < card.right && rect.right > card.left && rect.top < card.bottom && rect.top + Math.min(rect.height, 40) > card.top),
+        viewportHeight: window.innerHeight };
+    };
+    // A settled correction keeps only a small watcher: it can react to an
+    // automatic card growth, but any researcher input cancels it permanently.
+    const finish = () => {
       clearTimeout(timer);
       document.removeEventListener("scroll", onScroll, true);
-      for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) window.removeEventListener(type, stop);
-      if (cancelAskReveal === stop) cancelAskReveal = undefined;
-      if (el?.isConnected) {
-        const rect = el.getBoundingClientRect();
-        lastAskReveal = { id: el.id, target: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
-          covered: { left: card.left, top: card.top, right: card.right, bottom: card.bottom },
-          overlap: rect.left < card.right && rect.right > card.left && rect.top < card.bottom && rect.bottom > card.top,
-          anchorVisible: rect.top >= 80 && rect.top + Math.min(rect.height, 40) <= window.innerHeight - 16 &&
-            !(rect.left < card.right && rect.right > card.left && rect.top < card.bottom && rect.top + Math.min(rect.height, 40) > card.top),
-          viewportHeight: window.innerHeight };
-      }
+      record();
+    };
+    const cancel = () => {
+      if (generation === revealGeneration) revealGeneration++;
+      finish();
+      lastAskReveal = null;
+      for (const type of userInput) window.removeEventListener(type, cancel);
+      if (cancelAskReveal === cancel) cancelAskReveal = undefined;
+      if (updateAskCover === updateCover) updateAskCover = undefined;
     };
     const correct = () => {
-      if (!el?.isConnected || passes++ >= 4) return stop();
+      if (!el?.isConnected) { cancel(); return; }
+      if (passes++ >= 4) return finish();
       const rect = el.getBoundingClientRect();
       const overlapsX = rect.right > card.left && rect.left < card.right;
       const room = Math.max(card.top - 96, window.innerHeight - card.bottom - 16);
-      if (overlapsX && room < Math.min(rect.height, 40)) return stop();
+      if (overlapsX && room < Math.min(rect.height, 40)) return finish();
       const delta = askUncoveredDelta(rect, card, window.innerHeight);
-      if (Math.abs(delta) < 2) return stop();
+      if (Math.abs(delta) < 2) return finish();
       let scroller: HTMLElement | null = el.parentElement;
       while (scroller && scroller !== document.body) {
         const overflow = getComputedStyle(scroller).overflowY;
@@ -404,9 +438,22 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
       clearTimeout(timer);
       timer = setTimeout(correct, 150);
     };
+    const updateCover = (next: AskCoveredRect) => {
+      if (generation !== revealGeneration || !el?.isConnected) { cancel(); return; }
+      const nextCard = rectFor(next);
+      if (["x", "y", "width", "height"].every((key) =>
+        Math.abs(nextCard[key as "x" | "y" | "width" | "height"] - card[key as "x" | "y" | "width" | "height"]) < 0.5)) return;
+      card = nextCard;
+      lastAskReveal = null;
+      passes = 0;
+      document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+      clearTimeout(timer);
+      timer = setTimeout(correct, 150);
+    };
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) window.addEventListener(type, stop, { passive: true });
-    cancelAskReveal = stop;
+    for (const type of userInput) window.addEventListener(type, cancel, { passive: true });
+    cancelAskReveal = cancel;
+    updateAskCover = updateCover;
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     timer = setTimeout(correct, 150);
   }
@@ -482,6 +529,7 @@ export function installAgentBridge(): void {
     mark: agentMark,
     reveal: agentReveal,
     cancelReveal: agentCancelReveal,
+    updateCoveredRect: agentUpdateCoveredRect,
     clearReveal: agentClearReveal,
     clearAskScrollSpace,
     hide: agentHide,

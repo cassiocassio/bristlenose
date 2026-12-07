@@ -102,7 +102,7 @@ private struct AskCoverageProbe: NSViewRepresentable {
             guard let bridge, let web else { return }
             // A rapid reopen owns the same page again; its space must stay.
             guard AskHost.shared.session.bridge !== bridge || AskHost.shared.presentation != .composer else { return }
-            web.evaluateJavaScript("window.__bristlenoseAgent?.clearAskScrollSpace()")
+            web.evaluateJavaScript("window.__bristlenoseAgent?.clearReveal(); window.__bristlenoseAgent?.clearAskScrollSpace()")
         }
     }
 
@@ -119,9 +119,16 @@ private struct AskCoverageProbe: NSViewRepresentable {
                   web.bounds.width > 0, web.bounds.height > 0 else { return }
             let rect = convert(bounds, to: web)
             let top = web.isFlipped ? rect.minY : web.bounds.height - rect.maxY
-            AskHost.shared.coveredRect = ["x": Double(rect.minX), "y": Double(top),
-                                          "width": Double(rect.width), "height": Double(rect.height),
-                                          "viewWidth": Double(web.bounds.width), "viewHeight": Double(web.bounds.height)]
+            let covered = ["x": Double(rect.minX), "y": Double(top),
+                           "width": Double(rect.width), "height": Double(rect.height),
+                           "viewWidth": Double(web.bounds.width), "viewHeight": Double(web.bounds.height)]
+            guard AskHost.shared.coveredRect != covered else { return }
+            AskHost.shared.coveredRect = covered
+            Task { @MainActor [weak web] in
+                guard let web else { return }
+                _ = try? await web.callAsyncJavaScript("window.__bristlenoseAgent?.updateCoveredRect(a)",
+                                                        arguments: ["a": covered], in: nil, contentWorld: .page)
+            }
         }
     }
 }
@@ -377,7 +384,6 @@ struct AskOverlay: View {
         let height = AskOverlayGeometry.contentHeight(current: chosenHeight, ideal: measuredContentHeight,
                                                        reportHeight: reportSize.height, manual: manualSize)
         guard height > chosenHeight + 0.5 else { return }
-        cancelReportReveal()
         withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85)) {
             chosenHeight = height
             resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: height)

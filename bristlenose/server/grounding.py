@@ -261,9 +261,121 @@ def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[st
                 for s in record.get("sessions", [])]
     standalone = [safe_item(item) for item in record.get("standalone", [])
                   if item.get("source") in ("planned", "both", "asked")]
+    spine = [{"id": section.get("id"), "title": section.get("title"), "kind": section.get("kind"),
+              "items": [{"id": item.get("id"), "question": item.get("text")}
+                        for item in section.get("items", [])]}
+             for section in record.get("spine", [])] if record.get("guide", False) else []
     return {"status": payload.status, "guide": record.get("guide", False),
             "guide_problem": record.get("guide_problem", ""), "sessions": sessions,
-            "sections": sections, "standalone": standalone, "quotes": quotes}
+            "sections": sections, "standalone": standalone, "spine": spine, "quotes": quotes}
+
+
+def match_discussion_topic(state: dict[str, Any], topic: str) -> dict[str, Any]:
+    """Find literal topic phrases, preferring normalised labels to guide words.
+
+    ``topic`` is a topic phrase, not a whole natural-language question. Return
+    every match in the first matching layer; the caller must handle ambiguity
+    and meaning-based fallback. No moderator turn or quote text is searched.
+    This helper is not registered as an Ask or MCP tool.
+    """
+    import unicodedata
+
+    def words(value: Any) -> tuple[str, ...]:
+        if not isinstance(value, str):
+            return ()
+        text = unicodedata.normalize("NFKC", value).casefold()
+        return tuple(re.findall(r"[^\W_]+", text))
+
+    needle = words(topic)
+    if state.get("status") not in ("ready", "partial"):
+        return {"status": "unavailable", "layer": None, "matches": []}
+    if not needle:
+        return {"status": "no_match", "layer": None, "matches": []}
+
+    def contains(value: Any) -> bool:
+        haystack = words(value)
+        return any(haystack[i:i + len(needle)] == needle for i in range(len(haystack) - len(needle) + 1))
+
+    def is_guide_prefix(item: dict[str, Any]) -> bool:
+        label, question = item.get("label"), item.get("question")
+        if item.get("source") not in ("planned", "both") or not isinstance(label, str):
+            return False
+        if not isinstance(question, str) or not question.strip():
+            return True  # Cannot tell a normalised label from a guide-text fallback.
+        short = " ".join(unicodedata.normalize("NFKC", label).split()).casefold()
+        original = " ".join(unicodedata.normalize("NFKC", question).split()).casefold()
+        return bool(short) and original.startswith(short)
+
+    normalized: list[dict[str, Any]] = []
+    guide: list[dict[str, Any]] = []
+    seen: dict[str, set[tuple[str, str, str | None]]] = {"normalized": set(), "guide": set()}
+
+    def add(layer: str, kind: str, ident: Any, section_id: Any, label: Any) -> None:
+        if not isinstance(ident, str) or not ident or not contains(label):
+            return
+        if section_id is not None and not isinstance(section_id, str):
+            return
+        key = (kind, ident, section_id)
+        if key in seen[layer]:
+            return
+        seen[layer].add(key)
+        (normalized if layer == "normalized" else guide).append(
+            {"kind": kind, "id": ident, "section_id": section_id, "label": label})
+
+    item_parents: dict[str, set[str | None]] = {}
+    section_ids: set[str] = set()
+    for section in state.get("sections", []):
+        if section.get("kind") == "instruction":
+            continue
+        sid = section.get("id")
+        if not isinstance(sid, str) or not sid:
+            continue
+        section_ids.add(sid)
+        heading, title = section.get("heading"), section.get("title")
+        # Older records fall back to the original title when no normalised
+        # heading exists. Do not mislabel that fallback as a normalised match.
+        if section.get("origin") == "emergent" or words(heading) != words(title):
+            add("normalized", "section", sid, sid, heading)
+        if section.get("origin") == "emergent":
+            add("normalized", "section", sid, sid, section.get("title"))
+        elif state.get("guide") is True:
+            add("guide", "section", sid, sid, section.get("title"))
+        for item in section.get("items", []):
+            iid = item.get("id")
+            if not isinstance(iid, str) or not iid:
+                continue
+            if item.get("source") in ("planned", "both"):
+                item_parents.setdefault(iid, set()).add(sid)
+            if not is_guide_prefix(item):
+                add("normalized", "item", iid, sid, item.get("label"))
+            if state.get("guide") is True and item.get("source") in ("planned", "both"):
+                add("guide", "item", iid, sid, item.get("question"))
+    for item in state.get("standalone", []):
+        iid = item.get("id")
+        if not isinstance(iid, str) or not iid:
+            continue
+        if item.get("source") in ("planned", "both"):
+            item_parents.setdefault(iid, set()).add(None)
+        if not is_guide_prefix(item):
+            add("normalized", "item", iid, None, item.get("label"))
+        if state.get("guide") is True and item.get("source") in ("planned", "both"):
+            add("guide", "item", iid, None, item.get("question"))
+
+    for section in state.get("spine", []) if state.get("guide") is True else []:
+        if section.get("kind") == "instruction":
+            continue
+        sid = section.get("id")
+        if isinstance(sid, str) and sid in section_ids:
+            add("guide", "section", sid, sid, section.get("title"))
+        for item in section.get("items", []):
+            iid = item.get("id")
+            parents = item_parents.get(iid, set()) if isinstance(iid, str) else set()
+            if len(parents) == 1:
+                add("guide", "item", iid, next(iter(parents)), item.get("question"))
+
+    matches = normalized or guide
+    return {"status": "ambiguous" if len(matches) > 1 else "matched" if matches else "no_match",
+            "layer": "normalized" if normalized else "guide" if guide else None, "matches": matches}
 
 
 def load_screens_state(request: Any, db: Any, project_id: int) -> dict[str, Any]:

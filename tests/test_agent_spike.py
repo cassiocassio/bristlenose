@@ -38,6 +38,8 @@ def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> N
     ambiguous_id = quote_dom_id("p3", 30.0, 0)
     record = {"guide": True, "sessions": [{"id": "s1", "number": 1, "state": "ok"},
                                            {"id": "s2", "number": 2, "state": "failed"}],
+              "spine": [{"id": "s1", "title": "Guide wording", "kind": "questions",
+                         "items": [{"id": "s1.1", "text": "Original question?", "terse": "Question"}]}],
               "sections": [{"id": "s1", "title": "Guide", "origin": "emergent", "items": [
         {"id": "s1.1", "terse": "Question", "verbatim": "Planned?", "source": "planned", "asks": []},
         {"id": "a1", "terse": "Emergent topic", "verbatim": "Raw moderator turn", "source": "asked", "asks": []},
@@ -68,6 +70,7 @@ def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> N
     assert result["standalone"][0]["label"] == "Other topic"
     assert result["standalone"][1]["label"] is None
     assert result["standalone"][2]["label"] is None
+    assert result["spine"][0]["items"][0]["question"] == "Original question?"
     assert "hidden evidence" not in str(result) and "unmatched evidence" not in str(result)
     assert "wrong session evidence" not in str(result) and "ambiguous evidence" not in str(result)
     assert "Raw moderator turn" not in str(result) and "Raw standalone turn" not in str(result)
@@ -111,6 +114,104 @@ def test_discussion_grounding_preserves_missing_and_failed_status(monkeypatch) -
         monkeypatch.setattr(discussion, "get_discussion_payload",
                             lambda *args, value=status: discussion.DiscussionResponse(status=value))
         assert load_discussion_state(None, 1, None) == {"status": status}
+
+
+def test_discussion_grounding_ignores_spine_without_a_guide(monkeypatch) -> None:
+    from bristlenose.server import speaker_slots
+    from bristlenose.server.grounding import load_discussion_state
+    from bristlenose.server.routes import discussion
+
+    record = {"guide": False, "spine": [{"title": "Stale guide", "items": []}], "sections": [], "quotes": []}
+    monkeypatch.setattr(discussion, "get_discussion_payload", lambda *args: discussion.DiscussionResponse(status="ready", record=record))
+    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *args: [])
+    monkeypatch.setattr(speaker_slots, "evidence_quotes", lambda *args: [])
+    assert load_discussion_state(None, 1, None)["spine"] == []
+
+
+def test_discussion_literal_matching_prefers_normalised_layer_and_reports_ambiguity() -> None:
+    from bristlenose.server.grounding import match_discussion_topic
+
+    state = {"status": "partial", "guide": True, "sections": [
+        {"id": "s1", "title": "Original delivery", "heading": "Shopping habits", "origin": "planned",
+         "kind": "questions", "items": [
+             {"id": "s1.1", "label": "Delivery costs", "source": "both", "question": "How do you shop?"}]},
+        {"id": "e1", "title": "Delivery costs", "heading": "Shipping fees", "origin": "emergent",
+         "kind": "questions", "items": []},
+        {"id": "s2", "title": "Delivery costs", "heading": "Consent", "origin": "planned",
+         "kind": "instruction", "items": []},
+    ], "standalone": [], "spine": []}
+    result = match_discussion_topic(state, "delivery COSTS")
+    assert result["status"] == "ambiguous" and result["layer"] == "normalized"
+    assert {(m["kind"], m["id"], m["section_id"]) for m in result["matches"]} == {
+        ("item", "s1.1", "s1"), ("section", "e1", "e1")}
+    assert all(m["id"] != "s2" for m in result["matches"])
+    assert match_discussion_topic(state, "consent")["status"] == "no_match"
+    assert match_discussion_topic(state, "deliver")["status"] == "no_match"
+    assert match_discussion_topic(state, "  ")["status"] == "no_match"
+    assert match_discussion_topic({**state, "status": "stale"}, "delivery")["status"] == "unavailable"
+
+
+def test_discussion_literal_matching_uses_guide_words_only_after_labels() -> None:
+    from bristlenose.server.grounding import match_discussion_topic
+
+    state = {"status": "ready", "guide": True, "sections": [
+        {"id": "s1", "title": "The original guide title", "heading": "Buying", "origin": "planned",
+         "kind": "questions", "items": [
+             {"id": "s1.1", "label": "Costs", "source": "planned", "question": "What about pricing?"},
+             {"id": "a1", "label": "Shopping", "source": "asked", "question": "Raw moderator secret"}]},
+    ], "standalone": [], "spine": [{"id": "s1", "title": "The original guide title", "kind": "questions",
+                                     "items": [{"id": "s1.1", "question": "What about pricing?"}]}]}
+    result = match_discussion_topic(state, "PRICING")
+    assert result["status"] == "matched" and result["layer"] == "guide" and result["matches"] == [
+        {"kind": "item", "id": "s1.1", "section_id": "s1", "label": "What about pricing?"}]
+    assert match_discussion_topic(state, "original guide")["layer"] == "guide"
+    assert match_discussion_topic(state, "moderator secret")["status"] == "no_match"
+    assert match_discussion_topic({**state, "guide": False}, "pricing")["status"] == "no_match"
+
+
+def test_discussion_literal_matching_does_not_guess_missing_or_duplicate_parents() -> None:
+    from bristlenose.server.grounding import match_discussion_topic
+
+    state = {"status": "ready", "guide": True, "sections": [
+        {"id": "s1", "origin": "planned", "items": [{"id": "q1", "source": "planned"}]},
+        {"id": "s2", "origin": "planned", "items": [{"id": "q1", "source": "planned"}]},
+    ], "spine": [{"title": "Unmapped heading", "items": [{"id": "q1", "question": "Rare phrase"}]}]}
+    assert match_discussion_topic(state, "rare phrase")["status"] == "no_match"
+    assert match_discussion_topic(state, "unmapped heading")["status"] == "no_match"
+    state["sections"] = state["sections"][:1]
+    match = match_discussion_topic(state, "rare phrase")
+    assert match["matches"][0]["section_id"] == "s1"
+    state["sections"][0]["items"][0]["source"] = "asked"
+    assert match_discussion_topic(state, "rare phrase")["status"] == "no_match"
+
+
+def test_discussion_literal_matching_handles_unicode_and_punctuation() -> None:
+    from bristlenose.server.grounding import match_discussion_topic
+
+    state = {"status": "ready", "guide": False, "sections": [
+        {"id": "e1", "title": "Café—ＳＨＯＰ", "origin": "emergent", "items": []}]}
+    assert match_discussion_topic(state, "CAFÉ shop")["matches"][0]["id"] == "e1"
+    assert match_discussion_topic(state, "shopper")["status"] == "no_match"
+
+
+def test_discussion_literal_matching_does_not_promote_guide_fallbacks() -> None:
+    from bristlenose.server.grounding import match_discussion_topic
+
+    state = {"status": "ready", "guide": True, "sections": [
+        {"id": "s1", "title": "Shipping", "heading": "Shipping", "origin": "planned", "items": [
+            {"id": "s1.1", "label": "How much for shipp", "question": "How much for shipping?", "source": "planned"}]},
+        {"id": "s2", "title": "Other", "heading": "Other topics", "origin": "planned", "items": [
+            {"id": "s2.1", "label": "Shipping", "question": "What about it?", "source": "planned"}]},
+    ]}
+    result = match_discussion_topic(state, "shipping")
+    assert result["layer"] == "normalized"
+    assert [(m["kind"], m["id"]) for m in result["matches"]] == [("item", "s2.1")]
+    del state["sections"][1]
+    fallback = match_discussion_topic(state, "shipping")
+    assert fallback["layer"] == "guide"
+    assert {(m["kind"], m["id"]) for m in fallback["matches"]} == {("section", "s1"), ("item", "s1.1")}
+    state["sections"][0]["items"][0] = {"id": "s1.1", "label": "Unverifiable topic", "source": "planned"}
+    assert match_discussion_topic(state, "unverifiable topic")["status"] == "no_match"
 
 
 def test_screens_grounding_keeps_only_unambiguous_visible_session_matches(monkeypatch) -> None:

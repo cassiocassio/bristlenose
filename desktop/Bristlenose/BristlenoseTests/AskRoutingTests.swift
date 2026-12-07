@@ -124,5 +124,34 @@ struct AskRoutingTests {
         #expect(purged[0].answer == "Earlier answer removed after a quote was hidden.")
         #expect(purged[0].markedRefs.isEmpty)
     }
+
+    @Test func markedFollowUpsOnlyRecogniseUnambiguousCommands() {
+        #expect(AskSession.markedFollowUp("Hide those") == .hide(participant: nil))
+        #expect(AskSession.markedFollowUp("Could you hide those quotes from p3?") == .hide(participant: "p3"))
+        #expect(AskSession.markedFollowUp("only p3's of those") == .narrow(participant: "p3"))
+        #expect(AskSession.markedFollowUp("don't hide those") == nil)
+        #expect(AskSession.markedFollowUp("why did people hide those?") == nil)
+        #expect(AskSession.markedFollowUp("hide those except p3") == nil)
+        #expect(AskSession.markedFollowUp("only p3's of those about price") == nil)
+        #expect(AskSession.ambiguousMarkedFollowUp("hide those except p3"))
+        #expect(AskSession.ambiguousMarkedFollowUp("only p3's of those about price"))
+        #expect(AskSession.ambiguousMarkedFollowUp("don't hide those"))
+        #expect(!AskSession.ambiguousMarkedFollowUp("hide those"))
+        #expect(!AskSession.ambiguousMarkedFollowUp("why did people hide those?"))
+    }
+
+    @Test func markedFollowUpFailsClosedAndIntersectsCurrentEvidence() {
+        let good = AskRef(handle: "r7", raw: ["kind": "quote", "id": "q-p1-10", "participant": "p1"])
+        let duplicate = AskRef(handle: "r10", raw: ["kind": "quote", "id": "q-p1-10", "participant": "p1"])
+        let hidden = AskRef(handle: "r8", raw: ["kind": "quote", "id": "q-p2-20", "participant": "p2"])
+        let offscreen = AskRef(handle: "r9", raw: ["kind": "quote", "id": "q-p3-30", "participant": "p3"])
+        let refs = ["r7": good, "r10": duplicate, "r8": hidden, "r9": offscreen]
+        let snap: [String: Any] = ["marked": ["q-p1-10", "q-p2-20", "q-p3-30", "q-p4-40"],
+            "visible": ["q-p1-10", "q-p2-20", "q-p4-40"], "hiddenIds": ["q-p2-20"]]
+        let eligible = AskSession.eligibleMarkedRefs(snapshot: snap, refs: refs) ?? []
+        #expect(eligible.count == 1 && eligible.first?.fields["id"] == "q-p1-10")
+        #expect(AskSession.eligibleMarkedRefs(snapshot: ["marked": [], "visible": []], refs: refs) == nil)
+        #expect(AskSession.eligibleMarkedRefs(snapshot: ["marked": [], "visible": [], "hiddenIds": []], refs: refs)?.isEmpty == true)
+    }
 }
 #endif

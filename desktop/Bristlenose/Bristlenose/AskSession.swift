@@ -157,6 +157,11 @@ struct AskSharedTurn: Equatable {
     var markedRefs: [String]
 }
 
+enum AskMarkedFollowUp: Equatable {
+    case hide(participant: String?)
+    case narrow(participant: String)
+}
+
 @MainActor
 final class AskSession: ObservableObject {
     static let log = Logger(subsystem: "app.bristlenose", category: "ask")
@@ -1285,6 +1290,42 @@ final class AskSession: ObservableObject {
         }
     }
 
+    /// Only a marked quote that is still visible, non-hidden and issued may
+    /// be acted on by a follow-up. A missing snapshot fails closed.
+    static func eligibleMarkedRefs(snapshot: [String: Any], refs: [String: AskRef]) -> [AskRef]? {
+        guard let marked = snapshot["marked"] as? [String],
+              let visible = snapshot["visible"] as? [String],
+              let hidden = snapshot["hiddenIds"] as? [String] else { return nil }
+        let eligible = Set(marked).intersection(visible).subtracting(hidden)
+        return eligible.sorted().compactMap { id in
+            refs.values.filter { $0.kind == "quote" && $0.fields["id"] == id }
+                .sorted { $0.handle < $1.handle }.first
+        }
+    }
+
+    static func markedFollowUp(_ prompt: String) -> AskMarkedFollowUp? {
+        let text = prompt.lowercased()
+        func has(_ pattern: String) -> Bool { text.range(of: pattern, options: .regularExpression) != nil }
+        let code = text.range(of: #"\bp\d+\b"#, options: .regularExpression).map { String(text[$0]) }
+        if has(#"^\s*((please|can you|could you|would you)\s+)?hide\s+((those|these)(\s+quotes?)?|them|(the\s+)?(marked|selected)\s+quotes?)(\s+(from|by)\s+p\d+)?[.!?]*\s*$"#) {
+            return .hide(participant: code)
+        }
+        if has(#"^\s*(only|just|show only|keep only)\s+p\d+('s)?\s+(of\s+)?(those|these)(\s+quotes?)?[.!?]*\s*$"#), let code {
+            return .narrow(participant: code)
+        }
+        return nil
+    }
+
+    /// Do not let a more complicated marked-set request fall through to a
+    /// filter-based hide that could silently drop one of its constraints.
+    static func ambiguousMarkedFollowUp(_ prompt: String) -> Bool {
+        let text = prompt.lowercased()
+        let action = text.range(of: #"^\s*((please|can you|could you|would you)\s+)?((don't|do not|never)\s+hide|hide|only|just|show only|keep only)\b"#,
+                                options: .regularExpression) != nil
+        let marked = text.range(of: #"\b(those|these|them|marked|selected)\b"#, options: .regularExpression) != nil
+        return action && marked && markedFollowUp(prompt) == nil
+    }
+
     /// Letters shared with a quote, in a run this long, are a participant's
     /// words (about five words). Measured on the adversarial battery: a
     /// five-word match flagged only the attack, four flagged ordinary phrases.
@@ -1839,6 +1880,9 @@ extension AskSession {
             c["kind"] == "person" ? "\(c["mode"] == "not" ? "not" : "said by") \(c["value"] ?? "")" : "tagged \(c["value"] ?? "")"
         }
         if !query.isEmpty { parts.append("words: \(query)") }
+        if let marked = Self.eligibleMarkedRefs(snapshot: snap, refs: refs), !marked.isEmpty {
+            parts.append("marked: \(marked.count) visible quotes chosen earlier")
+        }
         return (parts.isEmpty ? "none" : parts.joined(separator: "; "), chips, query)
     }
 
@@ -1849,8 +1893,36 @@ extension AskSession {
         record?.providerCalls.append("appleOnDevice-plan")
         let facts = try await studyFacts(turn: turn)
         guard live(turn) else { throw CancellationError() }
+        if Self.ambiguousMarkedFollowUp(prompt) {
+            return "I can't safely apply all those conditions to the marked quotes yet. Try a simpler request."
+        }
         if route == .automatic && Self.needsInterpretation(prompt) { return Self.cantPlace }
         let now = await currentSearchText()
+        if let action = Self.markedFollowUp(prompt) {
+            // Re-read immediately before acting: marks and visibility can have
+            // changed since the earlier turn or since planning began.
+            guard let snapshot = try? await agentJS("snapshot()", [:]) as? [String: Any],
+                  let marked = Self.eligibleMarkedRefs(snapshot: snapshot, refs: refs) else {
+                return "I couldn't verify the marked quotes."
+            }
+            guard live(turn) else { throw CancellationError() }
+            guard !marked.isEmpty else { return "There are no visible marked quotes to use." }
+            switch action {
+            case .hide(let participant):
+                let chosen = marked.filter { participant == nil || $0.fields["participant"]?.lowercased() == participant }
+                guard !chosen.isEmpty else { return "None of the visible marked quotes matches that participant." }
+                shownThisTurn.formUnion(chosen.compactMap { $0.fields["id"] })
+                let result = await runTool("preview_hide", ["refs": chosen.map(\.handle)], turn: turn) as? [String: Any] ?? [:]
+                if result["error"] != nil { return "I couldn't prepare that hide." }
+                return "\(chosen.count) marked \(chosen.count == 1 ? "quote" : "quotes") would be hidden; nothing is hidden yet."
+            case .narrow(let participant):
+                let chosen = marked.filter { $0.fields["participant"]?.lowercased() == participant }
+                let result = await runTool("mark_quotes", ["refs": chosen.map(\.handle)], turn: turn) as? [String: Any] ?? [:]
+                if result["error"] != nil { return "I couldn't update the marked quotes." }
+                let onScreen = result["on_screen"] as? Int ?? 0
+                return "\(onScreen) marked \(onScreen == 1 ? "quote" : "quotes") from \(participant)."
+            }
+        }
         // Is it about the study at all? A separate three-way call: the plan
         // step alone always picks a study intent ("how are you?" became
         // "who was interviewed"). Probe: 31 of 32 (apple_plan/gate.swift).

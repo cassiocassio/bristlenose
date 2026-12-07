@@ -5,28 +5,16 @@ import WebKit
 // The Ask panel (spike; see AskSession.swift). Word-accurate to
 // docs/mockups/agent-panel.html where the spike reaches: step lines, one line
 // of meaning with references drawn as links, next steps as cartouches, the
-// preview card after the turn, a floating composer with a round up-arrow Send,
-// and a plain engine label below it on the trailing side.
+// preview card after the turn, and a floating composer with a round up-arrow Send.
 //
 // Strings are English only: a DEBUG-only spike surface (brief: ask before
 // shipping English only; this does not ship).
 
 struct AskWindowRoot: View {
     @ObservedObject private var host = AskHost.shared
-    @Environment(\.dismissWindow) private var dismissWindow
-
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button {
-                    host.presentation = .composer
-                    dismissWindow(id: "ask")
-                } label: { Image(systemName: "arrow.down.left.square") }
-                    .buttonStyle(.plain).help("Move Ask to Report Window")
-            }.padding(8)
-            AskPanelView(session: host.session, draft: $host.draft)
-        }
+        AskPanelView(session: host.session, draft: $host.draft)
+            .background(.regularMaterial)
             .frame(minWidth: 300, idealWidth: 340, minHeight: 420)
             .navigationTitle(host.studyName.isEmpty ? "Ask" : "Ask: \(host.studyName)")
             .background(AskWindowPlacementProbe())
@@ -578,7 +566,7 @@ struct AskOverlay: View {
                         Button { host.presentation = .fish } label: {
                             fishImage(size: 26)
                         }.help("Fold Ask to fish").accessibilityLabel("Fold Ask to fish")
-                        Text("Ask in the small window").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Ask").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle()).gesture(drag(card: true))
                         Button { host.session.reset(); host.draft = "" } label: { Image(systemName: "square.and.pencil") }
                             .help("New Ask Chat")
@@ -586,6 +574,9 @@ struct AskOverlay: View {
                             .help("Open Ask in New Window")
                     }
                     .buttonStyle(.plain).padding(10)
+                    // Empty title-bar space drags too; header buttons remain
+                    // their own hit targets above this background.
+                    .background(Color.clear.contentShape(Rectangle()).gesture(drag(card: true)))
                     .background(AskCardMeasure(part: .header))
                     AskPanelView(session: host.session, draft: $host.draft)
                         .frame(maxHeight: .infinity)
@@ -650,7 +641,6 @@ struct AskPanelView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
                     .padding(.bottom, 10)
-                    .background(.bar)
                     .background(AskCardMeasure(part: .composer))
             }
             .defaultFocus($composerFocused, draft.isEmpty)
@@ -724,9 +714,6 @@ struct AskPanelView: View {
                     .fill(Color(nsColor: .textBackgroundColor))
                     .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
             )
-            Text(session.route.displayName)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Model: \(session.route.displayName)")
         }
     }
 

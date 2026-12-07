@@ -41,8 +41,13 @@ def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> N
               "sections": [{"id": "s1", "title": "Guide", "origin": "emergent", "items": [
         {"id": "s1.1", "terse": "Question", "verbatim": "Planned?", "source": "planned", "asks": []},
         {"id": "a1", "terse": "Emergent topic", "verbatim": "Raw moderator turn", "source": "asked", "asks": []},
+        {"id": "a3", "terse": "  How was the deliv", "source": "asked",
+         "verbatim": "How was the delivery process?", "asks": []},
     ]}], "standalone": [{"id": "a2", "terse": "Other topic", "source": "asked",
-                         "verbatim": "Raw standalone turn", "asks": []}], "quotes": [
+                         "verbatim": "Raw standalone turn", "asks": []},
+                        {"id": "a4", "terse": "WHAT DID YOU", "source": "asked",
+                         "verbatim": "What did you think?", "asks": []},
+                        {"id": "a5", "terse": "Unverifiable label", "source": "asked", "asks": []}], "quotes": [
         {"dom_id": visible_id, "text": "visible evidence", "participant": "p1", "session": "s1"},
         {"dom_id": visible_id, "text": "wrong session evidence", "participant": "p1", "session": "s2"},
         {"dom_id": ambiguous_id, "text": "ambiguous evidence", "participant": "p3", "session": "s1"},
@@ -56,13 +61,17 @@ def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> N
     assert [q["quote_id"] for q in result["quotes"]] == [visible_id]
     assert result["status"] == "partial" and result["sessions"][1]["state"] == "failed"
     assert result["sections"][0]["origin"] == "emergent"
-    assert [i["id"] for i in result["sections"][0]["items"]] == ["s1.1", "a1"]
+    assert [i["id"] for i in result["sections"][0]["items"]] == ["s1.1", "a1", "a3"]
     assert result["sections"][0]["items"][1]["label"] == "Emergent topic"
     assert result["sections"][0]["items"][1]["question"] is None
+    assert result["sections"][0]["items"][2]["label"] is None
     assert result["standalone"][0]["label"] == "Other topic"
+    assert result["standalone"][1]["label"] is None
+    assert result["standalone"][2]["label"] is None
     assert "hidden evidence" not in str(result) and "unmatched evidence" not in str(result)
     assert "wrong session evidence" not in str(result) and "ambiguous evidence" not in str(result)
     assert "Raw moderator turn" not in str(result) and "Raw standalone turn" not in str(result)
+    assert "How was the deliv" not in str(result) and "WHAT DID YOU" not in str(result)
 
 
 def test_discussion_grounding_uses_real_hidden_quote_state(monkeypatch) -> None:

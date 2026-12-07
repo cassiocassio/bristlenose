@@ -230,7 +230,16 @@ def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[st
     def safe_item(item: dict[str, Any]) -> dict[str, Any]:
         # An unplanned item's verbatim is a moderator turn, not guide text.
         source = item.get("source")
-        return {"id": item.get("id"), "label": item.get("terse"),
+        label = item.get("terse")
+        if source == "asked":
+            raw = item.get("verbatim")
+            short = " ".join(label.split()).casefold() if isinstance(label, str) else ""
+            spoken = " ".join(raw.split()).casefold() if isinstance(raw, str) else ""
+            # structure.py falls back to the first 24 characters of the turn
+            # when it has no normalised label. Never use that as a match key.
+            if not short or not spoken or spoken.startswith(short):
+                label = None
+        return {"id": item.get("id"), "label": label,
                 "question": item.get("verbatim") if source in ("planned", "both") else None,
                 "source": source, "asks": [{"turn": a.get("turn"), "session": a.get("session")}
                                            for a in item.get("asks", [])]}

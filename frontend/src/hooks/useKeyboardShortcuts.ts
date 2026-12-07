@@ -404,6 +404,16 @@ export function useKeyboardShortcuts({
       // Shift is deliberately absent: Shift+j/k is a real binding.
       const bare = !e.metaKey && !e.ctrlKey && !e.altKey;
 
+      // The panel keys [ ] \ match the character typed, and most European
+      // layouts type it with a modifier: ⌥5 is [ on a German Mac, ⇧⌥5 on a
+      // French one, ⌥8 on a Swedish one; on Windows and Linux it is AltGr,
+      // which arrives as Ctrl+Alt. Requiring `bare` made the keys unreachable
+      // there. So ⌥ and AltGr count as typing; ⌘ and a plain Ctrl still mean a
+      // chord. Safe on US and British keyboards, where ⌥[ types “ and so never
+      // reaches a `key === "["` test (7 Dec 2026).
+      const altGraph = e.getModifierState?.("AltGraph") ?? false;
+      const typedChar = bare || (!e.metaKey && (altGraph || (e.altKey && !e.ctrlKey)));
+
       // Ctrl+Shift+P — toggle responsive playground (dev-only). The store is
       // imported on use so the dev playground stays off first paint.
       if (key === "P" && e.ctrlKey && e.shiftKey) {
@@ -532,7 +542,7 @@ export function useKeyboardShortcuts({
       // browser only — embedded removed the Sessions left panel in favour of
       // the native switcher popover, and toggling a panel that isn't there
       // would flip the store flag with no pixels to show for it)
-      if (key === "[" && bare) {
+      if (key === "[" && typedChar) {
         const loc = locationRef.current.pathname;
         // The Discussion lens's guide keeps its own setting (guidePanel.ts).
         if (pathMatches(loc, "/report/discussion")) {
@@ -563,7 +573,7 @@ export function useKeyboardShortcuts({
       }
 
       // ] — toggle tag sidebar (quotes tab only)
-      if (key === "]" && bare) {
+      if (key === "]" && typedChar) {
         if (pathMatches(locationRef.current.pathname, "/report/quotes")) {
           e.preventDefault();
           sidebarAnimations.toggleTags();
@@ -575,9 +585,12 @@ export function useKeyboardShortcuts({
       // `§` is an ISO-layout alias: it's the unmodified top-left key on Apple
       // British and the closest thing a Mac has to Photoshop's Tab. It stays a
       // web-layer alias rather than the advertised binding because US ANSI has
-      // no § key at all (⌥6) — the menu advertises ⌘⌥\, which everyone has.
+      // no § key at all (⌥6) — the menu advertises ⌘⌥\ (German layouts type \ as
+      // ⇧⌥7, which `typedChar` accepts here, but the menu chord cannot be pressed).
       if (
-        ((key === "\\" || key === "§") && bare) ||
+        (key === "\\" && typedChar) ||
+        // § stays bare: US layouts type it as ⌥6, which must not toggle panels.
+        (key === "§" && bare) ||
         (key === "." && (e.metaKey || e.ctrlKey))
       ) {
         if (pathMatches(locationRef.current.pathname, "/report/quotes")) {

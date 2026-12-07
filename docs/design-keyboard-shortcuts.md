@@ -198,7 +198,7 @@ The web (browser-based serve mode) and desktop app intentionally handle some sho
 | `⌘⌥S` | Not available | Toggle project sidebar (native NavigationSplitView) | Project sidebar only exists in the desktop app |
 | `⌘⌥L` | Not available | Toggle navigation panel | Menu-level shortcut; web uses `[` for TOC toggle |
 | `⌘1`–`⌘5` | Not available (browser uses for tab switching) | Switch Bristlenose tabs | Desktop menu system intercepts; browser reserves for its own tabs |
-| `[` / `]` / `\` | TOC / tags / both toggle | Same (bare keys pass through to WKWebView) | Unmodified keys work identically in both contexts |
+| `[` / `]` / `\` | TOC / tags / both toggle | Same (the keys pass through to WKWebView) | Matched on the character, so a layout that types it with ⌥ or AltGr (German ⌥5) works too; ⌘ and plain Ctrl chords don't (decision 5) |
 
 ### Design decisions
 
@@ -209,6 +209,15 @@ The web (browser-based serve mode) and desktop app intentionally handle some sho
 3. **Fallback pair** — if ⌘⌥S and ⌘⌥L don't feel right in practice, try `⌘⌥/` and `⌘⌥\` (slash/backslash as "divider" metaphor). Notion uses `⌘\` for sidebar; 1Password uses `⌘\` for Quick Access.
 
 4. **Native sidebar toggle (Mail-style)** — NavigationSplitView's built-in toggle lives inside the sidebar column header when open, snaps left to traffic lights when closed. We keep this native behaviour rather than replacing it with a custom toolbar button. The navigation panel toggle is a separate standalone button in the toolbar.
+
+5. **Panel shortcuts stay on letters, not brackets; ⌥⌘T stays Tags; no Show/Hide Toolbar (owner, 7 Dec 2026).** This has been reopened more than once and is settled. Reopen it only with new evidence about keyboard layouts.
+   - **The temptation:** ⌥⌘[ left panel, ⌥⌘] right panel, ⌥⌘\ both. It mirrors the bare `[ ] \` keys and means the same in every language.
+   - **Why not: it can't be pressed on most European Macs.** German, Austrian and Swiss layouts type `[ ] \` as ⌥5, ⌥6 and ⇧⌥7. French and Belgian use ⇧⌥5, ⇧⌥- and ⇧⌥.; the Nordic layouts ⌥8, ⌥9 and ⇧⌥7; Spanish, Italian and Czech need ⌥ too. With ⌥ already spent typing the bracket, ⌥⌘[ has no keystroke at all.
+   - **Measured, not assumed:** a menu-item test in a macOS 27 VM under the German layout, with AppKit's automatic shortcut localisation both on and off, in a bundled localised app. No key combination fired ⌘[, ⌘], ⌥⌘[, ⌥⌘] or ⌥⌘\; ⌥⌘T fired normally. The test used synthesised events, not physical keypresses. Letters exist on every layout, so letters it is. (The same evidence rules out decision 3's `⌘⌥\` fallback for these keyboards.)
+   - **The letters keep Finder's logic:** ⌥⌘S is Finder's Show/Hide Sidebar, so it stays the project sidebar; ⌥⌘L is the left panel; ⌥⌘T is Tags.
+   - **⌥⌘T is Show/Hide Toolbar in Apple's standard table** (HIG, Keyboards), but adoption is patchy: Finder and Mail have the item, Safari and Notes don't. People want the sidebar out of the way far more than a few toolbar buttons, so ⌥⌘T stays on Tags. `CommandGroup(replacing: .toolbar)` keeps the View menu free of Show/Hide Toolbar. The ⌥⌘I move in `design-native-inspector.md` is a future option, not owed.
+   - **Survey of where ⌥⌘[ and ⌥⌘] are already taken:** Notes (previous/next note), Pages/Keynote/Numbers (character spacing), VS Code (fold), Illustrator/InDesign (select below/above). ⌥⌘\ is autofill in iWork and a symbolic breakpoint in Xcode. Figma desktop doesn't use them. Those uses are app-specific and didn't decide this; the layouts did.
+   - **What changed in code:** the bare `[ ] \` keys in the report now accept the character when a layout types it with ⌥ or AltGr. They were unreachable on these keyboards before (`useKeyboardShortcuts.ts`, `typedChar`).
 
 ## Rendering approach
 

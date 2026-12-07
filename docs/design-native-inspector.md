@@ -234,6 +234,7 @@ Close the popout automatically. Channel is scoped to project ID — old channel 
 
 When the Tag Inspector ships:
 - View menu "Show Tags" → rename to "Show Tag Inspector", change shortcut from `Cmd+Opt+T` to `Cmd+Opt+I` (Xcode inspector convention). Toggles `bridgeHandler.showTagInspector` (native state), not `toggleRightPanel` (web bridge message). Frees `Cmd+Opt+T` for system Show/Hide Toolbar duty
+  - *Superseded in part, 7 Dec 2026 (owner):* nothing is owed to Show/Hide Toolbar. `Cmd+Opt+T` stays on Tags, and the View menu has no toolbar item. Panel shortcuts stay on letters because brackets can't be pressed on German or French Macs. See `design-keyboard-shortcuts.md`, Design decisions §5. Moving Tags to `Cmd+Opt+I` remains an option when the inspector ships.
 - Toolbar button `sidebar.right` on `ContentView.swift:425` → writes to `showTagInspector`
 - Embedded mode suppresses web tag sidebar: SidebarLayout skips columns 5+6 when `isEmbedded()`
 

@@ -1423,6 +1423,54 @@ describe("useKeyboardShortcuts", () => {
   // the chord so the browser or the OS gets it whole. The positive (the bare
   // key still works) is already covered by the describe blocks above, and
   // asserting it again here is what would catch a guard inverted by mistake.
+  // Most European layouts type [ ] \ with a modifier: ⌥5/⌥6/⇧⌥7 on a German Mac,
+  // ⇧⌥5 on a French one, AltGr (Ctrl+Alt) on Windows. Until 7 Dec 2026 the handler
+  // required a bare press, so these keys did nothing at all on those keyboards.
+  describe("panel keys typed through a layout", () => {
+    function dispatchKey(key: string, options: Partial<KeyboardEventInit> = {}): boolean {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });
+      return !document.dispatchEvent(event);
+    }
+    function handledOnQuotes(key: string, options: Partial<KeyboardEventInit>): boolean {
+      const { unmount } = renderWithProviders(undefined, "/report/quotes/");
+      let handled = false;
+      act(() => {
+        handled = dispatchKey(key, options);
+      });
+      unmount();
+      return handled;
+    }
+
+    const typed: Array<[string, string, Partial<KeyboardEventInit>]> = [
+      ["German Mac ⌥5", "[", { altKey: true }],
+      ["German Mac ⌥6", "]", { altKey: true }],
+      ["German Mac ⇧⌥7", "\\", { altKey: true, shiftKey: true }],
+      ["French Mac ⇧⌥5", "[", { altKey: true, shiftKey: true }],
+      ["Windows AltGr+8", "[", { ctrlKey: true, altKey: true, modifierAltGraph: true }],
+      ["Windows AltGr+9", "]", { ctrlKey: true, altKey: true, modifierAltGraph: true }],
+      ["Linux AltGr", "\\", { modifierAltGraph: true }],
+    ];
+    for (const [layout, key, options] of typed) {
+      it(`${key} typed as ${layout} toggles the panel`, () => {
+        expect(handledOnQuotes(key, options)).toBe(true);
+      });
+    }
+
+    const chords: Array<[string, string, Partial<KeyboardEventInit>]> = [
+      ["⌘[ (Back in the Mac app)", "[", { metaKey: true }],
+      ["⌥⌘[", "[", { metaKey: true, altKey: true }],
+      ["Ctrl+[ without AltGr", "[", { ctrlKey: true }],
+      ["Ctrl+Alt+] without AltGr (a chord on a US Windows keyboard)", "]", { ctrlKey: true, altKey: true }],
+      ["⌃⌥\\ on a Mac", "\\", { ctrlKey: true, altKey: true }],
+      ["⌥6 on a US Mac, which types §", "§", { altKey: true }],
+    ];
+    for (const [what, key, options] of chords) {
+      it(`${what} stays inert`, () => {
+        expect(handledOnQuotes(key, options)).toBe(false);
+      });
+    }
+  });
+
   describe("bare keys decline modifier chords", () => {
     function dispatchKey(key: string, options: Partial<KeyboardEventInit> = {}): boolean {
       const event = new KeyboardEvent("keydown", {
@@ -1449,8 +1497,14 @@ describe("useKeyboardShortcuts", () => {
       ["z", "/report/signals/"],
     ];
 
+    // [ ] \ arriving with ⌥ is a layout typing the character (German ⌥5), not a
+    // chord, so they leave the altKey row here and are pinned both ways in
+    // "panel keys typed through a layout" below.
+    const layoutTyped = new Set(["[", "]", "\\"]);
+
     for (const [key, route] of cases) {
       for (const modifier of ["metaKey", "ctrlKey", "altKey"] as const) {
+        if (modifier === "altKey" && layoutTyped.has(key)) continue;
         it(`${key} is inert with ${modifier}`, () => {
           const { unmount } = renderWithProviders(undefined, route);
           let handled = true;

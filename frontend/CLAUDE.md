@@ -106,7 +106,7 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 - A per-item store call inside a bulk gesture is still n writes.
 - Two things that made the hide case hard, and generalise.
 
-**Routing, serve mode, video and data** (15) — [full entries](gotchas.md#routing-serve-mode-video-and-data)
+**Routing, serve mode, video and data** (16) — [full entries](gotchas.md#routing-serve-mode-video-and-data)
 
 - A running non-dev `bristlenose serve` goes blank after `npm run build`.
 - Health payload shape (Mar 2026) — `GET /api/health` includes footer config: `links.github_issues_url` and…
@@ -114,6 +114,7 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 - `<!-- bn-app -->` markers are written and never read.
 - IIFE-scoped globals need `window.` for React
 - A bare-key handler is gated TWICE — by its own route check and by its position in the file — and widening…
+- A bare-key handler that matches punctuation must accept ⌥ and AltGr (`typedChar`), or German and French keyboards can't press it.
 - Session route priority — `/report/sessions/{filename}` handles both transcript HTML files…
 - Two data paths — video playback has two independent data flows: (1) Static render path…
 - Glow index keying: session ID vs speaker code

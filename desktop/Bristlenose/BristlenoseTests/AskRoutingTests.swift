@@ -4,6 +4,27 @@ import Testing
 
 @MainActor
 struct AskRoutingTests {
+    @Test func openViewAcceptsTheReportLenses() {
+        for tab in Tab.allCases {
+            #expect(AskSession.askView(tab.rawValue) == tab)
+            #expect(Tab.from(path: tab.route) == tab)
+        }
+        #expect(AskSession.askView("missing") == nil)
+        #expect(AskSession.askView("/report/screens/") == nil)
+    }
+
+    #if canImport(FoundationModels)
+    @Test @available(macOS 26.0, *)
+    func inaccessibleLensesAreNotReportedAsOpen() async throws {
+        let session = AskSession(bridge: nil)
+        for fact in ["guide", "screens"] {
+            let answer = try await session.factAnswer(fact, prompt: "", plan: [:], facts: .init(), turn: 1)
+            #expect(answer.contains("couldn't be opened"))
+            #expect(!answer.contains("open now"))
+        }
+    }
+    #endif
+
     @Test(arguments: [
         ("did anyone mention delivery dates?", "date"),
         ("how long did delivery take?", "duration"),

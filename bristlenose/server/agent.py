@@ -124,11 +124,11 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "name": "open_view",
         "kind": "view",
         "description": (
-            "Open a view of the report: project, sessions, quotes, codebook or signals. "
+            "Open a view of the report: project, sessions, quotes, codebook, signals, discussion or screens. "
             "ref, optional, is a signal, section, theme or session to scroll to."
         ),
         "params": [
-            {"name": "view", "type": "enum", "enum": ["project", "sessions", "quotes", "codebook", "signals"],
+            {"name": "view", "type": "enum", "enum": ["project", "sessions", "quotes", "codebook", "signals", "discussion", "screens"],
              "description": "The view"},
             {"name": "ref", "type": "string", "optional": True, "description": "A ref to scroll to"},
         ],
@@ -178,7 +178,7 @@ _LEAN_DESCRIPTIONS = {
     "get_signals": "Signals in the Signals view's order.",
     "set_filter": "Set the Quotes search: chips (person said/mentions/not, tag tagged/contains/not) and text. Replaces the whole search.",
     "set_quote_view": "Show all or starred quotes, clearing the search.",
-    "open_view": "Open a view: project, sessions, quotes, codebook or signals.",
+    "open_view": "Open a view: project, sessions, quotes, codebook, signals, discussion or screens.",
     "mark_quotes": "Mark quotes in the report by ref.",
     "preview_hide": "Show the researcher a card to hide these quotes. Nothing is hidden yet.",
 }

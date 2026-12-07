@@ -1018,9 +1018,15 @@ final class AskSession: ObservableObject {
         return state
     }
 
+    static func askView(_ name: String) -> Tab? {
+        guard let tab = Tab(rawValue: name),
+              [.project, .sessions, .quotes, .codebook, .signals, .discussion, .screens].contains(tab) else { return nil }
+        return tab
+    }
+
     private func openView(_ args: [String: Any], turn: Int) async throws -> Any {
         let view = args["view"] as? String ?? ""
-        guard let tab = Tab(rawValue: view), [.project, .sessions, .quotes, .codebook, .signals].contains(tab) else {
+        guard let tab = Self.askView(view) else {
             return ["error": "no view \(view)"]
         }
         var result: [String: Any] = [:]
@@ -2112,7 +2118,7 @@ extension AskSession {
     /// A fact about the study, answered by the app from what the tools return.
     /// Where no tool reaches yet, it says so and opens the view that shows it.
     @available(macOS 26.0, *)
-    fileprivate func factAnswer(_ fact: String, prompt: String, plan p: [String: Any], facts: StudyFacts,
+    func factAnswer(_ fact: String, prompt: String, plan p: [String: Any], facts: StudyFacts,
                                 turn: Int) async throws -> String {
         let low = prompt.lowercased()
         func grab(_ pattern: String) -> String? {
@@ -2313,11 +2319,15 @@ extension AskSession {
             }
 
         case "guide":
-            _ = await ensureLens(.discussion, turn: turn)
+            guard await ensureLens(.discussion, turn: turn) else {
+                return "Ask can't read the discussion guide yet, and Discussion couldn't be opened."
+            }
             return "Ask can't read the discussion guide yet. Discussion, open now, shows which questions were never asked."
 
         case "screens":
-            _ = await ensureLens(.screens, turn: turn)
+            guard await ensureLens(.screens, turn: turn) else {
+                return "Ask can't see Screens yet, and Screens couldn't be opened."
+            }
             return "Ask can't see Screens yet. It's open now, with each screen's quotes."
 
         case "coverage":

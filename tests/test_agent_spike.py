@@ -157,6 +157,16 @@ def test_every_tool_has_a_closed_schema() -> None:
         assert tool["input_schema"]["additionalProperties"] is False
 
 
+def test_open_view_advertises_all_report_lenses_on_both_routes() -> None:
+    from bristlenose.server.agent import lean_tool_specs
+
+    expected = {"project", "sessions", "quotes", "codebook", "signals", "discussion", "screens"}
+    for specs in (TOOL_SPECS, lean_tool_specs()):
+        tool = next(t for t in specs if t["name"] == "open_view")
+        view = next(p for p in tool["params"] if p["name"] == "view")
+        assert set(view["enum"]) == expected
+
+
 @pytest.mark.asyncio
 async def test_final_claude_step_cannot_call_tools(monkeypatch) -> None:
     from types import SimpleNamespace

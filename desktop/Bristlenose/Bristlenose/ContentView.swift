@@ -829,12 +829,6 @@ struct ContentView: View {
         } detail: {
             detail
                 #if DEBUG
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { askReportSize = $0 }
-                .overlay(alignment: .bottomTrailing) {
-                    if bridgeHandler.documentState == .spa {
-                        AskOverlay(bridge: bridgeHandler, reportSize: askReportSize) { openWindow(id: "ask") }
-                    }
-                }
                 .onChange(of: selectedProject?.name, initial: true) { _, name in
                     bridgeHandler.askStudyName = name ?? ""
                     if AskHost.shared.session.bridge === bridgeHandler {
@@ -897,6 +891,17 @@ struct ContentView: View {
                     i18n: i18n
                 ))
         }
+        #if DEBUG
+        // The floating Ask surface spans the report window, including its
+        // project sidebar. Its measured card is still converted to web-view
+        // coordinates before any report clearance is requested.
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { askReportSize = $0 }
+        .overlay(alignment: .bottomTrailing) {
+            if bridgeHandler.documentState == .spa {
+                AskOverlay(bridge: bridgeHandler, reportSize: askReportSize) { openWindow(id: "ask") }
+            }
+        }
+        #endif
         .background(SidebarDeselectMonitor { selection = [] })
         // The fold is a step of the report's fit cascade, after the minimap.
         // `sidebarAutoCollapsed` turns true at the collapse decision and false

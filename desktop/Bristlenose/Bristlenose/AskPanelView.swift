@@ -271,6 +271,17 @@ enum AskOverlayGeometry {
                       height: min(0, max(min(0, margin + height - size.height), offset.height)))
     }
 
+    /// Keep the card over the same window-content point as the trailing and
+    /// bottom edges move; only clamp when an edge would otherwise cover it.
+    static func preservingPosition(_ offset: CGSize, from old: CGSize, to size: CGSize,
+                                   height: CGFloat, width: CGFloat = 380) -> CGSize {
+        guard size.width > 0, size.height > 0 else { return offset }
+        let adjusted = old.width > 0 && old.height > 0
+            ? CGSize(width: offset.width - (size.width - old.width),
+                     height: offset.height - (size.height - old.height)) : offset
+        return clamp(adjusted, size: size, height: height, width: width)
+    }
+
     static func tearOff(window: CGRect, pointer: CGPoint, translation: CGSize, predicted: CGSize) -> Bool {
         if !window.contains(pointer) { return true }
         let dx = predicted.width - translation.width, dy = predicted.height - translation.height
@@ -370,6 +381,16 @@ struct AskOverlay: View {
             Circle().fill(AskFishDiskColor.resolve(fishColor).color)
         } else {
             Circle().fill(AskFishDiskColor.resolve(fishColor).color).matchedGeometryEffect(id: "ask-surface", in: askSurface)
+        }
+    }
+
+    @ViewBuilder private func fishImage(size: CGFloat) -> some View {
+        let image = Image("ask-fish").resizable().scaledToFit()
+            .frame(width: size, height: size).clipShape(Circle())
+        if reduceMotion {
+            image
+        } else {
+            image.matchedGeometryEffect(id: "ask-fish-image", in: askSurface)
         }
     }
 
@@ -519,9 +540,7 @@ struct AskOverlay: View {
                 } label: {
                     ZStack {
                         fishBackground
-                        Image("ask-fish").resizable().scaledToFit().frame(width: 50, height: 50)
-                            .clipShape(Circle())
-                            .blendMode(.multiply)
+                        fishImage(size: 50).blendMode(.multiply)
                     }
                         .frame(width: 60, height: 60).compositingGroup()
                         .shadow(radius: 5, y: 2)
@@ -557,7 +576,7 @@ struct AskOverlay: View {
                 VStack(spacing: 0) {
                     HStack {
                         Button { host.presentation = .fish } label: {
-                            Image("ask-fish").resizable().scaledToFit().frame(width: 26, height: 26).clipShape(Circle())
+                            fishImage(size: 26)
                         }.help("Fold Ask to fish").accessibilityLabel("Fold Ask to fish")
                         Text("Ask in the small window").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle()).gesture(drag(card: true))
@@ -603,11 +622,13 @@ struct AskOverlay: View {
             restored = true
             growToContent()
         }
-        .onChange(of: reportSize) { _, size in
+        .onChange(of: reportSize) { old, size in
             guard restored, dragStart == nil, resizeStart == nil, size.width > 0, size.height > 0 else { return }
             let card = host.session.bridge === bridge && host.presentation == .composer
-            resting = AskOverlayGeometry.clamp(resting, size: size, height: card ? cardHeight : 60,
-                                               width: card ? AskOverlayGeometry.width : 60)
+            resting = AskOverlayGeometry.preservingPosition(resting, from: old, to: size,
+                                                           height: card ? cardHeight : 60,
+                                                           width: card ? AskOverlayGeometry.width : 60)
+            persistPosition()
             growToContent()
         }
         .onChange(of: reduceMotion) { _, enabled in

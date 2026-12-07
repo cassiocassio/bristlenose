@@ -104,6 +104,21 @@ struct AskOverlayGeometryTests {
                 == CGPoint(x: -980, y: 180))
     }
 
+    @Test func windowResizeKeepsTheSameContentPointUntilAnEdgePushes() {
+        let old = CGSize(width: 1000, height: 700)
+        let start = CGSize(width: -250, height: -160)
+        let larger = AskOverlayGeometry.preservingPosition(start, from: old, to: CGSize(width: 1100, height: 800), height: 210)
+        #expect(larger == CGSize(width: -350, height: -260))
+        let smaller = AskOverlayGeometry.preservingPosition(start, from: old, to: CGSize(width: 900, height: 600), height: 210)
+        #expect(smaller == CGSize(width: -150, height: -60))
+        let pushed = AskOverlayGeometry.preservingPosition(start, from: old, to: CGSize(width: 700, height: 450), height: 210)
+        #expect(pushed == .zero)
+        let fresh = AskOverlayGeometry.preservingPosition(start, from: .zero, to: old, height: 210)
+        #expect(fresh == start)
+        let fish = AskOverlayGeometry.preservingPosition(start, from: old, to: CGSize(width: 1100, height: 800), height: 60, width: 60)
+        #expect(fish == CGSize(width: -350, height: -260))
+    }
+
     @Test func clampKeepsFixedWidthCardInsideReport() {
         #expect(AskOverlayGeometry.clamp(CGSize(width: -900, height: -900),
                                          size: CGSize(width: 800, height: 700), height: 210)

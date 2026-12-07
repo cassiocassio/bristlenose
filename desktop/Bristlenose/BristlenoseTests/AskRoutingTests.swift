@@ -13,6 +13,32 @@ struct AskRoutingTests {
         #expect(AskSession.askView("/report/screens/") == nil)
     }
 
+    @Test func navigationProbeUsesTheRealToolAndFailsClosedWithoutAReport() async {
+        let session = AskSession(bridge: nil)
+        let discussion = await session.navigationForProbe("discussion")
+        #expect(discussion["error"] as? String == "Discussion could not be opened")
+        let screens = await session.navigationForProbe("screens")
+        #expect(screens["error"] as? String == "Screens could not be opened")
+        let invalid = await session.navigationForProbe("missing")
+        #expect(invalid["error"] as? String == "no view missing")
+        #expect(!session.busy)
+    }
+
+    @Test func navigationHonoursWithheldLensesEvenOnTheirCurrentPath() async {
+        let bridge = BridgeHandler()
+        let session = AskSession(bridge: bridge)
+        bridge.currentPath = "/report/screens/"
+        bridge.screensLensAvailable = false
+        let withheld = await session.navigationForProbe("screens")
+        #expect(withheld["error"] as? String == "Screens could not be opened")
+        bridge.screensLensAvailable = true
+        let available = await session.navigationForProbe("screens")
+        #expect(available["opened"] as? String == "screens")
+        bridge.handleMessage(["type": "lens-availability", "lenses": ["screens": false]])
+        let withheldDuringRun = await session.navigationForProbe("screens")
+        #expect(withheldDuringRun["error"] as? String == "Screens could not be opened")
+    }
+
     #if canImport(FoundationModels)
     @Test @available(macOS 26.0, *)
     func inaccessibleLensesAreNotReportedAsOpen() async throws {

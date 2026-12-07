@@ -897,6 +897,17 @@ final class AskSession: ObservableObject {
         return out
     }
 
+    /// Harness-only navigation without starting an Apple or Claude turn.
+    func navigationForProbe(_ view: String) async -> [String: Any] {
+        guard !busy, activeTurn == nil else { return ["error": "turn already active"] }
+        turnCounter += 1
+        let turn = turnCounter
+        activeTurn = turn
+        busy = true
+        defer { activeTurn = nil; busy = false }
+        return await runTool("open_view", ["view": view], turn: turn) as? [String: Any] ?? ["error": "bad result"]
+    }
+
     private func readTool(_ name: String, _ args: [String: Any], turn: Int, lean: Bool? = nil) async throws -> Any {
         let reply = try await fetch("/api/dev/agent/read", method: "POST",
                                     body: ["tool": name, "args": args, "project_id": 1, "next_handle": nextHandle,
@@ -937,6 +948,7 @@ final class AskSession: ObservableObject {
     /// queued, or slow), so the tool can say so instead of claiming it.
     private func ensureLens(_ tab: Tab, turn: Int?) async -> Bool {
         guard let bridge else { return false }
+        guard bridge.lensReadiness.allows(tab), tab != .screens || bridge.screensLensAvailable else { return false }
         if Self.on(tab, path: bridge.currentPath) { return true }
         bridge.activateLens(tab)
         for _ in 0..<30 {

@@ -132,6 +132,24 @@ final class AskHarness {
                        "convs": Self.conversations.map(\.id).filter { selected($0) }])
         write(handle, renderProbe())
 
+        // This mode must never enter the provider-backed conversation loop,
+        // even if another conversation ID is supplied alongside it.
+        if only.contains("nav-only") {
+            if only.count != 1 {
+                write(handle, ["kind": "navigation", "error": "nav-only cannot be combined with conversations"])
+            } else {
+                for view in ["quotes", "discussion", "screens", "missing"] {
+                    let result = await session.navigationForProbe(view)
+                    write(handle, ["kind": "navigation", "view": view, "result": result,
+                                   "path": session.bridge?.currentPath ?? ""])
+                }
+            }
+            try? handle.close()
+            try? dir.path.write(to: latest, atomically: true, encoding: .utf8)
+            session.reset()
+            return
+        }
+
         for route in routes {
             for conv in Self.conversations where selected(conv.id) {
                 session.reset()

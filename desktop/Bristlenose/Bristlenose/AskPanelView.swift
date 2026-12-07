@@ -175,6 +175,33 @@ private struct AskFishScrollProbe: NSViewRepresentable {
     }
 }
 
+/// The four light disk colours in the Ask window experiment mockup.
+enum AskFishDiskColor: String, CaseIterable {
+    case sand, paper, accent, weed
+
+    static func resolve(_ raw: String) -> Self { Self(rawValue: raw) ?? .sand }
+    var title: String {
+        switch self {
+        case .sand: "Sand"
+        case .paper: "Paper"
+        case .accent: "Accent tint"
+        case .weed: "Weed"
+        }
+    }
+    var rgb: UInt32 {
+        switch self {
+        case .sand: 0xf5efe2
+        case .paper: 0xffffff
+        case .accent: 0xdbe7ff
+        case .weed: 0xd9efe3
+        }
+    }
+    var color: Color {
+        Color(.sRGB, red: Double((rgb >> 16) & 0xff) / 255,
+              green: Double((rgb >> 8) & 0xff) / 255, blue: Double(rgb & 0xff) / 255, opacity: 1)
+    }
+}
+
 /// Geometry for the experimental card. Offsets are from the report's bottom
 /// trailing corner; screen points use AppKit's upward-positive y axis.
 enum AskOverlayGeometry {
@@ -255,6 +282,7 @@ struct AskOverlay: View {
     @AppStorage("BristlenoseDebugAskX") private var savedX = 0.0
     @AppStorage("BristlenoseDebugAskY") private var savedY = 0.0
     @AppStorage("BristlenoseDebugAskHeight") private var savedHeight = 210.0
+    @AppStorage("BristlenoseDebugAskFishColor") private var fishColor = AskFishDiskColor.sand.rawValue
     @State private var resting = CGSize.zero
     @State private var chosenHeight: CGFloat = 210
     @State private var dragStart: CGSize?
@@ -270,9 +298,9 @@ struct AskOverlay: View {
 
     @ViewBuilder private var fishBackground: some View {
         if reduceMotion {
-            Circle().fill(.regularMaterial)
+            Circle().fill(AskFishDiskColor.resolve(fishColor).color)
         } else {
-            Circle().fill(.regularMaterial).matchedGeometryEffect(id: "ask-surface", in: askSurface)
+            Circle().fill(AskFishDiskColor.resolve(fishColor).color).matchedGeometryEffect(id: "ask-surface", in: askSurface)
         }
     }
 
@@ -404,8 +432,12 @@ struct AskOverlay: View {
                         host.presentation = .composer
                     }
                 } label: {
-                    Image("ask-fish").resizable().scaledToFit().frame(width: 50, height: 50)
-                        .clipShape(Circle()).padding(5).background(fishBackground)
+                    ZStack {
+                        fishBackground
+                        Image("ask-fish").resizable().scaledToFit().frame(width: 50, height: 50)
+                            .blendMode(.multiply)
+                    }
+                        .frame(width: 60, height: 60).compositingGroup()
                         .shadow(radius: 5, y: 2)
                         .offset(AskOverlayGeometry.fishOffset(CGSize(width: hoverForce.width + scrollForce.width,
                                                                     height: hoverForce.height + scrollForce.height)))
@@ -422,6 +454,17 @@ struct AskOverlay: View {
                 }
                 .simultaneousGesture(drag(card: false))
                 .contextMenu {
+                    Menu("Disk Colour") {
+                        ForEach(AskFishDiskColor.allCases, id: \.rawValue) { option in
+                            Button { fishColor = option.rawValue } label: {
+                                if option == AskFishDiskColor.resolve(fishColor) {
+                                    Label(option.title, systemImage: "checkmark")
+                                } else {
+                                    Text(option.title)
+                                }
+                            }
+                        }
+                    }
                     Button("Hide Ask") { host.attach(bridge); host.presentation = .hidden }
                 }
             } else if mode == .composer {

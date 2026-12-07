@@ -6,6 +6,15 @@ import Testing
 
 @MainActor
 struct AskOverlayGeometryTests {
+    @Test func fishDiskChoicesMatchTheMockupAndInvalidPreferencesFallBack() {
+        #expect(AskFishDiskColor.allCases.count == 4)
+        #expect(AskFishDiskColor.resolve("sand").rgb == 0xf5efe2)
+        #expect(AskFishDiskColor.resolve("paper").rgb == 0xffffff)
+        #expect(AskFishDiskColor.resolve("accent").rgb == 0xdbe7ff)
+        #expect(AskFishDiskColor.resolve("weed").rgb == 0xd9efe3)
+        #expect(AskFishDiskColor.resolve("invalid") == .sand)
+    }
+
     @Test func screenTranslationUsesStableCoordinatesAcrossDisplays() {
         #expect(AskOverlayGeometry.screenTranslation(from: CGPoint(x: -600, y: 300),
                                                      to: CGPoint(x: -450, y: 240))

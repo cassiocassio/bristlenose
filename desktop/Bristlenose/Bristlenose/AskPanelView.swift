@@ -441,6 +441,7 @@ struct AskOverlay: View {
                 .clipShape(RoundedRectangle(cornerRadius: 16)).shadow(radius: 10, y: 4)
                 .overlay(alignment: .top) { resizeEdge(top: true) }
                 .overlay(alignment: .bottom) { resizeEdge(top: false) }
+                .onExitCommand { host.presentation = .fish }
             }
         }
         .padding(12)

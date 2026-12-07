@@ -132,6 +132,40 @@ final class AskHarness {
                        "convs": Self.conversations.map(\.id).filter { selected($0) }])
         write(handle, renderProbe())
 
+        // A native report snapshot is strictly model-free, including when a
+        // caller accidentally combines it with a conversation ID.
+        if only.contains("fish-view-only") {
+            if only.count != 1 {
+                write(handle, ["kind": "fish_snapshot", "error": "fish-view-only cannot be combined with conversations"])
+            } else if let web = session.bridge?.webView, let reportWindow = web.window,
+                      window === reportWindow, let content = reportWindow.contentView {
+                AskHost.shared.presentation = .fish
+                try? await Task.sleep(for: .seconds(1))
+                if let bitmap = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
+                    content.cacheDisplay(in: content.bounds, to: bitmap)
+                    if let png = bitmap.representation(using: .png, properties: [:]) {
+                        do {
+                            try png.write(to: dir.appendingPathComponent("fish-window.png"))
+                            write(handle, ["kind": "fish_snapshot", "status": "captured",
+                                           "width": bitmap.pixelsWide, "height": bitmap.pixelsHigh])
+                        } catch {
+                            write(handle, ["kind": "fish_snapshot", "error": "snapshot could not be written"])
+                        }
+                    } else {
+                        write(handle, ["kind": "fish_snapshot", "error": "snapshot could not be encoded"])
+                    }
+                } else {
+                    write(handle, ["kind": "fish_snapshot", "error": "window snapshot unavailable"])
+                }
+            } else {
+                write(handle, ["kind": "fish_snapshot", "error": "report overlay window unavailable"])
+            }
+            try? handle.close()
+            try? dir.path.write(to: latest, atomically: true, encoding: .utf8)
+            session.reset()
+            return
+        }
+
         // A local reference probe is isolated from provider conversations even
         // if a caller accidentally supplies another harness ID.
         if only.contains("discussion-nav-only") {

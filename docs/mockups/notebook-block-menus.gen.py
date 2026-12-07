@@ -111,7 +111,6 @@ NEW = {
     "moveBlocksDown": "Move Blocks Down",
     "showInSignals": "Show in Signals",
     "removeCountFromNotebook": "Remove {n} Quotes from Notebook",
-    "gather": "Gather Under New Heading",
 }
 
 
@@ -306,8 +305,8 @@ CASES = [
         ),
     },
     {
-        "id": "scattered-a",
-        "title": "Mixed, with gaps: §9 #5 (a) or (b)",
+        "id": "scattered",
+        "title": "Mixed, with gaps",
         "where": "inside a selection of two quotes and a paragraph, apart",
         "page": page([(Q1, True), (P2, False), (Q2, True), (P3, True), (Q3, False)], 2),
         "menu": [
@@ -318,43 +317,9 @@ CASES = [
         ],
         "new": [CUT, COPY, PASTE, new("moveBlocksUp"), new("moveBlocksDown"), DELETE],
         "note": (
-            "The same menu as together. What Move does is §9 #5: (a) gathers the picked blocks at the "
-            "first one and steps them as one; (b) steps each past its neighbour, gaps kept. Cut then "
-            "Paste gathers them in page order either way (your ruling)."
-        ),
-    },
-    {
-        "id": "scattered-c",
-        "title": "Mixed, with gaps: §9 #5 (c)",
-        "where": "the same selection",
-        "page": page([(Q1, True), (P2, False), (Q2, True), (P3, True), (Q3, False)], 2),
-        "menu": [
-            [CUT, COPY, COPY_2, PASTE],
-            [s("desktop:menu.quotes.starCount", 2)],
-            [DELETE],
-        ],
-        "new": [CUT, COPY, PASTE, DELETE],
-        "note": (
-            "(c) Move is not offered with gaps. The Format menu greys it today; a context menu leaves it "
-            "out rather than show a dead row (rule 2). Cut and Paste is the way to gather."
-        ),
-    },
-    {
-        "id": "gather",
-        "title": "Your call: Gather Under New Heading",
-        "where": "the same selection",
-        "page": page([(Q1, True), (P2, False), (Q2, True), (P3, True), (Q3, False)], 2),
-        "menu": [
-            [CUT, COPY, COPY_2, PASTE],
-            [new("moveBlocksUp"), new("moveBlocksDown"), new("gather")],
-            [s("desktop:menu.quotes.starCount", 2)],
-            [DELETE],
-        ],
-        "new": [CUT, COPY, PASTE, new("moveBlocksUp"), new("moveBlocksDown"), new("gather"), DELETE],
-        "note": (
-            "A new feature, not in the proposal's table: the picked blocks move, in page order, under a "
-            "new empty heading put where the first one was, with the caret in the heading. It is the "
-            "storytelling step (pick scattered quotes, gather them, name the group) in one choice."
+            "The same menu as together. Move gathers the picked blocks at the first one, in page order, "
+            "and steps them as one (§9 #5 (a), ruled 7 Dec): what a drop of the same selection does. "
+            "Cut then Paste gathers them in page order too, below the block you right-click."
         ),
     },
 ]
@@ -483,7 +448,6 @@ def string_plan() -> str:
         (new("showInSignals"), "a signal card", "Sibling of the shipped Show in Quotes."),
         ("Remove {count} Quotes from Notebook", "several quotes only",
          "Plural of the shipped Remove from Notebook, _one and _other."),
-        (new("gather"), "several blocks (your call)", "Only if you rule it in."),
         ("Copy {count} Quotes", "mixed selections",
          "Shipped in common.json (the web's Copy menu); the Mac table has no counted Copy yet, so it is a "
          "move, not a new word."),
@@ -504,18 +468,21 @@ picked, and in a card's title or note: WebKit's text menu, unchanged (N18).</li>
 that doesn't apply is left out, not greyed.</li>
 <li><b>Mixed selections</b>: an item shows when it acts on at least one picked block, and counts what it acts
 on ("Star 2 Quotes"), as the Quotes menu does.</li>
-<li><b>With gaps</b>: the same menu as together, but for Move (§9 #5). Cut then Paste gathers, in page order.</li>
+<li><b>With gaps</b>: the same menu as together. Move gathers the blocks, in page order, and steps them as one
+(§9 #5 (a)); so does Cut then Paste.</li>
 <li><b>One list, two renderings.</b> The page builds the list; the Mac draws it with AppKit, the browser draws
 it as the grip's menu (§9 #3), so the two cannot drift.</li>
 </ol>
-<h2>Open choices</h2>
+<h2>Ruled (7 Dec)</h2>
 <ul>
-<li><b>§9 #5</b>, Move with gaps: frames "(a) or (b)" and "(c)".</li>
-<li><b>Count Delete?</b> "Delete 4 Blocks" says how much goes; the Finder's Move to Trash doesn't count, and
-Undo is there. Drawn uncounted.</li>
-<li><b>Gather Under New Heading</b>: in or out (its own frame).</li>
-<li><b>Where Paste lands</b>: drawn as "below the block you clicked", never replacing the selection, because a
-right-click has no caret. With Cut, that is how a scattered pick is gathered somewhere new.</li>
+<li><b>§9 #5, Move with gaps: (a).</b> Move Blocks Up / Down gathers the picked blocks at the first one, in page
+order, and steps them as one, as a drop does. One frame now, "Mixed, with gaps".</li>
+<li><b>Delete is not counted.</b> The Finder's Move to Trash doesn't count, and Undo is there. Remove from Notebook
+still counts when only quotes are picked: it is the item that says the quotes live on.</li>
+<li><b>Gather Under New Heading: left out.</b> With Move gathering, it is Move then typing a heading: one step
+saved for a new word and a new feature in the beta. Revisit if researchers ask for it.</li>
+<li><b>Paste lands below the block you right-click</b>, never replacing the selection: a right-click has no caret.
+With Cut, that is how a scattered pick is gathered somewhere new.</li>
 </ul>
 <h2>Fixed since the chat table</h2>
 <ul>

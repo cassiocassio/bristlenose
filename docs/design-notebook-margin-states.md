@@ -257,7 +257,7 @@ From building the tables, 6 Dec 2026. **F** findings are in the product; **L** f
   - **A drag that leaves the page** (to the sidebar, or another app) must never remove its blocks, and holes closed for it should reopen while the pointer is off the page: a drop between apps is a copy (HIG).
   - **No copy promise:** set `effectAllowed = 'move'`, so Option never shows the copy pointer for a drag of blocks the page keeps once.
   - **Sizing the room needs drawn cards:** the shipped card's `content-visibility: auto` gives an undrawn card a placeholder height.
-  - **Open, for the owner:** whether Shift-click can shrink a range (check the Finder by hand), a plain click selecting a card (it clashes with click-to-edit), the badge's colour, a 3-point drag start, marking a heading's section on press, ⌘X/⌘V and Move Up/Down on a scattered selection, VoiceOver announcements (new strings), and a context menu on the grip.
+  - **Open, for the owner:** whether Shift-click can shrink a range (check the Finder by hand), a plain click selecting a card (it clashes with click-to-edit), the badge's colour, a 3-point drag start, marking a heading's section on press, ⌘X/⌘V on a scattered selection (Move Up/Down gathers it: §9, ruled 7 Dec), VoiceOver announcements (new strings), and a context menu on the grip.
 - From the accessibility review (6 Dec). **Done in the product:** a repeated message is announced again (each a new node in its own visually hidden live region); routine "Saving…" and "Saved" are shown, not said, and a save that went wrong is said; Format ▸ Insert… starts a line below a selected card or blocks, as the +; the editor is `aria-multiline`; selected blocks carry the shipped selection edge (4.02:1 light, 4.67:1 dark, where the fill alone is 1.11:1 and 1.14:1). **Not done, with what each needs:**
   - **Announcements, proposed for the owner to approve** (new keys in `notebook.json`, all 21 locales; plain words, no em dash). Said through the same live region:
 
@@ -285,10 +285,19 @@ Each with what it would change, so an answer is enough to build it.
 | **A drop onto another project** | (a) a copy there: the words, speaker code and timecode, with the study it came from noted, and no live link. (b) Not allowed: no highlight on another project's row. | (a) a new block kind or a pasted snapshot, a consent note (participants consented to one study; `docs/methodology/consent-gradient.md`), and the sidebar's spring-loading (filed in the launch inventory). (b) nothing beyond the sidebar drop on this project's rows. |
 | **The grip's menu** (the lab switch) | (a) build it: a click on the grip opens Move Block Up, Move Block Down, Remove. (b) leave the click as select only. | (a) the browser gets a way to move a block without dragging (WCAG 2.5.7); shipped strings; the lab's `gripmenu.cjs` is the behaviour spec. (b) the browser still lacks one; the Mac has Format ▸ Move Block. |
 | **Announcements** | approve, reword or drop the wording in §8 | approved keys go into all 21 locales, then into the live region. |
-| **One step for a selection with gaps** | (a) Move Up/Down gathers it, as a drop does. (b) Each block steps past its neighbour, gaps kept. (c) Greyed, as now. | the lab's menu and the Mac menu follow the rule; ⌘X/⌘V gathers either way. |
+| **One step for a selection with gaps** — **ruled 7 Dec: (a)** | (a) Move Up/Down gathers it, as a drop does. (b) Each block steps past its neighbour, gaps kept. (c) Greyed, as now. | (a): the picked blocks gather at the first one, in page order, and step as one. Not built yet: the lab's menu and the Mac's Format menu still grey it (c). ⌘X/⌘V gathers either way. |
 | **The grip and its target** | the lab's presets A–E | the grip's size, and with it the last target under 24 px. |
 | **Shift-click after ⌘-clicks** | (a) adds the run, as now. (b) replaces the last Shift range, so it can shrink (what the Finder probably does; check by hand: list view, click A, ⌘-click D, Shift-click F, then Shift-click E). | `select()` in the lab, and the product's port. |
 | **Smaller choices** | the badge's colour (the Finder's red or the accent); a 3-point drag start (the HIG) or the house's 4 px; marking a heading's whole section on press | each is one line in the lab. |
+
+**The right-click menu on blocks (ruled 7 Dec).** The proposal is drawn word by word in `docs/mockups/notebook-block-menus.html`: one menu per kind of selection (a text block, a quote, a signal, several quotes, mixed, mixed with gaps), Finder-style targeting, one fixed group order with groups that don't apply left out, counted items in a mixed selection, and one list drawn natively on the Mac and as the grip's menu in the browser. The owner took the proposal's picks on its four open choices:
+
+- **Move with gaps:** (a), above.
+- **Delete is not counted** ("Delete", not "Delete 4 Blocks"), as the Finder's Move to Trash; Undo is there. Remove from Notebook still counts when only quotes are picked.
+- **Gather Under New Heading is left out.** With Move gathering, it saves one step for a new string and a new feature; revisit if researchers ask.
+- **Paste lands below the block right-clicked**, never replacing the selection.
+
+Not built. New strings when it is: Cut, Copy, Paste, Delete (keys for the browser's menu; AppKit translates its own), Move Blocks Up / Down, Show in Signals, Remove {count} Quotes from Notebook.
 
 **From the security review of the Notebook's export and share (6 Dec), for the owner.** Fixed already: the share download hands over only the export just made (b44bb7e20); the writers check a stored link again (e7b40d7da). Waiting on a ruling, because each changes what Bristlenose deletes, checks or promises:
 

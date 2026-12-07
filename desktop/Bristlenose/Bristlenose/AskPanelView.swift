@@ -86,17 +86,21 @@ private struct AskCoverageProbe: NSViewRepresentable {
     func makeNSView(context: Context) -> CoverageView {
         let view = CoverageView()
         view.bridge = bridge
+        view.owner = AskHost.shared.beginCoverage(for: bridge)
         return view
     }
 
     func updateNSView(_ view: CoverageView, context: Context) {
-        view.bridge = bridge
+        if view.bridge !== bridge {
+            view.bridge = bridge
+            view.owner = AskHost.shared.beginCoverage(for: bridge)
+        }
         DispatchQueue.main.async { [weak view] in view?.measure() }
     }
 
     static func dismantleNSView(_ view: CoverageView, coordinator: ()) {
         guard let bridge = view.bridge else { return }
-        if AskHost.shared.session.bridge === bridge { AskHost.shared.coveredRect = nil }
+        guard AskHost.shared.endCoverage(owner: view.owner, bridge: bridge) else { return }
         guard let web = bridge.webView else { return }
         DispatchQueue.main.async { [weak bridge, weak web] in
             guard let bridge, let web else { return }
@@ -117,6 +121,7 @@ private struct AskCoverageProbe: NSViewRepresentable {
 
     final class CoverageView: NSView {
         weak var bridge: BridgeHandler?
+        var owner: UUID?
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func layout() { super.layout(); measure() }
         override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); measure() }
@@ -131,10 +136,7 @@ private struct AskCoverageProbe: NSViewRepresentable {
             let covered = ["x": Double(rect.minX), "y": Double(top),
                            "width": Double(rect.width), "height": Double(rect.height),
                            "viewWidth": Double(web.bounds.width), "viewHeight": Double(web.bounds.height)]
-            guard AskHost.shared.coveredRect != covered else { return }
-            AskHost.shared.coveredRect = covered
-            AskHost.shared.coveredRectRevision += 1
-            let revision = AskHost.shared.coveredRectRevision
+            guard let revision = AskHost.shared.updateCoverage(covered, owner: owner, bridge: bridge) else { return }
             Task { @MainActor [weak web] in
                 guard let web else { return }
                 _ = try? await web.callAsyncJavaScript("window.__bristlenoseAgent?.updateCoveredRect(a, revision)",

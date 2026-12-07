@@ -15,6 +15,34 @@ struct AskOverlayGeometryTests {
         #expect(AskFishDiskColor.resolve("invalid") == .sand)
     }
 
+    @Test func coverageBelongsToTheNewestCardAndReport() throws {
+        let host = AskHost()
+        let firstReport = BridgeHandler()
+        let secondReport = BridgeHandler()
+        host.attach(firstReport)
+        let older = try #require(host.beginCoverage(for: firstReport))
+        let rect: [String: Double] = ["x": 20, "y": 30, "width": 380, "height": 210]
+        let firstRevision = try #require(host.updateCoverage(rect, owner: older, bridge: firstReport))
+        #expect(host.updateCoverage(rect, owner: older, bridge: firstReport) == nil)
+
+        let newer = try #require(host.beginCoverage(for: firstReport))
+        #expect(host.coveredRect == nil) // do not claim the old card's rectangle
+        #expect(host.updateCoverage(rect, owner: older, bridge: firstReport) == nil)
+        #expect(!host.endCoverage(owner: older, bridge: firstReport))
+        let newRevision = try #require(host.updateCoverage(rect, owner: newer, bridge: firstReport))
+        #expect(newRevision > firstRevision)
+        #expect(!host.endCoverage(owner: older, bridge: firstReport))
+        #expect(host.coveredRect == rect)
+
+        host.attach(secondReport)
+        #expect(host.coveredRect == nil)
+        #expect(host.endCoverage(owner: newer, bridge: firstReport)) // clean the old report
+        let secondOwner = try #require(host.beginCoverage(for: secondReport))
+        _ = try #require(host.updateCoverage(rect, owner: secondOwner, bridge: secondReport))
+        #expect(host.endCoverage(owner: secondOwner, bridge: secondReport))
+        #expect(host.coveredRect == nil)
+    }
+
     @Test func conversationGrowthRespectsManualAndExistingSizes() {
         #expect(AskOverlayGeometry.contentHeight(current: 210, ideal: 300, reportHeight: 700, manual: false) == 300)
         #expect(AskOverlayGeometry.contentHeight(current: 210, ideal: 900, reportHeight: 700, manual: false) == 360)

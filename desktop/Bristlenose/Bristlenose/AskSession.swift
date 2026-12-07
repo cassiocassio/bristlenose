@@ -2531,6 +2531,35 @@ final class AskHost: ObservableObject {
     var coveredRect: [String: Double]?
     /// Orders asynchronous geometry messages for this app process.
     var coveredRectRevision = 0
+    private var coveredRectOwner: UUID?
+
+    /// A newly mounted card replaces the old view even before it is measured.
+    func beginCoverage(for bridge: BridgeHandler) -> UUID? {
+        guard session.bridge === bridge else { return nil }
+        let owner = UUID()
+        coveredRectOwner = owner
+        coveredRect = nil
+        return owner
+    }
+
+    /// Only the currently mounted card can publish geometry.
+    func updateCoverage(_ rect: [String: Double], owner: UUID?, bridge: BridgeHandler) -> Int? {
+        guard session.bridge === bridge, let owner, coveredRectOwner == owner else { return nil }
+        guard coveredRect != rect else { return nil }
+        coveredRect = rect
+        coveredRectRevision += 1
+        return coveredRectRevision
+    }
+
+    /// An obsolete view cannot clear a newer card. A previous report still
+    /// needs its own web page cleaned up after the host changes reports.
+    func endCoverage(owner: UUID?, bridge: BridgeHandler) -> Bool {
+        guard session.bridge === bridge else { return true }
+        guard let owner, coveredRectOwner == owner else { return false }
+        coveredRectOwner = nil
+        coveredRect = nil
+        return true
+    }
 
     /// Point Ask at this report window. A different window starts afresh;
     /// the never-attached stand-in (no report in front) changes nothing.
@@ -2538,6 +2567,8 @@ final class AskHost: ObservableObject {
         guard bridge !== BridgeHandler.unattached else { return }
         studyName = bridge.askStudyName
         if session.bridge !== bridge {
+            coveredRect = nil
+            coveredRectOwner = nil
             session.reset()
             session = AskSession(bridge: bridge)
             draft = ""

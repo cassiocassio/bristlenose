@@ -483,9 +483,11 @@ struct AskPanelView: View {
                     .padding(.bottom, 10)
                     .background(.bar)
             }
-            .defaultFocus($composerFocused, true)
+            .defaultFocus($composerFocused, draft.isEmpty)
             .task {
+                guard draft.isEmpty else { return }
                 await Task.yield()
+                guard draft.isEmpty else { return }
                 composerFocused = true
             }
     }

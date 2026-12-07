@@ -1228,7 +1228,27 @@ final class AskSession: ObservableObject {
                     return { matched: true, in_view: r.bottom > 0 && r.top < innerHeight,
                              top: Math.round(r.top), bottom: Math.round(r.bottom), viewport: innerHeight };
                     """, arguments: ["a": ["kind": kind, "id": id]], in: nil, contentWorld: .page) as? [String: Any] ?? [:]
-                results.append(["case": name, "status": (observed["matched"] as? Bool == true) ? "matched" : "not_matched", "geometry": observed])
+                // The marker is immediate; clearance is recorded only after the
+                // bridge's scroll correction has settled. Missing diagnostics
+                // must not be mistaken for an uncovered destination.
+                let covered = AskHost.shared.session === self && AskHost.shared.presentation == .composer
+                    ? AskHost.shared.coveredRect : nil
+                try? await Task.sleep(for: .seconds(2))
+                let snap = try? await agentJS("snapshot()", [:]) as? [String: Any]
+                let clearance = snap?["lastAskReveal"] as? [String: Any]
+                let expected = kind == "discussion_item"
+                    ? ["dl-ask-item-" + id, "dl-nav-item-" + id]
+                    : ["dl-ask-section-" + id, "dl-h-" + id]
+                let clearanceStatus: String
+                if covered == nil { clearanceStatus = "no_composer_geometry" }
+                else if clearance == nil { clearanceStatus = "not_settled" }
+                else if !expected.contains(clearance?["id"] as? String ?? "") { clearanceStatus = "wrong_target" }
+                else if clearance?["anchorVisible"] as? Bool == true { clearanceStatus = "visible" }
+                else { clearanceStatus = "obscured_or_offscreen" }
+                var details = clearance ?? [:]
+                details.removeValue(forKey: "id")
+                results.append(["case": name, "status": (observed["matched"] as? Bool == true) ? "matched" : "not_matched",
+                                "geometry": observed, "clearance_status": clearanceStatus, "clearance": details])
             }
             return results
         } catch {

@@ -22,7 +22,7 @@ Contributor tool only — never invoked by the Bristlenose runtime, sidecar,
 PyInstaller bundle, or pipeline. Run manually to refresh the agent reference
 corpus. Determinism: re-running against unchanged source produces zero-diff
 output (per-file content-hash sidecars gate writes). Last manual zero-diff
-verification: 16 May 2026 (hig corpus).
+verification: 7 Dec 2026 (hig corpus, 63 pages).
 """
 
 from __future__ import annotations
@@ -65,6 +65,10 @@ class CorpusConfig:
                                      # (one level up — DocC framework landing)
 
 
+# HIG manifest — the pages a Mac app review cites. 11 pages from 16 May 2026;
+# widened on 7 Dec 2026 with menus, windows, toolbars, keyboard and the other
+# Mac pages a review had nothing to cite for. The live HIG has ~158 pages; the
+# iOS/watchOS/visionOS-only ones stay out on purpose.
 HIG_PAGES: dict[str, list[str]] = {
     "foundations": [
         "color",
@@ -73,14 +77,70 @@ HIG_PAGES: dict[str, list[str]] = {
         "layout",
         "accessibility",
         "writing",
+        "design-principles",
+        "app-icons",
+        "icons",
+        "sf-symbols",
+        "dark-mode",
+        "motion",
+        "privacy",
+        "right-to-left",
     ],
     "components": [
         "sidebars",
         "context-menus",
+        "menus",
+        "the-menu-bar",
+        "edit-menus",
+        "dock-menus",
+        "toolbars",
+        "windows",
+        "panels",
+        "split-views",
+        "tab-views",
+        "lists-and-tables",
+        "outline-views",
+        "column-views",
+        "search-fields",
+        "text-fields",
+        "labels",
+        "popovers",
+        "sheets",
+        "alerts",
+        "buttons",
+        "pop-up-buttons",
+        "pull-down-buttons",
+        "toggles",
+        "segmented-controls",
+        "disclosure-controls",
+        "progress-indicators",
+        "scroll-views",
+        "web-views",
     ],
     "patterns": [
         "feedback",
         "modality",
+        "undo-and-redo",
+        "drag-and-drop",
+        "settings",
+        "launching",
+        "onboarding",
+        "loading",
+        "searching",
+        "file-management",
+        "going-full-screen",
+        "multitasking",
+        "offering-help",
+        "entering-data",
+        "collaboration-and-sharing",
+    ],
+    "inputs": [
+        "keyboards",
+        "pointing-devices",
+        "focus-and-selection",
+    ],
+    "technologies": [
+        "generative-ai",
     ],
     "platforms": [
         "designing-for-macos",

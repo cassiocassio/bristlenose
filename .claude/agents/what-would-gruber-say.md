@@ -170,15 +170,14 @@ user to fix, not something to paper over by scraping into `docs/` or
 similar. Apple's content is copyrighted; structural-default-outside-repo
 is the design.
 
-Expected layout:
-
-```
-<corpus-root>/
-  foundations/{accessibility,color,layout,materials,typography,writing}.md
-  components/{context-menus,sidebars}.md
-  patterns/{feedback,modality}.md
-  platforms/designing-for-macos.md
-```
+Layout: `<corpus-root>/<category>/<slug>.md`, with categories `foundations`,
+`components`, `patterns`, `inputs`, `technologies` and `platforms`. **Read
+`<corpus-root>/_index.md` for the page list** before deciding a page isn't
+there. It covers the Mac-relevant pages (menus, the menu bar, toolbars,
+windows, keyboards, undo and redo, drag and drop, settings and more), not
+the iOS/watchOS/visionOS-only ones. The list lives in `HIG_PAGES` in
+`scripts/scrape-apple-corpus.py`; a page the review needs and the corpus
+lacks is a line to add there, then a re-scrape.
 
 Each file has stable section anchors of the form `{#kebab-case-heading}`
 written directly after the heading text — these are what the citation

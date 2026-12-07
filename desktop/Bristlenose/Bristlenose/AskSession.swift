@@ -1091,10 +1091,13 @@ final class AskSession: ObservableObject {
             target["sourceType"] = ref.fields["source_type"]
         default: break
         }
+        // A reveal without a floating card still orders against its delayed
+        // teardown and against earlier asynchronous reveal calls.
+        AskHost.shared.coveredRectRevision += 1
+        target["coveredRevision"] = AskHost.shared.coveredRectRevision
         if AskHost.shared.session === self, AskHost.shared.presentation == .composer,
            let covered = AskHost.shared.coveredRect {
             target["covered"] = covered
-            target["coveredRevision"] = AskHost.shared.coveredRectRevision
         }
         guard let result = try await agentJS("revealWithStatus(a.t)", ["t": target]) as? [String: Any],
               let cancelled = result["cancelled"] as? Bool else { throw AskError.badReply("reveal") }

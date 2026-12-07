@@ -207,6 +207,7 @@ let cancelAskReveal: (() => void) | undefined;
 let updateAskCover: ((covered: AskCoveredRect) => void) | undefined;
 let lastNativeCoverRevision = 0;
 let lastClosedCoverRevision = 0;
+let lastNativeRevealRevision = 0;
 let latestNativeCover: { revision: number; covered: AskCoveredRect } | undefined;
 
 /** A native Ask gesture takes precedence over a pending report jump. */
@@ -312,16 +313,26 @@ export async function agentReveal(target: AskRevealTarget): Promise<string | nul
 
 let revealGeneration = 0;
 export async function agentRevealWithStatus(target: AskRevealTarget): Promise<AskRevealOutcome> {
-  // A delayed call from a closed card must not replace a newer reveal.
-  if (target.covered && Number.isSafeInteger(target.coveredRevision) &&
-      (target.coveredRevision ?? 0) > 0 && (target.coveredRevision ?? 0) <= lastClosedCoverRevision)
+  const revision = target.coveredRevision;
+  const ordered = revision !== undefined && Number.isSafeInteger(revision) && revision > 0;
+  // Older reveals cannot displace a newer one, including a detached-window
+  // reveal without card geometry. Newer card geometry also supersedes an old
+  // detached reveal, which otherwise might jump beneath the reopened card.
+  if (ordered && (revision <= lastClosedCoverRevision || revision <= lastNativeRevealRevision ||
+      (!target.covered && revision < lastNativeCoverRevision)))
     return { id: null, cancelled: true };
+  if (ordered) {
+    lastNativeRevealRevision = revision;
+    if (!target.covered) {
+      lastNativeCoverRevision = revision;
+      latestNativeCover = undefined;
+    }
+  }
   cancelAskReveal?.();
   const generation = ++revealGeneration;
   lastAskReveal = null;
   const userInput = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
   let latestCover = target.covered;
-  const revision = target.coveredRevision;
   if (validCoveredRect(target.covered) && revision !== undefined && Number.isSafeInteger(revision) && revision > 0) {
     if (latestNativeCover && latestNativeCover.revision > revision) {
       latestCover = latestNativeCover.covered;

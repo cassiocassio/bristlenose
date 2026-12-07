@@ -342,6 +342,42 @@ describe("Ask reveal at page ends", () => {
     expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);
   });
 
+  it("orders detached reveals against delayed closes and older jumps", async () => {
+    const pending = agentRevealWithStatus({ kind: "section", label: "Checkout", coveredRevision: 30002 });
+    expect(agentCloseOverlay(30001)).toBe(false);
+    expect(await agentRevealWithStatus({ kind: "quote", id: "stale", coveredRevision: 30000 }))
+      .toEqual({ id: null, cancelled: true });
+    const heading = document.createElement("h3");
+    heading.id = "section-detached";
+    heading.textContent = "Checkout";
+    Object.defineProperty(heading, "offsetParent", { value: document.body });
+    heading.scrollIntoView = vi.fn();
+    document.body.append(heading);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toEqual({ id: heading.id, cancelled: false });
+    expect(heading.scrollIntoView).toHaveBeenCalledOnce();
+
+    // An older covered reveal must not replace a newer pending reveal.
+    const grown = { x: 0, y: 250, width: 300, height: 240, viewWidth: 1000, viewHeight: 500 };
+    const next = agentRevealWithStatus({ kind: "section", label: "Billing", covered: grown, coveredRevision: 30004 });
+    expect(await agentRevealWithStatus({ kind: "quote", id: "stale", covered: grown, coveredRevision: 30003 }))
+      .toEqual({ id: null, cancelled: true });
+    const billing = document.createElement("h3");
+    billing.id = "section-billing";
+    billing.textContent = "Billing";
+    Object.defineProperty(billing, "offsetParent", { value: document.body });
+    billing.scrollIntoView = vi.fn();
+    billing.getBoundingClientRect = () => new DOMRect(100, 100, 100, 30);
+    document.body.append(billing);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await next).toEqual({ id: billing.id, cancelled: false });
+
+    // An old detached call must not replace a reopened card's newer state.
+    agentUpdateCoveredRect(grown, 30007);
+    expect(await agentRevealWithStatus({ kind: "quote", id: "stale", coveredRevision: 30006 }))
+      .toEqual({ id: null, cancelled: true });
+  });
+
   it("re-clears a settled target when the card grows", async () => {
     scroll = 300;
     const target = targetAt(600);

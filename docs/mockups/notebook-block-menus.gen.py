@@ -319,7 +319,7 @@ CASES = [
         "note": (
             "The same menu as together. Move gathers the picked blocks at the first one, in page order, "
             "and steps them as one (§9 #5 (a), ruled 7 Dec): what a drop of the same selection does. "
-            "Cut then Paste gathers them in page order too, below the block you right-click."
+            "Cut then Paste gathers them in page order too; Paste lands after the run you right-click in."
         ),
     },
 ]
@@ -481,8 +481,11 @@ order, and steps them as one, as a drop does. One frame now, "Mixed, with gaps".
 still counts when only quotes are picked: it is the item that says the quotes live on.</li>
 <li><b>Gather Under New Heading: left out.</b> With Move gathering, it is Move then typing a heading: one step
 saved for a new word and a new feature in the beta. Revisit if researchers ask for it.</li>
-<li><b>Paste lands below the block you right-click</b>, never replacing the selection: a right-click has no caret.
-With Cut, that is how a scattered pick is gathered somewhere new.</li>
+<li><b>Paste never replaces, as in Notes</b> (owner, 7 Dec). On words with nothing picked it goes where a click
+would leave the caret (WebKit's own menu, as today). On a block, after that block; inside a picked run, after the
+run's last block, so the paste never splits it; inside a scattered pick, after the run you clicked in. ⌘V still
+replaces a block selection: Notes has the same split. With Cut, that is how a scattered pick is gathered
+somewhere new.</li>
 </ul>
 <h2>Fixed since the chat table</h2>
 <ul>

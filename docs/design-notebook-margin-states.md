@@ -295,7 +295,7 @@ Each with what it would change, so an answer is enough to build it.
 - **Move with gaps:** (a), above.
 - **Delete is not counted** ("Delete", not "Delete 4 Blocks"), as the Finder's Move to Trash; Undo is there. Remove from Notebook still counts when only quotes are picked.
 - **Gather Under New Heading is left out.** With Move gathering, it saves one step for a new string and a new feature; revisit if researchers ask.
-- **Paste lands below the block right-clicked**, never replacing the selection.
+- **Paste never replaces, as in Notes** (the owner's check: a right-click on an unselected item in Notes selects it, and Paste appends after it). On words with nothing picked, it goes where a click would leave the caret (WebKit's menu, as today). On a block, after that block. Inside a picked run, after the run's last block, so the paste never splits it. Inside a scattered pick, after the run clicked in. The last two extend what was checked in Notes, which may differ for a right-click inside an existing selection. ⌘V still replaces a block selection; Notes splits the same way.
 
 Not built. New strings when it is: Cut, Copy, Paste, Delete (keys for the browser's menu; AppKit translates its own), Move Blocks Up / Down, Show in Signals, Remove {count} Quotes from Notebook.
 

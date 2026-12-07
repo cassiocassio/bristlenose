@@ -6,7 +6,7 @@ import WebKit
 // docs/mockups/agent-panel.html where the spike reaches: step lines, one line
 // of meaning with references drawn as links, next steps as cartouches, the
 // preview card after the turn, a floating composer with a round up-arrow Send,
-// and the model pop-up below it on the trailing side as borderless text.
+// and a plain engine label below it on the trailing side.
 //
 // Strings are English only: a DEBUG-only spike surface (brief: ask before
 // shipping English only; this does not ship).
@@ -330,7 +330,9 @@ struct AskPanelView: View {
                     .fill(Color(nsColor: .textBackgroundColor))
                     .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
             )
-            modelPopUp
+            Text(session.route.displayName)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Model: \(session.route.displayName)")
         }
     }
 
@@ -375,27 +377,6 @@ struct AskPanelView: View {
         if session.send(draft) { draft = "" }
     }
 
-    private var modelPopUp: some View {
-        Menu {
-            Picker(selection: $session.route) {
-                Text("Automatic").tag(AskRoute.automatic)
-                Text("Apple Intelligence").tag(AskRoute.appleOnDevice)
-                Text("Claude").tag(AskRoute.claude)
-            } label: { EmptyView() }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            Divider()
-            Button("LLM Provider…") { SettingsWindow.shared.show(pane: .llm) }
-        } label: {
-            Text(session.route.displayName)
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize(horizontal: true, vertical: false)
-        .foregroundStyle(.secondary)
-        .disabled(session.busy)
-        .accessibilityLabel("Model")
-        .accessibilityValue(session.route.displayName)
-    }
 }
 
 /// The transcript without the scroll view or composer, for the harness's

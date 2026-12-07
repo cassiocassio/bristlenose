@@ -210,7 +210,7 @@ final class AskHarness {
                             window?.makeKeyAndOrderFront(nil)
                             NSApp.activate(ignoringOtherApps: true)
                             try? await Task.sleep(for: .milliseconds(500))
-                            row["ask_is_key"] = NSApp.keyWindow?.title == "Ask"
+                            row["ask_is_key"] = NSApp.keyWindow.map { $0 === AskHost.shared.nativeWindow } ?? false
                             row["first_responder"] = NSApp.keyWindow?.firstResponder.map { String(describing: type(of: $0)) } ?? "nil"
                             let chosen = chooseEditUndo()
                             row["edit_menu_first"] = ["title": chosen.title, "enabled": chosen.enabled, "chosen": chosen.chosen]

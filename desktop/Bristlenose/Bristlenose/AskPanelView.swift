@@ -28,12 +28,16 @@ struct AskWindowRoot: View {
             AskPanelView(session: host.session, draft: $host.draft)
         }
             .frame(minWidth: 300, idealWidth: 340, minHeight: 420)
+            .navigationTitle(host.studyName.isEmpty ? "Ask" : "Ask: \(host.studyName)")
             .background(AskWindowPlacementProbe())
             // The menu bar finds the front window's report through this value
             // (ContentView). Without it, Edit ▸ Undo after a hide reached no
             // report while Ask was in front (review finding 5, states Q4).
             .focusedSceneValue(\.bridge, host.session.bridge)
-            .onDisappear { if host.presentation == .window { host.presentation = .fish } }
+            .onDisappear {
+                host.nativeWindow = nil
+                if host.presentation == .window { host.presentation = .fish }
+            }
     }
 }
 
@@ -53,8 +57,10 @@ private struct AskWindowPlacementProbe: NSViewRepresentable {
 
         func placeIfNeeded() {
             let host = AskHost.shared
-            guard host.presentation == .window, let point = host.pendingWindowPoint,
-                  let window else { return }
+            guard let window else { return }
+            host.nativeWindow = window
+            window.title = host.studyName.isEmpty ? "Ask" : "Ask: \(host.studyName)"
+            guard host.presentation == .window, let point = host.pendingWindowPoint else { return }
             let screens = NSScreen.screens
             let screen = screens.first { $0.frame.contains(point) } ?? screens.min { a, b in
                 func distance(_ frame: CGRect) -> CGFloat {

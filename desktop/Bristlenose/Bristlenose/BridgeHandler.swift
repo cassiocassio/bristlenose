@@ -17,6 +17,11 @@ import os
 @MainActor
 final class BridgeHandler: ObservableObject {
 
+    #if DEBUG
+    /// The owning report's selected study, for the experimental Ask window.
+    var askStudyName = ""
+    #endif
+
     /// True once the web layer posts `{ type: "ready" }` — first meaningful
     /// paint complete. Used to dismiss the loading overlay.
     ///

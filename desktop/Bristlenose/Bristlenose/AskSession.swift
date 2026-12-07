@@ -1125,7 +1125,7 @@ final class AskSession: ObservableObject {
         // button takes the keyboard out of the composer, so the next ⌘Z undoes
         // the hide, not typing in the composer. Clicking back in the composer
         // gives ⌘Z back to the typing.
-        if let key = NSApp.keyWindow, key.title == "Ask" { key.makeFirstResponder(nil) }
+        if let key = NSApp.keyWindow, key === AskHost.shared.nativeWindow { key.makeFirstResponder(nil) }
         updatePreview(preview.id, .applying)
         Task {
             do {
@@ -2395,6 +2395,8 @@ final class AskHost: ObservableObject {
     @Published private(set) var session = AskSession(bridge: nil)
     @Published var presentation: Presentation = .fish
     @Published var draft = ""
+    @Published var studyName = ""
+    weak var nativeWindow: NSWindow?
     /// A drag tear-off asks the native window to appear near its release point.
     var pendingWindowPoint: CGPoint?
     /// Coordinates in the report web view, measured by the floating card.
@@ -2404,6 +2406,7 @@ final class AskHost: ObservableObject {
     /// the never-attached stand-in (no report in front) changes nothing.
     func attach(_ bridge: BridgeHandler) {
         guard bridge !== BridgeHandler.unattached else { return }
+        studyName = bridge.askStudyName
         if session.bridge !== bridge {
             session.reset()
             session = AskSession(bridge: bridge)
@@ -2414,7 +2417,7 @@ final class AskHost: ObservableObject {
     /// The report the Ask window drives, when the Ask window is the key
     /// window; nil otherwise. The menu bar reads it (MenuCommands).
     static func reportBehindKeyAskWindow() -> BridgeHandler? {
-        guard let key = NSApp.keyWindow, key.title == "Ask" else { return nil }
+        guard let key = NSApp.keyWindow, key === shared.nativeWindow else { return nil }
         return shared.session.bridge
     }
 
@@ -2455,7 +2458,7 @@ final class AskHost: ObservableObject {
         let quit = arg("BristlenoseAskQuit") == "YES"
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
-            let window = overlayHarness ? bridge.webView?.window : NSApp.windows.first { $0.title == "Ask" }
+            let window = overlayHarness ? bridge.webView?.window : self.nativeWindow
             if window == nil { AskSession.log.error("ask harness: the test window did not open") }
             await AskHarness.shared.runAndWait(session: self.session, routes: known, convs: convs,
                                                window: window)

@@ -835,6 +835,12 @@ struct ContentView: View {
                         AskOverlay(bridge: bridgeHandler, reportSize: askReportSize) { openWindow(id: "ask") }
                     }
                 }
+                .onChange(of: selectedProject?.name, initial: true) { _, name in
+                    bridgeHandler.askStudyName = name ?? ""
+                    if AskHost.shared.session.bridge === bridgeHandler {
+                        AskHost.shared.studyName = name ?? ""
+                    }
+                }
                 #endif
                 .toolbar {
                     toolbarLeading

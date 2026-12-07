@@ -313,7 +313,7 @@ private struct DebugMenuContent: View {
                 try? await Task.sleep(for: .seconds(1))
                 await AskHarness.shared.runAndWait(session: AskHost.shared.session,
                                                    routes: [.claude, .appleOnDevice], convs: nil,
-                                                   window: NSApp.windows.first { $0.title == "Ask" })
+                                                   window: AskHost.shared.nativeWindow)
             }
         }
 

@@ -4,7 +4,7 @@ import { resetSignalStore, setSignals } from "../contexts/SignalStore";
 import { publishQuoteGrouping, resetQuoteGroupingSlot } from "../contexts/QuoteGroupingSlot";
 import type { UnifiedSignal } from "./types";
 import { signalDomId } from "./signalDedup";
-import { agentClearReveal, agentReveal, agentSetQuoteView, askUncoveredDelta } from "./agentBridge";
+import { agentClearReveal, agentReveal, agentSetQuoteView, askUncoveredDelta, clearAskScrollSpace } from "./agentBridge";
 
 describe("Ask quote views", () => {
   beforeEach(() => resetStore());
@@ -151,5 +151,118 @@ describe("Ask reveal clearance", () => {
     const delta = askUncoveredDelta(target, cover, 414);
     expect(target.top - delta).toBeGreaterThanOrEqual(80);
     expect(target.top - delta + 40).toBeLessThanOrEqual(cover.top - 16);
+  });
+});
+
+describe("Ask reveal at page ends", () => {
+  let center: HTMLElement;
+  let scroll = 0;
+  const originalHeight = Object.getOwnPropertyDescriptor(window, "innerHeight");
+  const originalWidth = Object.getOwnPropertyDescriptor(window, "innerWidth");
+  const originalScrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+  const originalScrollHeight = Object.getOwnPropertyDescriptor(document.documentElement, "scrollHeight");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<div class="layout"><div class="center" style="padding-top: 5px; padding-bottom: 20px !important"><div id="q-p1-10"></div></div></div>';
+    center = document.querySelector<HTMLElement>(".center")!;
+    scroll = 0;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 500 });
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => scroll });
+    Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, get: () =>
+      1000 + (parseFloat(center.style.paddingTop) - 5) + (parseFloat(center.style.paddingBottom) - 20) });
+    vi.spyOn(window, "scrollBy").mockImplementation((options) => {
+      const value = options as unknown as ScrollToOptions | number;
+      const delta = typeof value === "object" ? value.top ?? 0 : 0;
+      scroll = Math.max(0, Math.min(document.documentElement.scrollHeight - window.innerHeight, scroll + delta));
+    });
+  });
+
+  afterEach(() => {
+    agentClearReveal();
+    clearAskScrollSpace();
+    document.body.replaceChildren();
+    if (originalHeight) Object.defineProperty(window, "innerHeight", originalHeight);
+    if (originalWidth) Object.defineProperty(window, "innerWidth", originalWidth);
+    if (originalScrollY) Object.defineProperty(window, "scrollY", originalScrollY);
+    if (originalScrollHeight) Object.defineProperty(document.documentElement, "scrollHeight", originalScrollHeight);
+    else delete (document.documentElement as unknown as Record<string, unknown>).scrollHeight;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function targetAt(documentY: number): HTMLElement {
+    const target = document.getElementById("q-p1-10")!;
+    target.scrollIntoView = vi.fn();
+    target.getBoundingClientRect = () => new DOMRect(100, documentY + parseFloat(center.style.paddingTop) - 5 - scroll, 100, 30);
+    return target;
+  }
+
+  it("adds only missing bottom space and restores prior inline padding", async () => {
+    scroll = 500;
+    const target = targetAt(950);
+    const covered = { x: 0, y: 300, width: 300, height: 190, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(284);
+    expect(parseFloat(center.style.paddingBottom)).toBeGreaterThan(20);
+    clearAskScrollSpace();
+    expect(center.style.paddingBottom).toBe("20px");
+    expect(center.style.getPropertyPriority("padding-bottom")).toBe("important");
+  });
+
+  it("adds top space when a top card covers a target at the start", async () => {
+    const target = targetAt(90);
+    const covered = { x: 0, y: 0, width: 300, height: 250, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(target.getBoundingClientRect().top).toBeGreaterThanOrEqual(266);
+    expect(parseFloat(center.style.paddingTop)).toBeGreaterThan(5);
+    clearAskScrollSpace();
+    expect(center.style.paddingTop).toBe("5px");
+  });
+
+  it("does not add padding when the page already has enough scroll range", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    const covered = { x: 0, y: 200, width: 300, height: 200, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(184);
+    expect(center.style.paddingTop).toBe("5px");
+    expect(center.style.paddingBottom).toBe("20px");
+  });
+
+  it("does not overwrite a later external padding change on cleanup", async () => {
+    scroll = 500;
+    const target = targetAt(950);
+    const covered = { x: 0, y: 300, width: 300, height: 190, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(600);
+    center.style.paddingBottom = "333px";
+    clearAskScrollSpace();
+    expect(center.style.paddingBottom).toBe("333px");
+  });
+
+  it("clears temporary space when a later reveal has no card", async () => {
+    scroll = 500;
+    const target = targetAt(950);
+    const covered = { x: 0, y: 300, width: 300, height: 190, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(parseFloat(center.style.paddingBottom)).toBeGreaterThan(20);
+    await agentReveal({ kind: "quote", id: target.id });
+    expect(center.style.paddingBottom).toBe("20px");
+  });
+
+  it("does not add space when the card leaves no readable vertical band", async () => {
+    const target = targetAt(90);
+    const covered = { x: 0, y: 0, width: 300, height: 500, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(center.style.paddingTop).toBe("5px");
+    expect(center.style.paddingBottom).toBe("20px");
+    expect(window.scrollBy).not.toHaveBeenCalled();
   });
 });

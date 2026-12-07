@@ -95,7 +95,15 @@ private struct AskCoverageProbe: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ view: CoverageView, coordinator: ()) {
-        if AskHost.shared.session.bridge === view.bridge { AskHost.shared.coveredRect = nil }
+        guard let bridge = view.bridge else { return }
+        if AskHost.shared.session.bridge === bridge { AskHost.shared.coveredRect = nil }
+        guard let web = bridge.webView else { return }
+        DispatchQueue.main.async { [weak bridge, weak web] in
+            guard let bridge, let web else { return }
+            // A rapid reopen owns the same page again; its space must stay.
+            guard AskHost.shared.session.bridge !== bridge || AskHost.shared.presentation != .composer else { return }
+            web.evaluateJavaScript("window.__bristlenoseAgent?.clearAskScrollSpace()")
+        }
     }
 
     final class CoverageView: NSView {

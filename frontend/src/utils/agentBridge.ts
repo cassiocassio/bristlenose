@@ -204,6 +204,56 @@ export function askUncoveredDelta(target: DOMRect, covered: DOMRect, viewportHei
 }
 
 let cancelAskReveal: (() => void) | undefined;
+type AskScrollSpace = {
+  center: HTMLElement; baseTop: number; baseBottom: number; top: number; bottom: number;
+  oldTop: string; oldTopPriority: string; oldBottom: string; oldBottomPriority: string;
+};
+let askScrollSpace: AskScrollSpace | null = null;
+
+/** Remove only the temporary padding we installed, preserving prior styles. */
+export function clearAskScrollSpace(): void {
+  const space = askScrollSpace;
+  askScrollSpace = null;
+  if (!space) return;
+  const style = space.center.style;
+  const restore = (name: string, expected: number, old: string, priority: string) => {
+    if (style.getPropertyValue(name) !== `${expected}px` || style.getPropertyPriority(name)) return;
+    if (old) style.setProperty(name, old, priority);
+    else style.removeProperty(name);
+  };
+  if (space.top) restore("padding-top", space.baseTop + space.top, space.oldTop, space.oldTopPriority);
+  if (space.bottom) restore("padding-bottom", space.baseBottom + space.bottom, space.oldBottom, space.oldBottomPriority);
+}
+
+/** Add only the missing page scroll range, inside the existing layout row. */
+function extendAskScrollSpace(target: HTMLElement, delta: number): boolean {
+  const center = target.closest<HTMLElement>(".layout > .center");
+  if (!center) return false;
+  const root = document.scrollingElement ?? document.documentElement;
+  const scrollY = Math.max(0, window.scrollY);
+  const maxScroll = Math.max(0, root.scrollHeight - window.innerHeight);
+  const missing = delta < 0 ? -delta - scrollY : delta - Math.max(0, maxScroll - scrollY);
+  if (missing <= 1) return false;
+  if (askScrollSpace?.center !== center) {
+    clearAskScrollSpace();
+    const style = center.style, computed = getComputedStyle(center);
+    askScrollSpace = { center, baseTop: parseFloat(computed.paddingTop) || 0,
+      baseBottom: parseFloat(computed.paddingBottom) || 0, top: 0, bottom: 0,
+      oldTop: style.getPropertyValue("padding-top"), oldTopPriority: style.getPropertyPriority("padding-top"),
+      oldBottom: style.getPropertyValue("padding-bottom"), oldBottomPriority: style.getPropertyPriority("padding-bottom") };
+  }
+  const space = askScrollSpace!;
+  const extra = Math.ceil(missing + 16);
+  if (delta < 0) {
+    space.top += extra;
+    center.style.setProperty("padding-top", `${space.baseTop + space.top}px`);
+  } else {
+    space.bottom += extra;
+    center.style.setProperty("padding-bottom", `${space.baseBottom + space.bottom}px`);
+  }
+  return true;
+}
+
 let lastAskReveal: { id: string; target: { left: number; top: number; right: number; bottom: number };
   covered: { left: number; top: number; right: number; bottom: number }; overlap: boolean;
   anchorVisible: boolean; viewportHeight: number } | null = null;
@@ -275,6 +325,7 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
   if (!el || generation !== revealGeneration) return null;
   const cover = target.covered;
   if (!cover || cover.viewWidth <= 0 || cover.viewHeight <= 0) {
+    clearAskScrollSpace();
     el.scrollIntoView({ block: "center", behavior: "smooth" });
   } else {
     // Resolve lazy layout first, then correct after the scroll has settled.
@@ -300,7 +351,11 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
     };
     const correct = () => {
       if (!el?.isConnected || passes++ >= 4) return stop();
-      const delta = askUncoveredDelta(el.getBoundingClientRect(), card, window.innerHeight);
+      const rect = el.getBoundingClientRect();
+      const overlapsX = rect.right > card.left && rect.left < card.right;
+      const room = Math.max(card.top - 96, window.innerHeight - card.bottom - 16);
+      if (overlapsX && room < Math.min(rect.height, 40)) return stop();
+      const delta = askUncoveredDelta(rect, card, window.innerHeight);
       if (Math.abs(delta) < 2) return stop();
       let scroller: HTMLElement | null = el.parentElement;
       while (scroller && scroller !== document.body) {
@@ -309,7 +364,10 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
         scroller = scroller.parentElement;
       }
       if (scroller && scroller !== document.body) scroller.scrollBy({ top: delta, behavior: "auto" });
-      else window.scrollBy({ top: delta, behavior: "auto" });
+      else if (extendAskScrollSpace(el, delta)) {
+        timer = setTimeout(correct, 150);
+        return;
+      } else window.scrollBy({ top: delta, behavior: "auto" });
       timer = setTimeout(correct, 150);
     };
     const onScroll = () => {
@@ -394,6 +452,7 @@ export function installAgentBridge(): void {
     mark: agentMark,
     reveal: agentReveal,
     clearReveal: agentClearReveal,
+    clearAskScrollSpace,
     hide: agentHide,
     hiddenIds: agentHiddenIds,
     snapshot: agentSnapshot,

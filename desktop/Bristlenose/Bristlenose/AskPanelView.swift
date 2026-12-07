@@ -294,6 +294,10 @@ struct AskOverlay: View {
         savedY = Double(resting.height)
     }
 
+    private func cancelReportReveal() {
+        bridge.webView?.evaluateJavaScript("window.__bristlenoseAgent?.cancelReveal()")
+    }
+
     private func kickFish(_ delta: CGFloat) {
         guard !reduceMotion, dragStart == nil else { return }
         kickGeneration += 1
@@ -311,6 +315,7 @@ struct AskOverlay: View {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { value in
                 if dragStart == nil {
+                    cancelReportReveal()
                     dragStart = resting
                     let pointer = NSEvent.mouseLocation
                     dragStartPointer = CGPoint(x: pointer.x - value.translation.width,
@@ -360,6 +365,7 @@ struct AskOverlay: View {
         DragGesture(minimumDistance: 1, coordinateSpace: .global)
             .onChanged { value in
                 if resizeStart == nil {
+                    cancelReportReveal()
                     resizeStart = (cardHeight, resting.height)
                     let pointer = NSEvent.mouseLocation
                     resizeStartPointer = CGPoint(x: pointer.x - value.translation.width,

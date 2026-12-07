@@ -204,6 +204,11 @@ export function askUncoveredDelta(target: DOMRect, covered: DOMRect, viewportHei
 }
 
 let cancelAskReveal: (() => void) | undefined;
+
+/** A native Ask gesture takes precedence over a pending report jump. */
+export function agentCancelReveal(): void {
+  cancelAskReveal?.();
+}
 type AskScrollSpace = {
   center: HTMLElement; baseTop: number; baseBottom: number; top: number; bottom: number;
   oldTop: string; oldTopPriority: string; oldBottom: string; oldBottomPriority: string;
@@ -451,6 +456,7 @@ export function installAgentBridge(): void {
     setQuoteView: agentSetQuoteView,
     mark: agentMark,
     reveal: agentReveal,
+    cancelReveal: agentCancelReveal,
     clearReveal: agentClearReveal,
     clearAskScrollSpace,
     hide: agentHide,

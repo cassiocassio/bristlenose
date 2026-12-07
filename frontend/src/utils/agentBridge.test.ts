@@ -4,7 +4,7 @@ import { resetSignalStore, setSignals } from "../contexts/SignalStore";
 import { publishQuoteGrouping, resetQuoteGroupingSlot } from "../contexts/QuoteGroupingSlot";
 import type { UnifiedSignal } from "./types";
 import { signalDomId } from "./signalDedup";
-import { agentClearReveal, agentReveal, agentSetQuoteView, askUncoveredDelta, clearAskScrollSpace } from "./agentBridge";
+import { agentCancelReveal, agentClearReveal, agentReveal, agentSetQuoteView, askUncoveredDelta, clearAskScrollSpace } from "./agentBridge";
 
 describe("Ask quote views", () => {
   beforeEach(() => resetStore());
@@ -50,6 +50,20 @@ describe("Ask pending reveal", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(await pending).toBeNull();
     expect(quote.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
+  it("lets a native card gesture cancel a pending reveal", async () => {
+    const pending = agentReveal({ kind: "section", label: "Checkout" });
+    agentCancelReveal();
+    const heading = document.createElement("h3");
+    heading.id = "section-1";
+    heading.textContent = "Checkout";
+    Object.defineProperty(heading, "offsetParent", { value: document.body });
+    heading.scrollIntoView = vi.fn();
+    document.body.append(heading);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toBeNull();
+    expect(heading.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("does not scroll a signal card that mounts after the researcher takes over", async () => {
@@ -210,6 +224,17 @@ describe("Ask reveal at page ends", () => {
     clearAskScrollSpace();
     expect(center.style.paddingBottom).toBe("20px");
     expect(center.style.getPropertyPriority("padding-bottom")).toBe("important");
+  });
+
+  it("stops a scheduled correction when the native card is moved", async () => {
+    scroll = 500;
+    const target = targetAt(950);
+    const covered = { x: 0, y: 300, width: 300, height: 190, viewWidth: 1000, viewHeight: 500 };
+    await agentReveal({ kind: "quote", id: target.id, covered });
+    agentCancelReveal();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect(center.style.paddingBottom).toBe("20px");
   });
 
   it("adds top space when a top card covers a target at the start", async () => {

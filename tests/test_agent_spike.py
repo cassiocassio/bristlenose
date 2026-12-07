@@ -418,6 +418,22 @@ def test_screens_grounding_reports_disabled_without_claiming_screens(monkeypatch
     assert result["enabled"] is False and result["screens"] == []
 
 
+def test_screens_grounding_withholds_cached_screens_when_unavailable(monkeypatch) -> None:
+    from bristlenose.server import speaker_slots
+    from bristlenose.server.grounding import load_screens_state
+    from bristlenose.server.routes import screens
+
+    payload = {"enabled": True, "unavailable": "no_job", "indexed": 1, "screens": [
+        {"key": "page:stale", "name": "Cached screen", "tabs": []},
+    ]}
+    monkeypatch.setattr(screens, "derive_project_screens", lambda *args: (payload, {}))
+    monkeypatch.setattr(speaker_slots, "evidence_quotes", lambda *args: [])
+    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *args: [])
+    result = load_screens_state(None, None, 1)
+    assert result["enabled"] is True and result["unavailable"] == "no_job"
+    assert result["indexed"] == 1 and result["screens"] == []
+
+
 def test_screens_grounding_uses_real_hidden_quote_state(monkeypatch) -> None:
     from bristlenose.server.app import create_app
     from bristlenose.server.grounding import load_screens_state, quote_dom_id

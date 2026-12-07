@@ -546,8 +546,9 @@ def load_screens_state(request: Any, db: Any, project_id: int) -> dict[str, Any]
     """Screen names and visible quote IDs, without stills or raw screen text.
 
     The lens includes hidden quotes for its own controls. Recheck eligibility
-    here, and fail closed on duplicate DOM IDs or a mismatched session. This
-    helper is not registered as an Ask or MCP tool.
+    here, and fail closed on duplicate DOM IDs or a mismatched session. When
+    the lens is unavailable, cached screens are withheld. This helper is not
+    registered as an Ask or MCP tool.
     """
     from collections import Counter
 
@@ -562,7 +563,8 @@ def load_screens_state(request: Any, db: Any, project_id: int) -> dict[str, Any]
     counts = Counter(dom_id(q) for q in evidence)
     allowed = {dom_id(q): q.session_id for q in analysis_quotes(db, project_id) if counts[dom_id(q)] == 1}
     screens = []
-    for screen in payload.get("screens", []) if payload.get("enabled", False) else []:
+    available = payload.get("enabled", False) and payload.get("unavailable") is None
+    for screen in payload.get("screens", []) if available else []:
         tabs = []
         for tab in screen.get("tabs", []):
             session = tab.get("session_id")

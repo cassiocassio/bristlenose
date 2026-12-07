@@ -216,46 +216,61 @@ export function agentClearReveal(): void {
 
 let revealGeneration = 0;
 export async function agentReveal(target: { kind: string; id?: string; label?: string; column?: string; sourceType?: string; covered?: AskCoveredRect }) {
-  const generation = ++revealGeneration;
   cancelAskReveal?.();
+  const generation = ++revealGeneration;
   lastAskReveal = null;
+  const userInput = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+  const cleanupPending = () => {
+    for (const type of userInput) window.removeEventListener(type, cancelPending);
+    if (cancelAskReveal === cancelPending) cancelAskReveal = undefined;
+  };
+  const cancelPending = () => {
+    if (generation === revealGeneration) revealGeneration++;
+    cleanupPending();
+  };
+  for (const type of userInput) window.addEventListener(type, cancelPending, { passive: true });
+  cancelAskReveal = cancelPending;
   let el: HTMLElement | null = null;
-  if (target.kind === "quote" && target.id) {
-    el = document.getElementById(target.id);
-  } else if ((target.kind === "section" || target.kind === "theme") && target.label) {
-    const want = target.label.trim().toLowerCase();
-    for (let attempt = 0; attempt < 30 && generation === revealGeneration; attempt++) {
-      const grouping = getQuoteGroupingView();
-      if (grouping?.controlVisible && grouping.shown !== "sections") grouping.arriveSections();
-      el = [...document.querySelectorAll<HTMLElement>(`h3[id^='${target.kind}-']`)].find(
-        (h) => h.offsetParent !== null &&
-          (h.querySelector(".editable-text")?.textContent ?? h.textContent ?? "").trim().toLowerCase() === want,
-      ) ?? null;
-      if (el) break;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  } else if (target.kind === "signal" && target.label) {
-    const place = target.label.trim().toLowerCase();
-    const column = (target.column ?? "").trim().toLowerCase();
-    // The list knows signals in other locations, whose cards are not mounted.
-    // Activate the same key the sidebar uses, then wait for React to draw it.
-    for (let attempt = 0; attempt < 30 && generation === revealGeneration; attempt++) {
-      const matches = getSignalSnapshot().signals.filter((s) =>
-        s.location.trim().toLowerCase() === place && s.columnLabel.trim().toLowerCase() === column &&
-        (!target.sourceType || s.sourceType === target.sourceType));
-      if (matches.length === 1) {
-        const signal = matches[0];
-        window.dispatchEvent(new CustomEvent("bn:signal-focus", { detail: { key: signal.key } }));
-        for (let mount = 0; mount < 30 && generation === revealGeneration; mount++) {
-          el = document.getElementById(signalDomId(signal));
-          if (el) break;
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        break;
+  try {
+    if (target.kind === "quote" && target.id) {
+      el = document.getElementById(target.id);
+    } else if ((target.kind === "section" || target.kind === "theme") && target.label) {
+      const want = target.label.trim().toLowerCase();
+      for (let attempt = 0; attempt < 30 && generation === revealGeneration; attempt++) {
+        const grouping = getQuoteGroupingView();
+        if (grouping?.controlVisible && grouping.shown !== "sections") grouping.arriveSections();
+        el = [...document.querySelectorAll<HTMLElement>(`h3[id^='${target.kind}-']`)].find(
+          (h) => h.offsetParent !== null &&
+            (h.querySelector(".editable-text")?.textContent ?? h.textContent ?? "").trim().toLowerCase() === want,
+        ) ?? null;
+        if (el) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      if (matches.length > 1) break; // An ambiguous reference must not open the wrong signal.
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    } else if (target.kind === "signal" && target.label) {
+      const place = target.label.trim().toLowerCase();
+      const column = (target.column ?? "").trim().toLowerCase();
+      // The list knows signals in other locations, whose cards are not mounted.
+      // Activate the same key the sidebar uses, then wait for React to draw it.
+      for (let attempt = 0; attempt < 30 && generation === revealGeneration; attempt++) {
+        const matches = getSignalSnapshot().signals.filter((s) =>
+          s.location.trim().toLowerCase() === place && s.columnLabel.trim().toLowerCase() === column &&
+          (!target.sourceType || s.sourceType === target.sourceType));
+        if (matches.length === 1) {
+          const signal = matches[0];
+          window.dispatchEvent(new CustomEvent("bn:signal-focus", { detail: { key: signal.key } }));
+          for (let mount = 0; mount < 30 && generation === revealGeneration; mount++) {
+            el = document.getElementById(signalDomId(signal));
+            if (el) break;
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+          break;
+        }
+        if (matches.length > 1) break; // An ambiguous reference must not open the wrong signal.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     }
+  } finally {
+    cleanupPending();
   }
   if (!el || generation !== revealGeneration) return null;
   const cover = target.covered;

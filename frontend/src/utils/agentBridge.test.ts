@@ -4,7 +4,7 @@ import { resetSignalStore, setSignals } from "../contexts/SignalStore";
 import { publishQuoteGrouping, resetQuoteGroupingSlot } from "../contexts/QuoteGroupingSlot";
 import type { UnifiedSignal } from "./types";
 import { signalDomId } from "./signalDedup";
-import { agentReveal, agentSetQuoteView, askUncoveredDelta } from "./agentBridge";
+import { agentClearReveal, agentReveal, agentSetQuoteView, askUncoveredDelta } from "./agentBridge";
 
 describe("Ask quote views", () => {
   beforeEach(() => resetStore());
@@ -19,6 +19,53 @@ describe("Ask quote views", () => {
     setSearchQuery("delivery");
     expect(agentSetQuoteView("hidden")).toEqual({ error: "unknown quote view" });
     expect(getQuotesSnapshot()).toMatchObject({ viewMode: "all", searchQuery: "delivery" });
+  });
+});
+
+describe("Ask pending reveal", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { agentClearReveal(); document.body.replaceChildren(); resetSignalStore(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it.each(["wheel", "touchmove", "keydown", "pointerdown"])("stops a pending heading reveal on %s", async (eventType) => {
+    const pending = agentReveal({ kind: "section", label: "Checkout" });
+    window.dispatchEvent(new Event(eventType));
+    const heading = document.createElement("h3");
+    heading.id = "section-1";
+    heading.textContent = "Checkout";
+    Object.defineProperty(heading, "offsetParent", { value: document.body });
+    heading.scrollIntoView = vi.fn();
+    document.body.append(heading);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toBeNull();
+    expect(heading.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("lets a new reveal replace a still-pending one", async () => {
+    const pending = agentReveal({ kind: "section", label: "Checkout" });
+    const quote = document.createElement("div");
+    quote.id = "q-p1-10";
+    quote.scrollIntoView = vi.fn();
+    document.body.append(quote);
+    expect(await agentReveal({ kind: "quote", id: quote.id })).toBe(quote.id);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toBeNull();
+    expect(quote.scrollIntoView).toHaveBeenCalledOnce();
+  });
+
+  it("does not scroll a signal card that mounts after the researcher takes over", async () => {
+    const signal: UnifiedSignal = { key: "section|Checkout|confusion", location: "Checkout", sourceType: "section",
+      anchor: "section-1", columnLabel: "confusion", colourSet: "", codebookName: "", participants: [],
+      nEff: 1, meanIntensity: 1, concentration: 1, compositeSignal: 1, quotes: [] };
+    setSignals([signal]);
+    const pending = agentReveal({ kind: "signal", label: "Checkout", column: "confusion" });
+    window.dispatchEvent(new Event("pointerdown"));
+    const card = document.createElement("div");
+    card.id = signalDomId(signal);
+    card.scrollIntoView = vi.fn();
+    document.body.append(card);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toBeNull();
+    expect(card.scrollIntoView).not.toHaveBeenCalled();
   });
 });
 

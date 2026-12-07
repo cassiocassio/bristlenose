@@ -88,6 +88,7 @@ import { featureFlags } from "../../utils/featureFlags";
 import { choosePaper, papers, readAccents, samplePaper, type Rgb } from "./paper";
 import "./screens.css";
 import { isPathScreen, screenRef, screensArrival, screenTitle, stillUrl } from "./screenModel";
+import { resolveAskScreenArrival } from "./askArrival";
 import { Icon } from "../../components/Icon";
 import { markArrived } from "../../utils/arrival";
 import { storePref } from "../../utils/nativePrefs";
@@ -626,6 +627,30 @@ export function ScreensLens() {
   // else the board's title. Focus outside the lens is left alone. "On p2's screen" is the board's to
   // settle (`focusRequest`): the card it moves is hidden until placement gives it a spot.
   const lensRef = useRef<HTMLElement>(null);
+  // The Ask bridge retries as the lens loads and as React selects a version.
+  // Resolve against the current response each time; never trust a saved index.
+  useEffect(() => {
+    const arrive = (event: Event) => {
+      const detail = (event as CustomEvent<{ screen: string; session: string;
+        status: "unhandled" | "pending" | "ready" | "rejected" }>).detail;
+      if (!detail) return;
+      detail.status = "pending";
+      if (!data) return;
+      if (!data.enabled || data.unavailable) { detail.status = "rejected"; return; }
+      const found = resolveAskScreenArrival(screens, detail.screen, detail.session);
+      if (!found) { if (!data.pending) detail.status = "rejected"; return; }
+      const wanted = screens[found.screenIndex];
+      const version = wanted.tabs[found.tabIndex];
+      if (screen?.key !== wanted.key || tab?.session_id !== version.session_id) {
+        setCurKey(wanted.key);
+        setTabSid(version.session_id);
+        return;
+      }
+      if (lensRef.current?.querySelector("#screens-ask-heading")) detail.status = "ready";
+    };
+    window.addEventListener("bn:screen-arrive", arrive);
+    return () => window.removeEventListener("bn:screen-arrive", arrive);
+  }, [data, screens, screen, tab]);
   // An arrival flashes the title of the screen it opened, once the board shows it (the loading
   // shell's "Screens" heading is not it). Checked after every render: the board waits on data,
   // arrangements and stills, and the check is one comparison until then.
@@ -1951,7 +1976,7 @@ function ScreenBoard(props: BoardProps) {
   const pic = choice && geo && src ? { x: geo.sx + geo.ix - 3, y: geo.sy + geo.iy - 3, w: geo.iw + 6, h: geo.ih + 6 } : null;
   return (
     <>
-      <SectionHeading action={<Versions screen={screen} tabIdx={tabIdx} onFlip={props.onFlip} />}>
+      <SectionHeading id="screens-ask-heading" action={<Versions screen={screen} tabIdx={tabIdx} onFlip={props.onFlip} />}>
         {screenTitle(screen, tab)}
       </SectionHeading>
       <p className="screens-sub">

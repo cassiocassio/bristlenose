@@ -303,7 +303,7 @@ export function agentCloseOverlay(revision: number): boolean {
 }
 
 type AskRevealTarget = { kind: string; id?: string; label?: string; column?: string; sourceType?: string;
-  covered?: AskCoveredRect; coveredRevision?: number };
+  screen?: string; session?: string; covered?: AskCoveredRect; coveredRevision?: number };
 type AskRevealOutcome = { id: string | null; cancelled: boolean };
 
 /** Compatibility path for callers that only need the target ID. */
@@ -392,6 +392,21 @@ export async function agentRevealWithStatus(target: AskRevealTarget): Promise<As
             if (el?.id) break;
             el = null;
           }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    } else if (target.kind === "screen" && target.screen && target.session) {
+      // The lens resolves the opaque token and exact session against its
+      // current data, then reports ready only after that board is rendered.
+      for (let attempt = 0; attempt < 30 && generation === revealGeneration; attempt++) {
+        const detail: { screen: string; session: string; status: string } =
+          { screen: target.screen, session: target.session, status: "unhandled" };
+        window.dispatchEvent(new CustomEvent("bn:screen-arrive", { detail }));
+        if (detail.status === "rejected") break;
+        if (detail.status === "ready") {
+          const matches = document.querySelectorAll<HTMLElement>("#screens-ask-heading");
+          if (matches.length > 1) break;
+          if (matches.length === 1) { el = matches[0]; break; }
         }
         await new Promise((resolve) => setTimeout(resolve, 100));
       }

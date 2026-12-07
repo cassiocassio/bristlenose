@@ -79,6 +79,9 @@ struct AskRef: Equatable {
         case "speaker": return fields["code"] ?? "?"
         case "session": return "Session \((fields["id"] ?? "").dropFirst())"
         case "session_status": return "Session \(fields["number"] ?? "?")"
+        case "screen":
+            let time = fields["timecode"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return time.isEmpty ? "Screen" : "Screen \(time)"
         case "signal": return "\(fields["location"] ?? "") × \(fields["column"] ?? "")"
         case "discussion_item", "discussion_section":
             let supplied = fields["label"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -1084,6 +1087,9 @@ final class AskSession: ObservableObject {
         var target: [String: Any] = ["kind": ref.kind]
         switch ref.kind {
         case "quote", "discussion_item", "discussion_section": target["id"] = ref.fields["id"]
+        case "screen":
+            target["screen"] = ref.fields["screen"]
+            target["session"] = ref.fields["session"]
         case "section", "theme": target["label"] = ref.fields["label"]
         case "signal":
             target["label"] = ref.fields["location"]
@@ -1290,6 +1296,11 @@ final class AskSession: ObservableObject {
                 try await reveal(ref)
             case "discussion_item", "discussion_section":
                 guard await ensureLens(.discussion, turn: nil) else { return }
+                try await reveal(ref)
+            case "screen":
+                guard let token = ref.fields["screen"], !token.isEmpty,
+                      let session = ref.fields["session"], !session.isEmpty,
+                      await ensureLens(.screens, turn: nil) else { return }
                 try await reveal(ref)
             case "speaker":
                 // A reference never adds or removes chips: open their session.

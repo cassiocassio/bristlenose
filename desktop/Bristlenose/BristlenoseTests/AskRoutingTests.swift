@@ -1,5 +1,6 @@
 #if DEBUG
 import Testing
+import WebKit
 @testable import Bristlenose
 
 @MainActor
@@ -17,6 +18,58 @@ struct AskRoutingTests {
         let missingSection = AskRef(handle: "r10", raw: ["kind": "discussion_section"])
         #expect(missingSection.label == "Discussion section")
         #expect(missingSection.spokenLabel == "Discussion section")
+    }
+
+    @Test func screenReferencesUseNeutralTimeLabels() {
+        let timed = AskRef(handle: "r7", raw: ["kind": "screen", "timecode": "  01:42  ", "screen": "opaque", "session": "s1"])
+        #expect(timed.label == "Screen 01:42")
+        #expect(timed.spokenLabel == "Screen 01:42")
+        let missing = AskRef(handle: "r8", raw: ["kind": "screen"])
+        #expect(missing.label == "Screen")
+    }
+
+    @Test func screenReferenceUsesTheNativeClickPathAndHonoursAvailability() async throws {
+        let bridge = BridgeHandler()
+        bridge.currentPath = "/report/screens/"
+        bridge.screensLensAvailable = true
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        let web = WKWebView(frame: .zero, configuration: config)
+        bridge.webView = web
+        web.loadHTMLString("""
+            <script>window.calls=[]; window.__bristlenoseAgent = {
+              revealWithStatus: async (target) => { calls.push(target); return {id:'screens-ask-heading', cancelled:false}; }
+            };</script>
+            """, baseURL: nil)
+        var ready = false
+        for _ in 0..<100 {
+            ready = (try? await web.callAsyncJavaScript("return !!window.__bristlenoseAgent", arguments: [:], in: nil, contentWorld: .page) as? Bool) ?? false
+            if ready { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try #require(ready)
+        let session = AskSession(bridge: bridge)
+        let ref = AskRef(handle: "r7", raw: ["kind": "screen", "screen": "opaque", "session": "s2"])
+        session.open(ref)
+        var calls: [[String: Any]] = []
+        for _ in 0..<100 {
+            calls = (try? await web.callAsyncJavaScript("return window.calls", arguments: [:], in: nil, contentWorld: .page) as? [[String: Any]]) ?? []
+            if !calls.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(calls.count == 1)
+        #expect(calls.first?["kind"] as? String == "screen")
+        #expect(calls.first?["screen"] as? String == "opaque")
+        #expect(calls.first?["session"] as? String == "s2")
+        session.open(AskRef(handle: "r8", raw: ["kind": "screen", "screen": "opaque"]))
+        try await Task.sleep(for: .milliseconds(150))
+        calls = try #require(try await web.callAsyncJavaScript("return window.calls", arguments: [:], in: nil, contentWorld: .page) as? [[String: Any]])
+        #expect(calls.count == 1)
+        bridge.screensLensAvailable = false
+        session.open(ref)
+        try await Task.sleep(for: .milliseconds(150))
+        calls = try #require(try await web.callAsyncJavaScript("return window.calls", arguments: [:], in: nil, contentWorld: .page) as? [[String: Any]])
+        #expect(calls.count == 1)
     }
 
     @Test func talkShareComparesOnlyWithinEachSession() {

@@ -2441,6 +2441,65 @@ describe("arrangements come from the project's database (15 Oct 2026)", () => {
 });
 
 
+describe("ScreensLens — Ask screen arrival", () => {
+  it("selects the named screen and exact session before reporting ready", async () => {
+    const { screenRef } = await import("./screenModel");
+    const second = { ...TAB, session_id: "s2", code: "p2", heading: "Delivery for p2", pins: [], loose: [] };
+    const response = screensResponse();
+    response.screens[1].tabs.push(second);
+    mockApi(response);
+    await opened();
+    const detail = { screen: screenRef("url:/order/delivery"), session: "s2", status: "unhandled" };
+    act(() => window.dispatchEvent(new CustomEvent("bn:screen-arrive", { detail })));
+    expect(detail.status).toBe("pending");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Delivery for p2"));
+    act(() => window.dispatchEvent(new CustomEvent("bn:screen-arrive", { detail })));
+    expect(detail.status).toBe("ready");
+    expect(document.getElementById("screens-ask-heading")).toHaveTextContent("Delivery for p2");
+  });
+
+  it("waits for an as-yet-unindexed screen and rejects a disabled lens", async () => {
+    const { screenRef } = await import("./screenModel");
+    mockApi(screensResponse({ pending: true }));
+    const first = render(<ScreensLens />);
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Shopping Bag"));
+    const waiting = { screen: screenRef("missing"), session: "s1", status: "unhandled" };
+    act(() => window.dispatchEvent(new CustomEvent("bn:screen-arrive", { detail: waiting })));
+    expect(waiting.status).toBe("pending");
+    first.unmount();
+    mockApi(screensResponse({ enabled: false }));
+    render(<ScreensLens />);
+    await screen.findByText(/Screens are off/);
+    const disabled = { screen: screenRef("url:/shoppingcart"), session: "s1", status: "unhandled" };
+    act(() => window.dispatchEvent(new CustomEvent("bn:screen-arrive", { detail: disabled })));
+    expect(disabled.status).toBe("rejected");
+  });
+
+  it("rejects a stale session without changing the current board", async () => {
+    const { screenRef } = await import("./screenModel");
+    mockApi(screensResponse());
+    await opened();
+    const detail = { screen: screenRef("url:/order/delivery"), session: "s99", status: "unhandled" };
+    act(() => window.dispatchEvent(new CustomEvent("bn:screen-arrive", { detail })));
+    expect(detail.status).toBe("rejected");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Shopping Bag");
+  });
+
+  it("rejects a token collision without choosing either screen", async () => {
+    const { screenRef } = await import("./screenModel");
+    const first = "screen-1pewd68-64313", second = "screen-1jczepu-66093";
+    mockApi(screensResponse({ screens: [
+      { key: first, name: "Shopping Bag", quotes: 0, tabs: [TAB] },
+      { key: second, name: "Other", quotes: 0, tabs: [TAB] },
+    ] }));
+    await opened();
+    const detail = { screen: screenRef(first), session: "s1", status: "unhandled" };
+    act(() => window.dispatchEvent(new CustomEvent("bn:screen-arrive", { detail })));
+    expect(detail.status).toBe("rejected");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Shopping Bag");
+  });
+});
+
 describe("ScreensLens — arriving from the transcript's gutter", () => {
   // docs/design-transcript-gutter.md, stage 2: the address names a screen by an opaque reference
   // to its key (never the key, a path from a participant's screen) and a session.

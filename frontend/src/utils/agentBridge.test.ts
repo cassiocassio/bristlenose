@@ -65,6 +65,49 @@ describe("Ask pending reveal", () => {
     expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);
   });
 
+  it("waits for a screen version and reveals its unique title", async () => {
+    let attempts = 0;
+    const arrive = (event: Event) => {
+      const detail = (event as CustomEvent<{ screen: string; session: string; status: string }>).detail;
+      expect(detail.screen).toBe("opaque");
+      expect(detail.session).toBe("s2");
+      if (++attempts === 1) { detail.status = "pending"; return; }
+      const heading = document.createElement("h1");
+      heading.id = "screens-ask-heading";
+      heading.scrollIntoView = vi.fn();
+      document.body.append(heading);
+      detail.status = "ready";
+    };
+    window.addEventListener("bn:screen-arrive", arrive);
+    try {
+      const pending = agentRevealWithStatus({ kind: "screen", screen: "opaque", session: "s2" });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await pending).toEqual({ id: "screens-ask-heading", cancelled: false });
+      expect(document.getElementById("screens-ask-heading")?.scrollIntoView).toHaveBeenCalledOnce();
+    } finally { window.removeEventListener("bn:screen-arrive", arrive); }
+  });
+
+  it("rejects duplicate screen headings even if the lens reports ready", async () => {
+    document.body.innerHTML = '<h1 id="screens-ask-heading"></h1><h1 id="screens-ask-heading"></h1>';
+    document.querySelectorAll<HTMLElement>("#screens-ask-heading").forEach((node) => { node.scrollIntoView = vi.fn(); });
+    const arrive = (event: Event) => { (event as CustomEvent<{ status: string }>).detail.status = "ready"; };
+    window.addEventListener("bn:screen-arrive", arrive);
+    try {
+      expect(await agentReveal({ kind: "screen", screen: "opaque", session: "s2" })).toBeNull();
+    } finally { window.removeEventListener("bn:screen-arrive", arrive); }
+  });
+
+  it("does not reveal a screen after user cancellation", async () => {
+    const arrive = (event: Event) => { (event as CustomEvent<{ status: string }>).detail.status = "pending"; };
+    window.addEventListener("bn:screen-arrive", arrive);
+    try {
+      const pending = agentRevealWithStatus({ kind: "screen", screen: "opaque", session: "s2" });
+      window.dispatchEvent(new Event("wheel"));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await pending).toEqual({ id: null, cancelled: true });
+    } finally { window.removeEventListener("bn:screen-arrive", arrive); }
+  });
+
   it("lets a new reveal replace a still-pending one", async () => {
     const pending = agentReveal({ kind: "section", label: "Checkout" });
     const quote = document.createElement("div");
@@ -237,6 +280,21 @@ describe("Ask reveal at page ends", () => {
     target.getBoundingClientRect = () => new DOMRect(100, documentY + parseFloat(center.style.paddingTop) - 5 - scroll, 100, 30);
     return target;
   }
+
+  it("keeps a screen heading clear of the floating card", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    target.id = "screens-ask-heading";
+    const arrive = (event: Event) => { (event as CustomEvent<{ status: string }>).detail.status = "ready"; };
+    window.addEventListener("bn:screen-arrive", arrive);
+    try {
+      const covered = { x: 0, y: 250, width: 300, height: 240, viewWidth: 1000, viewHeight: 500 };
+      expect(await agentReveal({ kind: "screen", screen: "opaque", session: "s1", covered }))
+        .toBe("screens-ask-heading");
+      await vi.advanceTimersByTimeAsync(600);
+      expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+    } finally { window.removeEventListener("bn:screen-arrive", arrive); }
+  });
 
   it("adds only missing bottom space and restores prior inline padding", async () => {
     scroll = 500;

@@ -415,6 +415,8 @@ For a brand-new file the pathspec form errors with `pathspec '<path>' did not ma
 
 ## Tests, gates and verification
 
+- **An AppKit test run under `tart exec` sits outside the guest's GUI session, and it can wedge the guest agent (7 Dec 2026).** A program that sets up `NSApplication` and posts keyboard events hung, and every later `tart exec` failed with `GRPCConnectionPoolError` until the VM was stopped. `TISSelectInputSource` and `performKeyEquivalent:` worked under plain `tart exec`; a window and `app.run()` did not. Ship the test as a small signed `.app` and launch it with `open -W -n --stdout <file> <app> --args …`, which runs it in the logged-in session, then read the file. Avoid `rm` in a `tart exec` script (the host's removal check refuses it): write fresh output names instead. The keyboard-layout test from that day is described in `docs/design-keyboard-shortcuts.md` §5.
+
 ### Synthetic failure batteries in Tart guests — five traps that each gave a wrong answer (30 Oct to 6 Nov 2026)
 
 The Whisper download battery (`experiments/whisper-download-battery/`, README there) found four real defects by running the frozen sidecar

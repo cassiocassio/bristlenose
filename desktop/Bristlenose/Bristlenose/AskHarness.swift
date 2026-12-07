@@ -132,6 +132,22 @@ final class AskHarness {
                        "convs": Self.conversations.map(\.id).filter { selected($0) }])
         write(handle, renderProbe())
 
+        // A local reference probe is isolated from provider conversations even
+        // if a caller accidentally supplies another harness ID.
+        if only.contains("discussion-nav-only") {
+            if only.count != 1 {
+                write(handle, ["kind": "discussion_navigation", "error": "discussion-nav-only cannot be combined with conversations"])
+            } else {
+                for result in await session.discussionReferenceProbe() {
+                    write(handle, ["kind": "discussion_navigation", "result": result])
+                }
+            }
+            try? handle.close()
+            try? dir.path.write(to: latest, atomically: true, encoding: .utf8)
+            session.reset()
+            return
+        }
+
         // This mode must never enter the provider-backed conversation loop,
         // even if another conversation ID is supplied alongside it.
         if only.contains("nav-only") {

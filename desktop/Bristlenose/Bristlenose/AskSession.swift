@@ -1193,6 +1193,50 @@ final class AskSession: ObservableObject {
         Task { await openRef(ref) }
     }
 
+    #if DEBUG
+    /// Exercise the real reference-click path using only IDs already rendered
+    /// by the local report. No prompts, study wording or provider calls.
+    func discussionReferenceProbe() async -> [[String: Any]] {
+        guard !busy, activeTurn == nil, await ensureLens(.discussion, turn: nil),
+              let webView = bridge?.webView else { return [["error": "Discussion could not be opened"]] }
+        do {
+            let candidates = try await webView.callAsyncJavaScript("""
+                for (let n = 0; n < 30 && !document.querySelector('.dl-nav .dl-row'); n++)
+                  await new Promise(resolve => setTimeout(resolve, 100));
+                return {
+                  asked: document.querySelector('.dl-nav .dl-row:not(.dim)')?.dataset.id || '',
+                  unasked: document.querySelector('.dl-nav .dl-row.dim')?.dataset.id || '',
+                  section: document.querySelector('.dl-nav [data-discussion-nav-section]')?.dataset.discussionNavSection || ''
+                };
+                """, arguments: [:], in: nil, contentWorld: .page) as? [String: String] ?? [:]
+            var results: [[String: Any]] = []
+            for (name, kind) in [("asked", "discussion_item"), ("unasked", "discussion_item"), ("section", "discussion_section")] {
+                guard let id = candidates[name], !id.isEmpty else {
+                    results.append(["case": name, "status": "unavailable"])
+                    continue
+                }
+                _ = try await webView.callAsyncJavaScript("document.querySelectorAll('[data-arrived]').forEach(e => e.removeAttribute('data-arrived'));", arguments: [:], in: nil, contentWorld: .page)
+                await openRef(AskRef(handle: "probe", raw: ["kind": kind, "id": id]))
+                let observed = try await webView.callAsyncJavaScript("""
+                    const nodes = [...document.querySelectorAll('[data-arrived]')];
+                    const expected = a.kind === 'discussion_item'
+                      ? ['dl-ask-item-' + a.id, 'dl-nav-item-' + a.id]
+                      : ['dl-ask-section-' + a.id, 'dl-h-' + a.id];
+                    const node = nodes.find(n => expected.includes(n.id));
+                    if (!node) return { matched: false };
+                    const r = node.getBoundingClientRect();
+                    return { matched: true, in_view: r.bottom > 0 && r.top < innerHeight,
+                             top: Math.round(r.top), bottom: Math.round(r.bottom), viewport: innerHeight };
+                    """, arguments: ["a": ["kind": kind, "id": id]], in: nil, contentWorld: .page) as? [String: Any] ?? [:]
+                results.append(["case": name, "status": (observed["matched"] as? Bool == true) ? "matched" : "not_matched", "geometry": observed])
+            }
+            return results
+        } catch {
+            return [["error": "local reference probe failed", "type": Self.errorKind(error)]]
+        }
+    }
+    #endif
+
     private func openRef(_ ref: AskRef) async {
         guard let bridge else { return }
         do {

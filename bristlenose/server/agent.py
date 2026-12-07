@@ -38,7 +38,10 @@ READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_
 
 TOOL_SPECS: list[dict[str, Any]] = [
     {"name": "get_report_coverage", "kind": "read", "description": "For each session, the percentage of audible words represented by visible participant quotes in the report; reports missing transcripts.", "params": []},
-    {"name": "get_talk_share", "kind": "read", "description": "Speaking time as a percentage of each whole session for each participant; reports missing statistics.", "params": []},
+    {"name": "get_talk_share", "kind": "read", "description": (
+        "Speaking time as a percentage of each whole session for each participant; reports missing statistics. "
+        "Shares across sessions do not establish who spoke longest across sessions."
+    ), "params": []},
     {"name": "get_session_status", "kind": "read", "description": "Sessions processing, waiting, readable or failed as shown in Sessions, with failure reasons.", "params": []},
     {"name": "get_autocode", "kind": "read", "description": "AutoCode jobs and pending visible suggestions across all confidence levels.", "params": []},
     {
@@ -170,7 +173,7 @@ _LEAN_PARAMS = {
 }
 _LEAN_DESCRIPTIONS = {
     "get_report_coverage": "Per-session share of audible words in visible participant quotes.",
-    "get_talk_share": "Speaking time as a percentage of each whole session.",
+    "get_talk_share": "Speaking time as a percentage of each whole session. Shares across sessions do not establish who spoke longest across sessions.",
     "get_session_status": "Session processing and failure states.",
     "get_autocode": "AutoCode jobs and pending visible suggestions.",
     "get_project_overview": "Sessions, participants with quote counts, sections, themes, hidden count.",

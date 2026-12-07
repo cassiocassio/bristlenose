@@ -477,6 +477,15 @@ def test_every_tool_has_a_closed_schema() -> None:
         assert tool["input_schema"]["additionalProperties"] is False
 
 
+def test_talk_share_tool_descriptions_avoid_cross_session_time_ranking() -> None:
+    from bristlenose.server.agent import lean_tool_specs
+
+    for specs in (anthropic_tools(), lean_tool_specs()):
+        description = next(t["description"] for t in specs if t["name"] == "get_talk_share")
+        assert "whole session" in description
+        assert "do not establish who spoke longest across sessions" in description
+
+
 def test_open_view_advertises_all_report_lenses_on_both_routes() -> None:
     from bristlenose.server.agent import lean_tool_specs
 

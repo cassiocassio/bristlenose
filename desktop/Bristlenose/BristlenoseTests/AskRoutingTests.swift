@@ -4,6 +4,21 @@ import Testing
 
 @MainActor
 struct AskRoutingTests {
+    @Test func discussionReferencesUseAppLabelsAndAccessibleFallbacks() {
+        let question = AskRef(handle: "r7", raw: ["kind": "discussion_item", "label": "  Shopping habits  "])
+        #expect(question.label == "Shopping habits")
+        #expect(question.spokenLabel == "Shopping habits, discussion question")
+        let section = AskRef(handle: "r8", raw: ["kind": "discussion_section", "label": "Experience"])
+        #expect(section.label == "Experience")
+        #expect(section.spokenLabel == "Experience, discussion section")
+        let blankQuestion = AskRef(handle: "r9", raw: ["kind": "discussion_item", "label": "  \n  "])
+        #expect(blankQuestion.label == "Discussion question")
+        #expect(blankQuestion.spokenLabel == "Discussion question")
+        let missingSection = AskRef(handle: "r10", raw: ["kind": "discussion_section"])
+        #expect(missingSection.label == "Discussion section")
+        #expect(missingSection.spokenLabel == "Discussion section")
+    }
+
     @Test func openViewAcceptsTheReportLenses() {
         for tab in Tab.allCases {
             #expect(AskSession.askView(tab.rawValue) == tab)

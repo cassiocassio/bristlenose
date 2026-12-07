@@ -80,6 +80,9 @@ struct AskRef: Equatable {
         case "session": return "Session \((fields["id"] ?? "").dropFirst())"
         case "session_status": return "Session \(fields["number"] ?? "?")"
         case "signal": return "\(fields["location"] ?? "") × \(fields["column"] ?? "")"
+        case "discussion_item", "discussion_section":
+            let supplied = fields["label"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return supplied.isEmpty ? (kind == "discussion_item" ? "Discussion question" : "Discussion section") : supplied
         case "section", "theme", "view", "settings": return fields["label"] ?? "?"
         default: return handle
         }
@@ -91,6 +94,8 @@ struct AskRef: Equatable {
         case "quote": return "\(label), quote"
         case "speaker": return "\(label), participant"
         case "signal": return "\(fields["location"] ?? "") and \(fields["column"] ?? ""), signal"
+        case "discussion_item": return label == "Discussion question" ? label : "\(label), discussion question"
+        case "discussion_section": return label == "Discussion section" ? label : "\(label), discussion section"
         default: return label
         }
     }

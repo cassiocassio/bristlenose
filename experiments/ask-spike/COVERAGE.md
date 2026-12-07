@@ -16,6 +16,8 @@ After review fixes, c11 on Automatic reaches the AutoCode limitation and c13 ord
 
 **Talk share update:** c16 passed on Automatic, Apple and Claude (`222806Z`): speaking time as a share of each whole session, including sessions with hidden quotes. Missing stored statistics are reported as unavailable. MCP is unchanged.
 
+**Coverage implementation awaiting live verification:** Ask now has a per-session read of the share of audible words represented by visible participant quotes. This differs from the dashboard's study-wide extracted coverage, which includes hidden quotes. The hidden-quote and missing-transcript cases have fixture tests; c12 has not yet been run against the app on the three routes.
+
 | ID | Claude | Apple / Automatic | What the run showed |
 |---|---|---|---|
 | c01 | ✓ | ✓ | Duration; Apple rounds to 35m. |

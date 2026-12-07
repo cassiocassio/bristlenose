@@ -34,9 +34,10 @@ logger = logging.getLogger(__name__)
 # A parameter: name, type (string | integer | boolean | enum | chips |
 # string_array), description, optional, enum. The Swift Apple route builds
 # DynamicGenerationSchema from this; ``anthropic_tools`` builds JSON schema.
-READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status", "get_talk_share")
+READ_TOOL_NAMES = ("get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status", "get_talk_share", "get_report_coverage")
 
 TOOL_SPECS: list[dict[str, Any]] = [
+    {"name": "get_report_coverage", "kind": "read", "description": "For each session, the percentage of audible words represented by visible participant quotes in the report; reports missing transcripts.", "params": []},
     {"name": "get_talk_share", "kind": "read", "description": "Speaking time as a percentage of each whole session for each participant; reports missing statistics.", "params": []},
     {"name": "get_session_status", "kind": "read", "description": "Sessions processing, waiting, readable or failed as shown in Sessions, with failure reasons.", "params": []},
     {"name": "get_autocode", "kind": "read", "description": "AutoCode jobs and pending visible suggestions across all confidence levels.", "params": []},
@@ -168,6 +169,7 @@ _LEAN_PARAMS = {
     "get_signals": ("limit",),
 }
 _LEAN_DESCRIPTIONS = {
+    "get_report_coverage": "Per-session share of audible words in visible participant quotes.",
     "get_talk_share": "Speaking time as a percentage of each whole session.",
     "get_session_status": "Session processing and failure states.",
     "get_autocode": "AutoCode jobs and pending visible suggestions.",
@@ -393,6 +395,10 @@ def add_handles(tool: str, result: Any, table: HandleTable) -> Any:
                 "timecode": node.get("timecode"),
                 "words": _words(node["text"]),
             })
+        elif tool == "get_report_coverage" and parent_key == "sessions" and "session_id" in node:
+            out["ref"] = table.issue(f"s:{node['session_id']}", {
+                "kind": "session", "id": node["session_id"], "participants": [],
+            })
         elif tool == "get_session_status" and parent_key == "sessions" and "session_id" in node:
             out["ref"] = table.issue(f"status:{node['session_id']}", {
                 "kind": "session_status", "id": node["session_id"], "number": node.get("session_number"),
@@ -459,11 +465,15 @@ def run_read_tool(db: Any, project_id: int, tool: str, args: dict[str, Any], app
         raise AgentToolError(f"{tool} is not a read tool")
     args = args or {}
     try:
-        if tool in ("get_autocode", "get_session_status", "get_talk_share"):
+        if tool in ("get_autocode", "get_session_status", "get_talk_share", "get_report_coverage"):
             from bristlenose.server.models import Project
 
             if db.get(Project, project_id) is None:
                 raise AgentToolError("project not found")
+        if tool == "get_report_coverage":
+            from bristlenose.server.grounding import load_report_coverage
+
+            return load_report_coverage(db, project_id)
         if tool == "get_talk_share":
             from bristlenose.server.grounding import load_talk_share
 

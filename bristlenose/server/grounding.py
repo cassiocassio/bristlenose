@@ -170,6 +170,42 @@ def load_talk_share(db: Any, project_id: int) -> dict[str, Any]:
     return {"sessions": rows}
 
 
+def load_report_coverage(db: Any, project_id: int) -> dict[str, Any]:
+    """Per-session audible words represented by visible participant quotes.
+
+    Like the dashboard, a transcript segment is covered when its start falls
+    in a quote range; the denominator includes participant and team speech.
+    Ask excludes hidden evidence and never returns the transcript text.
+    """
+    from bristlenose.server.models import Session as SessionModel
+    from bristlenose.server.models import TranscriptSegment
+    from bristlenose.server.routes.dashboard import _is_moderator_code
+    from bristlenose.server.speaker_slots import analysis_quotes, is_team, slot_map
+
+    sessions = db.query(SessionModel).filter_by(project_id=project_id).order_by(SessionModel.session_number).all()
+    slots = slot_map(db, project_id)
+    ranges: dict[str, list[tuple[float, float]]] = {}
+    for quote in analysis_quotes(db, project_id):
+        ranges.setdefault(quote.session_id, []).append((quote.start_timecode, quote.end_timecode))
+    segments = db.query(TranscriptSegment).filter(TranscriptSegment.session_id.in_([s.id for s in sessions])).all()
+    totals: dict[int, list[int]] = {s.id: [0, 0] for s in sessions}
+    by_id = {s.id: s for s in sessions}
+    for segment in segments:
+        if segment.inaudible:
+            continue
+        session = by_id[segment.session_id]
+        words = len(segment.text.split())
+        totals[session.id][0] += words
+        slot = slots.get((session.session_id, segment.speaker_code))
+        team = is_team(slot.row) if slot is not None else _is_moderator_code(segment.speaker_code)
+        if not team and any(start <= segment.start_time <= end for start, end in ranges.get(session.session_id, [])):
+            totals[session.id][1] += words
+    return {"sessions": [{"session_id": s.session_id, "session_number": s.session_number,
+                          "available": totals[s.id][0] > 0,
+                          "percent_in_report": round(100 * totals[s.id][1] / totals[s.id][0])
+                          if totals[s.id][0] else None} for s in sessions]}
+
+
 def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[str, Any]:
     """Guide items and territory evidence, limited to quotes Ask may read.
 

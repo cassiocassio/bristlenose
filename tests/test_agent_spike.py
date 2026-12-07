@@ -134,6 +134,61 @@ def test_autocode_counts_only_pending_visible_review_suggestions() -> None:
         db.close()
 
 
+def test_report_coverage_uses_visible_quotes_once_and_counts_whole_session_words() -> None:
+    from bristlenose.server.agent import run_read_tool
+    from bristlenose.server.app import create_app
+    from bristlenose.server.models import Quote, QuoteState, TranscriptSegment
+    from bristlenose.server.models import Session as SessionModel
+    from bristlenose.server.speaker_slots import is_team
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    app = create_app(project_dir=fixture, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        sessions = db.query(SessionModel).filter_by(project_id=1).order_by(SessionModel.session_number).all()
+        session = next(s for s in sessions if any(not is_team(sp) for sp in s.session_speakers))
+        person = next(sp.speaker_code for sp in session.session_speakers if not is_team(sp))
+        team = next((sp.speaker_code for sp in session.session_speakers if is_team(sp)), "m999")
+        quotes = db.query(Quote).filter_by(project_id=1, session_id=session.session_id).order_by(Quote.id).all()
+        assert len(quotes) >= 3
+        for index, quote in enumerate(quotes):
+            quote.start_timecode = 1000 + index * 2
+            quote.end_timecode = 1001 + index * 2
+            quote.ordinal = index
+        for quote in (quotes[0], quotes[2]):
+            quote.start_timecode, quote.end_timecode = 10, 11
+        quotes[1].start_timecode, quotes[1].end_timecode = 20, 21
+        db.add(QuoteState(quote_id=quotes[1].id, is_hidden=True))
+        db.query(TranscriptSegment).filter_by(session_id=session.id).delete()
+        for code, start, text, inaudible in [(person, 10, "one two three four", False),
+                                             (person, 20, "five six", False),
+                                             (team, 30, "seven eight", False),
+                                             (person, 10, "ignore inaudible words", True)]:
+            db.add(TranscriptSegment(session_id=session.id, speaker_code=code, start_time=start,
+                                     end_time=start + 1, text=text, inaudible=inaudible))
+        other = SessionModel(project_id=1, session_id="s99", session_number=99)
+        db.add(other)
+        db.flush()
+        db.add(TranscriptSegment(session_id=other.id, speaker_code="p999",
+                                 start_time=10, end_time=11, text="other session"))
+        db.flush()
+        result = run_read_tool(db, 1, "get_report_coverage", {})
+        row = next(s for s in result["sessions"] if s["session_id"] == session.session_id)
+        assert row["available"] is True and row["percent_in_report"] == 50
+        other_row = next(s for s in result["sessions"] if s["session_id"] == other.session_id)
+        assert other_row["available"] is True and other_row["percent_in_report"] == 0
+        assert "one two" not in str(result) and "five six" not in str(result)
+        handled = add_handles("get_report_coverage", result, HandleTable(FIRST_HANDLE))
+        assert next(s for s in handled["sessions"] if s["session_id"] == session.session_id)["ref"].startswith("r")
+        db.query(TranscriptSegment).filter_by(session_id=session.id).delete()
+        db.flush()
+        row = next(s for s in run_read_tool(db, 1, "get_report_coverage", {})["sessions"]
+                   if s["session_id"] == session.session_id)
+        assert row["available"] is False and row["percent_in_report"] is None
+    finally:
+        db.close()
+
+
 def test_talk_share_keeps_sessions_with_hidden_quotes_and_reports_missing() -> None:
     from bristlenose.server.agent import run_read_tool
     from bristlenose.server.app import create_app

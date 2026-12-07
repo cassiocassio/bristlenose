@@ -745,7 +745,7 @@ final class AskSession: ObservableObject {
         var out: Any
         do {
             switch name {
-            case "get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status", "get_talk_share":
+            case "get_project_overview", "search_quotes", "get_signals", "get_framework", "get_autocode", "get_session_status", "get_talk_share", "get_report_coverage":
                 out = try await readTool(name, args, turn: turn)
             case "set_filter": out = try await setFilter(args, turn: turn)
             case "set_quote_view": out = try await setQuoteView(args, turn: turn)
@@ -2052,8 +2052,16 @@ extension AskSession {
             return "Ask can't see Screens yet. It's open now, with each screen's quotes."
 
         case "coverage":
-            _ = await ensureLens(.project, turn: turn)
-            return "Ask can't see coverage yet. The Project view, open now, shows how much of each session made it into the report."
+            guard let result = await runTool("get_report_coverage", [:], turn: turn) as? [String: Any],
+                  let sessions = result["sessions"] as? [[String: Any]] else { return "Couldn't read report coverage." }
+            let selected = sid.map { id in sessions.filter { $0["session_id"] as? String == id } } ?? sessions
+            guard !selected.isEmpty else { return "I couldn't find that session." }
+            let rows = selected.map { row -> String in
+                let name = (row["ref"] as? String).map { "[[\($0)]]" } ?? "session \(row["session_number"] as? Int ?? 0)"
+                guard let percent = row["percent_in_report"] as? Int else { return "\(name): unavailable" }
+                return "\(name): \(percent)%"
+            }.joined(separator: ", ")
+            return "Share of each whole session's audible words represented by visible participant quotes: \(rows)."
 
         case "autocode":
             guard let result = await runTool("get_autocode", [:], turn: turn) as? [String: Any],

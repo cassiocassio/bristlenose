@@ -19,6 +19,25 @@ struct AskRoutingTests {
         #expect(missingSection.spokenLabel == "Discussion section")
     }
 
+    @Test func talkShareComparesOnlyWithinEachSession() {
+        let first: [String: Any] = ["session_number": 1, "available": true, "speakers": [
+            ["code": "p1", "ref": "r1", "available": true, "percent_of_session": 40.0],
+            ["code": "p2", "ref": "r2", "available": true, "percent_of_session": 60.0],
+            ["code": "p3", "available": false, "percent_of_session": 0.0],
+        ]]
+        let second: [String: Any] = ["session_number": 2, "available": true, "speakers": [
+            ["code": "p4", "ref": "r4", "available": true, "percent_of_session": 80.0],
+        ]]
+        let answer = AskSession.talkShareAnswer([second, first])
+        #expect(answer.contains("[[r2]] (session 1) 60.0%, [[r1]] (session 1) 40.0%, [[r4]] (session 2) 80.0%"))
+        #expect(answer.contains("Some speaking-time statistics are unavailable."))
+        #expect(answer.contains("do not establish who spoke longest across sessions"))
+        #expect(!AskSession.talkShareAnswer([first]).contains("across sessions"))
+        let missing: [String: Any] = ["session_number": 3, "available": false, "speakers": [] as [[String: Any]]]
+        #expect(AskSession.talkShareAnswer([missing]) == "Speaking-time statistics aren't available for these sessions.")
+        #expect(AskSession.talkShareAnswer([second, missing]).contains("Some speaking-time statistics are unavailable."))
+    }
+
     @Test func openViewAcceptsTheReportLenses() {
         for tab in Tab.allCases {
             #expect(AskSession.askView(tab.rawValue) == tab)

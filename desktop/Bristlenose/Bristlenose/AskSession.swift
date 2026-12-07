@@ -2207,6 +2207,36 @@ extension AskSession {
         return out.string(from: date)
     }
 
+    /// Session percentages have different denominators: compare them only
+    /// within each session, and do not imply a study-wide time ranking.
+    static func talkShareAnswer(_ sessions: [[String: Any]]) -> String {
+        let unavailable = sessions.filter { $0["available"] as? Bool != true }.count
+        let represented = sessions.filter { session in
+            (session["speakers"] as? [[String: Any]] ?? []).contains { $0["available"] as? Bool == true }
+        }.count
+        let allSpeakers: [(Int, [String: Any])] = sessions.flatMap { session in
+            (session["speakers"] as? [[String: Any]] ?? []).map { (session["session_number"] as? Int ?? 0, $0) }
+        }
+        let missingPeople = allSpeakers.filter { $0.1["available"] as? Bool != true }.count
+        let speakers = allSpeakers.filter { $0.1["available"] as? Bool == true }.sorted { left, right in
+            if left.0 != right.0 { return left.0 < right.0 }
+            let a = left.1["percent_of_session"] as? Double ?? 0
+            let b = right.1["percent_of_session"] as? Double ?? 0
+            if a != b { return a > b }
+            return (left.1["code"] as? String ?? "") < (right.1["code"] as? String ?? "")
+        }
+        guard !speakers.isEmpty else { return "Speaking-time statistics aren't available for these sessions." }
+        let rows = speakers.map { number, row -> String in
+            let who = (row["ref"] as? String).map { "[[\($0)]]" } ?? (row["code"] as? String ?? "participant")
+            let pct = row["percent_of_session"] as? Double ?? 0
+            return "\(who) (session \(number)) \(String(format: "%.1f", pct))%"
+        }.joined(separator: ", ")
+        let missing = (unavailable > 0 || missingPeople > 0) ? " Some speaking-time statistics are unavailable." : ""
+        let comparison = represented > 1
+            ? " These session shares do not establish who spoke longest across sessions." : ""
+        return "Speaking time as a share of each whole session: \(rows).\(missing)\(comparison)"
+    }
+
     /// A fact about the study, answered by the app from what the tools return.
     /// Where no tool reaches yet, it says so and opens the view that shows it.
     @available(macOS 26.0, *)
@@ -2367,24 +2397,7 @@ extension AskSession {
         case "talk_time":
             guard let result = await runTool("get_talk_share", [:], turn: turn) as? [String: Any],
                   let sessions = result["sessions"] as? [[String: Any]] else { return "Couldn't read speaking time." }
-            let unavailable = sessions.filter { $0["available"] as? Bool != true }.count
-            let allSpeakers: [(Int, [String: Any])] = sessions.flatMap { session in
-                (session["speakers"] as? [[String: Any]] ?? []).map { (session["session_number"] as? Int ?? 0, $0) }
-            }
-            let missingPeople = allSpeakers.filter { $0.1["available"] as? Bool != true }.count
-            let speakers = allSpeakers.filter { $0.1["available"] as? Bool == true }.sorted { left, right in
-                let a = left.1["percent_of_session"] as? Double ?? 0
-                let b = right.1["percent_of_session"] as? Double ?? 0
-                return a == b ? left.0 < right.0 : a > b
-            }
-            guard !speakers.isEmpty else { return "Speaking-time statistics aren't available for these sessions." }
-            let rows = speakers.map { number, row -> String in
-                let who = (row["ref"] as? String).map { "[[\($0)]]" } ?? (row["code"] as? String ?? "participant")
-                let pct = row["percent_of_session"] as? Double ?? 0
-                return "\(who) (session \(number)) \(String(format: "%.1f", pct))%"
-            }.joined(separator: ", ")
-            let missing = (unavailable > 0 || missingPeople > 0) ? " Some speaking-time statistics are unavailable." : ""
-            return "Speaking time as a share of each whole session: \(rows).\(missing)"
+            return Self.talkShareAnswer(sessions)
 
         case "most_negative", "most_positive":
             var counts: [String: Int] = [:]

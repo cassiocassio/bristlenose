@@ -39,6 +39,70 @@ struct AskRoutingTests {
         #expect(withheldDuringRun["error"] as? String == "Screens could not be opened")
     }
 
+    @Test func navigationRechecksAvailabilityAndPathAfterArrival() async {
+        let bridge = BridgeHandler()
+        bridge.currentPath = "/report/quotes/"
+        bridge.screensLensAvailable = true
+        let session = AskSession(bridge: bridge)
+        let changes = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(10))
+            bridge.currentPath = "/report/screens/"
+            try? await Task.sleep(for: .milliseconds(150))
+            bridge.screensLensAvailable = false
+        }
+        let unavailable = await session.navigationForProbe("screens")
+        await changes.value
+        #expect(unavailable["error"] as? String == "Screens could not be opened")
+
+        bridge.screensLensAvailable = true
+        bridge.currentPath = "/report/quotes/"
+        let redirect = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(10))
+            bridge.currentPath = "/report/screens/"
+            try? await Task.sleep(for: .milliseconds(150))
+            bridge.currentPath = "/report/quotes/"
+        }
+        let redirected = await session.navigationForProbe("screens")
+        await redirect.value
+        #expect(redirected["error"] as? String == "Screens could not be opened")
+    }
+
+    @Test func stoppingDuringNavigationDoesNotReportAnOpenLens() async {
+        let bridge = BridgeHandler()
+        bridge.currentPath = "/report/quotes/"
+        bridge.screensLensAvailable = true
+        let session = AskSession(bridge: bridge)
+        let stop = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(10))
+            bridge.currentPath = "/report/screens/"
+            try? await Task.sleep(for: .milliseconds(150))
+            session.stop()
+        }
+        let result = await session.navigationForProbe("screens")
+        await stop.value
+        #expect(result["opened"] == nil)
+        #expect(!session.busy)
+    }
+
+    @Test func stoppedProbeDoesNotEndANewerNavigation() async {
+        let bridge = BridgeHandler()
+        bridge.currentPath = "/report/quotes/"
+        bridge.screensLensAvailable = true
+        let session = AskSession(bridge: bridge)
+        let first = Task { @MainActor in await session.navigationForProbe("screens") }
+        try? await Task.sleep(for: .milliseconds(10))
+        bridge.currentPath = "/report/screens/"
+        try? await Task.sleep(for: .milliseconds(150))
+        session.stop()
+        bridge.currentPath = "/report/quotes/"
+        let second = Task { @MainActor in await session.navigationForProbe("screens") }
+        _ = await first.value
+        bridge.currentPath = "/report/screens/"
+        let result = await second.value
+        #expect(result["opened"] as? String == "screens")
+        #expect(!session.busy)
+    }
+
     #if canImport(FoundationModels)
     @Test @available(macOS 26.0, *)
     func inaccessibleLensesAreNotReportedAsOpen() async throws {

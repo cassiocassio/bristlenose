@@ -904,7 +904,9 @@ final class AskSession: ObservableObject {
         let turn = turnCounter
         activeTurn = turn
         busy = true
-        defer { activeTurn = nil; busy = false }
+        defer {
+            if activeTurn == turn { activeTurn = nil; busy = false }
+        }
         return await runTool("open_view", ["view": view], turn: turn) as? [String: Any] ?? ["error": "bad result"]
     }
 
@@ -948,15 +950,21 @@ final class AskSession: ObservableObject {
     /// queued, or slow), so the tool can say so instead of claiming it.
     private func ensureLens(_ tab: Tab, turn: Int?) async -> Bool {
         guard let bridge else { return false }
-        guard bridge.lensReadiness.allows(tab), tab != .screens || bridge.screensLensAvailable else { return false }
+        func available() -> Bool {
+            bridge.lensReadiness.allows(tab) && (tab != .screens || bridge.screensLensAvailable)
+        }
+        guard available(), !Task.isCancelled else { return false }
         if Self.on(tab, path: bridge.currentPath) { return true }
         bridge.activateLens(tab)
         for _ in 0..<30 {
             try? await Task.sleep(for: .milliseconds(100))
+            guard available(), !Task.isCancelled else { return false }
             if let turn, !live(turn) { return false }
             if Self.on(tab, path: bridge.currentPath) {
                 try? await Task.sleep(for: .milliseconds(250))
-                return true
+                guard available(), !Task.isCancelled else { return false }
+                if let turn, !live(turn) { return false }
+                return Self.on(tab, path: bridge.currentPath)
             }
         }
         return false

@@ -665,6 +665,50 @@ def find_screen_quote_ids(request: Any, db: Any, project_id: int, topic: str) ->
     return result
 
 
+def resolve_local_screen_quotes(db: Any, project_id: int, quote_ids: list[str]) -> dict[str, Any]:
+    """Revalidate local Screens evidence and resolve the researcher's current edits.
+
+    This is unregistered groundwork, not a provider tool. A caller must not
+    treat its output as a durable grant: hiding, role changes and re-imports
+    can invalidate it, so it must re-resolve on each use. Quote resolution
+    alone does not revalidate membership of any particular screen.
+    """
+    from collections import Counter
+
+    from bristlenose.server.models import QuoteEdit
+    from bristlenose.server.speaker_slots import analysis_quotes, evidence_quotes
+
+    def dom_id(q: Any) -> str:
+        return quote_dom_id(q.participant_id, q.start_timecode, q.ordinal)
+
+    evidence = evidence_quotes(db, project_id)
+    counts = Counter(dom_id(q) for q in evidence)
+    visible = {dom_id(q): q for q in analysis_quotes(db, project_id) if counts[dom_id(q)] == 1}
+    seen: set[str] = set()
+    selected = []
+    rejected = 0
+    for qid in quote_ids:
+        if not isinstance(qid, str):
+            rejected += 1
+            continue
+        if qid in seen:
+            continue
+        seen.add(qid)
+        quote = visible.get(qid)
+        if quote is None:
+            rejected += 1
+        else:
+            selected.append((qid, quote))
+
+    edits: dict[int, str] = {}
+    if selected:
+        for edit in (db.query(QuoteEdit).filter(QuoteEdit.quote_id.in_([q.id for _, q in selected]))
+                     .order_by(QuoteEdit.edited_at.asc(), QuoteEdit.id.asc())):
+            edits[edit.quote_id] = edit.edited_text
+    return {"quotes": [{"quote_id": qid, "participant": q.participant_id, "session_id": q.session_id,
+                        "text": edits.get(q.id, q.text)} for qid, q in selected], "rejected": rejected}
+
+
 # ---------------------------------------------------------------------------
 # Data structures
 # ---------------------------------------------------------------------------

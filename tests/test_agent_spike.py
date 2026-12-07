@@ -556,6 +556,51 @@ def test_local_screen_evidence_respects_real_hidden_state(monkeypatch) -> None:
         db.close()
 
 
+def test_local_screen_quote_resolution_rechecks_current_state_and_edits() -> None:
+    from datetime import datetime, timedelta
+
+    from bristlenose.server.app import create_app
+    from bristlenose.server.grounding import quote_dom_id, resolve_local_screen_quotes
+    from bristlenose.server.models import QuoteEdit, QuoteState
+    from bristlenose.server.speaker_slots import analysis_quotes
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    app = create_app(project_dir=fixture, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        quotes = analysis_quotes(db, 1)
+        assert len(quotes) >= 3
+        first, second, collision = quotes[:3]
+        first.start_timecode, first.ordinal = 99910, 0
+        second.start_timecode, second.ordinal = 99920, 0
+        collision.start_timecode, collision.ordinal = 99930, 0
+        ids = [quote_dom_id(q.participant_id, q.start_timecode, q.ordinal) for q in (first, second)]
+        old = datetime(2020, 1, 1)
+        db.add_all([QuoteEdit(quote_id=first.id, edited_text="current researcher edit", edited_at=old + timedelta(days=1)),
+                    QuoteEdit(quote_id=first.id, edited_text="older edit with later row id", edited_at=old)])
+        db.flush()
+        out = resolve_local_screen_quotes(db, 1, [ids[0], ids[0], ids[1], "q-p999-99999"])
+        assert out["rejected"] == 1 and len(out["quotes"]) == 2
+        assert out["quotes"][0] == {"quote_id": ids[0], "participant": first.participant_id,
+                                    "session_id": first.session_id, "text": "current researcher edit"}
+        assert out["quotes"][1]["text"] == second.text
+        db.add(QuoteState(quote_id=second.id, is_hidden=True))
+        db.flush()
+        out = resolve_local_screen_quotes(db, 1, ids)
+        assert [q["quote_id"] for q in out["quotes"]] == [ids[0]] and out["rejected"] == 1
+        collision.session_id = "s-collision"
+        collision.participant_id = first.participant_id
+        collision.start_timecode = first.start_timecode
+        collision.ordinal = first.ordinal
+        db.add(QuoteState(quote_id=collision.id, is_hidden=True))
+        db.flush()
+        out = resolve_local_screen_quotes(db, 1, ids)
+        assert out == {"quotes": [], "rejected": 2}
+        assert "older edit" not in str(out) and ids[0] not in str(out)
+    finally:
+        db.close()
+
+
 def test_screens_grounding_uses_real_hidden_quote_state(monkeypatch) -> None:
     from bristlenose.server.app import create_app
     from bristlenose.server.grounding import load_screens_state, quote_dom_id

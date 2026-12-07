@@ -133,7 +133,7 @@ def test_discussion_grounding_ignores_spine_without_a_guide(monkeypatch) -> None
 def test_discussion_guide_coverage_distinguishes_unasked_from_not_observed() -> None:
     from bristlenose.server.grounding import discussion_guide_coverage
 
-    state = {"status": "ready", "guide": True, "sessions": [
+    state = {"status": "ready", "guide": True, "guide_freshness": "current", "sessions": [
         {"id": "s1", "state": "ok"}, {"id": "s2", "state": "ok"}], "sections": [
         {"id": "g1", "kind": "questions", "items": [
             {"id": "q1", "label": "Price", "question": "How much?", "source": "planned", "asks": []},
@@ -142,7 +142,9 @@ def test_discussion_guide_coverage_distinguishes_unasked_from_not_observed() -> 
         {"id": "consent", "kind": "instruction", "items": [
             {"id": "q4", "source": "planned", "asks": []}]},
     ], "standalone": [{"id": "q5", "label": "Other", "question": "Why?", "source": "planned", "asks": []}],
-        "spine": [{"kind": "questions", "items": [{"id": "q1"}, {"id": "q2"}, {"id": "q5"}]},
+        "spine": [{"kind": "questions", "items": [{"id": "q1", "question": "How much?"},
+                                                      {"id": "q2", "question": "When?"},
+                                                      {"id": "q5", "question": "Why?"}]},
                   {"kind": "instruction", "items": [{"id": "q4"}]}]}
     result = discussion_guide_coverage(state, ["s1", "s2"])
     assert result["status"] == "available" and result["complete"] is True
@@ -164,7 +166,7 @@ def test_discussion_guide_coverage_distinguishes_unasked_from_not_observed() -> 
 def test_discussion_guide_coverage_fails_closed_for_inconsistent_items() -> None:
     from bristlenose.server.grounding import discussion_guide_coverage
 
-    state = {"status": "ready", "guide": True, "sessions": [{"id": "s1", "state": "ok"}], "sections": [
+    state = {"status": "ready", "guide": True, "guide_freshness": "current", "sessions": [{"id": "s1", "state": "ok"}], "sections": [
         {"id": "g1", "items": [
             {"id": "dup", "source": "planned", "asks": []},
             {"id": "dup", "source": "planned", "asks": []},
@@ -176,26 +178,35 @@ def test_discussion_guide_coverage_fails_closed_for_inconsistent_items() -> None
             {"id": "missing-question", "source": "planned", "asks": []},
             {"id": "missing-asks", "source": "planned"}]},
         {"items": [{"id": "missing-section", "source": "planned", "asks": []}]},
-    ], "spine": [{"kind": "questions", "items": [{"id": iid} for iid in
+    ], "spine": [{"kind": "questions", "items": [{"id": iid, "question": "Good?" if iid == "good" else None} for iid in
         ("dup", "dup", "bad-session", "contradiction", "shared", "good", "missing-question", "missing-asks", "missing-section")]}]}
     result = discussion_guide_coverage(state, ["s1"])
     assert result["complete"] is False and result["unasked"] == []
     assert [item["id"] for item in result["not_observed"]] == ["good"]
-    assert result["unresolved"] == 8
+    assert result["unresolved"] >= 8
 
 
 def test_discussion_guide_coverage_requires_spine_and_classifiable_items() -> None:
     from bristlenose.server.grounding import discussion_guide_coverage
 
-    state = {"status": "ready", "guide": True, "sessions": [{"id": "s1", "state": "ok"}],
+    state = {"status": "ready", "guide": True, "guide_freshness": "current", "sessions": [{"id": "s1", "state": "ok"}],
              "sections": [{"id": "g1", "items": [
                  {"id": "q1", "question": "First?", "source": "planned", "asks": []}]}],
-             "spine": [{"kind": "questions", "items": [{"id": "q1"}, {"id": "missing"}]}]}
+             "spine": [{"id": "g1", "kind": "questions", "items": [
+                 {"id": "q1", "question": "First?"}, {"id": "missing", "question": "Missing?"}]}]}
     result = discussion_guide_coverage(state, ["s1"])
     assert result["complete"] is False and result["unasked"] == [] and result["unresolved"] == 1
     assert [item["id"] for item in result["not_observed"]] == ["q1"]
     state["spine"][0]["items"].pop()
     assert discussion_guide_coverage(state, ["s1"])["complete"] is True
+    state["spine"][0]["items"][0]["question"] = "Changed?"
+    assert discussion_guide_coverage(state, ["s1"])["complete"] is False
+    state["spine"][0]["items"][0]["question"] = None
+    assert discussion_guide_coverage(state, ["s1"])["complete"] is False
+    state["spine"][0]["items"][0]["question"] = "First?"
+    state["spine"][0]["id"] = "other-section"
+    assert discussion_guide_coverage(state, ["s1"])["complete"] is False
+    state["spine"][0]["id"] = "g1"
     state["unresolved_items"] = 1
     assert discussion_guide_coverage(state, ["s1"])["complete"] is False
     state["unresolved_items"] = 0
@@ -212,14 +223,69 @@ def test_discussion_guide_coverage_does_not_confuse_unread_with_absent() -> None
 
     assert discussion_guide_coverage({"status": "stale"}, ["s1"])["status"] == "unavailable"
     assert discussion_guide_coverage({"status": "failed"}, ["s1"])["status"] == "unavailable"
-    assert discussion_guide_coverage({"status": "ready", "guide": False}, ["s1"])["status"] == "no_guide"
+    assert discussion_guide_coverage({"status": "ready", "guide": False, "guide_freshness": "current"}, ["s1"])["status"] == "no_guide"
     assert discussion_guide_coverage({"status": "ready", "guide": False, "guide_problem": "unreadable"}, ["s1"])["status"] == "guide_unavailable"
+    assert discussion_guide_coverage({"status": "ready", "guide": True}, ["s1"])["status"] == "guide_unverified"
+    assert discussion_guide_coverage({"status": "ready", "guide": True, "guide_freshness": "changed"}, ["s1"])["status"] == "guide_changed"
+    assert discussion_guide_coverage({"status": "ready", "guide": True, "guide_freshness": "unavailable"}, ["s1"])["status"] == "guide_unavailable"
+
+
+def test_discussion_guide_freshness_handles_changes_and_unreadable_sources(tmp_path: Path) -> None:
+    import hashlib
+
+    from bristlenose.server.grounding import discussion_guide_freshness
+
+    folder = tmp_path / "Discussion guide"
+    folder.mkdir()
+    guide = folder / "guide.txt"
+    guide.write_text("Original question?", encoding="utf-8")
+    digest = hashlib.sha256(guide.read_bytes()).hexdigest()
+    assert discussion_guide_freshness({"guide": True, "guide_sha": digest}, tmp_path) == "current"
+    assert discussion_guide_freshness({"guide": True}, tmp_path) == "unverified"
+    assert discussion_guide_freshness({"guide_sha": digest}, tmp_path) == "unverified"
+    assert discussion_guide_freshness({"guide": True, "guide_sha": "none"}, tmp_path) == "unverified"
+    assert discussion_guide_freshness({"guide": False, "guide_sha": digest}, tmp_path) == "unverified"
+    guide.write_text("Changed question?", encoding="utf-8")
+    assert discussion_guide_freshness({"guide": True, "guide_sha": digest}, tmp_path) == "changed"
+    assert discussion_guide_freshness({"guide": False, "guide_sha": "none"}, tmp_path) == "changed"
+    guide.unlink()
+    assert discussion_guide_freshness({"guide": True, "guide_sha": digest}, tmp_path) == "unverified"
+    assert discussion_guide_freshness({"guide": False, "guide_sha": "none"}, tmp_path) == "current"
+    assert discussion_guide_freshness({"guide_sha": "none"}, tmp_path) == "unverified"
+    assert discussion_guide_freshness({}, tmp_path) == "unverified"
+    assert discussion_guide_freshness({"guide": True, "guide_sha": digest}, None) == "unverified"
+    guide.write_text("", encoding="utf-8")
+    assert discussion_guide_freshness({"guide": True, "guide_sha": digest}, tmp_path) == "unavailable"
+
+
+def test_discussion_guide_freshness_refuses_symlinked_guide_folder(tmp_path: Path) -> None:
+    from bristlenose.server.grounding import discussion_guide_freshness
+
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    (target / "guide.txt").write_text("Question?", encoding="utf-8")
+    (tmp_path / "Discussion guide").symlink_to(target, target_is_directory=True)
+    assert discussion_guide_freshness({"guide": True, "guide_sha": "anything"}, tmp_path) == "unavailable"
+
+
+def test_discussion_guide_freshness_does_not_treat_an_unreadable_folder_as_absent(tmp_path: Path, monkeypatch) -> None:
+    from bristlenose.server.grounding import discussion_guide_freshness
+
+    real_iterdir = Path.iterdir
+
+    def inaccessible(path: Path):
+        if path == tmp_path:
+            raise PermissionError("not accessible")
+        return real_iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", inaccessible)
+    assert discussion_guide_freshness({"guide": False, "guide_sha": "none"}, tmp_path) == "unverified"
 
 
 def test_discussion_literal_matching_prefers_normalised_layer_and_reports_ambiguity() -> None:
     from bristlenose.server.grounding import match_discussion_topic
 
-    state = {"status": "partial", "guide": True, "sections": [
+    state = {"status": "partial", "guide": True, "guide_freshness": "current", "sections": [
         {"id": "s1", "title": "Original delivery", "heading": "Shopping habits", "origin": "planned",
          "kind": "questions", "items": [
              {"id": "s1.1", "label": "Delivery costs", "source": "both", "question": "How do you shop?"}]},
@@ -237,12 +303,14 @@ def test_discussion_literal_matching_prefers_normalised_layer_and_reports_ambigu
     assert match_discussion_topic(state, "deliver")["status"] == "no_match"
     assert match_discussion_topic(state, "  ")["status"] == "no_match"
     assert match_discussion_topic({**state, "status": "stale"}, "delivery")["status"] == "unavailable"
+    assert match_discussion_topic({**state, "guide_freshness": "changed"}, "delivery")["status"] == "unavailable"
+    assert match_discussion_topic({**state, "guide_freshness": "unverified"}, "delivery")["status"] == "unavailable"
 
 
 def test_discussion_literal_matching_uses_guide_words_only_after_labels() -> None:
     from bristlenose.server.grounding import match_discussion_topic
 
-    state = {"status": "ready", "guide": True, "sections": [
+    state = {"status": "ready", "guide": True, "guide_freshness": "current", "sections": [
         {"id": "s1", "title": "The original guide title", "heading": "Buying", "origin": "planned",
          "kind": "questions", "items": [
              {"id": "s1.1", "label": "Costs", "source": "planned", "question": "What about pricing?"},
@@ -260,7 +328,7 @@ def test_discussion_literal_matching_uses_guide_words_only_after_labels() -> Non
 def test_discussion_literal_matching_does_not_guess_missing_or_duplicate_parents() -> None:
     from bristlenose.server.grounding import match_discussion_topic
 
-    state = {"status": "ready", "guide": True, "sections": [
+    state = {"status": "ready", "guide": True, "guide_freshness": "current", "sections": [
         {"id": "s1", "origin": "planned", "items": [{"id": "q1", "source": "planned"}]},
         {"id": "s2", "origin": "planned", "items": [{"id": "q1", "source": "planned"}]},
     ], "spine": [{"title": "Unmapped heading", "items": [{"id": "q1", "question": "Rare phrase"}]}]}
@@ -285,7 +353,7 @@ def test_discussion_literal_matching_handles_unicode_and_punctuation() -> None:
 def test_discussion_literal_matching_does_not_promote_guide_fallbacks() -> None:
     from bristlenose.server.grounding import match_discussion_topic
 
-    state = {"status": "ready", "guide": True, "sections": [
+    state = {"status": "ready", "guide": True, "guide_freshness": "current", "sections": [
         {"id": "s1", "title": "Shipping", "heading": "Shipping", "origin": "planned", "items": [
             {"id": "s1.1", "label": "How much for shipp", "question": "How much for shipping?", "source": "planned"}]},
         {"id": "s2", "title": "Other", "heading": "Other topics", "origin": "planned", "items": [

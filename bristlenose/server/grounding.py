@@ -206,6 +206,45 @@ def load_report_coverage(db: Any, project_id: int) -> dict[str, Any]:
                           if totals[s.id][0] else None} for s in sessions]}
 
 
+def discussion_guide_freshness(record: dict[str, Any], project_dir: Any) -> str:
+    """Compare the recorded guide with a readable current guide, without returning its contents."""
+    import stat
+    from pathlib import Path
+
+    from bristlenose.discussion.guide import NO_GUIDE_SHA, find_guide, guide_home
+    from bristlenose.output_paths import project_output_dir
+
+    stored = record.get("guide_sha")
+    had_guide = record.get("guide")
+    if (not isinstance(stored, str) or not stored or not isinstance(had_guide, bool) or project_dir is None
+            or (had_guide and stored == NO_GUIDE_SHA) or (not had_guide and stored != NO_GUIDE_SHA)):
+        return "unverified"
+    root = Path(project_dir)
+    if not root.is_dir():
+        return "unverified"
+    output = project_output_dir(root)
+    candidates = tuple(dict.fromkeys((output, output.parent, root)))
+    # The existing locator treats a directory it cannot enumerate as absent.
+    # That is not enough evidence for an absence claim here.
+    try:
+        for candidate in candidates:
+            try:
+                mode = candidate.stat().st_mode
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISDIR(mode):
+                return "unverified"
+            next(candidate.iterdir(), None)
+    except OSError:
+        return "unverified"
+    guide = find_guide(guide_home(*candidates))
+    if guide is None:
+        return "current" if stored == NO_GUIDE_SHA else "unverified"
+    if guide.problem:
+        return "unavailable"
+    return "current" if stored == guide.sha else "changed"
+
+
 def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[str, Any]:
     """Guide items and territory evidence, limited to quotes Ask may read.
 
@@ -272,7 +311,8 @@ def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[st
                         for item in section.get("items", [])]}
              for section in record.get("spine", [])] if record.get("guide", False) else []
     return {"status": payload.status, "guide": record.get("guide", False),
-            "guide_problem": record.get("guide_problem", ""), "sessions": sessions,
+            "guide_problem": record.get("guide_problem", ""),
+            "guide_freshness": discussion_guide_freshness(record, project_dir), "sessions": sessions,
             "sections": sections, "standalone": standalone, "spine": spine,
             "unresolved_items": unresolved_items, "quotes": quotes}
 
@@ -294,7 +334,8 @@ def match_discussion_topic(state: dict[str, Any], topic: str) -> dict[str, Any]:
         return tuple(re.findall(r"[^\W_]+", text))
 
     needle = words(topic)
-    if state.get("status") not in ("ready", "partial"):
+    if (state.get("status") not in ("ready", "partial")
+            or (state.get("guide") is True and state.get("guide_freshness") != "current")):
         return {"status": "unavailable", "layer": None, "matches": []}
     if not needle:
         return {"status": "no_match", "layer": None, "matches": []}
@@ -403,6 +444,13 @@ def discussion_guide_coverage(state: dict[str, Any], project_session_ids: list[s
         return empty("unavailable")
     if state.get("guide_problem"):
         return empty("guide_unavailable")
+    freshness = state.get("guide_freshness")
+    if freshness == "changed":
+        return empty("guide_changed")
+    if freshness == "unavailable":
+        return empty("guide_unavailable")
+    if freshness != "current":
+        return empty("guide_unverified")
     if state.get("guide") is not True:
         return empty("no_guide")
 
@@ -440,18 +488,28 @@ def discussion_guide_coverage(state: dict[str, Any], project_session_ids: list[s
         unresolved += 1
     else:
         guide_counts: Counter[str] = Counter()
+        guide_items: dict[str, list[tuple[str | None, Any]]] = {}
         for section in spine:
             if section.get("kind") == "instruction":
                 continue
+            guide_section = section.get("id")
             for item in section.get("items", []):
                 iid = item.get("id")
                 if isinstance(iid, str) and iid:
                     guide_counts[iid] += 1
+                    guide_items.setdefault(iid, []).append((guide_section, item.get("question")))
                 else:
                     unresolved += 1
         planned_counts = Counter(item.get("id") for _, item in items
                                  if isinstance(item.get("id"), str) and item["id"])
         unresolved += sum((guide_counts - planned_counts).values()) + sum((planned_counts - guide_counts).values())
+        for sid, item in items:
+            matches = guide_items.get(item.get("id"), [])
+            if len(matches) == 1:
+                guide_section, question = matches[0]
+                if (not isinstance(question, str) or not question.strip() or question != item.get("question")
+                        or (guide_section is not None and guide_section != sid)):
+                    unresolved += 1
     unasked: list[dict[str, Any]] = []
     not_observed: list[dict[str, Any]] = []
     for sid, item in items:

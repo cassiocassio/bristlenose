@@ -123,6 +123,24 @@ struct AskOverlay: View {
     @State private var resizeStart: (height: CGFloat, bottom: CGFloat)?
     @State private var restored = false
     @State private var movedFish = false
+    @Namespace private var askSurface
+
+    @ViewBuilder private var fishBackground: some View {
+        if reduceMotion {
+            Circle().fill(.regularMaterial)
+        } else {
+            Circle().fill(.regularMaterial).matchedGeometryEffect(id: "ask-surface", in: askSurface)
+        }
+    }
+
+    @ViewBuilder private var cardBackground: some View {
+        if reduceMotion {
+            RoundedRectangle(cornerRadius: 16).fill(.regularMaterial)
+        } else {
+            RoundedRectangle(cornerRadius: 16).fill(.regularMaterial)
+                .matchedGeometryEffect(id: "ask-surface", in: askSurface)
+        }
+    }
 
     private var cardHeight: CGFloat {
         min(max(AskOverlayGeometry.minHeight, chosenHeight), max(AskOverlayGeometry.minHeight, reportSize.height - 24))
@@ -195,13 +213,13 @@ struct AskOverlay: View {
                 Button {
                     if movedFish { movedFish = false; return }
                     host.attach(bridge)
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
+                    withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.4, dampingFraction: 0.8)) {
                         resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: cardHeight)
                         host.presentation = .composer
                     }
                 } label: {
                     Image("ask-fish").resizable().scaledToFit().frame(width: 50, height: 50)
-                        .clipShape(Circle()).padding(5).background(.regularMaterial, in: Circle())
+                        .clipShape(Circle()).padding(5).background(fishBackground)
                         .shadow(radius: 5, y: 2)
                 }
                 .buttonStyle(.plain).help("Ask").accessibilityLabel("Ask")
@@ -227,7 +245,7 @@ struct AskOverlay: View {
                         .frame(maxHeight: .infinity)
                 }
                 .frame(width: AskOverlayGeometry.width, height: cardHeight)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .background(cardBackground)
                 .background(AskCoverageProbe(bridge: bridge))
                 .clipShape(RoundedRectangle(cornerRadius: 16)).shadow(radius: 10, y: 4)
                 .overlay(alignment: .top) { resizeEdge(top: true) }
@@ -236,6 +254,7 @@ struct AskOverlay: View {
         }
         .padding(12)
         .offset(x: resting.width, y: resting.height)
+        .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.4, dampingFraction: 0.8), value: mode)
         .onAppear {
             guard !restored else { return }
             chosenHeight = CGFloat(savedHeight)

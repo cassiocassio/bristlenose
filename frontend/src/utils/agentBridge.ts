@@ -301,6 +301,31 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
         if (el) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+    } else if ((target.kind === "discussion_item" || target.kind === "discussion_section") && target.id) {
+      // The lens validates the ID against its current record, chooses the
+      // correct view and reports readiness after React has drawn that view.
+      for (let attempt = 0; attempt < 30 && generation === revealGeneration; attempt++) {
+        const detail: { kind: string; id: string; status: string; location?: "content" | "navigator" } =
+          { kind: target.kind, id: target.id, status: "unhandled" };
+        window.dispatchEvent(new CustomEvent("bn:discussion-arrive", { detail }));
+        if (detail.status === "rejected") break;
+        if (detail.status === "ready" && detail.location) {
+          const selector = target.kind === "discussion_item"
+            ? detail.location === "content" ? ".dl-content .dl-item[data-item]" : ".dl-nav .dl-row[data-id]"
+            : detail.location === "content" ? ".dl-content [data-discussion-section]" : ".dl-nav [data-discussion-nav-section]";
+          const matches = [...document.querySelectorAll<HTMLElement>(selector)].filter((node) =>
+            (target.kind === "discussion_item" ? detail.location === "content" ? node.dataset.item : node.dataset.id
+              : detail.location === "content" ? node.dataset.discussionSection : node.dataset.discussionNavSection) === target.id);
+          if (matches.length > 1) break;
+          if (matches.length === 1) {
+            el = target.kind === "discussion_item" && detail.location === "content"
+              ? matches[0].querySelector<HTMLElement>("h3") : matches[0];
+            if (el?.id) break;
+            el = null;
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
     } else if (target.kind === "signal" && target.label) {
       const place = target.label.trim().toLowerCase();
       const column = (target.column ?? "").trim().toLowerCase();

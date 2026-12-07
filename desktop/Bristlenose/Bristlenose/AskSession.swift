@@ -1072,7 +1072,7 @@ final class AskSession: ObservableObject {
     private func reveal(_ ref: AskRef) async throws -> String? {
         var target: [String: Any] = ["kind": ref.kind]
         switch ref.kind {
-        case "quote": target["id"] = ref.fields["id"]
+        case "quote", "discussion_item", "discussion_section": target["id"] = ref.fields["id"]
         case "section", "theme": target["label"] = ref.fields["label"]
         case "signal":
             target["label"] = ref.fields["location"]
@@ -1205,6 +1205,9 @@ final class AskSession: ObservableObject {
                 }
             case "signal":
                 guard await ensureLens(.signals, turn: nil) else { return }
+                try await reveal(ref)
+            case "discussion_item", "discussion_section":
+                guard await ensureLens(.discussion, turn: nil) else { return }
                 try await reveal(ref)
             case "speaker":
                 // A reference never adds or removes chips: open their session.

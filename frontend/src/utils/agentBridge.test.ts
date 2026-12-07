@@ -291,3 +291,55 @@ describe("Ask reveal at page ends", () => {
     expect(window.scrollBy).not.toHaveBeenCalled();
   });
 });
+
+describe("Ask Discussion reference reveal", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { agentClearReveal(); document.body.replaceChildren(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it("waits for the lens then scrolls the uniquely identified item heading", async () => {
+    const node = document.createElement("div");
+    node.className = "dl-content";
+    node.innerHTML = '<div class="dl-item" data-item="a"><h3 id="item-a">Question</h3></div>';
+    document.body.append(node);
+    const heading = node.querySelector("h3")!;
+    heading.scrollIntoView = vi.fn();
+    let ready = false;
+    const arrive = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      detail.status = ready ? "ready" : "pending";
+      detail.location = "content";
+    };
+    window.addEventListener("bn:discussion-arrive", arrive);
+    try {
+      const result = agentReveal({ kind: "discussion_item", id: "a" });
+      expect(heading.scrollIntoView).not.toHaveBeenCalled();
+      ready = true;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await result).toBe("item-a");
+      expect(heading.scrollIntoView).toHaveBeenCalledOnce();
+    } finally { window.removeEventListener("bn:discussion-arrive", arrive); }
+  });
+
+  it("refuses duplicate rendered destinations even if the lens reports ready", async () => {
+    const container = document.createElement("div");
+    container.className = "dl-nav";
+    container.innerHTML = '<div class="dl-row" data-id="a" id="one"></div><div class="dl-row" data-id="a" id="two"></div>';
+    document.body.append(container);
+    container.querySelectorAll<HTMLElement>(".dl-row").forEach((node) => { node.scrollIntoView = vi.fn(); });
+    const arrive = (event: Event) => { Object.assign((event as CustomEvent).detail, { status: "ready", location: "navigator" }); };
+    window.addEventListener("bn:discussion-arrive", arrive);
+    try { expect(await agentReveal({ kind: "discussion_item", id: "a" })).toBeNull(); }
+    finally { window.removeEventListener("bn:discussion-arrive", arrive); }
+  });
+
+  it("does not scroll after the researcher interrupts a pending arrival", async () => {
+    const arrive = (event: Event) => { (event as CustomEvent).detail.status = "pending"; };
+    window.addEventListener("bn:discussion-arrive", arrive);
+    try {
+      const result = agentReveal({ kind: "discussion_section", id: "a" });
+      window.dispatchEvent(new Event("pointerdown"));
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await result).toBeNull();
+    } finally { window.removeEventListener("bn:discussion-arrive", arrive); }
+  });
+});

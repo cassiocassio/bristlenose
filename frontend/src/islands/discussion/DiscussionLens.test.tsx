@@ -10,6 +10,7 @@ import { _resetEmbeddedCache } from "../../utils/embedded";
 import { resetLensState } from "./lensState";
 import { cellQuotes, itemAnswers, quoteTurns, shadeStep, yieldThirds } from "./model";
 import { discussionGuideState, resetDiscussionGuide, setDiscussionGuideOpen, setPendingGuide, toggleDiscussionGuide } from "./guidePanel";
+import { agentClearReveal, agentReveal } from "../../utils/agentBridge";
 import type { DiscussionData } from "./types";
 import { getQuotesSnapshot, HIDE_DURATION, hideQuotes, initFromQuotes, resetStore } from "../../contexts/QuotesContext";
 import { FocusProvider, useFocus } from "../../contexts/FocusContext";
@@ -1284,5 +1285,89 @@ describe("DiscussionView — arriving from the transcript's gutter", () => {
     window.history.replaceState(null, "", "/report/discussion/?item=s5.1&turn=s9@00:00");
     render(<DiscussionView data={data} />);
     expect(heading()).toBe("All sessions");
+  });
+});
+
+describe("Ask Discussion arrivals", () => {
+  function request(kind: "discussion_item" | "discussion_section", id: string) {
+    const detail: { kind: string; id: string; status: string; location?: string } = { kind, id, status: "unhandled" };
+    act(() => { window.dispatchEvent(new CustomEvent("bn:discussion-arrive", { detail })); });
+    return detail;
+  }
+
+  it("switches to All before exposing an asked item heading", () => {
+    const item = data.sections.flatMap((section) => section.items).find((entry) => entry.asks.length > 0)!;
+    const { container } = view(data);
+    onSession(1);
+    expect(request("discussion_item", item.id).status).toBe("pending");
+    expect(request("discussion_item", item.id)).toMatchObject({ status: "ready", location: "content" });
+    expect([...container.querySelectorAll<HTMLElement>(".dl-content .dl-item")]
+      .find((node) => node.dataset.item === item.id)?.querySelector("h3")?.id).toBe(`dl-ask-item-${item.id}`);
+  });
+
+  it("reveals an asked item through the actual Ask bridge after selecting All", async () => {
+    const item = data.sections.flatMap((section) => section.items).find((entry) => entry.asks.length > 0)!;
+    const scroll = vi.fn();
+    const previous = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      view(data);
+      onSession(1);
+      let result: string | null = null;
+      await act(async () => { result = await agentReveal({ kind: "discussion_item", id: item.id }); });
+      expect(result).toBe(`dl-ask-item-${item.id}`);
+      expect(scroll).toHaveBeenCalled();
+    } finally { agentClearReveal(); HTMLElement.prototype.scrollIntoView = previous; }
+  });
+
+  it("reveals an unasked item through the real bridge after opening the guide", async () => {
+    const item = data.sections.flatMap((section) => section.items).find((entry) => entry.asks.length === 0)!;
+    const L = layout(800);
+    const previous = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    try {
+      view(data);
+      act(() => setDiscussionGuideOpen(false));
+      let result: string | null = null;
+      await act(async () => { result = await agentReveal({ kind: "discussion_item", id: item.id }); });
+      expect(result).toBe(`dl-nav-item-${item.id}`);
+    } finally { agentClearReveal(); HTMLElement.prototype.scrollIntoView = previous; L.restore(); }
+  });
+
+  it("uses the navigator in a single-session study", () => {
+    const one: DiscussionData = { ...data, sessions: data.sessions.slice(0, 1) };
+    const item = one.sections.flatMap((section) => section.items).find((entry) => entry.asks.some((ask) => ask.session === one.sessions[0].id))!;
+    const L = layout(800);
+    try {
+      const { container } = view(one);
+      expect(request("discussion_item", item.id)).toMatchObject({ status: "ready", location: "navigator" });
+      expect([...container.querySelectorAll<HTMLElement>(".dl-nav .dl-row")].some((node) => node.dataset.id === item.id)).toBe(true);
+    } finally { L.restore(); }
+  });
+
+  it("leaves Add your guide to reveal a single-session item", () => {
+    const one: DiscussionData = { ...data, guide: false, sessions: data.sessions.slice(0, 1) };
+    const item = one.sections.flatMap((section) => section.items).find((entry) => entry.asks.some((ask) => ask.session === one.sessions[0].id))!;
+    const L = layout(800);
+    try {
+      const { container } = view(one);
+      fireEvent.click(screen.getByRole("radio", { name: "Add your guide" }));
+      expect(request("discussion_item", item.id).status).toBe("pending");
+      expect(request("discussion_item", item.id)).toMatchObject({ status: "ready", location: "navigator" });
+      expect([...container.querySelectorAll<HTMLElement>(".dl-nav .dl-row")].some((node) => node.dataset.id === item.id)).toBe(true);
+    } finally { L.restore(); }
+  });
+
+  it("opens the guide for an unasked item and rejects stale IDs", async () => {
+    const item = data.sections.flatMap((section) => section.items).find((entry) => entry.asks.length === 0)!;
+    const L = layout(800);
+    try {
+      const { container } = view(data);
+      act(() => setDiscussionGuideOpen(false));
+      expect(request("discussion_item", item.id).status).toBe("pending");
+      await waitFor(() => expect(request("discussion_item", item.id)).toMatchObject({ status: "ready", location: "navigator" }));
+      expect([...container.querySelectorAll<HTMLElement>(".dl-nav .dl-row")].some((node) => node.dataset.id === item.id)).toBe(true);
+      expect(request("discussion_item", "gone").status).toBe("rejected");
+    } finally { L.restore(); }
   });
 });

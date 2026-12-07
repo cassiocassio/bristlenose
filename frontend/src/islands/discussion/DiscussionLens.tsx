@@ -41,7 +41,8 @@ import { isEmbedded } from "../../utils/embedded";
 import { postProjectAction } from "../../shims/bridge";
 import { CONTENT_FLOOR_PX, fitPanels } from "../../contexts/SidebarStore";
 import { MIN_WIDTH, RESIZE_STEP } from "./split";
-import { reportDiscussionGuide, useDiscussionGuide } from "./guidePanel";
+import { reportDiscussionGuide, setDiscussionGuideOpen, useDiscussionGuide } from "./guidePanel";
+import { resolveAskDiscussionArrival } from "./askArrival";
 import {
   ALL,
   barShare,
@@ -718,6 +719,34 @@ function DiscussionBody({ data: record, host, handingOver }: { data: DiscussionD
   // What the Mac reads to fold the projects column before the guide narrows.
   const wantedWidth = Math.round((guide.wish ? preferredW + sizes.gut : 0) + CONTENT_FLOOR_PX);
   useEffect(() => reportDiscussionGuide(guideShown, wantedWidth), [guideShown, wantedWidth]);
+  // Ask names a stable record ID, never a selector or a guessed label. The
+  // bridge retries while React changes the session, mode or fitted guide.
+  useEffect(() => {
+    const arrive = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind: "discussion_item" | "discussion_section"; id: string;
+        status: "unhandled" | "pending" | "ready" | "rejected"; location?: "content" | "navigator" }>).detail;
+      if (!detail || (detail.kind !== "discussion_item" && detail.kind !== "discussion_section")) return;
+      const location = resolveAskDiscussionArrival(mergedEntries(data), detail.kind, detail.id, multi);
+      if (!location) { detail.status = "rejected"; return; }
+      detail.location = location;
+      detail.status = "pending";
+      if (location === "content") {
+        if (!all) setSession(ALL);
+        if (focus) setFocus(null);
+        if (!all || focus) return;
+      } else {
+        const type = detail.kind === "discussion_item" ? "row" : "head";
+        if ((mode === "planned" && !data.guide) || !entries.some((entry) => entry.type === type && entry.id === detail.id)) {
+          setMode("merged");
+          return;
+        }
+        if (!guideShown) { if (!guide.wish || !guide.justOpened) setDiscussionGuideOpen(true); return; }
+      }
+      detail.status = "ready";
+    };
+    window.addEventListener("bn:discussion-arrive", arrive);
+    return () => window.removeEventListener("bn:discussion-arrive", arrive);
+  }, [data, multi, all, focus, entries, mode, guideShown, guide.wish, guide.justOpened]);
   const onSplitDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -844,7 +873,7 @@ function DiscussionBody({ data: record, host, handingOver }: { data: DiscussionD
     if (r.mark === "hollow") cls.push("unasked");
     if (on) cls.push("active");
     return (
-      <div key={r.id} className={cls.join(" ")} data-id={r.id}>
+      <div key={r.id} id={`dl-nav-item-${r.id}`} className={cls.join(" ")} data-id={r.id}>
         <button type="button" className="dl-row-btn" title={r.title} onClick={() => focusRow(r)}
           aria-pressed={r.sessions.length ? on : undefined} aria-disabled={r.sessions.length ? undefined : true}
           aria-describedby={`${sumId(r.id)}-a ${sumId(r.id)}-q`}>
@@ -1036,7 +1065,7 @@ function DiscussionBody({ data: record, host, handingOver }: { data: DiscussionD
         )}
         {allSections.map(({ head, rows }) => (
           <div key={head.id} className="dl-part-group">
-            <h2 className="dl-part">{head.id === "standalone" ? S.standalone : head.title}</h2>
+            <h2 id={`dl-ask-section-${head.id}`} data-discussion-section={head.id} className="dl-part">{head.id === "standalone" ? S.standalone : head.title}</h2>
             {rows.map((r) => {
               // Only the sessions with a quote to show here: absence is the guide's cells' to
               // say, and an empty question is its heading alone (decided 19 Oct 2026).
@@ -1047,11 +1076,11 @@ function DiscussionBody({ data: record, host, handingOver }: { data: DiscussionD
                   {hidden.length ? (
                     // The Quotes lens's group header: the question, and its hidden quotes beside it.
                     <div className="bn-group-header">
-                      <h3>{r.text}</h3>
+                      <h3 id={`dl-ask-item-${r.id}`}>{r.text}</h3>
                       {counter(`item|${r.id}`, hidden)}
                     </div>
                   ) : (
-                    <h3>{r.text}</h3>
+                    <h3 id={`dl-ask-item-${r.id}`}>{r.text}</h3>
                   )}
                   {sids.map((sid) => {
                     const sess = byId.get(sid);
@@ -1280,7 +1309,7 @@ function DiscussionBody({ data: record, host, handingOver }: { data: DiscussionD
         )}
         {shownSections.map(({ head, rows }) => (
           <div key={head.id} role="group" aria-labelledby={`dl-h-${head.id}`}>
-            <h2 id={`dl-h-${head.id}`} className="toc-heading">
+            <h2 id={`dl-h-${head.id}`} data-discussion-nav-section={head.id} className="toc-heading">
               {head.id === "standalone" ? S.standalone : head.title}
               {head.badge && <Badge text={S.instruction} variant="readonly" />}
             </h2>

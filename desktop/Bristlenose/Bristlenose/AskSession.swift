@@ -181,6 +181,8 @@ final class AskSession: ObservableObject {
     private var spec: [String: Any]?
     private var specLean = false
     private var claudeHistory: [[String: Any]] = []
+    /// Start of the Claude exchange currently being completed, if any.
+    private var activeClaudeStart: Int?
     private var appleSession: AnyObject?
     private var current: Task<Void, Never>?
     private var record: AskTurnRecord?
@@ -234,6 +236,7 @@ final class AskSession: ObservableObject {
         refs = [:]
         nextHandle = 7
         claudeHistory = []
+        activeClaudeStart = nil
         appleSession = nil
         spec = nil
         pending = nil
@@ -286,6 +289,7 @@ final class AskSession: ObservableObject {
     /// itself inactive and does nothing.
     func stop() {
         guard busy, activeTurn != nil else { return }
+        finishClaudeHistory(answer: "Stopped.")
         var rec = record ?? AskTurnRecord(prompt: "", route: route)
         rec.error = "stopped"
         rec.seconds = Date().timeIntervalSince(rec.started)
@@ -316,6 +320,7 @@ final class AskSession: ObservableObject {
             rec = record ?? rec
             rec.answer = answer
             let drawn = render(answer)
+            finishClaudeHistory(answer: Self.historyText(drawn))
             rec.refsUsed = drawn.used
             rec.dropped = drawn.dropped
             rec.verbatimRemoved = drawn.verbatim
@@ -334,6 +339,7 @@ final class AskSession: ObservableObject {
             postAnnouncement(drawn.segments)
         } catch {
             guard live(turn) else { return }
+            finishClaudeHistory(answer: "No answer.")
             rec = record ?? rec
             rec.error = Self.errorKind(error)
             notice(Self.failureLine(error, model: route.displayName), .error)
@@ -398,33 +404,97 @@ final class AskSession: ObservableObject {
         guard live(turn) else { throw CancellationError() }
         let hidden = Set(raw as? [String] ?? [])
         guard !hidden.isEmpty else { return }
+        let before = Self.json(claudeHistory)
         // AutoCode counts do not carry quote ids, so a row-level redactor
         // cannot know which old total included a quote hidden since the read.
         claudeHistory = Self.redactAutocodeHistory(claudeHistory)
         let hiddenRefs = Set(refs.filter { $0.value.kind == "quote" && hidden.contains($0.value.fields["id"] ?? "") }.keys)
-        guard !hiddenRefs.isEmpty else { return }
         for h in hiddenRefs { refs[h] = nil }
-        for (i, message) in claudeHistory.enumerated() {
-            guard let blocks = message["content"] as? [[String: Any]] else { continue }
-            var newBlocks = blocks
-            var changed = false
-            for (j, block) in blocks.enumerated() where block["type"] as? String == "tool_result" {
-                guard let text = block["content"] as? String,
-                      let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { continue }
-                let (cleaned, removed) = Self.redact(parsed, hidden: hidden, hiddenRefs: hiddenRefs)
-                if removed {
-                    var b = block
-                    b["content"] = Self.json(cleaned)
-                    newBlocks[j] = b
-                    changed = true
-                }
-            }
-            if changed { claudeHistory[i]["content"] = newBlocks }
+        if !hiddenRefs.isEmpty {
+            claudeHistory = Self.purgeClaudeHistory(claudeHistory, hidden: hidden, hiddenRefs: hiddenRefs)
         }
-        if appleSession != nil {
+        if Self.json(claudeHistory) != before {
+            record?.usage["hidden_history_purges", default: 0] += 1
+            Self.log.notice("ask: hidden quote evidence removed from conversation history; cached prefix changed")
+        }
+        if !hiddenRefs.isEmpty, appleSession != nil {
             appleSession = nil
             notice("Quotes you hid are no longer shared, so Apple Intelligence starts a fresh conversation.", .info)
         }
+    }
+
+    /// Keep tool-use/result pairs in place while purging hidden evidence from
+    /// both their results and ordinary conversation messages.
+    static func purgeClaudeHistory(_ history: [[String: Any]], hidden: Set<String>,
+                                   hiddenRefs: Set<String>) -> [[String: Any]] {
+        func refersToHidden(_ text: String) -> Bool {
+            hiddenRefs.contains { text.contains("[[\($0)]]") || text.contains("[[next \($0)]]") }
+                || hidden.contains { text.contains($0) }
+        }
+        return history.map { message in
+            var copy = message
+            if let text = message["content"] as? String, refersToHidden(text) {
+                copy["content"] = message["role"] as? String == "assistant"
+                    ? "Earlier answer removed after a quote was hidden."
+                    : "Earlier question referred to a hidden quote."
+            } else if let blocks = message["content"] as? [[String: Any]] {
+                let calls = blocks.filter { $0["type"] as? String == "tool_use" }
+                if message["role"] as? String == "assistant", !calls.isEmpty {
+                    copy["content"] = calls.map { call -> [String: Any] in
+                        var clean = call
+                        if let input = call["input"] {
+                            let (value, changed) = scrubHiddenInput(input, hidden: hidden, hiddenRefs: hiddenRefs)
+                            if changed { clean["input"] = value }
+                        }
+                        return clean
+                    }
+                } else {
+                    copy["content"] = blocks.map { block -> [String: Any] in
+                        var clean = block
+                        if block["type"] as? String == "tool_result", let text = block["content"] as? String,
+                           let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) {
+                            let (value, changed) = redact(json, hidden: hidden, hiddenRefs: hiddenRefs)
+                            if changed { clean["content"] = Self.json(value) }
+                        } else if block["type"] as? String == "tool_result", let text = block["content"] as? String,
+                                  refersToHidden(text) {
+                            clean["content"] = #"{"hidden_by_researcher":true}"#
+                        } else if block["type"] as? String == "text", let text = block["text"] as? String,
+                                  refersToHidden(text) {
+                            clean["text"] = "Earlier answer removed after a quote was hidden."
+                        }
+                        return clean
+                    }
+                }
+            }
+            return copy
+        }
+    }
+
+    static func scrubHiddenInput(_ node: Any, hidden: Set<String>, hiddenRefs: Set<String>) -> (Any, Bool) {
+        if let text = node as? String {
+            if hidden.contains(text) || hiddenRefs.contains(text) { return ("[hidden]", true) }
+            return (text, false)
+        }
+        if let list = node as? [Any] {
+            var changed = false
+            let result = list.map { value -> Any in
+                let (clean, didChange) = scrubHiddenInput(value, hidden: hidden, hiddenRefs: hiddenRefs)
+                changed = changed || didChange
+                return clean
+            }
+            return (result, changed)
+        }
+        if let dict = node as? [String: Any] {
+            var result: [String: Any] = [:]
+            var changed = false
+            for (key, value) in dict {
+                let (clean, didChange) = scrubHiddenInput(value, hidden: hidden, hiddenRefs: hiddenRefs)
+                result[key] = clean
+                changed = changed || didChange
+            }
+            return (result, changed)
+        }
+        return (node, false)
     }
 
     /// Drop earlier AutoCode counts and their assistant descriptions while
@@ -474,19 +544,19 @@ final class AskSession: ObservableObject {
             var out: [Any] = []
             var any = false
             for item in list {
-                if let d = item as? [String: Any],
-                   hidden.contains(d["quote_id"] as? String ?? "") || hiddenRefs.contains(d["ref"] as? String ?? "") {
-                    out.append(["removed": "a quote the researcher has hidden"])
-                    any = true
-                } else {
-                    let (c, r) = redact(item, hidden: hidden, hiddenRefs: hiddenRefs)
-                    out.append(c)
-                    any = any || r
-                }
+                let (c, r) = redact(item, hidden: hidden, hiddenRefs: hiddenRefs)
+                out.append(c)
+                any = any || r
             }
             return (out, any)
         }
         if let dict = node as? [String: Any] {
+            let ref = dict["ref"] as? String ?? ""
+            if hidden.contains(dict["quote_id"] as? String ?? "") || hiddenRefs.contains(ref) {
+                var stub: [String: Any] = ["hidden_by_researcher": true]
+                if hiddenRefs.contains(ref) { stub["ref"] = ref }
+                return (stub, true)
+            }
             var out: [String: Any] = [:]
             var any = false
             for (k, v) in dict {
@@ -495,6 +565,9 @@ final class AskSession: ObservableObject {
                 any = any || r
             }
             return (out, any)
+        }
+        if let text = node as? String, hidden.contains(text) || hiddenRefs.contains(text) {
+            return ("[hidden]", true)
         }
         return (node, false)
     }
@@ -548,6 +621,38 @@ final class AskSession: ObservableObject {
         }
     }
 
+    /// Rewrite only the just-completed exchange: tool calls and results keep
+    /// their pairing, interim model text goes, and the final answer is exactly
+    /// what the renderer allowed through. Earlier cacheable bytes stay put.
+    static func completedClaudeHistory(_ history: [[String: Any]], from start: Int,
+                                       answer: String) -> [[String: Any]] {
+        guard start >= 0, start < history.count else { return history }
+        var result = history
+        let lastAssistant = result.indices.reversed().first {
+            $0 >= start && result[$0]["role"] as? String == "assistant"
+        }
+        for i in start..<result.count where result[i]["role"] as? String == "assistant" {
+            let blocks = result[i]["content"] as? [[String: Any]] ?? []
+            let calls = blocks.filter { $0["type"] as? String == "tool_use" }
+            if !calls.isEmpty {
+                result[i]["content"] = calls
+            } else if i == lastAssistant {
+                let safe = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+                result[i]["content"] = [["type": "text", "text": safe.isEmpty ? "No answer." : answer]]
+            } else {
+                result[i]["content"] = [["type": "text", "text": "Earlier text removed."]]
+            }
+        }
+        return result
+    }
+
+    private func finishClaudeHistory(answer: String) {
+        guard let start = activeClaudeStart else { return }
+        closeOpenTurn()
+        claudeHistory = Self.completedClaudeHistory(claudeHistory, from: start, answer: answer)
+        activeClaudeStart = nil
+    }
+
     private func claudeTurn(_ prompt: String, turn: Int) async throws -> String {
         #if DEBUG
         if ProcessInfo.processInfo.environment["BRISTLENOSE_DEBUG_ASK_NO_KEY"] == "1" { throw AskError.noKey }
@@ -555,6 +660,7 @@ final class AskSession: ObservableObject {
         closeOpenTurn()
         // Everything before this index was compacted when its turn ended.
         let turnStart = claudeHistory.count
+        activeClaudeStart = turnStart
         claudeHistory.append(["role": "user", "content": prompt])
         // Text written beside a tool call that cites refs is the answer written
         // early; the text after the last call may be only its closing clause.
@@ -1086,6 +1192,17 @@ final class AskSession: ObservableObject {
         var used: [String] = []
         var verbatim: [String] = []
         var cut = false
+    }
+
+    static func historyText(_ drawn: Drawn) -> String {
+        let answer = drawn.segments.map { segment -> String in
+            switch segment {
+            case .text(let text): return text
+            case .ref(let ref): return "[[\(ref.handle)]]"
+            }
+        }.joined()
+        let next = drawn.next.map { "[[next \($0.handle)]]" }.joined(separator: " ")
+        return next.isEmpty ? answer : answer + " " + next
     }
 
     /// Letters shared with a quote, in a run this long, are a participant's

@@ -37,5 +37,65 @@ struct AskRoutingTests {
         #expect(!String(describing: clean).contains("pending\":3"))
         #expect(!String(describing: clean).contains("Three"))
     }
+
+    @Test func completedClaudeTurnKeepsPairsAndOnlyDrawnAnswer() {
+        let session = AskSession(bridge: nil)
+        let quote = "the secret words are all written right here"
+        let drawn = session.renderForProbe("The secret words are all written right here [[r3]]", seen: [quote])
+        let safe = AskSession.historyText(drawn)
+        let history: [[String: Any]] = [
+            ["role": "user", "content": "Earlier"],
+            ["role": "assistant", "content": [["type": "text", "text": "Earlier answer"]]],
+            ["role": "user", "content": "New question"],
+            ["role": "assistant", "content": [["type": "text", "text": quote],
+                ["type": "tool_use", "id": "tool1", "name": "search_quotes", "input": [:]]]],
+            ["role": "user", "content": [["type": "tool_result", "tool_use_id": "tool1", "content": "{}"]]],
+            ["role": "assistant", "content": [["type": "text", "text": quote]]],
+        ]
+        let result = AskSession.completedClaudeHistory(history, from: 2, answer: safe)
+        let calls = result[3]["content"] as? [[String: Any]] ?? []
+        let toolResults = result[4]["content"] as? [[String: Any]] ?? []
+        let final = result[5]["content"] as? [[String: Any]] ?? []
+        #expect((result[1]["content"] as? [[String: Any]])?.first?["text"] as? String == "Earlier answer")
+        #expect(calls.count == 1 && calls[0]["id"] as? String == "tool1")
+        #expect(toolResults.count == 1 && toolResults[0]["tool_use_id"] as? String == "tool1")
+        #expect(final.first?["text"] as? String == safe)
+        #expect(!String(describing: result).lowercased().contains(quote))
+        #expect(safe.contains("[[r3]]"))
+    }
+
+    @Test func completedClaudeTurnNeverStoresEmptyAssistantText() {
+        let messages: [[String: Any]] = [
+            ["role": "user", "content": "question"],
+            ["role": "assistant", "content": [["type": "text", "text": "raw"]]],
+        ]
+        let result = AskSession.completedClaudeHistory(messages, from: 0, answer: "  ")
+        let blocks = result[1]["content"] as? [[String: Any]] ?? []
+        #expect(blocks.first?["text"] as? String == "No answer.")
+    }
+
+    @Test func hiddenQuoteIsPurgedWithoutOrphaningToolCalls() {
+        let history: [[String: Any]] = [
+            ["role": "user", "content": "Show me quotes"],
+            ["role": "assistant", "content": [["type": "text", "text": "private quoted words"],
+                ["type": "tool_use", "id": "tool1", "name": "search_quotes", "input": ["refs": ["r7"], "ref": "r7"]]]],
+            ["role": "user", "content": [["type": "tool_result", "tool_use_id": "tool1",
+                "content": #"{"quotes":[{"quote_id":"q-p1-10","ref":"r7","text":"private quoted words"},{"quote_id":"q-p1-20","ref":"r8","text":"visible"}]}"#]]],
+            ["role": "assistant", "content": [["type": "text", "text": "Found [[r7]]."]]],
+        ]
+        let clean = AskSession.purgeClaudeHistory(history, hidden: ["q-p1-10"], hiddenRefs: ["r7"])
+        let call = (clean[1]["content"] as? [[String: Any]])?.first
+        let result = (clean[2]["content"] as? [[String: Any]])?.first
+        let final = (clean[3]["content"] as? [[String: Any]])?.first
+        #expect(call?["id"] as? String == "tool1")
+        #expect(result?["tool_use_id"] as? String == "tool1")
+        #expect((result?["content"] as? String)?.contains("hidden_by_researcher") == true)
+        #expect((result?["content"] as? String)?.contains("q-p1-20") == true)
+        #expect(!String(describing: clean).contains("q-p1-10"))
+        #expect(!String(describing: clean).contains("private quoted words"))
+        #expect(final?["text"] as? String == "Earlier answer removed after a quote was hidden.")
+        let inputDescription = String(describing: call?["input"])
+        #expect(!inputDescription.contains("r7"))
+    }
 }
 #endif

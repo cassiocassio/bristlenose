@@ -484,6 +484,10 @@ struct AskPanelView: View {
                     .background(.bar)
             }
             .defaultFocus($composerFocused, true)
+            .task {
+                await Task.yield()
+                composerFocused = true
+            }
     }
 
     // MARK: Transcript

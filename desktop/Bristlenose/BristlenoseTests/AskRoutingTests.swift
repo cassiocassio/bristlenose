@@ -97,5 +97,32 @@ struct AskRoutingTests {
         let inputDescription = String(describing: call?["input"])
         #expect(!inputDescription.contains("r7"))
     }
+
+    @Test func sharedTurnContainsNoQuoteTextAndOnlyVisibleIssuedMarks() {
+        let visible = AskRef(handle: "r7", raw: ["kind": "quote", "id": "q-p1-10", "participant": "p1", "timecode": "0:10"])
+        let hidden = AskRef(handle: "r8", raw: ["kind": "quote", "id": "q-p1-20", "participant": "p1", "timecode": "0:20"])
+        let offscreen = AskRef(handle: "r9", raw: ["kind": "quote", "id": "q-p1-40", "participant": "p1", "timecode": "0:40"])
+        let duplicate = AskRef(handle: "r10", raw: ["kind": "quote", "id": "q-p1-10", "participant": "p1", "timecode": "0:10"])
+        let quote = "the secret words are all written right here"
+        var drawn = AskSession.Drawn()
+        drawn.segments = [.text("The secret words are all written right here "), .ref(visible), .ref(hidden), .ref(offscreen)]
+        let snapshot: [String: Any] = ["path": "/report/quotes/", "visible": ["q-p1-10", "q-p1-20"],
+            "hiddenIds": ["q-p1-20"], "marked": ["q-p1-10", "q-p1-20", "q-p1-30", "q-p1-40"],
+            "tokens": [["kind": "person", "mode": "said", "value": "p1"]], "query": quote]
+        let turn = AskSession.makeSharedTurn(prompt: quote, drawn: drawn, snapshot: snapshot,
+                                             refs: ["r7": visible, "r8": hidden, "r9": offscreen, "r10": duplicate], seenQuotes: [quote])
+        #expect(!String(describing: turn).lowercased().contains(quote))
+        #expect(turn.answer.contains("[[r7]]"))
+        #expect(!turn.answer.contains("[[r8]]"))
+        #expect(turn.answer.contains("[[r9]]"))
+        #expect(turn.markedRefs.count == 1)
+        #expect(["r7", "r10"].contains(turn.markedRefs[0]))
+        let missingSnapshot = AskSession.makeSharedTurn(prompt: "question", drawn: drawn, snapshot: [:],
+                                                        refs: ["r7": visible], seenQuotes: [quote])
+        #expect(!missingSnapshot.answer.contains("[[r7]]"))
+        let purged = AskSession.purgeSharedHistory([turn], hidden: ["q-p1-10"], hiddenRefs: ["r7", "r10"])
+        #expect(purged[0].answer == "Earlier answer removed after a quote was hidden.")
+        #expect(purged[0].markedRefs.isEmpty)
+    }
 }
 #endif

@@ -148,6 +148,15 @@ struct AskTurnRecord {
     var usage: [String: Int] = [:]
 }
 
+/// Completed turns only: report state and refs, never tool results or quote text.
+struct AskSharedTurn: Equatable {
+    var prompt: String
+    var answer: String
+    var path: String
+    var search: String
+    var markedRefs: [String]
+}
+
 @MainActor
 final class AskSession: ObservableObject {
     static let log = Logger(subsystem: "app.bristlenose", category: "ask")
@@ -165,9 +174,9 @@ final class AskSession: ObservableObject {
     @Published var route: AskRoute = .automatic {
         didSet {
             guard oldValue != route else { return }
-            // Applies to the next question (states E13); the pop-up is dimmed
-            // during a turn, so this is never mid-turn. Earlier answers stay.
-            resetEngine()
+            // Developer route changes keep the same conversation and handles.
+            // A stale Apple model session cannot follow a different route.
+            appleSession = nil
             if !items.isEmpty {
                 items.append(.notice(UUID(), "Next questions go to \(route.displayName).", .info))
             }
@@ -181,6 +190,7 @@ final class AskSession: ObservableObject {
     private var spec: [String: Any]?
     private var specLean = false
     private var claudeHistory: [[String: Any]] = []
+    private(set) var sharedHistory: [AskSharedTurn] = []
     /// Start of the Claude exchange currently being completed, if any.
     private var activeClaudeStart: Int?
     private var appleSession: AnyObject?
@@ -236,6 +246,7 @@ final class AskSession: ObservableObject {
         refs = [:]
         nextHandle = 7
         claudeHistory = []
+        sharedHistory = []
         activeClaudeStart = nil
         appleSession = nil
         spec = nil
@@ -320,6 +331,10 @@ final class AskSession: ObservableObject {
             rec = record ?? rec
             rec.answer = answer
             let drawn = render(answer)
+            let snapshot = (try? await agentJS("snapshot()", [:])) as? [String: Any] ?? [:]
+            guard live(turn) else { return }
+            sharedHistory.append(Self.makeSharedTurn(prompt: prompt, drawn: drawn, snapshot: snapshot,
+                                                     refs: refs, seenQuotes: seenQuoteTexts))
             finishClaudeHistory(answer: Self.historyText(drawn))
             rec.refsUsed = drawn.used
             rec.dropped = drawn.dropped
@@ -409,6 +424,9 @@ final class AskSession: ObservableObject {
         // cannot know which old total included a quote hidden since the read.
         claudeHistory = Self.redactAutocodeHistory(claudeHistory)
         let hiddenRefs = Set(refs.filter { $0.value.kind == "quote" && hidden.contains($0.value.fields["id"] ?? "") }.keys)
+        if !hiddenRefs.isEmpty {
+            sharedHistory = Self.purgeSharedHistory(sharedHistory, hidden: hidden, hiddenRefs: hiddenRefs)
+        }
         for h in hiddenRefs { refs[h] = nil }
         if !hiddenRefs.isEmpty {
             claudeHistory = Self.purgeClaudeHistory(claudeHistory, hidden: hidden, hiddenRefs: hiddenRefs)
@@ -1203,6 +1221,68 @@ final class AskSession: ObservableObject {
         }.joined()
         let next = drawn.next.map { "[[next \($0.handle)]]" }.joined(separator: " ")
         return next.isEmpty ? answer : answer + " " + next
+    }
+
+    static func makeSharedTurn(prompt: String, drawn: Drawn, snapshot: [String: Any],
+                               refs: [String: AskRef], seenQuotes: [String]) -> AskSharedTurn {
+        let visible = Set(snapshot["visible"] as? [String] ?? [])
+        let hiddenIds = snapshot["hiddenIds"] as? [String]
+        let hidden = Set(hiddenIds ?? [])
+        let nonHidden = Set(refs.values.compactMap { ref -> String? in
+            guard hiddenIds != nil, ref.kind == "quote", let id = ref.fields["id"], !hidden.contains(id) else { return nil }
+            return ref.handle
+        })
+        let eligible = Set(refs.values.compactMap { ref -> String? in
+            guard hiddenIds != nil, ref.kind == "quote", let id = ref.fields["id"], visible.contains(id), !hidden.contains(id) else { return nil }
+            return ref.handle
+        })
+        var filtered = drawn
+        filtered.segments = drawn.segments.map { segment in
+            if case .ref(let ref) = segment, ref.kind == "quote", !nonHidden.contains(ref.handle) {
+                return .text("[quote unavailable]")
+            }
+            return segment
+        }
+        filtered.next = drawn.next.filter { $0.kind != "quote" || nonHidden.contains($0.handle) }
+        func safe(_ value: String, limit: Int) -> String {
+            let clean = removeVerbatim(value, quotes: seenQuotes).0
+            return String(clean.prefix(limit))
+        }
+        let tokens = (snapshot["tokens"] as? [[String: Any]] ?? []).prefix(12).map { token in
+            let kind = token["kind"] as? String ?? ""
+            let mode = token["mode"] as? String ?? ""
+            let value = token["value"] as? String ?? ""
+            return safe("\(kind) \(mode) \(value)", limit: 100)
+        }
+        let query = safe(snapshot["query"] as? String ?? "", limit: 200)
+        let search = (tokens + (query.isEmpty ? [] : ["words: \(query)"])).joined(separator: "; ")
+        let marked = Set(snapshot["marked"] as? [String] ?? []).intersection(visible).subtracting(hidden)
+        let markedRefs = marked.sorted().compactMap { id in
+            refs.values.filter { $0.kind == "quote" && $0.fields["id"] == id && eligible.contains($0.handle) }
+                .map(\.handle).sorted().first
+        }.prefix(50)
+        let safePrompt = safe(prompt, limit: 2000)
+        return AskSharedTurn(prompt: safePrompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "[words removed]" : safePrompt,
+                             answer: safe(historyText(filtered), limit: 4000),
+                             path: safe(snapshot["path"] as? String ?? "", limit: 160),
+                             search: search, markedRefs: Array(markedRefs))
+    }
+
+    static func purgeSharedHistory(_ history: [AskSharedTurn], hidden: Set<String>,
+                                   hiddenRefs: Set<String>) -> [AskSharedTurn] {
+        func hasHidden(_ text: String) -> Bool {
+            hiddenRefs.contains { text.contains("[[\($0)]]") || text.contains("[[next \($0)]]") }
+                || hidden.contains { text.contains($0) }
+        }
+        return history.map { turn in
+            var clean = turn
+            if hasHidden(clean.prompt) { clean.prompt = "Earlier question referred to a hidden quote." }
+            if hasHidden(clean.answer) { clean.answer = "Earlier answer removed after a quote was hidden." }
+            if hasHidden(clean.path) { clean.path = "" }
+            if hasHidden(clean.search) { clean.search = "" }
+            clean.markedRefs.removeAll { hiddenRefs.contains($0) }
+            return clean
+        }
     }
 
     /// Letters shared with a quote, in a run this long, are a participant's

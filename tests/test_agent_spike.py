@@ -128,6 +128,65 @@ def test_discussion_grounding_ignores_spine_without_a_guide(monkeypatch) -> None
     assert load_discussion_state(None, 1, None)["spine"] == []
 
 
+def test_discussion_guide_coverage_distinguishes_unasked_from_not_observed() -> None:
+    from bristlenose.server.grounding import discussion_guide_coverage
+
+    state = {"status": "ready", "guide": True, "sessions": [
+        {"id": "s1", "state": "ok"}, {"id": "s2", "state": "ok"}], "sections": [
+        {"id": "g1", "kind": "questions", "items": [
+            {"id": "q1", "label": "Price", "question": "How much?", "source": "planned", "asks": []},
+            {"id": "q2", "label": "Delivery", "question": "When?", "source": "both", "asks": [{"session": "s1"}]},
+            {"id": "q3", "label": "Ad hoc", "source": "asked", "asks": []}]},
+        {"id": "consent", "kind": "instruction", "items": [
+            {"id": "q4", "source": "planned", "asks": []}]},
+    ], "standalone": [{"id": "q5", "label": "Other", "question": "Why?", "source": "planned", "asks": []}]}
+    result = discussion_guide_coverage(state, ["s1", "s2"])
+    assert result["status"] == "available" and result["complete"] is True
+    assert [q["id"] for q in result["unasked"]] == ["q1", "q5"] and result["not_observed"] == []
+    assert result["unasked"][1]["section_id"] is None
+    assert result["unresolved"] == 0
+    for incomplete, inventory in [({**state, "status": "partial"}, ["s1", "s2"]),
+                                  (state, ["s1", "s2", "s3"]), (state, ["s1", "s1"]),
+                                  (state, ["s1", "s2", "s2"]),
+                                  ({**state, "sessions": [{"id": "s1", "state": "ok"},
+                                                          {"id": "s1", "state": "ok"}]}, ["s1"]),
+                                  ({**state, "sessions": [{"id": "s1", "state": "failed"}]}, ["s1"]),
+                                  ({**state, "sessions": []}, [])]:
+        result = discussion_guide_coverage(incomplete, inventory)
+        assert result["complete"] is False and result["unasked"] == []
+        assert [q["id"] for q in result["not_observed"]] == ["q1", "q5"]
+
+
+def test_discussion_guide_coverage_fails_closed_for_inconsistent_items() -> None:
+    from bristlenose.server.grounding import discussion_guide_coverage
+
+    state = {"status": "ready", "guide": True, "sessions": [{"id": "s1", "state": "ok"}], "sections": [
+        {"id": "g1", "items": [
+            {"id": "dup", "source": "planned", "asks": []},
+            {"id": "dup", "source": "planned", "asks": []},
+            {"id": "bad-session", "source": "planned", "asks": [{"session": "other"}]},
+            {"id": "contradiction", "source": "both", "asks": []},
+            {"id": "shared", "source": "planned", "asks": []},
+            {"id": "shared", "source": "asked", "asks": []},
+            {"id": "good", "source": "planned", "asks": []},
+            {"id": "missing-asks", "source": "planned"}]},
+        {"items": [{"id": "missing-section", "source": "planned", "asks": []}]},
+    ]}
+    result = discussion_guide_coverage(state, ["s1"])
+    assert result["complete"] is False and result["unasked"] == []
+    assert [item["id"] for item in result["not_observed"]] == ["good"]
+    assert result["unresolved"] == 7
+
+
+def test_discussion_guide_coverage_does_not_confuse_unread_with_absent() -> None:
+    from bristlenose.server.grounding import discussion_guide_coverage
+
+    assert discussion_guide_coverage({"status": "stale"}, ["s1"])["status"] == "unavailable"
+    assert discussion_guide_coverage({"status": "failed"}, ["s1"])["status"] == "unavailable"
+    assert discussion_guide_coverage({"status": "ready", "guide": False}, ["s1"])["status"] == "no_guide"
+    assert discussion_guide_coverage({"status": "ready", "guide": False, "guide_problem": "unreadable"}, ["s1"])["status"] == "guide_unavailable"
+
+
 def test_discussion_literal_matching_prefers_normalised_layer_and_reports_ambiguity() -> None:
     from bristlenose.server.grounding import match_discussion_topic
 

@@ -378,6 +378,84 @@ def match_discussion_topic(state: dict[str, Any], topic: str) -> dict[str, Any]:
             "layer": "normalized" if normalized else "guide" if guide else None, "matches": matches}
 
 
+def discussion_guide_coverage(state: dict[str, Any], project_session_ids: list[str]) -> dict[str, Any]:
+    """Guide questions not observed, without claiming absence from unread sessions.
+
+    The caller supplies the current project's session IDs, so a stale or
+    incomplete record cannot pass as a complete inventory. This local helper
+    is not registered as a tool. A partial analysis returns
+    ``not_observed`` rather than ``unasked``; ambiguous item IDs and malformed
+    ask records are counted as unresolved rather than asserted absent.
+    """
+    from collections import Counter
+
+    def empty(status: str) -> dict[str, Any]:
+        return {"status": status, "complete": False, "unasked": [], "not_observed": [], "unresolved": 0}
+
+    if state.get("status") not in ("ready", "partial"):
+        return empty("unavailable")
+    if state.get("guide_problem"):
+        return empty("guide_unavailable")
+    if state.get("guide") is not True:
+        return empty("no_guide")
+
+    sessions = state.get("sessions", [])
+    if not isinstance(sessions, list):
+        sessions = []
+    session_ids = [s.get("id") for s in sessions if isinstance(s, dict) and isinstance(s.get("id"), str) and s["id"]]
+    known = set(session_ids)
+    expected = [sid for sid in project_session_ids if isinstance(sid, str) and sid]
+    complete = (state["status"] == "ready" and bool(sessions) and len(session_ids) == len(sessions)
+                and len(known) == len(sessions) and all(s.get("state") == "ok" for s in sessions)
+                and len(expected) == len(project_session_ids) and len(set(expected)) == len(expected)
+                and known == set(expected))
+    items: list[tuple[str | None, dict[str, Any]]] = []
+    counts: Counter[str] = Counter()
+    for section in state.get("sections", []):
+        for item in section.get("items", []):
+            if isinstance(item.get("id"), str) and item["id"]:
+                counts[item["id"]] += 1
+        if section.get("kind") == "instruction":
+            continue
+        sid = section.get("id") or ""
+        for item in section.get("items", []):
+            if item.get("source") in ("planned", "both"):
+                items.append((sid, item))
+    for item in state.get("standalone", []):
+        if isinstance(item.get("id"), str) and item["id"]:
+            counts[item["id"]] += 1
+        if item.get("source") in ("planned", "both"):
+            items.append((None, item))
+    unasked: list[dict[str, Any]] = []
+    not_observed: list[dict[str, Any]] = []
+    unresolved = 0
+    for sid, item in items:
+        iid, asks = item.get("id"), item.get("asks")
+        if (not isinstance(iid, str) or not iid or counts[iid] != 1 or not isinstance(asks, list)
+                or (sid is not None and (not isinstance(sid, str) or not sid))):
+            unresolved += 1
+            continue
+        if any(not isinstance(a, dict) or not isinstance(a.get("session"), str) or a["session"] not in known
+               for a in asks):
+            unresolved += 1
+            continue
+        if asks:
+            continue
+        if item.get("source") == "both":
+            unresolved += 1
+            continue
+        row = {"id": iid, "section_id": sid, "label": item.get("label"), "question": item.get("question")}
+        (unasked if complete else not_observed).append(row)
+    if unresolved:
+        # A complete session inventory is not a complete question inventory
+        # when any item's identity or ask record cannot be trusted.
+        complete = False
+        not_observed.extend(unasked)
+        unasked = []
+    return {"status": "available", "complete": complete, "unasked": unasked,
+            "not_observed": not_observed, "unresolved": unresolved}
+
+
 def load_screens_state(request: Any, db: Any, project_id: int) -> dict[str, Any]:
     """Screen names and visible quote IDs, without stills or raw screen text.
 

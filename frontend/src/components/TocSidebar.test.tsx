@@ -110,7 +110,7 @@ function seedStore() {
 }
 
 function grouping(shown: "sections" | "session") {
-  publishQuoteGrouping({ shown, controlVisible: true, choose: vi.fn() });
+  publishQuoteGrouping({ shown, controlVisible: true, choose: vi.fn(), arriveSections: vi.fn() });
 }
 
 const sessionsCalls = () => vi.mocked(apiGet).mock.calls.filter(([p]) => p === "/sessions").length;

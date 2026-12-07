@@ -922,6 +922,7 @@ final class AskSession: ObservableObject {
         case "signal":
             target["label"] = ref.fields["location"]
             target["column"] = ref.fields["column"]
+            target["sourceType"] = ref.fields["source_type"]
         default: break
         }
         if AskHost.shared.session === self, AskHost.shared.presentation == .composer,

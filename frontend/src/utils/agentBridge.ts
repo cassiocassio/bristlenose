@@ -25,10 +25,13 @@ import {
   setViewMode,
 } from "../contexts/QuotesContext";
 import { getUndoState } from "../contexts/UndoStore";
+import { getSignalSnapshot } from "../contexts/SignalStore";
+import { getQuoteGroupingView } from "../contexts/QuoteGroupingSlot";
 import { choiceContext } from "../components/NativeSearchSync";
 import { choiceForId } from "./searchBridge";
 import { foldKey } from "./searchMatch";
 import { markArrived } from "./arrival";
+import { signalDomId } from "./signalDedup";
 import type { PersonMode, SearchToken, TagMode } from "./searchTokens";
 
 /** One chip as the agent asks for it. */
@@ -206,30 +209,55 @@ let lastAskReveal: { id: string; target: { left: number; top: number; right: num
   anchorVisible: boolean; viewportHeight: number } | null = null;
 
 export function agentClearReveal(): void {
+  revealGeneration++;
   cancelAskReveal?.();
   lastAskReveal = null;
 }
 
-export function agentReveal(target: { kind: string; id?: string; label?: string; column?: string; covered?: AskCoveredRect }) {
+let revealGeneration = 0;
+export async function agentReveal(target: { kind: string; id?: string; label?: string; column?: string; sourceType?: string; covered?: AskCoveredRect }) {
+  const generation = ++revealGeneration;
+  cancelAskReveal?.();
+  lastAskReveal = null;
   let el: HTMLElement | null = null;
   if (target.kind === "quote" && target.id) {
     el = document.getElementById(target.id);
   } else if ((target.kind === "section" || target.kind === "theme") && target.label) {
     const want = target.label.trim().toLowerCase();
-    el = [...document.querySelectorAll<HTMLElement>("h1, h2, h3")].find(
-      (h) => h.offsetParent !== null && (h.textContent ?? "").trim().toLowerCase() === want,
-    ) ?? null;
+    for (let attempt = 0; attempt < 30 && generation === revealGeneration; attempt++) {
+      const grouping = getQuoteGroupingView();
+      if (grouping?.controlVisible && grouping.shown !== "sections") grouping.arriveSections();
+      el = [...document.querySelectorAll<HTMLElement>(`h3[id^='${target.kind}-']`)].find(
+        (h) => h.offsetParent !== null &&
+          (h.querySelector(".editable-text")?.textContent ?? h.textContent ?? "").trim().toLowerCase() === want,
+      ) ?? null;
+      if (el) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   } else if (target.kind === "signal" && target.label) {
     const place = target.label.trim().toLowerCase();
     const column = (target.column ?? "").trim().toLowerCase();
-    el = [...document.querySelectorAll<HTMLElement>("[id^='signal-']")].find((card) => {
-      const text = (card.textContent ?? "").toLowerCase();
-      return text.includes(place) && (!column || card.id.toLowerCase().endsWith(`-${column}`) || text.includes(column));
-    }) ?? null;
+    // The list knows signals in other locations, whose cards are not mounted.
+    // Activate the same key the sidebar uses, then wait for React to draw it.
+    for (let attempt = 0; attempt < 30 && generation === revealGeneration; attempt++) {
+      const matches = getSignalSnapshot().signals.filter((s) =>
+        s.location.trim().toLowerCase() === place && s.columnLabel.trim().toLowerCase() === column &&
+        (!target.sourceType || s.sourceType === target.sourceType));
+      if (matches.length === 1) {
+        const signal = matches[0];
+        window.dispatchEvent(new CustomEvent("bn:signal-focus", { detail: { key: signal.key } }));
+        for (let mount = 0; mount < 30 && generation === revealGeneration; mount++) {
+          el = document.getElementById(signalDomId(signal));
+          if (el) break;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        break;
+      }
+      if (matches.length > 1) break; // An ambiguous reference must not open the wrong signal.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
-  if (!el) return null;
-  cancelAskReveal?.();
-  lastAskReveal = null;
+  if (!el || generation !== revealGeneration) return null;
   const cover = target.covered;
   if (!cover || cover.viewWidth <= 0 || cover.viewHeight <= 0) {
     el.scrollIntoView({ block: "center", behavior: "smooth" });

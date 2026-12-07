@@ -42,6 +42,11 @@ function getSnapshot(): SignalStoreState {
   return state;
 }
 
+/** The same list the sidebar uses, for non-React navigation clients. */
+export function getSignalSnapshot(): SignalStoreState {
+  return state;
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

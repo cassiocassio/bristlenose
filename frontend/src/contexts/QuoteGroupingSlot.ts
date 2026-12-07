@@ -19,6 +19,8 @@ export interface QuoteGroupingView {
   controlVisible: boolean;
   /** Choose a grouping (remembered per project). */
   choose: (g: QuoteGrouping) => void;
+  /** Show Sections & themes for this visit, as a section link does. */
+  arriveSections: () => void;
 }
 
 let view: QuoteGroupingView | null = null;
@@ -33,12 +35,17 @@ export function publishQuoteGrouping(next: QuoteGroupingView): void {
     view &&
     view.shown === next.shown &&
     view.controlVisible === next.controlVisible &&
-    view.choose === next.choose
+    view.choose === next.choose &&
+    view.arriveSections === next.arriveSections
   ) {
     return;
   }
   view = next;
   emit();
+}
+
+export function getQuoteGroupingView(): QuoteGroupingView | null {
+  return view;
 }
 
 export function clearQuoteGrouping(): void {

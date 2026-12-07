@@ -73,13 +73,17 @@ export function QuotesTab() {
     },
     [setGrouping],
   );
+  const arriveSections = useCallback(() => {
+    setArrivedFor(location.key);
+    setPicked(false);
+  }, [location.key]);
 
   // The content sidebar's header and list follow this decision; they never
   // make their own. Published before paint so the sidebar does not show one
   // grouping for a frame while the column shows the other.
   useLayoutEffect(() => {
-    publishQuoteGrouping({ shown, controlVisible: joined, choose });
-  }, [shown, joined, choose]);
+    publishQuoteGrouping({ shown, controlVisible: joined, choose, arriveSections });
+  }, [shown, joined, choose, arriveSections]);
   useEffect(() => clearQuoteGrouping, []);
 
   // One control, one place: at the top of the content sidebar while it is

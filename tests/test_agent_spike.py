@@ -596,7 +596,7 @@ def test_report_coverage_uses_visible_quotes_once_and_counts_whole_session_words
 def test_talk_share_keeps_sessions_with_hidden_quotes_and_reports_missing() -> None:
     from bristlenose.server.agent import run_read_tool
     from bristlenose.server.app import create_app
-    from bristlenose.server.models import Quote, QuoteState
+    from bristlenose.server.models import Quote, QuoteState, SessionSpeaker
     from bristlenose.server.models import Session as SessionModel
     from bristlenose.server.speaker_slots import is_team
 
@@ -627,15 +627,25 @@ def test_talk_share_keeps_sessions_with_hidden_quotes_and_reports_missing() -> N
         person.pct_time_speaking = 0
         person.words_spoken = 0
         team = next((sp for sp in session.session_speakers if is_team(sp)), None)
-        if team is not None:
-            team.pct_time_speaking = 20
-            db.flush()
-            partial = next(s for s in run_read_tool(db, 1, "get_talk_share", {})["sessions"]
-                           if s["session_id"] == session.session_id)
-            assert next(p for p in partial["speakers"] if p["code"] == person.speaker_code)["available"] is False
-            team.pct_time_speaking = 0
+        assert team is not None  # This fixture must exercise a moderator-only statistic.
+        team.pct_time_speaking = 20
+        db.flush()
+        partial = next(s for s in run_read_tool(db, 1, "get_talk_share", {})["sessions"]
+                       if s["session_id"] == session.session_id)
+        assert partial["available"] is False and partial["speakers"] == []
+        team.pct_time_speaking = 0
         db.flush()
         assert all(not s["available"] for s in run_read_tool(db, 1, "get_talk_share", {})["sessions"])
+        # A session with no participant slot must also be marked missing: an
+        # empty speakers list cannot otherwise trigger the client's warning.
+        team_only = SessionModel(project_id=1, session_id="s99", session_number=99)
+        db.add(team_only)
+        db.flush()
+        db.add(SessionSpeaker(session_id=team_only.id, speaker_code="m99", speaker_role="researcher",
+                              pct_time_speaking=25))
+        db.flush()
+        row = next(s for s in run_read_tool(db, 1, "get_talk_share", {})["sessions"] if s["session_id"] == "s99")
+        assert row["available"] is False and row["speakers"] == []
     finally:
         db.close()
 

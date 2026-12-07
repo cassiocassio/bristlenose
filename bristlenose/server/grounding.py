@@ -159,12 +159,14 @@ def load_talk_share(db: Any, project_id: int) -> dict[str, Any]:
         slots = session.session_speakers
         # Old imports did not store these statistics. Zero for every slot is
         # indistinguishable from missing data, so do not present it as silence.
-        available = any((sp.pct_time_speaking or 0) > 0 for sp in slots)
+        participants = [sp for sp in slots if not is_team(sp)
+                        and identities[(session.session_id, sp.speaker_code)].shown]
+        # A moderator's statistics do not make participant talk available.
+        available = any((sp.pct_time_speaking or 0) > 0 for sp in participants)
         people = [{"code": identities[(session.session_id, sp.speaker_code)].code, "role": "participant",
                    "available": bool((sp.pct_time_speaking or 0) > 0),
                    "percent_of_session": sp.pct_time_speaking}
-                  for sp in slots if not is_team(sp)
-                  and identities[(session.session_id, sp.speaker_code)].shown] if available else []
+                  for sp in participants] if available else []
         rows.append({"session_id": session.session_id, "session_number": session.session_number,
                      "available": available, "speakers": people})
     return {"sessions": rows}

@@ -245,7 +245,11 @@ def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[st
                                            for a in item.get("asks", [])]}
 
     sections = []
+    unresolved_items = 0
     for section in record.get("sections", []):
+        if section.get("kind") != "instruction":
+            unresolved_items += sum(item.get("source") not in ("planned", "both", "asked")
+                                    for item in section.get("items", []))
         items = [safe_item(item) for item in section.get("items", [])
                  if item.get("source") in ("planned", "both", "asked")]
         sections.append({"id": section.get("id"), "title": section.get("title"),
@@ -261,13 +265,16 @@ def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[st
                 for s in record.get("sessions", [])]
     standalone = [safe_item(item) for item in record.get("standalone", [])
                   if item.get("source") in ("planned", "both", "asked")]
+    unresolved_items += sum(item.get("source") not in ("planned", "both", "asked")
+                            for item in record.get("standalone", []))
     spine = [{"id": section.get("id"), "title": section.get("title"), "kind": section.get("kind"),
               "items": [{"id": item.get("id"), "question": item.get("text")}
                         for item in section.get("items", [])]}
              for section in record.get("spine", [])] if record.get("guide", False) else []
     return {"status": payload.status, "guide": record.get("guide", False),
             "guide_problem": record.get("guide_problem", ""), "sessions": sessions,
-            "sections": sections, "standalone": standalone, "spine": spine, "quotes": quotes}
+            "sections": sections, "standalone": standalone, "spine": spine,
+            "unresolved_items": unresolved_items, "quotes": quotes}
 
 
 def match_discussion_topic(state: dict[str, Any], topic: str) -> dict[str, Any]:
@@ -426,12 +433,31 @@ def discussion_guide_coverage(state: dict[str, Any], project_session_ids: list[s
             counts[item["id"]] += 1
         if item.get("source") in ("planned", "both"):
             items.append((None, item))
+    raw_unresolved = state.get("unresolved_items", 0)
+    unresolved = raw_unresolved if isinstance(raw_unresolved, int) and raw_unresolved >= 0 else 1
+    spine = state.get("spine")
+    if not isinstance(spine, list) or not spine:
+        unresolved += 1
+    else:
+        guide_counts: Counter[str] = Counter()
+        for section in spine:
+            if section.get("kind") == "instruction":
+                continue
+            for item in section.get("items", []):
+                iid = item.get("id")
+                if isinstance(iid, str) and iid:
+                    guide_counts[iid] += 1
+                else:
+                    unresolved += 1
+        planned_counts = Counter(item.get("id") for _, item in items
+                                 if isinstance(item.get("id"), str) and item["id"])
+        unresolved += sum((guide_counts - planned_counts).values()) + sum((planned_counts - guide_counts).values())
     unasked: list[dict[str, Any]] = []
     not_observed: list[dict[str, Any]] = []
-    unresolved = 0
     for sid, item in items:
         iid, asks = item.get("id"), item.get("asks")
         if (not isinstance(iid, str) or not iid or counts[iid] != 1 or not isinstance(asks, list)
+                or not isinstance(item.get("question"), str) or not item["question"].strip()
                 or (sid is not None and (not isinstance(sid, str) or not sid))):
             unresolved += 1
             continue

@@ -45,6 +45,7 @@ def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> N
         {"id": "a1", "terse": "Emergent topic", "verbatim": "Raw moderator turn", "source": "asked", "asks": []},
         {"id": "a3", "terse": "  How was the deliv", "source": "asked",
          "verbatim": "How was the delivery process?", "asks": []},
+        {"id": "mystery", "terse": "Unknown", "source": "unknown", "asks": []},
     ]}], "standalone": [{"id": "a2", "terse": "Other topic", "source": "asked",
                          "verbatim": "Raw standalone turn", "asks": []},
                         {"id": "a4", "terse": "WHAT DID YOU", "source": "asked",
@@ -62,6 +63,7 @@ def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> N
     result = load_discussion_state(None, 1, None)
     assert [q["quote_id"] for q in result["quotes"]] == [visible_id]
     assert result["status"] == "partial" and result["sessions"][1]["state"] == "failed"
+    assert result["unresolved_items"] == 1
     assert result["sections"][0]["origin"] == "emergent"
     assert [i["id"] for i in result["sections"][0]["items"]] == ["s1.1", "a1", "a3"]
     assert result["sections"][0]["items"][1]["label"] == "Emergent topic"
@@ -139,7 +141,9 @@ def test_discussion_guide_coverage_distinguishes_unasked_from_not_observed() -> 
             {"id": "q3", "label": "Ad hoc", "source": "asked", "asks": []}]},
         {"id": "consent", "kind": "instruction", "items": [
             {"id": "q4", "source": "planned", "asks": []}]},
-    ], "standalone": [{"id": "q5", "label": "Other", "question": "Why?", "source": "planned", "asks": []}]}
+    ], "standalone": [{"id": "q5", "label": "Other", "question": "Why?", "source": "planned", "asks": []}],
+        "spine": [{"kind": "questions", "items": [{"id": "q1"}, {"id": "q2"}, {"id": "q5"}]},
+                  {"kind": "instruction", "items": [{"id": "q4"}]}]}
     result = discussion_guide_coverage(state, ["s1", "s2"])
     assert result["status"] == "available" and result["complete"] is True
     assert [q["id"] for q in result["unasked"]] == ["q1", "q5"] and result["not_observed"] == []
@@ -168,14 +172,39 @@ def test_discussion_guide_coverage_fails_closed_for_inconsistent_items() -> None
             {"id": "contradiction", "source": "both", "asks": []},
             {"id": "shared", "source": "planned", "asks": []},
             {"id": "shared", "source": "asked", "asks": []},
-            {"id": "good", "source": "planned", "asks": []},
+            {"id": "good", "question": "Good?", "source": "planned", "asks": []},
+            {"id": "missing-question", "source": "planned", "asks": []},
             {"id": "missing-asks", "source": "planned"}]},
         {"items": [{"id": "missing-section", "source": "planned", "asks": []}]},
-    ]}
+    ], "spine": [{"kind": "questions", "items": [{"id": iid} for iid in
+        ("dup", "dup", "bad-session", "contradiction", "shared", "good", "missing-question", "missing-asks", "missing-section")]}]}
     result = discussion_guide_coverage(state, ["s1"])
     assert result["complete"] is False and result["unasked"] == []
     assert [item["id"] for item in result["not_observed"]] == ["good"]
-    assert result["unresolved"] == 7
+    assert result["unresolved"] == 8
+
+
+def test_discussion_guide_coverage_requires_spine_and_classifiable_items() -> None:
+    from bristlenose.server.grounding import discussion_guide_coverage
+
+    state = {"status": "ready", "guide": True, "sessions": [{"id": "s1", "state": "ok"}],
+             "sections": [{"id": "g1", "items": [
+                 {"id": "q1", "question": "First?", "source": "planned", "asks": []}]}],
+             "spine": [{"kind": "questions", "items": [{"id": "q1"}, {"id": "missing"}]}]}
+    result = discussion_guide_coverage(state, ["s1"])
+    assert result["complete"] is False and result["unasked"] == [] and result["unresolved"] == 1
+    assert [item["id"] for item in result["not_observed"]] == ["q1"]
+    state["spine"][0]["items"].pop()
+    assert discussion_guide_coverage(state, ["s1"])["complete"] is True
+    state["unresolved_items"] = 1
+    assert discussion_guide_coverage(state, ["s1"])["complete"] is False
+    state["unresolved_items"] = 0
+    state["spine"] = []
+    assert discussion_guide_coverage(state, ["s1"])["complete"] is False
+    state["sections"] = []
+    assert discussion_guide_coverage(state, ["s1"])["complete"] is False
+    state["spine"] = [{"kind": "questions", "items": [{"id": None}]}]
+    assert discussion_guide_coverage(state, ["s1"])["complete"] is False
 
 
 def test_discussion_guide_coverage_does_not_confuse_unread_with_absent() -> None:

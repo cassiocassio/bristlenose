@@ -550,12 +550,17 @@ def load_screens_state(request: Any, db: Any, project_id: int) -> dict[str, Any]
     the lens is unavailable, cached screens are withheld. This helper is not
     registered as an Ask or MCP tool.
     """
-    from collections import Counter
-
     from bristlenose.server.routes.screens import derive_project_screens
-    from bristlenose.server.speaker_slots import analysis_quotes, evidence_quotes
 
     payload, _ = derive_project_screens(request, db, project_id)
+    return _filter_screens_state(payload, db, project_id)
+
+
+def _filter_screens_state(payload: dict[str, Any], db: Any, project_id: int) -> dict[str, Any]:
+    from collections import Counter
+
+    from bristlenose.server.speaker_slots import analysis_quotes, evidence_quotes
+
     evidence = evidence_quotes(db, project_id)
     def dom_id(q: Any) -> str:
         return quote_dom_id(q.participant_id, q.start_timecode, q.ordinal)
@@ -633,6 +638,31 @@ def match_screens_topic(payload: dict[str, Any], topic: str) -> dict[str, Any]:
                 break
     status = "matched" if positions else "no_match" if complete else "incomplete"
     return {"status": status, "complete": complete, "positions": positions}
+
+
+def find_screen_quote_ids(request: Any, db: Any, project_id: int, topic: str) -> dict[str, Any]:
+    """Join one literal screen match to current visible quote IDs, locally only.
+
+    Derive exactly once: matcher positions are valid only within that response.
+    Ambiguity never merges evidence. No screen key, screen text, image or quote
+    text is returned. This helper is not registered as an Ask or MCP tool.
+    """
+    from bristlenose.server.routes.screens import derive_project_screens
+
+    payload, _ = derive_project_screens(request, db, project_id)
+    match = match_screens_topic(payload, topic)
+    positions = match["positions"]
+    status = "ambiguous" if len(positions) > 1 else match["status"]
+    result: dict[str, Any] = {"status": status, "complete": match["complete"], "quote_ids": []}
+    if status != "matched":
+        return result
+    # Filtering and matching consume the same snapshot; never expose its key.
+    selected = {**payload, "screens": [payload["screens"][positions[0]]]}
+    filtered = _filter_screens_state(selected, db, project_id)
+    result["quote_ids"] = list(dict.fromkeys(
+        qid for screen in filtered["screens"] for tab in screen["tabs"] for qid in tab["quote_ids"]
+    ))
+    return result
 
 
 # ---------------------------------------------------------------------------

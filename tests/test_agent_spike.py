@@ -477,6 +477,85 @@ def test_screens_literal_matching_reports_incomplete_and_unavailable() -> None:
             "status": "unavailable", "complete": False, "positions": []}
 
 
+def test_local_screen_evidence_joins_only_a_single_current_match(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from bristlenose.server import speaker_slots
+    from bristlenose.server.grounding import find_screen_quote_ids, quote_dom_id
+    from bristlenose.server.routes import screens
+
+    q = SimpleNamespace(participant_id="p1", start_timecode=12, ordinal=0, session_id="s1")
+    duplicate = SimpleNamespace(participant_id="p2", start_timecode=24, ordinal=0, session_id="s1")
+    wrong_session = SimpleNamespace(participant_id="p3", start_timecode=36, ordinal=0, session_id="s1")
+    dup_hidden = SimpleNamespace(participant_id="p2", start_timecode=24, ordinal=0, session_id="s2")
+    good = quote_dom_id("p1", 12, 0)
+    dup = quote_dom_id("p2", 24, 0)
+    misplaced = quote_dom_id("p3", 36, 0)
+    one = {"key": "url:/private", "name": "/private", "tabs": [
+        {"session_id": "s1", "heading": "Basket", "pins": [{"dom_id": good}, {"dom_id": dup}],
+         "loose": [good]},
+        {"session_id": "s2", "heading": "Basket", "pins": [{"dom_id": misplaced}], "loose": []}]}
+    other = {"key": "title:other", "name": "Delivery", "tabs": []}
+    base = {"enabled": True, "unavailable": None, "pending": False, "videos": 2, "indexed": 2,
+            "failed": {}, "screens": [one, other]}
+    calls = []
+    def derive(*args):
+        calls.append(1)
+        return (base if len(calls) % 2 else {**base, "screens": [other, one]}), {}
+    monkeypatch.setattr(screens, "derive_project_screens", derive)
+    monkeypatch.setattr(speaker_slots, "evidence_quotes", lambda *args: [q, duplicate, dup_hidden, wrong_session])
+    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *args: [q, duplicate, wrong_session])
+    result = find_screen_quote_ids(None, None, 1, "basket")
+    assert result == {"status": "matched", "complete": True, "quote_ids": [good]}
+    assert len(calls) == 1  # positions are never applied to a second response
+    assert find_screen_quote_ids(None, None, 1, "basket") == result
+    assert len(calls) == 2
+    base["pending"] = True
+    assert find_screen_quote_ids(None, None, 1, "basket") == {
+        "status": "matched", "complete": False, "quote_ids": [good]}
+    base["pending"] = False
+    base["screens"].append({"key": "title:second", "name": "Basket", "tabs": []})
+    # Use an unchanging response for the ambiguity check.
+    monkeypatch.setattr(screens, "derive_project_screens", lambda *args: (base, {}))
+    assert find_screen_quote_ids(None, None, 1, "basket") == {
+        "status": "ambiguous", "complete": True, "quote_ids": []}
+    assert "private" not in str(result) and "Basket" not in str(result)
+    base["pending"] = True
+    assert find_screen_quote_ids(None, None, 1, "absent") == {
+        "status": "incomplete", "complete": False, "quote_ids": []}
+    base["unavailable"] = "no_job"
+    assert find_screen_quote_ids(None, None, 1, "basket") == {
+        "status": "unavailable", "complete": False, "quote_ids": []}
+
+
+def test_local_screen_evidence_respects_real_hidden_state(monkeypatch) -> None:
+    from bristlenose.server.app import create_app
+    from bristlenose.server.grounding import find_screen_quote_ids, quote_dom_id
+    from bristlenose.server.models import QuoteState
+    from bristlenose.server.routes import screens
+    from bristlenose.server.speaker_slots import analysis_quotes
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    app = create_app(project_dir=fixture, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        quotes = analysis_quotes(db, 1)
+        visible = quotes[0]
+        hidden = next(q for q in quotes[1:] if q.session_id == visible.session_id)
+        ids = [quote_dom_id(q.participant_id, q.start_timecode, q.ordinal) for q in (visible, hidden)]
+        assert ids[0] != ids[1]
+        db.add(QuoteState(quote_id=hidden.id, is_hidden=True))
+        db.flush()
+        payload = {"enabled": True, "unavailable": None, "pending": False, "videos": 1, "indexed": 1,
+                   "failed": {}, "screens": [{"key": "title:shop", "name": "Shop", "tabs": [
+                       {"session_id": visible.session_id, "heading": "", "pins": [], "loose": ids}]}]}
+        monkeypatch.setattr(screens, "derive_project_screens", lambda *args: (payload, {}))
+        assert find_screen_quote_ids(None, db, 1, "shop") == {
+            "status": "matched", "complete": True, "quote_ids": [ids[0]]}
+    finally:
+        db.close()
+
+
 def test_screens_grounding_uses_real_hidden_quote_state(monkeypatch) -> None:
     from bristlenose.server.app import create_app
     from bristlenose.server.grounding import load_screens_state, quote_dom_id

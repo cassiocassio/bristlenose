@@ -30,6 +30,21 @@ struct AskOverlayGeometryTests {
         #expect(minimum.height == 150 && minimum.bottom == -110)
     }
 
+    @Test func tearOffUsesReleaseOrProjectedPointAndKeepsWindowOnScreen() {
+        let report = CGRect(x: 0, y: 0, width: 1000, height: 700)
+        #expect(AskOverlayGeometry.tearOffPoint(window: report, pointer: CGPoint(x: 1100, y: 300),
+                                               translation: .zero, predicted: .zero) == CGPoint(x: 1100, y: 300))
+        #expect(AskOverlayGeometry.tearOffPoint(window: report, pointer: CGPoint(x: 960, y: 300),
+                                               translation: CGSize(width: 100, height: 0),
+                                               predicted: CGSize(width: 650, height: 0)) == CGPoint(x: 1510, y: 300))
+        let screen = CGRect(x: -1440, y: 0, width: 1440, height: 900)
+        let size = CGSize(width: 360, height: 640)
+        #expect(AskOverlayGeometry.windowOrigin(point: CGPoint(x: -50, y: 400), size: size, visible: screen)
+                == CGPoint(x: -360, y: 0))
+        #expect(AskOverlayGeometry.windowOrigin(point: CGPoint(x: -800, y: 800), size: size, visible: screen)
+                == CGPoint(x: -980, y: 180))
+    }
+
     @Test func clampKeepsFixedWidthCardInsideReport() {
         #expect(AskOverlayGeometry.clamp(CGSize(width: -900, height: -900),
                                          size: CGSize(width: 800, height: 700), height: 210)

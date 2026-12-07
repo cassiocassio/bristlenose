@@ -28,11 +28,47 @@ struct AskWindowRoot: View {
             AskPanelView(session: host.session, draft: $host.draft)
         }
             .frame(minWidth: 300, idealWidth: 340, minHeight: 420)
+            .background(AskWindowPlacementProbe())
             // The menu bar finds the front window's report through this value
             // (ContentView). Without it, Edit ▸ Undo after a hide reached no
             // report while Ask was in front (review finding 5, states Q4).
             .focusedSceneValue(\.bridge, host.session.bridge)
             .onDisappear { if host.presentation == .window { host.presentation = .fish } }
+    }
+}
+
+/// Consume a tear-off location once, after SwiftUI attaches the real window.
+private struct AskWindowPlacementProbe: NSViewRepresentable {
+    func makeNSView(context: Context) -> PlacementView { PlacementView() }
+    func updateNSView(_ view: PlacementView, context: Context) {
+        DispatchQueue.main.async { [weak view] in view?.placeIfNeeded() }
+    }
+
+    final class PlacementView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            DispatchQueue.main.async { [weak self] in self?.placeIfNeeded() }
+        }
+
+        func placeIfNeeded() {
+            let host = AskHost.shared
+            guard host.presentation == .window, let point = host.pendingWindowPoint,
+                  let window else { return }
+            let screens = NSScreen.screens
+            let screen = screens.first { $0.frame.contains(point) } ?? screens.min { a, b in
+                func distance(_ frame: CGRect) -> CGFloat {
+                    let dx = max(frame.minX - point.x, 0, point.x - frame.maxX)
+                    let dy = max(frame.minY - point.y, 0, point.y - frame.maxY)
+                    return dx * dx + dy * dy
+                }
+                return distance(a.frame) < distance(b.frame)
+            }
+            guard let screen else { return }
+            host.pendingWindowPoint = nil
+            window.setFrameOrigin(AskOverlayGeometry.windowOrigin(point: point, size: window.frame.size,
+                                                                  visible: screen.visibleFrame))
+        }
     }
 }
 
@@ -97,6 +133,20 @@ enum AskOverlayGeometry {
         guard hypot(translation.width, translation.height) >= flingMinimumTravel,
               hypot(dx, dy) >= flingThreshold else { return false }
         return !window.contains(CGPoint(x: pointer.x + dx, y: pointer.y - dy))
+    }
+
+    static func tearOffPoint(window: CGRect, pointer: CGPoint, translation: CGSize, predicted: CGSize) -> CGPoint? {
+        guard tearOff(window: window, pointer: pointer, translation: translation, predicted: predicted) else { return nil }
+        if !window.contains(pointer) { return pointer }
+        return CGPoint(x: pointer.x + predicted.width - translation.width,
+                       y: pointer.y - (predicted.height - translation.height))
+    }
+
+    static func windowOrigin(point: CGPoint, size: CGSize, visible: CGRect) -> CGPoint {
+        let maxX = max(visible.minX, visible.maxX - size.width)
+        let maxY = max(visible.minY, visible.maxY - size.height)
+        return CGPoint(x: min(max(point.x - size.width / 2, visible.minX), maxX),
+                       y: min(max(point.y - size.height + 20, visible.minY), maxY))
     }
 
     static func resized(height: CGFloat, bottom: CGFloat, delta: CGFloat, top: Bool,
@@ -166,12 +216,13 @@ struct AskOverlay: View {
                 dragStart = nil
                 if !card { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { movedFish = false } }
                 if let window = bridge.webView?.window,
-                   AskOverlayGeometry.tearOff(window: window.frame, pointer: NSEvent.mouseLocation,
-                                              translation: value.translation, predicted: value.predictedEndTranslation) {
+                   let point = AskOverlayGeometry.tearOffPoint(window: window.frame, pointer: NSEvent.mouseLocation,
+                                                               translation: value.translation, predicted: value.predictedEndTranslation) {
                     resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: card ? cardHeight : 60,
                                                        width: card ? AskOverlayGeometry.width : 60)
                     persistPosition()
                     host.attach(bridge)
+                    host.pendingWindowPoint = point
                     host.presentation = .window
                     openWindow()
                     return

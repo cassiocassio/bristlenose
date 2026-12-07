@@ -2126,6 +2126,8 @@ final class AskHost: ObservableObject {
     @Published private(set) var session = AskSession(bridge: nil)
     @Published var presentation: Presentation = .fish
     @Published var draft = ""
+    /// A drag tear-off asks the native window to appear near its release point.
+    var pendingWindowPoint: CGPoint?
     /// Coordinates in the report web view, measured by the floating card.
     var coveredRect: [String: Double]?
 

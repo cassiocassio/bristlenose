@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import WebKit
 
 // The Ask panel (spike; see AskSession.swift). Word-accurate to
 // docs/mockups/agent-panel.html where the spike reaches: step lines, one line
@@ -32,6 +33,46 @@ struct AskWindowRoot: View {
             // report while Ask was in front (review finding 5, states Q4).
             .focusedSceneValue(\.bridge, host.session.bridge)
             .onDisappear { if host.presentation == .window { host.presentation = .fish } }
+    }
+}
+
+/// Measures the native card in the web view's own coordinates without
+/// receiving mouse events. The report uses this only for Ask's own reveals.
+private struct AskCoverageProbe: NSViewRepresentable {
+    let bridge: BridgeHandler
+
+    func makeNSView(context: Context) -> CoverageView {
+        let view = CoverageView()
+        view.bridge = bridge
+        return view
+    }
+
+    func updateNSView(_ view: CoverageView, context: Context) {
+        view.bridge = bridge
+        DispatchQueue.main.async { [weak view] in view?.measure() }
+    }
+
+    static func dismantleNSView(_ view: CoverageView, coordinator: ()) {
+        if AskHost.shared.session.bridge === view.bridge { AskHost.shared.coveredRect = nil }
+    }
+
+    final class CoverageView: NSView {
+        weak var bridge: BridgeHandler?
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func layout() { super.layout(); measure() }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); measure() }
+
+        func measure() {
+            guard let bridge, AskHost.shared.session.bridge === bridge,
+                  AskHost.shared.presentation == .composer,
+                  let web = bridge.webView, let window, window === web.window,
+                  web.bounds.width > 0, web.bounds.height > 0 else { return }
+            let rect = convert(bounds, to: web)
+            let top = web.isFlipped ? rect.minY : web.bounds.height - rect.maxY
+            AskHost.shared.coveredRect = ["x": Double(rect.minX), "y": Double(top),
+                                          "width": Double(rect.width), "height": Double(rect.height),
+                                          "viewWidth": Double(web.bounds.width), "viewHeight": Double(web.bounds.height)]
+        }
     }
 }
 
@@ -187,6 +228,7 @@ struct AskOverlay: View {
                 }
                 .frame(width: AskOverlayGeometry.width, height: cardHeight)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .background(AskCoverageProbe(bridge: bridge))
                 .clipShape(RoundedRectangle(cornerRadius: 16)).shadow(radius: 10, y: 4)
                 .overlay(alignment: .top) { resizeEdge(top: true) }
                 .overlay(alignment: .bottom) { resizeEdge(top: false) }

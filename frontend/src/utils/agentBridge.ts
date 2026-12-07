@@ -168,7 +168,49 @@ export function agentMark(ids: string[]) {
  * its text, a signal card by its place and column. Returns the element's id,
  * or null when it isn't in the view on screen.
  */
-export function agentReveal(target: { kind: string; id?: string; label?: string; column?: string }) {
+interface AskCoveredRect {
+  x: number; y: number; width: number; height: number; viewWidth: number; viewHeight: number;
+}
+
+/** Vertical scroll needed to put a target in the larger unobstructed band. */
+export function askUncoveredDelta(target: DOMRect, covered: DOMRect, viewportHeight: number): number {
+  const margin = 16;
+  const top = 80; // leave room for the report's sticky controls
+  const overlapsX = target.right > covered.left && target.left < covered.right;
+  const anchorHeight = Math.min(target.height, 40);
+  const anchorBottom = target.top + anchorHeight;
+  const anchorCovered = overlapsX && anchorBottom > covered.top && target.top < covered.bottom;
+  const anchorVisible = target.top >= top && anchorBottom <= viewportHeight - margin;
+  const fullyVisible = target.top >= top && target.bottom <= viewportHeight - margin;
+  const fullyClear = !overlapsX || target.bottom <= covered.top || target.top >= covered.bottom;
+  const above = Math.max(0, covered.top - top - margin);
+  const below = Math.max(0, viewportHeight - covered.bottom - margin);
+  if (fullyVisible && fullyClear) return 0;
+  if (target.height > Math.max(above, below) && anchorVisible && !anchorCovered) return 0;
+  if (!overlapsX) {
+    if (target.top < top) return target.top - top;
+    const bottom = target.height <= viewportHeight - top - margin ? target.bottom : anchorBottom;
+    return bottom - (viewportHeight - margin);
+  }
+  // Prefer the whole target when it fits. For a tall quote, land its first
+  // line where it can be read; there may be no room for the whole quote.
+  const height = target.height <= Math.max(above, below) ? target.height : anchorHeight;
+  const useAbove = above >= height || (below < height && above >= below);
+  const desiredTop = useAbove ? Math.max(top, covered.top - margin - height) : covered.bottom + margin;
+  return target.top - desiredTop;
+}
+
+let cancelAskReveal: (() => void) | undefined;
+let lastAskReveal: { id: string; target: { left: number; top: number; right: number; bottom: number };
+  covered: { left: number; top: number; right: number; bottom: number }; overlap: boolean;
+  anchorVisible: boolean; viewportHeight: number } | null = null;
+
+export function agentClearReveal(): void {
+  cancelAskReveal?.();
+  lastAskReveal = null;
+}
+
+export function agentReveal(target: { kind: string; id?: string; label?: string; column?: string; covered?: AskCoveredRect }) {
   let el: HTMLElement | null = null;
   if (target.kind === "quote" && target.id) {
     el = document.getElementById(target.id);
@@ -186,7 +228,57 @@ export function agentReveal(target: { kind: string; id?: string; label?: string;
     }) ?? null;
   }
   if (!el) return null;
-  el.scrollIntoView({ block: "center", behavior: "smooth" });
+  cancelAskReveal?.();
+  lastAskReveal = null;
+  const cover = target.covered;
+  if (!cover || cover.viewWidth <= 0 || cover.viewHeight <= 0) {
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+  } else {
+    // Resolve lazy layout first, then correct after the scroll has settled.
+    // Stop as soon as the researcher takes control or a newer jump starts.
+    const sx = window.innerWidth / cover.viewWidth, sy = window.innerHeight / cover.viewHeight;
+    const card = new DOMRect(cover.x * sx, cover.y * sy, cover.width * sx, cover.height * sy);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let passes = 0;
+    const stop = () => {
+      clearTimeout(timer);
+      document.removeEventListener("scroll", onScroll, true);
+      for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) window.removeEventListener(type, stop);
+      if (cancelAskReveal === stop) cancelAskReveal = undefined;
+      if (el?.isConnected) {
+        const rect = el.getBoundingClientRect();
+        lastAskReveal = { id: el.id, target: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+          covered: { left: card.left, top: card.top, right: card.right, bottom: card.bottom },
+          overlap: rect.left < card.right && rect.right > card.left && rect.top < card.bottom && rect.bottom > card.top,
+          anchorVisible: rect.top >= 80 && rect.top + Math.min(rect.height, 40) <= window.innerHeight - 16 &&
+            !(rect.left < card.right && rect.right > card.left && rect.top < card.bottom && rect.top + Math.min(rect.height, 40) > card.top),
+          viewportHeight: window.innerHeight };
+      }
+    };
+    const correct = () => {
+      if (!el?.isConnected || passes++ >= 4) return stop();
+      const delta = askUncoveredDelta(el.getBoundingClientRect(), card, window.innerHeight);
+      if (Math.abs(delta) < 2) return stop();
+      let scroller: HTMLElement | null = el.parentElement;
+      while (scroller && scroller !== document.body) {
+        const overflow = getComputedStyle(scroller).overflowY;
+        if ((overflow === "auto" || overflow === "scroll") && scroller.scrollHeight > scroller.clientHeight) break;
+        scroller = scroller.parentElement;
+      }
+      if (scroller && scroller !== document.body) scroller.scrollBy({ top: delta, behavior: "auto" });
+      else window.scrollBy({ top: delta, behavior: "auto" });
+      timer = setTimeout(correct, 150);
+    };
+    const onScroll = () => {
+      clearTimeout(timer);
+      timer = setTimeout(correct, 150);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) window.addEventListener(type, stop, { passive: true });
+    cancelAskReveal = stop;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    timer = setTimeout(correct, 150);
+  }
   markArrived(el);
   return el.id || null;
 }
@@ -247,6 +339,7 @@ export function agentSnapshot() {
       return `${el.tagName.toLowerCase()}${el.className ? "." + String(el.className).split(" ")[0] : ""}${el.isContentEditable ? "[editable]" : ""}`;
     })(),
     hiddenIds: agentHiddenIds(),
+    lastAskReveal,
     undo: { canUndo: undo.canUndo, action: undo.undoAction, pushes: undo.pushes },
   };
 }
@@ -257,6 +350,7 @@ export function installAgentBridge(): void {
     setQuoteView: agentSetQuoteView,
     mark: agentMark,
     reveal: agentReveal,
+    clearReveal: agentClearReveal,
     hide: agentHide,
     hiddenIds: agentHiddenIds,
     snapshot: agentSnapshot,

@@ -915,7 +915,7 @@ final class AskSession: ObservableObject {
 
     @discardableResult
     private func reveal(_ ref: AskRef) async throws -> String? {
-        var target: [String: String] = ["kind": ref.kind]
+        var target: [String: Any] = ["kind": ref.kind]
         switch ref.kind {
         case "quote": target["id"] = ref.fields["id"]
         case "section", "theme": target["label"] = ref.fields["label"]
@@ -923,6 +923,10 @@ final class AskSession: ObservableObject {
             target["label"] = ref.fields["location"]
             target["column"] = ref.fields["column"]
         default: break
+        }
+        if AskHost.shared.session === self, AskHost.shared.presentation == .composer,
+           let covered = AskHost.shared.coveredRect {
+            target["covered"] = covered
         }
         return try await agentJS("reveal(a.t)", ["t": target]) as? String
     }
@@ -2113,6 +2117,8 @@ final class AskHost: ObservableObject {
     @Published private(set) var session = AskSession(bridge: nil)
     @Published var presentation: Presentation = .fish
     @Published var draft = ""
+    /// Coordinates in the report web view, measured by the floating card.
+    var coveredRect: [String: Double]?
 
     /// Point Ask at this report window. A different window starts afresh;
     /// the never-attached stand-in (no report in front) changes nothing.
@@ -2157,7 +2163,8 @@ final class AskHost: ObservableObject {
         guard arg("BristlenoseAskHarness") == "YES", !harnessStarted else { return }
         harnessStarted = true
         attach(bridge)
-        openAskWindow?()
+        let overlayHarness = arg("BristlenoseAskOverlayHarness") == "YES"
+        if overlayHarness { presentation = .composer } else { openAskWindow?() }
         let routes = (arg("BristlenoseAskRoutes") ?? "claude,appleOnDevice")
             .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         let known = routes.compactMap(AskRoute.init(rawValue:))
@@ -2168,8 +2175,8 @@ final class AskHost: ObservableObject {
         let quit = arg("BristlenoseAskQuit") == "YES"
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3))
-            let window = NSApp.windows.first { $0.title == "Ask" }
-            if window == nil { AskSession.log.error("ask harness: the Ask window did not open") }
+            let window = overlayHarness ? bridge.webView?.window : NSApp.windows.first { $0.title == "Ask" }
+            if window == nil { AskSession.log.error("ask harness: the test window did not open") }
             await AskHarness.shared.runAndWait(session: self.session, routes: known, convs: convs,
                                                window: window)
             if quit { NSApp.terminate(nil) }

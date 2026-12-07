@@ -140,6 +140,7 @@ final class AskHarness {
                 _ = try? await session.agentJS("setQuoteView('all')", [:])
                 _ = try? await session.agentJS("setFilter([], '')", [:])
                 _ = try? await session.agentJS("mark([])", [:])
+                _ = try? await session.agentJS("clearReveal()", [:])
                 let baseline = await snapshot(session)
                 var setupHidden: [String] = []
                 if conv.setup == .hideTwo { setupHidden = await hideTwo(session) }
@@ -169,6 +170,15 @@ final class AskHarness {
                         row["error"] = "send refused"
                     }
                     row["panel"] = panelText(session)
+                    // Exercise a real reference while the report has an overlay.
+                    if UserDefaults.standard.bool(forKey: "BristlenoseAskOverlayHarness"),
+                       let kind = ["7": "signal", "c14": "section"][conv.id],
+                       let ref = firstRefOfKind(session, kind: kind) {
+                        _ = try? await session.agentJS("clearReveal()", [:])
+                        session.open(ref)
+                        try? await Task.sleep(for: .seconds(2))
+                        row["after_ref"] = await snapshot(session)
+                    }
                     let tag = "\(route.rawValue)-\(conv.id)-\(i + 1)"
                     await shoot(session, dir: dir, tag: tag)
                     // U1: press the card's button with the Ask window in front,
@@ -345,6 +355,16 @@ final class AskHarness {
             if case .answer(_, let segments, let next, _) = item {
                 for case .ref(let r) in segments where r.kind == kind && r.fields["code"] == value { return r }
                 for r in next where r.kind == kind && r.fields["code"] == value { return r }
+            }
+        }
+        return nil
+    }
+
+    private func firstRefOfKind(_ session: AskSession, kind: String) -> AskRef? {
+        for item in session.items {
+            if case .answer(_, let segments, let next, _) = item {
+                for case .ref(let ref) in segments where ref.kind == kind { return ref }
+                if let ref = next.first(where: { $0.kind == kind }) { return ref }
             }
         }
         return nil

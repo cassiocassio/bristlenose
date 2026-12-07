@@ -260,6 +260,60 @@ describe("Minimap", () => {
     expect(container.querySelectorAll(".bn-minimap-section").length).toBe(3);
   });
 
+  it("re-sizes the viewport indicator when the page height changes without scrolling", async () => {
+    // Starred → All grows the page with no scroll or resize event. The
+    // indicator measured on the short page covers the whole strip; it must
+    // shrink once the page grows.
+    const roCallbacks: ResizeObserverCallback[] = [];
+    const origRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(cb: ResizeObserverCallback) {
+        roCallbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+
+    let pageHeight = 800; // short, filtered page: one screen tall
+    const docEl = document.documentElement;
+    const scrollHeightSpy = vi
+      .spyOn(docEl, "scrollHeight", "get")
+      .mockImplementation(() => pageHeight);
+    const innerHeight = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 800 });
+    const contentHeightSpy = vi
+      .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this === docEl ? pageHeight : 400;
+      });
+
+    const settle = () =>
+      act(async () => {
+        await new Promise((r) => setTimeout(r, 50));
+      });
+
+    try {
+      const { container } = render(<Minimap />);
+      await settle(); // data arrives; the effect schedules its first frame
+      await settle(); // that frame measures
+      const viewport = container.querySelector(".bn-minimap-viewport") as HTMLElement;
+      expect(viewport.style.height).toBe("400px"); // whole strip
+
+      pageHeight = 8000; // filter cleared: ten screens tall
+      await act(async () => {
+        roCallbacks.forEach((cb) => cb([], {} as ResizeObserver));
+      });
+      await settle();
+      expect(viewport.style.height).toBe("40px"); // 800 / 8000 of 400
+    } finally {
+      scrollHeightSpy.mockRestore();
+      contentHeightSpy.mockRestore();
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight });
+      globalThis.ResizeObserver = origRO;
+    }
+  });
+
   it("mirrors the live quote grid's column count (multi-column)", async () => {
     // Fake a 3-column quote grid in the DOM for the minimap to read.
     const grid = document.createElement("div");

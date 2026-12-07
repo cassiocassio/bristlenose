@@ -130,11 +130,23 @@ export function Minimap() {
 
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
+    // The page's height changes without a scroll or resize event — a toolbar
+    // filter (Starred ↔ All), the quote grid mounting after the minimap, a
+    // section collapsing. Without this the indicator keeps the size it
+    // measured on a short page: the whole strip highlighted. Observe the
+    // document's box so any height change re-measures.
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(onScroll);
+      ro.observe(document.documentElement);
+      ro.observe(document.body);
+    }
     // Initial position after DOM has rendered minimap lines.
-    requestAnimationFrame(update);
+    rafId = requestAnimationFrame(update);
 
     return () => {
       cancelAnimationFrame(rafId);
+      ro?.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };

@@ -689,7 +689,8 @@ struct AskPanelView: View {
     private var composer: some View {
         VStack(alignment: .trailing, spacing: 6) {
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("Ask about this study", text: $draft, axis: .vertical)
+                TextField("Ask about this study", text: $draft,
+                          prompt: Text("Ask about this study").foregroundStyle(.quaternary), axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1...6)
                     .focused($composerFocused)

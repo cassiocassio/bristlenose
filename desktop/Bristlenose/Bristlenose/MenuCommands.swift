@@ -1078,19 +1078,15 @@ private struct ViewMenuContent: View {
 
     var body: some View {
         #if DEBUG
-        Button("Show Ask") {
-            if askHost.presentation == .window { dismissAskWindow(id: "ask") }
+        let askVisible = askHost.session.bridge !== bridgeHandler || askHost.presentation != .hidden
+        let askDetached = askHost.session.bridge === bridgeHandler && askHost.presentation == .window
+        Button(askVisible ? "Hide Ask" : "Show Ask") {
+            if askDetached { dismissAskWindow(id: "ask") }
             askHost.attach(bridgeHandler)
-            askHost.presentation = .composer
+            askHost.presentation = askVisible ? .hidden : .composer
         }
-        .disabled(bridgeHandler.documentState != .spa || (askHost.session.bridge === bridgeHandler && askHost.presentation == .composer))
-        Button("Hide Ask") {
-            if askHost.presentation == .window { dismissAskWindow(id: "ask") }
-            askHost.attach(bridgeHandler)
-            askHost.presentation = .hidden
-        }
-        .disabled(bridgeHandler.documentState != .spa || (askHost.session.bridge === bridgeHandler && askHost.presentation == .hidden))
-        Button(askHost.presentation == .window ? "Move Ask to Report Window" : "Open Ask in New Window") {
+        .disabled(bridgeHandler.documentState != .spa)
+        Button(askDetached ? "Move Ask to Report Window" : "Open Ask in New Window") {
             if askHost.presentation == .window && askHost.session.bridge === bridgeHandler {
                 askHost.presentation = .composer
                 dismissAskWindow(id: "ask")

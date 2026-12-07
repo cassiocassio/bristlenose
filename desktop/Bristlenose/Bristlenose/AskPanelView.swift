@@ -435,6 +435,7 @@ struct AskOverlay: View {
                     ZStack {
                         fishBackground
                         Image("ask-fish").resizable().scaledToFit().frame(width: 50, height: 50)
+                            .clipShape(Circle())
                             .blendMode(.multiply)
                     }
                         .frame(width: 60, height: 60).compositingGroup()

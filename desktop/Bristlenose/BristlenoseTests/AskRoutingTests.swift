@@ -38,6 +38,12 @@ struct AskRoutingTests {
         #expect(AskSession.talkShareAnswer([second, missing]).contains("Some speaking-time statistics are unavailable."))
     }
 
+    @Test func cancelledRevealNeverFallsBackToTranscript() {
+        #expect(AskRevealOutcome(id: nil, cancelled: false).shouldOpenTranscriptFallback)
+        #expect(!AskRevealOutcome(id: nil, cancelled: true).shouldOpenTranscriptFallback)
+        #expect(!AskRevealOutcome(id: "q-p1-10", cancelled: false).shouldOpenTranscriptFallback)
+    }
+
     @Test func openViewAcceptsTheReportLenses() {
         for tab in Tab.allCases {
             #expect(AskSession.askView(tab.rawValue) == tab)

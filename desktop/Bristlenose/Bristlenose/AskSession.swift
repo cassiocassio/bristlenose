@@ -101,6 +101,12 @@ struct AskRef: Equatable {
     }
 }
 
+struct AskRevealOutcome: Equatable {
+    let id: String?
+    let cancelled: Bool
+    var shouldOpenTranscriptFallback: Bool { id == nil && !cancelled }
+}
+
 /// A piece of an answer: words, or a reference the panel draws as a link.
 enum AskSegment: Equatable {
     case text(String)
@@ -1063,7 +1069,7 @@ final class AskSession: ObservableObject {
                 return ["opened": "session", "session": sid]
             }
             guard await ensureLens(tab, turn: turn) else { return ["error": "\(tab.label) could not be opened"] }
-            result["scrolled_to"] = try await reveal(ref) ?? NSNull()
+            result["scrolled_to"] = try await reveal(ref).id ?? NSNull()
         } else {
             guard await ensureLens(tab, turn: turn) else { return ["error": "\(tab.label) could not be opened"] }
         }
@@ -1074,7 +1080,7 @@ final class AskSession: ObservableObject {
     }
 
     @discardableResult
-    private func reveal(_ ref: AskRef) async throws -> String? {
+    private func reveal(_ ref: AskRef) async throws -> AskRevealOutcome {
         var target: [String: Any] = ["kind": ref.kind]
         switch ref.kind {
         case "quote", "discussion_item", "discussion_section": target["id"] = ref.fields["id"]
@@ -1088,8 +1094,11 @@ final class AskSession: ObservableObject {
         if AskHost.shared.session === self, AskHost.shared.presentation == .composer,
            let covered = AskHost.shared.coveredRect {
             target["covered"] = covered
+            target["coveredRevision"] = AskHost.shared.coveredRectRevision
         }
-        return try await agentJS("reveal(a.t)", ["t": target]) as? String
+        guard let result = try await agentJS("revealWithStatus(a.t)", ["t": target]) as? [String: Any],
+              let cancelled = result["cancelled"] as? Bool else { throw AskError.badReply("reveal") }
+        return AskRevealOutcome(id: result["id"] as? String, cancelled: cancelled)
     }
 
     private func quoteIDs(_ handles: [String]) -> (ids: [String], refs: [AskRef], bad: [String]) {
@@ -1268,7 +1277,8 @@ final class AskSession: ObservableObject {
             switch ref.kind {
             case "quote", "section", "theme":
                 guard await ensureLens(.quotes, turn: nil) else { return }
-                if try await reveal(ref) == nil, ref.kind == "quote", let sid = ref.fields["session_id"] {
+                let outcome = try await reveal(ref)
+                if outcome.shouldOpenTranscriptFallback, ref.kind == "quote", let sid = ref.fields["session_id"] {
                     // Not in the current filter: its session's transcript.
                     bridge.openSession(sid)
                 }
@@ -2516,6 +2526,8 @@ final class AskHost: ObservableObject {
     var pendingWindowPoint: CGPoint?
     /// Coordinates in the report web view, measured by the floating card.
     var coveredRect: [String: Double]?
+    /// Orders asynchronous geometry messages for this app process.
+    var coveredRectRevision = 0
 
     /// Point Ask at this report window. A different window starts afresh;
     /// the never-attached stand-in (no report in front) changes nothing.

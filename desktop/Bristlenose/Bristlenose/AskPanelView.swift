@@ -102,7 +102,16 @@ private struct AskCoverageProbe: NSViewRepresentable {
             guard let bridge, let web else { return }
             // A rapid reopen owns the same page again; its space must stay.
             guard AskHost.shared.session.bridge !== bridge || AskHost.shared.presentation != .composer else { return }
-            web.evaluateJavaScript("window.__bristlenoseAgent?.clearReveal(); window.__bristlenoseAgent?.clearAskScrollSpace()")
+            AskHost.shared.coveredRectRevision += 1
+            let revision = AskHost.shared.coveredRectRevision
+            Task { @MainActor [weak web] in
+                guard let web else { return }
+                _ = try? await web.callAsyncJavaScript("""
+                    const agent = window.__bristlenoseAgent;
+                    if (agent?.closeOverlay) agent.closeOverlay(revision);
+                    else { agent?.clearReveal(); agent?.clearAskScrollSpace(); }
+                    """, arguments: ["revision": revision], in: nil, contentWorld: .page)
+            }
         }
     }
 
@@ -124,10 +133,12 @@ private struct AskCoverageProbe: NSViewRepresentable {
                            "viewWidth": Double(web.bounds.width), "viewHeight": Double(web.bounds.height)]
             guard AskHost.shared.coveredRect != covered else { return }
             AskHost.shared.coveredRect = covered
+            AskHost.shared.coveredRectRevision += 1
+            let revision = AskHost.shared.coveredRectRevision
             Task { @MainActor [weak web] in
                 guard let web else { return }
-                _ = try? await web.callAsyncJavaScript("window.__bristlenoseAgent?.updateCoveredRect(a)",
-                                                        arguments: ["a": covered], in: nil, contentWorld: .page)
+                _ = try? await web.callAsyncJavaScript("window.__bristlenoseAgent?.updateCoveredRect(a, revision)",
+                                                        arguments: ["a": covered, "revision": revision], in: nil, contentWorld: .page)
             }
         }
     }

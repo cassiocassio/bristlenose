@@ -205,17 +205,29 @@ export function askUncoveredDelta(target: DOMRect, covered: DOMRect, viewportHei
 
 let cancelAskReveal: (() => void) | undefined;
 let updateAskCover: ((covered: AskCoveredRect) => void) | undefined;
+let lastNativeCoverRevision = 0;
+let lastClosedCoverRevision = 0;
+let latestNativeCover: { revision: number; covered: AskCoveredRect } | undefined;
 
 /** A native Ask gesture takes precedence over a pending report jump. */
 export function agentCancelReveal(): void {
   cancelAskReveal?.();
 }
 
+function validCoveredRect(covered: AskCoveredRect | undefined): covered is AskCoveredRect {
+  return !!covered && typeof covered === "object" &&
+    [covered.x, covered.y, covered.width, covered.height, covered.viewWidth, covered.viewHeight].every(Number.isFinite) &&
+    covered.width > 0 && covered.height > 0 && covered.viewWidth > 0 && covered.viewHeight > 0;
+}
+
 /** Update only a still-owned reveal; a researcher action permanently cancels it. */
-export function agentUpdateCoveredRect(covered: AskCoveredRect): void {
-  if (!covered || typeof covered !== "object" ||
-      ![covered.x, covered.y, covered.width, covered.height, covered.viewWidth, covered.viewHeight].every(Number.isFinite) ||
-      covered.width <= 0 || covered.height <= 0 || covered.viewWidth <= 0 || covered.viewHeight <= 0) return;
+export function agentUpdateCoveredRect(covered: AskCoveredRect, revision?: number): void {
+  if (!validCoveredRect(covered)) return;
+  if (revision !== undefined) {
+    if (!Number.isSafeInteger(revision) || revision <= lastNativeCoverRevision) return;
+    lastNativeCoverRevision = revision;
+    latestNativeCover = { revision, covered };
+  }
   updateAskCover?.(covered);
 }
 type AskScrollSpace = {
@@ -275,16 +287,49 @@ let lastAskReveal: { id: string; target: { left: number; top: number; right: num
 export function agentClearReveal(): void {
   revealGeneration++;
   cancelAskReveal?.();
+  latestNativeCover = undefined;
   lastAskReveal = null;
 }
 
+/** Atomically close one card generation; late cleanup cannot affect a newer one. */
+export function agentCloseOverlay(revision: number): boolean {
+  if (!Number.isSafeInteger(revision) || revision <= lastNativeCoverRevision) return false;
+  lastNativeCoverRevision = revision;
+  lastClosedCoverRevision = revision;
+  agentClearReveal();
+  clearAskScrollSpace();
+  return true;
+}
+
+type AskRevealTarget = { kind: string; id?: string; label?: string; column?: string; sourceType?: string;
+  covered?: AskCoveredRect; coveredRevision?: number };
+type AskRevealOutcome = { id: string | null; cancelled: boolean };
+
+/** Compatibility path for callers that only need the target ID. */
+export async function agentReveal(target: AskRevealTarget): Promise<string | null> {
+  return (await agentRevealWithStatus(target)).id;
+}
+
 let revealGeneration = 0;
-export async function agentReveal(target: { kind: string; id?: string; label?: string; column?: string; sourceType?: string; covered?: AskCoveredRect }) {
+export async function agentRevealWithStatus(target: AskRevealTarget): Promise<AskRevealOutcome> {
+  // A delayed call from a closed card must not replace a newer reveal.
+  if (target.covered && Number.isSafeInteger(target.coveredRevision) &&
+      (target.coveredRevision ?? 0) > 0 && (target.coveredRevision ?? 0) <= lastClosedCoverRevision)
+    return { id: null, cancelled: true };
   cancelAskReveal?.();
   const generation = ++revealGeneration;
   lastAskReveal = null;
   const userInput = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
   let latestCover = target.covered;
+  const revision = target.coveredRevision;
+  if (validCoveredRect(target.covered) && revision !== undefined && Number.isSafeInteger(revision) && revision > 0) {
+    if (latestNativeCover && latestNativeCover.revision > revision) {
+      latestCover = latestNativeCover.covered;
+    } else if (revision >= lastNativeCoverRevision) {
+      lastNativeCoverRevision = revision;
+      latestNativeCover = { revision, covered: target.covered };
+    }
+  }
   const updatePendingCover = (covered: AskCoveredRect) => { latestCover = covered; };
   updateAskCover = updatePendingCover;
   const cleanupPending = () => {
@@ -370,7 +415,7 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
   }
   if (!el || generation !== revealGeneration) {
     if (updateAskCover === updatePendingCover) updateAskCover = undefined;
-    return null;
+    return { id: null, cancelled: generation !== revealGeneration };
   }
   const cover = latestCover;
   if (!cover || cover.viewWidth <= 0 || cover.viewHeight <= 0) {
@@ -458,7 +503,7 @@ export async function agentReveal(target: { kind: string; id?: string; label?: s
     timer = setTimeout(correct, 150);
   }
   markArrived(el);
-  return el.id || null;
+  return { id: el.id || null, cancelled: false };
 }
 
 // ── The one write: hide, through the shipped store (one "Undo Hide") ─────
@@ -528,9 +573,11 @@ export function installAgentBridge(): void {
     setQuoteView: agentSetQuoteView,
     mark: agentMark,
     reveal: agentReveal,
+    revealWithStatus: agentRevealWithStatus,
     cancelReveal: agentCancelReveal,
     updateCoveredRect: agentUpdateCoveredRect,
     clearReveal: agentClearReveal,
+    closeOverlay: agentCloseOverlay,
     clearAskScrollSpace,
     hide: agentHide,
     hiddenIds: agentHiddenIds,

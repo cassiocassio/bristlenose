@@ -4,7 +4,7 @@ import { resetSignalStore, setSignals } from "../contexts/SignalStore";
 import { publishQuoteGrouping, resetQuoteGroupingSlot } from "../contexts/QuoteGroupingSlot";
 import type { UnifiedSignal } from "./types";
 import { signalDomId } from "./signalDedup";
-import { agentCancelReveal, agentClearReveal, agentReveal, agentSetQuoteView, agentSnapshot, agentUpdateCoveredRect, askUncoveredDelta, clearAskScrollSpace } from "./agentBridge";
+import { agentCancelReveal, agentClearReveal, agentCloseOverlay, agentReveal, agentRevealWithStatus, agentSetQuoteView, agentSnapshot, agentUpdateCoveredRect, askUncoveredDelta, clearAskScrollSpace } from "./agentBridge";
 
 describe("Ask quote views", () => {
   beforeEach(() => resetStore());
@@ -38,6 +38,14 @@ describe("Ask pending reveal", () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(await pending).toBeNull();
     expect(heading.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a cancelled lookup from a missing target", async () => {
+    const pending = agentRevealWithStatus({ kind: "section", label: "Checkout" });
+    window.dispatchEvent(new Event("wheel"));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toEqual({ id: null, cancelled: true });
+    expect(await agentRevealWithStatus({ kind: "quote", id: "missing" })).toEqual({ id: null, cancelled: false });
   });
 
   it("uses the newest card rectangle while a heading is mounting", async () => {
@@ -249,6 +257,86 @@ describe("Ask reveal at page ends", () => {
     const covered = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
     await agentReveal({ kind: "quote", id: target.id, covered });
     agentUpdateCoveredRect({ ...covered, y: 250, height: 240 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+    expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);
+  });
+
+  it("uses ordered native rectangles across reveal and update races", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    const small = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
+    const grown = { ...small, y: 250, height: 240 };
+
+    // A newer update wins even when an older async message arrives afterwards.
+    await agentReveal({ kind: "quote", id: target.id, covered: small, coveredRevision: 10000 });
+    await vi.advanceTimersByTimeAsync(200);
+    agentUpdateCoveredRect(grown, 10002);
+    agentUpdateCoveredRect(small, 10001);
+    agentUpdateCoveredRect(small, Number.NaN);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+
+    // A geometry update can arrive before a reveal carrying an older snapshot.
+    agentClearReveal();
+    scroll = 300;
+    agentUpdateCoveredRect(grown, 10004);
+    await agentReveal({ kind: "quote", id: target.id, covered: small, coveredRevision: 10003 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+
+    // A newer snapshot also blocks a delayed older geometry message.
+    agentClearReveal();
+    scroll = 300;
+    vi.mocked(window.scrollBy).mockClear();
+    await agentReveal({ kind: "quote", id: target.id, covered: small, coveredRevision: 10006 });
+    agentUpdateCoveredRect(grown, 10005);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect(agentSnapshot().lastAskReveal?.covered.top).toBe(400);
+    agentUpdateCoveredRect(grown, 10007);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+  });
+
+  it("does not apply a remembered card rectangle to a reveal without a card", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    const covered = { x: 0, y: 250, width: 300, height: 240, viewWidth: 1000, viewHeight: 500 };
+    agentUpdateCoveredRect(covered, 10008);
+    await agentReveal({ kind: "quote", id: target.id });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+    expect(agentSnapshot().lastAskReveal).toBeNull();
+  });
+
+  it("rejects delayed close and reveal messages across a card reopening", async () => {
+    scroll = 300;
+    const target = targetAt(600);
+    const small = { x: 0, y: 400, width: 300, height: 90, viewWidth: 1000, viewHeight: 500 };
+    const grown = { ...small, y: 250, height: 240 };
+    await agentReveal({ kind: "quote", id: target.id, covered: small, coveredRevision: 20000 });
+    await vi.advanceTimersByTimeAsync(200);
+    agentUpdateCoveredRect(grown, 20002);
+    expect(agentCloseOverlay(20001)).toBe(false); // stale cleanup cannot cancel the new card
+    expect(agentCloseOverlay(Number.NaN)).toBe(false);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
+
+    expect(agentCloseOverlay(20003)).toBe(true);
+    expect(agentSnapshot().lastAskReveal).toBeNull();
+    expect(await agentRevealWithStatus({ kind: "quote", id: target.id, covered: grown, coveredRevision: 20002 }))
+      .toEqual({ id: null, cancelled: true });
+    agentUpdateCoveredRect(grown, 20002);
+    scroll = 300;
+    await agentReveal({ kind: "quote", id: target.id, covered: small, coveredRevision: 20004 });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await agentRevealWithStatus({ kind: "quote", id: target.id, covered: grown, coveredRevision: 20002 }))
+      .toEqual({ id: null, cancelled: true }); // must not replace the reopened card's active reveal
+    expect(agentCloseOverlay(20003)).toBe(false);
+    agentUpdateCoveredRect(grown, 20005);
     await vi.advanceTimersByTimeAsync(600);
     expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(234);
     expect(agentSnapshot().lastAskReveal?.covered.top).toBe(250);

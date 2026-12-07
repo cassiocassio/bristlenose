@@ -6,6 +6,12 @@ import Testing
 
 @MainActor
 struct AskOverlayGeometryTests {
+    @Test func screenTranslationUsesStableCoordinatesAcrossDisplays() {
+        #expect(AskOverlayGeometry.screenTranslation(from: CGPoint(x: -600, y: 300),
+                                                     to: CGPoint(x: -450, y: 240))
+                == CGSize(width: 150, height: 60))
+    }
+
     @Test func tearOffRequiresLeavingWindowOrFastFlingTowardEdge() {
         let window = CGRect(x: 0, y: 0, width: 1000, height: 700)
         let zero = CGSize.zero
@@ -28,6 +34,10 @@ struct AskOverlayGeometryTests {
         #expect(bottom.height == 160 && bottom.bottom == -100)
         let minimum = AskOverlayGeometry.resized(height: 210, bottom: -50, delta: -200, top: false, available: 700)
         #expect(minimum.height == 150 && minimum.bottom == -110)
+        let topLimit = AskOverlayGeometry.resized(height: 210, bottom: -50, delta: -1000, top: true, available: 700)
+        #expect(topLimit.height == 626 && topLimit.bottom == -50)
+        let bottomLimit = AskOverlayGeometry.resized(height: 210, bottom: -50, delta: 1000, top: false, available: 700)
+        #expect(bottomLimit.height == 260 && bottomLimit.bottom == 0)
     }
 
     @Test func tearOffUsesReleaseOrProjectedPointAndKeepsWindowOnScreen() {

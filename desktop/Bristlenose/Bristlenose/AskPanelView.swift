@@ -194,6 +194,11 @@ enum AskOverlayGeometry {
         CGSize(width: 0, height: 7 * tanh(delta / 35))
     }
 
+    // AppKit screen coordinates do not move when the SwiftUI card moves.
+    static func screenTranslation(from start: CGPoint, to current: CGPoint) -> CGSize {
+        CGSize(width: current.x - start.x, height: start.y - current.y)
+    }
+
     static func clamp(_ offset: CGSize, size: CGSize, height: CGFloat, width: CGFloat = 380) -> CGSize {
         guard size.width > 0, size.height > 0 else { return offset }
         return CGSize(width: min(0, max(min(0, margin + width - size.width), offset.width)),
@@ -224,7 +229,9 @@ enum AskOverlayGeometry {
 
     static func resized(height: CGFloat, bottom: CGFloat, delta: CGFloat, top: Bool,
                         available: CGFloat) -> (height: CGFloat, bottom: CGFloat) {
-        let maxHeight = max(minHeight, available - margin)
+        // Limit against the edge being dragged, keeping the opposite edge
+        // fixed even when the card is already away from the report edge.
+        let maxHeight = max(minHeight, top ? available - margin + bottom : height - bottom)
         let next = min(maxHeight, max(minHeight, height + (top ? -delta : delta)))
         return (next, top ? bottom : bottom + next - height)
     }
@@ -243,7 +250,9 @@ struct AskOverlay: View {
     @State private var resting = CGSize.zero
     @State private var chosenHeight: CGFloat = 210
     @State private var dragStart: CGSize?
+    @State private var dragStartPointer: CGPoint?
     @State private var resizeStart: (height: CGFloat, bottom: CGFloat)?
+    @State private var resizeStartPointer: CGPoint?
     @State private var restored = false
     @State private var movedFish = false
     @State private var hoverForce = CGSize.zero
@@ -293,25 +302,37 @@ struct AskOverlay: View {
     private func drag(card: Bool) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { value in
-                if dragStart == nil { dragStart = resting }
+                if dragStart == nil {
+                    dragStart = resting
+                    let pointer = NSEvent.mouseLocation
+                    dragStartPointer = CGPoint(x: pointer.x - value.translation.width,
+                                               y: pointer.y + value.translation.height)
+                }
                 if !card {
                     movedFish = true
                     hoverForce = .zero
                     scrollForce = .zero
                     kickGeneration += 1
                 }
-                guard let start = dragStart else { return }
+                guard let start = dragStart, let pointer = dragStartPointer else { return }
+                let translation = AskOverlayGeometry.screenTranslation(from: pointer, to: NSEvent.mouseLocation)
                 // Do not clamp during tracking: that makes the card lag and
                 // jump when the pointer moves past a report edge.
-                resting = CGSize(width: start.width + value.translation.width,
-                                 height: start.height + value.translation.height)
+                resting = CGSize(width: start.width + translation.width,
+                                 height: start.height + translation.height)
             }
             .onEnded { value in
+                let translation = dragStartPointer.map {
+                    AskOverlayGeometry.screenTranslation(from: $0, to: NSEvent.mouseLocation)
+                } ?? value.translation
+                let predicted = CGSize(width: translation.width + value.predictedEndTranslation.width - value.translation.width,
+                                       height: translation.height + value.predictedEndTranslation.height - value.translation.height)
                 dragStart = nil
+                dragStartPointer = nil
                 if !card { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { movedFish = false } }
                 if let window = bridge.webView?.window,
                    let point = AskOverlayGeometry.tearOffPoint(window: window.frame, pointer: NSEvent.mouseLocation,
-                                                               translation: value.translation, predicted: value.predictedEndTranslation) {
+                                                               translation: translation, predicted: predicted) {
                     resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: card ? cardHeight : 60,
                                                        width: card ? AskOverlayGeometry.width : 60)
                     persistPosition()
@@ -330,16 +351,22 @@ struct AskOverlay: View {
     private func resize(top: Bool) -> some Gesture {
         DragGesture(minimumDistance: 1, coordinateSpace: .global)
             .onChanged { value in
-                if resizeStart == nil { resizeStart = (cardHeight, resting.height) }
-                guard let start = resizeStart else { return }
+                if resizeStart == nil {
+                    resizeStart = (cardHeight, resting.height)
+                    let pointer = NSEvent.mouseLocation
+                    resizeStartPointer = CGPoint(x: pointer.x - value.translation.width,
+                                                 y: pointer.y + value.translation.height)
+                }
+                guard let start = resizeStart, let pointer = resizeStartPointer else { return }
+                let translation = AskOverlayGeometry.screenTranslation(from: pointer, to: NSEvent.mouseLocation)
                 let next = AskOverlayGeometry.resized(height: start.height, bottom: start.bottom,
-                                                      delta: value.translation.height, top: top,
+                                                      delta: translation.height, top: top,
                                                       available: reportSize.height)
                 chosenHeight = next.height
                 resting.height = next.bottom
                 resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: next.height)
             }
-            .onEnded { _ in resizeStart = nil; savedHeight = Double(chosenHeight); persistPosition() }
+            .onEnded { _ in resizeStart = nil; resizeStartPointer = nil; savedHeight = Double(chosenHeight); persistPosition() }
     }
 
     private func resizeEdge(top: Bool) -> some View {
@@ -389,7 +416,7 @@ struct AskOverlay: View {
                         Button { host.presentation = .fish } label: {
                             Image("ask-fish").resizable().scaledToFit().frame(width: 26, height: 26).clipShape(Circle())
                         }.help("Fold Ask to fish").accessibilityLabel("Fold Ask to fish")
-                        Text("Ask").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Ask in the small window").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle()).gesture(drag(card: true))
                         Button { host.session.reset(); host.draft = "" } label: { Image(systemName: "square.and.pencil") }
                             .help("New Ask Chat")

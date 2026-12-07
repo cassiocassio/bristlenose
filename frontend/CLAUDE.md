@@ -124,7 +124,7 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 - Speaker role: the moderator's stored role is `"researcher"`, never `"moderator"`.
 - In an export, a SERVER_ONLY route's data is absent and an old export never runs new code: read names from an embedded route.
 
-**Testing and verification** (32) — [full entries](gotchas.md#testing-and-verification)
+**Testing and verification** (33) — [full entries](gotchas.md#testing-and-verification)
 
 - Vitest blanks every CSS import, `?raw` too, unless `test.css.include` lists it; outside `fs.allow` it is "Denied ID".
 - To read a module-level store from the page under `serve --dev`, `import()` of its Vite URL gives a SECOND…
@@ -148,6 +148,7 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 - `RouterProvider` does NOT render `children` — a `renderHook` wrapper that nests them inside it silently never…
 - Playwright E2E tests (`e2e/`) — 3 test layers (console errors, link crawler, network assertions) running…
 - `vi.useFakeTimers()` + `requestAnimationFrame` mocking
+- An `act(() => wait)` that lets a fetch resolve ends with the effect's first frame still unrun: settle twice.
 - Safari `getBoundingClientRect()` during smooth scroll
 - jsdom reports EVERY `getBoundingClientRect()` as all-zero — so a geometry test that doesn…
 - jsdom's `documentElement.scrollHeight` is 0, so an "at the bottom of the page" check is true in every test: stub it.

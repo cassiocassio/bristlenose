@@ -1,0 +1,39 @@
+#if DEBUG
+import CoreGraphics
+import Foundation
+import Testing
+@testable import Bristlenose
+
+@MainActor
+struct AskOverlayGeometryTests {
+    @Test func tearOffRequiresLeavingWindowOrFastFlingTowardEdge() {
+        let window = CGRect(x: 0, y: 0, width: 1000, height: 700)
+        let zero = CGSize.zero
+        #expect(!AskOverlayGeometry.tearOff(window: window, pointer: CGPoint(x: 960, y: 300),
+                                           translation: zero, predicted: CGSize(width: 30, height: 0)))
+        #expect(AskOverlayGeometry.tearOff(window: window, pointer: CGPoint(x: 1001, y: 300),
+                                          translation: zero, predicted: zero))
+        #expect(!AskOverlayGeometry.tearOff(window: window, pointer: CGPoint(x: 960, y: 300),
+                                           translation: CGSize(width: 20, height: 0), predicted: CGSize(width: 700, height: 0)))
+        #expect(AskOverlayGeometry.tearOff(window: window, pointer: CGPoint(x: 960, y: 300),
+                                          translation: CGSize(width: 100, height: 0), predicted: CGSize(width: 650, height: 0)))
+        #expect(!AskOverlayGeometry.tearOff(window: window, pointer: CGPoint(x: 960, y: 300),
+                                           translation: CGSize(width: -100, height: 0), predicted: CGSize(width: -650, height: 0)))
+    }
+
+    @Test func topAndBottomResizeKeepTheOppositeEdgeFixed() {
+        let top = AskOverlayGeometry.resized(height: 210, bottom: -50, delta: -50, top: true, available: 700)
+        #expect(top.height == 260 && top.bottom == -50)
+        let bottom = AskOverlayGeometry.resized(height: 210, bottom: -50, delta: -50, top: false, available: 700)
+        #expect(bottom.height == 160 && bottom.bottom == -100)
+        let minimum = AskOverlayGeometry.resized(height: 210, bottom: -50, delta: -200, top: false, available: 700)
+        #expect(minimum.height == 150 && minimum.bottom == -110)
+    }
+
+    @Test func clampKeepsFixedWidthCardInsideReport() {
+        #expect(AskOverlayGeometry.clamp(CGSize(width: -900, height: -900),
+                                         size: CGSize(width: 800, height: 700), height: 210)
+                == CGSize(width: -396, height: -466))
+    }
+}
+#endif

@@ -35,6 +35,37 @@ struct AskWindowRoot: View {
     }
 }
 
+/// Geometry for the experimental card. Offsets are from the report's bottom
+/// trailing corner; screen points use AppKit's upward-positive y axis.
+enum AskOverlayGeometry {
+    static let width: CGFloat = 380
+    static let minHeight: CGFloat = 150
+    static let margin: CGFloat = 24
+    static let flingThreshold: CGFloat = 450
+    static let flingMinimumTravel: CGFloat = 80
+
+    static func clamp(_ offset: CGSize, size: CGSize, height: CGFloat, width: CGFloat = 380) -> CGSize {
+        guard size.width > 0, size.height > 0 else { return offset }
+        return CGSize(width: min(0, max(min(0, margin + width - size.width), offset.width)),
+                      height: min(0, max(min(0, margin + height - size.height), offset.height)))
+    }
+
+    static func tearOff(window: CGRect, pointer: CGPoint, translation: CGSize, predicted: CGSize) -> Bool {
+        if !window.contains(pointer) { return true }
+        let dx = predicted.width - translation.width, dy = predicted.height - translation.height
+        guard hypot(translation.width, translation.height) >= flingMinimumTravel,
+              hypot(dx, dy) >= flingThreshold else { return false }
+        return !window.contains(CGPoint(x: pointer.x + dx, y: pointer.y - dy))
+    }
+
+    static func resized(height: CGFloat, bottom: CGFloat, delta: CGFloat, top: Bool,
+                        available: CGFloat) -> (height: CGFloat, bottom: CGFloat) {
+        let maxHeight = max(minHeight, available - margin)
+        let next = min(maxHeight, max(minHeight, height + (top ? -delta : delta)))
+        return (next, top ? bottom : bottom + next - height)
+    }
+}
+
 /// The experimental native layer belongs to the report, not its web page.
 struct AskOverlay: View {
     @ObservedObject private var host = AskHost.shared
@@ -42,31 +73,77 @@ struct AskOverlay: View {
     let reportSize: CGSize
     let openWindow: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("BristlenoseDebugAskSnap") private var snap = true
+    @AppStorage("BristlenoseDebugAskX") private var savedX = 0.0
+    @AppStorage("BristlenoseDebugAskY") private var savedY = 0.0
+    @AppStorage("BristlenoseDebugAskHeight") private var savedHeight = 210.0
     @State private var resting = CGSize.zero
-    @GestureState private var dragging = CGSize.zero
+    @State private var chosenHeight: CGFloat = 210
+    @State private var dragStart: CGSize?
+    @State private var resizeStart: (height: CGFloat, bottom: CGFloat)?
+    @State private var restored = false
+    @State private var movedFish = false
+
+    private var cardHeight: CGFloat {
+        min(max(AskOverlayGeometry.minHeight, chosenHeight), max(AskOverlayGeometry.minHeight, reportSize.height - 24))
+    }
+
+    private func persistPosition() {
+        savedX = Double(resting.width)
+        savedY = Double(resting.height)
+    }
 
     private func drag(card: Bool) -> some Gesture {
-        DragGesture(minimumDistance: 4)
-            .updating($dragging) { value, state, _ in state = value.translation }
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .onChanged { value in
+                if dragStart == nil { dragStart = resting }
+                if !card { movedFish = true }
+                guard let start = dragStart else { return }
+                // Do not clamp during tracking: that makes the card lag and
+                // jump when the pointer moves past a report edge.
+                resting = CGSize(width: start.width + value.translation.width,
+                                 height: start.height + value.translation.height)
+            }
             .onEnded { value in
-                if let window = bridge.webView?.window, !window.frame.contains(NSEvent.mouseLocation) {
+                dragStart = nil
+                if !card { DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { movedFish = false } }
+                if let window = bridge.webView?.window,
+                   AskOverlayGeometry.tearOff(window: window.frame, pointer: NSEvent.mouseLocation,
+                                              translation: value.translation, predicted: value.predictedEndTranslation) {
+                    resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: card ? cardHeight : 60,
+                                                       width: card ? AskOverlayGeometry.width : 60)
+                    persistPosition()
                     host.attach(bridge)
                     host.presentation = .window
                     openWindow()
                     return
                 }
-                let width: CGFloat = card ? min(380, reportSize.width - 24) : 60
-                let height: CGFloat = card ? (host.session.items.isEmpty ? 150 : 340) : 60
-                let minX = min(0, 24 + width - reportSize.width)
-                let minY = min(0, 24 + height - reportSize.height)
-                let x = min(0, max(minX, resting.width + value.translation.width))
-                let y = min(0, max(minY, resting.height + value.translation.height))
-                withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
-                    resting = snap ? CGSize(width: x < minX / 2 ? minX : 0,
-                                            height: y < minY / 2 ? minY : 0) : CGSize(width: x, height: y)
-                }
+                resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: card ? cardHeight : 60,
+                                                   width: card ? AskOverlayGeometry.width : 60)
+                persistPosition()
             }
+    }
+
+    private func resize(top: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 1, coordinateSpace: .global)
+            .onChanged { value in
+                if resizeStart == nil { resizeStart = (cardHeight, resting.height) }
+                guard let start = resizeStart else { return }
+                let next = AskOverlayGeometry.resized(height: start.height, bottom: start.bottom,
+                                                      delta: value.translation.height, top: top,
+                                                      available: reportSize.height)
+                chosenHeight = next.height
+                resting.height = next.bottom
+                resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: next.height)
+            }
+            .onEnded { _ in resizeStart = nil; savedHeight = Double(chosenHeight); persistPosition() }
+    }
+
+    private func resizeEdge(top: Bool) -> some View {
+        Color.clear.frame(height: 8).contentShape(Rectangle())
+            .onHover { inside in if inside { NSCursor.resizeUpDown.set() } else { NSCursor.arrow.set() } }
+            .onDisappear { NSCursor.arrow.set() }
+            .gesture(resize(top: top))
+            .accessibilityHidden(true)
     }
 
     var body: some View {
@@ -75,10 +152,10 @@ struct AskOverlay: View {
         Group {
             if mode == .fish {
                 Button {
+                    if movedFish { movedFish = false; return }
                     host.attach(bridge)
                     withAnimation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.8)) {
-                        resting.width = max(resting.width, min(0, 404 - reportSize.width))
-                        resting.height = max(resting.height, min(0, 174 - reportSize.height))
+                        resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: cardHeight)
                         host.presentation = .composer
                     }
                 } label: {
@@ -89,32 +166,47 @@ struct AskOverlay: View {
                 .buttonStyle(.plain).help("Ask").accessibilityLabel("Ask")
                 .simultaneousGesture(drag(card: false))
                 .contextMenu {
-                    Toggle("Snap to Corners", isOn: $snap)
                     Button("Hide Ask") { host.attach(bridge); host.presentation = .hidden }
                 }
             } else if mode == .composer {
                 VStack(spacing: 0) {
                     HStack {
+                        Button { host.presentation = .fish } label: {
+                            Image("ask-fish").resizable().scaledToFit().frame(width: 26, height: 26).clipShape(Circle())
+                        }.help("Fold Ask to fish").accessibilityLabel("Fold Ask to fish")
                         Text("Ask").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle()).gesture(drag(card: true))
                         Button { host.session.reset(); host.draft = "" } label: { Image(systemName: "square.and.pencil") }
                             .help("New Ask Chat")
                         Button { host.presentation = .window; openWindow() } label: { Image(systemName: "arrow.up.right.square") }
                             .help("Open Ask in New Window")
-                        Button { host.presentation = .fish } label: { Image(systemName: "xmark") }
-                            .help("Close Ask")
                     }
                     .buttonStyle(.plain).padding(10)
                     AskPanelView(session: host.session, draft: $host.draft)
-                        .frame(height: host.session.items.isEmpty ? 100 : 290)
+                        .frame(maxHeight: .infinity)
                 }
-                .frame(width: 380)
+                .frame(width: AskOverlayGeometry.width, height: cardHeight)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 .clipShape(RoundedRectangle(cornerRadius: 16)).shadow(radius: 10, y: 4)
+                .overlay(alignment: .top) { resizeEdge(top: true) }
+                .overlay(alignment: .bottom) { resizeEdge(top: false) }
             }
         }
         .padding(12)
-        .offset(x: resting.width + dragging.width, y: resting.height + dragging.height)
+        .offset(x: resting.width, y: resting.height)
+        .onAppear {
+            guard !restored else { return }
+            chosenHeight = CGFloat(savedHeight)
+            resting = AskOverlayGeometry.clamp(CGSize(width: savedX, height: savedY),
+                                               size: reportSize, height: 60, width: 60)
+            restored = true
+        }
+        .onChange(of: reportSize) { _, size in
+            guard restored, dragStart == nil, resizeStart == nil, size.width > 0, size.height > 0 else { return }
+            let card = host.session.bridge === bridge && host.presentation == .composer
+            resting = AskOverlayGeometry.clamp(resting, size: size, height: card ? cardHeight : 60,
+                                               width: card ? AskOverlayGeometry.width : 60)
+        }
     }
 }
 

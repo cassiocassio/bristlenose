@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import os
 import shlex
 import sys
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, NoReturn
 
@@ -2092,7 +2094,7 @@ def run(
         _say(MessageKind.WARNING, f"No available port ({DEFAULT_SERVE_PORT}–{last})", indent="  ")
         return
 
-    serve_url = _report_entry_url(port, dev=dev)
+    serve_url = _report_entry_url(port)
     if port != DEFAULT_SERVE_PORT:
         console.print(f"  [dim]Port {DEFAULT_SERVE_PORT} in use, trying {port}… ok[/dim]")
     _print_pipeline_summary(result, serve_url=serve_url, retry_folder=input_dir)
@@ -2474,7 +2476,7 @@ def _start_server(
         )
         return
 
-    report_url = _report_entry_url(port, dev=dev)
+    report_url = _report_entry_url(port)
     if open_browser:
         _schedule_browser_open(report_url)
 
@@ -2487,6 +2489,23 @@ def _start_server(
     )
 
 
+_browser_link_dirs: list[tempfile.TemporaryDirectory[str]] = []
+
+
+def _browser_launch_url(report_url: str) -> str:
+    """Keep Linux browser argv free of the report credential."""
+    if not sys.platform.startswith("linux"):
+        return report_url
+    directory = tempfile.TemporaryDirectory(prefix="bristlenose-open-")
+    _browser_link_dirs.append(directory)  # Keep the link alive until process exit.
+    path = Path(directory.name) / "report.html"
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write('<meta http-equiv="refresh" content="0;url='
+                + html.escape(report_url, quote=True) + '">\n')
+    return path.as_uri()
+
+
 def _schedule_browser_open(report_url: str, *, delay_sec: float = 1.0) -> None:
     """Open the report URL in the default browser after a short delay."""
     import threading
@@ -2495,7 +2514,7 @@ def _schedule_browser_open(report_url: str, *, delay_sec: float = 1.0) -> None:
 
     def _open() -> None:
         time.sleep(delay_sec)
-        webbrowser.open(report_url)
+        webbrowser.open(_browser_launch_url(report_url))
 
     threading.Thread(target=_open, daemon=True).start()
 
@@ -2638,7 +2657,7 @@ def _serve_dynamic_port(
             await asyncio.sleep(0.05)
         if server.started and server.servers and server.servers[0].sockets:
             actual_port = server.servers[0].sockets[0].getsockname()[1]
-            report_url = _report_entry_url(actual_port, dev=dev)
+            report_url = _report_entry_url(actual_port)
             startup_trace.mark("socket-bound")
             console.print(f"\n  Report: [bold cyan]{report_url}[/bold cyan]\n", no_wrap=True, overflow="ignore")
             _print_mcp_connect(actual_port)
@@ -2810,7 +2829,7 @@ def serve(
 
                 atexit.register(_cleanup_vite)
 
-        # In dev mode uvicorn uses a string factory and calls create_app()
+        # In serve --dev uvicorn uses the explicit ungated factory
         # itself (needed for reload). Stash project_dir in the environment
         # so the factory can recover it.
         if project_dir is not None:
@@ -2821,7 +2840,7 @@ def serve(
             os.environ["_BRISTLENOSE_VERBOSE"] = "1"
 
         uvicorn.run(
-            "bristlenose.server.app:create_app",
+            "bristlenose.server.app:create_dev_app",
             host="127.0.0.1",
             port=port,
             reload=True,

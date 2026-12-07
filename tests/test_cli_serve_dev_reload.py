@@ -59,6 +59,7 @@ def test_dev_reloader_watches_the_package_only(project: Path, monkeypatch: pytes
     assert result.exit_code == 0, result.output
     assert len(calls) == 1
     kw = calls[0]
+    assert kw["app"] == "bristlenose.server.app:create_dev_app"
     assert kw["reload"] is True
     package_dir = Path(bristlenose.__file__).resolve().parent
     assert kw["reload_dirs"] == [str(package_dir)]

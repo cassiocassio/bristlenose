@@ -145,11 +145,10 @@ class TestUnauthenticatedRequests:
         resp = raw_client.get("/api/projects/1/quotes")
         assert resp.json() == {"detail": "Unauthorized"}
 
-    def test_media_exempt_from_auth(self, raw_client: TestClient) -> None:
-        """Media routes are exempt — <video>/<audio> elements can't send auth headers."""
+    def test_media_requires_auth(self, raw_client: TestClient) -> None:
+        """Media elements use the cookie established by report entry."""
         resp = raw_client.get("/media/test.mp4")
-        # 404 (file not found), not 401 — auth is not checked
-        assert resp.status_code != 401
+        assert resp.status_code == 401
 
     def test_401_on_post(self, raw_client: TestClient) -> None:
         resp = raw_client.post(
@@ -181,10 +180,9 @@ class TestExemptPaths:
         # Swagger UI returns 200 or redirects
         assert resp.status_code in (200, 307)
 
-    def test_report_exempt(self, raw_client: TestClient) -> None:
+    def test_report_requires_auth(self, raw_client: TestClient) -> None:
         resp = raw_client.get("/report/")
-        # No project loaded in CI, so 404 is expected — just verify auth doesn't block
-        assert resp.status_code != 401
+        assert resp.status_code == 401
 
     def test_static_exempt(self, raw_client: TestClient) -> None:
         # Static files may not exist, but should not return 401
@@ -499,7 +497,7 @@ class TestFrameHeaders:
     def test_token_bearing_pages_refuse_foreign_frames(
         self, raw_client: TestClient, token: str, path: str
     ) -> None:
-        resp = raw_client.get(path)
+        resp = raw_client.get(path, headers={"Authorization": f"Bearer {token}"})
         assert resp.status_code == 200
         assert token in resp.text, "pick a page that carries the token"
         # 'self', not 'none': the style guide and keyline lab frame /report/ pages.

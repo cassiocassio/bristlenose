@@ -281,14 +281,14 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         if gate is not None and is_admin:
             return await self._admin(request, call_next, gate, path)
 
-        # --dev is deliberately ungated, including the desktop External Server scheme.
+        # Only serve --dev is ungated, for the desktop External Server scheme.
         is_report = any(
             path == prefix or path.startswith(prefix + "/")
             for prefix in ("/report", "/chat-lens", "/codebook-lab")
         )
         is_media = path.startswith("/media/")
         expected = getattr(request.app.state, "auth_token", None)
-        if (is_report or is_media) and not getattr(request.app.state, "dev", False):
+        if (is_report or is_media) and not getattr(request.app.state, "report_gate_disabled", False):
             if expected is None:
                 return Response(
                     content=_UNAUTHORIZED_BODY, status_code=401, media_type="application/json"

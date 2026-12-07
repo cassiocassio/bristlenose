@@ -173,6 +173,7 @@ def create_app(
     dev: bool = False,
     db_url: str | URL | None = None,
     verbose: bool = False,
+    report_gate_disabled: bool = False,
 ) -> FastAPI:
     """Create and configure the FastAPI application.
 
@@ -421,6 +422,7 @@ def create_app(
     app.state.db_url = db_url or ""
     app.state.project_dir = project_dir
     app.state.dev = dev
+    app.state.report_gate_disabled = report_gate_disabled
 
     app.include_router(health_router)
     app.include_router(doctor_router)
@@ -609,6 +611,11 @@ def create_app(
 
     startup_trace.mark("create-app-end")
     return app
+
+
+def create_dev_app() -> FastAPI:
+    """Factory exclusively for ``serve --dev`` and its external desktop scheme."""
+    return create_app(dev=True, report_gate_disabled=True)
 
 
 def _compose_mcp_lifespan(app: FastAPI, mcp_server: object) -> None:

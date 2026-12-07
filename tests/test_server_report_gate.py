@@ -158,7 +158,7 @@ def test_reports_on_distinct_ports_keep_their_own_cookies(app, monkeypatch):
     # An ungated development report refreshes its own cookie, not either report's.
     monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "dev-token")
     with patch("bristlenose.server.app._STATIC_DIR", project.parent / "static"):
-        dev_app = create_app(project_dir=project, dev=True, db_url="sqlite://")
+        dev_app = create_app(project_dir=project, dev=True, db_url="sqlite://", report_gate_disabled=True)
     dev = TestClient(dev_app, base_url="http://127.0.0.1:18083")
     dev.cookies.update(first.cookies)
     assert dev.get("/report/").status_code == 200
@@ -243,11 +243,25 @@ def test_asset_and_media_refusals_are_json(client):
 
 
 def test_dev_is_ungated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.delenv("_BRISTLENOSE_DEV", raising=False)
-    app = create_app(project_dir=tmp_path, dev=True, db_url="sqlite://")
+    from bristlenose.server.app import create_dev_app
+
+    monkeypatch.setenv("_BRISTLENOSE_PROJECT_DIR", str(tmp_path))
+    app = create_dev_app()
     client = TestClient(app, base_url="http://127.0.0.1")
     assert client.get("/report/", follow_redirects=False).status_code != 401
     assert client.get("/media/missing.wav").status_code != 401
+
+
+@pytest.mark.parametrize("inherited", [False, True])
+def test_other_dev_modes_remain_gated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inherited: bool):
+    if inherited:
+        monkeypatch.setenv("_BRISTLENOSE_DEV", "1")
+    else:
+        monkeypatch.delenv("_BRISTLENOSE_DEV", raising=False)
+    app = create_app(project_dir=tmp_path, dev=not inherited, db_url="sqlite://")
+    client = TestClient(app, base_url="http://127.0.0.1")
+    assert client.get("/report/", follow_redirects=False).status_code == 401
+    assert client.get("/media/missing.wav").status_code == 401
 
 
 def test_every_report_and_media_route_is_gated(app, client):
@@ -302,3 +316,6 @@ def test_desktop_initial_load_uses_entry_helper():
     initial = source.split("func makeNSView(context:", 1)[1].split("func updateNSView(", 1)[0]
     assert "ReportEntryURL.make(url, token: authToken)" in initial
     assert "webView.load(URLRequest(url: entryURL))" in initial
+    update = source.split("func updateNSView(", 1)[1].split("func dismantleNSView(", 1)[0]
+    assert "ReportEntryURL.make(url, token: authToken)" in update
+    assert "webView.load(URLRequest(url: entryURL))" in update

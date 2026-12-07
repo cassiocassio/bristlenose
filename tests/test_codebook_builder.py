@@ -484,7 +484,7 @@ class TestCodebookLab:
     def test_page_served_without_auth(self) -> None:
         from fastapi.testclient import TestClient as RawClient
 
-        app = create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://")
+        app = create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://", report_gate_disabled=True)
         bare = RawClient(app, base_url="http://127.0.0.1")  # no bearer token
         r = bare.get("/codebook-lab")
         assert r.status_code == 200
@@ -620,7 +620,7 @@ class TestCodebookLab:
         from fastapi.testclient import TestClient as RawClient
 
         monkeypatch.delenv("BRISTLENOSE_EXPERIMENTAL_CODEBOOK_LAB", raising=False)
-        app = create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://")
+        app = create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://", report_gate_disabled=True)
         assert RawClient(app, base_url="http://127.0.0.1").get("/codebook-lab").status_code == 404
 
     def test_lab_mounts_without_dev_when_enabled(self) -> None:

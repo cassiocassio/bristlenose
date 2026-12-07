@@ -70,6 +70,57 @@ class TestMaybeInjectRun:
 
 
 class TestReportEntryURL:
+    def test_linux_browser_launch_uses_private_redirect(self, monkeypatch) -> None:
+        from html import unescape
+        from urllib.parse import unquote, urlsplit
+
+        from bristlenose import cli
+
+        monkeypatch.setattr(cli.sys, "platform", "linux")
+        url = "http://127.0.0.1:18181/report/?t=secret&extra=value"
+        before = len(cli._browser_link_dirs)
+        try:
+            launch_url = cli._browser_launch_url(url)
+            assert "secret" not in launch_url
+            assert urlsplit(launch_url).scheme == "file"
+            path = Path(unquote(urlsplit(launch_url).path))
+            assert path.parent.stat().st_mode & 0o777 == 0o700
+            assert path.stat().st_mode & 0o777 == 0o600
+            assert unescape(path.read_text(encoding="utf-8")) == (
+                f'<meta http-equiv="refresh" content="0;url={url}">\n'
+            )
+        finally:
+            for directory in cli._browser_link_dirs[before:]:
+                directory.cleanup()
+            del cli._browser_link_dirs[before:]
+
+    def test_macos_browser_launch_uses_direct_url(self, monkeypatch) -> None:
+        from bristlenose import cli
+
+        monkeypatch.setattr(cli.sys, "platform", "darwin")
+        url = "http://127.0.0.1:18181/report/?t=secret"
+        assert cli._browser_launch_url(url) == url
+
+    def test_scheduled_browser_uses_the_launch_url(self, monkeypatch) -> None:
+        import threading
+        import webbrowser
+
+        from bristlenose import cli
+
+        opened = []
+        class ImmediateThread:
+            def __init__(self, *, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+        monkeypatch.setattr(threading, "Thread", ImmediateThread)
+        monkeypatch.setattr(cli, "_browser_launch_url", lambda url: "file:///private/report.html")
+        monkeypatch.setattr(webbrowser, "open", opened.append)
+        cli._schedule_browser_open("http://127.0.0.1/report/?t=secret", delay_sec=0)
+        assert opened == ["file:///private/report.html"]
+
     def test_cli_url_carries_the_server_token(self, monkeypatch) -> None:
         monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
         monkeypatch.delenv("_BRISTLENOSE_AUTH_TOKEN", raising=False)

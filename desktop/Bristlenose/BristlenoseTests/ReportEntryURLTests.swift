@@ -29,5 +29,9 @@ struct ReportEntryURLTests {
             .components(separatedBy: "func updateNSView(").first)
         #expect(initial.contains("ReportEntryURL.make(url, token: authToken)"))
         #expect(initial.contains("webView.load(URLRequest(url: entryURL))"))
+        let update = try #require(text.components(separatedBy: "func updateNSView(").last?
+            .components(separatedBy: "func dismantleNSView(").first)
+        #expect(update.contains("ReportEntryURL.make(url, token: authToken)"))
+        #expect(update.contains("webView.load(URLRequest(url: entryURL))"))
     }
 }

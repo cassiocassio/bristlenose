@@ -103,6 +103,8 @@ def test_the_lines_come_after_the_bind_not_before(
 def test_the_report_line_keeps_the_text_the_host_parses(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+    monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "test-token")
     class FakeServer:
         def __init__(self, config: Any) -> None:
             self.config = config
@@ -117,7 +119,8 @@ def test_the_report_line_keeps_the_text_the_host_parses(
     monkeypatch.setattr(cli, "_create_admitted_app", lambda *a, **k: object())
     monkeypatch.setattr(cli, "_print_mcp_connect", lambda port: None)
     result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8186", "--no-open"])
-    assert "Report: http://127.0.0.1:8186/report/?t=" in result.output.replace("\n", "")
+    line = next(line for line in result.output.splitlines() if "Report:" in line)
+    assert line.strip() == "Report: http://127.0.0.1:8186/report/?t=test-token"
 
 
 def test_desktop_line_is_bare_and_matches_the_swift_readiness_regex(
@@ -217,6 +220,8 @@ def test_a_server_that_ends_before_it_starts_does_not_wait_out_the_bound(
 def test_a_slow_start_still_prints_its_lines_once_it_is_bound(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+    monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "test-token")
     # A lifespan slower than the old 10 s bound used to leave the server running and the
     # researcher with no Report line and no browser. The wait now lasts as long as the server
     # task does, and still prints only once the port is really bound. Time runs 100x faster
@@ -249,5 +254,6 @@ def test_a_slow_start_still_prints_its_lines_once_it_is_bound(
     monkeypatch.setattr(cli, "_print_mcp_connect", lambda port: events.append("mcp-block"))
     result = CliRunner().invoke(cli.app, ["serve", str(project), "--port", "8184", "--no-open"])
     assert result.exit_code == 0, result.output
-    assert "Report: http://127.0.0.1:8184/report/?t=" in result.output.replace("\n", "")
+    line = next(line for line in result.output.splitlines() if "Report:" in line)
+    assert line.strip() == "Report: http://127.0.0.1:8184/report/?t=test-token"
     assert events == ["bound", "mcp-block"]

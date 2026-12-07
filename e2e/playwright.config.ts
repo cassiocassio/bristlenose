@@ -23,12 +23,6 @@ export const test = base.extend<{ reportEntry: void }>({
 
 // Resolve paths relative to this config file (which lives in e2e/)
 const REPO_ROOT = resolve(__dirname, '..');
-const FIXTURE_DIR = resolve(REPO_ROOT, 'tests/fixtures/smoke-test/input');
-
-// Use venv Python locally, bare command in CI (pip install puts it on PATH)
-const BRISTLENOSE = process.env.CI
-  ? 'bristlenose'
-  : resolve(REPO_ROOT, '.venv/bin/bristlenose');
 
 // perf-stress is always excluded here — it needs its own fixture + orchestrator
 // (scripts/perf-stress.sh + playwright.stress.config.ts).
@@ -62,7 +56,7 @@ export default defineConfig({
   webServer: {
     // Quote the paths so worktree directories with spaces in the name
     // (e.g. "bristlenose_branch ci-cleanup") don't break the shell split.
-    command: `"${BRISTLENOSE}" serve "${FIXTURE_DIR}" --port ${PORT} --no-open`,
+    command: `node "${resolve(REPO_ROOT, 'e2e/serve-fixture.cjs')}" ${PORT}`,
     port: PORT,
     // A pre-existing serve may have a different token or code; never test it by accident.
     reuseExistingServer: false,

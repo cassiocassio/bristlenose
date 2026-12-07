@@ -732,7 +732,7 @@ class TestProtocol:
         app, client = live
         assert client.post("/mcp/", json={}).status_code == 401
         cookie_only = client.post(
-            "/mcp/", cookies={"bristlenose_auth": "test-mcp-token"}, json={},
+            "/mcp/", cookies={"bristlenose_auth_8150": "test-mcp-token"}, json={},
         )
         assert cookie_only.status_code == 401, "/mcp must ignore the auth cookie"
         # A tokenless GET that is NOT browser-shaped must 401 too — the

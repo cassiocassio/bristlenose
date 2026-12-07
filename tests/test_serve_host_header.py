@@ -112,7 +112,7 @@ class TestForeignHostRefused:
             headers={
                 "host": "rebind.attacker.example:8150",
                 "authorization": f"Bearer {token}",
-                "cookie": f"{AUTH_COOKIE_NAME}={token}",
+                "cookie": f"{AUTH_COOKIE_NAME}_8150={token}",
             },
         )
         assert resp.status_code == 400

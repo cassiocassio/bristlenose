@@ -38,14 +38,29 @@ _AUTH_REQUIRED_PREFIXES: tuple[str, ...] = (
 
 _UNAUTHORIZED_BODY = json.dumps({"detail": "Unauthorized"}).encode()
 
-# Cookie name carrying the same token as the Bearer header.  Set on the SPA
-# HTML response so plain browser navigations (e.g. the export `<a download>`
-# anchor click) can authenticate without JS adding the header.  CORS alone
-# does not make CSRF out of scope: a page on another loopback port is
-# same-site, so the cookie rides along — ``_is_own_navigation`` limits the
-# cookie to the SPA's own GETs. LoopbackHostMiddleware refuses a DNS-rebound
-# page, which CORS cannot see because to the browser it is same-origin.
+# Cookie-name prefix. The port suffix prevents two reports in one browser
+# overwriting one another; cookies are still sent to every loopback port.
+# The value is the server token, so never trust the cookie on a cross-origin
+# request. LoopbackHostMiddleware also refuses DNS-rebound Host names.
 AUTH_COOKIE_NAME = "bristlenose_auth"
+
+
+def _matches_secret(supplied: str | None, expected: str) -> bool:
+    """Compare as bytes so non-ASCII input is refused instead of raising."""
+    return supplied is not None and hmac.compare_digest(supplied.encode(), expected.encode())
+
+
+def auth_cookie_name(request: Request) -> str | None:
+    """Name the cookie by the port in Host; browsers otherwise share it across ports."""
+    try:
+        port = urlsplit("//" + request.headers.get("host", "")).port
+    except ValueError:
+        return None
+    if port is None:
+        port = 443 if request.url.scheme == "https" else 80
+    if not 1 <= port <= 65535:
+        return None
+    return f"{AUTH_COOKIE_NAME}_{port}"
 
 
 def _report_token_redirect(request: Request, expected: str) -> Response | None:
@@ -59,7 +74,10 @@ def _report_token_redirect(request: Request, expected: str) -> Response | None:
     if request.method not in ("GET", "HEAD"):
         return None
     supplied = request.query_params.get("t")
-    if supplied is None or not hmac.compare_digest(supplied.encode(), expected.encode()):
+    if not _matches_secret(supplied, expected):
+        return None
+    cookie_name = auth_cookie_name(request)
+    if cookie_name is None:
         return None
     query = urlencode(
         [
@@ -88,7 +106,7 @@ def _report_token_redirect(request: Request, expected: str) -> Response | None:
         },
     )
     response.set_cookie(
-        key=AUTH_COOKIE_NAME,
+        key=cookie_name,
         value=expected,
         httponly=True,
         secure=False,
@@ -154,7 +172,7 @@ class LoopbackHostMiddleware:
 def _is_own_navigation(request: Request) -> bool:
     """Whether a cookie-authenticated request is the SPA's own navigation.
 
-    The cookie exists for the export ``<a download>`` clicks, which are GETs.
+    The cookie permits report assets, media ranges and export navigations.
     SameSite ignores the port, so a page on another loopback port is
     *same-site* and the cookie rides along on its form POSTs and ``no-cors``
     fetches — measured 28 Sep 2026 in Chromium and WebKit, both sending
@@ -204,7 +222,7 @@ def _foreign_origin(request: Request) -> bool:
 
 
 class BearerTokenMiddleware(BaseHTTPMiddleware):
-    """Validate ``Authorization: Bearer <token>`` on API and media routes.
+    """Protect API, report, lab and media routes with tokens and cookies.
 
     The token is generated per server instance by ``create_app()`` and stored
     on ``app.state.auth_token``.  The same token is injected into the SPA HTML
@@ -224,7 +242,9 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         path: str,
     ) -> Response:
         expected = getattr(request.app.state, "auth_token", None)
-        if expected is not None and request.headers.get("authorization", "") == f"Bearer {expected}":
+        if expected is not None and _matches_secret(
+            request.headers.get("authorization"), f"Bearer {expected}"
+        ):
             return await call_next(request)
         if gate.accepts_cookie(request.cookies.get(ADMIN_COOKIE_NAME)):
             return await call_next(request)
@@ -278,9 +298,11 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
             redirect = _report_token_redirect(request, expected)
             if redirect is not None:
                 return redirect
-            if request.headers.get("authorization", "") == f"Bearer {expected}":
+            if _matches_secret(request.headers.get("authorization"), f"Bearer {expected}"):
                 return await call_next(request)
-            if request.cookies.get(AUTH_COOKIE_NAME) == expected and _is_own_navigation(request):
+            cookie_name = auth_cookie_name(request)
+            if (cookie_name is not None and _matches_secret(request.cookies.get(cookie_name), expected)
+                    and _is_own_navigation(request)):
                 return await call_next(request)
             if is_report and not PurePosixPath(path).suffix:
                 from bristlenose.i18n import get_locale, t
@@ -351,17 +373,19 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
             # No token configured (e.g. tests that opt out) — allow through.
             return await call_next(request)
 
-        auth_header = request.headers.get("authorization", "")
-        if auth_header == f"Bearer {expected}":
+        auth_header = request.headers.get("authorization")
+        if _matches_secret(auth_header, f"Bearer {expected}"):
             return await call_next(request)
 
         # Cookie fallback for plain browser navigations (e.g. export anchor
         # clicks) that don't carry the Authorization header. /mcp is
         # bearer-only: MCP clients always send the header, and keeping the
         # cookie out closes the same-host-different-port ride-along.
+        cookie_name = auth_cookie_name(request)
         if (
             not is_mcp
-            and request.cookies.get(AUTH_COOKIE_NAME) == expected
+            and cookie_name is not None
+            and _matches_secret(request.cookies.get(cookie_name), expected)
             and _is_own_navigation(request)
         ):
             return await call_next(request)

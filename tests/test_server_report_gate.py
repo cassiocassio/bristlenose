@@ -10,7 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from bristlenose.server.app import create_app
-from bristlenose.server.middleware import AUTH_COOKIE_NAME
+from bristlenose.server.middleware import AUTH_COOKIE_NAME as AUTH_COOKIE_PREFIX
+
+AUTH_COOKIE_NAME = f"{AUTH_COOKIE_PREFIX}_80"
 
 
 @pytest.fixture
@@ -104,7 +106,7 @@ def test_token_is_exchanged(client, path, method):
     assert response.status_code == 303
     assert response.headers["location"] == path + "?a=1&a=2"
     cookie = response.headers["set-cookie"]
-    assert "bristlenose_auth=test-token" in cookie and "HttpOnly" in cookie
+    assert f"{AUTH_COOKIE_NAME}=test-token" in cookie and "HttpOnly" in cookie
     assert "Path=/" in cookie and "SameSite=strict" in cookie and "Secure" not in cookie
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["referrer-policy"] == "no-referrer"
@@ -134,6 +136,45 @@ def test_inherited_url_sensitive_token_is_redeemed(app):
     assert client.get("/report/").status_code == 200
 
 
+def test_reports_on_distinct_ports_keep_their_own_cookies(app, monkeypatch):
+    project = app.state.project_dir
+    monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "second-token")
+    with patch("bristlenose.server.app._STATIC_DIR", project.parent / "static"):
+        second_app = create_app(project_dir=project, db_url="sqlite://")
+    first = TestClient(app, base_url="http://127.0.0.1:18081")
+    second = TestClient(second_app, base_url="http://127.0.0.1:18082")
+
+    assert first.get("/report/?t=test-token", follow_redirects=False).status_code == 303
+    second.cookies.update(first.cookies)
+    assert second.get("/report/?t=second-token", follow_redirects=False).status_code == 303
+    first.cookies.update(second.cookies)
+    assert first.cookies.get("bristlenose_auth_18081") == "test-token"
+    assert first.cookies.get("bristlenose_auth_18082") == "second-token"
+    for client in (first, second):
+        assert client.get("/report/").status_code == 200
+        assert client.get("/media/recording.wav", headers={"Range": "bytes=0-3"}).status_code == 206
+        assert client.get("/api/projects/1/quotes").status_code != 401
+
+    # An ungated development report refreshes its own cookie, not either report's.
+    monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "dev-token")
+    with patch("bristlenose.server.app._STATIC_DIR", project.parent / "static"):
+        dev_app = create_app(project_dir=project, dev=True, db_url="sqlite://")
+    dev = TestClient(dev_app, base_url="http://127.0.0.1:18083")
+    dev.cookies.update(first.cookies)
+    assert dev.get("/report/").status_code == 200
+    first.cookies.update(dev.cookies)
+    second.cookies.update(dev.cookies)
+    assert first.get("/report/").status_code == 200
+    assert second.get("/report/").status_code == 200
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1:bad", "127.0.0.1:0", "127.0.0.1:99999"])
+def test_invalid_host_port_does_not_mint_a_cookie(client, host):
+    response = client.get("/report/?t=test-token", headers={"host": host}, follow_redirects=False)
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers
+
+
 def test_valid_cookie_wins_over_stray_token(client):
     response = client.get(
         "/report/?t=stray", cookies={AUTH_COOKIE_NAME: "test-token"}, follow_redirects=False
@@ -150,6 +191,15 @@ def test_valid_token_is_removed_even_with_valid_cookie(client, path, method):
     )
     assert response.status_code == 303
     assert response.headers["location"] == path + "?keep=1"
+
+
+def test_valid_token_is_removed_even_with_bearer(client):
+    response = client.get(
+        "/report/?t=test-token", headers={"Authorization": "Bearer test-token"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/report/"
 
 
 def test_gate_page_contains_only_the_instruction(client):

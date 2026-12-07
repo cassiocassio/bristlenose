@@ -29,9 +29,9 @@ from bristlenose.ports import DEFAULT_SERVE_PORT
 from bristlenose.run_condition import Condition
 from bristlenose.server.db import create_session_factory, db_url_for_project, get_engine, init_db
 from bristlenose.server.middleware import (
-    AUTH_COOKIE_NAME,
     BearerTokenMiddleware,
     LoopbackHostMiddleware,
+    auth_cookie_name,
 )
 from bristlenose.server.perf_timing import ServerTimingMiddleware
 from bristlenose.server.perf_timing import enabled as server_timing_enabled
@@ -953,7 +953,7 @@ def _build_spa_html(
     return html
 
 
-def _spa_response(html: str, auth_token: str) -> HTMLResponse:
+def _spa_response(html: str, auth_token: str, request: Request) -> HTMLResponse:
     """Return the SPA HTML with the auth cookie attached.
 
     The same token already lives in ``window.__BRISTLENOSE_AUTH_TOKEN__`` for
@@ -963,9 +963,10 @@ def _spa_response(html: str, auth_token: str) -> HTMLResponse:
     it only for the SPA's own GETs (``_is_own_navigation`` in middleware.py).
     """
     response = HTMLResponse(html, headers=_FRAME_HEADERS)
-    if auth_token:
+    cookie_name = auth_cookie_name(request)
+    if auth_token and cookie_name is not None:
         response.set_cookie(
-            key=AUTH_COOKIE_NAME,
+            key=cookie_name,
             value=auth_token,
             httponly=True,
             secure=False,  # localhost only — never traverses the network
@@ -1047,7 +1048,7 @@ def current_condition(app: FastAPI, output_dir: Path) -> Condition:
     return fresh
 
 
-def _maybe_status_response(app: FastAPI, output_dir: Path) -> HTMLResponse | None:
+def _maybe_status_response(app: FastAPI, output_dir: Path, request: Request) -> HTMLResponse | None:
     """Return a server-rendered status page when the SPA can't render.
 
     Intercepts the SPA catch-all route when the project has no completed
@@ -1108,7 +1109,7 @@ def _maybe_status_response(app: FastAPI, output_dir: Path) -> HTMLResponse | Non
     # Match the SPA response's cookie contract — every /report/* HTML response
     # sets the auth cookie so subsequent /api/* fetches from the same origin
     # work even if/when the SPA mounts (e.g. user reruns and reloads).
-    return _spa_response(html_str, app.state.auth_token)
+    return _spa_response(html_str, app.state.auth_token, request)
 
 
 def _mount_dev_report(app: FastAPI, output_dir: Path) -> None:
@@ -1145,7 +1146,7 @@ def _mount_dev_report(app: FastAPI, output_dir: Path) -> None:
         return RedirectResponse("/report/", status_code=301)
 
     @app.get("/report/{path:path}", response_model=None)
-    def serve_report_spa(path: str = "") -> Response:
+    def serve_report_spa(request: Request, path: str = "") -> Response:
         """SPA catch-all: serve dev HTML for all /report/* paths.
 
         Paths with file extensions (CSS, images, thumbnails, player HTML)
@@ -1157,10 +1158,10 @@ def _mount_dev_report(app: FastAPI, output_dir: Path) -> None:
                 return FileResponse(asset_path)
             raise HTTPException(status_code=404, detail="Asset not found")
 
-        status_resp = _maybe_status_response(app, output_dir)
+        status_resp = _maybe_status_response(app, output_dir, request)
         if status_resp is not None:
             return status_resp
-        return _spa_response(dev_html, app.state.auth_token)
+        return _spa_response(dev_html, app.state.auth_token, request)
 
     # No StaticFiles mount on /report: the catch-all above answers every
     # /report/* path, so one would be unreachable — and unguarded, serving
@@ -1282,7 +1283,7 @@ def _mount_prod_report(app: FastAPI, output_dir: Path, *, dev: bool = False) -> 
         )
 
     @app.get("/report/{path:path}", response_model=None)
-    def serve_report_spa_prod(path: str = "") -> Response:
+    def serve_report_spa_prod(request: Request, path: str = "") -> Response:
         """SPA catch-all (production): serve SPA HTML for all /report/* paths.
 
         Paths with file extensions (CSS, images, thumbnails, player HTML)
@@ -1294,10 +1295,10 @@ def _mount_prod_report(app: FastAPI, output_dir: Path, *, dev: bool = False) -> 
                 return FileResponse(asset_path)
             raise HTTPException(status_code=404, detail="Asset not found")
 
-        status_resp = _maybe_status_response(app, output_dir)
+        status_resp = _maybe_status_response(app, output_dir, request)
         if status_resp is not None:
             return status_resp
-        return _spa_response(spa_html, app.state.auth_token)
+        return _spa_response(spa_html, app.state.auth_token, request)
 
     # No StaticFiles mount on /report: the catch-all above answers every
     # /report/* path, so one would be unreachable — and unguarded, serving

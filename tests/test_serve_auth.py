@@ -12,10 +12,13 @@ from bristlenose.server.app import create_app
 from bristlenose.server.middleware import (
     _AUTH_EXEMPT_PREFIXES,
     _AUTH_REQUIRED_PREFIXES,
-    AUTH_COOKIE_NAME,
+)
+from bristlenose.server.middleware import (
+    AUTH_COOKIE_NAME as AUTH_COOKIE_PREFIX,
 )
 
 _FIXTURE_DIR = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+AUTH_COOKIE_NAME = f"{AUTH_COOKIE_PREFIX}_80"
 
 
 @pytest.fixture()
@@ -210,7 +213,7 @@ class TestReportEntryToken:
         )
         assert response.status_code == 303
         assert response.headers["location"] == "/report/quotes/?keep=first&keep=second&empty="
-        assert "bristlenose_auth=" + token in response.headers["set-cookie"]
+        assert AUTH_COOKIE_NAME + "=" + token in response.headers["set-cookie"]
         assert "HttpOnly" in response.headers["set-cookie"]
         assert "SameSite=strict" in response.headers["set-cookie"]
         assert response.headers["cache-control"] == "no-store"

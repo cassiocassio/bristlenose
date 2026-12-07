@@ -262,7 +262,10 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
             return await self._admin(request, call_next, gate, path)
 
         # --dev is deliberately ungated, including the desktop External Server scheme.
-        is_report = path == "/report" or path.startswith("/report/")
+        is_report = any(
+            path == prefix or path.startswith(prefix + "/")
+            for prefix in ("/report", "/chat-lens", "/codebook-lab")
+        )
         is_media = path.startswith("/media/")
         expected = getattr(request.app.state, "auth_token", None)
         if (is_report or is_media) and not getattr(request.app.state, "dev", False):
@@ -270,13 +273,15 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
                 return Response(
                     content=_UNAUTHORIZED_BODY, status_code=401, media_type="application/json"
                 )
+            # Always remove a valid entry token, including in a second window
+            # that already holds the cookie or sends a bearer header.
+            redirect = _report_token_redirect(request, expected)
+            if redirect is not None:
+                return redirect
             if request.headers.get("authorization", "") == f"Bearer {expected}":
                 return await call_next(request)
             if request.cookies.get(AUTH_COOKIE_NAME) == expected and _is_own_navigation(request):
                 return await call_next(request)
-            redirect = _report_token_redirect(request, expected)
-            if redirect is not None:
-                return redirect
             if is_report and not PurePosixPath(path).suffix:
                 from bristlenose.i18n import get_locale, t
 

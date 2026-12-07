@@ -604,11 +604,9 @@ class TestCodebookLab:
 
         Clears the class fixture's opt-in so the *default* is what is measured.
         """
-        from fastapi.testclient import TestClient as RawClient
-
         monkeypatch.delenv("BRISTLENOSE_EXPERIMENTAL_CODEBOOK_LAB", raising=False)
         app = create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://")
-        assert RawClient(app, base_url="http://127.0.0.1").get("/codebook-lab").status_code == 404
+        assert AuthTestClient(app).get("/codebook-lab").status_code == 404
         assert AuthTestClient(app).get("/api/dev/codebook-lab/tags").status_code == 404
 
     def test_lab_absent_by_default_even_in_dev(self, monkeypatch) -> None:
@@ -636,10 +634,8 @@ class TestCodebookLab:
         orphan the test that was pinning a WIRE CONTRACT"). The class fixture
         supplies the opt-in.
         """
-        from fastapi.testclient import TestClient as RawClient
-
         app = create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://")
-        page = RawClient(app, base_url="http://127.0.0.1").get("/codebook-lab")  # served outside /api, no auth
+        page = AuthTestClient(app).get("/codebook-lab")
         assert page.status_code == 200
         assert "Codebook lab" in page.text
         # API endpoints ride codebook_lab_router — mounted in non-dev too.
@@ -647,11 +643,9 @@ class TestCodebookLab:
 
     def test_lab_disabled_by_explicit_zero(self, monkeypatch) -> None:
         """An explicit =0 still removes it, overriding any ambient opt-in."""
-        from fastapi.testclient import TestClient as RawClient
-
         monkeypatch.setenv("BRISTLENOSE_EXPERIMENTAL_CODEBOOK_LAB", "0")
         app = create_app(project_dir=_FIXTURE_DIR, dev=False, db_url="sqlite://")
-        assert RawClient(app, base_url="http://127.0.0.1").get("/codebook-lab").status_code == 404
+        assert AuthTestClient(app).get("/codebook-lab").status_code == 404
         assert AuthTestClient(app).get("/api/dev/codebook-lab/tags").status_code == 404
 
     def test_lab_tags_heals_unlinked_uncategorised(self) -> None:

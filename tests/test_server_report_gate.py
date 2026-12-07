@@ -1,6 +1,7 @@
 """The report and recordings require the current serve's credential."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 from unittest.mock import patch
@@ -16,6 +17,8 @@ from bristlenose.server.middleware import AUTH_COOKIE_NAME
 def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("_BRISTLENOSE_DEV", raising=False)
     monkeypatch.setenv("_BRISTLENOSE_AUTH_TOKEN", "test-token")
+    monkeypatch.setenv("BRISTLENOSE_EXPERIMENTAL_CODEBOOK_LAB", "1")
+    monkeypatch.setenv("BRISTLENOSE_EXPERIMENTAL_CHAT_LENS", "1")
     project = tmp_path / "Secret Project"
     project.mkdir()
     (project / "recording.wav").write_bytes(b"0123456789")
@@ -44,6 +47,8 @@ PATHS = [
     "/report/assets/main.js",
     "/report/assets/thumbnails/s1.jpg",
     "/media/recording.wav",
+    "/chat-lens",
+    "/codebook-lab",
 ]
 
 
@@ -75,6 +80,8 @@ def test_missing_or_wrong_credentials_are_refused(client, path, method, credenti
         ("/report/assets/main.js", 404),  # bundle JS lives under /assets, not /report/assets
         ("/report/assets/thumbnails/s1.jpg", 200),
         ("/media/recording.wav", 200),
+        ("/chat-lens", 200),
+        ("/codebook-lab", 200),
     ],
 )
 @pytest.mark.parametrize(
@@ -132,6 +139,17 @@ def test_valid_cookie_wins_over_stray_token(client):
         "/report/?t=stray", cookies={AUTH_COOKIE_NAME: "test-token"}, follow_redirects=False
     )
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("path", PATHS)
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_valid_token_is_removed_even_with_valid_cookie(client, path, method):
+    response = client.request(
+        method, path, params=[("keep", "1"), ("t", "test-token")],
+        cookies={AUTH_COOKIE_NAME: "test-token"}, follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == path + "?keep=1"
 
 
 def test_gate_page_contains_only_the_instruction(client):
@@ -193,6 +211,38 @@ def test_every_report_and_media_route_is_gated(app, client):
     for path in paths:
         concrete = path.replace("{path:path}", "sample.wav").replace("{path}", "sample.wav")
         assert client.get(concrete, follow_redirects=False).status_code == 401, path
+
+
+def test_every_get_route_is_gated_or_explicitly_public(app, client):
+    """A new token-bearing page cannot silently appear outside the gate."""
+    public_exact = {"/api/health", "/api/docs", "/openapi.json", "/favicon.ico"}
+    public_prefixes = ("/static/", "/assets/")
+    seen = set()
+
+    def walk(routes, prefix=""):
+        for route in routes:
+            included = getattr(route, "original_router", None)
+            if included is not None:
+                yield from walk(included.routes, prefix + route.include_context.prefix)
+                continue
+            path = getattr(route, "path", None)
+            if path is None:
+                continue
+            methods = getattr(route, "methods", None)
+            if methods is None or "GET" in methods:
+                yield prefix + path
+
+    for path in walk(app.routes):
+        seen.add(path)
+        if path in public_exact or path.startswith(public_prefixes):
+            continue
+        concrete = re.sub(r"\{[^}]+\}", "1", path)
+        if concrete == "/mcp":
+            concrete += "/"
+        response = client.get(concrete, follow_redirects=False)
+        assert response.status_code == 401, (path, response.status_code)
+
+    assert {"/chat-lens", "/codebook-lab", "/report", "/media/{path:path}"} <= seen
 
 
 def test_desktop_initial_load_uses_entry_helper():

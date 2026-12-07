@@ -211,6 +211,17 @@ enum AskOverlayGeometry {
     static let flingThreshold: CGFloat = 450
     static let flingMinimumTravel: CGFloat = 80
 
+    /// Preserve a chosen height; otherwise grow to content, never shrink it.
+    static func contentHeight(current: CGFloat, ideal: CGFloat, reportHeight: CGFloat, manual: Bool) -> CGFloat {
+        guard !manual, ideal.isFinite, ideal > 0, reportHeight > 0 else { return current }
+        let ceiling = max(minHeight, min(360, reportHeight - margin))
+        return max(current, min(ceiling, max(minHeight, ideal)))
+    }
+
+    static func manualSize(initialized: Bool, manual: Bool, hadSavedHeight: Bool) -> Bool {
+        initialized ? manual : hadSavedHeight
+    }
+
     /// Smoothly limit the visual displacement without moving the resting pin.
     static func fishOffset(_ force: CGSize, limit: CGFloat = 6) -> CGSize {
         let length = hypot(force.width, force.height)
@@ -272,6 +283,41 @@ enum AskOverlayGeometry {
     }
 }
 
+private struct AskCardMeasurements: Equatable {
+    var header: CGFloat = 0
+    var conversation: CGFloat = 0
+    var composer: CGFloat = 0
+}
+
+private struct AskCardMeasurementsKey: PreferenceKey {
+    static let defaultValue = AskCardMeasurements()
+    static func reduce(value: inout AskCardMeasurements, nextValue: () -> AskCardMeasurements) {
+        let next = nextValue()
+        value.header = max(value.header, next.header)
+        value.conversation = max(value.conversation, next.conversation)
+        value.composer = max(value.composer, next.composer)
+    }
+}
+
+private struct AskCardMeasure: View {
+    enum Part { case header, conversation, composer }
+    let part: Part
+    var body: some View {
+        GeometryReader { geometry in
+            Color.clear.preference(key: AskCardMeasurementsKey.self, value: value(geometry.size.height))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    private func value(_ height: CGFloat) -> AskCardMeasurements {
+        switch part {
+        case .header: AskCardMeasurements(header: height)
+        case .conversation: AskCardMeasurements(conversation: height)
+        case .composer: AskCardMeasurements(composer: height)
+        }
+    }
+}
+
 /// The experimental native layer belongs to the report, not its web page.
 struct AskOverlay: View {
     @ObservedObject private var host = AskHost.shared
@@ -282,9 +328,12 @@ struct AskOverlay: View {
     @AppStorage("BristlenoseDebugAskX") private var savedX = 0.0
     @AppStorage("BristlenoseDebugAskY") private var savedY = 0.0
     @AppStorage("BristlenoseDebugAskHeight") private var savedHeight = 210.0
+    @AppStorage("BristlenoseDebugAskManualSize") private var manualSize = false
+    @AppStorage("BristlenoseDebugAskSizeInitialized") private var sizeInitialized = false
     @AppStorage("BristlenoseDebugAskFishColor") private var fishColor = AskFishDiskColor.sand.rawValue
     @State private var resting = CGSize.zero
     @State private var chosenHeight: CGFloat = 210
+    @State private var measuredContentHeight: CGFloat = 0
     @State private var dragStart: CGSize?
     @State private var dragStartPointer: CGPoint?
     @State private var resizeStart: (height: CGFloat, bottom: CGFloat)?
@@ -320,6 +369,21 @@ struct AskOverlay: View {
     private func persistPosition() {
         savedX = Double(resting.width)
         savedY = Double(resting.height)
+    }
+
+    private func growToContent() {
+        guard restored, host.session.bridge === bridge, host.presentation == .composer,
+              dragStart == nil, resizeStart == nil else { return }
+        let height = AskOverlayGeometry.contentHeight(current: chosenHeight, ideal: measuredContentHeight,
+                                                       reportHeight: reportSize.height, manual: manualSize)
+        guard height > chosenHeight + 0.5 else { return }
+        cancelReportReveal()
+        withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85)) {
+            chosenHeight = height
+            resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: height)
+        }
+        savedHeight = Double(height)
+        persistPosition()
     }
 
     private func cancelReportReveal() {
@@ -386,6 +450,7 @@ struct AskOverlay: View {
                 resting = AskOverlayGeometry.clamp(resting, size: reportSize, height: card ? cardHeight : 60,
                                                    width: card ? AskOverlayGeometry.width : 60)
                 persistPosition()
+                growToContent()
             }
     }
 
@@ -394,6 +459,7 @@ struct AskOverlay: View {
             .onChanged { value in
                 if resizeStart == nil {
                     cancelReportReveal()
+                    manualSize = true
                     resizeStart = (cardHeight, resting.height)
                     let pointer = NSEvent.mouseLocation
                     resizeStartPointer = CGPoint(x: pointer.x - value.translation.width,
@@ -482,8 +548,14 @@ struct AskOverlay: View {
                             .help("Open Ask in New Window")
                     }
                     .buttonStyle(.plain).padding(10)
+                    .background(AskCardMeasure(part: .header))
                     AskPanelView(session: host.session, draft: $host.draft)
                         .frame(maxHeight: .infinity)
+                }
+                .onPreferenceChange(AskCardMeasurementsKey.self) { measured in
+                    guard measured.header > 0, measured.conversation > 0, measured.composer > 0 else { return }
+                    measuredContentHeight = measured.header + measured.conversation + measured.composer
+                    growToContent()
                 }
                 .frame(width: AskOverlayGeometry.width, height: cardHeight)
                 .background(cardBackground)
@@ -501,16 +573,23 @@ struct AskOverlay: View {
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.4, dampingFraction: 0.8), value: mode)
         .onAppear {
             guard !restored else { return }
+            let domain = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }
+            let hadSavedHeight = domain?["BristlenoseDebugAskHeight"] != nil
+            manualSize = AskOverlayGeometry.manualSize(initialized: sizeInitialized, manual: manualSize,
+                                                       hadSavedHeight: hadSavedHeight)
+            sizeInitialized = true
             chosenHeight = CGFloat(savedHeight)
             resting = AskOverlayGeometry.clamp(CGSize(width: savedX, height: savedY),
                                                size: reportSize, height: 60, width: 60)
             restored = true
+            growToContent()
         }
         .onChange(of: reportSize) { _, size in
             guard restored, dragStart == nil, resizeStart == nil, size.width > 0, size.height > 0 else { return }
             let card = host.session.bridge === bridge && host.presentation == .composer
             resting = AskOverlayGeometry.clamp(resting, size: size, height: card ? cardHeight : 60,
                                                width: card ? AskOverlayGeometry.width : 60)
+            growToContent()
         }
         .onChange(of: reduceMotion) { _, enabled in
             if enabled { hoverForce = .zero; scrollForce = .zero; kickGeneration += 1 }
@@ -532,6 +611,7 @@ struct AskPanelView: View {
                     .padding(.top, 8)
                     .padding(.bottom, 10)
                     .background(.bar)
+                    .background(AskCardMeasure(part: .composer))
             }
             .defaultFocus($composerFocused, draft.isEmpty)
             .task {
@@ -564,6 +644,7 @@ struct AskPanelView: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AskCardMeasure(part: .conversation))
             }
             .onChange(of: session.items.count) { _, _ in
                 if reduceMotion {

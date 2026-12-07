@@ -15,6 +15,18 @@ struct AskOverlayGeometryTests {
         #expect(AskFishDiskColor.resolve("invalid") == .sand)
     }
 
+    @Test func conversationGrowthRespectsManualAndExistingSizes() {
+        #expect(AskOverlayGeometry.contentHeight(current: 210, ideal: 300, reportHeight: 700, manual: false) == 300)
+        #expect(AskOverlayGeometry.contentHeight(current: 210, ideal: 900, reportHeight: 700, manual: false) == 360)
+        #expect(AskOverlayGeometry.contentHeight(current: 210, ideal: 900, reportHeight: 300, manual: false) == 276)
+        #expect(AskOverlayGeometry.contentHeight(current: 300, ideal: 180, reportHeight: 700, manual: false) == 300)
+        #expect(AskOverlayGeometry.contentHeight(current: 210, ideal: 350, reportHeight: 700, manual: true) == 210)
+        #expect(AskOverlayGeometry.manualSize(initialized: false, manual: false, hadSavedHeight: true))
+        #expect(!AskOverlayGeometry.manualSize(initialized: false, manual: false, hadSavedHeight: false))
+        #expect(!AskOverlayGeometry.manualSize(initialized: true, manual: false, hadSavedHeight: true))
+        #expect(AskOverlayGeometry.manualSize(initialized: true, manual: true, hadSavedHeight: false))
+    }
+
     @Test func screenTranslationUsesStableCoordinatesAcrossDisplays() {
         #expect(AskOverlayGeometry.screenTranslation(from: CGPoint(x: -600, y: 300),
                                                      to: CGPoint(x: -450, y: 240))

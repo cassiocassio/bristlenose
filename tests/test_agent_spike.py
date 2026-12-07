@@ -31,23 +31,77 @@ def test_discussion_ask_read_drops_hidden_and_unmatched_quotes(monkeypatch) -> N
     from bristlenose.server.grounding import load_discussion_state, quote_dom_id
     from bristlenose.server.routes import discussion
 
-    visible = SimpleNamespace(participant_id="p1", start_timecode=12.0, ordinal=0)
+    visible = SimpleNamespace(participant_id="p1", start_timecode=12.0, ordinal=0, session_id="s1")
+    duplicate = SimpleNamespace(participant_id="p3", start_timecode=30.0, ordinal=0, session_id="s1")
+    hidden_duplicate = SimpleNamespace(participant_id="p3", start_timecode=30.0, ordinal=0, session_id="s2")
     visible_id = quote_dom_id("p1", 12.0, 0)
-    record = {"guide": True, "sections": [{"id": "s1", "title": "Guide", "items": [
+    ambiguous_id = quote_dom_id("p3", 30.0, 0)
+    record = {"guide": True, "sessions": [{"id": "s1", "number": 1, "state": "ok"},
+                                           {"id": "s2", "number": 2, "state": "failed"}],
+              "sections": [{"id": "s1", "title": "Guide", "origin": "emergent", "items": [
         {"id": "s1.1", "terse": "Question", "verbatim": "Planned?", "source": "planned", "asks": []},
-        {"id": "a1", "verbatim": "Raw moderator turn", "source": "asked", "asks": []},
-    ]}], "quotes": [
+        {"id": "a1", "terse": "Emergent topic", "verbatim": "Raw moderator turn", "source": "asked", "asks": []},
+    ]}], "standalone": [{"id": "a2", "terse": "Other topic", "source": "asked",
+                         "verbatim": "Raw standalone turn", "asks": []}], "quotes": [
         {"dom_id": visible_id, "text": "visible evidence", "participant": "p1", "session": "s1"},
+        {"dom_id": visible_id, "text": "wrong session evidence", "participant": "p1", "session": "s2"},
+        {"dom_id": ambiguous_id, "text": "ambiguous evidence", "participant": "p3", "session": "s1"},
         {"dom_id": "hidden", "text": "hidden evidence", "participant": "p2", "session": "s2"},
         {"text": "unmatched evidence", "participant": "p3", "session": "s3"},
     ]}
-    monkeypatch.setattr(discussion, "get_discussion_payload", lambda *args: discussion.DiscussionResponse(status="ready", record=record))
-    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *args: [visible])
+    monkeypatch.setattr(discussion, "get_discussion_payload", lambda *args: discussion.DiscussionResponse(status="partial", record=record))
+    monkeypatch.setattr(speaker_slots, "analysis_quotes", lambda *args: [visible, duplicate])
+    monkeypatch.setattr(speaker_slots, "evidence_quotes", lambda *args: [visible, duplicate, hidden_duplicate])
     result = load_discussion_state(None, 1, None)
     assert [q["quote_id"] for q in result["quotes"]] == [visible_id]
-    assert [i["id"] for i in result["sections"][0]["items"]] == ["s1.1"]
+    assert result["status"] == "partial" and result["sessions"][1]["state"] == "failed"
+    assert result["sections"][0]["origin"] == "emergent"
+    assert [i["id"] for i in result["sections"][0]["items"]] == ["s1.1", "a1"]
+    assert result["sections"][0]["items"][1]["label"] == "Emergent topic"
+    assert result["sections"][0]["items"][1]["question"] is None
+    assert result["standalone"][0]["label"] == "Other topic"
     assert "hidden evidence" not in str(result) and "unmatched evidence" not in str(result)
-    assert "Raw moderator turn" not in str(result)
+    assert "wrong session evidence" not in str(result) and "ambiguous evidence" not in str(result)
+    assert "Raw moderator turn" not in str(result) and "Raw standalone turn" not in str(result)
+
+
+def test_discussion_grounding_uses_real_hidden_quote_state(monkeypatch) -> None:
+    from bristlenose.server.app import create_app
+    from bristlenose.server.grounding import load_discussion_state, quote_dom_id
+    from bristlenose.server.models import QuoteState
+    from bristlenose.server.routes import discussion
+    from bristlenose.server.speaker_slots import analysis_quotes
+
+    fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
+    app = create_app(project_dir=fixture, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        quotes = analysis_quotes(db, 1)
+        visible = quotes[0]
+        hidden = next(q for q in quotes[1:] if q.session_id == visible.session_id)
+        ids = [quote_dom_id(q.participant_id, q.start_timecode, q.ordinal) for q in (visible, hidden)]
+        assert ids[0] != ids[1]
+        db.add(QuoteState(quote_id=hidden.id, is_hidden=True))
+        db.flush()
+        record = {"sections": [], "quotes": [
+            {"dom_id": qid, "session": visible.session_id, "text": text}
+            for qid, text in zip(ids, ("visible words", "hidden words"), strict=True)]}
+        monkeypatch.setattr(discussion, "get_discussion_payload", lambda *args: discussion.DiscussionResponse(status="ready", record=record))
+        result = load_discussion_state(db, 1, None)
+        assert [q["quote_id"] for q in result["quotes"]] == [ids[0]]
+        assert "hidden words" not in str(result)
+    finally:
+        db.close()
+
+
+def test_discussion_grounding_preserves_missing_and_failed_status(monkeypatch) -> None:
+    from bristlenose.server.grounding import load_discussion_state
+    from bristlenose.server.routes import discussion
+
+    for status in ("not_run", "stale"):
+        monkeypatch.setattr(discussion, "get_discussion_payload",
+                            lambda *args, value=status: discussion.DiscussionResponse(status=value))
+        assert load_discussion_state(None, 1, None) == {"status": status}
 
 
 def test_screens_grounding_keeps_only_unambiguous_visible_session_matches(monkeypatch) -> None:

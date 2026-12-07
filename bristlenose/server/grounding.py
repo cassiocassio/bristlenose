@@ -212,30 +212,49 @@ def load_discussion_state(db: Any, project_id: int, project_dir: Any) -> dict[st
     The Discussion lens sends hidden quotes to its own store for instant undo.
     Ask must filter at this boundary, before handing anything to a model.
     """
+    from collections import Counter
+
     from bristlenose.server.routes.discussion import get_discussion_payload
-    from bristlenose.server.speaker_slots import analysis_quotes
+    from bristlenose.server.speaker_slots import analysis_quotes, evidence_quotes
 
     payload = get_discussion_payload(db, project_id, project_dir)
     record = payload.record
     if record is None:
         return {"status": payload.status}
-    visible = {quote_dom_id(q.participant_id, q.start_timecode, q.ordinal)
-               for q in analysis_quotes(db, project_id)}
+    def dom_id(q: Any) -> str:
+        return quote_dom_id(q.participant_id, q.start_timecode, q.ordinal)
+
+    counts = Counter(dom_id(q) for q in evidence_quotes(db, project_id))
+    visible = {dom_id(q): q.session_id for q in analysis_quotes(db, project_id) if counts[dom_id(q)] == 1}
+
+    def safe_item(item: dict[str, Any]) -> dict[str, Any]:
+        # An unplanned item's verbatim is a moderator turn, not guide text.
+        source = item.get("source")
+        return {"id": item.get("id"), "label": item.get("terse"),
+                "question": item.get("verbatim") if source in ("planned", "both") else None,
+                "source": source, "asks": [{"turn": a.get("turn"), "session": a.get("session")}
+                                           for a in item.get("asks", [])]}
+
     sections = []
     for section in record.get("sections", []):
-        items = [{"id": item.get("id"), "label": item.get("terse"),
-                  "question": item.get("verbatim"), "source": item.get("source"),
-                  "asks": [{"turn": a.get("turn"), "session": a.get("session")}
-                           for a in item.get("asks", [])]}
-                 for item in section.get("items", []) if item.get("source") in ("planned", "both")]
-        sections.append({"id": section.get("id"), "title": section.get("title"), "items": items})
+        items = [safe_item(item) for item in section.get("items", [])
+                 if item.get("source") in ("planned", "both", "asked")]
+        sections.append({"id": section.get("id"), "title": section.get("title"),
+                         "heading": section.get("heading"), "origin": section.get("origin"),
+                         "kind": section.get("kind"), "items": items})
     quotes = [{"quote_id": q["dom_id"], "text": q.get("text", ""),
                "participant": q.get("participant"), "session_id": q.get("session"),
                "timecode": q.get("time"), "section": q.get("section"),
                "after_item": q.get("after_item")}
-              for q in record.get("quotes", []) if q.get("dom_id") in visible]
+              for q in record.get("quotes", [])
+              if q.get("dom_id") in visible and visible[q["dom_id"]] == q.get("session")]
+    sessions = [{"id": s.get("id"), "number": s.get("number"), "state": s.get("state")}
+                for s in record.get("sessions", [])]
+    standalone = [safe_item(item) for item in record.get("standalone", [])
+                  if item.get("source") in ("planned", "both", "asked")]
     return {"status": payload.status, "guide": record.get("guide", False),
-            "guide_problem": record.get("guide_problem", ""), "sections": sections, "quotes": quotes}
+            "guide_problem": record.get("guide_problem", ""), "sessions": sessions,
+            "sections": sections, "standalone": standalone, "quotes": quotes}
 
 
 def load_screens_state(request: Any, db: Any, project_id: int) -> dict[str, Any]:

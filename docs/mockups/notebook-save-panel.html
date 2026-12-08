@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Export Notebook on the Mac — save panel as a sheet (proposal)</title>
+<title>Export Notebook on the Mac — the Export popover, then a plain save sheet (proposal, round 3)</title>
 <style>
 /* Page chrome uses the REAL Bristlenose web tokens (inlined from
    bristlenose/theme/tokens.css + colors/palette-*.css) — but the ARTEFACT does
@@ -223,15 +223,41 @@ table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
 .nsalert .b .mbtn { flex:1; min-width:0; padding:0 6px; }
 </style>
 
+<style>
+/* The native Export popover (ContentView.swift ExportPopoverView): rows are
+   .body title + .caption .secondary subtitle, 18pt tinted SF Symbol, 12/6 padding. */
+.popov { width:330px; border-radius:16px; padding:6px 0; font-size:13px;
+  background:light-dark(rgba(250,250,250,.97),rgba(44,44,46,.97));
+  box-shadow:0 14px 40px rgba(0,0,0,.22), 0 0 0 .5px light-dark(rgba(0,0,0,.14),rgba(255,255,255,.12));
+  color:light-dark(rgba(0,0,0,.85),rgba(255,255,255,.85)); }
+.popov .tog { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; }
+.popov .cap2 { font-size:11px; color:light-dark(rgba(0,0,0,.5),rgba(255,255,255,.55)); }
+.popov .sw2 { width:38px; height:22px; border-radius:11px; position:relative; background:light-dark(#e3e3e3,#5c5c5e); }
+.popov .sw2::after { content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); }
+.popov .sw2.on { background:light-dark(#007aff,#0a84ff); } .popov .sw2.on::after { left:18px; }
+.popov .dv { height:.5px; margin:4px 10px; background:light-dark(rgba(0,0,0,.14),rgba(255,255,255,.12)); }
+.popov .row { display:flex; gap:9px; padding:6px 12px; align-items:flex-start; }
+.popov .row .ic3 { width:18px; color:light-dark(#007aff,#0a84ff); font-size:14px; text-align:center; }
+.popov .row .tx { flex:1; }
+.popov .row .chev { color:light-dark(rgba(0,0,0,.35),rgba(255,255,255,.35)); }
+.popov .sub3 { padding:3px 12px 3px 39px; }
+</style>
 </head>
 <body>
 <div class="wrap">
 
 <div class="masthead">
-  <div class="eyebrow">Proposal · desktop · Notebook · 8 Dec 2026</div>
-  <h1>Export Notebook on the Mac: the system’s own save panel, as a sheet</h1>
-  <p>Owner, 8 Dec 2026: “propose native macOS save as dialogs for the save notebook as, using modals, follow the HIG.” Today the Mac app shows the web page’s Export dialog first, then a second, app-wide save panel that floats free of the window. This proposal puts it in one place: the save panel drops from the window as a sheet, with the format and the names choice in it.</p>
-  <p>Nothing here is built. Every word in the frames is a shipped string unless the frame’s bar names it as new; the new ones are in the string plan at the end.</p>
+  <div class="eyebrow">Proposal, round 3 · desktop · Notebook · 8 Dec 2026</div>
+  <h1>Save Notebook As: one row, then the system’s own save panel</h1>
+  <p>Owner, 8 Dec 2026:</p>
+  <ul>
+    <li>No new pattern: the Export popover is how every lens exports, with a kept Anonymise switch.</li>
+    <li>No small print and no name check: “the researcher is a grown up”.</li>
+    <li>Save As is the system’s panel, as Preview, Pixelmator Pro and Notes draw it: Save As, Tags and Where, the options group centred below, and the full browser with its sidebar and New Folder one click away. “You get this for free by reading the docs.”</li>
+    <li>The format belongs in that panel, not in the menu: “it’s not clear from the File menu you need to offer the format, because the dialog has a place for that.”</li>
+    <li>The creativity goes into Slack, Teams, sign-ins and images, not here.</li>
+  </ul>
+  <p>Nothing here is built. The frames show what AppKit draws once it is given one Format pop-up as the panel’s accessory view. Every word is shipped or AppKit’s own, unless the frame’s bar names it as new.</p>
 </div>
 
 <div class="controls">
@@ -240,46 +266,50 @@ table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
   <button class="pbtn" onclick="setPal('edo', this)">Edo</button>
 </div>
 <div class="key">
-  <span><span class="sw-a"></span><b>Artefact</b>: native macOS pixels, drawn by eye from AppKit. No labels that aren’t in the product.</span>
+  <span><span class="sw-a"></span><b>Artefact</b>: native macOS pixels, drawn by eye from AppKit and the shipped SwiftUI. No labels that aren’t in the product.</span>
   <span><span class="sw-c"></span><b>Commentary</b>: hatched. Why, what it reuses, and what is yours to decide.</span>
 </div>
 
-<!-- ═════════════════════════ 1. The way in ═════════════════════════ -->
 <div class="sec-head">
-  <h2>1. The way in: the menus stay as you ruled them</h2>
-  <p class="sub">File on the Notebook lens. Each row opens the same panel, with its format already chosen.</p>
+  <h2>1. The way in: one row in the Export popover, one in the File menu</h2>
+  <p class="sub">The Notebook lens. Anonymise was turned on for this study earlier and is still on.</p>
 </div>
 <div class="frame">
   <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
-    <span class="cap">File menu · Notebook lens · as built 4 Dec, unchanged</span></div>
+    <span class="cap">Toolbar ▸ Export and File · Notebook lens · new words: “Save Notebook As…” and its subtitle</span></div>
   <div class="frame-body">
+    <div class="mac lt">
+      <div class="popov">
+        <div class="tog"><div><div>Anonymise</div><div class="cap2">Remove participant names</div></div><span class="sw2 on"></span></div>
+        <div class="dv"></div>
+        <div class="row"><span class="ic3">⇪</span><div class="tx"><div>Save Notebook As…</div><div class="cap2">Web page, Markdown or Word</div></div></div>
+        <div class="dv"></div>
+        <div class="row"><span class="ic3">▦</span><div class="tx"><div>Send to Miro…</div><div class="cap2">Quotes as stickies on a new board</div></div></div>
+        <div class="row"><span class="ic3">⤓</span><div class="tx"><div>Send to FigJam…</div><div class="cap2">A board file for the FigJam plugin</div></div></div>
+      </div>
+    </div>
     <div class="mac lt menus">
       <div class="menu">
         <div class="it"><span>Export Report…</span><span class="k">⇧⌘E</span></div>
-        <div class="it"><span>Export Notebook…</span><span class="k"></span></div>
-        <div class="it hi"><span>Save Notebook As</span><span class="k">›</span></div>
-      </div>
-      <div class="menu" style="width:150px">
-        <div class="it hi"><span>Markdown…</span></div>
-        <div class="it"><span>Word…</span></div>
+        <div class="it hi"><span>Save Notebook As…</span><span class="k"></span></div>
       </div>
     </div>
   </div>
 </div>
 <div class="comm">
   <span class="tag">Commentary</span>
-  <p>Export Notebook… presets the format to the web page; Markdown… and Word… preset theirs. The toolbar’s Export popover on this lens does the same and also passes its names switch, which it asks first (your 3 Dec ruling), into the panel’s checkbox, as Export Report already does with <code>?anonymise=</code>.</p>
-  <p><b>One HIG point to put to you, not changed here:</b> in the HIG’s File menu, “Save As…” saves a copy of the document in its own format; writing it in another format is “Export As…” (Preview), or “Export To ›” (Pages, Keynote, Numbers). The notebook’s own format is the notebook, so Markdown and Word are exports. See question 1.</p>
+  <p><b>One row instead of three.</b> Today there are three: Export Notebook… (HTML), then Save Notebook As ▸ Markdown… and Word…, in both the popover and the File menu. They become one, Save Notebook As…, because the panel has a Format pop-up. The subtitle, “Web page, Markdown or Word”, is the one new line in the popover.</p>
+  <p><b>Anonymise is kept per study.</b> This was already settled on 10 Jul 2026: “once flipped on for a project it sticks for that project”, and every export surface inherits it. Today the switch resets to off on each open (<code>ContentView.swift</code>, <code>ExportPopoverView</code>; <code>ExportDropdown.tsx</code>). It becomes one <code>report-pref</code> key, held by <code>tests/fixtures/report-prefs-contract.json</code> from both sides. The File menu row follows it and asks nothing.</p>
+  <p><b>Where the creativity goes:</b> the rows still to come for Slack, Teams, sign-ins and images (design-notebook §12.5, “Publish”). This page doesn’t cover them.</p>
 </div>
 
-<!-- ═════════════════════════ 2. The panel ═════════════════════════ -->
 <div class="sec-head">
-  <h2>2. The save panel, attached to the window</h2>
-  <p class="sub">Compact form (the disclosure button opens the full browser). Format and names live in the panel’s accessory, as in Preview’s Export….</p>
+  <h2>2. The system’s save panel, attached to the window</h2>
+  <p class="sub">Compact form, the Format pop-up in the options group: the shape of Pixelmator Pro’s and Preview’s.</p>
 </div>
 <div class="frame">
   <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
-    <span class="cap">File ▸ Export Notebook… · light · new words: “Export As:”, “Format:”, “Web Page (HTML)”</span></div>
+    <span class="cap">After Save Notebook As… · light · new words: “Format:” and the three format names</span></div>
   <div class="frame-body">
     <div class="mac lt">
       <div class="win tall">
@@ -287,16 +317,14 @@ table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
         <div class="win-body"><div class="pg"><h1>Checkout findings</h1><p>People missed the basket total. Four of six looked twice before they found it, and two gave up.</p><div class="card">“I couldn’t find the basket total” · p3 · 12:34</div><p>Next steps</p></div></div>
         <div class="spanel">
           <div class="rows">
-            <span class="lab">Export As:</span><span class="fld"><span class="sel">Checkout findings</span>.html</span>
+            <span class="lab">Save As:</span><span class="fld"><span class="sel">Checkout findings</span>.html</span>
             <span class="lab">Tags:</span><span class="fld tags"></span>
             <span class="lab">Where:</span><span style="display:flex;gap:6px"><span class="pop" style="flex:1"><span>Documents</span><span class="chev">⌃⌄</span></span><span class="expand">⌄</span></span>
           </div>
-          <div class="acc">
-            <div class="r"><span class="lab">Format:</span><span><span class="pop"><span>Web Page (HTML)</span><span class="chev">⌃⌄</span></span></span></div>
-            <div class="chk"><span class="bx off"></span><span>Remove participant names from labels</span></div>
-            <div class="hint">Strips participant names from metadata, filenames, and speaker labels, leaving codes (p1, p2). Moderators and observers keep their names. Names spoken inside quotes are NOT removed.</div>
+          <div class="acc" style="padding:16px 22px 14px">
+            <div class="r" style="grid-template-columns:1fr auto 1fr;margin:0"><span class="lab">Format:</span><span><span class="pop" style="min-width:200px"><span>Web Page</span><span class="chev">⌃⌄</span></span></span><span></span></div>
           </div>
-          <div class="btns"><button class="mbtn">Cancel</button><button class="mbtn def">Export</button></div>
+          <div class="btns" style="border-top:.5px solid light-dark(rgba(0,0,0,.14),rgba(255,255,255,.10));padding-top:14px"><button class="mbtn">Cancel</button><button class="mbtn def">Save</button></div>
         </div>
       </div>
     </div>
@@ -304,7 +332,7 @@ table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
 </div>
 <div class="frame">
   <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
-    <span class="cap">File ▸ Save Notebook As ▸ Markdown… · dark · the Format pop-up open · new words: “Word Document”</span></div>
+    <span class="cap">The Format pop-up open · dark · the extension follows the choice</span></div>
   <div class="frame-body">
     <div class="mac dk">
       <div class="win tall">
@@ -312,21 +340,19 @@ table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
         <div class="win-body"><div class="pg"><h1>Checkout findings</h1><p>People missed the basket total. Four of six looked twice before they found it, and two gave up.</p></div></div>
         <div class="spanel">
           <div class="rows">
-            <span class="lab">Export As:</span><span class="fld"><span class="sel">Checkout findings</span>.md</span>
+            <span class="lab">Save As:</span><span class="fld"><span class="sel">Checkout findings</span>.md</span>
             <span class="lab">Tags:</span><span class="fld tags"></span>
             <span class="lab">Where:</span><span style="display:flex;gap:6px"><span class="pop" style="flex:1"><span>Documents</span><span class="chev">⌃⌄</span></span><span class="expand">⌄</span></span>
           </div>
-          <div class="acc" style="position:relative">
-            <div class="r"><span class="lab">Format:</span><span><span class="pop"><span>Markdown</span><span class="chev">⌃⌄</span></span></span></div>
-            <div class="menu" style="position:absolute;left:96px;top:-14px;width:190px">
-              <div class="it"><span><span class="tk"></span>Web Page (HTML)</span></div>
+          <div class="acc" style="padding:16px 22px 14px;position:relative">
+            <div class="r" style="grid-template-columns:1fr auto 1fr;margin:0"><span class="lab">Format:</span><span><span class="pop" style="min-width:200px"><span>Markdown</span><span class="chev">⌃⌄</span></span></span><span></span></div>
+            <div class="menu" style="position:absolute;left:150px;top:-10px;width:210px">
+              <div class="it"><span><span class="tk"></span>Web Page</span></div>
               <div class="it hi"><span><span class="tk">✓</span>Markdown</span></div>
               <div class="it"><span><span class="tk"></span>Word Document</span></div>
             </div>
-            <div class="chk"><span class="bx"> ✓</span><span>Remove participant names from labels</span></div>
-            <div class="hint">Strips participant names from metadata, filenames, and speaker labels, leaving codes (p1, p2). Moderators and observers keep their names. Names spoken inside quotes are NOT removed.</div>
           </div>
-          <div class="btns"><button class="mbtn">Cancel</button><button class="mbtn def">Export</button></div>
+          <div class="btns" style="border-top:.5px solid light-dark(rgba(0,0,0,.14),rgba(255,255,255,.10));padding-top:14px"><button class="mbtn">Cancel</button><button class="mbtn def">Save</button></div>
         </div>
       </div>
     </div>
@@ -334,67 +360,28 @@ table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
 </div>
 <div class="comm">
   <span class="tag">Commentary</span>
-  <h3>Why a sheet</h3>
-  <p>The HIG asks for a save panel attached to the window it saves from, so the person can see which notebook they are exporting and keep working in other windows. Today’s panel is <code>runModal()</code>: app-wide and free-floating (<code>WebView.swift</code>, <code>chooseSaveDestination</code>). Proposed: <code>beginSheetModal(for:)</code> on the report window. Export Report’s panel shares that code, so it would become a sheet in the same change (question 5).</p>
-  <h3>Why the format is in the panel</h3>
-  <p>Preview’s Export… and TextEdit’s Save put the format in a pop-up in the panel. Changing it swaps the extension in the name field. The pop-up sets <code>allowedContentTypes</code> to the one chosen type each time, since AppKit swaps nothing if all three are allowed at once. It remembers the last choice, so the three menu rows are just ways into the one panel. The names checkbox is the one Export Report’s panel already has (<code>ExportAccessoryView.swift</code>), with the same strings.</p>
-  <p><b>This checkbox changes a ruling of yours.</b> On 3 Dec you put the names choice in the Export popover, “first and only there” (<code>NotebookExportDialog.tsx</code>). The File menu rows ask nothing and export with names shown, and the design doc still asks whether they should (§20, “should the File menu items ask too?”). The checkbox answers that: the same control in the same place for both exports, preset from the popover when you come that way. Leaving it out keeps your ruling as it stands. Question 0.</p>
-  <h3>The order: the panel before any work</h3>
-  <p>Today the panel appears only after the server has built the file. With clips that takes minutes, so the question “where?” would come at the end. Proposed order:</p>
-  <ol>
-    <li>Save the notebook from whichever window holds the pen.</li>
-    <li>Show the panel.</li>
-    <li>Run the name check, if names are removed.</li>
-    <li>Download to the chosen place. The anonymised refetch already does this (<code>chosenDestination</code>).</li>
-  </ol>
-  <p>With names removed, the server runs the check again as part of the export and refuses on a hit unless told Export Anyway. Then a save from another window between the alert and the export can't slip a name through.</p>
-  <h3>What it saves, and what it is called</h3>
-  <p>The name field starts with the notebook’s title (“Checkout findings”), as Pages starts with the document’s name. Today the server suggests <code>Checkout-study-notebook.md</code>, from the project name. The label reads “Export As:” and the button Export, for every format, as Pages’ and Keynote’s export panels do (<code>nameFieldLabel</code>, <code>prompt</code>). The web dialog says Save for Markdown and Word (<code>buttons.save</code>); one panel gets one word. It remembers the last folder per format (<code>persistLastSaveDirectory</code>, already built).</p>
-  <h3>What goes away on the Mac</h3>
-  <p>The web Export dialog (<code>NotebookExportDialog.tsx</code>) no longer shows in the app: the panel replaces it. A browser keeps it, because a browser has no save panel to put options in.</p>
+  <h3>What we write, and what AppKit draws</h3>
+  <p>We write an <code>NSSavePanel</code> with <code>beginSheetModal(for:)</code> on this window. It is the same call Send to FigJam (<code>FigJamSheet.swift</code>) and New Project (<code>NewProjectDestination.swift</code>) already make, so it is a pattern we have, not a new one. Its <code>accessoryView</code> holds one labelled pop-up. AppKit then draws:</p>
+  <ul>
+    <li>Save As, Tags and Where;</li>
+    <li>the options group centred under them, with its label right-aligned;</li>
+    <li>the disclosure that opens the full browser with its sidebar and New Folder;</li>
+    <li>Cancel and Save.</li>
+  </ul>
+  <p>Choosing a format sets <code>allowedContentTypes</code> to that one type, which swaps the extension in the name, and the choice is remembered. Today Export Report’s panel and the notebook’s are free-floating (<code>runModal()</code>, <code>WebView.swift</code>); this one is attached, and the web dialog no longer shows on the Mac.</p>
+  <h3>Nothing else in the panel</h3>
+  <p>No names checkbox, because the switch in the popover decides that. No hint text, and no check. The name starts as the notebook’s title. The last folder is remembered for each format, as it already is for exports.</p>
+  <h3>The format names</h3>
+  <p>The pop-up needs its own nouns, because the menu’s words have ellipses (“Markdown…”). “Web Page” is TextEdit’s name for HTML. “Word Document” and “Markdown” are the plain names. These are three new strings in 21 languages, held in the shared format list (<code>notebookFormats.ts</code>, <code>NotebookFormat.swift</code>) so copy and save use the same names.</p>
 </div>
 
-<!-- ═════════════════════════ 3. The name check ═════════════════════════ -->
 <div class="sec-head">
-  <h2>3. If names are removed and your writing names someone</h2>
-  <p class="sub">After Export, before anything is written. It appears only when the check finds something.</p>
+  <h2>3. With open clips: the page and its clips in one folder</h2>
+  <p class="sub">An open clip travels with the export (your 3 Dec ruling), and clips go to a folder, not a zip (settled 10 Jul 2026).</p>
 </div>
 <div class="frame">
   <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
-    <span class="cap">An NSAlert sheet · light · new words: the title and text split from the shipped one (question 3)</span></div>
-  <div class="frame-body">
-    <div class="mac lt">
-      <div class="win">
-        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Checkout study</span></div>
-        <div class="win-body"></div>
-        <div class="win-dim"></div>
-        <div class="nsalert">
-          <div class="appicon"></div>
-          <p class="t">Your writing may name participants in 3 places.</p>
-          <p class="i">Removing names covers labels, not what you wrote.</p>
-          <div class="b"><button class="mbtn">Cancel</button><button class="mbtn">Export Anyway</button></div>
-        </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-<div class="comm">
-  <span class="tag">Commentary</span>
-  <p>This is the web dialog’s name check (<code>dialog.namesFound</code>, <code>dialog.exportAnyway</code>), moved into an <code>NSAlert</code> sheet. Your spec (§12.3) put the check before the panel, but the names choice now lives in the panel, so the check runs once you press Export. Nothing has been written yet, so Cancel loses nothing.</p>
-  <p><b>No default button.</b> The worry is a Return pressed without reading. Your 22 Aug rule says the answer is no default button, never Cancel as default. Cancel leads and Export Anyway trails. Neither is red, because you chose to export.</p>
-  <p><b>Built as an <code>NSAlert</code></b>, not a hand-made sheet: AppKit lays it out, so a long German title stacks the buttons instead of cutting them off. Export Anyway is added first and Cancel second, then the default is cleared. Escape is set on Cancel explicitly, because AppKit only gives Escape to a button called “Cancel” in the system’s language, and the app’s language can differ. It uses the plain app icon (the HIG keeps the caution badge for data loss; question 8).</p>
-  <p>The HIG asks that alert titles not wrap past two lines, so the shipped two-sentence string is split into a title and text (question 3). Your spec also had a Show button that marks each place in the page. It was never built, so it is left out.</p>
-</div>
-
-<!-- ═════════════════════════ 4. Open clips ═════════════════════════ -->
-<div class="sec-head">
-  <h2>4. With open clips: a folder, not a zip</h2>
-  <p class="sub">An open clip travels with the export (your 3 Dec ruling). In a browser that has to be a zip. On the Mac, the panel can save a folder.</p>
-</div>
-<div class="frame">
-  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
-    <span class="cap">Finder after Export, with two clips open in the notebook · no new words</span></div>
+    <span class="cap">Finder after Save, Web Page, two clips open · no new words</span></div>
   <div class="frame-body">
     <div class="mac lt">
       <div class="finder">
@@ -409,36 +396,17 @@ table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
 </div>
 <div class="comm">
   <span class="tag">Commentary</span>
-  <p>The name field then reads “Checkout findings” with no extension, and Export makes that folder: the page with <code>clips/</code> beside it, named as the share export already names them (<code>notebook_share.py</code>, <code>notebook_render.py</code>), which is your spec’s §12.3 shape. Keynote’s HTML export does the same. The browser keeps its zip (<code>…notebook.zip</code>, as built). Question 4.</p>
-  <p><b>While the clips are made</b>, which can take minutes, the window carries on. The sidebar row says “Exporting…”, as it does for Export Report (<code>isExportingReport</code>). If a clip can’t be made, an informational alert sheet says so (<code>dialog.clipsMissing</code>), with OK as the default and Show in Finder. By then the files are on disk, so its words must say what was saved. The shipped Mac string is <code>clips.revealMac</code>, “Reveal in Finder”; current macOS menus say “Show in Finder” (question 6). A finished export says nothing: on the Mac, a save that worked is silent.</p>
+  <p>The page links to <code>clips/</code> beside it. Under the App Sandbox a save panel grants the one place chosen and nothing beside it, so with clips that place is a folder named as typed, which holds the page and its clips. The clip names are the ones the share export already gives (<code>notebook_share.py</code>). The 10 Jul ruling for Extract Clips copies loose files into a chosen folder through a folder picker. Here the page needs its clips beside it under known names, so the typed name is that folder (question 2). The browser keeps its zip.</p>
+  <p>While the clips are made, the sidebar row shows “Exporting…”, as it does for Export Report. A save that worked says nothing.</p>
 </div>
 
-<!-- ═════════════════════════ Decisions ═════════════════════════ -->
 <div class="sec-head"><h2>Yours to decide</h2></div>
 <div class="comm">
   <span class="tag">Commentary · questions, each with a recommendation</span>
-  <p><b>0. Where the names choice lives on the Mac.</b> In the panel, as Export Report’s does, with the switch taken out of the native Export popover, so the choice is made in one place (<b>recommended</b>; the reviewer’s point, and the 28 Jul rule in <code>MenuCommands.swift</code>: “one command, one dialog”). This reverses your 3 Dec ruling, that names are chosen in the popover “first and only there”, and answers the open question about the File menu rows. Or keep your ruling: no checkbox, the popover’s choice rides along, and the File menu exports with names shown, as built.</p>
-  <p><b>1. The menu’s words.</b> Keep “Save Notebook As ›” (your 3 Dec ruling), or follow the HIG: <b>recommended</b>, one row, “Export Notebook…”, with the Format pop-up doing the rest, as Preview does. The middle way is “Export Notebook As ›” with Web Page…, Markdown…, Word…, as Pages’ “Export To ›” does.</p>
-  <p><b>2. The file’s name.</b> The notebook’s title (<b>recommended</b>, as Pages and Notes do), or today’s project name plus “notebook”.</p>
-  <p><b>3. The alert’s words.</b> Use the shipped two-sentence string as the title, drawn above and with no new strings; or split it into a short title, “Your writing may name participants”, and the rest as the text below (<b>recommended</b>, two new keys in 21 languages).</p>
-  <p><b>4. Clips.</b> A folder on the Mac (<b>recommended</b>), or the zip everywhere.</p>
-  <p><b>5. Export Report too.</b> Move its panel to a sheet in the same change (<b>recommended</b>; it is the same code), or leave it.</p>
-  <p><b>7. Progress and stopping.</b> A long clip export shows “Making the clips (2 of 5)…” (<code>dialog.makingClips</code>, shipped) on the sidebar row, with a way to stop it, and Finder draws the folder filling. Today the row says only “Exporting…”. This is new UI, so it gets drawn for you before it is built (<b>recommended</b>). Or keep “Exporting…”.</p>
-  <p><b>8. The alert’s icon.</b> The plain app icon (<b>recommended</b>; the HIG keeps the caution badge for possible loss of data), or the caution badge, on the view that naming a participant is a kind of loss.</p>
-  <p><b>6. “Reveal in Finder”.</b> Rename the shipped Mac string to “Show in Finder”, macOS’s current word (<b>recommended</b>; one key in 21 languages), or keep it.</p>
-</div>
-
-<div class="sec-head"><h2>Build notes, from the HIG review</h2></div>
-<div class="comm">
-  <span class="tag">Commentary · for whoever builds it</span>
-  <ul>
-    <li><b>The accessory sizes itself.</b> <code>ExportAccessoryView</code> is fixed at 380×70 and would clip with a Format row and the German hint. It should take the panel’s width and its own fitting height (<code>docs/design-control-labels.md</code>).</li>
-    <li><b>Hide extension.</b> <code>canSelectHiddenExtension</code>, then apply the choice to the written file. AppKit only does that for <code>NSDocument</code> apps.</li>
-    <li><b>Two windows on one notebook.</b> An export that is running belongs to the project, not the window. It dims Export Notebook in every window of that project, survives its window closing, and asks before Quit, as Safari does with downloads. The server’s 409 while a job runs stays as the backstop.</li>
-    <li><b>VoiceOver.</b> The pop-up is labelled “Format”, the hint is the checkbox’s accessibility hint, and a finished or failed export is announced.</li>
-    <li><b>The folder.</b> It is written beside the target and swapped in, so a Replace is never half done. Its last place is remembered under its own key, since a folder has no extension. Test what the panel does when the name typed is an existing folder.</li>
-    <li><b>Export Report</b> moves to a sheet in the same change. The seams <code>chooseSaveDestination</code> and <code>showAlert</code> become callbacks, with <code>runModal()</code> kept only for a window that has gone.</li>
-  </ul>
+  <p><b>1. Export Report the same way.</b> Its panel loses its names checkbox and long hint, and becomes a sheet (<b>recommended</b>: the popover’s switch is the one place, as you said, and it is the same code). Its menu row stays Export Report…, with HTML its only format.</p>
+  <p><b>2. Clips:</b> the page and its clips in a folder named as typed (<b>recommended</b>), or the page saved alone with its clips loose beside it, which the sandbox only allows through a folder picker.</p>
+  <p><b>3. The row’s subtitle:</b> “Web page, Markdown or Word” (<b>recommended</b>), or none.</p>
+  <p><b>4. The file’s name:</b> the notebook’s title (<b>recommended</b>), or today’s project name plus “notebook”.</p>
 </div>
 
 <div class="sec-head"><h2>String plan</h2></div>
@@ -446,16 +414,13 @@ table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
   <span class="tag">Commentary · words</span>
   <table class="m">
     <tr><th>Where</th><th>Words</th><th>Key</th></tr>
-    <tr><td>Panel accessory</td><td>Remove participant names from labels, and its hint</td><td><code>common.export.anonymise</code>, <code>anonymiseHint</code> (shipped)</td></tr>
-    <tr><td>Panel button</td><td>Export</td><td><code>common.buttons.export</code> (shipped)</td></tr>
-    <tr><td>Panel accessory</td><td>Format:</td><td><b>new</b></td></tr>
-    <tr><td>Format pop-up</td><td>Web Page (HTML) · Markdown · Word Document</td><td><b>new</b>, three keys. “Web Page” is TextEdit’s name for HTML.</td></tr>
-    <tr><td>Alert</td><td>Your writing may name participants in n places. · Removing names covers labels, not what you wrote.</td><td><b>new</b> if split (question 3): a title with plurals and a text, from the shipped <code>notebook.dialog.namesFound</code></td></tr>
-    <tr><td>Alert</td><td>Cancel · Export Anyway</td><td><code>common.buttons.cancel</code>, <code>notebook.dialog.exportAnyway</code> (shipped)</td></tr>
-    <tr><td>Panel</td><td>Export As:</td><td><b>new</b></td></tr>
-    <tr><td>Alert</td><td>n clips couldn’t be made… · Show in Finder</td><td><code>notebook.dialog.clipsMissing</code>, <code>common.export.clips.revealMac</code> (shipped)</td></tr>
+    <tr><td>Popover, File menu</td><td>Save Notebook As…</td><td><b>new</b> (replaces <code>notebook.exportNotebook</code>, <code>saveNotebookAs</code>, <code>saveAsMarkdown</code>, <code>saveAsWord</code>)</td></tr>
+    <tr><td>Popover</td><td>Web page, Markdown or Word</td><td><b>new</b> (replaces <code>notebook.exportNotebookHint</code>)</td></tr>
+    <tr><td>Panel</td><td>Format:</td><td><b>new</b></td></tr>
+    <tr><td>Format pop-up</td><td>Web Page · Markdown · Word Document</td><td><b>new</b>, in the shared format list</td></tr>
+    <tr><td>Panel</td><td>Save As: · Tags: · Where: · Cancel · Save · New Folder</td><td>AppKit’s own</td></tr>
   </table>
-  <p>The new keys go into all 21 locales. The format list is the one the copy session is making shared across export, copy and this panel, so the pop-up reads its labels from there (owner, 8 Dec: “these sessions should share code”).</p>
+  <p>Six new keys replace five, and the long hint and the name check’s three strings go.</p>
 </div>
 
 </div>

@@ -537,12 +537,62 @@ describe("a text block's grip (the lab's grip table, §5; 8 Dec)", () => {
     });
     // The top half of "Three": it lands just above it.
     expect(order(editor)).toBe("Findings [a] Two One Three");
-    // Too far out is not the gutter: nothing taken.
-    const far = new MouseEvent("dragover", { bubbles: true, cancelable: true, clientX: 20, clientY: 165 });
-    Object.defineProperty(far, "dataTransfer", { value: dt });
+  });
+
+  it("takes a drop only in the strip the grips are drawn in, by the page's rules", () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50); // "One"
+    const dt = { setData: vi.fn(), getData: () => "", clearData: vi.fn(), setDragImage: vi.fn(), types: [] as string[], files: [], effectAllowed: "", dropEffect: "" };
+    act(() => fireEvent.dragStart(grip(view.container)!, { dataTransfer: dt }));
+    const over = (x: number, init: MouseEventInit = {}) => {
+      const e = new MouseEvent("dragover", { bubbles: true, cancelable: true, clientX: x, clientY: 165, ...init });
+      Object.defineProperty(e, "dataTransfer", { value: dt });
+      act(() => {
+        document.body.dispatchEvent(e);
+      });
+      return e.defaultPrevented;
+    };
+    const line = () => editor.view.dom.querySelector(".bn-nb-drop-line");
+    expect(over(180)).toBe(true);
+    expect(line()).not.toBeNull();
+    // Out past the gutter: no drop, and the line goes (it would promise one).
+    expect(over(20)).toBe(false);
+    expect(line()).toBeNull();
+    // Beside the page on the other side is not where the grips are.
+    expect(over(640)).toBe(false);
+    // A copy-drag of writing is the page's alone (jsdom is not a Mac: Ctrl).
+    expect(over(180, { ctrlKey: true })).toBe(false);
+    // Files from the Finder are never this drag's.
+    dt.types = ["Files"];
+    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 180, clientY: 165 });
+    Object.defineProperty(drop, "dataTransfer", { value: dt });
     act(() => {
-      document.body.dispatchEvent(far);
+      document.body.dispatchEvent(drop);
     });
-    expect(far.defaultPrevented).toBe(false);
+    expect(drop.defaultPrevented).toBe(false);
+    expect(order(editor)).toBe("Findings One [a] Two Three");
+  });
+
+  it("in the gutter as on the page, a page only reading takes no drop, even once editable again", () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50);
+    const dt = { setData: vi.fn(), getData: () => "", clearData: vi.fn(), setDragImage: vi.fn(), types: [], files: [], effectAllowed: "", dropEffect: "" };
+    act(() => fireEvent.dragStart(grip(view.container)!, { dataTransfer: dt }));
+    act(() => editor.setEditable(false));
+    const over = new MouseEvent("dragover", { bubbles: true, cancelable: true, clientX: 180, clientY: 165 });
+    Object.defineProperty(over, "dataTransfer", { value: dt });
+    act(() => {
+      document.body.dispatchEvent(over);
+    });
+    expect(over.defaultPrevented).toBe(false);
+    act(() => editor.setEditable(true));
+    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 180, clientY: 165 });
+    Object.defineProperty(drop, "dataTransfer", { value: dt });
+    act(() => {
+      document.body.dispatchEvent(drop);
+    });
+    expect(order(editor)).toBe("Findings One [a] Two Three");
   });
 });

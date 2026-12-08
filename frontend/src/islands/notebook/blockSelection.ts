@@ -382,8 +382,8 @@ const holdsEvidence = (doc: PMNode, blocks: readonly number[]) =>
 
 /** The words of ``slice``, as the editor's own copy writes them (chips by their
  *  text). TipTap's clipboard text reads the selection, not the slice, so a drag
- *  from a grip, or picked blocks with gaps, would get the wrong words (review,
- *  8 Dec): this reads the slice. */
+ *  from the grip of a block not picked would get the selection's words
+ *  (review, 8 Dec): this reads the slice. */
 export function sliceText(schema: Schema, slice: Slice): string {
   const holder = schema.topNodeType.create(null, slice.content);
   return getTextBetween(holder, { from: 0, to: holder.content.size }, {
@@ -708,9 +708,21 @@ function dropCarry(view: EditorView, was: Carry, clientY: number, refused: () =>
  *  page, so a grip dragged straight down never has to veer onto the text. */
 function inGutter(view: EditorView, x: number, y: number): boolean {
   const r = view.dom.getBoundingClientRect();
-  return y >= r.top && y <= r.bottom && x >= r.left - GUTTER_REACH && x <= r.right + GUTTER_REACH;
+  if (y < r.top || y > r.bottom) return false;
+  // The strip GutterPlus draws the grips and the + in: beside the blocks on
+  // their start side, inside the report's centre column, never over the page
+  // itself (a toolbar drawn over it is not gutter) nor a sidebar (review, 8 Dec).
+  const column = (view.dom.closest(".center") ?? document.documentElement).getBoundingClientRect();
+  return getComputedStyle(view.dom).direction === "rtl"
+    ? x > r.right && x <= Math.min(r.right + GUTTER, column.right)
+    : x < r.left && x >= Math.max(r.left - GUTTER, column.left);
 }
-const GUTTER_REACH = 60; // GutterPlus.tsx's GUTTER
+
+/** How far into the gutter the grips and the + reach (GutterPlus.tsx). */
+export const GUTTER = 60;
+
+/** The platform's copy key on a drag: Option on the Mac, Ctrl elsewhere. */
+const copyKey = (e: DragEvent) => (isMac() ? e.altKey : e.ctrlKey);
 
 export interface BlockSelectionOptions {
   /** Said in the status region when a drop moved nothing because a block it
@@ -755,10 +767,23 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
           editorView.dom.addEventListener("mousedown", onPick, true);
           // The gutter takes a drop as the page does (review, 8 Dec): a grip
           // dragged straight down stays beside the blocks, off the page itself.
+          // The gutter follows the page's own rules (its dragover and
+          // handleDrop): a page only reading takes no drop and marks the carry
+          // dead (F1), a copy-drag of writing is the page's alone (the gutter
+          // only moves), and the line goes when the pointer leaves.
           const gutterOver = (e: DragEvent) => {
-            if (!carry?.blocks || carry.dead || !editorView.editable) return;
+            if (!carry?.blocks || carry.dead) return;
             if (e.target instanceof Node && editorView.dom.contains(e.target)) return; // the page's own
-            if (!inGutter(editorView, e.clientX, e.clientY)) return;
+            if (!inGutter(editorView, e.clientX, e.clientY) || (copyKey(e) && !carry.evidence)) {
+              setGap(editorView, null);
+              return;
+            }
+            if (!editorView.editable) {
+              carry.dead = true;
+              editorView.dom.classList.remove("bn-nb-carrying");
+              setGap(editorView, null);
+              return;
+            }
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
             setGap(editorView, gapAt(editorView, e.clientY));
@@ -767,7 +792,9 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             const was = carry;
             if (!was?.blocks || !editorView.editable) return;
             if (e.target instanceof Node && editorView.dom.contains(e.target)) return;
-            if (!inGutter(editorView, e.clientX, e.clientY)) return;
+            // Files from the Finder are never ours, whatever a stale carry says.
+            if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes("Files")) return;
+            if (!inGutter(editorView, e.clientX, e.clientY) || (copyKey(e) && !was.evidence)) return;
             e.preventDefault();
             endCarry(editorView);
             dropCarry(editorView, was, e.clientY, options.onMoveRefused);

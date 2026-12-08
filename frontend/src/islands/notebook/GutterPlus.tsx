@@ -26,7 +26,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Icon } from "../../components/Icon";
-import { blockStart, gripPick, pickKey, pickedBlocks, startCarry } from "./blockSelection";
+import { GUTTER, blockStart, gripPick, pickKey, pickedBlocks, startCarry } from "./blockSelection";
 import "./gutter-grip.css";
 import { OPEN_MENU } from "./insertMenu";
 import { FROM_SERVER } from "./evidence";
@@ -43,7 +43,6 @@ interface Spot {
 
 /** How far into the gutter the + is drawn, and how far the pointer may stray. */
 const PLUS_OFFSET = 50;
-const GUTTER = 60;
 const PLUS_SIZE = 24; // notebook.css .bn-nb-plus, 1.5rem (WCAG 2.5.8; tests/test_notebook_plus_size.py)
 const GRIP_WIDTH = 16; // notebook.css .bn-nb-grip, 1rem
 
@@ -108,7 +107,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
   const dragging = useRef(false);
 
   useEffect(() => {
-    if (!editable) return; // nothing tracked; the render draws nothing either
+    if (!editable) return; // nothing tracked; nothing is drawn either, but a grip mid-drag
     const dom = editor.view.dom;
     const show = (next: Spot | null) => {
       if (dragging.current) return;
@@ -126,6 +125,9 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       // it is a press on the + itself.
       if (e.buttons) return pressing.current ? undefined : show(null);
       pressing.current = false; // released outside the window, where no mouseup reaches us
+      // No mousemove reaches the page during a drag: one with no button down
+      // means it is over, whether or not its dragend arrived (review, 8 Dec).
+      dragging.current = false;
       place(e);
     };
     /** The + beside the block under the pointer, or none. Leaves the state of a

@@ -725,11 +725,12 @@ function NotebookEditor({
           // copy too. On the Mac the app puts them on the pasteboard (its answer
           // is the words); in a browser the page writes the clipboard itself.
           // Cut removes what it put on the clipboard: the blocks picked at the
-          // choice, and only while they are still what is picked (a key or a
-          // click in between leaves the page alone; review, 8 Dec).
+          // choice, and only while the page and the pick are as they were then
+          // (a key, a click or the server's word in between leaves the page
+          // alone; review, 8 Dec).
           const picked = state.selection;
           const cut = () => {
-            if (command === "cut" && view.editable && view.state.selection.eq(picked)) {
+            if (command === "cut" && view.editable && view.state.doc === state.doc && view.state.selection.eq(picked)) {
               view.dispatch(view.state.tr.deleteSelection().setMeta("uiEvent", "cut").scrollIntoView());
             }
           };

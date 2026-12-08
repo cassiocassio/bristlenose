@@ -24,7 +24,6 @@ function writesChannel(): BroadcastChannel | null {
   }
   return writes;
 }
-writesChannel();
 
 /** Tell the project's other pages this one wrote to the notebook. Best effort:
  *  the 3 s poll still catches what this misses. */
@@ -112,6 +111,10 @@ export class NotebookRequestError extends Error {
 /** `quiet`: a write that changes nothing another page would show (the lease
  *  timer's renewal), so it is not announced. */
 async function send<T>(method: string, path: string, body?: unknown, quiet = false): Promise<T> {
+  // Listening from the first notebook request: every page that shows notebook
+  // things makes one as it loads (opening it at import named the project
+  // before the page had said which, and broke modules that mock the API).
+  writesChannel();
   const resp = await fetch(`${apiBase()}${path}`, {
     method,
     headers: authHeaders(body === undefined ? {} : { "Content-Type": "application/json" }),

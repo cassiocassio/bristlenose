@@ -57,12 +57,14 @@ describe("which notebook requests tell the other pages", () => {
 });
 
 describe("a write announced by another page", () => {
-  it("makes this page check the condition at once", async () => {
+  it("makes this page check the condition at once, once it has used the notebook", async () => {
+    await getNotebook("c"); // a page listens from its first notebook request
     other.postMessage("notebook");
     await vi.waitFor(() => expect(checked).toHaveBeenCalledTimes(1), { timeout: 1000 });
   });
 
   it("is heard only within the same project", async () => {
+    await getNotebook("c");
     const elsewhere = new BroadcastChannel("bn-condition:/api/projects/2");
     elsewhere.postMessage("notebook");
     await new Promise((r) => setTimeout(r, 200));

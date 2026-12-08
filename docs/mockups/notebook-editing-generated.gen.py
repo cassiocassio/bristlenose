@@ -157,7 +157,7 @@ def signal_card(**st: object) -> str:
     name = texts.get("name", NAME)
     claim = texts.get("claim", CLAIM)
     headline = (
-        f'<div class="signal-card-location"><span class="bn-nb-signal-place">{PLACE}:</span> '
+        f'<div class="signal-card-location"><span class="bn-nb-signal-place">{PLACE}:</span>'
         f"{_field(name, st, 'name')}</div>"
     )
     claim_html = (
@@ -288,7 +288,8 @@ QUOTE_FRAMES = [
 NEW = """
 /* ════ NEW (proposal) ════ */
 /* The place joined to the short finding, in the card's own headline line. */
-.bn-nb-signal .signal-card-location .bn-nb-signal-place { font: inherit; }
+/* The place on its own line, the finding under it (owner, 8 Dec). */
+.bn-nb-signal .signal-card-location .bn-nb-signal-place { font: inherit; display: block; }
 
 /* A piece of a signal card in the notebook. Under the pointer it is outlined,
    and shows its own × (the badge's: .badge-delete's glyph, size, red, corner).

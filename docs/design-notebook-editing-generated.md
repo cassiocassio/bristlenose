@@ -16,7 +16,7 @@ _Proposal of 8 Dec 2026, on the `notebook-lens` branch. Read with `docs/design-n
 3. **D2: one Revert, top right**, takes the whole card back to the generated one. **Undo works per element**: each removal and each field's edit is one step.
 4. **D3: removing is per block.** The × shows on mouseover of **one piece at a time** (a span, a div, a sub-component), never all at once. A click on it blows the piece away with **a version of Safari's Hide Distracting Items** animation.
 5. **Editing: click into any field and it is editable**, with no form-field surround: «the more it's just yours to edit».
-6. **The place moves inside the card**, joined to the short finding: «"Payment details: Bank details too early" woudl be find for a v1». The line above the card goes.
+6. **The place moves inside the card**, joined to the short finding: «"Payment details: Bank details too early" woudl be find for a v1». The line above the card goes. A line break follows the colon: the place on its own line, the finding under it (owner, 8 Dec).
 7. **Quotes: the simplest thing in v1.** The owner is undecided whether a quote in a notebook is «a special version again» (not changing the transcript nor the Quotes page). v1 leaves quote cards exactly as shipped: their edit, trim and Revert already work in the notebook, and remain the quote's everywhere (3 Dec ruling).
 8. **D7 yes:** after a codebook re-run the notebook keeps the researcher's words, and Revert shows the new generated card.
 

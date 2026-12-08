@@ -63,7 +63,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from bristlenose.llm.cohort_normalise import normalise_model  # noqa: E402
+from bristlenose.llm.cohort_normalise import cohort_key  # noqa: E402
 from bristlenose.llm.pricing import transcript_file_length  # noqa: E402
 
 DEFAULT_OUT = REPO_ROOT / "bristlenose" / "llm" / "cohort-baselines.json"
@@ -275,26 +275,6 @@ def length_points(
         point["in"].append(tin)
         point["out"].append(tout)
     return dict(points)
-
-
-def cohort_key(row: dict[str, Any]) -> tuple[str, str]:
-    """The row's ``(family, major)`` under today's normaliser.
-
-    A row carries the key its run computed, and the normaliser learns new
-    names over time: ``gemini-4-hydrogen`` rows written before 2 Dec 2026 say
-    ``("gemini-4-hydrogen", "0")``, where today's regex says
-    ``("gemini-hydrogen", "4")``, the key the forecast looks up. So the key is
-    recomputed from the row's own provider and model, the way telemetry does
-    (any-llm on the request model), and the stored one is used only when the
-    row names no model.
-    """
-    provider = str(row.get("gen_ai.system", ""))
-    request = row.get("gen_ai.request.model")
-    response = row.get("gen_ai.response.model")
-    model = request if provider == "anyllm" else (response or request)
-    if provider and isinstance(model, str) and model:
-        return normalise_model(provider, model)
-    return str(row.get("model_family", "")), str(row.get("model_major", ""))
 
 
 def build_cohorts(rows: list[dict[str, Any]], min_samples: int) -> list[dict[str, Any]]:

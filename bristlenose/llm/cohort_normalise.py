@@ -12,6 +12,7 @@ providers raise ``ValueError``.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 _KNOWN_PROVIDERS = frozenset({"anthropic", "openai", "azure", "google", "local", "anyllm"})
 
@@ -37,6 +38,15 @@ _OPENAI_O_RE = re.compile(
     re.IGNORECASE,
 )
 _OPENAI_MAJOR_RE = re.compile(r"(\d+)")
+# OpenAI's tiered names: gpt-<major>[.<minor>]-<tier>[-<date>]
+# e.g. gpt-6.1-terra → ("gpt-terra", "6"), gpt-6-luna → ("gpt-luna", "6"),
+#      gpt-5.6-sol → ("gpt-sol", "5"). Until 8 Dec 2026 these fell through to
+#      (whole name, "0"), so a gpt-6.2-terra would have found none of
+#      gpt-6.1-terra's rows (the minor revision the key exists to survive).
+_OPENAI_TIER_RE = re.compile(
+    r"^gpt-(?P<major>\d+)(?:\.\d+)?-(?P<tier>[a-z]+)(?:-\d{4}-\d{2}-\d{2})?$",
+    re.IGNORECASE,
+)
 
 # Google: gemini-<major>.<minor>-<family>[-...]
 # e.g. gemini-2.5-pro → ("gemini-pro", "2")
@@ -90,6 +100,9 @@ def normalise_model(provider: str, response_model: str) -> tuple[str, str]:
         return (model.lower(), "0")
 
     if provider == "openai":
+        tier = _OPENAI_TIER_RE.match(model)
+        if tier and tier.group("tier").lower() not in ("mini", "nano", "turbo"):
+            return (f"gpt-{tier.group('tier').lower()}", tier.group("major"))
         m = _OPENAI_GPT_RE.match(model) or _OPENAI_O_RE.match(model)
         if m:
             family = m.group("family").lower()
@@ -126,3 +139,24 @@ def normalise_model(provider: str, response_model: str) -> tuple[str, str]:
         major = m.group("major") or "0"
         return (family, major)
     return (base.lower() + size_suffix, "0")
+
+
+def cohort_key(row: dict[str, Any]) -> tuple[str, str]:
+    """A telemetry row's ``(family, major)`` under today's normaliser.
+
+    A row carries the key its run computed, and the normaliser learns new
+    names over time (``gemini-4-hydrogen`` on 2 Dec 2026, the GPT-6 tier names
+    on 8 Dec), so the stored key goes stale. Recompute it from the row's own
+    provider and model, the way telemetry does (any-llm on the request model),
+    and use the stored one only when the row names no model or an unknown
+    provider. Shared by the forecast's project-log scan and
+    ``scripts/regenerate-cohort-baselines.py``, so the two never disagree.
+    """
+    provider = str(row.get("gen_ai.system", ""))
+    request = row.get("gen_ai.request.model")
+    response = row.get("gen_ai.response.model")
+    model = request if provider == "anyllm" else (response or request)
+    if provider in _KNOWN_PROVIDERS and isinstance(model, str) and model:
+        return normalise_model(provider, model)
+    return str(row.get("model_family", "")), str(row.get("model_major", ""))
+

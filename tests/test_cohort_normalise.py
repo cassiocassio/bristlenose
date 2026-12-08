@@ -23,6 +23,13 @@ from bristlenose.llm.cohort_normalise import normalise_model
         ("openai", "gpt-5-mini", ("gpt-5-mini", "5")),
         ("openai", "o1", ("o1", "1")),
         ("openai", "o3-mini", ("o3-mini", "3")),
+        # OpenAI tier names (8 Dec 2026): a minor revision keeps its cohort
+        ("openai", "gpt-6.1-terra", ("gpt-terra", "6")),
+        ("openai", "gpt-6.2-terra", ("gpt-terra", "6")),
+        ("openai", "gpt-6-luna", ("gpt-luna", "6")),
+        ("openai", "gpt-6.2-sol", ("gpt-sol", "6")),
+        ("openai", "gpt-5.6-terra", ("gpt-terra", "5")),
+        ("openai", "gpt-5.6-luna-2026-11-02", ("gpt-luna", "5")),
         # Azure (deployment name passthrough)
         ("azure", "my-prod-deployment", ("my-prod-deployment", "0")),
         ("azure", "GPT4-Whatever", ("gpt4-whatever", "0")),

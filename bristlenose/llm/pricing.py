@@ -30,7 +30,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from .cohort_normalise import normalise_model
+from .cohort_normalise import cohort_key, normalise_model
 from .telemetry import iter_rows
 
 # Bump when any rate changes — stamped onto every cost-bearing event so a
@@ -330,7 +330,7 @@ def _scan_local_jsonl(
         lambda: {"input_tokens": [], "output_tokens": [], "per_session": False},
     )
     for row in iter_rows(run_dir):
-        if row.get("model_family") != family or row.get("model_major") != major:
+        if cohort_key(row) != (family, major):
             continue
         stage = row.get("stage")
         # Accept pipeline-stage rows only (e.g. "s05b_identify_speakers",

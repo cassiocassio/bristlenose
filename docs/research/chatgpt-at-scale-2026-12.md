@@ -224,6 +224,12 @@ Two notes for whoever makes the forecast length-aware:
    would find no rows and fall back to the pooled cohort, which read about 4×
    low on the last default.
 
+   **Fixed 8 Dec 2026:** the tier names now normalise to `("gpt-terra", "6")`,
+   `("gpt-luna", "6")` and so on, the shipped rows are rekeyed, and the
+   forecast's project-log scan recomputes each row's key (the same function
+   `scripts/regenerate-cohort-baselines.py` uses), so logs written under the
+   old key still count.
+
 ## Reproducing
 
 ```bash

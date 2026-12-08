@@ -544,15 +544,19 @@ class TestShippedBaselinesServeNewUsers:
 
     def test_the_default_rows_carry_a_length_fit(self) -> None:
         """The three cloud defaults are priced by length, every stage they make."""
+        from bristlenose.llm.cohort_normalise import normalise_model
         from bristlenose.llm.pricing import _baseline_lookup, _load_baselines, _row_rate
+        from bristlenose.providers import PROVIDERS
 
         _load_baselines.cache_clear()
-        for family, major in [
-            ("claude-sonnet", "4"), ("gpt-6.1-terra", "0"), ("gemini-hydrogen", "4"),
-        ]:
-            unfitted = [
-                r["stage_id"] for r in _baseline_lookup(family, major) if _row_rate(r) is None
-            ]
+        for provider in ("anthropic", "openai", "google"):
+            # The key the forecast looks the default up by, never a literal: a
+            # literal left behind by a normaliser change finds no rows, and an
+            # empty lookup has nothing unfitted (8 Dec 2026).
+            family, major = normalise_model(provider, PROVIDERS[provider].default_model)
+            rows = _baseline_lookup(family, major)
+            assert rows, (provider, family, major)
+            unfitted = [r["stage_id"] for r in rows if _row_rate(r) is None]
             assert unfitted == [], (family, major, unfitted)
 
     def test_shipped_length_fits_are_well_formed_and_carry_no_length(self) -> None:
@@ -598,6 +602,34 @@ class TestShippedBaselinesServeNewUsers:
         buckets = _scan_local_jsonl(tmp_path, "gemini-hydrogen", "4")
         assert buckets["s11b_discussion"]["per_session"] is True
         assert _forecast_from_local(buckets, 10) == (1000, 100)
+
+    def test_a_project_log_written_under_an_old_key_still_counts(self, tmp_path) -> None:
+        """Rows written before 8 Dec 2026 carry ("gpt-6.1-terra", "0"); the
+        forecast now looks the model up as ("gpt-terra", "6"). The scan
+        recomputes each row's key, so a project's own log still counts."""
+        import json
+
+        from bristlenose.llm.pricing import _scan_local_jsonl
+        from bristlenose.llm.telemetry import record_call
+
+        for _ in range(3):
+            record_call(
+                provider="openai", request_model="gpt-6.1-terra",
+                response_model="gpt-6.1-terra", input_chars=400, elapsed_ms=1,
+                outcome="ok", price_table_version="t", input_tokens=100,
+                output_tokens=10, run_dir=tmp_path, run_id="r",
+                stage_override="s09_quote_extraction", session_id_override="s1",
+            )
+        logs = [f for f in tmp_path.rglob("*.jsonl") if f.read_text(encoding="utf-8").strip()]
+        assert logs
+        for log in logs:
+            rows = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines() if x]
+            for row in rows:
+                row["model_family"], row["model_major"] = "gpt-6.1-terra", "0"
+            log.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+        buckets = _scan_local_jsonl(tmp_path, "gpt-terra", "6")
+        assert buckets["s09_quote_extraction"]["input_tokens"] == [100, 100, 100]
 
     def test_a_cohort_missing_a_stage_is_filled_from_the_pool(self) -> None:
         """Gemini was measured on `analyze` runs, which make no s05b call; a

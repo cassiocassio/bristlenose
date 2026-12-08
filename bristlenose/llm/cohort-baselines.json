@@ -216,8 +216,8 @@
       "prompt_versions_contributing": [
         "0.1.1"
       ],
-      "model_family": "gpt-6.1-terra",
-      "model_major": "0",
+      "model_family": "gpt-terra",
+      "model_major": "6",
       "median_input_tokens": 7216,
       "median_output_tokens": 535,
       "sample_count": 27,
@@ -235,8 +235,8 @@
       "prompt_versions_contributing": [
         "0.3.0"
       ],
-      "model_family": "gpt-6.1-terra",
-      "model_major": "0",
+      "model_family": "gpt-terra",
+      "model_major": "6",
       "median_input_tokens": 8448,
       "median_output_tokens": 7995,
       "sample_count": 27,
@@ -254,8 +254,8 @@
       "prompt_versions_contributing": [
         "0.1.1"
       ],
-      "model_family": "gpt-6.1-terra",
-      "model_major": "0",
+      "model_family": "gpt-terra",
+      "model_major": "6",
       "median_input_tokens": 4528,
       "median_output_tokens": 745,
       "sample_count": 5,
@@ -273,8 +273,8 @@
       "prompt_versions_contributing": [
         "1.0.0"
       ],
-      "model_family": "gpt-6.1-terra",
-      "model_major": "0",
+      "model_family": "gpt-terra",
+      "model_major": "6",
       "median_input_tokens": 4331,
       "median_output_tokens": 730,
       "sample_count": 37,
@@ -292,8 +292,8 @@
       "prompt_versions_contributing": [
         "1.0.0"
       ],
-      "model_family": "gpt-6.1-terra",
-      "model_major": "0",
+      "model_family": "gpt-terra",
+      "model_major": "6",
       "median_input_tokens": 1385,
       "median_output_tokens": 605,
       "sample_count": 27,

@@ -69,6 +69,7 @@ import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMe
 import { getCodebook, getPeople } from "../../utils/api";
 import { getTagBg } from "../../utils/colours";
 import { NotebookSaver, type SaveState } from "./saver";
+import { dispatchKeepingPlace, liveReplace, openLiveChannel, type LiveChannel, type LiveFields, type LiveMessage } from "./liveChannel";
 import {
   dismissNotice,
   getNotebook,
@@ -264,14 +265,20 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
  *  setContent was refused, and the stale page then counted as agreed), and
  *  never undone here. No update is emitted: it is not this window's edit. */
 function takeServerDoc(editor: Editor, doc: NotebookDocNode): void {
-  const node = editor.schema.nodeFromJSON(doc);
-  const tr = editor.state.tr
-    .replaceWith(0, editor.state.doc.content.size, node.content)
-    .setMeta(FROM_SERVER, true)
-    .setMeta("addToHistory", false)
-    .setMeta("preventUpdate", true);
-  editor.view.dispatch(tr);
+  // Only the blocks that differ are replaced (the same document results), so a
+  // reader's caret and place outside them are kept (§4.5.1).
+  const change = liveReplace(editor.state, editor.schema.nodeFromJSON(doc));
+  if (!change) return;
+  change.tr.setMeta(FROM_SERVER, true).setMeta("addToHistory", false).setMeta("preventUpdate", true);
+  dispatchKeepingPlace(editor.view, change);
 }
+
+/** How long a following window waits after the last snapshot from the window
+ *  that edits before it trusts its own check of the server again. By then the
+ *  editing window has saved what it showed (800 ms, at least every 5 s). */
+const LIVE_QUIET_MS = 10_000;
+/** Snapshots go out at most this often while typing continues. */
+const LIVE_POST_MS = 50;
 
 /** The lens: loads the notebook, then mounts the editor with it. */
 export function NotebookLens() {
@@ -1416,11 +1423,136 @@ function NotebookEditor({
 
   // The condition poll reports the notebook's revision; a move we did not make
   // is a change from elsewhere.
+  // Every window is live (§4.5.1): the window that edits posts its snapshot
+  // (the document and every block's fields, what it saves) on the project's
+  // notebook channel; a window that is following applies what changed.
+  /** Whether this window is the one that edits: it holds the lease and is in
+   *  no held state. A window paused by a run still edits once it ends. */
+  const holds = !leaseLost && !diverged && saveState.kind !== "leaseHeld" && saveState.kind !== "replaced";
+  const holdsRef = useRef(holds);
+  useLayoutEffect(() => {
+    holdsRef.current = holds;
+  }, [holds]);
+  const liveChannel = useRef<LiveChannel | null>(null);
+  /** When the last snapshot from the window that edits arrived. */
+  const lastLiveAt = useRef(0);
+  /** The block fields of the last snapshot: rows fetched later keep them. */
+  const liveFields = useRef<LiveFields | null>(null);
+  const postTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const postNow = useCallback(() => {
+    if (!holdsRef.current || !liveChannel.current) return;
+    const snap = saver.snapshotForLive();
+    liveChannel.current.post({ kind: "snapshot", from: client, lineage: saver.currentLineage, ...snap });
+  }, [client, saver]);
+  const postSoon = useCallback(() => {
+    if (postTimer.current !== null || !holdsRef.current) return;
+    postTimer.current = setTimeout(() => {
+      postTimer.current = null;
+      postNow();
+    }, LIVE_POST_MS);
+  }, [postNow]);
+  // Any change to the document, typed or not (a server change, a dropped
+  // block), and any change to a block's fields.
+  useEffect(() => {
+    if (!editor) return;
+    const onTransaction = ({ transaction }: { transaction: Transaction }) => {
+      if (transaction.docChanged) postSoon();
+    };
+    editor.on("transaction", onTransaction);
+    return () => {
+      editor.off("transaction", onTransaction);
+    };
+  }, [editor, postSoon]);
+  useEffect(() => {
+    postSoon();
+  }, [blocks, postSoon]);
+
+  /** Rows for blocks a snapshot names that this window has never loaded (a
+   *  signal card added in the editing window). The document is not touched. */
+  const fetchingRows = useRef(false);
+  const fetchRows = useCallback(async () => {
+    if (fetchingRows.current) return;
+    fetchingRows.current = true;
+    try {
+      const server = await getNotebook(client);
+      setBlocks((prev) => {
+        const next = blocksMap(server.blocks);
+        for (const [id, b] of prev) if (!next.has(id)) next.set(id, b);
+        for (const [id, f] of Object.entries(liveFields.current ?? {})) {
+          const b = next.get(id);
+          if (b) next.set(id, { ...b, title: f.title ?? b.title, note: f.note ?? b.note, clipOpen: f.clipOpen ?? b.clipOpen });
+        }
+        return next;
+      });
+    } catch {
+      // The next snapshot that names it asks again.
+    } finally {
+      fetchingRows.current = false;
+    }
+  }, [client]);
+
+  const onLive = useRef<(m: LiveMessage) => void>(() => {});
+  // The handler reads this render's editor and saver: kept current after each render.
+  useLayoutEffect(() => {
+    onLive.current = (m: LiveMessage) => {
+      if (m.from === client || !editor || editor.isDestroyed) return;
+      if (m.kind === "hello") {
+        if (holdsRef.current) postNow();
+        return;
+      }
+      if (holdsRef.current) return;
+      if (m.lineage !== saver.currentLineage) return; // another notebook (a Re-analyse)
+      // Text of this window's own, unsent, is never replaced (§4.5).
+      if (saver.hasUnsaved || !carryMerged.current || editor.view.composing) return;
+      lastLiveAt.current = Date.now();
+      liveFields.current = m.blocks;
+      takeServerDoc(editor, m.doc);
+      let unknown = false;
+      setBlocks((prev) => {
+        let next: Map<string, NotebookBlock> | null = null;
+        for (const [id, f] of Object.entries(m.blocks)) {
+          const b = prev.get(id);
+          if (!b) {
+            unknown = true;
+            continue;
+          }
+          const now = { title: f.title ?? b.title, note: f.note ?? b.note, clipOpen: f.clipOpen ?? b.clipOpen };
+          if (b.title === now.title && b.note === now.note && b.clipOpen === now.clipOpen) continue;
+          next ??= new Map(prev);
+          next.set(id, { ...b, ...now });
+        }
+        return next ?? prev;
+      });
+      if (unknown) void fetchRows();
+    };
+  });
+  useEffect(() => {
+    const channel = openLiveChannel((m) => onLive.current(m));
+    liveChannel.current = channel;
+    // A window that opens following asks the editing window for what it shows.
+    if (!holdsRef.current) channel?.post({ kind: "hello", from: client });
+    return () => {
+      if (postTimer.current !== null) clearTimeout(postTimer.current);
+      postTimer.current = null;
+      liveChannel.current = null;
+      channel?.close();
+    };
+  }, [client]);
+
   const serverRevision = useNotebookRevision();
   useEffect(() => {
-    if (serverRevision !== null && serverRevision > saver.currentRevision && !saver.hasUnsaved) {
-      void syncFromServer();
+    if (serverRevision === null || serverRevision <= saver.currentRevision || saver.hasUnsaved) return;
+    // Following a window that is live on the channel: its snapshots, newer than
+    // anything saved, are what this window shows; the server's copy would take
+    // it back in time. Once the channel goes quiet, the server is checked again.
+    const quiet = LIVE_QUIET_MS - (Date.now() - lastLiveAt.current);
+    if (!holdsRef.current && quiet > 0) {
+      const timer = setTimeout(() => {
+        if (!saver.hasUnsaved && Date.now() - lastLiveAt.current >= LIVE_QUIET_MS) void syncFromServer();
+      }, quiet);
+      return () => clearTimeout(timer);
     }
+    void syncFromServer();
   }, [serverRevision, saver, syncFromServer]);
 
   useEffect(() => {

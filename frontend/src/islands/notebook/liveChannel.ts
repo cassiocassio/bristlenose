@@ -1,0 +1,123 @@
+/**
+ * Every window of a project's notebook is live (docs/design-notebook.md §4.5.1,
+ * ruled 8 Dec 2026). The window that edits posts its saver's own snapshot, the
+ * document and every block's title, note and clip state, on the project's
+ * notebook channel; the others apply what changed. Each snapshot is whole, so
+ * a missed one heals with the next: no versions to fall out of step.
+ *
+ * The channel is the notebook's own (opened by this lazy chunk), not the
+ * condition store's: a snapshot per keystroke must not make every page of the
+ * project check the server.
+ */
+
+import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
+import { apiBase } from "../../utils/api";
+import type { NotebookDocNode, SaveBody } from "./notebookApi";
+
+/** Every block's title, note and clip state, as the saver sends them. */
+export type LiveFields = SaveBody["blocks"];
+
+export type LiveMessage =
+  | { kind: "snapshot"; from: string; lineage: string | null; doc: NotebookDocNode; blocks: LiveFields }
+  | { kind: "hello"; from: string };
+
+export interface LiveChannel {
+  post(message: LiveMessage): void;
+  close(): void;
+}
+
+function isMessage(m: unknown): m is LiveMessage {
+  if (!m || typeof m !== "object") return false;
+  const kind = (m as { kind?: unknown }).kind;
+  const from = (m as { from?: unknown }).from;
+  return (kind === "snapshot" || kind === "hello") && typeof from === "string";
+}
+
+/** The project's notebook channel, or null where the page has none. A page
+ *  never hears its own posts. */
+export function openLiveChannel(onMessage: (message: LiveMessage) => void): LiveChannel | null {
+  if (typeof BroadcastChannel === "undefined") return null;
+  const channel = new BroadcastChannel(`bn-notebook:${apiBase()}`);
+  channel.onmessage = (e: MessageEvent) => {
+    if (isMessage(e.data)) onMessage(e.data);
+  };
+  return {
+    post(message) {
+      try {
+        channel.postMessage(message);
+      } catch {
+        // Closed under a post (the lens went): nothing is listening for it here.
+      }
+    },
+    close: () => channel.close(),
+  };
+}
+
+function offsetOf(doc: PMNode, index: number): number {
+  let pos = 0;
+  for (let i = 0; i < index; i++) pos += doc.child(i).nodeSize;
+  return pos;
+}
+
+export interface LiveReplace {
+  tr: Transaction;
+  /** The first top-level block that differs. */
+  start: number;
+  /** The end of the changed run, before and after (exclusive). */
+  endBefore: number;
+  endAfter: number;
+}
+
+/** One transaction that turns `state.doc` into `next` by replacing only the run
+ *  of top-level blocks that differ, so a caret, a block selection and the
+ *  reader's place outside it are kept. Null when the two are the same. */
+export function liveReplace(state: EditorState, next: PMNode): LiveReplace | null {
+  const a = state.doc;
+  const shared = Math.min(a.childCount, next.childCount);
+  let start = 0;
+  while (start < shared && a.child(start).eq(next.child(start))) start += 1;
+  if (start === a.childCount && start === next.childCount) return null;
+  let endBefore = a.childCount;
+  let endAfter = next.childCount;
+  while (endBefore > start && endAfter > start && a.child(endBefore - 1).eq(next.child(endAfter - 1))) {
+    endBefore -= 1;
+    endAfter -= 1;
+  }
+  const content: Fragment = next.content.cut(offsetOf(next, start), offsetOf(next, endAfter));
+  const tr = state.tr.replaceWith(offsetOf(a, start), offsetOf(a, endBefore), content);
+  return { tr, start, endBefore, endAfter };
+}
+
+function scrollerOf(el: Element): Element | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const y = getComputedStyle(p).overflowY;
+    if ((y === "auto" || y === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement;
+}
+
+/** The first top-level block whose bottom is below the top of the view, and
+ *  where its top is now. */
+function readingPlace(view: EditorView): { index: number; top: number } | null {
+  const blocks = view.dom.children;
+  for (let i = 0; i < blocks.length; i++) {
+    const r = blocks[i].getBoundingClientRect();
+    if (r.bottom > 0) return { index: i, top: r.top };
+  }
+  return null;
+}
+
+/** Dispatch a live replace keeping the reader's place: the block they were
+ *  reading stays where it was on screen. WebKit has no scroll anchoring. */
+export function dispatchKeepingPlace(view: EditorView, change: LiveReplace): void {
+  const place = readingPlace(view);
+  view.dispatch(change.tr);
+  if (!place || place.index >= change.start && place.index < change.endBefore) return;
+  const index = place.index < change.start ? place.index : place.index + (change.endAfter - change.endBefore);
+  const el = view.dom.children[index];
+  if (!el) return;
+  const moved = el.getBoundingClientRect().top - place.top;
+  if (moved) scrollerOf(view.dom)?.scrollBy(0, moved);
+}

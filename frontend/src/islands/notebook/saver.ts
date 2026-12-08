@@ -83,6 +83,16 @@ export class NotebookSaver {
     return this.revision;
   }
 
+  get currentLineage(): string | null {
+    return this.lineage;
+  }
+
+  /** What the editor shows now, as it would be saved: posted to the project's
+   *  other windows (§4.5.1). */
+  snapshotForLive(): ReturnType<SaverSource["snapshot"]> {
+    return this.opts.source.snapshot();
+  }
+
   get hasUnsaved(): boolean {
     return this.dirty || this.inFlight !== null;
   }

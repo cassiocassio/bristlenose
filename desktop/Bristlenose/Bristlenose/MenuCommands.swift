@@ -110,7 +110,9 @@ struct MenuCommands: Commands {
         // browser) only where `exposesDebugTools` (local DEBUG + Developer-ID
         // .dmg beta, never App Store/TestFlight); Section 3 (fake-state
         // harness) is `#if DEBUG` only. See docs/design-diagnostics-menu.md.
-        if showDiagnosticsMenu {
+        // Since 8 Dec 2026 the whole menu is off the App Store build
+        // (`DiagnosticsPreference.isAvailable`).
+        if DiagnosticsPreference.isAvailable && showDiagnosticsMenu {
             CommandMenu("Diagnostics") {
                 DiagnosticsMenuContent(
                     ollamaDownload: ollamaDownload,

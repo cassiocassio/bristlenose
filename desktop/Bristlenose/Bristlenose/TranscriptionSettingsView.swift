@@ -63,7 +63,7 @@ struct TranscriptionSettingsView: View {
                 // falls back to Whisper, which uses the model. (They are locked
                 // while a download runs.)
                 EngineSection {
-                    if showDiagnostics {
+                    if DiagnosticsPreference.isAvailable && showDiagnostics {
                         detectedBackendRow
                         modelPicker
                     }

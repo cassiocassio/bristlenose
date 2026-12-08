@@ -68,7 +68,7 @@ That gives four buckets, three of which can appear in a shipping build:
 | Tier | Audience | Gate | Ships to |
 |---|---|---|---|
 | **A — Always-on** | user | none | every channel |
-| **U — User Diagnostics** | user | `showDiagnosticsMenu` preference (off by default) | every channel |
+| **U — User Diagnostics** | user | `showDiagnosticsMenu` preference (off by default), offered only where `DiagnosticsPreference.isAvailable` | Developer-ID `.dmg` + local DEBUG; **off the App Store/TestFlight build since 8 Dec 2026** (owner: may return once it is useful to a regular researcher, so the machinery stays and one constant brings it back) |
 | **V — Developer tools** | developer | `DistributionChannel.exposesDebugTools` (Developer-ID `.dmg` beta + local DEBUG) | beta + dev only, **never** App Store/TestFlight |
 | **D — Developer magic** | nobody | `#if DEBUG` / build-time env | dev machines only |
 

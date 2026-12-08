@@ -21,10 +21,23 @@ enum DiagnosticsPreference {
 
     static let defaultValue = false
 
+    /// Whether this build offers the preference at all. **Not on the App Store
+    /// build** (owner, 8 Dec 2026): the toggle, the menu and everything the
+    /// preference switches on are hidden there; the Developer-ID `.dmg` and
+    /// local Debug builds keep them. The channel test is `exposesDebugTools`,
+    /// so TestFlight goes with the App Store (the two are one build).
+    ///
+    /// Deliberately one switch over intact machinery: the menu may come back
+    /// to the App Store build once it is more useful to a regular researcher,
+    /// and then this line is the whole change. Every reader goes through it,
+    /// either here in `isEnabled` or with `isAvailable && <stored value>`.
+    static let isAvailable = DistributionChannel.current.exposesDebugTools
+
     /// Current effective value — the stored preference, or the build-config
-    /// default when the user has never touched the toggle.
+    /// default when the user has never touched the toggle; always off where
+    /// the build does not offer it, whatever an earlier build stored.
     static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: key) as? Bool ?? defaultValue
+        isAvailable && (defaults.object(forKey: key) as? Bool ?? defaultValue)
     }
 }
 

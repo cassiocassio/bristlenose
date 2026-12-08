@@ -137,30 +137,19 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                // Help text as an in-cell subtitle (title + secondary Text in
-                // the control's label) — the System Settings idiom (cf. Stage
-                // Manager's description), which drops the row keyline the old
-                // separate-Text-row layout drew.
-                Toggle(isOn: $randomProjectIcons) {
-                    Text(i18n.t("settings.appearance.randomIconsLegend"))
-                    Text(i18n.t("settings.appearance.randomIconsHelp"))
-                        .foregroundStyle(.secondary)
-                }
+                // Bare label, no subtitle (owner, 8 Dec 2026): the label says it.
+                Toggle(i18n.t("settings.appearance.randomIconsLegend"), isOn: $randomProjectIcons)
             }
 
             Section {
-                Toggle(isOn: $showAnalysisAnimation) {
-                    Text(i18n.t("settings.appearance.animationLegend"))
-                    Text(i18n.t("settings.appearance.animationHelp"))
-                        .foregroundStyle(.secondary)
-                }
+                Toggle(i18n.t("settings.appearance.animationLegend"), isOn: $showAnalysisAnimation)
             }
 
             Section {
                 // What a run that just succeeded used, on its row for a few
                 // seconds (docs/design-llm-usage.md). Radios, as Appearance
                 // above: three fixed choices, all worth seeing at once. The
-                // help sentence is a group footnote, as Language's is: a long
+                // cost caveat is a group footnote, as Language's is: a long
                 // label beside a radio group would squeeze the radios.
                 Picker(i18n.t("settings.appearance.usageLegend"), selection: $analysisUsage) {
                     Text(i18n.t("settings.appearance.usageTokens"))
@@ -176,23 +165,22 @@ struct AppearanceSettingsView: View {
             }
 
             Section {
-                Toggle(isOn: $showWelcomeOnLaunch) {
-                    Text(i18n.t("settings.appearance.welcomeLegend"))
-                    Text(i18n.t("settings.appearance.welcomeHelp"))
-                        .foregroundStyle(.secondary)
-                }
+                Toggle(i18n.t("settings.appearance.welcomeLegend"), isOn: $showWelcomeOnLaunch)
             }
 
-            Section {
-                // Tier-U diagnostics gate (docs/design-diagnostics-menu.md).
-                // The helper text is where the Web Inspector side-effect is
-                // disclosed — it's not a menu item (no public API to open a
-                // hosted WKWebView's inspector; users right-click ▸ Inspect
-                // Element once enabled).
-                Toggle(isOn: $showDiagnosticsMenu) {
-                    Text(i18n.t("settings.appearance.diagnosticsLegend"))
-                    Text(i18n.t("settings.appearance.diagnosticsHelp"))
-                        .foregroundStyle(.secondary)
+            // Not on the App Store build (`DiagnosticsPreference.isAvailable`).
+            if DiagnosticsPreference.isAvailable {
+                Section {
+                    // Tier-U diagnostics gate (docs/design-diagnostics-menu.md).
+                    // The helper text is where the Web Inspector side-effect is
+                    // disclosed — it's not a menu item (no public API to open a
+                    // hosted WKWebView's inspector; users right-click ▸ Inspect
+                    // Element once enabled).
+                    Toggle(isOn: $showDiagnosticsMenu) {
+                        Text(i18n.t("settings.appearance.diagnosticsLegend"))
+                        Text(i18n.t("settings.appearance.diagnosticsHelp"))
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }

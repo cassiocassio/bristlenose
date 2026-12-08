@@ -19,6 +19,8 @@ import { featureFlags } from "../utils/featureFlags";
 import { isExportMode } from "../utils/exportData";
 
 /** The Notebook's Aa menu (Font, Text Size), lazy: only the Notebook lens shows it. */
+// The export build aliases it to NotebookTypeMenu.export.tsx (vite.export.config.ts): that
+// build inlines lazy imports and must never carry the notebook.
 const NotebookTypeMenu = lazy(() => import("../islands/notebook/NotebookTypeMenu"));
 
 /** Shows it on the Notebook lens only. Its own component so `useLocation` runs

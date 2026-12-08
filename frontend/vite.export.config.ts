@@ -49,6 +49,8 @@ export default defineConfig({
       "../islands/notebook/NotebookToggle": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
       "../islands/notebook/NotebookExportMenu": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
       "../islands/notebook/NotebookExportDialog": path.resolve(__dirname, "src/islands/notebook/notebook.export.tsx"),
+      // The Notebook's Aa menu in the tab bar (NavTools.tsx; design-notebook-type-menu.md).
+      "../islands/notebook/NotebookTypeMenu": path.resolve(__dirname, "src/components/NotebookTypeMenu.export.tsx"),
       // Export Notebook…'s page: the read-only walker boots in this build only.
       "./notebookPageBoot": path.resolve(__dirname, "src/notebookPageBoot.export.tsx"),
     },

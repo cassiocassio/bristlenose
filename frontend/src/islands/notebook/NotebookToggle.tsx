@@ -19,7 +19,8 @@ import { toast } from "../../utils/toast";
 import { getNotebook, newClientId, NotebookRequestError, postQuoteBlock, removeQuoteBlock } from "./notebookApi";
 import { ensureNotebookStrings, NOTEBOOK_STRINGS } from "./notebookStrings";
 import { useQuotesStore } from "../../contexts/QuotesContext";
-import { postNotebookActionState } from "./notebookBridge";
+import { postNotebookActionState, postNotebookAdded } from "./notebookBridge";
+import { pulseNotebook } from "../../utils/notebookPulse";
 import "./notebook-toggle.css";
 
 // ── Membership: what a click made true, over what the quotes load said ──────
@@ -136,8 +137,16 @@ export async function setInNotebook(
     // Only what this click changed goes on the undo stack: a quote already in
     // the notebook keeps its place in the writing when the add is undone
     // (review, 6 Dec: undo took it out too).
-    if (ok === true) landed.push(id);
-    else if (ok === false) {
+    if (ok === true) {
+      landed.push(id);
+      // The Notebook row gulps once per add, when the first quote lands, so a
+      // selection of five is one gulp (owner, 8 Dec 2026). Every trigger comes
+      // through here: the card's button, `n`, the menus, Undo of a remove.
+      if (on && landed.length === 1) {
+        pulseNotebook();
+        postNotebookAdded();
+      }
+    } else if (ok === false) {
       const was = before.get(id);
       if (was === undefined) overrides.delete(id);
       else overrides.set(id, was);

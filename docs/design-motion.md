@@ -186,6 +186,7 @@ Every state transition in the UI falls into one of these **semantic categories**
 | K5 | **Sidebar rail button click** | rest / pressed | Brief scale dip (1→0.92→1) | 120ms | **No** |
 | K6 | **Export button** | rest / pressed / downloading | Scale dip on press, then activity indicator | 120ms + spinner | **No** |
 | K7 | **Copy-to-clipboard** | rest / copied | Brief checkmark flash or colour pulse | 200ms | Partial (toast, but trigger has no feedback) |
+| K8 | **Notebook row "eaten"** (an add lands) | rest / gulping | On the *destination*: the Notebook tab (web) and rail row (Mac) scale 1→1.06→1, peak at 30 %, standard enter curve both ways; Reduce Motion: ink lifts 60 % toward the accent and back over 300ms, nothing moves. Once per add, never on remove or refusal. `--bn-eaten-*` tokens, `EatenPulse` in `LensRail.swift`, pinned by `tests/test_notebook_pulse_parity.py`; chosen in `docs/mockups/notebook-pulse-lab.html` | 220ms | ✓ Done (8 Dec 2026, notebook-lens branch) |
 
 ### 4.3 ENABLE / DISABLE — "Flipping a power switch"
 

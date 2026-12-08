@@ -8,7 +8,7 @@
 
 enum WelcomeTimelineCSS {
     static let shipped = #"""
-/* ════ bristlenose/theme/tokens.css — lines 1–523 ════ */
+/* ════ bristlenose/theme/tokens.css — lines 1–539 ════ */
 /* Design tokens — the single source of truth for all visual decisions.
 
    This file contains STRUCTURAL tokens (layout, spacing, radii, transitions),
@@ -353,6 +353,22 @@ enum WelcomeTimelineCSS {
     --bn-arrival-colour: var(--bn-colour-highlight);
     --bn-arrival-duration: 5s;
     --bn-arrival-easing: ease-out;
+
+    /* Eaten — the Notebook lens's row takes something in: one small gulp on
+       the destination, so the researcher sees where the quote went
+       (organisms/global-nav.css bn-eaten, frontend/src/utils/notebookPulse.ts).
+       "Gulp", chosen by the owner on 8 Dec 2026 in
+       docs/mockups/notebook-pulse-lab.html: grow to the scale with the
+       standard enter curve, peak at 30 % (a keyframe offset, so written in
+       the keyframes), settle with the same curve. Under Reduce Motion nothing
+       moves: the row's ink lifts toward the accent and back instead. The Mac
+       rail plays the same numbers (LensRail.swift, EatenPulse; pinned by
+       tests/test_notebook_pulse_parity.py). */
+    --bn-eaten-scale: 1.06;
+    --bn-eaten-duration: 220ms;
+    --bn-eaten-ease: cubic-bezier(0, 0, 0.2, 1);
+    --bn-eaten-highlight-duration: 300ms;
+    --bn-eaten-highlight-mix: 60%;
 
     /* Tentative — what a proposal wears while nobody has decided it: an AutoCode
        tag on a quote card or in Screens (atoms/badge.css .badge-proposed), the

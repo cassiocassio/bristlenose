@@ -16,6 +16,7 @@ import { resetConditionStore, startConditionPolling } from "../contexts/Conditio
 import { apiGet } from "../utils/api";
 import { resetScreensAvailability } from "../islands/screens/availability";
 import { _resetExportCache } from "../utils/exportData";
+import { pulseNotebook } from "../utils/notebookPulse";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -99,6 +100,16 @@ describe("NavBar", () => {
     // The Notebook lens's link is there while its flag is on (on, on the
     // notebook-lens branch; docs/design-notebook.md).
     expect(links).toHaveLength(6 + (featureFlags.notebook ? 1 : 0));
+  });
+
+  it.runIf(featureFlags.notebook)("marks the Notebook tab to gulp when something is added, and no other", () => {
+    // utils/notebookPulse.ts; the gulp itself is global-nav.css's bn-eaten.
+    renderNavBar("/report/quotes/");
+    const notebook = screen.getByText("Notebook");
+    expect(notebook).not.toHaveAttribute("data-eaten");
+    act(() => pulseNotebook());
+    expect(notebook).toHaveAttribute("data-eaten");
+    expect(document.querySelectorAll("[data-eaten]")).toHaveLength(1);
   });
 
   it("has no Notebook tab in an exported report", () => {

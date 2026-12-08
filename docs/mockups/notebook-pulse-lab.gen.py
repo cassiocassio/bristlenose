@@ -309,14 +309,14 @@ body {
         quieter one.</td></tr>
     </table>
 
-    <h2>How it will be built (after a preset is chosen)</h2>
+    <h2>Chosen: Gulp (owner, 8 Dec 2026), and how it is built</h2>
     <p>One seam: <code>setInNotebook</code> (<code>NotebookToggle.tsx</code>) is where every add from outside
     the notebook succeeds: the card's button, <code>n</code>, the Quotes menu and the context menu all reach it,
     so any later trigger gets the pulse for free. It fires once per add (a selection of five is one gulp, when
     the first lands), and not on a remove, a refusal, or "already in the notebook". On the web the Notebook
-    tab plays these keyframes with the Web Animations API; in the Mac app the page tells the app with one
+    tab plays the <code>bn-eaten</code> keyframes in <code>organisms/global-nav.css</code> (the <code>--bn-eaten-*</code> tokens); in the Mac app the page tells the app with one
     bridge message and the rail's row plays the same curve with a SwiftUI keyframe animation, under the
-    system's Reduce Motion.</p>
+    system's Reduce Motion. Under Reduce Motion both show the brighten only (60 %, 300 ms), the lab's default fallback.</p>
   </section>
 </main>
 
@@ -459,7 +459,7 @@ document.querySelectorAll('input[name="scheme"]').forEach((r) => r.addEventListe
 document.querySelectorAll('input[name="palette"]').forEach((r) => r.addEventListener("change", () => {
   document.documentElement.setAttribute("data-color-theme", r.value);
 }));
-apply("Gulp + brighten");
+apply("Gulp");
 </script>
 </body>
 </html>

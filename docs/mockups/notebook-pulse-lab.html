@@ -6,7 +6,7 @@
 <title>Notebook pulse lab</title>
 <style>
 /* ════════════ The shipped theme, inlined by notebook-pulse-lab.gen.py ════════════ */
-/* ════ bristlenose/theme/tokens.css — lines 1–524 ════ */
+/* ════ bristlenose/theme/tokens.css — lines 1–540 ════ */
 /* Design tokens — the single source of truth for all visual decisions.
 
    This file contains STRUCTURAL tokens (layout, spacing, radii, transitions),
@@ -351,6 +351,22 @@
     --bn-arrival-colour: var(--bn-colour-highlight);
     --bn-arrival-duration: 5s;
     --bn-arrival-easing: ease-out;
+
+    /* Eaten — the Notebook lens's row takes something in: one small gulp on
+       the destination, so the researcher sees where the quote went
+       (organisms/global-nav.css bn-eaten, frontend/src/utils/notebookPulse.ts).
+       "Gulp", chosen by the owner on 8 Dec 2026 in
+       docs/mockups/notebook-pulse-lab.html: grow to the scale with the
+       standard enter curve, peak at 30 % (a keyframe offset, so written in
+       the keyframes), settle with the same curve. Under Reduce Motion nothing
+       moves: the row's ink lifts toward the accent and back instead. The Mac
+       rail plays the same numbers (LensRail.swift, EatenPulse; pinned by
+       tests/test_notebook_pulse_parity.py). */
+    --bn-eaten-scale: 1.06;
+    --bn-eaten-duration: 220ms;
+    --bn-eaten-ease: cubic-bezier(0, 0, 0.2, 1);
+    --bn-eaten-highlight-duration: 300ms;
+    --bn-eaten-highlight-mix: 60%;
 
     /* Tentative — what a proposal wears while nobody has decided it: an AutoCode
        tag on a quote card or in Screens (atoms/badge.css .badge-proposed), the
@@ -1012,7 +1028,7 @@
     }
 }
 
-/* ════ bristlenose/theme/organisms/global-nav.css — lines 1–468 ════ */
+/* ════ bristlenose/theme/organisms/global-nav.css — lines 1–497 ════ */
 /* Organism: global-nav — top-level tab bar for report navigation */
 
 .bn-global-nav {
@@ -1066,6 +1082,35 @@
 .bn-tab.active {
     color: var(--bn-colour-accent);
     border-bottom-color: var(--bn-colour-accent);
+}
+
+/* Eaten: the Notebook tab takes something in (frontend/src/utils/notebookPulse.ts
+   sets data-eaten; tokens --bn-eaten-*). One gulp: grow to the scale by 30 %,
+   settle by 100 %, both on the standard enter curve. Not on the active tab:
+   the researcher is already looking at the notebook. Under reduced motion
+   nothing moves: the ink lifts toward the accent and back. */
+@keyframes bn-eaten {
+    0%   { transform: scale(1); animation-timing-function: var(--bn-eaten-ease); }
+    30%  { transform: scale(var(--bn-eaten-scale)); animation-timing-function: var(--bn-eaten-ease); }
+    100% { transform: scale(1); }
+}
+
+@keyframes bn-eaten-highlight {
+    0%   { animation-timing-function: var(--bn-eaten-ease); }
+    30%  {
+        color: color-mix(in srgb, var(--bn-colour-accent) var(--bn-eaten-highlight-mix), var(--bn-colour-muted));
+        animation-timing-function: var(--bn-eaten-ease);
+    }
+}
+
+.bn-tab[data-eaten]:not(.active) {
+    animation: bn-eaten var(--bn-eaten-duration);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bn-tab[data-eaten]:not(.active) {
+        animation: bn-eaten-highlight var(--bn-eaten-highlight-duration);
+    }
 }
 
 /* Spacer pushes icon tabs to the right (the sealed static report's nav). */
@@ -1703,14 +1748,14 @@ body {
         quieter one.</td></tr>
     </table>
 
-    <h2>How it will be built (after a preset is chosen)</h2>
+    <h2>Chosen: Gulp (owner, 8 Dec 2026), and how it is built</h2>
     <p>One seam: <code>setInNotebook</code> (<code>NotebookToggle.tsx</code>) is where every add from outside
     the notebook succeeds: the card's button, <code>n</code>, the Quotes menu and the context menu all reach it,
     so any later trigger gets the pulse for free. It fires once per add (a selection of five is one gulp, when
     the first lands), and not on a remove, a refusal, or "already in the notebook". On the web the Notebook
-    tab plays these keyframes with the Web Animations API; in the Mac app the page tells the app with one
+    tab plays the <code>bn-eaten</code> keyframes in <code>organisms/global-nav.css</code> (the <code>--bn-eaten-*</code> tokens); in the Mac app the page tells the app with one
     bridge message and the rail's row plays the same curve with a SwiftUI keyframe animation, under the
-    system's Reduce Motion.</p>
+    system's Reduce Motion. Under Reduce Motion both show the brighten only (60 %, 300 ms), the lab's default fallback.</p>
   </section>
 </main>
 
@@ -1853,7 +1898,7 @@ document.querySelectorAll('input[name="scheme"]').forEach((r) => r.addEventListe
 document.querySelectorAll('input[name="palette"]').forEach((r) => r.addEventListener("change", () => {
   document.documentElement.setAttribute("data-color-theme", r.value);
 }));
-apply("Gulp + brighten");
+apply("Gulp");
 </script>
 </body>
 </html>

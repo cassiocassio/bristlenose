@@ -2,7 +2,7 @@
  * The right-click menu on the notebook's blocks: one list, built here from what
  * is picked, and drawn twice (docs/mockups/notebook-block-menus.html, ruled
  * 7 Dec 2026). The Mac app draws it with AppKit from the page's context
- * target; the browser draws it in the page (BlockMenu.tsx). Neither decides
+ * target; the browser draws it in the page (BlockMenuPanel.tsx). Neither decides
  * what is in it, so the two cannot drift.
  *
  * The rules every menu follows:
@@ -178,13 +178,22 @@ export function blockMenuKey(item: BlockMenuItem): [string, number | undefined] 
   }
 }
 
+/** Whether an item wears a tick: only Heading, on a heading. `on` says Unstar
+ *  and Hide Clip too, but those say it in their words (`blockMenuKey`). */
+export const blockMenuChecked = (item: BlockMenuItem) => item.command === "heading" && Boolean(item.on);
+
 /** The menu as the right-click message carries it to the Mac app: each item
- *  with its words' key, so the app draws exactly the words the browser does. */
-export function blockMenuWire(menu: BlockMenu): { command: BlockCommand; key: string; count?: number; on?: boolean }[][] {
+ *  with its words' key and its tick, so the app draws exactly what the browser does. */
+export function blockMenuWire(menu: BlockMenu): { command: BlockCommand; key: string; count?: number; checked?: boolean }[][] {
   return menu.map((g) =>
     g.map((item) => {
       const [key, count] = blockMenuKey(item);
-      return { command: item.command, key, ...(count !== undefined ? { count } : {}), ...(item.on ? { on: true } : {}) };
+      return {
+        command: item.command,
+        key,
+        ...(count !== undefined ? { count } : {}),
+        ...(blockMenuChecked(item) ? { checked: true } : {}),
+      };
     }),
   );
 }

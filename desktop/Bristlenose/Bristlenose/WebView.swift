@@ -77,7 +77,25 @@ final class BristlenoseWebView: WKWebView {
         case .toggleNotebook: handler.menuAction("toggleNotebook")
         case .showInNotebook: handler.menuAction("showInNotebook")
         case .copyQuote(let domId): handler.menuAction("copyQuote", payload: ["domId": domId])
+        case .notebookBlock(let command): notebookBlock(command, handler: handler, sender: sender)
         case .reload: handler.reloadWebView()
+        }
+    }
+
+    /// The notebook's block menu. Cut and Copy are the web view's own, as the
+    /// Edit menu's are: the page answers them for the picked blocks. Paste is
+    /// too, once the page has said where it lands (after the blocks, as in
+    /// Notes; owner, 7 Dec 2026). Everything else is the page's.
+    private func notebookBlock(_ command: String, handler: BridgeHandler, sender: Any?) {
+        switch command {
+        case "cut": NSApp.sendAction(#selector(NSText.cut(_:)), to: self, from: sender)
+        case "copy": NSApp.sendAction(#selector(NSText.copy(_:)), to: self, from: sender)
+        case "paste":
+            handler.menuAction("notebookBlock", payload: ["command": command]) { [weak self] in
+                guard let self else { return }
+                NSApp.sendAction(#selector(NSText.paste(_:)), to: self, from: nil)
+            }
+        default: handler.menuAction("notebookBlock", payload: ["command": command])
         }
     }
 

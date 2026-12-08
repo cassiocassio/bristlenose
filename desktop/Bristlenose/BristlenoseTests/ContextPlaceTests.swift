@@ -171,4 +171,24 @@ struct ContextPlaceContractTests {
             #expect(target.card?.inNotebookLens ?? false == inLens)
         }
     }
+
+    /// The notebook's block menu, as the page builds it (contextPlace.test.ts
+    /// checks each `wire.blocks` against blockMenu.ts).
+    @Test func everyBlockMenuThePageBuildsDecodes() throws {
+        let cases = try #require(try contract()["blockMenus"] as? [[String: Any]])
+        #expect(cases.count >= 2)
+        for c in cases {
+            let wire = try #require(c["wire"] as? [String: Any])
+            let target = try #require(ContextTarget.from(wire), "\(c["what"] ?? "?")")
+            let groups = try #require(wire["blocks"] as? [[[String: Any]]])
+            let blocks = try #require(target.blocks)
+            #expect(blocks.map(\.count) == groups.map(\.count))
+            for (got, want) in zip(blocks.joined(), groups.joined()) {
+                #expect(got.command == want["command"] as? String)
+                #expect(got.key == want["key"] as? String)
+                #expect(got.count == want["count"] as? Int)
+                #expect(got.checked == want["checked"] as? Bool)
+            }
+        }
+    }
 }

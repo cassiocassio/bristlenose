@@ -70,6 +70,8 @@ enum ReportContextMenu {
         /// The notebook (docs/design-notebook.md §13): the card's toggle, and its block.
         case toggleNotebook, showInNotebook
         case copyQuote(String)
+        /// An item of the notebook's block menu, by the page's name for it.
+        case notebookBlock(String)
         case reload
     }
 
@@ -104,6 +106,17 @@ enum ReportContextMenu {
         receiver: AnyObject, action: Selector
     ) {
         removeNeverKept(from: menu)
+        // The notebook's blocks: the page's whole menu, nothing of WebKit's
+        // (its text items are about words, and the block menu is about blocks).
+        if notebookLens, let blocks = target?.blocks, !blocks.isEmpty {
+            menu.removeAllItems()
+            for (i, group) in blocks.enumerated() {
+                if i > 0 { menu.addItem(.separator()) }
+                for item in group { menu.addItem(blockItem(item, t: t, plural: plural, receiver, action)) }
+            }
+            tidySeparators(menu)
+            return
+        }
         if target?.link == .inReport {
             let image = menu.items.contains { $0.identifier.map(WebKit.imageItems.contains) == true }
             for item in menu.items {
@@ -274,6 +287,17 @@ enum ReportContextMenu {
             ])
         }
         return groups
+    }
+
+    /// One item of the notebook's block menu, in the words the page named.
+    static func blockItem(
+        _ item: ContextBlockItem, t: (String) -> String, plural: (String, Int) -> String,
+        _ receiver: AnyObject, _ action: Selector
+    ) -> NSMenuItem {
+        let title = item.count.map { plural(item.key, $0) } ?? t(item.key)
+        let menuItem = makeItem(title, .notebookBlock(item.command), receiver, action)
+        if item.checked == true { menuItem.state = .on }
+        return menuItem
     }
 
     static func navTitle(_ place: ContextPlace, _ t: (String) -> String) -> String {

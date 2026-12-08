@@ -146,8 +146,8 @@ export interface ContextBlockItem {
   command: string;
   key: string;
   count?: number;
-  /** Heading's tick. */
-  on?: boolean;
+  /** The item wears a tick (Heading, on a heading). */
+  checked?: boolean;
 }
 
 /** Where the notebook lens answers "is this right-click on its blocks, and what is

@@ -268,6 +268,35 @@ struct ReportContextMenuTests {
         #expect(!titles(reading).contains("removeFromNotebook"))
     }
 
+    /// The notebook's block menu (blockMenu.ts, ruled 7 Dec 2026): the page's
+    /// list, in the page's words, in place of everything WebKit offered; a
+    /// count reads its plural key; Heading wears its tick.
+    @Test func blocksDrawThePagesMenuAndNothingElse() {
+        let m = menu([W.copyLink, nil, W.reload, W.shareMenu])
+        apply(m, ContextTarget(seq: 1, place: nil, blocks: [
+            [.init(command: "cut", key: "notebook.blockMenu.cut"),
+             .init(command: "copyQuotes", key: "common.export.copyQuotesCount", count: 2)],
+            [.init(command: "heading", key: "notebook.format.heading", checked: true),
+             .init(command: "star", key: "notebook.blockMenu.unstar")],
+            [.init(command: "delete", key: "notebook.blockMenu.delete")],
+        ]), editing: true)
+        #expect(titles(m) == ["cut", "copyQuotesCount:2", "—", "heading", "unstar", "—", "delete"])
+        #expect(m.items[3].state == .on)
+        #expect(m.items[4].state == .off) // Unstar says its state in words
+        #expect(m.items[0].state == .off)
+        #expect(commands(m) == [.notebookBlock("cut"), .notebookBlock("copyQuotes"),
+                                .notebookBlock("heading"), .notebookBlock("star"), .notebookBlock("delete")])
+    }
+
+    @Test func noBlockMenuWhileTheLensIsOff() {
+        let m = pageMenu
+        ReportContextMenu.apply(to: m, target: ContextTarget(seq: 1, place: nil, blocks: [
+            [.init(command: "cut", key: "notebook.blockMenu.cut")],
+        ]), isEditing: false, t: t, notebookLens: false,
+            receiver: Receiver(), action: #selector(Receiver.pick(_:)))
+        #expect(!titles(m).contains("cut"))
+    }
+
     @Test func noNotebookItemsWhileTheLensIsOffOrTheCardHasNone() {
         let card = ContextCard(domId: "q", starred: false, place: nil, notebook: .init(removes: true, here: true))
         let off = ReportContextMenu.cardGroups(card, t: { $0 }, notebookLens: false).flatMap { $0 }

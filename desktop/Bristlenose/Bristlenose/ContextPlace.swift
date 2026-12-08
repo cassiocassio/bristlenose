@@ -79,6 +79,27 @@ struct ContextCard: Codable, Hashable {
     }
 }
 
+/// One item of the notebook's block menu (frontend/src/islands/notebook/blockMenu.ts):
+/// the page builds the whole menu and says each item's words by key, so the app
+/// draws exactly what a browser draws. `command` is the page's own name for what
+/// the item does; the app runs Cut, Copy and Paste itself and hands the rest back.
+struct ContextBlockItem: Codable, Hashable {
+    let command: String
+    /// The locale key of its words; a plural key when `count` is given.
+    let key: String
+    let count: Int?
+    /// The item wears a tick (Heading, on a heading). Unstar and Hide Clip say
+    /// their state in their words, never with a tick.
+    let checked: Bool?
+
+    init(command: String, key: String, count: Int? = nil, checked: Bool? = nil) {
+        self.command = command
+        self.key = key
+        self.count = count
+        self.checked = checked
+    }
+}
+
 /// One right-click's `context-target` message.
 struct ContextTarget: Codable, Equatable {
     /// A link into this report (its href is a loopback address that dies with
@@ -96,13 +117,18 @@ struct ContextTarget: Codable, Equatable {
     let here: Bool
     let card: ContextCard?
     let link: Link?
+    /// On the notebook's blocks: the whole menu, groups of items, drawn in place
+    /// of every other item (blockMenu.ts; ruled 7 Dec 2026).
+    let blocks: [[ContextBlockItem]]?
 
-    init(seq: Int, place: ContextPlace?, here: Bool = false, card: ContextCard? = nil, link: Link? = nil) {
+    init(seq: Int, place: ContextPlace?, here: Bool = false, card: ContextCard? = nil, link: Link? = nil,
+         blocks: [[ContextBlockItem]]? = nil) {
         self.seq = seq
         self.place = place
         self.here = here
         self.card = card
         self.link = link
+        self.blocks = blocks
     }
 
     /// Nil for a body this build cannot read in full.

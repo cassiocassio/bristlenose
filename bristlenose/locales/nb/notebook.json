@@ -142,5 +142,15 @@
   "grip": {
     "move": "Dra for å flytte. Klikk for å velge.",
     "moveSection": "Dra for å flytte med delen. Klikk for å velge, og dra så for å flytte bare overskriften."
+  },
+  "type": {
+    "button": "Format",
+    "font": "Font",
+    "serif": "Serif",
+    "sansSerif": "Sans Serif",
+    "textSize": "Tekststørrelse",
+    "small": "Liten",
+    "medium": "Middels",
+    "large": "Stor"
   }
 }

@@ -2,9 +2,9 @@
  * The gutter's + (docs/design-notebook.md §9.2, the mockup's `.nb-plus`): beside
  * the block under the pointer, a + that starts an empty line below it and opens
  * the insert menu there. Pointer only, as the format bar is: `/` is the
- * keyboard's way, and on the Mac Format ▸ Insert… (⇧⌘I) too, which below a
- * selected card or blocks does what the + does (the browser has no such key:
- * Ctrl+Shift+I opens the developer tools on Windows). So it is out of the tab
+ * keyboard's way, and on the Mac the menu item Format ▸ Insert… too (no key for
+ * now, owner 8 Dec 2026), which below a selected card or blocks does what the +
+ * does. So it is out of the tab
  * order and hidden from assistive technology. Not while the page is only being
  * read.
  *

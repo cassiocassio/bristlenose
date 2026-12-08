@@ -142,5 +142,15 @@
   "grip": {
     "move": "Zum Bewegen ziehen. Zum Auswählen klicken.",
     "moveSection": "Zum Bewegen mit dem Abschnitt ziehen. Klicken, um auszuwählen, dann ziehen, um nur die Überschrift zu bewegen."
+  },
+  "type": {
+    "button": "Format",
+    "font": "Schrift",
+    "serif": "Serife",
+    "sansSerif": "Serifenlos",
+    "textSize": "Textgröße",
+    "small": "Klein",
+    "medium": "Mittel",
+    "large": "Groß"
   }
 }

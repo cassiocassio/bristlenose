@@ -142,5 +142,15 @@
   "grip": {
     "move": "Faites glisser pour déplacer. Cliquez pour sélectionner.",
     "moveSection": "Faites glisser pour déplacer avec sa section. Cliquez pour sélectionner, puis faites glisser pour déplacer le titre seul."
+  },
+  "type": {
+    "button": "Format",
+    "font": "Police",
+    "serif": "Empattement",
+    "sansSerif": "Sans sérif",
+    "textSize": "Taille du texte",
+    "small": "Petite",
+    "medium": "Moyenne",
+    "large": "Grande"
   }
 }

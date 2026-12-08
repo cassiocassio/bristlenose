@@ -62,6 +62,7 @@ export type BridgeMessage =
   | ({ type: "search-badge-styles" } & BadgeStyles)
   | { type: "focus-mode"; active: boolean }
   | { type: "display-prefs"; layout: string; density: number; breaks: string }
+  | { type: "notebook-type-prefs"; font: string; size: string }
   | { type: "screens-arrangement"; custom: boolean }
   | {
       type: "undo-state";
@@ -457,6 +458,16 @@ export function postFocusMode(active: boolean): void {
  */
 export function postDisplayPrefs(prefs: { layout: string; density: number; breaks: string }): void {
   postNativeMessage({ type: "display-prefs", ...prefs });
+}
+
+/**
+ * Mirror the Notebook's Font and Text Size to the native Format menu's ticks and
+ * the toolbar popover (docs/design-notebook-type-menu.md). The Display shape: the
+ * SPA owns and saves them; native only mirrors. Fires on mount, which re-syncs a
+ * new web view.
+ */
+export function postNotebookTypePrefs(prefs: { font: string; size: string }): void {
+  postNativeMessage({ type: "notebook-type-prefs", ...prefs });
 }
 
 /**

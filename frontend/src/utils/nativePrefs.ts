@@ -44,6 +44,9 @@ export const MIRRORED_PREF_KEYS: readonly string[] = [
   // on/off and detail, and the Signals working panel, which is one answer for every card.
   "bn-transcript-timeline",
   "bn-signal-working-open",
+  // The Notebook's type (docs/design-notebook-type-menu.md): per viewer, never in the document.
+  "bn-notebook-font",
+  "bn-notebook-size",
 ];
 
 /** Keys mirrored by prefix. Serve always names the project "1", so in

@@ -3303,6 +3303,15 @@ struct ContentView: View {
                 }
             }
 
+            // Contextual — Notebook tab: the Aa popover, Font, Text Size and Break Long
+            // Quoted Paragraphs (docs/design-notebook-type-menu.md §3.2). Format ▸ Font
+            // and Text Size are the menu bar's path to the same choices.
+            if bridgeHandler.activeTab == .notebook {
+                ToolbarItem(placement: .primaryAction) {
+                    NotebookFormatButton(bridgeHandler: bridgeHandler, i18n: i18n)
+                }
+            }
+
             // Contextual — Codebook tab: the Codebook Library picker. Promotes
             // the existing `Codes ▸ Browse Codebooks…` menu command (same
             // action string, same `books.vertical` symbol) into the toolbar,

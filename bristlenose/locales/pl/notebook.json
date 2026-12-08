@@ -164,5 +164,15 @@
   "grip": {
     "move": "Przeciągnij, aby przenieść. Kliknij, aby zaznaczyć.",
     "moveSection": "Przeciągnij, aby przenieść razem z sekcją. Kliknij, aby zaznaczyć, a potem przeciągnij, aby przenieść sam nagłówek."
+  },
+  "type": {
+    "button": "Format",
+    "font": "Czcionka",
+    "serif": "Szeryfowa",
+    "sansSerif": "Bezszeryfowa",
+    "textSize": "Wielkość tekstu",
+    "small": "Mały",
+    "medium": "Średni",
+    "large": "Duży"
   }
 }

@@ -142,5 +142,15 @@
   "grip": {
     "move": "Dra för att flytta. Klicka för att välja.",
     "moveSection": "Dra för att flytta med avsnittet. Klicka för att välja och dra sedan för att flytta bara rubriken."
+  },
+  "type": {
+    "button": "Format",
+    "font": "Typsnitt",
+    "serif": "Serif",
+    "sansSerif": "Sans Serif",
+    "textSize": "Textstorlek",
+    "small": "Liten",
+    "medium": "Medel",
+    "large": "Stor"
   }
 }

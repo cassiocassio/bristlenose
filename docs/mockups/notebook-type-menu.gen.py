@@ -85,8 +85,6 @@ def s(ref: str) -> str:
 # notebook namespace already).
 NEW = {
     "format": "Format",
-    "notebookFont": "Notebook Font",
-    "notebookTextSize": "Notebook Text Size",
     "font": "Font",
     "serif": "Serif",
     "sansSerif": "Sans Serif",
@@ -108,8 +106,8 @@ FORMAT_ITEMS = [
     (s("notebook:format.bold"), "⌘B"),
     (s("notebook:format.italic"), "⌘I"),
     (s("notebook:format.highlight"), "⇧⌘H"),
-    (s("notebook:format.heading"), "⌥⌘2"),
-    (s("notebook:insert.menuItem"), "⇧⌘I"),
+    (s("notebook:format.heading"), ""),
+    (s("notebook:insert.menuItem"), ""),
     None,
     (s("notebook:format.moveBlockUp"), "⌥⌘↑"),
     (s("notebook:format.moveBlockDown"), "⌥⌘↓"),
@@ -204,12 +202,12 @@ def mac_menu(rows: list[str | None], cls: str, style: str) -> str:
 
 def format_menu_frame(on_notebook: bool) -> str:
     """The menu bar's Format menu: its shipped items, a separator, then the two type submenus,
-    named for the Notebook. Off the Notebook every item dims (HIG: disable, don't hide), and a
+    plain Font and Text Size (owner, 8 Dec: "leave them simply Font and Text Size and dim"). Off the Notebook every item dims (HIG: disable, don't hide), and a
     submenu still opens to show the current choice, dimmed."""
     dim = not on_notebook
     rows: list[str | None] = [None if i is None else mac_item(i[0], i[1], dim=dim) for i in FORMAT_ITEMS]
-    rows += [None, mac_item(NEW["notebookFont"], sub=True, hl=True),
-             mac_item(NEW["notebookTextSize"], sub=True, dim=dim)]
+    rows += [None, mac_item(NEW["font"], sub=True, hl=True),
+             mac_item(NEW["textSize"], sub=True, dim=dim)]
     sub = [mac_item(NEW["serif"], on=True, dim=dim), mac_item(NEW["sansSerif"], dim=dim)]
     bar = (
         '<div class="mk-menubar"><b></b><span>Bristlenose</span><span>File</span><span>Edit</span>'
@@ -338,7 +336,7 @@ def browser(content: str) -> str:
 
 MENU_NEW = [NEW["font"], NEW["serif"], NEW["sansSerif"], NEW["textSize"], NEW["small"], NEW["medium"],
             NEW["large"], BREAKS + " (reworded)"]
-BAR_NEW = [NEW["notebookFont"], NEW["notebookTextSize"], NEW["serif"], NEW["sansSerif"], NEW["small"],
+BAR_NEW = [NEW["font"], NEW["textSize"], NEW["serif"], NEW["sansSerif"], NEW["small"],
            NEW["medium"], NEW["large"]]
 
 
@@ -358,19 +356,18 @@ def note(text: str) -> str:
 
 
 FRAMES = [
-    frame("format", "Mac app · Format ▸ Notebook Font, on the Notebook lens",
-          "the Format menu's shipped items, then the type submenus named for the Notebook", BAR_NEW,
+    frame("format", "Mac app · Format ▸ Font, on the Notebook lens",
+          "the Format menu's shipped items (Heading and Insert… without keys), then the type submenus", BAR_NEW,
           format_menu_frame(True)),
-    frame("format-quotes", "Mac app · Format ▸ Notebook Font, on the Quotes lens",
+    frame("format-quotes", "Mac app · Format ▸ Font, on the Quotes lens",
           "every item dimmed; the submenu still opens and shows the choice, dimmed", BAR_NEW,
           format_menu_frame(False)),
     note(
         "<p>Dimmed, not hidden, on every other lens: the HIG asks for it (\u201cdisable the action instead "
         "of hiding it\u201d; a submenu stays available when its items are not), and the menu's other items "
-        "already dim off the Notebook. The names carry the scope: \u201cNotebook Font\u201d cannot be read as "
-        "the Font of the selected text (what Format \u25b8 Font means in Pages and TextEdit, two rows below "
-        "Bold), nor as a setting for Quotes. Break Long Quoted Paragraphs is not here: a minor preference, "
-        "kept to the toolbar popover.</p>"),
+        "already dim off the Notebook. Plain Font and Text Size (owner, 8 Dec); the dimming says where they "
+        "apply. Heading and Insert\u2026 have no key for now. Break Long Quoted Paragraphs is not here: a "
+        "minor preference, kept to the toolbar popover.</p>"),
     frame("toolbar", "Mac app · the toolbar's Aa, open",
           "its own popover, beside Export; the defaults", MENU_NEW + [NEW["format"] + " (the button's name)"],
           mac_window(page(PAGE_FULL), "Bank sign-up study", toolbar_popover()), live=True),
@@ -621,12 +618,10 @@ def scope_table() -> str:
 
 
 STRING_ROWS = [
-    ("type.notebookFont", NEW["notebookFont"], "the menu bar's Format submenu: the scope in the name"),
-    ("type.notebookTextSize", NEW["notebookTextSize"], "the menu bar's Format submenu: the scope in the name"),
-    ("type.font", NEW["font"], "toolbar popover header, web group label (both shown on the Notebook only)"),
+    ("type.font", NEW["font"], "Format submenu, toolbar popover header, web group label"),
     ("type.serif", NEW["serif"], "glossary row first (design-notebook §14)"),
     ("type.sansSerif", NEW["sansSerif"], "glossary row first; HIG title case"),
-    ("type.textSize", NEW["textSize"], "toolbar popover header, web group label"),
+    ("type.textSize", NEW["textSize"], "Format submenu, toolbar popover header, web group label"),
     ("type.small / type.medium / type.large", "Small · Medium · Large", "own keys: adjectives agree with their noun"),
     ("type.button", NEW["format"], "the toolbar Aa's name and the web tab's label; Apple's own word for its "
      "Format menu in each language"),
@@ -647,8 +642,7 @@ DECISIONS = """
 <ol>
 <li><b>Text Size: Small (17), Medium (19), Large (21)</b>, or more steps.</li>
 <li><b>The toolbar's Aa is named Format</b> (its label and tooltip).</li>
-<li><b>The menu bar's names: Notebook Font and Notebook Text Size</b> (scope in the name; two more keys), or
-plain Font and Text Size (the dimming alone says Notebook).</li>
+<li><s>The menu bar's names</s> <b>Decided 8 Dec: plain Font and Text Size, dimmed off the Notebook.</b></li>
 <li><s>Break Long Quoted Paragraphs in Quotes' View ▸ Display</s> <b>Decided 8 Dec: removed there too</b>; it
 stays in the Quotes popover and the web Display menu.</li>
 <li><b>The widest column, 36 em, is about 77 characters of Georgia</b>: just past Bringhurst's 75. Keep it (you

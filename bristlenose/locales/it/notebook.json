@@ -142,5 +142,15 @@
   "grip": {
     "move": "Trascina per spostare. Fai clic per selezionare.",
     "moveSection": "Trascina per spostare con la sua sezione. Fai clic per selezionare, poi trascina per spostare solo il titolo."
+  },
+  "type": {
+    "button": "Formato",
+    "font": "Font",
+    "serif": "Serif",
+    "sansSerif": "Sans serif",
+    "textSize": "Dimensioni testo",
+    "small": "Piccolo",
+    "medium": "Medio",
+    "large": "Grande"
   }
 }

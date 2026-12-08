@@ -142,5 +142,15 @@
   "grip": {
     "move": "Siirrä vetämällä. Valitse napsauttamalla.",
     "moveSection": "Siirrä osion kanssa vetämällä. Valitse napsauttamalla ja siirrä sitten pelkkä otsikko vetämällä."
+  },
+  "type": {
+    "button": "Muoto",
+    "font": "Fontti",
+    "serif": "Serif",
+    "sansSerif": "Sans serif",
+    "textSize": "Tekstin koko",
+    "small": "Pieni",
+    "medium": "Normaali",
+    "large": "Suuri"
   }
 }

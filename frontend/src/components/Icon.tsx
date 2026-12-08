@@ -83,6 +83,12 @@ const ICONS = {
   densityCompact: AArrowDown,
   densityNormal: ALargeSmall,
   densitySpacious: AArrowUp,
+  /** The Notebook's Text Size: Small / Medium / Large, the same small A, "Aa" and big A, for what they
+   *  say here plainly (docs/design-notebook-type-menu.md); the Mac's slider ends `textformat.size.smaller`
+   *  / `textformat.size.larger`. Its Aa button reuses `display`, the reading-appearance mark. */
+  textSizeSmall: AArrowDown,
+  textSizeMedium: ALargeSmall,
+  textSizeLarge: AArrowUp,
   /** Settings (pick: the gear, over settings-2's sliders). */
   settings: Settings,
   /** Help (pick: circle-help, over info). */

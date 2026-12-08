@@ -49,6 +49,7 @@ import {
   postQuoteActionState,
   postFocusMode,
   postDisplayPrefs,
+  postNotebookTypePrefs,
   postSubtitlePrefs,
   postPanelState,
   postTimelineState,
@@ -57,6 +58,7 @@ import {
 import { toggleFocusMode, useFocusMode } from "../contexts/FocusModeStore";
 import { setQuoteEdits, toggleQuoteEdits, useQuoteEdits } from "../contexts/QuoteEditsStore";
 import { getDisplayPrefs, setDisplayPref, subscribeDisplayPrefs, normaliseDensity, type Layout } from "../contexts/DisplayPrefsStore";
+import { getNotebookType, setNotebookType, subscribeNotebookType } from "../contexts/NotebookTypeStore";
 import { useSubtitlePrefs } from "../utils/subtitlePrefs";
 import { getPlayerOpen, getPlayerPlaying } from "../contexts/PlayerContext";
 import type { CatchUpArmed } from "../utils/api";
@@ -405,6 +407,15 @@ function AppShell() {
     const post = () => postDisplayPrefs(getDisplayPrefs());
     post();
     return subscribeDisplayPrefs(post);
+  }, [embedded]);
+
+  // The Notebook's Font and Text Size, mirrored the same way to the Format
+  // menu's ticks and the toolbar popover (design-notebook-type-menu.md).
+  useEffect(() => {
+    if (!embedded) return;
+    const post = () => postNotebookTypePrefs(getNotebookType());
+    post();
+    return subscribeNotebookType(post);
   }, [embedded]);
 
   // Mirror the subtitle preferences to the native menus' checkmarks. Keyed on
@@ -810,6 +821,14 @@ function AppShell() {
           if (v === "on" || v === "off") setDisplayPref("breaks", v);
           break;
         }
+        // The Notebook's Format ▸ Font / Text Size and its toolbar popover; the
+        // store ignores a value it does not know.
+        case "setNotebookFont":
+          setNotebookType("font", (payload as { value?: unknown } | undefined)?.value);
+          break;
+        case "setNotebookSize":
+          setNotebookType("size", (payload as { value?: unknown } | undefined)?.value);
+          break;
         case "zoomIn":
           applyZoom(getZoom() + ZOOM_STEP);
           break;

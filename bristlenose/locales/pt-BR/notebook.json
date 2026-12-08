@@ -142,5 +142,15 @@
   "grip": {
     "move": "Arraste para mover. Clique para selecionar.",
     "moveSection": "Arraste para mover com a seção. Clique para selecionar e depois arraste para mover só o título."
+  },
+  "type": {
+    "button": "Formatar",
+    "font": "Fonte",
+    "serif": "Serifa",
+    "sansSerif": "Sem Serifa",
+    "textSize": "Tamanho do texto",
+    "small": "Pequeno",
+    "medium": "Médio",
+    "large": "Grande"
   }
 }

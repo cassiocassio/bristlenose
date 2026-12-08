@@ -324,6 +324,12 @@ final class BridgeHandler: ObservableObject {
     /// Resets on `reset()` because a new web view re-posts on mount.
     @Published var displayPrefs: DisplayPrefs = .standard
 
+    /// The Notebook's Font and Text Size, mirrored from the SPA
+    /// (`notebook-type-prefs`), for the Format menu's ticks and the toolbar
+    /// popover. The SPA owns and saves them. Resets on `reset()`: a new web
+    /// view re-posts on mount.
+    @Published var notebookTypePrefs: NotebookTypePrefs = .standard
+
     /// Whether the Screens board has a card placed by hand, so View ▸ Tidy
     /// enables only when there is something to tidy. Mirrored from the SPA
     /// (`screens-arrangement`), which owns the arrangement and re-posts on mount.
@@ -377,6 +383,8 @@ final class BridgeHandler: ObservableObject {
         // Reading modes (decision #182, 9 Nov 2026): the transcript timeline,
         // and the Signals working panel, one answer for every card.
         "bn-transcript-timeline", "bn-signal-working-open",
+        // The Notebook's type (docs/design-notebook-type-menu.md).
+        "bn-notebook-font", "bn-notebook-size",
     ]
     /// Keys taken by prefix. Serve always names the project "1", so the quote
     /// grouping is in practice one key.
@@ -1602,6 +1610,10 @@ final class BridgeHandler: ObservableObject {
             // message with a value it could not have sent changes nothing.
             if let prefs = DisplayPrefs(message: body), prefs != displayPrefs { displayPrefs = prefs }
 
+        case "notebook-type-prefs":
+            // Sole writer, the Display shape: a mirror, never a second source of truth.
+            if let prefs = NotebookTypePrefs(message: body), prefs != notebookTypePrefs { notebookTypePrefs = prefs }
+
         case "screens-arrangement":
             // Sole writer: a mirror of the Screens lens's arrangement, for the
             // View-menu Tidy row. The lens re-posts on mount.
@@ -1911,6 +1923,7 @@ final class BridgeHandler: ObservableObject {
         searchBadgeStyles = .empty
         focusModeActive = false
         displayPrefs = .standard
+        notebookTypePrefs = .standard
         screensArrangementCustom = false
         // The saved values, which the next webview is seeded with.
         playerSubtitlesOn = UserDefaults.standard.bool(forKey: Self.playerSubtitlesKey)

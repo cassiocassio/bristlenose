@@ -164,5 +164,15 @@
   "grip": {
     "move": "Přetažením přesunete. Kliknutím vyberete.",
     "moveSection": "Přetažením přesunete i s celou sekcí. Kliknutím vyberete, pak přetažením přesunete jen nadpis."
+  },
+  "type": {
+    "button": "Formát",
+    "font": "Písmo",
+    "serif": "Patkové",
+    "sansSerif": "Bezpatkové",
+    "textSize": "Velikost textu",
+    "small": "Malá",
+    "medium": "Střední",
+    "large": "Velká"
   }
 }

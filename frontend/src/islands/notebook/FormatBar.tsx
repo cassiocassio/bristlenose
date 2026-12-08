@@ -6,8 +6,8 @@
  * only being read. The link button the spec lists waits for a link field,
  * which neither the spec nor the mockup draws yet.
  *
- * **Pointer only.** Format ▸ (§13) and the editor's own keys (⌘B, ⌘I, ⇧⌘H,
- * ⌥⌘2) are the keyboard and VoiceOver path, so the bar is out of the tab order
+ * **Pointer only.** Format ▸ (§13) and the editor's own keys (⌘B, ⌘I, ⇧⌘H;
+ * Heading has no key for now, owner 8 Dec 2026) are the keyboard and VoiceOver path, so the bar is out of the tab order
  * and hidden from assistive technology: a focusable bar would take the focus
  * from the page and vanish with it (found by review). Its buttons act on
  * mouse-down, so the selection they act on stays, and it waits for the mouse to

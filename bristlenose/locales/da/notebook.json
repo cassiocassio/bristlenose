@@ -142,5 +142,15 @@
   "grip": {
     "move": "Træk for at flytte. Klik for at vælge.",
     "moveSection": "Træk for at flytte med afsnittet. Klik for at vælge, og træk så for at flytte kun overskriften."
+  },
+  "type": {
+    "button": "Format",
+    "font": "Skrift",
+    "serif": "Serif",
+    "sansSerif": "Sans Serif",
+    "textSize": "Tekststørrelse",
+    "small": "Lille",
+    "medium": "Medium",
+    "large": "Stor"
   }
 }

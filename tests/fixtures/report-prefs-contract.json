@@ -20,7 +20,9 @@
     "bn-display-breaks",
     "bn-focus-mode",
     "bn-transcript-timeline",
-    "bn-signal-working-open"
+    "bn-signal-working-open",
+    "bn-notebook-font",
+    "bn-notebook-size"
   ],
   "key_prefixes": [
     "bristlenose-quote-grouping-"

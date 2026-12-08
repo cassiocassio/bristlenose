@@ -103,6 +103,7 @@ import { CardPieces, Piece, PieceText } from "./CardPieces";
 import { sameVersion, type CardVersion } from "./cardVersion";
 import type { SignalCardPieces } from "../SignalsPage";
 import "./notebook.css";
+import { NotebookTypeMeasure } from "./notebookTypeMeasure";
 import { ensureNotebookStrings } from "./notebookStrings";
 import { setNotebookBlock, setNotebookDirty, setNotebookFlusher } from "./notebookFlush";
 
@@ -1199,7 +1200,7 @@ function NotebookEditor({
     };
   }, []);
 
-  // Format ▸ Insert… (⌘⇧I, §9.2): a "/" at the caret, which opens the menu.
+  // Format ▸ Insert… (§9.2; no key for now, owner 8 Dec 2026): a "/" at the caret, which opens the menu.
   useEffect(() => {
     if (!editor) return;
     const onMenu = (e: Event) => {
@@ -2186,6 +2187,7 @@ function NotebookEditor({
 
   return (
     <section className="bn-notebook" data-readonly={readOnly || undefined}>
+      <NotebookTypeMeasure />
       {diverged ? (
         <div className="bn-nb-banner" role="note">
           <span>{t("banner.diverged")}</span>

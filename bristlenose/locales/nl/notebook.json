@@ -142,5 +142,15 @@
   "grip": {
     "move": "Sleep om te verplaatsen. Klik om te selecteren.",
     "moveSection": "Sleep om met de sectie te verplaatsen. Klik om te selecteren en sleep dan om alleen de kop te verplaatsen."
+  },
+  "type": {
+    "button": "Opmaak",
+    "font": "Lettertype",
+    "serif": "Schreefletter",
+    "sansSerif": "Schreefloos",
+    "textSize": "Tekstgrootte",
+    "small": "Klein",
+    "medium": "Middelgroot",
+    "large": "Groot"
   }
 }

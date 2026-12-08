@@ -131,5 +131,15 @@
   "grip": {
     "move": "拖移以移動，按一下以選取。",
     "moveSection": "拖移以連同整節移動。按一下選取後再拖移，則只移動標題。"
+  },
+  "type": {
+    "button": "格式",
+    "font": "字體",
+    "serif": "襯線體",
+    "sansSerif": "無襯線體",
+    "textSize": "文字大小",
+    "small": "小",
+    "medium": "中",
+    "large": "大"
   }
 }

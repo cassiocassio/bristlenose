@@ -142,5 +142,15 @@
   "grip": {
     "move": "Taşımak için sürükleyin. Seçmek için tıklayın.",
     "moveSection": "Bölümüyle birlikte taşımak için sürükleyin. Yalnızca başlığı taşımak için önce tıklayıp seçin, sonra sürükleyin."
+  },
+  "type": {
+    "button": "Biçim",
+    "font": "Font",
+    "serif": "Çentikli",
+    "sansSerif": "Çentiksiz",
+    "textSize": "Metin puntosu",
+    "small": "Küçük",
+    "medium": "Orta",
+    "large": "Büyük"
   }
 }

@@ -133,7 +133,9 @@ export function baseExtensions() {
     Title,
     Paragraph,
     Text,
-    Heading.configure({ levels: [2] }),
+    // No key for Heading for now (owner, 8 Dec 2026): TipTap's own ⌥⌘1–6 are
+    // switched off; Format ▸ Heading, the format bar and typing "## " remain.
+    Heading.extend({ addKeyboardShortcuts: () => ({}) }).configure({ levels: [2] }),
     Bold,
     Italic,
     Highlight,

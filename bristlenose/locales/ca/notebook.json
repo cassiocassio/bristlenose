@@ -142,5 +142,15 @@
   "grip": {
     "move": "Arrossega per moure. Fes clic per seleccionar.",
     "moveSection": "Arrossega per moure amb la seva secció. Fes clic per seleccionar i després arrossega per moure només el títol."
+  },
+  "type": {
+    "button": "Format",
+    "font": "Tipus de lletra",
+    "serif": "Serif",
+    "sansSerif": "Sans Serif",
+    "textSize": "Mida del text",
+    "small": "Petita",
+    "medium": "Mitjana",
+    "large": "Gran"
   }
 }

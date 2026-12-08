@@ -142,5 +142,15 @@
   "grip": {
     "move": "Drag to move. Click to select.",
     "moveSection": "Drag to move with its section. Click to select, then drag to move the heading alone."
+  },
+  "type": {
+    "button": "Format",
+    "font": "Font",
+    "serif": "Serif",
+    "sansSerif": "Sans Serif",
+    "textSize": "Text Size",
+    "small": "Small",
+    "medium": "Medium",
+    "large": "Large"
   }
 }

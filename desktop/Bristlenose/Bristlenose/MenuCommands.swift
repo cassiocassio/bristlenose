@@ -532,12 +532,11 @@ private struct FormatMenuContent: View {
             Button(i18n.t("notebook.format.heading"), systemImage: "textformat.size") {
                 bridgeHandler.menuAction("formatHeading")
             }
-            .keyboardShortcut("2", modifiers: [.command, .option])
+            // No shortcut for Heading or Insert… for now (owner, 8 Dec 2026).
             .disabled(!onNotebook)
             Button(i18n.t("notebook.insert.menuItem"), systemImage: "plus.square") {
                 bridgeHandler.menuAction("formatInsert")
             }
-            .keyboardShortcut("i", modifiers: [.command, .shift])
             .disabled(!onNotebook)
             Divider()
             Button(i18n.t("notebook.format.moveBlockUp"), systemImage: "arrow.up") {
@@ -550,7 +549,40 @@ private struct FormatMenuContent: View {
             }
             .keyboardShortcut(.downArrow, modifiers: [.command, .option])
             .disabled(!onNotebook || !bridgeHandler.notebookCanMoveDown)
+
+            Divider()
+            // The Notebook's type (docs/design-notebook-type-menu.md §3.3). Present on every
+            // lens and dimmed off the Notebook (HIG: disable, don't hide): the submenu still
+            // opens and shows the current choice, dimmed; its rows are what is disabled. A
+            // choice goes as the toolbar popover's does; the SPA validates, saves and mirrors
+            // it back (`notebook-type-prefs`). Not gated on a native field having the keyboard:
+            // these change the page's type, not the text being edited.
+            Menu(i18n.t("notebook.type.font")) {
+                ForEach([("serif", "notebook.type.serif"), ("sans", "notebook.type.sansSerif")], id: \.0) { value, key in
+                    Toggle(i18n.t(key), isOn: Binding(
+                        get: { bridgeHandler.notebookTypePrefs.font == value },
+                        set: { _ in bridgeHandler.menuAction("setNotebookFont", payload: ["value": value]) }
+                    ))
+                    .disabled(!onNotebookType)
+                }
+            }
+            Menu(i18n.t("notebook.type.textSize")) {
+                ForEach([("small", "notebook.type.small"), ("medium", "notebook.type.medium"),
+                         ("large", "notebook.type.large")], id: \.0) { value, key in
+                    Toggle(i18n.t(key), isOn: Binding(
+                        get: { bridgeHandler.notebookTypePrefs.size == value },
+                        set: { _ in bridgeHandler.menuAction("setNotebookSize", payload: ["value": value]) }
+                    ))
+                    .disabled(!onNotebookType)
+                }
+            }
         }
+    }
+
+    /// The type choices need only a live Notebook; a lens gate on a `menuAction`
+    /// reads `commandTab` (desktop/CLAUDE.md, Menu bar).
+    private var onNotebookType: Bool {
+        bridgeHandler.canDispatch && bridgeHandler.commandTab == .notebook
     }
 }
 

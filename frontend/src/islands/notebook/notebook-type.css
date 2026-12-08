@@ -1,0 +1,64 @@
+/* The Notebook's type: Font, Text Size and the leading
+   (docs/design-notebook-type-menu.md; mockup docs/mockups/notebook-type-menu.html).
+
+   NotebookTypeStore sets data-bn-nb-font and data-bn-nb-size on <html>; these
+   rules move only the custom properties notebook.css already declares on
+   .bn-notebook, and the face of .bn-nb-doc. What reads them is the researcher's
+   writing alone: quote and signal cards reset to their own face, size and
+   leading (.bn-nb-evidence), the title and headings keep their own tight
+   leading, and chips keep their own face and size. Kept apart from notebook.css
+   so the writing room's tuned values stay in one place.
+
+   Specificity: html[...] .bn-notebook (and html .bn-notebook) beat notebook.css's
+   .bn-notebook, whatever the load order. */
+
+/* Font: Serif (notebook.css's --bn-font-editorial) or Sans Serif, the body face
+   (San Francisco in the app, Inter or Segoe in a browser). */
+html[data-bn-nb-font="sans"] .bn-nb-doc {
+  font-family: var(--bn-font-body);
+}
+
+/* Text Size: Small 17 px, Medium 19 px (notebook.css's tuned value), Large 21 px. */
+html[data-bn-nb-size="small"] .bn-notebook {
+  --bn-nb-size: 1.0625rem;
+}
+html[data-bn-nb-size="large"] .bn-notebook {
+  --bn-nb-size: 1.3125rem;
+}
+
+/* The leading, after Bringhurst (Elements of Typographic Style §2.1.2, §2.2.1):
+   longer lines take more lead, a taller x-height more, bigger type relatively
+   less. notebookTypeMeasure.tsx measures, on resize and on a change of face or
+   size, the column's characters a line (--bn-nb-cpl), the face's x-height in em
+   (--bn-nb-xh) and the size in px (--bn-nb-size-px), and sets them on <html>.
+   These defaults are the tuned page (Georgia, 19 px, a full 36 em column of
+   about 77 characters), where every term is zero and the leading is 1.5, so the
+   page reads as tuned before the first measure lands. Held between 1.35 and 1.7.
+   The coefficients are the design's, not Bringhurst's; tune them here. */
+html {
+  --bn-nb-cpl: 77;
+  --bn-nb-xh: 0.481;
+  --bn-nb-size-px: 19;
+}
+html .bn-notebook {
+  --bn-nb-leading: clamp(
+    1.35,
+    calc(
+      1.5 + 0.005 * (var(--bn-nb-cpl) - 77) + (var(--bn-nb-xh) - 0.481)
+        + 2 * (1 / var(--bn-nb-size-px) - 1 / 19)
+    ),
+    1.7
+  );
+}
+
+/* The browser menu's Font rows (NotebookTypeMenu.tsx): "Aa" set in the face it
+   chooses, in the icon slot. The slot is the menu icon's 1em of the row's text
+   (atoms/icon.css), so the labels line up with the Text Size rows below. */
+.bn-nb-type-aa {
+  display: inline-block;
+  flex: none;
+  font-size: 0.8em;
+  inline-size: 1.25em;
+  line-height: 1;
+  text-align: center;
+}

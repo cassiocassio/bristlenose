@@ -7,13 +7,31 @@
  * it, so an open export menu closes as the window crosses that width.
  */
 
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
+import { useInRouterContext, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { setNavTools } from "../contexts/SidebarStore";
 import { ExportDropdown } from "./ExportDropdown";
 import { RefreshButton } from "./RefreshButton";
 import { useBarMeasure } from "./navBarMeasure";
 import { Icon } from "./Icon";
+import { featureFlags } from "../utils/featureFlags";
+import { isExportMode } from "../utils/exportData";
+
+/** The Notebook's Aa menu (Font, Text Size), lazy: only the Notebook lens shows it. */
+const NotebookTypeMenu = lazy(() => import("../islands/notebook/NotebookTypeMenu"));
+
+/** Shows it on the Notebook lens only. Its own component so `useLocation` runs
+ *  only inside a router (the tab bar is also drawn without one, in tests). */
+function NotebookTypeSlot() {
+  const { pathname } = useLocation();
+  if (!featureFlags.notebook || isExportMode() || !/^\/report\/notebook(\/|$)/.test(pathname)) return null;
+  return (
+    <Suspense fallback={null}>
+      <NotebookTypeMenu />
+    </Suspense>
+  );
+}
 
 export interface NavToolsProps {
   onExportReport?: () => void;
@@ -29,6 +47,8 @@ export function NavTools({ onExportReport, onSendToMiro, onSendToFigJam, onSetti
   const probeFull = useRef<HTMLSpanElement>(null);
   const probeCondensed = useRef<HTMLSpanElement>(null);
   const hasExport = !!(onExportReport && onSendToMiro);
+  // The Notebook has no lens toolbar, so its Aa menu sits here, beside Export, on that lens only.
+  const inRouter = useInRouterContext();
   useBarMeasure(root, ":scope > .bn-tab-icon, :scope > .export-dropdown-wrapper > .bn-tab-icon", probeFull, probeCondensed, setNavTools, String(hasExport), false);
   return (
     <div className="bn-tab-tools" ref={root}>
@@ -46,6 +66,7 @@ export function NavTools({ onExportReport, onSendToMiro, onSendToFigJam, onSetti
           onSendToFigJam={onSendToFigJam}
         />
       )}
+      {inRouter && <NotebookTypeSlot />}
       <button
         className="bn-tab bn-tab-icon"
         aria-label={t("nav.settings")}

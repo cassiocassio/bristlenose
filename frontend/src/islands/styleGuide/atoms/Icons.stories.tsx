@@ -25,7 +25,8 @@ const ALL: Record<IconName, true> = {
   show: true, hide: true, search: true, zoomIn: true, zoomOut: true, edit: true, refresh: true,
   export: true, folder: true, tag: true, contents: true, heatmap: true, quotes: true, screens: true,
   discussion: true, timeline: true, focus: true, display: true, layoutColumns: true, layoutSingle: true,
-  densityCompact: true, densityNormal: true, densitySpacious: true, settings: true, help: true,
+  densityCompact: true, densityNormal: true, densitySpacious: true,
+  textSizeSmall: true, textSizeMedium: true, textSizeLarge: true, settings: true, help: true,
   revert: true, external: true, add: true, play: true, success: true, info: true, warning: true,
   failed: true, broken: true, ai: true, pinned: true, playground: true, minus: true, reset: true, notebookAdd: true, inNotebook: true,
 };

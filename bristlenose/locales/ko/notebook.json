@@ -127,5 +127,9 @@
     "count_other": "{{words}}단어",
     "readingTime_other": "읽는 데 {{count}}분",
     "selected_other": "{{words}}단어 중 {{selected}}단어"
+  },
+  "grip": {
+    "move": "드래그하여 이동, 클릭하여 선택",
+    "moveSection": "드래그하면 섹션과 함께 이동합니다. 클릭하여 선택한 다음 드래그하면 제목만 이동합니다."
   }
 }

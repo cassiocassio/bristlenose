@@ -160,5 +160,9 @@
     "selected_few": "{{selected}} z {{words}} slov",
     "selected_many": "{{selected}} z {{words}} slova",
     "selected_other": "{{selected}} z {{words}} slov"
+  },
+  "grip": {
+    "move": "Přetažením přesunete. Kliknutím vyberete.",
+    "moveSection": "Přetažením přesunete i s celou sekcí. Kliknutím vyberete, pak přetažením přesunete jen nadpis."
   }
 }

@@ -138,5 +138,9 @@
     "readingTime_other": "{{count}} min de lectura",
     "selected_one": "{{selected}} de {{words}} paraula",
     "selected_other": "{{selected}} de {{words}} paraules"
+  },
+  "grip": {
+    "move": "Arrossega per moure. Fes clic per seleccionar.",
+    "moveSection": "Arrossega per moure amb la seva secció. Fes clic per seleccionar i després arrossega per moure només el títol."
   }
 }

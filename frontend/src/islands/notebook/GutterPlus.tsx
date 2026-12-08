@@ -23,15 +23,19 @@
  * with it, where a card's own grip sits (8 Dec; the lab's grip table,
  * docs/design-notebook-margin-states.md §5): a click picks the block, ⌘-click
  * (Ctrl-click off the Mac) adds it to the picked blocks or takes it out, and a
- * drag moves it, or every picked block when it is one of them. Pointer only,
- * as the + is: Shift-↑/↓ and ⌥⌘↑/↓ are the keyboard's way.
+ * drag moves it, or every picked block when it is one of them. A heading's
+ * grip carries its section, as ⌥⌘↑/↓ moves it; picked first, the heading moves
+ * alone (a selection beats the section; owner, 8 Dec 2026), and its tooltip
+ * says so. Pointer only, as the + is: Shift-↑/↓ and ⌥⌘↑/↓ are the keyboard's way.
  */
 
 import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Icon } from "../../components/Icon";
-import { GUTTER, asPicked, blockStart, extendPick, gripPick, pickKey, pickedBlocks, startCarry } from "./blockSelection";
+import { useTranslation } from "react-i18next";
+import { GUTTER, asPicked, blockStart, extendPick, gripPick, pickKey, pickedBlocks, sectionSpan, startCarry } from "./blockSelection";
+import { liftLook } from "./carryLook";
 import "./gutter-grip.css";
 import { OPEN_MENU } from "./insertMenu";
 import { FROM_SERVER } from "./evidence";
@@ -111,6 +115,7 @@ export function addBelow(editor: Editor, index: number): void {
 }
 
 export function GutterPlus({ editor, editable }: { editor: Editor; editable: boolean }) {
+  const { t } = useTranslation("notebook");
   const [spot, setSpot] = useState<Spot | null>(null);
   /** What is drawn, as a key: a move that changes nothing redraws nothing. */
   const drawn = useRef("");
@@ -272,6 +277,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     );
   }
   const index = spot.index;
+  const heading = index < view.state.doc.childCount && view.state.doc.child(index).type.name === "heading";
   return (
     <>
       {plus}
@@ -280,6 +286,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
         className="bn-nb-grip bn-nb-text-grip"
         aria-hidden="true"
         draggable
+        title={t(heading ? "grip.moveSection" : "grip.move")}
         style={{ top: spot.gripTop, left: spot.grip, height: spot.gripHeight }}
         // Held, the grip stays drawn while the press turns into a drag.
         onMouseDown={() => {
@@ -297,9 +304,11 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
           if (index >= view.state.doc.childCount) return e.preventDefault();
           dragging.current = true;
           const picked = pickedBlocks(view.state.selection);
-          startCarry(view, picked.includes(index) ? [...picked] : [index], e.dataTransfer);
-          const block = view.nodeDOM(blockStart(view.state.doc, index));
-          if (block instanceof Element) e.dataTransfer.setDragImage(block, 0, 0);
+          // Picked: what is picked. Not: the block, and a heading's section.
+          const span = sectionSpan(view.state.doc, index);
+          const blocks = picked.includes(index) ? [...picked] : Array.from({ length: span }, (_, k) => index + k);
+          startCarry(view, blocks, e.dataTransfer);
+          liftLook(view, blocks, e.nativeEvent);
         }}
         onDragEnd={() => {
           pressing.current = false;

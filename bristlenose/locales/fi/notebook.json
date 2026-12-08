@@ -138,5 +138,9 @@
     "readingTime_other": "{{count}} min lukuaika",
     "selected_one": "{{selected}}/{{words}} sana",
     "selected_other": "{{selected}}/{{words}} sanaa"
+  },
+  "grip": {
+    "move": "Siirrä vetämällä. Valitse napsauttamalla.",
+    "moveSection": "Siirrä osion kanssa vetämällä. Valitse napsauttamalla ja siirrä sitten pelkkä otsikko vetämällä."
   }
 }

@@ -440,7 +440,11 @@ PRESETS = {
     "E": {"grip": "lines", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
 }
 DRAG_PRESETS = {
-    "built": {"ghost": "snapshot", "was": "stay", "go": "line", "drop": "instant", "ghostOp": 0.92, "srcOp": 0.4, "section": False, "live": False},
+    # The product (owner, 8 Dec 2026; frontend/src/islands/notebook/carryLook.ts):
+    # the Sortable preset at card opacity 0.86. The fly into the stack is the
+    # lab's alone: the browser's drag picture is one still image.
+    "built": {"ghost": "lifted", "was": "collapse", "go": "gap", "drop": "settle", "ghostOp": 0.86, "srcOp": 0.4, "section": True, "live": False},
+    "before": {"ghost": "snapshot", "was": "stay", "go": "line", "drop": "instant", "ghostOp": 0.92, "srcOp": 0.4, "section": False, "live": False},
     "lifted": {"ghost": "lifted", "was": "fade", "go": "line", "drop": "settle", "ghostOp": 1, "srcOp": 0.35, "section": True, "live": False},
     # The owner's settings, 8 Dec 2026 (card opacity 0.86).
     "sortable": {"ghost": "lifted", "was": "collapse", "go": "gap", "drop": "settle", "ghostOp": 0.86, "srcOp": 0.4, "section": True, "live": False},
@@ -450,6 +454,7 @@ DRAG_PRESETS = {
 }
 DRAG_NAMES = {
     "built": "As built",
+    "before": "Before 8 Dec",
     "lifted": "Lifted card, line",
     "sortable": "Sortable: page makes room",
     "slot": "Slot",
@@ -600,7 +605,7 @@ COMMENTARY = """
 <li>The +'s hover: a filled square, a round, or a ring?</li>
 <li>Where the + sits: the first line, the seam, or the new line's baseline? And should its hover mark where the block will go?</li>
 <li>Should the grip frame the block it would carry on hover (off here; the toggle turns it on)?</li>
-<li>Dragging: what follows the pointer (the browser's picture, a lifted card, a label), what's left where it was, and whether the page makes room or shows the line? <b>Owner, 6 Dec:</b> a lifted card, and the page makes room: the Sortable preset, now the lab's default. Of its parts, only the glide into place is beyond the browser's own drag (above).</li>
+<li>Dragging: what follows the pointer (the browser's picture, a lifted card, a label), what's left where it was, and whether the page makes room or shows the line? <b>Owner, 6 Dec:</b> a lifted card, and the page makes room: the Sortable preset. <b>8 Dec:</b> at card opacity 0.86, with several carried as a stack of up to 10 first lines, a true picture up to 40% of the window; built on the browser's own drag (<code>carryLook.ts</code>) and now "As built". The one part the product cannot draw is "they fly to the pointer": the browser's drag picture is one still image.</li>
 <li>Should a heading carry its section when dragged? ⌥⌘↑/↓ on a heading already moves its section (<code>blockSelection.ts</code>); the lab's toggle tries it for the grip. <b>Owner, 6 Dec:</b> yes, on by default (every preset but As built, which mirrors the product's grips on cards only).</li>
 <li>Several blocks: how tall a true picture may be before it becomes a stack (40% of the window here), how many rows the stack shows (ten, as the Finder), first lines or whole blocks, the flight on or off, and the room it opens (full while the next block's head stays in view, as the owner proposed).</li>
 </ol>
@@ -1216,7 +1221,7 @@ for (const k of ['ghostOp', 'srcOp']) document.getElementById('dg-' + k).addEven
 for (const k of ['section', 'live']) document.getElementById('dg-' + k).addEventListener('change', (e) => dragSet(k, e.target.checked));
 root('.mk-dpresets button').forEach((b) => b.addEventListener('click', () => dragPreset(b.dataset.p)));
 dragSet('menu', false); dragSet('room', 'head'); dragSet('fit', 40); dragSet('rows', 10); dragSet('first', true); dragSet('fly', true);
-dragPreset('sortable');
+dragPreset('built');
 """
 
 HTML = f"""<!DOCTYPE html>

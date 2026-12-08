@@ -138,5 +138,9 @@
     "readingTime_other": "{{count}} dk okuma",
     "selected_one": "{{selected}} / {{words}} kelime",
     "selected_other": "{{selected}} / {{words}} kelime"
+  },
+  "grip": {
+    "move": "Taşımak için sürükleyin. Seçmek için tıklayın.",
+    "moveSection": "Bölümüyle birlikte taşımak için sürükleyin. Yalnızca başlığı taşımak için önce tıklayıp seçin, sonra sürükleyin."
   }
 }

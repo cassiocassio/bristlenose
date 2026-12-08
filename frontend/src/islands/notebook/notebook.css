@@ -80,6 +80,84 @@
   background: var(--bn-colour-accent);
 }
 
+/* Carrying blocks by the grip (carryLook.ts; owner, 6 and 8 Dec 2026, the grip
+   lab's "Sortable: page makes room"). Where they were closes up; the selection's
+   frames go while they are carried (they would frame nothing). */
+.bn-nb-doc > .bn-nb-carried { display: none; }
+.bn-block-frame-host:has(.bn-nb-carried) .bn-block-frame-layer { visibility: hidden; }
+/* The gutter's + and grip stay where the carried block was, which is now
+   beside another block: they go until the drag ends (the grip stays in the page,
+   as the drag's source must). */
+body:has(.bn-nb-doc > .bn-nb-carried) :is(.bn-nb-plus, .bn-nb-plus-cue, .bn-nb-text-grip) { visibility: hidden; }
+/* The drag's picture, made off the screen once as the drag starts. It takes the
+   notebook's class so the copies are drawn as on the page. */
+.bn-notebook.bn-nb-ghost {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: -10000px;
+  inline-size: max-content;
+  max-inline-size: none;
+  margin: 0;
+  pointer-events: none;
+}
+/* A lifted card: the selection's block frame, lifted, no taller than 8rem (it
+   fades out), so it never covers the page the pointer is reading. */
+.bn-nb-ghost-card {
+  position: relative;
+  padding: var(--bn-block-frame-bleed);
+  background: var(--bn-block-frame-fill);
+  border: 1px solid var(--bn-block-frame-keyline);
+  border-radius: var(--bn-block-frame-radius);
+  box-shadow: var(--bn-block-frame-lift);
+}
+.bn-nb-ghost-card > .bn-nb-doc {
+  max-block-size: 8rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+}
+.bn-nb-ghost-card > .bn-nb-doc.bn-nb-ghost-fits { -webkit-mask-image: none; mask-image: none; }
+.bn-nb-ghost .bn-nb-evidence { margin-block: 0; }
+/* Blocks picked apart, or a run too tall to show: a stack of first lines, as
+   the Finder lists a drag of several files. */
+.bn-nb-ghost-stack { position: relative; display: grid; gap: 3px; }
+.bn-nb-ghost-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: 4px 10px;
+  background: var(--bn-colour-bg);
+  border: 1px solid var(--bn-colour-border);
+  border-radius: var(--bn-radius-md);
+  box-shadow: var(--bn-control-raised-shadow);
+  font-family: var(--bn-font-body);
+  font-size: var(--bn-text-caption);
+  line-height: 1.45;
+  white-space: nowrap;
+  color: var(--bn-colour-text);
+}
+.bn-nb-ghost-row-text { overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
+.bn-nb-ghost-row[data-kind="heading"] .bn-nb-ghost-row-text { font-weight: var(--bn-weight-emphasis); }
+.bn-nb-ghost-row-who { flex: none; color: var(--bn-colour-muted); }
+/* More than one block: a count, as the Finder badges a drag of several files. */
+.bn-nb-ghost-count {
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-end: -8px;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: var(--bn-radius-pill);
+  background: var(--bn-colour-accent);
+  color: #fff;
+  font: 600 11px/18px var(--bn-font-body);
+  text-align: center;
+}
+/* Beside the pointer, not at the far end of a wide stack. */
+.bn-nb-ghost-stack > .bn-nb-ghost-count { inset-block-start: -10px; inset-inline-start: 26px; inset-inline-end: auto; }
+
 /* The subtitle under the title (owner, 8 Dec 2026; wordCount.ts): the page's
    word count and reading time, or the words selected. Drawn from an attribute
    the counter sets on the title, so it is never part of what is written. */

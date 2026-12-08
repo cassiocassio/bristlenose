@@ -626,3 +626,170 @@ describe("a text block's grip (the lab's grip table, §5; 8 Dec)", () => {
     expect(order(editor)).toBe("Findings One [a] Two Three");
   });
 });
+
+describe("the drag's look: the grip lab's Sortable, as the owner set it (8 Dec 2026)", () => {
+  /** Title, heading "Part", "One", "Two", heading "Next", "Three": 40 px rows. */
+  function page() {
+    const editor = new Editor({
+      extensions: [...baseExtensions(), BlockSelectionExt, InsertMenuExt],
+      content: {
+        type: "doc",
+        content: [
+          { type: "title", content: [{ type: "text", text: "Findings" }] },
+          { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Part" }] },
+          { type: "paragraph", content: [{ type: "text", text: "One" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Two" }] },
+          { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Next" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Three" }] },
+        ],
+      },
+    });
+    editors.push(editor);
+    const column = document.createElement("div");
+    column.className = "center";
+    column.getBoundingClientRect = () => rect(0, 0, 1000, 900);
+    column.append(editor.view.dom.parentElement ?? editor.view.dom);
+    const dom = editor.view.dom;
+    dom.getBoundingClientRect = () => rect(200, 0, 600, 40 * dom.children.length);
+    /** Lay the rows out, `shift` px further down from row `from` on. */
+    const lay = (from = 99, shift = 0) =>
+      Array.from(dom.children).forEach((kid, i) => {
+        const dy = i >= from ? shift : 0;
+        (kid as HTMLElement).getBoundingClientRect = () => rect(200, 40 * i + dy, 600, 40 * i + 40 + dy);
+      });
+    lay();
+    return { editor, lay };
+  }
+  const order = (editor: Editor) => {
+    const out: string[] = [];
+    editor.state.doc.forEach((n) => out.push(n.textContent));
+    return out.join(" ");
+  };
+  const grip = (c: HTMLElement) => c.querySelector(".bn-nb-text-grip") as HTMLElement;
+  const transfer = () => ({
+    setData: vi.fn(),
+    getData: () => "",
+    clearData: vi.fn(),
+    setDragImage: vi.fn(),
+    types: [] as string[],
+    files: [],
+    effectAllowed: "",
+    dropEffect: "",
+  });
+  const at = (type: string, target: EventTarget, dt: ReturnType<typeof transfer>, y: number, x = 300) => {
+    const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y });
+    Object.defineProperty(e, "dataTransfer", { value: dt });
+    act(() => {
+      target.dispatchEvent(e);
+    });
+    return e;
+  };
+  /** The browser has the drag: the look's deferred step runs. */
+  const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+  /** Web Animations, which jsdom lacks: what each block was sent to. */
+  function animations() {
+    const sent = new Map<Element, string>();
+    const animate = vi.fn(function (this: Element, frames: Keyframe[]) {
+      sent.set(this, String(frames[frames.length - 1].transform));
+      return { cancel: vi.fn(), finish: vi.fn() } as unknown as Animation;
+    });
+    Object.defineProperty(Element.prototype, "animate", { value: animate, configurable: true });
+    return { sent, restore: () => delete (Element.prototype as { animate?: unknown }).animate };
+  }
+
+  it("a heading's grip carries its section and says so; picked first, the heading moves alone", async () => {
+    await ensureNotebookStrings();
+    const { editor, lay } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50); // "Part"
+    expect(grip(view.container).title).toBe(
+      "Drag to move with its section. Click to select, then drag to move the heading alone.",
+    );
+    let dt = transfer();
+    act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
+    editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 0 as const });
+    at("drop", editor.view.dom, dt, 999);
+    act(() => fireEvent.dragEnd(grip(view.container)));
+    expect(order(editor)).toBe("Findings Next Three Part One Two");
+    lay();
+    // Picked first (a click on its grip), the heading moves alone.
+    point(300, 130); // "Part", now the fourth block
+    act(() => fireEvent.click(grip(view.container)));
+    dt = transfer();
+    act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
+    at("drop", editor.view.dom, dt, 50); // the top half of "Next" (40–80)
+    act(() => fireEvent.dragEnd(grip(view.container)));
+    expect(order(editor)).toBe("Findings Part Next Three One Two");
+    lay();
+    point(300, 210); // "One": no section, and the plain tooltip
+    expect(grip(view.container).title).toBe("Drag to move. Click to select.");
+  });
+
+  it("the picture is a lifted card for one block, and a stack with a count for blocks picked apart", () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 90); // "One"
+    let dt = transfer();
+    act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
+    let picture = dt.setDragImage.mock.calls[0][0] as HTMLElement;
+    const card = picture.querySelector(".bn-nb-ghost-card") as HTMLElement;
+    expect(card.style.opacity).toBe("0.86");
+    expect(card.textContent).toBe("One");
+    expect(picture.querySelector(".bn-nb-ghost-count")).toBeNull();
+    act(() => window.dispatchEvent(new Event("dragend")));
+    // "One" and "Three", picked apart: a stack of their first lines, counted.
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 2, [2, 5])));
+    point(300, 90);
+    dt = transfer();
+    act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
+    picture = dt.setDragImage.mock.calls[0][0] as HTMLElement;
+    const rows = [...picture.querySelectorAll(".bn-nb-ghost-row-text")].map((r) => r.textContent);
+    expect(rows).toEqual(["One", "Three"]);
+    expect(picture.querySelector(".bn-nb-ghost-count")?.textContent).toBe("2");
+  });
+
+  it("closes up where it was, makes room under the pointer, and lands by the page as measured", async () => {
+    const { sent, restore } = animations();
+    try {
+      const { editor, lay } = page();
+      const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+      point(300, 90); // "One"
+      const dt = transfer();
+      act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
+      await settle();
+      const kids = () => Array.from(editor.view.dom.children);
+      expect(kids()[2].classList.contains("bn-nb-carried")).toBe(true);
+      // Below the middle of "Next" (180): the gap before "Three", whose head
+      // shows, so all the room opens: One's 40 px.
+      at("dragover", editor.view.dom, dt, 185);
+      expect(sent.get(kids()[5])).toBe("translateY(40px)");
+      expect(sent.get(kids()[4])).toBeUndefined();
+      expect(editor.view.dom.querySelector(".bn-nb-drop-line")).toBeNull(); // the room, not the line
+      // The room moved "Three" down under the pointer; the targets stay where
+      // they were measured, so 225 is past Three's middle (220): the page's end.
+      lay(5, 40);
+      editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 0 as const });
+      at("drop", editor.view.dom, dt, 225);
+      expect(order(editor)).toBe("Findings Part Two Next Three One");
+      expect(editor.view.dom.querySelector(".bn-nb-carried")).toBeNull();
+      expect(editor.view.dom.style.minBlockSize).toBe("");
+    } finally {
+      restore();
+    }
+  });
+
+  it("let go anywhere else, everything is put back", async () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 90);
+    const dt = transfer();
+    act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
+    await settle();
+    expect(editor.view.dom.querySelector(".bn-nb-carried")).not.toBeNull();
+    expect(editor.view.dom.style.minBlockSize).not.toBe("");
+    act(() => window.dispatchEvent(new Event("dragend")));
+    expect(editor.view.dom.querySelector(".bn-nb-carried")).toBeNull();
+    expect(editor.view.dom.style.minBlockSize).toBe("");
+    expect(order(editor)).toBe("Findings Part One Two Next Three");
+  });
+});

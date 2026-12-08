@@ -160,5 +160,9 @@
     "selected_few": "{{selected}} z {{words}} słów",
     "selected_many": "{{selected}} z {{words}} słów",
     "selected_other": "{{selected}} z {{words}} słowa"
+  },
+  "grip": {
+    "move": "Przeciągnij, aby przenieść. Kliknij, aby zaznaczyć.",
+    "moveSection": "Przeciągnij, aby przenieść razem z sekcją. Kliknij, aby zaznaczyć, a potem przeciągnij, aby przenieść sam nagłówek."
   }
 }

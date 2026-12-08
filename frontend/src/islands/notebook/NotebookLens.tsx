@@ -263,7 +263,7 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
       aria-label={label}
       onKeyDown={backToDocument}
     >
-      <span className="bn-nb-grip" data-drag-handle="" contentEditable={false} aria-hidden="true" />
+      <span className="bn-nb-grip" data-drag-handle="" contentEditable={false} aria-hidden="true" title={t("grip.move")} />
       <input
         className="bn-nb-embed-title"
         value={block?.title ?? ""}

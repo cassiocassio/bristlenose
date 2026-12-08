@@ -47,6 +47,7 @@ import { Fragment, Slice, type Node as PMNode, type Schema } from "@tiptap/pm/mo
 import type { Mappable } from "@tiptap/pm/transform";
 import { drawBlockFrames } from "../../utils/blockFrames";
 import { isMac } from "../../utils/platform";
+import { carryLookPlugin, endLook, landLook, liftLook, lookGap, lookOver } from "./carryLook";
 
 /** Where top-level block ``index`` starts. */
 export function blockStart(doc: PMNode, index: number): number {
@@ -748,12 +749,25 @@ function endCarry(view: EditorView) {
 /** Drop what is carried at ``clientY``: the blocks, where they are now, land
  *  at the gap nearest; if one of them left the page, nothing moves, and the
  *  caller says so (F2). For a drop on the page and one in its gutter. */
-function dropCarry(view: EditorView, was: Carry, clientY: number, refused: () => void): void {
-  if (was.dead) return refused();
+function dropCarry(
+  view: EditorView,
+  was: Carry,
+  at: { clientX: number; clientY: number },
+  refused: () => void,
+): void {
+  if (was.dead) {
+    endLook();
+    return refused();
+  }
   const blocks = carriedNow(was, view.state.doc);
-  if (!blocks) return refused();
-  const tr = movePicked(view.state, blocks, gapAt(view, clientY));
-  if (tr) view.dispatch(tr);
+  if (!blocks) {
+    endLook();
+    return refused();
+  }
+  // The gap by the page as measured when the blocks closed up (carryLook.ts):
+  // the room that opened under the pointer is not a place to land.
+  const tr = movePicked(view.state, blocks, lookGap(view, at.clientY) ?? gapAt(view, at.clientY));
+  landLook(view, tr, at.clientX, at.clientY);
   view.focus();
 }
 
@@ -801,6 +815,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
         view: (editorView) => {
           const backstop = () => {
             if (carry) endCarry(editorView);
+            endLook();
           };
           const types = ["mousedown", "keydown", "dragend"] as const;
           types.forEach((t) => window.addEventListener(t, backstop, true));
@@ -844,6 +859,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             if (!carry?.blocks || carry.dead) return;
             if (e.target instanceof Node && editorView.dom.contains(e.target)) return; // the page's own
             if (!inGutter(editorView, e.clientX, e.clientY) || (copyKey(e) && !carry.evidence)) {
+              lookOver(null); // off the page and its gutter: the room closes
               setGap(editorView, null);
               return;
             }
@@ -851,11 +867,12 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
               carry.dead = true;
               editorView.dom.classList.remove("bn-nb-carrying");
               setGap(editorView, null);
+              endLook();
               return;
             }
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-            setGap(editorView, gapAt(editorView, e.clientY));
+            setGap(editorView, lookOver(e.clientY) ? null : gapAt(editorView, e.clientY));
           };
           const gutterDrop = (e: DragEvent) => {
             const was = carry;
@@ -866,7 +883,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             if (!inGutter(editorView, e.clientX, e.clientY) || (copyKey(e) && !was.evidence)) return;
             e.preventDefault();
             endCarry(editorView);
-            dropCarry(editorView, was, e.clientY, options.onMoveRefused);
+            dropCarry(editorView, was, e, options.onMoveRefused);
           };
           window.addEventListener("dragover", gutterOver);
           window.addEventListener("drop", gutterDrop);
@@ -1035,8 +1052,10 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
               // outside the page or a copy-drag (Option) gets every one (review, 8 Dec).
               if (blocks && sel instanceof BlockSelection && !sel.contiguous && blocks.length === sel.blocks.length) {
                 startCarry(view, blocks, event.dataTransfer);
+                liftLook(view, blocks, event);
                 return true;
               }
+              if (blocks) liftLook(view, blocks, event);
               return false;
             },
             dragover: (view, event) => {
@@ -1052,9 +1071,11 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
                 carry.dead = true;
                 view.dom.classList.remove("bn-nb-carrying");
                 setGap(view, null);
+                endLook();
                 return false;
               }
-              setGap(view, gapAt(view, event.clientY));
+              // The page makes room (carryLook.ts); until it is measured, the line.
+              setGap(view, lookOver(event.clientY) ? null : gapAt(view, event.clientY));
               // Quotes only move, Option or not: say so, not a copy it refuses.
               if (carry.evidence && event.dataTransfer) event.dataTransfer.dropEffect = "move";
               return false;
@@ -1066,6 +1087,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             },
             dragend: (view) => {
               endCarry(view);
+              endLook(); // not dropped on the page: everything goes back
               return false;
             },
           },
@@ -1074,6 +1096,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             const dragging = view.dragging;
             endCarry(view);
             if (was?.dead) {
+              endLook();
               if (moved) options.onMoveRefused();
               return true;
             }
@@ -1089,11 +1112,12 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             // The page may have changed under the drag (the server's word
             // arrived): move the blocks where they are now. If one of them left
             // the page, move nothing, and say so (F2).
-            dropCarry(view, was, event.clientY, options.onMoveRefused);
+            dropCarry(view, was, event, options.onMoveRefused);
             return true;
           },
         },
       }),
+      carryLookPlugin(),
       new Plugin<boolean>({
         key: pickedKey,
         state: {

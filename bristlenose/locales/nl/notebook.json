@@ -138,5 +138,9 @@
     "readingTime_other": "{{count}} min lezen",
     "selected_one": "{{selected}} van {{words}} woord",
     "selected_other": "{{selected}} van {{words}} woorden"
+  },
+  "grip": {
+    "move": "Sleep om te verplaatsen. Klik om te selecteren.",
+    "moveSection": "Sleep om met de sectie te verplaatsen. Klik om te selecteren en sleep dan om alleen de kop te verplaatsen."
   }
 }

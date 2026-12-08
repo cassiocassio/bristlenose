@@ -138,5 +138,9 @@
     "readingTime_other": "{{count}} Min. Lesezeit",
     "selected_one": "{{selected}} von {{words}} Wort",
     "selected_other": "{{selected}} von {{words}} Wörtern"
+  },
+  "grip": {
+    "move": "Zum Bewegen ziehen. Zum Auswählen klicken.",
+    "moveSection": "Zum Bewegen mit dem Abschnitt ziehen. Klicken, um auszuwählen, dann ziehen, um nur die Überschrift zu bewegen."
   }
 }

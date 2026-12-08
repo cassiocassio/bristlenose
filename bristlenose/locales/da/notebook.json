@@ -138,5 +138,9 @@
     "readingTime_other": "{{count}} min. læsning",
     "selected_one": "{{selected}} af {{words}} ord",
     "selected_other": "{{selected}} af {{words}} ord"
+  },
+  "grip": {
+    "move": "Træk for at flytte. Klik for at vælge.",
+    "moveSection": "Træk for at flytte med afsnittet. Klik for at vælge, og træk så for at flytte kun overskriften."
   }
 }

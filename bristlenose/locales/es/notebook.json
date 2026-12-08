@@ -138,5 +138,9 @@
     "readingTime_other": "{{count}} min de lectura",
     "selected_one": "{{selected}} de {{words}} palabra",
     "selected_other": "{{selected}} de {{words}} palabras"
+  },
+  "grip": {
+    "move": "Arrastra para mover. Haz clic para seleccionar.",
+    "moveSection": "Arrastra para mover con su sección. Haz clic para seleccionar y luego arrastra para mover solo el encabezado."
   }
 }

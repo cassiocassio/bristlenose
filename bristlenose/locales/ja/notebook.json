@@ -127,5 +127,9 @@
     "count_other": "{{words}} 語",
     "readingTime_other": "{{count}} 分で読めます",
     "selected_other": "{{words}} 語中 {{selected}} 語"
+  },
+  "grip": {
+    "move": "ドラッグで移動、クリックで選択",
+    "moveSection": "ドラッグでセクションごと移動。クリックで選択してからドラッグすると見出しだけを移動"
   }
 }

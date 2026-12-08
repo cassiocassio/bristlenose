@@ -1,6 +1,6 @@
 """Generate notebook-grip-lab.html: a lab for the notebook's margin controls,
-the block's + (add below) and its grip (drag to move), before anything is built
-(owner, 6 Dec 2026): "different controls and need their own mouseover states and
+the block's + (add below) and its grip (drag to move), made before they were
+built (owner, 6 Dec 2026): "different controls and need their own mouseover states and
 a bit more space between each other as targets - and the length of the drag
 handle needs to be as deep as the component it offers to drag, and the dots need
 to be a bit closer and finer".
@@ -11,6 +11,14 @@ page-geometry change is in progress), with a real quote block captured from the
 running lens (notebook-grip-lab.evidence.html; its words swapped for invented
 ones). The controls in the margin are the lab's own, drawn from CSS variables the
 sliders and presets set.
+
+Kept as a working lab (owner, 8 Dec 2026: "maintain the grip lab, we will want
+to keep tweaking"). The owner's settings that day are built and are the lab's
+"As built" preset, its default: grip A's fine dots at 24 px wide and 8 px off
+the page, the + round on the seam below, and the Sortable drag. "Before 8 Dec"
+keeps the patch the product drew until then. When a value changes in the
+product, change it in "As built" here in the same commit, so the lab always
+starts from what ships.
 
 Run: .venv/bin/python docs/mockups/notebook-grip-lab.gen.py
 """
@@ -421,7 +429,10 @@ PILE = (
 )
 
 PRESETS = {
-    "built": {"grip": "built", "dot": 1.5, "hover": 1.5, "pitch": 8, "cols": 2, "hit": 16, "gap": 2, "edge": 8, "plus": 22},
+    # The product (owner, 8 Dec 2026): notebook.css .bn-nb-grip / .bn-nb-plus,
+    # GutterPlus.tsx GRIP_WIDTH, GRIP_EDGE, PLUS_GAP, PLUS_SIZE.
+    "built": {"grip": "dots", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 2, "hit": 24, "gap": 8, "edge": 8, "plus": 24},
+    "before": {"grip": "built", "dot": 1.5, "hover": 1.5, "pitch": 8, "cols": 2, "hit": 16, "gap": 2, "edge": 8, "plus": 22},
     "A": {"grip": "dots", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 2, "hit": 16, "gap": 8, "edge": 6, "plus": 24},
     "B": {"grip": "dots", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24},
     "C": {"grip": "rail", "dot": 0.75, "hover": 1.25, "pitch": 4, "cols": 1, "hit": 12, "gap": 8, "edge": 6, "plus": 24},
@@ -431,7 +442,8 @@ PRESETS = {
 DRAG_PRESETS = {
     "built": {"ghost": "snapshot", "was": "stay", "go": "line", "drop": "instant", "ghostOp": 0.92, "srcOp": 0.4, "section": False, "live": False},
     "lifted": {"ghost": "lifted", "was": "fade", "go": "line", "drop": "settle", "ghostOp": 1, "srcOp": 0.35, "section": True, "live": False},
-    "sortable": {"ghost": "lifted", "was": "collapse", "go": "gap", "drop": "settle", "ghostOp": 1, "srcOp": 0.4, "section": True, "live": False},
+    # The owner's settings, 8 Dec 2026 (card opacity 0.86).
+    "sortable": {"ghost": "lifted", "was": "collapse", "go": "gap", "drop": "settle", "ghostOp": 0.86, "srcOp": 0.4, "section": True, "live": False},
     "slot": {"ghost": "lifted", "was": "outline", "go": "slot", "drop": "settle", "ghostOp": 1, "srcOp": 0.4, "section": True, "live": False},
     "chip": {"ghost": "label", "was": "fade", "go": "line", "drop": "instant", "ghostOp": 0.96, "srcOp": 0.4, "section": True, "live": False},
     "finder": {"ghost": "lifted", "was": "stay", "go": "line", "drop": "instant", "ghostOp": 1, "srcOp": 0.4, "section": True, "live": False},
@@ -446,6 +458,7 @@ DRAG_NAMES = {
 }
 PRESET_NAMES = {
     "built": "As built",
+    "before": "Before 8 Dec",
     "A": "A · fine dots, full depth",
     "B": "B · one dot column",
     "C": "C · rail",
@@ -503,9 +516,9 @@ function measure() {
 root('input[name=plusat]').forEach((i) => i.addEventListener('change', () => roots().forEach((r) => (r.dataset.plusAt = i.value))));
 flag('cue', 'lab-cue');
 flag('targets', 'lab-targets');
-roots().forEach((r) => { r.dataset.plusAt = 'seam'; r.classList.add('lab-cue'); });
+roots().forEach((r) => { r.dataset.plusAt = 'seam'; r.classList.add('lab-cue', 'lab-plus-round'); });
 measure();
-preset('A');
+preset('built');
 %DRAG_JS%
 addEventListener('resize', () => { measure(); readout(); });
 """
@@ -535,7 +548,7 @@ COMMENTARY = """
 <li><b>Two controls, two hovers.</b> The + takes a filled square (or a round, or a ring: the toggles) and the text colour. The grip stays subtle (owner, 6 Dec): its dots grow from 0.75px to 1.25px and darken, with the grab cursor and nothing drawn behind; framing the block it would carry is a toggle, off. Pressing shows the grabbing state and the block fading where it was, as a carried block does today.</li>
 <li><b>Where the + sits</b> (owner, 6 Dec): it adds a block below, between this one and the next, so it can sit where the new block goes rather than on the block's own first line. Three options: on the first line (as built), on the seam below (centred in the gap to the next block, the default here), or on the new line's baseline. While it is under the pointer, the drop line the editor already draws for a moved block marks where the new block will go (a toggle; new use of a shipped mark).</li>
 <li><b>Space between them.</b> Each target is at least 24 px tall (the + 24×24; the grip as deep as its block), with a gap you set (8 px by default), so a reach for one cannot take the other (WCAG 2.5.8 counts spacing as well as size). The readout gives each target's size and the margin the pair uses.</li>
-<li><b>A grip as deep as the block.</b> Presets A to E run the full depth of the heading, the paragraph and the tall quote (with its clip open). "As built" is today's 24 px patch of 1.5 px dots on an 8 px pitch, for comparison.</li>
+<li><b>A grip as deep as the block.</b> Presets A to E run the full depth of the heading, the paragraph and the tall quote (with its clip open). "Before 8 Dec" is the 24 px patch of 1.5 px dots on an 8 px pitch the product drew until the owner's settings were built. <b>Owner, 8 Dec:</b> A, at 24 px wide and 8 px off the page, the + round on the seam below; built, and now "As built".</li>
 <li><b>Closer, finer dots.</b> The sliders go from the built 1.5 px on 8 px down to a hairline texture; A rests at 0.75 px on 4 px, two columns, and grows to 1.25 px under the pointer.</li>
 </ul>
 <h2>Hover: three zones, the house motion</h2>
@@ -581,7 +594,7 @@ COMMENTARY = """
 """ + INSPIRATIONS + """
 <h2>Things to decide after playing</h2>
 <ol>
-<li>Which grip: A (fine dots), B (one column), C (rail), D (cap and rail) or E (grabber lines over a full-depth target)?</li>
+<li>Which grip: A (fine dots), B (one column), C (rail), D (cap and rail) or E (grabber lines over a full-depth target)? <b>Owner, 8 Dec:</b> A, 24 px wide, 8 px from the + and 8 px off the page; the + round, on the seam below, showing where it adds. Built; the lab stays for tuning.</li>
 <li>Dot size, pitch and the gap: the readout shows the margin the pair takes; the page-geometry change in progress gives the margin a 96 px floor, room for a 24 px +, an 8 px gap and a 16 px grip with space to spare.</li>
 <li>Should text blocks (headings, paragraphs) get a grip too? The approved mockup gives every block one; the build gives one to evidence only. The lab draws all four.</li>
 <li>The +'s hover: a filled square, a round, or a ring?</li>
@@ -616,7 +629,7 @@ BAR = (
     + slider("hover", "dot on hover", 0.5, 2.5, 0.25)
     + slider("pitch", "pitch", 2.5, 9, 0.5)
     + slider("cols", "columns", 1, 3, 1)
-    + slider("hit", "grip width", 8, 24, 1)
+    + slider("hit", "grip width", 8, 32, 1)
     + slider("gap", "gap", 0, 16, 1)
     + slider("edge", "to page", 0, 16, 1)
     + slider("plus", "+ size", 18, 28, 1)
@@ -628,7 +641,7 @@ BAR = (
     + '<label><input id="targets" type="checkbox"> show targets</label>'
     + '<label><input id="show" type="checkbox"> show at rest</label>'
     + '<label><input id="press" type="checkbox"> pressing the quote\'s grip</label>'
-    + '<label><input id="round" type="checkbox"> round +</label>'
+    + '<label><input id="round" type="checkbox" checked> round +</label>'
     + '<label><input id="ring" type="checkbox"> ring +</label>'
     + '<label><input id="frame" type="checkbox"> frame the block on grip hover</label>'
     + '<span class="mk-break"></span><b>Drag</b><div class="mk-presets mk-dpresets">'
@@ -1219,7 +1232,7 @@ HTML = f"""<!DOCTYPE html>
 </head>
 <body>
 <div class="mk-head">
-<h1 class="mk">Notebook · the margin's + and grip (lab, not built)</h1>
+<h1 class="mk">Notebook · the margin's + and grip (lab)</h1>
 <p class="mk-sub">Hover a block to bring up its controls; hover each one for its own state. Presets and sliders change the grip, the gap and the + live, in light and dark. The page is the committed notebook: the shipped theme and notebook.css, with a real quote block captured from the lens (its words invented).</p>
 <div class="mk-key"><span>Artefact: what would ship</span><span class="hatch">Commentary: why, and what to decide</span></div>
 </div>

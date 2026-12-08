@@ -82,17 +82,26 @@ final class BristlenoseWebView: WKWebView {
         }
     }
 
-    /// The notebook's block menu. Cut and Copy are the web view's own, as the
-    /// Edit menu's are: the page answers them for the picked blocks. Paste is
-    /// too, once the page has said where it lands (after the blocks, as in
-    /// Notes; owner, 7 Dec 2026). Everything else is the page's.
+    /// The notebook's block menu. Cut and Copy: the page writes out the picked
+    /// blocks as its own copy would, and the app puts them on the pasteboard,
+    /// so they never depend on where WebKit's focus is (a window only reading,
+    /// a card's field; review, 8 Dec). Paste is the web view's own `paste:`,
+    /// sent only when the page says it has a place for it (after the blocks,
+    /// as in Notes; owner, 7 Dec 2026): with none it would replace them.
+    /// Everything else is the page's.
     private func notebookBlock(_ command: String, handler: BridgeHandler, sender: Any?) {
         switch command {
-        case "cut": NSApp.sendAction(#selector(NSText.cut(_:)), to: self, from: sender)
-        case "copy": NSApp.sendAction(#selector(NSText.copy(_:)), to: self, from: sender)
+        case "cut", "copy":
+            handler.menuAction("notebookBlock", payload: ["command": command]) { answer in
+                guard let words = ReportContextMenu.clipboardWords(answer) else { return }
+                let board = NSPasteboard.general
+                board.clearContents()
+                board.setString(words.html, forType: .html)
+                board.setString(words.text, forType: .string)
+            }
         case "paste":
-            handler.menuAction("notebookBlock", payload: ["command": command]) { [weak self] in
-                guard let self else { return }
+            handler.menuAction("notebookBlock", payload: ["command": command]) { [weak self] answer in
+                guard let self, (answer as? Bool) == true else { return }
                 NSApp.sendAction(#selector(NSText.paste(_:)), to: self, from: nil)
             }
         default: handler.menuAction("notebookBlock", payload: ["command": command])

@@ -1332,10 +1332,11 @@ final class BridgeHandler: ObservableObject {
     /// Send a menu action to the web layer via `window.__bristlenose.menuAction()`.
     ///
     /// Uses `callAsyncJavaScript` with structured arguments (security rule 3).
-    /// `ifYes` runs only when the page answered the action with `true`: the
-    /// block menu's Paste sends `paste:` only once the page has a place for it,
-    /// because a paste with none would replace the picked blocks.
-    func menuAction(_ action: String, payload: [String: Any]? = nil, ifYes: (() -> Void)? = nil) {
+    /// `answered` gets what the page's handler answered (nil when it answered
+    /// nothing), once it has run, never if the call failed: the block menu's
+    /// Paste sends `paste:` only on `true`, and its Cut and Copy put the words
+    /// the page answers on the pasteboard.
+    func menuAction(_ action: String, payload: [String: Any]? = nil, answered: ((Any?) -> Void)? = nil) {
         guard let webView else {
             Self.log.fault("menuAction(\(action, privacy: .public)) dropped — no webView registered [docState=\(String(describing: self.documentState), privacy: .public)]")
             return
@@ -1358,7 +1359,7 @@ final class BridgeHandler: ObservableObject {
                 let answer = try await webView.callAsyncJavaScript(
                     js, arguments: args, in: nil, contentWorld: .page
                 )
-                if (answer as? Bool) == true { ifYes?() }
+                answered?(answer)
             } catch {
                 Self.log.error("menuAction(\(action, privacy: .public)) failed: \(String(describing: error), privacy: .public)")
                 // The page never ran the export, so no download will end it.

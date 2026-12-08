@@ -34,8 +34,8 @@ describe("the block menu in a browser", () => {
     expect(screen.getAllByRole("menuitem").map((r) => r.textContent)).toEqual(["Copy", "Unstar", "Hide Clip"]);
     const heading = screen.getByRole("menuitemcheckbox");
     expect(heading.getAttribute("aria-checked")).toBe("true");
-    expect(heading.textContent).toContain("✓");
-    expect(screen.getByText("Unstar").parentElement!.textContent).not.toContain("✓");
+    expect(heading.querySelector("svg")).not.toBeNull();
+    expect(screen.getByText("Unstar").parentElement!.querySelector("svg")).toBeNull();
   });
 
   it("closes on Escape, and gives the page its focus back when it goes", () => {

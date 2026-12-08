@@ -12,6 +12,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMenuKeyboard } from "../../hooks/useMenuKeyboard";
+import { Icon } from "../../components/Icon";
 import { blockMenuChecked, blockMenuKey, type BlockMenu as Menu, type BlockMenuItem } from "./blockMenu";
 import { NOTEBOOK_STRINGS } from "./notebookStrings";
 import "./block-menu.css";
@@ -62,7 +63,8 @@ export function BlockMenuPanel({
 
   // Focus goes back to the page when the menu goes: it is unmounted, never
   // closed in place, so useMenuKeyboard's own return (on open → closed) never
-  // runs (review, 8 Dec). Not when a press elsewhere has taken it.
+  // runs (review, 8 Dec). Not when something else already has it; after a
+  // press elsewhere the page has it a moment, then the press takes it on.
   const refocus = useRef(onRefocus);
   useEffect(() => {
     refocus.current = onRefocus;
@@ -132,7 +134,7 @@ export function BlockMenuPanel({
               onClick={() => onChoose(item)}
             >
               <span className="bn-nb-insert-face" aria-hidden="true">
-                {ticked ? "✓" : ""}
+                {ticked ? <Icon name="check" size="menu" decorative /> : null}
               </span>
               <span>{words(item)}</span>
             </li>

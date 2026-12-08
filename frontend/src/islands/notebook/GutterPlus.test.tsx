@@ -504,7 +504,7 @@ describe("a text block's grip (the lab's grip table, §5; 8 Dec)", () => {
     act(() => fireEvent.dragStart(grip(view.container)!, { dataTransfer: dt }));
     expect(data["text/plain"]).toContain("One");
     expect(data["text/plain"]).toContain("Three");
-    expect(dt.effectAllowed).toBe("copyMove"); // no quote in it
+    expect(dt.effectAllowed).toBe("copyMove");
     // Dropped above card a (the pointer in the top half of block 2).
     editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 0 as const });
     const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 300, clientY: 85 });

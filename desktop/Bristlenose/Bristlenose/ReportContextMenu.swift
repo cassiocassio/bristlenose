@@ -289,6 +289,16 @@ enum ReportContextMenu {
         return groups
     }
 
+    /// The page's answer to the block menu's Cut or Copy: the picked blocks as
+    /// HTML (a paste into a notebook rebuilds them) and plain text. Nil for
+    /// anything else, and then nothing goes on the pasteboard.
+    static func clipboardWords(_ answer: Any?) -> (html: String, text: String)? {
+        guard let dict = answer as? [String: Any],
+              let html = dict["html"] as? String, let text = dict["text"] as? String,
+              !html.isEmpty || !text.isEmpty else { return nil }
+        return (html, text)
+    }
+
     /// One item of the notebook's block menu, in the words the page named.
     static func blockItem(
         _ item: ContextBlockItem, t: (String) -> String, plural: (String, Int) -> String,

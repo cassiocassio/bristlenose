@@ -1129,6 +1129,18 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
       delete proto.getBoundingClientRect;
     }
     expect(order(dom)).toBe("Study Lead [b] End");
+    // Cut, when the browser refuses the clipboard: nothing leaves the page.
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { write: async () => Promise.reject(new Error("NotAllowed")), writeText: async () => Promise.reject(new Error("NotAllowed")) },
+    });
+    vi.stubGlobal("ClipboardItem", class {});
+    rightClick(cardOf(dom, 0));
+    await act(async () => {
+      fireEvent.click(screen.getByText("Cut"));
+      await Promise.resolve();
+    });
+    expect(order(dom)).toBe("Study Lead [b] End");
     // On words not picked: the browser's own menu, never ours.
     const lead = dom.querySelector("p")!;
     const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
@@ -1174,6 +1186,17 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
       window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: paste }));
     });
     expect(paste.result).toBe(true);
+    // Cut: the answer is the blocks for the pasteboard, and they leave the page.
+    expect(blockMenuAt(cardOf(dom, 0))).not.toBeNull();
+    const cut: { action: string; payload: object; result?: { html?: string; text?: string } } = {
+      action: "notebookBlock",
+      payload: { command: "cut" },
+    };
+    act(() => {
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: cut }));
+    });
+    expect(cut.result?.html).toContain("data-bn-evidence");
+    expect(order(dom)).toBe("Study Lead [a] End");
     await act(async () => {
       expect(await flushOpenNotebook()).toBe(true);
     });

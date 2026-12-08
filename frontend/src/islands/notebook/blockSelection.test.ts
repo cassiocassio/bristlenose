@@ -21,7 +21,9 @@ import {
   isCarrying,
   moveBlockBy,
   moveBlocks,
+  armPaste,
   holdMenuPlaces,
+  holdPaste,
   menuClickedBlock,
   menuTarget,
   movePicked,
@@ -351,7 +353,7 @@ describe("a drag of blocks", () => {
     expect(dt.clearData).toHaveBeenCalled();
     const html = dt.setData.mock.calls.find((c: string[]) => c[0] === "text/html")?.[1] as string;
     expect(html.match(/data-bn-evidence/g)).toHaveLength(2);
-    expect(dt.effectAllowed).toBe("move"); // quotes: never a copy
+    expect(dt.effectAllowed).toBe("copyMove"); // as ProseMirror's own; in the page a quote still moves
     const added = editor.schema.nodes.paragraph.create(null, editor.schema.text("New"));
     editor.view.dispatch(editor.state.tr.insert(blockStart(editor.state.doc, 1), added).setMeta(FROM_SERVER, true));
     dropAtEnd(editor, dt);
@@ -749,6 +751,20 @@ describe("what the block menu acts on (the Finder's rule) and where its Paste la
     expect(pasteAfterBlocks(editor.state)).toBe(true);
     expect(paste(editor)).toBe(true);
     expect(order(editor)).toBe("Findings New Lead [a] [b] Pasted Middle [c] End");
+  });
+
+  it("keeps Paste's place from its own menu while a browser asks about the clipboard", () => {
+    const { editor } = makeEditor();
+    holdMenuPlaces(editor.state, 2, 3); // after [a]
+    expect(holdPaste(editor.state)).toBe(true);
+    // Not armed yet: a paste now (⌘V) is the editor's own.
+    expect(paste(editor)).toBeFalsy();
+    holdMenuPlaces(editor.state, 2, 3);
+    expect(holdPaste(editor.state)).toBe(true);
+    holdMenuPlaces(editor.state, 5, 6); // another right-click, on card c, meanwhile
+    expect(armPaste()).toBe(true);
+    expect(paste(editor)).toBe(true);
+    expect(order(editor)).toBe("Findings Lead [a] Pasted [b] Middle [c] End");
   });
 
   it("has no place, and pastes nothing, once the block it was opened on has gone", () => {

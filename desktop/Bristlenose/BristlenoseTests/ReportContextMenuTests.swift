@@ -288,6 +288,16 @@ struct ReportContextMenuTests {
                                 .notebookBlock("heading"), .notebookBlock("star"), .notebookBlock("delete")])
     }
 
+    /// Cut and Copy go on the pasteboard only as the page answered them.
+    @Test func clipboardWordsTakeOnlyThePagesAnswer() {
+        let words = ReportContextMenu.clipboardWords(["html": "<p>One</p>", "text": "One"])
+        #expect(words?.html == "<p>One</p>")
+        #expect(words?.text == "One")
+        #expect(ReportContextMenu.clipboardWords(true) == nil)
+        #expect(ReportContextMenu.clipboardWords(nil) == nil)
+        #expect(ReportContextMenu.clipboardWords(["html": "", "text": ""]) == nil)
+    }
+
     @Test func noBlockMenuWhileTheLensIsOff() {
         let m = pageMenu
         ReportContextMenu.apply(to: m, target: ContextTarget(seq: 1, place: nil, blocks: [

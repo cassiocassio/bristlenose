@@ -50,12 +50,13 @@ import {
   menuClickedBlock,
   menuTarget,
   moveBlockBy,
-  pasteAfterBlocks,
+  armPaste,
+  holdPaste,
   pickedBlocks,
 } from "./blockSelection";
 import { blockMenu, blockMenuWire, type BlockCommand, type BlockFacts, type BlockMenu as BlockMenuList } from "./blockMenu";
 import { BlockMenuPanel } from "./BlockMenuPanel";
-import { copyBlocks, readClipboard } from "./pasteFromClipboard";
+import { blocksForClipboard, copyBlocks, readClipboard } from "./pasteFromClipboard";
 import { FormatBar } from "./FormatBar";
 import { GutterPlus, addBelow } from "./GutterPlus";
 import { UndoNamesExt } from "./undoNames";
@@ -703,7 +704,7 @@ function NotebookEditor({
   // first where to land, and the app sends `paste:` only on a true answer, so
   // a paste with no place never falls through to replacing the picked blocks.
   const runBlockCommand = useCallback(
-    (command: BlockCommand): boolean => {
+    (command: BlockCommand): boolean | { html: string; text: string } => {
       if (!editor) return false;
       const view = editor.view;
       const state = view.state;
@@ -717,22 +718,36 @@ function NotebookEditor({
       switch (command) {
         case "cut":
         case "copy": {
-          // A browser (the Mac's Cut and Copy are the web view's own). The page
-          // writes the clipboard itself, as the editor's own copy would write
-          // it, so it needs no focus, and a window only reading can copy too.
-          if (!copyBlocks(view)) return false;
-          if (command === "cut" && view.editable) {
-            view.dispatch(view.state.tr.deleteSelection().setMeta("uiEvent", "cut").scrollIntoView());
+          // The page writes out the picked blocks as the editor's own copy
+          // would, so neither needs the keyboard, and a window only reading can
+          // copy too. On the Mac the app puts them on the pasteboard (its answer
+          // is the words); in a browser the page writes the clipboard itself.
+          const cut = () => {
+            if (command === "cut" && view.editable) {
+              view.dispatch(view.state.tr.deleteSelection().setMeta("uiEvent", "cut").scrollIntoView());
+            }
+          };
+          if (isEmbedded()) {
+            const words = blocksForClipboard(view);
+            if (!words) return false;
+            cut();
+            return words;
           }
+          // Cut removes the blocks only once the clipboard holds them whole.
+          void copyBlocks(view).then((wrote) => {
+            if (wrote === "blocks") cut();
+          });
           return true;
         }
         case "paste":
           if (!view.editable) return false;
-          if (isEmbedded()) return pasteAfterBlocks(state);
-          // A browser: armed only once the clipboard is read, however long the
-          // browser's own question took, so the paste that follows is this one.
+          // The place is taken now, at the choice; on the Mac the app's
+          // `paste:` follows at once, in a browser once the clipboard is read,
+          // however long the browser's own question took.
+          if (!holdPaste(state)) return false;
+          if (isEmbedded()) return armPaste();
           void readClipboard().then((words) => {
-            if (!words || !view.editable || !pasteAfterBlocks(view.state)) return;
+            if (!words || !view.editable || !armPaste()) return;
             if (words.html !== undefined) view.pasteHTML(words.html);
             else if (words.text !== undefined) view.pasteText(words.text);
           });
@@ -1091,6 +1106,8 @@ function NotebookEditor({
     // page's own keys are `NewestUndoKeys`; on the Mac the key is the menu's.
     const onKey = (e: KeyboardEvent) => {
       if (isEmbedded() || !(e.metaKey || e.ctrlKey) || e.altKey || editor.view.hasFocus() || isEditing()) return;
+      // Not behind the block menu: its list would no longer say what is there.
+      if (document.activeElement?.closest(".bn-nb-block-menu")) return;
       const key = e.key.toLowerCase();
       const kind = key === "z" ? (e.shiftKey ? "redo" : "undo") : key === "y" && e.ctrlKey && !e.metaKey ? "redo" : null;
       if (!kind || !newest(editor, kind)) return;

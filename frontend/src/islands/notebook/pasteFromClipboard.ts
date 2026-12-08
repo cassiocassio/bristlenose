@@ -1,34 +1,53 @@
 /**
- * The block menu's clipboard in a browser, which gives a page no `cut:`,
- * `copy:` or `paste:` to send. Copy writes what the editor's own copy writes
- * (its HTML and plain text, `serializeForClipboard`), so a paste back into a
- * notebook rebuilds the blocks. Paste reads the clipboard; the browser may ask
- * the researcher first, for as long as they take, and refused there is nothing.
+ * The block menu's clipboard. Cut and Copy write out the picked blocks as the
+ * editor's own copy writes them (HTML and plain text, `serializeForClipboard`),
+ * so a paste back into a notebook rebuilds them: the Mac app puts them on the
+ * pasteboard, a browser page writes its clipboard. Paste in a browser reads the
+ * clipboard (the Mac's is the web view's own `paste:`); the browser may ask the
+ * researcher first, for as long as they take, and refused there is nothing.
  */
 
 import type { EditorView } from "@tiptap/pm/view";
 
-/** Put the picked blocks on the clipboard; false when there is nothing to copy. */
-export function copyBlocks(view: EditorView): boolean {
+/** The picked blocks as the editor's own copy writes them (HTML that a paste
+ *  into a notebook rebuilds, and plain text), or null with nothing picked. */
+export function blocksForClipboard(view: EditorView): { html: string; text: string } | null {
   const { selection } = view.state;
-  if (selection.empty) return false;
+  if (selection.empty) return null;
   const { dom, text } = view.serializeForClipboard(selection.content());
+  return { html: dom.innerHTML, text };
+}
+
+/**
+ * Put the picked blocks on the clipboard from a browser, inside the click that
+ * chose Copy or Cut (Safari asks for that). Resolves to what was written:
+ * "blocks" when the HTML went (a paste rebuilds them), "words" when only the
+ * plain text could, null when nothing was. Cut removes the blocks only on
+ * "blocks": anything less would lose the cards (review, 8 Dec).
+ */
+export async function copyBlocks(view: EditorView): Promise<"blocks" | "words" | null> {
+  const words = blocksForClipboard(view);
   const clip = navigator.clipboard;
-  if (!clip) return false;
-  const html = dom.innerHTML;
+  if (!words || !clip) return null;
   if (typeof ClipboardItem === "function" && typeof clip.write === "function") {
-    void clip
-      .write([
+    try {
+      await clip.write([
         new ClipboardItem({
-          "text/html": new Blob([html], { type: "text/html" }),
-          "text/plain": new Blob([text], { type: "text/plain" }),
+          "text/html": new Blob([words.html], { type: "text/html" }),
+          "text/plain": new Blob([words.text], { type: "text/plain" }),
         }),
-      ])
-      .catch(() => clip.writeText(text).catch(() => {}));
-  } else {
-    void clip.writeText(text).catch(() => {});
+      ]);
+      return "blocks";
+    } catch {
+      // fall through to the plain text
+    }
   }
-  return true;
+  try {
+    await clip.writeText(words.text);
+    return "words";
+  } catch {
+    return null;
+  }
 }
 
 export interface ClipboardWords {

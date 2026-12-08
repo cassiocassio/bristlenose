@@ -13,7 +13,17 @@ import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import { baseExtensions } from "./schema";
 import { EvidenceGuard, FROM_SERVER } from "./evidence";
-import { BlockSelection, BlockSelectionExt, blockStart, carriedFrom, isCarrying, moveBlockBy, moveBlocks } from "./blockSelection";
+import {
+  BlockSelection,
+  BlockSelectionExt,
+  blockStart,
+  carriedFrom,
+  isCarrying,
+  moveBlockBy,
+  moveBlocks,
+  movePicked,
+} from "./blockSelection";
+import { _resetPlatformCache } from "../../utils/platform";
 
 const PlainEvidence = Node.create({
   name: "evidence",
@@ -273,7 +283,7 @@ describe("a drag of blocks", () => {
     const c = cardDom(editor, 5);
     c.setAttribute("draggable", "true"); // as ProseMirror sets it for the press
     expect(carriedFrom(editor.view, cardDom(editor, 3))).toEqual([2, 3]);
-    expect(carriedFrom(editor.view, c)).toEqual([5, 5]);
+    expect(carriedFrom(editor.view, c)).toEqual([5]);
   });
 
   it("ends when a drag is lost (its card taken away mid-drag): the next key, press or paste", () => {
@@ -498,5 +508,161 @@ describe("⌥⌘↑ and ⌥⌘↓ move a block (Format ▸ Move Block Up / Down)
     expect(order(editor)).toBe("Findings Two b1 b2 One a1 Three");
     editor.view.dispatch(moveBlockBy(editor.state, false)!);
     expect(order(editor)).toBe("Findings One a1 Two b1 b2 Three");
+  });
+});
+
+describe("picked blocks with gaps (⌘-click; owner, 6 Dec: scattered selections are wanted)", () => {
+  /** What is picked, as block indices: "2 5". */
+  const picks = (editor: Editor) => {
+    const s = editor.state.selection;
+    if (s instanceof BlockSelection) return s.blocks.join(" ");
+    if (s instanceof NodeSelection) return `${s.$from.index(0)}`;
+    return "";
+  };
+  const pick = (editor: Editor, ...blocks: number[]) =>
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, blocks[0], blocks[0], blocks)));
+  /** A Ctrl-click (off the Mac; jsdom is not a Mac) on block ``index``'s card, or on ``on`` inside it. */
+  const pickClick = (editor: Editor, index: number, on?: Element, opts: MouseEventInit = { ctrlKey: true }) => {
+    const target = on ?? (editor.view.nodeDOM(blockStart(editor.state.doc, index)) as HTMLElement);
+    // A press that is not a pick is ProseMirror's, which asks where it landed (jsdom lays nothing out).
+    editor.view.posAtCoords = () => null;
+    const e = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ...opts });
+    target.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  const frames = (editor: Editor) => {
+    const layer = editor.view.dom.parentElement?.querySelector(":scope > .bn-block-frame-layer");
+    return [...(layer?.children ?? [])].map((f) =>
+      `${f.hasAttribute("data-joined-start") ? "=" : "("}${f.hasAttribute("data-joined-end") ? "=" : ")"}`,
+    );
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    _resetPlatformCache();
+  });
+
+  it("a click with the pick key adds a card, and again lets it go; the last one leaves a caret", () => {
+    const { editor } = makeEditor();
+    expect(pickClick(editor, 2)).toBe(true);
+    expect(picks(editor)).toBe("2");
+    pickClick(editor, 5);
+    expect(picks(editor)).toBe("2 5");
+    // Each run of neighbours wears its own frame: two apart.
+    expect(frames(editor)).toEqual(["()", "()"]);
+    pickClick(editor, 3);
+    expect(picks(editor)).toBe("2 3 5");
+    expect(frames(editor)).toEqual(["(=", "=)", "()"]);
+    pickClick(editor, 3);
+    pickClick(editor, 2);
+    expect(picks(editor)).toBe("5");
+    pickClick(editor, 5);
+    expect(picks(editor)).toBe("");
+    expect(editor.state.selection).toBeInstanceOf(TextSelection);
+  });
+
+  it("joins a run picked by Shift-↓, and leaves a card's own fields alone", () => {
+    const { editor } = makeEditor();
+    selectCard(editor, 2);
+    shiftDown(editor);
+    pickClick(editor, 5);
+    expect(picks(editor)).toBe("2 3 5");
+    const field = document.createElement("input");
+    (editor.view.nodeDOM(blockStart(editor.state.doc, 5)) as HTMLElement).append(field);
+    expect(pickClick(editor, 5, field)).toBe(false);
+    expect(picks(editor)).toBe("2 3 5");
+  });
+
+  it("is ⌘ on the Mac, where Control-click is the context menu's", () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    _resetPlatformCache();
+    const { editor } = makeEditor();
+    expect(pickClick(editor, 2, undefined, { ctrlKey: true })).toBe(false);
+    expect(pickClick(editor, 2, undefined, { metaKey: true })).toBe(true);
+    pickClick(editor, 5, undefined, { metaKey: true });
+    expect(picks(editor)).toBe("2 5");
+  });
+
+  it("Move Up gathers them above the block before the first, in page order, as one run", () => {
+    const { editor } = makeEditor();
+    pick(editor, 2, 5);
+    editor.view.dispatch(moveBlockBy(editor.state, true)!);
+    expect(order(editor)).toBe("Findings [a] [c] Lead [b] Middle End");
+    expect(picks(editor)).toBe("1 2");
+    expect(moveBlockBy(editor.state, true)).toBeNull(); // a run at the top stays
+  });
+
+  it("Move Down gathers them below the block after the last", () => {
+    const { editor } = makeEditor();
+    pick(editor, 1, 3);
+    editor.view.dispatch(moveBlockBy(editor.state, false)!);
+    expect(order(editor)).toBe("Findings [a] Middle Lead [b] [c] End");
+    expect(picks(editor)).toBe("3 4");
+  });
+
+  it("at the page's end, Move gathers them there; only a run already there stays put", () => {
+    const { editor } = makeEditor();
+    pick(editor, 1, 5);
+    editor.view.dispatch(moveBlockBy(editor.state, true)!);
+    expect(order(editor)).toBe("Findings Lead [c] [a] [b] Middle End");
+    pick(editor, 2, 6); // [c] and End, the last block
+    editor.view.dispatch(moveBlockBy(editor.state, false)!);
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+    expect(picks(editor)).toBe("5 6");
+    expect(moveBlockBy(editor.state, false)).toBeNull();
+  });
+
+  it("one undo puts the page back, and the same blocks picked, gaps and all", () => {
+    const { editor } = makeEditor();
+    pick(editor, 2, 5);
+    editor.view.dispatch(moveBlockBy(editor.state, false)!);
+    expect(order(editor)).toBe("Findings Lead [b] Middle End [a] [c]");
+    editor.commands.undo();
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+    expect(picks(editor)).toBe("2 5");
+  });
+
+  it("Delete removes the picked blocks only, quotes and all, and one undo brings them back", () => {
+    const { editor, onRefused } = makeEditor();
+    pick(editor, 1, 5);
+    press(editor, "Backspace");
+    expect(order(editor)).toBe("Findings [a] [b] Middle End");
+    expect(onRefused).not.toHaveBeenCalled();
+    editor.commands.undo();
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+  });
+
+  it("copies the picked blocks in page order, without the ones between", () => {
+    const { editor } = makeEditor();
+    pick(editor, 1, 5);
+    const slice = editor.state.selection.content();
+    const out: string[] = [];
+    slice.content.forEach((n) => out.push(n.type.name === "evidence" ? `[${n.attrs.blockId}]` : n.textContent));
+    expect(out.join(" ")).toBe("Lead [c]");
+    expect(slice.openStart + slice.openEnd).toBe(0);
+  });
+
+  it("a drag from one of them carries them all, and the drop gathers them at the gap", () => {
+    const { editor } = makeEditor();
+    pick(editor, 2, 5);
+    const at = blockStart(editor.state.doc, 5);
+    editor.view.posAtCoords = () => ({ pos: at, inside: at, affinity: 0 as const });
+    expect(carriedFrom(editor.view, editor.view.nodeDOM(at) as HTMLElement)).toEqual([2, 5]);
+    editor.view.dispatch(movePicked(editor.state, [2, 5], 7)!);
+    expect(order(editor)).toBe("Findings Lead [b] Middle End [a] [c]");
+    expect(picks(editor)).toBe("5 6");
+  });
+
+  it("keeps the same blocks picked through an edit elsewhere, lets go of one that left, and survives JSON", () => {
+    const { editor } = makeEditor();
+    pick(editor, 2, 5);
+    editor.view.dispatch(editor.state.tr.insertText(" more", 1 + "Findings".length));
+    expect(picks(editor)).toBe("2 5");
+    const json = editor.state.selection.toJSON();
+    expect((Selection.fromJSON(editor.state.doc, json) as BlockSelection).blocks).toEqual([2, 5]);
+    // The server takes card c out (a withdrawal): a still unpicked block stays so.
+    const c = blockStart(editor.state.doc, 5);
+    editor.view.dispatch(editor.state.tr.delete(c, c + 1).setMeta(FROM_SERVER, true));
+    expect(picks(editor)).toBe("2");
   });
 });

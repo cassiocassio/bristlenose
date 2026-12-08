@@ -12,6 +12,13 @@
  *   it stays selected there. A grip outside the selection moves its own block.
  *   A line shows where it will land.
  *
+ * - **⌘-click on a card** (Ctrl-click off the Mac) picks it or lets it go,
+ *   so a selection of blocks may have gaps (owner, 6 Dec 2026: scattered
+ *   selections are wanted). Everything that acts on a selection acts on the
+ *   blocks picked, in page order: Move gathers them at the first and steps
+ *   them as one (§9 #5, ruled 7 Dec), a drag or a cut and paste gathers them,
+ *   Delete removes them.
+ *
  * The title is never in a selection of blocks: it is the document's first line
  * by rule, and nothing lands above it.
  */
@@ -22,14 +29,16 @@ import {
   Plugin,
   PluginKey,
   Selection,
+  SelectionRange,
   TextSelection,
   type EditorState,
   type SelectionBookmark,
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import type { Node as PMNode, Slice } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
 import type { Mappable } from "@tiptap/pm/transform";
 import { drawBlockFrames } from "../../utils/blockFrames";
+import { isMac } from "../../utils/platform";
 
 /** Where top-level block ``index`` starts. */
 export function blockStart(doc: PMNode, index: number): number {
@@ -38,49 +47,140 @@ export function blockStart(doc: PMNode, index: number): number {
   return pos;
 }
 
-/** The top-level blocks from ``anchorBlock`` to ``headBlock`` (child indices). */
+/** Where top-level block ``index`` ends. */
+const blockEnd = (doc: PMNode, index: number) => blockStart(doc, index) + doc.child(index).nodeSize;
+
+/** Picked block indices as runs of neighbours, each ``[first, last]``. */
+export function runsOf(blocks: readonly number[]): [number, number][] {
+  const runs: [number, number][] = [];
+  for (const i of blocks) {
+    const last = runs[runs.length - 1];
+    if (last && i === last[1] + 1) last[1] = i;
+    else runs.push([i, i]);
+  }
+  return runs;
+}
+
+/**
+ * Top-level blocks selected whole (child indices): the run from
+ * ``anchorBlock`` to ``headBlock``, or, given ``blocks``, any set of them, with
+ * gaps (⌘-click). Each run of neighbours is one of ProseMirror's selection
+ * ranges, so a delete, a cut and a paste act on every picked block, and a paste
+ * lands where the first one was.
+ */
 export class BlockSelection extends Selection {
   readonly anchorBlock: number;
   readonly headBlock: number;
+  /** The picked blocks, first to last. */
+  readonly blocks: readonly number[];
 
-  constructor(doc: PMNode, anchorBlock: number, headBlock: number) {
+  constructor(doc: PMNode, anchorBlock: number, headBlock: number, blocks?: readonly number[]) {
     const lo = Math.min(anchorBlock, headBlock);
     const hi = Math.max(anchorBlock, headBlock);
-    const $from = doc.resolve(blockStart(doc, lo));
-    const $to = doc.resolve(blockStart(doc, hi) + doc.child(hi).nodeSize);
+    const picked = blocks ?? Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
+    const ranges = runsOf(picked).map(
+      ([a, b]) => new SelectionRange(doc.resolve(blockStart(doc, a)), doc.resolve(blockEnd(doc, b))),
+    );
+    const $from = ranges[0].$from;
+    const $to = ranges[ranges.length - 1].$to;
     const forward = headBlock >= anchorBlock;
-    super(forward ? $from : $to, forward ? $to : $from);
+    super(forward ? $from : $to, forward ? $to : $from, ranges);
     this.anchorBlock = anchorBlock;
     this.headBlock = headBlock;
+    this.blocks = picked;
   }
 
-  /** The block indices, first to last. */
+  /** The first and last picked blocks. */
   get range(): [number, number] {
-    return [Math.min(this.anchorBlock, this.headBlock), Math.max(this.anchorBlock, this.headBlock)];
+    return [this.blocks[0], this.blocks[this.blocks.length - 1]];
+  }
+
+  /** One run, no gaps. */
+  get contiguous(): boolean {
+    return this.range[1] - this.range[0] + 1 === this.blocks.length;
   }
 
   map(doc: PMNode, mapping: Mappable): Selection {
+    if (!this.contiguous) {
+      // Each picked block where it is now; a block that went leaves the set.
+      const old = this.$anchor.doc;
+      const now = this.blocks
+        .map((i) => wholeBlock(doc, mapping.map(blockStart(old, i), 1), mapping.map(blockEnd(old, i), -1)))
+        .map((j, k) => ({ j, was: this.blocks[k] }))
+        .filter((x): x is { j: number; was: number } => x.j !== null);
+      if (!now.length) return Selection.near(doc.resolve(Math.min(mapping.map(this.from), doc.content.size)));
+      const anchor = now.find((x) => x.was === this.anchorBlock)?.j ?? now[0].j;
+      return picked(doc, now.map((x) => x.j), anchor);
+    }
     const from = mapping.map(this.from, 1);
     const to = mapping.map(this.to, -1);
     const sel = fromBoundaries(doc, this.head >= this.anchor ? from : to, this.head >= this.anchor ? to : from);
     return sel ?? Selection.near(doc.resolve(Math.min(from, doc.content.size)));
   }
 
+  /** The picked blocks, in page order (a cut's or copy's content). */
+  content(): Slice {
+    const doc = this.$anchor.doc;
+    return new Slice(Fragment.fromArray(this.blocks.map((i) => doc.child(i))), 0, 0);
+  }
+
   eq(other: Selection): boolean {
-    return other instanceof BlockSelection && other.anchor === this.anchor && other.head === this.head;
+    return (
+      other instanceof BlockSelection &&
+      other.anchor === this.anchor &&
+      other.head === this.head &&
+      other.blocks.length === this.blocks.length &&
+      other.blocks.every((b, k) => b === this.blocks[k])
+    );
   }
 
   toJSON() {
-    return { type: "bnBlocks", anchor: this.anchorBlock, head: this.headBlock };
+    return this.contiguous
+      ? { type: "bnBlocks", anchor: this.anchorBlock, head: this.headBlock }
+      : { type: "bnBlocks", anchor: this.anchorBlock, head: this.headBlock, blocks: [...this.blocks] };
   }
 
-  static fromJSON(doc: PMNode, json: { anchor: number; head: number }): Selection {
+  static fromJSON(doc: PMNode, json: { anchor: number; head: number; blocks?: number[] }): Selection {
+    if (json.blocks) {
+      const last = doc.childCount - 1;
+      const ok = json.blocks.filter((i) => Number.isInteger(i) && i >= 1 && i <= last);
+      if (ok.length) return picked(doc, ok, ok.includes(json.anchor) ? json.anchor : ok[0]);
+    }
     return within(doc, json.anchor, json.head) ?? Selection.atStart(doc);
   }
 
   getBookmark(): SelectionBookmark {
+    if (!this.contiguous) {
+      const doc = this.$anchor.doc;
+      const spans = this.blocks.map((i) => [blockStart(doc, i), blockEnd(doc, i)] as [number, number]);
+      return new PickedBookmark(spans, this.blocks.indexOf(this.anchorBlock));
+    }
     return new BlockBookmark(this.anchor, this.head);
   }
+}
+
+/** The top-level block exactly from ``from`` to ``to`` in ``doc``, or null. */
+function wholeBlock(doc: PMNode, from: number, to: number): number | null {
+  if (from >= to || to > doc.content.size) return null;
+  const $from = doc.resolve(from);
+  if ($from.depth !== 0) return null;
+  const j = $from.index(0);
+  return j >= 1 && j < doc.childCount && from + doc.child(j).nodeSize === to ? j : null;
+}
+
+/** A selection of the blocks in ``set`` (any order, any gaps), anchored at
+ *  ``anchor``: one block alone is selected as `single` selects it. */
+export function picked(doc: PMNode, set: readonly number[], anchor: number): Selection {
+  const blocks = [...new Set(set)].sort((a, b) => a - b);
+  if (blocks.length === 1) return single(doc, blocks[0]);
+  const lo = blocks[0];
+  const hi = blocks[blocks.length - 1];
+  if (hi - lo + 1 === blocks.length) {
+    // A run again: anchored at the end away from the block just picked, so
+    // Shift-↑/↓ goes on from it.
+    return anchor === lo ? new BlockSelection(doc, hi, lo) : new BlockSelection(doc, lo, hi);
+  }
+  return new BlockSelection(doc, anchor, anchor, blocks);
 }
 // Like a node selection: the blocks are drawn selected, and no text is.
 BlockSelection.prototype.visible = false;
@@ -100,6 +200,25 @@ function fromBoundaries(doc: PMNode, anchor: number, head: number): BlockSelecti
   const $h = doc.resolve(head);
   if ($a.depth !== 0 || $h.depth !== 0) return null;
   return head > anchor ? within(doc, $a.index(0), $h.index(0) - 1) : within(doc, $a.index(0) - 1, $h.index(0));
+}
+
+class PickedBookmark implements SelectionBookmark {
+  constructor(
+    readonly spans: [number, number][],
+    readonly anchorAt: number,
+  ) {}
+  map(mapping: Mappable): SelectionBookmark {
+    return new PickedBookmark(
+      this.spans.map(([a, b]) => [mapping.map(a, 1), mapping.map(b, -1)]),
+      this.anchorAt,
+    );
+  }
+  resolve(doc: PMNode): Selection {
+    const now = this.spans.map(([a, b]) => wholeBlock(doc, a, b));
+    const kept = now.filter((j): j is number => j !== null);
+    if (!kept.length) return Selection.near(doc.resolve(Math.min(this.spans[0][0], doc.content.size)));
+    return picked(doc, kept, now[this.anchorAt] ?? kept[0]);
+  }
 }
 
 class BlockBookmark implements SelectionBookmark {
@@ -167,17 +286,18 @@ export function extendedSelection(view: EditorView, down: boolean): Selection | 
 // ── Moving blocks by their grip ──────────────────────────────────────────
 
 /** The drag under way inside the document (one pointer, so one at a time): the
- *  blocks it carries, taken when it starts, and the document it started in.
- *  `span` is where those blocks are now: mapped through every change made while
- *  the drag runs (the server's targeted changes included; a whole-document
- *  replace leaves it nowhere, and that drop is refused), so a drop moves what was
- *  picked up, wherever it has got to (docs/design-notebook-margin-states.md, F2).
- *  `kinds` is what was picked up, to check the blocks at `span` are still those. */
+ *  blocks it carries, taken when it starts (in page order, gaps and all), and
+ *  the document it started in. `spans` are where those blocks are now: each
+ *  mapped through every change made while the drag runs (the server's targeted
+ *  changes included; a whole-document replace leaves them nowhere, and that
+ *  drop is refused), so a drop moves what was picked up, wherever it has got to
+ *  (docs/design-notebook-margin-states.md, F2). `kinds` is what was picked up,
+ *  to check the blocks at `spans` are still those. */
 interface Carry {
-  range: [number, number] | null;
+  blocks: number[] | null;
   evidence: boolean;
   doc: PMNode;
-  span: { from: number; to: number } | null;
+  spans: { from: number; to: number }[];
   kinds: { type: string; id: string | null }[];
   /** The page stopped being editable mid-drag (F1): no line is drawn, and the
    *  drop moves nothing, even if the page is editable again by then. */
@@ -195,24 +315,20 @@ const sliceHoldsEvidence = (slice: Slice) => {
 };
 
 /** The blocks a drag carries, where they are in `doc` now, or null if any of
- *  them is gone (or something came between them) since it was picked up. */
-function carriedNow(was: Carry, doc: PMNode): [number, number] | null {
-  if (!was.range || !was.span) return null;
-  if (was.doc === doc) return was.range;
-  const { from, to } = was.span;
-  if (from >= to || to > doc.content.size) return null;
-  const $from = doc.resolve(from);
-  const $to = doc.resolve(to);
-  if ($from.depth !== 0 || $to.depth !== 0) return null;
-  const lo = $from.index(0);
-  const hi = $to.index(0) - 1;
-  if (lo < 1 || hi - lo !== was.kinds.length - 1) return null;
-  for (let i = 0; i < was.kinds.length; i++) {
-    const node = doc.child(lo + i);
-    const kind = was.kinds[i];
+ *  them is gone (or is no longer the block picked up) since it was lifted. */
+function carriedNow(was: Carry, doc: PMNode): number[] | null {
+  if (!was.blocks) return null;
+  if (was.doc === doc) return was.blocks;
+  const now: number[] = [];
+  for (let k = 0; k < was.spans.length; k++) {
+    const j = wholeBlock(doc, was.spans[k].from, was.spans[k].to);
+    if (j === null) return null;
+    const node = doc.child(j);
+    const kind = was.kinds[k];
     if (node.type.name !== kind.type || (kind.id !== null && String(node.attrs.blockId) !== kind.id)) return null;
+    now.push(j);
   }
-  return [lo, hi];
+  return now;
 }
 
 /** For a block's node view: let the drag through to the document while blocks
@@ -247,34 +363,44 @@ function blockOf(view: EditorView, target: Node | null): number {
   return -1;
 }
 
-/** The blocks a drag from ``target`` carries: the selection of blocks when the
- *  grip is in it, else the grip's own block when it is a quote or other card.
- *  Null for any other drag (text), which is ProseMirror's own. */
-export function carriedFrom(view: EditorView, target: Node | null): [number, number] | null {
+/** The blocks a drag from ``target`` carries: the picked blocks when the
+ *  grip is on one of them (gaps and all), else the grip's own block when it is a
+ *  quote or other card. Null for any other drag (text), which is ProseMirror's own. */
+export function carriedFrom(view: EditorView, target: Node | null): number[] | null {
   const i = blockOf(view, target);
   if (i < 1) return null;
   const sel = view.state.selection;
-  if (sel instanceof BlockSelection && i >= sel.range[0] && i <= sel.range[1]) return sel.range;
+  if (sel instanceof BlockSelection && sel.blocks.includes(i)) return [...sel.blocks];
   const node = view.state.doc.child(i);
-  return node.isAtom && target instanceof Element && target.closest("[data-node-view-wrapper], [draggable]") ? [i, i] : null;
+  return node.isAtom && target instanceof Element && target.closest("[data-node-view-wrapper], [draggable]") ? [i] : null;
 }
 
-const holdsEvidence = (doc: PMNode, lo: number, hi: number) => {
-  for (let i = lo; i <= hi; i++) if (doc.child(i).type.name === "evidence") return true;
-  return false;
-};
+const holdsEvidence = (doc: PMNode, blocks: readonly number[]) =>
+  blocks.some((i) => doc.child(i).type.name === "evidence");
 
 /** Move blocks ``lo``–``hi`` to ``gap``; null when that is where they are. */
 export function moveBlocks(state: EditorState, lo: number, hi: number, gap: number) {
-  if (gap >= lo && gap <= hi + 1) return null;
+  return movePicked(state, Array.from({ length: hi - lo + 1 }, (_, k) => lo + k), gap);
+}
+
+/**
+ * Move the picked ``blocks`` (page order, gaps allowed) to ``gap``: they land
+ * there together in their order, and the blocks left behind close up in theirs
+ * (A, C, E among A–F dropped after F give B D F A C E). They stay selected.
+ * Null when they are one run already at that gap.
+ */
+export function movePicked(state: EditorState, blocks: readonly number[], gap: number) {
+  const n = blocks.length;
+  const lo = blocks[0];
+  const hi = blocks[n - 1];
+  if (hi - lo + 1 === n && gap >= lo && gap <= hi + 1) return null;
   const { doc } = state;
-  const from = blockStart(doc, lo);
-  const to = blockStart(doc, hi) + doc.child(hi).nodeSize;
-  const content = doc.slice(from, to).content;
-  const tr = state.tr.delete(from, to);
+  const content = Fragment.fromArray(blocks.map((i) => doc.child(i)));
+  const tr = state.tr;
+  // Last first, so the positions of those before stay as they were.
+  for (let k = n - 1; k >= 0; k--) tr.delete(blockStart(doc, blocks[k]), blockEnd(doc, blocks[k]));
   tr.insert(tr.mapping.map(blockStart(doc, gap)), content);
-  const n = hi - lo + 1;
-  const first = gap < lo ? gap : gap - n;
+  const first = gap - blocks.filter((i) => i < gap).length;
   tr.setSelection(n === 1 ? single(tr.doc, first) : new BlockSelection(tr.doc, first, first + n - 1));
   // Named for Edit ▸ Undo (undoNames.ts's UNDO_NAME; a literal, as that module
   // reaches back here through evidence.ts).
@@ -296,22 +422,30 @@ export function sectionSpan(doc: PMNode, index: number): number {
  * the selected blocks one place up or down, or the block the caret is in, a
  * heading with its section, past the neighbouring section when it is one. The
  * caret stays where it was in the text. Null at the page's ends.
+ *
+ * Picked blocks with gaps are gathered as they move, as a drop gathers them
+ * (§9 #5 (a), ruled 7 Dec): Up lands them, in page order, above the block
+ * before the first of them, Down below the block after the last. At the
+ * page's end they gather there; only a run already at the end stays put.
  */
 export function moveBlockBy(state: EditorState, up: boolean) {
   const { doc, selection } = state;
-  const many = selection instanceof BlockSelection;
-  let lo: number;
-  let hi: number;
   if (selection instanceof BlockSelection) {
-    [lo, hi] = selection.range;
-  } else {
-    if (selection instanceof NodeSelection && selection.$from.depth === 0) lo = selection.$from.index(0);
-    else if (selection.$head.depth >= 1) lo = selection.$head.index(0);
-    else return null;
-    if (lo < 1) return null;
-    hi = lo + sectionSpan(doc, lo) - 1;
+    const [first, last] = selection.range;
+    const gathered = selection.contiguous;
+    let gap: number | null;
+    if (up) gap = first - 1 >= 1 ? first - 1 : gathered ? null : 1;
+    else gap = last + 1 <= doc.childCount - 1 ? last + 2 : gathered ? null : doc.childCount;
+    if (gap === null) return null;
+    return movePicked(state, selection.blocks, gap)?.setMeta("uiEvent", null) ?? null;
   }
-  const section = !many && isHeading(doc.child(lo));
+  let lo: number;
+  if (selection instanceof NodeSelection && selection.$from.depth === 0) lo = selection.$from.index(0);
+  else if (selection.$head.depth >= 1) lo = selection.$head.index(0);
+  else return null;
+  if (lo < 1) return null;
+  const hi = lo + sectionSpan(doc, lo) - 1;
+  const section = isHeading(doc.child(lo));
   let gap: number;
   if (up) {
     let j = lo - 1;
@@ -343,23 +477,65 @@ export function moveBlockBy(state: EditorState, up: boolean) {
 
 const key = new PluginKey<number | null>("bnBlockSelection");
 
-/** The selected blocks' DOM, as one run (a selection of blocks is contiguous):
- *  every block of a block selection, or the one top-level block a node
- *  selection holds (a card picked by its grip). */
+/** The selected blocks' DOM, a list per run of neighbours: every picked block
+ *  of a block selection, or the one top-level block a node selection holds (a
+ *  card picked by its grip). */
 function selectedBlocks(view: EditorView): HTMLElement[][] {
   const sel = view.state.selection;
-  const run: HTMLElement[] = [];
-  if (sel instanceof BlockSelection) {
-    view.state.doc.nodesBetween(sel.from, sel.to, (_node, pos) => {
-      const dom = view.nodeDOM(pos);
-      if (dom instanceof HTMLElement) run.push(dom);
-      return false;
-    });
-  } else if (sel instanceof NodeSelection && sel.$from.depth === 0) {
-    const dom = view.nodeDOM(sel.from);
-    if (dom instanceof HTMLElement) run.push(dom);
+  const { doc } = view.state;
+  const runs: [number, number][] =
+    sel instanceof BlockSelection
+      ? runsOf(sel.blocks)
+      : sel instanceof NodeSelection && sel.$from.depth === 0
+        ? [[sel.$from.index(0), sel.$from.index(0)]]
+        : [];
+  return runs
+    .map(([a, b]) => {
+      const run: HTMLElement[] = [];
+      for (let i = a; i <= b; i++) {
+        const dom = view.nodeDOM(blockStart(doc, i));
+        if (dom instanceof HTMLElement) run.push(dom);
+      }
+      return run;
+    })
+    .filter((run) => run.length);
+}
+
+/** ⌘-click on a card picks it or lets it go (Ctrl-click off the Mac, where the
+ *  Mac's Control-click is the context menu's). */
+const pickKey = (e: MouseEvent) =>
+  (isMac() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.shiftKey && !e.altKey;
+
+/** A press inside ``card`` that belongs to its own controls: its fields, its
+ *  buttons and links, words being edited. (The page itself is editable, so the
+ *  search stops at the card.) */
+function cardControl(target: Element, card: Element): boolean {
+  const control = target.closest("input, textarea, select, button, a[href], [contenteditable='true']");
+  return !!control && control !== card && card.contains(control);
+}
+
+/**
+ * The selection after ⌘-clicking block ``index``: it joins the picked blocks,
+ * or leaves them. A caret or a text selection picks nothing, so the first
+ * ⌘-click picks the card alone; letting the last block go leaves a caret
+ * beside it.
+ */
+export function togglePicked(state: EditorState, index: number): Selection {
+  const { doc, selection } = state;
+  let set: number[] = [];
+  if (selection instanceof BlockSelection) set = [...selection.blocks];
+  else if (selection instanceof NodeSelection && selection.$from.depth === 0 && selection.$from.index(0) >= 1)
+    set = [selection.$from.index(0)];
+  if (set.includes(index)) {
+    set = set.filter((i) => i !== index);
+    if (!set.length) {
+      const $at = doc.resolve(blockStart(doc, index));
+      return Selection.findFrom($at, -1, true) ?? Selection.findFrom($at, 1, true) ?? Selection.atStart(doc);
+    }
+    const anchor = selection instanceof BlockSelection && set.includes(selection.anchorBlock) ? selection.anchorBlock : set[0];
+    return picked(doc, set, anchor);
   }
-  return run.length ? [run] : [];
+  return picked(doc, [...set, index], index);
 }
 
 function setGap(view: EditorView, gap: number | null) {
@@ -397,6 +573,22 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
           };
           const types = ["mousedown", "keydown", "dragend"] as const;
           types.forEach((t) => window.addEventListener(t, backstop, true));
+          // ⌘-click on a card, its grip or its body, picks it or lets it go. Taken
+          // before the card's own handlers (the card keeps its events from the
+          // editor), but never from its fields, buttons or words being edited.
+          const onPick = (e: MouseEvent) => {
+            const target = e.target as Element | null;
+            if (e.button !== 0 || !pickKey(e) || !target) return;
+            const i = blockOf(editorView, target);
+            if (i < 1 || !editorView.state.doc.child(i).isAtom) return;
+            const card = editorView.nodeDOM(blockStart(editorView.state.doc, i));
+            if (!(card instanceof Element) || cardControl(target, card)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            editorView.dispatch(editorView.state.tr.setSelection(togglePicked(editorView.state, i)));
+            editorView.focus();
+          };
+          editorView.dom.addEventListener("mousedown", onPick, true);
           // The selection's look: the design system's block frame, drawn behind
           // each selected block (utils/blockFrames.ts), again on every change
           // and whenever the page reflows (a resize, a card's text arriving).
@@ -418,6 +610,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             update: draw,
             destroy: () => {
               types.forEach((t) => window.removeEventListener(t, backstop, true));
+              editorView.dom.removeEventListener("mousedown", onPick, true);
               focus.forEach((t) => editorView.dom.removeEventListener(t, settle));
               reflow?.disconnect();
               if (host) drawBlockFrames(host, []);
@@ -430,8 +623,8 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             // What a drag carries follows every change while it runs: its start
             // stays after a block put just before it, its end before one put
             // just after it.
-            if (carry?.span && tr.docChanged) {
-              carry.span = { from: tr.mapping.map(carry.span.from, 1), to: tr.mapping.map(carry.span.to, -1) };
+            if (carry?.spans.length && tr.docChanged) {
+              carry.spans = carry.spans.map((s) => ({ from: tr.mapping.map(s.from, 1), to: tr.mapping.map(s.to, -1) }));
             }
             const meta = tr.getMeta(key) as number | null | undefined;
             if (meta !== undefined) return meta;
@@ -443,10 +636,10 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             const decos: Decoration[] = [];
             const sel = state.selection;
             if (sel instanceof BlockSelection) {
-              state.doc.nodesBetween(sel.from, sel.to, (node, pos) => {
-                decos.push(Decoration.node(pos, pos + node.nodeSize, { class: "bn-nb-in-selection" }));
-                return false;
-              });
+              for (const i of sel.blocks) {
+                const pos = blockStart(state.doc, i);
+                decos.push(Decoration.node(pos, pos + state.doc.child(i).nodeSize, { class: "bn-nb-in-selection" }));
+              }
             }
             const gap = key.getState(state);
             if (gap !== null && gap !== undefined) {
@@ -498,10 +691,10 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             dragstart: (view, event) => {
               // A window that is only reading moves nothing: no fade, no line.
               if (!view.editable) return false;
-              const range = carriedFrom(view, event.target as Node | null);
+              const blocks = carriedFrom(view, event.target as Node | null);
               const sel = view.state.selection;
-              let evidence = range ? holdsEvidence(view.state.doc, range[0], range[1]) : false;
-              if (!range && !sel.empty) {
+              let evidence = blocks ? holdsEvidence(view.state.doc, blocks) : false;
+              if (!blocks && !sel.empty) {
                 view.state.doc.nodesBetween(sel.from, sel.to, (n) => {
                   if (n.type.name === "evidence") evidence = true;
                   return !evidence;
@@ -509,23 +702,21 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
               }
               const { doc } = view.state;
               carry = {
-                range,
+                blocks,
                 evidence,
                 doc,
-                span: range ? { from: blockStart(doc, range[0]), to: blockStart(doc, range[1]) + doc.child(range[1]).nodeSize } : null,
-                kinds: range
-                  ? Array.from({ length: range[1] - range[0] + 1 }, (_, k) => {
-                      const node = doc.child(range[0] + k);
-                      return { type: node.type.name, id: node.type.name === "evidence" ? String(node.attrs.blockId) : null };
-                    })
-                  : [],
+                spans: (blocks ?? []).map((i) => ({ from: blockStart(doc, i), to: blockEnd(doc, i) })),
+                kinds: (blocks ?? []).map((i) => {
+                  const node = doc.child(i);
+                  return { type: node.type.name, id: node.type.name === "evidence" ? String(node.attrs.blockId) : null };
+                }),
               };
               // Fade what it carries, once the browser has taken its picture of the drag.
-              if (range && range[1] > range[0]) setTimeout(() => carry && view.dom.classList.add("bn-nb-carrying"), 0);
+              if (blocks && blocks.length > 1) setTimeout(() => carry && view.dom.classList.add("bn-nb-carrying"), 0);
               return false;
             },
             dragover: (view, event) => {
-              if (!carry?.range || carry.dead) return false;
+              if (!carry?.blocks || carry.dead) return false;
               // The window lost the lease mid-drag: ProseMirror runs this handler
               // on a page that is only reading, and then refuses the drop. Put
               // the line and the fade away, so nothing promises a drop (F1). The
@@ -567,16 +758,16 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
               options.onMoveRefused();
               return true;
             }
-            if (!was?.range || !moved) return false;
+            if (!was?.blocks || !moved) return false;
             // The page may have changed under the drag (the server's word
             // arrived): move the blocks where they are now. If one of them left
             // the page, move nothing, and say so (F2).
-            const range = carriedNow(was, view.state.doc);
-            if (!range) {
+            const blocks = carriedNow(was, view.state.doc);
+            if (!blocks) {
               options.onMoveRefused();
               return true;
             }
-            const tr = moveBlocks(view.state, range[0], range[1], gapAt(view, event.clientY));
+            const tr = movePicked(view.state, blocks, gapAt(view, event.clientY));
             if (tr) view.dispatch(tr);
             view.focus();
             return true;

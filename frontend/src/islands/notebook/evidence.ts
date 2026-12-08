@@ -103,12 +103,19 @@ function deliberate(tr: Transaction): boolean {
   return tr.getMeta("history$") !== undefined;
 }
 
-function selectionHoldsEvidence(state: { doc: PMNode; selection: { from: number; to: number } }): boolean {
+/** Every range of the selection: picked blocks with gaps are one range per run
+ *  (blockSelection.ts), and `from`–`to` is only the first. */
+function selectionHoldsEvidence(state: {
+  doc: PMNode;
+  selection: { ranges: readonly { $from: { pos: number }; $to: { pos: number } }[] };
+}): boolean {
   let found = false;
-  state.doc.nodesBetween(state.selection.from, state.selection.to, (n) => {
-    if (n.type.name === "evidence") found = true;
-    return !found;
-  });
+  for (const r of state.selection.ranges) {
+    state.doc.nodesBetween(r.$from.pos, r.$to.pos, (n) => {
+      if (n.type.name === "evidence") found = true;
+      return !found;
+    });
+  }
   return found;
 }
 

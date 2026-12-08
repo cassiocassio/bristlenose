@@ -34,7 +34,6 @@ import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
 import { EvidenceGuard, FROM_SERVER, REMOVE_EVIDENCE, evidenceNode } from "./evidence";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
-import type { Node as PMNode } from "@tiptap/pm/model";
 import { postNotebookMoveState, postNotebookUndoState } from "./notebookBridge";
 import { inNotebookPage, momentPlace, setBlockMenuSource } from "../../utils/contextPlace";
 import { copyQuotesToClipboard } from "../../utils/exportActions";
@@ -47,6 +46,8 @@ import {
   BlockSelection,
   BlockSelectionExt,
   blockStart,
+  holdMenuPlaces,
+  menuClickedBlock,
   menuTarget,
   moveBlockBy,
   pasteAfterBlocks,
@@ -54,7 +55,7 @@ import {
 } from "./blockSelection";
 import { blockMenu, blockMenuWire, type BlockCommand, type BlockFacts, type BlockMenu as BlockMenuList } from "./blockMenu";
 import { BlockMenuPanel } from "./BlockMenuPanel";
-import { pasteFromClipboard } from "./pasteFromClipboard";
+import { copyBlocks, readClipboard } from "./pasteFromClipboard";
 import { FormatBar } from "./FormatBar";
 import { GutterPlus, addBelow } from "./GutterPlus";
 import { UndoNamesExt } from "./undoNames";
@@ -658,7 +659,6 @@ function NotebookEditor({
   // (review: a posted "editing ended" outlived the menu and sent ⌘Z to the
   // report).
   const [blockMenuAt, setBlockMenuAt] = useState<{ menu: BlockMenuList; x: number; y: number } | null>(null);
-  const menuCtx = useRef<{ clicked: number; pasteGap: number; doc: PMNode } | null>(null);
   const menuFor = useCallback(
     (target: Element): BlockMenuList | null => {
       if (!editor || !inNotebookPage(target) && !target.closest(".bn-nb-evidence")) return null;
@@ -666,8 +666,11 @@ function NotebookEditor({
       const at = menuTarget(view, target);
       if (!at) return null;
       if (!at.selection.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(at.selection));
+      // The page has the keyboard, so the app's Cut and Copy (the web view's
+      // `cut:` and `copy:`) reach the picked blocks, not a card's field.
+      if (!view.hasFocus()) view.focus();
       const state = view.state;
-      menuCtx.current = { clicked: at.clicked, pasteGap: at.pasteGap, doc: state.doc };
+      holdMenuPlaces(state, at.clicked, at.pasteGap);
       const facts = pickedBlocks(state.selection).map((i): BlockFacts => {
         const node = state.doc.child(i);
         if (node.type.name === "heading") return { kind: "heading" };
@@ -697,13 +700,14 @@ function NotebookEditor({
 
   // What each item does. On the Mac, Cut, Copy and Paste are the app's own
   // `cut:`, `copy:` and `paste:` (ReportContextMenu.swift); Paste asks the page
-  // first where to land (`pasteAfterBlocks`).
+  // first where to land, and the app sends `paste:` only on a true answer, so
+  // a paste with no place never falls through to replacing the picked blocks.
   const runBlockCommand = useCallback(
-    (command: BlockCommand) => {
-      if (!editor) return;
+    (command: BlockCommand): boolean => {
+      if (!editor) return false;
       const view = editor.view;
       const state = view.state;
-      const here = menuCtx.current?.doc === state.doc ? menuCtx.current : null;
+      const clicked = menuClickedBlock(state);
       const quotes = pickedBlocks(state.selection)
         .map((i) => state.doc.child(i))
         .filter((n) => n.type.name === "evidence")
@@ -712,60 +716,72 @@ function NotebookEditor({
       const one = quotes.length === 1 ? quotes[0] : null;
       switch (command) {
         case "cut":
-        case "copy":
-          view.focus();
-          document.execCommand(command);
-          return;
+        case "copy": {
+          // A browser (the Mac's Cut and Copy are the web view's own). The page
+          // writes the clipboard itself, as the editor's own copy would write
+          // it, so it needs no focus, and a window only reading can copy too.
+          if (!copyBlocks(view)) return false;
+          if (command === "cut" && view.editable) {
+            view.dispatch(view.state.tr.deleteSelection().setMeta("uiEvent", "cut").scrollIntoView());
+          }
+          return true;
+        }
         case "paste":
-          if (!here || !view.editable) return;
-          pasteAfterBlocks(state, here.pasteGap);
-          if (!isEmbedded()) void pasteFromClipboard(view);
-          return;
+          if (!view.editable) return false;
+          if (isEmbedded()) return pasteAfterBlocks(state);
+          // A browser: armed only once the clipboard is read, however long the
+          // browser's own question took, so the paste that follows is this one.
+          void readClipboard().then((words) => {
+            if (!words || !view.editable || !pasteAfterBlocks(view.state)) return;
+            if (words.html !== undefined) view.pasteHTML(words.html);
+            else if (words.text !== undefined) view.pasteText(words.text);
+          });
+          return true;
         case "copyQuotes":
           void copyQuotesToClipboard(host.store, quotes.map((b) => b.quote.id), i18n.t);
-          return;
+          return true;
         case "moveUp":
         case "moveDown": {
           const tr = moveBlockBy(state, command === "moveUp");
           if (tr) view.dispatch(tr);
-          return;
+          return true;
         }
         case "star": {
           const unstar = quotes.every((b) => host.store.starred[b.quote.id]);
           for (const b of quotes) toggleStar(b.quote.id, !unstar);
-          return;
+          return true;
         }
         case "toggleClip":
           if (one) setClipOpen(one.blockId, !one.clipOpen);
-          return;
+          return true;
         case "showInTranscript":
         case "openTranscriptInNewWindow": {
           const place = one ? momentPlace("navigate", one.quote.session, one.quote.start, null) : null;
-          if (!place) return;
+          if (!place) return false;
           if (command === "showInTranscript") navigateTo(place.path);
           else if (isEmbedded()) postOpenInNewWindow(place, false);
           else window.open(reportHref(place.path), "_blank", "noopener");
-          return;
+          return true;
         }
         case "showInQuotes":
           if (one) navigateTo(quotesPath("", one.quote.id));
-          return;
+          return true;
         case "heading":
           editor.chain().focus(null, { scrollIntoView: false }).toggleHeading({ level: 2 }).run();
-          return;
+          return true;
         case "insert":
-          if (here) addBelow(editor, here.clicked);
-          return;
+          if (clicked !== null) addBelow(editor, clicked);
+          return true;
         case "remove":
         case "delete":
           if (view.editable) view.dispatch(state.tr.deleteSelection().setMeta(REMOVE_EVIDENCE, true).scrollIntoView());
-          return;
+          return true;
         case "showInSignals": {
           // The Signals lens lands a card by its id, as it does for a reopened
           // study coming back to one (decision #182: `bn:reveal-anchor`).
-          const n = here ? state.doc.child(here.clicked) : null;
+          const n = clicked !== null ? state.doc.child(clicked) : null;
           const card = n?.type.name === "evidence" ? blocksRef.current.get(String(n.attrs.blockId))?.signal : undefined;
-          if (!card) return;
+          if (!card) return false;
           const id = signalDomId(
             adaptCodebookSignal(
               { codebook_name: card.codebook_name, colour_set: card.codebook_colour_set, tag_colour_indices: card.tag_colour_indices },
@@ -774,7 +790,7 @@ function NotebookEditor({
           );
           navigateTo("/report/signals/");
           scrollToAnchor(id, { highlight: true });
-          return;
+          return true;
         }
       }
     },
@@ -790,8 +806,10 @@ function NotebookEditor({
         return menu?.length ? blockMenuWire(menu) : null;
       });
       const onMenu = (e: Event) => {
-        const detail = (e as CustomEvent<{ action?: string; payload?: { command?: BlockCommand } }>).detail;
-        if (detail?.action === "notebookBlock" && detail.payload?.command) runBlockCommand(detail.payload.command);
+        const detail = (e as CustomEvent<{ action?: string; payload?: { command?: BlockCommand }; result?: unknown }>).detail;
+        // The answer goes back to the app (bridge.ts `menuAction`): Paste's says
+        // whether the page has a place for it.
+        if (detail?.action === "notebookBlock" && detail.payload?.command) detail.result = runBlockCommand(detail.payload.command);
       };
       window.addEventListener("bn:menu-action", onMenu);
       return () => {
@@ -1548,6 +1566,7 @@ function NotebookEditor({
           x={blockMenuAt.x}
           y={blockMenuAt.y}
           page={editor.view.dom}
+          onRefocus={() => editor.view.focus()}
           onClose={closeBlockMenu}
           onChoose={(item) => {
             closeBlockMenu();

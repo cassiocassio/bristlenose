@@ -44,6 +44,7 @@ import i18n from "../../i18n";
 import { _resetEmbeddedCache } from "../../utils/embedded";
 import { blockMenuAt } from "../../utils/contextPlace";
 import { installNavigationShims } from "../../shims/navigation";
+import { flushOpenNotebook } from "./notebookFlush";
 import type { NavigateFunction } from "react-router-dom";
 
 type Ed = HTMLElement & {
@@ -1136,6 +1137,10 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
     });
     expect(e.defaultPrevented).toBe(false);
     expect(document.querySelector(".bn-nb-block-menu")).toBeNull();
+    // Saved before the page closes, so nothing is carried into the next test.
+    await act(async () => {
+      expect(await flushOpenNotebook()).toBe(true);
+    });
   }, 40000);
 
   it("on the Mac: the right-click message carries the list, and the app's choice comes back to the page", async () => {
@@ -1158,6 +1163,20 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
       window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "notebookBlock", payload: { command: "star" } } }));
     });
     expect(quotesCtx.toggleStar).toHaveBeenLastCalledWith("q-p1-1", true);
+    // Paste: the page answers whether it has a place for it; the app sends
+    // `paste:` only on yes (a paste with none would replace the picked blocks).
+    // A new right-click, as each menu runs one choice (the move above took the
+    // block the last one was opened on, and with it that menu's place).
+    await waitFor(() => expect(dom.querySelectorAll(".bn-nb-evidence")).toHaveLength(2));
+    expect(blockMenuAt(cardOf(dom, 1))).not.toBeNull();
+    const paste: { action: string; payload: object; result?: unknown } = { action: "notebookBlock", payload: { command: "paste" } };
+    act(() => {
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: paste }));
+    });
+    expect(paste.result).toBe(true);
+    await act(async () => {
+      expect(await flushOpenNotebook()).toBe(true);
+    });
   }, 40000);
 });
 
@@ -1181,7 +1200,8 @@ describe("the block menu's Show in Signals", () => {
     };
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
         if (url.includes("/notebook?client=")) {
           return respond({
             ...notebook(""),
@@ -1205,8 +1225,8 @@ describe("the block menu's Show in Signals", () => {
     render(<NotebookLens />);
     const dom = await editorDom();
     const block = await waitFor(() => dom.querySelector(".bn-nb-evidence")!);
-    const menu = blockMenuAt(block)!;
-    expect(menu.flat().map((i) => i.command)).toContain("showInSignals");
+    // Once the page is loaded and editable, the card is known to be a signal.
+    await waitFor(() => expect(blockMenuAt(block)!.flat().map((i) => i.command)).toContain("showInSignals"));
     act(() => {
       window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "notebookBlock", payload: { command: "showInSignals" } } }));
     });

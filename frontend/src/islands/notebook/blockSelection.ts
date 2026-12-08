@@ -15,9 +15,9 @@
  * - **⌘-click on a card** (Ctrl-click off the Mac) picks it or lets it go,
  *   so a selection of blocks may have gaps (owner, 6 Dec 2026: scattered
  *   selections are wanted). Everything that acts on a selection acts on the
- *   blocks picked, in page order: Move gathers them at the first and steps
- *   them as one (§9 #5, ruled 7 Dec), a drag or a cut and paste gathers them,
- *   Delete removes them.
+ *   blocks picked, in page order: Move gathers them above the block before
+ *   the first, or below the block after the last (§9 #5 (a), ruled 7 Dec), a
+ *   drag or a cut and paste gathers them, Delete removes them.
  *
  * The title is never in a selection of blocks: it is the document's first line
  * by rule, and nothing lands above it.
@@ -129,6 +129,8 @@ export class BlockSelection extends Selection {
       other instanceof BlockSelection &&
       other.anchor === this.anchor &&
       other.head === this.head &&
+      other.anchorBlock === this.anchorBlock &&
+      other.headBlock === this.headBlock &&
       other.blocks.length === this.blocks.length &&
       other.blocks.every((b, k) => b === this.blocks[k])
     );
@@ -512,14 +514,42 @@ export function menuTarget(
   return { selection: single(doc, i), clicked: i, pasteGap: i + 1 };
 }
 
-/** Where the next paste lands, set by the block menu's Paste for the paste it
- *  starts (the Mac app's `paste:`, or the page's own from the clipboard).
- *  Only for that paste, on that page, and soon: any other paste replaces the
- *  selection, as ⌘V does. */
-let pasteAt: { pos: number; doc: PMNode; until: number } | null = null;
+/** Where the block menu acts, taken at the right-click: the gap its Paste
+ *  lands in and the end of the block it was opened on (Insert… goes below it).
+ *  Followed through every change made while the menu is open, as a drag's
+ *  blocks are, so a word from the server in between moves them rather than
+ *  voiding the choice (review, 8 Dec). */
+let menuAt: { paste: number | null; clickedEnd: number | null } | null = null;
 
-export function pasteAfterBlocks(state: EditorState, gap: number): void {
-  pasteAt = { pos: blockStart(state.doc, gap), doc: state.doc, until: Date.now() + 2000 };
+export function holdMenuPlaces(state: EditorState, clicked: number, pasteGap: number): void {
+  menuAt = { paste: blockStart(state.doc, pasteGap), clickedEnd: blockEnd(state.doc, clicked) };
+}
+
+/** The block the menu was opened on, where it is now; null if it has gone. */
+export function menuClickedBlock(state: EditorState): number | null {
+  if (menuAt?.clickedEnd == null || menuAt.clickedEnd > state.doc.content.size) return null;
+  const $end = state.doc.resolve(menuAt.clickedEnd);
+  return $end.depth === 0 && $end.index(0) >= 2 ? $end.index(0) - 1 : null;
+}
+
+/** Where the next paste lands, set by the block menu's Paste just before the
+ *  paste it starts (the Mac app's `paste:`, or the page's own once it has read
+ *  the clipboard), and followed through changes as `menuAt` is. Only for that
+ *  paste, and soon: any other paste replaces the selection, as ⌘V does. */
+let pasteAt: { pos: number; until: number } | null = null;
+
+/** Arm the menu's Paste: true when there is a place for it (the menu's gap,
+ *  where it is now), false when there is none, and then nothing is to be
+ *  pasted, so the caller must not paste (a plain paste would replace the
+ *  picked blocks). */
+export function pasteAfterBlocks(state: EditorState): boolean {
+  const pos = menuAt?.paste;
+  if (pos == null || pos > state.doc.content.size) return false;
+  const $pos = state.doc.resolve(pos);
+  // Between two blocks, and never above the title.
+  if ($pos.depth !== 0 || $pos.index(0) < 1) return false;
+  pasteAt = { pos, until: Date.now() + 5000 };
+  return true;
 }
 
 const key = new PluginKey<number | null>("bnBlockSelection");
@@ -670,6 +700,20 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             // What a drag carries follows every change while it runs: its start
             // stays after a block put just before it, its end before one put
             // just after it.
+            if (tr.docChanged) {
+              // A place whose block went (the block before it, or everything
+              // round it, as when another window's writing is read back) is gone.
+              const follow = (pos: number | null) => {
+                if (pos === null) return null;
+                const r = tr.mapping.mapResult(pos, -1);
+                return r.deletedBefore || r.deletedAcross ? null : r.pos;
+              };
+              if (menuAt) menuAt = { paste: follow(menuAt.paste), clickedEnd: follow(menuAt.clickedEnd) };
+              if (pasteAt) {
+                const pos = follow(pasteAt.pos);
+                pasteAt = pos === null ? null : { ...pasteAt, pos };
+              }
+            }
             if (carry?.spans.length && tr.docChanged) {
               carry.spans = carry.spans.map((s) => ({ from: tr.mapping.map(s.from, 1), to: tr.mapping.map(s.to, -1) }));
             }
@@ -726,7 +770,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
           handlePaste: (view, _event, slice) => {
             const at = pasteAt;
             pasteAt = null;
-            if (!at || at.doc !== view.state.doc || Date.now() > at.until || !view.editable) return false;
+            if (!at || Date.now() > at.until || !view.editable) return false;
             const tr = view.state.tr.replaceRange(at.pos, at.pos, slice);
             const end = tr.mapping.map(at.pos, 1);
             tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
@@ -772,6 +816,20 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
               };
               // Fade what it carries, once the browser has taken its picture of the drag.
               if (blocks && blocks.length > 1) setTimeout(() => carry && view.dom.classList.add("bn-nb-carrying"), 0);
+              // Picked blocks with gaps: ProseMirror's own dragstart would carry
+              // only the first run (its `from`–`to`). Say all of them, so a drop
+              // outside the page or a copy-drag (Option) gets every one (review, 8 Dec).
+              if (blocks && sel instanceof BlockSelection && !sel.contiguous && blocks.length === sel.blocks.length && event.dataTransfer) {
+                const slice = sel.content();
+                const { dom, text } = view.serializeForClipboard(slice);
+                event.dataTransfer.clearData();
+                event.dataTransfer.setData("text/html", dom.innerHTML);
+                event.dataTransfer.setData("text/plain", text);
+                // Never a copy of a quote: the page keeps each once (§8, "no copy promise").
+                event.dataTransfer.effectAllowed = evidence ? "move" : "copyMove";
+                (view as unknown as { dragging: { slice: Slice; move: boolean } | null }).dragging = { slice, move: true };
+                return true;
+              }
               return false;
             },
             dragover: (view, event) => {

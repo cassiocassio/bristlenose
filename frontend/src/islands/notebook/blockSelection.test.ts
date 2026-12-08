@@ -21,6 +21,8 @@ import {
   isCarrying,
   moveBlockBy,
   moveBlocks,
+  holdMenuPlaces,
+  menuClickedBlock,
   menuTarget,
   movePicked,
   pasteAfterBlocks,
@@ -340,6 +342,22 @@ describe("a drag of blocks", () => {
     expect(order(editor)).toBe("Findings New Lead Middle [c] End [a] [b]");
   });
 
+  it("with gaps: carries every picked block, says them all to the drag, and gathers them where they are now", () => {
+    const { editor } = makeEditor();
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 2, [2, 5])));
+    const dt = transfer();
+    cardDom(editor, 5).dispatchEvent(ev("dragstart", dt));
+    // The drag says both cards, not only the first run (ProseMirror's own would).
+    expect(dt.clearData).toHaveBeenCalled();
+    const html = dt.setData.mock.calls.find((c: string[]) => c[0] === "text/html")?.[1] as string;
+    expect(html.match(/data-bn-evidence/g)).toHaveLength(2);
+    expect(dt.effectAllowed).toBe("move"); // quotes: never a copy
+    const added = editor.schema.nodes.paragraph.create(null, editor.schema.text("New"));
+    editor.view.dispatch(editor.state.tr.insert(blockStart(editor.state.doc, 1), added).setMeta(FROM_SERVER, true));
+    dropAtEnd(editor, dt);
+    expect(order(editor)).toBe("Findings New Lead [b] Middle End [a] [c]");
+  });
+
   it("moves nothing, and says so, when a block it carried left the page", () => {
     const { editor, onMoveRefused } = makeEditor();
     editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 2, 3)));
@@ -585,6 +603,14 @@ describe("picked blocks with gaps (⌘-click; owner, 6 Dec: scattered selections
     expect(picks(editor)).toBe("2 5");
   });
 
+  it("Shift-↓ goes on from the last block picked, as a run (the other picks go; owner to rule, §5)", () => {
+    const { editor } = makeEditor();
+    pickClick(editor, 2);
+    pickClick(editor, 5);
+    shiftDown(editor);
+    expect(picks(editor)).toBe("5 6");
+  });
+
   it("Move Up gathers them above the block before the first, in page order, as one run", () => {
     const { editor } = makeEditor();
     pick(editor, 2, 5);
@@ -695,23 +721,54 @@ describe("what the block menu acts on (the Finder's rule) and where its Paste la
     expect(menuTarget(editor.view, field)).toBeNull();
   });
 
+  const words = (editor: Editor) =>
+    new Slice(Fragment.from(editor.schema.nodes.paragraph.create(null, editor.schema.text("Pasted"))), 0, 0);
+  const paste = (editor: Editor) =>
+    editor.view.someProp("handlePaste", (f) => f(editor.view, new Event("paste") as ClipboardEvent, words(editor)));
+
   it("Paste lands after the blocks, never over them, once; the next paste is ⌘V's", () => {
     const { editor } = makeEditor();
     pick(editor, 2, 3);
-    pasteAfterBlocks(editor.state, 4);
-    const words = new Slice(Fragment.from(editor.schema.nodes.paragraph.create(null, editor.schema.text("Pasted"))), 0, 0);
-    const ran = editor.view.someProp("handlePaste", (f) => f(editor.view, new Event("paste") as ClipboardEvent, words));
-    expect(ran).toBe(true);
+    holdMenuPlaces(editor.state, 2, 4);
+    expect(pasteAfterBlocks(editor.state)).toBe(true);
+    expect(paste(editor)).toBe(true);
     expect(order(editor)).toBe("Findings Lead [a] [b] Pasted Middle [c] End");
     // Spent: a second paste is the editor's own.
-    expect(editor.view.someProp("handlePaste", (f) => f(editor.view, new Event("paste") as ClipboardEvent, words))).toBeFalsy();
+    expect(paste(editor)).toBeFalsy();
   });
 
-  it("goes nowhere when the page changed between the choice and the paste", () => {
+  it("follows the page when it changed between the right-click and the choice", () => {
     const { editor } = makeEditor();
-    pasteAfterBlocks(editor.state, 4);
-    editor.view.dispatch(editor.state.tr.insertText("!", 2));
-    const words = new Slice(Fragment.from(editor.schema.nodes.paragraph.create(null, editor.schema.text("Pasted"))), 0, 0);
-    expect(editor.view.someProp("handlePaste", (f) => f(editor.view, new Event("paste") as ClipboardEvent, words))).toBeFalsy();
+    pick(editor, 2, 3);
+    holdMenuPlaces(editor.state, 3, 4);
+    // The server puts a block at the top while the menu is open.
+    editor.view.dispatch(
+      editor.state.tr.insert(blockStart(editor.state.doc, 1), editor.schema.nodes.paragraph.create(null, editor.schema.text("New"))),
+    );
+    expect(menuClickedBlock(editor.state)).toBe(4); // [b], one further down
+    expect(pasteAfterBlocks(editor.state)).toBe(true);
+    expect(paste(editor)).toBe(true);
+    expect(order(editor)).toBe("Findings New Lead [a] [b] Pasted Middle [c] End");
+  });
+
+  it("has no place, and pastes nothing, once the block it was opened on has gone", () => {
+    const { editor } = makeEditor();
+    holdMenuPlaces(editor.state, 3, 4);
+    const doc = editor.state.doc;
+    // The server takes card b out (a withdrawal) while the menu is open.
+    editor.view.dispatch(editor.state.tr.delete(blockStart(doc, 3), blockStart(doc, 4)).setMeta(FROM_SERVER, true));
+    expect(menuClickedBlock(editor.state)).toBeNull();
+    expect(pasteAfterBlocks(editor.state)).toBe(false);
+    // Another window's writing read back over everything: nothing lands above the title.
+    holdMenuPlaces(editor.state, 2, 3);
+    const all = editor.state.doc;
+    editor.view.dispatch(
+      editor.state.tr
+        .replaceWith(blockStart(all, 1), all.content.size, editor.schema.nodes.paragraph.create(null, editor.schema.text("Theirs")))
+        .setMeta(FROM_SERVER, true),
+    );
+    expect(order(editor)).toBe("Findings Theirs");
+    expect(menuClickedBlock(editor.state)).toBeNull();
+    expect(pasteAfterBlocks(editor.state)).toBe(false);
   });
 });

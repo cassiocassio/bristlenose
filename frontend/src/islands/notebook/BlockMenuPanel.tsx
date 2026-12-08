@@ -10,18 +10,18 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useTranslation, type UseTranslationOptions } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useMenuKeyboard } from "../../hooks/useMenuKeyboard";
-import { blockMenuKey, type BlockMenu as Menu, type BlockMenuItem } from "./blockMenu";
+import { blockMenuChecked, blockMenuKey, type BlockMenu as Menu, type BlockMenuItem } from "./blockMenu";
+import { NOTEBOOK_STRINGS } from "./notebookStrings";
 import "./block-menu.css";
-
-const STRINGS_OPTS = { bindI18nStore: "added" } as UseTranslationOptions<undefined>;
 
 export function BlockMenuPanel({
   menu,
   x,
   y,
   page,
+  onRefocus,
   onChoose,
   onClose,
 }: {
@@ -30,10 +30,12 @@ export function BlockMenuPanel({
   y: number;
   /** Where focus goes back to when the menu closes: the page. */
   page: HTMLElement;
+  /** Gives the page its focus back (the editor's own focus, caret and all). */
+  onRefocus: () => void;
   onChoose: (item: BlockMenuItem) => void;
   onClose: () => void;
 }) {
-  const { t } = useTranslation(["notebook", "common"], STRINGS_OPTS);
+  const { t } = useTranslation(["notebook", "common"], NOTEBOOK_STRINGS);
   const pageRef = useRef<HTMLElement | null>(page);
   useEffect(() => {
     pageRef.current = page;
@@ -57,6 +59,21 @@ export function BlockMenuPanel({
       top: Math.max(4, Math.min(y, window.innerHeight - r.height - 4)),
     });
   }, [x, y, menuRef]);
+
+  // Focus goes back to the page when the menu goes: it is unmounted, never
+  // closed in place, so useMenuKeyboard's own return (on open → closed) never
+  // runs (review, 8 Dec). Not when a press elsewhere has taken it.
+  const refocus = useRef(onRefocus);
+  useEffect(() => {
+    refocus.current = onRefocus;
+  }, [onRefocus]);
+  useEffect(() => {
+    const menu = menuRef.current;
+    return () => {
+      const here = document.activeElement;
+      if (!here || here === document.body || menu?.contains(here)) refocus.current();
+    };
+  }, [menuRef]);
 
   useEffect(() => {
     const away = (e: Event) => {
@@ -90,11 +107,14 @@ export function BlockMenuPanel({
       role="menu"
       style={place}
       onContextMenu={(e) => e.preventDefault()}
+      // The menu's keys are its own: none reach the report's shortcuts behind it.
+      onKeyDown={(e) => e.stopPropagation()}
     >
       {menu.map((group, g) => [
         g > 0 ? <li key={`sep-${g}`} role="separator" className="bn-nb-insert-sep" /> : null,
         ...group.map((item, k) => {
           const check = item.command === "heading";
+          const ticked = blockMenuChecked(item);
           return (
             // A menu item (its role is set below, which the linter cannot read);
             // the keys are the menu's (useMenuKeyboard), Return clicks the row.
@@ -102,17 +122,17 @@ export function BlockMenuPanel({
             <li
               key={`${item.command}-${g}-${k}`}
               role={check ? "menuitemcheckbox" : "menuitem"}
-              aria-checked={check ? Boolean(item.on) : undefined}
+              aria-checked={check ? ticked : undefined}
               tabIndex={-1}
               className="bn-nb-insert-row"
               // The row under the pointer takes focus, so the arrow keys go on from it.
               onPointerEnter={(e) => e.currentTarget.focus()}
-              // On release, as a Mac menu chooses; the press keeps the page's caret.
+              // Chosen on release, as a Mac menu chooses.
               onPointerDown={(e) => e.preventDefault()}
               onClick={() => onChoose(item)}
             >
               <span className="bn-nb-insert-face" aria-hidden="true">
-                {check && item.on ? "✓" : ""}
+                {ticked ? "✓" : ""}
               </span>
               <span>{words(item)}</span>
             </li>

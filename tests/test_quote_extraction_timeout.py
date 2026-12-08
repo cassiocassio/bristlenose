@@ -212,6 +212,7 @@ def _run(
     real = getattr(sdk, name)
     monkeypatch.setattr(sdk, name, functools.partial(real, http_client=http_client))
     llm = LLMClient(_settings(provider))
+    endpoint.client = llm  # type: ignore[attr-defined]  # for the cancelled-calls count
     topic_map = SessionTopicMap(participant_id="p1", session_id="s1", boundaries=[])
 
     loop = _VirtualClockLoop()
@@ -492,6 +493,8 @@ def test_a_misdiarised_overrun_keeps_the_participants_half(monkeypatch) -> None:
     jobs = [job for job in endpoint.jobs if job]
     assert jobs[0] == tuple(range(len(transcript.segments)))
     assert jobs[1:] == [tuple(range(len(chunks[0].segments)))]
+    assert endpoint.client.tracker.cancelled_calls == 1
+    assert endpoint.client.tracker.calls == 1
     assert secs < s09._PASS_DEADLINE_S + 120, secs
 
 
@@ -528,6 +531,10 @@ def test_a_misdiarised_session_that_never_answers_fails_by_name_and_is_retried(
     assert "PassDeadlineError" in cause.message
     # One deadline per level down the left-hand branch, never more.
     assert len([job for job in endpoint.jobs if job]) == s09._SPLIT_MAX_DEPTH + 1
+    # Each one was cancelled with no tokens reported, so the run's token totals
+    # leave them out; the tracker counts them so a cost can say so.
+    assert endpoint.client.tracker.cancelled_calls == s09._SPLIT_MAX_DEPTH + 1
+    assert endpoint.client.tracker.calls == 0
     assert secs <= (s09._SPLIT_MAX_DEPTH + 1) * (s09._PASS_DEADLINE_S + 60), secs
 
     # The manifest: FAILED, not absent and not complete, so a re-run retries it.

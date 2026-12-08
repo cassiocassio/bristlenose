@@ -957,3 +957,20 @@ class TestReanalyseIsPricedByTheSessionsLength:
         project = SimpleNamespace(output_dir=str(tmp_path))
         assert reanalyse._cost(request, project, "s2") == 0.1
         assert asked == {"n": 1, "lengths": [200.0], "study": 1000.0}
+
+
+def test_every_run_result_carries_its_cancelled_calls() -> None:
+    """Each PipelineResult built with the run's call count carries the count of
+    calls cut off before answering too (8 Dec 2026): those report no tokens, so
+    a cost shown for the run leaves them out. Structural, because the two
+    construction sites (run, analyze) sit at the end of long paid pipelines."""
+    import re
+    from pathlib import Path
+
+    import bristlenose.pipeline as pipeline
+
+    src = Path(pipeline.__file__).read_text(encoding="utf-8")
+    calls = re.findall(r"llm_calls=llm_client\.tracker\.calls", src)
+    cancelled = re.findall(r"llm_cancelled_calls=llm_client\.tracker\.cancelled_calls", src)
+    assert len(calls) == 2
+    assert len(cancelled) == len(calls)

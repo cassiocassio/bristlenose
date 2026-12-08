@@ -481,6 +481,8 @@ class PipelineResult(BaseModel):
     llm_input_tokens: int = 0
     llm_output_tokens: int = 0
     llm_calls: int = 0
+    # Calls cut off before answering: not in the token totals (LLMUsageTracker)
+    llm_cancelled_calls: int = 0
     llm_model: str = ""
     llm_provider: str = ""
     total_quotes: int = 0

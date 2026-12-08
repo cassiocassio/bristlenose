@@ -745,12 +745,21 @@ class LLMUsageTracker:
         self.input_tokens: int = 0
         self.output_tokens: int = 0
         self.calls: int = 0
+        # Calls cancelled before they answered: in a finished run, a quote pass cut
+        # off at its deadline. They report no tokens, so the totals above leave
+        # them out, though the provider may still bill them (8 Dec 2026, ChatGPT
+        # at scale finding 5). Counted so a cost shown for the run can say so.
+        self.cancelled_calls: int = 0
 
     def record(self, input_tokens: int, output_tokens: int) -> None:
         """Record token usage from a single API call."""
         self.input_tokens += input_tokens
         self.output_tokens += output_tokens
         self.calls += 1
+
+    def record_cancelled(self) -> None:
+        """Record a call cancelled before it answered (no tokens reported)."""
+        self.cancelled_calls += 1
 
     @property
     def total_tokens(self) -> int:
@@ -969,6 +978,7 @@ class LLMClient:
                 else:
                     raise ValueError(f"Unsupported LLM provider: {self.provider}")
             except asyncio.CancelledError:
+                self.tracker.record_cancelled()
                 self._record_call(
                     request_model=self._provider_request_model(),
                     response_model=None,

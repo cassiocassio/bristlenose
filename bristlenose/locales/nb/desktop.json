@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "\u00d8ktens tidslinje",
-          "text": "Tidslinje for hvert intervju som i et videoredigeringsprogram: hva som skjedde, og n\u00e5r",
+          "text": "Tidslinje for hvert intervju som i et videoredigeringsprogram: hva som skjedde, og n\u00e5r.",
           "link": "Les en \u00f8kt"
         },
         "miro": {
           "title": "Send til Miro",
-          "text": "Send sitater til en Miro-tavle.",
+          "text": "Send sitater til en Miro- eller FigJam-tavle.",
           "link": "Koble til Miro"
         },
         "agent": {
           "title": "Koble til en KI-agent",
-          "text": "Chat med dataene dine fra Claude Code, Claude Desktop eller en annen MCP-agent.",
+          "text": "Chat med dataene dine fra Claude, ChatGPT eller en annen MCP-agent.",
           "link": "Koble til en agent…",
           "link2": "Les mer"
         },
         "ingest": {
           "title": "Innlesing",
-          "text": "Slipp en mappe med opptak eller transkripsjoner – Bristlenose transkriberer, analyserer og rapporterer tilbake.",
+          "text": "Slipp en mappe med opptak eller transkripsjoner, eller koble til Teams, Meet eller Zoom og importer – Bristlenose transkriberer, analyserer og rapporterer tilbake.",
           "link": "Importvalg"
         },
         "redactPii": {

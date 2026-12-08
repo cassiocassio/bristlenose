@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "L\u00ednia de temps de la sessi\u00f3",
-          "text": "L\u00ednia de temps de cada entrevista, com en un editor de v\u00eddeo: qu\u00e8 va passar i quan",
+          "text": "L\u00ednia de temps de cada entrevista, com en un editor de v\u00eddeo: qu\u00e8 va passar i quan.",
           "link": "Llegeix una sessi\u00f3"
         },
         "miro": {
           "title": "Envia a Miro",
-          "text": "Envia cites a un tauler de Miro.",
+          "text": "Envia cites a un tauler de Miro o FigJam.",
           "link": "Connecta amb Miro"
         },
         "agent": {
           "title": "Connecta un agent d'IA",
-          "text": "Conversa amb les dades des de Claude Code, Claude Desktop o qualsevol agent MCP.",
+          "text": "Conversa amb les dades des de Claude, ChatGPT o qualsevol agent MCP.",
           "link": "Connecta un agent…",
           "link2": "Més informació"
         },
         "ingest": {
           "title": "Ingesta",
-          "text": "Arrossega una carpeta d'enregistraments o transcripcions — el Bristlenose transcriu, analitza i en fa l'informe.",
+          "text": "Arrossega una carpeta d'enregistraments o transcripcions, o connecta't a Teams, Meet o Zoom i importa — el Bristlenose transcriu, analitza i en fa l'informe.",
           "link": "Opcions d'importació"
         },
         "redactPii": {

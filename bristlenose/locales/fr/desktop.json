@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "Chronologie de l\u2019entretien",
-          "text": "La chronologie de chaque entretien, comme en montage vid\u00e9o : ce qui s\u2019est pass\u00e9, et quand",
+          "text": "La chronologie de chaque entretien, comme en montage vid\u00e9o : ce qui s\u2019est pass\u00e9, et quand.",
           "link": "Lire un entretien"
         },
         "miro": {
           "title": "Envoyer vers Miro",
-          "text": "Envoyez des verbatim vers Miro.",
+          "text": "Envoyez des verbatim vers Miro ou FigJam.",
           "link": "Connexion à Miro"
         },
         "agent": {
           "title": "Connecter un agent IA",
-          "text": "Dialoguez avec vos données depuis Claude Code, Claude Desktop ou tout agent MCP.",
+          "text": "Dialoguez avec vos données depuis Claude, ChatGPT ou tout agent MCP.",
           "link": "Connecter un agent…",
           "link2": "En savoir plus"
         },
         "ingest": {
           "title": "Importation",
-          "text": "Déposez un dossier d’enregistrements ou de transcriptions — Bristlenose transcrit, analyse et vous rend un rapport.",
+          "text": "Déposez un dossier d’enregistrements ou de transcriptions, ou connectez-vous à Teams, Meet ou Zoom pour importer — Bristlenose transcrit, analyse et vous rend un rapport.",
           "link": "Options d’import"
         },
         "redactPii": {

@@ -701,23 +701,23 @@
         },
         "timeline": {
           "title": "O\u015b czasu sesji",
-          "text": "O\u015b czasu ka\u017cdego wywiadu jak w programie do monta\u017cu: co si\u0119 dzia\u0142o i kiedy",
+          "text": "O\u015b czasu ka\u017cdego wywiadu jak w programie do monta\u017cu: co si\u0119 dzia\u0142o i kiedy.",
           "link": "Przeczytaj sesj\u0119"
         },
         "miro": {
           "title": "Wyślij do Miro",
-          "text": "Wyślij cytaty na tablicę Miro.",
+          "text": "Wyślij cytaty na tablicę Miro lub FigJam.",
           "link": "Połącz z Miro"
         },
         "agent": {
           "title": "Połącz agenta AI",
-          "text": "Pytaj o swoje dane z Claude Code, Claude Desktop lub dowolnego agenta MCP.",
+          "text": "Pytaj o swoje dane z Claude, ChatGPT lub dowolnego agenta MCP.",
           "link": "Połącz agenta…",
           "link2": "Więcej informacji"
         },
         "ingest": {
           "title": "Wczytywanie",
-          "text": "Upuść folder z nagraniami lub transkrypcjami — Bristlenose transkrybuje, analizuje i raportuje.",
+          "text": "Upuść folder z nagraniami lub transkrypcjami albo połącz się z Teams, Meet lub Zoomem i importuj — Bristlenose transkrybuje, analizuje i raportuje.",
           "link": "Opcje importu"
         },
         "redactPii": {

@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "Istunnon aikajana",
-          "text": "Jokaisen haastattelun aikajana kuin videoeditorissa: mit\u00e4 tapahtui ja milloin",
+          "text": "Jokaisen haastattelun aikajana kuin videoeditorissa: mit\u00e4 tapahtui ja milloin.",
           "link": "Lue istunto"
         },
         "miro": {
           "title": "L\u00e4het\u00e4 Miroon",
-          "text": "L\u00e4het\u00e4 sitaatit Miro-taululle.",
+          "text": "L\u00e4het\u00e4 sitaatit Miro- tai FigJam-taululle.",
           "link": "Yhdist\u00e4 Miroon"
         },
         "agent": {
           "title": "Yhdist\u00e4 teko\u00e4lyagentti",
-          "text": "Kysy aineistoltasi Claude Codesta, Claude Desktopista tai muusta MCP-agentista.",
+          "text": "Kysy aineistoltasi Claudesta, ChatGPT:stä tai muusta MCP-agentista.",
           "link": "Yhdist\u00e4 agentti\u2026",
           "link2": "Lue lis\u00e4\u00e4"
         },
         "ingest": {
           "title": "Sis\u00e4\u00e4nluku",
-          "text": "Pudota kansio tallenteita tai litterointeja \u2014 Bristlenose litteroi, analysoi ja raportoi.",
+          "text": "Pudota kansio tallenteita tai litterointeja tai yhdist\u00e4 Teamsiin, Meetiin tai Zoomiin ja tuo \u2014 Bristlenose litteroi, analysoi ja raportoi.",
           "link": "Tuontiasetukset"
         },
         "redactPii": {

@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "L\u00ednea temporal de la sesi\u00f3n",
-          "text": "L\u00ednea temporal de cada entrevista, como en un editor de v\u00eddeo: qu\u00e9 pas\u00f3 y cu\u00e1ndo",
+          "text": "L\u00ednea temporal de cada entrevista, como en un editor de v\u00eddeo: qu\u00e9 pas\u00f3 y cu\u00e1ndo.",
           "link": "Leer una sesi\u00f3n"
         },
         "miro": {
           "title": "Enviar a Miro",
-          "text": "Envía citas a un tablero de Miro.",
+          "text": "Envía citas a un tablero de Miro o FigJam.",
           "link": "Conectar con Miro"
         },
         "agent": {
           "title": "Conectar un agente IA",
-          "text": "Habla con tus datos desde Claude Code, Claude Desktop o cualquier agente MCP.",
+          "text": "Habla con tus datos desde Claude, ChatGPT o cualquier agente MCP.",
           "link": "Conectar un agente…",
           "link2": "Más información"
         },
         "ingest": {
           "title": "Importar",
-          "text": "Suelta una carpeta de grabaciones o transcripciones — Bristlenose transcribe, analiza e informa.",
+          "text": "Suelta una carpeta de grabaciones o transcripciones, o conéctate a Teams, Meet o Zoom e importa — Bristlenose transcribe, analiza e informa.",
           "link": "Cómo importar"
         },
         "redactPii": {

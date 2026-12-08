@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "Timeline della sessione",
-          "text": "Timeline di ogni intervista, come in un programma di montaggio: cosa \u00e8 successo e quando",
+          "text": "Timeline di ogni intervista, come in un programma di montaggio: cosa \u00e8 successo e quando.",
           "link": "Leggi una sessione"
         },
         "miro": {
           "title": "Invia a Miro",
-          "text": "Invia le citazioni a Miro.",
+          "text": "Invia le citazioni a Miro o FigJam.",
           "link": "Collega Miro"
         },
         "agent": {
           "title": "Collega un agente IA",
-          "text": "Interroga i tuoi dati da Claude Code, Claude Desktop o qualsiasi agente MCP.",
+          "text": "Interroga i tuoi dati da Claude, ChatGPT o qualsiasi agente MCP.",
           "link": "Collega un agente…",
           "link2": "Scopri di più"
         },
         "ingest": {
           "title": "Acquisizione",
-          "text": "Trascina una cartella di registrazioni o trascrizioni — Bristlenose trascrive, analizza e produce il report.",
+          "text": "Trascina una cartella di registrazioni o trascrizioni, oppure collegati a Teams, Meet o Zoom e importa — Bristlenose trascrive, analizza e produce il report.",
           "link": "Importazione"
         },
         "redactPii": {

@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "Oturum zaman \u00e7izelgesi",
-          "text": "Video d\u00fczenleyicideki gibi her g\u00f6r\u00fc\u015fmenin zaman \u00e7izelgesi: ne oldu, ne zaman",
+          "text": "Video d\u00fczenleyicideki gibi her g\u00f6r\u00fc\u015fmenin zaman \u00e7izelgesi: ne oldu, ne zaman.",
           "link": "Bir oturumu okuyun"
         },
         "miro": {
           "title": "Miro'ya g\u00f6nder",
-          "text": "Miro panosuna al\u0131nt\u0131 g\u00f6nderin.",
+          "text": "Miro ya da FigJam panosuna al\u0131nt\u0131 g\u00f6nderin.",
           "link": "Miro'ya ba\u011flan"
         },
         "agent": {
           "title": "Yapay zek\u00e2 ajan\u0131 ba\u011fla",
-          "text": "Claude Code, Claude Desktop ya da bir MCP ajan\u0131ndan verilerinizle konu\u015fun.",
+          "text": "Claude, ChatGPT ya da bir MCP ajan\u0131ndan verilerinizle konu\u015fun.",
           "link": "Ajan ba\u011fla\u2026",
           "link2": "Daha fazla bilgi"
         },
         "ingest": {
           "title": "\u0130\u00e7e aktarma",
-          "text": "Kay\u0131tlardan ya da d\u00f6k\u00fcmlerden olu\u015fan bir klas\u00f6r\u00fc b\u0131rak\u0131n \u2014 Bristlenose d\u00f6k\u00fcm\u00fc \u00e7\u0131kar\u0131r, analiz eder ve rapor sunar.",
+          "text": "Kay\u0131tlardan ya da d\u00f6k\u00fcmlerden olu\u015fan bir klas\u00f6r\u00fc b\u0131rak\u0131n ya da Teams, Meet veya Zoom'a ba\u011flan\u0131p i\u00e7e aktar\u0131n \u2014 Bristlenose d\u00f6k\u00fcm\u00fc \u00e7\u0131kar\u0131r, analiz eder ve rapor sunar.",
           "link": "\u0130\u00e7e aktarma yollar\u0131"
         },
         "redactPii": {

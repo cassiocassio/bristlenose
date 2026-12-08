@@ -197,9 +197,9 @@ private enum WelcomeContent {
     // 14 Aug 2026, completing the "no screenshots long-term" decision recorded in
     // design-welcome-screen.md §Cell 1. CTA labels are per-tool (doc §Cell 1 pool).
     static let studyTools: [SlotItem] = [
-        .init(key: "tools.autocode", href: docs + "use-codebooks.html", illustration: .autocode),
-        .init(key: "tools.codebooks", href: docs + "tag-for-meaning.html", href2: docs + "codebook-frameworks.html", illustration: .manualTags),
-        .init(key: "tools.tag", href: docs + "tag-for-meaning.html", illustration: .tag),
+        .init(key: "tools.autocode", href: docs + "use-codebooks.html#autocode", illustration: .autocode),
+        .init(key: "tools.codebooks", href: docs + "use-codebooks.html#create-and-edit-your-own", href2: docs + "codebook-frameworks.html", illustration: .manualTags),
+        .init(key: "tools.tag", href: docs + "use-codebooks.html#tag-by-hand", illustration: .tag),
         .init(key: "tools.starHide", href: docs + "keyboard-shortcuts.html", illustration: .starHide),
         .init(key: "tools.clips", href: docs + "export-clips.html", illustration: .clips),
         // Beside Video clips: the timeline's clip colours are what was on screen.
@@ -215,7 +215,7 @@ private enum WelcomeContent {
         // something here. The docs keep their route as the second link.
         .init(key: "tools.agent", href: "", href2: docs + "connect-an-agent.html",
               illustration: .agentChat, primaryDestination: .mcpAgentsSettings),
-        .init(key: "tools.ingest", href: docs + "first-analysis.html", illustration: .ingest),
+        .init(key: "tools.ingest", href: docs + "import-recordings.html", illustration: .ingest),
         // WITHHELD from the desktop pool (2 Aug 2026) — this slot taught a tool the .app cannot run.
         // Still withheld, but for ONE of the original two reasons: as of 12 Sep 2026 presidio and
         // spaCy are BUNDLED, not excluded (bristlenose-sidecar.spec's `excludes=[]` says so in its

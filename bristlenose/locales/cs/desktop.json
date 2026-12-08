@@ -700,23 +700,23 @@
         },
         "timeline": {
           "title": "\u010casov\u00e1 osa sezen\u00ed",
-          "text": "\u010casov\u00e1 osa ka\u017ed\u00e9ho rozhovoru jako ve st\u0159ihov\u00e9m programu: co se stalo a kdy",
+          "text": "\u010casov\u00e1 osa ka\u017ed\u00e9ho rozhovoru jako ve st\u0159ihov\u00e9m programu: co se stalo a kdy.",
           "link": "Projd\u011bte sezen\u00ed"
         },
         "miro": {
           "title": "Odeslat do Mira",
-          "text": "Ode\u0161lete cit\u00e1ty na tabuli Miro.",
+          "text": "Ode\u0161lete cit\u00e1ty na tabuli Miro nebo FigJam.",
           "link": "P\u0159ipojit Miro"
         },
         "agent": {
           "title": "P\u0159ipojit agenta AI",
-          "text": "Ptejte se sv\u00fdch dat z Claude Code, Claude Desktop nebo jak\u00e9hokoli agenta MCP.",
+          "text": "Ptejte se sv\u00fdch dat z Claude, ChatGPT nebo jak\u00e9hokoli agenta MCP.",
           "link": "P\u0159ipojit agenta\u2026",
           "link2": "Dal\u0161\u00ed informace"
         },
         "ingest": {
           "title": "Na\u010dten\u00ed",
-          "text": "P\u0159et\u00e1hn\u011bte slo\u017eku nahr\u00e1vek nebo p\u0159epis\u016f \u2014 Bristlenose je p\u0159ep\u00ed\u0161e, zanalyzuje a vr\u00e1t\u00ed zpr\u00e1vu.",
+          "text": "P\u0159et\u00e1hn\u011bte slo\u017eku nahr\u00e1vek nebo p\u0159epis\u016f, nebo se p\u0159ipojte k Teams, Meet \u010di Zoomu a importujte \u2014 Bristlenose je p\u0159ep\u00ed\u0161e, zanalyzuje a vr\u00e1t\u00ed zpr\u00e1vu.",
           "link": "Mo\u017enosti importu"
         },
         "redactPii": {

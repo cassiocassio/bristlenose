@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "Zeitleiste des Interviews",
-          "text": "Zeitleiste jedes Interviews wie im Videoschnitt: was wann passiert ist",
+          "text": "Zeitleiste jedes Interviews wie im Videoschnitt: was wann passiert ist.",
           "link": "Ein Interview lesen"
         },
         "miro": {
           "title": "An Miro senden",
-          "text": "Zitate auf ein Miro-Board senden.",
+          "text": "Zitate auf ein Miro- oder FigJam-Board senden.",
           "link": "Mit Miro verbinden"
         },
         "agent": {
           "title": "KI-Agent verbinden",
-          "text": "Befragen Sie Ihre Daten aus Claude Code, Claude Desktop oder jedem MCP-Agenten.",
+          "text": "Befragen Sie Ihre Daten aus Claude, ChatGPT oder jedem MCP-Agenten.",
           "link": "Agent verbinden…",
           "link2": "Mehr erfahren"
         },
         "ingest": {
           "title": "Einlesen",
-          "text": "Ordner mit Aufnahmen oder Transkripten ablegen — Bristlenose transkribiert, analysiert und berichtet.",
+          "text": "Ordner mit Aufnahmen oder Transkripten ablegen oder mit Teams, Meet oder Zoom verbinden und importieren — Bristlenose transkribiert, analysiert und berichtet.",
           "link": "Importoptionen"
         },
         "redactPii": {

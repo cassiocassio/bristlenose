@@ -645,23 +645,23 @@
         },
         "timeline": {
           "title": "Tijdlijn van de sessie",
-          "text": "Tijdlijn van elk interview zoals in een videobewerkingsprogramma: wat er gebeurde, en wanneer",
+          "text": "Tijdlijn van elk interview zoals in een videobewerkingsprogramma: wat er gebeurde, en wanneer.",
           "link": "Een sessie lezen"
         },
         "miro": {
           "title": "Stuur naar Miro",
-          "text": "Stuur citaten naar een Miro-bord.",
+          "text": "Stuur citaten naar een Miro- of FigJam-bord.",
           "link": "Verbind met Miro"
         },
         "agent": {
           "title": "Verbind een AI-agent",
-          "text": "Praat met je data vanuit Claude Code, Claude Desktop of elke MCP-agent.",
+          "text": "Praat met je data vanuit Claude, ChatGPT of elke MCP-agent.",
           "link": "Verbind een agent…",
           "link2": "Meer info"
         },
         "ingest": {
           "title": "Inlezen",
-          "text": "Sleep een map met opnamen of transcripten — Bristlenose transcribeert, analyseert en rapporteert.",
+          "text": "Sleep een map met opnamen of transcripten, of maak verbinding met Teams, Meet of Zoom en importeer — Bristlenose transcribeert, analyseert en rapporteert.",
           "link": "Importopties"
         },
         "redactPii": {

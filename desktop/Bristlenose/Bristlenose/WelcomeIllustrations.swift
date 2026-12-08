@@ -2857,13 +2857,15 @@ enum WelcomeIllustrationHTML {
               }
             });
             flags=SECTIONS.map(function(sec, i){
-              var label=S[sec[1]], fx=x(sec[0]), next=i+1<SECTIONS.length? x(SECTIONS[i+1][0]) : x(DUR), half=P.flagH/2;
+              // Whole pixels, as SessionTapestry.tsx draws them (945e64394): on a fractional x the
+              // staff smears across two columns, and the banner starts on the staff's own column.
+              var label=S[sec[1]], fx=Math.round(x(sec[0])), next=i+1<SECTIONS.length? x(SECTIONS[i+1][0]) : x(DUR), half=P.flagH/2;
               var g=el("g", { "class":"bn-tp-flag flag-in" }, svg);
               el("line", { x1:fx+0.5, x2:fx+0.5, y1:2, y2:MT.y-2 }, g);
-              var path=el("path", {}, g), text=el("text", { x:fx+1+P.flagX, y:2.5+half+pxOf("label")*0.35 }, g);
+              var path=el("path", {}, g), text=el("text", { x:fx+P.flagX, y:2.5+half+pxOf("label")*0.35 }, g);
               function draw(full){
                 var t=full? label : fitText(label, next-fx-20, F.flag), pw=(t? measure(t,F.flag):0)+2*P.flagX+6;
-                path.setAttribute("d", "M"+(fx+1.5)+",2.5 h"+pw+" l-5,"+half+" l5,"+half+" h-"+pw+" z"); text.textContent=t;
+                path.setAttribute("d", "M"+(fx+0.5)+",2.5 h"+pw+" l-5,"+half+" l5,"+half+" h-"+pw+" z"); text.textContent=t;
               }
               draw(false);
               return { g:g, t0:sec[0], raise:function(on){ draw(on); g.classList.toggle("raised", on); if(on){ path.setAttribute("filter","url(#tl-lift)"); svg.appendChild(g); } else path.removeAttribute("filter"); } };

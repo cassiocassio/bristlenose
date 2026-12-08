@@ -18,9 +18,10 @@ _Proposal of 8 Dec 2026, on the `notebook-lens` branch. Read with `docs/design-n
 5. **Editing: click into any field and it is editable**, with no form-field surround: «the more it's just yours to edit».
 6. **The place moves inside the card**, joined to the short finding: «"Payment details: Bank details too early" woudl be find for a v1». The line above the card goes. A line break follows the colon: the place on its own line, the finding under it (owner, 8 Dec).
 7. **Quotes: the simplest thing in v1.** The owner is undecided whether a quote in a notebook is «a special version again» (not changing the transcript nor the Quotes page). v1 leaves quote cards exactly as shipped: their edit, trim and Revert already work in the notebook, and remain the quote's everywhere (3 Dec ruling).
-8. **D7 yes:** after a codebook re-run the notebook keeps the researcher's words, and Revert shows the new generated card.
+8. **D5, the lost trim ellipsis: not in v1** («drop the elipsis complexity - too much for v1»). The gap below stays known and unfixed.
+9. **D7 yes:** after a codebook re-run the notebook keeps the researcher's words, and Revert shows the new generated card.
 
-Still open: whether the place in the headline is editable (drawn fixed); fixing the lost trim ellipsis first (D5); D6 (quotes inside a signal card showing quote edits). The mockup is redrawn to these rulings, with one live frame.
+Still open: whether the place in the headline is editable (drawn fixed); D6 (quotes inside a signal card showing quote edits). The mockup is redrawn to these rulings, with one live frame.
 
 **What the build is, from these rulings** (for the yes):
 - `notebook_blocks` gains the block's own words (`finding`, `claim`, `bullets` by assertion id; null means "as generated") and `hidden_parts`, in a migration; `PUT /notebook`'s `blocks` map carries them as it carries `title`, `note` and `clipOpen`; `GET` returns them.
@@ -128,6 +129,8 @@ _Ruled 8 Dec: yes, per block; one × at a time on mouseover; a Safari-style diss
 | The contribution cells | Computed. Removable with the footer |
 
 ### D5. Exports must read honestly as edited
+
+_Ruled 8 Dec: the ellipsis fix is not in v1 (§0). The finding stands as a known gap._
 
 - **Quote words:** an edit is not marked anywhere today, in the app or in an export; the researcher's square brackets are the convention for an insertion. Recommended: keep it so (research convention, not a new mark).
 - **A trim:** the design says the ellipsis is «a persistent "this was trimmed" indicator» (`design-quote-editing.md` §14). **The code does not persist it.** `hasLeftCrop` and `hasRightCrop` are React state in `useCropEdit.ts`, set on commit and never derived from the stored text, and the stored edit is the trimmed words with no ellipsis («the trimmed text (no ellipsis)», `useCropEdit.ts`). Read from the code, not yet seen in the running app: after a reload, in another window, in Export Report and in every notebook output, a trimmed quote reads as if it were whole. **For a stakeholder deliverable this is the dishonest case.** Recommended fix, as a separate change before this one: derive the ellipsis on read by comparing the edit with the pipeline's words (it is cut from the start, the end or both when the edit is a contiguous run of the original's words), so the card, the Quotes lens, Export Report and the notebook's Markdown, Word and page all show `…` where words were cut. This is `design-quote-editing.md`'s "Option 2" without a schema change.

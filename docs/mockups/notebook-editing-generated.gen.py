@@ -275,14 +275,6 @@ QUOTE_FRAMES = [
         quote_block(TRIMMED, right=True, edited=True),
         hover=True,
     ),
-    frame(
-        "Q3 · the same quote after a reload, today: no ellipsis (the stored edit has none)",
-        quote_block(TRIMMED),
-    ),
-    frame(
-        "Q4 · proposed: the ellipsis derived from the stored edit, everywhere it is drawn",
-        quote_block(TRIMMED, right=True),
-    ),
 ]
 
 NEW = """
@@ -527,7 +519,7 @@ COMMENTARY = """
 <li><b>Undo, step by step:</b> each removal and each field's edit is one step of Edit ▸ Undo, on the notebook's own timeline; while the caret is in a field, ⌘Z undoes typing there.</li>
 <li><b>One Revert, top right:</b> the quote card's own arrow and string ("Revert to original"), shown with the card under the pointer once anything in it differs. It takes the whole card back to the generated one, as it is now. Revert is itself one undo step.</li>
 <li><b>After a codebook re-run</b> (owner, D7): the notebook keeps the researcher's words, and Revert shows the new generated card.</li>
-<li><b>Quote cards are unchanged in v1</b> (owner: "do the simplest thing"): their edit, trim and Revert are shipped, and a quote edit is the quote's everywhere (ruled 3 Dec). The trim's ellipsis is lost after a reload and in every output (Q3, read from <code>useCropEdit.ts</code>); fix it first (Q4).</li>
+<li><b>Quote cards are unchanged in v1</b> (owner: "do the simplest thing"): their edit, trim and Revert are shipped, and a quote edit is the quote's everywhere (ruled 3 Dec).</li>
 </ul>
 <h2>Shipped or new</h2>
 <table>
@@ -543,7 +535,6 @@ COMMENTARY = """
 <h2>Questions left</h2>
 <ol>
 <li>The place in the headline: fixed (drawn), or editable with the finding?</li>
-<li>Fix the lost ellipsis first, as its own change?</li>
 </ol>
 </div>
 """

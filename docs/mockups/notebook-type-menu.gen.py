@@ -2,9 +2,10 @@
 and the leading rule, as a PROPOSAL for the owner (design doc:
 docs/design-notebook-type-menu.md).
 
-Round 2, 8 Dec 2026, after the owner's rulings: Serif and Sans Serif, Serif by
-default; no Page Width (the page fits the window); the choices live in the
-Notebook's Format menu as submenus, not under View ▸ Display; the shared row
+Round 2, 8 Dec 2026, after the owner's rulings (revised the same day: the
+toolbar keeps round 1's popover): Serif and Sans Serif, Serif by default; no Page Width (the page fits the window); the choices live in the
+Notebook's Format menu as submenus, not under View ▸ Display, and in the
+toolbar's own popover; the shared row
 reads "Break Long Quoted Paragraphs"; the leading follows the column's real
 length and the text size, and touches the researcher's writing, not
 Bristlenose's own elements. Nothing here is built.
@@ -198,7 +199,7 @@ def mac_menu(rows: list[str | None], cls: str, style: str) -> str:
 
 
 def type_items(open_: str) -> list[str | None]:
-    """The three type items, as both the Format menu and the toolbar pull-down list them."""
+    """The type items as the menu bar's Format menu lists them (the toolbar has its own popover)."""
     return [
         mac_item(NEW["font"], sub=True, hl=open_ == "font"),
         mac_item(NEW["textSize"], sub=True, hl=open_ == "size"),
@@ -241,13 +242,40 @@ def mac_window(content: str, title: str, overlay: str = "", width: int = 1040, r
     )
 
 
-def toolbar_pulldown() -> str:
-    # Parent at the button, its submenu opening leftwards beside it (no room on the right).
+SMALL_A = '<span class="mk-a" style="font-size:10px">A</span>'
+BIG_A = '<span class="mk-a" style="font-size:15px">A</span>'
+
+
+def toolbar_popover() -> str:
+    """The toolbar's own design (round 1's popover, owner 8 Dec: "the right structure"), with the
+    rulings applied: Font as two disc rows, Text Size as a slider with three detents and the
+    three names under it, then the shared tick row. No Page Width. The menu bar's Format menu
+    is a separate design and lists the same values its own way."""
+    sizes = [NEW["small"], NEW["medium"], NEW["large"]]
+    at = 1  # Medium
+    pct = 100 * at / (len(sizes) - 1)
+    ticks = "".join(f'<i style="inset-inline-start:{100 * i / (len(sizes) - 1)}%"></i>' for i in range(len(sizes)))
+
+    def disc(label: str, face: str, on: bool) -> str:
+        return (
+            f'<div class="mk-disc-row{" on" if on else ""}"><span class="mk-disc" style="font-family:{face}">Aa</span>'
+            f"{html.escape(label)}</div>"
+        )
+
     return (
-        '<div class="mk-pd">'
-        + mac_menu(type_items("size"), "", "min-inline-size:240px")
-        + mac_menu(SIZE_SUB, "", "margin-block-start:22px;min-inline-size:120px")
-        + "</div>"
+        '<div class="mk-pop" role="presentation">'
+        f'<div class="mk-sec">{html.escape(NEW["font"])}</div>'
+        + disc(NEW["serif"], "var(--bn-font-editorial)", True)
+        + disc(NEW["sansSerif"], "-apple-system, system-ui, sans-serif", False)
+        + f'<hr><div class="mk-sec">{html.escape(NEW["textSize"])}</div>'
+        '<div class="mk-slider-row">'
+        f'<span class="mk-end">{SMALL_A}</span>'
+        f'<span class="mk-track"><span class="mk-fill" style="inline-size:{pct}%"></span>{ticks}'
+        f'<span class="mk-thumb" style="inset-inline-start:{pct}%"></span></span>'
+        f'<span class="mk-end">{BIG_A}</span></div>'
+        '<div class="mk-words">' + "".join(f"<span>{html.escape(w)}</span>" for w in sizes) + "</div>"
+        f'<hr><div class="mk-tick-row"><span class="mk-tick">✓</span>{html.escape(BREAKS)}</div>'
+        "</div>"
     )
 
 
@@ -334,17 +362,17 @@ def note(text: str) -> str:
 FRAMES = [
     frame("format", "Mac app · Format ▸ Font, on the Notebook lens",
           "the Notebook's Format menu, its shipped items then the type items", MENU_NEW, format_menu_frame()),
-    frame("toolbar", "Mac app · the toolbar's Aa ▸ Text Size",
-          "a pull-down of the same items, beside Export", MENU_NEW + [NEW["format"] + " (the button's name)"],
-          mac_window(page(PAGE_FULL), "Bank sign-up study", toolbar_pulldown()), live=True),
+    frame("toolbar", "Mac app · the toolbar's Aa, open",
+          "its own popover, beside Export; the defaults", MENU_NEW + [NEW["format"] + " (the button's name)"],
+          mac_window(page(PAGE_FULL), "Bank sign-up study", toolbar_popover()), live=True),
     note(
-        "<p>The type choices are formatting, so they sit in the Notebook's own Format menu, after its "
-        "shipped items, as submenus: Font ▸ and Text Size ▸ (Pages and TextEdit keep Font under Format). "
-        "The toolbar's Aa is a pull-down of exactly those items, so the two cannot drift; no popover, no "
-        "sliders, and not called Display. Break Long Quoted Paragraphs is the Quotes setting, the same key, "
-        "reachable here because the Notebook shows quotes. The page under the pull-down is the writing room "
-        "as tuned on 6 Dec; the title bar shows what the leading rule worked out for it.</p>"
-    ),
+        "<p>Two designs, kept apart. The menu bar's Format menu is a menu: the type choices follow its "
+        "shipped items as submenus, Font ▸ and Text Size ▸ (Pages and TextEdit keep Font under Format). "
+        "The toolbar's Aa is its own popover, round 1's structure: Font as two rows whose disc shows the "
+        "face, Text Size as a slider with three detents named under it, and the shared Break row. Both "
+        "set the same values and show the same state. Neither is called Display; there is no Page Width. "
+        "The popover stays open while you try settings, as Display does on Quotes. The title bar shows "
+        "what the leading rule worked out for the page under it.</p>"),
     frame("web", "Browser · the Aa menu, on the Notebook lens",
           "an icon tab beside Export; group labels stand for the Mac's submenus", MENU_NEW,
           browser(page(PAGE_FULL)), live=True),
@@ -451,8 +479,29 @@ p.mk-sub { margin: 0 0 14px; color: var(--bn-colour-muted); max-inline-size: 60r
 .mk-mac .mk-key { color: light-dark(rgba(0,0,0,.45), rgba(255,255,255,.5)); }
 .mk-mac .hl .mk-key { color: #fff; }
 .mk-mac .mk-tick { inline-size: 22px; flex: none; text-align: center; font-size: 12px; }
-.mk-pd { position: absolute; z-index: 20; inset-block-start: 4px; inset-inline-end: 8px; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 2px; }
-.mk-pd > .mk-mac { position: relative; }
+.mk-pop { position: absolute; z-index: 20; inset-block-start: 8px; inset-inline-end: 4px; inline-size: 270px; padding-block: 2px 6px;
+  border-radius: 12px; font: 13px/1.25 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  color: light-dark(#1d1d1f, #f2f2f2); background: light-dark(rgba(246,246,246,.98), rgba(44,44,46,.98));
+  box-shadow: 0 0 0 .5px light-dark(rgba(0,0,0,.18), rgba(255,255,255,.18)), 0 12px 32px rgba(0,0,0,.24); }
+.mk-pop::before { content: ""; position: absolute; inset-block-start: -7px; inset-inline-end: 26px; inline-size: 14px; block-size: 14px;
+  transform: rotate(45deg); background: inherit; box-shadow: -.5px -.5px 0 light-dark(rgba(0,0,0,.12), rgba(255,255,255,.14)); }
+.mk-sec { padding: 8px 14px 4px; font-size: 11px; font-weight: 600; color: light-dark(rgba(0,0,0,.5), rgba(255,255,255,.55)); }
+.mk-disc-row { display: flex; align-items: center; gap: 10px; padding: 3px 14px; }
+.mk-disc { display: inline-flex; align-items: center; justify-content: center; inline-size: 28px; block-size: 28px; border-radius: 50%;
+  font-size: 13px; background: light-dark(rgba(0,0,0,.08), rgba(255,255,255,.14)); }
+.mk-disc-row.on .mk-disc { background: var(--bn-colour-accent); color: #fff; }
+.mk-pop hr { border: 0; block-size: 1px; margin: 6px 0; background: light-dark(rgba(0,0,0,.1), rgba(255,255,255,.12)); }
+.mk-slider-row { display: flex; align-items: center; gap: 10px; padding: 6px 14px 2px; color: light-dark(rgba(0,0,0,.5), rgba(255,255,255,.55)); }
+.mk-end { display: inline-flex; inline-size: 16px; justify-content: center; }
+.mk-a { font-family: -apple-system, system-ui, sans-serif; line-height: 1; }
+.mk-track { position: relative; flex: 1; block-size: 4px; border-radius: 2px; background: light-dark(rgba(0,0,0,.12), rgba(255,255,255,.2)); }
+.mk-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 2px; background: var(--bn-colour-accent); }
+.mk-track i { position: absolute; inset-block-start: 9px; inline-size: 1px; block-size: 5px; margin-inline-start: -.5px; background: light-dark(rgba(0,0,0,.3), rgba(255,255,255,.35)); }
+.mk-thumb { position: absolute; inset-block-start: 50%; inline-size: 20px; block-size: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.2), 0 1px 3px rgba(0,0,0,.25); }
+.mk-words { display: flex; justify-content: space-between; padding: 6px 40px 2px; font-size: 10px; color: light-dark(rgba(0,0,0,.5), rgba(255,255,255,.55)); }
+.mk-tick-row { display: flex; align-items: center; gap: 8px; padding: 5px 14px; }
+.mk-pop .mk-tick { inline-size: 14px; font-size: 12px; font-weight: 600; text-align: center; }
 .mk-mac hr { border: 0; block-size: 1px; margin: 5px 10px; background: light-dark(rgba(0,0,0,.12), rgba(255,255,255,.14)); }
 .mk-menu-stage { position: relative; block-size: 380px; inline-size: 1040px; border-radius: 10px; overflow: hidden;
   background: linear-gradient(160deg, light-dark(#cfd8e6, #27303d), light-dark(#e9e1d6, #3a3029)); }
@@ -563,10 +612,10 @@ def scope_table() -> str:
 
 
 STRING_ROWS = [
-    ("type.font", NEW["font"], "Format submenu, toolbar pull-down, web group label"),
+    ("type.font", NEW["font"], "Format submenu, toolbar popover header, web group label"),
     ("type.serif", NEW["serif"], "glossary row first (design-notebook §14)"),
     ("type.sansSerif", NEW["sansSerif"], "glossary row first; HIG title case"),
-    ("type.textSize", NEW["textSize"], "Format submenu, toolbar pull-down, web group label"),
+    ("type.textSize", NEW["textSize"], "Format submenu, toolbar popover header, web group label"),
     ("type.small / type.medium / type.large", "Small · Medium · Large", "own keys: adjectives agree with their noun"),
     ("type.button", NEW["format"], "the toolbar Aa's name and the web tab's label; Apple's own word for its "
      "Format menu in each language"),
@@ -586,7 +635,7 @@ def string_plan() -> str:
 DECISIONS = """
 <ol>
 <li><b>Text Size: Small (17), Medium (19), Large (21)</b>, or more steps.</li>
-<li><b>The toolbar's Aa is a pull-down named Format</b>, mirroring the Format menu; or no toolbar button.</li>
+<li><b>The toolbar's Aa is named Format</b> (its label and tooltip).</li>
 <li><b>Break Long Quoted Paragraphs in the Notebook's menus</b>, or on Quotes only.</li>
 <li><b>The widest column, 36 em, is about 77 characters of Georgia</b>: just past Bringhurst's 75. Keep it (you
 tuned it on 6 Dec), or narrow it to about 33 em (about 71).</li>
@@ -616,7 +665,7 @@ def build() -> str:
 <div class="mk-head">
 <h1 class="mk">Notebook: Font, Text Size and the leading</h1>
 <p class="mk-sub">Round 2, after your rulings of 8 Dec: Serif and Sans Serif, Serif by default; no Page Width,
-the page fits the window; the choices in the Format menu as submenus; the leading set by the column and the size,
+the page fits the window; the choices in the Format menu as submenus, and in the toolbar's own popover; the leading set by the column and the size,
 for the writing only. Every word is shipped except those each frame's bar names as new.
 Design doc: docs/design-notebook-type-menu.md.</p>
 <div class="mk-key-row"><span>What ships (the product's pixels)</span><span class="hatch">Commentary</span></div>

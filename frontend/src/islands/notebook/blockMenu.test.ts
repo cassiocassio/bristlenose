@@ -29,7 +29,7 @@ const words = (menu: BlockMenu) =>
 describe("the block menu's list", () => {
   it("one text block: the clipboard, Move, Heading and Insert…, Delete", () => {
     expect(words(blockMenu([text], can))).toBe(
-      "cut copy paste | moveUp(1) moveDown(1) | heading insert | delete",
+      "cut copy copyAsMarkdown paste | moveUp(1) moveDown(1) | heading insert | delete",
     );
     // On a heading, Heading wears its tick (and turns it back into a paragraph).
     expect(words(blockMenu([heading], can))).toContain("heading* insert");
@@ -37,7 +37,7 @@ describe("the block menu's list", () => {
 
   it("one quote: today's card items, its clip, its places, and Remove from Notebook", () => {
     expect(words(blockMenu([quote], can))).toBe(
-      "cut copy copyQuotes(1) paste | moveUp(1) moveDown(1) | star toggleClip | " +
+      "cut copy copyAsMarkdown copyQuotes(1) paste | moveUp(1) moveDown(1) | star toggleClip | " +
         "showInTranscript openTranscriptInNewWindow showInQuotes | insert | remove",
     );
     // Starred, clip open: Unstar and Hide Clip. No recording: no clip item.
@@ -47,13 +47,13 @@ describe("the block menu's list", () => {
 
   it("one signal: no Star and no Copy Quote, Show in Signals, Remove from Notebook", () => {
     expect(words(blockMenu([signal], can))).toBe(
-      "cut copy paste | moveUp(1) moveDown(1) | showInSignals | insert | remove",
+      "cut copy copyAsMarkdown paste | moveUp(1) moveDown(1) | showInSignals | insert | remove",
     );
   });
 
   it("several quotes: counted, and nothing that needs one place", () => {
     expect(words(blockMenu([quote, quote, starredQuote], can))).toBe(
-      "cut copy copyQuotes(3) paste | moveUp(3) moveDown(3) | star(3) | remove(3)",
+      "cut copy copyAsMarkdown copyQuotes(3) paste | moveUp(3) moveDown(3) | star(3) | remove(3)",
     );
     // Unstar only when every one is starred.
     expect(words(blockMenu([starredQuote, starredQuote], can))).toContain("star(2)*");
@@ -61,7 +61,7 @@ describe("the block menu's list", () => {
 
   it("mixed: items count only the quotes they act on, and the last item is Delete", () => {
     expect(words(blockMenu([heading, text, quote, quote], can))).toBe(
-      "cut copy copyQuotes(2) paste | moveUp(4) moveDown(4) | star(2) | delete",
+      "cut copy copyAsMarkdown copyQuotes(2) paste | moveUp(4) moveDown(4) | star(2) | delete",
     );
     // Cards that are not all quotes are not "Quotes": Delete.
     expect(words(blockMenu([quote, signal], can))).toMatch(/\| delete$/);
@@ -70,16 +70,16 @@ describe("the block menu's list", () => {
   it("leaves out a Move that would do nothing, never greys it", () => {
     expect(words(blockMenu([text], { ...can, moveUp: false }))).toContain("| moveDown(1) |");
     expect(words(blockMenu([text], { ...can, moveUp: false, moveDown: false }))).toBe(
-      "cut copy paste | heading insert | delete",
+      "cut copy copyAsMarkdown paste | heading insert | delete",
     );
   });
 
   it("on a page only being read: nothing that changes it", () => {
     expect(words(blockMenu([quote], { ...can, edit: false }))).toBe(
       // Show Clip stays: the card offers it to a reader too.
-      "copy copyQuotes(1) | star toggleClip | showInTranscript openTranscriptInNewWindow showInQuotes",
+      "copy copyAsMarkdown copyQuotes(1) | star toggleClip | showInTranscript openTranscriptInNewWindow showInQuotes",
     );
-    expect(words(blockMenu([text, text], { ...can, edit: false }))).toBe("copy");
+    expect(words(blockMenu([text, text], { ...can, edit: false }))).toBe("copy copyAsMarkdown");
   });
 });
 

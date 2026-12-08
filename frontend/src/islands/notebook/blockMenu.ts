@@ -34,6 +34,7 @@ export interface BlockFacts {
 export type BlockCommand =
   | "cut"
   | "copy"
+  | "copyAsMarkdown"
   | "copyQuotes"
   | "paste"
   | "moveUp"
@@ -78,11 +79,13 @@ export function blockMenu(blocks: readonly BlockFacts[], can: BlockMenuCan): Blo
     if (group.length) groups.push(group);
   };
 
-  // The clipboard. Copy carries the blocks; Copy Quote(s) is the house plain
+  // The clipboard. Copy carries the blocks; Copy as Markdown the export's
+  // Markdown of them (owner, 8 Dec 2026); Copy Quote(s) is the house plain
   // line for Slack or email, for the quotes among them.
   push(
     edit && { command: "cut" },
     { command: "copy" },
+    { command: "copyAsMarkdown" },
     quotes.length > 0 && { command: "copyQuotes", count: quotes.length },
     edit && { command: "paste" },
   );
@@ -143,6 +146,8 @@ export function blockMenuKey(item: BlockMenuItem): [string, number | undefined] 
       return ["notebook.blockMenu.cut", undefined];
     case "copy":
       return ["notebook.blockMenu.copy", undefined];
+    case "copyAsMarkdown":
+      return ["notebook.blockMenu.copyAsMarkdown", undefined];
     case "paste":
       return ["notebook.blockMenu.paste", undefined];
     case "delete":

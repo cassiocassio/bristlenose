@@ -109,6 +109,7 @@
   "blockMenu": {
     "cut": "Vyjmout",
     "copy": "Kopírovat",
+    "copyAsMarkdown": "Kopírovat jako Markdown",
     "paste": "Vložit",
     "delete": "Smazat",
     "moveBlocksUp": "Posunout bloky nahoru",

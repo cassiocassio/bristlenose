@@ -99,6 +99,7 @@
   "blockMenu": {
     "cut": "Cortar",
     "copy": "Copiar",
+    "copyAsMarkdown": "Copiar como Markdown",
     "paste": "Pegar",
     "delete": "Eliminar",
     "moveBlocksUp": "Subir bloques",

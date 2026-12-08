@@ -59,6 +59,12 @@ export function postNotebookMoveState(canMoveUp: boolean, canMoveDown: boolean):
   post({ type: "notebook-move-state", canMoveUp, canMoveDown });
 }
 
+/** Whether Edit ▸ Copy as Markdown has anything to copy: greyed with nothing
+ *  selected, as Copy is. A page only being read can copy too. */
+export function postNotebookCopyState(canCopy: boolean): void {
+  post({ type: "notebook-copy-state", canCopy });
+}
+
 /**
  * Something from another lens went into the notebook: the Mac's lens rail
  * gives its Notebook row the same gulp the web tab bar gives its tab

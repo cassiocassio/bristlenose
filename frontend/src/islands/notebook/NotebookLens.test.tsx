@@ -1264,7 +1264,7 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
     await waitFor(() => expect(dom.querySelectorAll(".bn-nb-evidence")).toHaveLength(2));
     rightClick(cardOf(dom, 1));
     expect(rows()).toEqual([
-      "Cut", "Copy", "Copy Quote", "Paste", "Move Block Up", "Move Block Down", "Star",
+      "Cut", "Copy", "Copy as Markdown", "Copy Quote", "Paste", "Move Block Up", "Move Block Down", "Star",
       "Show in Transcript", "Open Transcript in New Window", "Show in Quotes", "Insert…", "Remove from Notebook",
     ]);
     fireEvent.click(screen.getByText("Move Block Up"));
@@ -1336,7 +1336,7 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
     await waitFor(() => expect(dom.querySelectorAll(".bn-nb-evidence")).toHaveLength(2));
     const wire = blockMenuAt(cardOf(dom, 0))!;
     expect(wire[0].map((i) => i.key)).toEqual([
-      "notebook.blockMenu.cut", "notebook.blockMenu.copy", "notebook.blockMenu.copyQuote", "notebook.blockMenu.paste",
+      "notebook.blockMenu.cut", "notebook.blockMenu.copy", "notebook.blockMenu.copyAsMarkdown", "notebook.blockMenu.copyQuote", "notebook.blockMenu.paste",
     ]);
     // The page draws nothing itself in the app.
     expect(document.querySelector(".bn-nb-block-menu")).toBeNull();

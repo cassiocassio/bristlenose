@@ -99,6 +99,7 @@
   "blockMenu": {
     "cut": "Kes",
     "copy": "Kopyala",
+    "copyAsMarkdown": "Markdown Olarak Kopyala",
     "paste": "Yapıştır",
     "delete": "Sil",
     "moveBlocksUp": "Blokları Yukarı Taşı",

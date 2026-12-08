@@ -72,4 +72,18 @@ enum NotebookFormat: String, CaseIterable, Sendable {
     /// What a copy from the notebook puts on the pasteboard, in order: the
     /// page's rich HTML, then its plain text (`notebookClipboard.ts`).
     static let clipboard: [NSPasteboard.PasteboardType] = [.html, .string]
+
+    /// Copy as Markdown: the page's Markdown as plain text, so it pastes as
+    /// typed anywhere, and under Markdown's own type for an app that asks for it.
+    static func writeMarkdown(_ markdown: String, to board: NSPasteboard = .general) {
+        board.clearContents()
+        board.setString(markdown, forType: .string)
+        board.setString(markdown, forType: NSPasteboard.PasteboardType(NotebookFormat.md.typeIdentifier))
+    }
+
+    /// The page's answer to `copyAsMarkdown`: its Markdown, or nil with nothing to copy.
+    static func markdown(fromAnswer answer: Any?) -> String? {
+        guard let text = (answer as? [String: Any])?["markdown"] as? String, !text.isEmpty else { return nil }
+        return text
+    }
 }

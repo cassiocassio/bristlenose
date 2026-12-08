@@ -148,3 +148,47 @@ test('⌘C writes the export’s HTML, the references and Copy Quotes’ text; �
     }
   }
 });
+
+test('the block menu’s Copy as Markdown writes the export’s Markdown', async ({ page, context, browserName }) => {
+  // Chromium lets a test read the clipboard back; WebKit asks a person.
+  test.skip(browserName !== 'chromium', 'clipboard permission is grantable in Chromium only');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/report/notebook/');
+  await takePen(page);
+  const mark = `${tag}m`;
+  const line = `Why they *stall* ${mark}`;
+  await page.locator('.bn-nb-doc > :first-child').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(line);
+  const para = page.locator('.bn-nb-doc > p', { hasText: mark });
+  try {
+    await expect(para).toHaveCount(1);
+    // Pick the line by its grip, then the page's own menu.
+    const grip = page.locator('.bn-nb-text-grip');
+    await expect(async () => {
+      await para.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      const box = (await para.boundingBox())!;
+      await page.mouse.move(box.x - 40, box.y + 6);
+      await page.mouse.move(box.x - 40, box.y + 8);
+      await expect(grip).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 8_000 });
+    await grip.click();
+    await para.click({ button: 'right' });
+    await page.locator('.bn-nb-block-menu [role^="menuitem"]', { hasText: /^Copy as Markdown$/ }).click();
+    // Typing *stall* made it italic (the editor's own shortcut): the Markdown says so.
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`Why they *stall* ${mark}\n`);
+  } finally {
+    try {
+      await page.keyboard.press('Escape');
+      if (await para.count()) {
+        await para.first().click({ clickCount: 3 });
+        await page.keyboard.press('Backspace');
+        await page.keyboard.press('Backspace');
+      }
+      await expect.poll(() => saved(page).then((s) => s.doc.includes(mark)), { timeout: 15_000 }).toBe(false);
+    } catch (e) {
+      console.warn('notebook-copy: clean-up failed, this run left its line:', String(e).split('\n')[0]);
+    }
+  }
+});

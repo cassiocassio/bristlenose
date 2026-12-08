@@ -94,6 +94,7 @@
   "blockMenu": {
     "cut": "カット",
     "copy": "コピー",
+    "copyAsMarkdown": "Markdown としてコピー",
     "paste": "ペースト",
     "delete": "削除",
     "moveBlocksUp": "ブロックを上に移動",

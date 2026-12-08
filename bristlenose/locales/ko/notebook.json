@@ -94,6 +94,7 @@
   "blockMenu": {
     "cut": "오려두기",
     "copy": "복사하기",
+    "copyAsMarkdown": "Markdown으로 복사",
     "paste": "붙여넣기",
     "delete": "삭제",
     "moveBlocksUp": "블록을 위로 이동",

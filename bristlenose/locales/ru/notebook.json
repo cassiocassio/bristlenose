@@ -109,6 +109,7 @@
   "blockMenu": {
     "cut": "Вырезать",
     "copy": "Скопировать",
+    "copyAsMarkdown": "Скопировать как Markdown",
     "paste": "Вставить",
     "delete": "Удалить",
     "moveBlocksUp": "Переместить блоки вверх",

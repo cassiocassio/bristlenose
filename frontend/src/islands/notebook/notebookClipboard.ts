@@ -14,7 +14,7 @@
 
 import type { DOMSerializer, Fragment, Slice } from "@tiptap/pm/model";
 import type { NotebookDocNode } from "./notebookApi";
-import { blocksOf, toPlainText, toRichHtml, type WriterContext } from "./notebookWriters";
+import { blocksOf, toMarkdown, toPlainText, toRichHtml, type WriterContext } from "./notebookWriters";
 
 /** `serializeForClipboard`'s unwrapping: a copy from inside one list item
  *  loses the list around it, so the text says what the HTML does. */
@@ -38,6 +38,13 @@ export function clipboardHtml(fragment: Fragment, ctx: WriterContext): string {
 /** The plain text a copy of `slice` writes. */
 export function clipboardText(slice: Slice, ctx: WriterContext): string {
   return toPlainText(blocksOf(nodesOf(unwrapped(slice)), ctx), { anonymise: ctx.anonymise });
+}
+
+/** Copy as Markdown: what Save Notebook As ▸ Markdown… writes, for `slice`
+ *  (owner, 8 Dec 2026: the plain text stays as built, Markdown is its own
+ *  command). Names as the page shows them, no clip links. */
+export function clipboardMarkdown(slice: Slice, ctx: WriterContext): string {
+  return toMarkdown(blocksOf(nodesOf(unwrapped(slice)), ctx));
 }
 
 /**

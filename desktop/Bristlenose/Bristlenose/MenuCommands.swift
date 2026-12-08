@@ -96,6 +96,14 @@ struct MenuCommands: Commands {
                 FormatMenuContent(bridgeHandler: bridgeHandler, i18n: i18n,
                                   textEditing: TextEditingWatcher.shared)
             }
+            // Edit ▸ Copy as Markdown (owner, 8 Dec 2026;
+            // docs/mockups/notebook-copy-as-markdown.html). After Select All:
+            // the system's own pasteboard group is never replaced, so it cannot
+            // sit between Copy and Paste.
+            CommandGroup(after: .pasteboard) {
+                CopyAsMarkdownMenuContent(bridgeHandler: bridgeHandler, i18n: i18n,
+                                          textEditing: TextEditingWatcher.shared)
+            }
         }
 
         // CommandMenu titles stay in English (see doc comment above).
@@ -501,6 +509,26 @@ private struct CustomMenus: Commands {
 /// shortcuts are the editor's own: while the report has the keyboard, the page
 /// takes the key first and it never reaches the menu twice; while a native
 /// field has it, the items dim. Add Link… waits for a link field.
+/// Edit ▸ Copy as Markdown: the notebook's selection as the export's Markdown
+/// (§9.4). Dimmed off the lens, with nothing selected, and while a native field
+/// has the keyboard.
+private struct CopyAsMarkdownMenuContent: View {
+    @ObservedObject var bridgeHandler: BridgeHandler
+    @ObservedObject var i18n: I18n
+    @ObservedObject var textEditing: TextEditingWatcher
+
+    var body: some View {
+        Button(i18n.t("notebook.blockMenu.copyAsMarkdown")) {
+            bridgeHandler.menuAction("notebookBlock", payload: ["command": "copyAsMarkdown"]) { answer in
+                guard let markdown = NotebookFormat.markdown(fromAnswer: answer) else { return }
+                NotebookFormat.writeMarkdown(markdown)
+            }
+        }
+        .disabled(!(bridgeHandler.canDispatch && bridgeHandler.activeTab == .notebook
+                    && bridgeHandler.notebookCanCopy && !textEditing.isEditing))
+    }
+}
+
 private struct FormatMenuContent: View {
     @ObservedObject var bridgeHandler: BridgeHandler
     @ObservedObject var i18n: I18n

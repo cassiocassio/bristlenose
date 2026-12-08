@@ -94,6 +94,7 @@
   "blockMenu": {
     "cut": "剪下",
     "copy": "拷貝",
+    "copyAsMarkdown": "拷貝為 Markdown",
     "paste": "貼上",
     "delete": "刪除",
     "moveBlocksUp": "將區塊上移",

@@ -99,6 +99,7 @@
   "blockMenu": {
     "cut": "Klipp ut",
     "copy": "Kopier",
+    "copyAsMarkdown": "Kopier som Markdown",
     "paste": "Lim inn",
     "delete": "Slett",
     "moveBlocksUp": "Flytt blokker opp",

@@ -99,6 +99,7 @@
   "blockMenu": {
     "cut": "Leikkaa",
     "copy": "Kopioi",
+    "copyAsMarkdown": "Kopioi Markdown-muodossa",
     "paste": "Sijoita",
     "delete": "Poista",
     "moveBlocksUp": "Siirrä lohkoja ylös",

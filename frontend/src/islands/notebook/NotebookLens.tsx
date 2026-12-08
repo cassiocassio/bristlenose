@@ -34,7 +34,7 @@ import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
 import { EvidenceGuard, FROM_SERVER, REMOVE_EVIDENCE, evidenceNode } from "./evidence";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
-import { postNotebookMoveState, postNotebookUndoState } from "./notebookBridge";
+import { postNotebookCopyState, postNotebookMoveState, postNotebookUndoState } from "./notebookBridge";
 import { inNotebookPage, momentPlace, type BlockMenuEvent } from "../../utils/contextPlace";
 import { copyQuotesToClipboard } from "../../utils/exportActions";
 import { quotesPath } from "../../utils/quotesLink";
@@ -57,7 +57,7 @@ import {
 import { blockMenu, blockMenuWire, type BlockCommand, type BlockFacts, type BlockMenu as BlockMenuList } from "./blockMenu";
 import { BlockMenuPanel } from "./BlockMenuPanel";
 import { blocksForClipboard, copyBlocks, readClipboard } from "./pasteFromClipboard";
-import { clipboardText, notebookClipboardSerializer } from "./notebookClipboard";
+import { clipboardMarkdown, clipboardText, notebookClipboardSerializer } from "./notebookClipboard";
 import type { WriterContext } from "./notebookWriters";
 import type { QuotesState } from "../../contexts/QuotesContext";
 import { FormatBar } from "./FormatBar";
@@ -876,7 +876,7 @@ function NotebookEditor({
   /** The Mac's Cut, waiting for the app to say the pasteboard holds the blocks. */
   const pendingCut = useRef<(() => void) | null>(null);
   const runBlockCommand = useCallback(
-    (command: BlockCommand | "cutWritten"): boolean | { html: string; text: string } => {
+    (command: BlockCommand | "cutWritten"): boolean | { html: string; text: string } | { markdown: string } => {
       if (!editor) return false;
       const view = editor.view;
       const state = view.state;
@@ -931,6 +931,16 @@ function NotebookEditor({
             else if (words.text !== undefined) view.pasteText(words.text);
           });
           return true;
+        case "copyAsMarkdown": {
+          // The export's Markdown of what is selected, as plain text (§9.4). On
+          // the Mac the app writes the pasteboard from the answer (with the
+          // Markdown type too); in a browser the page writes it in the click.
+          if (state.selection.empty) return false;
+          const markdown = clipboardMarkdown(state.selection.content(), copyContext(blocksRef.current, storeRef.current));
+          if (isEmbedded()) return { markdown };
+          void navigator.clipboard?.writeText(markdown).catch(() => {});
+          return true;
+        }
         case "copyQuotes":
           void copyQuotesToClipboard(host.store, quotes.map((b) => b.quote.id), i18n.t);
           return true;
@@ -1372,6 +1382,24 @@ function NotebookEditor({
     };
     window.addEventListener("bn:menu-action", onMenu);
     return () => window.removeEventListener("bn:menu-action", onMenu);
+  }, [editor]);
+
+  // Edit ▸ Copy as Markdown, greyed with nothing selected (the Mac app).
+  useEffect(() => {
+    if (!editor || !isEmbedded()) return;
+    let last: boolean | null = null;
+    const post = () => {
+      const can = !editor.state.selection.empty;
+      if (can === last) return;
+      last = can;
+      postNotebookCopyState(can);
+    };
+    post();
+    editor.on("transaction", post);
+    return () => {
+      editor.off("transaction", post);
+      postNotebookCopyState(false);
+    };
   }, [editor]);
 
   // Format ▸ Move Block Up and Down, greyed where the handler above would do

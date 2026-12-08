@@ -189,6 +189,9 @@ final class BridgeHandler: ObservableObject {
     /// 6 Dec 2026).
     @Published var notebookCanMoveUp = false
     @Published var notebookCanMoveDown = false
+    /// Whether Edit ▸ Copy as Markdown has anything to copy (`notebook-copy-state`):
+    /// greyed with nothing selected in the notebook, as Copy is.
+    @Published var notebookCanCopy = false
     /// "Undo Typing", "Undo Move Block"…, already in the reader's language; nil
     /// reads the plain verb.
     @Published var notebookUndoLabel: String?
@@ -1516,6 +1519,9 @@ final class BridgeHandler: ObservableObject {
             notebookCanMoveUp = body["canMoveUp"] as? Bool ?? false
             notebookCanMoveDown = body["canMoveDown"] as? Bool ?? false
 
+        case "notebook-copy-state":
+            notebookCanCopy = body["canCopy"] as? Bool ?? false
+
         case "notebook-added":
             notebookAddedCount &+= 1
 
@@ -1908,6 +1914,7 @@ final class BridgeHandler: ObservableObject {
         notebookRedoLabel = nil
         notebookCanMoveUp = false
         notebookCanMoveDown = false
+        notebookCanCopy = false
         lastTagName = nil
         hasPlayer = false
         playerPlaying = false

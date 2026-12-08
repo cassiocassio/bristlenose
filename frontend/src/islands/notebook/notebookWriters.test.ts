@@ -18,7 +18,7 @@ import { baseExtensions } from "./schema";
 import { BlockSelection, BlockSelectionExt } from "./blockSelection";
 import { blocksForClipboard } from "./pasteFromClipboard";
 import { evidenceNode } from "./evidence";
-import { clipboardText, notebookClipboardSerializer } from "./notebookClipboard";
+import { clipboardMarkdown, clipboardText, notebookClipboardSerializer } from "./notebookClipboard";
 import { blocksOf, toMarkdown, toPlainText, toRichHtml, type WriterContext } from "./notebookWriters";
 import type { NotebookBlock, NotebookDocNode } from "./notebookApi";
 
@@ -178,6 +178,13 @@ describe("copying from the editor", () => {
     expect(removed).toBe(1);
     // The card's words are the card's, drawn live: none came in as prose.
     expect(into.state.doc.textContent).not.toContain("never");
+  });
+
+  it("Copy as Markdown writes what Save Notebook As ▸ Markdown… writes for the same blocks", () => {
+    const from = editorWith(doc, contextFor(c.rows));
+    const last = from.state.doc.childCount - 1;
+    from.view.dispatch(from.state.tr.setSelection(new BlockSelection(from.state.doc, 1, last)));
+    expect(clipboardMarkdown(from.state.selection.content(), contextFor(c.rows))).toBe(c.markdown);
   });
 
   it("brings chips back as chips, and half a paragraph into the line it lands in", () => {

@@ -103,6 +103,11 @@ final class BristlenoseWebView: WKWebView {
                 // Only now, with the blocks on the pasteboard, does a Cut take them away.
                 if command == "cut" { handler?.menuAction("notebookBlock", payload: ["command": "cutWritten"]) }
             }
+        case "copyAsMarkdown":
+            handler.menuAction("notebookBlock", payload: ["command": command]) { answer in
+                guard let markdown = NotebookFormat.markdown(fromAnswer: answer) else { return }
+                NotebookFormat.writeMarkdown(markdown)
+            }
         case "paste":
             handler.menuAction("notebookBlock", payload: ["command": command]) { [weak self] answer in
                 guard let self, (answer as? Bool) == true else { return }

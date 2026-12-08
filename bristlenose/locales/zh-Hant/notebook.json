@@ -108,5 +108,19 @@
     "showInTranscript": "在逐字稿中顯示",
     "openTranscriptInNewWindow": "在新視窗中打開逐字稿",
     "showInQuotes": "在引述中顯示"
+  },
+  "removePiece": "從卡片移除",
+  "revertCard": "回復為原始內容",
+  "undo": {
+    "undo": {
+      "removePiece": "還原從卡片移除",
+      "editPiece": "還原編輯卡片",
+      "revertCard": "還原回復卡片"
+    },
+    "redo": {
+      "removePiece": "重做從卡片移除",
+      "editPiece": "重做編輯卡片",
+      "revertCard": "重做回復卡片"
+    }
   }
 }

@@ -49,11 +49,40 @@ from bristlenose.server.models import (
 
 LEASE_SECONDS = 60
 
+DETACHED_TTL_DAYS = 30
+_MAX_REF_BYTES = 1024
+
+
+class NotebookConflictError(Exception):
+    """A write refused because something else changed first (HTTP 409).
+
+    ``reason`` is one of ``revision_conflict``, ``notebook_replaced``,
+    ``lease_held`` and ``already_in_notebook``; ``payload`` is what the client
+    needs to recover.
+    """
+
+    def __init__(self, reason: str, payload: dict[str, Any] | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.payload = payload or {}
+
+
+class NotebookRefusedError(Exception):
+    """A reference or a field that cannot be stored (HTTP 422 or 404)."""
+
+    def __init__(self, status: int, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.reason = reason
+        self.message = message
+
+
+
 #: A block's own version of the card it shows (owner, 8 Dec 2026;
 #: docs/design-notebook-editing-generated.md §0, §6): the researcher's words in
 #: place of generated ones (``text``, by field id) and the pieces they removed
 #: (``hidden``, by piece id). Generic on purpose: each kind of card names its
-#: own ids (a signal card: ``finding``, ``claim``, ``b:<assertion>``,
+#: own ids (a signal card: ``finding``, ``claim``, ``rest``, ``b:<assertion>``,
 #: ``q:<quote>``, ``chip``, ``headline``, ``footer``), so the next kind (a
 #: discussion item) needs no new storage. Only the renderer knows what an id means.
 _CARD_KEYS = frozenset({"text", "hidden"})
@@ -95,10 +124,12 @@ def normalise_card(value: Any, where: str) -> str | None:
     if text is not None:
         if not isinstance(text, dict) or len(text) > _CARD_MAX_IDS:
             raise schema.NotebookInvalidError(f"{where}.text", "not an object of words")
+        # Blank words are no edit: the piece reads as generated (as the editor
+        # treats them; a stored "" would draw an empty piece no one can click into).
         kept = {
             _card_id(k, f"{where}.text"): _card_text(v, f"{where}.text.{k}")
             for k, v in text.items()
-            if v is not None
+            if v is not None and (not isinstance(v, str) or v.strip())
         }
         if kept:
             out["text"] = kept
@@ -115,32 +146,6 @@ def normalise_card(value: Any, where: str) -> str | None:
 def card_out(row: NotebookBlock) -> dict[str, Any] | None:
     """The block's stored card, as the editor and the outputs read it."""
     return _loads(row.card) if row.card else None
-DETACHED_TTL_DAYS = 30
-_MAX_REF_BYTES = 1024
-
-
-class NotebookConflictError(Exception):
-    """A write refused because something else changed first (HTTP 409).
-
-    ``reason`` is one of ``revision_conflict``, ``notebook_replaced``,
-    ``lease_held`` and ``already_in_notebook``; ``payload`` is what the client
-    needs to recover.
-    """
-
-    def __init__(self, reason: str, payload: dict[str, Any] | None = None) -> None:
-        super().__init__(reason)
-        self.reason = reason
-        self.payload = payload or {}
-
-
-class NotebookRefusedError(Exception):
-    """A reference or a field that cannot be stored (HTTP 422 or 404)."""
-
-    def __init__(self, status: int, reason: str, message: str) -> None:
-        super().__init__(message)
-        self.status = status
-        self.reason = reason
-        self.message = message
 
 
 def _now() -> datetime:
@@ -651,7 +656,9 @@ def _replayed(
             return None
         if "clipOpen" in fields and bool(fields.get("clipOpen")) != bool(row.clip_open):
             return None
-        if "card" in fields and fields["card"] != row.card:
+        # A quote block keeps no card (save skips it), so a card sent on one is
+        # no clash with what was kept (review, 8 Dec 2026).
+        if "card" in fields and row.kind != "quote" and fields["card"] != row.card:
             return None
     dropped: list[str] = []
     for bid in block_ids:

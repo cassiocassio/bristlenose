@@ -17,9 +17,23 @@
  *   .bn-piece-revert       the card's one Revert: the quote card's arrow, top right
  */
 
-/* The card's container: the Revert sits in its corner. */
+/* The card's container: the Revert sits in its corner. Its tokens are the
+   molecule's own, and the one source for the timing: dissolve.ts reads the two
+   durations from here, so CSS and script cannot drift apart. */
 .bn-pieces {
+    --bn-piece-going-duration: 260ms;      /* fade and blur, while the dust drifts */
+    --bn-piece-closing-duration: 230ms;    /* then the card closes over the gap */
+    --bn-piece-reduced-duration: 120ms;    /* reduced motion: a fade, no dust */
+    --bn-piece-arriving-duration: 180ms;   /* a piece put back */
+    --bn-piece-going-blur: 2px;
+    --bn-piece-outline-offset: 3px;
+    --bn-piece-remove-reach: 5px;          /* the ×'s hit area beyond its glyph: 24 × 24 */
     position: relative;
+}
+
+/* Focus held here when the piece that had it is removed: no ring for that. */
+.bn-pieces:focus {
+    outline: none;
 }
 
 /* A piece under the pointer is outlined: what the × would take. One piece at a
@@ -31,7 +45,7 @@
 
 .bn-pieces-editable .bn-piece:hover {
     outline: 1px solid var(--bn-colour-border-hover);
-    outline-offset: 3px;
+    outline-offset: var(--bn-piece-outline-offset);
 }
 
 /* Inside a piece that is itself inside a piece, only the innermost one. */
@@ -68,7 +82,7 @@
 .bn-piece-remove::after {
     content: "";
     position: absolute;
-    inset: -5px;
+    inset: calc(-1 * var(--bn-piece-remove-reach));
 }
 
 .bn-pieces-editable .bn-piece:hover > .bn-piece-remove,
@@ -107,21 +121,26 @@
 /* The going, after Safari's Hide Distracting Items: the piece fades and blurs
    while dissolve.ts draws its dust drifting off, then the card closes over it. */
 .bn-piece-going {
-    transition: opacity 0.26s ease, filter 0.26s ease;
+    transition:
+        opacity var(--bn-piece-going-duration) ease,
+        filter var(--bn-piece-going-duration) ease;
     opacity: 0;
-    filter: blur(2px);
+    filter: blur(var(--bn-piece-going-blur));
 }
 
 .bn-piece-closing {
     overflow: hidden;
-    transition: height 0.22s ease, margin 0.22s ease, padding 0.22s ease;
+    transition:
+        height var(--bn-piece-closing-duration) ease,
+        margin var(--bn-piece-closing-duration) ease,
+        padding var(--bn-piece-closing-duration) ease;
     margin-block: 0 !important;
     padding-block: 0 !important;
     outline: none !important;
 }
 
 .bn-piece-arriving {
-    animation: bn-piece-arrive 0.18s ease both;
+    animation: bn-piece-arrive var(--bn-piece-arriving-duration) ease both;
 }
 
 @keyframes bn-piece-arrive {
@@ -142,10 +161,22 @@
     opacity: 1;
 }
 
+/* No hover on a touch screen: the × and Revert stay shown while the card can
+   be changed (theme gotchas, pencil convention: a control hidden at rest owes
+   both a focus and a no-hover path). */
+@media (hover: none) {
+    .bn-pieces-editable .bn-piece-remove,
+    .bn-pieces-editable .bn-piece-revert {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .bn-piece-going { transition: opacity 0.12s linear; filter: none; }
+    .bn-piece-going { transition: opacity var(--bn-piece-reduced-duration) linear; filter: none; }
     .bn-piece-closing { transition: none; }
     .bn-piece-arriving { animation: none; }
+    .bn-piece-remove { transition: none; }
 }
 
 @media print {

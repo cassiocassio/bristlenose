@@ -135,12 +135,31 @@ def _shown_narrative(sig: dict[str, Any]) -> str:
     return " ".join(part for part in (lead.strip(), rest.strip()) if part)
 
 
+#: A signal card's words an output carries, and the piece whose removal leaves
+#: them out. Bullets and quotes never reach an output (``_signal_block``).
+_SIGNAL_WORDS_OUT = {"finding": "headline", "claim": "claim", "rest": "rest"}
+
+
+def _card_words_out(row: dict[str, Any]) -> dict[str, str]:
+    """The researcher's own words on a card that an output would carry: what
+    the name check reads (review, 8 Dec 2026: before, it read only titles and
+    notes, and a name typed into a finding went out unchecked)."""
+    card = row.get("card") or {}
+    hidden = set(card.get("hidden") or ())
+    return {
+        piece: text
+        for piece, text in (card.get("text") or {}).items()
+        if piece in _SIGNAL_WORDS_OUT and _SIGNAL_WORDS_OUT[piece] not in hidden
+    }
+
+
 def _signal_block(row: dict[str, Any]) -> Block:
     """A signal card as the block shows it: the researcher's own words where they
     changed them, and without the pieces they removed (``card``; owner, 8 Dec
     2026, docs/design-notebook-editing-generated.md §0). The chip carries the
-    label; the headline the place and the finding; the claim the narrative.
-    Bullets, quotes and the footer never reach an output."""
+    label; the headline the place and the finding; the claim, and on a card
+    with no evidence assertions the rest, make the narrative. Bullets, quotes
+    and the footer never reach an output."""
     sig = row["signal"]
     card = row.get("card") or {}
     text = card.get("text") or {}
@@ -440,7 +459,12 @@ def _md_blocks(blocks: list[Block], indent: str = "") -> list[str]:
                 lines.append("")
                 note = _md_safe_lines(escape_markdown_speech(b.note))
                 lines.append(indent + note.replace("\n", "\n" + indent))
-            out.append("\n".join(lines))
+            # A card with every piece an output carries removed, and no title
+            # or note, writes nothing (no stray blank lines).
+            while lines and not lines[-1]:
+                lines.pop()
+            if lines:
+                out.append("\n".join(lines))
     return out
 
 
@@ -802,7 +826,14 @@ def check_names_for(db: Session, project: Project, data: dict[str, Any]) -> dict
     fields = {
         b["blockId"]: (b["title"], b["note"]) for b in data["blocks"] if b["status"] == "ok"
     }
-    return check_names(data["doc"], fields, participant_roster(db, project.id)).to_json()
+    cards = {
+        b["blockId"]: _card_words_out(b)
+        for b in data["blocks"]
+        if b["status"] == "ok" and "signal" in b and b.get("card")
+    }
+    return check_names(
+        data["doc"], fields, participant_roster(db, project.id), card_text=cards
+    ).to_json()
 
 
 

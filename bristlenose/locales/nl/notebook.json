@@ -116,5 +116,19 @@
     "showInTranscript": "Toon in transcript",
     "openTranscriptInNewWindow": "Open transcript in nieuw venster",
     "showInQuotes": "Toon in Citaten"
+  },
+  "removePiece": "Van kaart verwijderen",
+  "revertCard": "Terug naar origineel",
+  "undo": {
+    "undo": {
+      "removePiece": "Herstel van kaart verwijderen",
+      "editPiece": "Herstel kaart bewerken",
+      "revertCard": "Herstel kaart terugzetten"
+    },
+    "redo": {
+      "removePiece": "Opnieuw van kaart verwijderen",
+      "editPiece": "Opnieuw kaart bewerken",
+      "revertCard": "Opnieuw kaart terugzetten"
+    }
   }
 }

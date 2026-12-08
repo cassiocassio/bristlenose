@@ -116,5 +116,19 @@
     "showInTranscript": "Mostrar en transcripción",
     "openTranscriptInNewWindow": "Abrir transcripción en nueva ventana",
     "showInQuotes": "Mostrar en Citas"
+  },
+  "removePiece": "Quitar de la tarjeta",
+  "revertCard": "Revertir al original",
+  "undo": {
+    "undo": {
+      "removePiece": "Deshacer Quitar de la tarjeta",
+      "editPiece": "Deshacer edición de la tarjeta",
+      "revertCard": "Deshacer reversión de la tarjeta"
+    },
+    "redo": {
+      "removePiece": "Rehacer Quitar de la tarjeta",
+      "editPiece": "Rehacer edición de la tarjeta",
+      "revertCard": "Rehacer reversión de la tarjeta"
+    }
   }
 }

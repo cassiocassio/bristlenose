@@ -108,5 +108,19 @@
     "showInTranscript": "전사본에서 보기",
     "openTranscriptInNewWindow": "새 윈도우에서 전사본 열기",
     "showInQuotes": "인용문에서 보기"
+  },
+  "removePiece": "카드에서 제거",
+  "revertCard": "원본으로 되돌리기",
+  "undo": {
+    "undo": {
+      "removePiece": "카드에서 제거 실행 취소",
+      "editPiece": "카드 편집 실행 취소",
+      "revertCard": "카드 되돌리기 실행 취소"
+    },
+    "redo": {
+      "removePiece": "카드에서 제거 복귀",
+      "editPiece": "카드 편집 복귀",
+      "revertCard": "카드 되돌리기 복귀"
+    }
   }
 }

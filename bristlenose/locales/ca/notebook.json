@@ -116,5 +116,19 @@
     "showInTranscript": "Mostra-ho a la transcripció",
     "openTranscriptInNewWindow": "Obre la transcripció en una finestra nova",
     "showInQuotes": "Mostra-ho a Cites"
+  },
+  "removePiece": "Treu de la targeta",
+  "revertCard": "Reverteix a l'original",
+  "undo": {
+    "undo": {
+      "removePiece": "Desfés treure de la targeta",
+      "editPiece": "Desfés l’edició de la targeta",
+      "revertCard": "Desfés la reversió de la targeta"
+    },
+    "redo": {
+      "removePiece": "Refés treure de la targeta",
+      "editPiece": "Refés l’edició de la targeta",
+      "revertCard": "Refés la reversió de la targeta"
+    }
   }
 }

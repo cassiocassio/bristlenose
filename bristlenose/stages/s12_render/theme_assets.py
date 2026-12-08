@@ -85,6 +85,9 @@ _THEME_FILES: list[str] = [
     "molecules/tag-overview.css",
     # Selected (and dragged) blocks of writing: the notebook's selection.
     "molecules/block-frame.css",
+    # A generated card made the researcher's own: removable pieces, words
+    # edited in place, one Revert (the notebook).
+    "molecules/editable-piece.css",
     "organisms/blockquote.css",
     "organisms/responsive-grid.css",
     # After responsive-grid.css: Single column overrides its grid-lanes rule.

@@ -14,10 +14,18 @@ import { getUndoState, resetUndoStore, undo } from "../../contexts/UndoStore";
 import { CardPieces, Piece, PieceText } from "./CardPieces";
 import { tidy, withHidden, withText, type CardVersion } from "./cardVersion";
 
+// The dissolve resolves at once, unless a test holds it to act in the middle.
+const held: Array<() => void> = [];
+let hold = false;
 vi.mock("../../utils/dissolve", () => ({
-  dissolve: () => Promise.resolve(),
+  dissolve: () => (hold ? new Promise<void>((resolve) => held.push(resolve)) : Promise.resolve()),
   undissolve: () => {},
 }));
+async function landAll() {
+  await act(async () => {
+    while (held.length) held.shift()!();
+  });
+}
 
 function Card({ start = null, readOnly = false }: { start?: CardVersion | null; readOnly?: boolean }) {
   const [version, setVersion] = useState<CardVersion | null>(start);
@@ -57,6 +65,8 @@ async function edit(id: string, typed: string, key: "Enter" | "Escape" | "blur" 
 
 beforeEach(() => {
   resetUndoStore();
+  hold = false;
+  held.length = 0;
 });
 
 describe("cardVersion", () => {
@@ -88,10 +98,54 @@ describe("CardPieces", () => {
     expect(document.querySelector('[data-piece="footer"]')?.className).toContain("bn-piece-arriving");
   });
 
-  it("never removes the last piece left", async () => {
+  it("offers no × on the last piece left", () => {
     render(<Card start={{ hidden: ["headline", "claim"] }} />);
+    expect(removeButton("footer")).toBeNull();
+  });
+
+  it("two pieces removed in quick succession both go; the last of three stays", async () => {
+    hold = true;
+    render(<Card />);
     await act(async () => fireEvent.click(removeButton("footer")));
-    expect(version()).toEqual({ hidden: ["headline", "claim"] });
+    await act(async () => fireEvent.click(removeButton("claim")));
+    // With two on their way out, the last has no ×.
+    expect(removeButton("headline")).toBeNull();
+    await landAll();
+    expect(version()).toEqual({ hidden: ["claim", "footer"] });
+    expect(document.querySelector('[data-piece="headline"]')).not.toBeNull();
+  });
+
+  it("an edit kept while a piece dissolves survives the removal", async () => {
+    hold = true;
+    render(<Card />);
+    await act(async () => fireEvent.click(removeButton("footer")));
+    await edit("claim", "Mine.", "Enter");
+    await landAll();
+    expect(version()).toEqual({ hidden: ["footer"], text: { claim: "Mine." } });
+  });
+
+  it("a card that goes away, or read-only, mid-dissolve removes nothing and records nothing", async () => {
+    hold = true;
+    const { unmount } = render(<Card />);
+    await act(async () => fireEvent.click(removeButton("footer")));
+    unmount();
+    await landAll();
+    expect(getUndoState().canUndo).toBe(false);
+
+    function Flip() {
+      const [ro, setRo] = useState(false);
+      return (
+        <>
+          <button onClick={() => setRo(true)}>lock</button>
+          <Card readOnly={ro} />
+        </>
+      );
+    }
+    render(<Flip />);
+    await act(async () => fireEvent.click(removeButton("footer")));
+    // Card keeps its own state; read-only is a prop of the inner card here.
+    await act(async () => fireEvent.click(screen.getByText("lock")));
+    await landAll();
     expect(getUndoState().canUndo).toBe(false);
   });
 
@@ -111,6 +165,34 @@ describe("CardPieces", () => {
     await act(async () => void (await undo()));
     expect(version()).toBeNull();
     expect(getUndoState().canUndo).toBe(false);
+  });
+
+  it("rich words left unchanged, or after Escape, draw once (no doubling, no typed leftovers)", async () => {
+    render(<Card />);
+    await edit("claim", "People stopped at the bank step.", "blur");
+    expect(words("claim").textContent).toBe("People stopped at the bank step.");
+    expect(words("claim").querySelector("mark")).not.toBeNull();
+    await edit("claim", "typed junk", "Escape");
+    expect(words("claim").textContent).toBe("People stopped at the bank step.");
+    expect(version()).toBeNull();
+  });
+
+  it("Return confirming an input method's word does not keep the edit", async () => {
+    render(<Card />);
+    await act(async () => fireEvent.click(words("finding")));
+    const el = words("finding");
+    await act(async () => {
+      el.textContent = "銀行";
+      fireEvent.keyDown(el, { key: "Enter", keyCode: 229 });
+    });
+    expect(words("finding").getAttribute("contenteditable")).toBe("true");
+    expect(version()).toBeNull();
+  });
+
+  it("after Return the focus stays on the words", async () => {
+    render(<Card />);
+    await edit("finding", "Mine", "Enter");
+    expect(document.activeElement).toBe(words("finding"));
   });
 
   it("keeps them on leaving the words too", async () => {

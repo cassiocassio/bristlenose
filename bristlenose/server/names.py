@@ -54,7 +54,9 @@ class NameHit:
     """One place a name was found.
 
     ``place`` is ``"doc"`` (the writing), ``"title"`` or ``"note"`` (an evidence
-    block's fields, with ``block_id``). For ``"doc"``, ``path`` is the index
+    block's fields, with ``block_id``), or ``"card"`` (words the researcher
+    put on a generated card in place of the model's, with ``block_id`` and
+    ``piece``; docs/design-notebook-editing-generated.md §0). For ``"doc"``, ``path`` is the index
     path of the textblock from the document's root, and ``start``/``end`` are
     offsets in that block's plain text, so the page can mark it.
     """
@@ -65,6 +67,7 @@ class NameHit:
     name: str
     path: tuple[int, ...] = ()
     block_id: str | None = None
+    piece: str | None = None
 
     def to_json(self) -> dict[str, Any]:
         out: dict[str, Any] = {"place": self.place, "start": self.start, "end": self.end}
@@ -72,6 +75,8 @@ class NameHit:
             out["path"] = list(self.path)
         else:
             out["blockId"] = self.block_id
+        if self.piece is not None:
+            out["piece"] = self.piece
         # The name itself is not returned: the page shows the hit in place, and a
         # response that lists participants' names is one more place they sit.
         return out
@@ -222,10 +227,13 @@ def check_names(
     doc: dict[str, Any],
     block_fields: dict[str, tuple[str, str]],
     roster: Iterable[str],
+    card_text: dict[str, dict[str, str]] | None = None,
 ) -> NameCheck:
     """Look for the roster's names in the notebook's own writing.
 
-    ``block_fields`` maps each evidence block id to its (title, note).
+    ``block_fields`` maps each evidence block id to its (title, note), and
+    ``card_text`` to the words the researcher wrote on its card, by piece:
+    their writing as much as a note is, once they replace the model's.
     ``roster`` is the participants' full and short names: the names an
     anonymised output removes (``anonymise.name_withheld``).
     """
@@ -240,4 +248,8 @@ def check_names(
         for place, text in (("title", title), ("note", note)):
             for start, end, token in _hits_in(text, tokens):
                 hits.append(NameHit(place, start, end, token, block_id=block_id))
+    for block_id, pieces in (card_text or {}).items():
+        for piece, text in pieces.items():
+            for start, end, token in _hits_in(text, tokens):
+                hits.append(NameHit("card", start, end, token, block_id=block_id, piece=piece))
     return NameCheck(FOUND if hits else FOUND_NONE, hits)

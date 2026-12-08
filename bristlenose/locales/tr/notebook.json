@@ -116,5 +116,19 @@
     "showInTranscript": "Dökümde Göster",
     "openTranscriptInNewWindow": "Dökümü Yeni Pencerede Aç",
     "showInQuotes": "Alıntılarda Göster"
+  },
+  "removePiece": "Karttan kaldır",
+  "revertCard": "Aslına döndür",
+  "undo": {
+    "undo": {
+      "removePiece": "Karttan Kaldırmayı Geri Al",
+      "editPiece": "Kartı Düzenlemeyi Geri Al",
+      "revertCard": "Kartı Geri Döndürmeyi Geri Al"
+    },
+    "redo": {
+      "removePiece": "Karttan Kaldırmayı Yinele",
+      "editPiece": "Kartı Düzenlemeyi Yinele",
+      "revertCard": "Kartı Geri Döndürmeyi Yinele"
+    }
   }
 }

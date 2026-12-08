@@ -148,9 +148,11 @@ function blocks(list: IrBlock[] = []): ReactNode[] {
         return (
           <figure key={n} className="bn-nbp-evidence bn-nbp-signal">
             {b.title ? <p className="bn-nbp-evidence-title">{b.title}</p> : null}
+            {/* A piece the block removed is left out, the head line too, and a
+                card with nothing left to carry draws no empty quote
+                (docs/design-notebook-editing-generated.md §0). */}
+            {b.label || b.place || b.finding || b.narrative ? (
             <blockquote>
-              {/* A piece the block removed is left out, the head line too
-                  (docs/design-notebook-editing-generated.md §0). */}
               {b.label || b.place ? (
                 <p>
                   {b.label ? <strong>{b.label}</strong> : null}
@@ -161,6 +163,7 @@ function blocks(list: IrBlock[] = []): ReactNode[] {
               {b.finding ? <p>{b.finding}</p> : null}
               {b.narrative ? <p>{b.narrative}</p> : null}
             </blockquote>
+            ) : null}
             {b.note ? <p className="bn-nbp-note">{b.note}</p> : null}
           </figure>
         );

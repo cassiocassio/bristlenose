@@ -116,5 +116,19 @@
     "showInTranscript": "Näytä litteroinnissa",
     "openTranscriptInNewWindow": "Avaa litterointi uudessa ikkunassa",
     "showInQuotes": "Näytä Sitaateissa"
+  },
+  "removePiece": "Poista kortilta",
+  "revertCard": "Palauta alkuperäiseen",
+  "undo": {
+    "undo": {
+      "removePiece": "Peru kortilta poisto",
+      "editPiece": "Peru kortin muokkaus",
+      "revertCard": "Peru kortin palautus"
+    },
+    "redo": {
+      "removePiece": "Poista kortilta sittenkin",
+      "editPiece": "Muokkaa korttia sittenkin",
+      "revertCard": "Palauta kortti sittenkin"
+    }
   }
 }

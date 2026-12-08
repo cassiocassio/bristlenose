@@ -108,5 +108,19 @@
     "showInTranscript": "トランスクリプトで表示",
     "openTranscriptInNewWindow": "トランスクリプトを新しいウインドウで開く",
     "showInQuotes": "発言で表示"
+  },
+  "removePiece": "カードから削除",
+  "revertCard": "元に戻す",
+  "undo": {
+    "undo": {
+      "removePiece": "取り消す - カードから削除",
+      "editPiece": "取り消す - カードの編集",
+      "revertCard": "取り消す - カードを元に戻す"
+    },
+    "redo": {
+      "removePiece": "やり直す - カードから削除",
+      "editPiece": "やり直す - カードの編集",
+      "revertCard": "やり直す - カードを元に戻す"
+    }
   }
 }

@@ -116,5 +116,19 @@
     "showInTranscript": "Afficher dans la transcription",
     "openTranscriptInNewWindow": "Ouvrir la transcription dans une nouvelle fenêtre",
     "showInQuotes": "Afficher dans Verbatim"
+  },
+  "removePiece": "Retirer de la carte",
+  "revertCard": "Revenir à l'original",
+  "undo": {
+    "undo": {
+      "removePiece": "Annuler le retrait de la carte",
+      "editPiece": "Annuler la modification de la carte",
+      "revertCard": "Annuler le retour à l’original"
+    },
+    "redo": {
+      "removePiece": "Rétablir le retrait de la carte",
+      "editPiece": "Rétablir la modification de la carte",
+      "revertCard": "Rétablir le retour à l’original"
+    }
   }
 }

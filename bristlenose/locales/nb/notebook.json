@@ -116,5 +116,19 @@
     "showInTranscript": "Vis i transkripsjon",
     "openTranscriptInNewWindow": "Åpne transkripsjon i nytt vindu",
     "showInQuotes": "Vis i Sitater"
+  },
+  "removePiece": "Fjern fra kortet",
+  "revertCard": "Tilbakestill til original",
+  "undo": {
+    "undo": {
+      "removePiece": "Angre fjerning fra kortet",
+      "editPiece": "Angre redigering av kortet",
+      "revertCard": "Angre tilbakestilling av kortet"
+    },
+    "redo": {
+      "removePiece": "Utfør fjerning fra kortet likevel",
+      "editPiece": "Utfør redigering av kortet likevel",
+      "revertCard": "Utfør tilbakestilling av kortet likevel"
+    }
   }
 }

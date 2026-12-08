@@ -9,8 +9,16 @@
  * motion there is no dust, only a short fade and the close.
  */
 
-const GOING_MS = 260;
-const CLOSING_MS = 230;
+/** The design system's durations (`editable-piece.css`, on `.bn-pieces`), read
+ *  from the element, so CSS and this script have one source. The fallbacks are
+ *  the same values, for an element outside a card. */
+function ms(el: HTMLElement, name: string, fallback: number): number {
+  const raw = getComputedStyle(el).getPropertyValue(name).trim();
+  const n = parseFloat(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return raw.endsWith("ms") ? n : raw.endsWith("s") ? n * 1000 : n;
+}
+
 const DUST_LIFE_MS = 460;
 /** The sweep: the left edge goes first, the right edge this much later. */
 const SWEEP_MS = 160;
@@ -85,6 +93,8 @@ function dust(el: HTMLElement): void {
  *  when the caller removes it for good (from its state, so React agrees). */
 export function dissolve(el: HTMLElement): Promise<void> {
   const reduce = reducedMotion();
+  const going = reduce ? ms(el, "--bn-piece-reduced-duration", 120) : ms(el, "--bn-piece-going-duration", 260);
+  const closing = reduce ? 0 : ms(el, "--bn-piece-closing-duration", 230);
   if (!reduce) dust(el);
   el.classList.add("bn-piece-going");
   return new Promise((resolve) => {
@@ -95,9 +105,9 @@ export function dissolve(el: HTMLElement): Promise<void> {
           el.classList.add("bn-piece-closing");
           el.style.height = "0px";
         });
-        window.setTimeout(resolve, reduce ? 0 : CLOSING_MS);
+        window.setTimeout(resolve, closing);
       },
-      reduce ? 120 : GOING_MS,
+      going,
     );
   });
 }

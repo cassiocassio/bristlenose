@@ -116,5 +116,19 @@
     "showInTranscript": "Mostra nella trascrizione",
     "openTranscriptInNewWindow": "Apri la trascrizione in una nuova finestra",
     "showInQuotes": "Mostra in Citazioni"
+  },
+  "removePiece": "Rimuovi dalla scheda",
+  "revertCard": "Ripristina originale",
+  "undo": {
+    "undo": {
+      "removePiece": "Annulla Rimuovi dalla scheda",
+      "editPiece": "Annulla Modifica scheda",
+      "revertCard": "Annulla Torna all’originale"
+    },
+    "redo": {
+      "removePiece": "Ripristina Rimuovi dalla scheda",
+      "editPiece": "Ripristina Modifica scheda",
+      "revertCard": "Ripristina Torna all’originale"
+    }
   }
 }

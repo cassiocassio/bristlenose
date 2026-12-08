@@ -132,5 +132,19 @@
     "showInTranscript": "Zobrazit v přepisu",
     "openTranscriptInNewWindow": "Otevřít přepis v novém okně",
     "showInQuotes": "Zobrazit v Citátech"
+  },
+  "removePiece": "Odebrat z karty",
+  "revertCard": "Vrátit na originál",
+  "undo": {
+    "undo": {
+      "removePiece": "Odvolat akci Odebrat z karty",
+      "editPiece": "Odvolat akci Upravit kartu",
+      "revertCard": "Odvolat akci Vrátit kartu"
+    },
+    "redo": {
+      "removePiece": "Opakovat akci Odebrat z karty",
+      "editPiece": "Opakovat akci Upravit kartu",
+      "revertCard": "Opakovat akci Vrátit kartu"
+    }
   }
 }

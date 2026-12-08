@@ -9,6 +9,7 @@
 import type { CodebookSignalsListResponse, TagSignal } from "../../utils/types";
 import { apiBase, authHeaders } from "../../utils/api";
 import { announceNotebookWrite } from "../../contexts/ConditionStore";
+import type { CardVersion } from "./cardVersion";
 
 export type BlockStatus = "ok" | "hidden" | "set_aside" | "gone" | "unavailable";
 
@@ -27,6 +28,10 @@ export interface NotebookBlock {
   title: string;
   note: string;
   clipOpen: boolean;
+  /** This notebook's own version of a generated card (a signal card): the
+   *  researcher's words and the pieces they removed; null as generated
+   *  (docs/design-notebook-editing-generated.md §0). */
+  card?: CardVersion | null;
   attached: boolean;
   status: BlockStatus;
   reason: string | null;
@@ -111,7 +116,7 @@ export interface SaveBody {
   base_revision: number;
   lineage: string | null;
   client: string;
-  blocks: Record<string, { title?: string; note?: string; clipOpen?: boolean }>;
+  blocks: Record<string, { title?: string; note?: string; clipOpen?: boolean; card?: CardVersion | null }>;
 }
 
 export interface SaveAnswer {
@@ -131,6 +136,7 @@ export interface BlockAnswer {
   /** A removed block comes back with the researcher's title and note. */
   title?: string;
   note?: string;
+  card?: CardVersion | null;
 }
 
 /** Make evidence for a quote. `end` appends it (from another lens); `detached`

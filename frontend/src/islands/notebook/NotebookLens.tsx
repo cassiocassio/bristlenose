@@ -95,6 +95,9 @@ import {
   type SignalDisplay,
 } from "./notebookApi";
 import { adaptCodebookSignal } from "../../utils/signalAdapt";
+import { CardPieces, Piece, PieceText } from "./CardPieces";
+import { sameVersion, type CardVersion } from "./cardVersion";
+import type { SignalCardPieces } from "../SignalsPage";
 import "./notebook.css";
 import { ensureNotebookStrings } from "./notebookStrings";
 import { setNotebookBlock, setNotebookDirty, setNotebookFlusher } from "./notebookFlush";
@@ -113,6 +116,8 @@ interface NotebookCtx {
   byId: Map<string, QuoteResponse>;
   renderCard: (q: QuoteResponse) => ReactNode;
   setField: (blockId: string, field: "title" | "note", value: string) => void;
+  /** This notebook's own version of a generated card (CardPieces.tsx). */
+  setCard: (blockId: string, card: CardVersion | null) => void;
   setClipOpen: (blockId: string, open: boolean) => void;
   readOnly: boolean;
 }
@@ -145,7 +150,17 @@ const SignalCard = lazy(() => import("../SignalsPage").then((m) => ({ default: m
 
 /** A signal card in the page, drawn by the lens's component on the lens's
  *  data, so it reads as it does there (docs/design-notebook.md §5.2). */
-function SignalEvidence({ card }: { card: SignalDisplay }) {
+function SignalEvidence({
+  card,
+  version,
+  onChange,
+  readOnly,
+}: {
+  card: SignalDisplay;
+  version: CardVersion | null;
+  onChange: (next: CardVersion | null) => void;
+  readOnly: boolean;
+}) {
   const signal = useMemo(
     () =>
       adaptCodebookSignal(
@@ -158,15 +173,32 @@ function SignalEvidence({ card }: { card: SignalDisplay }) {
       ),
     [card],
   );
+  // The researcher's own version of the card, for sharing: every piece
+  // removable, every run of words editable, one Revert (owner, 8 Dec 2026;
+  // docs/design-notebook-editing-generated.md §0). The place it is about,
+  // which the lens says once above its run of cards, joins the finding.
+  const pieces = useMemo<SignalCardPieces>(
+    () => ({
+      place: card.location,
+      piece: (id, node, as) => (
+        <Piece key={id} id={id} as={as}>
+          {node}
+        </Piece>
+      ),
+      text: (id, generated, rich) => (
+        <PieceText id={id} generated={generated}>
+          {rich}
+        </PieceText>
+      ),
+    }),
+    [card.location],
+  );
   return (
-    <div className="signal-cards bn-nb-signal">
-      {/* The place it is about: the Signals lens heads its page with it, so
-          the card alone does not say it (the mockup's signal card does). */}
-      <div className="signal-card-location bn-nb-signal-place">{card.location}</div>
+    <CardPieces version={version} onChange={onChange} readOnly={readOnly} className="signal-cards bn-nb-signal">
       <Suspense fallback={null}>
-        <SignalCard signal={signal} allPids={card.participant_ids} isSentiment={false} elaborationsIn />
+        <SignalCard signal={signal} allPids={card.participant_ids} isSentiment={false} elaborationsIn pieces={pieces} />
       </Suspense>
-    </div>
+    </CardPieces>
   );
 }
 
@@ -191,7 +223,14 @@ function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   const q = block?.quote ? ctx?.byId.get(block.quote.id) : undefined;
   let body: ReactNode;
   if (block?.status === "ok" && block.signal) {
-    body = <SignalEvidence card={block.signal} />;
+    body = (
+      <SignalEvidence
+        card={block.signal}
+        version={block.card ?? null}
+        onChange={(next) => ctx?.setCard(blockId, next)}
+        readOnly={ctx?.readOnly ?? true}
+      />
+    );
   } else if (!block || (block.status === "ok" && !q)) {
     body = <p className="bn-nb-status">{t("status.loading")}</p>;
   } else if (block.status === "ok" && q && ctx) {
@@ -481,7 +520,15 @@ function NotebookEditor({
     const map = blocksMap(initial.blocks);
     for (const [id, f] of Object.entries(carried?.blocks ?? {})) {
       const b = map.get(id);
-      if (b) map.set(id, { ...b, title: f.title ?? b.title, note: f.note ?? b.note, clipOpen: f.clipOpen ?? b.clipOpen });
+      if (b) {
+        map.set(id, {
+          ...b,
+          title: f.title ?? b.title,
+          note: f.note ?? b.note,
+          clipOpen: f.clipOpen ?? b.clipOpen,
+          card: f.card !== undefined ? f.card : b.card,
+        });
+      }
     }
     return map;
   });
@@ -529,9 +576,9 @@ function NotebookEditor({
           snapshot: () => {
             const ed = editorRef.current;
             const doc = toServerDoc((ed?.getJSON() ?? startDoc) as NotebookDocNode);
-            const fields: Record<string, { title: string; note: string; clipOpen: boolean }> = {};
+            const fields: Record<string, { title: string; note: string; clipOpen: boolean; card: CardVersion | null }> = {};
             for (const b of blocksRef.current.values()) {
-              fields[b.blockId] = { title: b.title, note: b.note, clipOpen: b.clipOpen };
+              fields[b.blockId] = { title: b.title, note: b.note, clipOpen: b.clipOpen, card: b.card ?? null };
             }
             return { doc, blocks: fields };
           },
@@ -622,6 +669,23 @@ function NotebookEditor({
       // Opening a clip to watch is a view: a window that only reads may do it,
       // and it is saved only by the window that edits.
       if (!readOnlyRef.current) saver.changed();
+    },
+    [saver],
+  );
+
+  const setCard = useCallback(
+    (blockId: string, card: CardVersion | null) => {
+      // Undo and redo arrive here too, and may come after the page went
+      // read-only: only the window that edits changes the page.
+      if (readOnlyRef.current) return;
+      setBlocks((prev) => {
+        const b = prev.get(blockId);
+        if (!b) return prev;
+        const next = new Map(prev);
+        next.set(blockId, { ...b, card });
+        return next;
+      });
+      saver.changed();
     },
     [saver],
   );
@@ -949,7 +1013,7 @@ function NotebookEditor({
         editor.off("transaction", track);
         if (!editor.isDestroyed) setStatus(t("signalNotAdded"));
       };
-      const place = (blockId: string, answer: { title?: string; note?: string } | null) => {
+      const place = (blockId: string, answer: { title?: string; note?: string; card?: CardVersion | null } | null) => {
         editor.off("transaction", track);
         if (editor.isDestroyed) return;
         // Read-only since (another window took the page): it cannot go in; say so.
@@ -964,6 +1028,7 @@ function NotebookEditor({
               title: answer.title ?? "",
               note: answer.note ?? "",
               clipOpen: false,
+              card: answer.card ?? null,
               attached: false,
               status: "ok",
               reason: null,
@@ -1133,8 +1198,11 @@ function NotebookEditor({
       const canUndo = !field && now.canUndo;
       const canRedo = !field && now.canRedo;
       // "Undo Typing", "Undo Star"… each history's own name for its act.
-      const undoLabel = canUndo && now.undo ? i18n.t(`common:undo.undo.${now.undo}`) : null;
-      const redoLabel = canRedo && now.redo ? i18n.t(`common:undo.redo.${now.redo}`) : null;
+      // A card piece's act is named in the notebook's own strings (CardPieces.tsx).
+      const name = (kind: "undo" | "redo", act: string) =>
+        i18n.t([`notebook:undo.${kind}.${act}`, `common:undo.${kind}.${act}`]);
+      const undoLabel = canUndo && now.undo ? name("undo", now.undo) : null;
+      const redoLabel = canRedo && now.redo ? name("redo", now.redo) : null;
       const key = `${canUndo}${canRedo}${undoLabel}${redoLabel}`;
       if (key === last) return;
       last = key;
@@ -1409,7 +1477,9 @@ function NotebookEditor({
         const held = new Set(evidenceIds(editor.getJSON() as NotebookDocNode));
         for (const [id, local] of prev) {
           const fresh = next.get(id);
-          if (fresh) next.set(id, { ...fresh, title: local.title, note: local.note, clipOpen: local.clipOpen });
+          if (fresh) {
+            next.set(id, { ...fresh, title: local.title, note: local.note, clipOpen: local.clipOpen, card: local.card });
+          }
           else if (held.has(id)) next.set(id, local);
         }
         return next;
@@ -1520,7 +1590,15 @@ function NotebookEditor({
         for (const [id, b] of prev) if (!next.has(id)) next.set(id, b);
         for (const [id, f] of Object.entries(liveFields.current ?? {})) {
           const b = next.get(id);
-          if (b) next.set(id, { ...b, title: f.title ?? b.title, note: f.note ?? b.note, clipOpen: f.clipOpen ?? b.clipOpen });
+          if (b) {
+            next.set(id, {
+              ...b,
+              title: f.title ?? b.title,
+              note: f.note ?? b.note,
+              clipOpen: f.clipOpen ?? b.clipOpen,
+              card: f.card !== undefined ? f.card : b.card,
+            });
+          }
         }
         return next;
       });
@@ -1586,8 +1664,16 @@ function NotebookEditor({
             title: f.title ?? b.title,
             note: f.note ?? b.note,
             clipOpen: clipMoved ? (f.clipOpen ?? b.clipOpen) : b.clipOpen,
+            card: f.card !== undefined ? f.card : (b.card ?? null),
           };
-          if (b.title === now.title && b.note === now.note && b.clipOpen === now.clipOpen) continue;
+          if (
+            b.title === now.title &&
+            b.note === now.note &&
+            b.clipOpen === now.clipOpen &&
+            sameVersion(b.card, now.card)
+          ) {
+            continue;
+          }
           next ??= new Map(prev);
           next.set(id, { ...b, ...now });
         }
@@ -1908,8 +1994,8 @@ function NotebookEditor({
   }, [syncFromServer]);
 
   const ctx = useMemo<NotebookCtx>(
-    () => ({ blocks, byId: host.byId, renderCard, setField, setClipOpen, readOnly }),
-    [blocks, host.byId, renderCard, setField, setClipOpen, readOnly],
+    () => ({ blocks, byId: host.byId, renderCard, setField, setCard, setClipOpen, readOnly }),
+    [blocks, host.byId, renderCard, setField, setCard, setClipOpen, readOnly],
   );
 
   const saveLine = saver.stranded

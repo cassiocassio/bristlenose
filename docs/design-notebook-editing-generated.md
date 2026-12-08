@@ -1,11 +1,11 @@
 ---
-status: ruled in part 8 Dec 2026 (§0); mockup revised; nothing built
+status: built 8 Dec 2026 on notebook-lens (§0, §6); a Fable review fixed (§6.4)
 date: 2026-12-08
 ---
 
 # The Notebook: editing what the researcher did not write
 
-_Proposal of 8 Dec 2026, on the `notebook-lens` branch. Read with `docs/design-notebook.md` (the plan), `docs/design-quote-editing.md` (§12a, §13, §14) and the mockup `docs/mockups/notebook-editing-generated.html`. Nothing here is built. The UX gate holds: the owner rules on the mockup first._
+_Proposal of 8 Dec 2026, ruled and built the same day on the `notebook-lens` branch (§0, §6). §1–§5 are the proposal as written, kept for its reasoning; where they differ from §0 and §6, those win. Read with `docs/design-notebook.md` (the plan), `docs/design-quote-editing.md` (§12a, §13, §14) and the mockup `docs/mockups/notebook-editing-generated.html`._
 
 **The owner's words (8 Dec 2026):** «editability of the non-user-created content … this is the moment where the human in the loop makes a readable usable product. They are not going to accept a researcher's notebook where the key findings from the helpful robot are not editable. We should re-use the revert mechanisms - that you can get back to the original - but all that signal stuff is just something you want to tweak. You also might want to completely remove an element, e.g. the surtitle three-word intro».
 
@@ -23,12 +23,7 @@ _Proposal of 8 Dec 2026, on the `notebook-lens` branch. Read with `docs/design-n
 
 Still open: whether the place in the headline is editable (drawn fixed); D6 (quotes inside a signal card showing quote edits). The mockup is redrawn to these rulings, with one live frame.
 
-**What the build is, from these rulings** (for the yes):
-- `notebook_blocks` gains the block's own words (`finding`, `claim`, `bullets` by assertion id; null means "as generated") and `hidden_parts`, in a migration; `PUT /notebook`'s `blocks` map carries them as it carries `title`, `note` and `clipOpen`; `GET` returns them.
-- `SignalEvidence` draws the notebook's treatment: the headline line `{{place}}: {{finding}}`, each piece wrapped with its ×, words editable in place, Revert top right; `SignalCard` itself is unchanged for the lens (the notebook passes the overrides and the hidden list in).
-- Undo: removals, field edits and Revert go on the notebook's own timeline (`undoTimeline.ts`), one step each, with names `removeFromCard`, `editFinding`, `revertCard`.
-- Outputs (`notebook_render.py`): the block's words in place of the generated ones; hidden pieces left out.
-- Strings: "Remove from This Card", the headline pattern, three undo names, VoiceOver names; 21 locales.
+**What was built** is in §6.
 
 ## 1. What exists (read from the branch, 8 Dec 2026)
 
@@ -164,3 +159,55 @@ Reused: `quotes.revertToOriginal` ("Revert to original") for the card's Revert. 
 - Rewriting a whole signal card with the model ("make it shorter"): Ask's territory, not this.
 - Per-notebook copies of a finding (D1's alternative).
 - Hiding pieces on the Signals lens itself.
+
+## 6. As built, 8 Dec 2026
+
+### 6.1 A kit, not a signal feature
+
+The owner asked for the behaviour to be abstracted so the next generated card (a discussion item: every answer to one question) and cards not yet designed reuse it «trivially». So nothing below knows what a signal is except the signal card's own ids.
+
+| Layer | Where | What it is |
+|---|---|---|
+| Storage | `notebook_blocks.card` (migration 031), `notebook.normalise_card` | `{"text": {piece id: words}, "hidden": [piece ids]}`, canonical JSON, NULL for "as generated". Ids are any short `[A-Za-z0-9:_.-]` string the card kind chooses; words are plain text within the title/note limit; blank words are no edit. A quote block keeps none (v1: a quote is edited as a quote, everywhere). |
+| Version logic | `frontend/src/islands/notebook/cardVersion.ts` | `withText`, `withHidden`, `textOf`, `isHidden`, `tidy`, `sameVersion`. Words equal to the generated ones (spacing aside) or empty are no edit. |
+| Behaviour | `frontend/src/islands/notebook/CardPieces.tsx` | `<CardPieces version onChange readOnly>` round a card; `<Piece id>` round each removable piece; `<PieceText id generated>` round each run of editable words (with the rich generated drawing as children). One Revert in the top right once anything differs. Each removal, edit and Revert is one `UndoStore` step, which the notebook's one undo timeline already reads. |
+| The going | `frontend/src/utils/dissolve.ts` | Dust in the piece's own ink drifting off, swept left to right, while the piece fades and blurs; then the card closes over the gap. Any element can go this way. Reduced motion: a short fade and the close, no dust. |
+| The look | `bristlenose/theme/molecules/editable-piece.css` | `.bn-pieces`, `.bn-piece`, `.bn-piece-remove` (the badge's ×), `.bn-piece-text`, `.bn-piece-going` / `-closing` / `-arriving`, `.bn-piece-revert`. Its timing is the molecule's own tokens on `.bn-pieces`, which `dissolve.ts` reads, so CSS and script have one source. |
+| Outputs | `notebook_render._signal_block`, `_card_words_out` | Each card kind maps its ids to what an output carries; the name check reads the researcher's words that go out. |
+
+**Adding the next kind** (a discussion item): give its component an optional `pieces` prop as `SignalCard` has (`SignalCardPieces` in `SignalsPage.tsx`: `piece(id, node)`, `text(id, generated, rich)`), wrap its view in `<CardPieces>` where the notebook draws it, and teach the renderer which ids reach an output. No storage, route, CSS or undo work.
+
+### 6.2 The signal card's ids
+
+`chip` (classification and score, with its working), `headline` (the place, a colon, a line break, the finding: owner, 8 Dec), `finding` (words), `claim` (words), `rest` (words: the elaboration's second half, on a card with no evidence assertions, as the lens shows it), `b:<assertion id>` (a bullet: removable, its words editable, the participant's badge fixed), `q:<quote id>` (a quote: removable only; its words are the participant's), `footer`. Outputs carry `chip` (label), `headline` (place and finding), `claim` and `rest`.
+
+### 6.3 Behaviour
+
+- **One × at a time:** the piece under the pointer is outlined (innermost only) and shows the badge's ×; pointing at the × tints the piece red. The last piece left has no ×: the block itself is removed with Delete or `n`.
+- **Words:** a click places the caret where it was clicked, in the words as they stand, with no field drawn. Return keeps (and keeps the focus there), Escape puts the words back, leaving keeps. Paste is plain text on one line. Return confirming an input method's word is the input method's.
+- **Undo:** one step per act, on the notebook's timeline; labels are the notebook's own strings (`notebook:undo.undo.removePiece` / `editPiece` / `revertCard`), so first paint pays nothing.
+- **Windows:** the block's version travels in the editing window's snapshot to the windows following it (§4.5.1 of the notebook plan), and saves with the page.
+- **Touch screens:** with no hover, the × and Revert stay shown while the card can be changed.
+
+### 6.4 Review on Fable, 8 Dec 2026; all fixed and pinned
+
+1. Rich words drew twice, or typed words were left behind, after an edit that was not kept: the editing and resting elements are now different elements (React keys).
+2. A removal applied the version it computed at the click, ~0.5 s later, erasing anything kept meanwhile (a second removal, an edit): it is now computed from the current version as it lands.
+3. Two quick removals could empty a card: pieces on their way out count as gone.
+4. **The name check did not read edited card words**, so a name typed into a finding went out unchecked in an anonymised output: it now reads every word of the researcher's that an output carries (`place: "card"`, with the piece).
+5. Return confirming a Japanese, Chinese or Korean word committed the edit in WebKit (keyCode 229, as `QuoteCard.tsx` already handles).
+6. A removal still landed after the card went away or read-only: it now lands only on a card that can still be changed.
+7. The exported page drew an empty quote, and Markdown blank lines, for a card with every output piece removed.
+8. Accessibility: each × is described by its piece; focus stays on the words after Return and moves to the card after a removal; Space starts an edit as Return does.
+9. Undo steps reach the block through the lens's block-keyed setter, so they survive the card being drawn again.
+10. A card sent on a quote block broke the save's replay check.
+
+Also from the review: blank words are stored as no edit; the timing became tokens; a no-hover fallback; the reduced-motion set; comment drift.
+
+### 6.5 Open for the owner (from the review)
+
+1. **What the last-piece rule protects.** It keeps a piece on screen, but only the chip, headline, claim and rest reach an output: a card kept to a quote alone exports as its title and note only. Is that the researcher's choice, or should the rule be "at least one piece that goes out"?
+2. **Words whose piece no longer exists.** After a codebook re-run, a card may lose its `rest`; words the researcher put there still go out, but cannot be seen or edited on the card. Keep them (ruling 9's spirit), or drop them when the piece is gone?
+3. **Emptying a field** gives back the generated words (as a quote edit does). Or should it remove the piece?
+4. **Tab stops.** Each piece adds a × and each run of words a stop: a card with four bullets and four quotes has about twenty. One stop per card with arrows between pieces would be closer to the notebook's block selection, and more to build.
+

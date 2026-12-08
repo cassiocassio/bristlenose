@@ -116,5 +116,19 @@
     "showInTranscript": "Show in Transcript",
     "openTranscriptInNewWindow": "Open Transcript in New Window",
     "showInQuotes": "Show in Quotes"
+  },
+  "removePiece": "Remove from card",
+  "revertCard": "Revert to original",
+  "undo": {
+    "undo": {
+      "removePiece": "Undo Remove from Card",
+      "editPiece": "Undo Edit Card",
+      "revertCard": "Undo Revert Card"
+    },
+    "redo": {
+      "removePiece": "Redo Remove from Card",
+      "editPiece": "Redo Edit Card",
+      "revertCard": "Redo Revert Card"
+    }
   }
 }

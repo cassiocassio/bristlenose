@@ -116,5 +116,19 @@
     "showInTranscript": "Vis i transskription",
     "openTranscriptInNewWindow": "Åbn transskription i nyt vindue",
     "showInQuotes": "Vis i Citater"
+  },
+  "removePiece": "Fjern fra kort",
+  "revertCard": "Vend tilbage til original",
+  "undo": {
+    "undo": {
+      "removePiece": "Fortryd Fjern fra kort",
+      "editPiece": "Fortryd Rediger kort",
+      "revertCard": "Fortryd Gendan kort"
+    },
+    "redo": {
+      "removePiece": "Gentag Fjern fra kort",
+      "editPiece": "Gentag Rediger kort",
+      "revertCard": "Gentag Gendan kort"
+    }
   }
 }

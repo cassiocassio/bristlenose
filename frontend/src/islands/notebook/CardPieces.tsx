@@ -22,6 +22,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useId,
   useRef,
   useState,
   type ElementType,
@@ -39,10 +40,17 @@ export type PieceUndoName = "removePiece" | "editPiece" | "revertCard";
 interface PiecesApi {
   version: CardVersion | null;
   editable: boolean;
+  /** Whether the card can still be changed, read when a late act lands. */
+  isEditable: () => boolean;
   /** Pieces drawn now, so the last one cannot be removed. */
   register: (id: string) => () => void;
-  shownCount: () => number;
-  change: (next: CardVersion | null, name: PieceUndoName) => void;
+  /** Pieces drawn and not on their way out: what a removal may leave. */
+  staying: number;
+  leaving: (id: string, going: boolean) => void;
+  /** Change the version from the current one, as one undo step. */
+  change: (next: (current: CardVersion | null) => CardVersion | null, name: PieceUndoName) => void;
+  /** Where focus goes once a piece it was in has gone. */
+  focusCard: () => void;
   arriving: ReadonlySet<string>;
 }
 
@@ -51,7 +59,9 @@ const PiecesContext = createContext<PiecesApi | null>(null);
 export interface CardPiecesProps {
   /** The block's own version of the card; null is as generated. */
   version: CardVersion | null;
-  /** Keep a new version (the block saves it with the page). */
+  /** Keep a new version. Keyed by block, not by this card's instance: a node
+   *  view remounts (a move, an undone deletion, a live follow), and an undo
+   *  step recorded before must still reach the block (review, 8 Dec). */
   onChange: (next: CardVersion | null) => void;
   /** Read-only notebook, or an export: the card as the version says, no controls. */
   readOnly?: boolean;
@@ -61,18 +71,41 @@ export interface CardPiecesProps {
 
 export function CardPieces({ version, onChange, readOnly, className, children }: CardPiecesProps) {
   const { t } = useTranslation("notebook");
+  const root = useRef<HTMLDivElement | null>(null);
   // Undo and redo run later, against whatever the block's setter is then.
   const onChangeRef = useRef(onChange);
+  const editableRef = useRef(!readOnly);
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
+    editableRef.current = !readOnly;
   });
   const shown = useRef(new Set<string>());
-  const register = useCallback((id: string) => {
-    shown.current.add(id);
-    return () => {
-      shown.current.delete(id);
-    };
+  const going = useRef(new Set<string>());
+  // How many pieces may still go: state, so a last piece shows no ×.
+  const [staying, setStaying] = useState(0);
+  const recount = useCallback(() => {
+    setStaying([...shown.current].filter((id) => !going.current.has(id)).length);
   }, []);
+  const register = useCallback(
+    (id: string) => {
+      shown.current.add(id);
+      recount();
+      return () => {
+        shown.current.delete(id);
+        going.current.delete(id);
+        recount();
+      };
+    },
+    [recount],
+  );
+  const leaving = useCallback(
+    (id: string, on: boolean) => {
+      if (on) going.current.add(id);
+      else going.current.delete(id);
+      recount();
+    },
+    [recount],
+  );
   // Pieces that come back (undo, Revert) arrive rather than pop in: the
   // version before this one, held as state (React's "adjust on a prop change").
   const [prev, setPrev] = useState(version);
@@ -81,47 +114,56 @@ export function CardPieces({ version, onChange, readOnly, className, children }:
     setPrev(version);
     setArriving(new Set((prev?.hidden ?? []).filter((id) => !isHidden(version, id))));
   }
-  // What an act changes from, read when it happens.
-  const before = useRef(version);
+  // The version an act changes from. Moved on at once by each act, so two acts
+  // before the next render (an edit kept during a dissolve) compose (review).
+  const current = useRef(version);
   useEffect(() => {
-    before.current = version;
+    current.current = version;
   }, [version]);
 
-  const change = useCallback(
-    (next: CardVersion | null, name: PieceUndoName) => {
-      const was = before.current;
-      if (sameVersion(was, next)) return;
-      onChangeRef.current(next);
-      pushUndo({
-        action: name,
-        undo: () => onChangeRef.current(was),
-        redo: () => onChangeRef.current(next),
-      });
-    },
-    [],
-  );
+  const change = useCallback((make: (cur: CardVersion | null) => CardVersion | null, name: PieceUndoName) => {
+    if (!editableRef.current) return;
+    const was = current.current;
+    const next = make(was);
+    if (sameVersion(was, next)) return;
+    current.current = next;
+    onChangeRef.current(next);
+    pushUndo({
+      action: name,
+      undo: () => onChangeRef.current(was),
+      redo: () => onChangeRef.current(next),
+    });
+  }, []);
   const api = useMemo<PiecesApi>(
     () => ({
       version,
       editable: !readOnly,
+      isEditable: () => editableRef.current,
       register,
-      shownCount: () => shown.current.size,
+      staying,
+      leaving,
       change,
+      focusCard: () => root.current?.focus({ preventScroll: true }),
       arriving,
     }),
-    [version, readOnly, register, change, arriving],
+    [version, readOnly, register, staying, leaving, change, arriving],
   );
   const changed = version !== null;
   return (
     <PiecesContext.Provider value={api}>
-      <div className={`bn-pieces${readOnly ? "" : " bn-pieces-editable"}${className ? ` ${className}` : ""}`}>
+      <div
+        ref={root}
+        // Holds focus when the piece that had it is removed.
+        tabIndex={-1}
+        className={`bn-pieces${readOnly ? "" : " bn-pieces-editable"}${className ? ` ${className}` : ""}`}
+      >
         {changed && !readOnly ? (
           <button
             type="button"
             className="action-btn undo-btn visible bn-piece-revert"
             aria-label={t("revertCard")}
             title={t("revertCard")}
-            onClick={() => change(null, "revertCard")}
+            onClick={() => change(() => null, "revertCard")}
           >
             <Icon name="revert" decorative />
           </button>
@@ -145,7 +187,15 @@ export function Piece({ id, as: Tag = "div", className, children }: PieceProps) 
   const ctx = useContext(PiecesContext);
   const { t } = useTranslation("notebook");
   const ref = useRef<HTMLElement | null>(null);
-  const [going, setGoing] = useState(false);
+  const domId = `bn-piece-${useId().replace(/:/g, "")}`;
+  const goingNow = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const hidden = ctx ? isHidden(ctx.version, id) : false;
   const register = ctx?.register;
   useEffect(() => (register && !hidden ? register(id) : undefined), [register, id, hidden]);
@@ -153,27 +203,33 @@ export function Piece({ id, as: Tag = "div", className, children }: PieceProps) 
   if (hidden) return null;
   const remove = () => {
     const el = ref.current;
-    if (!el || going || ctx.shownCount() <= 1) return;
-    setGoing(true);
-    const next = withHidden(ctx.version, id, true);
+    // Never the last piece that will be left, counting those already going.
+    if (!el || goingNow.current || ctx.staying <= 1) return;
+    goingNow.current = true;
+    ctx.leaving(id, true);
+    const hadFocus = el.contains(document.activeElement);
     void dissolve(el).then(() => {
-      setGoing(false);
-      ctx.change(next, "removePiece");
-      // Gone from the page by the next frame; if it is still here (the block
-      // went read-only meanwhile), it is drawn whole again.
-      requestAnimationFrame(() => {
+      goingNow.current = false;
+      ctx.leaving(id, false);
+      // The card went away, or became read-only, meanwhile: nothing is removed.
+      if (!alive.current || !ctx.isEditable()) {
         if (el.isConnected) undissolve(el);
-      });
+        return;
+      }
+      if (hadFocus) ctx.focusCard();
+      ctx.change((cur) => withHidden(cur, id, true), "removePiece");
     });
   };
   const cls = ["bn-piece", ctx.arriving.has(id) ? "bn-piece-arriving" : "", className ?? ""].filter(Boolean).join(" ");
   return (
-    <Tag ref={ref} className={cls} data-piece={id}>
-      {ctx.editable ? (
+    <Tag ref={ref} id={domId} className={cls} data-piece={id}>
+      {ctx.editable && ctx.staying > 1 ? (
         <button
           type="button"
           className="bn-piece-remove"
           aria-label={t("removePiece")}
+          // Which piece: its words, read after the name.
+          aria-describedby={domId}
           title={t("removePiece")}
           onClick={(e) => {
             e.stopPropagation();
@@ -250,6 +306,13 @@ export function PieceText({ id, generated, children, as: Tag = "span", className
   // Return keeps the words and then leaves the field, whose blur would keep
   // them a second time (two undo steps for one edit): one finish per edit.
   const open = useRef(false);
+  // After Return or Escape the focus stays on the words, not on the page.
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (editing || !refocus.current) return;
+    refocus.current = false;
+    ref.current?.focus({ preventScroll: true });
+  }, [editing]);
   const words = ctx ? textOf(ctx.version, id, generated) : generated;
   const edited = ctx ? isEdited(ctx.version, id) : false;
 
@@ -277,12 +340,16 @@ export function PieceText({ id, generated, children, as: Tag = "span", className
     open.current = false;
     const typed = (el.textContent ?? "").replace(/\s+/g, " ");
     setEditing(null);
-    if (keep) ctx.change(withText(ctx.version, id, typed, generated), "editPiece");
+    if (keep) ctx.change((cur) => withText(cur, id, typed, generated), "editPiece");
   };
   const cls = ["bn-piece-text", className ?? ""].filter(Boolean).join(" ");
+  // A key per state: the editing element's words are the browser's, so it is
+  // never the element React drew at rest. Shared, leaving it would put React's
+  // children beside the browser's text (review: words drawn twice).
   if (editing) {
     return (
       <Tag
+        key="editing"
         ref={ref}
         className={cls}
         data-piece-text={id}
@@ -294,14 +361,21 @@ export function PieceText({ id, generated, children, as: Tag = "span", className
         onKeyDown={(e: React.KeyboardEvent) => {
           // Return and Escape are the field's, never the page's (or the notebook
           // would select the block, or leave it).
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          // An input method's own Return (Japanese, Chinese, Korean) confirms a
+          // word: WebKit sends it after compositionend, as keyCode 229
+          // (QuoteCard.tsx, review 21 Nov finding 7).
+          const composing = e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229;
+          if (composing) return;
+          if (e.key === "Enter") {
+            // Kept, and the focus stays on the words (their resting element).
             e.preventDefault();
             e.stopPropagation();
+            refocus.current = true;
             finish(true);
-            ref.current?.blur();
           } else if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
+            refocus.current = true;
             finish(false);
           }
         }}
@@ -317,6 +391,7 @@ export function PieceText({ id, generated, children, as: Tag = "span", className
   }
   return (
     <Tag
+      key="resting"
       ref={ref}
       className={cls}
       data-piece-text={id}
@@ -329,7 +404,7 @@ export function PieceText({ id, generated, children, as: Tag = "span", className
         start(ref.current ? offsetAt(ref.current, e.clientX, e.clientY) : null);
       }}
       onKeyDown={(e: React.KeyboardEvent) => {
-        if (e.key === "Enter" && e.target === ref.current) {
+        if ((e.key === "Enter" || e.key === " ") && e.target === ref.current) {
           e.preventDefault();
           e.stopPropagation();
           start(null);

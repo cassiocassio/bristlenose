@@ -116,5 +116,19 @@
     "showInTranscript": "Visa i transkription",
     "openTranscriptInNewWindow": "Öppna transkription i nytt fönster",
     "showInQuotes": "Visa i Citat"
+  },
+  "removePiece": "Ta bort från kortet",
+  "revertCard": "Återgå till originalet",
+  "undo": {
+    "undo": {
+      "removePiece": "Ångra Ta bort från kortet",
+      "editPiece": "Ångra Redigera kort",
+      "revertCard": "Ångra Återställ kort"
+    },
+    "redo": {
+      "removePiece": "Gör om Ta bort från kortet",
+      "editPiece": "Gör om Redigera kort",
+      "revertCard": "Gör om Återställ kort"
+    }
   }
 }

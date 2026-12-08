@@ -132,5 +132,19 @@
     "showInTranscript": "Pokaż w transkrypcji",
     "openTranscriptInNewWindow": "Otwórz transkrypcję w nowym oknie",
     "showInQuotes": "Pokaż w Cytatach"
+  },
+  "removePiece": "Usuń z karty",
+  "revertCard": "Przywróć oryginał",
+  "undo": {
+    "undo": {
+      "removePiece": "Cofnij usunięcie z karty",
+      "editPiece": "Cofnij edycję karty",
+      "revertCard": "Cofnij powrót do oryginału"
+    },
+    "redo": {
+      "removePiece": "Przywróć usunięcie z karty",
+      "editPiece": "Przywróć edycję karty",
+      "revertCard": "Przywróć powrót do oryginału"
+    }
   }
 }

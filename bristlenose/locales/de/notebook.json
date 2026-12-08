@@ -116,5 +116,19 @@
     "showInTranscript": "Im Transkript zeigen",
     "openTranscriptInNewWindow": "Transkript in neuem Fenster öffnen",
     "showInQuotes": "In Zitaten zeigen"
+  },
+  "removePiece": "Von der Karte entfernen",
+  "revertCard": "Auf Original zurücksetzen",
+  "undo": {
+    "undo": {
+      "removePiece": "Von der Karte entfernen widerrufen",
+      "editPiece": "Karte bearbeiten widerrufen",
+      "revertCard": "Karte zurücksetzen widerrufen"
+    },
+    "redo": {
+      "removePiece": "Von der Karte entfernen wiederholen",
+      "editPiece": "Karte bearbeiten wiederholen",
+      "revertCard": "Karte zurücksetzen wiederholen"
+    }
   }
 }

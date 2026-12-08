@@ -26,8 +26,13 @@ WHAT IT DOES
 - The run that holds the lock writes its progress to
   `~/.cache/bristlenose/pytest-live.txt`, so there is one place to watch a
   full run whoever started it (`tail -f` it): a header, a progress line every
-  `LIVE_EVERY_S`, each failure as it happens, and a `finished` line. The file
-  is overwritten by the next full run.
+  `LIVE_EVERY_S`, each failure as it happens with the tail of its traceback,
+  and a `finished` line. The file is overwritten by the next full run, so
+  each failure's whole traceback is also appended to `pytest-failures.log`
+  beside it (rotated at `FAILURE_LOG_MAX_BYTES`). A failure that will not
+  happen twice keeps its evidence however the run's own output was read:
+  on 8 Dec 2026 one lifecycle scenario failed once in about 245 runs, and
+  only its name survived.
 - Skipped entirely when `CI` is set, and on xdist workers (the controller
   holds the lock for its workers).
 """
@@ -161,11 +166,16 @@ def log_run(log_path: Path, held: Held, *, args: list[str], workers: Any) -> Non
 OUTCOMES = ("passed", "failed", "error", "skipped", "xfailed")
 
 
+FAILURE_TAIL_LINES = 25
+FAILURE_LOG_MAX_BYTES = 2_000_000
+
+
 @dataclass
 class Live:
     """The progress file of the run holding the lock."""
 
     handle: IO[str]
+    failures_log: Path | None = None
     started: float = field(default_factory=time.time)
     total: int | None = None
     done: int = 0
@@ -183,7 +193,7 @@ def live_start(path: Path, *, describe: str) -> Live | None:
         handle = open(path, "w", encoding="utf-8")  # noqa: SIM115 - held for the run
     except OSError:
         return None
-    live = Live(handle=handle)
+    live = Live(handle=handle, failures_log=path.parent / "pytest-failures.log")
     _live_write(live, f"full test run · pid {os.getpid()} · started "
                       f"{time.strftime('%H:%M:%S', time.localtime(live.started))} · {os.getcwd()}\n"
                       f"args: {describe}\n")
@@ -215,6 +225,11 @@ def live_record(live: Live, report: Any) -> None:
         live.done += 1
     if outcome in ("failed", "error"):
         _live_write(live, f"{outcome.upper()} {report.nodeid}\n")
+        why = str(getattr(report, "longreprtext", "") or "").rstrip()
+        if why:
+            tail = why.splitlines()[-FAILURE_TAIL_LINES:]
+            _live_write(live, "".join(f"    {line}\n" for line in tail))
+            _log_failure(live, outcome, report.nodeid, why)
     if time.time() - live.last_write >= LIVE_EVERY_S:
         _live_progress(live)
 
@@ -238,6 +253,22 @@ def _live_progress(live: Live, prefix: str = " ") -> None:
     counts = "  ".join(f"{k} {v:,}" for k, v in live.counts.items())
     _live_write(live, f"{prefix} {live.done:,}/{total}  {counts}  · "
                       f"{time.time() - live.started:.0f} s\n")
+
+
+def _log_failure(live: Live, outcome: str, nodeid: str, why: str) -> None:
+    """Append a failure's whole traceback to the log that outlives this run's live file."""
+    path = live.failures_log
+    if path is None:
+        return
+    try:
+        if path.exists() and path.stat().st_size > FAILURE_LOG_MAX_BYTES:
+            path.replace(path.with_name(path.name + ".1"))
+        started = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(live.started))
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"=== {outcome.upper()} {nodeid} · run started {started} · pid {os.getpid()}\n"
+                     f"{why}\n\n")
+    except OSError:
+        pass  # a log we cannot write must not fail a test run
 
 
 def _live_write(live: Live, text: str) -> None:

@@ -200,7 +200,8 @@ def test_the_live_file_counts_each_test_once_and_names_failures(tmp_path: Path) 
     for r in (
         _report("t::ok", "setup", "passed"), _report("t::ok", "call", "passed"),
         _report("t::ok", "teardown", "failed"),               # a second report, same test
-        _report("t::bad", "call", "failed"),
+        _report("t::bad", "call", "failed",
+                longreprtext="Traceback\n  line 1\nE   AssertionError: the reason"),
         _report("t::skip", "setup", "skipped"),
         _report("t::xf", "call", "skipped", wasxfail="known"),
         _report("t::broken", "setup", "failed"),
@@ -210,6 +211,10 @@ def test_the_live_file_counts_each_test_once_and_names_failures(tmp_path: Path) 
     text = path.read_text(encoding="utf-8")
     assert text.splitlines()[1] == "args: tests/ -n auto"
     assert "FAILED t::bad" in text and "ERROR t::broken" in text and "ERROR t::ok" in text
+    # The reason travels with the name, and outlives the live file (8 Dec 2026).
+    assert "FAILED t::bad\n    Traceback\n      line 1\n    E   AssertionError: the reason\n" in text
+    kept = (tmp_path / "pytest-failures.log").read_text(encoding="utf-8")
+    assert "=== FAILED t::bad" in kept and "E   AssertionError: the reason" in kept
     assert text.splitlines()[-1].startswith(
         "finished 5/5  passed 1  failed 1  error 2  skipped 1  xfailed 1  · ")
 
@@ -253,6 +258,9 @@ def test_a_full_run_writes_one_live_file(tmp_path: Path, workers: list[str]) -> 
                    encoding="utf-8", timeout=120, check=False)
     text = (home / ".cache" / "bristlenose" / "pytest-live.txt").read_text(encoding="utf-8")
     assert "FAILED tests/test_x.py::test_fails" in text
+    assert "assert False" in text, "the reason, under xdist too"
+    kept = (home / ".cache" / "bristlenose" / "pytest-failures.log").read_text(encoding="utf-8")
+    assert "=== FAILED tests/test_x.py::test_fails" in kept
     assert text.splitlines()[-1].startswith(
         "finished 3/3  passed 1  failed 1  error 0  skipped 1  xfailed 0  · ")
 

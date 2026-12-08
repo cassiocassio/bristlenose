@@ -288,6 +288,32 @@ struct ReportContextMenuTests {
                                 .notebookBlock("heading"), .notebookBlock("star"), .notebookBlock("delete")])
     }
 
+    /// A misspelled word under the pointer keeps WebKit's spelling on top of
+    /// the block menu (owner, 8 Dec 2026): the guesses and Ignore/Learn, which
+    /// WebKit draws unnamed; nothing else of WebKit's.
+    @Test func blocksKeepTheSpellingOfTheWordUnderThePointer() {
+        let m = NSMenu()
+        for title in ["the", "ten"] { m.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: "")) }
+        m.addItem(.separator())
+        for title in ["Ignore Spelling", "Learn Spelling"] { m.addItem(NSMenuItem(title: title, action: nil, keyEquivalent: "")) }
+        m.addItem(.separator())
+        for id in [W.id("LookUp"), W.id("Translate"), W.id("WritingTools")] {
+            let i = NSMenuItem(title: id.rawValue, action: nil, keyEquivalent: "")
+            i.identifier = id
+            m.addItem(i)
+        }
+        apply(m, ContextTarget(seq: 1, place: nil, blocks: [[.init(command: "cut", key: "notebook.blockMenu.cut")]]))
+        #expect(titles(m) == ["the", "ten", "—", "Ignore Spelling", "Learn Spelling", "—", "cut"])
+    }
+
+    /// No misspelling: the menu starts with a named item, and nothing of it stays.
+    @Test func blocksKeepNothingOfWebKitsWhenNoWordIsMisspelled() {
+        let m = menu([W.id("LookUp"), W.id("Translate"), nil, W.copyLink])
+        m.insertItem(NSMenuItem(title: "unnamed later", action: nil, keyEquivalent: ""), at: 3)
+        apply(m, ContextTarget(seq: 1, place: nil, blocks: [[.init(command: "cut", key: "notebook.blockMenu.cut")]]))
+        #expect(titles(m) == ["cut"])
+    }
+
     /// Cut and Copy go on the pasteboard only as the page answered them.
     @Test func clipboardWordsTakeOnlyThePagesAnswer() {
         let words = ReportContextMenu.clipboardWords(["html": "<p>One</p>", "text": "One"])

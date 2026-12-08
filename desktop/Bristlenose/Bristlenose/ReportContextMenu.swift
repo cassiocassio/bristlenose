@@ -106,12 +106,16 @@ enum ReportContextMenu {
         receiver: AnyObject, action: Selector
     ) {
         removeNeverKept(from: menu)
-        // The notebook's blocks: the page's whole menu, nothing of WebKit's
-        // (its text items are about words, and the block menu is about blocks).
+        // The notebook's blocks: the page's menu in place of WebKit's (its text
+        // items are about words, and the block menu is about blocks), but for
+        // the spelling of the word under the pointer, which stays on top (owner,
+        // 8 Dec 2026: "blocks are ours and words are the system's").
         if notebookLens, let blocks = target?.blocks, !blocks.isEmpty {
+            let spelling = spellingItems(of: menu)
             menu.removeAllItems()
+            for item in spelling { menu.addItem(item) }
             for (i, group) in blocks.enumerated() {
-                if i > 0 { menu.addItem(.separator()) }
+                if i > 0 || !spelling.isEmpty { menu.addItem(.separator()) }
                 for item in group { menu.addItem(blockItem(item, t: t, plural: plural, receiver, action)) }
             }
             tidySeparators(menu)
@@ -181,6 +185,33 @@ enum ReportContextMenu {
     /// Screen, Picture in Picture and controls items, without Open, Download and
     /// Copy Video. Those open a loopback media URL in the player's window, save
     /// nothing, and copy an address that dies with the serve.
+    /// The spelling WebKit offers at the top of its menu when the pointer is on
+    /// a misspelled word: its guesses (or No Guesses Found), then Ignore
+    /// Spelling and Learn Spelling. They are the only items WebKit draws with
+    /// no `WKMenuItemIdentifier…` (every other one carries an identifier; this
+    /// OS's WebKit exports 53, listed 8 Dec 2026), so the unnamed groups at the
+    /// top are they: at most two, each wholly unnamed, with the separator
+    /// between them. Empty when the menu starts with a named item.
+    static func spellingItems(of menu: NSMenu) -> [NSMenuItem] {
+        var kept: [NSMenuItem] = []
+        var group: [NSMenuItem] = []
+        var groups = 0
+        for item in menu.items {
+            if item.isSeparatorItem {
+                guard !group.isEmpty else { break }
+                if !kept.isEmpty { kept.append(item) }
+                kept += group
+                group = []
+                groups += 1
+                if groups == 2 { break }
+                continue
+            }
+            guard item.identifier == nil else { group = []; break }
+            group.append(item)
+        }
+        return kept
+    }
+
     static func applyToPlayer(_ menu: NSMenu) {
         let gone = WebKit.neverKept.union([WebKit.copyMediaLink])
         for item in menu.items where item.identifier.map(gone.contains) == true {

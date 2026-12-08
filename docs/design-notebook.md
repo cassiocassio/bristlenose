@@ -118,7 +118,7 @@ serve (Python)
   _set_attached() — the one place that attaches, detaches and mints the pin
   grounding.resolve_refs — statuses, live labels, signals computed once
   notebook_render.py — one IR ─▶ HTML folder · Markdown · Word · clipboard · Slack
-  anonymise.py — one name rule  +  names.py — the name check over free text
+  anonymise.py — one name rule  (names.py, the name check, withdrawn 8 Dec 2026)
   importer — fifth arm · consent purge (secure_delete on every connection)
 Mac — Tab.notebook · menus (File, Quotes, a new Format) · undo arm · close and quit flush · sheets
 ```
@@ -613,7 +613,7 @@ The first inline player (N25). No new route.
 | **Our writers** | <ul><li>Every text run escaped; attributes escaped with quotes.</li><li>Markdown link targets percent-encoded for `()<>` and spaces, and text backslash-escaped.</li><li>The hostile strings run through every writer.</li></ul> |
 | **Invented, foreign or stale evidence** | <ul><li>One creator, with membership, `study_id` and `analysis_gen` checks.</li><li>A PUT cannot name a block the server didn't mint.</li><li>`project_id` on every query.</li></ul> |
 | **Consent** | <ul><li>Evidence rows deleted, and the document's nodes removed.</li><li>`secure_delete` on every connection, and a checked checkpoint (§4.6).</li><li>Pastes never insert reference text.</li><li>No participant text is stored for a block: its words are drawn live.</li></ul> |
-| **Names in the researcher's own words** | <ul><li>Anonymise covers structured fields only (N9).</li><li>**The name check** (§12.2) runs before any export or hand-off with names removed, and **before every direct Slack post, always**.</li><li>Bristlenose never sends a name field to a third party itself. What the researcher wrote is sent as written, and the check is how they find out first. SECURITY.md says it that way.</li></ul> |
+| **Names in the researcher's own words** | <ul><li>Anonymise covers structured fields only (N9).</li><li>~~**The name check** (§12.2) runs before any export or hand-off with names removed, and **before every direct Slack post, always**.~~ _Withdrawn 8 Dec 2026 (§12.2)._</li><li>Bristlenose never sends a name field to a third party itself. What the researcher wrote is sent as written, and the check is how they find out first. SECURITY.md says it that way.</li></ul> |
 | **Faces and voices** | _Superseded by §17 decision 2 (3 Dec): open clips always travel; there is no "Include the open clips" control. Kept as the plan read._ Clips are a separate choice from names, everywhere (§12.2). Every sheet that carries clips says so. Clip file names are `{n} {code} {timecode}.mp4`, never a block title. |
 | **Screens** | In the app only, by digest, flagged |
 | **Hidden quotes** | Every output goes through the renderer, which keeps only `ok` evidence |
@@ -650,6 +650,8 @@ The first inline player (N25). No new route.
 - MCP's stricter rule (all names blank) is the documented exception.
 - Lands first, alone, with the existing tests unchanged.
 
+_Withdrawn 8 Dec 2026 and removed from the code (owner: "the researcher is a grown up, and knows their relationship with the participants … they know the consent form and you don't, they know their org/s compliance policies and you don't, stop assuming context and making 'helpful' interventions"). Names are removed or kept as the Export switch says, and nothing reads the writing for them. Kept below as the plan read._
+
 **The name check**, `bristlenose/server/names.py`, one Python matcher:
 - **Folding:** NFKC on both sides; Turkish dotted and dotless i folded together.
 - **Which names:** each name token of the roster's full and short names.
@@ -676,25 +678,20 @@ _Superseded by §17 decision 2 (3 Dec): open clips always travel; there is no "I
 
 _As built (3–4 Dec): on the Mac, the web page's Export dialog (`NotebookExportDialog.tsx`) shows first, then an app-modal save panel (`runModal()` in `WebView.swift`) with no accessory. With open clips it downloads a zip._
 
-**Proposal, 8 Dec 2026: the Mac's own save panel, as a sheet** (owner: "propose native macOS save as dialogs for the save notebook as, using modals, follow the HIG"). Mockup with commentary and the owner's questions: `docs/mockups/notebook-save-panel.html`. Not built; it waits on the owner's answers.
-- **One sheet:** every menu row and the Export popover open `NSSavePanel` on the report window (`beginSheetModal(for:)`), with the format already chosen. On the Mac the web dialog no longer shows; a browser keeps it.
-- **The accessory:** a Format pop-up (Web Page, Markdown, Word) that swaps the file's extension, and Export Report's names checkbox and hint. **The checkbox reverses the 3 Dec ruling** that names are chosen in the Export popover "first and only there"; that's the owner's question 0.
-- **The name field** starts with the notebook's title. The button says Export.
-- **The name check** runs after Export and before anything is written. It's an `NSAlert` sheet with the shipped strings, Cancel and Export Anyway, and no default button.
-- **With open clips:** a folder, holding `notebook.html` and `clips/`, rather than the zip. The browser keeps the zip.
-- **Progress:** the sidebar row's "Exporting…", as Export Report. A clip that couldn't be made gets an alert sheet with Show in Finder.
-- **The format list** is the one the copy-formats session is making shared across export, copy and this panel (owner, 8 Dec: "these sessions should share code").
-- **Changed by a HIG review (8 Dec, Gruber agent; raw notes kept privately):**
-  - **Order:** the panel comes before any server work: save the notebook from the window holding the pen, then the panel, then the check, then the download.
-  - **Labels:** the name field reads "Export As:".
-  - **Format pop-up:** it sets the one chosen type each time, which is what makes the extension swap.
-  - **The alert:** a real `NSAlert`. Its title is split from its text, and Escape is set on Cancel explicitly.
-  - **The names choice:** proposed in the panel only, with the native popover's switch taken out.
-  - **Accessory:** it sizes itself to fit.
-  - **A running export** belongs to the project, not the window.
-  - **Hidden extensions** are honoured, and VoiceOver labels and announcements added.
-  - **Progress:** a determinate "Making the clips (2 of 5)…" with a way to stop, as an owner question.
-  - The mockup's "Build notes" list the rest.
+**Proposal, 8 Dec 2026, round 3: Save Notebook As…, then the system's save panel** (owner: "propose native macOS save as dialogs for the save notebook as, using modals, follow the HIG"). Mockup with commentary and the owner's questions: `docs/mockups/notebook-save-panel.html`. Not built; it waits on the owner's answers.
+- **Owner rulings, 8 Dec (rounds 1 and 2 overturned):**
+  - **No new pattern.** The toolbar's Export popover is how every lens exports, shares, sends and saves.
+  - **Names: one switch.** The names choice is the popover's Anonymise switch, kept per study, as settled on 10 Jul 2026. Every surface, the File menu included, inherits it. It is never a checkbox in the save panel.
+  - **No long hint in any dialog, and no name check** ("the researcher is a grown up … stop assuming context and making 'helpful' interventions"). The check is removed from the code (§12.2).
+  - **Save As is the system's panel**, as Preview, Pixelmator Pro and Notes draw it: an `NSSavePanel` sheet whose accessory is one Format pop-up (Web Page, Markdown, Word Document), drawn by AppKit in its standard place. "It's not clear from the File menu you need to offer the format, because the dialog has a place for that."
+  - **Design effort goes to Slack, Teams, sign-ins and images** (§12.5), not here.
+- **What it changes:**
+  - one row, **Save Notebook As…**, replaces Export Notebook… and Save Notebook As ▸ Markdown…, Word…, in the popover and the File menu;
+  - on the Mac the web dialog no longer shows;
+  - the panel is attached like Send to FigJam's and New Project's (`beginSheetModal(for:)`), with the notebook's title as the name;
+  - with open clips, the saved item is a folder holding `notebook.html` and `clips/` (the sandbox grants only the place chosen);
+  - "Exporting…" shows on the sidebar row.
+- **Open for the owner:** Export Report the same way (its checkbox and hint go, and it becomes a sheet), the clips folder, the row's subtitle, and the file's name.
 
 ### 12.4 Clips for sharing
 
@@ -848,7 +845,7 @@ Drag, video and sheet feel are a documented walk.
 2. ~~**Clips:** a separate "Include the open clips" control, preset off by Anonymise?~~ **Decided 3 Dec 2026: neither.** "If the user put the clip in open, they want them to travel with the published artefact." An open clip goes with every export and every hand-off, whatever names says; there is no box to leave clips out. Built: Export Notebook… and Save Notebook As download the file with `clips/` beside it as one zip.
 3. **Screens:** app only (proposed), none, or in outputs?
 4. **`/` in the notebook**, or + and Format ▸ Insert… only? _Built on `/` (4 Dec), awaiting a ruling._
-5. **The name check:** a list with Show (default) and Copy Anyway (proposed). _Built as a count with Export Anyway, without Show (3 Dec), awaiting a ruling._ For the direct Slack post, also per-hit confirmation?
+5. ~~**The name check:** a list with Show (default) and Copy Anyway (proposed).~~ **Decided 8 Dec 2026: no name check at all** (§12.2). _Built as a count with Export Anyway, without Show (3 Dec), awaiting a ruling._ For the direct Slack post, also per-hit confirmation?
 6. **The removed-with-a-session notice and markers (§6.2)** as proposed, or silent? _Built as proposed, awaiting a ruling._
 7. **The sidebar count:** none in v1 (proposed), or `ok` blocks? _Built: none._
 8. ~~**"Publish" as the group name?**~~ **Decided 3 Dec 2026: "Publish" for the moment**; the whole Export menu probably needs refactoring later.
@@ -1070,7 +1067,7 @@ Reviewed on Fable. It was exercised in Chromium and in WebKit (the Mac app's eng
 - **As the owner ruled on 3 Dec** (recorded in the mockup): on the Notebook lens the toolbar's Export menu shows **Export Notebook…** ("Self-contained HTML") first, then **Save Notebook As** ▸ Markdown…, Word…. It drops Export Report…, which stays in File. Send to Miro and Send to FigJam stay. The rows are a lazy component behind `featureFlags.notebook`.
 - **Each opens one dialog** in the Export Report dialog's shape, reusing its words for what is the same thing (Remove participant names from labels, Cancel, Export). _Superseded the same day: names are the Export menu's first row, and open clips travel (commit "notebook: open clips travel with every export; names asked once, first")._
   - **Saves first:** what is on screen is saved (`notebookFlush.ts`, registered by the open lens), so an export never carries an older draft. If it can't save, it says so and exports nothing.
-  - **The name check runs first** when names are removed, for every format. A hit stops it with "Your writing may name a participant (n places). Removing names covers labels, not what you wrote." and **Export Anyway**. It never says "clean"; a study with no names to look for is simply exported.
+  - _Withdrawn 8 Dec 2026 (§12.2): the check below is gone from the dialog, the routes and `names.py`._ **The name check runs first** when names are removed, for every format. A hit stops it with "Your writing may name a participant (n places). Removing names covers labels, not what you wrote." and **Export Anyway**. It never says "clean"; a study with no names to look for is simply exported.
   - **Downloads** are plain links, as the report's: `…/notebook/export.html`, `export.md` (new) and `export.docx`.
 - **Exercised in a browser with the real roster, by real pointer clicks:** typing "María" into the notebook stopped the export with the warning. Save Anyway downloaded the file, which held the sentence just typed, so the save-first ran.
 - **Fixed after a Fable review:**

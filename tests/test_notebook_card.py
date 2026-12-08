@@ -223,46 +223,6 @@ class TestWhatASaveMayStore:
         assert _nb(client)["blocks"][0]["card"] is None
 
 
-class TestTheNameCheckReadsTheResearchersWords:
-    """Review, 8 Dec 2026: words the researcher puts on a card are their writing,
-    as a note is, and go out in every output; the name check must read them."""
-
-    def test_a_name_typed_into_a_finding_is_found_and_a_removed_one_is_not(self) -> None:
-        from bristlenose.server.names import check_names
-        from bristlenose.server.notebook_render import _card_words_out
-
-        doc = {"type": "doc", "content": [{"type": "title"}]}
-        row = {"card": {"text": {"finding": "Sarah gave up", "b:ea_1": "Sarah again"}}}
-        words = _card_words_out(row)
-        assert words == {"finding": "Sarah gave up"}  # a bullet never goes out
-        res = check_names(doc, {}, ["Sarah Jones"], card_text={"blk": words}).to_json()
-        assert res["status"] == "found"
-        [hit] = res["hits"]
-        assert hit["place"] == "card" and hit["blockId"] == "blk" and hit["piece"] == "finding"
-        row["card"]["hidden"] = ["headline"]
-        assert _card_words_out(row) == {}
-
-    def test_the_check_over_a_notebook_reads_its_cards(self, monkeypatch) -> None:
-        from bristlenose.server import notebook as nb_store
-        from bristlenose.server import notebook_render
-        from bristlenose.server.models import Project
-
-        monkeypatch.setattr(notebook_render, "participant_roster", lambda db, pid: ["Maya Patel"])
-        client = _stored_project()
-        bid, _sig = _signal_block(client)
-        db = client.app.state.db_factory()
-        try:
-            project = db.get(Project, 1)
-            before = notebook_render.check_names_for(db, project, nb_store.read(db, project))
-            _save_card(client, bid, {"text": {"claim": "Maya gave up"}})
-            after = notebook_render.check_names_for(db, project, nb_store.read(db, project))
-        finally:
-            db.close()
-        assert before["status"] == "found_none"
-        assert after["status"] == "found"
-        assert [(h["place"], h["piece"]) for h in after["hits"]] == [("card", "claim")]
-
-
 class TestMarkdownLeavesNoBlankLines:
     def test_a_card_with_nothing_left_to_carry_writes_nothing(self) -> None:
         from bristlenose.server.notebook_render import Block, _md_blocks

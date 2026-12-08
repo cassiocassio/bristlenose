@@ -29,7 +29,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from bristlenose.server import notebook as nb_store
-from bristlenose.server.anonymise import name_withheld, shown_name
+from bristlenose.server.anonymise import shown_name
 from bristlenose.server.models import (
     Person,
     Project,
@@ -135,24 +135,6 @@ def _shown_narrative(sig: dict[str, Any]) -> str:
     return " ".join(part for part in (lead.strip(), rest.strip()) if part)
 
 
-#: A signal card's words an output carries, and the piece whose removal leaves
-#: them out. Bullets and quotes never reach an output (``_signal_block``).
-_SIGNAL_WORDS_OUT = {"finding": "headline", "claim": "claim", "rest": "rest"}
-
-
-def _card_words_out(row: dict[str, Any]) -> dict[str, str]:
-    """The researcher's own words on a card that an output would carry: what
-    the name check reads (review, 8 Dec 2026: before, it read only titles and
-    notes, and a name typed into a finding went out unchecked)."""
-    card = row.get("card") or {}
-    hidden = set(card.get("hidden") or ())
-    return {
-        piece: text
-        for piece, text in (card.get("text") or {}).items()
-        if piece in _SIGNAL_WORDS_OUT and _SIGNAL_WORDS_OUT[piece] not in hidden
-    }
-
-
 def _signal_block(row: dict[str, Any]) -> Block:
     """A signal card as the block shows it: the researcher's own words where they
     changed them, and without the pieces they removed (``card``; owner, 8 Dec
@@ -193,23 +175,6 @@ def _speaker_names(db: Session, project_id: int) -> dict[tuple[str, str], str]:
         .all()
     )
     return {(sid, code): name or "" for sid, code, name in rows}
-
-
-def participant_roster(db: Session, project_id: int) -> list[str]:
-    """The names an anonymised output removes: every participant's full and
-    short name (what the name check looks for)."""
-    rows = (
-        db.query(SessionSpeaker.speaker_code, Person.full_name, Person.short_name)
-        .join(SessionModel, SessionModel.id == SessionSpeaker.session_id)
-        .join(Person, Person.id == SessionSpeaker.person_id)
-        .filter(SessionModel.project_id == project_id)
-        .all()
-    )
-    names: list[str] = []
-    for code, full, short in rows:
-        if name_withheld(code):
-            names.extend(n for n in (full, short) if n)
-    return names
 
 
 def _tag_names(db: Session, ids: set[int]) -> dict[int, str]:
@@ -841,25 +806,6 @@ def to_slack_messages(r: Rendered) -> list[list[dict[str, Any]]]:
                 lines.append(_slack_escape(b.note))
             section("\n".join(lines))
     return [blocks[i : i + SLACK_BLOCKS_MAX] for i in range(0, len(blocks), SLACK_BLOCKS_MAX)]
-
-
-def check_names_for(db: Session, project: Project, data: dict[str, Any]) -> dict[str, Any]:
-    """The name check over what an output would carry: the writing, and the
-    titles and notes of the evidence that is shown (§12.2)."""
-    from bristlenose.server.names import check_names
-
-    fields = {
-        b["blockId"]: (b["title"], b["note"]) for b in data["blocks"] if b["status"] == "ok"
-    }
-    cards = {
-        b["blockId"]: _card_words_out(b)
-        for b in data["blocks"]
-        if b["status"] == "ok" and "signal" in b and b.get("card")
-    }
-    return check_names(
-        data["doc"], fields, participant_roster(db, project.id), card_text=cards
-    ).to_json()
-
 
 
 # ---------------------------------------------------------------------------

@@ -65,8 +65,8 @@ describe("Export Notebook… from the Mac's native popover", () => {
     menuAction("exportNotebook", { format: "docx", anonymise: true });
     const modal = await screen.findByTestId("bn-notebook-export-modal");
     expect(modal.querySelector("h2")?.textContent).toBe("Save notebook as Word");
-    // Names were chosen in the popover: said here, not asked again.
-    expect(screen.getByTestId("bn-notebook-export-names")).toBeTruthy();
+    // Names were chosen in the popover: not asked again, and no small print (owner, 8 Dec 2026).
+    expect(screen.queryByTestId("bn-notebook-export-names")).toBeNull();
     expect(modal.querySelector("input[type=checkbox]")).toBeNull();
   });
 });

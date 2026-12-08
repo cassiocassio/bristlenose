@@ -44,9 +44,7 @@
     "markdownHeading": "Uložit zápisník jako Markdown",
     "wordHeading": "Uložit zápisník jako Word",
     "exportSubtitle": "Jedna stránka, kterou kdokoli otevře v prohlížeči: váš text a jeho doklady, jen pro čtení.",
-    "exportAnyway": "Přesto exportovat",
     "exportFailed": "Zápisník se nepodařilo exportovat. Zkuste to za chvíli znovu.",
-    "saveAnyway": "Přesto uložit",
     "saveFailed": "Zápisník se nepodařilo uložit. Zkuste to za chvíli znovu.",
     "makingClips_one": "Vytváří se klip ({{done}} z {{count}})…",
     "makingClips_few": "Vytvářejí se klipy ({{done}} z {{count}})…",
@@ -56,11 +54,7 @@
     "clipsMissing_few": "{{count}} klipy se nepodařilo vytvořit (chybí nahrávka nebo střih selhal). Vše ostatní je připraveno.",
     "clipsMissing_many": "{{count}} klipu se nepodařilo vytvořit (chybí nahrávka nebo střih selhal). Vše ostatní je připraveno.",
     "clipsMissing_other": "{{count}} klipů se nepodařilo vytvořit (chybí nahrávka nebo střih selhal). Vše ostatní je připraveno.",
-    "download": "Stáhnout",
-    "namesFound_one": "Váš text může jmenovat účastníka ({{count}} místo). Odstranění jmen se týká popisků, ne toho, co jste napsali.",
-    "namesFound_few": "Váš text může jmenovat účastníky ({{count}} místa). Odstranění jmen se týká popisků, ne toho, co jste napsali.",
-    "namesFound_many": "Váš text může jmenovat účastníky ({{count}} místa). Odstranění jmen se týká popisků, ne toho, co jste napsali.",
-    "namesFound_other": "Váš text může jmenovat účastníky ({{count}} míst). Odstranění jmen se týká popisků, ne toho, co jste napsali."
+    "download": "Stáhnout"
   },
   "banner": {
     "replaced": "Tento zápisník byl zahozen při „Znovu analyzovat“. Zkopírujte si, co chcete zachovat.",

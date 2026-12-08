@@ -89,6 +89,6 @@ describe("ExportDropdown on the Notebook lens", () => {
     fireEvent.click(screen.getByTestId("export-notebook-docx"));
     const modal = await screen.findByTestId("bn-notebook-export-modal");
     expect(modal.querySelector("input[type=checkbox]")).toBeNull(); // not asked twice
-    expect(screen.getByTestId("bn-notebook-export-names")).toBeTruthy(); // but said
+    expect(screen.queryByTestId("bn-notebook-export-names")).toBeNull(); // nor explained: no small print (owner, 8 Dec 2026)
   });
 });

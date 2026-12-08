@@ -40,17 +40,13 @@
     "markdownHeading": "Gem notesbog som Markdown",
     "wordHeading": "Gem notesbog som Word",
     "exportSubtitle": "Én side, som alle kan åbne i en browser: din tekst og dens belæg, skrivebeskyttet.",
-    "exportAnyway": "Eksportér alligevel",
     "exportFailed": "Notesbogen kunne ikke eksporteres. Prøv igen om et øjeblik.",
-    "saveAnyway": "Gem alligevel",
     "saveFailed": "Notesbogen kunne ikke gemmes. Prøv igen om et øjeblik.",
     "makingClips_one": "Laver klippet ({{done}} af {{count}})…",
     "makingClips_other": "Laver klippene ({{done}} af {{count}})…",
     "clipsMissing_one": "{{count}} klip kunne ikke laves (ingen optagelse, eller klipningen mislykkedes). Resten er klar.",
     "clipsMissing_other": "{{count}} klip kunne ikke laves (ingen optagelse, eller klipningen mislykkedes). Resten er klar.",
-    "download": "Hent",
-    "namesFound_one": "Din tekst nævner måske en deltager ({{count}} sted). At fjerne navne gælder etiketter, ikke det, du har skrevet.",
-    "namesFound_other": "Din tekst nævner måske deltagere ({{count}} steder). At fjerne navne gælder etiketter, ikke det, du har skrevet."
+    "download": "Hent"
   },
   "banner": {
     "replaced": "Denne notesbog blev kasseret af „Analysér igen“. Kopiér det, du vil beholde.",

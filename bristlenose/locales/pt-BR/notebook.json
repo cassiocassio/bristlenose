@@ -40,17 +40,13 @@
     "markdownHeading": "Salvar caderno como Markdown",
     "wordHeading": "Salvar caderno como Word",
     "exportSubtitle": "Uma página que qualquer pessoa abre num navegador: seu texto e as evidências, só para leitura.",
-    "exportAnyway": "Exportar mesmo assim",
     "exportFailed": "Não foi possível exportar o caderno. Tente novamente em instantes.",
-    "saveAnyway": "Salvar mesmo assim",
     "saveFailed": "Não foi possível salvar o caderno. Tente novamente em instantes.",
     "makingClips_one": "Criando o clipe ({{done}} de {{count}})…",
     "makingClips_other": "Criando os clipes ({{done}} de {{count}})…",
     "clipsMissing_one": "Não foi possível criar {{count}} clipe (sem gravação, ou o corte falhou). O resto está pronto.",
     "clipsMissing_other": "Não foi possível criar {{count}} clipes (sem gravação, ou o corte falhou). O resto está pronto.",
-    "download": "Baixar",
-    "namesFound_one": "Seu texto pode citar um participante ({{count}} lugar). Remover nomes vale para os rótulos, não para o que você escreveu.",
-    "namesFound_other": "Seu texto pode citar participantes ({{count}} lugares). Remover nomes vale para os rótulos, não para o que você escreveu."
+    "download": "Baixar"
   },
   "banner": {
     "replaced": "Este caderno foi descartado por “Reanalisar”. Copie o que quiser manter.",

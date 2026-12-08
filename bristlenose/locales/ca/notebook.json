@@ -40,17 +40,13 @@
     "markdownHeading": "Desa la llibreta com a Markdown",
     "wordHeading": "Desa la llibreta com a Word",
     "exportSubtitle": "Una pàgina que tothom pot obrir en un navegador: el que has escrit i les proves, només de lectura.",
-    "exportAnyway": "Exporta igualment",
     "exportFailed": "No s’ha pogut exportar la llibreta. Torna-ho a provar d’aquí a un moment.",
-    "saveAnyway": "Desa igualment",
     "saveFailed": "No s’ha pogut desar la llibreta. Torna-ho a provar d’aquí a un moment.",
     "makingClips_one": "S’està creant el clip ({{done}} de {{count}})…",
     "makingClips_other": "S’estan creant els clips ({{done}} de {{count}})…",
     "clipsMissing_one": "No s’ha pogut crear {{count}} clip (sense enregistrament o el tall ha fallat). La resta és a punt.",
     "clipsMissing_other": "No s’han pogut crear {{count}} clips (sense enregistrament o el tall ha fallat). La resta és a punt.",
-    "download": "Baixa",
-    "namesFound_one": "El que has escrit pot anomenar un participant ({{count}} lloc). Treure els noms afecta les etiquetes, no el que has escrit.",
-    "namesFound_other": "El que has escrit pot anomenar participants ({{count}} llocs). Treure els noms afecta les etiquetes, no el que has escrit."
+    "download": "Baixa"
   },
   "banner": {
     "replaced": "«Torna a analitzar» ha descartat aquesta llibreta. Copia el que vulguis conservar.",

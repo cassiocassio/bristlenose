@@ -8,10 +8,10 @@
  *   opened travels with what they publish). With any open, the file and its
  *   clips are made together (the share export) and download as one zip, the
  *   file with `clips/` beside it. With none, it is the one file.
- * - **The name check runs before the download when names are removed** (§12.2):
- *   removing names covers labels; it cannot change what the researcher wrote.
- *   A hit stops the export and says so, with Export Anyway beside Cancel. It
- *   never says "clean": a study with no names to look for is simply exported.
+ * - **Names are removed or kept as the Export menu's switch says, and nothing
+ *   checks the writing** (owner, 8 Dec 2026: "the researcher is a grown up …
+ *   they know the consent form and you don't"). The dialog says nothing about
+ *   names either: no small print (owner, 8 Dec).
  * - Downloads are plain links (the auth cookie rides along), as the report's.
  */
 
@@ -95,7 +95,6 @@ export function NotebookExportDialog({
   }, [format]);
   const projectId = useProjectId();
   const [busy, setBusy] = useState(false);
-  const [hits, setHits] = useState(0);
   const [error, setError] = useState<string | null>(null);
   /** The clips being made: how many in all, and how many done. */
   const [making, setMaking] = useState<{ total: number; done: number } | null>(null);
@@ -104,7 +103,6 @@ export function NotebookExportDialog({
 
   useEffect(() => {
     if (format) {
-      setHits(0);
       setError(null);
       setBusy(false);
       setMaking(null);
@@ -160,7 +158,7 @@ export function NotebookExportDialog({
     downloadZip();
   };
 
-  const go = async (skipCheck: boolean) => {
+  const go = async () => {
     setBusy(true);
     setError(null);
     try {
@@ -170,18 +168,11 @@ export function NotebookExportDialog({
         setError(t("unsavedChanges"));
         return;
       }
-      // One read gives both the name check and the open clips.
-      const out = await apiGet<{ names?: { status: string; hits: unknown[] }; manifest?: unknown[] }>(
+      // Which clips are open, so they travel with it.
+      const out = await apiGet<{ manifest?: unknown[] }>(
         `/notebook/render?format=markdown&clips=true${anonymise ? "&anonymise=true" : ""}`,
       );
       if (closed.current) return;
-      if (anonymise && !skipCheck) {
-        const found = out.names?.status === "found" ? out.names.hits.length : 0;
-        if (found > 0) {
-          setHits(found);
-          return;
-        }
-      }
       const clips = out.manifest?.length ?? 0;
       if (clips > 0) {
         await withClips(clips);
@@ -207,12 +198,6 @@ export function NotebookExportDialog({
     >
       <h2 id="bn-notebook-export-title">{t(formatInfo(format).heading)}</h2>
       {format === "html" ? <p className="bn-modal-subtitle">{t("dialog.exportSubtitle")}</p> : null}
-      {anonymise ? (
-        // Set in the Export menu; said here so the researcher sees what it does.
-        <p className="bn-export-hint" data-testid="bn-notebook-export-names">
-          {t("export.anonymiseHint", { ns: "common" })}
-        </p>
-      ) : null}
       {making ? (
         <p className="bn-modal-subtitle" role="status">
           {t("dialog.makingClips", { count: making.total, done: making.done })}
@@ -221,11 +206,6 @@ export function NotebookExportDialog({
       {missing > 0 ? (
         <p className="bn-export-error" role="alert">
           {t("dialog.clipsMissing", { count: missing })}
-        </p>
-      ) : null}
-      {hits > 0 ? (
-        <p className="bn-export-error" role="alert">
-          {t("dialog.namesFound", { count: hits })}
         </p>
       ) : null}
       {error ? (
@@ -248,23 +228,6 @@ export function NotebookExportDialog({
               {t("dialog.download")}
             </button>
           </>
-        ) : hits > 0 ? (
-          // The override is never the default (§12.5): a second click or Return
-          // after the warning appears lands on Cancel, not on the export.
-          <>
-            <button
-              type="button"
-              className="bn-btn bn-btn-secondary"
-              disabled={busy}
-              onClick={() => void go(true)}
-              data-testid="bn-notebook-export-anyway"
-            >
-              {t(saving ? "dialog.saveAnyway" : "dialog.exportAnyway")}
-            </button>
-            <button type="button" className="bn-btn bn-btn-primary" onClick={close}>
-              {t("buttons.cancel", { ns: "common" })}
-            </button>
-          </>
         ) : (
           <>
             <button type="button" className="bn-btn bn-btn-secondary" onClick={close}>
@@ -274,7 +237,7 @@ export function NotebookExportDialog({
               type="button"
               className="bn-btn bn-btn-primary"
               disabled={busy}
-              onClick={() => void go(false)}
+              onClick={() => void go()}
               data-testid="bn-notebook-export-go"
             >
               {t(saving ? "buttons.save" : "buttons.export", { ns: "common" })}

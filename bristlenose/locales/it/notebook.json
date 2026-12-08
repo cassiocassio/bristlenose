@@ -40,17 +40,13 @@
     "markdownHeading": "Salva taccuino come Markdown",
     "wordHeading": "Salva taccuino come Word",
     "exportSubtitle": "Una pagina che chiunque può aprire in un browser: il tuo testo e le sue prove, in sola lettura.",
-    "exportAnyway": "Esporta comunque",
     "exportFailed": "Non è stato possibile esportare il taccuino. Riprova tra un momento.",
-    "saveAnyway": "Salva comunque",
     "saveFailed": "Non è stato possibile salvare il taccuino. Riprova tra un momento.",
     "makingClips_one": "Creazione della clip ({{done}} di {{count}})…",
     "makingClips_other": "Creazione delle clip ({{done}} di {{count}})…",
     "clipsMissing_one": "Non è stato possibile creare {{count}} clip (nessuna registrazione, o il taglio non è riuscito). Tutto il resto è pronto.",
     "clipsMissing_other": "Non è stato possibile creare {{count}} clip (nessuna registrazione, o il taglio non è riuscito). Tutto il resto è pronto.",
-    "download": "Scarica",
-    "namesFound_one": "Il tuo testo potrebbe nominare un partecipante ({{count}} punto). Rimuovere i nomi riguarda le etichette, non ciò che hai scritto.",
-    "namesFound_other": "Il tuo testo potrebbe nominare dei partecipanti ({{count}} punti). Rimuovere i nomi riguarda le etichette, non ciò che hai scritto."
+    "download": "Scarica"
   },
   "banner": {
     "replaced": "Questo taccuino è stato scartato da “Rianalizza”. Copia ciò che vuoi conservare.",

@@ -40,17 +40,13 @@
     "markdownHeading": "Not defterini Markdown olarak kaydet",
     "wordHeading": "Not defterini Word olarak kaydet",
     "exportSubtitle": "Herkesin tarayıcıda açabileceği tek sayfa: yazdıklarınız ve kanıtları, salt okunur.",
-    "exportAnyway": "Yine de Dışa Aktar",
     "exportFailed": "Not defteri dışa aktarılamadı. Birazdan yeniden deneyin.",
-    "saveAnyway": "Yine de Kaydet",
     "saveFailed": "Not defteri kaydedilemedi. Birazdan yeniden deneyin.",
     "makingClips_one": "Klip hazırlanıyor ({{count}} klipten {{done}})…",
     "makingClips_other": "Klipler hazırlanıyor ({{count}} klipten {{done}})…",
     "clipsMissing_one": "{{count}} klip hazırlanamadı (kayıt yok ya da kesme başarısız oldu). Geri kalan her şey hazır.",
     "clipsMissing_other": "{{count}} klip hazırlanamadı (kayıt yok ya da kesme başarısız oldu). Geri kalan her şey hazır.",
-    "download": "İndir",
-    "namesFound_one": "Yazdıklarınızda bir katılımcının adı geçebilir ({{count}} yer). Adları kaldırmak etiketleri kapsar, yazdıklarınızı değil.",
-    "namesFound_other": "Yazdıklarınızda katılımcı adları geçebilir ({{count}} yer). Adları kaldırmak etiketleri kapsar, yazdıklarınızı değil."
+    "download": "İndir"
   },
   "banner": {
     "replaced": "Bu not defteri “Yeniden Analiz Et” ile atıldı. Saklamak istediklerinizi kopyalayın.",

@@ -40,17 +40,13 @@
     "markdownHeading": "Lagre notatbok som Markdown",
     "wordHeading": "Lagre notatbok som Word",
     "exportSubtitle": "Én side som alle kan åpne i en nettleser: teksten din og belegget, skrivebeskyttet.",
-    "exportAnyway": "Eksporter likevel",
     "exportFailed": "Notatboken kunne ikke eksporteres. Prøv igjen om et øyeblikk.",
-    "saveAnyway": "Lagre likevel",
     "saveFailed": "Notatboken kunne ikke lagres. Prøv igjen om et øyeblikk.",
     "makingClips_one": "Lager klippet ({{done}} av {{count}}) …",
     "makingClips_other": "Lager klippene ({{done}} av {{count}}) …",
     "clipsMissing_one": "{{count}} klipp kunne ikke lages (ingen opptak, eller klippingen mislyktes). Resten er klart.",
     "clipsMissing_other": "{{count}} klipp kunne ikke lages (ingen opptak, eller klippingen mislyktes). Resten er klart.",
-    "download": "Last ned",
-    "namesFound_one": "Teksten din nevner kanskje en deltaker ({{count}} sted). Å fjerne navn gjelder etiketter, ikke det du har skrevet.",
-    "namesFound_other": "Teksten din nevner kanskje deltakere ({{count}} steder). Å fjerne navn gjelder etiketter, ikke det du har skrevet."
+    "download": "Last ned"
   },
   "banner": {
     "replaced": "Denne notatboken ble forkastet av «Analyser på nytt». Kopier det du vil beholde.",

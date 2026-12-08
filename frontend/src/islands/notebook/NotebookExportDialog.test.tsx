@@ -60,7 +60,8 @@ describe("NotebookExportDialog", () => {
     expect(screen.getByRole("alert").textContent).toBe("Your latest changes aren’t saved.");
   });
 
-  it("stops on names found in the writing when names are removed, then exports on Export Anyway", async () => {
+  it("exports at once with names removed: nothing checks the writing (owner, 8 Dec 2026)", async () => {
+    // Even a server that still answered with a name check is not listened to.
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => respond({ names: { status: "found", hits: [{}, {}] } })),
@@ -69,32 +70,10 @@ describe("NotebookExportDialog", () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId("bn-notebook-export-go"));
     });
-    expect(clicked).toEqual([]);
-    expect(screen.getByRole("alert").textContent).toContain("2 places");
-    // The override is never the default: the primary button is now Cancel.
-    expect(screen.queryByTestId("bn-notebook-export-go")).toBeNull();
-    expect(document.querySelector(".bn-btn-primary")?.textContent).toBe("Cancel");
-    const anyway = screen.getByTestId("bn-notebook-export-anyway");
-    expect(anyway.textContent).toBe("Save Anyway");
-    await act(async () => {
-      fireEvent.click(anyway);
-    });
     await waitFor(() => expect(clicked).toHaveLength(1));
     expect(clicked[0]).toMatch(/export\.docx\?anonymise=true/);
-  });
-
-  it("exports at once when the check finds none, or had nothing to look for", async () => {
-    for (const status of ["found_none", "not_checked"]) {
-      clicked = [];
-      vi.stubGlobal("fetch", vi.fn(async () => respond({ names: { status, hits: [] } })));
-      render(<NotebookExportDialog format="html" anonymise onClose={vi.fn()} />);
-      await act(async () => {
-        fireEvent.click(screen.getByTestId("bn-notebook-export-go"));
-      });
-      await waitFor(() => expect(clicked).toHaveLength(1));
-      expect(clicked[0]).toMatch(/export\.html\?anonymise=true&locale=/);
-      cleanup();
-    }
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByTestId("bn-notebook-export-anyway")).toBeNull();
   });
 
   it("downloads nothing when Cancel comes while it is still saving", async () => {

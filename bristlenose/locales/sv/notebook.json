@@ -40,17 +40,13 @@
     "markdownHeading": "Spara anteckningsbok som Markdown",
     "wordHeading": "Spara anteckningsbok som Word",
     "exportSubtitle": "En sida som vem som helst kan öppna i en webbläsare: din text och dess belägg, skrivskyddad.",
-    "exportAnyway": "Exportera ändå",
     "exportFailed": "Anteckningsboken kunde inte exporteras. Försök igen om en stund.",
-    "saveAnyway": "Spara ändå",
     "saveFailed": "Anteckningsboken kunde inte sparas. Försök igen om en stund.",
     "makingClips_one": "Gör klippet ({{done}} av {{count}}) …",
     "makingClips_other": "Gör klippen ({{done}} av {{count}}) …",
     "clipsMissing_one": "{{count}} klipp kunde inte göras (ingen inspelning, eller klippningen misslyckades). Resten är klart.",
     "clipsMissing_other": "{{count}} klipp kunde inte göras (ingen inspelning, eller klippningen misslyckades). Resten är klart.",
-    "download": "Hämta",
-    "namesFound_one": "Din text kanske nämner en deltagare ({{count}} ställe). Att ta bort namn gäller etiketter, inte det du har skrivit.",
-    "namesFound_other": "Din text kanske nämner deltagare ({{count}} ställen). Att ta bort namn gäller etiketter, inte det du har skrivit."
+    "download": "Hämta"
   },
   "banner": {
     "replaced": "Den här anteckningsboken kastades av ”Analysera igen”. Kopiera det du vill behålla.",

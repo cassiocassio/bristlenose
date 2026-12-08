@@ -40,17 +40,13 @@
     "markdownHeading": "Save notebook as Markdown",
     "wordHeading": "Save notebook as Word",
     "exportSubtitle": "One page that anyone can open in a browser: your writing and its evidence, read-only.",
-    "exportAnyway": "Export Anyway",
     "exportFailed": "The notebook couldn’t be exported. Try again in a moment.",
-    "saveAnyway": "Save Anyway",
     "saveFailed": "The notebook couldn’t be saved. Try again in a moment.",
     "makingClips_one": "Making the clip ({{done}} of {{count}})…",
     "makingClips_other": "Making the clips ({{done}} of {{count}})…",
     "clipsMissing_one": "{{count}} clip couldn’t be made (no recording, or the cut failed). Everything else is ready.",
     "clipsMissing_other": "{{count}} clips couldn’t be made (no recording, or the cut failed). Everything else is ready.",
-    "download": "Download",
-    "namesFound_one": "Your writing may name a participant ({{count}} place). Removing names covers labels, not what you wrote.",
-    "namesFound_other": "Your writing may name participants ({{count}} places). Removing names covers labels, not what you wrote."
+    "download": "Download"
   },
   "banner": {
     "replaced": "This notebook was discarded by Re-analyse. Copy anything you want to keep.",

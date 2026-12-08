@@ -40,17 +40,13 @@
     "markdownHeading": "Enregistrer le carnet en Markdown",
     "wordHeading": "Enregistrer le carnet en Word",
     "exportSubtitle": "Une page que chacun peut ouvrir dans un navigateur : votre texte et ses preuves, en lecture seule.",
-    "exportAnyway": "Exporter quand même",
     "exportFailed": "Le carnet n’a pas pu être exporté. Réessayez dans un instant.",
-    "saveAnyway": "Enregistrer quand même",
     "saveFailed": "Le carnet n’a pas pu être enregistré. Réessayez dans un instant.",
     "makingClips_one": "Création de l’extrait ({{done}} sur {{count}})…",
     "makingClips_other": "Création des extraits ({{done}} sur {{count}})…",
     "clipsMissing_one": "{{count}} extrait n’a pas pu être créé (pas d’enregistrement, ou la découpe a échoué). Tout le reste est prêt.",
     "clipsMissing_other": "{{count}} extraits n’ont pas pu être créés (pas d’enregistrement, ou la découpe a échoué). Tout le reste est prêt.",
-    "download": "Télécharger",
-    "namesFound_one": "Votre texte nomme peut-être un participant ({{count}} endroit). Retirer les noms concerne les étiquettes, pas ce que vous avez écrit.",
-    "namesFound_other": "Votre texte nomme peut-être des participants ({{count}} endroits). Retirer les noms concerne les étiquettes, pas ce que vous avez écrit."
+    "download": "Télécharger"
   },
   "banner": {
     "replaced": "Ce carnet a été abandonné par « Réanalyser ». Copiez ce que vous voulez garder.",

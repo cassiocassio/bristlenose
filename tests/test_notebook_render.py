@@ -16,7 +16,6 @@ from typing import Any
 from bristlenose.server.anonymise import name_withheld, shown_name
 from bristlenose.server.models import NotebookBlock, Person, QuoteState, SessionSpeaker
 from bristlenose.server.models import Session as SessionModel
-from bristlenose.server.names import FOUND, FOUND_NONE, NOT_CHECKED, check_names
 from bristlenose.server.notebook_render import SLACK_BLOCKS_MAX, SLACK_TEXT_MAX
 from tests.conftest import AuthTestClient
 from tests.server_fixtures import dom_id as dom
@@ -155,14 +154,15 @@ class TestClips:
 
 
 class TestSlack:
-    def test_a_slack_post_is_always_anonymised_and_checked(self, tmp_path: Path) -> None:
+    def test_a_slack_post_is_always_anonymised(self, tmp_path: Path) -> None:
         _app_, client = _study(tmp_path)
         bid = _add(client, dom("p1", 10)).json()["blockId"]
         _write(client, _para("Ana said it twice."), _ev(bid))
         out = _render(client, "slack", anonymise=False)
         assert out["anonymise"] is True
         assert NAME not in json.dumps(out["content"])
-        assert out["names"]["status"] == FOUND  # "Ana" in the writing
+        # Nothing checks the writing (owner, 8 Dec 2026): no name check comes back.
+        assert "names" not in out
 
     def test_long_writing_fits_slacks_limits(self, tmp_path: Path) -> None:
         _app_, client = _study(tmp_path)
@@ -208,38 +208,6 @@ class TestRich:
             assert "javascript:" not in out, fmt
             assert "click here" in out, fmt
             assert "https://example.org/study" in out, fmt
-
-
-class TestNameCheck:
-    def _doc(self, text: str) -> dict[str, Any]:
-        return _doc(_para(text))
-
-    def test_finds_a_name_in_the_writing_and_says_where(self) -> None:
-        res = check_names(self._doc("Then Ana gave up."), {}, ["Ana Pérez"])
-        assert res.status == FOUND
-        [hit] = res.hits
-        assert hit.place == "doc" and hit.path == (1,) and (hit.start, hit.end) == (5, 8)
-
-    def test_reads_titles_and_notes(self) -> None:
-        res = check_names(_doc(), {"b1": ("", "Pérez again")}, ["Ana Pérez"])
-        assert [(h.place, h.block_id) for h in res.hits] == [("note", "b1")]
-
-    def test_never_says_clean_when_it_had_nothing_to_look_for(self) -> None:
-        assert check_names(self._doc("Ana"), {}, []).status == NOT_CHECKED
-        assert check_names(self._doc("nothing here"), {}, ["Ana"]).status == FOUND_NONE
-
-    def test_does_not_flood_on_ordinary_words(self) -> None:
-        res = check_names(self._doc("we will mark it, and may do so"), {}, ["Will", "Mark", "May"])
-        assert res.status == FOUND_NONE
-
-    def test_matches_scripts_without_spaces_and_inflected_forms(self) -> None:
-        assert check_names(self._doc("田中さんは"), {}, ["田中 太郎"]).status == FOUND
-        assert check_names(self._doc("Без Анны"), {}, ["Анна"]).status == FOUND
-        assert check_names(self._doc("ILKAY said"), {}, ["İlkay"]).status == FOUND
-
-    def test_the_answer_does_not_carry_the_names_it_found(self) -> None:
-        res = check_names(self._doc("Then Ana gave up."), {}, ["Ana Pérez"]).to_json()
-        assert "Ana" not in json.dumps(res)
 
 
 class TestWord:
@@ -313,17 +281,3 @@ class TestReviewFixes:
             Block("evidence", title="t\x0b", note="n\x00", quote="q\x1f", code="p1", timecode="00:01"),
         ]
         assert _docx_text(to_docx(Rendered(blocks, [], {}, True))).startswith("ab")
-
-    def test_accents_decomposed_forms_and_caseless_scripts_are_checked(self) -> None:
-        import unicodedata
-
-        cases = [
-            ("Zoë", unicodedata.normalize("NFD", "Zoë said")),
-            (unicodedata.normalize("NFD", "Renée"), "Renée said"),
-            ("Pérez", "Perez said"),
-            ("Søren", "Soren said"),
-            ("محمد", "قال محمد"),
-            ("דוד", "אמר דוד"),
-        ]
-        for name, text in cases:
-            assert check_names(_doc(_para(text)), {}, [name]).status == FOUND, name

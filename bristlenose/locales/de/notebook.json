@@ -40,17 +40,13 @@
     "markdownHeading": "Notizbuch als Markdown sichern",
     "wordHeading": "Notizbuch als Word sichern",
     "exportSubtitle": "Eine Seite, die jede Person im Browser öffnen kann: Ihr Text und seine Belege, schreibgeschützt.",
-    "exportAnyway": "Trotzdem exportieren",
     "exportFailed": "Das Notizbuch konnte nicht exportiert werden. Versuchen Sie es gleich noch einmal.",
-    "saveAnyway": "Trotzdem sichern",
     "saveFailed": "Das Notizbuch konnte nicht gesichert werden. Versuchen Sie es gleich noch einmal.",
     "makingClips_one": "Clip wird erstellt ({{done}} von {{count}}) …",
     "makingClips_other": "Clips werden erstellt ({{done}} von {{count}}) …",
     "clipsMissing_one": "{{count}} Clip konnte nicht erstellt werden (keine Aufnahme, oder der Schnitt ist fehlgeschlagen). Alles andere ist bereit.",
     "clipsMissing_other": "{{count}} Clips konnten nicht erstellt werden (keine Aufnahme, oder der Schnitt ist fehlgeschlagen). Alles andere ist bereit.",
-    "download": "Laden",
-    "namesFound_one": "Ihr Text nennt vielleicht eine teilnehmende Person ({{count}} Stelle). Namen entfernen betrifft Beschriftungen, nicht Ihren Text.",
-    "namesFound_other": "Ihr Text nennt vielleicht teilnehmende Personen ({{count}} Stellen). Namen entfernen betrifft Beschriftungen, nicht Ihren Text."
+    "download": "Laden"
   },
   "banner": {
     "replaced": "Dieses Notizbuch wurde durch „Erneut analysieren“ verworfen. Kopieren Sie alles, was Sie behalten möchten.",

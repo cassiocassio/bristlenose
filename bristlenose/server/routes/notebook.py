@@ -97,8 +97,9 @@ def render_notebook(
     anonymise: bool = False,
     clips: bool = False,
 ) -> dict[str, Any]:
-    """The saved notebook as an output (§12.1), with the frozen clip manifest,
-    what was left out, and, when names are removed, the name check (§12.2).
+    """The saved notebook as an output (§12.1), with the frozen clip manifest
+    and what was left out. Nothing checks the writing for names (owner, 8 Dec
+    2026: the researcher knows the consent and the policy; we don't).
 
     Reads only. A Slack post is always anonymised (§11), whatever is asked.
     """
@@ -135,8 +136,6 @@ def render_notebook(
             "leftOut": r.left_out,
             "clipsLeftOut": r.clips_left_out,
         }
-        if anonymise:
-            out["names"] = render.check_names_for(db, project, data)
         return out
     finally:
         db.close()
@@ -249,7 +248,7 @@ async def start_notebook_share(
         # back the directory it moved aside.
         return _refused_response()  # type: ignore[return-value]
 
-    def prepare() -> tuple[Any, Any, Any, Any, str]:
+    def prepare() -> tuple[Any, Any, Any, str]:
         db = _get_db(request)
         try:
             project = _check_project(db, project_id)
@@ -262,13 +261,12 @@ async def start_notebook_share(
                 rendered, session_media, durations,
                 lambda spec: _safe_clip_cues(db, project_id, spec),
             )
-            names = render.check_names_for(db, project, data) if anonymise else None
-            return rendered, planned, no_media, names, project.name or ""
+            return rendered, planned, no_media, project.name or ""
         finally:
             db.close()
 
     # Reading, rendering and building every clip's subtitles: off the event loop.
-    rendered, planned, no_media, names, rendered_title = await run_in_threadpool(prepare)
+    rendered, planned, no_media, rendered_title = await run_in_threadpool(prepare)
 
     job: dict[str, Any] = {
         "jobId": uuid.uuid4().hex,
@@ -280,8 +278,6 @@ async def start_notebook_share(
         "locale": canonical_locale(body.locale) if body and body.locale else None,
         "title": rendered_title,
     }
-    if names is not None:
-        job["names"] = names  # the same check /render gives, for this export
     share._jobs[project_id] = job
     job["task"] = asyncio.create_task(
         share.run(project_id, job, rendered, planned, no_media, output_dir / "notebook")

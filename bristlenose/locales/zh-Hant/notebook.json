@@ -38,14 +38,11 @@
     "markdownHeading": "將筆記本存為 Markdown",
     "wordHeading": "將筆記本存為 Word",
     "exportSubtitle": "任何人都能在瀏覽器開啟的一頁：你的文字及其證據，唯讀。",
-    "exportAnyway": "仍要匯出",
     "exportFailed": "無法匯出筆記本。請稍後再試一次。",
-    "saveAnyway": "仍要儲存",
     "saveFailed": "無法儲存筆記本。請稍後再試一次。",
     "makingClips_other": "正在製作片段（{{count}} 個中的第 {{done}} 個）⋯",
     "clipsMissing_other": "有 {{count}} 個片段無法製作（沒有錄影，或剪輯失敗）。其餘都已準備好。",
-    "download": "下載",
-    "namesFound_other": "你的文字可能提到參與者的名字（{{count}} 處）。移除名字只適用於標籤，不適用於你寫的文字。"
+    "download": "下載"
   },
   "banner": {
     "replaced": "「重新分析」已捨棄這本筆記本。請拷貝你想保留的內容。",

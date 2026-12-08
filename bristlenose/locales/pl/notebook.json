@@ -44,9 +44,7 @@
     "markdownHeading": "Zapisz notatnik jako Markdown",
     "wordHeading": "Zapisz notatnik jako Word",
     "exportSubtitle": "Jedna strona, którą każdy otworzy w przeglądarce: twój tekst i jego dowody, tylko do odczytu.",
-    "exportAnyway": "Eksportuj mimo to",
     "exportFailed": "Nie udało się wyeksportować notatnika. Spróbuj ponownie za chwilę.",
-    "saveAnyway": "Zapisz mimo to",
     "saveFailed": "Nie udało się zapisać notatnika. Spróbuj ponownie za chwilę.",
     "makingClips_one": "Tworzenie klipu ({{done}} z {{count}})…",
     "makingClips_few": "Tworzenie klipów ({{done}} z {{count}})…",
@@ -56,11 +54,7 @@
     "clipsMissing_few": "Nie udało się utworzyć {{count}} klipów (brak nagrania lub cięcie się nie powiodło). Reszta jest gotowa.",
     "clipsMissing_many": "Nie udało się utworzyć {{count}} klipów (brak nagrania lub cięcie się nie powiodło). Reszta jest gotowa.",
     "clipsMissing_other": "Nie udało się utworzyć {{count}} klipu (brak nagrania lub cięcie się nie powiodło). Reszta jest gotowa.",
-    "download": "Pobierz",
-    "namesFound_one": "Twój tekst może wymieniać uczestnika ({{count}} miejsce). Usuwanie nazwisk dotyczy etykiet, nie tego, co napisano.",
-    "namesFound_few": "Twój tekst może wymieniać uczestników ({{count}} miejsca). Usuwanie nazwisk dotyczy etykiet, nie tego, co napisano.",
-    "namesFound_many": "Twój tekst może wymieniać uczestników ({{count}} miejsc). Usuwanie nazwisk dotyczy etykiet, nie tego, co napisano.",
-    "namesFound_other": "Twój tekst może wymieniać uczestników ({{count}} miejsca). Usuwanie nazwisk dotyczy etykiet, nie tego, co napisano."
+    "download": "Pobierz"
   },
   "banner": {
     "replaced": "Ten notatnik został odrzucony przez „Analizuj ponownie”. Skopiuj to, co chcesz zachować.",

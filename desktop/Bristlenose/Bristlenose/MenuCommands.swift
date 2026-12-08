@@ -1212,6 +1212,8 @@ private struct ViewMenuContent: View {
         // back as `display-prefs`). One submenu so the View menu gains one row.
         // Density offers its three named stops; the slider's in-between values tick
         // none of them, as on the web menu. docs/design-display-preferences.md §10.6.
+        // Break Long Quoted Paragraphs is not here: a minor preference, kept to the
+        // toolbar popover and the web menu, off the menu bar (owner, 8 Dec 2026).
         Menu(i18n.t("common.toolbar.display")) {
             let prefs = bridgeHandler.displayPrefs
             Toggle(i18n.t("common.toolbar.displayColumns"), isOn: Binding(
@@ -1229,11 +1231,6 @@ private struct ViewMenuContent: View {
                     set: { _ in bridgeHandler.menuAction("setDisplayDensity", payload: ["value": stop]) }
                 ))
             }
-            Divider()
-            Toggle(i18n.t("common.toolbar.displayBreakParagraphs"), isOn: Binding(
-                get: { prefs.breaksOn },
-                set: { _ in bridgeHandler.menuAction("setDisplayBreaks", payload: ["value": prefs.breaksOn ? "off" : "on"]) }
-            ))
         }
         .disabled(!(bridgeHandler.commandTab.map(Self.displayTabs.contains) ?? false))
 

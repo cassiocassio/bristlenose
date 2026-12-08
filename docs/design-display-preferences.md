@@ -123,7 +123,7 @@ New keys, each in 21 locales (and Swift): **Display, Layout, Columns, Single col
 
 ## 10a. Owner rulings, 6 Nov 2026
 
-- **View menu: yes.** View ▸ Display (Mac) is a submenu with Columns, Single column, the three density stops and Break long paragraphs, sent through the same `menuAction` values as the popover. Dimmed outside Quotes and Signals, like Focus Mode (`MenuCommands.displayTabs`). Density shows a tick only on exactly a stop.
+- **View menu: yes.** View ▸ Display (Mac) is a submenu with Columns, Single column, the three density stops and Break long paragraphs, sent through the same `menuAction` values as the popover. Dimmed outside Quotes and Signals, like Focus Mode (`MenuCommands.displayTabs`). Density shows a tick only on exactly a stop. _(8 Dec 2026, owner: Break, now "Break Long Quoted Paragraphs", left the View menu: "a minor preference" that doesn't need the menu bar. It stays in the toolbar popover and the web Display menu. The Notebook's Format menu does not carry it either; `design-notebook-type-menu.md` §0.)_
 - **Scope: Quotes and Signals only.** Density and Layout stay on the Quotes groups; Break also reaches the Signals evidence quotes and the Uncategorised floor. Discussion and Screens do not follow. Revisit after use.
 - **Wording: keep "Display".** English is not Apple's word (Apple says View / View Options); fi, uk and tr toolbar words are Apple's Appearance and want a native check. The Microsoft side was never measured.
 - **Escape guard: kept, now pinned.** The cascade yields to any open `[role="menu"]`; `hooks/escapeGuardMenus.test.ts` fails if a menu is drawn that neither uses the dropdown hooks nor handles Escape itself.

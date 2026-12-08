@@ -9,6 +9,11 @@ _Proposal, 3 Dec 2026. Nothing here is built or decided. It turns the Slack half
 
 _How the claims were checked. **Verified** means read on Slack's own page on 3 Dec 2026, by a fan-out of research agents with a three-vote check per claim, and again by a second agent quoting the page. **Unverified** means a forum post, an SDK's behaviour, or an inference, and says which. **Unknown** means the docs are silent and only a test against a real workspace can answer. No Slack app was registered and nothing was posted._
 
+> **8 Dec 2026: brought up to the owner's rulings in `docs/mockups/notebook-publish-slack-teams.html`.** The engineering below stands.
+> - **Withdrawn:** in "The UX it allows", the name check before posting, the clips checkbox (open clips always travel), the reach notice and the long-notebook advice. The owner: "the researcher is a grown up … stop assuming context and making 'helpful' interventions".
+> - **Reshaped:** the sheet now follows Send to Miro's two routes, Copy and Paste (no sign-in, built first) and Post as You (this plan).
+> - **Now a question for the owner:** "Codes, never names" (Architecture, step 1).
+
 ## The answer
 
 A researcher can post a notebook into a Slack channel, as themselves, from the Mac app and from `bristlenose serve`, with no Bristlenose server. Slack's docs support every step: sign-in without a client secret, a user token, a three-call upload, and a message with rich text. The integration is about two weeks of work. It should start with a one-day probe, because three things it depends on are not in the docs:

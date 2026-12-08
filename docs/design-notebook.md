@@ -715,6 +715,13 @@ As the mockup's sheet, with:
 
 On the Mac it follows `FigJamSheet`'s pattern; in the browser it is the web modal.
 
+**Brought up to date, 8 Dec 2026 (proposal, not built):** `docs/mockups/notebook-publish-slack-teams.html` (generator beside it).
+- **The way in:** **Send to Slack…** and **Send to Teams…** rows beside Send to Miro and Send to FigJam, rather than a Publish › group.
+- **Slack:** one sheet with Send to Miro's two routes. **Copy and Paste** works today, needs no sign-in, and is built first. **Post as You** is the direct post, after the probe.
+- **Teams:** a hand-off on Send to FigJam's layout.
+- **Taken out under the 8 Dec rulings:** the name check, the names and clips checkboxes, the reach notice, and the long-text advice.
+- **Open questions:** six for the owner in the mockup, among them whether a direct Slack post follows the Anonymise switch rather than always sending codes.
+
 ### 12.6 Not in Export Report
 
 Owner ruling 11 gives the notebook its own door, Export Notebook…, and the reviews showed that embedding it in every report would:

@@ -32,6 +32,11 @@ fi
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/bn-appstore-test.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
+# PyInstaller's binary cache is per user and shared, so concurrent freezes race on it when it is cold:
+# with an empty shared cache, 6 of 8 parallel runs of this script failed "freeze failed for probeclean"
+# (8 Dec 2026), and a full pytest run failed this way whenever another freeze (a sidecar build, another
+# session) overlapped it. A cache of our own costs under a second.
+export PYINSTALLER_CONFIG_DIR="$TMP/pyinstaller-config"
 PASS=0; FAIL=0
 
 # urllib.parse is excluded on purpose: this Python's copy carries `itms-services` (gh-120522), which the

@@ -32,7 +32,7 @@
  * by rule, and nothing lands above it.
  */
 
-import { Extension, getTextBetween, getTextSerializersFromSchema } from "@tiptap/core";
+import { Extension } from "@tiptap/core";
 import {
   NodeSelection,
   Plugin,
@@ -44,7 +44,7 @@ import {
   type SelectionBookmark,
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { Fragment, Slice, type Node as PMNode, type Schema } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
 import type { Mappable } from "@tiptap/pm/transform";
 import { drawBlockFrames } from "../../utils/blockFrames";
 import { isMac } from "../../utils/platform";
@@ -420,18 +420,6 @@ export function carriedFrom(view: EditorView, target: Node | null): number[] | n
 const holdsEvidence = (doc: PMNode, blocks: readonly number[]) =>
   blocks.some((i) => doc.child(i).type.name === "evidence");
 
-/** The words of ``slice``, as the editor's own copy writes them (chips by their
- *  text). TipTap's clipboard text reads the selection, not the slice, so a drag
- *  from the grip of a block not picked would get the selection's words
- *  (review, 8 Dec): this reads the slice. */
-export function sliceText(schema: Schema, slice: Slice): string {
-  const holder = schema.topNodeType.create(null, slice.content);
-  return getTextBetween(holder, { from: 0, to: holder.content.size }, {
-    blockSeparator: "\n\n",
-    textSerializers: getTextSerializersFromSchema(schema),
-  });
-}
-
 /** A click on block ``index``'s grip: that block picked alone, or with the
  *  pick key, joining or leaving the blocks picked (the lab's grip table, §5). */
 export function gripPick(state: EditorState, index: number, toggle: boolean): Selection {
@@ -463,10 +451,10 @@ export function startCarry(view: EditorView, blocks: number[], dt: DataTransfer 
   if (blocks.length > 1) setTimeout(() => carry && view.dom.classList.add("bn-nb-carrying"), 0);
   const slice = new Slice(Fragment.fromArray(blocks.map((i) => doc.child(i))), 0, 0);
   if (dt) {
-    const { dom } = view.serializeForClipboard(slice);
+    const { dom, text } = view.serializeForClipboard(slice);
     dt.clearData();
     dt.setData("text/html", dom.innerHTML);
-    dt.setData("text/plain", sliceText(view.state.schema, slice));
+    dt.setData("text/plain", text);
     dt.effectAllowed = "copyMove";
   }
   (view as unknown as { dragging: { slice: Slice; move: boolean } | null }).dragging = { slice, move: true };

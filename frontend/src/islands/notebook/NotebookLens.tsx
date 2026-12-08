@@ -57,6 +57,9 @@ import {
 import { blockMenu, blockMenuWire, type BlockCommand, type BlockFacts, type BlockMenu as BlockMenuList } from "./blockMenu";
 import { BlockMenuPanel } from "./BlockMenuPanel";
 import { blocksForClipboard, copyBlocks, readClipboard } from "./pasteFromClipboard";
+import { clipboardText, notebookClipboardSerializer } from "./notebookClipboard";
+import type { WriterContext } from "./notebookWriters";
+import type { QuotesState } from "../../contexts/QuotesContext";
 import { FormatBar } from "./FormatBar";
 import { GutterPlus, addBelow } from "./GutterPlus";
 import { UndoNamesExt } from "./undoNames";
@@ -210,6 +213,18 @@ function SignalEvidence({
 /** Re-render when the notebook's strings for a new language arrive: they are
  *  added after i18next's languageChanged, which alone would leave English. */
 const STRINGS_OPTS = { bindI18nStore: "added" } as UseTranslationOptions<undefined>;
+
+/** What a copy writes from: the page's cards, and the words, names and tags
+ *  as the page shows them now (the Quotes lens's edits included). */
+function copyContext(rows: ReadonlyMap<string, NotebookBlock>, store: QuotesState): WriterContext {
+  const shown = new Map((store.quotes ?? []).map((q) => [q.dom_id, q]));
+  return {
+    rows,
+    speaker: (q) => shown.get(q.id)?.speaker_name || chipNames().people.get(q.participant) || "",
+    tagName: (id) => chipNames().tags.get(id),
+    quoteText: (q) => store.edits?.[q.id] ?? shown.get(q.id)?.edited_text ?? shown.get(q.id)?.text ?? q.text,
+  };
+}
 
 function EvidenceView({ node, selected, editor, getPos }: ReactNodeViewProps) {
   const ctx = useContext(NotebookContext);
@@ -552,6 +567,11 @@ function NotebookEditor({
   useLayoutEffect(() => {
     blocksRef.current = blocks;
   }, [blocks]);
+  /** The quotes as shown now, for a copy (the editor's props are made once). */
+  const storeRef = useRef(host.store);
+  useLayoutEffect(() => {
+    storeRef.current = host.store;
+  }, [host.store]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: "saved" });
   const [notice, setNotice] = useState(initial.removedNotice);
   // A message about an act ("can't be typed over", "nothing was moved"). `n`
@@ -774,7 +794,13 @@ function NotebookEditor({
     ],
     content: startDoc as unknown as Record<string, unknown>,
     shouldRerenderOnTransaction: false,
-    editorProps: { attributes: { class: "bn-nb-doc", "aria-label": t("editorLabel"), "aria-multiline": "true" } },
+    editorProps: {
+      attributes: { class: "bn-nb-doc", "aria-label": t("editorLabel"), "aria-multiline": "true" },
+      // A copy writes what the export writes, with the references a paste
+      // into a notebook reads back (notebookClipboard.ts, §9.4).
+      clipboardSerializer: notebookClipboardSerializer(() => copyContext(blocksRef.current, storeRef.current)),
+      clipboardTextSerializer: (slice) => clipboardText(slice, copyContext(blocksRef.current, storeRef.current)),
+    },
     onUpdate: () => saver.changed(),
   });
   // The cards' words arrived or changed, or the language did: count again.

@@ -240,11 +240,33 @@ def render(
     ``data`` is ``notebook.read``'s answer, when the caller already has it."""
     if data is None:
         data = nb_store.read(db, project)
-    by_id = {b["blockId"]: b for b in data["blocks"]}
-    names = _speaker_names(db, project.id)
     tag_ids: set[int] = set()
     _tag_ids(data["doc"], tag_ids)
-    tags = _tag_names(db, tag_ids)
+    return build(
+        data["doc"],
+        data["blocks"],
+        names=_speaker_names(db, project.id),
+        tags=_tag_names(db, tag_ids),
+        anonymise=anonymise,
+        include_clips=include_clips,
+    )
+
+
+def build(
+    doc: dict[str, Any],
+    rows: list[dict[str, Any]],
+    *,
+    names: dict[tuple[str, str], str],
+    tags: dict[int, str],
+    anonymise: bool,
+    include_clips: bool,
+) -> Rendered:
+    """The intermediate form of ``doc`` (a whole notebook, or the blocks a copy
+    took) over its block rows, with no database: what ``render`` builds once it
+    has looked up the names and tags. The page's copy builds the same form in
+    the browser (``frontend/src/islands/notebook/notebookWriters.ts``), and
+    ``tests/fixtures/notebook-writers-contract.json`` holds the two to one output."""
+    by_id = {b["blockId"]: b for b in rows}
     left_out: dict[str, int] = {}
     manifest: list[Clip] = []
     clips_left_out = 0
@@ -340,7 +362,7 @@ def render(
                 )
         return out
 
-    return Rendered(blocks_of(data["doc"]), manifest, left_out, anonymise, clips_left_out)
+    return Rendered(blocks_of(doc), manifest, left_out, anonymise, clips_left_out)
 
 
 def _one_line(text: str) -> str:

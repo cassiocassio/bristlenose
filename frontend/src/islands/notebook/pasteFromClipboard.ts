@@ -1,23 +1,22 @@
 /**
  * The block menu's clipboard. Cut and Copy write out the picked blocks as the
- * editor's own copy writes them (HTML and plain text, `serializeForClipboard`),
- * so a paste back into a notebook rebuilds them: the Mac app puts them on the
+ * editor's own copy writes them (`serializeForClipboard`, through the notebook's
+ * writers: notebookClipboard.ts), so a paste back into a notebook rebuilds them
+ * and a paste anywhere else reads as the export: the Mac app puts them on the
  * pasteboard, a browser page writes its clipboard. Paste in a browser reads the
  * clipboard (the Mac's is the web view's own `paste:`); the browser may ask the
  * researcher first, for as long as they take, and refused there is nothing.
  */
 
 import type { EditorView } from "@tiptap/pm/view";
-import { sliceText } from "./blockSelection";
 
 /** The picked blocks as the editor's own copy writes them (HTML that a paste
  *  into a notebook rebuilds, and plain text), or null with nothing picked. */
 export function blocksForClipboard(view: EditorView): { html: string; text: string } | null {
   const { selection } = view.state;
   if (selection.empty) return null;
-  const slice = selection.content();
-  const { dom } = view.serializeForClipboard(slice);
-  return { html: dom.innerHTML, text: sliceText(view.state.schema, slice) };
+  const { dom, text } = view.serializeForClipboard(selection.content());
+  return { html: dom.innerHTML, text };
 }
 
 /**

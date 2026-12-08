@@ -73,12 +73,17 @@ export function buildLeanQuotesText(
     const q = byId.get(id);
     if (!q) continue;
     const text = store.edits[q.dom_id] ?? q.edited_text ?? q.text;
-    const cells = anonymise
-      ? [text, q.participant_id, formatTimecode(q.start_timecode)]
-      : [text, q.participant_id, q.speaker_name, formatTimecode(q.start_timecode)];
-    rows.push(cells.map(tsvEsc).join("\t"));
+    rows.push(leanQuoteRow(text, q.participant_id, q.speaker_name, formatTimecode(q.start_timecode), anonymise));
   }
   return rows.join("\n");
+}
+
+/** One quote as Copy Quotes writes it: quote · code · name · timecode, tab-
+ *  separated, the name column dropped when `anonymise`. The notebook's copy
+ *  writes a quote card's plain text with it too (notebookWriters.ts). */
+export function leanQuoteRow(text: string, code: string, name: string, timecode: string, anonymise = false): string {
+  const cells = anonymise ? [text, code, timecode] : [text, code, name, timecode];
+  return cells.map(tsvEsc).join("\t");
 }
 
 /**

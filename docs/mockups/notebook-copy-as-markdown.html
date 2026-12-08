@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook: Copy as Markdown (proposal, awaiting the owner)</title>
+<!-- Quick mockup (hand-rolled tokens). Proposal only: nothing here is built.
+     docs/design-notebook.md §9.4 "Selection and copy". -->
+<style>
+  :root { --ink:#1d1d1f; --dim:#6e6e73; --line:#d2d2d7; --menu:#f6f6f6; --pick:#0a64d6; --page:#fff; --note:#fff8e1; }
+  body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; color: var(--ink); margin: 0; background: #ececec; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 32px 0 10px; }
+  p.lede { color: var(--dim); margin: 0 0 18px; }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .frame { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .caption { font-size: 12px; color: var(--dim); margin-top: 8px; max-width: 300px; }
+  /* A Mac menu, roughly */
+  .menu { background: var(--menu); border: 1px solid #c8c8c8; border-radius: 7px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 5px; width: 250px; font-size: 13px; }
+  .menu .item { display: flex; justify-content: space-between; padding: 3px 10px; border-radius: 4px; }
+  .menu .item kbd { font: inherit; color: var(--dim); }
+  .menu .sep { height: 1px; background: #d8d8d8; margin: 5px 8px; }
+  .menu .dim { color: #b0b0b5; }
+  .menu .new { background: var(--pick); color: #fff; }
+  .menu .new kbd { color: #dce8fb; }
+  .menubar { font-size: 13px; padding: 4px 10px; background: #e8e8e8; border-radius: 6px 6px 0 0; border: 1px solid #c8c8c8; border-bottom: 0; width: 250px; box-sizing: border-box; }
+  .menubar b { background: var(--pick); color:#fff; padding: 1px 6px; border-radius: 4px; }
+  pre { background: #fafafa; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; margin: 0; max-width: 560px; }
+  table { border-collapse: collapse; font-size: 13px; background: var(--page); }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f4f4f6; }
+  .ask { background: var(--note); border: 1px solid #ecd9a0; border-radius: 8px; padding: 12px 16px; margin-top: 28px; }
+  .ask li { margin: 4px 0; }
+  code { font: 12px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Copy as Markdown — a proposal</h1>
+  <p class="lede">Built and needing no new words: plain ⌘C (and Edit ▸ Copy, the block menu's Copy, a drag to another app) already writes the export's rich text and plain text. This page asks whether the notebook should also offer the export's <b>Markdown</b> on the clipboard, which needs one new item and one new string.</p>
+
+  <h2>1. What ⌘C writes today (built 8 Dec 2026)</h2>
+  <table>
+    <tr><th>Flavour</th><th>What it holds</th><th>Who reads it</th></tr>
+    <tr><td><code>text/html</code></td><td>The export's rich text (Word's file has the same parts): headings, bold, italic, highlight, links, lists; each quote as a block quote with “— p3, Ana Pérez, 00:12”; signal cards as the lens heads them. Plus the references a notebook reads back (block ids, chip codes), invisible elsewhere.</td><td>Word, Pages, Google Docs, Mail, Notion, Slack, and a notebook (live cards and chips)</td></tr>
+    <tr><td><code>text/plain</code></td><td>The writing as typed; each quote as Copy Quotes' line (words ⇥ code ⇥ name ⇥ timecode).</td><td>Messages, Terminal, Miro, plain editors</td></tr>
+    <tr><td>Markdown</td><td colspan="2">Not on the clipboard. A web page can't put a Markdown type where other apps see it, so Markdown reaches an app only as the plain text of an explicit command. ↓</td></tr>
+  </table>
+
+  <h2>2. The proposal: one item, beside Copy</h2>
+  <div class="row">
+    <div>
+      <div class="menubar">Edit</div>
+      <div class="menu" style="border-radius:0 0 7px 7px">
+        <div class="item"><span>Undo Typing</span><kbd>⌘Z</kbd></div>
+        <div class="item dim"><span>Redo</span><kbd>⇧⌘Z</kbd></div>
+        <div class="sep"></div>
+        <div class="item"><span>Cut</span><kbd>⌘X</kbd></div>
+        <div class="item"><span>Copy</span><kbd>⌘C</kbd></div>
+        <div class="item new"><span>Copy as Markdown</span><kbd></kbd></div>
+        <div class="item"><span>Paste</span><kbd>⌘V</kbd></div>
+        <div class="item"><span>Select All</span><kbd>⌘A</kbd></div>
+      </div>
+      <p class="caption"><b>Mac app, Edit menu</b>, on the Notebook lens only (dimmed elsewhere, as Export Notebook… is off the lens), with no key. Its name follows the Quotes menu's “Copy as CSV”.</p>
+    </div>
+    <div>
+      <div class="menu">
+        <div class="item"><span>Cut</span></div>
+        <div class="item"><span>Copy</span></div>
+        <div class="item new"><span>Copy as Markdown</span></div>
+        <div class="item"><span>Copy 2 Quotes</span></div>
+        <div class="item"><span>Paste</span></div>
+        <div class="sep"></div>
+        <div class="item"><span>Move Blocks Up</span></div>
+        <div class="item"><span>Move Blocks Down</span></div>
+        <div class="sep"></div>
+        <div class="item"><span>Delete</span></div>
+      </div>
+      <p class="caption"><b>The block menu</b> (right-click on picked blocks), in the clipboard group after Copy. One list drawn twice, so the Mac's AppKit menu and the browser's page menu both gain it (<code>blockMenu.ts</code>).</p>
+    </div>
+  </div>
+
+  <h2>3. What it puts on the clipboard</h2>
+  <p>The export's Markdown (Save Notebook As ▸ Markdown…'s rules, the same writer) for the selection, as plain text. Names as shown, no clip links.</p>
+  <pre># Checkout study
+
+## What we heard
+
+Most people found the **delivery step** confusing.
+
+**Lost early**
+
+> [00:12] “I never found the button for the address” — p1, Ana Pérez
+
+Worth a second look in round two.
+
+> **Navigation** · Checkout
+>
+> People get lost
+>
+> Most got lost on the second step</pre>
+
+  <div class="ask">
+    <b>For the owner</b>
+    <ul>
+      <li><b>Yes / no:</b> add “Copy as Markdown” at all? (Who pastes Markdown: GitHub, Obsidian, Bear, a Slack code-minded channel, an agent's prompt.)</li>
+      <li><b>Where:</b> Edit menu and block menu as drawn, or only one of them?</li>
+      <li><b>Words:</b> “Copy as Markdown” is new: one key, <code>notebook.blockMenu.copyAsMarkdown</code>, in all 21 locales (plus the Mac's Edit item reusing it).</li>
+      <li><b>Not proposed:</b> a “Copy with Names Removed” choice. Copy keeps names as the page shows them; Export Notebook… is where names are removed and the name check runs.</li>
+    </ul>
+  </div>
+</main>
+</body>
+</html>

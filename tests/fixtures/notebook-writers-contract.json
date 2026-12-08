@@ -1,0 +1,801 @@
+{
+  "_doc": "Cross-language contract for the notebook writers (docs/design-notebook.md §9.4, §12.1). The export writes Markdown and rich HTML on the server (bristlenose/server/notebook_render.py: build, to_markdown, to_rich_html); a copy writes the clipboard in the page from the editor selection (frontend/src/islands/notebook/notebookWriters.ts: blocksOf, toMarkdown, toRichHtml). Each case is a document, its block rows as GET /notebook gives them, and the output both must write. names: [session, code, name]; tags: id -> name.",
+  "_how_to_use": "Asserted by tests/test_notebook_writers_contract.py and frontend/src/islands/notebook/notebookWriters.test.ts. The expectations are the server output: after a deliberate writer change run BN_REGEN_NOTEBOOK_CONTRACT=1 .venv/bin/python -m pytest tests/test_notebook_writers_contract.py and read the diff.",
+  "names": [
+    [
+      "s1",
+      "p1",
+      "Ana Pérez"
+    ],
+    [
+      "s1",
+      "m1",
+      "Sam Rivers"
+    ],
+    [
+      "s2",
+      "p2",
+      "Bo <Li> & \"Kim\""
+    ]
+  ],
+  "tags": {
+    "7": "Trust",
+    "8": "back`tick"
+  },
+  "cases": [
+    {
+      "name": "prose marks, chips and links",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "title",
+            "content": [
+              {
+                "type": "text",
+                "text": "Study "
+              },
+              {
+                "type": "text",
+                "text": "notes",
+                "marks": [
+                  {
+                    "type": "italic"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "attrs": {
+              "level": 2
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "What we heard"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Plain, "
+              },
+              {
+                "type": "text",
+                "text": "bold",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " and "
+              },
+              {
+                "type": "text",
+                "text": "both",
+                "marks": [
+                  {
+                    "type": "bold"
+                  },
+                  {
+                    "type": "italic"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " "
+              },
+              {
+                "type": "text",
+                "text": "lit",
+                "marks": [
+                  {
+                    "type": "highlight"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " "
+              },
+              {
+                "type": "text",
+                "text": "site",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "https://example.com/a>b"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " "
+              },
+              {
+                "type": "text",
+                "text": "bad",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": "javascript:alert(1)"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "hardBreak"
+              },
+              {
+                "type": "text",
+                "text": "asked "
+              },
+              {
+                "type": "mention",
+                "attrs": {
+                  "code": "p1"
+                }
+              },
+              {
+                "type": "text",
+                "text": " about "
+              },
+              {
+                "type": "tag",
+                "attrs": {
+                  "tagId": 7
+                }
+              },
+              {
+                "type": "text",
+                "text": " and "
+              },
+              {
+                "type": "tag",
+                "attrs": {
+                  "tagId": 8
+                }
+              },
+              {
+                "type": "text",
+                "text": ", gone "
+              },
+              {
+                "type": "tag",
+                "attrs": {
+                  "tagId": 99
+                }
+              },
+              {
+                "type": "text",
+                "text": " home",
+                "marks": [
+                  {
+                    "type": "link",
+                    "attrs": {
+                      "href": " https://Example.com\t"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "   ",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "x"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "# not a heading"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "1. not a list"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "2*3 = 6_ <b> & 'q' \"dq\" [a](b)"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "first line"
+              },
+              {
+                "type": "hardBreak"
+              },
+              {
+                "type": "text",
+                "text": "- second line"
+              }
+            ]
+          }
+        ]
+      },
+      "rows": [],
+      "anonymise": false,
+      "markdown": "# Study *notes*\n\n## What we heard\n\nPlain, **bold** and ***both*** lit [site](<https://example.com/a%3Eb>) bad  \nasked p1 about `Trust` and `backtick`, gone [ home](<https://Example.com>)\n\n   x\n\n\\# not a heading\n\n1\\. not a list\n\n2\\*3 = 6\\_ \\<b> & 'q' \"dq\" [a\\](b)\n\nfirst line  \n\\- second line\n",
+      "html": "<h1>Study <em>notes</em></h1><h2>What we heard</h2><p>Plain, <strong>bold</strong> and <strong><em>both</em></strong> <mark>lit</mark> <a href=\"https://example.com/a&gt;b\">site</a> bad<br>asked p1 about <code>Trust</code> and <code>back`tick</code>, gone <a href=\"https://Example.com\"> home</a></p><p><strong>   </strong>x</p><p># not a heading</p><p>1. not a list</p><p>2*3 = 6_ &lt;b&gt; &amp; &#x27;q&#x27; &quot;dq&quot; [a](b)</p><p>first line<br>- second line</p>"
+    },
+    {
+      "name": "lists and rules",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "one"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "orderedList",
+                    "attrs": {
+                      "start": 3
+                    },
+                    "content": [
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "three"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "listItem",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "four"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "two"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "more of two"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "horizontalRule"
+          },
+          {
+            "type": "orderedList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "first"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "rows": [],
+      "anonymise": false,
+      "markdown": "- one\n  3. three\n  4. four\n- two\n  more of two\n\n---\n\n1. first\n",
+      "html": "<ul><li><p>one</p><ol start=\"3\"><li><p>three</p></li><li><p>four</p></li></ol></li><li><p>two</p><p>more of two</p></li></ul><hr><ol><li><p>first</p></li></ol>"
+    },
+    {
+      "name": "quotes, and what is left out",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "Before"
+              }
+            ]
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b1"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b2"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b3"
+            }
+          },
+          {
+            "type": "removedEvidence"
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b4"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b5"
+            }
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "type": "text",
+                "text": "After"
+              }
+            ]
+          }
+        ]
+      },
+      "rows": [
+        {
+          "blockId": "b1",
+          "kind": "quote",
+          "title": "Lost # early",
+          "note": "Line one\n- line two\n3. three",
+          "clipOpen": true,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "quote": {
+            "id": "q-b1",
+            "participant": "p1",
+            "session": "s1",
+            "start": 12.4,
+            "end": 17.4,
+            "text": "I *never* found\nthe <button>"
+          }
+        },
+        {
+          "blockId": "b2",
+          "kind": "quote",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "hidden",
+          "reason": null,
+          "quote": {
+            "id": "q-b2",
+            "participant": "p1",
+            "session": "s1",
+            "start": 12.4,
+            "end": 17.4,
+            "text": "Hidden words"
+          }
+        },
+        {
+          "blockId": "b4",
+          "kind": "quote",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "quote": {
+            "id": "q-b4",
+            "participant": "m1",
+            "session": "s1",
+            "start": 3725.9,
+            "end": 3730.9,
+            "text": "Moderator says"
+          }
+        },
+        {
+          "blockId": "b5",
+          "kind": "quote",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "quote": {
+            "id": "q-b5",
+            "participant": "p9",
+            "session": "s1",
+            "start": 12.4,
+            "end": 17.4,
+            "text": "Who am I"
+          }
+        }
+      ],
+      "anonymise": false,
+      "markdown": "Before\n\n**Lost # early**\n\n> [00:12] “I \\*never\\* found the \\<button>” — p1, Ana Pérez\n\nLine one\n\\- line two\n3\\. three\n\n> [1:02:05] “Moderator says” — m1, Sam Rivers\n\n> [00:12] “Who am I” — p9\n\nAfter\n",
+      "html": "<p>Before</p><p><strong>Lost # early</strong></p><blockquote><p>“I *never* found\nthe &lt;button&gt;”</p><p>— p1, Ana Pérez, 00:12</p></blockquote><p>Line one\n- line two\n3. three</p><blockquote><p>“Moderator says”</p><p>— m1, Sam Rivers, 1:02:05</p></blockquote><blockquote><p>“Who am I”</p><p>— p9, 00:12</p></blockquote><p>After</p>"
+    },
+    {
+      "name": "anonymised names",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b1"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b2"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b3"
+            }
+          }
+        ]
+      },
+      "rows": [
+        {
+          "blockId": "b1",
+          "kind": "quote",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "quote": {
+            "id": "q-b1",
+            "participant": "p1",
+            "session": "s1",
+            "start": 12.4,
+            "end": 17.4,
+            "text": "Participant words"
+          }
+        },
+        {
+          "blockId": "b2",
+          "kind": "quote",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "quote": {
+            "id": "q-b2",
+            "participant": "m1",
+            "session": "s1",
+            "start": 12.4,
+            "end": 17.4,
+            "text": "Moderator words"
+          }
+        },
+        {
+          "blockId": "b3",
+          "kind": "quote",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "quote": {
+            "id": "q-b3",
+            "participant": "p2",
+            "session": "s2",
+            "start": 12.4,
+            "end": 17.4,
+            "text": "Second"
+          }
+        }
+      ],
+      "anonymise": true,
+      "markdown": "> [00:12] “Participant words” — p1\n\n> [00:12] “Moderator words” — m1, Sam Rivers\n\n> [00:12] “Second” — p2\n",
+      "html": "<blockquote><p>“Participant words”</p><p>— p1, 00:12</p></blockquote><blockquote><p>“Moderator words”</p><p>— m1, Sam Rivers, 00:12</p></blockquote><blockquote><p>“Second”</p><p>— p2, 00:12</p></blockquote>"
+    },
+    {
+      "name": "named with escapes",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "b3"
+            }
+          }
+        ]
+      },
+      "rows": [
+        {
+          "blockId": "b3",
+          "kind": "quote",
+          "title": "T",
+          "note": "N",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "quote": {
+            "id": "q-b3",
+            "participant": "p2",
+            "session": "s2",
+            "start": 12.4,
+            "end": 17.4,
+            "text": "Second"
+          }
+        }
+      ],
+      "anonymise": false,
+      "markdown": "**T**\n\n> [00:12] “Second” — p2, Bo \\<Li> & \"Kim\"\n\nN\n",
+      "html": "<p><strong>T</strong></p><blockquote><p>“Second”</p><p>— p2, Bo &lt;Li&gt; &amp; &quot;Kim&quot;, 00:12</p></blockquote><p>N</p>"
+    },
+    {
+      "name": "signal cards",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "s1"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "s2"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "s3"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "s4"
+            }
+          },
+          {
+            "type": "evidence",
+            "attrs": {
+              "blockId": "s5"
+            }
+          }
+        ]
+      },
+      "rows": [
+        {
+          "blockId": "s1",
+          "kind": "signal",
+          "title": "Pinned",
+          "note": "Mine",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "card": null,
+          "signal": {
+            "label": "Navigation",
+            "group_name": "UX",
+            "location": "Checkout",
+            "signal_name": "People get lost",
+            "elaboration": "Most got lost || on the second step",
+            "evidence_assertions": [],
+            "had_evidence_assertions": false
+          }
+        },
+        {
+          "blockId": "s2",
+          "kind": "signal",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "card": {
+            "text": {
+              "finding": "Edited finding",
+              "claim": "Edited claim",
+              "rest": "Edited rest"
+            },
+            "hidden": [
+              "chip"
+            ]
+          },
+          "signal": {
+            "label": "Navigation",
+            "group_name": "UX",
+            "location": "Checkout",
+            "signal_name": "People get lost",
+            "elaboration": "Most got lost || on the second step",
+            "evidence_assertions": [],
+            "had_evidence_assertions": false
+          }
+        },
+        {
+          "blockId": "s3",
+          "kind": "signal",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "card": null,
+          "signal": {
+            "label": "Navigation",
+            "group_name": "UX",
+            "location": "Checkout",
+            "signal_name": "People get lost",
+            "elaboration": "Most got lost || on the second step",
+            "evidence_assertions": [
+              {
+                "x": 1
+              }
+            ],
+            "had_evidence_assertions": false
+          }
+        },
+        {
+          "blockId": "s4",
+          "kind": "signal",
+          "title": "",
+          "note": "",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "card": {
+            "hidden": [
+              "chip",
+              "headline",
+              "claim",
+              "rest"
+            ]
+          },
+          "signal": {
+            "label": "Navigation",
+            "group_name": "UX",
+            "location": "Checkout",
+            "signal_name": "People get lost",
+            "elaboration": "Most got lost || on the second step",
+            "evidence_assertions": [],
+            "had_evidence_assertions": false
+          }
+        },
+        {
+          "blockId": "s5",
+          "kind": "signal",
+          "title": "",
+          "note": "n",
+          "clipOpen": false,
+          "attached": true,
+          "status": "ok",
+          "reason": null,
+          "card": {
+            "hidden": [
+              "claim"
+            ]
+          },
+          "signal": {
+            "label": "",
+            "group_name": "Group only",
+            "location": "",
+            "signal_name": "People get lost",
+            "elaboration": "Most got lost || on the second step",
+            "evidence_assertions": [],
+            "had_evidence_assertions": true
+          }
+        }
+      ],
+      "anonymise": false,
+      "markdown": "**Pinned**\n\n> **Navigation** · Checkout\n>\n> People get lost\n>\n> Most got lost on the second step\n\nMine\n\n> Checkout\n>\n> Edited finding\n>\n> Edited claim Edited rest\n\n> **Navigation** · Checkout\n>\n> People get lost\n>\n> Most got lost\n\n> **Group only**\n>\n> People get lost\n\nn\n",
+      "html": "<p><strong>Pinned</strong></p><blockquote><p><strong>Navigation</strong> · Checkout</p><p>People get lost</p><p>Most got lost on the second step</p></blockquote><p>Mine</p><blockquote><p>Checkout</p><p>Edited finding</p><p>Edited claim Edited rest</p></blockquote><blockquote><p><strong>Navigation</strong> · Checkout</p><p>People get lost</p><p>Most got lost</p></blockquote><blockquote><p><strong>Group only</strong></p><p>People get lost</p></blockquote><p>n</p>"
+    }
+  ]
+}

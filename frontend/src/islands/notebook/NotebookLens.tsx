@@ -1560,15 +1560,21 @@ function NotebookEditor({
   }, [saveState, syncFromServer]);
 
   // Keep the lease while open; lose it quietly if another window took it.
+  // Claimed at once, not first on the timer: opening writes nothing on the
+  // server, so two windows opened within one renewal both took themselves for
+  // the editor (found by the two-window e2e, 8 Dec 2026). The server serialises
+  // the claims; the window that loses opens read-only.
   useEffect(() => {
     if (readOnly) return;
-    const timer = setInterval(() => {
+    const renew = () => {
       renewLease(client)
         .then((a) => {
           if (a.held === false) setLeaseLost(true);
         })
         .catch(() => {});
-    }, LEASE_RENEW_MS);
+    };
+    renew();
+    const timer = setInterval(renew, LEASE_RENEW_MS);
     return () => clearInterval(timer);
   }, [client, readOnly]);
 

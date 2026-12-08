@@ -256,7 +256,8 @@ describe("the notebook lens keeps the researcher's text", () => {
         }
         if (url.includes("/notebook?client=")) return respond(server);
         if (url.endsWith("/notebook/lease")) {
-          leaseTaken = true;
+          // Edit Here takes it; the open editor's renewal (take: false) only keeps it.
+          if ((JSON.parse(String(init?.body)) as { take?: boolean }).take !== false) leaseTaken = true;
           return respond({ held: true });
         }
         return respond({ held: true });
@@ -297,7 +298,8 @@ describe("the notebook lens keeps the researcher's text", () => {
         }
         if (url.includes("/notebook?client=")) return respond(server);
         if (url.endsWith("/notebook/lease")) {
-          leaseTaken = true;
+          // Edit Here takes it; the open editor's renewal (take: false) only keeps it.
+          if ((JSON.parse(String(init?.body)) as { take?: boolean }).take !== false) leaseTaken = true;
           return respond({ held: true });
         }
         return respond({ held: true });

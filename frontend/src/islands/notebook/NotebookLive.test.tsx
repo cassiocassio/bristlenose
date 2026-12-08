@@ -217,3 +217,47 @@ describe("every window is live (§4.5.1)", () => {
     expect(reader.editor.getText()).toContain("NEWER THAN SAVED");
   }, 30000);
 });
+
+describe("two windows opened together", () => {
+  afterEach(async () => {
+    landPuts = true;
+    for (const answer of held.splice(0)) answer(respond({ revision: 2, lineage: "L", dropped: [] }));
+    await new Promise((r) => setTimeout(r, 50));
+    cleanup();
+    vi.unstubAllGlobals();
+    landPuts = false;
+  });
+
+  it("only one becomes the editor, though the server said nobody held it when each opened", async () => {
+    // As the server does: opening reports the lease and writes nothing; the
+    // renewal takes it if free and keeps it if it is the caller's.
+    let holder: string | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (/\/notebook\?client=/.test(url)) return respond(notebook(""));
+        if (url.endsWith("/notebook/lease")) {
+          const { client } = JSON.parse(String(init?.body)) as { client: string };
+          holder ??= client;
+          return respond({ held: holder === client });
+        }
+        return respond({});
+      }),
+    );
+    const a = document.createElement("div");
+    const b = document.createElement("div");
+    document.body.append(a, b);
+    render(<NotebookLens />, { container: a });
+    render(<NotebookLens />, { container: b });
+    const docs = await waitFor(() => {
+      const found = [a, b].map((c) => c.querySelector(".bn-nb-doc"));
+      if (found.some((d) => !d)) throw new Error("not both open yet");
+      return found as HTMLElement[];
+    }, { timeout: 12000 });
+    await waitFor(
+      () => expect(docs.map((d) => d.getAttribute("contenteditable")).sort()).toEqual(["false", "true"]),
+      { timeout: 3000 },
+    );
+  }, 30000);
+});

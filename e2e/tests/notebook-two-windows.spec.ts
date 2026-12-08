@@ -70,3 +70,46 @@ test('a page that is only reading catches up as soon as the other page saves', a
     }
   }
 });
+
+test('a page that is only reading shows the other page\'s typing before it is saved', async ({ context }) => {
+  const writer = await context.newPage();
+  await openEditing(writer);
+  const reader = await context.newPage();
+  await reader.goto('/report/notebook/');
+  await expect(reader.getByRole('button', { name: 'Edit Here' })).toBeVisible({ timeout: 15_000 });
+
+  // Hold the writer's saves for 4 s: anything the reader shows before then came
+  // over the channel from the writer's page, not from the server.
+  let holding = true;
+  await writer.route('**/notebook', async (route) => {
+    if (route.request().method() === 'PUT' && holding) await new Promise((r) => setTimeout(r, 4_000));
+    await route.continue();
+  });
+  const line = `Live ${tag}`;
+  await writer.bringToFront();
+  await writer.locator('.bn-nb-doc > :first-child').click();
+  await writer.keyboard.press('End');
+  try {
+    await writer.keyboard.press('Enter');
+    await writer.keyboard.type(line);
+    await expect(reader.locator('.bn-nb-doc > p', { hasText: line })).toBeVisible({ timeout: 1_500 });
+  } finally {
+    holding = false;
+    try {
+      await writer.bringToFront();
+      let left = await lines(writer);
+      while (left.length) {
+        const first = writer.locator('.bn-nb-doc > p', { hasText: new RegExp(`${tag}$`) }).first();
+        await first.click({ clickCount: 3 });
+        await writer.keyboard.press('Backspace');
+        await writer.keyboard.press('Backspace');
+        const now = await lines(writer);
+        if (now.length >= left.length) break;
+        left = now;
+      }
+      await expect(writer.getByText('Saved')).toBeVisible({ timeout: 15_000 });
+    } catch (e) {
+      console.warn('notebook-two-windows: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
+    }
+  }
+});

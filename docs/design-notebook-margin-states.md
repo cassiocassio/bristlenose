@@ -1,7 +1,7 @@
 ---
-status: proposal
-last-trued: 2026-12-06
-trued-against: HEAD@notebook-lens on 2026-12-06
+status: partial
+last-trued: 2026-12-08
+trued-against: HEAD@notebook-lens on 2026-12-08
 ---
 
 # Notebook margin controls: data structures and state machines
@@ -11,6 +11,8 @@ _6 Dec 2026. The margin's +, its grip, dragging blocks, the selection of blocks 
 **How to read the tables.** Columns are states, rows are events. A cell is `→ Next · what it does`. `—` means the event is ignored in that state, on purpose. A cell marked **F** or **L** was a finding: the product or the lab did something else, listed under "Findings" with what it did and the fix.
 
 **What is built and what is proposed.** "As built" means the branch at `0c1cd1302` (`GutterPlus.tsx`, `evidence.ts`, `blockSelection.ts`, `insertMenu.tsx`). Everything else is the lab's proposal, waiting on the owner's choices in the lab (the + position, the grip, the drag presets). The machines don't depend on those choices: a preset changes how a state is drawn, never which states there are.
+
+**Since then (trued 8 Dec 2026).** Built on the branch, each recorded where it is specified: picking blocks with gaps by ⌘-click (Ctrl-click off the Mac) and the grip beside a text block (§5); Move Up/Down gathering a selection with gaps, the owner's (a) of 7 Dec, and the block menu on a right-click, drawn natively on the Mac (§9). Still the lab's proposal: the + and grip as the presets draw them (no preset ruled), Shift-click on a grip (§5), the drag presets, and the drop on the sidebar row (§4, not built).
 
 ## 1. Data structures
 

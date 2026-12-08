@@ -1222,6 +1222,18 @@ describe("the guide tabs (4 Oct 2026)", () => {
     expect(screen.queryByRole("button", { name: "Replace your guide…" })).toBeNull(); // Change… replaces it
   });
 
+  it("in a browser, Change… says where the guide goes right under the radios, not below the guide", () => {
+    render(<DiscussionView data={{ ...data, guide_file: "guide.docx" }} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Your guide" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change…" }));
+    expect(bridge.postProjectAction).not.toHaveBeenCalled();
+    const notes = screen.getAllByText(/folder named “Discussion guide”/);
+    expect(notes).toHaveLength(1); // one note, not one at each end
+    // Next to the button that asked: at the navigator's foot it sat below every
+    // row of the guide, off-screen, and Change… seemed to do nothing (5 Dec 2026).
+    expect(screen.getByRole("radiogroup", { name: "Show your guide as" }).nextElementSibling).toBe(notes[0]);
+  });
+
   it("stack Summary and the guide when the guide's name is trimmed, and keep them side by side when it is not", () => {
     const { unmount } = render(<DiscussionView data={{ ...data, guide_file: "Home coffee discussion guide v3 final.docx" }} />);
     fireEvent.click(screen.getByRole("radio", { name: "Your guide" }));

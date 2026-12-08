@@ -952,6 +952,10 @@ function DiscussionBody({ data: record, host, handingOver }: { data: DiscussionD
   );
   // With no guide, the second tab is only where one is added: no key, no rows.
   const adding = mode === "planned" && !data.guide;
+  // The browser's "where the guide goes" note shows next to the button that asked
+  // for it: under the radios when that was Change…, else at the navigator's foot,
+  // which is right under Add / Replace (no rows above it, or the button is there).
+  const guideNoteUnderChange = mode === "planned" && !!data.guide && !!data.guide_file;
   const shownSections = adding ? [] : sections;
   // Without a guide the marks say nothing, so the key shows only the measure's cells, if any.
   const keyMarks = new Set(data.guide ? shownSections.flatMap(({ rows }) => rows.map((r) => r.mark)) : []);
@@ -1210,6 +1214,11 @@ function DiscussionBody({ data: record, host, handingOver }: { data: DiscussionD
             )}
           </div>
         )}
+        {guideNoteUnderChange && guideNote && (
+          // Beside the Change… that asked for it. At the navigator's foot it sat
+          // below every row of the guide, off-screen, and the button seemed dead.
+          <p className="dl-before" role="status">{S.guideHowTo}</p>
+        )}
         {adding && !isExportMode() && !guide.pendingGuide && (
           // No guide: the second tab is where one is added. The Mac opens its
           // native panel, copies the guide in and re-runs (plan §4); a browser
@@ -1294,7 +1303,7 @@ function DiscussionBody({ data: record, host, handingOver }: { data: DiscussionD
         {mode === "planned" && data.guide && !data.guide_file && !isExportMode() &&
           // A record from before the file name was kept: no link to click.
           guideButton(S.replaceGuide)}
-        {guideNote && <p className="dl-before" role="status">{S.guideHowTo}</p>}
+        {!guideNoteUnderChange && guideNote && <p className="dl-before" role="status">{S.guideHowTo}</p>}
         {/* The grid's pitch: a one-digit head, laid out but never seen (fitMeasure). */}
         <span ref={probeRef} className="dl-head-probe" aria-hidden="true">
           <PersonBadge code="8" role="participant" compact />

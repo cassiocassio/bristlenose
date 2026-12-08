@@ -754,7 +754,8 @@ def save(db: Session, project: Project, req: SaveRequest) -> dict[str, Any]:
 
 
 def take_lease(db: Session, project: Project, client: str) -> dict[str, Any]:
-    """Edit Here: this client becomes the editor. No revision bump."""
+    """This client becomes the editor: the pen handed over, or taken when no
+    window answers (§4.5.1). No revision bump."""
     _lock(db, project.id)
     nb = _row(db, project.id)
     nb.lease_holder = client

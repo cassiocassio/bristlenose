@@ -40,9 +40,20 @@ export type LiveMessage =
   | { kind: "wait"; from: string; to: string }
   | ({ kind: "pen"; from: string; to: string; revision: number } & LiveSnapshot)
   | { kind: "no"; from: string; to: string }
-  | { kind: "taken"; from: string; epoch: number };
+  | { kind: "taken"; from: string; epoch: number }
+  /** A pen that came when this window was no longer asking (the researcher
+   *  went back): the giver takes it back. */
+  | { kind: "back"; from: string; to: string; epoch: number };
 
-const KINDS = new Set(["snapshot", "hello", "pen?", "wait", "pen", "no", "taken"]);
+const KINDS = new Set(["snapshot", "hello", "pen?", "wait", "pen", "no", "taken", "back"]);
+
+/** The next epoch: above every one this page has seen, and above any epoch a
+ *  window that reloaded could have known (time only rises), so a window that
+ *  remounts or takes the notebook from the server never comes in under one
+ *  that has stood down (review, 8 Dec). */
+export function nextEpoch(known: number): number {
+  return Math.max(known + 1, Date.now());
+}
 
 export interface LiveChannel {
   post(message: LiveMessage): void;

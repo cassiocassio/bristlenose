@@ -38,9 +38,11 @@ vi.mock("../../contexts/ConditionStore", async () => {
 });
 vi.mock("../../contexts/QuotesContext", () => ({ toggleStar: vi.fn() }));
 let nextClient = 0;
+/** Set to reuse a window's id: the same page mounting its lens again. */
+const samePage: { id: string | null } = { id: null };
 vi.mock("./notebookApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./notebookApi")>()),
-  newClientId: () => `window-${++nextClient}`,
+  newClientId: () => samePage.id ?? `window-${++nextClient}`,
 }));
 
 import { NotebookLens, setLiveQuietMsForTests } from "./NotebookLens";
@@ -314,22 +316,31 @@ describe("the pen moves to the window you work in (§4.5.1)", () => {
    *  a free lease or keeps the caller's, Edit Here's take always takes. */
   function server(put: (body: string) => Response | Promise<Response> = () => respond({ revision: 2, lineage: "L", dropped: [] })) {
     let holder: string | null = null;
+    /** As the server does: a save on a stale base is refused. */
+    let revision = 1;
     const puts: { client: string; body: string }[] = [];
     const takes: string[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string, init?: RequestInit) => {
+      vi.fn(async (url: string, init?: RequestInit): Promise<Response> => {
         if (init?.method === "PUT") {
           const body = String(init.body);
           const client = (JSON.parse(body) as { client: string }).client;
           puts.push({ client, body });
           if (holder !== client) return respond({ reason: "lease_held", detail: "lease_held" }, 409);
-          return put(body);
+          const base = (JSON.parse(body) as { base_revision: number }).base_revision;
+          if (base !== revision) return respond({ reason: "revision_conflict", detail: "revision_conflict" }, 409);
+          const answer = await put(body);
+          if (answer.ok) {
+            revision += 1;
+            return respond({ revision, lineage: "L", dropped: [] });
+          }
+          return answer;
         }
         const m = /\/notebook\?client=([^&]+)/.exec(url);
         if (m) {
           const id = decodeURIComponent(m[1]);
-          return respond({ ...notebook(""), lease: { heldByOther: holder !== null && holder !== id } });
+          return respond({ ...notebook(""), revision, lease: { heldByOther: holder !== null && holder !== id } });
         }
         if (url.endsWith("/notebook/lease")) {
           const { client, take } = JSON.parse(String(init?.body)) as { client: string; take?: boolean };
@@ -339,7 +350,7 @@ describe("the pen moves to the window you work in (§4.5.1)", () => {
           }
           holder = client;
           takes.push(client);
-          return respond({ revision: 2, lineage: "L" });
+          return respond({ revision, lineage: "L" });
         }
         return respond({});
       }),
@@ -350,14 +361,22 @@ describe("the pen moves to the window you work in (§4.5.1)", () => {
   async function open(): Promise<Ed> {
     const c = document.createElement("div");
     document.body.append(c);
-    render(<NotebookLens />, { container: c });
+    return openIn(c);
+  }
+  const editable = (d: Ed) => d.getAttribute("contenteditable") === "true";
+  const mounted = new Map<HTMLElement, () => void>();
+  async function openIn(c: HTMLElement): Promise<Ed> {
+    const r = render(<NotebookLens />, { container: c });
+    mounted.set(c, r.unmount);
     return waitFor(() => {
       const d = c.querySelector(".bn-nb-doc");
       if (!d) throw new Error("no editor yet");
       return d as Ed;
     }, { timeout: 12000 });
   }
-  const editable = (d: Ed) => d.getAttribute("contenteditable") === "true";
+  function cleanupOne(c: HTMLElement): void {
+    act(() => mounted.get(c)?.());
+  }
 
   it("a click in the other window moves the pen there, and typing carries on with no banner", async () => {
     const srv = server();
@@ -438,12 +457,83 @@ describe("the pen moves to the window you work in (§4.5.1)", () => {
     }, { timeout: 12000 });
   }, 40000);
 
+  it("the pen's epoch survives the editing window remounting (a lens switch or reload)", async () => {
+    const srv = server();
+    const first = await open();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const second = await openIn(host);
+    await waitFor(() => expect(editable(second)).toBe(false));
+    act(() => {
+      fireEvent.mouseDown(second);
+    });
+    await waitFor(() => expect(editable(second)).toBe(true), { timeout: 3000 });
+    await waitFor(() => expect(srv.holder()).not.toBeNull());
+    // The second window's lens goes and comes back: a new editor, the same page.
+    cleanupOne(host);
+    samePage.id = srv.holder();
+    const host2 = document.createElement("div");
+    document.body.append(host2);
+    const again = await openIn(host2);
+    samePage.id = null;
+    await waitFor(() => expect(editable(again)).toBe(true), { timeout: 5000 });
+    type(again, "AFTER THE REMOUNT");
+    await waitFor(() => expect(first.editor.getText()).toContain("AFTER THE REMOUNT"), { timeout: 3000 });
+  }, 40000);
+
+  it("a right-click asks for nothing: it is for the menu", async () => {
+    server();
+    await open();
+    const second = await open();
+    await waitFor(() => expect(editable(second)).toBe(false));
+    act(() => {
+      fireEvent.mouseDown(second, { button: 2 });
+    });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(editable(second)).toBe(false);
+  }, 40000);
+
+  it("the editing window saves when its window loses focus", async () => {
+    const srv = server();
+    const only = await open();
+    await waitFor(() => expect(editable(only)).toBe(true));
+    type(only, "BEFORE LEAVING");
+    const before = srv.puts.length;
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    await waitFor(() => expect(srv.puts.length).toBeGreaterThan(before), { timeout: 500 });
+    expect(srv.puts[srv.puts.length - 1].body).toContain("BEFORE LEAVING");
+  }, 40000);
+
+  it("a pen that comes when the window is no longer asking goes back to the giver", async () => {
+    let slow: (() => void) | null = null;
+    server(() => new Promise<Response>((r) => (slow = () => r(respond({ revision: 2, lineage: "L", dropped: [] })))));
+    const first = await open();
+    const second = await open();
+    await waitFor(() => expect(editable(second)).toBe(false));
+    type(first, "STILL SAVING");
+    act(() => {
+      fireEvent.mouseDown(second);
+    });
+    // The researcher goes back before the first window's save lands.
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    await waitFor(() => expect(slow).not.toBeNull());
+    act(() => slow!());
+    await new Promise((r) => setTimeout(r, 300));
+    expect(editable(first)).toBe(true);
+    expect(editable(second)).toBe(false);
+  }, 40000);
+
   it("an editing window that hears a newer pen stands down", async () => {
     server();
     const only = await open();
     await waitFor(() => expect(editable(only)).toBe(true));
     const other = new BroadcastChannel("bn-notebook:/api/projects/1");
-    other.postMessage({ kind: "taken", from: "window-elsewhere", epoch: 5 });
+    // Epochs rise with time (nextEpoch): one a minute ahead is newer than any here.
+    other.postMessage({ kind: "taken", from: "window-elsewhere", epoch: Date.now() + 60_000 });
     await waitFor(() => expect(editable(only)).toBe(false), { timeout: 3000 });
     other.close();
   }, 40000);

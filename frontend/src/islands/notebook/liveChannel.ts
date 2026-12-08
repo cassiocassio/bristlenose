@@ -19,9 +19,30 @@ import type { NotebookDocNode, SaveBody } from "./notebookApi";
 /** Every block's title, note and clip state, as the saver sends them. */
 export type LiveFields = SaveBody["blocks"];
 
+/** What the editing window shows, as it would save it. */
+export interface LiveSnapshot {
+  lineage: string | null;
+  /** The pen's epoch: a number that only rises with each handover. */
+  epoch: number;
+  doc: NotebookDocNode;
+  blocks: LiveFields;
+}
+
+/**
+ * The pen (§4.5.1): a window coming forward asks ("pen?"); the editing window
+ * says "wait", saves, and hands over ("pen", with its last snapshot, the next
+ * epoch and the revision it saved) or refuses ("no"); the taker says "taken".
+ */
 export type LiveMessage =
-  | { kind: "snapshot"; from: string; lineage: string | null; doc: NotebookDocNode; blocks: LiveFields }
-  | { kind: "hello"; from: string };
+  | ({ kind: "snapshot"; from: string } & LiveSnapshot)
+  | { kind: "hello"; from: string }
+  | { kind: "pen?"; from: string }
+  | { kind: "wait"; from: string; to: string }
+  | ({ kind: "pen"; from: string; to: string; revision: number } & LiveSnapshot)
+  | { kind: "no"; from: string; to: string }
+  | { kind: "taken"; from: string; epoch: number };
+
+const KINDS = new Set(["snapshot", "hello", "pen?", "wait", "pen", "no", "taken"]);
 
 export interface LiveChannel {
   post(message: LiveMessage): void;
@@ -32,7 +53,7 @@ function isMessage(m: unknown): m is LiveMessage {
   if (!m || typeof m !== "object") return false;
   const kind = (m as { kind?: unknown }).kind;
   const from = (m as { from?: unknown }).from;
-  return (kind === "snapshot" || kind === "hello") && typeof from === "string";
+  return typeof kind === "string" && KINDS.has(kind) && typeof from === "string";
 }
 
 /** The project's notebook channel, or null where the page has none. A page

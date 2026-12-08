@@ -45,6 +45,16 @@ vi.mock("./notebookApi", async (importOriginal) => ({
 
 import { NotebookLens, setLiveQuietMsForTests } from "./NotebookLens";
 
+// ProseMirror's mousedown asks where the pointer is; jsdom lays nothing out.
+if (!document.elementFromPoint) document.elementFromPoint = () => null;
+// Nor rectangles for a range of text, which scrolling the caret into view asks
+// for. Nothing in this file measures layout.
+const rangeProto = Range.prototype as unknown as { getClientRects?: () => DOMRect[]; getBoundingClientRect?: () => DOMRect };
+if (!rangeProto.getClientRects) {
+  rangeProto.getClientRects = () => [];
+  rangeProto.getBoundingClientRect = () => new DOMRect();
+}
+
 type Ed = HTMLElement & {
   editor: {
     commands: { insertContentAt: (p: number, c: string) => void };
@@ -288,4 +298,153 @@ describe("two windows opened together", () => {
       { timeout: 3000 },
     );
   }, 30000);
+});
+
+describe("the pen moves to the window you work in (§4.5.1)", () => {
+  afterEach(async () => {
+    landPuts = true;
+    for (const answer of held.splice(0)) answer(respond({ revision: 2, lineage: "L", dropped: [] }));
+    await new Promise((r) => setTimeout(r, 50));
+    cleanup();
+    vi.unstubAllGlobals();
+    landPuts = false;
+  });
+
+  /** Two windows; the server as it is: opening writes nothing, a renewal takes
+   *  a free lease or keeps the caller's, Edit Here's take always takes. */
+  function server(put: (body: string) => Response | Promise<Response> = () => respond({ revision: 2, lineage: "L", dropped: [] })) {
+    let holder: string | null = null;
+    const puts: { client: string; body: string }[] = [];
+    const takes: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          const body = String(init.body);
+          const client = (JSON.parse(body) as { client: string }).client;
+          puts.push({ client, body });
+          if (holder !== client) return respond({ reason: "lease_held", detail: "lease_held" }, 409);
+          return put(body);
+        }
+        const m = /\/notebook\?client=([^&]+)/.exec(url);
+        if (m) {
+          const id = decodeURIComponent(m[1]);
+          return respond({ ...notebook(""), lease: { heldByOther: holder !== null && holder !== id } });
+        }
+        if (url.endsWith("/notebook/lease")) {
+          const { client, take } = JSON.parse(String(init?.body)) as { client: string; take?: boolean };
+          if (take === false) {
+            holder ??= client;
+            return respond({ held: holder === client });
+          }
+          holder = client;
+          takes.push(client);
+          return respond({ revision: 2, lineage: "L" });
+        }
+        return respond({});
+      }),
+    );
+    return { puts, takes, holder: () => holder };
+  }
+
+  async function open(): Promise<Ed> {
+    const c = document.createElement("div");
+    document.body.append(c);
+    render(<NotebookLens />, { container: c });
+    return waitFor(() => {
+      const d = c.querySelector(".bn-nb-doc");
+      if (!d) throw new Error("no editor yet");
+      return d as Ed;
+    }, { timeout: 12000 });
+  }
+  const editable = (d: Ed) => d.getAttribute("contenteditable") === "true";
+
+  it("a click in the other window moves the pen there, and typing carries on with no banner", async () => {
+    const srv = server();
+    const first = await open();
+    await waitFor(() => expect(srv.holder()).not.toBeNull());
+    const firstId = srv.holder()!;
+    const second = await open();
+    await waitFor(() => expect(editable(second)).toBe(false));
+    type(first, "FROM THE FIRST");
+    await waitFor(() => expect(second.editor.getText()).toContain("FROM THE FIRST"), { timeout: 3000 });
+
+    act(() => {
+      fireEvent.mouseDown(second);
+    });
+    await waitFor(() => expect(editable(second)).toBe(true), { timeout: 3000 });
+    expect(editable(first)).toBe(false);
+    expect(document.body.textContent).not.toContain("Being edited in another window.");
+    // The first window's words were saved before it let go; the second edits on.
+    expect(srv.puts.some((p) => p.client === firstId && p.body.includes("FROM THE FIRST"))).toBe(true);
+    await waitFor(() => expect(srv.holder()).not.toBe(firstId));
+    const secondId = srv.holder()!;
+    type(second, " AND THE SECOND");
+    await waitFor(() => expect(first.editor.getText()).toContain("AND THE SECOND"), { timeout: 3000 });
+    await waitFor(
+      () => expect(srv.puts.some((p) => p.client === secondId && p.body.includes("AND THE SECOND"))).toBe(true),
+      { timeout: 5000 },
+    );
+    // And back.
+    act(() => {
+      fireEvent.mouseDown(first);
+    });
+    await waitFor(() => expect(editable(first)).toBe(true), { timeout: 3000 });
+    expect(editable(second)).toBe(false);
+  }, 40000);
+
+  it("a window that cannot save keeps the pen, and the other keeps following", async () => {
+    let refuse = false;
+    server(() => (refuse ? respond({ reason: "busy" }, 503) : respond({ revision: 2, lineage: "L", dropped: [] })));
+    const first = await open();
+    const second = await open();
+    await waitFor(() => expect(editable(second)).toBe(false));
+    refuse = true;
+    type(first, "CANNOT LAND");
+    act(() => {
+      fireEvent.mouseDown(second);
+    });
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(editable(first)).toBe(true);
+    expect(editable(second)).toBe(false);
+    expect(second.editor.getText()).toContain("CANNOT LAND");
+  }, 40000);
+
+  it("with no window on the channel to answer, a click takes the notebook from the server", async () => {
+    // The editing window is in another browser: nobody answers "pen?".
+    const srv = server();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (/\/notebook\?client=/.test(url)) return respond({ ...notebook(""), lease: { heldByOther: srv.takes.length === 0 } });
+        if (url.endsWith("/notebook/lease")) {
+          const { client, take } = JSON.parse(String(init?.body)) as { client: string; take?: boolean };
+          if (take !== false) srv.takes.push(client);
+          return respond({ held: true, revision: 2, lineage: "L" });
+        }
+        return respond({});
+      }),
+    );
+    const only = await open();
+    await waitFor(() => expect(editable(only)).toBe(false));
+    act(() => {
+      fireEvent.mouseDown(only);
+    });
+    await waitFor(() => expect(srv.takes.length).toBe(1), { timeout: 3000 });
+    await waitFor(() => {
+      const d = document.querySelector(".bn-nb-doc");
+      expect(d?.getAttribute("contenteditable")).toBe("true");
+    }, { timeout: 12000 });
+  }, 40000);
+
+  it("an editing window that hears a newer pen stands down", async () => {
+    server();
+    const only = await open();
+    await waitFor(() => expect(editable(only)).toBe(true));
+    const other = new BroadcastChannel("bn-notebook:/api/projects/1");
+    other.postMessage({ kind: "taken", from: "window-elsewhere", epoch: 5 });
+    await waitFor(() => expect(editable(only)).toBe(false), { timeout: 3000 });
+    other.close();
+  }, 40000);
 });

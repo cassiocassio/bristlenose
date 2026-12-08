@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} evidensdel ble fjernet sammen med en økt. Sjekk hva du skrev rundt den.",
   "removedNotice_other": "{{count}} evidensdeler ble fjernet sammen med en økt. Sjekk hva du skrev rundt dem.",
   "dismiss": "Lukk",
-  "editHere": "Rediger her",
   "editHereFailed": "Redigeringen kunne ikke flyttes hit. Prøv igjen om et øyeblikk.",
   "tryAgain": "Prøv igjen",
   "unsavedChanges": "De siste endringene dine er ikke lagret.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Teksten din nevner kanskje deltakere ({{count}} steder). Å fjerne navn gjelder etiketter, ikke det du har skrevet."
   },
   "banner": {
-    "otherWindow": "Redigeres i et annet vindu.",
     "replaced": "Denne notatboken ble forkastet av «Analyser på nytt». Kopier det du vil beholde.",
     "invalid": "Denne notatboken kunne ikke lagres. Teksten din er fortsatt her; kopier den før du lukker vinduet.",
     "diverged": "Et annet vindu har endret denne notatboken. Den ulagrede teksten din er her fortsatt: kopier det du vil beholde, og forkast den så."

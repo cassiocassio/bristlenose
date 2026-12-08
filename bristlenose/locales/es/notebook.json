@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} evidencia se ha eliminado junto con una sesión. Revisa lo que escribiste a su alrededor.",
   "removedNotice_other": "{{count}} evidencias se han eliminado junto con una sesión. Revisa lo que escribiste a su alrededor.",
   "dismiss": "Descartar",
-  "editHere": "Editar aquí",
   "editHereFailed": "No se ha podido pasar la edición aquí. Inténtalo de nuevo en un momento.",
   "tryAgain": "Reintentar",
   "unsavedChanges": "Tus últimos cambios no se han guardado.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Lo que has escrito puede nombrar a participantes ({{count}} lugares). Quitar los nombres afecta a las etiquetas, no a lo que has escrito."
   },
   "banner": {
-    "otherWindow": "Se está editando en otra ventana.",
     "replaced": "«Reanalizar» ha descartado esta libreta. Copia lo que quieras conservar.",
     "invalid": "No se ha podido guardar esta libreta. Lo que has escrito sigue aquí; cópialo antes de cerrar la ventana.",
     "diverged": "Otra ventana ha cambiado esta libreta. Lo que has escrito sin guardar sigue aquí: copia lo que quieras conservar y luego descártalo."

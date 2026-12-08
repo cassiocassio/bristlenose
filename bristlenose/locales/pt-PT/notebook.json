@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} evidência foi removida juntamente com uma sessão. Verifique o que escreveu à volta dela.",
   "removedNotice_other": "{{count}} evidências foram removidas juntamente com uma sessão. Verifique o que escreveu à volta delas.",
   "dismiss": "Dispensar",
-  "editHere": "Editar aqui",
   "editHereFailed": "Não foi possível passar a edição para aqui. Tente novamente daqui a pouco.",
   "tryAgain": "Tentar novamente",
   "unsavedChanges": "As alterações mais recentes não foram guardadas.",
@@ -54,7 +53,6 @@
     "namesFound_other": "O seu texto pode nomear participantes ({{count}} locais). Remover nomes aplica-se às etiquetas, não ao que escreveu."
   },
   "banner": {
-    "otherWindow": "A ser editado noutra janela.",
     "replaced": "Este caderno foi descartado por “Reanalisar”. Copie o que quiser guardar.",
     "invalid": "Não foi possível guardar este caderno. O seu texto continua aqui; copie-o antes de fechar a janela.",
     "diverged": "Outra janela alterou este caderno. O que escreveu sem guardar continua aqui: copie o que quiser manter e depois descarte-o."

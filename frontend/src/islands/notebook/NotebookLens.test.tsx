@@ -50,6 +50,16 @@ import { installNavigationShims } from "../../shims/navigation";
 import { flushOpenNotebook } from "./notebookFlush";
 import type { NavigateFunction } from "react-router-dom";
 
+// A click in the page asks ProseMirror where the pointer is; jsdom lays nothing out.
+if (!document.elementFromPoint) document.elementFromPoint = () => null;
+// Taking the notebook back puts the keyboard in the page, which scrolls the caret
+// into view and asks a range of text for its rectangles.
+const rangeProto = Range.prototype as unknown as { getClientRects?: () => DOMRect[]; getBoundingClientRect?: () => DOMRect };
+if (!rangeProto.getClientRects) {
+  rangeProto.getClientRects = () => [];
+  rangeProto.getBoundingClientRect = () => new DOMRect();
+}
+
 type Ed = HTMLElement & {
   editor: {
     commands: { insertContentAt: (p: number, c: string) => void };
@@ -242,7 +252,7 @@ describe("the notebook lens keeps the researcher's text", () => {
     await editorDom(); // the drain gives up after 8 s; the text is carried in
   }, 40000);
 
-  it("on Edit Here, holds its text rather than send it over another window's newer writing", async () => {
+  it("taking the notebook back (a click in the page), holds its text rather than send it over another window's newer writing", async () => {
     let server = notebook("", 1);
     let leaseTaken = false;
     const puts: string[] = [];
@@ -266,12 +276,16 @@ describe("the notebook lens keeps the researcher's text", () => {
     render(<NotebookLens />);
     const dom = await editorDom();
     type(dom, "MY OLD WORD");
-    // The save is refused: another window took the notebook and wrote an hour's work.
-    await screen.findByText("Being edited in another window.", undefined, { timeout: 5000 });
+    // The save is refused: another window took the notebook and wrote an hour's
+    // work. No banner says so (§4.5.1): the page stops taking input.
+    await waitFor(() => expect(dom.getAttribute("contenteditable")).toBe("false"), { timeout: 5000 });
+    expect(screen.queryByText("Being edited in another window.")).toBeNull();
     server = notebook("THEIR HOUR OF WORK", 40);
     const sentBefore = puts.length;
+    // A click in the page asks for the notebook back: with unsent text of its
+    // own, by the server (no window on the channel to hand it over).
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Edit Here" }));
+      fireEvent.mouseDown(dom);
     });
     await screen.findByRole("button", { name: "Discard Mine" }, { timeout: 5000 });
     await new Promise((r) => setTimeout(r, 1500));
@@ -284,7 +298,7 @@ describe("the notebook lens keeps the researcher's text", () => {
     await waitFor(() => expect(dom2.editor.getText()).toContain("THEIR HOUR OF WORK"));
   }, 40000);
 
-  it("on Edit Here, saves its text when nothing else was written meanwhile", async () => {
+  it("taking the notebook back (a click in the page), saves its text when nothing else was written meanwhile", async () => {
     const server = notebook("", 1);
     let leaseTaken = false;
     const puts: string[] = [];
@@ -308,9 +322,9 @@ describe("the notebook lens keeps the researcher's text", () => {
     render(<NotebookLens />);
     const dom = await editorDom();
     type(dom, "STILL MINE");
-    await screen.findByText("Being edited in another window.", undefined, { timeout: 5000 });
+    await waitFor(() => expect(dom.getAttribute("contenteditable")).toBe("false"), { timeout: 5000 });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Edit Here" }));
+      fireEvent.mouseDown(dom);
     });
     await waitFor(
       () => expect(puts.filter((p) => p.includes("STILL MINE")).length).toBeGreaterThan(1),

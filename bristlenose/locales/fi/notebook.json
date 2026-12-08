@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} näyttö poistettiin istunnon mukana. Tarkista, mitä kirjoitit sen ympärille.",
   "removedNotice_other": "{{count}} näyttöä poistettiin istunnon mukana. Tarkista, mitä kirjoitit niiden ympärille.",
   "dismiss": "Ohita",
-  "editHere": "Muokkaa tässä",
   "editHereFailed": "Muokkausta ei voitu siirtää tänne. Yritä hetken päästä uudelleen.",
   "tryAgain": "Yritä uudelleen",
   "unsavedChanges": "Viimeisimpiä muutoksia ei ole tallennettu.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Tekstisi saattaa mainita osallistujia ({{count}} kohtaa). Nimien poisto koskee nimiöitä, ei kirjoittamaasi tekstiä."
   },
   "banner": {
-    "otherWindow": "Muokataan toisessa ikkunassa.",
     "replaced": "”Analysoi uudelleen” hylkäsi tämän muistikirjan. Kopioi, mitä haluat säilyttää.",
     "invalid": "Tätä muistikirjaa ei voitu tallentaa. Tekstisi on yhä tässä; kopioi se ennen kuin suljet ikkunan.",
     "diverged": "Toinen ikkuna muutti tätä muistikirjaa. Tallentamaton tekstisi on yhä tässä: kopioi, mitä haluat säilyttää, ja hylkää se sitten."

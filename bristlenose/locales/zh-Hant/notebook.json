@@ -16,7 +16,6 @@
   "droppedBlocks_other": "有 {{count}} 則證據已不在專案中，因此已移除。",
   "removedNotice_other": "有 {{count}} 則證據已隨場次一併移除。請檢查你在其前後所寫的內容。",
   "dismiss": "關閉",
-  "editHere": "在此編輯",
   "editHereFailed": "無法將編輯移至此處。請稍後再試一次。",
   "tryAgain": "再試一次",
   "unsavedChanges": "最新的變更尚未儲存。",
@@ -49,7 +48,6 @@
     "namesFound_other": "你的文字可能提到參與者的名字（{{count}} 處）。移除名字只適用於標籤，不適用於你寫的文字。"
   },
   "banner": {
-    "otherWindow": "正在另一個視窗中編輯。",
     "replaced": "「重新分析」已捨棄這本筆記本。請拷貝你想保留的內容。",
     "invalid": "無法儲存這本筆記本。你寫的內容仍在這裡；請在關閉視窗前先拷貝。",
     "diverged": "另一個視窗已更改此筆記本。你尚未儲存的文字仍在這裡：先拷貝要保留的部分，再捨棄它。"

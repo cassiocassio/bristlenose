@@ -22,6 +22,20 @@ const ONE = `One ${tag}`;
 const TWO = `Two ${tag}`;
 const THREE = `Three ${tag}`;
 
+
+/** The words the server holds for the notebook, read from the page (which
+ *  carries the token). A clean-up waits on this, not on "Saved": the line may
+ *  still show the last save, and the page then closes before the deletion's own. */
+async function savedText(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const token = (window as unknown as { __BRISTLENOSE_AUTH_TOKEN__?: string }).__BRISTLENOSE_AUTH_TOKEN__;
+    const r = await fetch('/api/projects/1/notebook?client=e2e-probe', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    return JSON.stringify((await r.json()).doc);
+  });
+}
+
 /** This run's paragraphs (of one test: `mark`), top to bottom. */
 async function lines(page: Page, mark = tag): Promise<string[]> {
   const all = await page.locator('.bn-nb-doc > p').allInnerTexts();
@@ -54,18 +68,23 @@ async function rightClick(page: Page, words: string): Promise<void> {
   await expect(page.locator('.bn-nb-block-menu')).toBeVisible();
 }
 
+/** Click in the page, as a researcher would to write there, and wait until it edits. */
+async function takePen(page: Page): Promise<void> {
+  await expect(page.locator('.bn-nb-doc')).toBeVisible({ timeout: 15_000 });
+  await expect(async () => {
+    await page.locator('.bn-nb-doc > :first-child').click();
+    await expect(page.locator('.bn-nb-doc[contenteditable="true"]')).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 const shown = (rows: import('@playwright/test').Locator) =>
   rows.evaluateAll((els) => els.filter((el) => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)').length);
 
 test('picks blocks by their grip, apart too, and the block menu moves them', async ({ page }) => {
   await page.goto('/report/notebook/');
   // A page from an earlier run (the other browser's) may still hold the
-  // notebook: take it over, as a researcher would from a second window.
-  const editHere = page.getByRole('button', { name: 'Edit Here' });
-  const doc = page.locator('.bn-nb-doc[contenteditable="true"]');
-  await expect(doc.or(editHere)).toBeVisible({ timeout: 15_000 });
-  if (await editHere.isVisible()) await editHere.click();
-  await expect(doc).toBeVisible({ timeout: 15_000 });
+  // notebook: a click in the page takes it over (§4.5.1).
+  await takePen(page);
   const rows = page.locator('.bn-nb-block-menu [role^="menuitem"]');
 
   // Three lines of writing below the title.
@@ -125,7 +144,7 @@ test('picks blocks by their grip, apart too, and the block menu moves them', asy
         await rightClick(page, left[0]);
         await rows.filter({ hasText: 'Delete' }).click();
         await expect.poll(() => lines(page)).toEqual([]);
-        await expect(page.getByText('Saved')).toBeVisible({ timeout: 10_000 });
+        await expect.poll(() => savedText(page), { timeout: 15_000 }).not.toContain(tag);
       }
     } catch (e) {
       console.warn('notebook-block-menu: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
@@ -139,11 +158,7 @@ test('Copy, Cut and Paste from the menu go through the real clipboard, Paste aft
   test.skip(browserName !== 'chromium', 'clipboard permission is grantable in Chromium only');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/report/notebook/');
-  const editHere = page.getByRole('button', { name: 'Edit Here' });
-  const doc = page.locator('.bn-nb-doc[contenteditable="true"]');
-  await expect(doc.or(editHere)).toBeVisible({ timeout: 15_000 });
-  if (await editHere.isVisible()) await editHere.click();
-  await expect(doc).toBeVisible();
+  await takePen(page);
   const rows = page.locator('.bn-nb-block-menu [role^="menuitem"]');
   const mark = `${tag}c`;
   const [ONE, TWO, THREE] = ['One', 'Two', 'Three'].map((w) => `${w} ${mark}`);
@@ -199,6 +214,7 @@ test('Copy, Cut and Paste from the menu go through the real clipboard, Paste aft
         if (now.length >= left.length) break;
         left = now;
       }
+      await expect.poll(() => savedText(page), { timeout: 15_000 }).not.toContain(mark);
     } catch (e) {
       console.warn('notebook-block-menu: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
     }

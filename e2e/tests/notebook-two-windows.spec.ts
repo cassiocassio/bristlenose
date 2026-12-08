@@ -7,6 +7,8 @@
  * landing: by the check alone that happens about one time in three, so two
  * lines in a row would pass by chance about one run in nine.
  *
+ * The pen (phase 2) moves to the page you click in; no banner says so.
+ *
  * This spec WRITES to the fixture's notebook, so it removes what it wrote.
  */
 import { test, expect, Page } from '@playwright/test';
@@ -17,11 +19,32 @@ const tag = `${Date.now().toString(36)}w`;
 
 async function openEditing(page: Page): Promise<void> {
   await page.goto('/report/notebook/');
-  const editHere = page.getByRole('button', { name: 'Edit Here' });
-  const doc = page.locator('.bn-nb-doc[contenteditable="true"]');
-  await expect(doc.or(editHere)).toBeVisible({ timeout: 15_000 });
-  if (await editHere.isVisible()) await editHere.click();
-  await expect(doc).toBeVisible({ timeout: 15_000 });
+  // The pen follows where you work (§4.5.1): a click in the page takes it.
+  await expect(page.locator('.bn-nb-doc')).toBeVisible({ timeout: 15_000 });
+  await takePen(page);
+}
+
+/** Click in the page, as a researcher would to write there, and wait until it edits. */
+async function takePen(page: Page): Promise<void> {
+  await page.bringToFront();
+  await expect(async () => {
+    await page.locator('.bn-nb-doc > :first-child').click();
+    await expect(page.locator('.bn-nb-doc[contenteditable="true"]')).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+
+/** The words the server holds for the notebook, read from the page (which
+ *  carries the token). A clean-up waits on this, not on "Saved": the line may
+ *  still show the last save, and the page then closes before the deletion's own. */
+async function savedText(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const token = (window as unknown as { __BRISTLENOSE_AUTH_TOKEN__?: string }).__BRISTLENOSE_AUTH_TOKEN__;
+    const r = await fetch('/api/projects/1/notebook?client=e2e-probe', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    return JSON.stringify((await r.json()).doc);
+  });
 }
 
 const lines = async (page: Page) =>
@@ -35,11 +58,10 @@ test('a page that is only reading catches up as soon as the other page saves', a
   await openEditing(writer);
   const reader = await context.newPage();
   await reader.goto('/report/notebook/');
-  // The second page opens read-only: the writer holds the notebook.
-  await expect(reader.getByRole('button', { name: 'Edit Here' })).toBeVisible({ timeout: 15_000 });
-
-  await writer.bringToFront();
-  await writer.locator('.bn-nb-doc > :first-child').click();
+  await expect(reader.locator('.bn-nb-doc')).toBeVisible({ timeout: 15_000 });
+  // The writer works: it holds the pen, and the reader only reads.
+  await takePen(writer);
+  await expect(reader.locator('.bn-nb-doc[contenteditable="false"]')).toBeVisible({ timeout: 5_000 });
   await writer.keyboard.press('End');
   try {
     for (const word of ['One', 'Two']) {
@@ -64,7 +86,7 @@ test('a page that is only reading catches up as soon as the other page saves', a
         if (now.length >= left.length) break;
         left = now;
       }
-      await expect(writer.getByText('Saved')).toBeVisible({ timeout: 10_000 });
+      await expect.poll(() => savedText(writer), { timeout: 15_000 }).not.toContain(tag);
     } catch (e) {
       console.warn('notebook-two-windows: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
     }
@@ -76,7 +98,9 @@ test('a page that is only reading shows the other page\'s typing before it is sa
   await openEditing(writer);
   const reader = await context.newPage();
   await reader.goto('/report/notebook/');
-  await expect(reader.getByRole('button', { name: 'Edit Here' })).toBeVisible({ timeout: 15_000 });
+  await expect(reader.locator('.bn-nb-doc')).toBeVisible({ timeout: 15_000 });
+  await takePen(writer);
+  await expect(reader.locator('.bn-nb-doc[contenteditable="false"]')).toBeVisible({ timeout: 5_000 });
 
   // Hold the writer's saves for 4 s: anything the reader shows before then came
   // over the channel from the writer's page, not from the server.
@@ -86,8 +110,6 @@ test('a page that is only reading shows the other page\'s typing before it is sa
     await route.continue();
   });
   const line = `Live ${tag}`;
-  await writer.bringToFront();
-  await writer.locator('.bn-nb-doc > :first-child').click();
   await writer.keyboard.press('End');
   try {
     await writer.keyboard.press('Enter');
@@ -107,9 +129,65 @@ test('a page that is only reading shows the other page\'s typing before it is sa
         if (now.length >= left.length) break;
         left = now;
       }
-      await expect(writer.getByText('Saved')).toBeVisible({ timeout: 15_000 });
+      await expect.poll(() => savedText(writer), { timeout: 15_000 }).not.toContain(tag);
     } catch (e) {
       console.warn('notebook-two-windows: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
     }
   }
 });
+
+test('the pen moves to the page you click in, and back, with no banner', async ({ context }) => {
+  const one = await context.newPage();
+  await openEditing(one);
+  const two = await context.newPage();
+  await two.goto('/report/notebook/');
+  await expect(two.locator('.bn-nb-doc')).toBeVisible({ timeout: 15_000 });
+  await takePen(one);
+  const a = `Pen one ${tag}`;
+  const b = `Pen two ${tag}`;
+  try {
+    await one.keyboard.press('End');
+    await one.keyboard.press('Enter');
+    await one.keyboard.type(a);
+    await expect(two.locator('.bn-nb-doc > p', { hasText: a })).toBeVisible({ timeout: 2_000 });
+
+    // A click in the other page: it edits, the first only reads.
+    await takePen(two);
+    await expect(one.locator('.bn-nb-doc[contenteditable="false"]')).toBeVisible({ timeout: 5_000 });
+    await expect(two.getByText('Being edited in another window.')).toHaveCount(0);
+    await expect(one.getByText('Being edited in another window.')).toHaveCount(0);
+    await two.locator('.bn-nb-doc > p', { hasText: a }).click();
+    await two.keyboard.press('End');
+    await two.keyboard.press('Enter');
+    await two.keyboard.type(b);
+    await expect(one.locator('.bn-nb-doc > p', { hasText: b })).toBeVisible({ timeout: 2_000 });
+    expect(await lines(two)).toEqual([a, b]);
+
+    // And back.
+    await takePen(one);
+    await expect(two.locator('.bn-nb-doc[contenteditable="false"]')).toBeVisible({ timeout: 5_000 });
+    expect(await lines(one)).toEqual([a, b]);
+    await page_screenshot(one);
+  } finally {
+    try {
+      await takePen(one);
+      let left = await lines(one);
+      while (left.length) {
+        const first = one.locator('.bn-nb-doc > p', { hasText: new RegExp(`${tag}$`) }).first();
+        await first.click({ clickCount: 3 });
+        await one.keyboard.press('Backspace');
+        await one.keyboard.press('Backspace');
+        const now = await lines(one);
+        if (now.length >= left.length) break;
+        left = now;
+      }
+      await expect.poll(() => savedText(one), { timeout: 15_000 }).not.toContain(tag);
+    } catch (e) {
+      console.warn('notebook-two-windows: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
+    }
+  }
+});
+
+async function page_screenshot(page: Page): Promise<void> {
+  await page.screenshot({ path: test.info().outputPath('pen-back.png') });
+}

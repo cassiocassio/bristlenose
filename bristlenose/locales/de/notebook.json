@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} Beleg wurde mit einem Interview entfernt. Prüfen Sie, was Sie darum herum geschrieben haben.",
   "removedNotice_other": "{{count}} Belege wurden mit einem Interview entfernt. Prüfen Sie, was Sie darum herum geschrieben haben.",
   "dismiss": "Schließen",
-  "editHere": "Hier bearbeiten",
   "editHereFailed": "Die Bearbeitung konnte nicht hierher verlegt werden. Versuchen Sie es gleich noch einmal.",
   "tryAgain": "Erneut versuchen",
   "unsavedChanges": "Ihre letzten Änderungen sind nicht gesichert.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Ihr Text nennt vielleicht teilnehmende Personen ({{count}} Stellen). Namen entfernen betrifft Beschriftungen, nicht Ihren Text."
   },
   "banner": {
-    "otherWindow": "Wird in einem anderen Fenster bearbeitet.",
     "replaced": "Dieses Notizbuch wurde durch „Erneut analysieren“ verworfen. Kopieren Sie alles, was Sie behalten möchten.",
     "invalid": "Dieses Notizbuch konnte nicht gesichert werden. Ihr Text ist noch da; kopieren Sie ihn, bevor Sie das Fenster schließen.",
     "diverged": "Ein anderes Fenster hat dieses Notizbuch geändert. Ihr ungesicherter Text ist noch hier: Kopieren Sie, was Sie behalten möchten, und verwerfen Sie ihn dann."

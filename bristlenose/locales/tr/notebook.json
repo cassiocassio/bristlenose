@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} kanıt bir oturumla birlikte kaldırıldı. Çevresine yazdıklarınızı kontrol edin.",
   "removedNotice_other": "{{count}} kanıt bir oturumla birlikte kaldırıldı. Çevresine yazdıklarınızı kontrol edin.",
   "dismiss": "Kapat",
-  "editHere": "Burada Düzenle",
   "editHereFailed": "Düzenleme buraya taşınamadı. Birazdan yeniden deneyin.",
   "tryAgain": "Yeniden Dene",
   "unsavedChanges": "Son değişiklikleriniz kaydedilmedi.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Yazdıklarınızda katılımcı adları geçebilir ({{count}} yer). Adları kaldırmak etiketleri kapsar, yazdıklarınızı değil."
   },
   "banner": {
-    "otherWindow": "Başka bir pencerede düzenleniyor.",
     "replaced": "Bu not defteri “Yeniden Analiz Et” ile atıldı. Saklamak istediklerinizi kopyalayın.",
     "invalid": "Bu not defteri kaydedilemedi. Yazdıklarınız hâlâ burada; pencereyi kapatmadan önce kopyalayın.",
     "diverged": "Başka bir pencere bu not defterini değiştirdi. Kaydedilmemiş yazınız hâlâ burada: saklamak istediğinizi kopyalayın, sonra atın."

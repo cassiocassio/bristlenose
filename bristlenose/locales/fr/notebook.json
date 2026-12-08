@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} élément probant a été supprimé avec un entretien. Vérifiez ce que vous avez écrit autour.",
   "removedNotice_other": "{{count}} éléments probants ont été supprimés avec un entretien. Vérifiez ce que vous avez écrit autour.",
   "dismiss": "Fermer",
-  "editHere": "Modifier ici",
   "editHereFailed": "Impossible de déplacer la modification ici. Réessayez dans un instant.",
   "tryAgain": "Réessayer",
   "unsavedChanges": "Vos dernières modifications ne sont pas enregistrées.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Votre texte nomme peut-être des participants ({{count}} endroits). Retirer les noms concerne les étiquettes, pas ce que vous avez écrit."
   },
   "banner": {
-    "otherWindow": "En cours de modification dans une autre fenêtre.",
     "replaced": "Ce carnet a été abandonné par « Réanalyser ». Copiez ce que vous voulez garder.",
     "invalid": "Impossible d’enregistrer ce carnet. Votre texte est toujours là ; copiez-le avant de fermer la fenêtre.",
     "diverged": "Une autre fenêtre a modifié ce carnet. Ce que vous avez écrit sans l’enregistrer est toujours là : copiez ce que vous voulez garder, puis abandonnez-le."

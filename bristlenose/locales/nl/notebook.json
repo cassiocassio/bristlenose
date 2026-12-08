@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} bewijsstuk is samen met een sessie verwijderd. Controleer wat je eromheen hebt geschreven.",
   "removedNotice_other": "{{count}} bewijsstukken zijn samen met een sessie verwijderd. Controleer wat je eromheen hebt geschreven.",
   "dismiss": "Sluit",
-  "editHere": "Hier bewerken",
   "editHereFailed": "Het bewerken kon niet naar hier worden verplaatst. Probeer het zo opnieuw.",
   "tryAgain": "Probeer opnieuw",
   "unsavedChanges": "Je laatste wijzigingen zijn niet bewaard.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Je tekst noemt misschien deelnemers ({{count}} plekken). Namen verwijderen geldt voor labels, niet voor wat je schreef."
   },
   "banner": {
-    "otherWindow": "Wordt in een ander venster bewerkt.",
     "replaced": "Dit notitieboek is weggegooid door “Opnieuw analyseren”. Kopieer wat je wilt houden.",
     "invalid": "Dit notitieboek kon niet worden bewaard. Je tekst staat er nog; kopieer hem voordat je het venster sluit.",
     "diverged": "Een ander venster heeft dit notitieboek gewijzigd. Je niet-bewaarde tekst staat er nog: kopieer wat je wilt houden en verwijder hem daarna."

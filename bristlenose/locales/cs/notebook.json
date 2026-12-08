@@ -22,7 +22,6 @@
   "removedNotice_many": "{{count}} důkazu bylo odebráno spolu se sezením. Zkontrolujte, co jste kolem něj napsali.",
   "removedNotice_other": "{{count}} důkazů bylo odebráno spolu se sezením. Zkontrolujte, co jste kolem nich napsali.",
   "dismiss": "Zavřít",
-  "editHere": "Upravovat zde",
   "editHereFailed": "Úpravy se nepodařilo přesunout sem. Zkuste to za chvíli znovu.",
   "tryAgain": "Zkusit znovu",
   "unsavedChanges": "Poslední změny nejsou uložené.",
@@ -64,7 +63,6 @@
     "namesFound_other": "Váš text může jmenovat účastníky ({{count}} míst). Odstranění jmen se týká popisků, ne toho, co jste napsali."
   },
   "banner": {
-    "otherWindow": "Upravuje se v jiném okně.",
     "replaced": "Tento zápisník byl zahozen při „Znovu analyzovat“. Zkopírujte si, co chcete zachovat.",
     "invalid": "Tento zápisník se nepodařilo uložit. Váš text tu stále je; zkopírujte si ho, než okno zavřete.",
     "diverged": "Tento zápisník změnilo jiné okno. Váš neuložený text tu stále je: zkopírujte, co chcete zachovat, a pak ho zahoďte."

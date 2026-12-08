@@ -69,7 +69,15 @@ import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMe
 import { getCodebook, getPeople } from "../../utils/api";
 import { getTagBg } from "../../utils/colours";
 import { NotebookSaver, type SaveState } from "./saver";
-import { dispatchKeepingPlace, liveReplace, openLiveChannel, type LiveChannel, type LiveFields, type LiveMessage } from "./liveChannel";
+import {
+  dispatchKeepingPlace,
+  liveReplace,
+  openLiveChannel,
+  type LiveChannel,
+  type LiveFields,
+  type LiveMessage,
+  type LiveSnapshot,
+} from "./liveChannel";
 import {
   dismissNotice,
   getNotebook,
@@ -283,6 +291,13 @@ export function setLiveQuietMsForTests(ms: number): void {
 }
 /** Snapshots go out at most this often while typing continues. */
 const LIVE_POST_MS = 50;
+/** No answer to "pen?" in this long: no window holds the pen on the channel
+ *  (it closed, or it is in another browser), so the lease is taken from the
+ *  server. */
+const PEN_SILENCE_MS = 300;
+/** The holder said "wait" and is saving: this long without "pen" or "no"
+ *  means it went away mid-save. */
+const PEN_SAVE_MS = 8000;
 
 /** The lens: loads the notebook, then mounts the editor with it. */
 export function NotebookLens() {
@@ -1446,13 +1461,25 @@ function NotebookEditor({
     speaksRef.current = speaks;
   }, [holds, speaks]);
   const liveChannel = useRef<LiveChannel | null>(null);
+  /** The pen's epoch as this window last knew it: it only rises, one per
+   *  handover. A snapshot of an older epoch is from a window that has since
+   *  stood down; a holder that hears a newer one stands down (§4.5.1). */
+  const epoch = useRef(0);
+  /** This window asked for the pen and is waiting: the timer is the silence
+   *  that means no window holds it on the channel. */
+  const asking = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** This window is saving to hand the pen over. */
+  const handing = useRef(false);
+  /** Edit Here's path, which takes the lease from the server and keeps any
+   *  unsaved text: the pen's fallback when no window answers on the channel. */
+  const takeFromServer = useRef<() => Promise<void>>(async () => {});
   /** The block fields of the last snapshot: rows fetched later keep them. */
   const liveFields = useRef<LiveFields | null>(null);
   const postTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const postNow = useCallback(() => {
     if (!speaksRef.current || !liveChannel.current) return;
     const snap = saver.snapshotForLive();
-    liveChannel.current.post({ kind: "snapshot", from: client, lineage: saver.currentLineage, ...snap });
+    liveChannel.current.post({ kind: "snapshot", from: client, lineage: saver.currentLineage, epoch: epoch.current, ...snap });
   }, [client, saver]);
   const postSoon = useCallback(() => {
     if (postTimer.current !== null || !speaksRef.current) return;
@@ -1520,21 +1547,26 @@ function NotebookEditor({
   const onLive = useRef<(m: LiveMessage) => void>(() => {});
   // The handler reads this render's editor and saver: kept current after each render.
   useLayoutEffect(() => {
-    onLive.current = (m: LiveMessage) => {
-      if (m.from === client || !editor || editor.isDestroyed) return;
-      if (m.kind === "hello") {
-        if (holdsRef.current) postNow();
-        return;
-      }
-      if (holdsRef.current || saveState.kind === "replaced") return;
+    if (!editor) return;
+    const post = (msg: LiveMessage) => liveChannel.current?.post(msg);
+    /** Stop editing without a word: the window reads on, live. */
+    const standDown = () => {
+      holdsRef.current = false;
+      speaksRef.current = false;
+      readOnlyRef.current = true;
+      setLeaseLost(true);
+    };
+    /** Show what the editing window shows; false when it was not taken. */
+    const applySnapshot = (m: LiveSnapshot): boolean => {
+      if (saveState.kind === "replaced") return false;
       // Another notebook (a Re-analyse): the server says which, and replaced
       // is shown. A notebook with no lineage yet (never saved) is the same one.
       if (m.lineage && saver.currentLineage && m.lineage !== saver.currentLineage) {
         void syncFromServerRef.current();
-        return;
+        return false;
       }
       // Text of this window's own, unsent, is never replaced (§4.5).
-      if (saver.hasUnsaved || !carryMerged.current || editor.view.composing) return;
+      if (saver.hasUnsaved || !carryMerged.current || editor.view.composing) return false;
       lastLiveAt.current = Date.now();
       armQuiet();
       const before = liveFields.current;
@@ -1565,8 +1597,161 @@ function NotebookEditor({
         for (const id of shown) if (!blocksRef.current.has(id)) askedRows.current.add(id);
         void fetchRows();
       }
+      return true;
+    };
+    /** The editing window was asked for the pen: save, then hand it over. */
+    const handOver = async (to: string) => {
+      if (!speaksRef.current || handing.current) {
+        post({ kind: handing.current ? "wait" : "no", from: client, to });
+        return;
+      }
+      handing.current = true;
+      post({ kind: "wait", from: client, to });
+      try {
+        // Never under an input method's composition (§4.5).
+        if (editor.view.composing) {
+          await new Promise<void>((done) =>
+            editor.view.dom.addEventListener("compositionend", () => done(), { once: true }),
+          );
+        }
+        const saved = await saver.flush();
+        if (!saved || !holdsRef.current || editor.isDestroyed) {
+          post({ kind: "no", from: client, to });
+          return;
+        }
+        epoch.current += 1;
+        post({
+          kind: "pen",
+          from: client,
+          to,
+          revision: saver.currentRevision,
+          lineage: saver.currentLineage,
+          epoch: epoch.current,
+          ...saver.snapshotForLive(),
+        });
+        standDown();
+      } finally {
+        handing.current = false;
+      }
+    };
+    /** The pen arrived: this window edits, from what the other window saved. */
+    const takePen = (m: Extract<LiveMessage, { kind: "pen" }>) => {
+      applySnapshot(m);
+      epoch.current = m.epoch;
+      saver.rebase(m.revision, m.lineage);
+      const now = editor.getJSON() as NotebookDocNode;
+      agreedIds.current = new Set(evidenceIds(now));
+      agreedProse.current = proseOf(now);
+      saver.baseline();
+      saver.resume();
+      holdsRef.current = true;
+      readOnlyRef.current = false;
+      setLeaseLost(false);
+      setSaveState({ kind: "saved" });
+      post({ kind: "taken", from: client, epoch: m.epoch });
+      // The click or key that asked for the pen was in this page: once it is
+      // editable (the next frame), the keyboard is here.
+      requestAnimationFrame(() => {
+        if (!editor.isDestroyed && document.hasFocus()) editor.view.focus();
+      });
+      // The server's lease follows the pen; the save that carries the next edit
+      // renews it too.
+      void takeLease(client).catch(() => {});
+    };
+    onLive.current = (m: LiveMessage) => {
+      if (m.from === client || editor.isDestroyed) return;
+      if ("to" in m && m.to !== client) {
+        // The pen went to another window while this one was waiting: ask again,
+        // and the new holder answers.
+        if (m.kind === "pen" && asking.current !== null) {
+          clearTimeout(asking.current);
+          asking.current = null;
+          claimPen.current();
+        }
+        return;
+      }
+      switch (m.kind) {
+        case "hello":
+          if (holdsRef.current) postNow();
+          return;
+        case "pen?":
+          if (holdsRef.current) void handOver(m.from);
+          return;
+        case "wait":
+          // The holder is saving: a slow save is not silence.
+          if (asking.current !== null) {
+            clearTimeout(asking.current);
+            asking.current = setTimeout(() => {
+              asking.current = null;
+              void takeFromServer.current();
+            }, PEN_SAVE_MS);
+          }
+          return;
+        case "no":
+          if (asking.current !== null) clearTimeout(asking.current);
+          asking.current = null;
+          return;
+        case "pen":
+          if (asking.current !== null) clearTimeout(asking.current);
+          asking.current = null;
+          takePen(m);
+          return;
+        case "taken":
+          if (m.epoch > epoch.current) {
+            epoch.current = m.epoch;
+            if (holdsRef.current) standDown();
+          }
+          return;
+        case "snapshot":
+          if (m.epoch < epoch.current) return; // from a window that has since stood down
+          if (holdsRef.current) {
+            // Another window edits under a newer pen: this one stands down.
+            if (m.epoch > epoch.current) {
+              epoch.current = m.epoch;
+              standDown();
+            }
+            return;
+          }
+          epoch.current = m.epoch;
+          applySnapshot(m);
+          return;
+      }
     };
   });
+  /** Ask for the pen: on coming forward, or on a click or a key in the page. */
+  const claimPen = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    claimPen.current = () => {
+      if (holdsRef.current || asking.current !== null || !editor || editor.isDestroyed) return;
+      // A window holding writing the server moved past keeps it, to copy; one
+      // replaced by Re-analyse, or refused during a run, has nothing to take.
+      if (diverged || saveState.kind === "replaced" || saveState.kind === "paused") return;
+      // Unsent text of this window's own goes by Edit Here's path, which checks
+      // it against the server's before sending it (§4.5).
+      if (saver.hasUnsaved || !carryMerged.current || !liveChannel.current) {
+        void takeFromServer.current();
+        return;
+      }
+      liveChannel.current.post({ kind: "pen?", from: client });
+      asking.current = setTimeout(() => {
+        asking.current = null;
+        void takeFromServer.current();
+      }, PEN_SILENCE_MS);
+    };
+  });
+  useEffect(() => {
+    if (!editor) return;
+    const claim = () => claimPen.current();
+    const dom = editor.view.dom;
+    window.addEventListener("focus", claim);
+    dom.addEventListener("mousedown", claim);
+    dom.addEventListener("keydown", claim);
+    return () => {
+      window.removeEventListener("focus", claim);
+      dom.removeEventListener("mousedown", claim);
+      dom.removeEventListener("keydown", claim);
+    };
+  }, [editor]);
   // A window that stops being the editor (it lost the open-together claim, or
   // another window took the notebook) ignored every snapshot while it held:
   // it asks for what the editing window shows.
@@ -1583,6 +1768,8 @@ function NotebookEditor({
     return () => {
       if (postTimer.current !== null) clearTimeout(postTimer.current);
       postTimer.current = null;
+      if (asking.current !== null) clearTimeout(asking.current);
+      asking.current = null;
       if (quietTimer.current !== null) clearTimeout(quietTimer.current);
       quietTimer.current = null;
       liveChannel.current = null;
@@ -1701,6 +1888,10 @@ function NotebookEditor({
     void syncFromServer();
   }, [client, onReload, saver, syncFromServer, t, setStatus]);
 
+  useLayoutEffect(() => {
+    takeFromServer.current = editHere;
+  }, [editHere]);
+
   const discardMine = useCallback(() => {
     saver.discard();
     onReload();
@@ -1731,14 +1922,6 @@ function NotebookEditor({
 
   return (
     <section className="bn-notebook" data-readonly={readOnly || undefined}>
-      {leaseLost || saveState.kind === "leaseHeld" ? (
-        <div className="bn-nb-banner" role="note">
-          <span>{t("banner.otherWindow")}</span>
-          <button type="button" className="bn-nb-banner-btn" onClick={editHere}>
-            {t("editHere")}
-          </button>
-        </div>
-      ) : null}
       {diverged ? (
         <div className="bn-nb-banner" role="note">
           <span>{t("banner.diverged")}</span>

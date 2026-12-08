@@ -22,7 +22,6 @@
   "removedNotice_many": "{{count}} dowodów zostało usuniętych razem z sesją. Sprawdź tekst wokół nich.",
   "removedNotice_other": "{{count}} dowodu zostało usunięte razem z sesją. Sprawdź tekst wokół niego.",
   "dismiss": "Odrzuć",
-  "editHere": "Edytuj tutaj",
   "editHereFailed": "Nie udało się przenieść edycji tutaj. Spróbuj ponownie za chwilę.",
   "tryAgain": "Spróbuj ponownie",
   "unsavedChanges": "Ostatnie zmiany nie zostały zapisane.",
@@ -64,7 +63,6 @@
     "namesFound_other": "Twój tekst może wymieniać uczestników ({{count}} miejsca). Usuwanie nazwisk dotyczy etykiet, nie tego, co napisano."
   },
   "banner": {
-    "otherWindow": "Trwa edycja w innym oknie.",
     "replaced": "Ten notatnik został odrzucony przez „Analizuj ponownie”. Skopiuj to, co chcesz zachować.",
     "invalid": "Nie udało się zapisać tego notatnika. Twój tekst nadal tu jest; skopiuj go przed zamknięciem okna.",
     "diverged": "Inne okno zmieniło ten notatnik. Twój niezapisany tekst nadal tu jest: skopiuj to, co chcesz zachować, a potem go odrzuć."

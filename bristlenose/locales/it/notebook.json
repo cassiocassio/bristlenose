@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} evidenza è stata rimossa insieme a una sessione. Controlla cosa avevi scritto intorno.",
   "removedNotice_other": "{{count}} evidenze sono state rimosse insieme a una sessione. Controlla cosa avevi scritto intorno.",
   "dismiss": "Ignora",
-  "editHere": "Modifica qui",
   "editHereFailed": "Impossibile spostare qui la modifica. Riprova tra un momento.",
   "tryAgain": "Riprova",
   "unsavedChanges": "Le ultime modifiche non sono state salvate.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Il tuo testo potrebbe nominare dei partecipanti ({{count}} punti). Rimuovere i nomi riguarda le etichette, non ciò che hai scritto."
   },
   "banner": {
-    "otherWindow": "In modifica in un’altra finestra.",
     "replaced": "Questo taccuino è stato scartato da “Rianalizza”. Copia ciò che vuoi conservare.",
     "invalid": "Impossibile salvare questo taccuino. Il tuo testo è ancora qui; copialo prima di chiudere la finestra.",
     "diverged": "Un’altra finestra ha modificato questo taccuino. Il testo non salvato è ancora qui: copia ciò che vuoi tenere, poi scartalo."

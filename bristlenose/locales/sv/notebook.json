@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} evidensdel togs bort tillsammans med en session. Kontrollera vad du skrev runt den.",
   "removedNotice_other": "{{count}} evidensdelar togs bort tillsammans med en session. Kontrollera vad du skrev runt dem.",
   "dismiss": "Avfärda",
-  "editHere": "Redigera här",
   "editHereFailed": "Redigeringen kunde inte flyttas hit. Försök igen om en stund.",
   "tryAgain": "Försök igen",
   "unsavedChanges": "Dina senaste ändringar har inte sparats.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Din text kanske nämner deltagare ({{count}} ställen). Att ta bort namn gäller etiketter, inte det du har skrivit."
   },
   "banner": {
-    "otherWindow": "Redigeras i ett annat fönster.",
     "replaced": "Den här anteckningsboken kastades av ”Analysera igen”. Kopiera det du vill behålla.",
     "invalid": "Den här anteckningsboken kunde inte sparas. Din text finns kvar här; kopiera den innan du stänger fönstret.",
     "diverged": "Ett annat fönster har ändrat den här anteckningsboken. Din osparade text finns kvar här: kopiera det du vill behålla och släng den sedan."

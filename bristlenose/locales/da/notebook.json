@@ -18,7 +18,6 @@
   "removedNotice_one": "{{count}} evidensdel blev fjernet sammen med en session. Tjek, hvad du skrev omkring den.",
   "removedNotice_other": "{{count}} evidensdele blev fjernet sammen med en session. Tjek, hvad du skrev omkring dem.",
   "dismiss": "Afvis",
-  "editHere": "Redigér her",
   "editHereFailed": "Redigeringen kunne ikke flyttes hertil. Prøv igen om et øjeblik.",
   "tryAgain": "Prøv igen",
   "unsavedChanges": "Dine seneste ændringer er ikke gemt.",
@@ -54,7 +53,6 @@
     "namesFound_other": "Din tekst nævner måske deltagere ({{count}} steder). At fjerne navne gælder etiketter, ikke det, du har skrevet."
   },
   "banner": {
-    "otherWindow": "Redigeres i et andet vindue.",
     "replaced": "Denne notesbog blev kasseret af „Analysér igen“. Kopiér det, du vil beholde.",
     "invalid": "Denne notesbog kunne ikke gemmes. Din tekst er her stadig; kopiér den, før du lukker vinduet.",
     "diverged": "Et andet vindue har ændret denne notesbog. Din ikke-gemte tekst er her stadig: kopiér det, du vil beholde, og kassér den derefter."

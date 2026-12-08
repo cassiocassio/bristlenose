@@ -43,7 +43,7 @@ vi.mock("./notebookApi", async (importOriginal) => ({
   newClientId: () => `window-${++nextClient}`,
 }));
 
-import { NotebookLens } from "./NotebookLens";
+import { NotebookLens, setLiveQuietMsForTests } from "./NotebookLens";
 
 type Ed = HTMLElement & {
   editor: {
@@ -202,6 +202,34 @@ describe("every window is live (§4.5.1)", () => {
       const d = b.querySelector(".bn-nb-doc") as Ed | null;
       expect(d?.editor.getText()).toContain("TYPED BEFORE THE OTHER OPENED");
     }, { timeout: 12000 });
+  }, 30000);
+
+  it("follows a notebook that has no lineage yet in one window and has one in the other", async () => {
+    // A new notebook: the first window loads it before it exists (no lineage),
+    // the second after the first window's claim made it.
+    let loads = 0;
+    twoWindows(() => ({ ...notebook(""), lineage: loads++ === 0 ? null : "L" }));
+    const [writer, reader] = await mountTwo();
+    type(writer, "FIRST WORDS");
+    await waitFor(() => expect(reader.editor.getText()).toContain("FIRST WORDS"), { timeout: 3000 });
+  }, 30000);
+
+  it("checks the server once the channel goes quiet, whether or not the revision moved", async () => {
+    // The editing window may have gone without saving its last words.
+    setLiveQuietMsForTests(300);
+    try {
+      const { gets, holder } = twoWindows();
+      const [writer, reader] = await mountTwo();
+      type(writer, "UNSAVED LAST WORDS");
+      await waitFor(() => expect(reader.editor.getText()).toContain("UNSAVED LAST WORDS"), { timeout: 3000 });
+      const readerGets = () => gets.filter((id) => id !== holder.id).length;
+      const before = readerGets();
+      await waitFor(() => expect(readerGets()).toBeGreaterThan(before), { timeout: 3000 });
+      // The server never got them: the reader shows what is saved.
+      await waitFor(() => expect(reader.editor.getText()).not.toContain("UNSAVED LAST WORDS"), { timeout: 3000 });
+    } finally {
+      setLiveQuietMsForTests(10_000);
+    }
   }, 30000);
 
   it("a following window leaves the server's older copy alone while the editing window is live", async () => {

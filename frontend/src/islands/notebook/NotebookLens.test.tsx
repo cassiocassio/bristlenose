@@ -1042,7 +1042,22 @@ describe("a right-click on a quote in the notebook (N18)", () => {
     window.history.replaceState(null, "", "/report/notebook/");
     menu("star");
     expect(quotesCtx.toggleStar).toHaveBeenCalledWith("q-p1-1", true);
-    menu("toggleNotebook");
+    // The removal scrolls the caret into view, which asks a range of text for its
+    // rectangles; jsdom lays nothing out.
+    const proto = Range.prototype as unknown as { getClientRects?: () => DOMRect[]; getBoundingClientRect?: () => DOMRect };
+    const had = "getClientRects" in proto;
+    if (!had) {
+      proto.getClientRects = () => [];
+      proto.getBoundingClientRect = () => new DOMRect();
+    }
+    try {
+      menu("toggleNotebook");
+    } finally {
+      if (!had) {
+        delete proto.getClientRects;
+        delete proto.getBoundingClientRect;
+      }
+    }
     expect(dom.querySelector(".bn-nb-evidence")).toBeNull();
     expect(ed.getText()).toContain("Lead");
   }, 40000);
@@ -1112,6 +1127,24 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
       }
     }
   };
+  /** The same, for an act that finishes after an await (a Cut lands once the
+   *  clipboard has answered). */
+  const layoutlessAsync = async (fn: () => Promise<void>) => {
+    const proto = Range.prototype as unknown as { getClientRects?: () => DOMRect[]; getBoundingClientRect?: () => DOMRect };
+    const had = "getClientRects" in proto;
+    if (!had) {
+      proto.getClientRects = () => [];
+      proto.getBoundingClientRect = () => new DOMRect();
+    }
+    try {
+      await fn();
+    } finally {
+      if (!had) {
+        delete proto.getClientRects;
+        delete proto.getBoundingClientRect;
+      }
+    }
+  };
   const rightClick = (el: Element) =>
     act(() => {
       el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
@@ -1166,11 +1199,13 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
     // Written whole: the card goes.
     vi.stubGlobal("navigator", { ...navigator, clipboard: { write: async () => {}, writeText: async () => {} } });
     rightClick(cardOf(dom, 0));
-    await act(async () => {
-      fireEvent.click(screen.getByText("Cut"));
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await layoutlessAsync(() =>
+      act(async () => {
+        fireEvent.click(screen.getByText("Cut"));
+        await Promise.resolve();
+        await Promise.resolve();
+      }),
+    );
     expect(order(dom)).toBe("Study Lead End");
     // On words not picked: the browser's own menu, never ours.
     const lead = dom.querySelector("p")!;

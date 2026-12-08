@@ -110,14 +110,19 @@ function readingPlace(view: EditorView): { index: number; top: number } | null {
 }
 
 /** Dispatch a live replace keeping the reader's place: the block they were
- *  reading stays where it was on screen. WebKit has no scroll anchoring. */
+ *  reading stays where it was on screen. When the change covers that block,
+ *  the first unchanged block after it holds still instead. WebKit has no
+ *  scroll anchoring. */
 export function dispatchKeepingPlace(view: EditorView, change: LiveReplace): void {
   const place = readingPlace(view);
+  let anchor = place?.index ?? -1;
+  if (anchor >= change.start && anchor < change.endBefore) anchor = change.endBefore;
+  const before = view.dom.children[anchor]?.getBoundingClientRect().top;
   view.dispatch(change.tr);
-  if (!place || place.index >= change.start && place.index < change.endBefore) return;
-  const index = place.index < change.start ? place.index : place.index + (change.endAfter - change.endBefore);
+  if (before === undefined) return;
+  const index = anchor < change.start ? anchor : anchor + (change.endAfter - change.endBefore);
   const el = view.dom.children[index];
   if (!el) return;
-  const moved = el.getBoundingClientRect().top - place.top;
+  const moved = el.getBoundingClientRect().top - before;
   if (moved) scrollerOf(view.dom)?.scrollBy(0, moved);
 }

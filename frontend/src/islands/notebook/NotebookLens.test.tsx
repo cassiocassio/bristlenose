@@ -45,7 +45,15 @@ import { addBelow } from "./GutterPlus";
 import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
 import i18n from "../../i18n";
 import { _resetEmbeddedCache } from "../../utils/embedded";
-import { blockMenuAt } from "../../utils/contextPlace";
+import type { BlockMenuEvent, ContextBlockItem } from "../../utils/contextPlace";
+
+/** The block menu the lens leaves on a right-click at `el`, as the report's own
+ *  listener reads it, or null where the right-click is not on its blocks. */
+function blockMenuAt(el: Element): ContextBlockItem[][] | null {
+  const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+  el.dispatchEvent(e);
+  return (e as BlockMenuEvent).bnBlocks ?? null;
+}
 import { installNavigationShims } from "../../shims/navigation";
 import { flushOpenNotebook } from "./notebookFlush";
 import type { NavigateFunction } from "react-router-dom";

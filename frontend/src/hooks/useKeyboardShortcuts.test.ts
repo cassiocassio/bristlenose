@@ -1717,6 +1717,26 @@ describe("a right-click tells the Mac app what it landed on", () => {
     unmount();
   });
 
+  it("carries the notebook's block menu, which the lens leaves on the right-click before this listener runs", () => {
+    const { unmount } = renderWithProviders();
+    const block = document.createElement("p");
+    document.body.appendChild(block);
+    const menu = [[{ command: "copy", key: "notebook:blockMenu.copy" }]];
+    // The lens listens in the capture phase on window, which runs before the
+    // report's capture listener on document (NotebookLens.tsx).
+    const lens = (e: MouseEvent) => {
+      if (e.target === block) (e as MouseEvent & { bnBlocks?: unknown }).bnBlocks = menu;
+    };
+    window.addEventListener("contextmenu", lens, true);
+    act(() => { block.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    act(() => { document.body.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })); });
+    window.removeEventListener("contextmenu", lens, true);
+    expect((targets()[0] as { blocks?: unknown }).blocks).toEqual(menu);
+    expect((targets()[1] as { blocks?: unknown }).blocks).toBeUndefined();
+    block.remove();
+    unmount();
+  });
+
   it("marks a card in the notebook's page, whose menu is the notebook's own", () => {
     const { unmount } = renderWithProviders();
     const page = document.createElement("div");

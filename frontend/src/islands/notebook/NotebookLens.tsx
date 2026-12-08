@@ -35,7 +35,7 @@ import { EvidenceGuard, FROM_SERVER, REMOVE_EVIDENCE, evidenceNode } from "./evi
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
 import { postNotebookMoveState, postNotebookUndoState } from "./notebookBridge";
-import { inNotebookPage, momentPlace, setBlockMenuSource } from "../../utils/contextPlace";
+import { inNotebookPage, momentPlace, type BlockMenuEvent } from "../../utils/contextPlace";
 import { copyQuotesToClipboard } from "../../utils/exportActions";
 import { quotesPath } from "../../utils/quotesLink";
 import { reportHref } from "../../utils/reportHref";
@@ -935,10 +935,13 @@ function NotebookEditor({
     if (!editor) return;
     // The Mac app: the right-click message carries the menu (useKeyboardShortcuts).
     if (isEmbedded()) {
-      const stop = setBlockMenuSource((target) => {
-        const menu = menuFor(target);
-        return menu?.length ? blockMenuWire(menu) : null;
-      });
+      const onRightClick = (e: MouseEvent) => {
+        if (!(e.target instanceof Element)) return;
+        const menu = menuFor(e.target);
+        if (menu?.length) (e as BlockMenuEvent).bnBlocks = blockMenuWire(menu);
+      };
+      window.addEventListener("contextmenu", onRightClick, true);
+      const stop = () => window.removeEventListener("contextmenu", onRightClick, true);
       const onMenu = (e: Event) => {
         const detail = (e as CustomEvent<{ action?: string; payload?: { command?: BlockCommand | "cutWritten" }; result?: unknown }>).detail;
         // The answer goes back to the app (bridge.ts `menuAction`): Paste's says

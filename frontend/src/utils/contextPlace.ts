@@ -150,22 +150,12 @@ export interface ContextBlockItem {
   checked?: boolean;
 }
 
-/** Where the notebook lens answers "is this right-click on its blocks, and what is
- *  their menu?" (one lens at a time; null when none is showing). The answer may
- *  pick the block first, as the Finder does. */
-let blockMenuSource: ((target: Element) => ContextBlockItem[][] | null) | null = null;
-
-export function setBlockMenuSource(source: (target: Element) => ContextBlockItem[][] | null): () => void {
-  blockMenuSource = source;
-  return () => {
-    if (blockMenuSource === source) blockMenuSource = null;
-  };
-}
-
-/** The block menu for a right-click at `target`, or null where it is not on the notebook's blocks. */
-export function blockMenuAt(target: Element | null): ContextBlockItem[][] | null {
-  return target && blockMenuSource ? blockMenuSource(target) : null;
-}
+/** A right-click the notebook lens has answered: on its blocks, it leaves their
+ *  whole menu on the event (`bnBlocks`), in the capture phase on `window`, which
+ *  runs before the report's own listener on `document`. The answer may pick the
+ *  block first, as the Finder does. On the event, not in a registry here: this
+ *  module is on first paint, and the lens is not (bundle budget, 8 Dec 2026). */
+export type BlockMenuEvent = MouseEvent & { bnBlocks?: ContextBlockItem[][] };
 
 /** Whether a non-empty text selection reaches into `el`. */
 /** On a quote in the notebook's page (§13, N18), not in a field of its own (its

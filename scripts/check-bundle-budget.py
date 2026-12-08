@@ -85,7 +85,13 @@ STATIC = ROOT / "bristlenose/server/static"
 # (main.tsx), the export-build page boot's serve no-op, and the Export menu's
 # notebook rows, each a lazy stub. Measured 227,112 B in the same 38 chunks: the
 # dialogs, the menu's rows, the walker and every string are lazy or export-only.
-BUDGET_BYTES = 228 * 1000
+# Raised 228 -> 229 kB on 8 Dec 2026, same branch, by the owner's decision. The
+# branch was already over before the Notebook tab's gulp: 228,206 B at 818d47b15.
+# The gulp itself is lazy (notebookGulp.ts, in the notebook chunk) and costs first
+# paint only its preload-map entry: 228,218 B at 960342029, and 228,100 B at
+# 6f2a3597c after the notebook's write channel left first paint. The overage is the
+# notebook work since 3 Dec, a few bytes per commit, not one chunk gone eager.
+BUDGET_BYTES = 229 * 1000
 
 # Both forms the entry document uses to make the browser fetch a chunk before
 # first paint. A `<link rel="prefetch">` would NOT belong here; nothing emits

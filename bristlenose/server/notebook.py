@@ -48,6 +48,73 @@ from bristlenose.server.models import (
 )
 
 LEASE_SECONDS = 60
+
+#: A block's own version of the card it shows (owner, 8 Dec 2026;
+#: docs/design-notebook-editing-generated.md §0, §6): the researcher's words in
+#: place of generated ones (``text``, by field id) and the pieces they removed
+#: (``hidden``, by piece id). Generic on purpose: each kind of card names its
+#: own ids (a signal card: ``finding``, ``claim``, ``b:<assertion>``,
+#: ``q:<quote>``, ``chip``, ``headline``, ``footer``), so the next kind (a
+#: discussion item) needs no new storage. Only the renderer knows what an id means.
+_CARD_KEYS = frozenset({"text", "hidden"})
+_CARD_ID_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:_.-")
+_CARD_MAX_IDS = 256
+
+
+def _card_id(value: Any, where: str) -> str:
+    if not isinstance(value, str) or not 0 < len(value) <= 96 or not set(value) <= _CARD_ID_CHARS:
+        raise schema.NotebookInvalidError(where, "bad piece id")
+    return value
+
+
+def _card_text(value: Any, where: str) -> str:
+    lim = schema.limits()["title_note_chars"]
+    if (
+        not isinstance(value, str)
+        or len(value) > lim
+        or schema.has_lone_surrogate(value)
+        or "\x00" in value
+    ):
+        raise schema.NotebookInvalidError(where, "too long or not text")
+    return value
+
+
+def normalise_card(value: Any, where: str) -> str | None:
+    """A block's own version of its card, as stored: canonical JSON, or None
+    for "as generated". Refuses anything but ``text`` (piece id to plain text)
+    and ``hidden`` (piece ids)."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise schema.NotebookInvalidError(where, "not an object")
+    unknown = set(value) - _CARD_KEYS
+    if unknown:
+        raise schema.NotebookInvalidError(where, f"unknown key {sorted(unknown)[0]!r}")
+    out: dict[str, Any] = {}
+    text = value.get("text")
+    if text is not None:
+        if not isinstance(text, dict) or len(text) > _CARD_MAX_IDS:
+            raise schema.NotebookInvalidError(f"{where}.text", "not an object of words")
+        kept = {
+            _card_id(k, f"{where}.text"): _card_text(v, f"{where}.text.{k}")
+            for k, v in text.items()
+            if v is not None
+        }
+        if kept:
+            out["text"] = kept
+    hidden = value.get("hidden")
+    if hidden is not None:
+        if not isinstance(hidden, list) or len(hidden) > _CARD_MAX_IDS:
+            raise schema.NotebookInvalidError(f"{where}.hidden", "not a list of pieces")
+        names = {_card_id(h, f"{where}.hidden") for h in hidden}
+        if names:
+            out["hidden"] = sorted(names)
+    return json.dumps(out, sort_keys=True, ensure_ascii=False) if out else None
+
+
+def card_out(row: NotebookBlock) -> dict[str, Any] | None:
+    """The block's stored card, as the editor and the outputs read it."""
+    return _loads(row.card) if row.card else None
 DETACHED_TTL_DAYS = 30
 _MAX_REF_BYTES = 1024
 
@@ -243,6 +310,7 @@ def _block_out(row: NotebookBlock, resolved: Any) -> dict[str, Any]:
         "title": row.title or "",
         "note": row.note or "",
         "clipOpen": bool(row.clip_open),
+        "card": card_out(row),
         "attached": bool(row.attached),
         "status": resolved.status,
         "reason": resolved.reason,
@@ -482,6 +550,7 @@ def _create_signal_block(
         "attached": bool(row.attached),
         "title": row.title or "",
         "note": row.note or "",
+        "card": card_out(row),
     }
 
 
@@ -582,6 +651,8 @@ def _replayed(
             return None
         if "clipOpen" in fields and bool(fields.get("clipOpen")) != bool(row.clip_open):
             return None
+        if "card" in fields and fields["card"] != row.card:
+            return None
     dropped: list[str] = []
     for bid in block_ids:
         if bid not in kept and bid not in dropped:
@@ -605,6 +676,9 @@ def save(db: Session, project: Project, req: SaveRequest) -> dict[str, Any]:
                 or "\x00" in value
             ):
                 raise schema.NotebookInvalidError(f"blocks.{bid}.{key}", "too long or not text")
+        # Canonical before the replay check compares it with the stored one.
+        if "card" in fields:
+            fields["card"] = normalise_card(fields["card"], f"blocks.{bid}.card")
 
     _lock(db, project.id)
     replayed = _replayed(db, project.id, req, validated.doc, validated.block_ids)
@@ -657,6 +731,10 @@ def save(db: Session, project: Project, req: SaveRequest) -> dict[str, Any]:
             target.note = fields.get("note") or None
         if "clipOpen" in fields:
             target.clip_open = bool(fields.get("clipOpen"))
+        # A card's own version; a quote block has none in v1 (its quote is
+        # edited as a quote, everywhere: owner, 8 Dec 2026).
+        if "card" in fields and target.kind != "quote":
+            target.card = fields["card"]
     nb.doc = _dump(_keep_first(validated.doc, keep_set))
     nb.schema_version = schema.schema_version()
     db.commit()

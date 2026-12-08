@@ -149,10 +149,15 @@ function blocks(list: IrBlock[] = []): ReactNode[] {
           <figure key={n} className="bn-nbp-evidence bn-nbp-signal">
             {b.title ? <p className="bn-nbp-evidence-title">{b.title}</p> : null}
             <blockquote>
-              <p>
-                <strong>{b.label ?? ""}</strong>
-                {b.place ? ` · ${b.place}` : null}
-              </p>
+              {/* A piece the block removed is left out, the head line too
+                  (docs/design-notebook-editing-generated.md §0). */}
+              {b.label || b.place ? (
+                <p>
+                  {b.label ? <strong>{b.label}</strong> : null}
+                  {b.label && b.place ? " · " : null}
+                  {b.place || null}
+                </p>
+              ) : null}
               {b.finding ? <p>{b.finding}</p> : null}
               {b.narrative ? <p>{b.narrative}</p> : null}
             </blockquote>

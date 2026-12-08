@@ -135,6 +135,32 @@ def _shown_narrative(sig: dict[str, Any]) -> str:
     return " ".join(part for part in (lead.strip(), rest.strip()) if part)
 
 
+def _signal_block(row: dict[str, Any]) -> Block:
+    """A signal card as the block shows it: the researcher's own words where they
+    changed them, and without the pieces they removed (``card``; owner, 8 Dec
+    2026, docs/design-notebook-editing-generated.md §0). The chip carries the
+    label; the headline the place and the finding; the claim the narrative.
+    Bullets, quotes and the footer never reach an output."""
+    sig = row["signal"]
+    card = row.get("card") or {}
+    text = card.get("text") or {}
+    hidden = set(card.get("hidden") or ())
+    label = str(sig.get("label") or sig.get("group_name") or "")
+    place = str(sig.get("location") or "")
+    finding = str(text.get("finding", sig.get("signal_name") or ""))
+    narrative = str(text.get("claim", _shown_narrative(sig)))
+    if "chip" in hidden:
+        label = ""
+    if "headline" in hidden:
+        place = finding = ""
+    if "claim" in hidden:
+        narrative = ""
+    return Block(
+        "signal", title=row["title"], note=row["note"],
+        label=label, place=place, finding=finding, narrative=narrative,
+    )
+
+
 def _speaker_names(db: Session, project_id: int) -> dict[tuple[str, str], str]:
     rows = (
         db.query(SessionModel.session_id, SessionSpeaker.speaker_code, Person.full_name)
@@ -252,18 +278,7 @@ def render(
                 row = by_id.get(bid)
                 status = row["status"] if row else "gone"
                 if status == "ok" and row and "signal" in row:
-                    sig = row["signal"]
-                    out.append(
-                        Block(
-                            "signal",
-                            title=row["title"],
-                            note=row["note"],
-                            label=str(sig.get("label") or sig.get("group_name") or ""),
-                            place=str(sig.get("location") or ""),
-                            finding=str(sig.get("signal_name") or ""),
-                            narrative=_shown_narrative(sig),
-                        )
-                    )
+                    out.append(_signal_block(row))
                     continue
                 if status != "ok" or not row or "quote" not in row:
                     left_out[status] = left_out.get(status, 0) + 1
@@ -410,11 +425,13 @@ def _md_blocks(blocks: list[Block], indent: str = "") -> list[str]:
                 lines.append("")
             head = escape_markdown_speech(_one_line(b.label))
             place = escape_markdown_speech(_one_line(b.place))
-            lines.append(f"{indent}> **{head}** · {place}" if place else f"{indent}> **{head}**")
-            for text in (b.finding, b.narrative):
-                if text:
+            # A piece the block removed is left out, so any line may be missing.
+            quoted = [" · ".join(x for x in (f"**{head}**" if head else "", place) if x)]
+            quoted += [escape_markdown_speech(_one_line(t)) for t in (b.finding, b.narrative) if t]
+            for i, line in enumerate(q for q in quoted if q):
+                if i:
                     lines.append(f"{indent}>")
-                    lines.append(f"{indent}> {escape_markdown_speech(_one_line(text))}")
+                lines.append(f"{indent}> {line}")
             if b.note:
                 lines.append("")
                 note = _md_safe_lines(escape_markdown_speech(b.note))
@@ -490,9 +507,12 @@ def _html_blocks(blocks: list[Block]) -> list[str]:
             parts = []
             if b.title:
                 parts.append(f"<p><strong>{_h(b.title)}</strong></p>")
-            head = f"<strong>{_h(b.label)}</strong>" + (f" · {_h(b.place)}" if b.place else "")
+            head = " · ".join(
+                x for x in (f"<strong>{_h(b.label)}</strong>" if b.label else "", _h(b.place)) if x
+            )
             body = "".join(f"<p>{_h(t)}</p>" for t in (b.finding, b.narrative) if t)
-            parts.append(f"<blockquote><p>{head}</p>{body}</blockquote>")
+            if head or body:
+                parts.append(f"<blockquote>{f'<p>{head}</p>' if head else ''}{body}</blockquote>")
             if b.note:
                 parts.append(f"<p>{_h(b.note)}</p>")
             out.append("".join(parts))
@@ -572,10 +592,12 @@ def to_docx(r: Rendered) -> bytes:
             elif b.kind == "signal":
                 if b.title:
                     doc.add_paragraph().add_run(_xml_safe(b.title)).bold = True
-                head = doc.add_paragraph(style="Quote")
-                head.add_run(_xml_safe(b.label)).bold = True
-                if b.place:
-                    head.add_run(_xml_safe(f" · {b.place}"))
+                if b.label or b.place:
+                    head = doc.add_paragraph(style="Quote")
+                    if b.label:
+                        head.add_run(_xml_safe(b.label)).bold = True
+                    if b.place:
+                        head.add_run(_xml_safe(f" · {b.place}" if b.label else b.place))
                 for text in (b.finding, b.narrative):
                     if text:
                         doc.add_paragraph(_xml_safe(text), style="Quote")
@@ -749,8 +771,16 @@ def to_slack_messages(r: Rendered) -> list[list[dict[str, Any]]]:
             lines = []
             if b.title:
                 lines.append(f"*{_slack_escape(_one_line(b.title))}*")
-            head = f"*{_slack_escape(_one_line(b.label))}*"
-            lines.append(f"> {head} · {_slack_escape(_one_line(b.place))}" if b.place else f"> {head}")
+            head = " · ".join(
+                x
+                for x in (
+                    f"*{_slack_escape(_one_line(b.label))}*" if b.label else "",
+                    _slack_escape(_one_line(b.place)),
+                )
+                if x
+            )
+            if head:
+                lines.append(f"> {head}")
             for text in (b.finding, b.narrative):
                 if text:
                     lines.append(f"> {_slack_escape(_one_line(text))}")

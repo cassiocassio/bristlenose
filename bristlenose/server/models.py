@@ -902,6 +902,11 @@ class NotebookBlock(Base):
     title: Mapped[str | None] = mapped_column(Text, default=None)
     note: Mapped[str | None] = mapped_column(Text, default=None)
     clip_open: Mapped[bool] = mapped_column(Boolean, default=False)
+    #: A signal block's own version of its card (migration 031): JSON with the
+    #: researcher's ``finding``, ``claim`` and ``bullets`` (by assertion id), and
+    #: the pieces it ``hidden``. NULL is "as generated". This notebook's only,
+    #: never written back to the Signals lens (notebook.normalise_card).
+    card: Mapped[str | None] = mapped_column(Text, default=None)
     attached: Mapped[bool] = mapped_column(Boolean, default=False)
     detached_at: Mapped[datetime | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(default=func.now())

@@ -1120,8 +1120,14 @@ struct GetInfoPerformancePane: View {
     private var legend: some View {
         HStack(spacing: 12) {
             Label { Text(i18n.t("desktop.getInfo.thisMac")) } icon: { Circle().fill(Color.secondary).frame(width: 8, height: 8) }
-            if let p = data.provider {
-                Label { Text(p.displayName) } icon: { Circle().fill(Color.accentColor).frame(width: 8, height: 8) }
+            // The blue bars always get a key. The provider's name when the
+            // call log has this run; when it has been trimmed past it (a run
+            // older than the log, owner's screenshot 5 Dec 2026), the generic
+            // label rather than a guess at which provider it was.
+            if data.provider != nil || data.timeline.contains(where: \.usesAI) {
+                Label { Text(data.provider?.displayName ?? i18n.t("desktop.getInfo.llmModel")) } icon: {
+                    Circle().fill(Color.accentColor).frame(width: 8, height: 8)
+                }
             }
         }
         .font(.subheadline)

@@ -89,7 +89,12 @@ gives names only, and the standard names are localised).
 - **Off the main thread, newest wins.** One detached task reads the snapshot of leased
   paths, as `syncIfAFolderReturned` does; a generation counter drops a slow read (a NAS)
   that finishes after a newer one. Publish only when the map changed: an unconditional
-  publish reloads every window's outline on each ⌘-Tab.
+  publish reloads every window's outline on each ⌘-Tab. A folder that can't be read
+  this time keeps the tags last read, so a volume's hiccup doesn't make the dots blink.
+  Built as `ProjectIndex.finderTags` (step 2a): the read is asked for in
+  `startLeaseAndWatcher`, the one place every lease opens, and on activation; calls in
+  one main-actor turn collapse into one read, since launch opens up to fifty leases in a
+  loop. Its gate is a closure on the index, so tests never touch the real defaults.
 - **Never read inside cell construction**: cells rebuild on every reload, and
   `reloadData` runs on every progress tick. The dots-column width and the "any project
   has agent access" answer are computed once per `update()`, never per cell.
@@ -167,7 +172,7 @@ the background-assets note): flip both with the scheme's launch arguments
 (`-BristlenoseAppKitSidebar YES -BristlenoseFinderTags YES`), or write the container's
 plist by path with the app quit. Don't count on a live redraw from an outside write.
 
-1. **The flag, the reader, and a pin on today's rows.** Nothing visible.
+1. **The flag, the reader, and a pin on today's rows.** Nothing visible. Built 8 Dec 2026 (`9364194cc`).
    - The flag key, with a default-off test through an injected `UserDefaults`.
    - The tag value type and the xattr reader, tested on scratch folders: the
      `"Name\nN"` parse, a colourless tag, a custom tag, several in order, none. At least
@@ -179,7 +184,8 @@ plist by path with the app quit. Don't count on a live redraw from an outside wr
      green with the flag off. "Pixel for pixel" is not testable across OS versions;
      "the same frames on the dev OS" is.
 2. **Read-only display**, in two commits.
-   - **2a, nothing visible:** the tags map, its triggers and its tests (see Reading).
+   - **2a, nothing visible (built 8 Dec 2026):** the tags map, its triggers and its
+     tests (see Reading; `FinderTagMapTests`).
      The controller gets a plain `finderTagsEnabled` property, set from the
      representable's `@AppStorage`, so tests never write the real container's defaults.
    - **2b, the cells:** the dots column, count slot and antenna move (B), the tooltip

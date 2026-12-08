@@ -408,6 +408,27 @@ final class ProjectIndex: ObservableObject {
     /// again. Set once, by `PipelineRunner.setProjectIndex`.
     var onFolderReturned: ((Project) -> Void)?
 
+    /// Each project's macOS Finder tags, in the order Finder stored them
+    /// (`docs/design-finder-tags.md`). Read only under a lease already open, so
+    /// a project is absent when it has no tags, holds no lease (past the
+    /// watcher cap, unmounted, before its access opens), or has not been read
+    /// yet. Published only when it changes: every window's outline reloads on
+    /// a publish. Empty while `BristlenoseFinderTags` is off.
+    @Published private(set) var finderTags: [UUID: [FinderTag]] = [:]
+    /// Whether to read tags at all. A test sets it, so no test writes the
+    /// real container's defaults.
+    var finderTagsEnabled: () -> Bool = { BristlenoseFlags.finderTags }
+    /// What reads one folder's tags. A test swaps it to hold a read open.
+    var readFinderTagsAt: @Sendable (String) -> Result<[FinderTag], FinderTagReader.ReadError> = {
+        FinderTagReader.tags(atPath: $0)
+    }
+    /// The read last scheduled, for a test to await.
+    private(set) var finderTagRead: Task<Void, Never>?
+    private var finderTagReadQueued = false
+    /// Bumped by each read; a read that finishes after a newer one started
+    /// (a slow NAS) is dropped rather than published over it.
+    private var finderTagGeneration = 0
+
     private let fileURL: URL
 
     /// Create a project index backed by `projects.json` in Application Support.
@@ -459,20 +480,28 @@ final class ProjectIndex: ObservableObject {
             object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                guard let self else { return }
-                // Deliberately NOT `refreshAvailability()`. It ran here for one
-                // commit (4ecf1437, 12 Oct 2026): per project it resolves a
-                // security-scoped bookmark on the main actor with mounting and
-                // UI allowed (a beachball or an auth dialog on a sleeping NAS
-                // per ⌘-Tab), leaks one sandbox extension per project per call
-                // (`resolveBookmark` starts a scope it never stops), and
-                // republishes the whole sidebar. A Finder rename while the app
-                // runs is followed by the watcher's `presentedItemDidMove`;
-                // launch and volume mount still heal the rest.
-                for watcher in self.watchers.values { watcher.refresh() }
-                self.syncIfAFolderReturned()
+                self?.didBecomeActive()
             }
         }
+    }
+
+    /// What activation does; its own method so a test can drive it without
+    /// posting the app-wide notification to every other suite's observers.
+    func didBecomeActive() {
+        // Deliberately NOT `refreshAvailability()`. It ran here for one
+        // commit (4ecf1437, 12 Oct 2026): per project it resolves a
+        // security-scoped bookmark on the main actor with mounting and
+        // UI allowed (a beachball or an auth dialog on a sleeping NAS
+        // per ⌘-Tab), leaks one sandbox extension per project per call
+        // (`resolveBookmark` starts a scope it never stops), and
+        // republishes the whole sidebar. A Finder rename while the app
+        // runs is followed by the watcher's `presentedItemDidMove`;
+        // launch and volume mount still heal the rest.
+        for watcher in watchers.values { watcher.refresh() }
+        syncIfAFolderReturned()
+        // Tags set in Finder while we were away: Finder posts nothing
+        // we can hear, and coming back is when they are looked at.
+        scheduleFinderTagRead()
     }
 
     /// Activation's look at the folders that were away: one existence check
@@ -1615,9 +1644,54 @@ final class ProjectIndex: ObservableObject {
                 }
             }
             watchers[project.id] = watcher
+            // Every lease opens here (launch, add, mount, relocate, a folder
+            // that returns), so this is the one place to ask for its tags.
+            scheduleFinderTagRead()
         } catch {
             log.notice("could not acquire lease for project")
         }
+    }
+
+    // MARK: - Finder tags
+
+    /// Ask for a fresh read of every leased project's tags. Calls in the same
+    /// main-actor turn collapse into one: launch opens up to fifty leases in a
+    /// loop, and fifty reads of a growing list would be wasted work.
+    func scheduleFinderTagRead() {
+        guard finderTagsEnabled(), !finderTagReadQueued else { return }
+        finderTagReadQueued = true
+        finderTagRead = Task { [weak self] in
+            guard let self else { return }
+            self.finderTagReadQueued = false
+            await self.readFinderTags()
+        }
+    }
+
+    /// Read the tags of every project that holds a lease now, off the main
+    /// actor, and publish if anything changed. Never resolves a bookmark or
+    /// starts a scope: a project without a lease is not read and shows no tags
+    /// (`docs/design-finder-tags.md`, Reading). A folder that can't be read
+    /// keeps the tags last read, so a slow volume's hiccup doesn't flicker.
+    func readFinderTags() async {
+        finderTagGeneration += 1
+        let generation = finderTagGeneration
+        let targets = projects.filter { leases[$0.id] != nil }.map { ($0.id, $0.path) }
+        let read = readFinderTagsAt
+        let results = await Task.detached {
+            targets.map { ($0.0, read($0.1)) }
+        }.value
+        guard generation == finderTagGeneration else { return }
+        var next: [UUID: [FinderTag]] = [:]
+        // Filtered again: a lease may have closed while the read ran.
+        for (id, result) in results where leases[id] != nil {
+            switch result {
+            case .success(let tags):
+                if !tags.isEmpty { next[id] = tags }
+            case .failure:
+                if let kept = finderTags[id] { next[id] = kept }
+            }
+        }
+        if next != finderTags { finderTags = next }
     }
 
     /// Borrow the lease URL for a project. Returned URL has security scope
@@ -1655,6 +1729,8 @@ final class ProjectIndex: ObservableObject {
         }
         leases.removeValue(forKey: id)
         unanalysed.removeValue(forKey: id)
+        // No lease, no tags; guarded so an untagged project publishes nothing.
+        if finderTags[id] != nil { finderTags.removeValue(forKey: id) }
     }
 
     private func handleWatcherUpdate(projectID: UUID, state: UnanalysedState) {

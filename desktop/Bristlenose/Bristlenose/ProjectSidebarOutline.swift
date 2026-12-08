@@ -192,6 +192,10 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
     /// already there). The SwiftUI row strokes it; this sidebar marks the row as
     /// the drop's target, the highlight the drag itself drew over it (R53).
     var flashProjectID: UUID? = nil
+    /// `BristlenoseFinderTags` (`docs/design-finder-tags.md`), read here and
+    /// handed to the controller as a plain value, so a test sets the
+    /// controller's property and never writes the real defaults.
+    @AppStorage(BristlenoseFlags.finderTagsKey) private var finderTagsEnabled = false
 
     func makeNSViewController(context: Context) -> SidebarOutlineController {
         let controller = SidebarOutlineController()
@@ -229,6 +233,7 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
         controller.serveFailures = serveFailures
         controller.exportingReportProjectID = exportingReportProjectID
         controller.preparingSignalsProjectID = preparingSignalsProjectID
+        controller.finderTagsEnabled = finderTagsEnabled
         controller.noteAgentCalls(lastAgentCallAt)
         controller.onRemoveProject = onRemoveProject
         controller.onOpenInNewWindow = onOpenInNewWindow
@@ -416,6 +421,9 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
     var exportingReportProjectID: UUID?
     /// See the representable's `preparingSignalsProjectID`.
     var preparingSignalsProjectID: UUID?
+    /// See the representable's `finderTagsEnabled`. Nothing reads it yet:
+    /// step 2b's cell builder will.
+    var finderTagsEnabled = false
     var canShowInFinder: (UUID) -> Bool = { _ in false }
     /// See the representable's `canShareWithAgents` / `mcpMounted`.
     var canShareWithAgents: (UUID) -> Bool = { _ in false }

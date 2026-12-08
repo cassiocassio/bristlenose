@@ -15,6 +15,23 @@ enum BristlenoseFlags {
         defaults.bool(forKey: appKitSidebarKey)
     }
 
+    /// Show (and, later, set) the project folder's **macOS Finder tags** as colour
+    /// dots on AppKit sidebar rows (`docs/design-finder-tags.md`). **Default off**
+    /// in every build, parked: with it off the sidebar is today's. Everything the
+    /// feature adds sits behind it, layout changes included. It only shows with
+    /// `BristlenoseAppKitSidebar` on too.
+    ///
+    /// Flip per run in Xcode: Edit Scheme ▸ Run ▸ Arguments Passed On Launch →
+    /// `-BristlenoseAppKitSidebar YES -BristlenoseFinderTags YES`. A shell
+    /// `defaults write app.bristlenose …` may miss the sandboxed app's container
+    /// (see `backgroundAssetsKey`).
+    static let finderTagsKey = "BristlenoseFinderTags"
+    static var finderTags: Bool { finderTags(in: .standard) }
+
+    static func finderTags(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: finderTagsKey)
+    }
+
     /// Welcome-screen cell-tint working candidate (open decision #3,
     /// `docs/design-welcome-screen.md` §2): Whisper reversed — accent 11→2 %,
     /// colour on the stage, quiet eye — over a radial pane glow, with glassy

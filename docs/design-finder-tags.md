@@ -1,6 +1,6 @@
 ---
 status: proposed (parked — the beta takes almost no new features)
-last-trued: 2026-12-05
+last-trued: 2026-12-08
 ---
 
 # macOS Finder tags in the Mac sidebar
@@ -24,8 +24,9 @@ Mockup: [`docs/mockups/sidebar-finder-tags.html`](mockups/sidebar-finder-tags.ht
   that hides from Release only, and a tester cannot flip it.
 - **Sidebar widths do not change.** 200 min / 220 ideal / 300 max stay. The slots cost
   names up to ~29 px in the worst case (three dots plus the antenna slot; at 200 the
-  narrowest nested name goes from 103 to 74 px), and names truncate, with the full name
-  in the tooltip. The width fix took a long time to settle; a change to the ideal also
+  narrowest nested name goes from 103 to 74 px), and names truncate. (The row's tooltip
+  today is the subtitle's, not the full name; a full-name tooltip would be its own
+  change.) The width fix took a long time to settle; a change to the ideal also
   moves the auto-collapse threshold and needs re-proving on macOS 15, 26 and 27, and the
   p04 probe in `SidebarRealWindowProbeTests` seeds 240 precisely because it is not the
   ideal.
@@ -72,19 +73,41 @@ colour number (1 grey, 2 green, 3 purple, 4 blue, 5 yellow, 6 red, 7 orange; 0 n
 Read the attribute directly (it carries custom-tag colours; `URLResourceKey.tagNamesKey`
 gives names only, and the standard names are localised).
 
-- **Read once per app activation** (and when a menu or Get Info opens) into a
-  project-id → tags map. **Never read inside cell construction**: cells rebuild on every
-  reload.
-- **Skip projects that are not reachable** (their availability says so), so a refresh
-  never stalls on an unmounted volume or triggers a cloud download.
-- Unverified: whether a read needs the project's security-scoped access
-  (`ProjectBookmarkLease.swift`); if it does, start and stop it around the read.
+- **Read only projects that already hold a lease.** `ProjectIndex` keeps security-scoped
+  access open for every ready project, up to `maxConcurrentWatchers` (50). Read under
+  that lease; never resolve a bookmark or start a scope for a tag read. Resolving per
+  activation was tried once (`4ecf1437`, 12 Oct 2026) and reverted: main-actor resolves
+  with mounting allowed, an auth dialog on a sleeping NAS, a leaked sandbox extension
+  per project per call (`ProjectIndex.observeActivation`). `leaseURL(projectID:)` is no
+  good in a loop either: past the cap it evicts another project's watcher. Use a
+  non-acquiring peek at the open leases. **A project with no lease shows no dots**:
+  past 50 projects, on an unmounted volume, or before its access opens. That is the
+  accepted behaviour, not a bug.
+- **When to read:** on app activation, and whenever a project's lease opens (added by
+  panel or drop, a volume mounted while the app is in front, a relocate, a folder that
+  returns). Prune ids that left the index. Later (step 3), also when a menu opens.
+- **Off the main thread, newest wins.** One detached task reads the snapshot of leased
+  paths, as `syncIfAFolderReturned` does; a generation counter drops a slow read (a NAS)
+  that finishes after a newer one. Publish only when the map changed: an unconditional
+  publish reloads every window's outline on each ⌘-Tab.
+- **Never read inside cell construction**: cells rebuild on every reload, and
+  `reloadData` runs on every progress tick. The dots-column width and the "any project
+  has agent access" answer are computed once per `update()`, never per cell.
+- Unverified: whether `getxattr` on a folder iCloud has evicted makes it download.
+  Checked by hand on one evicted folder before the owner looks at step 2b.
+- No sandbox probe as a test: the tests are hosted in the sandboxed app, and scratch
+  folders sit inside its container, where nothing needs a scope.
 
-**Writing (projects).** Write through `tagNamesKey`, clearing the URL's cached
-resource values first. Every write is read, change, write: re-read just before writing
-and carry over every entry we do not understand, in order. Removing a colour must never
-silently delete a named custom tag. Then read back and redraw from what is on disk.
-Unverified: whether writing a custom name through `tagNamesKey` keeps its colour.
+**Writing (projects).** Write the attribute itself, as `"Name\nN"` entries, not through
+`tagNamesKey`. Measured 8 Dec 2026 on macOS 27: a `tagNamesKey` write from inside the
+sandboxed app stores standard tags with **no colour** ("Red" reads back as colour 0),
+while the same write from an unsandboxed process stores `"Red\n6"`. `FinderTagsTests`
+pins this, so the day the system starts colouring sandboxed writes, a test goes red.
+Every write is read, change, write: re-read just before writing and carry over every
+entry we do not understand, in order. Removing a colour must never silently delete a
+named custom tag. Then read back and redraw from what is on disk. Unverified: whether
+Spotlight and Finder pick up a directly written attribute at once (Finder's own writes
+go through the same attribute, so expected, but look).
 
 **Undo.** A colour change on either kind of row is one ⌘Z through `NSUndoManager`.
 `restoreFolder` covers only deleting a folder.
@@ -99,6 +122,16 @@ Unverified: whether writing a custom name through `tagNamesKey` keeps its colour
   **Do not use `NSWorkspace.fileLabelColors`**: it returns legacy colours that do not
   match what Finder draws today.
 - A colourless tag draws no dot. The tooltip and VoiceOver label list every tag name.
+- The dots are their own view, with their own tooltip (as the antenna has, rather than
+  the row's tooltip, which is the subtitle's), and their own accessibility element whose
+  label is the tag names joined by `ListFormatter`: no new locale key. The view follows
+  `backgroundStyle` itself to draw the selected-row outline.
+
+**Which rows.** Project rows and sidebar-folder rows reserve the dots column; lens rows
+never do. Folders reserve it from step 2b, before they can carry colours, so step 3 adds
+no second layout change. The project row gets a builder of its own behind the flag:
+today `iconCell` draws lens, folder, placeholder and project rows alike, and the
+flag-off builders stay untouched.
 
 **Layout.** The count slot reserves two tabular digits as a minimum, not a fixed width,
 so a 100+ session study widens only its own row. The dots column is as wide as the
@@ -127,17 +160,35 @@ presenting item's title is used for (probably spoken, not drawn).
 
 ## First cut
 
-Every step behind `BristlenoseFinderTags`.
+Every step behind `BristlenoseFinderTags`. The outline itself only draws with
+`BristlenoseAppKitSidebar` on, so looking at it needs both. A shell `defaults write
+app.bristlenose …` may miss the sandboxed app's container (`BristlenoseFlags.swift`,
+the background-assets note): flip both with the scheme's launch arguments
+(`-BristlenoseAppKitSidebar YES -BristlenoseFinderTags YES`), or write the container's
+plist by path with the app quit. Don't count on a live redraw from an outside write.
 
-1. The flag, a tag value type, and the xattr reader with tests: the `"Name\nN"` parse,
-   a colourless tag, a custom tag.
-2. **Read-only display:** the per-activation tags map, the dots column, count slot and
-   antenna move (B), with the tooltip and VoiceOver label listing every tag name. No
-   write path, so nothing can be lost. This is the slice to look at for real before
-   going further.
+1. **The flag, the reader, and a pin on today's rows.** Nothing visible.
+   - The flag key, with a default-off test through an injected `UserDefaults`.
+   - The tag value type and the xattr reader, tested on scratch folders: the
+     `"Name\nN"` parse, a colourless tag, a custom tag, several in order, none. At least
+     one fixture is written through `URLResourceValues.tagNames` (the system's encoding)
+     and read back by our reader, so the tests do not only pin our own encoding.
+   - A characterisation test, written against today's untouched cells, that records the
+     subview frames of the project row shapes the real controller builds (single-line,
+     single-line with antenna, two-line, two-line with antenna). Step 2b must keep it
+     green with the flag off. "Pixel for pixel" is not testable across OS versions;
+     "the same frames on the dev OS" is.
+2. **Read-only display**, in two commits.
+   - **2a, nothing visible:** the tags map, its triggers and its tests (see Reading).
+     The controller gets a plain `finderTagsEnabled` property, set from the
+     representable's `@AppStorage`, so tests never write the real container's defaults.
+   - **2b, the cells:** the dots column, count slot and antenna move (B), the tooltip
+     and VoiceOver label. No write path, so nothing can be lost. This is the slice to
+     look at for real, and it reverts on its own.
 3. **Setting colours:** the write path (re-read, carry over, read back), `Folder.colours`,
-   the palette menu in both context menus and the Project menu, and undo, landing
-   together so projects and folders get colours on the same day.
+   the palette menu in both context menus and the Project menu, undo, and a refresh when
+   a menu or Get Info opens, landing together so projects and folders get colours on
+   the same day.
 
 Parked: a **Finder Tags…** item and token-field popover (Finder's **Tags…**), a Get Info
 token field, tag suggestions. Finder already edits tag names.
@@ -162,6 +213,13 @@ copy until a drive is seen dropping tags. Not taken up, owner's call:
 - **No Apple sidebar shows per-item tag dots** (Mac review, moderate confidence): Finder's
   sidebar does not show a tagged Favourites folder's tags. The column is borrowed from
   Finder's list view. A one-minute check: tag a Favourites folder and look.
+
+A second review of the build plan against the code (8 Dec 2026) changed it: no sandbox
+probe as a test, reads only under leases already open (no dots without one, owner's
+call), triggers beyond activation, a flag-off characterisation test landed before any
+cell changes, a project-only builder, step 2 split into 2a and 2b, folders reserving
+the column from 2b (owner's call), and a VoiceOver label that is the bare list of names
+(owner's call). All folded into the sections above.
 
 ## Open questions
 

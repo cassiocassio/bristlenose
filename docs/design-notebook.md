@@ -217,36 +217,64 @@ _Ruled 8 Dec 2026: the banner and **Edit Here** go. The window you type in is th
 
 **What makes it simple.** One person has one keyboard, so only one window is ever typed in at a time. Nothing has to merge two people's writing. What is needed is a fast, invisible handover, and every window kept up to date.
 
+**Reviewed before any code (8 Dec 2026).** The first draft sent each edit's ProseMirror steps with a running version. A design review against the code found eight blockers, all from one root: a window's document, and every block's title and note, change outside any step stream today (server sync, dropped blocks, evidence changes, React state for titles and notes), so "same version" did not mean "same document". The draft is replaced by the one below. Raw findings: the private review notes, round 5.
+
 **The pen.**
-- One window of the project holds the pen. It alone edits, saves (the saver is unchanged: snapshots, 800 ms, at least every 5 s) and holds the server's lease. It alone applies the server's evidence changes (removals from the Quotes card, the consent purge, adds from other lenses), as the lease holder does today, so they still have exactly one author.
-- **The pen follows focus.** A window that shows the notebook and comes forward asks for it. Because every window is live, the move is invisible, and it completes before a person can start typing. A window on another lens never asks.
-- A window that leaves the notebook lens, or closes, gives the pen up. The next window to come forward takes it; with none, the lease expires as today.
+- One window of the project holds the pen. It alone edits, saves (snapshots, 800 ms, at least every 5 s) and holds the server's lease. It alone applies the server's evidence changes (removals from the Quotes card, the consent purge, adds from other lenses), so they still have exactly one author.
+- **The pen follows focus.** On the Mac, a window that becomes key and shows the notebook asks for it (the app already watches the key window: `KeyWindowWatcher`, `WebView.swift`); in a browser, on window `focus`. Focus coming back to the holder (after a menu or a sheet) does nothing. A window on another lens never asks.
+- Until the pen arrives the window stays read-only, so a keystroke in it is dropped. Focus comes before typing by human time, and the handover is one save on this machine, so this is the guarantee stated plainly, not a promise that the first key is kept.
+- The holder saves when its window loses focus, as well as on its timer.
 
-**Every window is live.**
-- The pen holder sends each transaction's steps to the project's other pages as it makes them, over the same `BroadcastChannel` as the write announcement (`ConditionStore.ts`). Each message carries a running version. A window applies steps only at its own version; on a gap it asks the holder for the whole document and its version.
-- A window that opens the notebook asks the channel for the document. With no answer within 150 ms (no holder on the channel), it loads the server's, as now.
-- Steps from the holder are applied outside the reader's undo history, and its caret and scroll are mapped through them, so a paragraph typed above does not move what it is reading.
-- Messages carry the bundle's build id; a page on another build ignores them and falls back to the server.
+**Every window is live, by snapshot.**
+- The holder posts its saver's own snapshot (`{doc, blocks}`: the document and every block's title, note and clip state, exactly what it saves) at most once per frame after any change to either, whether it was typed, came from the server or was a dropped block.
+- It posts on its own channel, `bn-notebook:<project>`, opened by the lazy notebook chunk. The write announcement on `bn-condition` stays for pages the notebook channel does not serve, and steps never touch the first-paint module.
+- A window that is following applies the difference: the changed range of top-level blocks, replaced in one transaction marked as coming from outside (not undoable, not saved, let past the evidence guard), and the block fields set. Each snapshot is whole, so a missed one heals with the next: there are no versions to fall out of step.
+- While a holder is live on the channel, a following window takes its document only from the channel. Its own server sync, the condition check and its save path are off.
+- A block it has no row for (a signal card added in the holder) makes it fetch the rows again.
+- Its scroll is kept by measuring the first visible block before and after and correcting `scrollTop` (WebKit has no scroll anchoring). Its caret and any block selection are mapped through the replace.
+- A window opening loads from the server as now and, at the same time, says "hello" on the channel. The holder answers with its snapshot, applied the same way. A snapshot never replaces carried or unsent text (the existing guard).
 
-**The handover.**
-1. Window B comes forward and sends "pen?".
-2. The holder, A, stops accepting input, and answers "pen" with its version and the last revision it saved.
-3. B checks it is at that version (asking for the document if not), becomes the holder, and takes the server's lease. The answer gives B the server's revision to save against.
-4. Any of A's text not yet saved is already in B's document, so B's first save carries it. A save of A's still in flight either lands before B's take or is refused with `lease_held`, which A, now only reading, does not report.
-5. A keystroke that reaches B before step 3 completes waits and is applied after it. A composition starts only once B holds the pen.
-6. No answer within 150 ms (A closed, or crashed): B takes the lease from the server directly, reloading the server's document first if it is newer.
+**Every message carries** the notebook's lineage, the holder's client id and the pen's epoch, a number that only rises. A window ignores a message of another lineage or an older epoch. A holder that hears a higher epoch stops being the holder.
 
-**Where the channel does not reach.** Pages in different browsers, or the Mac app and a browser tab on the same `serve`, do not share a channel. They follow through the server: the write announcement does not reach them, so they catch up on the 3-second check. Typing in one takes the lease silently. The existing rule still guards the rare overlap: a window whose unsaved text the server has moved past keeps it read-only under "Another window changed this notebook…" with **Discard Mine** (§20, P3). For one person this needs typing in two apps within the same second, so the remaining message is a fallback, not a screen anyone meets in use.
+**The handover saves first.**
+1. Window B comes forward and posts "pen?".
+2. The holder, A, posts "wait" at once, lets any input-method composition finish, and saves.
+3. Once the save lands, A posts "pen" with the next epoch, the revision it saved and the lineage, stops taking input and follows. B's document now equals the server's: no unsaved text crosses windows.
+4. B becomes the holder the moment "pen" arrives (a ref, not React state, so a third window's "pen?" is answered by B). It sets its saver's revision and its record of what it agreed with the server from A's message, takes the lease in the background, and posts "taken".
+5. If A's save is refused (a run, a conflict, a held state), A posts "no" and keeps the pen; B keeps following. Nothing moves until A can save.
+6. No "wait" within 300 ms means A has gone (closed or crashed). B takes the lease from the server. It keeps its live document, which may hold A's last unsaved snapshot, and saves it as its own.
+7. A window that leaves the lens or closes saves and posts "free" with the revision. If its save cannot land yet (an import), the saver that outlives the editor answers "no" until it does, then posts "free".
 
-**What does not change.** Saving and its refusals, the read-only states during a run, newer versions and Re-analyse, the flush on close and quit, and the server's lease (which still guards against two writers whatever the clients do).
+**Held windows stay silent.** A window replaced by Re-analyse, or holding writing the server has moved past, or refused during a run, neither answers "hello" nor hands the pen over, and gives it up only when it can save. During a run nobody types, so the pen stays where it is.
 
-**What goes.** "Being edited in another window.", **Edit Here** and their strings, once the handover is built. The 60-second lease kept on a lens switch (§20, P3) gives way to giving the pen up.
+**The states and events**, settled before code:
+
+| | "pen?" from another | "pen" | "no" | 300 ms silence | focus | blur | `lease_held` on save |
+|---|---|---|---|---|---|---|---|
+| **Holder** | post "wait", save, then "pen" (→ Following) or "no" | — (only after asking) | — | — | nothing | save | off the channel's reach: the existing rule (read-only; held text under "Another window changed…") |
+| **Saving to hand over** | "wait" again | — | — | — | nothing | — | post "no", stay Holder |
+| **Following** | — | — | — | — | post "pen?" → Asking | — | — (does not save) |
+| **Asking** | — | → Holder (sync), take lease, post "taken" | → Following | take the lease, keep live document, → Holder | — | → Following | — |
+| **Held** (replaced, diverged, run) | "no" | — | — | — | nothing | — | — |
+
+**Where the channel does not reach.** Pages in different browsers, or the Mac app and a browser tab on the same `serve`, do not share a channel. They follow through the server: the 3-second check catches them up. Typing in one takes the lease silently, and the existing rule guards the overlap: a window whose unsaved text the server has moved past keeps it read-only under "Another window changed this notebook…" with **Discard Mine** (§20, P3). Because a holder saves when its window loses focus, that needs typing in two apps before the first one's save lands: a fallback, not a screen anyone meets in use.
+
+**What does not change.** Saving and its refusals, the read-only states during a run, newer versions and Re-analyse, and the flush on close and quit. The guard against two writers is the server's `base_revision` and each window's record of the prose it agreed with the server; the lease decides only who may try.
+
+**What changes in the saver.** A quiet apply for a following window, a revision and baseline set from the handover message, and a save on blur.
+
+**Undo.** Each window keeps its own history, as in Notes. A window that takes the pen over writing it did not make starts with that history emptied, so ⌘Z never undoes its own older act under someone else's newer one. _Owner to confirm._
+
+**What goes.** "Being edited in another window.", **Edit Here** and their strings in all 21 locales (`check-locales.py --strict`), once the handover is built. The 60-second lease kept on a lens switch (§20, P3) gives way to "free".
 
 **Already built (8 Dec 2026).** The write announcement: after any notebook write except the lease timer's renewal, the page posts on `bn-condition:<project>`, and the project's other pages check the condition at once (one more check if one was in flight). A window also checks when it gets focus, since a Mac window sitting behind another is not "hidden". In the Mac app, windows on one serve session share one data store, so the channel reaches them (`CrossWindowChannelTests`); a view on another store hears nothing. Pinned by `ConditionStore.test.ts` and `notebookApi.test.ts`.
 
-**How it is proven.** Two editors in one test, each on its own channel: steps reach the other before any save; focus moves the pen; a gap asks for the document; a keystroke during the handover is kept; evidence changes are applied once. Two pages in a real browser (Chromium and WebKit): each character appears in the other page before the first save, then typing in the other page carries on with no banner.
+**How it is proven.**
+- Two editors in one test, each on its own channel: a snapshot reaches the other with titles and notes; a missed one heals; a following window's server sync stays off; the handover saves first, a refused save keeps the pen, silence takes it, a higher epoch stands a holder down, a replaced window stays silent; evidence changes are applied once.
+- Two pages in a real browser (Chromium and WebKit), the pen moved by dispatching focus: each change appears in the other before any save, and typing carries on in the other page with no banner. Playwright focuses every page at once, so it cannot prove real focus.
+- On the Mac, a test with two web views that a key window asks for the pen.
 
-**Option 2, if it is ever needed.** Two people, or two apps typing at once, need real co-editing. The next step is ProseMirror's own collaboration module (`prosemirror-collab`), with the server as the authority: it works with our block types, and the steps this design sends are already its format. Yjs or TipTap's collaboration add-on would change how the document is stored, for a problem we do not have.
+**Option 2, if it is ever needed.** Two people, or two apps typing at once, need real co-editing. The next step is ProseMirror's own collaboration module (`prosemirror-collab`), with the server as the authority: it works with our block types. Snapshots are not its format, so Option 2 would add steps then. Yjs or TipTap's collaboration add-on would change how the document is stored, for a problem we do not have.
 
 **Server-made evidence changes reach the lease holder as transactions, not merges:**
 - removals from the Quotes card;

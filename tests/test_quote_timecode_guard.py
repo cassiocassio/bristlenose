@@ -175,6 +175,21 @@ class TestOutOfRangeWithoutTheSignature:
         q = quotes[0]
         assert q.end_timecode >= q.start_timecode
 
+    @pytest.mark.asyncio
+    async def test_a_clamped_start_collapses_onto_the_good_end(self) -> None:
+        """``gpt-5.6-luna``, 5 Dec 2026 (ChatGPT at scale, finding 6), wire strings.
+
+        The end has the 60x signature and is scaled to 05:11; the start carries
+        seconds, so it is clamped to the session end. Collapsing the end onto
+        that clamped start sent the link to the end of the recording; the start
+        must take the end's good value instead.
+        """
+        transcript = _transcript(duration_seconds=1390.9)
+        quotes = await _run(transcript, [_item("05:04:40", "05:11:00")])
+
+        q = quotes[0]
+        assert (q.start_timecode, q.end_timecode) == (311.0, 311.0)
+
 
 class TestGuardStandsDown:
     @pytest.mark.asyncio

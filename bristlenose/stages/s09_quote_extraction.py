@@ -434,8 +434,14 @@ async def _extract_one_pass(
         if (start_repair or end_repair) and end_tc < start_tc:
             # Repairing one end can invert the pair (a scaled start against a
             # clamped end). Collapse rather than ship a negative span into clip
-            # export and the position-overlap key.
-            end_tc = start_tc
+            # export and the position-overlap key, onto the end that was NOT
+            # clamped: a clamped value is known wrong, and collapsing a clamped
+            # start onto it sent the quote's link to the end of the recording
+            # (gpt-5.6-luna, 5 Dec 2026: start "05:04:40", end "05:11:00").
+            if start_repair == "clamped" and end_repair != "clamped":
+                start_tc = end_tc
+            else:
+                end_tc = start_tc
 
         # Resolve segment ordinal (see design-quote-sequences.md)
         seg_idx = _resolve_segment_index(start_tc, transcript.segments)

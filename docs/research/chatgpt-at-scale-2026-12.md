@@ -208,6 +208,10 @@ Two notes for whoever makes the forecast length-aware:
    minutes, so it was clamped to the end of the session, not divided by 60. That
    quote's deep link points at the end of the recording.
 
+   **Fixed 8 Dec 2026:** when repairing inverts the pair, a clamped start now
+   takes the repaired end's value (05:11), not the other way round, so the link
+   lands within seconds of the quote. The start is still not divided, as before.
+
 7. **The cohort normaliser does not know the GPT-6 names.**
    `normalise_model("openai", "gpt-6.1-terra")` gives
    `("gpt-6.1-terra", "0")`. Today's rows still match, because both sides use

@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="en" data-color-theme="default" data-platform="desktop">
+<head>
+<meta charset="utf-8">
+<title>Notebook · what # means (options)</title>
+<style>
+/* ════ bristlenose/theme/tokens.css (HEAD) — lines 1–540 ════ */
+/* Design tokens — the single source of truth for all visual decisions.
+
+   This file contains STRUCTURAL tokens (layout, spacing, radii, transitions),
+   ANALYTICAL tokens (sentiment colours, codebook tag colours, heatmap), and
+   SEMANTIC ALIASES that name a decision rather than a value (the inline
+   edit-field set below). An alias points at a palette token, so it costs no
+   per-palette maintenance and cannot drift from the palette it borrows from.
+
+   TYPOGRAPHY tokens are in tokens-typography.css (web) / tokens-desktop.css (macOS).
+   COLOUR PALETTE tokens are in colors/palette-default.css and colors/palette-edo.css.
+
+   Override palette tokens with data-color-theme="<name>" on <html>.
+   Override platform tokens with data-platform="desktop" on <html>. */
+
+:root {
+    /* Sentiment colours (v0.7+ taxonomy) — analytical, NOT theme-overridable.
+       See docs/academic-sources.html for theoretical foundations. */
+
+    /* Negative sentiments */
+    --bn-sentiment-frustration: #ea580c;
+    --bn-sentiment-frustration-bg: #fff7ed;
+    --bn-sentiment-confusion: #dc2626;
+    /* Error text — sentiment-frustration (#ea580c) is a fill hue, only 3.56:1
+       on white as body text; this darker shade clears WCAG AA (4.5:1). */
+    --bn-colour-error-text: #c2410c;
+    --bn-sentiment-confusion-bg: #fef2f2;
+    --bn-sentiment-doubt: #7c3aed;
+    --bn-sentiment-doubt-bg: #f5f3ff;
+
+    /* Neutral (investigation flag) */
+    --bn-sentiment-surprise: #d97706;
+    --bn-sentiment-surprise-bg: #fffbeb;
+
+    /* Positive sentiments */
+    --bn-sentiment-satisfaction: #16a34a;
+    --bn-sentiment-satisfaction-bg: #f0fdf4;
+    --bn-sentiment-delight: #059669;
+    --bn-sentiment-delight-bg: #ecfdf5;
+    --bn-sentiment-confidence: #2563eb;
+    --bn-sentiment-confidence-bg: #eff6ff;
+
+    /* Analysis heatmap — OKLCH colour ramp tokens */
+    --bn-heat-frustration-h: 55;
+    --bn-heat-confusion-h: 30;
+    --bn-heat-doubt-h: 295;
+    --bn-heat-surprise-h: 75;
+    --bn-heat-satisfaction-h: 155;
+    --bn-heat-delight-h: 170;
+    --bn-heat-confidence-h: 260;
+    --bn-heat-chroma: 0.12;
+    --bn-heat-l-min: 95%;
+    --bn-heat-l-max: 45%;
+    --bn-heat-depleted-h: 75;
+    --bn-heat-depleted-chroma: 0.08;
+
+    /* Codebook user-tag colours — OKLCH v5 pentadic palette.
+       5 sets at ~72° hue anchors, ±25° per set, ~12° steps.
+       Light mode: washed (pale bg, dark text).
+       Dark mode: saturated (mid-dark bg, white text).
+       See immutable-chasing-patterson plan for rationale. */
+
+    /* UX set (blue, H=225-275, anchor 250) */
+    --bn-ux-1-bg: oklch(94% 0.03 225);
+    --bn-ux-2-bg: oklch(94% 0.03 237);
+    --bn-ux-3-bg: oklch(94% 0.03 250);
+    --bn-ux-4-bg: oklch(94% 0.03 263);
+    --bn-ux-5-bg: oklch(94% 0.03 275);
+
+    /* Emotion set (red-pink, H=340-40, anchor 10) */
+    --bn-emo-1-bg: oklch(94% 0.03 340);
+    --bn-emo-2-bg: oklch(94% 0.03 352);
+    --bn-emo-3-bg: oklch(94% 0.03 4);
+    --bn-emo-4-bg: oklch(94% 0.03 16);
+    --bn-emo-5-bg: oklch(94% 0.03 28);
+    --bn-emo-6-bg: oklch(94% 0.03 40);
+
+    /* Task set (green-teal, H=130-180, anchor 155) */
+    --bn-task-1-bg: oklch(94% 0.03 130);
+    --bn-task-2-bg: oklch(94% 0.03 142);
+    --bn-task-3-bg: oklch(94% 0.03 155);
+    --bn-task-4-bg: oklch(94% 0.03 168);
+    --bn-task-5-bg: oklch(94% 0.03 180);
+
+    /* Trust set (purple, H=275-325, anchor 300) */
+    --bn-trust-1-bg: oklch(94% 0.03 275);
+    --bn-trust-2-bg: oklch(94% 0.03 287);
+    --bn-trust-3-bg: oklch(94% 0.03 300);
+    --bn-trust-4-bg: oklch(94% 0.03 313);
+    --bn-trust-5-bg: oklch(94% 0.03 325);
+
+    /* Opportunity set (amber, H=50-100, anchor 75) */
+    --bn-opp-1-bg: oklch(94% 0.03 50);
+    --bn-opp-2-bg: oklch(94% 0.03 62);
+    --bn-opp-3-bg: oklch(94% 0.03 75);
+    --bn-opp-4-bg: oklch(94% 0.03 88);
+    --bn-opp-5-bg: oklch(94% 0.03 100);
+
+    /* Sentiment set — numeric aliases for the codebook colour system.
+       Maps index-based getTagBg() to the existing named sentiment vars. */
+    --bn-sentiment-1-bg: var(--bn-sentiment-frustration-bg);
+    --bn-sentiment-2-bg: var(--bn-sentiment-confusion-bg);
+    --bn-sentiment-3-bg: var(--bn-sentiment-doubt-bg);
+    --bn-sentiment-4-bg: var(--bn-sentiment-surprise-bg);
+    --bn-sentiment-5-bg: var(--bn-sentiment-satisfaction-bg);
+    --bn-sentiment-6-bg: var(--bn-sentiment-delight-bg);
+    --bn-sentiment-7-bg: var(--bn-sentiment-confidence-bg);
+
+    /* Custom / ungrouped */
+    --bn-custom-bg: oklch(94% 0.005 260);
+
+    /* Group card background tints (very subtle set tint for codebook panel) */
+    --bn-group-ux:        oklch(97% 0.015 250);
+    --bn-group-emo:       oklch(97% 0.015 10);
+    --bn-group-task:      oklch(97% 0.015 155);
+    --bn-group-trust:     oklch(97% 0.015 300);
+    --bn-group-opp:       oklch(97% 0.015 75);
+    --bn-group-sentiment: oklch(97% 0.010 200);
+
+    /* Micro histogram bar colours (slightly more saturated than badge bg) */
+    --bn-bar-ux:        oklch(70% 0.08 250);
+    --bn-bar-emo:       oklch(70% 0.08 10);
+    --bn-bar-task:      oklch(70% 0.06 155);
+    --bn-bar-trust:     oklch(70% 0.07 300);
+    --bn-bar-opp:       oklch(72% 0.07 75);
+    --bn-bar-sentiment: oklch(65% 0.06 200);
+
+    /* Set indicator dots (saturated anchors for codebook panel) */
+    --bn-set-ux-dot: oklch(50% 0.12 250);
+    --bn-set-emo-dot: oklch(50% 0.12 10);
+    --bn-set-task-dot: oklch(50% 0.10 155);
+    --bn-set-trust-dot: oklch(50% 0.11 300);
+    --bn-set-opp-dot: oklch(52% 0.11 75);
+
+    /* Legacy sentiment colours (deprecated — kept for backward compat) */
+    --bn-colour-confusion: var(--bn-sentiment-confusion);
+    --bn-colour-confusion-bg: var(--bn-sentiment-confusion-bg);
+    --bn-colour-frustration: var(--bn-sentiment-frustration);
+    --bn-colour-frustration-bg: var(--bn-sentiment-frustration-bg);
+    --bn-colour-delight: var(--bn-sentiment-delight);
+    --bn-colour-delight-bg: var(--bn-sentiment-delight-bg);
+
+    /* Layout */
+    --bn-max-width: 52rem;
+    --bn-quote-max-width: 23rem;   /* card reading measure — ~5 words/line */
+    --bn-grid-gap: 1.25rem;        /* gap between grid columns */
+    --bn-flow-tolerance: 5em;      /* grid-lanes masonry: how much height imbalance
+                                      to tolerate before breaking reading order.
+                                      Safari 26.4+ only. Provisional — tuned on the
+                                      Phase-1 mockup, pending real-corpus validation. */
+    --bn-toolbar-height: 3rem;
+
+    /* Sidebar layout (serve-mode dual-sidebar with resizable panels) */
+    --bn-sidebar-width: 280px;   /* default panel width */
+    --bn-sidebar-min: 200px;     /* minimum resize bound */
+    --bn-sidebar-max: 480px;     /* maximum resize bound */
+    --bn-rail-width: 36px;       /* collapsed icon rail width */
+    --bn-minimap-width: 5rem;    /* minimap column incl. breathing room (80px; ~56px content + 12px each side) */
+    --bn-overlay-duration: 0.3s;   /* overlay open/close animation speed */
+
+    /* Dialogs (atoms/modal.css, components/Dialog.tsx) — the macOS sheet, measured
+       24 Oct 2026 from a stock Save sheet in light mode on macOS 27: the window
+       behind is pulled towards a light grey rather than covered in black (no
+       blur), the sheet has a ~20 pt radius and a shadow offset downward, and it
+       slides 32 pt down into place while it fades in. Dark values below are
+       a judgement, not a measurement. */
+    --bn-overlay-scrim: rgb(170 170 170 / 0.59);
+    --bn-overlay-z: 1000;
+    --bn-toast-z: 1100;                     /* a notification stays above a dialog */
+    --bn-modal-bg: var(--bn-colour-bg);
+    --bn-modal-radius: 20px;
+    --bn-modal-hairline: rgb(0 0 0 / 0.1);
+    --bn-modal-shadow-colour: rgb(0 0 0 / 0.3);
+    --bn-modal-shadow: 0 0 0 1px var(--bn-modal-hairline), 0 10px 40px var(--bn-modal-shadow-colour);
+    --bn-modal-offset: 32px;                /* the sheet drops this far into place */
+    --bn-modal-enter: 230ms;                /* the drop, and the backdrop dimming */
+    --bn-modal-enter-fade: 100ms;           /* solid early; the drop carries on */
+
+    /* Block frame (molecules/block-frame.css): what a block of writing wears
+       while it is selected, and, lifted, while it is dragged, so a drag starts
+       from the look the selection already has (owner, 6 Dec 2026). Every value
+       is an existing token: the selection fill, the dialogs' hairline, the
+       smallest radius, the dialogs' drop shadow for the lift. */
+    --bn-block-frame-fill: var(--bn-selection-bg);
+    --bn-block-frame-fill-inactive: var(--bn-selection-bg-inactive);
+    --bn-block-frame-keyline: var(--bn-modal-hairline);
+    --bn-block-frame-radius: var(--bn-radius-sm);
+    --bn-block-frame-bleed: var(--bn-space-sm);   /* how far the frame stands off the block's text */
+    --bn-block-frame-lift: 0 10px 40px var(--bn-modal-shadow-colour);
+    --bn-modal-enter-ease: cubic-bezier(0, 0, 0.58, 1);
+    --bn-modal-exit: 240ms;                 /* rise, fade and backdrop together, linear */
+    /* Native-looking controls in a dialog: the segmented control's track and raised segment, and
+       the round help button, in the system's own greys (the Mac sheet draws the real ones). Not
+       palette colours: they are the platform's, the same in every palette. Dark below. */
+    --bn-control-track: #e8e8ed;
+    --bn-control-raised-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+    --bn-help-button-bg: #e8e8ea;
+    --bn-help-button-bg-hover: #dcdcdf;
+    --bn-help-button-bg-active: #cfcfd3;
+    --bn-help-button-ink: #1d1d1f;
+    --bn-help-button-size: 26px;
+    /* The notebook's format bar over a selection (docs/design-notebook.md §9.6):
+       a dark bar in either scheme, a shade lighter in dark (as the mockup draws
+       it). Dark below. */
+    --bn-format-bar-bg: #2b2b2d;
+    --bn-gutter-left: 2rem;        /* gap: rail/sidebar → center content */
+    --bn-gutter-right: 0.5rem;     /* gap: center content → minimap column */
+
+    /* (--bn-first-baseline retired 25 Jul 2026. It was a cross-seam datum
+       aligning webview baselines to the native sidebar's "Project" row — an
+       alignment the red-background test proved unrealisable (the webview's
+       layout viewport starts at the toolbar seam, below that native baseline).
+       With the toolbar-inset residual now 0, content and the flanking inspector
+       share one web-internal datum of --bn-space-xl below the seam; the base
+       .tag-sidebar bleed and the body top-pad already agree. See
+       organisms/sidebar.css § "First-baseline datum".) */
+
+    /* Breakpoints — reference values for @media queries across the system.
+       CSS @media can't consume var(), so use these values directly in
+       media queries and reference the token name in a comment.
+       When adding a new media query, pick from this list or add a new entry. */
+    --bn-breakpoint-compact:  500px;   /* help overlay, single-column fallback */
+    --bn-breakpoint-toolbar:  600px;   /* toolbar collapse (planned) */
+    --bn-breakpoint-content:  1100px;  /* transcript annotation margin layout */
+    --bn-breakpoint-wide:     1400px;  /* 16"+ / wide displays — dashboard featured quotes go to 5 across */
+
+    /* Spacing scale */
+    --bn-space-xs: 0.15rem;
+    --bn-space-sm: 0.35rem;
+    --bn-space-md: 0.75rem;
+    --bn-space-lg: 1.5rem;
+    --bn-space-xl: 2rem;
+    --bn-space-2xl: 3rem;
+
+    /* Signals lens — semantic spacing aliases. The card keeps one generous
+       reading rhythm even when it is one member of a compound location. */
+    --bn-signal-card-inset: var(--bn-space-2xl);
+    --bn-signal-card-section-gap: var(--bn-space-xl);
+    --bn-signal-card-evidence-gap: var(--bn-space-md);
+    --bn-signal-card-quote-inset: var(--bn-space-md);
+    --bn-signal-card-footer-gap: var(--bn-space-lg);
+    --bn-signal-card-assertion-gap: var(--bn-space-sm);
+
+    /* "New"-material marker (atoms/badge.css .bn-new-badge, the Contents dot in
+       organisms/sidebar.css). One green, two strengths: translucent highlighter
+       ink behind the word, and the solid green of the Contents dot. The word
+       is a dark green ink on the highlighter. Chosen 1 Dec 2026 in
+       docs/mockups/new-badge-led-decay.html; dark values in the block below. */
+    --bn-colour-new-highlight: #75fb4c;
+    --bn-colour-new-ink: rgb(117 251 76 / 0.55);        /* the highlighter, light paper */
+    --bn-colour-new-ink-pool: rgb(117 251 76 / 0.69);   /* ink pooled where the nib lands and lifts */
+    --bn-colour-new-ink-streak: rgb(117 251 76 / 0.09); /* felt streaks along the stroke */
+    --bn-colour-new-highlight-text: #0e5a24;            /* 7.0:1 on the ink over white */
+    /* The dismiss fade: a capacitor discharging through an LED. Brightness
+       falls as e^(-t/τ) and stops at the LED's forward voltage, τ = 230 ms,
+       dark at 277 ms. The curve itself is the bn-new-discharge keyframes. */
+    --bn-new-discharge-duration: 277ms;
+    --bn-new-dot-size: 7px;                             /* the sidebar status dot's size */
+
+    /* Radii */
+    --bn-radius-sm: 3px;
+    --bn-radius-md: 6px;
+    --bn-radius-lg: 8px;
+    --bn-radius-pill: 999px;
+
+    /* ── Inline edit fields — READ THIS BEFORE STYLING A NEW ONE ──────────
+     *
+     * An inline edit field is a piece of text the researcher can click into
+     * and retype: a theme heading, a session name, a code group's title, a
+     * code. There are exactly TWO treatments and the choice is mechanical,
+     * decided by the GROUND the field sits on, not by which lens you are in:
+     *
+     *   field on page background  →  --bn-field-edit-fill-on-page  (tints up)
+     *   field on a tinted surface →  --bn-field-edit-fill-on-tint  (blanks to
+     *                                                               neutral)
+     *
+     * Both carry --bn-field-edit-edge at 1px. The fill inverts because the
+     * ground does; the edge never changes, so the signal is one signal.
+     * Border or outline is yours to pick — outline for a span in running
+     * prose (it costs no layout and will not reflow the line), border for
+     * something that already has a box. That is a mechanism, not a meaning.
+     *
+     * DO NOT invent a third fill. Two surfaces got one each before these
+     * tokens existed (a quote-bg tint, a page-bg blank) and two more got
+     * nothing at all, which is how "is this field live?" came to have four
+     * answers on one screen.
+     *
+     * THE ONE EXEMPTION is quote cropping — `.crop-editable` and the bracket
+     * handles in molecules/editable-text.css. That is not "edit this text",
+     * it is "move this boundary", it was designed as a single signal with the
+     * burnt-amber brackets, and it keeps --bn-colour-crop-bg. Do not reach
+     * for that yellow for anything else, and do not restyle crop to match
+     * these: a different verb is allowed a different look. The token was
+     * called --bn-colour-editing-bg until 20 Sep 2026; it was renamed
+     * because a token named for a state it must not be used in is how the
+     * four-answers-on-one-screen problem started. */
+    --bn-field-edit-edge: var(--bn-colour-accent);
+    --bn-field-edit-fill-on-page: var(--bn-colour-quote-bg);
+    --bn-field-edit-fill-on-tint: var(--bn-colour-bg);
+    --bn-field-edit-radius: var(--bn-radius-sm);
+    --bn-field-edit-offset: 1px;
+
+    /* Section-divider keyline — the colour of the h2 / .section-heading /
+       .framework-section-header bottom rules and the header <hr>. Aliases
+       --bn-colour-border by default (visible); set to `transparent`
+       (globally here, or per-surface) to hide every section divider WITHOUT
+       moving anything — the 1px box still lays out, it just stops painting.
+       The reversible borders-off experiment. Table-header (th) rules keep
+       --bn-colour-border (data-grid chrome, not a section divider).
+       See docs/design-lens-template.md § Keylines. */
+    --bn-colour-keyline: var(--bn-colour-border);
+
+    /* Transitions */
+    --bn-transition-fast: 0.15s ease;
+    --bn-transition-normal: 0.2s ease;
+    --bn-transition-slow: 0.3s ease;
+
+    /* Focus Mode — the distraction-free reading state (templates/focus-mode.css,
+       docs/design-focus-mode.md). Structural, NOT palette-overridable: the whole
+       transform is colour-free by design, which is what lets it compose with
+       every palette × appearance with zero per-palette overrides. Deliberately
+       here and not in colors/_contract.css — a Focus token in the contract would
+       oblige every future palette author to answer a question the feature
+       doesn't ask. "Dusk, not a light-switch": no overshoot, no bounce — the
+       wrong register for reading evidence. */
+    --bn-focus-ghost-opacity: 0.14;
+    --bn-focus-heading-opacity: 0.4;
+    --bn-focus-dur: 320ms;
+    --bn-focus-ease: ease-in-out;
+    /* How much of a receded card's outline survives — the border is mixed
+       toward transparent by the remainder. One number for both lenses (the
+       quote card's left edge, the signal card's box and fused seam); it was a
+       literal 40% in two places until the Signals lens made it three. */
+    --bn-focus-outline-mix: 40%;
+
+    /* Arrival — the "you are here" cue on the thing a link landed on: a
+       transcript paragraph, a quote card, a group heading
+       (atoms/arrival.css, docs/design-arrival-flash.md). Seconds, not the
+       Acknowledge range, because the eye is still travelling when it starts.
+       Structural, like Focus: the colour is an alias of the palette's
+       highlight, so every palette × appearance answers through the contract
+       it already keeps. */
+    --bn-arrival-colour: var(--bn-colour-highlight);
+    --bn-arrival-duration: 5s;
+    --bn-arrival-easing: ease-out;
+
+    /* Gulp — a destination acknowledges what was just put in it: one small
+       grow-and-settle (atoms/gulp.css, frontend/src/utils/gulp.ts markGulp;
+       the Mac's .gulp(), desktop/Bristlenose/Bristlenose/Gulp.swift). "Gulp",
+       chosen by the owner on 8 Dec 2026 in docs/mockups/notebook-pulse-lab.html:
+       grow to the scale on the standard enter curve, peak at 30 % (a keyframe
+       offset, written in the keyframes), settle on the same curve. Under
+       reduced motion nothing moves: the ink lifts toward the lit colour and
+       back. The Swift copy of these numbers is pinned by tests/test_gulp.py. */
+    --bn-gulp-scale: 1.06;
+    --bn-gulp-duration: 220ms;
+    --bn-gulp-ease: cubic-bezier(0, 0, 0.2, 1);
+    --bn-gulp-lit-duration: 300ms;
+    --bn-gulp-lit-mix: 60%;
+    --bn-gulp-lit-colour: var(--bn-colour-accent);
+    --bn-gulp-ink: var(--bn-colour-text);      /* the resting ink the lift mixes from; set per element */
+
+    /* Tentative — what a proposal wears while nobody has decided it: an AutoCode
+       tag on a quote card or in Screens (atoms/badge.css .badge-proposed), the
+       review dialog's tentative counter and a row's tag that Apply would leave
+       tentative (molecules/threshold-review.css), and a name the pipeline
+       proposed and nobody has confirmed (molecules/person-badge.css
+       .bn-person-proposed, keyline only, owner 26 Nov). One line for all four:
+       dotted, not dashed, because the dots are less aggressive (owner, 25 Nov
+       2026, set in the keyline lab at /report/keyline-lab, which tunes these
+       tokens in place). currentColor resolves on the element that draws the
+       line, so each tag keeps its own ink. The tag rests at the opacity; while a
+       run lands it breathes down to the pulse low and up to the pulse high, then
+       calms back to rest (D8, docs/design-autocode-landing-plan.md). The counter
+       pulses between the same two. */
+    --bn-tentative-keyline: 1px dotted currentColor;
+    --bn-tentative-opacity: 0.72;
+    --bn-tentative-pulse-low: 0.5;
+    --bn-tentative-pulse-high: 0.78;
+
+    /* Thinking-shimmer — the "work in progress" travelling-sheen for text.
+       Shared cross-surface spec, locked 18 Jul 2026 (docs/design-motion.md
+       §4.7.1). Consuming surfaces set --bn-shimmer-base (resting text colour)
+       and --bn-shimmer-peak (the pole the band moves toward: white where text
+       is dark, the surface background where text is light) so the sheen has
+       headroom in every theme. See atoms/shimmer.css. */
+    --bn-shimmer-contrast: 5%;    /* band peak = 5% from base toward the peak pole */
+    --bn-shimmer-band: 34%;       /* feathered band width, as % of the gradient */
+    --bn-shimmer-angle: 100deg;   /* slight off-horizontal tilt */
+    --bn-shimmer-sweep: 1800ms;   /* travel time (documentation; keyframe encodes the split) */
+    --bn-shimmer-gap: 900ms;      /* dark hold between sweeps (documentation) */
+    --bn-shimmer-period: 2700ms;  /* sweep + gap — the animation duration */
+    --bn-shimmer-easing: ease-in-out;
+
+    /* Block shimmer and ghost (docs/design-motion.md §4.7.2). Contrast follows area: slabs
+       (thumbnail, card) take a third of the text value; small shapes (sparkline bars, the
+       4.5px strip) take 8%, because a third-contrast sweep cannot be seen on so few pixels.
+       The peak is a translucent ink tint laid OVER the element's own fill. */
+    --bn-skeleton-base: var(--bn-colour-badge-bg);
+    --bn-skeleton-contrast: 2.7%;
+    --bn-skeleton-contrast-small: 8%;
+    --bn-skeleton-peak: color-mix(in srgb, var(--bn-colour-text) var(--bn-skeleton-contrast), transparent);
+    --bn-skeleton-peak-small: color-mix(in srgb, var(--bn-colour-text) var(--bn-skeleton-contrast-small), transparent);
+
+    /* Legacy aliases — used by inline styles in generated HTML.
+       Theme authors: override the --bn-* versions above;
+       these aliases follow automatically. */
+    --font-body: var(--bn-font-body);
+    --font-mono: var(--bn-font-mono);
+    --colour-bg: var(--bn-colour-bg);
+    --colour-text: var(--bn-colour-text);
+    --colour-muted: var(--bn-colour-muted);
+    --colour-border: var(--bn-colour-border);
+    --colour-accent: var(--bn-colour-accent);
+    --colour-quote-bg: var(--bn-colour-quote-bg);
+    --colour-badge-bg: var(--bn-colour-badge-bg);
+    --colour-badge-text: var(--bn-colour-badge-text);
+    --colour-confusion: var(--bn-colour-confusion);
+    --colour-frustration: var(--bn-colour-frustration);
+    --colour-delight: var(--bn-colour-delight);
+    --colour-suggestion: var(--bn-colour-suggestion);
+    --max-width: var(--bn-max-width);
+}
+
+/* Dark mode overrides for analytical tokens.
+   Palette colours are handled in their own palette-*.css files. */
+
+@supports (color: light-dark(#000, #fff)) {
+    :root {
+        color-scheme: light dark;
+
+        /* "New" marker on dark paper: thinner ink, a pale green word (a dark
+           green would vanish here; 5.8:1 on the ink over #1c1c1c). */
+        --bn-colour-new-ink:            light-dark(rgb(117 251 76 / 0.55), rgb(117 251 76 / 0.32));
+        --bn-colour-new-ink-pool:       light-dark(rgb(117 251 76 / 0.69), rgb(117 251 76 / 0.46));
+        --bn-colour-new-highlight-text: light-dark(#0e5a24, #c4f7b4);
+
+        /* Native-looking dialog controls (see the light values above) */
+        --bn-control-track:          light-dark(#e8e8ed, #2c2c30);
+        --bn-help-button-bg:         light-dark(#e8e8ea, #3a3a3c);
+        --bn-help-button-bg-hover:   light-dark(#dcdcdf, #48484a);
+        --bn-help-button-bg-active:  light-dark(#cfcfd3, #545456);
+        --bn-help-button-ink:        light-dark(#1d1d1f, #f5f5f7);
+        --bn-format-bar-bg:          light-dark(#2b2b2d, #3a3a3c);
+
+        /* Sentiment colours (v0.7+ taxonomy) — foreground hues lighter on dark */
+        --bn-sentiment-frustration:      light-dark(#ea580c, #fb923c);
+        --bn-sentiment-frustration-bg:   light-dark(#fff7ed, #2d1d0e);
+        --bn-sentiment-confusion:        light-dark(#dc2626, #f87171);
+        --bn-colour-error-text:          light-dark(#c2410c, #fb923c);
+        --bn-sentiment-confusion-bg:     light-dark(#fef2f2, #2d1515);
+        --bn-sentiment-doubt:            light-dark(#7c3aed, #a78bfa);
+        --bn-sentiment-doubt-bg:         light-dark(#f5f3ff, #1e1533);
+        --bn-sentiment-surprise:         light-dark(#d97706, #fbbf24);
+        --bn-sentiment-surprise-bg:      light-dark(#fffbeb, #2d2305);
+        --bn-sentiment-satisfaction:     light-dark(#16a34a, #4ade80);
+        --bn-sentiment-satisfaction-bg:  light-dark(#f0fdf4, #0f2918);
+        --bn-sentiment-delight:          light-dark(#059669, #34d399);
+        --bn-sentiment-delight-bg:       light-dark(#ecfdf5, #0d261c);
+        --bn-sentiment-confidence:       light-dark(#2563eb, #60a5fa);
+        --bn-sentiment-confidence-bg:    light-dark(#eff6ff, #111d2e);
+
+        /* Analysis heatmap — dark mode overrides */
+        --bn-heat-chroma: light-dark(0.12, 0.10);
+        --bn-heat-l-min: light-dark(95%, 30%);
+        --bn-heat-l-max: light-dark(45%, 75%);
+        --bn-heat-depleted-chroma: light-dark(0.08, 0.06);
+
+        /* Codebook user-tag colours — dark mode: saturated bg, white text */
+        --bn-ux-1-bg: light-dark(oklch(94% 0.03 225), oklch(50% 0.12 225));
+        --bn-ux-2-bg: light-dark(oklch(94% 0.03 237), oklch(48% 0.11 237));
+        --bn-ux-3-bg: light-dark(oklch(94% 0.03 250), oklch(53% 0.12 250));
+        --bn-ux-4-bg: light-dark(oklch(94% 0.03 263), oklch(55% 0.10 263));
+        --bn-ux-5-bg: light-dark(oklch(94% 0.03 275), oklch(49% 0.11 275));
+        --bn-emo-1-bg: light-dark(oklch(94% 0.03 340), oklch(50% 0.12 340));
+        --bn-emo-2-bg: light-dark(oklch(94% 0.03 352), oklch(48% 0.11 352));
+        --bn-emo-3-bg: light-dark(oklch(94% 0.03 4), oklch(53% 0.10 4));
+        --bn-emo-4-bg: light-dark(oklch(94% 0.03 16), oklch(49% 0.12 16));
+        --bn-emo-5-bg: light-dark(oklch(94% 0.03 28), oklch(55% 0.10 28));
+        --bn-emo-6-bg: light-dark(oklch(94% 0.03 40), oklch(51% 0.11 40));
+        --bn-task-1-bg: light-dark(oklch(94% 0.03 130), oklch(50% 0.10 130));
+        --bn-task-2-bg: light-dark(oklch(94% 0.03 142), oklch(48% 0.09 142));
+        --bn-task-3-bg: light-dark(oklch(94% 0.03 155), oklch(53% 0.09 155));
+        --bn-task-4-bg: light-dark(oklch(94% 0.03 168), oklch(49% 0.10 168));
+        --bn-task-5-bg: light-dark(oklch(94% 0.03 180), oklch(51% 0.09 180));
+        --bn-trust-1-bg: light-dark(oklch(94% 0.03 275), oklch(50% 0.11 275));
+        --bn-trust-2-bg: light-dark(oklch(94% 0.03 287), oklch(48% 0.10 287));
+        --bn-trust-3-bg: light-dark(oklch(94% 0.03 300), oklch(53% 0.10 300));
+        --bn-trust-4-bg: light-dark(oklch(94% 0.03 313), oklch(49% 0.11 313));
+        --bn-trust-5-bg: light-dark(oklch(94% 0.03 325), oklch(51% 0.10 325));
+        --bn-opp-1-bg: light-dark(oklch(94% 0.03 50), oklch(52% 0.11 50));
+        --bn-opp-2-bg: light-dark(oklch(94% 0.03 62), oklch(50% 0.10 62));
+        --bn-opp-3-bg: light-dark(oklch(94% 0.03 75), oklch(54% 0.12 75));
+        --bn-opp-4-bg: light-dark(oklch(94% 0.03 88), oklch(48% 0.10 88));
+        --bn-opp-5-bg: light-dark(oklch(94% 0.03 100), oklch(51% 0.11 100));
+        --bn-custom-bg: light-dark(oklch(94% 0.005 260), oklch(52% 0.02 260));
+        /* Group card background tints */
+        --bn-group-ux:        light-dark(oklch(97% 0.015 250), oklch(22% 0.025 250));
+        --bn-group-emo:       light-dark(oklch(97% 0.015 10),  oklch(22% 0.025 10));
+        --bn-group-task:      light-dark(oklch(97% 0.015 155), oklch(22% 0.020 155));
+        --bn-group-trust:     light-dark(oklch(97% 0.015 300), oklch(22% 0.025 300));
+        --bn-group-opp:       light-dark(oklch(97% 0.015 75),  oklch(22% 0.022 75));
+        --bn-group-sentiment: light-dark(oklch(97% 0.010 200), oklch(22% 0.015 200));
+
+        /* Micro histogram bar colours */
+        --bn-bar-ux:        light-dark(oklch(70% 0.08 250), oklch(55% 0.08 250));
+        --bn-bar-emo:       light-dark(oklch(70% 0.08 10),  oklch(55% 0.08 10));
+        --bn-bar-task:      light-dark(oklch(70% 0.06 155), oklch(55% 0.06 155));
+        --bn-bar-trust:     light-dark(oklch(70% 0.07 300), oklch(55% 0.07 300));
+        --bn-bar-opp:       light-dark(oklch(72% 0.07 75),  oklch(57% 0.07 75));
+        --bn-bar-sentiment: light-dark(oklch(65% 0.06 200), oklch(50% 0.06 200));
+
+        --bn-set-ux-dot: light-dark(oklch(50% 0.12 250), oklch(60% 0.10 250));
+        --bn-set-emo-dot: light-dark(oklch(50% 0.12 10), oklch(60% 0.10 10));
+        --bn-set-task-dot: light-dark(oklch(50% 0.10 155), oklch(60% 0.08 155));
+        --bn-set-trust-dot: light-dark(oklch(50% 0.11 300), oklch(60% 0.09 300));
+        --bn-set-opp-dot: light-dark(oklch(52% 0.11 75), oklch(62% 0.09 75));
+
+        /* Legacy aliases (deprecated) */
+        --bn-colour-confusion:        var(--bn-sentiment-confusion);
+        --bn-colour-confusion-bg:     var(--bn-sentiment-confusion-bg);
+        --bn-colour-frustration:      var(--bn-sentiment-frustration);
+        --bn-colour-frustration-bg:   var(--bn-sentiment-frustration-bg);
+        --bn-colour-delight:          var(--bn-sentiment-delight);
+        --bn-colour-delight-bg:       var(--bn-sentiment-delight-bg);
+
+        /* Dialogs in dark: the page dims towards black, and the sheet is a raised
+           surface, lighter than the page, with a light hairline, the way a dark
+           macOS sheet reads. Without the lift a dark card vanished into the dimmed
+           dark report (docs/mockups/modal-crash-way-out.html, dark frame). */
+        --bn-overlay-scrim:        light-dark(rgb(170 170 170 / 0.59), rgb(0 0 0 / 0.5));
+        --bn-modal-bg:             light-dark(var(--bn-colour-bg), color-mix(in srgb, var(--bn-colour-bg), white 9%));
+        --bn-modal-hairline:       light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
+        --bn-modal-shadow-colour:  light-dark(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.6));
+    }
+
+    /* Explicit overrides — lock theme regardless of OS preference */
+    [data-theme="light"]:root { color-scheme: light; }
+    [data-theme="dark"]:root  { color-scheme: dark; }
+}
+
+/* ════ bristlenose/theme/tokens-typography.css (HEAD) — lines 1–101 ════ */
+/* Typography tokens — web defaults (Inter Variable from Google Fonts).
+   Desktop overrides are in tokens-desktop.css.
+
+   Scale D — 8 stops. Semantic intent:
+   - label (13px) = app's voice (chrome, UI labels, navigation, context)
+   - body  (15px) = participant's voice (quote text, transcript segments)
+
+   Archive of previous scale: tokens-typography-v1.css */
+
+:root {
+    /* Font family — Inter Variable loaded from Google Fonts (see index.html).
+       Fallback chain: Segoe UI Variable (Win 11), Segoe UI (Win 10),
+       system-ui, SF Pro (macOS), CJK families. */
+    --bn-font-body: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system,
+        "Hiragino Kaku Gothic ProN", "Hiragino Sans",   /* macOS Japanese */
+        "Yu Gothic UI",                                  /* Windows Japanese */
+        "Malgun Gothic",                                 /* Windows Korean */
+        "Apple SD Gothic Neo",                           /* macOS Korean */
+        "Noto Sans CJK JP", "Noto Sans CJK KR",         /* Linux CJK */
+        sans-serif;
+    /* One mono stack for both scales (docs/design-monospace-roles.md §4, §6). No "SF Mono" by
+       name: it resolves only on Macs with Apple's developer download, so it made the developer's
+       view differ from every researcher's. WebKit reaches the system SF Mono via ui-monospace;
+       Chromium on a Mac has no ui-monospace and takes Menlo; Windows 11 Cascadia Mono, Windows 10
+       Consolas; Linux DejaVu. The generic is last and reached nowhere measured: it is Courier in
+       Chromium on a Mac and Courier New in Windows 10's Edge. */
+    --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    --bn-font-editorial: Georgia, "Times New Roman", serif;
+
+    /* Font weight scale — tuned for variable fonts (Inter, SF Pro, Segoe UI Variable).
+       On static fonts (Win 10 Segoe UI), 370/420→400 and 490→400 — acceptable degradation. */
+    --bn-weight-light: 370;      /* subordinate text (sidebar nav links, secondary lists) */
+    --bn-weight-normal: 420;     /* body text, descriptions, quote content */
+    --bn-weight-emphasis: 490;   /* headings, labels, section titles */
+    --bn-weight-starred: 520;    /* starred quotes — pop above emphasis, below strong */
+    --bn-weight-semibold: 600;   /* a chosen word in a text-only switch (picker scope) */
+    --bn-weight-strong: 700;     /* delete buttons, page title, action glyphs */
+
+    /* Icon stroke = the stem of the text beside it, as a fraction of the font size
+       (docs/design-icon-system.md § Weight; measured on Inter and SF Pro, which agree
+       to 2%). A context set in a heavier weight sets --bn-icon-stem beside its
+       font-weight. No light value: the SPA's Inter is served 400..700, so 370 renders 400. */
+    --bn-icon-stem-normal: 0.092;
+    --bn-icon-stem-emphasis: 0.106;
+    --bn-icon-stem-starred: 0.111;
+    --bn-icon-stem-semibold: 0.127;
+    --bn-icon-stem-strong: 0.146;
+    --bn-icon-stem: var(--bn-icon-stem-normal);
+
+    /* Monospace weights — three values, chosen against measured rendering on every face the
+       stack reaches (docs/design-monospace-roles.md §6). 400–490 is Regular in Menlo, Consolas
+       and Cascadia Mono and varies only in SF Mono; Windows matches the nearest weight, so
+       Consolas turns Bold at 550 and Cascadia SemiBold at 500. */
+    --bn-weight-mono: 400;          /* every mono role at rest */
+    --bn-weight-mono-tag: 460;      /* tags, light appearance: SF Mono +9%, Regular elsewhere; 400 in dark (below) */
+    --bn-weight-mono-emphasis: 560; /* the one step up (a path that names the screen): Bold in Menlo and Consolas */
+
+    /* Typography scale — 8 stops, size + line-height pairs.
+       Line-height decreases as size increases (Bringhurst principle:
+       large letterforms provide visual anchoring, need less leading). */
+    --bn-text-micro:       0.6rem;      /* 9.6px  — delete ×, confidence badges */
+    --bn-text-micro-lh:    1.2;
+    --bn-text-badge:       0.72rem;     /* 11.5px — badges, group headers, tag counts */
+    --bn-text-badge-lh:    1.3;
+    --bn-text-caption:     0.75rem;     /* 12px   — footnotes, footer, modal footer, kbd */
+    --bn-text-caption-lh:  1.4;
+    --bn-text-label:       0.8125rem;   /* 13px   — toolbar, filters, context, timecodes (app voice) */
+    --bn-text-label-lh:    1.45;
+    --bn-text-body:        0.9375rem;   /* 15px   — quote text, transcript segments (participant voice) */
+    --bn-text-body-lh:     1.5;
+    --bn-text-heading:     1.125rem;    /* 18px   — section headings, h3, modal titles */
+    --bn-text-heading-lh:  1.3;
+    --bn-text-title:       1.375rem;    /* 22px   — page titles, h2, logotype */
+    --bn-text-title-lh:    1.25;
+    --bn-text-display:     1.75rem;     /* 28px   — report h1 */
+    --bn-text-display-lh:  1.2;
+
+    /* Signal card finding hierarchy. The title is a compact app heading;
+       the claim is the generous editorial statement beneath it. */
+    --bn-text-signal-title: 0.9375rem;
+    --bn-text-signal-title-lh: 1.5;
+    --bn-track-signal-title: 0;
+    --bn-weight-signal-title: var(--bn-weight-strong);
+    --bn-text-signal-claim: 1.29375rem;
+    --bn-text-signal-claim-lh: 1.4;
+    --bn-track-signal-claim: -0.005em;
+    --bn-weight-signal-claim: 500;
+}
+
+/* Tags drop to Regular in the dark appearance: light text on a dark tint already reads heavier,
+   and dark tags measure 6.2–9.3:1 against light's 3.1–5.2:1 (docs/design-monospace-roles.md).
+   font-weight cannot follow light-dark(), so the token follows the two scopes the palettes use. */
+[data-theme="dark"] {
+    --bn-weight-mono-tag: var(--bn-weight-mono);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bn-weight-mono-tag: var(--bn-weight-mono);
+    }
+}
+
+/* ════ bristlenose/theme/tokens-desktop.css (HEAD) — lines 1–71 ════ */
+/* Desktop typography overrides — SF Pro for macOS native feel.
+   Active when data-platform="desktop" is set on <html> AND the user hasn't
+   opted back to Inter. The macOS app sets data-platform via
+   BRISTLENOSE_PLATFORM=desktop; the Appearance ▸ Typography setting writes
+   BRISTLENOSE_TYPOGRAPHY, and "inter" makes the server emit
+   data-typography="inter" — which this block's :not() excludes, so the cascade
+   falls back to :root (Inter). On web/CLI neither var is set, so this never
+   matches: SF Pro is licensed for Apple platforms only, Inter ships everywhere.
+
+   SF Pro is a system font on macOS — no download needed.
+   SF Pro Text is optimised for body sizes (<20pt), SF Pro Display for headings (≥20pt).
+   -apple-system resolves to SF Pro automatically on macOS.
+
+   Scale — calibrated against the live macOS AppKit ladder via the Type Parity
+   Inspector (Debug ▸ Type Parity Inspector), macOS 26.4.1 @2x, Color LCD. Each
+   bn stop is width-matched to its measured native style (Δ ≈ 0px), so the labels
+   below are the *real* macOS styles (the old "Apple callout = 15px" label was
+   wrong — callout is 12pt):
+   - micro:   caption2     (10px)
+   - badge:   subheadline  (11px)
+   - caption: callout      (12px)
+   - label:   body         (13px)  — app voice
+   - body:    title3       (15px)  — participant voice (quotes + transcript)
+   - heading: title2       (17px)
+   - title:   title1       (22px)
+   - display: largeTitle   (26px)
+
+   Line-heights are Apple's absolute leadings expressed as size-relative ratios,
+   except body — loosened slightly by eye (1.4) for reading comfort. --bn-track-* carries Apple's per-size
+   tracking — empirically ≈0 across this range (only micro is non-zero), and
+   currently unconsumed (no letter-spacing wired yet). Sizes are kept in rem so
+   they still honour the user's root font-size; the px in each comment is the
+   value at the default 16px root (the condition this was calibrated under).
+   Re-true on a different scale/colour profile. Archive: tokens-desktop-v1.css */
+
+[data-platform="desktop"]:not([data-typography="inter"]) {
+    /* Font family — SF Pro via -apple-system, no Google Fonts needed */
+    --bn-font-body: -apple-system, "SF Pro Text", "SF Pro", system-ui,
+        "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+        sans-serif;
+    /* No --bn-font-mono override: the :root stack reaches the system SF Mono via ui-monospace. */
+
+    --bn-text-micro:       0.625rem;    /* 10px  — macOS caption2 */
+    --bn-text-micro-lh:    1.300;
+    --bn-track-micro:      0.013em;
+    --bn-text-badge:       0.6875rem;   /* 11px  — macOS subheadline */
+    --bn-text-badge-lh:    1.273;
+    --bn-track-badge:      0;
+    --bn-text-caption:     0.75rem;     /* 12px  — macOS callout */
+    --bn-text-caption-lh:  1.250;
+    --bn-track-caption:    0;
+    --bn-text-label:       0.8125rem;   /* 13px  — macOS body */
+    --bn-text-label-lh:    1.231;
+    --bn-track-label:      0;
+    --bn-text-body:        0.9375rem;   /* 15px  — macOS title3 */
+    --bn-text-body-lh:     1.4;         /* looser than title3's 1.333 — tuned by eye in the stress-bench for reading comfort (participant voice) */
+    --bn-track-body:       0;
+    --bn-text-heading:     1.0625rem;   /* 17px  — macOS title2 */
+    --bn-text-heading-lh:  1.294;
+    --bn-track-heading:    0;
+    --bn-text-title:       1.375rem;    /* 22px  — macOS title1 */
+    --bn-text-title-lh:    1.182;
+    --bn-track-title:      0;
+    --bn-text-display:     1.625rem;    /* 26px  — macOS largeTitle */
+    --bn-text-display-lh:  1.231;
+    --bn-track-display:    0;
+
+    /* Weight scale — SF Pro optical weights at same numeric values.
+       No change needed — Inter and SF Pro share the weight axis range. */
+}
+
+/* ════ bristlenose/theme/colors/palette-default.css (HEAD) — lines 1–182 ════ */
+/* palette-default — Bristlenose's standard blue/grey colour theme.
+   This is the web-mode default palette, loaded as :root fallback.
+   Tokens defined here are overridden by any active [data-color-theme] palette.
+
+   To create a new theme: copy this file, change the selector to
+   [data-color-theme="your-theme"], and remap every token.
+   See _contract.css for the full list of required tokens. */
+
+:root,
+[data-color-theme="default"] {
+    /* Colour palette */
+    --bn-colour-bg: #ffffff;
+    --bn-colour-text: #1a1a1a;
+    --bn-colour-muted: #6b7280;
+    --bn-colour-border: #e5e7eb;
+    --bn-colour-accent: #007aff;
+    --bn-colour-hover: #e8f0fe;
+    --bn-colour-inspector-bg: #f9f9fa;          /* Inspector chrome — Xcode Tahoe's flat inspector tint (~2% off white) */
+
+    /* Semantic surfaces */
+    --bn-colour-quote-bg: #f9fafb;
+    --bn-colour-paper: #f6f7f8;                 /* Transcript ground: a cool neutral, 1.07:1 under the sheet */
+    --bn-colour-sheet: #ffffff;                 /* A quote lifted off the paper */
+    --bn-colour-badge-bg-paper: #ebedf0;        /* Badges on the paper (#f3f4f6 vanishes there) */
+    --bn-colour-badge-bg: #f3f4f6;
+    --bn-colour-badge-text: #374151;
+    --bn-colour-user-tag-bg: #f3f4f6;
+    --bn-colour-user-tag-text: #4b5563;
+    --bn-colour-crop-bg: #fffbe6;
+    --bn-crop-handle-colour: #c4850a;
+    --bn-crop-handle-hover: #a06d08;
+    --bn-colour-active-bg: #f0fdf4;
+    --bn-colour-highlight: #fef08a;
+
+    /* Destructive action */
+    --bn-colour-negative: #dc2626;
+
+    /* Success and caution — the other two semantic kinds */
+    --bn-colour-positive: #16a34a;
+    --bn-colour-warning: #f59e0b;
+    --bn-colour-positive-text: #15803d;
+    --bn-colour-warning-text: #b45309;
+
+    /* Playback-sync glow */
+    --bn-glow-colour: rgba(0, 122, 255, 0.06);
+    --bn-glow-colour-strong: rgba(0, 122, 255, 0.11);
+
+    /* Minimap */
+    --bn-minimap-quote: #e5e7eb;
+    --bn-minimap-heading: #b0b5bd;
+    --bn-minimap-viewport-bg: rgba(0, 122, 255, 0.15);
+    --bn-minimap-viewport-border: rgba(0, 122, 255, 0.3);
+
+    /* Transcript coverage bar */
+    --bn-coverage-report: #93b4f4;
+    --bn-coverage-moderator: #d97706;
+    --bn-coverage-omitted: #d1d5db;
+
+    /* Group card background tints */
+    --bn-group-none: #f9fafb;
+
+    /* Micro histogram bar — neutral */
+    --bn-bar-none: #d1d5db;
+
+    /* Interactive elements */
+    --bn-colour-border-hover: #d1d5db;
+    --bn-colour-icon-idle: #c9ccd1;
+    --bn-colour-starred: #999;
+    --bn-colour-shadow: rgba(0, 0, 0, 0.1);
+
+    /* Focus state */
+    --bn-focus-shadow: 0 3px 12px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05);
+    --bn-focus-ring: 0 0 0 2px rgba(0, 122, 255, 0.12);
+
+    /* Hover backgrounds */
+    --bn-hover-bg: rgba(0, 0, 0, 0.04);
+    --bn-hover-bg-subtle: rgba(0, 0, 0, 0.03);
+
+    /* Selection state */
+    --bn-selection-bg: #eef4fc;
+    --bn-selection-border: #007aff;
+    --bn-selection-bg-inactive: #e5e7eb;
+    --bn-selection-border-inactive: #9ca3af;
+    /* Sidebar nav selected-row capsule — NSColor unemphasizedSelectedContentBackgroundColor,
+       sampled (no canonical Apple hex; dynamic + vibrant composite). Re-sample at OS bumps. */
+    --bn-nav-selection-bg: #efefef;
+
+    /* Sidebar overlay */
+    --bn-overlay-shadow: 4px 0 16px rgba(0, 0, 0, 0.08);
+
+    /* Legacy aliases */
+    --bn-colour-suggestion: #007aff;
+    --bn-colour-suggestion-bg: #eff6ff;
+}
+
+/* Dark mode — uses light-dark() with the color-scheme property.
+   Browsers without light-dark() support (~13%) fall back to the
+   plain light values above. */
+
+@supports (color: light-dark(#000, #fff)) {
+    :root,
+    [data-color-theme="default"] {
+        /* Colour palette */
+        --bn-colour-bg:               light-dark(#ffffff, #1c1c1c);   /* Dark: the paper, the darkest surface of the ladder (10 L*). Everything else steps away from it: quote cards, then inspector chrome, then the native sidebar */
+        --bn-colour-text:             light-dark(#1a1a1a, #e5e7eb);
+        --bn-colour-muted:            light-dark(#6b7280, #9ca3af);
+        --bn-colour-border:           light-dark(#e5e7eb, #2d2d2d);
+        --bn-colour-accent:           light-dark(#007aff, #0a84ff);
+        --bn-colour-hover:            light-dark(#e8f0fe, #1e293b);
+        --bn-colour-inspector-bg:     light-dark(#f9f9fa, #212121);   /* Inspector chrome — dark: one step up from the quote cards (12.7 L* against 11.8), neutral grey with no hue */
+
+        /* Semantic surfaces */
+        --bn-colour-quote-bg:         light-dark(#f9fafb, #1f1f1f);   /* Dark: lifted off the paper (1.5 L*) but below the inspector chrome */
+        --bn-colour-paper:            light-dark(#f6f7f8, #1c1c1c);   /* Transcript ground; dark is the page itself */
+        --bn-colour-sheet:            light-dark(#ffffff, #252525);   /* A quote lifted: 1.07:1 / 1.11:1 off the paper */
+        --bn-colour-badge-bg-paper:   light-dark(#ebedf0, #252525);
+        --bn-colour-badge-bg:         light-dark(#f3f4f6, #252525);
+        --bn-colour-badge-text:       light-dark(#374151, #d1d5db);
+        --bn-colour-user-tag-bg:      light-dark(#f3f4f6, #252525);
+        --bn-colour-user-tag-text:    light-dark(#4b5563, #d1d5db);
+        --bn-colour-crop-bg:          light-dark(#fffbe6, #2a2614);
+        --bn-crop-handle-colour:      light-dark(#c4850a, #f0b830);
+        --bn-crop-handle-hover:       light-dark(#a06d08, #f5cc60);
+        --bn-colour-active-bg:        light-dark(#f0fdf4, #0f2918);
+        --bn-colour-highlight:        light-dark(#fef08a, #854d0e);
+        --bn-colour-cited-bg:         light-dark(#fef9c3, #3b2f05);
+
+        /* Playback-sync glow */
+        --bn-glow-colour:             light-dark(rgba(0, 122, 255, 0.06), rgba(10, 132, 255, 0.12));
+        --bn-glow-colour-strong:      light-dark(rgba(0, 122, 255, 0.11), rgba(10, 132, 255, 0.2));
+
+        /* Minimap */
+        --bn-minimap-quote:           light-dark(#e5e7eb, #333333);
+        --bn-minimap-heading:         light-dark(#b0b5bd, #555555);
+        --bn-minimap-viewport-bg:     light-dark(rgba(0, 122, 255, 0.15), rgba(10, 132, 255, 0.2));
+        --bn-minimap-viewport-border: light-dark(rgba(0, 122, 255, 0.3), rgba(10, 132, 255, 0.4));
+
+        /* Transcript coverage bar */
+        --bn-coverage-report:    light-dark(#93b4f4, #4a7ecf);
+        --bn-coverage-moderator: light-dark(#d97706, #fbbf24);
+        --bn-coverage-omitted:   light-dark(#d1d5db, #4b5563);
+
+        /* Group card — neutral */
+        --bn-group-none:      light-dark(#f9fafb, #1e1e1e);
+
+        /* Micro histogram bar — neutral */
+        --bn-bar-none:      light-dark(#d1d5db, #4b5563);
+
+        /* Destructive action */
+        --bn-colour-negative:         light-dark(#dc2626, #ef4444);
+
+        /* Success and caution */
+        --bn-colour-positive:         light-dark(#16a34a, #22c55e);
+        --bn-colour-warning:          light-dark(#f59e0b, #fbbf24);
+        /* Status text: the same two kinds as small text, 4.5:1 on the inspector tint */
+        --bn-colour-positive-text:    light-dark(#15803d, #22c55e);
+        --bn-colour-warning-text:     light-dark(#b45309, #fbbf24);
+
+        /* Interactive elements */
+        --bn-colour-border-hover:     light-dark(#d1d5db, #4b5563);
+        --bn-colour-icon-idle:        light-dark(#c9ccd1, #595959);
+        --bn-colour-starred:          light-dark(#999, #ccc);
+        --bn-colour-shadow:           light-dark(rgba(0,0,0,0.1), rgba(0,0,0,0.4));
+
+        /* Focus and selection */
+        --bn-focus-ring:              0 0 0 2px light-dark(rgba(0, 122, 255, 0.12), rgba(10, 132, 255, 0.2));
+        --bn-selection-bg:            light-dark(#eef4fc, #1a2838);
+        --bn-selection-border:        light-dark(#007aff, #0a84ff);
+        --bn-selection-bg-inactive:     light-dark(#e5e7eb, #262626);
+        --bn-selection-border-inactive: light-dark(#9ca3af, #4b5563);
+        --bn-nav-selection-bg:          light-dark(#efefef, #2b2b2b);
+
+        /* Hover backgrounds */
+        --bn-hover-bg:                light-dark(rgba(0,0,0,0.04), rgba(255,255,255,0.06));
+        --bn-hover-bg-subtle:         light-dark(rgba(0,0,0,0.03), rgba(255,255,255,0.04));
+
+        /* Legacy aliases (deprecated) */
+        --bn-colour-suggestion:       light-dark(#007aff, #0a84ff);
+        --bn-colour-suggestion-bg:    light-dark(#eff6ff, #111d2e);
+    }
+}
+
+/* ════ bristlenose/theme/atoms/badge.css (HEAD) — lines 1–445 ════ */
+/* Atom: badge — base badge, sentiment variants, AI and user variants */
+
+/* Every tag is one weight, separated from its kind by colour, not weight:
+   --bn-weight-mono-tag, 460 in the light appearance and 400 in dark. It was 370
+   (Light), which drew Light only on a Mac with Apple's SF Mono download and
+   Regular almost everywhere else (docs/design-monospace-roles.md §6). */
+.badge {
+    display: inline-block;
+    font-family: var(--bn-font-mono);
+    font-size: var(--bn-text-badge);
+    font-weight: var(--bn-weight-mono-tag);
+    padding: var(--bn-space-xs) 0.45rem;
+    border-radius: var(--bn-radius-sm);
+    background: var(--bn-colour-badge-bg);
+    color: var(--bn-colour-badge-text);
+}
+
+/* Sentiment variants (v0.7+ taxonomy) — see docs/academic-sources.html */
+.badge-frustration { background: var(--bn-sentiment-frustration-bg); color: var(--bn-sentiment-frustration); }
+.badge-confusion { background: var(--bn-sentiment-confusion-bg); color: var(--bn-sentiment-confusion); }
+.badge-doubt { background: var(--bn-sentiment-doubt-bg); color: var(--bn-sentiment-doubt); }
+.badge-surprise { background: var(--bn-sentiment-surprise-bg); color: var(--bn-sentiment-surprise); }
+.badge-satisfaction { background: var(--bn-sentiment-satisfaction-bg); color: var(--bn-sentiment-satisfaction); }
+.badge-delight { background: var(--bn-sentiment-delight-bg); color: var(--bn-sentiment-delight); }
+.badge-confidence { background: var(--bn-sentiment-confidence-bg); color: var(--bn-sentiment-confidence); }
+
+/* Legacy variants (deprecated — kept for backward compat with old intermediate JSON) */
+.badge-suggestion { background: var(--bn-colour-suggestion-bg); color: var(--bn-colour-suggestion); }
+.badge-frustrated { background: var(--bn-sentiment-frustration-bg); color: var(--bn-sentiment-frustration); }
+.badge-delighted { background: var(--bn-sentiment-delight-bg); color: var(--bn-sentiment-delight); }
+.badge-confused { background: var(--bn-sentiment-confusion-bg); color: var(--bn-sentiment-confusion); }
+.badge-amused { background: var(--bn-sentiment-delight-bg); color: var(--bn-sentiment-delight); }
+.badge-critical { background: var(--bn-sentiment-frustration-bg); color: var(--bn-sentiment-frustration); }
+.badge-sarcastic { background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); }
+.badge-judgment { background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); }
+.badge-narration { background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); }
+.badge-task_management { background: var(--bn-colour-badge-bg); color: var(--bn-colour-badge-text); }
+
+/* AI badge — deletable on hover */
+.badge-ai {
+    cursor: pointer;
+    position: relative;
+    transition: opacity var(--bn-transition-fast);
+}
+
+.badge-ai:hover {
+    opacity: 0.8;
+}
+
+/* Delete circle — white floating chip with a red ×. The React badge draws the ×
+   as an icon (.badge-ai-delete, Badge.tsx); the ::after draws it as a character
+   for the frozen static report, and steps aside when the element is present.
+   Both share one box. */
+.badge-ai::after,
+.badge-ai-delete {
+    position: absolute;
+    top: calc(-0.3rem - 1px);
+    right: calc(-0.3rem - 1px);
+    width: calc(0.875rem + 0.5px);   /* ~14.5px */
+    height: calc(0.875rem + 0.5px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: var(--bn-colour-bg);
+    color: var(--bn-colour-negative);
+    border-radius: 50%;
+    font-size: var(--bn-text-micro);
+    font-weight: var(--bn-weight-strong);
+    --bn-icon-stem: var(--bn-icon-stem-strong);  /* its icon follows the text weight */
+    line-height: 1;
+    opacity: 0;
+    transition: opacity var(--bn-transition-fast);
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.badge-ai::after {
+    content: "\00d7";
+}
+
+.badge-ai:has(> .badge-ai-delete)::after {
+    content: none;
+}
+
+.badge-ai:hover::after,
+.badge-ai:hover .badge-ai-delete {
+    opacity: 1;
+}
+
+/* User tag — mode-dependent treatment.
+   Light mode: dark text on washed codebook bg (pale tint).
+   Dark mode: white text on saturated codebook bg.
+   Background colour set via inline style from codebook.js.
+   Falls back to --bn-colour-user-tag-bg when no codebook colour assigned. */
+.badge-user {
+    background: var(--bn-colour-user-tag-bg);
+    color: var(--bn-colour-text);
+    cursor: default;
+    position: relative;
+}
+
+/* Dark mode: user tags switch to white-on-saturated */
+@supports (color: light-dark(#000, #fff)) {
+    [data-theme="dark"] .badge-user {
+        color: #ffffff;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .badge-user {
+            color: #ffffff;
+        }
+    }
+}
+
+/* AI tag visibility toggle */
+body.hide-ai-tags .badge-ai { display: none; }
+
+.badge-user .badge-delete {
+    position: absolute;
+    top: calc(-0.3rem - 1px);
+    right: calc(-0.3rem - 1px);
+    width: calc(0.875rem + 0.5px);   /* ~14.5px */
+    height: calc(0.875rem + 0.5px);
+    background: var(--bn-colour-bg);
+    border: none;
+    border-radius: 50%;
+    color: var(--bn-colour-negative);
+    font-size: var(--bn-text-micro);
+    font-weight: var(--bn-weight-strong);
+    --bn-icon-stem: var(--bn-icon-stem-strong);  /* its icon follows the text weight */
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity var(--bn-transition-fast);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.badge-user:hover .badge-delete {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Add-tag ghost button */
+.badge-add {
+    border: 1px dashed var(--bn-colour-border);
+    background: transparent;
+    color: var(--bn-colour-muted);
+    cursor: pointer;
+    transition: border-color var(--bn-transition-fast), color var(--bn-transition-fast);
+    user-select: none;
+}
+
+.badge-add:hover {
+    border-color: var(--bn-colour-accent);
+    color: var(--bn-colour-accent);
+}
+
+/* Proposed badge — the tentative keyline (AutoCode). Line, opacity and pulse are the
+   --bn-tentative-* tokens in tokens.css; this atom and molecules/threshold-review.css draw
+   them and keep no copy. The review dialog's tentative counter keeps this keyframe: it pulses
+   as it always has, except under reduced motion or with the analysis animation off. */
+@keyframes bn-proposed-pulse {
+    0%   { opacity: var(--bn-tentative-pulse-low); }
+    50%  { opacity: var(--bn-tentative-pulse-high); }
+    100% { opacity: var(--bn-tentative-pulse-low); }
+}
+
+/* D8 (docs/design-autocode-landing-plan.md): a tentative tag pulses while a run lands and for a
+   minute after, then calms to a still dotted outline over 30 s; at rest it is still. The
+   playback store (contexts/AutoCodePlayback.ts) sets `data-autocode-tentative` on the root:
+   "pulse", then "calm", then nothing. The pulse is one keyframe whose depth is a registered
+   property, so calming eases the swing down to the still opacity without restarting it: at
+   depth 1 it swings between the pulse low and high, at depth 0 it holds the resting opacity
+   (the --bn-tentative-* tokens). The
+   property does not inherit, so the 30 s transition restyles the proposed badges only, never the
+   page under the root (frontend/gotchas.md, custom properties in WebKit). No pulse under reduced
+   motion or with the app's "Show animation while analysing" off (as atoms/shimmer.css). */
+@property --bn-proposed-pulse-depth {
+    syntax: "<number>";
+    inherits: false;
+    initial-value: 1;
+}
+
+@keyframes bn-proposed-breathe {
+    0%   { opacity: calc(var(--bn-tentative-opacity) + (var(--bn-tentative-pulse-low) - var(--bn-tentative-opacity)) * var(--bn-proposed-pulse-depth)); }
+    50%  { opacity: calc(var(--bn-tentative-opacity) + (var(--bn-tentative-pulse-high) - var(--bn-tentative-opacity)) * var(--bn-proposed-pulse-depth)); }
+    100% { opacity: calc(var(--bn-tentative-opacity) + (var(--bn-tentative-pulse-low) - var(--bn-tentative-opacity)) * var(--bn-proposed-pulse-depth)); }
+}
+
+.badge-proposed {
+    opacity: var(--bn-tentative-opacity);
+    border: var(--bn-tentative-keyline);
+    cursor: pointer;
+    position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root[data-autocode-tentative="pulse"]:not([data-analysis-animation="off"]) .badge-proposed {
+        --bn-proposed-pulse-depth: 1;
+        animation: bn-proposed-breathe 3s ease-in-out infinite;
+    }
+
+    :root[data-autocode-tentative="calm"]:not([data-analysis-animation="off"]) .badge-proposed {
+        --bn-proposed-pulse-depth: 0;
+        animation: bn-proposed-breathe 3s ease-in-out infinite;
+        transition: --bn-proposed-pulse-depth 30s linear;
+    }
+}
+
+.badge-proposed:hover {
+    animation: none;
+    opacity: 1 !important;
+}
+
+/* Action pill — floating [✗ | ✓] bar at badge top-right.
+   ✗ (deny) anchored at delete-circle position, ✓ (accept) hangs right.
+   16px compartments, pill-shaped, appears on hover. */
+.badge-action-pill {
+    position: absolute;
+    top: calc(-0.3rem - 1px);              /* same vertical as delete × */
+    right: calc(-0.3rem - 1px - 1rem);     /* ✗ aligns with delete × position,
+                                              ✓ extends past badge right edge */
+    display: flex;
+    gap: 0;
+    background: var(--bn-colour-bg);
+    border-radius: var(--bn-radius-pill);   /* clamps to half-height; survives a height change */
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.06);
+    opacity: 0;
+    transition: opacity var(--bn-transition-fast);
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 1;                              /* sit above adjacent badges */
+}
+
+.badge-proposed:hover .badge-action-pill,
+.badge-proposed:focus-within .badge-action-pill {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.badge-action-deny,
+.badge-action-accept {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;       /* 16px */
+    height: 1rem;
+    font-size: var(--bn-text-micro);
+    font-weight: var(--bn-weight-strong);
+    --bn-icon-stem: var(--bn-icon-stem-strong);  /* its icon follows the text weight */
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    padding: 0;
+    transition: background var(--bn-transition-fast);
+}
+
+.badge-action-deny {
+    color: var(--bn-colour-negative);
+}
+
+.badge-action-accept {
+    color: var(--bn-colour-positive);
+    border-left: 1px solid var(--bn-colour-border);
+}
+
+.badge-action-deny:hover { background: #fef2f2; }
+.badge-action-accept:hover { background: #dcfce7; }
+
+/* Keyboard focus ring — inset (outline-offset negative) because the pill has
+   overflow:hidden, which would clip an outset ring on these 16px buttons. */
+.badge-action-deny:focus-visible,
+.badge-action-accept:focus-visible {
+    outline: 2px solid var(--bn-colour-accent);
+    outline-offset: -2px;
+}
+
+/* Dark mode: pill and action compartments */
+@supports (color: light-dark(#000, #fff)) {
+    [data-theme="dark"] .badge-action-pill {
+        background: var(--bn-colour-bg);
+    }
+    [data-theme="dark"] .badge-action-deny:hover {
+        background: rgba(220, 38, 38, 0.25);
+        color: #f87171;
+    }
+    [data-theme="dark"] .badge-action-accept:hover {
+        background: rgba(22, 163, 74, 0.25);
+        color: #4ade80;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) .badge-action-pill {
+            background: var(--bn-colour-bg);
+        }
+        :root:not([data-theme="light"]) .badge-action-deny:hover {
+            background: rgba(220, 38, 38, 0.25);
+            color: #f87171;
+        }
+        :root:not([data-theme="light"]) .badge-action-accept:hover {
+            background: rgba(22, 163, 74, 0.25);
+            color: #4ade80;
+        }
+    }
+}
+
+/* Accept flash — brief brightness burst when a proposed tag is accepted.
+   Applied by React (QuoteCard) on the new user badge for ~400ms. */
+@keyframes badge-accept-flash {
+    0%   { filter: brightness(1.35); }
+    100% { filter: brightness(1); }
+}
+
+.badge-accept-flash {
+    animation: badge-accept-flash 0.4s ease-out;
+}
+
+/* Badge animations */
+@keyframes badge-fade-out {
+    to { opacity: 0; transform: scale(0.8); }
+}
+
+.badge-removing {
+    animation: badge-fade-out 0.15s ease-out forwards;
+    pointer-events: none;
+}
+
+@keyframes badge-fade-in {
+    from { opacity: 0; transform: scale(0.8); }
+    to   { opacity: 1; transform: scale(1); }
+}
+
+.badge-appearing {
+    animation: badge-fade-in 0.15s ease-out;
+}
+
+/* Bulk-tag flash — asymmetric highlight (0.2s in, 0.6s hold+out).
+   Uses box-shadow spread to avoid overriding codebook background colour. */
+@keyframes badge-bulk-flash {
+    0%   { box-shadow: 0 0 0 0 var(--bn-selection-border); }
+    25%  { box-shadow: 0 0 0 3px var(--bn-selection-border); }
+    100% { box-shadow: 0 0 0 0 var(--bn-selection-border); }
+}
+
+.badge-bulk-flash {
+    animation: badge-bulk-flash 0.8s ease-out;
+}
+
+/* "New" material marker — the word "New" after a section/theme title (Phase 3,
+   3c), marked as a researcher marks a printout: translucent highlighter ink
+   BEHIND the word, cut like a chisel-tip pen held in the hand (both ends slanted
+   at the nib's angle, top and bottom edges very slightly uneven, ink pooled where
+   the nib lands and lifts, faint felt streaks). The word keeps its own dark
+   green ink and the paper shows through the highlighter.
+
+   The stroke follows the reader's scroll, not a clock (NewBadge.tsx writes the
+   two ends): it draws left to right as the heading rises through the lower
+   third, stays whole while the heading is in the reading area (so a Contents
+   click, which lands the heading just under the toolbar, arrives at a drawn
+   word), and wipes off onward as the heading goes under the toolbar; scroll
+   back and it redraws. Scrolling never dismisses it. A click does:
+   the badge fades on the Contents dot's discharge curve (bn-new-discharge) and
+   is gone until a fresh import. Owner's choices, 1 Dec 2026:
+   docs/mockups/new-badge-led-decay.html. */
+.bn-new-badge {
+    /* The stroke's two ends, 0..1 across the word. NewBadge sets them as inline
+       style from the scroll position; drawn and whole until it does. */
+    --bn-new-from: 0;
+    --bn-new-to: 1;
+    position: relative;
+    isolation: isolate;
+    display: inline;
+    margin-left: 0.4rem;
+    padding: 0.05em 0.32em;
+    border: none;
+    background: none;
+    color: var(--bn-colour-new-highlight-text);
+    font-family: inherit;
+    font-size: var(--bn-text-body);
+    font-weight: var(--bn-weight-emphasis);
+    line-height: 1;
+    cursor: pointer;
+    vertical-align: baseline;
+}
+.bn-new-badge::before {
+    --bn-new-l: calc(var(--bn-new-from) * 100%);
+    --bn-new-r: calc(var(--bn-new-to) * 100%);
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -0.08em -0.16em -0.04em -0.2em;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(178deg, transparent 0 2px, var(--bn-colour-new-ink-streak) 2px 2.6px),
+        linear-gradient(90deg, var(--bn-colour-new-ink-pool) 0, var(--bn-colour-new-ink) 0.5em,
+                        var(--bn-colour-new-ink) calc(100% - 0.55em), var(--bn-colour-new-ink-pool) 100%);
+    /* The chisel cut. Both ends keep the nib's slant (0.32em over the stroke's
+       height), so a wipe-off leaves at the same angle the pen came down. */
+    clip-path: polygon(
+        min(var(--bn-new-r), calc(var(--bn-new-l) + 0.32em)) 7%,
+        calc((var(--bn-new-l) + var(--bn-new-r)) * 0.5) 1%,
+        var(--bn-new-r) 4%,
+        max(var(--bn-new-l), calc(var(--bn-new-r) - 0.32em)) 95%,
+        calc((var(--bn-new-l) + var(--bn-new-r)) * 0.5) 100%,
+        var(--bn-new-l) 97%);
+}
+.bn-new-badge:hover::before { filter: brightness(0.92) saturate(1.15); }
+.bn-new-badge:focus-visible {
+    outline: 2px solid var(--bn-colour-accent);
+    outline-offset: 2px;
+}
+/* Dismissed: the badge fades on the same curve as its Contents dot, leaves the
+   pointer and focus at once (NewBadge also drops it from the tab order and the
+   accessibility tree), and React removes it when the fade ends. */
+.bn-new-badge[data-dismissing] {
+    pointer-events: none;
+    animation: bn-new-discharge var(--bn-new-discharge-duration) linear forwards;
+}
+
+/* A capacitor discharging through an LED, τ = 230 ms with the LED cutting out
+   at 30% of the starting voltage: brightness b(t) = (e^(-t/τ) − 0.3) / 0.7,
+   dark at τ·ln(1/0.3) = 277 ms (--bn-new-discharge-duration), drawn as
+   opacity b^0.55 so the eye reads the fall as even. Stops sampled every 10%.
+   Shared by the badge and the Contents dot (organisms/sidebar.css), which adds
+   its glow. A colour fade moves nothing, so it plays under reduced motion too,
+   as the arrival flash does (atoms/arrival.css). */
+@keyframes bn-new-discharge {
+    0%   { opacity: 1; }
+    10%  { opacity: 0.907; }
+    20%  { opacity: 0.818; }
+    30%  { opacity: 0.732; }
+    40%  { opacity: 0.648; }
+    50%  { opacity: 0.565; }
+    60%  { opacity: 0.482; }
+    70%  { opacity: 0.397; }
+    80%  { opacity: 0.307; }
+    90%  { opacity: 0.203; }
+    95%  { opacity: 0.136; }
+    100% { opacity: 0; visibility: hidden; }
+}
+
+/* ════ frontend/src/islands/notebook/notebook.css (HEAD) — lines 1–464 ════ */
+/* The Notebook lens (docs/design-notebook.md; look: docs/mockups/notebook-lens.html).
+   Theme tokens only; the evidence is the shipped quote card with its own CSS.
+   Voices A + B (owner, 3 Dec 2026, provisional): commentary in the editorial
+   serif, evidence indented. Logical properties throughout, for right-to-left text. */
+
+.bn-notebook {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  padding-block: var(--bn-space-lg);
+  padding-inline: var(--bn-space-xl) var(--bn-space-md);
+}
+
+.bn-nb-doc {
+  outline: none;
+  font-family: var(--bn-font-editorial);
+  font-size: var(--bn-text-body);
+  line-height: 1.6;
+  color: var(--bn-colour-text);
+}
+
+.bn-nb-doc .bn-nb-title,
+.bn-nb-doc h1 {
+  font-size: var(--bn-text-display);
+  font-weight: var(--bn-weight-light);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin-block: 0 var(--bn-space-md);
+}
+
+.bn-nb-doc h2 {
+  font-size: var(--bn-text-title);
+  font-weight: var(--bn-weight-emphasis);
+  margin-block: var(--bn-space-lg) var(--bn-space-sm);
+}
+
+.bn-nb-doc p { margin-block: 0 var(--bn-space-sm); }
+.bn-nb-doc mark { background: var(--bn-colour-highlight); color: inherit; }
+.bn-nb-doc hr { border: none; border-block-start: 1px solid var(--bn-colour-border); margin-block: var(--bn-space-lg); }
+
+/* The placeholder on an empty title (Placeholder extension). */
+.bn-nb-doc .is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--bn-colour-muted);
+  float: inline-start;
+  block-size: 0;
+  pointer-events: none;
+}
+
+/* Evidence: indented (voice B), sans, the card drawn as in Quotes. */
+.bn-nb-evidence {
+  position: relative;
+  margin-block: var(--bn-space-md);
+  margin-inline-start: var(--bn-space-xl);
+  font-family: var(--bn-font-body, inherit);
+}
+
+/* A selected block, one picked by its grip or several selected together
+   (Shift-arrows), wears the design system's block frame
+   (theme/molecules/block-frame.css), drawn behind it by blockSelection.ts: the
+   same frame a dragged block wears, so a drag starts from what the selection
+   already looks like (owner, 6 Dec 2026). The block itself is not restyled: a
+   card in it stays a quote card. While blocks are selected the caret is hidden
+   (accessibility review, 6 Dec). */
+
+/* While a grip drags them, the blocks it carries fade where they were, frames too. */
+.bn-nb-doc.bn-nb-carrying > .bn-nb-in-selection,
+.bn-block-frame-host:has(> .bn-nb-carrying) .bn-block-frame { opacity: 0.4; }
+/* Where a moved block will land: a line in the gap, taking no room. */
+.bn-nb-drop-line {
+  position: relative;
+  block-size: 0;
+}
+.bn-nb-drop-line::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: -1px;
+  block-size: 2px;
+  border-radius: 1px;
+  background: var(--bn-colour-accent);
+}
+
+/* Carrying blocks by the grip (carryLook.ts; owner, 6 and 8 Dec 2026, the grip
+   lab's "Sortable: page makes room"). Where they were closes up; the selection's
+   frames go while they are carried (they would frame nothing). */
+.bn-nb-doc > .bn-nb-carried { display: none; }
+.bn-block-frame-host:has(.bn-nb-carried) .bn-block-frame-layer { visibility: hidden; }
+/* The gutter's + and grip stay where the carried block was, which is now
+   beside another block: they go until the drag ends (the grip stays in the page,
+   as the drag's source must). */
+body:has(.bn-nb-doc > .bn-nb-carried) :is(.bn-nb-plus, .bn-nb-plus-cue, .bn-nb-text-grip) { visibility: hidden; }
+/* The drag's picture, made off the screen once as the drag starts. It takes the
+   notebook's class so the copies are drawn as on the page. */
+.bn-notebook.bn-nb-ghost {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: -10000px;
+  inline-size: max-content;
+  max-inline-size: none;
+  margin: 0;
+  pointer-events: none;
+}
+/* A lifted card: the selection's block frame, lifted, no taller than 8rem (it
+   fades out), so it never covers the page the pointer is reading. */
+.bn-nb-ghost-card {
+  position: relative;
+  padding: var(--bn-block-frame-bleed);
+  background: var(--bn-block-frame-fill);
+  border: 1px solid var(--bn-block-frame-keyline);
+  border-radius: var(--bn-block-frame-radius);
+  box-shadow: var(--bn-block-frame-lift);
+}
+.bn-nb-ghost-card > .bn-nb-doc {
+  max-block-size: 8rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2rem), transparent);
+}
+.bn-nb-ghost-card > .bn-nb-doc.bn-nb-ghost-fits { -webkit-mask-image: none; mask-image: none; }
+.bn-nb-ghost .bn-nb-evidence { margin-block: 0; }
+/* Blocks picked apart, or a run too tall to show: a stack of first lines, as
+   the Finder lists a drag of several files. */
+.bn-nb-ghost-stack { position: relative; display: grid; gap: 3px; }
+.bn-nb-ghost-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-inline-size: 0;
+  padding: 4px 10px;
+  background: var(--bn-colour-bg);
+  border: 1px solid var(--bn-colour-border);
+  border-radius: var(--bn-radius-md);
+  box-shadow: var(--bn-control-raised-shadow);
+  font-family: var(--bn-font-body);
+  font-size: var(--bn-text-caption);
+  line-height: 1.45;
+  white-space: nowrap;
+  color: var(--bn-colour-text);
+}
+.bn-nb-ghost-row-text { overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
+.bn-nb-ghost-row[data-kind="heading"] .bn-nb-ghost-row-text { font-weight: var(--bn-weight-emphasis); }
+.bn-nb-ghost-row-who { flex: none; color: var(--bn-colour-muted); }
+/* More than one block: a count, as the Finder badges a drag of several files.
+   White on the accent as .bn-btn-primary; sizes are the grip lab's. */
+.bn-nb-ghost-count {
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-end: -8px;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: var(--bn-radius-pill);
+  background: var(--bn-colour-accent);
+  color: #fff;
+  font: var(--bn-weight-strong) 11px/18px var(--bn-font-body);
+  text-align: center;
+}
+/* Beside the pointer, not at the far end of a wide stack. */
+.bn-nb-ghost-stack > .bn-nb-ghost-count { inset-block-start: -10px; inset-inline-start: 26px; inset-inline-end: auto; }
+
+/* The subtitle under the title (owner, 8 Dec 2026; wordCount.ts): the page's
+   word count and reading time, or the words selected. Drawn from an attribute
+   the counter sets on the title, so it is never part of what is written. */
+.bn-nb-doc .bn-nb-title[data-bn-words]::after {
+  content: attr(data-bn-words);
+  display: block;
+  margin-block-start: 0.35rem;
+  font-family: var(--bn-font-body);
+  font-size: var(--bn-text-caption);
+  font-weight: var(--bn-weight-normal);
+  letter-spacing: normal;
+  line-height: 1.4;
+  color: var(--bn-colour-muted);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* The grip (owner, 8 Dec 2026, tuned in docs/mockups/notebook-grip-lab.html,
+   "As built"): fine dots the full depth of the block, in a 24 px target that
+   stands 8 px off the page, widened toward the page across that strip so the
+   pointer meets no dead space. It sits in a gutter the block always keeps, so
+   hover never moves the page. The dots grow and darken after an 80 ms hover
+   intent (docs/design-motion.md, drag handles); arriving the grip shows at
+   once, leaving it fades after a 100 ms grace. GutterPlus.tsx places the + and
+   a text block's grip by the same numbers (GRIP_WIDTH, GRIP_EDGE, PLUS_GAP). */
+@property --bn-nb-dot { syntax: "<length>"; inherits: true; initial-value: 0.75px; }
+.bn-nb-grip {
+  --bn-nb-dot: 0.75px;
+  position: absolute;
+  inset-inline-start: calc(-1 * (1.5rem + 0.5rem));
+  inset-block: 0;
+  inline-size: 1.5rem;
+  cursor: grab;
+  opacity: 0;
+  color: var(--bn-colour-muted);
+  transition: opacity 100ms ease-in 100ms, --bn-nb-dot 100ms ease-in, color 100ms ease-in;
+}
+/* Two columns of dots on a 4 px pitch, centred in the target. */
+.bn-nb-grip::before {
+  content: "";
+  position: absolute;
+  inset-block: 3px;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: 8px;
+  background: radial-gradient(circle, currentColor calc(var(--bn-nb-dot) / 2), transparent calc(var(--bn-nb-dot) / 2 + 0.35px)) 0 0 / 4px 4px repeat;
+}
+.bn-nb-grip::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0 -0.5rem;
+}
+.bn-nb-evidence:hover .bn-nb-grip,
+.bn-nb-evidence:focus-within .bn-nb-grip { opacity: 1; transition: opacity 100ms ease-out 0s, --bn-nb-dot 100ms ease-in, color 100ms ease-in; }
+.bn-nb-grip:hover {
+  --bn-nb-dot: 1.25px;
+  color: var(--bn-colour-text);
+  transition: opacity 100ms ease-out 0s, --bn-nb-dot 150ms ease-out 80ms, color 150ms ease-out 80ms;
+}
+.bn-nb-grip:active { --bn-nb-dot: 1.25px; color: var(--bn-colour-accent); cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) {
+  .bn-nb-grip, .bn-nb-grip:hover { transition-duration: 0s; }
+}
+
+.bn-nb-embed-title,
+.bn-nb-note {
+  display: block;
+  inline-size: 100%;
+  border: none;
+  background: transparent;
+  color: var(--bn-colour-text);
+  font-family: var(--bn-font-editorial);
+  padding: 0;
+  resize: none;
+  line-height: 1.4;
+  min-block-size: 1.4em;
+}
+.bn-nb-embed-title { font-size: var(--bn-text-heading); font-weight: var(--bn-weight-emphasis); margin-block-end: var(--bn-space-xs); }
+.bn-nb-note { font-size: var(--bn-text-body); margin-block-start: var(--bn-space-xs); min-block-size: 1.6em; }
+.bn-nb-embed-title::placeholder,
+.bn-nb-note::placeholder { color: transparent; }
+.bn-nb-evidence:hover .bn-nb-embed-title::placeholder,
+.bn-nb-evidence:hover .bn-nb-note::placeholder,
+.bn-nb-embed-title:focus::placeholder,
+.bn-nb-note:focus::placeholder { color: var(--bn-colour-muted); }
+.bn-nb-embed-title:focus-visible,
+.bn-nb-note:focus-visible { outline: 2px solid var(--bn-colour-accent); outline-offset: 2px; border-radius: var(--bn-radius-sm); }
+
+.bn-nb-status {
+  color: var(--bn-colour-muted);
+  font-size: var(--bn-text-label);
+  padding: var(--bn-space-sm) var(--bn-space-md);
+  border-radius: var(--bn-radius-md);
+  background: var(--bn-colour-quote-bg);
+}
+
+/* Where withdrawn evidence was, until the notice is dismissed. */
+.bn-nb-removed {
+  margin-block: var(--bn-space-md);
+  margin-inline-start: var(--bn-space-xl);
+  block-size: 1.5rem;
+  border: 1px dashed var(--bn-colour-border);
+  border-radius: var(--bn-radius-md);
+}
+
+.bn-nb-chip { font-family: var(--bn-font-mono, monospace); font-size: var(--bn-text-label); padding-inline: 0.25em; border-radius: var(--bn-radius-sm); background: var(--bn-colour-hover); }
+
+.bn-nb-banner {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--bn-space-sm);
+  padding: var(--bn-space-sm) var(--bn-space-md);
+  margin-block-end: var(--bn-space-md);
+  border-radius: var(--bn-radius-md);
+  background: var(--bn-colour-quote-bg);
+  font-size: var(--bn-text-label);
+}
+.bn-nb-banner-btn {
+  font: inherit;
+  color: var(--bn-colour-accent);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.bn-nb-save {
+  margin-block-start: var(--bn-space-lg);
+  color: var(--bn-colour-muted);
+  font-size: var(--bn-text-caption);
+  min-block-size: 1.2em;
+}
+
+.bn-notebook[data-readonly] .bn-nb-doc { cursor: default; }
+
+/* Video in place (§10): the quote's moment, under its card. */
+.bn-nb-clip-toggle {
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: var(--bn-colour-accent);
+  background: none;
+  border: none;
+  padding: var(--bn-space-xs) 0;
+  min-block-size: 1.5rem; /* a 24 px target (§7.3) */
+  cursor: pointer;
+}
+.bn-nb-clip-toggle::before {
+  content: "▸" / ""; /* drawn, not read: the label says the state */
+  display: inline-block;
+  margin-inline-end: 0.35em;
+  transition: transform var(--bn-transition-normal);
+}
+.bn-nb-clip-toggle[data-open]::before { transform: rotate(90deg); }
+.bn-nb-clip { position: relative; margin-block: var(--bn-space-xs) var(--bn-space-sm); }
+.bn-nb-clip video {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 22rem;
+  background: var(--bn-colour-quote-bg);
+  border-radius: var(--bn-radius-md);
+}
+/* Centred on the poster, clear of the native controls along the bottom. */
+.bn-nb-clip-play {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: var(--bn-colour-bg);
+  background: var(--bn-colour-accent);
+  border: none;
+  border-radius: var(--bn-radius-md);
+  padding: var(--bn-space-xs) var(--bn-space-sm);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) { .bn-nb-clip-toggle::before { transition: none; } }
+@media print { .bn-nb-clip, .bn-nb-clip-toggle, .bn-nb-fmt { display: none; } }
+
+/* The format bar (§9.6), as the mockup's #mkFmt draws it: a dark bar over the
+   selection, its letters white. Fixed, from the selection's own coordinates,
+   above the sticky report toolbar (z-index 100). */
+.bn-nb-fmt {
+  position: fixed;
+  z-index: 110;
+  display: flex;
+  padding: 3px;
+  border-radius: var(--bn-radius-md);
+  transform: translateX(-50%);
+  /* A theme token: the build turns a light-dark() written here into variables
+     no page sets, and the bar came out transparent (found by looking, 4 Dec). */
+  background: var(--bn-format-bar-bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+.bn-nb-fmt button {
+  font: inherit;
+  font-size: var(--bn-text-label);
+  color: #fff;
+  background: none;
+  border: none;
+  inline-size: 1.75rem;
+  block-size: 1.5rem;
+  border-radius: var(--bn-radius-sm);
+  cursor: pointer;
+}
+.bn-nb-fmt button:hover { background: rgba(255, 255, 255, 0.14); }
+/* Pressed reads apart from hover: the selection is already bold, italic… */
+.bn-nb-fmt button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.34); }
+/* The highlighter's swatch, its letter in the page's own ink, as a highlight in
+   the page is (dark on the dark highlight too, found by review). */
+.bn-nb-fmt-mark {
+  background: var(--bn-colour-highlight);
+  color: var(--bn-colour-text);
+  padding: 0 4px;
+  border-radius: 2px;
+}
+
+/* The insert menu (§9.2, the mockup's #mkPop): a menu panel under the trigger,
+   the row it would take in the accent, as a Mac menu draws it. Theme tokens
+   (a light-dark() here would be rewritten by the build; see .bn-nb-fmt). */
+.bn-nb-insert {
+  position: fixed;
+  z-index: 110;
+  min-inline-size: 11rem;
+  max-block-size: 22rem;
+  overflow: auto;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border-radius: var(--bn-radius-lg, 8px);
+  font-size: var(--bn-text-label);
+  background: var(--bn-colour-bg);
+  color: var(--bn-colour-text);
+  border: 1px solid var(--bn-colour-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.bn-nb-insert-row {
+  display: grid;
+  grid-template-columns: 1.25rem auto;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--bn-radius-sm);
+  white-space: nowrap;
+  cursor: default;
+}
+.bn-nb-insert-row[aria-selected="true"] { background: var(--bn-colour-accent); color: #fff; }
+.bn-nb-insert-face { font-family: var(--bn-font-mono); text-align: center; }
+.bn-nb-insert-code { font-size: var(--bn-text-badge); }
+.bn-nb-insert-sub { margin: 0; padding: 0; list-style: none; }
+/* A row drawn by a shipped component (person badge, tag pill): one cell, not
+   the glyph-and-label grid, or the badge is clipped to the glyph's column. */
+.bn-nb-insert-row.bn-nb-insert-drawn { display: flex; }
+.bn-nb-insert-group {
+  padding: 6px 10px 2px;
+  font-size: var(--bn-text-caption);
+  font-weight: var(--bn-weight-emphasis);
+  color: var(--bn-colour-muted);
+}
+@media print { .bn-nb-insert { display: none; } }
+
+/* The gutter's + (§9.2): it adds a block below, so it sits on the seam below
+   the block under the pointer, centred in the gap to the next one, round, in
+   the idle-icon grey with the hover fill (owner, 8 Dec 2026, the grip lab).
+   24 px, the least target WCAG 2.5.8 asks of a control too near another (the
+   grip) to use the spacing exception (accessibility review, 6 Dec); its target
+   reaches 4 px round the glyph. PLUS_SIZE in GutterPlus.tsx matches. */
+.bn-nb-plus {
+  position: fixed;
+  z-index: 30;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--bn-colour-muted);
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color var(--bn-transition-fast), color var(--bn-transition-fast);
+}
+.bn-nb-plus::after { content: ""; position: absolute; inset: -4px; }
+.bn-nb-plus:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
+.bn-nb-plus:active { background: var(--bn-colour-border); }
+/* Where it adds, while the + is under the pointer: the drop line a moved block
+   draws (.bn-nb-drop-line), on the seam. */
+.bn-nb-plus-cue {
+  position: fixed;
+  z-index: 29;
+  block-size: 2px;
+  border-radius: 1px;
+  background: var(--bn-colour-accent);
+  pointer-events: none;
+  opacity: 0;
+}
+.bn-nb-plus:hover + .bn-nb-plus-cue { opacity: 1; }
+@media print { .bn-nb-plus, .bn-nb-plus-cue { display: none; } }
+
+
+
+/* ════ Mockup chrome: frames, key, commentary. Not the product. ════ */
+html { color-scheme: light dark; }
+html[data-scheme="light"] { color-scheme: light; }
+html[data-scheme="dark"] { color-scheme: dark; }
+body { margin: 0; padding: 24px 32px 80px; background: var(--bn-colour-bg); color: var(--bn-colour-text);
+       font-family: var(--bn-font-body); font-size: var(--bn-text-body); }
+h1.mk { font-size: 20px; font-weight: var(--bn-weight-emphasis); margin: 0 0 4px; }
+p.mk-sub { margin: 0 0 14px; color: var(--bn-colour-muted); max-inline-size: 64rem; }
+.mk-controls { position: sticky; top: 0; z-index: 200; display: flex; gap: 14px; align-items: center; padding: 6px 0;
+  background: var(--bn-colour-bg); font: 12px var(--bn-font-mono); color: var(--bn-colour-muted); }
+.mk-controls button { font: inherit; padding: 2px 8px; border: 1px solid var(--bn-colour-border); border-radius: 4px;
+  background: none; color: var(--bn-colour-text); }
+.mk-controls button[aria-pressed="true"] { background: var(--bn-colour-hover); }
+.mk-key { display: flex; gap: 18px; margin: 6px 0 18px; font-size: 12px; color: var(--bn-colour-muted); }
+.mk-key span::before { content: ""; display: inline-block; inline-size: 12px; block-size: 12px; margin-inline-end: 6px;
+  vertical-align: -2px; border: 1px solid var(--bn-colour-border); }
+.mk-key .hatch::before { background: repeating-linear-gradient(135deg, var(--bn-colour-border) 0 3px, transparent 3px 6px); }
+.mk-scroll { overflow-x: auto; padding-block-end: 8px; }
+.mk-matrix { display: grid; grid-template-columns: 9.5rem repeat(6, 13.5rem); gap: 10px; align-items: stretch; }
+.mk-colhead { font: 11px var(--bn-font-mono); color: var(--bn-colour-muted); padding: 2px 4px; align-self: end; }
+.mk-colhead b { display: block; font-size: 13px; color: var(--bn-colour-text); font-weight: var(--bn-weight-emphasis); }
+.mk-rowhead { font: 12px var(--bn-font-mono); color: var(--bn-colour-muted); padding: 8px 6px; border-inline-start: 3px solid var(--bn-colour-border); }
+.mk-rowhead b { display: block; font: var(--bn-weight-emphasis) 14px var(--bn-font-body); color: var(--bn-colour-text); margin-block-end: 3px; }
+.mk-rowhead.pick { border-inline-start-color: var(--bn-colour-accent); }
+.mk-frame { border: 1px solid var(--bn-colour-border); border-radius: 8px; overflow: hidden; color: var(--bn-colour-text);
+  background: var(--bn-colour-bg); display: flex; flex-direction: column; }
+.mk-frame.dark { color-scheme: dark; color: var(--bn-colour-text); background: var(--bn-colour-bg); }
+.mk-bar { font: 11px var(--bn-font-mono); padding: 4px 8px; background: var(--bn-colour-hover); color: var(--bn-colour-muted);
+  border-block-end: 1px solid var(--bn-colour-border); display: flex; justify-content: space-between; gap: 6px; }
+.mk-bar .chg { color: var(--bn-colour-accent); }
+.mk-bar .warn { color: var(--bn-colour-error-text, #b3261e); }
+.mk-stage { position: relative; block-size: 13.5rem; padding: 14px 16px 0; overflow: hidden; }
+.mk-stage .bn-nb-doc p { margin: 0 0 8px; }
+.mk-stage .bn-nb-doc h2 { margin: 6px 0 6px; min-block-size: 1.3em; }
+.mk-stage .bn-nb-insert { position: absolute; }
+.mk-caret { display: inline-block; inline-size: 1.5px; block-size: 1.05em; background: var(--bn-colour-text);
+  vertical-align: -0.15em; margin-inline: 1px; }
+.mk-sel { background: color-mix(in srgb, var(--bn-colour-accent) 28%, transparent); }
+.mk-fmt { position: absolute; transform: none; }
+.mk-menu { position: absolute; font: 13px -apple-system, var(--bn-font-body); inline-size: 13.5rem; padding: 5px; border-radius: 7px;
+  border: 1px solid var(--bn-colour-border); background: var(--bn-colour-bg); box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+.mk-menu div { display: flex; justify-content: space-between; padding: 2px 10px; border-radius: 4px; }
+.mk-menu div.on { background: var(--bn-colour-accent); color: #fff; }
+.mk-menu hr { border: none; border-block-start: 1px solid var(--bn-colour-border); margin: 4px 6px; }
+.mk-menu kbd { font: inherit; opacity: .7; }
+.mk-menubar { font: 13px -apple-system, var(--bn-font-body); display: flex; gap: 16px; padding: 3px 10px; border-block-end: 1px solid var(--bn-colour-border); }
+.mk-menubar span.on { background: var(--bn-colour-accent); color: #fff; border-radius: 4px; padding-inline: 6px; margin-inline: -6px; }
+.mk-strip { display: grid; grid-template-columns: repeat(4, 13.5rem); gap: 10px; margin-block-start: 10px; }
+.commentary { margin-block-start: 34px; padding: 18px 22px; border: 7px solid transparent; border-inline-start: 3px solid var(--bn-colour-border);
+  background: linear-gradient(var(--bn-colour-bg), var(--bn-colour-bg)) padding-box,
+    repeating-linear-gradient(135deg, var(--bn-colour-border) 0 5px, transparent 5px 10px) border-box;
+  max-inline-size: 72rem; }
+.commentary .label { font: 11px var(--bn-font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--bn-colour-muted); }
+.commentary h2 { font-size: 16px; margin: 22px 0 6px; }
+.commentary li { margin-block-end: 5px; }
+.commentary table { border-collapse: collapse; font-size: 13px; margin-block: 6px 10px; }
+.commentary td, .commentary th { border: 1px solid var(--bn-colour-border); padding: 4px 8px; text-align: start; vertical-align: top; }
+.commentary th { background: var(--bn-colour-hover); font-weight: var(--bn-weight-emphasis); }
+.commentary code { font-family: var(--bn-font-mono); font-size: 0.92em; }
+.commentary .pick { background: color-mix(in srgb, var(--bn-colour-accent) 10%, transparent); }
+section.mk-sec { margin-block-start: 26px; }
+section.mk-sec > h2 { font-size: 15px; margin: 0 0 8px; }
+
+</style>
+</head>
+<body>
+<h1 class="mk">Notebook · what <code>#</code> means: five options, one recommended</h1>
+<p class="mk-sub">Today <code>#</code> makes a heading (<code>#</code> then a space, at a line's start) and puts in a tag (<code>#</code> then a codebook tag). Each row types the same six things through one option; each frame is the page just after them. Drawn with the shipped stylesheets from the last commit; nothing here is built.</p>
+<div class="mk-controls">scheme
+<button data-set-scheme="auto" aria-pressed="true">auto</button>
+<button data-set-scheme="light" aria-pressed="false">light</button>
+<button data-set-scheme="dark" aria-pressed="false">dark</button>
+<span>· frame bars name the keys typed (␣ Space, ⏎ Return); “changed” marks a frame that differs from today</span></div>
+<div class="mk-key"><span>Artefact: the page as it would draw</span><span class="hatch">Commentary: why, and what is new</span></div>
+<div class="mk-scroll"><div class="mk-matrix"><div class="mk-colhead"></div><div class="mk-colhead"><b>1</b><code>#</code> starting a line</div><div class="mk-colhead"><b>2</b><code># Findings</code> starting a line</div><div class="mk-colhead"><b>3</b><code>#tr</code> starting a line</div><div class="mk-colhead"><b>4</b><code>see #tr</code> mid-sentence</div><div class="mk-colhead"><b>5</b><code>#</code> Return, then <code>Next steps</code></div><div class="mk-colhead"><b>6</b>a heading another way</div><div class="mk-rowhead" id="row-today"><b>Today</b>probed 8 Dec in Chromium and WebKit</div><div class="mk-frame"><div class="mk-bar"><span>#</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ␣Findings</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><h2>Findings<i class="mk-caret"></i></h2></div></div></div><div class="mk-frame"><div class="mk-bar"><span>#tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span>see #tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>See #tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ⏎ Next steps</span><span class="warn">surprise</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><h2>Next steps<i class="mk-caret"></i></h2></div></div></div><div class="mk-frame"><div class="mk-bar"><span>/</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>/<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row" aria-selected="true"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Heading</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">@</span><span>People</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Tag</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">—</span><span>Divider</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">›</span><span>Signals</span></li></ul></div></div></div><div class="mk-rowhead" id="row-A"><b>A · A space decides</b>today, with Return fixed</div><div class="mk-frame"><div class="mk-bar"><span>#</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ␣Findings</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><h2>Findings<i class="mk-caret"></i></h2></div></div></div><div class="mk-frame"><div class="mk-bar"><span>#tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span>see #tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>See #tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ⏎ Next steps</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#</p><p>Next steps<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span>/</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>/<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row" aria-selected="true"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Heading</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">@</span><span>People</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Tag</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">—</span><span>Divider</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">›</span><span>Signals</span></li></ul></div></div></div><div class="mk-rowhead pick" id="row-B"><b>B · # is for tags (recommended)</b>headings from Format ▸ Heading, the bar's H and /</div><div class="mk-frame"><div class="mk-bar"><span>#</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-task-1-bg)">workaround</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-opp-1-bg)">pricing</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-ux-1-bg)">onboarding</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ␣Findings</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#&nbsp;Findings<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span>#tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span>see #tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>See #tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ⏎ Next steps</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p><span class="bn-nb-tag badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span> Next steps<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span>/he</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>/he<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row" aria-selected="true"><span class="bn-nb-insert-face" aria-hidden="true">H</span><span>Heading</span></li></ul></div></div></div><div class="mk-rowhead" id="row-C"><b>C · # is for headings</b>tags only from / ▸ Tag</div><div class="mk-frame"><div class="mk-bar"><span>#</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ␣Findings</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><h2>Findings<i class="mk-caret"></i></h2></div></div></div><div class="mk-frame"><div class="mk-bar"><span>#tr</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#tr<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span>see #tr</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>See #tr<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ⏎ Next steps</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#</p><p>Next steps<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span>/ta ⏎</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p><i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:44px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-task-1-bg)">workaround</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-opp-1-bg)">pricing</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-ux-1-bg)">onboarding</span></li></ul></div></div></div><div class="mk-rowhead" id="row-D"><b>D · Where it is decides</b>line start = heading, mid-sentence = tag</div><div class="mk-frame"><div class="mk-bar"><span>#</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ␣Findings</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><h2>Findings<i class="mk-caret"></i></h2></div></div></div><div class="mk-frame"><div class="mk-bar"><span>#tr</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#tr<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span>see #tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>See #tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ⏎ Next steps</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#</p><p>Next steps<i class="mk-caret"></i></p></div></div></div><div class="mk-frame"><div class="mk-bar"><span>/</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>/<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row" aria-selected="true"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Heading</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">@</span><span>People</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Tag</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">—</span><span>Divider</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">›</span><span>Signals</span></li></ul></div></div></div><div class="mk-rowhead" id="row-E"><b>E · The list offers both</b>a line's # lists Heading, then the tags</div><div class="mk-frame"><div class="mk-bar"><span>#</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row" aria-selected="true"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Heading</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-task-1-bg)">workaround</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-opp-1-bg)">pricing</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ␣Findings</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><h2>Findings<i class="mk-caret"></i></h2></div></div></div><div class="mk-frame"><div class="mk-bar"><span>#tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span>see #tr</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>See #tr<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li></ul></div></div></div><div class="mk-frame"><div class="mk-bar"><span># ⏎ Next steps</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><h2>Next steps<i class="mk-caret"></i></h2></div></div></div><div class="mk-frame"><div class="mk-bar"><span>/</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>/<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row" aria-selected="true"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Heading</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">@</span><span>People</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">#</span><span>Tag</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">—</span><span>Divider</span></li><li role="option" class="bn-nb-insert-row"><span class="bn-nb-insert-face" aria-hidden="true">›</span><span>Signals</span></li></ul></div></div></div></div></div>
+<section class="mk-sec">
+<h2>B in more detail: where headings come from, a Markdown habit, and dark</h2>
+<div class="mk-scroll"><div class="mk-strip"><div class="mk-frame"><div class="mk-bar"><span>B · Format ▸ Heading (shipped, no key)</span></div><div class="mk-stage" style="padding:0"><div class="mk-menubar"><span>Edit</span><span class="on">Format</span><span>View</span></div><div class="mk-menu" style="left:8px;top:24px;inline-size:12rem"><div><span>Bold</span><kbd>⌘B</kbd></div><div><span>Italic</span><kbd>⌘I</kbd></div><div><span>Highlight</span><kbd>⇧⌘H</kbd></div><div class="on"><span>Heading</span><kbd></kbd></div><hr><div><span>Insert…</span><kbd></kbd></div><hr><div><span>Move Block Up</span><kbd>⌥⌘↑</kbd></div><div><span>Move Block Down</span><kbd>⌥⌘↓</kbd></div></div></div></div><div class="mk-frame"><div class="mk-bar"><span>B · the format bar's H on a line (shipped)</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p><span class="mk-sel">Where the bank step lost them</span></p><div class="bn-nb-fmt mk-fmt" style="left:24px;top:26px"><button><b>B</b></button><button><i>I</i></button><button>H</button><button><span class="bn-nb-fmt-mark">A</span></button></div></div></div></div><div class="mk-frame"><div class="mk-bar"><span>B · a Markdown habit: “# Findings”</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#&nbsp;Findings<i class="mk-caret"></i></p></div></div></div><div class="mk-frame dark"><div class="mk-bar"><span>B · 1, dark</span><span class="chg">changed</span></div><div class="mk-stage"><div class="bn-nb-doc"><p>Four of six stopped at the bank step.</p><p>#<i class="mk-caret"></i></p><ul class="bn-nb-insert" role="listbox" style="left:16px;top:72px"><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn" aria-selected="true"><span class="badge badge-user" style="background:var(--bn-trust-1-bg)">trust</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-emo-1-bg)">frustration</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-task-1-bg)">workaround</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-opp-1-bg)">pricing</span></li><li role="option" class="bn-nb-insert-row bn-nb-insert-drawn"><span class="badge badge-user" style="background:var(--bn-ux-1-bg)">onboarding</span></li></ul></div></div></div></div></div>
+</section>
+
+<div class="commentary">
+<div class="label">Commentary · not the product</div>
+
+<h2>Recommendation: B, <code>#</code> is for tags</h2>
+<ul>
+<li><b>One key, one meaning.</b> Tags are Bristlenose's own currency (the codebook), and <code>#</code> is the tag mark researchers already know from Notes, Slack and every social app. Headings are few in a findings note and already have three ways in: Format ▸ Heading, the format bar's H, and the / menu.</li>
+<li><b>It is the Mac's way.</b> Apple Notes uses <code>#</code> only for tags; its Format menu holds Title, Heading, Subheading and Body (read from the app's menu, 8 Dec). The house tiebreak is “make it like a Mac app”.</li>
+<li><b>The key is a chord for most of Europe.</b> On a British Mac <code>#</code> is ⌥3, and the same on Irish, Swiss German, Spanish, Polish, Turkish and Russian layouts; on French it is ⇧ on the @ key (table below). “# ” as a heading shortcut saves little there; the menu is the same for everyone.</li>
+<li><b>It removes three of today's collisions</b> (Return making a heading, the line-start wait, two “#” rows in the / menu) and deletes code rather than adding it.</li>
+<li><b>What it costs:</b> a Markdown hand typing “# Findings” gets plain text, with the tag list flashing up at the # and closing at the space. ⌘Z or Backspace removes it, and Format ▸ Heading is one menu away. It reverses principle 7 of the plan (“<code># </code> makes a heading”), which is why it needs your yes.</li>
+<li><b>Runner-up: A</b>, if you want Markdown habits kept. Fix Return and live with the double meaning, as Bear and Obsidian do.</li>
+</ul>
+
+<h2>What happens today (probed 8 Dec 2026, Chromium and WebKit agree on every case)</h2>
+<p>A Playwright probe typed each case on a fresh line of the smoke fixture's notebook against <code>bristlenose serve</code>, read the block, its text and the insert menu's rows, then removed what it typed (the fixture's block count and title checked equal after). Code: <code>insertMenu.tsx</code> (<code>triggerAt</code>, the “# ” input rule), <code>schema.ts</code> (Heading, level 2, TipTap's own “## ” rule).</p>
+<table><tr><th>Typed</th><th>What happens</th><th>What a researcher would expect</th></tr><tr><td><code>#</code> starting a line</td><td>Nothing: plain “#”, no list (it waits for a space)</td><td>The tag list, as mid-sentence</td></tr><tr><td><code>#</code> Space starting a line</td><td>An empty heading</td><td>A heading (Markdown) <i>or</i> a stray “# ”</td></tr><tr><td><code>#</code> then <code>x</code></td><td>A heading reading “x”</td><td>Same</td></tr><tr><td><code>#b</code> starting a line</td><td>Tag list, filtered (“doubt”)</td><td>Same</td></tr><tr><td><code>#bas</code>, no tag contains “bas”</td><td>The list vanishes; “#bas” stays plain text</td><td>Some sign it isn't a tag</td></tr><tr><td><code>#bas</code> then Space or Return</td><td>Plain text “#bas”, no chip, nothing said</td><td>As above</td></tr><tr><td><code>##</code></td><td>Plain “##”, no list</td><td>Same</td></tr><tr><td><code>##</code> Space</td><td>The same heading as “# ”</td><td>A heading (Markdown), maybe a smaller one</td></tr><tr><td><code>###</code> Space</td><td>Plain “### ” (one heading level only)</td><td>A heading, to a Markdown hand</td></tr><tr><td><code>#1</code> starting a line</td><td>Plain “#1”</td><td>Same</td></tr><tr><td><code>see #</code> mid-sentence</td><td>The whole tag list (7 in the fixture)</td><td>Same</td></tr><tr><td><code>see #b</code> mid-sentence</td><td>Tag list, filtered</td><td>Same</td></tr><tr><td><code>see #</code> Space</td><td>Plain “See # ”</td><td>Same</td></tr><tr><td><code>see #trust i</code> (two-word tag)</td><td>The list closes at the space; plain text left</td><td>The list to stay while “trust i…” still matches</td></tr><tr><td><code>#</code> Return starting a line</td><td><b>An empty heading</b>: TipTap runs input rules on Enter, and the rule's <code>\s</code> matches the new line</td><td>A new line</td></tr><tr><td><code>#</code> Space then Backspace</td><td>Back to a paragraph reading “# ” (undoInputRule)</td><td>Same: a good escape</td></tr><tr><td><code>＃</code> Space (full width)</td><td>An empty heading</td><td>Same</td></tr><tr><td><code>＃b</code> starting a line</td><td>Tag list, filtered</td><td>Same</td></tr><tr><td>In a list: <code>#</code> Space</td><td>Plain “# ” (a list holds no heading)</td><td>Same</td></tr><tr><td>In a list: <code>#b</code></td><td>Tag list, filtered</td><td>Same</td></tr><tr><td><code>/</code></td><td>Heading, People, Tag, Divider: <b>Heading and Tag both drawn as “#”</b></td><td>Two rows that look alike mean two things</td></tr></table>
+<p><b>Three are real collisions:</b> <code>#</code> then Return makes a heading (the input rule's <code>\s</code> matches the Return, and so does TipTap's own “## ” rule); a bare <code>#</code> at a line's start shows no list while mid-sentence it shows every tag; and the / menu draws Heading and Tag with the same “#”. <b>Two are gaps any option leaves:</b> an unknown <code>#word</code> stays plain text with no sign, and a two-word tag can't be filtered past its space.</p>
+
+<h2>Prior art (from each app's own pages unless marked)</h2>
+<table><tr><th>App</th><th><code># </code> → heading</th><th><code>#word</code> → tag</th><th>What decides</th><th>Source</th></tr><tr><td>Bear 2</td><td>Yes, H1–H6</td><td>Yes, anywhere; <code>#two words#</code></td><td>A space after #</td><td><a href="https://bear.app/faq/how-to-use-tags-in-bear">tags</a>, <a href="https://bear.app/faq/how-to-use-markdown-in-bear/">markdown</a></td></tr><tr><td>Obsidian</td><td>Yes, H1–H6</td><td>Yes, no spaces; <code>#1984</code> is not a tag</td><td>A space after #; the tag list opens on a heading's # (forum, Aug 2026)</td><td><a href="https://obsidian.md/help/tags">tags</a>, <a href="https://forum.obsidian.md/t/problem-with-inputing-headings/117158">forum</a></td></tr><tr><td>iA Writer</td><td>Yes</td><td>Yes: “# directly before a word, with no space”</td><td>A space after #</td><td><a href="https://ia.net/writer/support/library/organize">organize</a></td></tr><tr><td>Craft</td><td>Yes, 4 levels</td><td>Yes, opt-in per space; Return commits</td><td>A space after # at a line's start</td><td><a href="https://support.craft.do/en/write-and-edit/formatting/markdown-shortcuts">shortcuts</a>, <a href="https://support.craft.do/en/organize-and-find/tags">tags</a></td></tr><tr><td>Notion</td><td>Yes, H1–H3</td><td>No: <code>@</code>, <code>[[</code>, <code>+</code></td><td>A different character</td><td><a href="https://www.notion.com/help/keyboard-shortcuts">shortcuts</a></td></tr><tr><td>Linear</td><td>Yes, H1–H4</td><td>No: <code>@ENG-123</code></td><td>A different character</td><td><a href="https://linear.app/docs/editor">editor</a></td></tr><tr><td>Apple Notes</td><td>No typed shortcut found; Format ▸ Title, Heading, Subheading, Body (read from the app, 8 Dec)</td><td>Yes, one word</td><td># is only a tag</td><td><a href="https://support.apple.com/guide/notes/apdc88ed7f1d/mac">tags</a></td></tr><tr><td>Tana</td><td>Not documented</td><td># opens the supertag menu anywhere</td><td># is only a tag</td><td><a href="https://outliner.tana.inc/learn/features/supertags">supertags</a></td></tr><tr><td>Slack</td><td>No headings in messages</td><td><code>#channel</code></td><td># is only a channel</td><td><a href="https://slack.com/help/articles/360039953113-Use-markup-to-format-your-messages">markup</a></td></tr><tr><td>Logseq, Roam</td><td>Roam: H1–H3 by key or menu</td><td>Yes; <code>#[[two words]]</code></td><td>Unconfirmed (official docs unreachable)</td><td><a href="https://discuss.logseq.com/t/the-difference-between-page-links-tags-and-properties/8393">Logseq forum</a></td></tr><tr><td>Google Docs</td><td>Yes, off by default</td><td>No</td><td>Markdown is a preference</td><td><a href="https://support.google.com/docs/answer/12014036">help</a></td></tr><tr><td>Word</td><td>Not by #; Markdown typing reported new on web and Windows, not Mac (Oct 2026, third party)</td><td>No</td><td>n/a</td><td><a href="https://support.microsoft.com/en-us/office/195c72fc-5e3f-43d5-a0c3-bf3606e2e58e">AutoFormat</a></td></tr></table>
+<p>Five patterns: <b>a space decides</b> (Bear, Obsidian, iA Writer, Craft); <b># is headings, tags take another character</b> (Notion, Linear); <b># is tags, headings from a menu</b> (Apple Notes, Tana, Slack); <b>tags kept out of the text</b> (Drafts' tag field); <b>Markdown headings off by default</b> (Google Docs). No app documents a different trigger for awkward keyboards or how it treats a full-width <code>＃</code>; only Ulysses lets the markup be changed.</p>
+
+<h2>Where <code>#</code> is on Mac keyboards (read from macOS's own layouts with <code>UCKeyTranslate</code>, 8 Dec)</h2>
+<table><tr><th>Layouts</th><th>#</th></tr><tr><td>US, ABC, Dutch, Canadian CSA, Brazilian, Portuguese</td><td>⇧3</td></tr><tr><td>Swedish, Norwegian, Danish, Finnish</td><td>⇧3</td></tr><tr><td><b>British</b>, Irish, Swiss German, Spanish, Polish, Turkish Q, Russian</td><td><b>⌥3</b></td></tr><tr><td>German, Austrian</td><td>its own key (also ⇧⌥3)</td></tr><tr><td>French, Belgian, Italian QZERTY</td><td>⇧ on the @ key</td></tr><tr><td>Italian (Pro)</td><td>⌥à</td></tr></table>
+<p>All work today: the menu and the input rule read the typed character, not the key. Japanese and Chinese input methods type a full-width <code>＃</code>, which the menu already treats as <code>#</code>. <b>Needs hands:</b> <code>＃</code> committed from a Japanese input method's candidate with Return, in the Mac app.</p>
+
+<h2>The options</h2>
+<table><tr><th>Option</th><th>How it feels</th><th>What it breaks</th><th>How a researcher learns it</th><th>Cost to build</th></tr><tr><td>A · A space decides</td><td>Fluent for Markdown hands; Bear, Obsidian, iA Writer do this</td><td>Keeps the double meaning: a line's bare # shows nothing, a mid-sentence one shows the list; the / menu keeps two “#” rows. Obsidian's users report the clash</td><td>The / menu's # Heading row; habit from Bear, Notion</td><td>≈1 h: both heading rules want a space, not <code>\s</code></td></tr><tr class="pick"><td>B · # is for tags</td><td>One meaning per key: # is a tag everywhere, as in Notes, Slack, Tana</td><td>Markdown habit: “# Findings” stays plain text. Undoes principle 7 (“<code># </code> makes a heading”)</td><td>Format ▸ Heading, the bar's H, /he; # as everywhere else on the Mac</td><td>≈2 h, and less code: drop two input rules, the line-start wait and its Tag-row workaround; Heading row's face becomes H</td></tr><tr><td>C · # is for headings</td><td>Notion's and Linear's way</td><td>The universal tag mark stops making tags; a chip has no typed way in except /ta; inventing another character is out (house rule)</td><td>/ ▸ Tag only</td><td>≈1.5 h</td></tr><tr><td>D · Where it is decides</td><td>Today minus the line-start list</td><td>A tag can't be typed as a line's first word; an invisible rule</td><td>Nothing teaches it</td><td>≈0.5 h</td></tr><tr><td>E · The list offers both</td><td>Self-teaching: a line's # shows Heading above the tags</td><td>A list flashes up on every “# ” typed fast (Obsidian's complaint); Heading and tags in one list is a mixed menu</td><td>The list itself</td><td>≈3 h: a mixed list, filtering, announcements, tests</td></tr></table>
+
+<h2>New words</h2>
+<p><b>None in any option.</b> Every row label is shipped (<code>notebook.format.heading</code>, <code>notebook.insert.tag</code>, <code>notebook.insert.divider</code>, <code>common:search.suggest.people</code>, <code>common:nav.signals</code>). B changes one glyph: the / menu's Heading row is drawn with “H”, the format bar's letter, instead of “#”.</p>
+
+<h2>Questions for you, each with my pick</h2>
+<ol><li><b>Which meaning does <code>#</code> keep?</b><br>My pick: B: tags. Headings come from Format ▸ Heading, the format bar's H and the / menu. It is what Notes does, and on your own British keyboard # is ⌥3 anyway.</li><li><b>If B: does the / menu's Heading row change its face from “#” to “H”, the format bar's letter?</b><br>My pick: Yes. A “#” beside Heading would teach a shortcut that no longer exists. No new words; the letter is the bar's.</li><li><b>If B: does Heading get a key back (you took ⌥⌘2 off today)?</b><br>My pick: Not now. /he then Return, or the menu, is enough until researchers ask; your ruling of 8 Dec stands.</li><li><b>Separately from the choice: should a two-word tag stay findable past the space (“#trust i” keeps the list while something matches), as the full-width mark already does?</b><br>My pick: Yes, as its own small change after this one. Today the list closes at the space and leaves plain text.</li></ol>
+
+<h2>For the sessions that share this code</h2>
+<ul>
+<li><b>TipTap runs input rules on Return</b>, with the text “\n”, so any rule ending in <code>\s$</code> also fires on Return. Worth knowing for any new rule.</li>
+<li>B touches <code>insertMenu.tsx</code> (<code>triggerAt</code>, the rule, the Tag row) and <code>schema.ts</code> (Heading's rules); nothing in <code>chips.ts</code>, copy or the writers. Copy still writes a tag as “#name”, and the Markdown writers already escape a line starting with “#”.</li>
+</ul>
+</div>
+
+
+<script>
+for (const b of document.querySelectorAll('[data-set-scheme]')) {
+  b.addEventListener('click', () => {
+    document.documentElement.dataset.scheme = b.dataset.setScheme;
+    for (const o of document.querySelectorAll('[data-set-scheme]')) o.setAttribute('aria-pressed', String(o === b));
+  });
+}
+</script>
+
+</body>
+</html>

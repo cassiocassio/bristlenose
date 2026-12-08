@@ -544,6 +544,8 @@ The existing `TabTests`, `LensItemTests` and `test_tab_route_parity.py` must go 
 
 `SuggestList` grouped by role, rows drawn as `PersonBadge`. _As built, the insert menu's own list (no `SuggestList`), grouped by role, rows drawn as the shipped `PersonBadge`._
 
+**`#` means two things (investigated 8 Dec 2026; owner: "obviously a nightmare").** `# ` at a line's start makes a heading, and `#` then a letter opens the tag list. Probed in Chromium and WebKit, which agree: `#` then Return also makes a heading (TipTap runs input rules on Return, and the rule's `\s` matches it), a bare `#` at a line's start shows no list while mid-sentence it lists every tag, and the `/` menu draws Heading and Tag with the same `#`. Five options, the prior art and where `#` sits on Mac keyboards: `docs/mockups/notebook-hash-options.html`. **Recommended:** `#` is for tags only, and headings come from Format ▸ Heading, the format bar's H and `/` (Apple Notes' way; `#` is ⌥3 on a British Mac). No new strings. Awaiting the owner; nothing is changed.
+
 ### 9.4 Selection and copy
 
 - A selected quote draws with `.bn-selected`; several blocks selected together draw with `.bn-nb-in-selection`, the same fill.

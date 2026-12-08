@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en" data-color-theme="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook pulse lab</title>
+<style>
+/* ════════════ The shipped theme, inlined by notebook-pulse-lab.gen.py ════════════ */
+/* ════ bristlenose/theme/tokens.css — lines 1–524 ════ */
+/* Design tokens — the single source of truth for all visual decisions.
+
+   This file contains STRUCTURAL tokens (layout, spacing, radii, transitions),
+   ANALYTICAL tokens (sentiment colours, codebook tag colours, heatmap), and
+   SEMANTIC ALIASES that name a decision rather than a value (the inline
+   edit-field set below). An alias points at a palette token, so it costs no
+   per-palette maintenance and cannot drift from the palette it borrows from.
+
+   TYPOGRAPHY tokens are in tokens-typography.css (web) / tokens-desktop.css (macOS).
+   COLOUR PALETTE tokens are in colors/palette-default.css and colors/palette-edo.css.
+
+   Override palette tokens with data-color-theme="<name>" on <html>.
+   Override platform tokens with data-platform="desktop" on <html>. */
+
+:root {
+    /* Sentiment colours (v0.7+ taxonomy) — analytical, NOT theme-overridable.
+       See docs/academic-sources.html for theoretical foundations. */
+
+    /* Negative sentiments */
+    --bn-sentiment-frustration: #ea580c;
+    --bn-sentiment-frustration-bg: #fff7ed;
+    --bn-sentiment-confusion: #dc2626;
+    /* Error text — sentiment-frustration (#ea580c) is a fill hue, only 3.56:1
+       on white as body text; this darker shade clears WCAG AA (4.5:1). */
+    --bn-colour-error-text: #c2410c;
+    --bn-sentiment-confusion-bg: #fef2f2;
+    --bn-sentiment-doubt: #7c3aed;
+    --bn-sentiment-doubt-bg: #f5f3ff;
+
+    /* Neutral (investigation flag) */
+    --bn-sentiment-surprise: #d97706;
+    --bn-sentiment-surprise-bg: #fffbeb;
+
+    /* Positive sentiments */
+    --bn-sentiment-satisfaction: #16a34a;
+    --bn-sentiment-satisfaction-bg: #f0fdf4;
+    --bn-sentiment-delight: #059669;
+    --bn-sentiment-delight-bg: #ecfdf5;
+    --bn-sentiment-confidence: #2563eb;
+    --bn-sentiment-confidence-bg: #eff6ff;
+
+    /* Analysis heatmap — OKLCH colour ramp tokens */
+    --bn-heat-frustration-h: 55;
+    --bn-heat-confusion-h: 30;
+    --bn-heat-doubt-h: 295;
+    --bn-heat-surprise-h: 75;
+    --bn-heat-satisfaction-h: 155;
+    --bn-heat-delight-h: 170;
+    --bn-heat-confidence-h: 260;
+    --bn-heat-chroma: 0.12;
+    --bn-heat-l-min: 95%;
+    --bn-heat-l-max: 45%;
+    --bn-heat-depleted-h: 75;
+    --bn-heat-depleted-chroma: 0.08;
+
+    /* Codebook user-tag colours — OKLCH v5 pentadic palette.
+       5 sets at ~72° hue anchors, ±25° per set, ~12° steps.
+       Light mode: washed (pale bg, dark text).
+       Dark mode: saturated (mid-dark bg, white text).
+       See immutable-chasing-patterson plan for rationale. */
+
+    /* UX set (blue, H=225-275, anchor 250) */
+    --bn-ux-1-bg: oklch(94% 0.03 225);
+    --bn-ux-2-bg: oklch(94% 0.03 237);
+    --bn-ux-3-bg: oklch(94% 0.03 250);
+    --bn-ux-4-bg: oklch(94% 0.03 263);
+    --bn-ux-5-bg: oklch(94% 0.03 275);
+
+    /* Emotion set (red-pink, H=340-40, anchor 10) */
+    --bn-emo-1-bg: oklch(94% 0.03 340);
+    --bn-emo-2-bg: oklch(94% 0.03 352);
+    --bn-emo-3-bg: oklch(94% 0.03 4);
+    --bn-emo-4-bg: oklch(94% 0.03 16);
+    --bn-emo-5-bg: oklch(94% 0.03 28);
+    --bn-emo-6-bg: oklch(94% 0.03 40);
+
+    /* Task set (green-teal, H=130-180, anchor 155) */
+    --bn-task-1-bg: oklch(94% 0.03 130);
+    --bn-task-2-bg: oklch(94% 0.03 142);
+    --bn-task-3-bg: oklch(94% 0.03 155);
+    --bn-task-4-bg: oklch(94% 0.03 168);
+    --bn-task-5-bg: oklch(94% 0.03 180);
+
+    /* Trust set (purple, H=275-325, anchor 300) */
+    --bn-trust-1-bg: oklch(94% 0.03 275);
+    --bn-trust-2-bg: oklch(94% 0.03 287);
+    --bn-trust-3-bg: oklch(94% 0.03 300);
+    --bn-trust-4-bg: oklch(94% 0.03 313);
+    --bn-trust-5-bg: oklch(94% 0.03 325);
+
+    /* Opportunity set (amber, H=50-100, anchor 75) */
+    --bn-opp-1-bg: oklch(94% 0.03 50);
+    --bn-opp-2-bg: oklch(94% 0.03 62);
+    --bn-opp-3-bg: oklch(94% 0.03 75);
+    --bn-opp-4-bg: oklch(94% 0.03 88);
+    --bn-opp-5-bg: oklch(94% 0.03 100);
+
+    /* Sentiment set — numeric aliases for the codebook colour system.
+       Maps index-based getTagBg() to the existing named sentiment vars. */
+    --bn-sentiment-1-bg: var(--bn-sentiment-frustration-bg);
+    --bn-sentiment-2-bg: var(--bn-sentiment-confusion-bg);
+    --bn-sentiment-3-bg: var(--bn-sentiment-doubt-bg);
+    --bn-sentiment-4-bg: var(--bn-sentiment-surprise-bg);
+    --bn-sentiment-5-bg: var(--bn-sentiment-satisfaction-bg);
+    --bn-sentiment-6-bg: var(--bn-sentiment-delight-bg);
+    --bn-sentiment-7-bg: var(--bn-sentiment-confidence-bg);
+
+    /* Custom / ungrouped */
+    --bn-custom-bg: oklch(94% 0.005 260);
+
+    /* Group card background tints (very subtle set tint for codebook panel) */
+    --bn-group-ux:        oklch(97% 0.015 250);
+    --bn-group-emo:       oklch(97% 0.015 10);
+    --bn-group-task:      oklch(97% 0.015 155);
+    --bn-group-trust:     oklch(97% 0.015 300);
+    --bn-group-opp:       oklch(97% 0.015 75);
+    --bn-group-sentiment: oklch(97% 0.010 200);
+
+    /* Micro histogram bar colours (slightly more saturated than badge bg) */
+    --bn-bar-ux:        oklch(70% 0.08 250);
+    --bn-bar-emo:       oklch(70% 0.08 10);
+    --bn-bar-task:      oklch(70% 0.06 155);
+    --bn-bar-trust:     oklch(70% 0.07 300);
+    --bn-bar-opp:       oklch(72% 0.07 75);
+    --bn-bar-sentiment: oklch(65% 0.06 200);
+
+    /* Set indicator dots (saturated anchors for codebook panel) */
+    --bn-set-ux-dot: oklch(50% 0.12 250);
+    --bn-set-emo-dot: oklch(50% 0.12 10);
+    --bn-set-task-dot: oklch(50% 0.10 155);
+    --bn-set-trust-dot: oklch(50% 0.11 300);
+    --bn-set-opp-dot: oklch(52% 0.11 75);
+
+    /* Legacy sentiment colours (deprecated — kept for backward compat) */
+    --bn-colour-confusion: var(--bn-sentiment-confusion);
+    --bn-colour-confusion-bg: var(--bn-sentiment-confusion-bg);
+    --bn-colour-frustration: var(--bn-sentiment-frustration);
+    --bn-colour-frustration-bg: var(--bn-sentiment-frustration-bg);
+    --bn-colour-delight: var(--bn-sentiment-delight);
+    --bn-colour-delight-bg: var(--bn-sentiment-delight-bg);
+
+    /* Layout */
+    --bn-max-width: 52rem;
+    --bn-quote-max-width: 23rem;   /* card reading measure — ~5 words/line */
+    --bn-grid-gap: 1.25rem;        /* gap between grid columns */
+    --bn-flow-tolerance: 5em;      /* grid-lanes masonry: how much height imbalance
+                                      to tolerate before breaking reading order.
+                                      Safari 26.4+ only. Provisional — tuned on the
+                                      Phase-1 mockup, pending real-corpus validation. */
+    --bn-toolbar-height: 3rem;
+
+    /* Sidebar layout (serve-mode dual-sidebar with resizable panels) */
+    --bn-sidebar-width: 280px;   /* default panel width */
+    --bn-sidebar-min: 200px;     /* minimum resize bound */
+    --bn-sidebar-max: 480px;     /* maximum resize bound */
+    --bn-rail-width: 36px;       /* collapsed icon rail width */
+    --bn-minimap-width: 5rem;    /* minimap column incl. breathing room (80px; ~56px content + 12px each side) */
+    --bn-overlay-duration: 0.3s;   /* overlay open/close animation speed */
+
+    /* Dialogs (atoms/modal.css, components/Dialog.tsx) — the macOS sheet, measured
+       24 Oct 2026 from a stock Save sheet in light mode on macOS 27: the window
+       behind is pulled towards a light grey rather than covered in black (no
+       blur), the sheet has a ~20 pt radius and a shadow offset downward, and it
+       slides 32 pt down into place while it fades in. Dark values below are
+       a judgement, not a measurement. */
+    --bn-overlay-scrim: rgb(170 170 170 / 0.59);
+    --bn-overlay-z: 1000;
+    --bn-toast-z: 1100;                     /* a notification stays above a dialog */
+    --bn-modal-bg: var(--bn-colour-bg);
+    --bn-modal-radius: 20px;
+    --bn-modal-hairline: rgb(0 0 0 / 0.1);
+    --bn-modal-shadow-colour: rgb(0 0 0 / 0.3);
+    --bn-modal-shadow: 0 0 0 1px var(--bn-modal-hairline), 0 10px 40px var(--bn-modal-shadow-colour);
+    --bn-modal-offset: 32px;                /* the sheet drops this far into place */
+    --bn-modal-enter: 230ms;                /* the drop, and the backdrop dimming */
+    --bn-modal-enter-fade: 100ms;           /* solid early; the drop carries on */
+
+    /* Block frame (molecules/block-frame.css): what a block of writing wears
+       while it is selected, and, lifted, while it is dragged, so a drag starts
+       from the look the selection already has (owner, 6 Dec 2026). Every value
+       is an existing token: the selection fill, the dialogs' hairline, the
+       smallest radius, the dialogs' drop shadow for the lift. */
+    --bn-block-frame-fill: var(--bn-selection-bg);
+    --bn-block-frame-fill-inactive: var(--bn-selection-bg-inactive);
+    --bn-block-frame-keyline: var(--bn-modal-hairline);
+    --bn-block-frame-radius: var(--bn-radius-sm);
+    --bn-block-frame-bleed: var(--bn-space-sm);   /* how far the frame stands off the block's text */
+    --bn-block-frame-lift: 0 10px 40px var(--bn-modal-shadow-colour);
+    --bn-modal-enter-ease: cubic-bezier(0, 0, 0.58, 1);
+    --bn-modal-exit: 240ms;                 /* rise, fade and backdrop together, linear */
+    /* Native-looking controls in a dialog: the segmented control's track and raised segment, and
+       the round help button, in the system's own greys (the Mac sheet draws the real ones). Not
+       palette colours: they are the platform's, the same in every palette. Dark below. */
+    --bn-control-track: #e8e8ed;
+    --bn-control-raised-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+    --bn-help-button-bg: #e8e8ea;
+    --bn-help-button-bg-hover: #dcdcdf;
+    --bn-help-button-bg-active: #cfcfd3;
+    --bn-help-button-ink: #1d1d1f;
+    --bn-help-button-size: 26px;
+    /* The notebook's format bar over a selection (docs/design-notebook.md §9.6):
+       a dark bar in either scheme, a shade lighter in dark (as the mockup draws
+       it). Dark below. */
+    --bn-format-bar-bg: #2b2b2d;
+    --bn-gutter-left: 2rem;        /* gap: rail/sidebar → center content */
+    --bn-gutter-right: 0.5rem;     /* gap: center content → minimap column */
+
+    /* (--bn-first-baseline retired 25 Jul 2026. It was a cross-seam datum
+       aligning webview baselines to the native sidebar's "Project" row — an
+       alignment the red-background test proved unrealisable (the webview's
+       layout viewport starts at the toolbar seam, below that native baseline).
+       With the toolbar-inset residual now 0, content and the flanking inspector
+       share one web-internal datum of --bn-space-xl below the seam; the base
+       .tag-sidebar bleed and the body top-pad already agree. See
+       organisms/sidebar.css § "First-baseline datum".) */
+
+    /* Breakpoints — reference values for @media queries across the system.
+       CSS @media can't consume var(), so use these values directly in
+       media queries and reference the token name in a comment.
+       When adding a new media query, pick from this list or add a new entry. */
+    --bn-breakpoint-compact:  500px;   /* help overlay, single-column fallback */
+    --bn-breakpoint-toolbar:  600px;   /* toolbar collapse (planned) */
+    --bn-breakpoint-content:  1100px;  /* transcript annotation margin layout */
+    --bn-breakpoint-wide:     1400px;  /* 16"+ / wide displays — dashboard featured quotes go to 5 across */
+
+    /* Spacing scale */
+    --bn-space-xs: 0.15rem;
+    --bn-space-sm: 0.35rem;
+    --bn-space-md: 0.75rem;
+    --bn-space-lg: 1.5rem;
+    --bn-space-xl: 2rem;
+    --bn-space-2xl: 3rem;
+
+    /* Signals lens — semantic spacing aliases. The card keeps one generous
+       reading rhythm even when it is one member of a compound location. */
+    --bn-signal-card-inset: var(--bn-space-2xl);
+    --bn-signal-card-section-gap: var(--bn-space-xl);
+    --bn-signal-card-evidence-gap: var(--bn-space-md);
+    --bn-signal-card-quote-inset: var(--bn-space-md);
+    --bn-signal-card-footer-gap: var(--bn-space-lg);
+    --bn-signal-card-assertion-gap: var(--bn-space-sm);
+
+    /* "New"-material marker (atoms/badge.css .bn-new-badge, the Contents dot in
+       organisms/sidebar.css). One green, two strengths: translucent highlighter
+       ink behind the word, and the solid green of the Contents dot. The word
+       is a dark green ink on the highlighter. Chosen 1 Dec 2026 in
+       docs/mockups/new-badge-led-decay.html; dark values in the block below. */
+    --bn-colour-new-highlight: #75fb4c;
+    --bn-colour-new-ink: rgb(117 251 76 / 0.55);        /* the highlighter, light paper */
+    --bn-colour-new-ink-pool: rgb(117 251 76 / 0.69);   /* ink pooled where the nib lands and lifts */
+    --bn-colour-new-ink-streak: rgb(117 251 76 / 0.09); /* felt streaks along the stroke */
+    --bn-colour-new-highlight-text: #0e5a24;            /* 7.0:1 on the ink over white */
+    /* The dismiss fade: a capacitor discharging through an LED. Brightness
+       falls as e^(-t/τ) and stops at the LED's forward voltage, τ = 230 ms,
+       dark at 277 ms. The curve itself is the bn-new-discharge keyframes. */
+    --bn-new-discharge-duration: 277ms;
+    --bn-new-dot-size: 7px;                             /* the sidebar status dot's size */
+
+    /* Radii */
+    --bn-radius-sm: 3px;
+    --bn-radius-md: 6px;
+    --bn-radius-lg: 8px;
+    --bn-radius-pill: 999px;
+
+    /* ── Inline edit fields — READ THIS BEFORE STYLING A NEW ONE ──────────
+     *
+     * An inline edit field is a piece of text the researcher can click into
+     * and retype: a theme heading, a session name, a code group's title, a
+     * code. There are exactly TWO treatments and the choice is mechanical,
+     * decided by the GROUND the field sits on, not by which lens you are in:
+     *
+     *   field on page background  →  --bn-field-edit-fill-on-page  (tints up)
+     *   field on a tinted surface →  --bn-field-edit-fill-on-tint  (blanks to
+     *                                                               neutral)
+     *
+     * Both carry --bn-field-edit-edge at 1px. The fill inverts because the
+     * ground does; the edge never changes, so the signal is one signal.
+     * Border or outline is yours to pick — outline for a span in running
+     * prose (it costs no layout and will not reflow the line), border for
+     * something that already has a box. That is a mechanism, not a meaning.
+     *
+     * DO NOT invent a third fill. Two surfaces got one each before these
+     * tokens existed (a quote-bg tint, a page-bg blank) and two more got
+     * nothing at all, which is how "is this field live?" came to have four
+     * answers on one screen.
+     *
+     * THE ONE EXEMPTION is quote cropping — `.crop-editable` and the bracket
+     * handles in molecules/editable-text.css. That is not "edit this text",
+     * it is "move this boundary", it was designed as a single signal with the
+     * burnt-amber brackets, and it keeps --bn-colour-crop-bg. Do not reach
+     * for that yellow for anything else, and do not restyle crop to match
+     * these: a different verb is allowed a different look. The token was
+     * called --bn-colour-editing-bg until 20 Sep 2026; it was renamed
+     * because a token named for a state it must not be used in is how the
+     * four-answers-on-one-screen problem started. */
+    --bn-field-edit-edge: var(--bn-colour-accent);
+    --bn-field-edit-fill-on-page: var(--bn-colour-quote-bg);
+    --bn-field-edit-fill-on-tint: var(--bn-colour-bg);
+    --bn-field-edit-radius: var(--bn-radius-sm);
+    --bn-field-edit-offset: 1px;
+
+    /* Section-divider keyline — the colour of the h2 / .section-heading /
+       .framework-section-header bottom rules and the header <hr>. Aliases
+       --bn-colour-border by default (visible); set to `transparent`
+       (globally here, or per-surface) to hide every section divider WITHOUT
+       moving anything — the 1px box still lays out, it just stops painting.
+       The reversible borders-off experiment. Table-header (th) rules keep
+       --bn-colour-border (data-grid chrome, not a section divider).
+       See docs/design-lens-template.md § Keylines. */
+    --bn-colour-keyline: var(--bn-colour-border);
+
+    /* Transitions */
+    --bn-transition-fast: 0.15s ease;
+    --bn-transition-normal: 0.2s ease;
+    --bn-transition-slow: 0.3s ease;
+
+    /* Focus Mode — the distraction-free reading state (templates/focus-mode.css,
+       docs/design-focus-mode.md). Structural, NOT palette-overridable: the whole
+       transform is colour-free by design, which is what lets it compose with
+       every palette × appearance with zero per-palette overrides. Deliberately
+       here and not in colors/_contract.css — a Focus token in the contract would
+       oblige every future palette author to answer a question the feature
+       doesn't ask. "Dusk, not a light-switch": no overshoot, no bounce — the
+       wrong register for reading evidence. */
+    --bn-focus-ghost-opacity: 0.14;
+    --bn-focus-heading-opacity: 0.4;
+    --bn-focus-dur: 320ms;
+    --bn-focus-ease: ease-in-out;
+    /* How much of a receded card's outline survives — the border is mixed
+       toward transparent by the remainder. One number for both lenses (the
+       quote card's left edge, the signal card's box and fused seam); it was a
+       literal 40% in two places until the Signals lens made it three. */
+    --bn-focus-outline-mix: 40%;
+
+    /* Arrival — the "you are here" cue on the thing a link landed on: a
+       transcript paragraph, a quote card, a group heading
+       (atoms/arrival.css, docs/design-arrival-flash.md). Seconds, not the
+       Acknowledge range, because the eye is still travelling when it starts.
+       Structural, like Focus: the colour is an alias of the palette's
+       highlight, so every palette × appearance answers through the contract
+       it already keeps. */
+    --bn-arrival-colour: var(--bn-colour-highlight);
+    --bn-arrival-duration: 5s;
+    --bn-arrival-easing: ease-out;
+
+    /* Tentative — what a proposal wears while nobody has decided it: an AutoCode
+       tag on a quote card or in Screens (atoms/badge.css .badge-proposed), the
+       review dialog's tentative counter and a row's tag that Apply would leave
+       tentative (molecules/threshold-review.css), and a name the pipeline
+       proposed and nobody has confirmed (molecules/person-badge.css
+       .bn-person-proposed, keyline only, owner 26 Nov). One line for all four:
+       dotted, not dashed, because the dots are less aggressive (owner, 25 Nov
+       2026, set in the keyline lab at /report/keyline-lab, which tunes these
+       tokens in place). currentColor resolves on the element that draws the
+       line, so each tag keeps its own ink. The tag rests at the opacity; while a
+       run lands it breathes down to the pulse low and up to the pulse high, then
+       calms back to rest (D8, docs/design-autocode-landing-plan.md). The counter
+       pulses between the same two. */
+    --bn-tentative-keyline: 1px dotted currentColor;
+    --bn-tentative-opacity: 0.72;
+    --bn-tentative-pulse-low: 0.5;
+    --bn-tentative-pulse-high: 0.78;
+
+    /* Thinking-shimmer — the "work in progress" travelling-sheen for text.
+       Shared cross-surface spec, locked 18 Jul 2026 (docs/design-motion.md
+       §4.7.1). Consuming surfaces set --bn-shimmer-base (resting text colour)
+       and --bn-shimmer-peak (the pole the band moves toward: white where text
+       is dark, the surface background where text is light) so the sheen has
+       headroom in every theme. See atoms/shimmer.css. */
+    --bn-shimmer-contrast: 5%;    /* band peak = 5% from base toward the peak pole */
+    --bn-shimmer-band: 34%;       /* feathered band width, as % of the gradient */
+    --bn-shimmer-angle: 100deg;   /* slight off-horizontal tilt */
+    --bn-shimmer-sweep: 1800ms;   /* travel time (documentation; keyframe encodes the split) */
+    --bn-shimmer-gap: 900ms;      /* dark hold between sweeps (documentation) */
+    --bn-shimmer-period: 2700ms;  /* sweep + gap — the animation duration */
+    --bn-shimmer-easing: ease-in-out;
+
+    /* Block shimmer and ghost (docs/design-motion.md §4.7.2). Contrast follows area: slabs
+       (thumbnail, card) take a third of the text value; small shapes (sparkline bars, the
+       4.5px strip) take 8%, because a third-contrast sweep cannot be seen on so few pixels.
+       The peak is a translucent ink tint laid OVER the element's own fill. */
+    --bn-skeleton-base: var(--bn-colour-badge-bg);
+    --bn-skeleton-contrast: 2.7%;
+    --bn-skeleton-contrast-small: 8%;
+    --bn-skeleton-peak: color-mix(in srgb, var(--bn-colour-text) var(--bn-skeleton-contrast), transparent);
+    --bn-skeleton-peak-small: color-mix(in srgb, var(--bn-colour-text) var(--bn-skeleton-contrast-small), transparent);
+
+    /* Legacy aliases — used by inline styles in generated HTML.
+       Theme authors: override the --bn-* versions above;
+       these aliases follow automatically. */
+    --font-body: var(--bn-font-body);
+    --font-mono: var(--bn-font-mono);
+    --colour-bg: var(--bn-colour-bg);
+    --colour-text: var(--bn-colour-text);
+    --colour-muted: var(--bn-colour-muted);
+    --colour-border: var(--bn-colour-border);
+    --colour-accent: var(--bn-colour-accent);
+    --colour-quote-bg: var(--bn-colour-quote-bg);
+    --colour-badge-bg: var(--bn-colour-badge-bg);
+    --colour-badge-text: var(--bn-colour-badge-text);
+    --colour-confusion: var(--bn-colour-confusion);
+    --colour-frustration: var(--bn-colour-frustration);
+    --colour-delight: var(--bn-colour-delight);
+    --colour-suggestion: var(--bn-colour-suggestion);
+    --max-width: var(--bn-max-width);
+}
+
+/* Dark mode overrides for analytical tokens.
+   Palette colours are handled in their own palette-*.css files. */
+
+@supports (color: light-dark(#000, #fff)) {
+    :root {
+        color-scheme: light dark;
+
+        /* "New" marker on dark paper: thinner ink, a pale green word (a dark
+           green would vanish here; 5.8:1 on the ink over #1c1c1c). */
+        --bn-colour-new-ink:            light-dark(rgb(117 251 76 / 0.55), rgb(117 251 76 / 0.32));
+        --bn-colour-new-ink-pool:       light-dark(rgb(117 251 76 / 0.69), rgb(117 251 76 / 0.46));
+        --bn-colour-new-highlight-text: light-dark(#0e5a24, #c4f7b4);
+
+        /* Native-looking dialog controls (see the light values above) */
+        --bn-control-track:          light-dark(#e8e8ed, #2c2c30);
+        --bn-help-button-bg:         light-dark(#e8e8ea, #3a3a3c);
+        --bn-help-button-bg-hover:   light-dark(#dcdcdf, #48484a);
+        --bn-help-button-bg-active:  light-dark(#cfcfd3, #545456);
+        --bn-help-button-ink:        light-dark(#1d1d1f, #f5f5f7);
+        --bn-format-bar-bg:          light-dark(#2b2b2d, #3a3a3c);
+
+        /* Sentiment colours (v0.7+ taxonomy) — foreground hues lighter on dark */
+        --bn-sentiment-frustration:      light-dark(#ea580c, #fb923c);
+        --bn-sentiment-frustration-bg:   light-dark(#fff7ed, #2d1d0e);
+        --bn-sentiment-confusion:        light-dark(#dc2626, #f87171);
+        --bn-colour-error-text:          light-dark(#c2410c, #fb923c);
+        --bn-sentiment-confusion-bg:     light-dark(#fef2f2, #2d1515);
+        --bn-sentiment-doubt:            light-dark(#7c3aed, #a78bfa);
+        --bn-sentiment-doubt-bg:         light-dark(#f5f3ff, #1e1533);
+        --bn-sentiment-surprise:         light-dark(#d97706, #fbbf24);
+        --bn-sentiment-surprise-bg:      light-dark(#fffbeb, #2d2305);
+        --bn-sentiment-satisfaction:     light-dark(#16a34a, #4ade80);
+        --bn-sentiment-satisfaction-bg:  light-dark(#f0fdf4, #0f2918);
+        --bn-sentiment-delight:          light-dark(#059669, #34d399);
+        --bn-sentiment-delight-bg:       light-dark(#ecfdf5, #0d261c);
+        --bn-sentiment-confidence:       light-dark(#2563eb, #60a5fa);
+        --bn-sentiment-confidence-bg:    light-dark(#eff6ff, #111d2e);
+
+        /* Analysis heatmap — dark mode overrides */
+        --bn-heat-chroma: light-dark(0.12, 0.10);
+        --bn-heat-l-min: light-dark(95%, 30%);
+        --bn-heat-l-max: light-dark(45%, 75%);
+        --bn-heat-depleted-chroma: light-dark(0.08, 0.06);
+
+        /* Codebook user-tag colours — dark mode: saturated bg, white text */
+        --bn-ux-1-bg: light-dark(oklch(94% 0.03 225), oklch(50% 0.12 225));
+        --bn-ux-2-bg: light-dark(oklch(94% 0.03 237), oklch(48% 0.11 237));
+        --bn-ux-3-bg: light-dark(oklch(94% 0.03 250), oklch(53% 0.12 250));
+        --bn-ux-4-bg: light-dark(oklch(94% 0.03 263), oklch(55% 0.10 263));
+        --bn-ux-5-bg: light-dark(oklch(94% 0.03 275), oklch(49% 0.11 275));
+        --bn-emo-1-bg: light-dark(oklch(94% 0.03 340), oklch(50% 0.12 340));
+        --bn-emo-2-bg: light-dark(oklch(94% 0.03 352), oklch(48% 0.11 352));
+        --bn-emo-3-bg: light-dark(oklch(94% 0.03 4), oklch(53% 0.10 4));
+        --bn-emo-4-bg: light-dark(oklch(94% 0.03 16), oklch(49% 0.12 16));
+        --bn-emo-5-bg: light-dark(oklch(94% 0.03 28), oklch(55% 0.10 28));
+        --bn-emo-6-bg: light-dark(oklch(94% 0.03 40), oklch(51% 0.11 40));
+        --bn-task-1-bg: light-dark(oklch(94% 0.03 130), oklch(50% 0.10 130));
+        --bn-task-2-bg: light-dark(oklch(94% 0.03 142), oklch(48% 0.09 142));
+        --bn-task-3-bg: light-dark(oklch(94% 0.03 155), oklch(53% 0.09 155));
+        --bn-task-4-bg: light-dark(oklch(94% 0.03 168), oklch(49% 0.10 168));
+        --bn-task-5-bg: light-dark(oklch(94% 0.03 180), oklch(51% 0.09 180));
+        --bn-trust-1-bg: light-dark(oklch(94% 0.03 275), oklch(50% 0.11 275));
+        --bn-trust-2-bg: light-dark(oklch(94% 0.03 287), oklch(48% 0.10 287));
+        --bn-trust-3-bg: light-dark(oklch(94% 0.03 300), oklch(53% 0.10 300));
+        --bn-trust-4-bg: light-dark(oklch(94% 0.03 313), oklch(49% 0.11 313));
+        --bn-trust-5-bg: light-dark(oklch(94% 0.03 325), oklch(51% 0.10 325));
+        --bn-opp-1-bg: light-dark(oklch(94% 0.03 50), oklch(52% 0.11 50));
+        --bn-opp-2-bg: light-dark(oklch(94% 0.03 62), oklch(50% 0.10 62));
+        --bn-opp-3-bg: light-dark(oklch(94% 0.03 75), oklch(54% 0.12 75));
+        --bn-opp-4-bg: light-dark(oklch(94% 0.03 88), oklch(48% 0.10 88));
+        --bn-opp-5-bg: light-dark(oklch(94% 0.03 100), oklch(51% 0.11 100));
+        --bn-custom-bg: light-dark(oklch(94% 0.005 260), oklch(52% 0.02 260));
+        /* Group card background tints */
+        --bn-group-ux:        light-dark(oklch(97% 0.015 250), oklch(22% 0.025 250));
+        --bn-group-emo:       light-dark(oklch(97% 0.015 10),  oklch(22% 0.025 10));
+        --bn-group-task:      light-dark(oklch(97% 0.015 155), oklch(22% 0.020 155));
+        --bn-group-trust:     light-dark(oklch(97% 0.015 300), oklch(22% 0.025 300));
+        --bn-group-opp:       light-dark(oklch(97% 0.015 75),  oklch(22% 0.022 75));
+        --bn-group-sentiment: light-dark(oklch(97% 0.010 200), oklch(22% 0.015 200));
+
+        /* Micro histogram bar colours */
+        --bn-bar-ux:        light-dark(oklch(70% 0.08 250), oklch(55% 0.08 250));
+        --bn-bar-emo:       light-dark(oklch(70% 0.08 10),  oklch(55% 0.08 10));
+        --bn-bar-task:      light-dark(oklch(70% 0.06 155), oklch(55% 0.06 155));
+        --bn-bar-trust:     light-dark(oklch(70% 0.07 300), oklch(55% 0.07 300));
+        --bn-bar-opp:       light-dark(oklch(72% 0.07 75),  oklch(57% 0.07 75));
+        --bn-bar-sentiment: light-dark(oklch(65% 0.06 200), oklch(50% 0.06 200));
+
+        --bn-set-ux-dot: light-dark(oklch(50% 0.12 250), oklch(60% 0.10 250));
+        --bn-set-emo-dot: light-dark(oklch(50% 0.12 10), oklch(60% 0.10 10));
+        --bn-set-task-dot: light-dark(oklch(50% 0.10 155), oklch(60% 0.08 155));
+        --bn-set-trust-dot: light-dark(oklch(50% 0.11 300), oklch(60% 0.09 300));
+        --bn-set-opp-dot: light-dark(oklch(52% 0.11 75), oklch(62% 0.09 75));
+
+        /* Legacy aliases (deprecated) */
+        --bn-colour-confusion:        var(--bn-sentiment-confusion);
+        --bn-colour-confusion-bg:     var(--bn-sentiment-confusion-bg);
+        --bn-colour-frustration:      var(--bn-sentiment-frustration);
+        --bn-colour-frustration-bg:   var(--bn-sentiment-frustration-bg);
+        --bn-colour-delight:          var(--bn-sentiment-delight);
+        --bn-colour-delight-bg:       var(--bn-sentiment-delight-bg);
+
+        /* Dialogs in dark: the page dims towards black, and the sheet is a raised
+           surface, lighter than the page, with a light hairline, the way a dark
+           macOS sheet reads. Without the lift a dark card vanished into the dimmed
+           dark report (docs/mockups/modal-crash-way-out.html, dark frame). */
+        --bn-overlay-scrim:        light-dark(rgb(170 170 170 / 0.59), rgb(0 0 0 / 0.5));
+        --bn-modal-bg:             light-dark(var(--bn-colour-bg), color-mix(in srgb, var(--bn-colour-bg), white 9%));
+        --bn-modal-hairline:       light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
+        --bn-modal-shadow-colour:  light-dark(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.6));
+    }
+
+    /* Explicit overrides — lock theme regardless of OS preference */
+    [data-theme="light"]:root { color-scheme: light; }
+    [data-theme="dark"]:root  { color-scheme: dark; }
+}
+
+/* ════ bristlenose/theme/tokens-typography.css — lines 1–101 ════ */
+/* Typography tokens — web defaults (Inter Variable from Google Fonts).
+   Desktop overrides are in tokens-desktop.css.
+
+   Scale D — 8 stops. Semantic intent:
+   - label (13px) = app's voice (chrome, UI labels, navigation, context)
+   - body  (15px) = participant's voice (quote text, transcript segments)
+
+   Archive of previous scale: tokens-typography-v1.css */
+
+:root {
+    /* Font family — Inter Variable loaded from Google Fonts (see index.html).
+       Fallback chain: Segoe UI Variable (Win 11), Segoe UI (Win 10),
+       system-ui, SF Pro (macOS), CJK families. */
+    --bn-font-body: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system,
+        "Hiragino Kaku Gothic ProN", "Hiragino Sans",   /* macOS Japanese */
+        "Yu Gothic UI",                                  /* Windows Japanese */
+        "Malgun Gothic",                                 /* Windows Korean */
+        "Apple SD Gothic Neo",                           /* macOS Korean */
+        "Noto Sans CJK JP", "Noto Sans CJK KR",         /* Linux CJK */
+        sans-serif;
+    /* One mono stack for both scales (docs/design-monospace-roles.md §4, §6). No "SF Mono" by
+       name: it resolves only on Macs with Apple's developer download, so it made the developer's
+       view differ from every researcher's. WebKit reaches the system SF Mono via ui-monospace;
+       Chromium on a Mac has no ui-monospace and takes Menlo; Windows 11 Cascadia Mono, Windows 10
+       Consolas; Linux DejaVu. The generic is last and reached nowhere measured: it is Courier in
+       Chromium on a Mac and Courier New in Windows 10's Edge. */
+    --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    --bn-font-editorial: Georgia, "Times New Roman", serif;
+
+    /* Font weight scale — tuned for variable fonts (Inter, SF Pro, Segoe UI Variable).
+       On static fonts (Win 10 Segoe UI), 370/420→400 and 490→400 — acceptable degradation. */
+    --bn-weight-light: 370;      /* subordinate text (sidebar nav links, secondary lists) */
+    --bn-weight-normal: 420;     /* body text, descriptions, quote content */
+    --bn-weight-emphasis: 490;   /* headings, labels, section titles */
+    --bn-weight-starred: 520;    /* starred quotes — pop above emphasis, below strong */
+    --bn-weight-semibold: 600;   /* a chosen word in a text-only switch (picker scope) */
+    --bn-weight-strong: 700;     /* delete buttons, page title, action glyphs */
+
+    /* Icon stroke = the stem of the text beside it, as a fraction of the font size
+       (docs/design-icon-system.md § Weight; measured on Inter and SF Pro, which agree
+       to 2%). A context set in a heavier weight sets --bn-icon-stem beside its
+       font-weight. No light value: the SPA's Inter is served 400..700, so 370 renders 400. */
+    --bn-icon-stem-normal: 0.092;
+    --bn-icon-stem-emphasis: 0.106;
+    --bn-icon-stem-starred: 0.111;
+    --bn-icon-stem-semibold: 0.127;
+    --bn-icon-stem-strong: 0.146;
+    --bn-icon-stem: var(--bn-icon-stem-normal);
+
+    /* Monospace weights — three values, chosen against measured rendering on every face the
+       stack reaches (docs/design-monospace-roles.md §6). 400–490 is Regular in Menlo, Consolas
+       and Cascadia Mono and varies only in SF Mono; Windows matches the nearest weight, so
+       Consolas turns Bold at 550 and Cascadia SemiBold at 500. */
+    --bn-weight-mono: 400;          /* every mono role at rest */
+    --bn-weight-mono-tag: 460;      /* tags, light appearance: SF Mono +9%, Regular elsewhere; 400 in dark (below) */
+    --bn-weight-mono-emphasis: 560; /* the one step up (a path that names the screen): Bold in Menlo and Consolas */
+
+    /* Typography scale — 8 stops, size + line-height pairs.
+       Line-height decreases as size increases (Bringhurst principle:
+       large letterforms provide visual anchoring, need less leading). */
+    --bn-text-micro:       0.6rem;      /* 9.6px  — delete ×, confidence badges */
+    --bn-text-micro-lh:    1.2;
+    --bn-text-badge:       0.72rem;     /* 11.5px — badges, group headers, tag counts */
+    --bn-text-badge-lh:    1.3;
+    --bn-text-caption:     0.75rem;     /* 12px   — footnotes, footer, modal footer, kbd */
+    --bn-text-caption-lh:  1.4;
+    --bn-text-label:       0.8125rem;   /* 13px   — toolbar, filters, context, timecodes (app voice) */
+    --bn-text-label-lh:    1.45;
+    --bn-text-body:        0.9375rem;   /* 15px   — quote text, transcript segments (participant voice) */
+    --bn-text-body-lh:     1.5;
+    --bn-text-heading:     1.125rem;    /* 18px   — section headings, h3, modal titles */
+    --bn-text-heading-lh:  1.3;
+    --bn-text-title:       1.375rem;    /* 22px   — page titles, h2, logotype */
+    --bn-text-title-lh:    1.25;
+    --bn-text-display:     1.75rem;     /* 28px   — report h1 */
+    --bn-text-display-lh:  1.2;
+
+    /* Signal card finding hierarchy. The title is a compact app heading;
+       the claim is the generous editorial statement beneath it. */
+    --bn-text-signal-title: 0.9375rem;
+    --bn-text-signal-title-lh: 1.5;
+    --bn-track-signal-title: 0;
+    --bn-weight-signal-title: var(--bn-weight-strong);
+    --bn-text-signal-claim: 1.29375rem;
+    --bn-text-signal-claim-lh: 1.4;
+    --bn-track-signal-claim: -0.005em;
+    --bn-weight-signal-claim: 500;
+}
+
+/* Tags drop to Regular in the dark appearance: light text on a dark tint already reads heavier,
+   and dark tags measure 6.2–9.3:1 against light's 3.1–5.2:1 (docs/design-monospace-roles.md).
+   font-weight cannot follow light-dark(), so the token follows the two scopes the palettes use. */
+[data-theme="dark"] {
+    --bn-weight-mono-tag: var(--bn-weight-mono);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bn-weight-mono-tag: var(--bn-weight-mono);
+    }
+}
+
+/* ════ bristlenose/theme/colors/palette-default.css — lines 1–182 ════ */
+/* palette-default — Bristlenose's standard blue/grey colour theme.
+   This is the web-mode default palette, loaded as :root fallback.
+   Tokens defined here are overridden by any active [data-color-theme] palette.
+
+   To create a new theme: copy this file, change the selector to
+   [data-color-theme="your-theme"], and remap every token.
+   See _contract.css for the full list of required tokens. */
+
+:root,
+[data-color-theme="default"] {
+    /* Colour palette */
+    --bn-colour-bg: #ffffff;
+    --bn-colour-text: #1a1a1a;
+    --bn-colour-muted: #6b7280;
+    --bn-colour-border: #e5e7eb;
+    --bn-colour-accent: #007aff;
+    --bn-colour-hover: #e8f0fe;
+    --bn-colour-inspector-bg: #f9f9fa;          /* Inspector chrome — Xcode Tahoe's flat inspector tint (~2% off white) */
+
+    /* Semantic surfaces */
+    --bn-colour-quote-bg: #f9fafb;
+    --bn-colour-paper: #f6f7f8;                 /* Transcript ground: a cool neutral, 1.07:1 under the sheet */
+    --bn-colour-sheet: #ffffff;                 /* A quote lifted off the paper */
+    --bn-colour-badge-bg-paper: #ebedf0;        /* Badges on the paper (#f3f4f6 vanishes there) */
+    --bn-colour-badge-bg: #f3f4f6;
+    --bn-colour-badge-text: #374151;
+    --bn-colour-user-tag-bg: #f3f4f6;
+    --bn-colour-user-tag-text: #4b5563;
+    --bn-colour-crop-bg: #fffbe6;
+    --bn-crop-handle-colour: #c4850a;
+    --bn-crop-handle-hover: #a06d08;
+    --bn-colour-active-bg: #f0fdf4;
+    --bn-colour-highlight: #fef08a;
+
+    /* Destructive action */
+    --bn-colour-negative: #dc2626;
+
+    /* Success and caution — the other two semantic kinds */
+    --bn-colour-positive: #16a34a;
+    --bn-colour-warning: #f59e0b;
+    --bn-colour-positive-text: #15803d;
+    --bn-colour-warning-text: #b45309;
+
+    /* Playback-sync glow */
+    --bn-glow-colour: rgba(0, 122, 255, 0.06);
+    --bn-glow-colour-strong: rgba(0, 122, 255, 0.11);
+
+    /* Minimap */
+    --bn-minimap-quote: #e5e7eb;
+    --bn-minimap-heading: #b0b5bd;
+    --bn-minimap-viewport-bg: rgba(0, 122, 255, 0.15);
+    --bn-minimap-viewport-border: rgba(0, 122, 255, 0.3);
+
+    /* Transcript coverage bar */
+    --bn-coverage-report: #93b4f4;
+    --bn-coverage-moderator: #d97706;
+    --bn-coverage-omitted: #d1d5db;
+
+    /* Group card background tints */
+    --bn-group-none: #f9fafb;
+
+    /* Micro histogram bar — neutral */
+    --bn-bar-none: #d1d5db;
+
+    /* Interactive elements */
+    --bn-colour-border-hover: #d1d5db;
+    --bn-colour-icon-idle: #c9ccd1;
+    --bn-colour-starred: #999;
+    --bn-colour-shadow: rgba(0, 0, 0, 0.1);
+
+    /* Focus state */
+    --bn-focus-shadow: 0 3px 12px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05);
+    --bn-focus-ring: 0 0 0 2px rgba(0, 122, 255, 0.12);
+
+    /* Hover backgrounds */
+    --bn-hover-bg: rgba(0, 0, 0, 0.04);
+    --bn-hover-bg-subtle: rgba(0, 0, 0, 0.03);
+
+    /* Selection state */
+    --bn-selection-bg: #eef4fc;
+    --bn-selection-border: #007aff;
+    --bn-selection-bg-inactive: #e5e7eb;
+    --bn-selection-border-inactive: #9ca3af;
+    /* Sidebar nav selected-row capsule — NSColor unemphasizedSelectedContentBackgroundColor,
+       sampled (no canonical Apple hex; dynamic + vibrant composite). Re-sample at OS bumps. */
+    --bn-nav-selection-bg: #efefef;
+
+    /* Sidebar overlay */
+    --bn-overlay-shadow: 4px 0 16px rgba(0, 0, 0, 0.08);
+
+    /* Legacy aliases */
+    --bn-colour-suggestion: #007aff;
+    --bn-colour-suggestion-bg: #eff6ff;
+}
+
+/* Dark mode — uses light-dark() with the color-scheme property.
+   Browsers without light-dark() support (~13%) fall back to the
+   plain light values above. */
+
+@supports (color: light-dark(#000, #fff)) {
+    :root,
+    [data-color-theme="default"] {
+        /* Colour palette */
+        --bn-colour-bg:               light-dark(#ffffff, #1c1c1c);   /* Dark: the paper, the darkest surface of the ladder (10 L*). Everything else steps away from it: quote cards, then inspector chrome, then the native sidebar */
+        --bn-colour-text:             light-dark(#1a1a1a, #e5e7eb);
+        --bn-colour-muted:            light-dark(#6b7280, #9ca3af);
+        --bn-colour-border:           light-dark(#e5e7eb, #2d2d2d);
+        --bn-colour-accent:           light-dark(#007aff, #0a84ff);
+        --bn-colour-hover:            light-dark(#e8f0fe, #1e293b);
+        --bn-colour-inspector-bg:     light-dark(#f9f9fa, #212121);   /* Inspector chrome — dark: one step up from the quote cards (12.7 L* against 11.8), neutral grey with no hue */
+
+        /* Semantic surfaces */
+        --bn-colour-quote-bg:         light-dark(#f9fafb, #1f1f1f);   /* Dark: lifted off the paper (1.5 L*) but below the inspector chrome */
+        --bn-colour-paper:            light-dark(#f6f7f8, #1c1c1c);   /* Transcript ground; dark is the page itself */
+        --bn-colour-sheet:            light-dark(#ffffff, #252525);   /* A quote lifted: 1.07:1 / 1.11:1 off the paper */
+        --bn-colour-badge-bg-paper:   light-dark(#ebedf0, #252525);
+        --bn-colour-badge-bg:         light-dark(#f3f4f6, #252525);
+        --bn-colour-badge-text:       light-dark(#374151, #d1d5db);
+        --bn-colour-user-tag-bg:      light-dark(#f3f4f6, #252525);
+        --bn-colour-user-tag-text:    light-dark(#4b5563, #d1d5db);
+        --bn-colour-crop-bg:          light-dark(#fffbe6, #2a2614);
+        --bn-crop-handle-colour:      light-dark(#c4850a, #f0b830);
+        --bn-crop-handle-hover:       light-dark(#a06d08, #f5cc60);
+        --bn-colour-active-bg:        light-dark(#f0fdf4, #0f2918);
+        --bn-colour-highlight:        light-dark(#fef08a, #854d0e);
+        --bn-colour-cited-bg:         light-dark(#fef9c3, #3b2f05);
+
+        /* Playback-sync glow */
+        --bn-glow-colour:             light-dark(rgba(0, 122, 255, 0.06), rgba(10, 132, 255, 0.12));
+        --bn-glow-colour-strong:      light-dark(rgba(0, 122, 255, 0.11), rgba(10, 132, 255, 0.2));
+
+        /* Minimap */
+        --bn-minimap-quote:           light-dark(#e5e7eb, #333333);
+        --bn-minimap-heading:         light-dark(#b0b5bd, #555555);
+        --bn-minimap-viewport-bg:     light-dark(rgba(0, 122, 255, 0.15), rgba(10, 132, 255, 0.2));
+        --bn-minimap-viewport-border: light-dark(rgba(0, 122, 255, 0.3), rgba(10, 132, 255, 0.4));
+
+        /* Transcript coverage bar */
+        --bn-coverage-report:    light-dark(#93b4f4, #4a7ecf);
+        --bn-coverage-moderator: light-dark(#d97706, #fbbf24);
+        --bn-coverage-omitted:   light-dark(#d1d5db, #4b5563);
+
+        /* Group card — neutral */
+        --bn-group-none:      light-dark(#f9fafb, #1e1e1e);
+
+        /* Micro histogram bar — neutral */
+        --bn-bar-none:      light-dark(#d1d5db, #4b5563);
+
+        /* Destructive action */
+        --bn-colour-negative:         light-dark(#dc2626, #ef4444);
+
+        /* Success and caution */
+        --bn-colour-positive:         light-dark(#16a34a, #22c55e);
+        --bn-colour-warning:          light-dark(#f59e0b, #fbbf24);
+        /* Status text: the same two kinds as small text, 4.5:1 on the inspector tint */
+        --bn-colour-positive-text:    light-dark(#15803d, #22c55e);
+        --bn-colour-warning-text:     light-dark(#b45309, #fbbf24);
+
+        /* Interactive elements */
+        --bn-colour-border-hover:     light-dark(#d1d5db, #4b5563);
+        --bn-colour-icon-idle:        light-dark(#c9ccd1, #595959);
+        --bn-colour-starred:          light-dark(#999, #ccc);
+        --bn-colour-shadow:           light-dark(rgba(0,0,0,0.1), rgba(0,0,0,0.4));
+
+        /* Focus and selection */
+        --bn-focus-ring:              0 0 0 2px light-dark(rgba(0, 122, 255, 0.12), rgba(10, 132, 255, 0.2));
+        --bn-selection-bg:            light-dark(#eef4fc, #1a2838);
+        --bn-selection-border:        light-dark(#007aff, #0a84ff);
+        --bn-selection-bg-inactive:     light-dark(#e5e7eb, #262626);
+        --bn-selection-border-inactive: light-dark(#9ca3af, #4b5563);
+        --bn-nav-selection-bg:          light-dark(#efefef, #2b2b2b);
+
+        /* Hover backgrounds */
+        --bn-hover-bg:                light-dark(rgba(0,0,0,0.04), rgba(255,255,255,0.06));
+        --bn-hover-bg-subtle:         light-dark(rgba(0,0,0,0.03), rgba(255,255,255,0.04));
+
+        /* Legacy aliases (deprecated) */
+        --bn-colour-suggestion:       light-dark(#007aff, #0a84ff);
+        --bn-colour-suggestion-bg:    light-dark(#eff6ff, #111d2e);
+    }
+}
+
+/* ════ bristlenose/theme/colors/palette-edo.css — lines 1–195 ════ */
+/* palette-edo — Edo-period Japanese art colour theme.
+   Sampled from three artworks seen at the British Museum Samurai exhibition,
+   1 Mar 2026. See docs/mockups/edo-colour-palette.html for source analysis.
+
+   Pigments: rokusho (verdigris), sumi (iron-gall ink), cinnabar vermillion,
+   bero-ai (Prussian blue), yellow ochre.
+
+   Desktop default. Activate: data-color-theme="edo" on <html>.
+   Env/CLI: BRISTLENOSE_PALETTE=edo or --palette edo (canonical; BRISTLENOSE_COLOR_THEME
+   is the deprecated alias). Internal <html> attribute stays data-color-theme (glossary §Display settings).
+
+   ── v1 decisions (Jul 2026) ──
+   Accent uses Prussian blue's vivid UNDERTONE (#0f5c9e), not the dull masstone
+   sampled off aged prints — that masstone reads too low-chroma for links/icons/selection.
+   Dark accent is vivid blue (#4d9fe0), not verdigris. Background is bright Paper
+   White (#fdfbf7). Body ink is passport navy (#1b2230 / #e8e3d6 dark).
+
+   Alternatives considered — for future edo2/edo3 variants (explore in
+   docs/mockups/edo-theme-studio.html):
+     paper  — Snow White #fdfbf7, Warm off-white #f0e9d8, Washi Cream #ede5d1 (warmer/more washi)
+     accent — masstone Prussian #0f5c9e, midpoint #164e80, electric #2a7ac0; dark verdigris #7ba8a0
+     ink    — Sumi Black #1b2230 light / Sail Parchment #d4c9a8 dark; Moonlight #e4e6ea (cool dark ink)
+   Known follow-up: warm surfaces (quote-bg #f0e9d8, hover #ede5d1, badge #e8dfc9)
+   now read warmer against the brighter paper — revisit surface harmony next pass. */
+
+[data-color-theme="edo"] {
+    /* Colour palette — warm paper with indigo/verdigris accents */
+    --bn-colour-bg: #fdfbf7;                    /* Paper White — bright near-white */
+    --bn-colour-text: #1b2230;                   /* Passport navy — near-black, indigo whisper */
+    --bn-colour-muted: #4a698a;                  /* Storm Slate — atmospheric grey-blue (AA 4.5:1 on paper + quote-bg) */
+    --bn-colour-border: #d4c9a8;                 /* Sail Parchment — warm border */
+    --bn-colour-accent: #0f5c9e;                 /* Vivid Prussian — bero-ai undertone */
+    --bn-colour-hover: #ede5d1;                  /* Washi Cream tint — warm hover */
+    --bn-colour-inspector-bg: #f7f2e6;           /* Inspector chrome — warm washi; the mirror of Xcode's #f9f9fa (Apple cools the neutral, Edo warms the paper). One notch off Paper White, lighter than quote-bg so it reads as chrome not content */
+
+    /* Semantic surfaces */
+    --bn-colour-quote-bg: #f0e9d8;              /* Warm off-white */
+    --bn-colour-paper: #f7f2e6;                 /* Transcript ground: washi under Paper White */
+    --bn-colour-sheet: #fdfbf7;                 /* A quote lifted: Paper White, 1.08:1 off the washi */
+    --bn-colour-badge-bg-paper: #e8dfc9;        /* Edo's badge already reads on washi (1.19:1) */
+    --bn-colour-badge-bg: #e8dfc9;              /* Parchment badge */
+    --bn-colour-badge-text: #2d3654;            /* Court Indigo */
+    --bn-colour-user-tag-bg: #e8dfc9;
+    --bn-colour-user-tag-text: #3d4a5c;
+    --bn-colour-crop-bg: #f5ecd0;               /* Gold Ochre tint */
+    --bn-crop-handle-colour: #b5432a;           /* Vermillion */
+    --bn-crop-handle-hover: #8b3a3a;            /* Bengara Red */
+    --bn-colour-active-bg: #e8f0e4;             /* Pine Green tint */
+    --bn-colour-highlight: #c4a96a;             /* Gold Ochre highlight */
+
+    /* Destructive action — vermillion */
+    --bn-colour-negative: #b5432a;
+
+    /* Success — Pine Green (matsuba-iro), the hue active-bg already tints toward.
+       Caution — Gold Ochre, deepened for legibility on paper. */
+    --bn-colour-positive: #4a6b4a;
+    --bn-colour-warning: #a8842c;
+    --bn-colour-positive-text: #4a6b4a;
+    --bn-colour-warning-text: #866923;
+
+    /* Playback-sync glow — Prussian Blue based */
+    --bn-glow-colour: rgba(15, 92, 158, 0.08);
+    --bn-glow-colour-strong: rgba(15, 92, 158, 0.15);
+
+    /* Minimap — warm parchment tones */
+    --bn-minimap-quote: #d4c9a8;
+    --bn-minimap-heading: #9e8b6e;
+    --bn-minimap-viewport-bg: rgba(15, 92, 158, 0.12);
+    --bn-minimap-viewport-border: rgba(15, 92, 158, 0.25);
+
+    /* Transcript coverage bar */
+    --bn-coverage-report: #5a7d9b;
+    --bn-coverage-moderator: #c4a96a;
+    --bn-coverage-omitted: #d4c9a8;
+
+    /* Group card — neutral */
+    --bn-group-none: #f0e9d8;
+
+    /* Micro histogram bar — neutral */
+    --bn-bar-none: #c4b898;
+
+    /* Interactive elements */
+    --bn-colour-border-hover: #b8ad91;
+    --bn-colour-icon-idle: #b8ad91;
+    --bn-colour-starred: #9e8b6e;
+    --bn-colour-shadow: rgba(30, 20, 10, 0.12);
+
+    /* Focus state */
+    --bn-focus-shadow: 0 3px 12px rgba(30, 20, 10, 0.12), 0 0 0 1px rgba(30, 20, 10, 0.06);
+    --bn-focus-ring: 0 0 0 2px rgba(15, 92, 158, 0.15);
+
+    /* Hover backgrounds */
+    --bn-hover-bg: rgba(30, 20, 10, 0.05);
+    --bn-hover-bg-subtle: rgba(30, 20, 10, 0.03);
+
+    /* Selection state — Prussian Blue */
+    --bn-selection-bg: #e0e8f0;
+    --bn-selection-border: #0f5c9e;
+    --bn-selection-bg-inactive: #e8e2d4;
+    --bn-selection-border-inactive: #b8ad91;
+    /* Sidebar nav selected-row capsule — warm parchment grey (edo's native-grey analogue) */
+    --bn-nav-selection-bg: #e6ddc9;
+
+    /* Sidebar overlay */
+    --bn-overlay-shadow: 4px 0 16px rgba(30, 20, 10, 0.10);
+
+    /* Legacy aliases */
+    --bn-colour-suggestion: #0f5c9e;
+    --bn-colour-suggestion-bg: #e0e8f0;
+}
+
+/* Dark mode — Sumi Black bg, warm parchment text */
+
+@supports (color: light-dark(#000, #fff)) {
+    [data-color-theme="edo"] {
+        /* Colour palette */
+        --bn-colour-bg:               light-dark(#fdfbf7, #1a1816);
+        --bn-colour-text:             light-dark(#1b2230, #e8e3d6);
+        --bn-colour-muted:            light-dark(#4a698a, #7ba8a0);
+        --bn-colour-border:           light-dark(#d4c9a8, #2d2820);
+        --bn-colour-accent:           light-dark(#0f5c9e, #4d9fe0);
+        --bn-colour-hover:            light-dark(#ede5d1, #252118);
+        --bn-colour-inspector-bg:     light-dark(#f7f2e6, #211e18);   /* Inspector chrome — warm washi light / one warm step off Sumi dark */
+
+        /* Semantic surfaces */
+        --bn-colour-quote-bg:         light-dark(#f0e9d8, #211e18);
+        --bn-colour-paper:            light-dark(#f7f2e6, #1a1816);   /* Washi / Sumi */
+        --bn-colour-sheet:            light-dark(#fdfbf7, #26221b);   /* 1.08:1 / 1.12:1 off the paper */
+        --bn-colour-badge-bg-paper:   light-dark(#e8dfc9, #2d2820);
+        --bn-colour-badge-bg:         light-dark(#e8dfc9, #2d2820);
+        --bn-colour-badge-text:       light-dark(#2d3654, #c4b898);
+        --bn-colour-user-tag-bg:      light-dark(#e8dfc9, #2d2820);
+        --bn-colour-user-tag-text:    light-dark(#3d4a5c, #c4b898);
+        --bn-colour-crop-bg:          light-dark(#f5ecd0, #2d2614);
+        --bn-crop-handle-colour:      light-dark(#b5432a, #e06a4a);
+        --bn-crop-handle-hover:       light-dark(#8b3a3a, #e88a6a);
+        --bn-colour-active-bg:        light-dark(#e8f0e4, #1a2818);
+        --bn-colour-highlight:        light-dark(#c4a96a, #6b5528);
+        --bn-colour-cited-bg:         light-dark(#f5ecd0, #3b3010);
+
+        /* Playback-sync glow */
+        --bn-glow-colour:             light-dark(rgba(15, 92, 158, 0.08), rgba(77, 159, 224, 0.10));
+        --bn-glow-colour-strong:      light-dark(rgba(15, 92, 158, 0.15), rgba(77, 159, 224, 0.18));
+
+        /* Minimap */
+        --bn-minimap-quote:           light-dark(#d4c9a8, #2d2820);
+        --bn-minimap-heading:         light-dark(#9e8b6e, #4a4030);
+        --bn-minimap-viewport-bg:     light-dark(rgba(15, 92, 158, 0.12), rgba(77, 159, 224, 0.15));
+        --bn-minimap-viewport-border: light-dark(rgba(15, 92, 158, 0.25), rgba(77, 159, 224, 0.3));
+
+        /* Transcript coverage bar */
+        --bn-coverage-report:    light-dark(#5a7d9b, #4a6a80);
+        --bn-coverage-moderator: light-dark(#c4a96a, #a08848);
+        --bn-coverage-omitted:   light-dark(#d4c9a8, #3d3830);
+
+        /* Group card — neutral */
+        --bn-group-none:      light-dark(#f0e9d8, #211e18);
+
+        /* Micro histogram bar — neutral */
+        --bn-bar-none:      light-dark(#c4b898, #4a4030);
+
+        /* Destructive action — vermillion */
+        --bn-colour-negative:         light-dark(#b5432a, #e06a4a);
+
+        /* Success — Pine Green; caution — Gold Ochre */
+        --bn-colour-positive:         light-dark(#4a6b4a, #7fa87f);
+        --bn-colour-warning:          light-dark(#a8842c, #c4a96a);
+        /* Status text: the same two kinds as small text, 4.5:1 on the inspector tint */
+        --bn-colour-positive-text:    light-dark(#4a6b4a, #7fa87f);
+        --bn-colour-warning-text:     light-dark(#866923, #c4a96a);
+
+        /* Interactive elements */
+        --bn-colour-border-hover:     light-dark(#b8ad91, #4a4030);
+        --bn-colour-icon-idle:        light-dark(#b8ad91, #4a4030);
+        --bn-colour-starred:          light-dark(#9e8b6e, #b8a880);
+        --bn-colour-shadow:           light-dark(rgba(30,20,10,0.12), rgba(0,0,0,0.4));
+
+        /* Focus and selection */
+        --bn-focus-ring:              0 0 0 2px light-dark(rgba(15, 92, 158, 0.15), rgba(77, 159, 224, 0.2));
+        --bn-selection-bg:            light-dark(#e0e8f0, #1e2830);
+        --bn-selection-border:        light-dark(#0f5c9e, #4d9fe0);
+        --bn-selection-bg-inactive:     light-dark(#e8e2d4, #26231d);
+        --bn-selection-border-inactive: light-dark(#b8ad91, #4a4030);
+        --bn-nav-selection-bg:          light-dark(#e6ddc9, #2d2922);
+
+        /* Hover backgrounds */
+        --bn-hover-bg:                light-dark(rgba(30,20,10,0.05), rgba(212,201,168,0.06));
+        --bn-hover-bg-subtle:         light-dark(rgba(30,20,10,0.03), rgba(212,201,168,0.04));
+
+        /* Legacy aliases */
+        --bn-colour-suggestion:       light-dark(#0f5c9e, #4d9fe0);
+        --bn-colour-suggestion-bg:    light-dark(#e0e8f0, #1e2830);
+    }
+}
+
+/* ════ bristlenose/theme/organisms/global-nav.css — lines 1–468 ════ */
+/* Organism: global-nav — top-level tab bar for report navigation */
+
+.bn-global-nav {
+    display: flex;
+    /* Wraps to a second row rather than running under the minimap when the
+       centre column is narrower than the tabs (both sidebars open, a long
+       locale, an extra lens). An interim answer, chosen 15 Oct 2026. */
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0;
+    border-bottom: 1px solid var(--bn-colour-border);
+    margin-bottom: var(--bn-space-lg);
+}
+
+.bn-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--bn-space-sm);
+    padding: 0.6rem 1rem;
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    font-family: var(--bn-font-body);
+    font-size: var(--bn-text-label);
+    font-weight: var(--bn-weight-emphasis);
+    --bn-icon-stem: var(--bn-icon-stem-emphasis);  /* icons follow the tab's text weight */
+    color: var(--bn-colour-muted);
+    cursor: pointer;
+    text-decoration: none;
+    transition: color var(--bn-transition-fast), border-color var(--bn-transition-fast);
+    white-space: nowrap;
+}
+
+.bn-tab:hover {
+    color: var(--bn-colour-text);
+}
+
+/* A lens with nothing to show yet, during a run (progressive lenses): the
+   tab stays visible and is not a link — NavBar renders it as a span with
+   aria-disabled. It keeps the inactive tab's muted text and refuses the hover
+   that would promise a destination. The theme has no disabled tier distinct
+   from muted, so at rest it looks like an inactive tab: a design call owed
+   (docs/design-progressive-lenses.md §7). */
+.bn-tab[aria-disabled="true"],
+.bn-tab[aria-disabled="true"]:hover {
+    color: var(--bn-colour-muted);
+    cursor: default;
+}
+
+.bn-tab.active {
+    color: var(--bn-colour-accent);
+    border-bottom-color: var(--bn-colour-accent);
+}
+
+/* Spacer pushes icon tabs to the right (the sealed static report's nav). */
+.bn-tab-spacer {
+    flex: 1;
+}
+
+/* The SPA's icon tabs, as one group: when the bar wraps they move to the next
+   row together, still right-aligned, rather than splitting across rows. */
+.bn-tab-tools {
+    display: flex;
+    align-items: stretch;
+    margin-left: auto;
+}
+
+/* Icon-only utility tabs (Settings, About) */
+.bn-tab-icon {
+    padding: 0.6rem 0.75rem;
+}
+
+/* Condensed: the first step of the fit cascade (SidebarStore "Fit to width"),
+   taken before any panel closes. Both horizontal paddings drop to 0.6 of their
+   normal value. NavBar measures these from probes, so they live only here.
+   Never on the FULL probe (`.bn-nav-probe > .bn-tab`): it sits inside the bar,
+   so while the bar is condensed it took the condensed padding too, the bar
+   measured its full width as its condensed one, judged full spacing to fit,
+   went back to it, measured again and condensed — every frame, at any width
+   just under full (19 Oct 2026). The condensed probe sits one span deeper. */
+.bn-global-nav--condensed .bn-tab:not(.bn-nav-probe > .bn-tab) {
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+}
+.bn-global-nav--condensed .bn-tab-icon:not(.bn-nav-probe > .bn-tab-icon) {
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+}
+
+/* The tab bar's two measuring probes: empty tabs whose width is their padding.
+   Out of flow, out of sight, and no width of their own for the page to scroll. */
+.bn-nav-probe {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.bn-tab-icon svg {
+    display: block;
+}
+
+/* Tab panels — only the active one is visible */
+.bn-tab-panel {
+    display: none;
+}
+
+.bn-tab-panel.active {
+    display: block;
+}
+
+/* Session sub-navigation (inside Sessions tab) */
+.bn-session-subnav {
+    display: flex;
+    align-items: center;
+    gap: var(--bn-space-md);
+    padding: 0.5rem 0;
+    margin-bottom: var(--bn-space-md);
+    border-bottom: 1px solid var(--bn-colour-border);
+}
+
+.bn-session-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--bn-space-sm);
+    background: none;
+    border: none;
+    font-family: var(--bn-font-body);
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-accent);
+    cursor: pointer;
+    padding: 0.3rem 0.5rem;
+    border-radius: var(--bn-radius-md);
+    transition: background var(--bn-transition-fast);
+}
+
+.bn-session-back:hover {
+    background: var(--bn-hover-bg);
+}
+
+.bn-session-label {
+    font-size: var(--bn-text-label);
+    font-weight: var(--bn-weight-emphasis);
+    color: var(--bn-colour-text);
+}
+
+/* Project tab: dashboard grid */
+.bn-dashboard {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--bn-space-lg);
+}
+
+.bn-dashboard-pane {
+    border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-lg);
+    padding: var(--bn-space-lg);
+    min-width: 0; /* prevent grid blowout from wide tables */
+    overflow-x: auto;
+}
+
+.bn-dashboard-pane h3 {
+    margin-top: 0;
+}
+
+/* Paired pane — two halves side-by-side, shared border, no divider */
+.bn-dashboard-pane--pair {
+    display: flex;
+    gap: 0;
+    padding: 0;
+}
+.bn-dashboard-pane--pair-half {
+    flex: 1;
+    padding: var(--bn-space-lg);
+    min-width: 0;
+}
+
+/* Full-width pane spans both columns */
+.bn-dashboard-full {
+    grid-column: 1 / -1;
+}
+
+/* Tables inside dashboard panes — kill base table margin (1rem 0) */
+.bn-dashboard-pane table {
+    margin: 0;
+}
+
+/* Compact nav lists (sections/themes) — mirrors .toc pattern */
+.bn-dashboard-nav ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.bn-dashboard-nav li {
+    margin: var(--bn-space-xs) 0;
+    font-size: var(--bn-text-label);
+}
+.bn-dashboard-nav a {
+    color: var(--bn-colour-accent);
+    text-decoration: none;
+}
+.bn-dashboard-nav a:hover {
+    text-decoration: underline;
+}
+
+/* Stat cards inside the stats pane */
+.bn-project-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--bn-space-md);
+}
+
+.bn-project-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--bn-space-md) var(--bn-space-lg);
+    border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-md);
+    min-width: 5.5rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+    text-decoration: none;
+    color: inherit;
+}
+.bn-project-stat:hover {
+    background-color: var(--bn-colour-hover);
+}
+
+.bn-project-stat-value {
+    font-size: var(--bn-text-display);
+    font-weight: var(--bn-weight-normal);
+    color: var(--bn-colour-text);
+    line-height: var(--bn-text-display-lh);
+}
+
+.bn-project-stat-label {
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-text);
+    margin-top: 0.15rem;
+    text-align: center;
+}
+
+/* Paired stat card — two value/label stacks side-by-side, shared border */
+.bn-project-stat--pair {
+    flex-direction: row;
+    padding: 0;
+    gap: 0;
+    cursor: default;
+}
+.bn-project-stat--pair:hover {
+    background-color: transparent;
+}
+.bn-project-stat--pair-half {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--bn-space-md) var(--bn-space-lg);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+    border-radius: var(--bn-radius-md);
+    text-decoration: none;
+    color: inherit;
+}
+.bn-project-stat--pair-half:hover {
+    background-color: var(--bn-colour-hover);
+}
+
+/* Text-style stat card (e.g. "Moderator: Name, Name, and Name") */
+.bn-project-stat--text {
+    flex-direction: row;
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-text);
+}
+.bn-project-stat--text .bn-project-stat-label {
+    font-size: inherit;
+    margin-top: 0;
+    white-space: nowrap;
+}
+
+/* Featured quotes row — 3 cards across on laptops, up to 5 on wide displays.
+   Default (and the static-render path, which renders 3 + hidden backups
+   reshuffled by global-nav.js) stays at 3. */
+.bn-featured-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--bn-space-md);
+}
+
+/* SPA / serve / export path only (#bn-app-root): Dashboard.tsx renders up to 5
+   featured quotes. Keep 3 visible on laptops, reveal the 4th/5th only at 16"+ so
+   the visible count always matches the column count — never a ragged right edge.
+   Scoped to #bn-app-root so the frozen static/vanilla reshuffle path is untouched. */
+#bn-app-root .bn-featured-quote:nth-child(n+4) {
+    display: none;
+}
+@media (min-width: 1400px) {  /* --bn-breakpoint-wide */
+    #bn-app-root .bn-featured-row {
+        grid-template-columns: repeat(5, 1fr);
+    }
+    #bn-app-root .bn-featured-quote:nth-child(n+4) {
+        display: flex;  /* restore the card's own display (see .bn-featured-quote) */
+    }
+}
+
+.bn-featured-quote {
+    border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-lg);
+    padding: var(--bn-space-md) var(--bn-space-lg);
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.bn-featured-quote:hover {
+    background-color: var(--bn-colour-hover);
+}
+
+/* SPECIAL CASE — do NOT normalise this to a leading token.
+   The dashboard's featured quotes are the front door of the report, and the
+   1.55 is a deliberate hand-tune: chrome-sized text (13px) in a narrow card,
+   led looser than anything around it because the reader is meant to stop here.
+   It is rhetorical rather than metric — it cannot be derived from size or
+   measure, which is exactly why it resists a token. In the Mac app it sits
+   ~26% above the 1.231 chrome baseline; that gap is the point, not drift.
+   See docs/design-native-typography-grid.md § Leading. */
+.bn-featured-quote .quote-text {
+    font-size: var(--bn-text-label);
+    line-height: 1.55;
+    flex: 1;
+}
+
+.bn-featured-quote .context {
+    display: block;
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-muted);
+    margin-bottom: var(--bn-space-xs);
+}
+
+/* Footer: timecode + speaker badge, with optional sentiment badge */
+.bn-featured-footer {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: var(--bn-space-sm);
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-muted);
+    flex-wrap: wrap;
+}
+.bn-featured-footer a.badge {
+    text-decoration: none;
+    color: var(--bn-colour-badge-text);
+}
+
+/* Export dropdown (NavBar) — action menu for quote/report exports */
+.export-dropdown-wrapper {
+    position: relative;
+}
+
+.export-dropdown-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem 0;
+    list-style: none;
+    background: var(--bn-colour-bg);
+    border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-md);
+    box-shadow: 0 4px 12px var(--bn-colour-shadow);
+    min-width: 14rem;
+    z-index: 200;
+}
+
+.export-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: var(--bn-space-sm);
+    padding: 0.4rem 0.85rem;
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-text);
+    cursor: pointer;
+    transition: background var(--bn-transition-fast);
+    white-space: nowrap;
+}
+
+.export-dropdown-item:hover,
+.export-dropdown-item:focus {
+    background: var(--bn-colour-quote-bg);
+    outline: none;
+}
+
+/* The tint alone is ~1.05:1 against the menu, so keyboard focus also gets the
+   house ring (badge.css's focus-visible). */
+.export-dropdown-item:focus-visible {
+    outline: 2px solid var(--bn-colour-accent);
+    outline-offset: -2px;
+}
+
+.export-dropdown-hint {
+    padding: 0 0.85rem 0.25rem;
+    font-size: var(--bn-text-caption);
+    color: var(--bn-colour-muted);
+    list-style: none;
+}
+
+/* Scope-picker group: a muted category label above three indented scope rows
+   (All / Selected / Starred). Mirrors the native Quotes menu taxonomy. */
+.export-dropdown-group-label {
+    padding: 0.35rem 0.85rem 0.1rem;
+    font-size: var(--bn-text-caption);
+    font-weight: var(--bn-weight-emphasis);
+    color: var(--bn-colour-muted);
+    list-style: none;
+}
+
+.export-dropdown-scope {
+    padding-left: 1.5rem;
+}
+
+/* The checkmark gutter of a menuitemcheckbox row (Burn subtitles…), hung in
+   the scope indent so the label lines up with the scope rows above it. */
+.export-dropdown-check {
+    display: inline-block;
+    width: 0.75rem;
+    margin-left: -1rem;
+    text-align: center;
+}
+
+.export-dropdown-item.is-disabled {
+    color: var(--bn-colour-muted);
+    cursor: default;
+    pointer-events: none;
+}
+
+.export-dropdown-separator {
+    height: 0;
+    margin: 0.25rem 0;
+    border-top: 1px solid var(--bn-colour-border);
+    list-style: none;
+}
+
+/* Responsive: collapse dashboard to single column, scroll nav */
+@media (max-width: 600px) {
+    .bn-global-nav {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .bn-tab {
+        font-size: var(--bn-text-label);
+        padding: 0.5rem 0.75rem;
+    }
+
+    .bn-dashboard {
+        grid-template-columns: 1fr;
+    }
+
+    .bn-featured-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+
+/* ════════════ The lab's own chrome (not the product) ════════════ */
+body {
+    margin: 0;
+    font-family: var(--bn-font-body);
+    font-size: var(--bn-text-body);
+    color: var(--bn-colour-text);
+    background: var(--bn-colour-bg);
+}
+.lab-bar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center;
+    padding: 0.6rem 1.25rem;
+    background: light-dark(#f4f4f6, #1d1d20);
+    border-bottom: 1px solid var(--bn-colour-border);
+    font-size: var(--bn-text-caption);
+}
+.lab-bar fieldset { border: 0; margin: 0; padding: 0; display: flex; gap: 0.5rem; align-items: center; }
+.lab-bar legend { float: left; margin-right: 0.35rem; color: var(--bn-colour-muted); }
+.lab-send {
+    font: inherit; font-weight: var(--bn-weight-emphasis);
+    padding: 0.3rem 0.9rem; border-radius: var(--bn-radius-md);
+    border: 0; color: #fff; background: var(--bn-colour-accent); cursor: pointer;
+}
+.lab-key { font-family: var(--bn-font-mono); color: var(--bn-colour-muted); }
+.lab-rm-note { display: none; color: var(--bn-colour-muted); }
+@media (prefers-reduced-motion: reduce) { .lab-rm-note { display: inline; } }
+.lab-main { padding: 1.25rem; display: grid; gap: 1.25rem; max-width: 1180px; }
+.lab-key-row { font-size: var(--bn-text-caption); color: var(--bn-colour-muted); display: flex; gap: 1.5rem; }
+.lab-key-row b { color: var(--bn-colour-text); font-weight: var(--bn-weight-emphasis); }
+
+.lab-tuner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 2rem;
+    font-size: var(--bn-text-caption); }
+.lab-presets { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.lab-presets button {
+    font: inherit; padding: 0.25rem 0.7rem; border-radius: var(--bn-radius-pill);
+    border: 1px solid var(--bn-colour-border); background: var(--bn-colour-bg); color: var(--bn-colour-text);
+    cursor: pointer;
+}
+.lab-presets button[aria-pressed="true"] { border-color: var(--bn-colour-accent); color: var(--bn-colour-accent); }
+.lab-sliders { display: grid; grid-template-columns: max-content minmax(8rem, 1fr) 4.5rem; gap: 0.35rem 0.75rem;
+    align-items: center; }
+.lab-sliders output { font-family: var(--bn-font-mono); text-align: right; }
+.lab-sliders select { font: inherit; }
+.lab-readout { font-family: var(--bn-font-mono); font-size: var(--bn-text-micro); white-space: pre;
+    background: light-dark(#f6f7f8, #1a1a1d); border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-md); padding: 0.6rem 0.8rem; overflow: auto; margin: 0; }
+
+/* The artefact frames: real pixels only, no words that are not the product's. */
+.lab-frames { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.lab-frame { border: 1px solid var(--bn-colour-border); border-radius: 10px; overflow: hidden; }
+.lab-frame-bar { font-size: var(--bn-text-micro); font-family: var(--bn-font-mono); color: var(--bn-colour-muted);
+    padding: 0.3rem 0.7rem; border-bottom: 1px solid var(--bn-colour-border);
+    background: light-dark(#fafafa, #202023); }
+
+/* ── Frame 1: the Mac lens rail, from LensRail.swift (VStack spacing 1; row
+   padding 4 pt × 8 pt; 6 pt continuous corner; accent at 14 % behind the
+   active row; active icon tinted, label medium; others secondary). The colours
+   are AppKit's system colours in each appearance; the ground is the sidebar's
+   material as it reads over a plain desktop. */
+.mac-sidebar {
+    width: 220px; padding: 6px 8px 14px;
+    background: light-dark(#ebeaee, #2a292d);
+    font: 13px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --mac-primary: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85));
+    --mac-secondary: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55));
+    --mac-accent: light-dark(#007aff, #0a84ff);
+    color: var(--mac-secondary);
+    display: flex; flex-direction: column; gap: 1px;
+}
+.mac-row { padding: 4px 8px; border-radius: 6px; }
+.mac-row.active { background: color-mix(in srgb, var(--mac-accent) 14%, transparent); }
+.mac-label { display: inline-flex; align-items: center; gap: 6px; transform-origin: 0 50%; }
+.mac-icon { width: 18px; height: 16px; display: inline-flex; justify-content: center; color: var(--mac-secondary); }
+.mac-icon svg { width: 15px; height: 15px; }
+.mac-text { color: var(--mac-secondary); }
+.mac-row.active .mac-icon { color: var(--mac-accent); }
+.mac-row.active .mac-text { color: var(--mac-primary); font-weight: 500; }
+
+/* ── Frame 2: the report's tab bar, the shipped .bn-tab (organisms/global-nav.css). */
+.web-page { padding: 0.75rem 1.25rem 0; background: var(--bn-colour-bg); }
+.web-page .bn-global-nav { margin-bottom: 0.75rem; }
+.bn-tab { transform-origin: 50% 50%; }
+
+/* ── Commentary: hatched edge, plain text ground (bn-mockup §4). */
+.lab-commentary {
+    border: 7px solid transparent; border-left: 3px solid var(--bn-colour-muted);
+    background: linear-gradient(var(--bn-colour-bg), var(--bn-colour-bg)) padding-box,
+                repeating-linear-gradient(135deg, light-dark(#e4e4e7, #34343a) 0 5px, transparent 5px 10px) border-box;
+    padding: 0.5rem 1.25rem 1rem;
+    font-size: var(--bn-text-caption); line-height: 1.5; max-width: 72rem;
+}
+.lab-commentary .lab-tag { font-family: var(--bn-font-mono); font-size: var(--bn-text-micro);
+    color: var(--bn-colour-muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.lab-commentary h2 { font-size: var(--bn-text-label); margin: 1.1rem 0 0.4rem; }
+.lab-commentary table { border-collapse: collapse; width: 100%; }
+.lab-commentary th, .lab-commentary td { text-align: left; vertical-align: top; padding: 0.3rem 0.6rem 0.3rem 0;
+    border-bottom: 1px solid var(--bn-colour-border); }
+.lab-commentary th { font-weight: var(--bn-weight-emphasis); }
+.lab-commentary code { font-family: var(--bn-font-mono); font-size: 0.95em; }
+</style>
+</head>
+<body>
+<div class="lab-bar">
+  <button type="button" class="lab-send" id="send">Send to Notebook</button>
+  <span class="lab-key">or press n</span>
+  <label><input type="checkbox" id="repeat"> repeat every 1.5 s</label>
+  <fieldset><legend>Scheme</legend>
+    <label><input type="radio" name="scheme" value="auto" checked> auto</label>
+    <label><input type="radio" name="scheme" value="light"> light</label>
+    <label><input type="radio" name="scheme" value="dark"> dark</label>
+  </fieldset>
+  <fieldset><legend>Palette</legend>
+    <label><input type="radio" name="palette" value="default" checked> default</label>
+    <label><input type="radio" name="palette" value="edo"> edo</label>
+  </fieldset>
+  <label><input type="checkbox" id="reduce"> Reduce Motion</label>
+  <span class="lab-rm-note">This Mac has Reduce Motion on, so the page plays the reduced version whatever the box says.</span>
+</div>
+
+<main class="lab-main">
+  <div class="lab-key-row"><span><b>Framed</b>: the product's pixels, nothing else</span>
+    <span><b>Hatched</b>: commentary, not the product</span></div>
+
+  <div class="lab-frames">
+    <div class="lab-frame">
+      <div class="lab-frame-bar">Mac · lens rail (LensRail.swift) · glyphs are stand-ins</div>
+      <div class="mac-sidebar">
+<div class="mac-row"><span class="mac-label"><span class="mac-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="3"/><circle cx="8" cy="8" r="0.6" fill="currentColor"/></svg></span><span class="mac-text">Project</span></span></div>
+<div class="mac-row"><span class="mac-label"><span class="mac-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5.5" r="2.3"/><path d="M1.8 13c.4-2.4 2.1-3.6 4.2-3.6s3.8 1.2 4.2 3.6"/><circle cx="11" cy="5" r="1.9"/><path d="M11.2 8.9c1.7.1 2.8 1.2 3.1 3.1"/></svg></span><span class="mac-text">Sessions</span></span></div>
+<div class="mac-row active"><span class="mac-label"><span class="mac-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5h12M5.5 7h8.5M5.5 10.5h8.5M2 14h12"/><path d="M2.2 6.6v4.2" stroke-width="1.6"/></svg></span><span class="mac-text">Quotes</span></span></div>
+<div class="mac-row"><span class="mac-label"><span class="mac-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2.5h5.6l6.4 6.4-5.1 5.1L2.5 7.6z"/><circle cx="5.2" cy="5.7" r="1"/></svg></span><span class="mac-text">Codebooks</span></span></div>
+<div class="mac-row"><span class="mac-label"><span class="mac-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="1.6"/><path d="M6 1.8v12.4M10 1.8v12.4M1.8 6h12.4M1.8 10h12.4"/></svg></span><span class="mac-text">Signals</span></span></div>
+<div class="mac-row"><span class="mac-label"><span class="mac-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2c3.6 0 6.3 2.3 6.3 5.2S11.6 12.4 8 12.4c-.7 0-1.3-.1-1.9-.2L3 14l.5-2.8C2.4 10.2 1.7 8.8 1.7 7.2 1.7 4.3 4.4 2 8 2z"/><path d="M6.6 5.8c.1-.8.7-1.3 1.5-1.3s1.4.5 1.4 1.2c0 1.1-1.4 1.2-1.4 2.2"/><circle cx="8.1" cy="9.6" r="0.5" fill="currentColor"/></svg></span><span class="mac-text">Discussion</span></span></div>
+<div class="mac-row" data-pulse-target="mac"><span class="mac-label"><span class="mac-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2h8.8a.7.7 0 0 1 .7.7v10.6a.7.7 0 0 1-.7.7H3.5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M5 2v12M7 5h4M7 7.5h4"/></svg></span><span class="mac-text">Notebook</span></span></div>
+      </div>
+    </div>
+    <div class="lab-frame">
+      <div class="lab-frame-bar">Browser · report tab bar (global-nav.css)</div>
+      <div class="web-page"><nav class="bn-global-nav">
+<a class="bn-tab" href="#">Project</a>
+<a class="bn-tab" href="#">Sessions</a>
+<a class="bn-tab active" href="#">Quotes</a>
+<a class="bn-tab" href="#">Codebooks</a>
+<a class="bn-tab" href="#">Signals</a>
+<a class="bn-tab" href="#">Discussion</a>
+<a class="bn-tab" data-pulse-target="web" href="#">Notebook</a>
+      </nav></div>
+    </div>
+  </div>
+
+  <div class="lab-tuner">
+    <div class="lab-presets" id="presets"></div>
+    <div class="lab-sliders">
+      <label for="scale">Grow to</label><input id="scale" type="range" min="1" max="1.2" step="0.01"><output for="scale"></output>
+      <label for="dur">Duration</label><input id="dur" type="range" min="80" max="600" step="10"><output for="dur"></output>
+      <label for="peak">Peak at</label><input id="peak" type="range" min="0.1" max="0.6" step="0.05"><output for="peak"></output>
+      <label for="settle">Settle</label>
+      <select id="settle"><option value="ease-out">ease-out (house enter)</option>
+        <option value="ease-in-out">ease-in-out</option><option value="spring">spring (dips below rest)</option></select><span></span>
+      <label for="under">Dip below rest</label><input id="under" type="range" min="0" max="0.05" step="0.005"><output for="under"></output>
+      <label for="bright">Brighten</label><input id="bright" type="range" min="0" max="1" step="0.05"><output for="bright"></output>
+      <label for="moves">What grows (Mac)</label>
+      <select id="moves"><option value="both">icon and label</option><option value="icon">icon only</option></select><span></span>
+      <label for="rm">Reduce Motion shows</label>
+      <select id="rm"><option value="highlight">the brighten only, no movement</option>
+        <option value="nothing">nothing</option></select><span></span>
+    </div>
+    <pre class="lab-readout" id="readout"></pre>
+  </div>
+
+  <section class="lab-commentary">
+    <div class="lab-tag">Commentary</div>
+    <h2>What the pulse is for</h2>
+    <p>The researcher adds a quote from the Quotes lens; the quote stays where it is (its button turns to
+    the in-notebook state) and nothing else says where it went. The Notebook row answers that: one small
+    gulp on the destination, once per add, never on a remove or a refusal. It is an <em>acknowledge</em>
+    in <code>docs/design-motion.md</code> §4.2 terms, on the destination rather than the source.</p>
+
+    <h2>Prior art (Apple and Mac apps)</h2>
+    <table>
+      <tr><th>Where</th><th>What it does</th><th>Numbers</th></tr>
+      <tr><td>SF Symbols <b>Bounce</b> (<code>symbolEffect(.bounce)</code>, macOS 14+)</td>
+        <td>The system's own word for "this just happened" on an icon. Discrete: one bounce per value change,
+        nothing to clear afterwards. Icon only: the label does not move.</td>
+        <td>Apple publishes no duration or scale. Not measured here. The "SF-like" preset is an
+        approximation; on the Mac the real effect can be compared in the app.</td></tr>
+      <tr><td>Dock, Downloads stack</td>
+        <td>Jumps once when Safari or Mail finishes a download: the canonical "it went there", on the
+        destination. The app only reports completion; the system draws the jump.</td>
+        <td>Not measured. Large and slow next to a sidebar row: the register to borrow, not the size.</td></tr>
+      <tr><td>Safari, Downloads button</td>
+        <td>The download is drawn travelling to the toolbar button, so the eye is led to the destination.</td>
+        <td>Not measured. A flight across the window is more than this needs: the quote does not leave.</td></tr>
+      <tr><td>Mail, moving to a mailbox; Finder, a drop on a sidebar item</td>
+        <td>Nothing on the destination after the move; the mailbox only lights while a drag is over it.</td>
+        <td>From memory, not rechecked on 8 Dec 2026. Silence is also native: the pulse must be small enough
+        not to feel un-Mac.</td></tr>
+      <tr><td>Music, Add to Library</td>
+        <td>The cue is at the source: the + becomes a tick. Bristlenose already does this (the card's
+        button changes state).</td><td>—</td></tr>
+    </table>
+
+    <h2>House motion it must agree with</h2>
+    <table>
+      <tr><th>Source</th><th>Rule or value</th></tr>
+      <tr><td><code>design-motion.md</code> §4.2 Acknowledge</td>
+        <td>Momentary displacement and return; fast ease-out peak, natural decay; 120–400 ms.</td></tr>
+      <tr><td>K2 badge accept (shipped, <code>atoms/badge.css</code>)</td>
+        <td>brightness 1.35 → 1 over 400 ms ease-out: the one shipped "brighten" acknowledgement.</td></tr>
+      <tr><td>K1 star, M8 counter (proposed, not built)</td>
+        <td>scale 1 → 1.15 → 1 in 200 ms; 1 → 1.05 → 1 in 150 ms. The two brackets for "a small thing
+        grows".</td></tr>
+      <tr><td>Named easing</td><td>Standard enter <code>cubic-bezier(0, 0, 0.2, 1)</code>; the settle uses the
+        same, or ease-in-out.</td></tr>
+      <tr><td>Reduced motion (§2 principle 5; the arrival flash)</td>
+        <td>No movement at all. A colour change is what reduced motion replaces movement with (the arrival
+        flash keeps its fade for that reason), so "brighten only" is the house fallback; "nothing" is the
+        quieter one.</td></tr>
+    </table>
+
+    <h2>How it will be built (after a preset is chosen)</h2>
+    <p>One seam: <code>setInNotebook</code> (<code>NotebookToggle.tsx</code>) is where every add from outside
+    the notebook succeeds: the card's button, <code>n</code>, the Quotes menu and the context menu all reach it,
+    so any later trigger gets the pulse for free. It fires once per add (a selection of five is one gulp, when
+    the first lands), and not on a remove, a refusal, or "already in the notebook". On the web the Notebook
+    tab plays these keyframes with the Web Animations API; in the Mac app the page tells the app with one
+    bridge message and the rail's row plays the same curve with a SwiftUI keyframe animation, under the
+    system's Reduce Motion.</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+const PRESETS = {
+  "Whisper":          { scale: 1.04, dur: 180, peak: 0.35, settle: "ease-out",    under: 0,     bright: 0.4, moves: "both" },
+  "Gulp":             { scale: 1.06, dur: 220, peak: 0.3,  settle: "ease-out",    under: 0,     bright: 0,   moves: "both" },
+  "Gulp + brighten":  { scale: 1.06, dur: 260, peak: 0.3,  settle: "ease-out",    under: 0,     bright: 0.6, moves: "both" },
+  "Swallow (spring)": { scale: 1.07, dur: 340, peak: 0.3,  settle: "spring",      under: 0.015, bright: 0.4, moves: "both" },
+  "Star bracket":     { scale: 1.15, dur: 200, peak: 0.4,  settle: "ease-in-out", under: 0,     bright: 0,   moves: "both" },
+  "Brighten only":    { scale: 1,    dur: 400, peak: 0.1,  settle: "ease-out",    under: 0,     bright: 1,   moves: "both" },
+  "SF-like bounce":   { scale: 1.1,  dur: 420, peak: 0.35, settle: "spring",      under: 0.03,  bright: 0,   moves: "icon" },
+};
+const ENTER = "cubic-bezier(0, 0, 0.2, 1)";
+const $ = (id) => document.getElementById(id);
+const fields = ["scale", "dur", "peak", "settle", "under", "bright", "moves", "rm"];
+const fmt = { scale: (v) => "×" + (+v).toFixed(2), dur: (v) => v + " ms", peak: (v) => Math.round(v * 100) + " %",
+  under: (v) => (+v).toFixed(3), bright: (v) => Math.round(v * 100) + " %" };
+
+function params() {
+  const p = {};
+  for (const f of fields) { const el = $(f); p[f] = el.type === "range" ? +el.value : el.value; }
+  return p;
+}
+
+function rgb(cssColour, ctx) {
+  const probe = document.createElement("span");
+  probe.style.color = cssColour;
+  ctx.appendChild(probe);
+  const m = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number);
+  probe.remove();
+  return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 };
+}
+const mix = (a, b, t) => `rgb(${a.r + (b.r - a.r) * t} ${a.g + (b.g - a.g) * t} ${a.b + (b.b - a.b) * t} / ${a.a + (b.a - a.a) * t})`;
+
+/* Offsets and scales of the curve: rest → peak → (dip) → rest. */
+function curve(p) {
+  const pts = [{ offset: 0, s: 1, lit: 0, easing: ENTER }];
+  const settleEase = p.settle === "ease-in-out" ? "ease-in-out" : ENTER;
+  if (p.settle === "spring" && p.under > 0) {
+    pts.push({ offset: p.peak, s: p.scale, lit: 1, easing: "ease-in-out" });
+    pts.push({ offset: p.peak + (1 - p.peak) * 0.55, s: 1 - p.under, lit: 0.35, easing: "ease-in-out" });
+  } else {
+    pts.push({ offset: p.peak, s: p.scale, lit: 1, easing: settleEase });
+  }
+  pts.push({ offset: 1, s: 1, lit: 0 });
+  return pts;
+}
+
+function play(el, p, rest, lit, colourProp, moving) {
+  const frames = curve(p).map((k) => {
+    const f = { offset: k.offset };
+    if (k.easing) f.easing = k.easing;
+    if (moving) f.transform = `scale(${k.s})`;
+    if (rest) f[colourProp] = mix(rest, lit, k.lit * p.bright);
+    return f;
+  });
+  el.animate(frames, { duration: p.dur });
+}
+
+function reduced() {
+  return $("reduce").checked || matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function fire() {
+  const p = params();
+  const rm = reduced();
+  document.querySelectorAll("[data-pulse-target], [data-pulse-target] *").forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+  if (rm && p.rm === "nothing") return;
+  const moving = !rm && p.scale !== 1;
+  // Under Reduce Motion: no movement, only the brighten (at least a full one, at least 300 ms).
+  const lit = rm ? { ...p, bright: Math.max(p.bright, 0.6), dur: Math.max(p.dur, 300) } : p;
+
+  // Mac: the row grows (icon and label, or the icon), and lifts toward the
+  // active row's colours: icon toward the accent, label toward primary.
+  const row = document.querySelector('[data-pulse-target="mac"]');
+  const side = row.closest(".mac-sidebar");
+  const icon = row.querySelector(".mac-icon"), text = row.querySelector(".mac-text");
+  if (moving) play(p.moves === "icon" ? icon : row.querySelector(".mac-label"), p, null, null, "", true);
+  if (lit.bright > 0) {
+    const secondary = rgb("var(--mac-secondary)", side);
+    play(icon, lit, secondary, rgb("var(--mac-accent)", side), "color", false);
+    play(text, lit, secondary, rgb("var(--mac-primary)", side), "color", false);
+  }
+
+  // Web: the tab grows and lifts from muted toward the accent.
+  const tab = document.querySelector('[data-pulse-target="web"]');
+  if (moving) play(tab, p, null, null, "", true);
+  if (lit.bright > 0) play(tab, lit, rgb("var(--bn-colour-muted)", tab.parentElement), rgb("var(--bn-colour-accent)", tab.parentElement), "color", false);
+}
+
+function readout() {
+  const p = params();
+  const pts = curve(p);
+  const css = "@keyframes bn-notebook-eaten {\n" + pts.map((k) =>
+    `  ${Math.round(k.offset * 100)}% { transform: scale(${+k.s.toFixed(3)});` +
+    (p.bright > 0 ? ` /* lit ${Math.round(k.lit * p.bright * 100)} % */` : "") +
+    (k.easing ? ` animation-timing-function: ${k.easing};` : "") + " }").join("\n") + "\n}";
+  $("readout").textContent = JSON.stringify(p) + "\n\nduration " + p.dur + "ms\n" + css;
+  for (const f of fields) { const o = document.querySelector(`output[for="${f}"]`); if (o) o.textContent = fmt[f] ? fmt[f]($(f).value) : $(f).value; }
+  $("under").disabled = p.settle !== "spring";
+}
+
+function apply(name) {
+  const p = PRESETS[name];
+  for (const [k, v] of Object.entries(p)) $(k).value = v;
+  document.querySelectorAll("#presets button").forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === name)));
+  readout();
+  fire();
+}
+
+const presetsEl = $("presets");
+for (const name of Object.keys(PRESETS)) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = name; b.setAttribute("aria-pressed", "false");
+  b.addEventListener("click", () => apply(name));
+  presetsEl.appendChild(b);
+}
+for (const f of fields) $(f).addEventListener("input", () => {
+  document.querySelectorAll("#presets button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+  readout();
+});
+for (const f of ["scale", "dur", "peak", "settle", "under", "bright", "moves"]) $(f).addEventListener("change", fire);
+$("send").addEventListener("click", fire);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "n" && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target instanceof HTMLInputElement && e.target.type !== "range" && e.target.type !== "checkbox" && e.target.type !== "radio")) fire();
+});
+document.querySelectorAll('a[href="#"]').forEach((a) => a.addEventListener("click", (e) => e.preventDefault()));
+let timer = null;
+$("repeat").addEventListener("change", (e) => {
+  clearInterval(timer);
+  timer = e.target.checked ? setInterval(fire, 1500) : null;
+});
+document.querySelectorAll('input[name="scheme"]').forEach((r) => r.addEventListener("change", () => {
+  if (r.value === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", r.value);
+  document.querySelector(".mac-sidebar").style.colorScheme = r.value === "auto" ? "" : r.value;
+}));
+document.querySelectorAll('input[name="palette"]').forEach((r) => r.addEventListener("change", () => {
+  document.documentElement.setAttribute("data-color-theme", r.value);
+}));
+apply("Gulp + brighten");
+</script>
+</body>
+</html>

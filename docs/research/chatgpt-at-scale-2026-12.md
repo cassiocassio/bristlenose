@@ -200,6 +200,12 @@ Two notes for whoever makes the forecast length-aware:
    570 s of output for each. So the logged and printed `~$… estimated` for a
    `gpt-6.1-terra` run is a floor, and the forecast rows (which keep only `ok`
    rows) undercount it too.
+   **Addressed 8 Dec 2026 (CLI):** the tracker counts cut-off calls
+   (`29b592c87`), and when there are any the run summary adds, under the cost
+   line, "Not counted: 2 calls stopped after running too long. Your provider
+   may still bill them." (owner-approved wording). Still open: whether the Mac
+   usage view carries the same note, and how much the provider really bills
+   (compare the OpenAI usage page for 5 Dec with what the runs logged).
 
 6. **Luna still confuses minutes with hours, rarely.** One timecode in 12
    passes (48 calls), on the padded prompt that ended the September defect:

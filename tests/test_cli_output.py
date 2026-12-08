@@ -291,6 +291,50 @@ def _make_result(
     )
 
 
+def _summary_text(result: SimpleNamespace) -> str:
+    from io import StringIO
+
+    from rich.console import Console
+
+    buf = StringIO()
+    with patch("bristlenose.cli.console", Console(file=buf, width=200, color_system=None)):
+        _print_pipeline_summary(result)
+    return buf.getvalue()
+
+
+class TestCutOffCallsNote:
+    """The cost line counts only calls that answered; a cut-off call is named under it."""
+
+    def test_no_note_when_nothing_was_cut_off(self) -> None:
+        out = _summary_text(_make_result())
+        assert "LLM: 1,000 in · 500 out" in out
+        assert "Not counted" not in out
+
+    def test_note_follows_the_cost_line(self) -> None:
+        result = _make_result()
+        result.llm_cancelled_calls = 2
+        lines = [line.strip() for line in _summary_text(result).splitlines()]
+        llm = next(i for i, line in enumerate(lines) if line.startswith("LLM:"))
+        assert lines[llm + 1] == (
+            "Not counted: 2 calls stopped after running too long. "
+            "Your provider may still bill them."
+        )
+
+    def test_reads_the_field_the_pipeline_fills(self) -> None:
+        # The printer reads it with getattr(..., 0): a renamed field prints nothing, silently.
+        from bristlenose.models import PipelineResult
+
+        assert "llm_cancelled_calls" in PipelineResult.model_fields
+
+    def test_one_call_is_singular(self) -> None:
+        result = _make_result()
+        result.llm_cancelled_calls = 1
+        assert (
+            "Not counted: 1 call stopped after running too long. "
+            "Your provider may still bill it."
+        ) in _summary_text(result)
+
+
 class TestPrintPipelineSummary:
     def test_serve_url_printed(self, capsys: object) -> None:
         """When serve_url is given, it appears in the output."""

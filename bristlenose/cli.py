@@ -1183,6 +1183,15 @@ def _print_pipeline_summary(
         console.print(
             f"  [dim]LLM: {llm_in:,} in · {llm_out:,} out{cost_str} ({model})[/dim]"
         )
+        # A call cut off at the deadline logged no tokens, so the line above leaves
+        # it out, though the provider may bill the input and any partial output.
+        cancelled = getattr(result, "llm_cancelled_calls", 0) or 0
+        if cancelled > 0:
+            pronoun = "it" if cancelled == 1 else "them"
+            console.print(
+                f"  [dim]Not counted: {count_noun(cancelled, 'call')} stopped after "
+                f"running too long. Your provider may still bill {pronoun}.[/dim]"
+            )
         url = PRICING_URLS.get(provider, "")
         if url:
             console.print(f"  [dim]Pricing → [link={url}]{url}[/link][/dim]")

@@ -1559,6 +1559,9 @@ function NotebookEditor({
   /** This window asked for the pen and is waiting: the timer is the silence
    *  that means no window holds it on the channel. */
   const asking = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The editing window left ("free") and none has taken the pen since: a
+   *  click or key here takes it from the server at once, with nobody to ask. */
+  const penFree = useRef(false);
   /** This window is saving to hand the pen over. */
   const handing = useRef(false);
   /** Edit Here's path, which takes the lease from the server and keeps any
@@ -1820,6 +1823,7 @@ function NotebookEditor({
         }
         return;
       }
+      if (m.kind === "snapshot" || m.kind === "taken" || m.kind === "pen") penFree.current = false;
       switch (m.kind) {
         case "hello":
           if (holdsRef.current) postNow();
@@ -1853,9 +1857,10 @@ function NotebookEditor({
           takePen(m);
           return;
         case "free":
-          // The window in front, if it is this one, takes the pen; nobody is
-          // left on the channel to answer, so it goes by the server.
-          if (!holdsRef.current && m.epoch >= epoch.current && document.hasFocus()) claimPen.current();
+          // Nobody edits now. Coming forward takes nothing (owner, 8 Dec 2026):
+          // the next click or key in a window takes the pen, from the server,
+          // with nobody left on the channel to ask.
+          if (!holdsRef.current && m.epoch >= epoch.current) penFree.current = true;
           return;
         case "back":
           if (m.epoch === epoch.current && !holdsRef.current) {
@@ -1890,7 +1895,9 @@ function NotebookEditor({
       }
     };
   });
-  /** Ask for the pen: on coming forward, or on a click or a key in the page. */
+  /** Ask for the pen: on a click or a key in the page. Bringing the window
+   *  forward only gets it ready (owner, 8 Dec 2026): the editing window saves
+   *  as its own window loses focus, so the handover the click asks for is quick. */
   const claimPen = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     claimPen.current = () => {
@@ -1901,7 +1908,8 @@ function NotebookEditor({
       // Asked on the channel even with unsent text of its own, so the editing
       // window saves first; the pen's snapshot is then not shown here (the text
       // is kept) and Edit Here's path checks the text against the server (§4.5).
-      if (!liveChannel.current) {
+      if (!liveChannel.current || penFree.current) {
+        penFree.current = false;
         void takeFromServer.current();
         return;
       }
@@ -1935,12 +1943,10 @@ function NotebookEditor({
         asking.current = null;
       }
     };
-    window.addEventListener("focus", claim);
     window.addEventListener("blur", blur);
     dom.addEventListener("mousedown", press);
     document.addEventListener("keydown", key, true);
     return () => {
-      window.removeEventListener("focus", claim);
       window.removeEventListener("blur", blur);
       dom.removeEventListener("mousedown", press);
       document.removeEventListener("keydown", key, true);

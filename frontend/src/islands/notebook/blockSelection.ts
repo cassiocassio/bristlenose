@@ -3,10 +3,18 @@
  * §9.4; owner, 4 Dec 2026).
  *
  * - **Shift-↑ and Shift-↓** grow and shrink a selection of blocks from its
- *   anchor, a block at a time, as in Finder and Notion. From a selected block
- *   they start one. From text they are the browser's until the text can go no
+ *   anchor, a block at a time, as in Finder and Notion; blocks picked apart
+ *   from that run stay picked (owner, 8 Dec 2026). From a selected block they
+ *   start one. From text they are the browser's until the text can go no
  *   further (the next block is a quote, a screen or a rule, which text can't
  *   enter); there, the selection becomes this block and the next.
+ * - **Shift-click on a grip** extends the selection to that block the same way.
+ * - **↑ and ↓ alone, with blocks picked,** move them, as ⌥⌘↑/↓ does (owner,
+ *   8 Dec 2026, to try: if it feels wrong, the arrows go back to moving the
+ *   selection, as in the Quotes lens, and a drag or Cut and Paste moves
+ *   blocks). "Picked" is a selection of blocks, or a card picked by its grip or
+ *   ⌘-click; a card the caret merely arrived on is not, so arrowing through
+ *   the page never moves a card.
  * - **One grip, several blocks:** dragging the grip of a block in the selection
  *   moves the whole selection, in its order, to the gap nearest the pointer, and
  *   it stays selected there. A grip outside the selection moves its own block.
@@ -137,7 +145,9 @@ export class BlockSelection extends Selection {
   }
 
   toJSON() {
-    return this.contiguous
+    const lo = Math.min(this.anchorBlock, this.headBlock);
+    const hi = Math.max(this.anchorBlock, this.headBlock);
+    return this.contiguous && this.range[0] === lo && this.range[1] === hi
       ? { type: "bnBlocks", anchor: this.anchorBlock, head: this.headBlock }
       : { type: "bnBlocks", anchor: this.anchorBlock, head: this.headBlock, blocks: [...this.blocks] };
   }
@@ -282,7 +292,35 @@ export function extendedSelection(view: EditorView, down: boolean): Selection | 
   }
   const next = head + step;
   if (next < 1 || next > last) return "stay";
-  return next === anchor ? single(doc, anchor) : new BlockSelection(doc, anchor, next);
+  return extendPick(view.state, next) ?? "stay";
+}
+
+/**
+ * The selection extended to block ``to`` (Shift-↑/↓, Shift-click on a grip;
+ * owner, 8 Dec 2026): the run from the anchor to ``to``, with any blocks picked
+ * apart from that run still picked, as the Finder keeps them. Null when
+ * nothing is picked to extend from, or ``to`` is not a block after the title.
+ */
+export function extendPick(state: EditorState, to: number): Selection | null {
+  const { doc, selection } = state;
+  if (to < 1 || to > doc.childCount - 1) return null;
+  let anchor: number;
+  let others: number[] = [];
+  if (selection instanceof BlockSelection) {
+    anchor = selection.anchorBlock;
+    const lo = Math.min(anchor, selection.headBlock);
+    const hi = Math.max(anchor, selection.headBlock);
+    others = selection.blocks.filter((i) => i < lo || i > hi);
+  } else if (selection instanceof NodeSelection && selection.$from.depth === 0 && selection.$from.index(0) >= 1) {
+    anchor = selection.$from.index(0);
+  } else {
+    return null;
+  }
+  if (to === anchor && !others.length) return single(doc, anchor);
+  const lo = Math.min(anchor, to);
+  const run = Array.from({ length: Math.abs(to - anchor) + 1 }, (_, k) => lo + k);
+  const set = [...new Set([...others, ...run])].sort((a, b) => a - b);
+  return new BlockSelection(doc, anchor, to, set);
 }
 
 // ── Moving blocks by their grip ──────────────────────────────────────────
@@ -458,7 +496,7 @@ export function movePicked(state: EditorState, blocks: readonly number[], gap: n
   tr.setSelection(n === 1 ? single(tr.doc, first) : new BlockSelection(tr.doc, first, first + n - 1));
   // Named for Edit ▸ Undo (undoNames.ts's UNDO_NAME; a literal, as that module
   // reaches back here through evidence.ts).
-  return tr.setMeta("uiEvent", "drop").setMeta("bnUndoName", "moveBlock").scrollIntoView();
+  return asPicked(tr).setMeta("uiEvent", "drop").setMeta("bnUndoName", "moveBlock").scrollIntoView();
 }
 
 const isHeading = (node: PMNode) => node.type.name === "heading";
@@ -524,7 +562,7 @@ export function moveBlockBy(state: EditorState, up: boolean) {
     const inside = (p: number) => p > from && p < from + span;
     const head = to + (selection.head - from);
     const anchor = inside(selection.anchor) ? to + (selection.anchor - from) : head;
-    tr.setSelection(TextSelection.create(tr.doc, anchor, head));
+    tr.setSelection(TextSelection.create(tr.doc, anchor, head)).setMeta(pickedKey, false);
   }
   return tr.setMeta("uiEvent", null);
 }
@@ -619,6 +657,22 @@ export function pasteAfterBlocks(state: EditorState): boolean {
 }
 
 const key = new PluginKey<number | null>("bnBlockSelection");
+
+/** Whether the selection was picked by hand (a grip, ⌘-click, Shift-↑/↓) or
+ *  moved as picked: a card the caret only arrived on is selected, not picked,
+ *  and the arrows go on past it. Set by a transaction's meta; any other change
+ *  of selection clears it. */
+const pickedKey = new PluginKey<boolean>("bnPicked");
+
+/** ``tr`` with its selection marked as picked by hand. */
+export const asPicked = <T extends { setMeta(k: PluginKey, v: unknown): T }>(tr: T): T => tr.setMeta(pickedKey, true);
+
+/** Blocks picked: what ↑ and ↓ alone move. */
+function handPicked(state: EditorState): boolean {
+  const sel = state.selection;
+  if (sel instanceof BlockSelection) return true;
+  return sel instanceof NodeSelection && sel.$from.depth === 0 && !!pickedKey.getState(state);
+}
 
 /** The selected blocks' DOM, a list per run of neighbours: every picked block
  *  of a block selection, or the one top-level block a node selection holds (a
@@ -761,10 +815,24 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             if (!(card instanceof Element) || cardControl(target, card)) return;
             e.preventDefault();
             e.stopPropagation();
-            editorView.dispatch(editorView.state.tr.setSelection(togglePicked(editorView.state, i)));
+            editorView.dispatch(asPicked(editorView.state.tr.setSelection(togglePicked(editorView.state, i))));
             editorView.focus();
           };
           editorView.dom.addEventListener("mousedown", onPick, true);
+          // A click on a card's grip picks the card (the editor's own click has
+          // selected it already; this marks it picked), and Shift-click extends
+          // the selection to it (owner, 8 Dec 2026). A drag fires no click.
+          const onGripClick = (e: MouseEvent) => {
+            const target = e.target as Element | null;
+            if (e.button !== 0 || !target?.closest(".bn-nb-grip") || e.metaKey || e.ctrlKey || e.altKey) return;
+            const i = blockOf(editorView, target);
+            if (i < 1) return;
+            const { state } = editorView;
+            const sel = e.shiftKey ? extendPick(state, i) : null;
+            editorView.dispatch(asPicked(state.tr.setSelection(sel ?? single(state.doc, i))));
+            editorView.focus();
+          };
+          editorView.dom.addEventListener("click", onGripClick, true);
           // The gutter takes a drop as the page does (review, 8 Dec): a grip
           // dragged straight down stays beside the blocks, off the page itself.
           // The gutter follows the page's own rules (its dragover and
@@ -823,6 +891,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             destroy: () => {
               types.forEach((t) => window.removeEventListener(t, backstop, true));
               editorView.dom.removeEventListener("mousedown", onPick, true);
+              editorView.dom.removeEventListener("click", onGripClick, true);
               window.removeEventListener("dragover", gutterOver);
               window.removeEventListener("drop", gutterDrop);
               focus.forEach((t) => editorView.dom.removeEventListener(t, settle));
@@ -893,10 +962,17 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
               if (tr) view.dispatch(tr);
               return true; // at an end too: the key is the page's, not the browser's
             }
+            const plain = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+            if ((event.key === "ArrowUp" || event.key === "ArrowDown") && plain && !event.isComposing && view.editable && handPicked(view.state)) {
+              // Picked blocks: the arrows move them (owner, 8 Dec 2026, to try).
+              const tr = moveBlockBy(view.state, event.key === "ArrowUp");
+              if (tr) view.dispatch(tr);
+              return true; // at an end too: they stay picked, the page stays put
+            }
             if ((event.key === "ArrowUp" || event.key === "ArrowDown") && event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey) {
               const next = extendedSelection(view, event.key === "ArrowDown");
               if (next === null) return false;
-              if (next !== "stay") view.dispatch(view.state.tr.setSelection(next).scrollIntoView());
+              if (next !== "stay") view.dispatch(asPicked(view.state.tr.setSelection(next)).scrollIntoView());
               return true;
             }
             // Typing never replaces a selection of blocks; Delete and Backspace do.
@@ -1014,6 +1090,17 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             // the page, move nothing, and say so (F2).
             dropCarry(view, was, event.clientY, options.onMoveRefused);
             return true;
+          },
+        },
+      }),
+      new Plugin<boolean>({
+        key: pickedKey,
+        state: {
+          init: () => false,
+          apply: (tr, was) => {
+            const meta = tr.getMeta(pickedKey) as boolean | undefined;
+            if (meta !== undefined) return meta;
+            return tr.selectionSet ? false : was;
           },
         },
       }),

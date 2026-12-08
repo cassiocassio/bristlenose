@@ -26,7 +26,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Icon } from "../../components/Icon";
-import { GUTTER, blockStart, gripPick, pickKey, pickedBlocks, startCarry } from "./blockSelection";
+import { GUTTER, asPicked, blockStart, extendPick, gripPick, pickKey, pickedBlocks, startCarry } from "./blockSelection";
 import "./gutter-grip.css";
 import { OPEN_MENU } from "./insertMenu";
 import { FROM_SERVER } from "./evidence";
@@ -240,7 +240,9 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
         onClick={(e) => {
           pressing.current = false;
           if (index >= view.state.doc.childCount) return; // the page changed under it
-          view.dispatch(view.state.tr.setSelection(gripPick(view.state, index, pickKey(e))));
+          // Shift-click extends the selection to this block (owner, 8 Dec 2026).
+          const extended = e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey ? extendPick(view.state, index) : null;
+          view.dispatch(asPicked(view.state.tr.setSelection(extended ?? gripPick(view.state, index, pickKey(e)))));
           view.focus();
         }}
         onDragStart={(e) => {

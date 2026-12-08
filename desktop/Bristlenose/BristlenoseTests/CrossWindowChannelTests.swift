@@ -59,10 +59,12 @@ struct CrossWindowChannelTests {
         #expect(try await heard(island, within: 0.5).isEmpty)
     }
 
-    /// The pen follows the window you work in (§4.5.1): a reading window asks
-    /// for it when its page hears `focus`. On the Mac that needs the page to
-    /// hear `focus` when its window becomes key with the web view as first
-    /// responder, which is WebKit's behaviour to prove, not assume.
+    /// The pen follows the window you work in (§4.5.1). Until 8 Dec 2026 a
+    /// reading window asked for it when its page heard `focus`; the owner then
+    /// ruled that coming forward only prepares, and a click or key takes it.
+    /// The page still hears `focus` and `blur` as its window becomes key or
+    /// stops being key (the editing window saves on `blur`), so this stays as
+    /// WebKit's behaviour, proven rather than assumed.
     @Test func aPageHearsFocusWhenItsWindowBecomesKey() async throws {
         let store = WKWebsiteDataStore.nonPersistent()
         func window(_ web: WKWebView) -> NSWindow {

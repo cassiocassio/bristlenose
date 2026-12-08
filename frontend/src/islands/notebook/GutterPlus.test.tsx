@@ -485,6 +485,16 @@ describe("a text block's grip (the lab's grip table, §5; 8 Dec)", () => {
     expect((editor.state.selection as BlockSelection).blocks).toEqual([4]);
   });
 
+  it("Shift-click extends the selection to the block, as Shift-↓ would (owner, 8 Dec 2026)", () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50); // "One"
+    act(() => fireEvent.click(grip(view.container)!));
+    point(300, 170); // "Three"
+    act(() => fireEvent.click(grip(view.container)!, { shiftKey: true }));
+    expect((editor.state.selection as BlockSelection).blocks).toEqual([1, 2, 3, 4]);
+  });
+
   it("a drag carries the picked blocks it is one of, and the drop on the page gathers them there", () => {
     const { editor } = page();
     const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);

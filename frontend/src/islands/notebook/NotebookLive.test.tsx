@@ -527,7 +527,7 @@ describe("the pen moves to the window you work in (§4.5.1)", () => {
     expect(editable(second)).toBe(false);
   }, 40000);
 
-  it("when the editing window leaves the notebook, the window in front takes the pen", async () => {
+  it("when the editing window leaves the notebook, nothing takes the pen until a click, which takes it at once", async () => {
     const srv = server();
     const a = document.createElement("div");
     document.body.append(a);
@@ -538,8 +538,20 @@ describe("the pen moves to the window you work in (§4.5.1)", () => {
     await waitFor(() => expect(editable(reader)).toBe(false));
     vi.spyOn(document, "hasFocus").mockReturnValue(true);
     try {
+      const before = srv.takes.length;
       cleanupOne(a); // the editing window switches to another lens
-      await waitFor(() => expect(srv.holder()).not.toBe(giver), { timeout: 5000 });
+      // Being in front takes nothing (owner, 8 Dec 2026).
+      await new Promise((r) => setTimeout(r, 600));
+      expect(srv.takes.length).toBe(before);
+      expect(srv.holder()).toBe(giver);
+      expect(editable(reader)).toBe(false);
+      const asked = Date.now();
+      act(() => {
+        fireEvent.mouseDown(reader);
+      });
+      // Nobody is left to ask: the take goes to the server without the silence.
+      await waitFor(() => expect(srv.takes.length).toBe(before + 1), { timeout: 3000 });
+      expect(Date.now() - asked).toBeLessThan(250);
       await waitFor(() => {
         const docs = [...document.querySelectorAll(".bn-nb-doc")];
         expect(docs.some((d) => d.getAttribute("contenteditable") === "true")).toBe(true);
@@ -547,6 +559,25 @@ describe("the pen moves to the window you work in (§4.5.1)", () => {
     } finally {
       vi.mocked(document.hasFocus).mockRestore();
     }
+  }, 40000);
+
+  it("bringing a window forward takes nothing: the first click in it does", async () => {
+    const srv = server();
+    const first = await open();
+    await waitFor(() => expect(srv.holder()).not.toBeNull());
+    const second = await open();
+    await waitFor(() => expect(editable(second)).toBe(false));
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await new Promise((r) => setTimeout(r, 600));
+    expect(editable(first)).toBe(true);
+    expect(editable(second)).toBe(false);
+    act(() => {
+      fireEvent.mouseDown(second);
+    });
+    await waitFor(() => expect(editable(second)).toBe(true), { timeout: 5000 });
+    await waitFor(() => expect(editable(first)).toBe(false));
   }, 40000);
 
   it("an editing window that hears a newer pen stands down", async () => {

@@ -605,12 +605,28 @@ describe("picked blocks with gaps (⌘-click; owner, 6 Dec: scattered selections
     expect(picks(editor)).toBe("2 5");
   });
 
-  it("Shift-↓ goes on from the last block picked, as a run (the other picks go; owner to rule, §5)", () => {
+  it("Shift-↓ grows a run from the last block picked, and the blocks picked apart stay (owner, 8 Dec 2026)", () => {
     const { editor } = makeEditor();
     pickClick(editor, 2);
     pickClick(editor, 5);
     shiftDown(editor);
-    expect(picks(editor)).toBe("5 6");
+    expect(picks(editor)).toBe("2 5 6");
+    shiftUp(editor);
+    expect(picks(editor)).toBe("2 5");
+    shiftUp(editor);
+    expect(picks(editor)).toBe("2 4 5");
+  });
+
+  it("Shift-click on a card's grip extends the selection to that card, keeping the blocks picked apart", () => {
+    const { editor } = makeEditor();
+    pickClick(editor, 2);
+    pickClick(editor, 5);
+    const card = editor.view.nodeDOM(blockStart(editor.state.doc, 3)) as HTMLElement;
+    const g = document.createElement("span");
+    g.className = "bn-nb-grip";
+    card.append(g);
+    g.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, shiftKey: true }));
+    expect(picks(editor)).toBe("2 3 4 5");
   });
 
   it("Move Up gathers them above the block before the first, in page order, as one run", () => {
@@ -797,5 +813,68 @@ describe("what the block menu acts on (the Finder's rule) and where its Paste la
     expect(order(editor)).toBe("Findings Theirs");
     expect(menuClickedBlock(editor.state)).toBeNull();
     expect(pasteAfterBlocks(editor.state)).toBe(false);
+  });
+});
+
+describe("↑ and ↓ alone move picked blocks (owner, 8 Dec 2026, to try)", () => {
+  /** A Ctrl-click on block ``index``'s card: the pick key off the Mac (jsdom is not a Mac). */
+  const pickCard = (editor: Editor, index: number) => {
+    editor.view.posAtCoords = () => null;
+    const card = editor.view.nodeDOM(blockStart(editor.state.doc, index)) as HTMLElement;
+    card.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0, ctrlKey: true }));
+  };
+  const down = (e: Editor) => press(e, "ArrowDown");
+  const up = (e: Editor) => press(e, "ArrowUp");
+
+  it("a card picked by hand moves a place at a time, and stays picked", () => {
+    const { editor } = makeEditor();
+    pickCard(editor, 2); // [a]
+    down(editor);
+    expect(order(editor)).toBe("Findings Lead [b] [a] Middle [c] End");
+    expect(selected(editor)).toBe("node 3");
+    down(editor);
+    expect(order(editor)).toBe("Findings Lead [b] Middle [a] [c] End");
+  });
+
+  it("a card the caret only arrived on is not moved: the arrows go on past it", () => {
+    const { editor } = makeEditor();
+    selectCard(editor, 2); // as an arrow from the text above would select it
+    down(editor);
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+  });
+
+  it("a run picked with Shift-↓ moves together", () => {
+    const { editor } = makeEditor();
+    selectCard(editor, 2);
+    shiftDown(editor); // [a] [b]
+    up(editor);
+    expect(order(editor)).toBe("Findings [a] [b] Lead Middle [c] End");
+    expect(selected(editor)).toBe("1-2");
+    up(editor); // at the top: they stay
+    expect(order(editor)).toBe("Findings [a] [b] Lead Middle [c] End");
+  });
+
+  it("blocks picked apart gather as they move, as Move does", () => {
+    const { editor } = makeEditor();
+    pickCard(editor, 2);
+    pickCard(editor, 5);
+    up(editor);
+    expect(order(editor)).toBe("Findings [a] [c] Lead [b] Middle End");
+  });
+
+  it("a page only being read moves nothing", () => {
+    const { editor } = makeEditor();
+    pickCard(editor, 2);
+    editor.setEditable(false);
+    down(editor);
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
+  });
+
+  it("one undo puts a move back", () => {
+    const { editor } = makeEditor();
+    pickCard(editor, 2);
+    down(editor);
+    editor.commands.undo();
+    expect(order(editor)).toBe("Findings Lead [a] [b] Middle [c] End");
   });
 });

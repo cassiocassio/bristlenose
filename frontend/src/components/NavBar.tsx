@@ -17,8 +17,6 @@ import { useNavBarMode } from "../contexts/TocShowing";
 import { useScreensAvailable } from "../islands/screens/availability";
 import { featureFlags } from "../utils/featureFlags";
 import { isExportMode } from "../utils/exportData";
-import { onNotebookPulse } from "../utils/notebookPulse";
-import { markGulp } from "../utils/gulp";
 
 interface NavBarProps {
   onExportReport?: () => void;
@@ -96,19 +94,6 @@ export function NavBar({ onExportReport, onSendToMiro, onSendToFigJam, onSetting
   const labelKey = tabs.map((r) => t(r.key)).join("\u0000") + (IS_DEV ? "\u0000Specimen" : "");
   useBarMeasure(navRef, ":scope > .bn-tab", probeFull, probeCondensed, setNavTabs, labelKey);
 
-  // Something went into the notebook: its tab gulps, so the researcher sees
-  // where (utils/notebookPulse.ts, utils/gulp.ts). Found at the moment of the
-  // add, since the tab may be a link or a withheld span by then. Not while it
-  // is the active tab: the researcher is already looking at the notebook.
-  useEffect(
-    () =>
-      onNotebookPulse(() => {
-        const tab = navRef.current?.querySelector<HTMLElement>(':scope > .bn-tab[data-lens="notebook"]');
-        if (tab && !tab.classList.contains("active")) markGulp(tab);
-      }),
-    [],
-  );
-
   return (
     <nav ref={navRef} className={`bn-global-nav${mode === "full" ? "" : " bn-global-nav--condensed"}`}>
       <span className="bn-nav-probe" aria-hidden="true">
@@ -119,7 +104,7 @@ export function NavBar({ onExportReport, onSendToMiro, onSendToFigJam, onSetting
       </span>
       {tabs.map(({ to, key, lens, end }) =>
         lenses[lens] ? (
-          <NavLink key={to} to={to} className={tabClassName} end={end} data-lens={lens}>
+          <NavLink key={to} to={to} className={tabClassName} end={end}>
             {t(key)}
           </NavLink>
         ) : (

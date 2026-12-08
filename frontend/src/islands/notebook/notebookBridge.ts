@@ -62,7 +62,7 @@ export function postNotebookMoveState(canMoveUp: boolean, canMoveDown: boolean):
 /**
  * Something from another lens went into the notebook: the Mac's lens rail
  * gives its Notebook row the same gulp the web tab bar gives its tab
- * (`utils/notebookPulse.ts`; `LensRail.swift`). Once per add, never on a
+ * (`notebookGulp.ts`; `LensRail.swift`). Once per add, never on a
  * remove or a refusal. No-ops outside WKWebView.
  */
 export function postNotebookAdded(): void {

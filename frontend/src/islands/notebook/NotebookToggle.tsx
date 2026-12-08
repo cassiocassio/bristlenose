@@ -19,8 +19,8 @@ import { toast } from "../../utils/toast";
 import { getNotebook, newClientId, NotebookRequestError, postQuoteBlock, removeQuoteBlock } from "./notebookApi";
 import { ensureNotebookStrings, NOTEBOOK_STRINGS } from "./notebookStrings";
 import { useQuotesStore } from "../../contexts/QuotesContext";
-import { postNotebookActionState, postNotebookAdded } from "./notebookBridge";
-import { pulseNotebook } from "../../utils/notebookPulse";
+import { postNotebookActionState } from "./notebookBridge";
+import { gulpNotebook } from "./notebookGulp";
 import "./notebook-toggle.css";
 
 // ── Membership: what a click made true, over what the quotes load said ──────
@@ -142,10 +142,7 @@ export async function setInNotebook(
       // The Notebook row gulps once per add, when the first quote lands, so a
       // selection of five is one gulp (owner, 8 Dec 2026). Every trigger comes
       // through here: the card's button, `n`, the menus, Undo of a remove.
-      if (on && landed.length === 1) {
-        pulseNotebook();
-        postNotebookAdded();
-      }
+      if (on && landed.length === 1) gulpNotebook();
     } else if (ok === false) {
       const was = before.get(id);
       if (was === undefined) overrides.delete(id);

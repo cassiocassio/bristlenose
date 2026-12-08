@@ -16,7 +16,7 @@ import { resetConditionStore, startConditionPolling } from "../contexts/Conditio
 import { apiGet } from "../utils/api";
 import { resetScreensAvailability } from "../islands/screens/availability";
 import { _resetExportCache } from "../utils/exportData";
-import { pulseNotebook } from "../utils/notebookPulse";
+import { gulpNotebook } from "../islands/notebook/notebookGulp";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -104,11 +104,11 @@ describe("NavBar", () => {
   });
 
   it.runIf(featureFlags.notebook)("gulps the Notebook tab when something is added, and no other", () => {
-    // utils/notebookPulse.ts → utils/gulp.ts; the motion is atoms/gulp.css.
+    // islands/notebook/notebookGulp.ts finds the tab NavBar draws; the motion is atoms/gulp.css.
     renderNavBar("/report/quotes/");
     const notebook = screen.getByText("Notebook");
     expect(notebook).not.toHaveAttribute("data-gulp");
-    act(() => pulseNotebook());
+    act(() => gulpNotebook());
     expect(notebook).toHaveAttribute("data-gulp");
     expect(document.querySelectorAll("[data-gulp]")).toHaveLength(1);
   });
@@ -118,7 +118,7 @@ describe("NavBar", () => {
     renderNavBar("/report/notebook/");
     const notebook = screen.getByText("Notebook");
     expect(notebook).toHaveClass("active");
-    act(() => pulseNotebook());
+    act(() => gulpNotebook());
     expect(notebook).not.toHaveAttribute("data-gulp");
   });
 

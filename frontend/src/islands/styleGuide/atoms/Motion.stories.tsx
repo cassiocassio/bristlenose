@@ -10,7 +10,6 @@ import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ToolbarButton } from "../../../components/ToolbarButton";
-import { markGulp } from "../../../utils/gulp";
 import type { SpecimenMeta, SpecimenStory } from "../csf";
 import { tokensWithPrefix } from "../themeTokens";
 
@@ -32,7 +31,16 @@ function GulpSpecimen() {
       <span ref={tab} className="bn-tab" data-testid="bn-sg-gulp-tab">
         {t("nav.notebook")}
       </span>
-      <ToolbarButton label="Gulp" onClick={() => tab.current && markGulp(tab.current)} />
+      <ToolbarButton
+        label="Gulp"
+        onClick={() => {
+          const el = tab.current;
+          // Loaded on the click, not imported: a static import made gulp.ts a
+          // chunk of its own, shared with the notebook's, and first paint paid
+          // for its name (scripts/check-bundle-budget.py, 8 Dec 2026).
+          if (el) void import("../../../utils/gulp").then(({ markGulp }) => markGulp(el));
+        }}
+      />
     </div>
   );
 }

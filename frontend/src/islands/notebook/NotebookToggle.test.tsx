@@ -9,16 +9,17 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NotebookMenuState, NotebookToggle, isInNotebook, noteMembership, setInNotebook } from "./NotebookToggle";
 import { getUndoState, undo } from "../../contexts/UndoStore";
 import { initFromQuotes } from "../../contexts/QuotesContext";
-import { postNotebookActionState, postNotebookAdded } from "./notebookBridge";
-import { onNotebookPulse } from "../../utils/notebookPulse";
+import { postNotebookActionState } from "./notebookBridge";
+import { gulpNotebook } from "./notebookGulp";
 import i18n from "../../i18n";
 import enNotebook from "@locales/en/notebook.json";
 
 vi.mock("./notebookBridge", async (orig) => ({
   ...(await orig<typeof import("./notebookBridge")>()),
   postNotebookActionState: vi.fn(),
-  postNotebookAdded: vi.fn(),
 }));
+
+vi.mock("./notebookGulp", () => ({ gulpNotebook: vi.fn() }));
 
 function respond(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -195,17 +196,10 @@ describe("NotebookToggle", () => {
 // The Notebook row's gulp (owner, 8 Dec 2026): once per add that lands, from
 // the one place every trigger reaches, and never for a remove or a refusal.
 describe("the Notebook row's gulp", () => {
-  let pulses = 0;
-  let stop: () => void = () => {};
   beforeEach(() => {
-    pulses = 0;
-    stop = onNotebookPulse(() => (pulses += 1));
-    vi.mocked(postNotebookAdded).mockClear();
+    vi.mocked(gulpNotebook).mockClear();
   });
-  afterEach(() => {
-    stop();
-    vi.unstubAllGlobals();
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
   function serve(answer: (id: string, remove: boolean) => Response): void {
     vi.stubGlobal(
@@ -220,44 +214,40 @@ describe("the Notebook row's gulp", () => {
   }
   const ok = () => respond({ blockId: "b", revision: 1, attached: true });
 
-  it("gulps once for an add, and tells the Mac once", async () => {
+  it("gulps once for an add", async () => {
     serve(ok);
     await setInNotebook(["q-p2-10"], true, () => false);
-    expect(pulses).toBe(1);
-    expect(postNotebookAdded).toHaveBeenCalledTimes(1);
+    expect(gulpNotebook).toHaveBeenCalledTimes(1);
   });
 
   it("gulps once for a selection, not once a quote", async () => {
     serve(ok);
     await setInNotebook(["q-p2-20", "q-p2-21", "q-p2-22"], true, () => false);
-    expect(pulses).toBe(1);
-    expect(postNotebookAdded).toHaveBeenCalledTimes(1);
+    expect(gulpNotebook).toHaveBeenCalledTimes(1);
   });
 
   it("does not gulp for a remove", async () => {
     serve(() => respond({ blockId: "b", revision: 2 }));
     await setInNotebook(["q-p2-30"], false, () => true);
-    expect(pulses).toBe(0);
-    expect(postNotebookAdded).not.toHaveBeenCalled();
+    expect(gulpNotebook).toHaveBeenCalledTimes(0);
   });
 
   it("does not gulp when the server refuses", async () => {
     serve(() => respond({ reason: "hidden", detail: "a hidden quote cannot be added" }, 422));
     await setInNotebook(["q-p2-40"], true, () => false);
-    expect(pulses).toBe(0);
-    expect(postNotebookAdded).not.toHaveBeenCalled();
+    expect(gulpNotebook).toHaveBeenCalledTimes(0);
   });
 
   it("does not gulp for a quote already in the notebook", async () => {
     serve(() => respond({ reason: "already_in_notebook" }, 409));
     await setInNotebook(["q-p2-50"], true, () => false);
-    expect(pulses).toBe(0);
+    expect(gulpNotebook).toHaveBeenCalledTimes(0);
   });
 
   it("gulps when the first quote of a selection that lands is not the first asked", async () => {
     serve((id) => (id === "q-p2-60" ? respond({ reason: "already_in_notebook" }, 409) : ok()));
     await setInNotebook(["q-p2-60", "q-p2-61", "q-p2-62"], true, () => false);
-    expect(pulses).toBe(1);
+    expect(gulpNotebook).toHaveBeenCalledTimes(1);
   });
 });
 

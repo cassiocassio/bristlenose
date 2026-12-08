@@ -130,5 +130,13 @@
       "editPiece": "Opnieuw kaart bewerken",
       "revertCard": "Opnieuw kaart terugzetten"
     }
+  },
+  "words": {
+    "count_one": "{{words}} woord",
+    "count_other": "{{words}} woorden",
+    "readingTime_one": "{{count}} min lezen",
+    "readingTime_other": "{{count}} min lezen",
+    "selected_one": "{{selected}} van {{words}} woord",
+    "selected_other": "{{selected}} van {{words}} woorden"
   }
 }

@@ -130,5 +130,13 @@
       "editPiece": "Gentag Rediger kort",
       "revertCard": "Gentag Gendan kort"
     }
+  },
+  "words": {
+    "count_one": "{{words}} ord",
+    "count_other": "{{words}} ord",
+    "readingTime_one": "{{count}} min. læsning",
+    "readingTime_other": "{{count}} min. læsning",
+    "selected_one": "{{selected}} af {{words}} ord",
+    "selected_other": "{{selected}} af {{words}} ord"
   }
 }

@@ -130,5 +130,13 @@
       "editPiece": "Muokkaa korttia sittenkin",
       "revertCard": "Palauta kortti sittenkin"
     }
+  },
+  "words": {
+    "count_one": "{{words}} sana",
+    "count_other": "{{words}} sanaa",
+    "readingTime_one": "{{count}} min lukuaika",
+    "readingTime_other": "{{count}} min lukuaika",
+    "selected_one": "{{selected}}/{{words}} sana",
+    "selected_other": "{{selected}}/{{words}} sanaa"
   }
 }

@@ -65,6 +65,7 @@ import { subscribe as subscribeUndo } from "../../contexts/UndoStore";
 import { isEditing } from "../../utils/editing";
 import { isEmbedded } from "../../utils/embedded";
 import { LiveMention, LiveTag, chipNames, setChipNames } from "./chips";
+import { WordCountExt, readingMinutes, wordCountKey, type WordState } from "./wordCount";
 import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMenu";
 import { getCodebook, getPeople } from "../../utils/api";
 import { getTagBg } from "../../utils/colours";
@@ -716,6 +717,19 @@ function NotebookEditor({
     [saver],
   );
 
+  // The subtitle (owner, 8 Dec 2026): "1,240 words · 5 min read", or while
+  // something is selected "120 of 1,240 words"; none on an empty page. Read
+  // through a ref, so it speaks the language the page is in now.
+  const wordsLabel = useRef<(s: WordState) => string | null>(() => null);
+  useLayoutEffect(() => {
+    wordsLabel.current = ({ words, selected }) => {
+      if (!words) return null;
+      const n = new Intl.NumberFormat(i18n.language);
+      if (selected !== null) return t("words.selected", { count: words, words: n.format(words), selected: n.format(selected) });
+      return `${t("words.count", { count: words, words: n.format(words) })} · ${t("words.readingTime", { count: readingMinutes(words) })}`;
+    };
+  }, [t]);
+
   const editor = useEditor({
     extensions: [
       // Person and tag chips drawn live, by code and id (chips.ts).
@@ -737,6 +751,11 @@ function NotebookEditor({
         },
       }),
       BlockSelectionExt.configure({ onMoveRefused: () => setStatus(t("notMoved")) }),
+      WordCountExt.configure({
+        blocks: () => blocksRef.current,
+        locale: () => i18n.language,
+        label: (s) => wordsLabel.current(s),
+      }),
       UndoRedo,
       UndoNamesExt,
       NewestUndoKeys,
@@ -750,6 +769,11 @@ function NotebookEditor({
     editorProps: { attributes: { class: "bn-nb-doc", "aria-label": t("editorLabel"), "aria-multiline": "true" } },
     onUpdate: () => saver.changed(),
   });
+  // The cards' words arrived or changed, or the language did: count again.
+  const language = i18n.language;
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(wordCountKey, true));
+  }, [editor, blocks, language]);
   useLayoutEffect(() => {
     editorRef.current = editor;
     // The loaded document is the server's: TipTap's normalising of it is not an edit.

@@ -130,5 +130,13 @@
       "editPiece": "Ripristina Modifica scheda",
       "revertCard": "Ripristina Torna all’originale"
     }
+  },
+  "words": {
+    "count_one": "{{words}} parola",
+    "count_other": "{{words}} parole",
+    "readingTime_one": "{{count}} min di lettura",
+    "readingTime_other": "{{count}} min di lettura",
+    "selected_one": "{{selected}} di {{words}} parola",
+    "selected_other": "{{selected}} di {{words}} parole"
   }
 }

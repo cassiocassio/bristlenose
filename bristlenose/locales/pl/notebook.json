@@ -146,5 +146,19 @@
       "editPiece": "Przywróć edycję karty",
       "revertCard": "Przywróć powrót do oryginału"
     }
+  },
+  "words": {
+    "count_one": "{{words}} słowo",
+    "count_few": "{{words}} słowa",
+    "count_many": "{{words}} słów",
+    "count_other": "{{words}} słowa",
+    "readingTime_one": "{{count}} min czytania",
+    "readingTime_few": "{{count}} min czytania",
+    "readingTime_many": "{{count}} min czytania",
+    "readingTime_other": "{{count}} min czytania",
+    "selected_one": "{{selected}} z {{words}} słowa",
+    "selected_few": "{{selected}} z {{words}} słów",
+    "selected_many": "{{selected}} z {{words}} słów",
+    "selected_other": "{{selected}} z {{words}} słowa"
   }
 }

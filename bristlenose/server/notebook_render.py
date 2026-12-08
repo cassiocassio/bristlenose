@@ -405,6 +405,9 @@ def _md_escape_line_start(line: str) -> str:
 
 
 def _md_blocks(blocks: list[Block], indent: str = "") -> list[str]:
+    """The Markdown of ``blocks``. The notebook's word count counts the words
+    this writes (``frontend/src/islands/notebook/wordCount.ts``, owner, 8 Dec
+    2026): a field added to or taken from an output changes that count too."""
     out: list[str] = []
     for b in blocks:
         if b.kind == "title":

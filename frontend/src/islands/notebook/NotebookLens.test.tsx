@@ -877,6 +877,65 @@ describe("what assistive technology hears, and the keyboard's way below a card",
   }, 40000);
 });
 
+describe("the subtitle counts the words (owner, 8 Dec 2026)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    cleanup();
+  });
+
+  it("counts the page with its cards, then what is selected, and follows the writing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "paragraph", content: [{ type: "text", text: "Lead words" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+              ],
+            },
+            blocks: [
+              {
+                blockId: "a", kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null,
+                quote: { id: "q-p9-1", participant: "p9", session: "s1", start: 1, end: 2, text: "it was hard" },
+              },
+            ],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const editor = dom.editor as unknown as Editor;
+    const title = () => dom.querySelector(".bn-nb-title")?.getAttribute("data-bn-words");
+    // "Study", "Lead words", and the quote as Markdown writes it: its three
+    // words and who said them (p9), not the timecode.
+    await waitFor(() => expect(title()).toBe("7 words · 1 min read"));
+    const lead = editor.state.doc.child(0).nodeSize + 1;
+    act(() => editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, lead, lead + 4))));
+    expect(title()).toBe("1 of 7 words");
+    let card = -1;
+    editor.state.doc.forEach((n, pos) => {
+      if (n.type.name === "evidence") card = pos;
+    });
+    act(() => editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, card))));
+    expect(title()).toBe("4 of 7 words");
+    act(() => {
+      const tr = editor.state.tr.insertText(" more", lead + "Lead words".length);
+      editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, lead)));
+    });
+    expect(title()).toBe("8 words · 1 min read");
+    // The count is no part of what is written.
+    expect(editor.getText()).not.toContain("words ·");
+  }, 40000);
+});
+
 describe("Show in Notebook", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

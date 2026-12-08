@@ -130,5 +130,13 @@
       "editPiece": "Rétablir la modification de la carte",
       "revertCard": "Rétablir le retour à l’original"
     }
+  },
+  "words": {
+    "count_one": "{{words}} mot",
+    "count_other": "{{words}} mots",
+    "readingTime_one": "{{count}} min de lecture",
+    "readingTime_other": "{{count}} min de lecture",
+    "selected_one": "{{selected}} sur {{words}} mot",
+    "selected_other": "{{selected}} sur {{words}} mots"
   }
 }

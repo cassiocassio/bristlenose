@@ -130,5 +130,13 @@
       "editPiece": "Utfør redigering av kortet likevel",
       "revertCard": "Utfør tilbakestilling av kortet likevel"
     }
+  },
+  "words": {
+    "count_one": "{{words}} ord",
+    "count_other": "{{words}} ord",
+    "readingTime_one": "{{count}} min lesing",
+    "readingTime_other": "{{count}} min lesing",
+    "selected_one": "{{selected}} av {{words}} ord",
+    "selected_other": "{{selected}} av {{words}} ord"
   }
 }

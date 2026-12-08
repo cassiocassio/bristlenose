@@ -80,6 +80,23 @@
   background: var(--bn-colour-accent);
 }
 
+/* The subtitle under the title (owner, 8 Dec 2026; wordCount.ts): the page's
+   word count and reading time, or the words selected. Drawn from an attribute
+   the counter sets on the title, so it is never part of what is written. */
+.bn-nb-doc .bn-nb-title[data-bn-words]::after {
+  content: attr(data-bn-words);
+  display: block;
+  margin-block-start: 0.35rem;
+  font-family: var(--bn-font-body);
+  font-size: var(--bn-text-caption);
+  font-weight: var(--bn-weight-normal);
+  letter-spacing: normal;
+  line-height: 1.4;
+  color: var(--bn-colour-muted);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 /* The grip (owner, 8 Dec 2026, tuned in docs/mockups/notebook-grip-lab.html,
    "As built"): fine dots the full depth of the block, in a 24 px target that
    stands 8 px off the page, widened toward the page across that strip so the

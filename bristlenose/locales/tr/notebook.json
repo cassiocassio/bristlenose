@@ -130,5 +130,13 @@
       "editPiece": "Kartı Düzenlemeyi Yinele",
       "revertCard": "Kartı Geri Döndürmeyi Yinele"
     }
+  },
+  "words": {
+    "count_one": "{{words}} kelime",
+    "count_other": "{{words}} kelime",
+    "readingTime_one": "{{count}} dk okuma",
+    "readingTime_other": "{{count}} dk okuma",
+    "selected_one": "{{selected}} / {{words}} kelime",
+    "selected_other": "{{selected}} / {{words}} kelime"
   }
 }

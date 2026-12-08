@@ -130,5 +130,13 @@
       "editPiece": "Karte bearbeiten wiederholen",
       "revertCard": "Karte zurücksetzen wiederholen"
     }
+  },
+  "words": {
+    "count_one": "{{words}} Wort",
+    "count_other": "{{words}} Wörter",
+    "readingTime_one": "{{count}} Min. Lesezeit",
+    "readingTime_other": "{{count}} Min. Lesezeit",
+    "selected_one": "{{selected}} von {{words}} Wort",
+    "selected_other": "{{selected}} von {{words}} Wörtern"
   }
 }

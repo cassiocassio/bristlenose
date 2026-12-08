@@ -146,5 +146,19 @@
       "editPiece": "Повторити редагування картки",
       "revertCard": "Повторити повернення картки"
     }
+  },
+  "words": {
+    "count_one": "{{words}} слово",
+    "count_few": "{{words}} слова",
+    "count_many": "{{words}} слів",
+    "count_other": "{{words}} слова",
+    "readingTime_one": "{{count}} хв читання",
+    "readingTime_few": "{{count}} хв читання",
+    "readingTime_many": "{{count}} хв читання",
+    "readingTime_other": "{{count}} хв читання",
+    "selected_one": "{{selected}} з {{words}} слова",
+    "selected_few": "{{selected}} з {{words}} слів",
+    "selected_many": "{{selected}} з {{words}} слів",
+    "selected_other": "{{selected}} з {{words}} слова"
   }
 }

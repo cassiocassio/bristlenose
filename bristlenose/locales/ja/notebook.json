@@ -122,5 +122,10 @@
       "editPiece": "やり直す - カードの編集",
       "revertCard": "やり直す - カードを元に戻す"
     }
+  },
+  "words": {
+    "count_other": "{{words}} 語",
+    "readingTime_other": "{{count}} 分で読めます",
+    "selected_other": "{{words}} 語中 {{selected}} 語"
   }
 }

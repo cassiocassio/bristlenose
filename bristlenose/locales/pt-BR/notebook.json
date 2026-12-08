@@ -130,5 +130,13 @@
       "editPiece": "Refazer Editar cartão",
       "revertCard": "Refazer Reverter cartão"
     }
+  },
+  "words": {
+    "count_one": "{{words}} palavra",
+    "count_other": "{{words}} palavras",
+    "readingTime_one": "{{count}} min de leitura",
+    "readingTime_other": "{{count}} min de leitura",
+    "selected_one": "{{selected}} de {{words}} palavra",
+    "selected_other": "{{selected}} de {{words}} palavras"
   }
 }

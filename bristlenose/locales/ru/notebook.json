@@ -146,5 +146,19 @@
       "editPiece": "Повторить правку карточки",
       "revertCard": "Повторить возврат карточки"
     }
+  },
+  "words": {
+    "count_one": "{{words}} слово",
+    "count_few": "{{words}} слова",
+    "count_many": "{{words}} слов",
+    "count_other": "{{words}} слова",
+    "readingTime_one": "{{count}} мин чтения",
+    "readingTime_few": "{{count}} мин чтения",
+    "readingTime_many": "{{count}} мин чтения",
+    "readingTime_other": "{{count}} мин чтения",
+    "selected_one": "{{selected}} из {{words}} слова",
+    "selected_few": "{{selected}} из {{words}} слов",
+    "selected_many": "{{selected}} из {{words}} слов",
+    "selected_other": "{{selected}} из {{words}} слова"
   }
 }

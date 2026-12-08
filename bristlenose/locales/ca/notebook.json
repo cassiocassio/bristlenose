@@ -130,5 +130,13 @@
       "editPiece": "Refés l’edició de la targeta",
       "revertCard": "Refés la reversió de la targeta"
     }
+  },
+  "words": {
+    "count_one": "{{words}} paraula",
+    "count_other": "{{words}} paraules",
+    "readingTime_one": "{{count}} min de lectura",
+    "readingTime_other": "{{count}} min de lectura",
+    "selected_one": "{{selected}} de {{words}} paraula",
+    "selected_other": "{{selected}} de {{words}} paraules"
   }
 }

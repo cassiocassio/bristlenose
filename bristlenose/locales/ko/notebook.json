@@ -122,5 +122,10 @@
       "editPiece": "카드 편집 복귀",
       "revertCard": "카드 되돌리기 복귀"
     }
+  },
+  "words": {
+    "count_other": "{{words}}단어",
+    "readingTime_other": "읽는 데 {{count}}분",
+    "selected_other": "{{words}}단어 중 {{selected}}단어"
   }
 }

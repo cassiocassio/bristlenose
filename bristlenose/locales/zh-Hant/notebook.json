@@ -122,5 +122,10 @@
       "editPiece": "重做編輯卡片",
       "revertCard": "重做回復卡片"
     }
+  },
+  "words": {
+    "count_other": "{{words}} 個詞",
+    "readingTime_other": "閱讀約 {{count}} 分鐘",
+    "selected_other": "{{selected}} / {{words}} 個詞"
   }
 }

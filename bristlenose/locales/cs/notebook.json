@@ -146,5 +146,19 @@
       "editPiece": "Opakovat akci Upravit kartu",
       "revertCard": "Opakovat akci Vrátit kartu"
     }
+  },
+  "words": {
+    "count_one": "{{words}} slovo",
+    "count_few": "{{words}} slova",
+    "count_many": "{{words}} slova",
+    "count_other": "{{words}} slov",
+    "readingTime_one": "{{count}} min čtení",
+    "readingTime_few": "{{count}} min čtení",
+    "readingTime_many": "{{count}} min čtení",
+    "readingTime_other": "{{count}} min čtení",
+    "selected_one": "{{selected}} z {{words}} slova",
+    "selected_few": "{{selected}} z {{words}} slov",
+    "selected_many": "{{selected}} z {{words}} slova",
+    "selected_other": "{{selected}} z {{words}} slov"
   }
 }

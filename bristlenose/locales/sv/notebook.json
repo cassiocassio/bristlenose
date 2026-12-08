@@ -130,5 +130,13 @@
       "editPiece": "Gör om Redigera kort",
       "revertCard": "Gör om Återställ kort"
     }
+  },
+  "words": {
+    "count_one": "{{words}} ord",
+    "count_other": "{{words}} ord",
+    "readingTime_one": "{{count}} min läsning",
+    "readingTime_other": "{{count}} min läsning",
+    "selected_one": "{{selected}} av {{words}} ord",
+    "selected_other": "{{selected}} av {{words}} ord"
   }
 }

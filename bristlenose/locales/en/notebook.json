@@ -130,5 +130,13 @@
       "editPiece": "Redo Edit Card",
       "revertCard": "Redo Revert Card"
     }
+  },
+  "words": {
+    "count_one": "{{words}} word",
+    "count_other": "{{words}} words",
+    "readingTime_one": "{{count}} min read",
+    "readingTime_other": "{{count}} min read",
+    "selected_one": "{{selected}} of {{words}} word",
+    "selected_other": "{{selected}} of {{words}} words"
   }
 }

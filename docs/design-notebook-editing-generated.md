@@ -1,0 +1,135 @@
+---
+status: proposal (awaiting the owner's ruling; nothing built)
+date: 2026-12-08
+---
+
+# The Notebook: editing what the researcher did not write
+
+_Proposal of 8 Dec 2026, on the `notebook-lens` branch. Read with `docs/design-notebook.md` (the plan), `docs/design-quote-editing.md` (§12a, §13, §14) and the mockup `docs/mockups/notebook-editing-generated.html`. Nothing here is built. The UX gate holds: the owner rules on the mockup first._
+
+**The owner's words (8 Dec 2026):** «editability of the non-user-created content … this is the moment where the human in the loop makes a readable usable product. They are not going to accept a researcher's notebook where the key findings from the helpful robot are not editable. We should re-use the revert mechanisms - that you can get back to the original - but all that signal stuff is just something you want to tweak. You also might want to completely remove an element, e.g. the surtitle three-word intro».
+
+## 1. What exists (read from the branch, 8 Dec 2026)
+
+### 1.1 Quote cards: already editable in the notebook, and globally
+
+- The notebook draws a quote with the Quotes lens's own card: `EvidenceView` in `frontend/src/islands/notebook/NotebookLens.tsx` calls `renderCard` from one `useQuoteCards(useReportQuotes("Notebook"))` host (`frontend/src/islands/quoteCardHost.tsx`). Nothing there turns editing off.
+- So **edit, trim, Shift-Return paragraphs and Revert already work on a quote in the notebook**: click the words (`useCropEdit.ts`, `quoteEditSurface.ts`), drag the brackets, Return to commit; the Revert arrow (`.action-btn.undo-btn`, "Revert to original") shows on hover once the quote is edited (`QuoteCard.tsx`).
+- **An edit is global.** It is one `QuoteEdit` row per quote (`server/models.py`), written by `PATCH /edits` (`routes/data.py` `patch_edits`, key `q-…`); Revert is the same PATCH with `null`, which clears the edit rather than storing the pipeline's words, so it does not pin the quote (`design-quote-editing.md` §12a). The owner ruled this on 3 Dec: «Notebook quotes are ordinary quotes. Edit, trim and tags work on them and show in Quotes too. Edits are always restorable» (`design-notebook.md` §1, ruling 3).
+- Revert is all-or-nothing: words, trim and the researcher's own paragraphs together (`design-quote-editing.md` §13).
+- **What is fixed on a quote card:** the participant code and name (the people file's, renamed in Sessions), the timecode (the identity anchor: «Cropping does NOT change the quote's `start_timecode`», `design-quote-editing.md` §Timecode identity), the link to the transcript.
+- **The tags row** is curated globally: a sentiment badge has a hover ×, and the revert-icon "Restore tags" button brings deleted badges back (`DeletedBadge`, `PATCH /deleted-badges`). Notebook outputs leave tags out already (`notebook_render.py`, the `evidence` block carries title, note, quote, code, name, timecode, clip).
+
+### 1.2 Signal cards: nothing is editable
+
+A signal block draws the Signals lens's own `SignalCard` (`frontend/src/islands/SignalsPage.tsx`) inside `SignalEvidence` (`NotebookLens.tsx`). Reading top to bottom:
+
+| Piece | Class | Where it comes from | Generated? |
+|---|---|---|---|
+| Place line | `.bn-nb-signal-place` | the card's `location`: the section, theme or screen it is about. The notebook adds it because the lens heads its page with it | No: the study's structure |
+| Chip: "Problem: Frustration 1.00" and its working | `.signal-card-hero`, `.signal-card-metrics` | the codebook's group and tag, and computed metrics | No: the codebook's words and arithmetic |
+| **The surtitle** (2–4 words, e.g. "Stock clarity arrives late") | `.signal-card-location` inside `.signal-card-identity` | `signal_name`, written by the model (`llm/prompts/signal-elaboration.md`: «Signal name MUST be 2–4 words») | **Yes** |
+| **The claim** (bold lead) | `.bn-lead-claim` | the lead of `elaboration` («claim \|\| evidence»), written by the model | **Yes** |
+| **Evidence bullets** (each with a highlighted phrase that flashes its quote) | `.signal-evidence-assertions` | `evidence_assertions`, written by the model | **Yes** |
+| Four quotes | `blockquote` in `.signal-card-quotes` | the participants' words, chosen by `selectQuotes` | No: the participants' (and the choice is the lens's) |
+| Footer: "Show all N quotes", contribution cells | `.signal-card-footer` | computed | No |
+
+- The generated text lives in `ElaborationCache` (`signal_name`, `elaboration`, `evidence_assertions`) and is read through `SignalSnapshot`, the whole Signals payload frozen after a codebook run (`server/models.py`). There is no store for a researcher's change to any of it.
+- **The quotes inside a signal card ignore the researcher's quote edits**, live and stored (`design-signals-follow-hide.md`, open decision D2). So a quote trimmed in the notebook still reads untrimmed inside a signal card.
+- Notebook outputs carry a signal card as "label · place", the surtitle (`finding`), and the claim (`narrative`, as the lens shows it), with the researcher's title and note; the quotes are left out (`notebook_render.py`).
+- The signal-elaboration plan already names this as wanted: «Editable elaborations — let the researcher edit the generated signal name and elaboration (same inline-edit pattern as quote text)» (`design-signal-elaboration.md` §Backlog).
+
+### 1.3 Other generated copy that can land in a notebook
+
+None today. The insert menu offers Heading, People, Tag, Divider and Signals ›; Screens › is not built (`design-notebook.md` §9.2). Section and theme headings and descriptions never enter a notebook; they are edited in Quotes (§2 below).
+
+## 2. The nearest siblings (is-this-bristlenosey)
+
+**Kind:** an edit to researcher data on a generated object, with a way back to the generated original.
+
+| Sibling | Mechanism | Governing doc |
+|---|---|---|
+| **Quote text** | Click the words; Return commits; `PATCH /edits {"q-…": text}`; the Revert arrow on hover clears it with `null`; one ⌘Z; global | `design-quote-editing.md` §12a, §13 |
+| **Section and theme headings and descriptions** (also model-written) | Pencil opens `EditableText`; `PATCH /edits` with any non-`q-` key lands in `HeadingEdit` (`heading_key`, e.g. `theme-group-{id}:desc`); a committed edit is marked by a dashed underline (`.editable-text.edited`); no Revert button; global | `design-undo-catalog.md` group 6 |
+| **A removed sentiment badge** (model-assigned) | Hover × on the badge; the revert-icon "Restore tags" brings them all back; global | `design-undo-catalog.md` (R10) |
+| **A block's open clip** | A per-block presentation choice stored on the `NotebookBlock` row (`clip_open`), not on the quote | `design-notebook.md` §4.2 |
+
+**The useful fact:** `patch_edits` already sends every key that does not start `q-` to `HeadingEdit`. A signal's surtitle, claim or bullet can be stored as a heading edit with no new table, no new route, and the shipped undo (`setEdit` → `recordGesture` in `QuotesContext.tsx`).
+
+| Part of the proposal | Sibling | Verdict |
+|---|---|---|
+| Edit a signal's surtitle, claim, bullets | Quote text and headings | **follows** (`/edits`, `HeadingEdit`, `null` reverts, one ⌘Z) |
+| Enter editing by clicking the words, Revert arrow on hover | Quote text | **follows** quote text; **departs** from headings (pencil, dashed underline, no Revert). Open call A |
+| Global scope | Quote text, headings, badges | **follows** |
+| Remove a piece of a card from this block, with a way back | Badge × and Restore (way back); `clip_open` (per block) | **follows** both, combined: the badge's affordance, the clip's scope |
+| One Revert for words and removed pieces | Quote Revert (words, trim and paragraphs at once) | **follows** the all-or-nothing rule; **departs** in mixing a global and a per-block undo behind one button. Open call B |
+| A signal key as the edit's key | Headings moved from label slugs to durable ids so a rename survives drift | **departs**: a signal has no durable id; its key is `source\|location\|group` everywhere (`design-notebook.md` §20, signal question 5). Accepted, not new |
+
+**Verdict: mostly Bristlenosey.** Nothing is invented except the per-block hidden-parts list (one column beside `clip_open`) and its strings.
+
+## 3. Decisions for the owner
+
+Each with a recommendation. The mockup draws the recommended answers.
+
+### D1. Scope of an edit: everywhere, or this notebook only?
+
+- **Recommended: everywhere**, as quotes already are (ruling 3, 3 Dec). A surtitle or claim edited in the notebook reads the same in the Signals lens, Export Report and the notebook's outputs. One signal, not a copy; no second store; Revert restores the model's text everywhere.
+- The alternative, a per-block override, would make the notebook's card and the lens's card disagree about the same finding, and add a store, a route and an undo path that exist nowhere else.
+- **What follows from it:** the Signals lens draws the edit too (it reads `/edits`); the server's `grounding.signal_cards` applies it, so `notebook_render.py`, the in-app agent and MCP see the researcher's words, not the model's (one grounding core). Open sub-call: should an agent see the model's original too? Recommended no.
+
+### D2. What Revert restores
+
+- **Words:** Revert clears the edit (`null`), so the card shows the generated text again, as it stands now (after a codebook re-run, the new text).
+- **Removed pieces (D3):** the same Revert brings them back. **One Revert per card, all-or-nothing**, as on a quote: «I cropped too aggressively, give me the original back» (`design-quote-editing.md` §13).
+- Open call B: one button reverts a global thing (words) and a per-block thing (pieces). The alternative is the badge row's pattern, a second revert-icon button "Restore" for pieces only. Recommended: one Revert; a researcher thinks "the card as it came", not "the scope of my change".
+
+### D3. Removing a piece: per block, hidden, never deleted
+
+- **Recommended: per block.** Hiding the surtitle is a choice about this notebook's page (as an open clip is), not about the finding. The Signals lens keeps every piece, so the working surface is never stripped. Stored as a list on the `NotebookBlock` row beside `clip_open` (e.g. `hidden_parts: ["place", "chip", "assertions", "q-p1-170"]`); nothing is deleted.
+- **The affordance is the badge's:** a hover × on each removable piece (`.badge-delete`'s glyph and size), shown only with the block under the pointer or focus in it, never in an output.
+- **Removable on a signal card:** the place line, the chip (with its working), the surtitle, the claim, the evidence bullets (as one), each quote, the footer (as one). **Not** the last piece showing: a card with nothing in it is removed as a block (Delete, `n`).
+- **On a quote card: nothing new.** Its generated part, the tags row, is already curated by the badge × globally and left out of every output.
+- A removed piece is left out of every output too: a notebook with the surtitle removed exports with no surtitle line.
+
+### D4. What stays fixed, and why
+
+| Fixed | Why |
+|---|---|
+| A quote's participant code and timecode | Evidential: they say who and when, and the timecode is the quote's identity. Removing them would make a quote unattributable to the reader |
+| A quote's words **inside a signal card** | They are the participant's, and they are a quote: edit them as a quote, in a quote card. (Then D6.) |
+| The chip's codebook words and score | The codebook's terms and arithmetic, not the model's prose; «A codebook name was never the model's to override» (`theme/molecules/editable-text.css`). Removable, not editable |
+| The place line | It names where in the study; rename the section or theme in Quotes. Removable, not editable |
+| The contribution cells | Computed. Removable with the footer |
+
+### D5. Exports must read honestly as edited
+
+- **Quote words:** an edit is not marked anywhere today, in the app or in an export; the researcher's square brackets are the convention for an insertion. Recommended: keep it so (research convention, not a new mark).
+- **A trim:** the design says the ellipsis is «a persistent "this was trimmed" indicator» (`design-quote-editing.md` §14). **The code does not persist it.** `hasLeftCrop` and `hasRightCrop` are React state in `useCropEdit.ts`, set on commit and never derived from the stored text, and the stored edit is the trimmed words with no ellipsis («the trimmed text (no ellipsis)», `useCropEdit.ts`). Read from the code, not yet seen in the running app: after a reload, in another window, in Export Report and in every notebook output, a trimmed quote reads as if it were whole. **For a stakeholder deliverable this is the dishonest case.** Recommended fix, as a separate change before this one: derive the ellipsis on read by comparing the edit with the pipeline's words (it is cut from the start, the end or both when the edit is a contiguous run of the original's words), so the card, the Quotes lens, Export Report and the notebook's Markdown, Word and page all show `…` where words were cut. This is `design-quote-editing.md`'s "Option 2" without a schema change.
+- **Signal text:** once edited it is the researcher's words, as a renamed theme is; no mark in an output (the heading sibling marks an edit only in the app, with its dashed underline).
+
+### D6. A quote edited elsewhere, shown inside a signal card
+
+The quotes in a signal card ignore quote edits (`design-signals-follow-hide.md` D2, open). In a notebook that means a quote trimmed for stakeholders shows trimmed in its own card and whole in the signal card two paragraphs down. **Recommended: settle D2 as yes**, the edit drawn as an overlay on read (the follow-hide doc's own wording), in the lens and the notebook alike. Its own change.
+
+### D7. Re-analyse and codebook re-runs
+
+- **Re-analyse:** discards the notebook and every edit with it (the 23 Oct and 3 Dec rulings). No change.
+- **A codebook re-run** writes a new snapshot under the same keys, so the model's text can change under an edit. Recommended: **the edit stays** (as a heading rename survives a re-run), and Revert shows the new generated text. This is the "live or frozen" question already open (`design-notebook.md` §20, signal question 1); this proposal answers it for the words only.
+- An edited evidence bullet loses its highlighted phrase: the card already draws a bullet whose fragment no longer matches its text as plain text (`hasValidFragment` in `SignalsPage.tsx`). Its quote is still on the card.
+
+## 4. Strings
+
+New keys, all in `notebook` except the Signals lens's own (21 locales each):
+
+| Key | English | Where |
+|---|---|---|
+| `notebook.removePart` | Remove from This Card | The × on each removable piece (label and tooltip) |
+| `signals.editFinding` / `signals.editClaim` | Edit Finding Name / Edit Claim | VoiceOver names of the editable words (no visible text) |
+
+Reused: `quotes.revertToOriginal` ("Revert to original") for the card's Revert. **Undo names:** `editAction` in `QuotesContext.tsx` names a `/edits` gesture by its key (`editDescription`, `renameTheme`, `renameSection`, else `editQuote`); a signal key would fall through to "Edit Quote", which is wrong. It needs one new name, `editFinding` ("Edit Finding"), and one for a removed piece, `removeFromCard`, in the notebook's own undo names (`undoNames.ts`).
+
+## 5. Not in this proposal
+
+- Rewriting a whole signal card with the model ("make it shorter"): Ask's territory, not this.
+- Per-notebook copies of a finding (D1's alternative).
+- Hiding pieces on the Signals lens itself.

@@ -157,6 +157,27 @@ class TestOutputs:
         assert "Only this." in word and sig["location"] not in word
         assert "Only this." in str(to_ir(r))
 
+    def test_unchanged_it_reads_exactly_as_the_lens_shows_it(self) -> None:
+        from bristlenose.server.notebook_render import _shown_narrative, _signal_block
+
+        for sig in (
+            {"elaboration": "Claim. || Evidence.", "evidence_assertions": [{"id": "a"}]},
+            {"elaboration": "Claim. || Evidence."},
+            {"elaboration": "Only a claim."},
+            {"elaboration": ""},
+        ):
+            row = {"signal": sig, "title": "", "note": "", "card": None}
+            assert _signal_block(row).narrative == _shown_narrative(sig), sig
+
+    def test_the_rest_is_a_piece_of_its_own_where_the_lens_shows_it(self) -> None:
+        from bristlenose.server.notebook_render import _signal_block
+
+        sig = {"elaboration": "Claim. || Evidence."}
+        row = {"signal": sig, "title": "", "note": "", "card": {"text": {"rest": "Mine."}}}
+        assert _signal_block(row).narrative == "Claim. Mine."
+        row["card"] = {"hidden": ["rest"]}
+        assert _signal_block(row).narrative == "Claim."
+
     def test_a_card_with_every_output_piece_removed_draws_no_empty_quote(self) -> None:
         from bristlenose.server.notebook_render import to_rich_html
 

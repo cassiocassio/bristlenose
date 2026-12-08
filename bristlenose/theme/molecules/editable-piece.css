@@ -1,0 +1,153 @@
+/* Molecule: editable-piece — a generated card made the researcher's own.
+ *
+ * A card that came from the analysis (a signal card; next, a discussion item)
+ * is shared from the notebook in the researcher's words. Each piece of it can
+ * be removed, each run of words edited where it stands, and one Revert takes
+ * the whole card back (owner, 8 Dec 2026;
+ * docs/design-notebook-editing-generated.md §0, §6). The behaviour lives in
+ * `frontend/src/islands/notebook/CardPieces.tsx` and the going in
+ * `frontend/src/utils/dissolve.ts`; any card opts in by wrapping its pieces.
+ *
+ *   .bn-piece              one removable piece (a div, an li, a span)
+ *   .bn-piece-remove       its ×: the badge's own (.badge-delete), one at a time
+ *   .bn-piece-text         words the researcher may change in place
+ *   .bn-piece-going        the dissolve: the piece fades and blurs as it turns to dust
+ *   .bn-piece-closing      then the card closes over the gap
+ *   .bn-piece-arriving     a piece put back (undo, Revert)
+ *   .bn-piece-revert       the card's one Revert: the quote card's arrow, top right
+ */
+
+/* The card's container: the Revert sits in its corner. */
+.bn-pieces {
+    position: relative;
+}
+
+/* A piece under the pointer is outlined: what the × would take. One piece at a
+   time, never every × at once (owner, 8 Dec). */
+.bn-piece {
+    position: relative;
+    border-radius: var(--bn-radius-sm);
+}
+
+.bn-pieces-editable .bn-piece:hover {
+    outline: 1px solid var(--bn-colour-border-hover);
+    outline-offset: 3px;
+}
+
+/* Inside a piece that is itself inside a piece, only the innermost one. */
+.bn-pieces-editable .bn-piece:has(.bn-piece:hover) {
+    outline: none;
+}
+
+/* The badge's × (atoms/badge.css .badge-delete): its glyph, size, red and
+   corner. Hidden until its piece is under the pointer or holds the focus. */
+.bn-piece-remove {
+    position: absolute;
+    top: -0.5rem;
+    right: -0.5rem;
+    z-index: 2;
+    width: calc(0.875rem + 0.5px);
+    height: calc(0.875rem + 0.5px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--bn-colour-bg);
+    color: var(--bn-colour-negative);
+    font-size: var(--bn-text-micro);
+    --bn-icon-stem: var(--bn-icon-stem-strong);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--bn-transition-fast);
+}
+
+/* 24 × 24 to hit without a bigger glyph. */
+.bn-piece-remove::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+}
+
+.bn-pieces-editable .bn-piece:hover > .bn-piece-remove,
+.bn-pieces-editable .bn-piece:focus-within > .bn-piece-remove,
+.bn-piece-remove:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.bn-pieces-editable .bn-piece:has(.bn-piece:hover) > .bn-piece-remove {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Pointing at the × shows what will go. */
+.bn-pieces-editable .bn-piece:has(> .bn-piece-remove:hover) {
+    outline-color: color-mix(in srgb, var(--bn-colour-negative) 50%, transparent);
+    background: color-mix(in srgb, var(--bn-colour-negative) 6%, transparent);
+}
+
+/* Words: a click and they are the researcher's to change, where they stand.
+   No field is drawn round them (owner, 8 Dec): the caret is the cue. */
+.bn-pieces-editable .bn-piece-text {
+    cursor: text;
+}
+
+.bn-piece-text[contenteditable="true"] {
+    outline: none;
+}
+
+/* Keyboard focus still shows, for whoever cannot see the caret arrive. */
+.bn-piece-text[contenteditable="true"]:focus-visible {
+    box-shadow: 0 1px 0 var(--bn-colour-accent);
+}
+
+/* The going, after Safari's Hide Distracting Items: the piece fades and blurs
+   while dissolve.ts draws its dust drifting off, then the card closes over it. */
+.bn-piece-going {
+    transition: opacity 0.26s ease, filter 0.26s ease;
+    opacity: 0;
+    filter: blur(2px);
+}
+
+.bn-piece-closing {
+    overflow: hidden;
+    transition: height 0.22s ease, margin 0.22s ease, padding 0.22s ease;
+    margin-block: 0 !important;
+    padding-block: 0 !important;
+    outline: none !important;
+}
+
+.bn-piece-arriving {
+    animation: bn-piece-arrive 0.18s ease both;
+}
+
+@keyframes bn-piece-arrive {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* The card's one Revert: the quote card's arrow (.undo-btn), in the card's top
+   right corner, shown with the card under the pointer once anything differs. */
+.bn-piece-revert {
+    top: var(--bn-space-sm);
+    right: var(--bn-space-sm);
+    z-index: 2;
+}
+
+.bn-pieces-editable:hover .bn-piece-revert,
+.bn-piece-revert:focus-visible {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bn-piece-going { transition: opacity 0.12s linear; filter: none; }
+    .bn-piece-closing { transition: none; }
+    .bn-piece-arriving { animation: none; }
+}
+
+@media print {
+    .bn-piece-remove, .bn-piece-revert { display: none; }
+}

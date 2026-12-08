@@ -444,6 +444,16 @@ function SparkBars({
 
 /** Exported for the style guide, which draws it on fixture signals
  *  (islands/styleGuide/organisms/SignalCard.stories.tsx). */
+/** How the notebook draws a signal card as the researcher's own (CardPieces.tsx). */
+export interface SignalCardPieces {
+  /** The place the card is about, joined to the finding. */
+  place?: string;
+  /** Wrap a removable piece. */
+  piece: (id: string, node: ReactNode, as?: "li") => ReactNode;
+  /** Words the researcher may change: the generated plain text, and how it draws at rest. */
+  text: (id: string, generated: string, rich?: ReactNode) => ReactNode;
+}
+
 export function SignalCard({
   signal,
   allPids,
@@ -454,8 +464,13 @@ export function SignalCard({
   siblingSignals,
   signalIndex,
   elaborationsIn,
+  pieces,
 }: {
   signal: UnifiedSignal;
+  /** The notebook's treatment (docs/design-notebook-editing-generated.md §0):
+   *  each piece wrapped so it can be removed, the words editable, and the place
+   *  joined to the finding. Absent, the card draws as the lens always has. */
+  pieces?: SignalCardPieces;
   allPids: string[];
   isSentiment: boolean;
   /** Has the elaborated fetch come back? Distinguishes "no finding yet" from
@@ -549,6 +564,7 @@ export function SignalCard({
   }, [flashRequest]);
   const assertions = signal.evidenceAssertions ?? [];
   const narrative = signal.elaboration ? splitLead(signal.elaboration) : null;
+  const wrap = (id: string, node: ReactNode, as?: "li") => (pieces ? pieces.piece(id, node, as) : node);
 
   return (
     // The pointer's shortcut for what the list's row already does by keyboard; the
@@ -600,6 +616,7 @@ export function SignalCard({
           See design-signal-card.md §7. */}
       <div className="signal-card-top">
         <div className="signal-card-right">
+          {wrap("chip", <>
           <SignalHero
             signal={signal}
             isSentiment={isSentiment}
@@ -642,6 +659,7 @@ export function SignalCard({
               />
             </div>
           )}
+          </>)}
         </div>
         {/* No eyebrow on either branch. The location is the heading above this
             run of cards and is stated once there — printing it again on every
@@ -661,12 +679,32 @@ export function SignalCard({
               the card grow a headline under the reader a moment later.
               Returned and still absent: nothing. A card that cannot carry a
               finding should not pretend to. */}
-          {signal.signalName ? (
+          {pieces ? (
+            // The place, which the lens says once above its run of cards, is
+            // joined to the finding: alone in a notebook, the card must say it
+            // (owner, 8 Dec 2026). A line break after the colon.
+            (signal.signalName || pieces.place) && wrap("headline",
+              <div className="signal-card-location">
+                {pieces.place ? <span className="bn-nb-signal-place">{`${pieces.place}:`}</span> : null}
+                {signal.signalName ? pieces.text("finding", signal.signalName) : null}
+              </div>,
+            )
+          ) : signal.signalName ? (
             <div className="signal-card-location">{signal.signalName}</div>
           ) : !elaborationsIn ? (
             <div className="signal-card-location signal-card-location-pending" aria-hidden="true" />
           ) : null}
-          {signal.elaboration && (
+          {signal.elaboration && narrative && pieces ? (
+            // The claim, and the rest when the lens shows it, as words of
+            // their own (notebook_render._signal_block reads the same ids).
+            <div className="signal-elaboration bn-lead-para" data-testid="signal-elaboration">
+              {wrap("claim",
+                <p className="bn-lead-claim"><strong>{pieces.text("claim", narrative.lead)}</strong></p>)}
+              {!(assertions.length > 0 || signal.hadEvidenceAssertions) && narrative.rest
+                ? wrap("rest", <p className="bn-lead-rest">{pieces.text("rest", narrative.rest)}</p>)
+                : null}
+            </div>
+          ) : signal.elaboration && (
             <div
               className="signal-elaboration bn-lead-para"
               data-testid="signal-elaboration"
@@ -681,6 +719,7 @@ export function SignalCard({
               assertions={assertions}
               quotes={signal.quotes}
               onRevealQuote={revealEvidenceQuote}
+              pieces={pieces}
             />
           )}
           {/* Readings folded into this card. They cite essentially the same
@@ -715,15 +754,18 @@ export function SignalCard({
       </div>
 
       <div className="signal-card-quotes">
-        {visibleQuotes.map((q, i) => (
-          <QuoteBlock
-            key={i}
-            quote={q}
-            isSentiment={isSentiment}
-            sequenceMeta={sequenceMetas[i]}
-            isDissenting={q === dissenting}
-          />
-        ))}
+        {visibleQuotes.map((q, i) => {
+          const block = (
+            <QuoteBlock
+              key={i}
+              quote={q}
+              isSentiment={isSentiment}
+              sequenceMeta={sequenceMetas[i]}
+              isDissenting={q === dissenting}
+            />
+          );
+          return pieces ? <Fragment key={q.quoteId}>{wrap(`q:${q.quoteId}`, block)}</Fragment> : block;
+        })}
         <div
           className="signal-card-expansion"
           ref={expansionRef}
@@ -740,7 +782,7 @@ export function SignalCard({
         </div>
       </div>
 
-      <div className="signal-card-footer">
+      {wrap("footer", <div className="signal-card-footer">
         {collapsedQuotes.length > 0 ? (
           <button
             type="button"
@@ -760,7 +802,7 @@ export function SignalCard({
           quotes={signal.quotes}
           accentVar={selectionAccent}
         />
-      </div>
+      </div>)}
     </div>
   );
 }
@@ -782,9 +824,13 @@ function EvidenceAssertions({
   assertions,
   quotes,
   onRevealQuote,
+  pieces,
 }: {
   assertions: SignalEvidenceAssertion[];
   quotes: UnifiedQuote[];
+  /** The notebook's treatment: each bullet removable and its words editable;
+   *  the participant's badge stays as it is. */
+  pieces?: SignalCardPieces;
   /** Flash the quote this bullet came from (opening the overflow if it is folded). */
   onRevealQuote: (quoteId: string) => void;
 }) {
@@ -802,8 +848,8 @@ function EvidenceAssertions({
         const source = quotes.find((quote) => quote.quoteId === assertion.source_quote_id);
         const reveal = () => onRevealQuote(assertion.source_quote_id);
 
-        return (
-          <li key={assertion.id}>
+        const words = (
+          <>
             {before}
             {hasValidFragment && (
               // The words that picked the quote out: hover shows they can be pressed, and
@@ -833,8 +879,9 @@ function EvidenceAssertions({
               </span>
             )}
             {after}
-            {" "}
-            {/* The same badge as on the quote, doing the same thing: the transcript at that moment. */}
+          </>
+        );
+        const badge = (
             <PersonBadge
               code={assertion.participant_id}
               role="participant"
@@ -844,6 +891,21 @@ function EvidenceAssertions({
                 ? momentPlace("navigate", source.sessionId, source.startSeconds, source.sessionId)
                 : undefined}
             />
+        );
+        if (pieces) {
+          const id = `b:${assertion.id}`;
+          return (
+            <Fragment key={assertion.id}>
+              {pieces.piece(id, <>{pieces.text(id, assertion.text, words)}{" "}{badge}</>, "li")}
+            </Fragment>
+          );
+        }
+        return (
+          <li key={assertion.id}>
+            {words}
+            {" "}
+            {/* The same badge as on the quote, doing the same thing: the transcript at that moment. */}
+            {badge}
           </li>
         );
       })}

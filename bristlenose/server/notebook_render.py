@@ -148,13 +148,17 @@ def _signal_block(row: dict[str, Any]) -> Block:
     label = str(sig.get("label") or sig.get("group_name") or "")
     place = str(sig.get("location") or "")
     finding = str(text.get("finding", sig.get("signal_name") or ""))
-    narrative = str(text.get("claim", _shown_narrative(sig)))
+    # The narrative as the lens shows it (_shown_narrative), piece by piece: the
+    # claim, then the rest only on a card that never had evidence assertions.
+    lead, _, rest = str(sig.get("elaboration") or "").partition("||")
+    claim_only = bool(sig.get("evidence_assertions") or sig.get("had_evidence_assertions"))
+    claim = "" if "claim" in hidden else str(text.get("claim", lead.strip()))
+    tail = "" if claim_only or "rest" in hidden else str(text.get("rest", rest.strip()))
+    narrative = " ".join(part for part in (claim, tail) if part)
     if "chip" in hidden:
         label = ""
     if "headline" in hidden:
         place = finding = ""
-    if "claim" in hidden:
-        narrative = ""
     return Block(
         "signal", title=row["title"], note=row["note"],
         label=label, place=place, finding=finding, narrative=narrative,

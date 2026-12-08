@@ -1,0 +1,342 @@
+/**
+ * A generated card made the researcher's own, in the notebook (owner, 8 Dec
+ * 2026; docs/design-notebook-editing-generated.md §0, §6). Any card opts in by
+ * wrapping itself in <CardPieces> and its parts in <Piece> and <PieceText>:
+ *
+ * - a <Piece> under the pointer is outlined and shows its own × (one at a
+ *   time); the × blows it away (utils/dissolve.ts) and the block hides it;
+ * - a <PieceText> is editable where it stands on a click: Return keeps, Escape
+ *   puts the words back, leaving it keeps; no field is drawn round it;
+ * - one Revert, top right, takes the whole card back to the generated one;
+ * - every removal, edit and Revert is one step of Edit ▸ Undo (`UndoStore`,
+ *   which the notebook's one timeline already reads).
+ *
+ * Nothing here knows what a signal is: the card names its piece ids, and the
+ * block keeps its version (`cardVersion.ts`, stored as `notebook_blocks.card`).
+ */
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ElementType,
+  type ReactNode,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { Icon } from "../../components/Icon";
+import { pushUndo } from "../../contexts/UndoStore";
+import { dissolve, undissolve } from "../../utils/dissolve";
+import { isEdited, isHidden, sameVersion, textOf, withHidden, withText, type CardVersion } from "./cardVersion";
+
+/** Undo names (`undo.undo.<name>`); the notebook's strings carry them. */
+export type PieceUndoName = "removePiece" | "editPiece" | "revertCard";
+
+interface PiecesApi {
+  version: CardVersion | null;
+  editable: boolean;
+  /** Pieces drawn now, so the last one cannot be removed. */
+  register: (id: string) => () => void;
+  shownCount: () => number;
+  change: (next: CardVersion | null, name: PieceUndoName) => void;
+  arriving: ReadonlySet<string>;
+}
+
+const PiecesContext = createContext<PiecesApi | null>(null);
+
+export interface CardPiecesProps {
+  /** The block's own version of the card; null is as generated. */
+  version: CardVersion | null;
+  /** Keep a new version (the block saves it with the page). */
+  onChange: (next: CardVersion | null) => void;
+  /** Read-only notebook, or an export: the card as the version says, no controls. */
+  readOnly?: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+export function CardPieces({ version, onChange, readOnly, className, children }: CardPiecesProps) {
+  const { t } = useTranslation("notebook");
+  // Undo and redo run later, against whatever the block's setter is then.
+  const onChangeRef = useRef(onChange);
+  useLayoutEffect(() => {
+    onChangeRef.current = onChange;
+  });
+  const shown = useRef(new Set<string>());
+  const register = useCallback((id: string) => {
+    shown.current.add(id);
+    return () => {
+      shown.current.delete(id);
+    };
+  }, []);
+  // Pieces that come back (undo, Revert) arrive rather than pop in: the
+  // version before this one, held as state (React's "adjust on a prop change").
+  const [prev, setPrev] = useState(version);
+  const [arriving, setArriving] = useState<ReadonlySet<string>>(() => new Set());
+  if (prev !== version) {
+    setPrev(version);
+    setArriving(new Set((prev?.hidden ?? []).filter((id) => !isHidden(version, id))));
+  }
+  // What an act changes from, read when it happens.
+  const before = useRef(version);
+  useEffect(() => {
+    before.current = version;
+  }, [version]);
+
+  const change = useCallback(
+    (next: CardVersion | null, name: PieceUndoName) => {
+      const was = before.current;
+      if (sameVersion(was, next)) return;
+      onChangeRef.current(next);
+      pushUndo({
+        action: name,
+        undo: () => onChangeRef.current(was),
+        redo: () => onChangeRef.current(next),
+      });
+    },
+    [],
+  );
+  const api = useMemo<PiecesApi>(
+    () => ({
+      version,
+      editable: !readOnly,
+      register,
+      shownCount: () => shown.current.size,
+      change,
+      arriving,
+    }),
+    [version, readOnly, register, change, arriving],
+  );
+  const changed = version !== null;
+  return (
+    <PiecesContext.Provider value={api}>
+      <div className={`bn-pieces${readOnly ? "" : " bn-pieces-editable"}${className ? ` ${className}` : ""}`}>
+        {changed && !readOnly ? (
+          <button
+            type="button"
+            className="action-btn undo-btn visible bn-piece-revert"
+            aria-label={t("revertCard")}
+            title={t("revertCard")}
+            onClick={() => change(null, "revertCard")}
+          >
+            <Icon name="revert" decorative />
+          </button>
+        ) : null}
+        {children}
+      </div>
+    </PiecesContext.Provider>
+  );
+}
+
+export interface PieceProps {
+  /** The piece's id in the block's version (stable across re-analysis where it can be). */
+  id: string;
+  as?: ElementType;
+  className?: string;
+  children: ReactNode;
+}
+
+/** A removable piece of a card. Outside <CardPieces> it draws as it is. */
+export function Piece({ id, as: Tag = "div", className, children }: PieceProps) {
+  const ctx = useContext(PiecesContext);
+  const { t } = useTranslation("notebook");
+  const ref = useRef<HTMLElement | null>(null);
+  const [going, setGoing] = useState(false);
+  const hidden = ctx ? isHidden(ctx.version, id) : false;
+  const register = ctx?.register;
+  useEffect(() => (register && !hidden ? register(id) : undefined), [register, id, hidden]);
+  if (!ctx) return <Tag className={className}>{children}</Tag>;
+  if (hidden) return null;
+  const remove = () => {
+    const el = ref.current;
+    if (!el || going || ctx.shownCount() <= 1) return;
+    setGoing(true);
+    const next = withHidden(ctx.version, id, true);
+    void dissolve(el).then(() => {
+      setGoing(false);
+      ctx.change(next, "removePiece");
+      // Gone from the page by the next frame; if it is still here (the block
+      // went read-only meanwhile), it is drawn whole again.
+      requestAnimationFrame(() => {
+        if (el.isConnected) undissolve(el);
+      });
+    });
+  };
+  const cls = ["bn-piece", ctx.arriving.has(id) ? "bn-piece-arriving" : "", className ?? ""].filter(Boolean).join(" ");
+  return (
+    <Tag ref={ref} className={cls} data-piece={id}>
+      {ctx.editable ? (
+        <button
+          type="button"
+          className="bn-piece-remove"
+          aria-label={t("removePiece")}
+          title={t("removePiece")}
+          onClick={(e) => {
+            e.stopPropagation();
+            remove();
+          }}
+        >
+          <Icon name="close" decorative />
+        </button>
+      ) : null}
+      {children}
+    </Tag>
+  );
+}
+
+/** The character offset in `el`'s text at a point, for putting the caret where
+ *  the click was once the words become editable. */
+function offsetAt(el: HTMLElement, x: number, y: number): number | null {
+  const doc = el.ownerDocument as Document & {
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+  };
+  let node: Node | null = null;
+  let offset = 0;
+  const pos = doc.caretPositionFromPoint?.(x, y);
+  if (pos) {
+    node = pos.offsetNode;
+    offset = pos.offset;
+  } else {
+    const range = doc.caretRangeFromPoint?.(x, y);
+    if (range) {
+      node = range.startContainer;
+      offset = range.startOffset;
+    }
+  }
+  if (!node || !el.contains(node)) return null;
+  const pre = doc.createRange();
+  pre.selectNodeContents(el);
+  pre.setEnd(node, offset);
+  return pre.toString().length;
+}
+
+function placeCaret(el: HTMLElement, at: number | null): void {
+  const text = el.firstChild;
+  const sel = el.ownerDocument.getSelection();
+  if (!sel) return;
+  const range = el.ownerDocument.createRange();
+  if (text && text.nodeType === Node.TEXT_NODE) {
+    const n = Math.min(at ?? text.textContent!.length, text.textContent!.length);
+    range.setStart(text, n);
+  } else {
+    range.selectNodeContents(el);
+    range.collapse(false);
+  }
+  range.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+export interface PieceTextProps {
+  id: string;
+  /** The generated words, as plain text: what an edit starts from and Revert returns to. */
+  generated: string;
+  /** How the generated words draw at rest, if richer than plain text (a highlight). */
+  children?: ReactNode;
+  as?: ElementType;
+  className?: string;
+}
+
+/** Words of a card the researcher may change where they stand. */
+export function PieceText({ id, generated, children, as: Tag = "span", className }: PieceTextProps) {
+  const ctx = useContext(PiecesContext);
+  const ref = useRef<HTMLElement | null>(null);
+  const [editing, setEditing] = useState<{ at: number | null } | null>(null);
+  // Return keeps the words and then leaves the field, whose blur would keep
+  // them a second time (two undo steps for one edit): one finish per edit.
+  const open = useRef(false);
+  const words = ctx ? textOf(ctx.version, id, generated) : generated;
+  const edited = ctx ? isEdited(ctx.version, id) : false;
+
+  // Editing: the element's words are the browser's, not React's, until kept.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!editing || !el) return;
+    el.textContent = words;
+    el.focus();
+    placeCaret(el, editing.at);
+    // Only on entering: the words are the browser's from here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+
+  if (!ctx) return <Tag className={className}>{children ?? generated}</Tag>;
+
+  const start = (at: number | null) => {
+    if (!ctx.editable || editing) return;
+    open.current = true;
+    setEditing({ at });
+  };
+  const finish = (keep: boolean) => {
+    const el = ref.current;
+    if (!open.current || !el) return;
+    open.current = false;
+    const typed = (el.textContent ?? "").replace(/\s+/g, " ");
+    setEditing(null);
+    if (keep) ctx.change(withText(ctx.version, id, typed, generated), "editPiece");
+  };
+  const cls = ["bn-piece-text", className ?? ""].filter(Boolean).join(" ");
+  if (editing) {
+    return (
+      <Tag
+        ref={ref}
+        className={cls}
+        data-piece-text={id}
+        contentEditable="true"
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="false"
+        onBlur={() => finish(true)}
+        onKeyDown={(e: React.KeyboardEvent) => {
+          // Return and Escape are the field's, never the page's (or the notebook
+          // would select the block, or leave it).
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            e.stopPropagation();
+            finish(true);
+            ref.current?.blur();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            finish(false);
+          }
+        }}
+        onPaste={(e: React.ClipboardEvent) => {
+          // Plain words only, on one line.
+          e.preventDefault();
+          const text = e.clipboardData.getData("text/plain").replace(/\s+/g, " ");
+          document.execCommand("insertText", false, text);
+        }}
+        onDrop={(e: React.DragEvent) => e.preventDefault()}
+      />
+    );
+  }
+  return (
+    <Tag
+      ref={ref}
+      className={cls}
+      data-piece-text={id}
+      data-edited={edited || undefined}
+      tabIndex={ctx.editable ? 0 : undefined}
+      onClick={(e: React.MouseEvent) => {
+        // A link or a control inside the words keeps its own click.
+        if ((e.target as HTMLElement).closest("a, button")) return;
+        if (window.getSelection()?.toString()) return;
+        start(ref.current ? offsetAt(ref.current, e.clientX, e.clientY) : null);
+      }}
+      onKeyDown={(e: React.KeyboardEvent) => {
+        if (e.key === "Enter" && e.target === ref.current) {
+          e.preventDefault();
+          e.stopPropagation();
+          start(null);
+        }
+      }}
+    >
+      {edited ? words : (children ?? words)}
+    </Tag>
+  );
+}

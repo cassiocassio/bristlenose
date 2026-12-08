@@ -100,6 +100,12 @@ with rows built from those very studies.
 holds the set B totals. Talismanic passes; the other three are strict xfails
 that will flip when the forecast learns length.
 
+**Update, 8 Dec 2026: the forecast learned length** (`docs/design-cost-forecast-phase1.md`
+§Length). Rows rebuilt from the same runs (set A + `t61m-fossda`, so set B is
+still held out), each with a line of tokens against session length, put set B
+at 1.23×, 0.89×, 1.17× and 1.08× for the whole forecast (FOSSDA, talismanic,
+escuela, sapporo), and the three xfails pass.
+
 Before these rows, with only the pooled cohort, the old default `gpt-5.6-terra`
 read about 4× low on FOSSDA and talismanic (the re-measure's runs: $0.51
 forecast against $2.06 measured on FOSSDA).

@@ -10,14 +10,22 @@ it reads the project's own ``llm-calls.jsonl`` for cohort medians, falls
 back to shipped baselines in ``cohort-baselines.json``, and returns
 ``None`` when neither matches. Set ``BRISTLENOSE_LLM_FORECAST=legacy`` to
 short-circuit to the pre-Slice-C constant.
+
+Since 8 Dec 2026 it also reads interview length. A shipped row may carry a
+fixed part and a rate per 1,000 estimated tokens of spoken text
+(``session_length_tokens``), and a caller that knows its sessions' lengths
+gets fixed + rate x length per stage instead of one median per session. See
+``docs/design-cost-forecast-phase1.md`` § "Length".
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import statistics
 from collections import defaultdict
+from collections.abc import Sequence
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -155,6 +163,47 @@ _PER_RUN_N_THRESHOLD = 1
 # what every unseen model got before 21 Sep 2026, including three of the
 # four cloud providers' current defaults.
 _GENERIC_COHORT = "*"
+
+
+#: A transcript line's ``[00:02] [p1] (Name) `` prefix: timecode, speaker code,
+#: optional label. Not speech, so not counted in a session's length.
+_LINE_PREFIX = re.compile(r"^\[[0-9:]+\]\s*(\[[^\]]+\]\s*)?(\([^)]*\)\s*)?")
+
+
+def session_length_tokens(text: str) -> float:
+    """A session's length in estimated tokens of spoken text.
+
+    One token per four characters, and one per character of a script written
+    without spaces (kana, Han, Thai: the class ``reading_length`` uses). Words
+    would call a Japanese session of 1,000 tokens 194 words; characters alone
+    would call it a quarter of its size. Measured on s08 prompts, 7 Dec 2026:
+    Latin text is 0.24-0.28 tokens a character on all three providers, Japanese
+    0.90-0.95, so this one number tracks every provider's prompt within a few
+    percent.
+    """
+    from bristlenose.stages.s06_merge_transcript import _NO_SPACE_CHAR
+
+    no_space = len(_NO_SPACE_CHAR.findall(text))
+    return (len(text) - no_space) / 4 + no_space
+
+
+def transcript_file_length(path: Path) -> float | None:
+    """``session_length_tokens`` of a transcript ``.txt`` on disk.
+
+    Skips the ``#`` header and each line's timecode, code and label, so the
+    figure matches one taken from the segments before the file was written.
+    ``None`` when the file cannot be read.
+    """
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return None
+    speech = "".join(
+        _LINE_PREFIX.sub("", line)
+        for line in lines
+        if line.strip() and not line.startswith("#")
+    )
+    return session_length_tokens(speech)
 
 
 def estimate_cost(
@@ -367,15 +416,56 @@ def _is_per_session_stage(stage_id: str) -> bool:
     return str(stage_id).startswith(_PER_SESSION_STAGE_PREFIXES)
 
 
+_RATE_KEYS = (
+    "input_tokens_fixed", "input_tokens_per_1k",
+    "output_tokens_fixed", "output_tokens_per_1k",
+)
+
+
+def _row_rate(row: dict[str, Any]) -> tuple[str, float, float, float, float] | None:
+    """A row's length fit, ``(basis, in_fixed, in_per_1k, out_fixed, out_per_1k)``.
+
+    ``basis`` is ``"session"`` (the stage's tokens for one session, against
+    that session's length) or ``"study"`` (the stage's tokens for a whole run,
+    against the study's total). ``None`` for a row fitted before 8 Dec 2026,
+    or one with too little data to fit: it is priced by its median.
+    """
+    basis = row.get("length_basis")
+    if basis not in ("session", "study"):
+        return None
+    values: list[float] = []
+    for key in _RATE_KEYS:
+        value = row.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+            return None
+        values.append(float(value))
+    in_fixed, in_rate, out_fixed, out_rate = values
+    return basis, in_fixed, in_rate, out_fixed, out_rate
+
+
+def _rated_stages(baseline_rows: list[dict[str, Any]]) -> set[str]:
+    """Stages whose shipped row can be priced by length."""
+    return {
+        str(row.get("stage_id", "")) for row in baseline_rows
+        if _row_rate(row) is not None
+    }
+
+
 def _forecast_from_baselines(
     baseline_rows: list[dict[str, Any]],
     n_sessions: int,
     skip_stages: set[str] | None = None,
+    session_lengths: Sequence[float] | None = None,
+    study_length: float | None = None,
 ) -> tuple[int, int] | None:
-    """Sum baseline medians per stage; multiply per-session stages by n_sessions.
+    """Sum baseline tokens per stage, by length where the row and caller allow.
 
-    Per-session vs per-run is inferred from ``stage_id``: stages 5b/8/9/11c are
-    per-session (one row per participant), stages 10/11 are per-run.
+    With ``session_lengths`` (one per session priced, in
+    ``session_length_tokens``) a row with a length fit is priced as
+    fixed + rate x length: per session for a ``"session"`` row, once on
+    ``study_length`` (default: their sum) for a ``"study"`` row. Every other
+    row, and every row when lengths are unknown, is its median, multiplied by
+    ``n_sessions`` for a per-session stage.
 
     ``skip_stages`` names stages the local log already answered for, so the
     two sources compose instead of competing — local where it is trusted,
@@ -384,11 +474,28 @@ def _forecast_from_baselines(
     if not baseline_rows:
         return None
     skip = skip_stages or set()
-    total_in = 0
-    total_out = 0
+    lengths = list(session_lengths) if session_lengths is not None else None
+    if lengths is not None and len(lengths) != n_sessions:
+        lengths = None
+    study = study_length if study_length is not None else (
+        sum(lengths) if lengths is not None else None
+    )
+    total_in = 0.0
+    total_out = 0.0
     for row in baseline_rows:
         stage_id = str(row.get("stage_id", ""))
         if stage_id in skip:
+            continue
+        rate = _row_rate(row) if lengths is not None else None
+        if rate is not None and study is not None:
+            basis, in_fixed, in_rate, out_fixed, out_rate = rate
+            if basis == "session":
+                for length in lengths or []:
+                    total_in += in_fixed + in_rate * length / 1000
+                    total_out += out_fixed + out_rate * length / 1000
+            else:
+                total_in += in_fixed + in_rate * study / 1000
+                total_out += out_fixed + out_rate * study / 1000
             continue
         med_in = row.get("median_input_tokens")
         med_out = row.get("median_output_tokens")
@@ -399,7 +506,7 @@ def _forecast_from_baselines(
         total_out += med_out * multiplier
     if total_in == 0 and total_out == 0:
         return None
-    return total_in, total_out
+    return round(total_in), round(total_out)
 
 
 def cohort_medians(family: str, major: str, stage_id: str) -> tuple[int, int] | None:
@@ -424,6 +531,8 @@ def estimate_pipeline_cost(
     model: str,
     n_sessions: int,
     run_dir: Path | None = None,
+    session_lengths: Sequence[float] | None = None,
+    study_length: float | None = None,
 ) -> float | None:
     """Estimate total LLM cost for a pipeline run before it starts.
 
@@ -441,6 +550,16 @@ def estimate_pipeline_cost(
     Steps 2 and 3 **compose**: a project with plenty of per-session rows and
     a single per-run row uses its own numbers for the former and the shipped
     ones for the latter, rather than discarding either.
+
+    **Length.** ``session_lengths`` are the priced sessions' lengths
+    (``session_length_tokens``, one per session, so ``n_sessions`` of them);
+    ``study_length`` is the whole study's, which the per-run stages read
+    (default: the sum). When they are given, a shipped row with a length fit
+    takes precedence over the local medians for its stage: a median of one
+    study's sessions is calibrated to that study's interview length, and read
+    4x high on two-minute interviews (8 Dec 2026). Local medians still answer
+    for stages no shipped row prices by length. Without lengths, nothing
+    changes.
     """
     if n_sessions <= 0:
         return None
@@ -461,15 +580,26 @@ def estimate_pipeline_cost(
     total_out = 0
     covered: set[str] = set()
 
+    baseline_rows = _baseline_lookup(family, major)
+    lengths_known = session_lengths is not None and len(session_lengths) == n_sessions
+    by_length = _rated_stages(baseline_rows) if lengths_known else set()
+
     if run_dir is not None:
-        buckets = _scan_local_jsonl(run_dir, family, major)
+        buckets = {
+            stage: bucket
+            for stage, bucket in _scan_local_jsonl(run_dir, family, major).items()
+            if stage not in by_length
+        }
         local = _forecast_from_local(buckets, n_sessions)
         if local is not None:
             total_in, total_out = local
             covered = _local_covered_stages(buckets)
 
-    baseline_rows = _baseline_lookup(family, major)
-    baseline = _forecast_from_baselines(baseline_rows, n_sessions, skip_stages=covered)
+    baseline = _forecast_from_baselines(
+        baseline_rows, n_sessions, skip_stages=covered,
+        session_lengths=session_lengths if lengths_known else None,
+        study_length=study_length,
+    )
     if baseline is not None:
         total_in += baseline[0]
         total_out += baseline[1]

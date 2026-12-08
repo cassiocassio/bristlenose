@@ -638,8 +638,17 @@ def sessions_still_to_analyse(
     edited since still reads as done here, so the figure is the cost of the new work, not a quote.
     No manifest (a first run) is every session.
     """
+    return len(session_ids_still_to_analyse(manifest, session_ids))
+
+
+def session_ids_still_to_analyse(
+    manifest: PipelineManifest | None,
+    session_ids: Iterable[str],
+) -> list[str]:
+    """The sessions `sessions_still_to_analyse` counts, by id, in the order given, so the
+    estimate can price each by its length."""
     done = get_completed_session_ids(manifest, STAGE_QUOTE_EXTRACTION)
-    return sum(1 for sid in session_ids if sid not in done)
+    return [sid for sid in session_ids if sid not in done]
 
 
 def get_completed_session_ids(

@@ -21,6 +21,7 @@ same rule in SQL (``SourceFilesReader.swift``, held to this one by
 from __future__ import annotations
 
 import logging
+import re
 import shlex
 from pathlib import Path
 
@@ -66,14 +67,37 @@ def needs_reanalysis(slot: speaker_slots.Slot) -> bool:
     return (slot.slot_code[:1] == "p") != (speaker_slots.kind_prefix(slot.row) == "p")
 
 
-def _cost(request: Request, project: Project) -> float | None:
+def _lengths(output_dir: Path, session_id: str) -> tuple[list[float] | None, float | None]:
+    """The session's length and the study's, from the transcripts on disk, so the
+    estimate prices this interview's length rather than a typical one's. ``None``s
+    when the session's transcript is not there."""
+    from bristlenose.llm.pricing import transcript_file_length
+
+    if not re.fullmatch(r"s\d+", session_id):  # a path from the URL is never joined on
+        return None, None
+    transcripts = output_dir / "transcripts-raw"
+    session = transcript_file_length(transcripts / f"{session_id}.txt")
+    if session is None:
+        return None, None
+    study = sum(
+        length for path in sorted(transcripts.glob("s*.txt"))
+        if (length := transcript_file_length(path)) is not None
+    )
+    return [session], study
+
+
+def _cost(request: Request, project: Project, session_id: str) -> float | None:
     try:
         from bristlenose.config import load_settings
         from bristlenose.llm.pricing import estimate_pipeline_cost
 
         settings = getattr(request.app.state, "settings", None) or load_settings()
-        run_dir = Path(project.output_dir) / ".bristlenose"
-        return estimate_pipeline_cost(settings.llm_model, 1, run_dir)
+        output_dir = Path(project.output_dir)
+        lengths, study = _lengths(output_dir, session_id)
+        return estimate_pipeline_cost(
+            settings.llm_model, 1, output_dir / ".bristlenose",
+            session_lengths=lengths, study_length=study,
+        )
     except Exception:  # an estimate never blocks the act — but say why it is missing
         logger.warning("Could not estimate a session re-analysis's cost", exc_info=True)
         return None
@@ -90,7 +114,7 @@ def get_reanalyse(project_id: int, session_id: str, request: Request) -> Reanaly
         needed = any(needs_reanalysis(s) for s in slots)
         return ReanalyseInfo(
             needed=needed,
-            cost_usd=_cost(request, project) if needed else None,
+            cost_usd=_cost(request, project, session_id) if needed else None,
             running=run_in_progress(Path(project.output_dir)),
             command=_command(project),
         )

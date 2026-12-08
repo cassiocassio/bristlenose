@@ -391,7 +391,9 @@ class TestShippedBaselinesServeNewUsers:
         from bristlenose.llm import pricing
 
         blob = json.loads(Path(pricing._BASELINES_PATH).read_text(encoding="utf-8"))
-        for forbidden in ("session_id", "run_id", "prompt_sha", "elapsed_ms"):
+        for forbidden in (
+            "session_id", "run_id", "prompt_sha", "elapsed_ms", "input_chars", "_lengths",
+        ):
             assert forbidden not in json.dumps(blob)
 
     @pytest.mark.parametrize("model", sorted(PRICING))
@@ -462,19 +464,29 @@ class TestShippedBaselinesServeNewUsers:
         assert rows
         assert {r["model_family"] for r in rows} == {"*"}
 
+    # Each session's length in the four public studies, as the CLI measures it
+    # (`pricing.session_length_tokens` of its transcript, estimated tokens of
+    # speech), so the backtests below are priced the way a real run is.
+    _FOSSDA = [6123, 9748, 18627, 7989, 15822, 4413, 11324, 6350, 4749, 4217]
+    _TALISMANIC = [3573, 5156, 6157]
+    _ESCUELA = [640, 632]
+    _SAPPORO = [1021, 970]
+
     # Whole-run token totals measured on FOSSDA, 2 Dec 2026, through `analyze`
-    # (docs/research/gemini-4-hydrogen-2026-12.md): (model, sessions, input,
+    # (docs/research/gemini-4-hydrogen-2026-12.md): (model, lengths, input,
     # output). Kept as tokens so a price change moves both sides together.
     # Before Gemini had baseline rows the forecast read 6-13x low on these.
+    # The rows were fitted on these very runs, so this is in-sample: it pins the
+    # fit, not how well it carries to a study it has not seen.
     _GEMINI_MEASURED = [
-        ("gemini-4-hydrogen", 10, 373_456, 358_882),
-        ("gemini-4-hydrogen", 2, 54_007, 53_182),
-        ("gemini-3.8-flash", 10, 324_150, 502_452),
+        pytest.param("gemini-4-hydrogen", _FOSSDA, 373_456, 358_882, id="hydrogen-fossda"),
+        pytest.param("gemini-4-hydrogen", _FOSSDA[8:], 54_007, 53_182, id="hydrogen-fossda-s9-s10"),
+        pytest.param("gemini-3.8-flash", _FOSSDA, 324_150, 502_452, id="flash-fossda"),
     ]
 
-    @pytest.mark.parametrize(("model", "n", "inp", "out"), _GEMINI_MEASURED)
+    @pytest.mark.parametrize(("model", "lengths", "inp", "out"), _GEMINI_MEASURED)
     def test_gemini_forecast_is_near_what_the_run_cost(
-        self, model: str, n: int, inp: int, out: int, tmp_path,
+        self, model: str, lengths: list[int], inp: int, out: int, tmp_path,
     ) -> None:
         """Gemini thinks, and its thinking is billed as output: the pooled
         cohort, mostly Claude, priced none of it. Within 1.5x either way."""
@@ -486,37 +498,32 @@ class TestShippedBaselinesServeNewUsers:
 
         _load_baselines.cache_clear()
         actual = estimate_cost(model, inp, out)
-        forecast = estimate_pipeline_cost(model, n, run_dir=tmp_path)
+        forecast = estimate_pipeline_cost(
+            model, len(lengths), run_dir=tmp_path, session_lengths=lengths,
+        )
         assert actual and forecast
         assert actual / 1.5 <= forecast <= actual * 1.5, (
-            f"{model} x{n}: forecast ${forecast:.2f}, measured ${actual:.2f}"
+            f"{model} x{len(lengths)}: forecast ${forecast:.2f}, measured ${actual:.2f}"
         )
 
     # Whole-run token totals of `analyze` at the ChatGPT default, 5 Dec 2026, on
     # the four public studies (docs/research/chatgpt-at-scale-2026-12.md). These
     # are the HELD-OUT set: the gpt-6.1-terra rows were built from a second,
     # independent run of each study, so this is not a run scored against itself.
-    # The forecast multiplies one per-session median by the session count and
-    # never sees a transcript's length, which on these runs is most of the cost
-    # ($0.017 + $0.0077 per 1k transcript tokens a session, R^2 0.80). So it
-    # reads low on long interviews and high on short ones, and more rows cannot
-    # fix that; the xfails flip when the forecast learns length.
-    _LENGTH_BLIND = pytest.mark.xfail(
-        strict=True, reason="forecast counts sessions, not transcript length"
-    )
+    # Until 8 Dec 2026 the forecast multiplied one per-session median by the
+    # session count and never saw a transcript's length, which on these runs is
+    # most of the cost: it read 0.64x on FOSSDA and 2.7x on escuela, and three of
+    # these were strict xfails. Priced by length they land 0.83-1.37x.
     _CHATGPT_MEASURED = [
-        pytest.param("gpt-6.1-terra", 3, 90_952, 44_081, id="talismanic-3x4.5k-words"),
-        pytest.param("gpt-6.1-terra", 10, 379_191, 159_378, id="fossda-10x4.9k-words",
-                     marks=_LENGTH_BLIND),
-        pytest.param("gpt-6.1-terra", 2, 19_947, 7_925, id="escuela-2x500-words",
-                     marks=_LENGTH_BLIND),
-        pytest.param("gpt-6.1-terra", 2, 22_796, 10_160, id="sapporo-2x1.7k-chars",
-                     marks=_LENGTH_BLIND),
+        pytest.param("gpt-6.1-terra", _TALISMANIC, 90_952, 44_081, id="talismanic-3x4.5k-words"),
+        pytest.param("gpt-6.1-terra", _FOSSDA, 379_191, 159_378, id="fossda-10x4.9k-words"),
+        pytest.param("gpt-6.1-terra", _ESCUELA, 19_947, 7_925, id="escuela-2x500-words"),
+        pytest.param("gpt-6.1-terra", _SAPPORO, 22_796, 10_160, id="sapporo-2x1.7k-chars"),
     ]
 
-    @pytest.mark.parametrize(("model", "n", "inp", "out"), _CHATGPT_MEASURED)
+    @pytest.mark.parametrize(("model", "lengths", "inp", "out"), _CHATGPT_MEASURED)
     def test_chatgpt_forecast_is_near_what_the_run_cost(
-        self, model: str, n: int, inp: int, out: int, tmp_path,
+        self, model: str, lengths: list[int], inp: int, out: int, tmp_path,
     ) -> None:
         """Within 1.5x either way, as for Gemini."""
         from bristlenose.llm.pricing import (
@@ -527,11 +534,43 @@ class TestShippedBaselinesServeNewUsers:
 
         _load_baselines.cache_clear()
         actual = estimate_cost(model, inp, out)
-        forecast = estimate_pipeline_cost(model, n, run_dir=tmp_path)
+        forecast = estimate_pipeline_cost(
+            model, len(lengths), run_dir=tmp_path, session_lengths=lengths,
+        )
         assert actual and forecast
         assert actual / 1.5 <= forecast <= actual * 1.5, (
-            f"{model} x{n}: forecast ${forecast:.2f}, measured ${actual:.2f}"
+            f"{model} x{len(lengths)}: forecast ${forecast:.2f}, measured ${actual:.2f}"
         )
+
+    def test_the_default_rows_carry_a_length_fit(self) -> None:
+        """The three cloud defaults are priced by length, every stage they make."""
+        from bristlenose.llm.pricing import _baseline_lookup, _load_baselines, _row_rate
+
+        _load_baselines.cache_clear()
+        for family, major in [
+            ("claude-sonnet", "4"), ("gpt-6.1-terra", "0"), ("gemini-hydrogen", "4"),
+        ]:
+            unfitted = [
+                r["stage_id"] for r in _baseline_lookup(family, major) if _row_rate(r) is None
+            ]
+            assert unfitted == [], (family, major, unfitted)
+
+    def test_shipped_length_fits_are_well_formed_and_carry_no_length(self) -> None:
+        """A fit is four non-negative numbers and a basis. No min or max length
+        ships: either would be one session's length."""
+        import json
+        from pathlib import Path
+
+        from bristlenose.llm import pricing
+
+        blob = json.loads(Path(pricing._BASELINES_PATH).read_text(encoding="utf-8"))
+        assert blob["schema_version"] == 2
+        fitted = [row for row in blob["cohorts"] if "length_basis" in row]
+        assert fitted
+        for row in fitted:
+            assert pricing._row_rate(row) is not None, row
+        keys = {key for row in blob["cohorts"] for key in row}
+        assert not {k for k in keys if "min" in k or "max" in k or k.endswith("_length")}
 
     def test_discussion_calls_are_counted_per_session(self, tmp_path) -> None:
         """s11b routes quotes in batches of 25, so a run makes about one call
@@ -709,3 +748,180 @@ class TestPerRunStagesDoNotVetoLocalData:
         assert cost is not None
         assert expected is not None
         assert abs(cost - expected) < 0.0001
+
+
+class TestLengthAwareForecast:
+    """Since 8 Dec 2026 a shipped row may carry ``fixed + rate x length``, and a
+    caller that knows its sessions' lengths is priced by them. A median per
+    session read 4x high on two-minute interviews and 0.6x on fifty-minute ones.
+    """
+
+    _SESSION_ROW = {
+        "stage_id": "s09_quote_extraction", "model_family": "claude-sonnet",
+        "model_major": "4", "median_input_tokens": 50, "median_output_tokens": 5,
+        "length_basis": "session", "input_tokens_fixed": 1000,
+        "input_tokens_per_1k": 1000.0, "output_tokens_fixed": 100,
+        "output_tokens_per_1k": 10.0,
+    }
+    _STUDY_ROW = {
+        "stage_id": "s11_thematic_grouping", "model_family": "claude-sonnet",
+        "model_major": "4", "median_input_tokens": 70, "median_output_tokens": 7,
+        "length_basis": "study", "input_tokens_fixed": 500,
+        "input_tokens_per_1k": 200.0, "output_tokens_fixed": 50,
+        "output_tokens_per_1k": 20.0,
+    }
+
+    def test_a_space_free_character_is_a_token_and_four_others_are_one(self) -> None:
+        from bristlenose.llm.pricing import session_length_tokens
+
+        assert session_length_tokens("abcd" * 250) == 250
+        assert session_length_tokens("日本語です" * 100) == 500
+        assert session_length_tokens("abcd" * 10 + "日本" * 5) == 20
+
+    def test_a_transcript_file_is_measured_without_its_header_or_prefixes(
+        self, tmp_path,
+    ) -> None:
+        from bristlenose.llm.pricing import session_length_tokens, transcript_file_length
+
+        path = tmp_path / "s1.txt"
+        path.write_text(
+            "# Transcript: s1\n# Source: p01.vtt\n\n"
+            "[00:02] [m1] (Moderator) How did you start?\n\n"
+            "[01:07:03] [p1] (María) Desde la prepa.\n\n"
+            "[00:09] [p1] 札幌です。\n",
+            encoding="utf-8",
+        )
+        speech = "How did you start?" + "Desde la prepa." + "札幌です。"
+        assert transcript_file_length(path) == session_length_tokens(speech)
+        assert transcript_file_length(tmp_path / "missing.txt") is None
+
+    def test_a_session_row_prices_each_session_by_its_own_length(self) -> None:
+        from bristlenose.llm.pricing import _forecast_from_baselines
+
+        got = _forecast_from_baselines([self._SESSION_ROW], 2, session_lengths=[1000, 5000])
+        assert got == (2 * 1000 + 1000 * 6, 2 * 100 + 10 * 6)
+
+    def test_a_study_row_prices_the_whole_study_once(self) -> None:
+        from bristlenose.llm.pricing import _forecast_from_baselines
+
+        got = _forecast_from_baselines(
+            [self._STUDY_ROW], 1, session_lengths=[1000], study_length=10_000,
+        )
+        assert got == (500 + 200 * 10, 50 + 20 * 10)
+        # Without a study length, the sessions priced are the study.
+        got = _forecast_from_baselines([self._STUDY_ROW], 2, session_lengths=[1000, 4000])
+        assert got == (500 + 200 * 5, 50 + 20 * 5)
+
+    def test_without_lengths_a_fitted_row_falls_back_to_its_median(self) -> None:
+        from bristlenose.llm.pricing import _forecast_from_baselines
+
+        rows = [self._SESSION_ROW, self._STUDY_ROW]
+        assert _forecast_from_baselines(rows, 3) == (50 * 3 + 70, 5 * 3 + 7)
+        # Lengths that do not match the session count are not believed.
+        assert _forecast_from_baselines(rows, 3, session_lengths=[1000]) == (
+            50 * 3 + 70, 5 * 3 + 7,
+        )
+
+    def test_an_unfitted_row_is_priced_by_its_median_even_with_lengths(self) -> None:
+        from bristlenose.llm.pricing import _forecast_from_baselines
+
+        row = {k: v for k, v in self._SESSION_ROW.items() if k != "length_basis"}
+        assert _forecast_from_baselines([row], 2, session_lengths=[1000, 5000]) == (100, 10)
+
+    def test_a_malformed_fit_is_not_used(self) -> None:
+        from bristlenose.llm.pricing import _row_rate
+
+        assert _row_rate(self._SESSION_ROW) is not None
+        for key, bad in [
+            ("input_tokens_per_1k", -1.0), ("output_tokens_fixed", None),
+            ("input_tokens_fixed", True), ("length_basis", "run"),
+        ]:
+            assert _row_rate({**self._SESSION_ROW, key: bad}) is None, key
+
+    def _log_s09(self, run_dir, tokens: int) -> None:
+        from bristlenose.llm.telemetry import record_call
+
+        for n in range(5):
+            record_call(
+                provider="anthropic", request_model="claude-sonnet-4-6",
+                response_model="claude-sonnet-4-6", input_chars=1, elapsed_ms=1,
+                outcome="ok", price_table_version="t", input_tokens=tokens,
+                output_tokens=tokens, run_dir=run_dir, run_id="r",
+                stage_override="s09_quote_extraction", session_id_override=f"p{n}",
+            )
+
+    def test_with_lengths_a_fitted_shipped_row_outranks_the_local_median(
+        self, tmp_path, monkeypatch,
+    ) -> None:
+        """A project's own median is calibrated to its own interview length;
+        the shipped fit is not (owner's choice, 8 Dec 2026)."""
+        from bristlenose.llm import pricing
+
+        monkeypatch.setattr(pricing, "_load_baselines", lambda: [self._SESSION_ROW])
+        self._log_s09(tmp_path, 99_999)
+        model = "claude-sonnet-4-6"
+        by_length = pricing.estimate_pipeline_cost(
+            model, 2, run_dir=tmp_path, session_lengths=[1000, 5000],
+        )
+        assert by_length == pricing.estimate_cost(model, 8000, 260)
+        # Without lengths the local median answers, as before.
+        assert pricing.estimate_pipeline_cost(model, 2, run_dir=tmp_path) == (
+            pricing.estimate_cost(model, 99_999 * 2, 99_999 * 2)
+        )
+
+    def test_local_medians_still_answer_for_a_stage_with_no_fit(
+        self, tmp_path, monkeypatch,
+    ) -> None:
+        from bristlenose.llm import pricing
+
+        row = {k: v for k, v in self._SESSION_ROW.items() if k != "length_basis"}
+        monkeypatch.setattr(pricing, "_load_baselines", lambda: [row])
+        self._log_s09(tmp_path, 7_000)
+        model = "claude-sonnet-4-6"
+        assert pricing.estimate_pipeline_cost(
+            model, 2, run_dir=tmp_path, session_lengths=[1000, 5000],
+        ) == pricing.estimate_cost(model, 14_000, 14_000)
+
+
+class TestReanalyseIsPricedByTheSessionsLength:
+    def test_the_sessions_and_the_studys_lengths_come_from_disk(self, tmp_path) -> None:
+        from bristlenose.llm.pricing import transcript_file_length
+        from bristlenose.server.routes.reanalyse import _lengths
+
+        tx = tmp_path / "transcripts-raw"
+        tx.mkdir()
+        (tx / "s1.txt").write_text("[00:01] [p1] " + "word " * 400, encoding="utf-8")
+        (tx / "s2.txt").write_text("[00:01] [p2] " + "word " * 100, encoding="utf-8")
+        s1 = transcript_file_length(tx / "s1.txt")
+        s2 = transcript_file_length(tx / "s2.txt")
+        assert s1 and s2
+        assert _lengths(tmp_path, "s2") == ([s2], s1 + s2)
+        assert _lengths(tmp_path, "s9") == (None, None)
+        # A session id from the URL is never a path: a file outside the
+        # transcripts folder stays unread.
+        (tmp_path / "s3.txt").write_text("[00:01] [p3] secret", encoding="utf-8")
+        assert _lengths(tmp_path, "../s3") == (None, None)
+
+    def test_the_route_prices_the_session_by_its_length(self, tmp_path, monkeypatch) -> None:
+        from types import SimpleNamespace
+
+        from bristlenose.llm import pricing
+        from bristlenose.server.routes import reanalyse
+
+        tx = tmp_path / "transcripts-raw"
+        tx.mkdir()
+        (tx / "s1.txt").write_text("[00:01] [p1] " + "abcd" * 800, encoding="utf-8")
+        (tx / "s2.txt").write_text("[00:01] [p2] " + "abcd" * 200, encoding="utf-8")
+        asked = {}
+
+        def fake(model, n, run_dir=None, session_lengths=None, study_length=None):
+            asked.update(n=n, lengths=session_lengths, study=study_length)
+            return 0.1
+
+        monkeypatch.setattr(pricing, "estimate_pipeline_cost", fake)
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(
+            settings=SimpleNamespace(llm_model="gpt-6.1-terra"),
+        )))
+        project = SimpleNamespace(output_dir=str(tmp_path))
+        assert reanalyse._cost(request, project, "s2") == 0.1
+        assert asked == {"n": 1, "lengths": [200.0], "study": 1000.0}

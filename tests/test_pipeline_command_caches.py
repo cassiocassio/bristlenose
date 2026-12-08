@@ -1224,17 +1224,22 @@ def test_every_manifest_write_records_the_reported_model() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _estimates(tmp_path: Path, mode: str, n: int) -> list[int]:
-    """The session counts the pre-run estimate was asked to price on this run."""
-    asked: list[int] = []
+def _estimate_calls(tmp_path: Path, mode: str, n: int) -> list[dict]:
+    """What the pre-run estimate was asked to price on this run."""
+    asked: list[dict] = []
 
-    def _fake(model, n_sessions, run_dir=None):
-        asked.append(n_sessions)
+    def _fake(model, n_sessions, run_dir=None, session_lengths=None, study_length=None):
+        asked.append({"n": n_sessions, "lengths": session_lengths, "study": study_length})
         return 0.5
 
     with patch("bristlenose.llm.pricing.estimate_pipeline_cost", new=_fake):
         _drive(tmp_path, mode, n, {})
     return asked
+
+
+def _estimates(tmp_path: Path, mode: str, n: int) -> list[int]:
+    """The session counts the pre-run estimate was asked to price on this run."""
+    return [call["n"] for call in _estimate_calls(tmp_path, mode, n)]
 
 
 def test_the_estimate_prices_only_the_new_session_on_an_incremental_run(tmp_path: Path) -> None:
@@ -1261,6 +1266,27 @@ def test_analyze_prices_only_the_new_session_too(tmp_path: Path) -> None:
 
 def test_a_first_run_still_prices_every_session(tmp_path: Path) -> None:
     assert _estimates(tmp_path, "run", 4) == [4]
+
+
+@pytest.mark.parametrize("mode", ["run", "analyze"])
+def test_the_estimate_is_told_each_new_sessions_length(tmp_path: Path, mode: str) -> None:
+    # Priced by length since 8 Dec 2026: one length per session priced, and the
+    # whole study's for the stages that read every quote.
+    if mode == "analyze":
+        _drive(tmp_path, "run", 2, {})
+        transcripts = tmp_path / "output" / "transcripts-raw"
+        (transcripts / "s3.txt").write_text(
+            (transcripts / "s2.txt").read_text(encoding="utf-8").replace("s2", "s3"),
+            encoding="utf-8",
+        )
+        [call] = _estimate_calls(tmp_path, "analyze", 3)
+    else:
+        _drive(tmp_path, "run", 2, {})
+        [call] = _estimate_calls(tmp_path, "run", 3)
+    assert call["n"] == 1
+    assert call["lengths"] is not None and len(call["lengths"]) == 1
+    assert call["lengths"][0] > 0
+    assert call["study"] > call["lengths"][0]
 
 
 def test_analyze_names_a_session_that_came_back_without_quotes(tmp_path: Path) -> None:

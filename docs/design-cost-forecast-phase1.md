@@ -1,7 +1,7 @@
 ---
 status: archived-reference
-last-trued: 2026-09-21
-trued-against: HEAD@main on 2026-09-21
+last-trued: 2026-12-08
+trued-against: HEAD@main on 2026-12-08
 ---
 
 # Phase 1 — LLM cost forecast (implementation plan)
@@ -10,6 +10,7 @@ trued-against: HEAD@main on 2026-09-21
 
 ## Changelog
 
+- _2026-12-08_ — **The forecast reads interview length.** It had priced a run as one median per session times the session count, so it read 0.6x on FOSSDA's fifty-minute interviews and 2.5x on the two-minute demo studies, and more rows could not fix that. Each shipped row now also carries a Theil-Sen line of tokens against length (`schema_version` 2), and the three call sites pass each session's length; see §Length. ChatGPT's held-out set B now lands 0.81-1.07x by stage, and the three strict xfails in `test_chatgpt_forecast_is_near_what_the_run_cost` pass. Every cohort was refitted from free telemetry; ChatGPT's and Gemini's medians are unchanged because their corpora are.
 - _2026-12-02_ — **Gemini read 6–13x low, and now has rows of its own.** The pooled `*` cohort, mostly Claude, carried no thinking tokens, which Gemini bills as output (about 45% of Hydrogen's quote-extraction output at medium, 62% of 3.8 Flash's), and FOSSDA's long interviews widened the gap. `gemini-flash/3` and `gemini-hydrogen/4` rows were added from the 2 Dec FOSSDA runs with the script's new `--merge`, which leaves every other row byte-for-byte as it was (Claude's 10-session forecast stays $0.805). Three changes in `pricing.py` and one in `cohort_normalise.py` came with it: Gemini 4 names normalise to `("gemini-hydrogen", "4")`; a family's missing stages are filled from the pooled cohort (Gemini was measured on `analyze`, so `s05b` comes from the pool); `s11b_discussion` is per-session, because it routes quotes in batches of 25 (about one call per session) where it had been billed as one call per run; and a local `s11b` row counts per session though it carries no session id. Backtest: 0.77x, 1.06x and 0.89x of three measured runs. **Calibrated on FOSSDA only, so it reads high for shorter studies** (estimated, not measured; FOSSDA sessions are about 2.5x the corpus median), which is the safer error for a prepaid account. Other providers still forecast no discussion stage: their rows predate it. Record: [`docs/research/gemini-4-hydrogen-2026-12.md`](research/gemini-4-hydrogen-2026-12.md).
 - _2026-09-21_ — **the deferred step was finally taken, and it was not the only thing missing.** `cohort-baselines.json` is populated (15 rows: `claude-sonnet/4`, `gpt-4o/4`, and a pooled `*` cohort) by the new [`scripts/regenerate-cohort-baselines.py`](../scripts/regenerate-cohort-baselines.py), which is the script §Implementation of the parent design reserved a name for. Populating it alone would **not** have been enough — three further defects each independently returned `None`: (1) `_LOCAL_N_THRESHOLD` was applied to per-run stages `s10`/`s11`, which issue exactly one call per run, and an under-sampled bucket vetoed the *whole* forecast, so a single-run project could never use its own data; (2) baseline lookup was exact-match on `(family, major)`, so `claude-sonnet-5` found nothing while `claude-sonnet-4` rows sat in the same file, and three of the four cloud defaults normalise to a family with no rows at all; (3) `cost_usd_actual_estimate` / `cost_usd_predicted` were declared on `LLMCallEvent` in Slice A and written by nothing, so no row in any `llm-calls.jsonl` carried a cost. All four fixed. Backtested against 12 complete runs in the maintainer corpus: median forecast/actual ratio **0.95×**, 11 of 12 within 2×; the outlier is FOSSDA at 0.26× (long-form oral history, sessions far above the corpus median), which its own local history corrects to 0.78× on a second run. See §Decisions taken.
 - _2026-04-28_ — trued up: status flipped to archived-reference, doc reframed as historical implementation plan rather than forward-looking work. Slices B/C confirmed shipped (commits `b140650`, `5ba52c7`, `4401e41`); merged via `98df507`; branch closed `23d56af`. Kill switch `BRISTLENOSE_LLM_FORECAST=legacy` confirmed wired at `bristlenose/llm/pricing.py:224`. FOSSDA pivot called out in §Decisions taken: maintainer dogfood deferred post-merge, baselines remain empty placeholder. Stage-5b session_id observation promoted from parenthetical "Slice B reality" note to documented invariant. Anchors: `bristlenose/llm/pricing.py:8-12` (module docstring describes shipped behaviour), `bristlenose/llm/pricing.py:66` (`_LEGACY_TOKENS_PER_SESSION`), `bristlenose/llm/pricing.py:204-247` (`estimate_pipeline_cost` data-driven body).
@@ -166,6 +167,32 @@ Three independently mergeable slices. Each leaves `main` shippable.
 - **`PromptTemplate` legacy `get_prompt` shim** kept indefinitely. No deprecation warning.
 - **`cohort_normalise` import** at module top (small, stdlib-only, no SDK reach).
 - **Single growing JSONL** with 1000-row retention cap, accept residual atomicity risk (rows ~700B, well under PIPE_BUF 4KB on macOS).
+
+## Length (8 Dec 2026)
+
+**Unit.** `pricing.session_length_tokens`: estimated tokens of the spoken text, one per four characters and one per character of a script written without spaces (the class `reading_length` uses, from `s06_merge_transcript`). Timecodes, speaker codes and labels are not counted. Measured against s08 prompts on all three providers: Latin text is 0.24-0.28 tokens a character, Japanese 0.90-0.95, so one number serves English, Spanish and Japanese, and s08 input grows about 1,000 tokens per 1,000 of these (R² ≥ 0.98). Words were rejected: a 1,000-token Japanese session is 194 of them.
+
+**Where it is known.** All three callers know it before any LLM call: `run` prices after transcription, from the segments; `analyze` from the transcripts it has loaded; serve's one-session re-analyse from `transcripts-raw/<session>.txt` (`routes/reanalyse.py:_lengths`; the session id must be `s<N>`, so no URL reaches a path). Per-session stages get the lengths of the sessions still to analyse; per-run stages get the whole study's length, because they read every quote.
+
+**Rows.** A row may carry `length_basis` (`session` | `study`), `input_tokens_fixed`, `input_tokens_per_1k`, `output_tokens_fixed`, `output_tokens_per_1k` and `length_sample_count`. Session rows fit one session's tokens (all its calls) against its length; study rows (s10, s11, s11b) fit a run's tokens against the study's total. The line is Theil-Sen (median of pairwise slopes): least squares let two s09 calls that stalled to the deadline, logged with a fraction of their output, double every two-minute session's forecast. Fewer than three sessions, or one length, falls back to the median; a study stage measured on one study is tokens in proportion to its length; a negative slope falls back and a negative intercept goes through zero. Coefficients only: no session's length, minimum or maximum is written, and `assert_no_identifiers` refuses length keys.
+
+**Precedence.** With lengths known, a fitted shipped row outranks the project's own median for its stage, because a local median is calibrated to that project's interview length. Local medians still answer for any stage with no fit, and for everything when lengths are unknown. A per-stage correction learned from the local log is the follow-up (TODO).
+
+**No length.** A caller without lengths, or a row without a fit, gets exactly the previous behaviour: median × session count.
+
+**Backtest** (forecast ÷ estimated cost, stages each run made, every run in `trial-runs/` at a shipping setting):
+
+| cohort | runs | by length | shipped until 8 Dec |
+|---|---|---|---|
+| `gpt-6.1-terra` (ChatGPT default), 4 studies | 14 | 0.73-1.12x | 0.32-2.57x |
+| `claude-sonnet/4` (Claude default) | 12 | 0.79-1.37x | 0.10-1.47x |
+| `gemini-hydrogen/4` (Gemini default), FOSSDA only, in-sample | 2 | 0.88-0.91x | 0.75-1.03x |
+| pooled `*`, serving `gpt-5.6-terra` / `gpt-6-luna` / `gpt-6.2-sol` | 24 | 0.65-1.80x | 0.08-1.21x |
+| `claude-sonnet/4` rows serving Sonnet 5.5 | 4 | 0.95-3.30x | 0.20-0.32x |
+
+ChatGPT's set B is held out of its rows and lands 0.81-1.07x. The pooled cohort gained discussion-stage rows, which it never had, so picker models no longer forecast those stages as free. Sonnet 5.5 has no rows of its own and reads high on the single long S3 session; a `claude-sonnet/5` cohort is open. Whole forecasts in the tests (including the speaker pass `analyze` never makes): ChatGPT 0.89x, 1.23x, 1.17x and 1.08x on the four studies, Gemini 0.99x and 0.95x, 3.8 Flash 0.91x.
+
+**Refit.** From each cohort's own corpus with `--merge`, and the pooled rows with `--pooled` over all of `trial-runs/` minus non-shipping settings, killed runs, ChatGPT's set B and failed outputs. The `gpt-4o/4` rows were left as they were (its corpus has shrunk below two of its stages' sample floor).
 
 ## Verification plan
 

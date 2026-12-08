@@ -107,7 +107,7 @@ If the default is too low for a workload (very long transcripts with many quotes
 
 - A data file shipped EMPTY is a feature that never runs — and `cohort-baselines.json` was empty for…
 - …and the suite could not see any of it, because every fixture stubbed the file it was meant to test.
-- A model measured on one study is calibrated to that study's interview length; a thinking model needs rows of its own (`--merge`).
+- A median per session is calibrated to one study's interview length, so the forecast reads length: callers pass `session_lengths`, rows are fitted with a median line; a thinking model needs rows of its own (`--merge`).
 
 **Provider registry and model defaults** (5) — [full entries](gotchas.md#provider-registry-and-model-defaults)
 

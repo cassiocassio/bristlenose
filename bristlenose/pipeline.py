@@ -58,7 +58,7 @@ from bristlenose.manifest import (
     quotes_left_out_by_session,
     release_resume,
     resume_manifest,
-    sessions_still_to_analyse,
+    session_ids_still_to_analyse,
     set_aside_unreadable,
     write_manifest,
 )
@@ -3088,15 +3088,29 @@ class Pipeline:
                 )
 
             # ── Cost estimate before LLM stages ──────────────────────
-            from bristlenose.llm.pricing import estimate_pipeline_cost
+            from bristlenose.llm.pricing import (
+                estimate_pipeline_cost,
+                session_length_tokens,
+            )
 
             # The sessions the LLM stages will work on, not every session in the study (N170).
-            _n_to_price = sessions_still_to_analyse(
+            _ids_to_price = session_ids_still_to_analyse(
                 _prev_manifest, [s.session_id for s in sessions],
             )
+            _n_to_price = len(_ids_to_price)
+            # Priced by length: a two-minute interview is not a fifty-minute one.
+            _lengths = {
+                sid: session_length_tokens("".join(seg.text for seg in segs))
+                for sid, segs in session_segments.items()
+            }
             est = estimate_pipeline_cost(
                 self.settings.llm_model, _n_to_price,
                 run_dir=output_dir / ".bristlenose",
+                session_lengths=(
+                    [_lengths[sid] for sid in _ids_to_price]
+                    if all(sid in _lengths for sid in _ids_to_price) else None
+                ),
+                study_length=sum(_lengths.values()),
             )
             if est is not None:
                 console.print(
@@ -4896,15 +4910,22 @@ class Pipeline:
             f" {transcripts_dir.name}/[/dim]",
         )
 
-        from bristlenose.llm.pricing import estimate_pipeline_cost
+        from bristlenose.llm.pricing import estimate_pipeline_cost, session_length_tokens
 
-        _n_to_price = sessions_still_to_analyse(
+        _ids_to_price = session_ids_still_to_analyse(
             load_manifest(output_dir) if output_dir.exists() else None,
             [t.session_id for t in clean_transcripts],
         )
+        _n_to_price = len(_ids_to_price)
+        _lengths = {
+            t.session_id: session_length_tokens("".join(seg.text for seg in t.segments))
+            for t in clean_transcripts
+        }
         est = estimate_pipeline_cost(
             self.settings.llm_model, _n_to_price,
             run_dir=output_dir / ".bristlenose",
+            session_lengths=[_lengths[sid] for sid in _ids_to_price],
+            study_length=sum(_lengths.values()),
         )
         if est is not None:
             console.print(

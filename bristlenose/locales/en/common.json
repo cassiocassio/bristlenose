@@ -225,12 +225,12 @@
     "display": "Display",
     "displayLayout": "Layout",
     "displayColumns": "Columns",
-    "displaySingleColumn": "Single column",
+    "displaySingleColumn": "Single Column",
     "displayDensity": "Density",
     "displayCompact": "Compact",
     "displayNormal": "Normal",
     "displaySpacious": "Spacious",
-    "displayBreakParagraphs": "Break long paragraphs"
+    "displayBreakParagraphs": "Break Long Quoted Paragraphs"
   },
   "tags": {
     "noTags": "No tags",

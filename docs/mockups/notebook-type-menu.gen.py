@@ -85,6 +85,8 @@ def s(ref: str) -> str:
 # notebook namespace already).
 NEW = {
     "format": "Format",
+    "notebookFont": "Notebook Font",
+    "notebookTextSize": "Notebook Text Size",
     "font": "Font",
     "serif": "Serif",
     "sansSerif": "Sans Serif",
@@ -185,10 +187,12 @@ def page(markup: str, font: str = "serif", size: str = "medium") -> str:
 # ── Mac pieces (approximations of AppKit) ────────────────────────────────────
 
 
-def mac_item(label: str, key: str = "", on: bool = False, sub: bool = False, hl: bool = False) -> str:
+def mac_item(label: str, key: str = "", on: bool = False, sub: bool = False, hl: bool = False,
+             dim: bool = False) -> str:
     right = '<span class="mk-sub">›</span>' if sub else f'<span class="mk-key">{key}</span>'
+    cls = " ".join(c for c, yes in (("hl", hl), ("dim", dim)) if yes)
     return (
-        f'<div class="{"hl" if hl else ""}"><span class="mk-tick">{"✓" if on else ""}</span>'
+        f'<div class="{cls}"><span class="mk-tick">{"✓" if on else ""}</span>'
         f"<span>{html.escape(label)}</span>{right}</div>"
     )
 
@@ -198,23 +202,15 @@ def mac_menu(rows: list[str | None], cls: str, style: str) -> str:
     return f'<div class="mk-mac {cls}" style="{style}">{body}</div>'
 
 
-def type_items(open_: str) -> list[str | None]:
-    """The type items as the menu bar's Format menu lists them (the toolbar has its own popover)."""
-    return [
-        mac_item(NEW["font"], sub=True, hl=open_ == "font"),
-        mac_item(NEW["textSize"], sub=True, hl=open_ == "size"),
-        None,
-        mac_item(BREAKS, on=True),
-    ]
-
-
-FONT_SUB = [mac_item(NEW["serif"], on=True), mac_item(NEW["sansSerif"])]
-SIZE_SUB = [mac_item(NEW["small"]), mac_item(NEW["medium"], on=True), mac_item(NEW["large"])]
-
-
-def format_menu_frame() -> str:
-    rows: list[str | None] = [None if i is None else mac_item(i[0], i[1]) for i in FORMAT_ITEMS]
-    rows += [None] + type_items("font")
+def format_menu_frame(on_notebook: bool) -> str:
+    """The menu bar's Format menu: its shipped items, a separator, then the two type submenus,
+    named for the Notebook. Off the Notebook every item dims (HIG: disable, don't hide), and a
+    submenu still opens to show the current choice, dimmed."""
+    dim = not on_notebook
+    rows: list[str | None] = [None if i is None else mac_item(i[0], i[1], dim=dim) for i in FORMAT_ITEMS]
+    rows += [None, mac_item(NEW["notebookFont"], sub=True, hl=True),
+             mac_item(NEW["notebookTextSize"], sub=True, dim=dim)]
+    sub = [mac_item(NEW["serif"], on=True, dim=dim), mac_item(NEW["sansSerif"], dim=dim)]
     bar = (
         '<div class="mk-menubar"><b></b><span>Bristlenose</span><span>File</span><span>Edit</span>'
         '<span class="on">Format</span><span>View</span><span>Window</span><span>Help</span></div>'
@@ -222,7 +218,7 @@ def format_menu_frame() -> str:
     return (
         '<div class="mk-menu-stage">' + bar
         + mac_menu(rows, "", "inset-block-start:28px;inset-inline-start:170px")
-        + mac_menu(FONT_SUB, "", "inset-block-start:244px;inset-inline-start:420px")
+        + mac_menu(sub, "", "inset-block-start:206px;inset-inline-start:382px;min-inline-size:150px")
         + "</div>"
     )
 
@@ -342,6 +338,8 @@ def browser(content: str) -> str:
 
 MENU_NEW = [NEW["font"], NEW["serif"], NEW["sansSerif"], NEW["textSize"], NEW["small"], NEW["medium"],
             NEW["large"], BREAKS + " (reworded)"]
+BAR_NEW = [NEW["notebookFont"], NEW["notebookTextSize"], NEW["serif"], NEW["sansSerif"], NEW["small"],
+           NEW["medium"], NEW["large"]]
 
 
 def frame(fid: str, title: str, where: str, new_words: list[str], body: str, live: bool = False) -> str:
@@ -360,15 +358,25 @@ def note(text: str) -> str:
 
 
 FRAMES = [
-    frame("format", "Mac app · Format ▸ Font, on the Notebook lens",
-          "the Notebook's Format menu, its shipped items then the type items", MENU_NEW, format_menu_frame()),
+    frame("format", "Mac app · Format ▸ Notebook Font, on the Notebook lens",
+          "the Format menu's shipped items, then the type submenus named for the Notebook", BAR_NEW,
+          format_menu_frame(True)),
+    frame("format-quotes", "Mac app · Format ▸ Notebook Font, on the Quotes lens",
+          "every item dimmed; the submenu still opens and shows the choice, dimmed", BAR_NEW,
+          format_menu_frame(False)),
+    note(
+        "<p>Dimmed, not hidden, on every other lens: the HIG asks for it (\u201cdisable the action instead "
+        "of hiding it\u201d; a submenu stays available when its items are not), and the menu's other items "
+        "already dim off the Notebook. The names carry the scope: \u201cNotebook Font\u201d cannot be read as "
+        "the Font of the selected text (what Format \u25b8 Font means in Pages and TextEdit, two rows below "
+        "Bold), nor as a setting for Quotes. Break Long Quoted Paragraphs is not here: a minor preference, "
+        "kept to the toolbar popover.</p>"),
     frame("toolbar", "Mac app · the toolbar's Aa, open",
           "its own popover, beside Export; the defaults", MENU_NEW + [NEW["format"] + " (the button's name)"],
           mac_window(page(PAGE_FULL), "Bank sign-up study", toolbar_popover()), live=True),
     note(
-        "<p>Two designs, kept apart. The menu bar's Format menu is a menu: the type choices follow its "
-        "shipped items as submenus, Font ▸ and Text Size ▸ (Pages and TextEdit keep Font under Format). "
-        "The toolbar's Aa is its own popover, round 1's structure: Font as two rows whose disc shows the "
+        "<p>Two designs, kept apart. The menu bar holds the two type submenus above; "
+        "the toolbar's Aa is its own popover, round 1's structure: Font as two rows whose disc shows the "
         "face, Text Size as a slider with three detents named under it, and the shared Break row. Both "
         "set the same values and show the same state. Neither is called Display; there is no Page Width. "
         "The popover stays open while you try settings, as Display does on Quotes. The title bar shows "
@@ -475,6 +483,7 @@ p.mk-sub { margin: 0 0 14px; color: var(--bn-colour-muted); max-inline-size: 60r
   color: light-dark(#1d1d1f, #f2f2f2); }
 .mk-mac div { block-size: 22px; display: flex; align-items: center; padding-inline-end: 12px; border-radius: 5px; white-space: nowrap; }
 .mk-mac div.hl { background: var(--bn-colour-accent); color: #fff; }
+.mk-mac div.dim { color: light-dark(rgba(0,0,0,.28), rgba(255,255,255,.3)); }
 .mk-mac .mk-sub, .mk-mac .mk-key { margin-inline-start: auto; padding-inline-start: 28px; }
 .mk-mac .mk-key { color: light-dark(rgba(0,0,0,.45), rgba(255,255,255,.5)); }
 .mk-mac .hl .mk-key { color: #fff; }
@@ -612,10 +621,12 @@ def scope_table() -> str:
 
 
 STRING_ROWS = [
-    ("type.font", NEW["font"], "Format submenu, toolbar popover header, web group label"),
+    ("type.notebookFont", NEW["notebookFont"], "the menu bar's Format submenu: the scope in the name"),
+    ("type.notebookTextSize", NEW["notebookTextSize"], "the menu bar's Format submenu: the scope in the name"),
+    ("type.font", NEW["font"], "toolbar popover header, web group label (both shown on the Notebook only)"),
     ("type.serif", NEW["serif"], "glossary row first (design-notebook §14)"),
     ("type.sansSerif", NEW["sansSerif"], "glossary row first; HIG title case"),
-    ("type.textSize", NEW["textSize"], "Format submenu, toolbar popover header, web group label"),
+    ("type.textSize", NEW["textSize"], "toolbar popover header, web group label"),
     ("type.small / type.medium / type.large", "Small · Medium · Large", "own keys: adjectives agree with their noun"),
     ("type.button", NEW["format"], "the toolbar Aa's name and the web tab's label; Apple's own word for its "
      "Format menu in each language"),
@@ -636,7 +647,10 @@ DECISIONS = """
 <ol>
 <li><b>Text Size: Small (17), Medium (19), Large (21)</b>, or more steps.</li>
 <li><b>The toolbar's Aa is named Format</b> (its label and tooltip).</li>
-<li><b>Break Long Quoted Paragraphs in the Notebook's menus</b>, or on Quotes only.</li>
+<li><b>The menu bar's names: Notebook Font and Notebook Text Size</b> (scope in the name; two more keys), or
+plain Font and Text Size (the dimming alone says Notebook).</li>
+<li><b>Break Long Quoted Paragraphs in Quotes' View ▸ Display</b>: keep it there, or take it out of the menu bar
+there too (it would stay in the Quotes popover).</li>
 <li><b>The widest column, 36 em, is about 77 characters of Georgia</b>: just past Bringhurst's 75. Keep it (you
 tuned it on 6 Dec), or narrow it to about 33 em (about 71).</li>
 <li><b>Paragraph space: keep 1em</b>, or tie it to the leading (Bringhurst §2.2.2).</li>

@@ -80,19 +80,53 @@
   background: var(--bn-colour-accent);
 }
 
-/* The grip sits in a gutter the block always keeps, so hover never moves the page. */
+/* The grip (owner, 8 Dec 2026, tuned in docs/mockups/notebook-grip-lab.html,
+   "As built"): fine dots the full depth of the block, in a 24 px target that
+   stands 8 px off the page, widened toward the page across that strip so the
+   pointer meets no dead space. It sits in a gutter the block always keeps, so
+   hover never moves the page. The dots grow and darken after an 80 ms hover
+   intent (docs/design-motion.md, drag handles); arriving the grip shows at
+   once, leaving it fades after a 100 ms grace. GutterPlus.tsx places the + and
+   a text block's grip by the same numbers (GRIP_WIDTH, GRIP_EDGE, PLUS_GAP). */
+@property --bn-nb-dot { syntax: "<length>"; inherits: true; initial-value: 0.75px; }
 .bn-nb-grip {
+  --bn-nb-dot: 0.75px;
   position: absolute;
-  inset-inline-start: calc(-1 * var(--bn-space-lg));
-  inset-block-start: 0.25rem;
-  inline-size: 1rem;
-  block-size: 1.5rem;
+  inset-inline-start: calc(-1 * (1.5rem + 0.5rem));
+  inset-block: 0;
+  inline-size: 1.5rem;
   cursor: grab;
   opacity: 0;
-  background: radial-gradient(circle, var(--bn-colour-muted) 1.5px, transparent 1.6px) 0 0 / 0.5rem 0.5rem;
+  color: var(--bn-colour-muted);
+  transition: opacity 100ms ease-in 100ms, --bn-nb-dot 100ms ease-in, color 100ms ease-in;
+}
+/* Two columns of dots on a 4 px pitch, centred in the target. */
+.bn-nb-grip::before {
+  content: "";
+  position: absolute;
+  inset-block: 3px;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: 8px;
+  background: radial-gradient(circle, currentColor calc(var(--bn-nb-dot) / 2), transparent calc(var(--bn-nb-dot) / 2 + 0.35px)) 0 0 / 4px 4px repeat;
+}
+.bn-nb-grip::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 0 -0.5rem;
 }
 .bn-nb-evidence:hover .bn-nb-grip,
-.bn-nb-evidence:focus-within .bn-nb-grip { opacity: 1; }
+.bn-nb-evidence:focus-within .bn-nb-grip { opacity: 1; transition: opacity 100ms ease-out 0s, --bn-nb-dot 100ms ease-in, color 100ms ease-in; }
+.bn-nb-grip:hover {
+  --bn-nb-dot: 1.25px;
+  color: var(--bn-colour-text);
+  transition: opacity 100ms ease-out 0s, --bn-nb-dot 150ms ease-out 80ms, color 150ms ease-out 80ms;
+}
+.bn-nb-grip:active { --bn-nb-dot: 1.25px; color: var(--bn-colour-accent); cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) {
+  .bn-nb-grip, .bn-nb-grip:hover { transition-duration: 0s; }
+}
 
 .bn-nb-embed-title,
 .bn-nb-note {
@@ -293,11 +327,12 @@
 }
 @media print { .bn-nb-insert { display: none; } }
 
-/* The gutter's + (§9.2, the mockup's .nb-plus): beside the block under the
-   pointer, in the idle-icon grey, the hover fill as the mockup draws it.
+/* The gutter's + (§9.2): it adds a block below, so it sits on the seam below
+   the block under the pointer, centred in the gap to the next one, round, in
+   the idle-icon grey with the hover fill (owner, 8 Dec 2026, the grip lab).
    24 px, the least target WCAG 2.5.8 asks of a control too near another (the
-   grip) to use the spacing exception, and the size every grip design in the
-   lab draws (accessibility review, 6 Dec). PLUS_SIZE in GutterPlus.tsx matches. */
+   grip) to use the spacing exception (accessibility review, 6 Dec); its target
+   reaches 4 px round the glyph. PLUS_SIZE in GutterPlus.tsx matches. */
 .bn-nb-plus {
   position: fixed;
   z-index: 30;
@@ -305,13 +340,28 @@
   block-size: 1.5rem;
   padding: 0;
   border: none;
-  border-radius: var(--bn-radius-sm);
+  border-radius: 50%;
   background: none;
   color: var(--bn-colour-muted);
   display: grid;
   place-items: center;
   font-size: 1rem;
   cursor: pointer;
+  transition: background-color var(--bn-transition-fast), color var(--bn-transition-fast);
 }
+.bn-nb-plus::after { content: ""; position: absolute; inset: -4px; }
 .bn-nb-plus:hover { background: var(--bn-colour-hover); color: var(--bn-colour-text); }
-@media print { .bn-nb-plus { display: none; } }
+.bn-nb-plus:active { background: var(--bn-colour-border); }
+/* Where it adds, while the + is under the pointer: the drop line a moved block
+   draws (.bn-nb-drop-line), on the seam. */
+.bn-nb-plus-cue {
+  position: fixed;
+  z-index: 29;
+  block-size: 2px;
+  border-radius: 1px;
+  background: var(--bn-colour-accent);
+  pointer-events: none;
+  opacity: 0;
+}
+.bn-nb-plus:hover + .bn-nb-plus-cue { opacity: 1; }
+@media print { .bn-nb-plus, .bn-nb-plus-cue { display: none; } }

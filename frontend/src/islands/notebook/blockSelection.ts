@@ -772,8 +772,9 @@ function inGutter(view: EditorView, x: number, y: number): boolean {
     : x < r.left && x >= Math.max(r.left - GUTTER, column.left);
 }
 
-/** How far into the gutter the grips and the + reach (GutterPlus.tsx). */
-export const GUTTER = 60;
+/** How far into the gutter the grips and the + reach (GutterPlus.tsx): the
+ *  + stands 64 px out, its target 4 px further (8 Dec 2026). */
+export const GUTTER = 72;
 
 /** The platform's copy key on a drag: Option on the Mac, Ctrl elsewhere. */
 const copyKey = (e: DragEvent) => (isMac() ? e.altKey : e.ctrlKey);

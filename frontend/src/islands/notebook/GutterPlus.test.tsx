@@ -76,9 +76,13 @@ describe("the gutter's +", () => {
     point(300, 50); // over "One"
     const plus = view.container.querySelector(".bn-nb-plus") as HTMLElement;
     expect(plus.getAttribute("aria-hidden")).toBe("true"); // / and Insert… are the keyboard's way
-    // In the gutter, beside the block.
-    expect(parseFloat(plus.style.left)).toBeLessThan(200);
-    expect(parseFloat(plus.style.top)).toBe(42);
+    // In the gutter, 64 px out (8, the grip's 24, 8, the +'s 24), on the seam
+    // below the block: "One" ends at 80 where "Two" starts, so centred on 80.
+    expect(parseFloat(plus.style.left)).toBe(200 - 64);
+    expect(parseFloat(plus.style.top)).toBe(80 - 12);
+    // Where it adds: a line on the seam, the block's width (shown on hover).
+    const cue = view.container.querySelector(".bn-nb-plus-cue") as HTMLElement;
+    expect([cue.style.top, cue.style.left, cue.style.width]).toEqual(["79px", "200px", "400px"]);
     clickPlus(plus);
     const texts: string[] = [];
     editor.state.doc.forEach((n) => texts.push(n.textContent));
@@ -142,7 +146,21 @@ describe("the gutter's +", () => {
     const one = editor.view.dom.children[1] as HTMLElement;
     one.getBoundingClientRect = () => rect(200, 40, 600, 70); // a 10 px margin below it
     point(300, 75);
-    expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).toBe(42);
+    // On the seam: half way across the 10 px gap, at 75.
+    expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).toBe(75 - 12);
+  });
+
+  it("stays while the pointer is on it, though the seam reaches into the next block", () => {
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50); // "One": its + on the seam at 80, reaching to 92, into "Two"
+    const plus = view.container.querySelector(".bn-nb-plus") as HTMLElement;
+    act(() => {
+      fireEvent.mouseMove(plus, { clientX: 148, clientY: 88 });
+    });
+    expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).toBe(80 - 12);
+    point(300, 88); // the same height over the page is "Two"'s: its own +
+    expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).not.toBe(80 - 12);
   });
 
   it("follows its block when the page moves under a still pointer, and keeps inside the column", () => {
@@ -152,7 +170,8 @@ describe("the gutter's +", () => {
     const one = editor.view.dom.children[1] as HTMLElement;
     one.getBoundingClientRect = () => rect(200, 44, 600, 84); // a clip opened above: no transaction
     point(301, 50);
-    expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).toBe(46);
+    // It now overlaps "Two" (80): no gap, so the seam is its own bottom, 84.
+    expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).toBe(84 - 12);
     // A column too narrow for the gutter: none rather than over the sidebar.
     (editor.view.dom.closest(".center") as HTMLElement).getBoundingClientRect = () => rect(180, 0, 1000, 900);
     point(302, 50);
@@ -219,7 +238,7 @@ describe("the gutter's +", () => {
     const one = editor.view.dom.children[1] as HTMLElement;
     one.getBoundingClientRect = () => rect(200, 44, 600, 84);
     act(() => editor.view.dispatch(editor.state.tr.insertText("?", two).setMeta(FROM_SERVER, true)));
-    expect(parseFloat(plus()!.style.top)).toBe(46);
+    expect(parseFloat(plus()!.style.top)).toBe(84 - 12);
     // A selection that moves is not typing.
     act(() => editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, two))));
     expect(plus()).not.toBeNull();
@@ -463,8 +482,9 @@ describe("a text block's grip (the lab's grip table, §5; 8 Dec)", () => {
     const g = grip(view.container)!;
     expect(g).not.toBeNull();
     expect(g.getAttribute("aria-hidden")).toBe("true");
-    expect(parseFloat(g.style.left)).toBe(200 - 24);
-    expect(parseFloat(g.style.top)).toBe(40 + (lengthPx("0.25rem") ?? 4));
+    // 8 px off the page, 24 px wide, as deep as the block (owner, 8 Dec 2026).
+    expect(parseFloat(g.style.left)).toBe(200 - 8 - 24);
+    expect([parseFloat(g.style.top), parseFloat(g.style.height)]).toEqual([40, 40]);
     point(300, 90); // card a: its own grip, none from the gutter
     expect(grip(view.container)).toBeNull();
     expect(view.container.querySelector(".bn-nb-plus")).not.toBeNull();

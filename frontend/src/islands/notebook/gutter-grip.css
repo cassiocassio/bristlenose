@@ -6,6 +6,8 @@
   /* Placed by left and top from the page's geometry, in either direction: the
      card grip's logical inset would be "right" in right-to-left. */
   inset-inline-start: auto;
+  /* Its height is the block's, set with its top. */
+  inset-block-end: auto;
   z-index: 30;
   opacity: 1;
 }

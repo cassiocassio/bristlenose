@@ -8,6 +8,11 @@
  * order and hidden from assistive technology. Not while the page is only being
  * read.
  *
+ * It sits on the seam below the block (owner, 8 Dec 2026, the grip lab): it
+ * adds there, so it is drawn there, centred in the gap to the next block, with
+ * the drop line on the seam while it is under the pointer. Beside it, toward
+ * the page, the grip, as deep as its block.
+ *
  * It follows the pointer across the page **and its gutter**, found by height,
  * not by what is under the pointer: the + sits in the gutter, outside the
  * page, so a pointer on its way there crosses empty space, and a + that went
@@ -37,14 +42,26 @@ interface Spot {
   left: number;
   /** Where a text block's grip goes (a card has its own), or null. */
   grip: number | null;
-  /** Its top: a card's grip sits 0.25rem below the card's top. */
+  /** Its top and height: the block's own, as a card's grip is the card's. */
   gripTop: number;
+  gripHeight: number;
+  /** The seam the + adds at: where the drop line is drawn, and how wide. */
+  seam: number;
+  lineLeft: number;
+  lineWidth: number;
 }
 
-/** How far into the gutter the + is drawn, and how far the pointer may stray. */
-const PLUS_OFFSET = 50;
-const PLUS_SIZE = 24; // notebook.css .bn-nb-plus, 1.5rem (WCAG 2.5.8; tests/test_notebook_plus_size.py)
-const GRIP_WIDTH = 16; // notebook.css .bn-nb-grip, 1rem
+/** The margin, from the page outward (owner, 8 Dec 2026, the grip lab's "As
+ *  built"): 8 px, the grip's 24 px target, 8 px, the + (tests/test_notebook_plus_size.py
+ *  holds these and notebook.css equal). */
+const PLUS_SIZE = 24; // notebook.css .bn-nb-plus, 1.5rem (WCAG 2.5.8)
+export const GRIP_WIDTH = 24; // notebook.css .bn-nb-grip, 1.5rem
+export const GRIP_EDGE = 8; // between the grip and the page, 0.5rem
+export const PLUS_GAP = 8; // between the + and the grip
+/** How far into the gutter the + is drawn. */
+const PLUS_OFFSET = GRIP_EDGE + GRIP_WIDTH + PLUS_GAP + PLUS_SIZE;
+/** The gap below the page's last block, where the + sits with none to measure. */
+const LAST_GAP = 12;
 
 /** A theme length (`1.5rem`, `24px`) in pixels; null when it is not one. The
  *  theme writes its spaces in rem, which are the root's font size each. */
@@ -111,7 +128,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     const dom = editor.view.dom;
     const show = (next: Spot | null) => {
       if (dragging.current) return;
-      const key = next ? `${next.index}:${next.top}:${next.left}:${next.grip}` : "";
+      const key = next ? `${next.index}:${next.top}:${next.left}:${next.grip}:${next.gripHeight}` : "";
       if (key === drawn.current) return;
       drawn.current = key;
       setSpot(next);
@@ -119,7 +136,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     /** Where the pointer last was: the + is placed again from it when the page
      *  changes under a still pointer. */
     let last: { clientX: number; clientY: number } | null = null;
-    const move = (e: { clientX: number; clientY: number; buttons: number }) => {
+    const move = (e: { clientX: number; clientY: number; buttons: number; target?: EventTarget | null }) => {
       last = { clientX: e.clientX, clientY: e.clientY };
       // A held button is a selection or a drag, not a reach for the +; unless
       // it is a press on the + itself.
@@ -128,6 +145,10 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       // No mousemove reaches the page during a drag: one with no button down
       // means it is over, whether or not its dragend arrived (review, 8 Dec).
       dragging.current = false;
+      // On the + or the grip, they stay: the + on the seam reaches into the
+      // next block's height, which would otherwise move it away from under
+      // the pointer.
+      if (e.target instanceof Element && e.target.closest(".bn-nb-plus, .bn-nb-text-grip")) return;
       place(e);
     };
     /** The + beside the block under the pointer, or none. Leaves the state of a
@@ -148,19 +169,30 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       // The title has no line above it to start: the page's own first line is below it.
       if (index < 0 || editor.state.doc.child(index).type.name === "title") return show(null);
       const r = dom.children[index].getBoundingClientRect();
-      const top = Math.round(r.top + 2);
-      // A text block's grip, where a card's sits: the theme's large space
-      // outside the block's edge (notebook.css .bn-nb-grip).
+      // The seam: half way across the gap to the next block.
+      const next = dom.children[index + 1];
+      const below = next ? Math.max(0, next.getBoundingClientRect().top - r.bottom) : LAST_GAP;
+      const seam = r.bottom + below / 2;
+      const top = Math.round(seam - PLUS_SIZE / 2);
+      // A text block's grip, where a card's sits: beside the block's edge, as
+      // deep as the block (notebook.css .bn-nb-grip).
       const node = editor.state.doc.child(index);
-      const space = lengthPx(getComputedStyle(dom).getPropertyValue("--bn-space-lg")) ?? 24;
-      const grip = node.isAtom ? null : Math.round(rtl ? r.right + space - GRIP_WIDTH : r.left - space);
-      const gripTop = Math.round(r.top + (lengthPx("0.25rem") ?? 4));
-      // Beside the block's first line, and only where that line can be seen:
-      // not scrolled away, not under the sticky toolbar.
-      if (top < 0 || top + PLUS_SIZE > window.innerHeight || !shows(dom, r.left + r.width / 2, top + PLUS_SIZE / 2)) {
+      const grip = node.isAtom ? null : Math.round(rtl ? r.right + GRIP_EDGE : r.left - GRIP_EDGE - GRIP_WIDTH);
+      // Only where the + can be seen: not scrolled away, not under the sticky toolbar.
+      if (top < 0 || top + PLUS_SIZE > window.innerHeight || !shows(dom, r.left + r.width / 2, seam)) {
         return show(null);
       }
-      show({ index, top, left: Math.round(left), grip, gripTop });
+      show({
+        index,
+        top,
+        left: Math.round(left),
+        grip,
+        gripTop: Math.round(r.top),
+        gripHeight: Math.round(r.height),
+        seam: Math.round(seam - 1),
+        lineLeft: Math.round(r.left),
+        lineWidth: Math.round(r.width),
+      });
     };
     const gone = () => show(null);
     // The pointer left the window: nothing is under it here any more, so no
@@ -223,16 +255,32 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       <Icon name="add" decorative />
     </button>
   );
-  if (spot.grip === null) return plus;
+  // Where it adds, drawn while the + is under the pointer (notebook.css).
+  const cue = (
+    <span
+      className="bn-nb-plus-cue"
+      aria-hidden="true"
+      style={{ top: spot.seam, left: spot.lineLeft, width: spot.lineWidth }}
+    />
+  );
+  if (spot.grip === null) {
+    return (
+      <>
+        {plus}
+        {cue}
+      </>
+    );
+  }
   const index = spot.index;
   return (
     <>
       {plus}
+      {cue}
       <span
         className="bn-nb-grip bn-nb-text-grip"
         aria-hidden="true"
         draggable
-        style={{ top: spot.gripTop, left: spot.grip }}
+        style={{ top: spot.gripTop, left: spot.grip, height: spot.gripHeight }}
         // Held, the grip stays drawn while the press turns into a drag.
         onMouseDown={() => {
           pressing.current = true;

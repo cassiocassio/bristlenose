@@ -354,21 +354,21 @@ enum WelcomeTimelineCSS {
     --bn-arrival-duration: 5s;
     --bn-arrival-easing: ease-out;
 
-    /* Eaten — the Notebook lens's row takes something in: one small gulp on
-       the destination, so the researcher sees where the quote went
-       (organisms/global-nav.css bn-eaten, frontend/src/utils/notebookPulse.ts).
-       "Gulp", chosen by the owner on 8 Dec 2026 in
-       docs/mockups/notebook-pulse-lab.html: grow to the scale with the
-       standard enter curve, peak at 30 % (a keyframe offset, so written in
-       the keyframes), settle with the same curve. Under Reduce Motion nothing
-       moves: the row's ink lifts toward the accent and back instead. The Mac
-       rail plays the same numbers (LensRail.swift, EatenPulse; pinned by
-       tests/test_notebook_pulse_parity.py). */
-    --bn-eaten-scale: 1.06;
-    --bn-eaten-duration: 220ms;
-    --bn-eaten-ease: cubic-bezier(0, 0, 0.2, 1);
-    --bn-eaten-highlight-duration: 300ms;
-    --bn-eaten-highlight-mix: 60%;
+    /* Gulp — a destination acknowledges what was just put in it: one small
+       grow-and-settle (atoms/gulp.css, frontend/src/utils/gulp.ts markGulp;
+       the Mac's .gulp(), desktop/Bristlenose/Bristlenose/Gulp.swift). "Gulp",
+       chosen by the owner on 8 Dec 2026 in docs/mockups/notebook-pulse-lab.html:
+       grow to the scale on the standard enter curve, peak at 30 % (a keyframe
+       offset, written in the keyframes), settle on the same curve. Under
+       reduced motion nothing moves: the ink lifts toward the lit colour and
+       back. The Swift copy of these numbers is pinned by tests/test_gulp.py. */
+    --bn-gulp-scale: 1.06;
+    --bn-gulp-duration: 220ms;
+    --bn-gulp-ease: cubic-bezier(0, 0, 0.2, 1);
+    --bn-gulp-lit-duration: 300ms;
+    --bn-gulp-lit-mix: 60%;
+    --bn-gulp-lit-colour: var(--bn-colour-accent);
+    --bn-gulp-ink: var(--bn-colour-text);      /* the resting ink the lift mixes from; set per element */
 
     /* Tentative — what a proposal wears while nobody has decided it: an AutoCode
        tag on a quote card or in Screens (atoms/badge.css .badge-proposed), the

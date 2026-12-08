@@ -162,6 +162,7 @@ All atom files live in `bristlenose/theme/atoms/`. Twenty files.
 ### Toast / floating notifications
 - `atoms/toast.css`: `.toast-spinner`, `.toast-check`, `.toast-error`, `.toast-link`, `.toast-close`, `.toast-content`, `.toast-elapsed`, `.toast-progress-track`, `.toast-progress-fill`
 - `atoms/autocode-toast.css`: `.autocode-toast` — AutoCode progress chip
+- `atoms/gulp.css`: `[data-gulp]` — a destination acknowledges what was put in it (one grow-and-settle; reduced motion lifts the ink instead), set by `markGulp()` (`frontend/src/utils/gulp.ts`); tokens `--bn-gulp-*`; native twin `.gulp()` in `Gulp.swift` (design-motion §4.2.1)
 - `atoms/shimmer.css`: `.bn-thinking-shimmer` — the cross-surface "thinking / analysing" travelling-sheen for text (design-motion §4.7.1); two-gate (`prefers-reduced-motion` + `data-analysis-animation`)
 - `atoms/activity-chip.css`: `.activity-chip`, `.activity-chip-stack`, `.activity-chip-summary`, `.activity-chip-collapse` — non-dismissable background-job chips
 - `.chip-label` (running: carries the `.bn-thinking-shimmer` sweep — replaced `.chip-spinner`, 18 Jul), `.chip-check`, `.chip-error`, `.chip-link`, `.chip-cancel`, `.chip-close`, `.chip-toggle` — chip internals

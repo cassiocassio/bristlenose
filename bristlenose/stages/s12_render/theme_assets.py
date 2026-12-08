@@ -60,6 +60,7 @@ _THEME_FILES: list[str] = [
     "atoms/thumbnail.css",
     "atoms/shimmer.css",
     "atoms/arrival.css",
+    "atoms/gulp.css",
     "atoms/activity-chip.css",
     "atoms/journey-label.css",
     "atoms/section-heading.css",

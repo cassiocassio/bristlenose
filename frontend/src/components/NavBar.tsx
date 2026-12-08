@@ -17,7 +17,8 @@ import { useNavBarMode } from "../contexts/TocShowing";
 import { useScreensAvailable } from "../islands/screens/availability";
 import { featureFlags } from "../utils/featureFlags";
 import { isExportMode } from "../utils/exportData";
-import { onNotebookPulse, playEaten } from "../utils/notebookPulse";
+import { onNotebookPulse } from "../utils/notebookPulse";
+import { markGulp } from "../utils/gulp";
 
 interface NavBarProps {
   onExportReport?: () => void;
@@ -96,13 +97,14 @@ export function NavBar({ onExportReport, onSendToMiro, onSendToFigJam, onSetting
   useBarMeasure(navRef, ":scope > .bn-tab", probeFull, probeCondensed, setNavTabs, labelKey);
 
   // Something went into the notebook: its tab gulps, so the researcher sees
-  // where (utils/notebookPulse.ts). Found at the moment of the add, since the
-  // tab may be a link or a withheld span by then.
+  // where (utils/notebookPulse.ts, utils/gulp.ts). Found at the moment of the
+  // add, since the tab may be a link or a withheld span by then. Not while it
+  // is the active tab: the researcher is already looking at the notebook.
   useEffect(
     () =>
       onNotebookPulse(() => {
         const tab = navRef.current?.querySelector<HTMLElement>(':scope > .bn-tab[data-lens="notebook"]');
-        if (tab) playEaten(tab);
+        if (tab && !tab.classList.contains("active")) markGulp(tab);
       }),
     [],
   );

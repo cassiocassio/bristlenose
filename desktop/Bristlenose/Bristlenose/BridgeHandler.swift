@@ -171,7 +171,7 @@ final class BridgeHandler: ObservableObject {
     @Published var notebookActionRemoves = false
     /// How many adds from another lens have reached the notebook in this
     /// window (`notebook-added`): the rail's Notebook row gulps on each change
-    /// (`LensRail.swift`, `EatenPulse`). A count, not a flag, so two adds in a
+    /// (`LensRail.swift`, `Gulp.swift`). A count, not a flag, so two adds in a
     /// row are two gulps. Deliberately not cleared by `reset()`: a change is
     /// the signal, and a reset to 0 would gulp for an add that never happened.
     @Published private(set) var notebookAddedCount = 0

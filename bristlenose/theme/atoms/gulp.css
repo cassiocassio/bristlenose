@@ -1,0 +1,54 @@
+/* Atom: gulp — the destination acknowledges what was just put in it.
+
+   One small grow-and-settle on the place a thing went, so the eye sees where
+   it went: the Notebook lens's tab when a quote is added to the notebook is
+   the first user. Any destination may use it (a tab, a sidebar row, a
+   counter, a drop target): mark the element and it gulps once. An
+   acknowledgement (docs/design-motion.md §4.2), on the destination rather
+   than the source. Chosen by the owner as "Gulp" on 8 Dec 2026 in
+   docs/mockups/notebook-pulse-lab.html. The Mac's native views play the same
+   numbers through `.gulp()` (desktop/Bristlenose/Bristlenose/Gulp.swift,
+   pinned by tests/test_gulp.py).
+
+   The app writes `data-gulp` (frontend/src/utils/gulp.ts markGulp), an
+   attribute rather than a class because React owns the className of most
+   elements and a re-render would wipe a class mid-gulp. markGulp clears the
+   mark when the gulp ends, so a node that is hidden and shown again, or
+   moved, does not gulp a second time.
+
+   The element must have a box that transforms (block, inline-block, flex,
+   inline-flex): a plain inline span ignores `transform`. It grows from its
+   centre; set `transform-origin` on it to grow from an edge.
+
+   The easing goes on the `animation` shorthand, never as
+   `animation-timing-function` inside the keyframes: there, a `var()` is
+   dropped by Chromium and WebKit and the curve falls back to `ease`
+   (measured in review, 8 Dec 2026). The shorthand's easing applies to each
+   keyframe interval, which is the curve wanted on the way up and down.
+
+   Under reduced motion nothing moves: the ink lifts toward
+   --bn-gulp-lit-colour and back, the colour change that reduced motion
+   replaces movement with (as the arrival flash, atoms/arrival.css). It starts
+   and ends on the element's own colour; the peak mixes from --bn-gulp-ink,
+   which an element whose resting ink is not the body text sets on itself
+   (the nav tab sets muted, organisms/global-nav.css). */
+
+@keyframes bn-gulp {
+    0%   { transform: scale(1); }
+    30%  { transform: scale(var(--bn-gulp-scale)); }
+    100% { transform: scale(1); }
+}
+
+@keyframes bn-gulp-lit {
+    30% { color: color-mix(in srgb, var(--bn-gulp-lit-colour) var(--bn-gulp-lit-mix), var(--bn-gulp-ink)); }
+}
+
+:root [data-gulp] {
+    animation: bn-gulp var(--bn-gulp-duration) var(--bn-gulp-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root [data-gulp] {
+        animation: bn-gulp-lit var(--bn-gulp-lit-duration) var(--bn-gulp-ease);
+    }
+}

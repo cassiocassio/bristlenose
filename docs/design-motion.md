@@ -186,7 +186,21 @@ Every state transition in the UI falls into one of these **semantic categories**
 | K5 | **Sidebar rail button click** | rest / pressed | Brief scale dip (1→0.92→1) | 120ms | **No** |
 | K6 | **Export button** | rest / pressed / downloading | Scale dip on press, then activity indicator | 120ms + spinner | **No** |
 | K7 | **Copy-to-clipboard** | rest / copied | Brief checkmark flash or colour pulse | 200ms | Partial (toast, but trigger has no feedback) |
-| K8 | **Notebook row "eaten"** (an add lands) | rest / gulping | On the *destination*: the Notebook tab (web) and rail row (Mac) scale 1→1.06→1, peak at 30 %, standard enter curve both ways; Reduce Motion: ink lifts 60 % toward the accent and back over 300ms, nothing moves. Once per add, never on remove or refusal. `--bn-eaten-*` tokens, `EatenPulse` in `LensRail.swift`, pinned by `tests/test_notebook_pulse_parity.py`; chosen in `docs/mockups/notebook-pulse-lab.html` | 220ms | ✓ Done (8 Dec 2026, notebook-lens branch) |
+| K8 | **Gulp** — a destination acknowledges what was put in it (first user: the Notebook tab and rail row when a quote is added) | rest / gulping | On the *destination*: scale 1→1.06→1, peak at 30 %, standard enter curve both ways; Reduce Motion: ink lifts 60 % toward the accent and back over 300ms, nothing moves. Once per success, never on remove or refusal, never on a destination already in view. A design-system atom, usable anywhere: see §4.2.1 | 220ms | ✓ Done (8 Dec 2026, notebook-lens branch) |
+
+### 4.2.1 Gulp — the pattern, for any destination
+
+Chosen by the owner as "Gulp" on 8 Dec 2026 in `docs/mockups/notebook-pulse-lab.html`, after prior art (SF Symbols' bounce, the Dock's Downloads jump, Safari, Mail). Use it when something is put somewhere the researcher is not looking (a tab, a sidebar row, a counter, a drop target) and they should see where it went.
+
+| Piece | Web | Mac (SwiftUI) |
+|---|---|---|
+| Look | `bristlenose/theme/atoms/gulp.css` (`@keyframes bn-gulp`, `bn-gulp-lit`) | `Gulp.swift`: `.gulp(trigger:anchor:)`, `.gulpLit(trigger:)` |
+| Numbers | `--bn-gulp-*` in `tokens.css` | `Gulp.scale` etc., pinned to the tokens by `tests/test_gulp.py` |
+| Fire it | `markGulp(el)` (`frontend/src/utils/gulp.ts`) on success | `GulpTriggers.fire(Gulp.play(isActive:reduceMotion:))` on success |
+| Reduced motion | the stylesheet swaps in the lift; set `--bn-gulp-ink` on an element whose resting ink is not body text | `Gulp.play` returns `.lit`; lay a lit copy over the view with `.gulpLit` |
+| Specimen | style guide, Atoms ▸ Motion (`/report/style-guide`) | — |
+
+Rules: fire once per success, never on a remove or a refusal, and not when the destination is the thing already in view (an active tab). The element must have a box that transforms (not a plain inline span). The easing rides the `animation` shorthand, never `animation-timing-function` inside the keyframes: there a `var()` is dropped by Chromium and WebKit and the motion falls back to `ease` (measured in review, 8 Dec 2026). The marking (attribute, restart, clear on its own end) is shared with the arrival flash in `frontend/src/utils/animationMark.ts`.
 
 ### 4.3 ENABLE / DISABLE — "Flipping a power switch"
 
@@ -375,6 +389,7 @@ The text shimmer above covers text that exists. This section covers everything e
 | `cell-tooltip-in` | `organisms/signals.css` | Appear | 0.12s |
 | `bn-arrival` | `atoms/arrival.css` | Arrival ("you are here", not Acknowledge: seconds, because the eye is still travelling) | `--bn-arrival-duration` 5s, `--bn-arrival-easing` ease-out; colour `--bn-arrival-colour`. Replaced `anchor-fade` 17 Oct 2026 (`docs/design-arrival-flash.md`) |
 | `content-settle` | `organisms/sidebar.css` | Inertia | 65ms (iOS variant only) |
+| `bn-gulp`, `bn-gulp-lit` | `atoms/gulp.css` | Acknowledge, on the destination (§4.2.1) | `--bn-gulp-duration` 220ms (lit: 300ms), `--bn-gulp-ease`; reduced motion swaps in `bn-gulp-lit` |
 
 ### 5.2 Design tokens
 

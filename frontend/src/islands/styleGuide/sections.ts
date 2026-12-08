@@ -21,6 +21,7 @@ import * as Icons from "./atoms/Icons.stories";
 import * as Feedback from "./atoms/Feedback.stories";
 import * as DataViz from "./atoms/DataViz.stories";
 import * as Controls from "./atoms/Controls.stories";
+import * as Motion from "./atoms/Motion.stories";
 import * as QuoteCardStates from "./quoteCard/QuoteCard.stories";
 import * as Toolbar from "./organisms/Toolbar.stories";
 import * as SignalCard from "./organisms/SignalCard.stories";
@@ -38,6 +39,7 @@ export const SECTIONS: readonly SpecimenModule[] = [
   Feedback,
   DataViz,
   Controls,
+  Motion,
   QuoteCardStates,
   Toolbar,
   SessionTimeline,

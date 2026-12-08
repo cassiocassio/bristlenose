@@ -314,8 +314,8 @@ body {
     the notebook succeeds: the card's button, <code>n</code>, the Quotes menu and the context menu all reach it,
     so any later trigger gets the pulse for free. It fires once per add (a selection of five is one gulp, when
     the first lands), and not on a remove, a refusal, or "already in the notebook". On the web the Notebook
-    tab plays the <code>bn-eaten</code> keyframes in <code>organisms/global-nav.css</code> (the <code>--bn-eaten-*</code> tokens); in the Mac app the page tells the app with one
-    bridge message and the rail's row plays the same curve with a SwiftUI keyframe animation, under the
+    tab is marked with <code>markGulp</code> and plays the design system's gulp (<code>atoms/gulp.css</code>, the <code>--bn-gulp-*</code> tokens); in the Mac app the page tells the app with one
+    bridge message and the rail's row plays the same curve with <code>.gulp()</code> (<code>Gulp.swift</code>), under the
     system's Reduce Motion. Under Reduce Motion both show the brighten only (60 %, 300 ms), the lab's default fallback.</p>
   </section>
 </main>
@@ -412,7 +412,7 @@ function fire() {
 function readout() {
   const p = params();
   const pts = curve(p);
-  const css = "@keyframes bn-notebook-eaten {\n" + pts.map((k) =>
+  const css = "@keyframes bn-gulp {\n" + pts.map((k) =>
     `  ${Math.round(k.offset * 100)}% { transform: scale(${+k.s.toFixed(3)});` +
     (p.bright > 0 ? ` /* lit ${Math.round(k.lit * p.bright * 100)} % */` : "") +
     (k.easing ? ` animation-timing-function: ${k.easing};` : "") + " }").join("\n") + "\n}";

@@ -39,6 +39,7 @@ function renderNavBar(initialEntry = "/report/", mode: BarMode = "full") {
           { path: "codebook", element: <div>codebook</div> },
           { path: "signals", element: <div>signals</div> },
           { path: "screens", element: <div>screens</div> },
+          { path: "notebook", element: <div>notebook</div> },
           { path: "settings", element: <div>settings</div> },
           { path: "about", element: <div>about</div> },
         ],
@@ -102,14 +103,23 @@ describe("NavBar", () => {
     expect(links).toHaveLength(6 + (featureFlags.notebook ? 1 : 0));
   });
 
-  it.runIf(featureFlags.notebook)("marks the Notebook tab to gulp when something is added, and no other", () => {
-    // utils/notebookPulse.ts; the gulp itself is global-nav.css's bn-eaten.
+  it.runIf(featureFlags.notebook)("gulps the Notebook tab when something is added, and no other", () => {
+    // utils/notebookPulse.ts → utils/gulp.ts; the motion is atoms/gulp.css.
     renderNavBar("/report/quotes/");
     const notebook = screen.getByText("Notebook");
-    expect(notebook).not.toHaveAttribute("data-eaten");
+    expect(notebook).not.toHaveAttribute("data-gulp");
     act(() => pulseNotebook());
-    expect(notebook).toHaveAttribute("data-eaten");
-    expect(document.querySelectorAll("[data-eaten]")).toHaveLength(1);
+    expect(notebook).toHaveAttribute("data-gulp");
+    expect(document.querySelectorAll("[data-gulp]")).toHaveLength(1);
+  });
+
+  it.runIf(featureFlags.notebook)("does not gulp the Notebook tab while it is the active one", () => {
+    // Review, 8 Dec 2026: a mark set on the active tab played late, on leaving it.
+    renderNavBar("/report/notebook/");
+    const notebook = screen.getByText("Notebook");
+    expect(notebook).toHaveClass("active");
+    act(() => pulseNotebook());
+    expect(notebook).not.toHaveAttribute("data-gulp");
   });
 
   it("has no Notebook tab in an exported report", () => {

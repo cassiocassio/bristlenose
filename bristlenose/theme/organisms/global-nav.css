@@ -53,33 +53,11 @@
     border-bottom-color: var(--bn-colour-accent);
 }
 
-/* Eaten: the Notebook tab takes something in (frontend/src/utils/notebookPulse.ts
-   sets data-eaten; tokens --bn-eaten-*). One gulp: grow to the scale by 30 %,
-   settle by 100 %, both on the standard enter curve. Not on the active tab:
-   the researcher is already looking at the notebook. Under reduced motion
-   nothing moves: the ink lifts toward the accent and back. */
-@keyframes bn-eaten {
-    0%   { transform: scale(1); animation-timing-function: var(--bn-eaten-ease); }
-    30%  { transform: scale(var(--bn-eaten-scale)); animation-timing-function: var(--bn-eaten-ease); }
-    100% { transform: scale(1); }
-}
-
-@keyframes bn-eaten-highlight {
-    0%   { animation-timing-function: var(--bn-eaten-ease); }
-    30%  {
-        color: color-mix(in srgb, var(--bn-colour-accent) var(--bn-eaten-highlight-mix), var(--bn-colour-muted));
-        animation-timing-function: var(--bn-eaten-ease);
-    }
-}
-
-.bn-tab[data-eaten]:not(.active) {
-    animation: bn-eaten var(--bn-eaten-duration);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .bn-tab[data-eaten]:not(.active) {
-        animation: bn-eaten-highlight var(--bn-eaten-highlight-duration);
-    }
+/* A tab can gulp (atoms/gulp.css): the Notebook tab does when something is
+   added to the notebook (NavBar.tsx). Its resting ink is muted, so the
+   reduced-motion lift mixes from that. */
+.bn-tab {
+    --bn-gulp-ink: var(--bn-colour-muted);
 }
 
 /* Spacer pushes icon tabs to the right (the sealed static report's nav). */

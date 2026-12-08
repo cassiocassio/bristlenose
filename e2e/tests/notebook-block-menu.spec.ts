@@ -22,10 +22,10 @@ const ONE = `One ${tag}`;
 const TWO = `Two ${tag}`;
 const THREE = `Three ${tag}`;
 
-/** This run's paragraphs, top to bottom. */
-async function lines(page: Page): Promise<string[]> {
+/** This run's paragraphs (of one test: `mark`), top to bottom. */
+async function lines(page: Page, mark = tag): Promise<string[]> {
   const all = await page.locator('.bn-nb-doc > p').allInnerTexts();
-  return all.filter((l) => l.endsWith(tag));
+  return all.filter((l) => l.endsWith(mark));
 }
 
 const para = (page: Page, words: string) =>
@@ -125,6 +125,79 @@ test('picks blocks by their grip, apart too, and the block menu moves them', asy
         await rightClick(page, left[0]);
         await rows.filter({ hasText: 'Delete' }).click();
         await expect.poll(() => lines(page)).toEqual([]);
+        await expect(page.getByText('Saved')).toBeVisible({ timeout: 10_000 });
+      }
+    } catch (e) {
+      console.warn('notebook-block-menu: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
+    }
+  }
+});
+
+test('Copy, Cut and Paste from the menu go through the real clipboard, Paste after the block', async ({ page, context, browserName }) => {
+  // Chromium lets a test grant the clipboard; WebKit asks a person (Safari's
+  // Paste prompt), which is checked by hand.
+  test.skip(browserName !== 'chromium', 'clipboard permission is grantable in Chromium only');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/report/notebook/');
+  const editHere = page.getByRole('button', { name: 'Edit Here' });
+  const doc = page.locator('.bn-nb-doc[contenteditable="true"]');
+  await expect(doc.or(editHere)).toBeVisible({ timeout: 15_000 });
+  if (await editHere.isVisible()) await editHere.click();
+  await expect(doc).toBeVisible();
+  const rows = page.locator('.bn-nb-block-menu [role^="menuitem"]');
+  const mark = `${tag}c`;
+  const [ONE, TWO, THREE] = ['One', 'Two', 'Three'].map((w) => `${w} ${mark}`);
+
+  await page.locator('.bn-nb-doc > :first-child').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(ONE);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(TWO);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(THREE);
+  try {
+    await expect.poll(() => lines(page, mark)).toEqual([ONE, TWO, THREE]);
+
+    // Copy One: the clipboard holds its words (and its HTML, for a paste back).
+    await (await gripOf(page, ONE)).click();
+    await rightClick(page, ONE);
+    await rows.filter({ hasText: /^Copy$/ }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(ONE);
+    const html = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return item.types.includes('text/html') ? (await item.getType('text/html')).text() : '';
+    });
+    expect(html).toContain(ONE);
+
+    // Paste on Three: it lands after Three, never over it.
+    await (await gripOf(page, THREE)).click();
+    await rightClick(page, THREE);
+    await rows.filter({ hasText: /^Paste$/ }).click();
+    await expect.poll(() => lines(page, mark)).toEqual([ONE, TWO, THREE, ONE]);
+
+    // Cut Two: it leaves the page once the clipboard holds it.
+    await (await gripOf(page, TWO)).click();
+    await rightClick(page, TWO);
+    await rows.filter({ hasText: /^Cut$/ }).click();
+    await expect.poll(() => lines(page, mark)).toEqual([ONE, THREE, ONE]);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(TWO);
+  } finally {
+    try {
+      await page.keyboard.press('Escape');
+      let left = await lines(page, mark);
+      while (left.length) {
+        // One at a time: two lines may read the same.
+        const first = page.locator('.bn-nb-doc > p', { hasText: new RegExp(`${mark}$`) }).first();
+        await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await first.click({ button: 'right' });
+        await page.keyboard.press('Escape');
+        await first.click({ clickCount: 3 });
+        await page.keyboard.press('Backspace');
+        await page.keyboard.press('Backspace');
+        const now = await lines(page, mark);
+        if (now.length >= left.length) break;
+        left = now;
       }
     } catch (e) {
       console.warn('notebook-block-menu: clean-up failed, this run left its lines:', String(e).split('\n')[0]);

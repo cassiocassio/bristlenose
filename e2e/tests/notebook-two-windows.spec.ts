@@ -191,3 +191,62 @@ test('the pen moves to the page you click in, and back, with no banner', async (
 async function page_screenshot(page: Page): Promise<void> {
   await page.screenshot({ path: test.info().outputPath('pen-back.png') });
 }
+
+// The outcome, not the mechanism: both engines here anchor scrolling themselves,
+// and this passes with the page's own correction (dispatchKeepingPlace) turned
+// off (checked 8 Dec 2026). It guards against a change that makes the page jump,
+// and shows the correction does not double the engine's.
+test('a reader keeps its place when the other page writes above it', async ({ context }) => {
+  const writer = await context.newPage();
+  await openEditing(writer);
+  const reader = await context.newPage();
+  await reader.goto('/report/notebook/');
+  await expect(reader.locator('.bn-nb-doc')).toBeVisible({ timeout: 15_000 });
+  await takePen(writer);
+  const mark = `${tag}p`;
+  const linesOf = async (page: Page) =>
+    (await page.locator('.bn-nb-doc > p').allInnerTexts()).filter((l) => l.endsWith(mark));
+  try {
+    // A notebook long enough to scroll: forty lines.
+    await writer.keyboard.press('End');
+    for (let i = 1; i <= 40; i++) {
+      await writer.keyboard.press('Enter');
+      await writer.keyboard.type(`Line ${i} ${mark}`);
+    }
+    await expect(reader.locator('.bn-nb-doc > p', { hasText: `Line 40 ${mark}` })).toBeVisible({ timeout: 5_000 });
+    // The reader reads line 30, near the top of its view.
+    const target = reader.locator('.bn-nb-doc > p', { hasText: new RegExp(`^Line 30 ${mark}$`) });
+    await target.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await reader.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const before = (await target.boundingBox())!.y;
+    // The writer adds three lines near the top of the notebook, far above it.
+    await writer.locator('.bn-nb-doc > p', { hasText: new RegExp(`^Line 1 ${mark}$`) }).click();
+    await writer.keyboard.press('End');
+    for (const w of ['Above A', 'Above B', 'Above C']) {
+      await writer.keyboard.press('Enter');
+      await writer.keyboard.type(`${w} ${mark}`);
+    }
+    await expect(reader.locator('.bn-nb-doc > p', { hasText: `Above C ${mark}` })).toHaveCount(1, { timeout: 5_000 });
+    await reader.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const after = (await target.boundingBox())!.y;
+    // Within a couple of pixels of where it was: the page did not jump.
+    expect(Math.abs(after - before)).toBeLessThan(3);
+  } finally {
+    try {
+      await takePen(writer);
+      let left = await linesOf(writer);
+      while (left.length) {
+        const first = writer.locator('.bn-nb-doc > p', { hasText: new RegExp(`${mark}$`) }).first();
+        await first.click({ clickCount: 3 });
+        await writer.keyboard.press('Backspace');
+        await writer.keyboard.press('Backspace');
+        const now = await linesOf(writer);
+        if (now.length >= left.length) break;
+        left = now;
+      }
+      await expect.poll(() => savedText(writer), { timeout: 15_000 }).not.toContain(mark);
+    } catch (e) {
+      console.warn('notebook-two-windows: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
+    }
+  }
+});

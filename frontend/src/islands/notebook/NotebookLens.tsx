@@ -1568,7 +1568,7 @@ function NotebookEditor({
     if (!speaksRef.current || !liveChannel.current) return;
     const snap = saver.snapshotForLive();
     liveChannel.current.post({ kind: "snapshot", from: client, lineage: saver.currentLineage, epoch: epoch.current, ...snap });
-  }, [client, saver]);
+  }, [client, saver, epoch]);
   const postSoon = useCallback(() => {
     if (postTimer.current !== null || !speaksRef.current) return;
     postTimer.current = setTimeout(() => {
@@ -1849,6 +1849,11 @@ function NotebookEditor({
           asking.current = null;
           takePen(m);
           return;
+        case "free":
+          // The window in front, if it is this one, takes the pen; nobody is
+          // left on the channel to answer, so it goes by the server.
+          if (!holdsRef.current && m.epoch >= epoch.current && document.hasFocus()) claimPen.current();
+          return;
         case "back":
           if (m.epoch === epoch.current && !holdsRef.current) {
             if (awaitingTaken.current !== null) clearTimeout(awaitingTaken.current);
@@ -1959,11 +1964,24 @@ function NotebookEditor({
       if (awaitingTaken.current !== null) clearTimeout(awaitingTaken.current);
       awaitingTaken.current = null;
       if (quietTimer.current !== null) clearTimeout(quietTimer.current);
+      // Leaving the notebook while editing: once the last save has landed (the
+      // saver outlives this editor), say the pen is free, on a channel of its
+      // own since this one closes now. Not before: a window that took the
+      // notebook first would have that save refused.
+      if (holdsRef.current) {
+        const at = epoch.current;
+        void saver.flush().then((saved) => {
+          if (!saved) return;
+          const free = openLiveChannel(() => {});
+          free?.post({ kind: "free", from: client, epoch: at });
+          free?.close();
+        });
+      }
       quietTimer.current = null;
       liveChannel.current = null;
       channel?.close();
     };
-  }, [client]);
+  }, [client, saver, epoch]);
 
   const serverRevision = useNotebookRevision();
   useEffect(() => {

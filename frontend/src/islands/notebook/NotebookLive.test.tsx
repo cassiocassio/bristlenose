@@ -527,6 +527,28 @@ describe("the pen moves to the window you work in (§4.5.1)", () => {
     expect(editable(second)).toBe(false);
   }, 40000);
 
+  it("when the editing window leaves the notebook, the window in front takes the pen", async () => {
+    const srv = server();
+    const a = document.createElement("div");
+    document.body.append(a);
+    await openIn(a);
+    await waitFor(() => expect(srv.holder()).not.toBeNull());
+    const giver = srv.holder();
+    const reader = await open();
+    await waitFor(() => expect(editable(reader)).toBe(false));
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    try {
+      cleanupOne(a); // the editing window switches to another lens
+      await waitFor(() => expect(srv.holder()).not.toBe(giver), { timeout: 5000 });
+      await waitFor(() => {
+        const docs = [...document.querySelectorAll(".bn-nb-doc")];
+        expect(docs.some((d) => d.getAttribute("contenteditable") === "true")).toBe(true);
+      }, { timeout: 12000 });
+    } finally {
+      vi.mocked(document.hasFocus).mockRestore();
+    }
+  }, 40000);
+
   it("an editing window that hears a newer pen stands down", async () => {
     server();
     const only = await open();

@@ -43,9 +43,12 @@ export type LiveMessage =
   | { kind: "taken"; from: string; epoch: number }
   /** A pen that came when this window was no longer asking (the researcher
    *  went back): the giver takes it back. */
-  | { kind: "back"; from: string; to: string; epoch: number };
+  | { kind: "back"; from: string; to: string; epoch: number }
+  /** The editing window left the notebook (another lens, or closed) once its
+   *  last save landed: a window in front may take the pen at once. */
+  | { kind: "free"; from: string; epoch: number };
 
-const KINDS = new Set(["snapshot", "hello", "pen?", "wait", "pen", "no", "taken", "back"]);
+const KINDS = new Set(["snapshot", "hello", "pen?", "wait", "pen", "no", "taken", "back", "free"]);
 
 /** The next epoch: above every one this page has seen, and above any epoch a
  *  window that reloaded could have known (time only rises), so a window that

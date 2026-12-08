@@ -5,14 +5,15 @@
  * a page that is only being read.
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { Editor } from "@tiptap/core";
+import { Editor, Node } from "@tiptap/core";
 import type { Editor as ReactEditor } from "@tiptap/react";
 import { baseExtensions } from "./schema";
 import { InsertMenu, InsertMenuExt, insertKey } from "./insertMenu";
-import { GutterPlus, addBelow } from "./GutterPlus";
-import { TextSelection } from "@tiptap/pm/state";
+import { GutterPlus, addBelow, lengthPx } from "./GutterPlus";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { BlockSelection, BlockSelectionExt } from "./blockSelection";
 import type { SignalDisplay } from "./notebookApi";
 import { FROM_SERVER } from "./evidence";
 import { ensureNotebookStrings } from "./notebookStrings";
@@ -398,5 +399,120 @@ describe("the menu on the +'s line", () => {
     expect(editor.state.doc.child(2).firstChild?.type.name).toBe("tag");
     expect(blocks()).toHaveLength(4);
     editor.view.dom.remove();
+  });
+});
+
+describe("a text block's grip (the lab's grip table, §5; 8 Dec)", () => {
+  const Card = Node.create({
+    name: "evidence",
+    group: "block",
+    atom: true,
+    selectable: true,
+    draggable: true,
+    addAttributes: () => ({ blockId: { default: null } }),
+    parseHTML: () => [{ tag: "div[data-bn-evidence]" }],
+    renderHTML: ({ node }) => ["div", { "data-bn-evidence": node.attrs.blockId }],
+  });
+  /** Title, "One", card a, "Two", "Three": blocks 0–4, 40 px each from the top. */
+  function page() {
+    const editor = new Editor({
+      extensions: [...baseExtensions(), Card, BlockSelectionExt, InsertMenuExt],
+      content: {
+        type: "doc",
+        content: [
+          { type: "title", content: [{ type: "text", text: "Findings" }] },
+          { type: "paragraph", content: [{ type: "text", text: "One" }] },
+          { type: "evidence", attrs: { blockId: "a" } },
+          { type: "paragraph", content: [{ type: "text", text: "Two" }] },
+          { type: "paragraph", content: [{ type: "text", text: "Three" }] },
+        ],
+      },
+    });
+    editors.push(editor);
+    const column = document.createElement("div");
+    column.className = "center";
+    column.getBoundingClientRect = () => rect(0, 0, 1000, 900);
+    column.append(editor.view.dom.parentElement ?? editor.view.dom);
+    const dom = editor.view.dom;
+    dom.getBoundingClientRect = () => rect(200, 0, 600, 40 * dom.children.length);
+    const lay = () =>
+      Array.from(dom.children).forEach((kid, i) => {
+        (kid as HTMLElement).getBoundingClientRect = () => rect(200, 40 * i, 600, 40 * i + 40);
+      });
+    lay();
+    return { editor, lay };
+  }
+  const order = (editor: Editor) => {
+    const out: string[] = [];
+    editor.state.doc.forEach((n) => out.push(n.type.name === "evidence" ? `[${n.attrs.blockId}]` : n.textContent));
+    return out.join(" ");
+  };
+  const grip = (c: HTMLElement) => c.querySelector(".bn-nb-text-grip") as HTMLElement | null;
+
+  it("reads the theme's space in pixels, rem and all", () => {
+    const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    expect(lengthPx("1.5rem")).toBe(1.5 * root);
+    expect(lengthPx(" 24px")).toBe(24);
+    expect(lengthPx("")).toBeNull();
+  });
+
+  it("sits beside a text block, where a card's grip sits, and never beside a card", () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50); // "One"
+    const g = grip(view.container)!;
+    expect(g).not.toBeNull();
+    expect(g.getAttribute("aria-hidden")).toBe("true");
+    expect(parseFloat(g.style.left)).toBe(200 - 24);
+    expect(parseFloat(g.style.top)).toBe(42);
+    point(300, 90); // card a: its own grip, none from the gutter
+    expect(grip(view.container)).toBeNull();
+    expect(view.container.querySelector(".bn-nb-plus")).not.toBeNull();
+  });
+
+  it("a click picks the block; with the pick key it joins the picked blocks, gaps and all", () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50);
+    act(() => fireEvent.click(grip(view.container)!));
+    expect(editor.state.selection).toBeInstanceOf(BlockSelection);
+    expect((editor.state.selection as BlockSelection).blocks).toEqual([1]);
+    point(300, 170); // "Three"
+    act(() => fireEvent.click(grip(view.container)!, { ctrlKey: true })); // jsdom is not a Mac
+    expect((editor.state.selection as BlockSelection).blocks).toEqual([1, 4]);
+    // A plain click picks it alone again.
+    act(() => fireEvent.click(grip(view.container)!));
+    expect((editor.state.selection as BlockSelection).blocks).toEqual([4]);
+  });
+
+  it("a drag carries the picked blocks it is one of, and the drop on the page gathers them there", () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, 1, 1, [1, 4])));
+    point(300, 170); // "Three", picked
+    const data: Record<string, string> = {};
+    const dt = {
+      setData: (k: string, v: string) => (data[k] = v),
+      getData: (k: string) => data[k] ?? "",
+      clearData: vi.fn(),
+      setDragImage: vi.fn(),
+      types: [],
+      files: [],
+      effectAllowed: "",
+      dropEffect: "",
+    };
+    act(() => fireEvent.dragStart(grip(view.container)!, { dataTransfer: dt }));
+    expect(data["text/plain"]).toContain("One");
+    expect(data["text/plain"]).toContain("Three");
+    expect(dt.effectAllowed).toBe("copyMove"); // no quote in it
+    // Dropped above card a (the pointer in the top half of block 2).
+    editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 0 as const });
+    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 300, clientY: 85 });
+    Object.defineProperty(drop, "dataTransfer", { value: dt });
+    act(() => {
+      editor.view.dom.dispatchEvent(drop);
+    });
+    expect(order(editor)).toBe("Findings One Three [a] Two");
+    expect(editor.state.selection).not.toBeInstanceOf(NodeSelection);
   });
 });

@@ -380,6 +380,45 @@ export function carriedFrom(view: EditorView, target: Node | null): number[] | n
 const holdsEvidence = (doc: PMNode, blocks: readonly number[]) =>
   blocks.some((i) => doc.child(i).type.name === "evidence");
 
+/** A click on block ``index``'s grip: that block picked alone, or with the
+ *  pick key, joining or leaving the blocks picked (the lab's grip table, §5). */
+export function gripPick(state: EditorState, index: number, toggle: boolean): Selection {
+  return toggle ? togglePicked(state, index) : picked(state.doc, [index], index);
+}
+
+/**
+ * Lift ``blocks`` (page order, gaps allowed) for a drag ProseMirror does not
+ * start itself: from a text block's grip in the gutter, outside the page, or
+ * of picked blocks with gaps, whose own dragstart would carry only the first
+ * run. The drag says every block (a drop outside the page, a copy-drag), and
+ * the drop on the page moves them (`handleDrop`). Quotes stay move-only: the
+ * page keeps each once (§8, "no copy promise").
+ */
+export function startCarry(view: EditorView, blocks: number[], dt: DataTransfer | null): void {
+  const { doc } = view.state;
+  const evidence = holdsEvidence(doc, blocks);
+  carry = {
+    blocks,
+    evidence,
+    doc,
+    spans: blocks.map((i) => ({ from: blockStart(doc, i), to: blockEnd(doc, i) })),
+    kinds: blocks.map((i) => {
+      const node = doc.child(i);
+      return { type: node.type.name, id: node.type.name === "evidence" ? String(node.attrs.blockId) : null };
+    }),
+  };
+  if (blocks.length > 1) setTimeout(() => carry && view.dom.classList.add("bn-nb-carrying"), 0);
+  const slice = new Slice(Fragment.fromArray(blocks.map((i) => doc.child(i))), 0, 0);
+  if (dt) {
+    const { dom, text } = view.serializeForClipboard(slice);
+    dt.clearData();
+    dt.setData("text/html", dom.innerHTML);
+    dt.setData("text/plain", text);
+    dt.effectAllowed = evidence ? "move" : "copyMove";
+  }
+  (view as unknown as { dragging: { slice: Slice; move: boolean } | null }).dragging = { slice, move: true };
+}
+
 /** Move blocks ``lo``–``hi`` to ``gap``; null when that is where they are. */
 export function moveBlocks(state: EditorState, lo: number, hi: number, gap: number) {
   return movePicked(state, Array.from({ length: hi - lo + 1 }, (_, k) => lo + k), gap);
@@ -578,9 +617,9 @@ function selectedBlocks(view: EditorView): HTMLElement[][] {
     .filter((run) => run.length);
 }
 
-/** ⌘-click on a card picks it or lets it go (Ctrl-click off the Mac, where the
- *  Mac's Control-click is the context menu's). */
-const pickKey = (e: MouseEvent) =>
+/** ⌘-click on a card or a grip picks it or lets it go (Ctrl-click off the Mac,
+ *  where the Mac's Control-click is the context menu's). */
+export const pickKey = (e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }) =>
   (isMac() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.shiftKey && !e.altKey;
 
 /** A press inside ``card`` that belongs to its own controls: its fields, its
@@ -819,15 +858,8 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
               // Picked blocks with gaps: ProseMirror's own dragstart would carry
               // only the first run (its `from`–`to`). Say all of them, so a drop
               // outside the page or a copy-drag (Option) gets every one (review, 8 Dec).
-              if (blocks && sel instanceof BlockSelection && !sel.contiguous && blocks.length === sel.blocks.length && event.dataTransfer) {
-                const slice = sel.content();
-                const { dom, text } = view.serializeForClipboard(slice);
-                event.dataTransfer.clearData();
-                event.dataTransfer.setData("text/html", dom.innerHTML);
-                event.dataTransfer.setData("text/plain", text);
-                // Never a copy of a quote: the page keeps each once (§8, "no copy promise").
-                event.dataTransfer.effectAllowed = evidence ? "move" : "copyMove";
-                (view as unknown as { dragging: { slice: Slice; move: boolean } | null }).dragging = { slice, move: true };
+              if (blocks && sel instanceof BlockSelection && !sel.contiguous && blocks.length === sel.blocks.length) {
+                startCarry(view, blocks, event.dataTransfer);
                 return true;
               }
               return false;

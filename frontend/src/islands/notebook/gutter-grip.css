@@ -1,0 +1,9 @@
+/* A text block's grip (GutterPlus.tsx): the card's grip (.bn-nb-grip,
+   notebook.css), drawn in the gutter beside the block under the pointer, where
+   a card's sits beside the card. Text has no box of its own to hold one. */
+.bn-nb-grip.bn-nb-text-grip {
+  position: fixed;
+  z-index: 30;
+  opacity: 1;
+}
+@media print { .bn-nb-text-grip { display: none; } }

@@ -18,7 +18,15 @@ import {
   signalsSubtitle,
 } from "../utils/lensSubtitle";
 import { useScreensCount } from "../islands/screens/screensCount";
+import { useNotebookSubtitle } from "../utils/notebookSubtitle";
 import type { CodebookResponse } from "../utils/types";
+
+/** The lenses whose live count is the window's subtitle in the Mac app. One
+ *  half of a seam: the app honours a count only for the lenses in its own list
+ *  (`WindowSubtitle.bridgedLenses`), and both are held to
+ *  `tests/fixtures/lens-subtitle-contract.json`. A lens given a count here goes
+ *  in that file, and in the app's list, in the same change. */
+export const COUNTED_LENSES = ["quotes", "codebook", "signals", "screens", "notebook"] as const;
 
 export function tabFromPath(pathname: string): string {
   if (pathname.startsWith("/report/quotes")) return "quotes";
@@ -35,6 +43,7 @@ export function tabFromPath(pathname: string): string {
   if (pathname.startsWith("/report/signals")) return "signals";
   if (pathname.startsWith("/report/sessions")) return "sessions";
   if (pathname.startsWith("/report/screens")) return "screens";
+  if (pathname.startsWith("/report/notebook")) return "notebook";
   return "project";
 }
 
@@ -73,6 +82,7 @@ export function LensSubtitleSync(): null {
   const { locale } = useLocaleStore();
   const signals = useSignalStore();
   const screensCount = useScreensCount();
+  const notebookCount = useNotebookSubtitle();
   const [codebook, setCodebook] = useState<CodebookResponse | null>(null);
   const { t } = useTranslation();
   const [projectName, setProjectName] = useState<string | null>(null);
@@ -122,6 +132,9 @@ export function LensSubtitleSync(): null {
       subtitle = codebookSubtitle(codebooks, tags);
     } else if (tab === "screens") {
       subtitle = screensSubtitle(screensCount.screens, screensCount.screenshots, screensCount.quotes);
+    } else if (tab === "notebook") {
+      // Its words and reading time (owner, 8 Dec 2026), which the lens counts.
+      subtitle = notebookCount;
     }
 
     const lens = titleLensOf(pathname);
@@ -140,7 +153,7 @@ export function LensSubtitleSync(): null {
         postQuotesFilter(store.searchQuery, store.viewMode, tokensToWire(store.searchTokens));
       }
     }
-  }, [tab, pathname, store, signals, codebook, locale, screensCount, projectName, t]);
+  }, [tab, pathname, store, signals, codebook, locale, screensCount, notebookCount, projectName, t]);
 
   return null;
 }

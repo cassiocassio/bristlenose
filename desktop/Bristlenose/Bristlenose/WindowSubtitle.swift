@@ -12,6 +12,14 @@ import SwiftUI
 /// `docs/mockups/window-menu-naming.html`.
 enum WindowSubtitle {
 
+    /// The lenses whose live count, sent by the page as `lens-subtitle`, is the
+    /// window's subtitle; every other lens shows the session count. One half of
+    /// a seam: the page's `COUNTED_LENSES` (LensSubtitleSync.tsx) is the other,
+    /// and both are held to `tests/fixtures/lens-subtitle-contract.json`
+    /// (`LensSubtitleContractTests`). The Notebook joined on 8 Dec 2026 (owner:
+    /// its words and reading time belong in the title bar, not the page).
+    static let bridgedLenses: Set<Tab> = [.quotes, .codebook, .signals, .screens, .notebook]
+
     /// Interpunct — the separator the sessions subtitle, the sidebar row and
     /// Mail's own viewer titles all use. Named once here so the folder, the run
     /// state and the count can't drift onto different separators.

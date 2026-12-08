@@ -45,6 +45,7 @@ import { addBelow } from "./GutterPlus";
 import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
 import i18n from "../../i18n";
 import { _resetEmbeddedCache } from "../../utils/embedded";
+import { notebookSubtitle } from "../../utils/notebookSubtitle";
 import type { BlockMenuEvent, ContextBlockItem } from "../../utils/contextPlace";
 
 /** The block menu the lens leaves on a right-click at `el`, as the report's own
@@ -933,6 +934,31 @@ describe("the subtitle counts the words (owner, 8 Dec 2026)", () => {
     expect(title()).toBe("8 words · 1 min read");
     // The count is no part of what is written.
     expect(editor.getText()).not.toContain("words ·");
+  }, 40000);
+
+  it("in the Mac app, is the window's subtitle and not the page's (owner, 8 Dec 2026)", async () => {
+    (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__ = true;
+    _resetEmbeddedCache();
+    try {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) => {
+          if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+          if (url.includes("/notebook?client=")) return respond(notebook("Lead words"));
+          return respond({ held: true });
+        }),
+      );
+      const view = render(<NotebookLens />);
+      const dom = await editorDom();
+      await waitFor(() => expect(notebookSubtitle()).toBe("3 words \u00b7 1 min read"));
+      expect(dom.querySelector(".bn-nb-title")?.hasAttribute("data-bn-words")).toBe(false);
+      // Gone with the lens: the window falls back to no count.
+      view.unmount();
+      expect(notebookSubtitle()).toBe("");
+    } finally {
+      delete (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__;
+      _resetEmbeddedCache();
+    }
   }, 40000);
 });
 

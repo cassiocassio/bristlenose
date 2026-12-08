@@ -608,7 +608,8 @@ struct ContentView: View {
     ///
     /// Sessions/Project show the session count + total time from the local
     /// analysis DB — stable, and painted instantly before the report loads. The
-    /// report-derived lenses (Quotes/Codebook/Signals/Screens) carry *live*
+    /// report-derived lenses (Quotes/Codebook/Signals/Screens, and the
+    /// Notebook's words and reading time, owner 8 Dec 2026) carry *live*
     /// counts only
     /// the SPA can compute (Signals don't exist in the DB; visible-quote/tag
     /// counts shift as the researcher edits), so they arrive over the bridge as
@@ -618,17 +619,13 @@ struct ContentView: View {
     /// Recomputes reactively: `activeTab`/`lensSubtitle` are `@Published`, as is
     /// `unanalysed`.
     private var countSubtitle: String {
-        switch bridgeHandler.activeTab {
-        case .quotes?, .codebook?, .signals?, .screens?:
-            // Honour the bridged subtitle only when it's for the lens we're on,
-            // so a tab switch never momentarily shows the previous lens's count.
-            guard bridgeHandler.lensSubtitleTab == bridgeHandler.activeTab?.rawValue else {
-                return ""
-            }
-            return bridgeHandler.lensSubtitle
-        default:
+        guard let tab = bridgeHandler.activeTab, WindowSubtitle.bridgedLenses.contains(tab) else {
             return sessionsSubtitle
         }
+        // Honour the bridged subtitle only when it's for the lens we're on,
+        // so a tab switch never momentarily shows the previous lens's count.
+        guard bridgeHandler.lensSubtitleTab == tab.rawValue else { return "" }
+        return bridgeHandler.lensSubtitle
     }
 
     /// "16 Sessions · 18h 23m" — session count + summed duration from the

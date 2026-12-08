@@ -180,17 +180,21 @@ export interface WordCountOptions {
   blocks: () => Map<string, NotebookBlock>;
   /** The language words are broken in. */
   locale: () => string | undefined;
-  /** The subtitle for a count, or null for none. */
+  /** The subtitle drawn under the title, or null for none. */
   label: (state: WordState) => string | null;
+  /** Told each new count (the Mac app's window subtitle carries it there, not
+   *  the page; owner, 8 Dec 2026). */
+  publish: (state: WordState | null) => void;
 }
 
-/** Counts as the page changes, and draws the subtitle under the title: as a
- *  `data-bn-words` attribute that notebook.css shows after it, so it is no
+/** Counts as the page changes, tells `publish` (the Mac app's window subtitle),
+ *  and draws the subtitle under the title where `label` gives one (a browser):
+ *  as a `data-bn-words` attribute that notebook.css shows after it, so it is no
  *  node of the page (not written, saved, copied or exported, and no block for
  *  the + or the grips to count). */
 export const WordCountExt = Extension.create<WordCountOptions>({
   name: "wordCount",
-  addOptions: () => ({ blocks: () => new Map(), locale: () => undefined, label: () => null }),
+  addOptions: () => ({ blocks: () => new Map(), locale: () => undefined, label: () => null, publish: () => {} }),
   addProseMirrorPlugins() {
     const opts = this.options;
     const nameOf = (code: string) => chipNames().people.get(code);
@@ -211,6 +215,18 @@ export const WordCountExt = Extension.create<WordCountOptions>({
             if (tr.selectionSet) return { words: was.words, selected: selection(state) };
             return was;
           },
+        },
+        view: (view) => {
+          opts.publish(wordCountKey.getState(view.state) ?? null);
+          return {
+            update: (next, prev) => {
+              const now = wordCountKey.getState(next.state);
+              if (now !== wordCountKey.getState(prev)) opts.publish(now ?? null);
+            },
+            // Not on destroy: TipTap destroys an editor a moment after its lens
+            // goes, by when a new lens may have said its own count. The lens
+            // clears the count itself as it goes (NotebookLens).
+          };
         },
         props: {
           decorations: (state) => {

@@ -1,0 +1,15 @@
+{
+  "_comment": "The lens subtitle, both ends: the window's subtitle is the live count of the lens it shows, sent by the page (frontend/src/components/LensSubtitleSync.tsx) as a `lens-subtitle` message and honoured by the app only for the lens it is on (ContentView.countSubtitle). A wrong tag shows no count, silently: the window falls back to the session count (the Notebook did, until 8 Dec 2026). Vitest (LensSubtitleSync.test.tsx) asserts tabFromPath maps each route to its tab and that COUNTED_LENSES is `counted`. Swift (LensSubtitleContractTests.swift) asserts each tab is a Tab whose route is the path, that WindowSubtitle.bridgedLenses is `counted`, and that BridgeHandler decodes `message`. Change it here first, then both sides.",
+  "version": 1,
+  "routes": [
+    { "path": "/report/", "tab": "project" },
+    { "path": "/report/sessions/", "tab": "sessions" },
+    { "path": "/report/quotes/", "tab": "quotes" },
+    { "path": "/report/codebook/", "tab": "codebook" },
+    { "path": "/report/signals/", "tab": "signals" },
+    { "path": "/report/screens/", "tab": "screens" },
+    { "path": "/report/notebook/", "tab": "notebook" }
+  ],
+  "counted": ["quotes", "codebook", "signals", "screens", "notebook"],
+  "message": { "type": "lens-subtitle", "tab": "notebook", "subtitle": "336 words · 1 min read" }
+}

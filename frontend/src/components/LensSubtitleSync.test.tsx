@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, waitFor, act } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router-dom";
-import { LensSubtitleSync, tabFromPath, tabTitle, titleLensOf } from "./LensSubtitleSync";
+import { COUNTED_LENSES, LensSubtitleSync, tabFromPath, tabTitle, titleLensOf } from "./LensSubtitleSync";
+import contract from "../../../tests/fixtures/lens-subtitle-contract.json";
 import { addSearchToken, initFromQuotes, resetStore } from "../contexts/QuotesContext";
 import { personToken } from "../utils/searchTokens";
 import { codebookSubtitle, quotesSubtitle } from "../utils/lensSubtitle";
 import { getCodebook } from "../utils/api";
 import type { QuoteResponse } from "../utils/types";
+import { setNotebookSubtitle } from "../utils/notebookSubtitle";
+import { _resetEmbeddedCache } from "../utils/embedded";
 
 vi.mock("../utils/api", () => ({
   apiGet: vi.fn().mockResolvedValue({ project_name: "Acme" }),
@@ -48,6 +51,11 @@ describe("tabFromPath — longest prefix first", () => {
     expect(tabFromPath("/report/quotes")).toBe("quotes");
     expect(tabFromPath("/report/signals")).toBe("signals");
     expect(tabFromPath("/report/sessions")).toBe("sessions");
+  });
+
+  it("resolves the Notebook to its own tab, so its count is the window's (owner, 8 Dec 2026)", () => {
+    // Was "project": the window showed the session count on the Notebook.
+    expect(tabFromPath("/report/notebook/")).toBe("notebook");
   });
 
   it("resolves the Screens lens to its own tab, not Project", () => {
@@ -160,5 +168,64 @@ describe("the browser tab title is <Lens> \u00b7 <Project> \u00b7 Bristlenose", 
       </MemoryRouter>,
     );
     await waitFor(() => expect(document.title).toBe("Sessions \u00b7 Acme \u00b7 Bristlenose"));
+  });
+});
+
+describe("the Notebook's count is the window subtitle in the Mac app (owner, 8 Dec 2026)", () => {
+  it("posts what the Notebook lens published, and again when it changes", async () => {
+    const posted: { type: string; tab?: string; subtitle?: string }[] = [];
+    const w = window as unknown as Record<string, unknown>;
+    w.webkit = { messageHandlers: { navigation: { postMessage: (m: { type: string }) => posted.push(m) } } };
+    w.__BRISTLENOSE_EMBEDDED__ = true;
+    _resetEmbeddedCache();
+    try {
+      setNotebookSubtitle("336 words \u00b7 1 min read");
+      render(
+        <MemoryRouter initialEntries={["/report/notebook/"]}>
+          <LensSubtitleSync />
+        </MemoryRouter>,
+      );
+      const last = () => posted.filter((m) => m.type === "lens-subtitle").slice(-1)[0];
+      await waitFor(() => expect(last()).toMatchObject({ tab: "notebook", subtitle: "336 words \u00b7 1 min read" }));
+      act(() => setNotebookSubtitle("12 of 336 words"));
+      await waitFor(() => expect(last()?.subtitle).toBe("12 of 336 words"));
+    } finally {
+      setNotebookSubtitle("");
+      delete w.webkit;
+      delete w.__BRISTLENOSE_EMBEDDED__;
+      _resetEmbeddedCache();
+    }
+  });
+});
+
+describe("the lens subtitle's contract with the app (tests/fixtures/lens-subtitle-contract.json)", () => {
+  it("tags each lens's route with the app's own name for the lens", () => {
+    for (const { path, tab } of contract.routes) expect([path, tabFromPath(path)]).toEqual([path, tab]);
+  });
+
+  it("counts the lenses the app shows a count for, and no others", () => {
+    expect([...COUNTED_LENSES]).toEqual(contract.counted);
+  });
+
+  it("sends the message the app reads", async () => {
+    const posted: Record<string, unknown>[] = [];
+    const w = window as unknown as Record<string, unknown>;
+    w.webkit = { messageHandlers: { navigation: { postMessage: (m: Record<string, unknown>) => posted.push(m) } } };
+    w.__BRISTLENOSE_EMBEDDED__ = true;
+    _resetEmbeddedCache();
+    try {
+      setNotebookSubtitle(contract.message.subtitle);
+      render(
+        <MemoryRouter initialEntries={["/report/notebook/"]}>
+          <LensSubtitleSync />
+        </MemoryRouter>,
+      );
+      await waitFor(() => expect(posted.filter((m) => m.type === "lens-subtitle").slice(-1)[0]).toEqual(contract.message));
+    } finally {
+      setNotebookSubtitle("");
+      delete w.webkit;
+      delete w.__BRISTLENOSE_EMBEDDED__;
+      _resetEmbeddedCache();
+    }
   });
 });

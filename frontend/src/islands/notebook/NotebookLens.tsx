@@ -66,6 +66,7 @@ import { isEditing } from "../../utils/editing";
 import { isEmbedded } from "../../utils/embedded";
 import { LiveMention, LiveTag, chipNames, setChipNames } from "./chips";
 import { WordCountExt, readingMinutes, wordCountKey, type WordState } from "./wordCount";
+import { setNotebookSubtitle } from "../../utils/notebookSubtitle";
 import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMenu";
 import { getCodebook, getPeople } from "../../utils/api";
 import { getTagBg } from "../../utils/colours";
@@ -754,7 +755,10 @@ function NotebookEditor({
       WordCountExt.configure({
         blocks: () => blocksRef.current,
         locale: () => i18n.language,
-        label: (s) => wordsLabel.current(s),
+        // In the Mac app the count is the window's subtitle, not the page's
+        // (owner, 8 Dec 2026); a browser has no title bar for it.
+        label: (s) => (isEmbedded() ? null : wordsLabel.current(s)),
+        publish: (s) => setNotebookSubtitle(s ? (wordsLabel.current(s) ?? "") : ""),
       }),
       UndoRedo,
       UndoNamesExt,
@@ -771,8 +775,16 @@ function NotebookEditor({
   });
   // The cards' words arrived or changed, or the language did: count again.
   const language = i18n.language;
+  // The lens gone, the window's count goes with it: TipTap destroys the editor
+  // a moment after React lets it go, too late for the window.
+  useEffect(() => () => setNotebookSubtitle(""), []);
   useEffect(() => {
-    if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(wordCountKey, true));
+    if (!editor || editor.isDestroyed) return;
+    editor.view.dispatch(editor.state.tr.setMeta(wordCountKey, true));
+    // And to the window now: the editor's first count came before the label
+    // could be written (the label is set in a layout effect).
+    const count = wordCountKey.getState(editor.state);
+    setNotebookSubtitle(count ? (wordsLabel.current(count) ?? "") : "");
   }, [editor, blocks, language]);
   useLayoutEffect(() => {
     editorRef.current = editor;

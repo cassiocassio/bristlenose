@@ -185,8 +185,13 @@ Two notes for whoever makes the forecast length-aware:
    files both voices as "Speaker A" (201 turns, against 19 for Speaker B),
    and Speaker A is correctly the moderator, so the prompt is right not to
    quote it. s9 is the same at 16%. These source transcripts date from April
-   2026, before the voice pass (4 Oct 2026), so a fresh transcription may
-   separate them.
+   2026, when the speaker splitter read only the first 5–8 minutes and
+   carried the last label to the end, which is this symptom exactly. The
+   chunked splitter (3 Oct 2026) and the voice pass (4 Oct) replaced it
+   (`docs/design-speaker-splitting.md` § Measured). So s5 and s9 measure an
+   old splitter, not today's pipeline, and the FOSSDA copies used for at-scale
+   and stability work want re-splitting before their per-session numbers
+   are read again. Not yet re-run (the split is an LLM call).
 
 5. **Calls cancelled at the deadline log no tokens.** `llm-calls.jsonl` records
    `outcome: cancelled`, `elapsed_ms: 570006`, and usage `None`. That was 3

@@ -107,5 +107,32 @@
     "divider": "Роздільник",
     "label": "Вставити",
     "menuItem": "Вставити…"
+  },
+  "blockMenu": {
+    "cut": "Вирізати",
+    "copy": "Скопіювати",
+    "paste": "Вставити",
+    "delete": "Видалити",
+    "moveBlocksUp": "Перемістити блоки угору",
+    "moveBlocksDown": "Перемістити блоки униз",
+    "showInSignals": "Показати в сигналах",
+    "removeQuotesFromNotebook_one": "Прибрати {{count}} цитату з блокнота",
+    "removeQuotesFromNotebook_few": "Прибрати {{count}} цитати з блокнота",
+    "removeQuotesFromNotebook_many": "Прибрати {{count}} цитат з блокнота",
+    "removeQuotesFromNotebook_other": "Прибрати {{count}} цитат з блокнота",
+    "star": "Позначити зіркою",
+    "unstar": "Зняти позначку зіркою",
+    "starCount_one": "Позначити зіркою {{count}} цитату",
+    "starCount_few": "Позначити зіркою {{count}} цитати",
+    "starCount_many": "Позначити зіркою {{count}} цитат",
+    "starCount_other": "Позначити зіркою {{count}} цитат",
+    "unstarCount_one": "Зняти позначку з {{count}} цитати",
+    "unstarCount_few": "Зняти позначки з {{count}} цитат",
+    "unstarCount_many": "Зняти позначки з {{count}} цитат",
+    "unstarCount_other": "Зняти позначки з {{count}} цитат",
+    "copyQuote": "Скопіювати цитату",
+    "showInTranscript": "Показати в транскрипті",
+    "openTranscriptInNewWindow": "Відкрити транскрипт у новому вікні",
+    "showInQuotes": "Показати в цитатах"
   }
 }

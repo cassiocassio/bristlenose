@@ -97,5 +97,26 @@
     "divider": "Erotin",
     "label": "Lisää",
     "menuItem": "Lisää…"
+  },
+  "blockMenu": {
+    "cut": "Leikkaa",
+    "copy": "Kopioi",
+    "paste": "Sijoita",
+    "delete": "Poista",
+    "moveBlocksUp": "Siirrä lohkoja ylös",
+    "moveBlocksDown": "Siirrä lohkoja alas",
+    "showInSignals": "Näytä Signaaleissa",
+    "removeQuotesFromNotebook_one": "Poista {{count}} sitaatti muistikirjasta",
+    "removeQuotesFromNotebook_other": "Poista {{count}} sitaattia muistikirjasta",
+    "star": "Merkitse tähdellä",
+    "unstar": "Poista tähtimerkintä",
+    "starCount_one": "Merkitse tähdellä {{count}} sitaatti",
+    "starCount_other": "Merkitse tähdellä {{count}} sitaattia",
+    "unstarCount_one": "Poista tähtimerkintä {{count}} sitaatista",
+    "unstarCount_other": "Poista tähtimerkintä {{count}} sitaatista",
+    "copyQuote": "Kopioi sitaatti",
+    "showInTranscript": "Näytä litteroinnissa",
+    "openTranscriptInNewWindow": "Avaa litterointi uudessa ikkunassa",
+    "showInQuotes": "Näytä Sitaateissa"
   }
 }

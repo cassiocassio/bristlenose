@@ -92,5 +92,23 @@
     "divider": "分隔線",
     "label": "插入",
     "menuItem": "插入⋯"
+  },
+  "blockMenu": {
+    "cut": "剪下",
+    "copy": "拷貝",
+    "paste": "貼上",
+    "delete": "刪除",
+    "moveBlocksUp": "將區塊上移",
+    "moveBlocksDown": "將區塊下移",
+    "showInSignals": "在訊號中顯示",
+    "removeQuotesFromNotebook_other": "從筆記本移除 {{count}} 則引述",
+    "star": "標星",
+    "unstar": "取消標星",
+    "starCount_other": "標星 {{count}} 則引述",
+    "unstarCount_other": "取消標星 {{count}} 則引述",
+    "copyQuote": "拷貝引述",
+    "showInTranscript": "在逐字稿中顯示",
+    "openTranscriptInNewWindow": "在新視窗中打開逐字稿",
+    "showInQuotes": "在引述中顯示"
   }
 }

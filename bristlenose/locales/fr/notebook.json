@@ -97,5 +97,26 @@
     "divider": "Séparateur",
     "label": "Insérer",
     "menuItem": "Insérer…"
+  },
+  "blockMenu": {
+    "cut": "Couper",
+    "copy": "Copier",
+    "paste": "Coller",
+    "delete": "Supprimer",
+    "moveBlocksUp": "Déplacer les blocs vers le haut",
+    "moveBlocksDown": "Déplacer les blocs vers le bas",
+    "showInSignals": "Afficher dans Signaux",
+    "removeQuotesFromNotebook_one": "Retirer {{count}} verbatim du carnet",
+    "removeQuotesFromNotebook_other": "Retirer {{count}} verbatim du carnet",
+    "star": "Favori",
+    "unstar": "Retirer des favoris",
+    "starCount_one": "Ajouter {{count}} verbatim aux favoris",
+    "starCount_other": "Ajouter {{count}} verbatim aux favoris",
+    "unstarCount_one": "Retirer {{count}} verbatim des favoris",
+    "unstarCount_other": "Retirer {{count}} verbatim des favoris",
+    "copyQuote": "Copier le verbatim",
+    "showInTranscript": "Afficher dans la transcription",
+    "openTranscriptInNewWindow": "Ouvrir la transcription dans une nouvelle fenêtre",
+    "showInQuotes": "Afficher dans Verbatim"
   }
 }

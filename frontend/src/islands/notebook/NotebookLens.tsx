@@ -34,9 +34,26 @@ import { baseExtensions, evidenceIds, toServerDoc } from "./schema";
 import { EvidenceGuard, FROM_SERVER, REMOVE_EVIDENCE, evidenceNode } from "./evidence";
 import { NodeSelection, type Transaction } from "@tiptap/pm/state";
 import { Mapping } from "@tiptap/pm/transform";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { postNotebookMoveState, postNotebookUndoState } from "./notebookBridge";
-import { inNotebookPage } from "../../utils/contextPlace";
-import { BlockSelection, BlockSelectionExt, moveBlockBy } from "./blockSelection";
+import { inNotebookPage, momentPlace, setBlockMenuSource } from "../../utils/contextPlace";
+import { copyQuotesToClipboard } from "../../utils/exportActions";
+import { quotesPath } from "../../utils/quotesLink";
+import { reportHref } from "../../utils/reportHref";
+import { navigateTo } from "../../shims/navigation";
+import { postOpenInNewWindow } from "../../shims/bridge";
+import {
+  BlockSelection,
+  BlockSelectionExt,
+  blockStart,
+  menuTarget,
+  moveBlockBy,
+  pasteAfterBlocks,
+  pickedBlocks,
+} from "./blockSelection";
+import { blockMenu, blockMenuWire, type BlockCommand, type BlockFacts, type BlockMenu as BlockMenuList } from "./blockMenu";
+import { BlockMenuPanel } from "./BlockMenuPanel";
+import { pasteFromClipboard } from "./pasteFromClipboard";
 import { FormatBar } from "./FormatBar";
 import { GutterPlus, addBelow } from "./GutterPlus";
 import { UndoNamesExt } from "./undoNames";
@@ -632,26 +649,154 @@ function NotebookEditor({
     // Carried text is not the server's, so it is never taken as already saved.
     if (editor && !carried) saver.baseline();
   }, [editor, saver, carried]);
-  // A right-click on a quote in the page (§13, N18) selects its block, so the
-  // app's card items act on it. The app offers them although the page has the
-  // keyboard (the card says it is the notebook's); nothing here tells it editing
-  // ended, so ⌘Z stays the page's however the block was selected (review: a
-  // posted "editing ended" outlived the menu and sent ⌘Z to the report).
+  // The block menu (blockMenu.ts; mockup notebook-block-menus.html, ruled 7 Dec):
+  // a right-click on picked blocks, or on a card, picks as the Finder does
+  // (menuTarget) and gets the one list. The Mac app draws it from the
+  // right-click message; a browser draws it here. Nothing here tells the app
+  // editing ended, so ⌘Z stays the page's however the block was picked
+  // (review: a posted "editing ended" outlived the menu and sent ⌘Z to the
+  // report).
+  const [blockMenuAt, setBlockMenuAt] = useState<{ menu: BlockMenuList; x: number; y: number } | null>(null);
+  const menuCtx = useRef<{ clicked: number; pasteGap: number; doc: PMNode } | null>(null);
+  const menuFor = useCallback(
+    (target: Element): BlockMenuList | null => {
+      if (!editor || !inNotebookPage(target) && !target.closest(".bn-nb-evidence")) return null;
+      const view = editor.view;
+      const at = menuTarget(view, target);
+      if (!at) return null;
+      if (!at.selection.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(at.selection));
+      const state = view.state;
+      menuCtx.current = { clicked: at.clicked, pasteGap: at.pasteGap, doc: state.doc };
+      const facts = pickedBlocks(state.selection).map((i): BlockFacts => {
+        const node = state.doc.child(i);
+        if (node.type.name === "heading") return { kind: "heading" };
+        if (node.type.name === "paragraph") return { kind: "text" };
+        if (node.type.name !== "evidence") return { kind: "other" };
+        const block = blocksRef.current.get(String(node.attrs.blockId));
+        if (block?.status === "ok" && block.signal) return { kind: "signal" };
+        if (block?.status !== "ok" || !block.quote) return { kind: "other" };
+        // The clip's state as its card shows it: no button, no recording.
+        const dom = view.nodeDOM(blockStart(state.doc, i));
+        const clip = dom instanceof Element ? dom.querySelector<HTMLElement>(".bn-nb-clip-toggle") : null;
+        return {
+          kind: "quote",
+          starred: Boolean(host.store.starred[block.quote.id]),
+          clip: clip ? (clip.dataset.open ? "open" : "closed") : undefined,
+          transcript: Boolean(block.quote.session),
+        };
+      });
+      return blockMenu(facts, {
+        edit: editor.isEditable && !readOnlyRef.current,
+        moveUp: moveBlockBy(state, true) !== null,
+        moveDown: moveBlockBy(state, false) !== null,
+      });
+    },
+    [editor, host],
+  );
+
+  // What each item does. On the Mac, Cut, Copy and Paste are the app's own
+  // `cut:`, `copy:` and `paste:` (ReportContextMenu.swift); Paste asks the page
+  // first where to land (`pasteAfterBlocks`).
+  const runBlockCommand = useCallback(
+    (command: BlockCommand) => {
+      if (!editor) return;
+      const view = editor.view;
+      const state = view.state;
+      const here = menuCtx.current?.doc === state.doc ? menuCtx.current : null;
+      const quotes = pickedBlocks(state.selection)
+        .map((i) => state.doc.child(i))
+        .filter((n) => n.type.name === "evidence")
+        .map((n) => blocksRef.current.get(String(n.attrs.blockId)))
+        .filter((b): b is NotebookBlock & { quote: NonNullable<NotebookBlock["quote"]> } => !!b?.quote && b.status === "ok");
+      const one = quotes.length === 1 ? quotes[0] : null;
+      switch (command) {
+        case "cut":
+        case "copy":
+          view.focus();
+          document.execCommand(command);
+          return;
+        case "paste":
+          if (!here || !view.editable) return;
+          pasteAfterBlocks(state, here.pasteGap);
+          if (!isEmbedded()) void pasteFromClipboard(view);
+          return;
+        case "copyQuotes":
+          void copyQuotesToClipboard(host.store, quotes.map((b) => b.quote.id), i18n.t);
+          return;
+        case "moveUp":
+        case "moveDown": {
+          const tr = moveBlockBy(state, command === "moveUp");
+          if (tr) view.dispatch(tr);
+          return;
+        }
+        case "star": {
+          const unstar = quotes.every((b) => host.store.starred[b.quote.id]);
+          for (const b of quotes) toggleStar(b.quote.id, !unstar);
+          return;
+        }
+        case "toggleClip":
+          if (one) setClipOpen(one.blockId, !one.clipOpen);
+          return;
+        case "showInTranscript":
+        case "openTranscriptInNewWindow": {
+          const place = one ? momentPlace("navigate", one.quote.session, one.quote.start, null) : null;
+          if (!place) return;
+          if (command === "showInTranscript") navigateTo(place.path);
+          else if (isEmbedded()) postOpenInNewWindow(place, false);
+          else window.open(reportHref(place.path), "_blank", "noopener");
+          return;
+        }
+        case "showInQuotes":
+          if (one) navigateTo(quotesPath("", one.quote.id));
+          return;
+        case "heading":
+          editor.chain().focus(null, { scrollIntoView: false }).toggleHeading({ level: 2 }).run();
+          return;
+        case "insert":
+          if (here) addBelow(editor, here.clicked);
+          return;
+        case "remove":
+        case "delete":
+          if (view.editable) view.dispatch(state.tr.deleteSelection().setMeta(REMOVE_EVIDENCE, true).scrollIntoView());
+          return;
+        case "showInSignals":
+          return; // not offered yet (blockMenu.ts)
+      }
+    },
+    [editor, host, setClipOpen],
+  );
+
   useEffect(() => {
     if (!editor) return;
+    // The Mac app: the right-click message carries the menu (useKeyboardShortcuts).
+    if (isEmbedded()) {
+      const stop = setBlockMenuSource((target) => {
+        const menu = menuFor(target);
+        return menu?.length ? blockMenuWire(menu) : null;
+      });
+      const onMenu = (e: Event) => {
+        const detail = (e as CustomEvent<{ action?: string; payload?: { command?: BlockCommand } }>).detail;
+        if (detail?.action === "notebookBlock" && detail.payload?.command) runBlockCommand(detail.payload.command);
+      };
+      window.addEventListener("bn:menu-action", onMenu);
+      return () => {
+        stop();
+        window.removeEventListener("bn:menu-action", onMenu);
+      };
+    }
+    // A browser: the page draws it, in place of the browser's own menu.
     const dom = editor.view.dom;
     const onContext = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      if (!target?.closest?.(".bn-nb-evidence") || !inNotebookPage(target)) return;
-      let at = -1;
-      editor.state.doc.forEach((n, pos) => {
-        if (at < 0 && n.type.name === "evidence" && editor.view.nodeDOM(pos)?.contains(target)) at = pos;
-      });
-      if (at >= 0) editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, at)));
+      const target = e.target instanceof Element ? e.target : null;
+      const menu = target ? menuFor(target) : null;
+      if (!menu?.length) return;
+      e.preventDefault();
+      setBlockMenuAt({ menu, x: e.clientX, y: e.clientY });
     };
     dom.addEventListener("contextmenu", onContext, true);
     return () => dom.removeEventListener("contextmenu", onContext, true);
-  }, [editor]);
+  }, [editor, menuFor, runBlockCommand]);
+  const closeBlockMenu = useCallback(() => setBlockMenuAt(null), []);
 
   // The card menu's commands, run on the selected quote's block: Star, and
   // Remove from Notebook (as `n` does). Copy Quote and Show in Transcript act
@@ -1382,6 +1527,19 @@ function NotebookEditor({
         />
       ) : null}
       {editor ? <GutterPlus editor={editor} editable={!readOnly} /> : null}
+      {blockMenuAt && editor ? (
+        <BlockMenuPanel
+          menu={blockMenuAt.menu}
+          x={blockMenuAt.x}
+          y={blockMenuAt.y}
+          page={editor.view.dom}
+          onClose={closeBlockMenu}
+          onChoose={(item) => {
+            closeBlockMenu();
+            runBlockCommand(item.command);
+          }}
+        />
+      ) : null}
       <p className="bn-nb-save">{status.text || saveLine}</p>
       {/* What is announced: messages about acts, each a new node, and a save
           that went wrong. Not "Saving…" and "Saved" after every pause in

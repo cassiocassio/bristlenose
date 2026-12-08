@@ -107,5 +107,32 @@
     "divider": "Oddělovač",
     "label": "Vložit",
     "menuItem": "Vložit…"
+  },
+  "blockMenu": {
+    "cut": "Vyjmout",
+    "copy": "Kopírovat",
+    "paste": "Vložit",
+    "delete": "Smazat",
+    "moveBlocksUp": "Posunout bloky nahoru",
+    "moveBlocksDown": "Posunout bloky dolů",
+    "showInSignals": "Zobrazit v Signálech",
+    "removeQuotesFromNotebook_one": "Odebrat {{count}} citát ze zápisníku",
+    "removeQuotesFromNotebook_few": "Odebrat {{count}} citáty ze zápisníku",
+    "removeQuotesFromNotebook_many": "Odebrat {{count}} citátu ze zápisníku",
+    "removeQuotesFromNotebook_other": "Odebrat {{count}} citátů ze zápisníku",
+    "star": "Označit hvězdičkou",
+    "unstar": "Odebrat hvězdičku",
+    "starCount_one": "Označit hvězdičkou {{count}} citát",
+    "starCount_few": "Označit hvězdičkou {{count}} citáty",
+    "starCount_many": "Označit hvězdičkou {{count}} citátu",
+    "starCount_other": "Označit hvězdičkou {{count}} citátů",
+    "unstarCount_one": "Odebrat hvězdičku {{count}} citátu",
+    "unstarCount_few": "Odebrat hvězdičku {{count}} citátům",
+    "unstarCount_many": "Odebrat hvězdičku {{count}} citátu",
+    "unstarCount_other": "Odebrat hvězdičku {{count}} citátům",
+    "copyQuote": "Kopírovat citát",
+    "showInTranscript": "Zobrazit v přepisu",
+    "openTranscriptInNewWindow": "Otevřít přepis v novém okně",
+    "showInQuotes": "Zobrazit v Citátech"
   }
 }

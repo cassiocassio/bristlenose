@@ -92,5 +92,23 @@
     "divider": "구분선",
     "label": "삽입",
     "menuItem": "삽입…"
+  },
+  "blockMenu": {
+    "cut": "오려두기",
+    "copy": "복사하기",
+    "paste": "붙여넣기",
+    "delete": "삭제",
+    "moveBlocksUp": "블록을 위로 이동",
+    "moveBlocksDown": "블록을 아래로 이동",
+    "showInSignals": "시그널에서 보기",
+    "removeQuotesFromNotebook_other": "인용 {{count}}개를 노트에서 제거",
+    "star": "별표",
+    "unstar": "별표 해제",
+    "starCount_other": "인용 {{count}}개에 별표",
+    "unstarCount_other": "인용 {{count}}개 별표 해제",
+    "copyQuote": "인용 복사",
+    "showInTranscript": "전사본에서 보기",
+    "openTranscriptInNewWindow": "새 윈도우에서 전사본 열기",
+    "showInQuotes": "인용문에서 보기"
   }
 }

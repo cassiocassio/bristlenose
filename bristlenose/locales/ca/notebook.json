@@ -97,5 +97,26 @@
     "divider": "Separador",
     "label": "Insereix",
     "menuItem": "Insereix…"
+  },
+  "blockMenu": {
+    "cut": "Retalla",
+    "copy": "Copia",
+    "paste": "Enganxa",
+    "delete": "Elimina",
+    "moveBlocksUp": "Mou els blocs amunt",
+    "moveBlocksDown": "Mou els blocs avall",
+    "showInSignals": "Mostra-ho a Senyals",
+    "removeQuotesFromNotebook_one": "Treu {{count}} cita de la llibreta",
+    "removeQuotesFromNotebook_other": "Treu {{count}} cites de la llibreta",
+    "star": "Destaca",
+    "unstar": "Deixa de destacar",
+    "starCount_one": "Destaca {{count}} cita",
+    "starCount_other": "Destaca {{count}} cites",
+    "unstarCount_one": "Deixa de destacar {{count}} cita",
+    "unstarCount_other": "Deixa de destacar {{count}} cites",
+    "copyQuote": "Copia la cita",
+    "showInTranscript": "Mostra-ho a la transcripció",
+    "openTranscriptInNewWindow": "Obre la transcripció en una finestra nova",
+    "showInQuotes": "Mostra-ho a Cites"
   }
 }

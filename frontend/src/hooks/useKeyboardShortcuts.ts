@@ -50,7 +50,7 @@ import {
   postEditingEnded,
   postProjectAction,
 } from "../shims/bridge";
-import { momentPlace, readContextTarget } from "../utils/contextPlace";
+import { blockMenuAt, momentPlace, readContextTarget } from "../utils/contextPlace";
 import { scrollToLand } from "../utils/scrollToLand";
 import { type Direction } from "../utils/spatialNav";
 import { toggleDiscussionGuide } from "../islands/discussion/guidePanel";
@@ -981,6 +981,9 @@ export function useKeyboardShortcuts({
           delete read.card.notebook;
         }
       }
+      // The notebook's blocks: the page builds their whole menu (the app draws it).
+      const blocks = blockMenuAt(target);
+      if (blocks?.length) read.blocks = blocks;
       postContextTarget(read);
     };
     const contextMenuListens = isEmbedded();

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import contract from "../../../tests/fixtures/context-target-contract.json";
+import { blockMenu, blockMenuWire, type BlockFacts } from "../islands/notebook/blockMenu";
 
 // Places are written in the Mac app only (placeProps); these tests are about that app.
 let mockEmbedded = true;
@@ -182,5 +183,9 @@ describe("context-target contract", () => {
   it.each(contract.targets.map((c) => [c.what, c] as const))("%s reads as the wire", (_what, c) => {
     const host = el(c.html);
     expect(readContextTarget(host.querySelector("#t"), c.wire.seq, c.pathname, always)).toEqual(c.wire);
+  });
+
+  it.each(contract.blockMenus.map((c) => [c.what, c] as const))("the block menu for %s is the wire", (_what, c) => {
+    expect(blockMenuWire(blockMenu(c.facts as BlockFacts[], c.can))).toEqual(c.wire.blocks);
   });
 });

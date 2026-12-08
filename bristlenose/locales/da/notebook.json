@@ -97,5 +97,26 @@
     "divider": "Skillelinje",
     "label": "Indsæt",
     "menuItem": "Indsæt…"
+  },
+  "blockMenu": {
+    "cut": "Klip",
+    "copy": "Kopiér",
+    "paste": "Indsæt",
+    "delete": "Slet",
+    "moveBlocksUp": "Flyt blokke op",
+    "moveBlocksDown": "Flyt blokke ned",
+    "showInSignals": "Vis i Signaler",
+    "removeQuotesFromNotebook_one": "Fjern {{count}} citat fra notesbog",
+    "removeQuotesFromNotebook_other": "Fjern {{count}} citater fra notesbog",
+    "star": "Stjernemarkér",
+    "unstar": "Fjern stjernemarkering",
+    "starCount_one": "Stjernemarkér {{count}} citat",
+    "starCount_other": "Stjernemarkér {{count}} citater",
+    "unstarCount_one": "Fjern stjernemarkering fra {{count}} citat",
+    "unstarCount_other": "Fjern stjernemarkering fra {{count}} citater",
+    "copyQuote": "Kopiér citat",
+    "showInTranscript": "Vis i transskription",
+    "openTranscriptInNewWindow": "Åbn transskription i nyt vindue",
+    "showInQuotes": "Vis i Citater"
   }
 }

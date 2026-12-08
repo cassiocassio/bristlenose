@@ -97,5 +97,26 @@
     "divider": "Separador",
     "label": "Insertar",
     "menuItem": "Insertar…"
+  },
+  "blockMenu": {
+    "cut": "Cortar",
+    "copy": "Copiar",
+    "paste": "Pegar",
+    "delete": "Eliminar",
+    "moveBlocksUp": "Subir bloques",
+    "moveBlocksDown": "Bajar bloques",
+    "showInSignals": "Mostrar en Señales",
+    "removeQuotesFromNotebook_one": "Quitar {{count}} cita de la libreta",
+    "removeQuotesFromNotebook_other": "Quitar {{count}} citas de la libreta",
+    "star": "Destacar",
+    "unstar": "Quitar destacado",
+    "starCount_one": "Destacar {{count}} cita",
+    "starCount_other": "Destacar {{count}} citas",
+    "unstarCount_one": "Quitar destacado de {{count}} cita",
+    "unstarCount_other": "Quitar destacado de {{count}} citas",
+    "copyQuote": "Copiar cita",
+    "showInTranscript": "Mostrar en transcripción",
+    "openTranscriptInNewWindow": "Abrir transcripción en nueva ventana",
+    "showInQuotes": "Mostrar en Citas"
   }
 }

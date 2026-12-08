@@ -1,0 +1,15 @@
+/* The block menu in a browser (BlockMenuPanel.tsx): the insert menu's panel and
+   rows (.bn-nb-insert, notebook.css), with what a menu of commands adds to a
+   list of choices. The row under the pointer or the arrow keys has the focus,
+   drawn as the insert menu draws its chosen row. */
+.bn-nb-block-menu .bn-nb-insert-row:focus {
+  outline: none;
+  background: var(--bn-colour-accent);
+  color: #fff;
+}
+/* Between groups, as a Mac menu separates them. */
+.bn-nb-block-menu .bn-nb-insert-sep {
+  block-size: 1px;
+  margin: 5px 10px;
+  background: var(--bn-colour-border);
+}

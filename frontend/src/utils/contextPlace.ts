@@ -135,6 +135,36 @@ export interface ContextTarget {
   /** The link under the pointer, if any: one into this report (its href is a loopback address
    *  that dies with the serve, so the app takes out Copy Link and Share) or one out of it. */
   link: "internal" | "external" | null;
+  /** On the notebook's blocks: the whole menu, groups of items, built by the page
+   *  (islands/notebook/blockMenu.ts) and drawn by the app in place of every other
+   *  item. Each item's words are the `key` given (a plural key when `count` is). */
+  blocks?: ContextBlockItem[][];
+}
+
+/** One item of the notebook's block menu, on the wire. */
+export interface ContextBlockItem {
+  command: string;
+  key: string;
+  count?: number;
+  /** Heading's tick. */
+  on?: boolean;
+}
+
+/** Where the notebook lens answers "is this right-click on its blocks, and what is
+ *  their menu?" (one lens at a time; null when none is showing). The answer may
+ *  pick the block first, as the Finder does. */
+let blockMenuSource: ((target: Element) => ContextBlockItem[][] | null) | null = null;
+
+export function setBlockMenuSource(source: (target: Element) => ContextBlockItem[][] | null): () => void {
+  blockMenuSource = source;
+  return () => {
+    if (blockMenuSource === source) blockMenuSource = null;
+  };
+}
+
+/** The block menu for a right-click at `target`, or null where it is not on the notebook's blocks. */
+export function blockMenuAt(target: Element | null): ContextBlockItem[][] | null {
+  return target && blockMenuSource ? blockMenuSource(target) : null;
 }
 
 /** Whether a non-empty text selection reaches into `el`. */

@@ -41,6 +41,8 @@ import { isInNotebook } from "./NotebookToggle";
 import { addBelow } from "./GutterPlus";
 import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
 import i18n from "../../i18n";
+import { _resetEmbeddedCache } from "../../utils/embedded";
+import { blockMenuAt } from "../../utils/contextPlace";
 
 type Ed = HTMLElement & {
   editor: {
@@ -1035,6 +1037,125 @@ describe("a right-click on a quote in the notebook (N18)", () => {
     menu("toggleNotebook");
     expect(dom.querySelector(".bn-nb-evidence")).toBeNull();
     expect(ed.getText()).toContain("Lead");
+  }, 40000);
+});
+
+describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__;
+    _resetEmbeddedCache();
+    window.history.replaceState(null, "", "/");
+    cleanup();
+  });
+
+  const quote = (blockId: string, id: string) => ({
+    blockId, kind: "quote", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null,
+    quote: { id, participant: "p1", session: "s1", start: 1, end: 2, text: "t" },
+  });
+  function renderPage() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT") return respond({ revision: 2, lineage: "L", dropped: [] });
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "paragraph", content: [{ type: "text", text: "Lead" }] },
+                { type: "evidence", attrs: { blockId: "a" } },
+                { type: "evidence", attrs: { blockId: "b" } },
+                { type: "paragraph", content: [{ type: "text", text: "End" }] },
+              ],
+            },
+            blocks: [quote("a", "q-p1-1"), quote("b", "q-p1-2")],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    window.history.replaceState(null, "", "/report/notebook/");
+    render(<NotebookLens />);
+  }
+  /** The page's blocks, cards by their block id. */
+  const order = (dom: Ed) => {
+    const json = (dom.editor as unknown as { getJSON: () => { content: { type: string; attrs?: { blockId?: string }; content?: { text: string }[] }[] } }).getJSON();
+    return json.content.map((n) => (n.type === "evidence" ? `[${n.attrs?.blockId}]` : (n.content ?? []).map((c) => c.text).join(""))).join(" ");
+  };
+  const cardOf = (dom: Ed, i: number) => dom.querySelectorAll(".bn-nb-evidence")[i] as HTMLElement;
+  const rightClick = (el: Element) =>
+    act(() => {
+      el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+    });
+  const rows = () => [...document.querySelectorAll(".bn-nb-block-menu [role^='menuitem']")].map((r) => r.textContent?.trim());
+
+  it("in a browser: the page draws the list at a right-click on a card, and its items act", async () => {
+    renderPage();
+    const dom = await editorDom();
+    await waitFor(() => expect(dom.querySelectorAll(".bn-nb-evidence")).toHaveLength(2));
+    rightClick(cardOf(dom, 1));
+    expect(rows()).toEqual([
+      "Cut", "Copy", "Copy Quote", "Paste", "Move Block Up", "Move Block Down", "Star",
+      "Show in Transcript", "Open Transcript in New Window", "Show in Quotes", "Insert…", "Remove from Notebook",
+    ]);
+    fireEvent.click(screen.getByText("Move Block Up"));
+    expect(document.querySelector(".bn-nb-block-menu")).toBeNull();
+    expect(order(dom)).toBe("Study Lead [b] [a] End");
+    // The moved card's view is drawn again a moment later.
+    await waitFor(() => expect(dom.querySelectorAll(".bn-nb-evidence")).toHaveLength(2));
+    // Escape closes it, choosing nothing.
+    rightClick(cardOf(dom, 0));
+    fireEvent.keyDown(document.querySelector(".bn-nb-block-menu")!, { key: "Escape" });
+    expect(document.querySelector(".bn-nb-block-menu")).toBeNull();
+    expect(order(dom)).toBe("Study Lead [b] [a] End");
+    rightClick(cardOf(dom, 1));
+    // Removing scrolls the caret into view, which asks a range of text for its
+    // rectangles: jsdom lays nothing out.
+    const proto = Range.prototype as unknown as { getClientRects?: () => DOMRect[]; getBoundingClientRect?: () => DOMRect };
+    const had = "getClientRects" in proto;
+    if (!had) {
+      proto.getClientRects = () => [];
+      proto.getBoundingClientRect = () => new DOMRect();
+    }
+    fireEvent.click(screen.getByText("Remove from Notebook"));
+    if (!had) {
+      delete proto.getClientRects;
+      delete proto.getBoundingClientRect;
+    }
+    expect(order(dom)).toBe("Study Lead [b] End");
+    // On words not picked: the browser's own menu, never ours.
+    const lead = dom.querySelector("p")!;
+    const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    act(() => {
+      lead.dispatchEvent(e);
+    });
+    expect(e.defaultPrevented).toBe(false);
+    expect(document.querySelector(".bn-nb-block-menu")).toBeNull();
+  }, 40000);
+
+  it("on the Mac: the right-click message carries the list, and the app's choice comes back to the page", async () => {
+    (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__ = true;
+    _resetEmbeddedCache();
+    renderPage();
+    const dom = await editorDom();
+    await waitFor(() => expect(dom.querySelectorAll(".bn-nb-evidence")).toHaveLength(2));
+    const wire = blockMenuAt(cardOf(dom, 0))!;
+    expect(wire[0].map((i) => i.key)).toEqual([
+      "notebook.blockMenu.cut", "notebook.blockMenu.copy", "notebook.blockMenu.copyQuote", "notebook.blockMenu.paste",
+    ]);
+    // The page draws nothing itself in the app.
+    expect(document.querySelector(".bn-nb-block-menu")).toBeNull();
+    act(() => {
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "notebookBlock", payload: { command: "moveDown" } } }));
+    });
+    expect(order(dom)).toBe("Study Lead [b] [a] End");
+    act(() => {
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "notebookBlock", payload: { command: "star" } } }));
+    });
+    expect(quotesCtx.toggleStar).toHaveBeenLastCalledWith("q-p1-1", true);
   }, 40000);
 });
 

@@ -97,5 +97,26 @@
     "divider": "Scheidingslijn",
     "label": "Invoegen",
     "menuItem": "Invoegen…"
+  },
+  "blockMenu": {
+    "cut": "Knip",
+    "copy": "Kopieer",
+    "paste": "Plak",
+    "delete": "Verwijder",
+    "moveBlocksUp": "Verplaats blokken omhoog",
+    "moveBlocksDown": "Verplaats blokken omlaag",
+    "showInSignals": "Toon in Signalen",
+    "removeQuotesFromNotebook_one": "{{count}} citaat uit notitieboek verwijderen",
+    "removeQuotesFromNotebook_other": "{{count}} citaten uit notitieboek verwijderen",
+    "star": "Ster",
+    "unstar": "Verwijder ster",
+    "starCount_one": "Geef {{count}} citaat een ster",
+    "starCount_other": "Geef {{count}} citaten een ster",
+    "unstarCount_one": "Verwijder ster van {{count}} citaat",
+    "unstarCount_other": "Verwijder ster van {{count}} citaten",
+    "copyQuote": "Kopieer citaat",
+    "showInTranscript": "Toon in transcript",
+    "openTranscriptInNewWindow": "Open transcript in nieuw venster",
+    "showInQuotes": "Toon in Citaten"
   }
 }

@@ -107,5 +107,32 @@
     "divider": "Separator",
     "label": "Wstaw",
     "menuItem": "Wstaw…"
+  },
+  "blockMenu": {
+    "cut": "Wytnij",
+    "copy": "Kopiuj",
+    "paste": "Wklej",
+    "delete": "Usuń",
+    "moveBlocksUp": "Przenieś bloki w górę",
+    "moveBlocksDown": "Przenieś bloki w dół",
+    "showInSignals": "Pokaż w Sygnałach",
+    "removeQuotesFromNotebook_one": "Usuń {{count}} cytat z notatnika",
+    "removeQuotesFromNotebook_few": "Usuń {{count}} cytaty z notatnika",
+    "removeQuotesFromNotebook_many": "Usuń {{count}} cytatów z notatnika",
+    "removeQuotesFromNotebook_other": "Usuń {{count}} cytatów z notatnika",
+    "star": "Dodaj gwiazdkę",
+    "unstar": "Usuń gwiazdkę",
+    "starCount_one": "Dodaj gwiazdkę do {{count}} cytatu",
+    "starCount_few": "Dodaj gwiazdkę do {{count}} cytatów",
+    "starCount_many": "Dodaj gwiazdkę do {{count}} cytatów",
+    "starCount_other": "Dodaj gwiazdkę do {{count}} cytatów",
+    "unstarCount_one": "Usuń gwiazdkę z {{count}} cytatu",
+    "unstarCount_few": "Usuń gwiazdkę z {{count}} cytatów",
+    "unstarCount_many": "Usuń gwiazdkę z {{count}} cytatów",
+    "unstarCount_other": "Usuń gwiazdkę z {{count}} cytatów",
+    "copyQuote": "Kopiuj cytat",
+    "showInTranscript": "Pokaż w transkrypcji",
+    "openTranscriptInNewWindow": "Otwórz transkrypcję w nowym oknie",
+    "showInQuotes": "Pokaż w Cytatach"
   }
 }

@@ -97,5 +97,26 @@
     "divider": "Divisor",
     "label": "Inserir",
     "menuItem": "Inserir…"
+  },
+  "blockMenu": {
+    "cut": "Recortar",
+    "copy": "Copiar",
+    "paste": "Colar",
+    "delete": "Apagar",
+    "moveBlocksUp": "Mover blocos para cima",
+    "moveBlocksDown": "Mover blocos para baixo",
+    "showInSignals": "Mostrar em Sinais",
+    "removeQuotesFromNotebook_one": "Remover {{count}} citação do caderno",
+    "removeQuotesFromNotebook_other": "Remover {{count}} citações do caderno",
+    "star": "Marcar com Estrela",
+    "unstar": "Desmarcar Estrela",
+    "starCount_one": "Marcar {{count}} Citação com Estrela",
+    "starCount_other": "Marcar {{count}} Citações com Estrela",
+    "unstarCount_one": "Desmarcar Estrela de {{count}} Citação",
+    "unstarCount_other": "Desmarcar Estrela de {{count}} Citações",
+    "copyQuote": "Copiar Citação",
+    "showInTranscript": "Mostrar na Transcrição",
+    "openTranscriptInNewWindow": "Abrir Transcrição em Nova Janela",
+    "showInQuotes": "Mostrar em Citações"
   }
 }

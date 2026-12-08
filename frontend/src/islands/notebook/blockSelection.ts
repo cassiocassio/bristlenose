@@ -475,6 +475,53 @@ export function moveBlockBy(state: EditorState, up: boolean) {
   return tr.setMeta("uiEvent", null);
 }
 
+/** The picked blocks, first to last: a block selection's, a card's alone, or none. */
+export function pickedBlocks(selection: Selection): readonly number[] {
+  if (selection instanceof BlockSelection) return selection.blocks;
+  if (selection instanceof NodeSelection && selection.$from.depth === 0 && selection.$from.index(0) >= 1)
+    return [selection.$from.index(0)];
+  return [];
+}
+
+/**
+ * What a right-click at ``target`` acts on, as in the Finder (the block menu's
+ * rule 1): on a picked block, the selection as it is; on a card not picked,
+ * that card alone, picked first. Null for words not picked and for a card's own
+ * fields: theirs is the browser's text menu (N18). ``clicked`` is the block
+ * under the pointer; ``pasteGap`` where the menu's Paste lands, after the run
+ * of picked blocks the click is in (owner, 7 Dec: as in Notes, never over the
+ * selection).
+ */
+export function menuTarget(
+  view: EditorView,
+  target: Element,
+): { selection: Selection; clicked: number; pasteGap: number } | null {
+  const i = blockOf(view, target);
+  if (i < 1) return null;
+  const { doc, selection } = view.state;
+  const after = (blocks: readonly number[]) => runsOf(blocks).find(([a, b]) => i >= a && i <= b)![1] + 1;
+  const picked = pickedBlocks(selection);
+  if (picked.includes(i)) {
+    const card = view.nodeDOM(blockStart(doc, i));
+    if (card instanceof Element && doc.child(i).isAtom && cardControl(target, card)) return null;
+    return { selection, clicked: i, pasteGap: after(picked) };
+  }
+  if (!doc.child(i).isAtom) return null;
+  const card = view.nodeDOM(blockStart(doc, i));
+  if (!(card instanceof Element) || cardControl(target, card)) return null;
+  return { selection: single(doc, i), clicked: i, pasteGap: i + 1 };
+}
+
+/** Where the next paste lands, set by the block menu's Paste for the paste it
+ *  starts (the Mac app's `paste:`, or the page's own from the clipboard).
+ *  Only for that paste, on that page, and soon: any other paste replaces the
+ *  selection, as ⌘V does. */
+let pasteAt: { pos: number; doc: PMNode; until: number } | null = null;
+
+export function pasteAfterBlocks(state: EditorState, gap: number): void {
+  pasteAt = { pos: blockStart(state.doc, gap), doc: state.doc, until: Date.now() + 2000 };
+}
+
 const key = new PluginKey<number | null>("bnBlockSelection");
 
 /** The selected blocks' DOM, a list per run of neighbours: every picked block
@@ -673,6 +720,18 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             }
             // Typing never replaces a selection of blocks; Delete and Backspace do.
             return sel instanceof BlockSelection && event.key.length === 1 && !event.metaKey && !event.ctrlKey;
+          },
+          // The block menu's Paste lands after the blocks (pasteAfterBlocks); the
+          // caret ends after what was pasted, as a paste leaves it.
+          handlePaste: (view, _event, slice) => {
+            const at = pasteAt;
+            pasteAt = null;
+            if (!at || at.doc !== view.state.doc || Date.now() > at.until || !view.editable) return false;
+            const tr = view.state.tr.replaceRange(at.pos, at.pos, slice);
+            const end = tr.mapping.map(at.pos, 1);
+            tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
+            view.dispatch(tr.setMeta("uiEvent", "paste").scrollIntoView());
+            return true;
           },
           // A drag of evidence always moves it: a copy would be a second card for
           // one block, which the server keeps only once.

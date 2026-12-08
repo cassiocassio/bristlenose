@@ -92,5 +92,23 @@
     "divider": "区切り線",
     "label": "挿入",
     "menuItem": "挿入…"
+  },
+  "blockMenu": {
+    "cut": "カット",
+    "copy": "コピー",
+    "paste": "ペースト",
+    "delete": "削除",
+    "moveBlocksUp": "ブロックを上に移動",
+    "moveBlocksDown": "ブロックを下に移動",
+    "showInSignals": "シグナルで表示",
+    "removeQuotesFromNotebook_other": "{{count}} 件の発言をノートから削除",
+    "star": "スターを付ける",
+    "unstar": "スターを外す",
+    "starCount_other": "{{count}} 件の発言にスターを付ける",
+    "unstarCount_other": "{{count}} 件の発言のスターを外す",
+    "copyQuote": "発言をコピー",
+    "showInTranscript": "トランスクリプトで表示",
+    "openTranscriptInNewWindow": "トランスクリプトを新しいウインドウで開く",
+    "showInQuotes": "発言で表示"
   }
 }

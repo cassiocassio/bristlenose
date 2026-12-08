@@ -97,5 +97,26 @@
     "divider": "Avdelare",
     "label": "Infoga",
     "menuItem": "Infoga…"
+  },
+  "blockMenu": {
+    "cut": "Klipp ut",
+    "copy": "Kopiera",
+    "paste": "Klistra in",
+    "delete": "Radera",
+    "moveBlocksUp": "Flytta block uppåt",
+    "moveBlocksDown": "Flytta block nedåt",
+    "showInSignals": "Visa i Signaler",
+    "removeQuotesFromNotebook_one": "Ta bort {{count}} citat från anteckningsbok",
+    "removeQuotesFromNotebook_other": "Ta bort {{count}} citat från anteckningsbok",
+    "star": "Stjärnmärk",
+    "unstar": "Ta bort stjärnmärkning",
+    "starCount_one": "Stjärnmärk {{count}} citat",
+    "starCount_other": "Stjärnmärk {{count}} citat",
+    "unstarCount_one": "Ta bort stjärnmärkning från {{count}} citat",
+    "unstarCount_other": "Ta bort stjärnmärkning från {{count}} citat",
+    "copyQuote": "Kopiera citat",
+    "showInTranscript": "Visa i transkription",
+    "openTranscriptInNewWindow": "Öppna transkription i nytt fönster",
+    "showInQuotes": "Visa i Citat"
   }
 }

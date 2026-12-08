@@ -97,5 +97,26 @@
     "divider": "Skillelinje",
     "label": "Sett inn",
     "menuItem": "Sett inn…"
+  },
+  "blockMenu": {
+    "cut": "Klipp ut",
+    "copy": "Kopier",
+    "paste": "Lim inn",
+    "delete": "Slett",
+    "moveBlocksUp": "Flytt blokker opp",
+    "moveBlocksDown": "Flytt blokker ned",
+    "showInSignals": "Vis i Signaler",
+    "removeQuotesFromNotebook_one": "Fjern {{count}} sitat fra notatbok",
+    "removeQuotesFromNotebook_other": "Fjern {{count}} sitater fra notatbok",
+    "star": "Stjernemerk",
+    "unstar": "Fjern stjernemerke",
+    "starCount_one": "Stjernemerk {{count}} sitat",
+    "starCount_other": "Stjernemerk {{count}} sitater",
+    "unstarCount_one": "Fjern stjernemerke fra {{count}} sitat",
+    "unstarCount_other": "Fjern stjernemerke fra {{count}} sitater",
+    "copyQuote": "Kopier sitat",
+    "showInTranscript": "Vis i transkripsjon",
+    "openTranscriptInNewWindow": "Åpne transkripsjon i nytt vindu",
+    "showInQuotes": "Vis i Sitater"
   }
 }

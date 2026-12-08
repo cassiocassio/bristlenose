@@ -97,5 +97,26 @@
     "divider": "Trennlinie",
     "label": "Einfügen",
     "menuItem": "Einfügen…"
+  },
+  "blockMenu": {
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einsetzen",
+    "delete": "Löschen",
+    "moveBlocksUp": "Blöcke nach oben bewegen",
+    "moveBlocksDown": "Blöcke nach unten bewegen",
+    "showInSignals": "In Signalen zeigen",
+    "removeQuotesFromNotebook_one": "{{count}} Zitat aus dem Notizbuch entfernen",
+    "removeQuotesFromNotebook_other": "{{count}} Zitate aus dem Notizbuch entfernen",
+    "star": "Markieren",
+    "unstar": "Markierung entfernen",
+    "starCount_one": "{{count}} Zitat markieren",
+    "starCount_other": "{{count}} Zitate markieren",
+    "unstarCount_one": "Markierung von {{count}} Zitat entfernen",
+    "unstarCount_other": "Markierung von {{count}} Zitaten entfernen",
+    "copyQuote": "Zitat kopieren",
+    "showInTranscript": "Im Transkript zeigen",
+    "openTranscriptInNewWindow": "Transkript in neuem Fenster öffnen",
+    "showInQuotes": "In Zitaten zeigen"
   }
 }

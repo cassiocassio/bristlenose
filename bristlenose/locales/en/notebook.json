@@ -97,5 +97,26 @@
     "divider": "Divider",
     "label": "Insert",
     "menuItem": "Insert…"
+  },
+  "blockMenu": {
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "delete": "Delete",
+    "moveBlocksUp": "Move Blocks Up",
+    "moveBlocksDown": "Move Blocks Down",
+    "showInSignals": "Show in Signals",
+    "removeQuotesFromNotebook_one": "Remove {{count}} Quote from Notebook",
+    "removeQuotesFromNotebook_other": "Remove {{count}} Quotes from Notebook",
+    "star": "Star",
+    "unstar": "Unstar",
+    "starCount_one": "Star {{count}} Quote",
+    "starCount_other": "Star {{count}} Quotes",
+    "unstarCount_one": "Unstar {{count}} Quote",
+    "unstarCount_other": "Unstar {{count}} Quotes",
+    "copyQuote": "Copy Quote",
+    "showInTranscript": "Show in Transcript",
+    "openTranscriptInNewWindow": "Open Transcript in New Window",
+    "showInQuotes": "Show in Quotes"
   }
 }

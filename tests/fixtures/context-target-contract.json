@@ -1,5 +1,5 @@
 {
-  "_doc": "The report's right-click wire: what the page posts (frontend/src/utils/contextPlace.ts) and the Mac app decodes (desktop/Bristlenose/Bristlenose/ContextPlace.swift). contextPlace.test.ts builds every `wire` from its `build`; ContextPlaceContractTests decodes every one. The Swift decode is strict, so a value one side adds and the other doesn't know turns every target into none: change both sides and this file together.",
+  "_doc": "The report's right-click wire: what the page posts (frontend/src/utils/contextPlace.ts) and the Mac app decodes (desktop/Bristlenose/Bristlenose/ContextPlace.swift). contextPlace.test.ts builds every `wire` from its `build`; ContextPlaceContractTests decodes every one. The Swift decode is strict, so a value one side adds and the other doesn't know turns every target into none: change both sides and this file together. `blockMenus` are the notebook's block menu (frontend/src/islands/notebook/blockMenu.ts): contextPlace.test.ts builds each `wire.blocks` from its `facts` and `can`, and ContextPlaceContractTests decodes each.",
   "places": [
     {"build": "momentPlace", "args": ["play", "s3", 754.5, "p2"],
      "wire": {"click": "play", "verb": "show", "dest": "transcript", "path": "/report/sessions/s3#t-754", "media": {"key": "p2", "seconds": 754.5}}},
@@ -30,5 +30,9 @@
      "html": "<div class=\"bn-nb-doc\" contenteditable=\"true\"><blockquote id=\"q-p1-9\" class=\"quote-card\"><span id=\"t\">words</span></blockquote></div>",
      "wire": {"seq": 9, "here": false, "link": null, "place": null,
               "card": {"domId": "q-p1-9", "starred": false, "unstar": false, "count": 0, "place": null, "inNotebookLens": true}}}
+  ],
+  "blockMenus": [
+    {"what": "a heading picked alone", "facts": [{"kind": "heading"}], "can": {"edit": true, "moveUp": true, "moveDown": true}, "wire": {"seq": 11, "place": null, "here": false, "card": null, "link": null, "blocks": [[{"command": "cut", "key": "notebook.blockMenu.cut"}, {"command": "copy", "key": "notebook.blockMenu.copy"}, {"command": "paste", "key": "notebook.blockMenu.paste"}], [{"command": "moveUp", "key": "notebook.format.moveBlockUp"}, {"command": "moveDown", "key": "notebook.format.moveBlockDown"}], [{"command": "heading", "key": "notebook.format.heading", "on": true}, {"command": "insert", "key": "notebook.insert.menuItem"}], [{"command": "delete", "key": "notebook.blockMenu.delete"}]]}},
+    {"what": "writing and two quotes picked, one starred", "facts": [{"kind": "text"}, {"kind": "quote", "starred": false, "transcript": true}, {"kind": "quote", "starred": true, "transcript": true}], "can": {"edit": true, "moveUp": true, "moveDown": false}, "wire": {"seq": 12, "place": null, "here": false, "card": null, "link": null, "blocks": [[{"command": "cut", "key": "notebook.blockMenu.cut"}, {"command": "copy", "key": "notebook.blockMenu.copy"}, {"command": "copyQuotes", "key": "common.export.copyQuotesCount", "count": 2}, {"command": "paste", "key": "notebook.blockMenu.paste"}], [{"command": "moveUp", "key": "notebook.blockMenu.moveBlocksUp"}], [{"command": "star", "key": "notebook.blockMenu.starCount", "count": 2}], [{"command": "delete", "key": "notebook.blockMenu.delete"}]]}}
   ]
 }

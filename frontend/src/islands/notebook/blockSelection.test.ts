@@ -21,7 +21,9 @@ import {
   isCarrying,
   moveBlockBy,
   moveBlocks,
+  menuTarget,
   movePicked,
+  pasteAfterBlocks,
 } from "./blockSelection";
 import { _resetPlatformCache } from "../../utils/platform";
 
@@ -664,5 +666,52 @@ describe("picked blocks with gaps (⌘-click; owner, 6 Dec: scattered selections
     const c = blockStart(editor.state.doc, 5);
     editor.view.dispatch(editor.state.tr.delete(c, c + 1).setMeta(FROM_SERVER, true));
     expect(picks(editor)).toBe("2");
+  });
+});
+
+describe("what the block menu acts on (the Finder's rule) and where its Paste lands (as in Notes)", () => {
+  const dom = (editor: Editor, index: number) => editor.view.nodeDOM(blockStart(editor.state.doc, index)) as HTMLElement;
+  const pick = (editor: Editor, ...blocks: number[]) =>
+    editor.view.dispatch(editor.state.tr.setSelection(new BlockSelection(editor.state.doc, blocks[0], blocks[0], blocks)));
+
+  it("on a picked block: the selection as it is, and Paste after the run clicked in", () => {
+    const { editor } = makeEditor();
+    pick(editor, 1, 2, 5);
+    const at = menuTarget(editor.view, dom(editor, 2))!;
+    expect((at.selection as BlockSelection).blocks).toEqual([1, 2, 5]);
+    expect(at.pasteGap).toBe(3); // after Lead and [a], before [b]
+    expect(menuTarget(editor.view, dom(editor, 5))!.pasteGap).toBe(6);
+  });
+
+  it("on a card not picked: that card alone; on words not picked, or a card's field: the text menu", () => {
+    const { editor } = makeEditor();
+    pick(editor, 1, 2);
+    const at = menuTarget(editor.view, dom(editor, 5))!;
+    expect(at.selection).toBeInstanceOf(NodeSelection);
+    expect(at.pasteGap).toBe(6);
+    expect(menuTarget(editor.view, dom(editor, 4))).toBeNull(); // "Middle", not picked
+    const field = document.createElement("textarea");
+    dom(editor, 2).append(field);
+    expect(menuTarget(editor.view, field)).toBeNull();
+  });
+
+  it("Paste lands after the blocks, never over them, once; the next paste is ⌘V's", () => {
+    const { editor } = makeEditor();
+    pick(editor, 2, 3);
+    pasteAfterBlocks(editor.state, 4);
+    const words = new Slice(Fragment.from(editor.schema.nodes.paragraph.create(null, editor.schema.text("Pasted"))), 0, 0);
+    const ran = editor.view.someProp("handlePaste", (f) => f(editor.view, new Event("paste") as ClipboardEvent, words));
+    expect(ran).toBe(true);
+    expect(order(editor)).toBe("Findings Lead [a] [b] Pasted Middle [c] End");
+    // Spent: a second paste is the editor's own.
+    expect(editor.view.someProp("handlePaste", (f) => f(editor.view, new Event("paste") as ClipboardEvent, words))).toBeFalsy();
+  });
+
+  it("goes nowhere when the page changed between the choice and the paste", () => {
+    const { editor } = makeEditor();
+    pasteAfterBlocks(editor.state, 4);
+    editor.view.dispatch(editor.state.tr.insertText("!", 2));
+    const words = new Slice(Fragment.from(editor.schema.nodes.paragraph.create(null, editor.schema.text("Pasted"))), 0, 0);
+    expect(editor.view.someProp("handlePaste", (f) => f(editor.view, new Event("paste") as ClipboardEvent, words))).toBeFalsy();
   });
 });

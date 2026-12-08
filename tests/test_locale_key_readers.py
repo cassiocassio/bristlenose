@@ -341,9 +341,9 @@ _KNOWN_ORPHANS: dict[str, _Block] = {
             "wholesale.",
         leaves="""
             clips.donePartial clips.noMedia clips.revealMac
-            copyQuotesCount_one copyQuotesCount_other
             exportingQuotes_other fromSessions_one fromSessions_other
-        """,  # 8 — `exporting` is read again by the Mac row (RE#20 #24)
+        """,  # 6 — `exporting` is read again by the Mac row (RE#20 #24); the
+        # notebook's block menu reads `copyQuotesCount` again (8 Dec 2026)
     ),
     "desktop.welcome.": _Block(
         tag=DEAD,

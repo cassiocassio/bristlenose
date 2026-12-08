@@ -97,5 +97,26 @@
     "divider": "Ayırıcı",
     "label": "Ekle",
     "menuItem": "Ekle…"
+  },
+  "blockMenu": {
+    "cut": "Kes",
+    "copy": "Kopyala",
+    "paste": "Yapıştır",
+    "delete": "Sil",
+    "moveBlocksUp": "Blokları Yukarı Taşı",
+    "moveBlocksDown": "Blokları Aşağı Taşı",
+    "showInSignals": "Sinyallerde Göster",
+    "removeQuotesFromNotebook_one": "{{count}} Alıntıyı Not Defterinden Kaldır",
+    "removeQuotesFromNotebook_other": "{{count}} Alıntıyı Not Defterinden Kaldır",
+    "star": "Yıldızla",
+    "unstar": "Yıldızı Kaldır",
+    "starCount_one": "{{count}} Alıntıyı Yıldızla",
+    "starCount_other": "{{count}} Alıntıyı Yıldızla",
+    "unstarCount_one": "{{count}} Alıntının Yıldızını Kaldır",
+    "unstarCount_other": "{{count}} Alıntının Yıldızını Kaldır",
+    "copyQuote": "Alıntıyı Kopyala",
+    "showInTranscript": "Dökümde Göster",
+    "openTranscriptInNewWindow": "Dökümü Yeni Pencerede Aç",
+    "showInQuotes": "Alıntılarda Göster"
   }
 }

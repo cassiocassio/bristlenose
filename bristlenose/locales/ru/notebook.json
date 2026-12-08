@@ -107,5 +107,32 @@
     "divider": "Разделитель",
     "label": "Вставить",
     "menuItem": "Вставить…"
+  },
+  "blockMenu": {
+    "cut": "Вырезать",
+    "copy": "Скопировать",
+    "paste": "Вставить",
+    "delete": "Удалить",
+    "moveBlocksUp": "Переместить блоки вверх",
+    "moveBlocksDown": "Переместить блоки вниз",
+    "showInSignals": "Показать в сигналах",
+    "removeQuotesFromNotebook_one": "Убрать {{count}} цитату из блокнота",
+    "removeQuotesFromNotebook_few": "Убрать {{count}} цитаты из блокнота",
+    "removeQuotesFromNotebook_many": "Убрать {{count}} цитат из блокнота",
+    "removeQuotesFromNotebook_other": "Убрать {{count}} цитат из блокнота",
+    "star": "В избранное",
+    "unstar": "Из избранного",
+    "starCount_one": "В избранное: {{count}} цитата",
+    "starCount_few": "В избранное: {{count}} цитаты",
+    "starCount_many": "В избранное: {{count}} цитат",
+    "starCount_other": "В избранное: {{count}} цитат",
+    "unstarCount_one": "Из избранного: {{count}} цитата",
+    "unstarCount_few": "Из избранного: {{count}} цитаты",
+    "unstarCount_many": "Из избранного: {{count}} цитат",
+    "unstarCount_other": "Из избранного: {{count}} цитат",
+    "copyQuote": "Скопировать цитату",
+    "showInTranscript": "Показать в транскрипте",
+    "openTranscriptInNewWindow": "Открыть транскрипт в новом окне",
+    "showInQuotes": "Показать в цитатах"
   }
 }

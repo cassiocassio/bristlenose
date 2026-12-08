@@ -40,7 +40,8 @@ import { inNotebookPage, momentPlace, setBlockMenuSource } from "../../utils/con
 import { copyQuotesToClipboard } from "../../utils/exportActions";
 import { quotesPath } from "../../utils/quotesLink";
 import { reportHref } from "../../utils/reportHref";
-import { navigateTo } from "../../shims/navigation";
+import { navigateTo, scrollToAnchor } from "../../shims/navigation";
+import { signalDomId } from "../../utils/signalDedup";
 import { postOpenInNewWindow } from "../../shims/bridge";
 import {
   BlockSelection,
@@ -759,8 +760,22 @@ function NotebookEditor({
         case "delete":
           if (view.editable) view.dispatch(state.tr.deleteSelection().setMeta(REMOVE_EVIDENCE, true).scrollIntoView());
           return;
-        case "showInSignals":
-          return; // not offered yet (blockMenu.ts)
+        case "showInSignals": {
+          // The Signals lens lands a card by its id, as it does for a reopened
+          // study coming back to one (decision #182: `bn:reveal-anchor`).
+          const n = here ? state.doc.child(here.clicked) : null;
+          const card = n?.type.name === "evidence" ? blocksRef.current.get(String(n.attrs.blockId))?.signal : undefined;
+          if (!card) return;
+          const id = signalDomId(
+            adaptCodebookSignal(
+              { codebook_name: card.codebook_name, colour_set: card.codebook_colour_set, tag_colour_indices: card.tag_colour_indices },
+              card,
+            ),
+          );
+          navigateTo("/report/signals/");
+          scrollToAnchor(id, { highlight: true });
+          return;
+        }
       }
     },
     [editor, host, setClipOpen],

@@ -111,8 +111,7 @@ export function blockMenu(blocks: readonly BlockFacts[], can: BlockMenuCan): Blo
       { command: "showInQuotes" },
     );
   }
-  // Show in Signals (the mockup's) waits for the Signals lens to take an
-  // address that lands on one card: today it would only open the lens.
+  if (one?.kind === "signal") push({ command: "showInSignals" });
 
   // Writing: one block only. Heading for a paragraph or heading (ticked there).
   if (one && edit) {

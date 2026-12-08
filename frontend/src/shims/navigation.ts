@@ -58,6 +58,13 @@ export function navigateTo(path: string, opts?: { replace?: boolean }): void {
   navigateRef(path, opts);
 }
 
+/** Land an anchor on the page being shown (retrying while it mounts), from code
+ *  that is not a component under the router: the notebook's Show in Signals. A
+ *  page may claim it (`bn:reveal-anchor`). Before the shims are installed, a no-op. */
+export function scrollToAnchor(anchorId: string, opts?: ScrollToAnchorOptions): void {
+  scrollToAnchorRef(anchorId, opts);
+}
+
 let installed = false;
 /** Whether the router's navigate has been handed over yet (AppLayout installs it on mount). A
  *  link that would navigate in the app before then should let its own href do the work. */

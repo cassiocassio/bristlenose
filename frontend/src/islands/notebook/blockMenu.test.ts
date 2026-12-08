@@ -45,9 +45,10 @@ describe("the block menu's list", () => {
     expect(words(blockMenu([{ ...quote, clip: undefined }], can))).toContain("| star |");
   });
 
-  it("one signal: no Star and no Copy Quote, and Remove from Notebook", () => {
-    // Show in Signals waits for an address into Signals that lands on the card.
-    expect(words(blockMenu([signal], can))).toBe("cut copy paste | moveUp(1) moveDown(1) | insert | remove");
+  it("one signal: no Star and no Copy Quote, Show in Signals, Remove from Notebook", () => {
+    expect(words(blockMenu([signal], can))).toBe(
+      "cut copy paste | moveUp(1) moveDown(1) | showInSignals | insert | remove",
+    );
   });
 
   it("several quotes: counted, and nothing that needs one place", () => {

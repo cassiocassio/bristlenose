@@ -43,6 +43,8 @@ import { pushUndo, resetUndoStore } from "../../contexts/UndoStore";
 import i18n from "../../i18n";
 import { _resetEmbeddedCache } from "../../utils/embedded";
 import { blockMenuAt } from "../../utils/contextPlace";
+import { installNavigationShims } from "../../shims/navigation";
+import type { NavigateFunction } from "react-router-dom";
 
 type Ed = HTMLElement & {
   editor: {
@@ -1156,6 +1158,60 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
       window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "notebookBlock", payload: { command: "star" } } }));
     });
     expect(quotesCtx.toggleStar).toHaveBeenLastCalledWith("q-p1-1", true);
+  }, 40000);
+});
+
+describe("the block menu's Show in Signals", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__;
+    _resetEmbeddedCache();
+    window.history.replaceState(null, "", "/");
+    cleanup();
+  });
+
+  it("opens Signals and asks it to land on this card, by the id Signals gives it", async () => {
+    (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__ = true;
+    _resetEmbeddedCache();
+    const card = {
+      key: "k", codebook_id: "cb1", codebook_name: "Trust", codebook_colour_set: "trust",
+      participant_ids: ["p1"], tag_colour_indices: {},
+      location: "Sign-up: bank details", source_type: "section", anchor: "section-3", group_name: "Doubt",
+      participants: ["p1"], n_eff: 1, mean_intensity: 1, concentration: 1, composite_signal: 1, quotes: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("/notebook?client=")) {
+          return respond({
+            ...notebook(""),
+            doc: {
+              type: "doc",
+              content: [
+                { type: "title", content: [{ type: "text", text: "Study" }] },
+                { type: "evidence", attrs: { blockId: "s" } },
+              ],
+            },
+            blocks: [{ blockId: "s", kind: "signal", title: "", note: "", clipOpen: false, attached: true, status: "ok", reason: null, signal: card }],
+          });
+        }
+        return respond({ held: true });
+      }),
+    );
+    const went: string[] = [];
+    const landed: string[] = [];
+    installNavigationShims(((path: string) => went.push(path)) as unknown as NavigateFunction, (id) => landed.push(id));
+    window.history.replaceState(null, "", "/report/notebook/");
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    const block = await waitFor(() => dom.querySelector(".bn-nb-evidence")!);
+    const menu = blockMenuAt(block)!;
+    expect(menu.flat().map((i) => i.command)).toContain("showInSignals");
+    act(() => {
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "notebookBlock", payload: { command: "showInSignals" } } }));
+    });
+    expect(went).toEqual(["/report/signals/"]);
+    expect(landed).toEqual(["signal-section-section-3-Trust-Doubt"]);
   }, 40000);
 });
 

@@ -92,7 +92,12 @@ REMOVE = (
     f'title="Remove from This Card">{_X_SVG}</button>'
 )
 
-# ── The signal card ─────────────────────────────────────────────────────────
+# ── The signal card, in the notebook (owner's notes, 8 Dec 2026) ─────────────
+#
+# Built from the captured card's own pieces: its opening tag, the chip, the two
+# quotes and the footer. The place moves inside the card, joined to the short
+# finding ("Payment details: Bank details too early"). Every piece is a part:
+# under the pointer it is outlined and shows its own ×, one at a time.
 
 PLACE = "Payment details"
 NAME = "Bank details too early"
@@ -106,103 +111,97 @@ BULLETS = [
     ("Maya stopped at the bank step because ", "nothing had explained why it was needed", "."),
     ("Priya ", "closed the form meaning to come back", ", and did not."),
 ]
+CARET = '<span class="mk-caret" aria-hidden="true"></span>'
 
 
-def _bullets() -> str:
-    items = "".join(
-        f'<li>{a}<span role="button" tabindex="0" class="signal-evidence-highlight-button">{b}</span>{c}</li>'
-        for a, b, c in BULLETS
+def _between(html: str, start: str, end: str, *, include_end: bool = False) -> str:
+    s = html.index(start)
+    e = html.index(end, s) + (len(end) if include_end else 0)
+    return html[s:e]
+
+
+CARD_OPEN = CARD[: CARD.index('<div class="signal-card-top">')]
+HERO = _between(CARD, '<button type="button" class="badge signal-card-hero', "</button>", include_end=True)
+QUOTES = [
+    "<blockquote" + b[: b.index("</blockquote>") + len("</blockquote>")]
+    for b in _between(CARD, '<div class="signal-card-quotes">', '<div class="signal-card-footer">').split(
+        "<blockquote"
+    )[1:]
+]
+FOOTER = CARD[CARD.index('<div class="signal-card-footer">') : CARD.rindex("</div>")]
+assert len(QUOTES) == 2 and CARD_OPEN.startswith("<div") and FOOTER.endswith("</div>")
+
+
+def _part(name: str, inner: str, st: dict, *, tag: str = "div") -> str:
+    if name in st.get("hidden", ()):
+        return ""
+    cls = "bn-nb-part"
+    if st.get("hover") == name:
+        cls += " mk-part-hover"
+    if st.get("xhover") == name:
+        cls += " mk-part-hover mk-x-hover"
+    return f'<{tag} class="{cls}" data-part="{name}">{REMOVE}{inner}</{tag}>'
+
+
+def _field(text: str, st: dict, name: str) -> str:
+    caret = CARET if st.get("editing") == name else ""
+    return f'<span class="bn-nb-field" data-field="{name}">{text}{caret}</span>'
+
+
+def signal_card(**st: object) -> str:
+    """The card in the notebook. st: hidden (set of parts), texts (dict of
+    edited fields), hover / xhover (a part drawn under the pointer, or under the
+    pointer on its ×), editing (a field with the caret in it), changed (the
+    card differs from the generated one, so Revert is there)."""
+    texts: dict = st.get("texts", {})  # type: ignore[assignment]
+    name = texts.get("name", NAME)
+    claim = texts.get("claim", CLAIM)
+    headline = (
+        f'<div class="signal-card-location"><span class="bn-nb-signal-place">{PLACE}:</span> '
+        f"{_field(name, st, 'name')}</div>"
     )
-    return f'<ul class="signal-evidence-assertions" data-testid="signal-evidence-assertions">{items}</ul>'
-
-
-def _cut(html: str, start_marker: str, end_marker: str) -> tuple[str, str, str]:
-    """(before, the piece from start_marker up to end_marker, the rest)."""
-    s = html.index(start_marker)
-    e = html.index(end_marker, s)
-    return html[:s], html[s:e], html[e:]
-
-
-def _part(inner: str, removable: bool, cls: str = "") -> str:
-    """A removable piece: the NEW wrapper that holds its ×."""
-    if not removable:
-        return inner
-    return f'<div class="bn-nb-part{(" " + cls) if cls else ""}">{REMOVE}{inner}</div>'
-
-
-def signal_card(
-    *,
-    name: str | None = NAME,
-    claim: str | None = CLAIM,
-    bullets: bool = True,
-    chip: bool = True,
-    quotes: tuple[int, ...] = (0, 1),
-    footer: bool = True,
-    editing: str = "",
-    revert: bool = False,
-    parts: bool = False,
-) -> str:
-    """The captured card, its pieces present or removed.
-
-    editing: "claim" draws the claim as an open field (editable-text idiom 3).
-    revert: the card has been changed, so its Revert shows.
-    parts: draw the NEW removable-piece wrappers (and their ×s).
-    """
-    head, top, rest = _cut(CARD, '<div class="signal-card-top">', '<div class="signal-card-quotes">')
-    right_start = top.index('<div class="signal-card-right">')
-    right_end = top.index('<div class="signal-card-identity">')
-    right = top[right_start:right_end]
-    if chip:
-        # The chip's row, with Revert in the gutter its float keeps (as notebook-signal-add A).
-        hero_s = right.index('<button type="button" class="badge signal-card-hero')
-        hero_e = right.index("</button>", hero_s) + len("</button>")
-        hero = right[hero_s:hero_e]
-        row = '<div class="signal-card-hero-row">' + hero + (REVERT if revert else "") + "</div>"
-        right = right[:hero_s] + _part(row, parts, "bn-nb-part-chip") + right[hero_e:]
-    else:
-        right = ""
-
-    ident = ""
-    if name:
-        ident += _part(f'<div class="signal-card-location editable-text">{name}</div>', parts)
-    if claim:
-        field = ' contenteditable="true"' if editing == "claim" else ""
-        ident += _part(
-            '<div class="signal-elaboration bn-lead-para" data-testid="signal-elaboration">'
-            f'<p class="bn-lead-claim"><strong class="editable-text"{field}>{claim}</strong></p></div>',
-            parts,
+    claim_html = (
+        '<div class="signal-elaboration bn-lead-para" data-testid="signal-elaboration">'
+        f'<p class="bn-lead-claim"><strong>{_field(claim, st, "claim")}</strong></p></div>'
+    )
+    bullets = "".join(
+        _part(
+            f"b{i}",
+            _field(f'{a}<span role="button" tabindex="0" class="signal-evidence-highlight-button">{b}</span>{c}',
+                   st, f"b{i}"),
+            st,
+            tag="li",
         )
-    if bullets:
-        ident += _part(_bullets(), parts)
-    identity = f'<div class="signal-card-identity">{ident}</div>'
-    top_html = '<div class="signal-card-top">' + right + identity + "</div>"
-
-    q_head, q_body, q_rest = _cut(rest, '<div class="signal-card-quotes">', '<div class="signal-card-footer">')
-    blocks = q_body.split("<blockquote")
-    lead, quote_blocks = blocks[0], ["<blockquote" + b for b in blocks[1:]]
-    # The last blockquote carries the expansion div and the quotes' closing tag after it.
-    tail_at = quote_blocks[-1].index("</blockquote>") + len("</blockquote>")
-    tail = quote_blocks[-1][tail_at:]
-    quote_blocks[-1] = quote_blocks[-1][:tail_at]
-    kept = "".join(_part(quote_blocks[i], parts, "bn-nb-part-quote") for i in quotes)
-    quotes_html = lead + kept + tail
-
-    # q_rest is the footer div, then the card's closing tag.
-    f_end = q_rest.rindex("</div>")
-    if not footer:
-        foot = q_rest[f_end:]
-    else:
-        foot = _part(q_rest[:f_end], parts) + q_rest[f_end:]
-
-    card = head + top_html + q_head + quotes_html + foot
-    if revert and not chip:
-        # NEW: with the chip removed, Revert takes the card's top corner.
-        card = card.replace(">", ">" + REVERT, 1)
-    return card
+        for i, (a, b, c) in enumerate(BULLETS)
+    )
+    bullets_html = (
+        f'<ul class="signal-evidence-assertions" data-testid="signal-evidence-assertions">{bullets}</ul>'
+        if bullets else ""
+    )
+    top = (
+        '<div class="signal-card-top"><div class="signal-card-right">'
+        + _part("chip", HERO, st)
+        + '</div><div class="signal-card-identity">'
+        + _part("headline", headline, st)
+        + _part("claim", claim_html, st)
+        + bullets_html
+        + "</div></div>"
+    )
+    quotes = "".join(_part(f"q{i}", q, st) for i, q in enumerate(QUOTES))
+    quotes_html = (
+        f'<div class="signal-card-quotes">{quotes}<div class="signal-card-expansion" style="max-height: 0px;">'
+        "</div></div>"
+        if quotes else ""
+    )
+    opening = CARD_OPEN
+    if st.get("changed"):
+        opening = opening.replace('class="signal-card"', 'class="signal-card bn-nb-changed"', 1)
+    return opening + REVERT + top + quotes_html + _part("footer", FOOTER, st) + "</div>"
 
 
 def signal_block(card: str, title: str = "") -> str:
-    """The notebook's evidence block round a signal card (NotebookLens.tsx)."""
+    """The notebook's evidence block round a signal card (NotebookLens.tsx),
+    with the place no longer drawn above the card."""
     return (
         '<div class="bn-nb-evidence" data-status="ok" role="group">'
         '<span class="bn-nb-grip" aria-hidden="true"></span>'
@@ -210,12 +209,6 @@ def signal_block(card: str, title: str = "") -> str:
         f'<div class="signal-cards bn-nb-signal">{card}</div>'
         '<textarea class="bn-nb-note" rows="1" placeholder="Add a note" aria-label="Note"></textarea></div>'
     )
-
-
-def signal_block_with_place(card: str, *, place: bool = True, parts: bool = False, title: str = "") -> str:
-    place_html = _part(f'<div class="signal-card-location bn-nb-signal-place">{PLACE}</div>', parts, "bn-nb-part-place")
-    block = signal_block(card, title)
-    return block.replace('<div class="signal-cards bn-nb-signal">', '<div class="signal-cards bn-nb-signal">' + (place_html if place else ""), 1)
 
 
 # ── The quote card ──────────────────────────────────────────────────────────
@@ -238,59 +231,41 @@ def quote_block(text: str, *, left: bool = False, right: bool = False, edited: b
 # ── Frames ──────────────────────────────────────────────────────────────────
 
 
-def frame(title: str, body: str, *, hover: bool = False, dark: bool = False, wide: bool = False) -> str:
-    cls = "mk-frame" + (" dark" if dark else "") + (" wide" if wide else "")
-    stage = "mk-stage" + (" mk-hover" if hover else "")
+def frame(title: str, body: str, *, hover: bool = False, dark: bool = False, live: bool = False) -> str:
+    cls = "mk-frame" + (" dark" if dark else "") + (" mk-live-frame" if live else "")
+    stage = "mk-stage" + (" mk-hover" if hover else "") + (" mk-live" if live else "")
     return f'<div class="{cls}"><div class="mk-bar">{title}</div><div class="{stage}">{body}</div></div>'
 
 
+READY = {
+    "hidden": {"chip", "headline", "b0", "b1", "q1", "footer"},
+    "texts": {"claim": CLAIM_EDITED},
+    "changed": True,
+}
+
 SIGNAL_FRAMES = [
     frame(
-        "1 · as it comes: nothing changed",
-        signal_block_with_place(signal_card()),
+        "LIVE · try it: point at any piece, × removes it; click any words to edit (Return keeps, "
+        "Escape cancels); ⌘Z undoes one step; the arrow top right takes the card back",
+        signal_block(signal_card()),
+        live=True,
+    ),
+    frame("1 · as it comes: the place joined to the short finding, inside the card", signal_block(signal_card())),
+    frame("2 · pointer on the claim: that piece outlined, and only its ×", signal_block(signal_card(hover="claim"))),
+    frame("3 · pointer on the claim's ×: the piece shows what will go", signal_block(signal_card(xhover="claim"))),
+    frame("4 · pointer on a quote", signal_block(signal_card(hover="q1"))),
+    frame(
+        "5 · a click in the finding: it is editable where it stands, no field drawn round it",
+        signal_block(signal_card(editing="name", texts={"name": NAME_EDITED}, changed=True)),
     ),
     frame(
-        "2 · under the pointer: each piece has its ×; the words take a click",
-        signal_block_with_place(signal_card(parts=True), parts=True),
+        "6 · changed, pointer over the card: one Revert, top right, for the whole card",
+        signal_block(signal_card(texts={"name": NAME_EDITED, "claim": CLAIM_EDITED},
+                                 hidden={"b1", "footer"}, changed=True)),
         hover=True,
     ),
-    frame(
-        "3 · editing the claim: a click in the words opens them, Return commits, Escape cancels",
-        signal_block_with_place(signal_card(editing="claim")),
-    ),
-    frame(
-        "4 · surtitle and claim edited: Revert beside the chip, under the pointer",
-        signal_block_with_place(signal_card(name=NAME_EDITED, claim=CLAIM_EDITED, revert=True)),
-        hover=True,
-    ),
-    frame(
-        "5 · place, chip, bullets and footer removed; one quote taken off; under the pointer",
-        signal_block_with_place(
-            signal_card(name=NAME_EDITED, claim=CLAIM_EDITED, bullets=False, chip=False,
-                        quotes=(0,), footer=False, revert=True, parts=True),
-            place=False, parts=True,
-        ),
-        hover=True,
-    ),
-    frame(
-        "6 · ready for stakeholders, at rest: the surtitle removed too, a title of the researcher's",
-        signal_block_with_place(
-            signal_card(name=None, claim=CLAIM_EDITED, bullets=False, chip=False, quotes=(0,), footer=False),
-            place=False, title="Why people abandon at payment",
-        ),
-    ),
-    frame(
-        "6 · dark",
-        signal_block_with_place(
-            signal_card(name=None, claim=CLAIM_EDITED, bullets=False, chip=False, quotes=(0,), footer=False),
-            place=False, title="Why people abandon at payment",
-        ),
-        dark=True,
-    ),
-    frame(
-        "7 · Revert pressed: the card as it came (words everywhere, pieces in this block)",
-        signal_block_with_place(signal_card()),
-    ),
+    frame("7 · ready to share, at rest", signal_block(signal_card(**READY), "Why people abandon at payment")),
+    frame("7 · dark", signal_block(signal_card(**READY), "Why people abandon at payment"), dark=True),
 ]
 
 QUOTE_FRAMES = [
@@ -312,18 +287,24 @@ QUOTE_FRAMES = [
 
 NEW = """
 /* ════ NEW (proposal) ════ */
-/* A removable piece of a card in the notebook: its × is the badge's
-   (.badge-delete's glyph, size and red), shown with the block under the
-   pointer or focus in it, just outside the card's edge beside the piece, so it
-   covers no words and reflows nothing. Never printed, never in an output.
-   Positioned against the card (top left auto: it stays level with its piece),
-   so the quotes box's overflow: hidden does not clip it. */
+/* The place joined to the short finding, in the card's own headline line. */
+.bn-nb-signal .signal-card-location .bn-nb-signal-place { font: inherit; }
+
+/* A piece of a signal card in the notebook. Under the pointer it is outlined,
+   and shows its own × (the badge's: .badge-delete's glyph, size, red, corner).
+   One piece at a time: never every × at once. */
+.bn-nb-part { position: relative; border-radius: var(--bn-radius-sm); }
+.bn-nb-part:hover, .mk-part-hover {
+  outline: 1px solid var(--bn-colour-border-hover);
+  outline-offset: 3px;
+}
 .bn-nb-part-remove {
   position: absolute;
-  right: calc(-1 * (0.875rem + 0.5px) - var(--bn-space-sm));
+  top: -0.5rem;
+  right: -0.5rem;
+  z-index: 2;
   inline-size: calc(0.875rem + 0.5px);
   block-size: calc(0.875rem + 0.5px);
-  margin-block-start: 0.2rem;
   display: inline-flex; align-items: center; justify-content: center;
   padding: 0; border: none; border-radius: 50%;
   background: var(--bn-colour-bg);
@@ -332,27 +313,48 @@ NEW = """
   --bn-icon-stem: var(--bn-icon-stem-strong);
   cursor: pointer;
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--bn-transition-fast);
 }
 /* Hit area 24 x 24 (design-notebook.md §7.3) without a bigger glyph. */
 .bn-nb-part-remove::after { content: ""; position: absolute; inset: -5px; }
-.bn-nb-evidence:hover .bn-nb-part-remove,
-.bn-nb-evidence:focus-within .bn-nb-part-remove { opacity: 1; }
-/* The place line sits above the card: against itself. */
-.bn-nb-part-place { position: relative; }
-/* The chip is a badge: its × on its corner, where .badge-delete puts one. */
-.bn-nb-part-chip { position: relative; }
-.bn-nb-part-chip > .bn-nb-part-remove { right: calc(-0.3rem - 1px); top: calc(-0.3rem - 1px); margin: 0; z-index: 1; }
+.bn-nb-part:hover > .bn-nb-part-remove,
+.bn-nb-part:focus-within > .bn-nb-part-remove,
+.mk-part-hover > .bn-nb-part-remove { opacity: 1; pointer-events: auto; }
+/* Pointing at the × shows what will go. */
+.bn-nb-part:has(> .bn-nb-part-remove:hover), .mk-x-hover {
+  outline-color: color-mix(in srgb, var(--bn-colour-negative) 50%, transparent);
+  background: color-mix(in srgb, var(--bn-colour-negative) 6%, transparent);
+}
+/* Quotes: the part takes the quote's side margins, so its outline hugs it. */
+.signal-card-quotes > .bn-nb-part { margin: 0 var(--bn-signal-card-quote-inset); }
+.signal-card-quotes > .bn-nb-part > blockquote { margin: 0; }
+.signal-card-quotes > .bn-nb-part + .bn-nb-part { margin-top: var(--bn-signal-card-evidence-gap); }
 
-/* Revert on a signal card: the quote card's own button, in the gutter the chip's
-   float already keeps (notebook-signal-add.html, place A), so it takes no room. */
-.signal-card-hero-row { position: relative; display: flex; align-items: center; }
-.signal-card-hero-row > .undo-btn { position: absolute; right: 100%; top: 50%; translate: 0 -50%; }
-/* With the chip removed, the card's top corner. */
-.signal-card > .undo-btn { top: var(--bn-space-sm); right: var(--bn-space-sm); }
-.signal-card:hover .undo-btn.visible { opacity: 1; }
-/* The signal card's generated words are edited with the description idiom
-   (editable-text.css, idiom 3): the shipped rule, on these elements. */
+/* Words: a click and they are the researcher's to change, where they stand.
+   No field is drawn round them (owner, 8 Dec): the caret is the cue. */
+.bn-nb-field { cursor: text; }
+.bn-nb-field[contenteditable="true"] { outline: none; }
+
+/* The going (after Safari's Hide Distracting Items): the piece turns to dust
+   drifting off, then the card closes over the gap. Reduced motion: a fade and
+   the close, no dust. */
+.bn-nb-dissolving { transition: opacity 0.26s ease, filter 0.26s ease; opacity: 0; filter: blur(2px); }
+.bn-nb-closing { transition: height 0.22s ease, margin 0.22s ease, padding 0.22s ease;
+  margin-block: 0 !important; padding-block: 0 !important; outline: none !important; }
+.bn-nb-arriving { animation: bn-nb-arrive 0.18s ease both; }
+@keyframes bn-nb-arrive { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .bn-nb-dissolving { transition: opacity 0.12s linear; filter: none; }
+  .bn-nb-closing { transition: none; }
+  .bn-nb-arriving { animation: none; }
+}
+
+/* One Revert for the whole card: the quote card's button, top right, shown
+   with the card under the pointer once anything in it differs. */
+.signal-card > .undo-btn { top: var(--bn-space-sm); right: var(--bn-space-sm); z-index: 2; display: none; }
+.signal-card.bn-nb-changed > .undo-btn { display: inline-flex; }
+.signal-card.bn-nb-changed:hover > .undo-btn { opacity: 1; }
 """
 
 CHROME = """
@@ -368,17 +370,21 @@ p.mk-sub { margin: 0 0 18px; color: var(--bn-colour-muted); max-inline-size: 62r
   vertical-align: -2px; border: 1px solid var(--bn-colour-border); }
 .mk-key .hatch::before { background: repeating-linear-gradient(135deg, var(--bn-colour-border) 0 3px, transparent 3px 6px); }
 .mk-grid { display: grid; grid-template-columns: repeat(2, 44rem); gap: 22px; align-items: start; }
+.mk-live-frame { grid-column: 1 / -1; max-inline-size: 44rem; }
+.mk-live-frame .mk-bar { background: color-mix(in srgb, var(--bn-colour-accent) 14%, var(--bn-colour-bg)); color: var(--bn-colour-text); }
 .mk-frame { border: 1px solid var(--bn-colour-border); border-radius: 8px; overflow: hidden; color: var(--bn-colour-text);
   background: var(--bn-colour-bg); }
 .mk-frame.dark { color-scheme: dark; }
 .mk-bar { font: 11px var(--bn-font-mono); padding: 5px 10px; background: var(--bn-colour-hover); color: var(--bn-colour-muted);
   border-block-end: 1px solid var(--bn-colour-border); }
-/* The notebook's writing column, with its margin on the right for the ×s. */
-.mk-stage { padding: 18px 44px 18px 36px; }
+.mk-stage { padding: 18px 40px 18px 36px; }
 .mk-stage .bn-nb-evidence { white-space: normal; }
 /* Mockup only: a frame that shows the hover state holds it. */
-.mk-hover .bn-nb-part-remove, .mk-hover .undo-btn.visible, .mk-hover .bn-nb-grip { opacity: 1; }
+.mk-hover .undo-btn.visible, .mk-hover .bn-nb-grip { opacity: 1; }
 .mk-hover .bn-nb-embed-title::placeholder, .mk-hover .bn-nb-note::placeholder { color: var(--bn-colour-muted); }
+.mk-caret { display: inline-block; inline-size: 1px; block-size: 1.05em; margin-inline-start: 1px;
+  vertical-align: -0.15em; background: var(--bn-colour-text); animation: mk-blink 1s steps(1) infinite; }
+@keyframes mk-blink { 50% { opacity: 0; } }
 .quote-group .quote-card { content-visibility: visible; }
 .commentary { margin-block-start: 34px; padding: 18px 22px; border: 7px solid transparent; border-inline-start: 3px solid var(--bn-colour-border);
   background: linear-gradient(var(--bn-colour-bg), var(--bn-colour-bg)) padding-box,
@@ -391,46 +397,152 @@ p.mk-sub { margin: 0 0 18px; color: var(--bn-colour-muted); max-inline-size: 62r
 .commentary td, .commentary th { border: 1px solid var(--bn-colour-border); padding: 4px 8px; text-align: start; vertical-align: top; }
 """
 
+# The live frame's behaviour: what the build would do, written plainly so it
+# can be read as the spec. One undo step per act: a removal, one field's edit,
+# a Revert. While a field has the caret, ⌘Z is the field's own.
+SCRIPT = r"""
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const live of document.querySelectorAll('.mk-live')) {
+    const card = live.querySelector('.signal-card');
+    const parts = [...live.querySelectorAll('.bn-nb-part')];
+    const fields = [...live.querySelectorAll('.bn-nb-field')];
+    fields.forEach((f) => { f.dataset.og = f.innerHTML; });
+    const stack = [];
+    const shown = () => parts.filter((p) => !p.hidden);
+    const changed = () => card.classList.toggle('bn-nb-changed',
+      parts.some((p) => p.hidden) || fields.some((f) => f.innerHTML !== f.dataset.og));
+
+    const dust = (el) => {
+      const r = el.getBoundingClientRect(), pad = 48, dpr = devicePixelRatio || 1;
+      const w = r.width + pad * 2, h = r.height + pad * 2;
+      const cv = document.createElement('canvas');
+      cv.width = w * dpr; cv.height = h * dpr;
+      Object.assign(cv.style, { position: 'fixed', left: (r.left - pad) + 'px', top: (r.top - pad) + 'px',
+        width: w + 'px', height: h + 'px', pointerEvents: 'none', zIndex: 20 });
+      document.body.appendChild(cv);
+      const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
+      const ink = getComputedStyle(el).color;
+      const n = Math.max(50, Math.min(480, Math.round(r.width * r.height / 80)));
+      const ps = Array.from({ length: n }, () => {
+        const x = pad + Math.random() * r.width, y = pad + Math.random() * r.height;
+        return { x, y, vx: 0.5 + Math.random() * 1.8, vy: -0.4 - Math.random() * 1.3,
+          delay: ((x - pad) / Math.max(1, r.width)) * 160, size: 0.8 + Math.random() * 1.7 };
+      });
+      const t0 = performance.now();
+      const step = (t) => {
+        const e = t - t0; let alive = false;
+        ctx.clearRect(0, 0, w, h); ctx.fillStyle = ink;
+        for (const q of ps) {
+          const k = e - q.delay;
+          if (k < 0) { alive = true; continue; }
+          const life = Math.min(1, k / 460);
+          if (life < 1) alive = true;
+          ctx.globalAlpha = (1 - life) * 0.8;
+          ctx.fillRect(q.x + q.vx * k / 16, q.y + q.vy * k / 16, q.size, q.size);
+        }
+        if (alive && e < 1400) requestAnimationFrame(step); else cv.remove();
+      };
+      requestAnimationFrame(step);
+    };
+
+    const remove = (p) => {
+      if (!reduce) dust(p);
+      p.classList.add('bn-nb-dissolving');
+      setTimeout(() => {
+        p.style.height = p.offsetHeight + 'px'; p.style.overflow = 'hidden';
+        requestAnimationFrame(() => { p.classList.add('bn-nb-closing'); p.style.height = '0px'; });
+        setTimeout(() => {
+          p.hidden = true; p.classList.remove('bn-nb-dissolving', 'bn-nb-closing');
+          p.style.height = ''; p.style.overflow = ''; changed();
+        }, reduce ? 0 : 230);
+      }, reduce ? 120 : 260);
+    };
+    const restore = (p) => {
+      p.hidden = false; p.classList.remove('bn-nb-arriving'); void p.offsetWidth; p.classList.add('bn-nb-arriving');
+    };
+
+    live.addEventListener('click', (e) => {
+      const x = e.target.closest('.bn-nb-part-remove');
+      if (x) {
+        e.preventDefault(); e.stopPropagation();
+        const p = x.parentElement;
+        if (shown().length <= 1) return;  // the last piece: remove the block instead
+        stack.push({ t: 'remove', p }); remove(p); return;
+      }
+      const f = e.target.closest('.bn-nb-field');
+      if (f && f.contentEditable !== 'true') {
+        f.dataset.before = f.innerHTML; f.contentEditable = 'true'; f.focus();
+      }
+      const r = e.target.closest('.undo-btn');
+      if (r) {
+        const snap = { hidden: parts.filter((p) => p.hidden), texts: fields.map((g) => g.innerHTML) };
+        parts.filter((p) => p.hidden).forEach(restore);
+        fields.forEach((g) => { g.innerHTML = g.dataset.og; });
+        stack.push({ t: 'revert', snap }); changed();
+      }
+    });
+    // One edit of one field is one undo step, kept on Return or on leaving it.
+    const commit = (f) => {
+      if (f.contentEditable !== 'true') return;
+      f.contentEditable = 'false';
+      if (f.innerHTML !== f.dataset.before) stack.push({ t: 'text', f, before: f.dataset.before });
+      changed();
+    };
+    live.addEventListener('focusout', (e) => {
+      const f = e.target.closest && e.target.closest('.bn-nb-field');
+      if (f) commit(f);
+    });
+    live.addEventListener('keydown', (e) => {
+      const f = e.target.closest && e.target.closest('.bn-nb-field');
+      if (!f) return;
+      if (e.key === 'Enter') { e.preventDefault(); commit(f); f.blur(); }
+      if (e.key === 'Escape') { f.innerHTML = f.dataset.before; commit(f); f.blur(); }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      if (document.activeElement && document.activeElement.isContentEditable) return;  // the field's own undo
+      const a = stack.pop(); if (!a) return;
+      e.preventDefault();
+      if (a.t === 'remove') restore(a.p);
+      if (a.t === 'text') a.f.innerHTML = a.before;
+      if (a.t === 'revert') { a.snap.hidden.forEach((p) => { p.hidden = true; });
+        fields.forEach((g, i) => { g.innerHTML = a.snap.texts[i]; }); }
+      changed();
+    });
+  }
+})();
+"""
+
 COMMENTARY = """
 <div class="commentary">
 <div class="label">Commentary · not the product</div>
-<h2>What this proposes (design-notebook-editing-generated.md)</h2>
+<h2>Revised to the owner's notes, 8 Dec 2026</h2>
 <ul>
-<li><b>Quote cards: nothing new.</b> Edit, trim and Revert already work in the notebook, through the Quotes lens's own card, and an edit is the quote's everywhere (owner, 3 Dec). Frames Q1 and Q2 are shipped.</li>
-<li><b>Signal cards: the surtitle, the claim and each evidence bullet become editable</b>, by a click in the words, as a quote's are; Return commits, Escape cancels, one ⌘Z. The field draws with the shipped description idiom (frame 3). Stored where a theme's renamed heading is (<code>PATCH /edits</code>, <code>HeadingEdit</code>), so <b>an edit is the signal's everywhere</b>: the Signals lens, Export Report, the notebook's outputs and Ask read it.</li>
-<li><b>Any piece of a signal card can be removed from this block</b> with the badge's × (frames 2 and 5): place, chip, surtitle, claim, bullets, each quote, footer. Removed is hidden, per block, beside the open clip on the block's row; the Signals lens keeps every piece. The last piece showing has no ×: the block itself is removed with Delete or <code>n</code>.</li>
-<li><b>One Revert per card, all-or-nothing</b>, the quote card's own button and string ("Revert to original"), in the gutter the chip's float keeps, or the card's top corner when the chip is gone (frames 4, 5, 7). It clears the words' edits and brings back every removed piece.</li>
-<li><b>A trim must read as a trim.</b> Today the ellipsis is only remembered by the card that made the trim: after a reload, in another window, in Export Report and in every notebook output, a trimmed quote reads as whole (Q3; read from <code>useCropEdit.ts</code>, not yet seen in the app). Proposed, as its own change first: derive it from the stored edit (Q4).</li>
+<li><b>This notebook's version.</b> What the researcher changes on a signal card is theirs, in this notebook, for the people they share it with. Nothing is written back: the Signals lens, Export Report and Ask keep the generated card. Stored on the block's own row, with its title, note and open clip, and saved with the page.</li>
+<li><b>The place joins the short finding, inside the card:</b> "Payment details: Bank details too early". The line above the card is gone.</li>
+<li><b>Removing:</b> a piece under the pointer is outlined and shows its own ×, one at a time. Pointing at the × tints what will go. A click turns it to dust drifting off, then the card closes over the gap (a version of Safari's Hide Distracting Items). Pieces: the chip, the headline line, the claim, each bullet, each quote, the footer. The last piece left has no effect: the block itself goes with Delete or <code>n</code>. With reduced motion: a fade and the close.</li>
+<li><b>Editing:</b> a click in any words and they are editable where they stand, with no field drawn round them. Return keeps, Escape puts them back. The place in the headline stays the study's (only the finding after the colon is the researcher's to change).</li>
+<li><b>Undo, step by step:</b> each removal and each field's edit is one step of Edit ▸ Undo, on the notebook's own timeline; while the caret is in a field, ⌘Z undoes typing there.</li>
+<li><b>One Revert, top right:</b> the quote card's own arrow and string ("Revert to original"), shown with the card under the pointer once anything in it differs. It takes the whole card back to the generated one, as it is now. Revert is itself one undo step.</li>
+<li><b>After a codebook re-run</b> (owner, D7): the notebook keeps the researcher's words, and Revert shows the new generated card.</li>
+<li><b>Quote cards are unchanged in v1</b> (owner: "do the simplest thing"): their edit, trim and Revert are shipped, and a quote edit is the quote's everywhere (ruled 3 Dec). The trim's ellipsis is lost after a reload and in every output (Q3, read from <code>useCropEdit.ts</code>); fix it first (Q4).</li>
 </ul>
-<h2>Fixed: what no one edits</h2>
-<table>
-<tr><th>Piece</th><th>Why</th><th>Removable?</th></tr>
-<tr><td>Participant code, name, timecode on a quote</td><td>Evidential: who and when; the timecode is the quote's identity</td><td>No</td></tr>
-<tr><td>A quote's words inside a signal card</td><td>The participant's, and a quote: edit them in a quote card</td><td>Yes, the whole quote</td></tr>
-<tr><td>The chip: codebook words and score</td><td>The codebook's terms and arithmetic, not the model's prose</td><td>Yes</td></tr>
-<tr><td>The place line</td><td>Where in the study; rename the section or theme in Quotes</td><td>Yes</td></tr>
-<tr><td>Contribution cells, Show all</td><td>Computed</td><td>Yes, with the footer</td></tr>
-</table>
 <h2>Shipped or new</h2>
 <table>
 <tr><th>Piece</th><th>Shipped or new</th></tr>
-<tr><td>The cards, the block's title and note, the quote card's Revert, its trim and ellipsis</td><td>Shipped (markup captured from the app, CSS inlined above)</td></tr>
-<tr><td>The editing look of the signal's words</td><td>Shipped rule (<code>editable-text.css</code>, idiom 3), on new elements</td></tr>
-<tr><td>The × on a piece</td><td>New placement of a shipped glyph (the badge's), in the block marked NEW</td></tr>
-<tr><td>Revert on a signal card</td><td>The shipped button in a new place, in the gutter proposed for Add to Notebook (notebook-signal-add.html A)</td></tr>
-<tr><td>Storage</td><td>Words: none new (<code>HeadingEdit</code> through <code>/edits</code>). Pieces: one column on <code>notebook_blocks</code>, beside <code>clip_open</code></td></tr>
-<tr><td>Strings</td><td>One visible: "Remove from This Card". Two VoiceOver names. "Revert to original" reused</td></tr>
+<tr><td>The card, chip, quotes, footer; the block's title and note</td><td>Shipped (markup captured from the app, CSS inlined above)</td></tr>
+<tr><td>The ×</td><td>The badge's glyph, size and corner, on a new kind of thing</td></tr>
+<tr><td>The outline under the pointer, the red tint on the ×, the dust</td><td>New (block marked NEW)</td></tr>
+<tr><td>Revert</td><td>Shipped button and string, in the card's top right</td></tr>
+<tr><td>Editing with no field drawn</td><td>New for a card; as the notebook's own prose already is</td></tr>
+<tr><td>Storage</td><td>New fields on <code>notebook_blocks</code> beside <code>clip_open</code>: the block's own words for the finding, claim and bullets, and the pieces it hides</td></tr>
+<tr><td>Strings</td><td>"Remove from This Card"; "{{place}}: {{finding}}"; two VoiceOver names. "Revert to original" reused</td></tr>
 </table>
-<h2>Questions for you</h2>
+<h2>Questions left</h2>
 <ol>
-<li><b>D1.</b> An edit to a signal's words changes it everywhere (recommended), or only in this notebook?</li>
-<li><b>D2 / open call B.</b> One Revert for words and removed pieces (recommended), or the badge row's way, a second "Restore" for pieces?</li>
-<li><b>D3.</b> Removing a piece is for this block only (recommended), or for the signal everywhere?</li>
-<li><b>Open call A.</b> The signal's words open with a click, like a quote's (recommended), or with a pencil and a dashed underline once edited, like a theme's heading?</li>
-<li><b>D5.</b> Fix the lost ellipsis first, as its own change (recommended)?</li>
-<li><b>D6.</b> Quotes inside a signal card show the researcher's edit (recommended; settles the follow-hide doc's D2)?</li>
-<li><b>D7.</b> After a codebook re-run, an edited claim stays the researcher's, and Revert shows the new generated text (recommended)?</li>
-<li>Where the × sits: in the margin beside each piece (drawn), or on the piece itself, as the badge's does?</li>
+<li>The place in the headline: fixed (drawn), or editable with the finding?</li>
+<li>Fix the lost ellipsis first, as its own change?</li>
 </ol>
 </div>
 """
@@ -447,8 +559,8 @@ HTML = f"""<!DOCTYPE html>
 </style>
 </head>
 <body>
-<h1 class="mk">Notebook · editing, trimming and removing generated pieces (proposal, not built)</h1>
-<p class="mk-sub">A signal card and a quote card as they sit in a notebook, in each state. The cards are the shipped markup captured from the running app, quotes and names invented; the shipped stylesheets are inlined from the tree, and the proposed rules are in the block marked NEW. Drawn as the Mac app draws it.</p>
+<h1 class="mk">Notebook · a signal card made the researcher's own (proposal, revised 8 Dec, not built)</h1>
+<p class="mk-sub">A signal card and a quote card as they sit in a notebook. The first frame is live: try it in a browser. The cards are the shipped markup captured from the running app, quotes and names invented; the shipped stylesheets are inlined from the tree, and the proposed rules are in the block marked NEW. Drawn as the Mac app draws it.</p>
 <div class="mk-key"><span>Artefact: what would ship</span><span class="hatch">Commentary: why, and what is new</span></div>
 <h2 class="mk">Signal card</h2>
 <div class="mk-grid">
@@ -459,6 +571,7 @@ HTML = f"""<!DOCTYPE html>
 {''.join(QUOTE_FRAMES)}
 </div>
 {COMMENTARY}
+<script>{SCRIPT}</script>
 </body>
 </html>
 """

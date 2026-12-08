@@ -1,5 +1,5 @@
 ---
-status: proposal (awaiting the owner's ruling; nothing built)
+status: ruled in part 8 Dec 2026 (§0); mockup revised; nothing built
 date: 2026-12-08
 ---
 
@@ -8,6 +8,26 @@ date: 2026-12-08
 _Proposal of 8 Dec 2026, on the `notebook-lens` branch. Read with `docs/design-notebook.md` (the plan), `docs/design-quote-editing.md` (§12a, §13, §14) and the mockup `docs/mockups/notebook-editing-generated.html`. Nothing here is built. The UX gate holds: the owner rules on the mockup first._
 
 **The owner's words (8 Dec 2026):** «editability of the non-user-created content … this is the moment where the human in the loop makes a readable usable product. They are not going to accept a researcher's notebook where the key findings from the helpful robot are not editable. We should re-use the revert mechanisms - that you can get back to the original - but all that signal stuff is just something you want to tweak. You also might want to completely remove an element, e.g. the surtitle three-word intro».
+
+## 0. Owner rulings, 8 Dec 2026 (they override §3 where they differ)
+
+1. **Signal cards first.**
+2. **D1, scope: this notebook only.** «this is the version in the notebook that's being shared - they're not editing the OG artifcat they are making their version for the world, in their own words - for v1 writing that back into the mix is too much.» A signal card's words, as the researcher changes them, live on the notebook block's own row, beside its title, note and open clip, and save with the page. The Signals lens, Export Report and Ask keep the generated card. So `/edits` and `HeadingEdit` are **not** used (§2's "useful fact" is moot); the sibling is the block's title and note.
+3. **D2: one Revert, top right**, takes the whole card back to the generated one. **Undo works per element**: each removal and each field's edit is one step.
+4. **D3: removing is per block.** The × shows on mouseover of **one piece at a time** (a span, a div, a sub-component), never all at once. A click on it blows the piece away with **a version of Safari's Hide Distracting Items** animation.
+5. **Editing: click into any field and it is editable**, with no form-field surround: «the more it's just yours to edit».
+6. **The place moves inside the card**, joined to the short finding: «"Payment details: Bank details too early" woudl be find for a v1». The line above the card goes.
+7. **Quotes: the simplest thing in v1.** The owner is undecided whether a quote in a notebook is «a special version again» (not changing the transcript nor the Quotes page). v1 leaves quote cards exactly as shipped: their edit, trim and Revert already work in the notebook, and remain the quote's everywhere (3 Dec ruling).
+8. **D7 yes:** after a codebook re-run the notebook keeps the researcher's words, and Revert shows the new generated card.
+
+Still open: whether the place in the headline is editable (drawn fixed); fixing the lost trim ellipsis first (D5); D6 (quotes inside a signal card showing quote edits). The mockup is redrawn to these rulings, with one live frame.
+
+**What the build is, from these rulings** (for the yes):
+- `notebook_blocks` gains the block's own words (`finding`, `claim`, `bullets` by assertion id; null means "as generated") and `hidden_parts`, in a migration; `PUT /notebook`'s `blocks` map carries them as it carries `title`, `note` and `clipOpen`; `GET` returns them.
+- `SignalEvidence` draws the notebook's treatment: the headline line `{{place}}: {{finding}}`, each piece wrapped with its ×, words editable in place, Revert top right; `SignalCard` itself is unchanged for the lens (the notebook passes the overrides and the hidden list in).
+- Undo: removals, field edits and Revert go on the notebook's own timeline (`undoTimeline.ts`), one step each, with names `removeFromCard`, `editFinding`, `revertCard`.
+- Outputs (`notebook_render.py`): the block's words in place of the generated ones; hidden pieces left out.
+- Strings: "Remove from This Card", the headline pattern, three undo names, VoiceOver names; 21 locales.
 
 ## 1. What exists (read from the branch, 8 Dec 2026)
 
@@ -73,17 +93,23 @@ Each with a recommendation. The mockup draws the recommended answers.
 
 ### D1. Scope of an edit: everywhere, or this notebook only?
 
+_Ruled 8 Dec: this notebook only (§0). The recommendation below was not taken._
+
 - **Recommended: everywhere**, as quotes already are (ruling 3, 3 Dec). A surtitle or claim edited in the notebook reads the same in the Signals lens, Export Report and the notebook's outputs. One signal, not a copy; no second store; Revert restores the model's text everywhere.
 - The alternative, a per-block override, would make the notebook's card and the lens's card disagree about the same finding, and add a store, a route and an undo path that exist nowhere else.
 - **What follows from it:** the Signals lens draws the edit too (it reads `/edits`); the server's `grounding.signal_cards` applies it, so `notebook_render.py`, the in-app agent and MCP see the researcher's words, not the model's (one grounding core). Open sub-call: should an agent see the model's original too? Recommended no.
 
 ### D2. What Revert restores
 
+_Ruled 8 Dec: yes, one Revert, top right; undo per element (§0)._
+
 - **Words:** Revert clears the edit (`null`), so the card shows the generated text again, as it stands now (after a codebook re-run, the new text).
 - **Removed pieces (D3):** the same Revert brings them back. **One Revert per card, all-or-nothing**, as on a quote: «I cropped too aggressively, give me the original back» (`design-quote-editing.md` §13).
 - Open call B: one button reverts a global thing (words) and a per-block thing (pieces). The alternative is the badge row's pattern, a second revert-icon button "Restore" for pieces only. Recommended: one Revert; a researcher thinks "the card as it came", not "the scope of my change".
 
 ### D3. Removing a piece: per block, hidden, never deleted
+
+_Ruled 8 Dec: yes, per block; one × at a time on mouseover; a Safari-style dissolve (§0)._
 
 - **Recommended: per block.** Hiding the surtitle is a choice about this notebook's page (as an open clip is), not about the finding. The Signals lens keeps every piece, so the working surface is never stripped. Stored as a list on the `NotebookBlock` row beside `clip_open` (e.g. `hidden_parts: ["place", "chip", "assertions", "q-p1-170"]`); nothing is deleted.
 - **The affordance is the badge's:** a hover × on each removable piece (`.badge-delete`'s glyph and size), shown only with the block under the pointer or focus in it, never in an output.
@@ -112,6 +138,8 @@ Each with a recommendation. The mockup draws the recommended answers.
 The quotes in a signal card ignore quote edits (`design-signals-follow-hide.md` D2, open). In a notebook that means a quote trimmed for stakeholders shows trimmed in its own card and whole in the signal card two paragraphs down. **Recommended: settle D2 as yes**, the edit drawn as an overlay on read (the follow-hide doc's own wording), in the lens and the notebook alike. Its own change.
 
 ### D7. Re-analyse and codebook re-runs
+
+_Ruled 8 Dec: yes (§0)._
 
 - **Re-analyse:** discards the notebook and every edit with it (the 23 Oct and 3 Dec rulings). No change.
 - **A codebook re-run** writes a new snapshot under the same keys, so the model's text can change under an edit. Recommended: **the edit stays** (as a heading rename survives a re-run), and Revert shows the new generated text. This is the "live or frozen" question already open (`design-notebook.md` §20, signal question 1); this proposal answers it for the words only.

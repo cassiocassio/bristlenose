@@ -181,15 +181,11 @@ enum ReportContextMenu {
         tidySeparators(menu)
     }
 
-    /// The player window's video menu (D8): WebKit's own Play, Mute, Full
-    /// Screen, Picture in Picture and controls items, without Open, Download and
-    /// Copy Video. Those open a loopback media URL in the player's window, save
-    /// nothing, and copy an address that dies with the serve.
     /// The spelling WebKit offers at the top of its menu when the pointer is on
     /// a misspelled word: its guesses (or No Guesses Found), then Ignore
     /// Spelling and Learn Spelling. They are the only items WebKit draws with
     /// no `WKMenuItemIdentifier…` (every other one carries an identifier; this
-    /// OS's WebKit exports 53, listed 8 Dec 2026), so the unnamed groups at the
+    /// OS's WebKit exports 52, listed 8 Dec 2026), so the unnamed groups at the
     /// top are they: at most two, each wholly unnamed, with the separator
     /// between them. Empty when the menu starts with a named item.
     static func spellingItems(of menu: NSMenu) -> [NSMenuItem] {
@@ -212,6 +208,10 @@ enum ReportContextMenu {
         return kept
     }
 
+    /// The player window's video menu (D8): WebKit's own Play, Mute, Full
+    /// Screen, Picture in Picture and controls items, without Open, Download and
+    /// Copy Video. Those open a loopback media URL in the player's window, save
+    /// nothing, and copy an address that dies with the serve.
     static func applyToPlayer(_ menu: NSMenu) {
         let gone = WebKit.neverKept.union([WebKit.copyMediaLink])
         for item in menu.items where item.identifier.map(gone.contains) == true {

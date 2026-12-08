@@ -156,10 +156,10 @@
     "readingTime_few": "{{count}} min čtení",
     "readingTime_many": "{{count}} min čtení",
     "readingTime_other": "{{count}} min čtení",
-    "selected_one": "{{selected}} z {{words}} slova",
-    "selected_few": "{{selected}} z {{words}} slov",
-    "selected_many": "{{selected}} z {{words}} slova",
-    "selected_other": "{{selected}} z {{words}} slov"
+    "selected_one": "{{selected}} / {{words}} slovo",
+    "selected_few": "{{selected}} / {{words}} slova",
+    "selected_many": "{{selected}} / {{words}} slova",
+    "selected_other": "{{selected}} / {{words}} slov"
   },
   "grip": {
     "move": "Přetažením přesunete. Kliknutím vyberete.",

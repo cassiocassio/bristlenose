@@ -18,7 +18,8 @@
  * - **One grip, several blocks:** dragging the grip of a block in the selection
  *   moves the whole selection, in its order, to the gap nearest the pointer, and
  *   it stays selected there. A grip outside the selection moves its own block.
- *   A line shows where it will land.
+ *   They close up where they were and the page makes room where they will
+ *   land (carryLook.ts); a copy, or a page changed mid-drag, shows a line.
  *
  * - **⌘-click on a card** (Ctrl-click off the Mac) picks it or lets it go,
  *   so a selection of blocks may have gaps (owner, 6 Dec 2026: scattered
@@ -47,7 +48,7 @@ import { Fragment, Slice, type Node as PMNode, type Schema } from "@tiptap/pm/mo
 import type { Mappable } from "@tiptap/pm/transform";
 import { drawBlockFrames } from "../../utils/blockFrames";
 import { isMac } from "../../utils/platform";
-import { carryLookPlugin, endLook, landLook, liftLook, lookGap, lookOver } from "./carryLook";
+import { carryLookPlugin, endLook, landLook, liftLook, lookCopying, lookGap, lookOver } from "./carryLook";
 
 /** Where top-level block ``index`` starts. */
 export function blockStart(doc: PMNode, index: number): number {
@@ -782,13 +783,21 @@ function inGutter(view: EditorView, x: number, y: number): boolean {
   // itself (a toolbar drawn over it is not gutter) nor a sidebar (review, 8 Dec).
   const column = (view.dom.closest(".center") ?? document.documentElement).getBoundingClientRect();
   return getComputedStyle(view.dom).direction === "rtl"
-    ? x > r.right && x <= Math.min(r.right + GUTTER, column.right)
-    : x < r.left && x >= Math.max(r.left - GUTTER, column.left);
+    ? x > r.right && x <= Math.min(r.right + GUTTER * remScale(), column.right)
+    : x < r.left && x >= Math.max(r.left - GUTTER * remScale(), column.left);
 }
 
-/** How far into the gutter the grips and the + reach (GutterPlus.tsx): the
- *  + stands 64 px out, its target 4 px further (8 Dec 2026). */
+/** How far into the gutter the grips and the + reach (GutterPlus.tsx), at a
+ *  root size of 16 px: the + stands 64 px out, its target 4 px further, and 4
+ *  px of slack so a drop at the strip's edge is not lost (8 Dec 2026). Scaled
+ *  by `remScale`, as the stylesheet's rem are by the page's zoom. */
 export const GUTTER = 72;
+
+/** The root size over 16 px: what the page's zoom (utils/zoom.ts) does to every rem. */
+export function remScale(): number {
+  const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(root) && root > 0 ? root / 16 : 1;
+}
 
 /** The platform's copy key on a drag: Option on the Mac, Ctrl elsewhere. */
 const copyKey = (e: DragEvent) => (isMac() ? e.altKey : e.ctrlKey);
@@ -858,8 +867,9 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
           const gutterOver = (e: DragEvent) => {
             if (!carry?.blocks || carry.dead) return;
             if (e.target instanceof Node && editorView.dom.contains(e.target)) return; // the page's own
+            lookCopying(editorView, copyKey(e) && !carry.evidence);
             if (!inGutter(editorView, e.clientX, e.clientY) || (copyKey(e) && !carry.evidence)) {
-              lookOver(null); // off the page and its gutter: the room closes
+              lookOver(editorView, null); // off the page and its gutter: the room closes
               setGap(editorView, null);
               return;
             }
@@ -872,7 +882,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             }
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-            setGap(editorView, lookOver(e.clientY) ? null : gapAt(editorView, e.clientY));
+            setGap(editorView, lookOver(editorView, e.clientY) ? null : gapAt(editorView, e.clientY));
           };
           const gutterDrop = (e: DragEvent) => {
             const was = carry;
@@ -969,9 +979,20 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             }
             return decos.length ? DecorationSet.create(state.doc, decos) : null;
           },
-          // Dictation, an input method or a spelling fix arrives as text input, not
-          // a key: it never replaces a selection of blocks either.
-          handleTextInput: (view) => view.state.selection instanceof BlockSelection,
+          // Dictation or an input method arrives as text input, not a key: it
+          // never replaces a selection of blocks either. A spelling fix chosen
+          // from the block menu (it keeps WebKit's guesses; owner, 8 Dec 2026)
+          // replaces one word inside a block, never the blocks: it goes through
+          // (review, 8 Dec 2026: it was swallowed).
+          handleTextInput: (view, from, to) => {
+            if (!(view.state.selection instanceof BlockSelection)) return false;
+            const { doc } = view.state;
+            const $from = doc.resolve(from);
+            // Words inside one block, not all of them: a block's whole text
+            // replaced is the blocks typed over.
+            const word = $from.parent.isTextblock && $from.sameParent(doc.resolve(to)) && to > from;
+            return !(word && (from > $from.start() || to < $from.end()));
+          },
           handleKeyDown: (view, event) => {
             const sel = view.state.selection;
             if ((event.key === "ArrowUp" || event.key === "ArrowDown") && event.altKey && (event.metaKey || event.ctrlKey) && !event.shiftKey) {
@@ -1074,8 +1095,11 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
                 endLook();
                 return false;
               }
-              // The page makes room (carryLook.ts); until it is measured, the line.
-              setGap(view, lookOver(event.clientY) ? null : gapAt(view, event.clientY));
+              // The page makes room (carryLook.ts); until it is measured, and for
+              // a copy (which ProseMirror places), the line.
+              const copying = !!event.dataTransfer && copyKey(event) && !carry.evidence;
+              lookCopying(view, copying);
+              setGap(view, !copying && lookOver(view, event.clientY) ? null : gapAt(view, event.clientY));
               // Quotes only move, Option or not: say so, not a copy it refuses.
               if (carry.evidence && event.dataTransfer) event.dataTransfer.dropEffect = "move";
               return false;

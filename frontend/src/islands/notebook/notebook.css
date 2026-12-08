@@ -140,7 +140,8 @@ body:has(.bn-nb-doc > .bn-nb-carried) :is(.bn-nb-plus, .bn-nb-plus-cue, .bn-nb-t
 .bn-nb-ghost-row-text { overflow: hidden; text-overflow: ellipsis; min-inline-size: 0; }
 .bn-nb-ghost-row[data-kind="heading"] .bn-nb-ghost-row-text { font-weight: var(--bn-weight-emphasis); }
 .bn-nb-ghost-row-who { flex: none; color: var(--bn-colour-muted); }
-/* More than one block: a count, as the Finder badges a drag of several files. */
+/* More than one block: a count, as the Finder badges a drag of several files.
+   White on the accent as .bn-btn-primary; sizes are the grip lab's. */
 .bn-nb-ghost-count {
   position: absolute;
   inset-block-start: -8px;
@@ -152,7 +153,7 @@ body:has(.bn-nb-doc > .bn-nb-carried) :is(.bn-nb-plus, .bn-nb-plus-cue, .bn-nb-t
   border-radius: var(--bn-radius-pill);
   background: var(--bn-colour-accent);
   color: #fff;
-  font: 600 11px/18px var(--bn-font-body);
+  font: var(--bn-weight-strong) 11px/18px var(--bn-font-body);
   text-align: center;
 }
 /* Beside the pointer, not at the far end of a wide stack. */

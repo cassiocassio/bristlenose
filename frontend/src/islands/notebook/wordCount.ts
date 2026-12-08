@@ -4,8 +4,9 @@
  * selected "120 of 1,240 words".
  *
  * What counts is what Export Notebook writes as Markdown (the owner's "good
- * enough for v1"): the title, headings, paragraphs and lists, the @ and # chips
- * as their words, and for each piece of evidence the words its block puts out
+ * enough for v1"): the title, headings, paragraphs and lists (an ordered list's
+ * numbers too), a person chip as its code and a tag chip as its name (as
+ * `_md_inlines` writes them), and for each piece of evidence the words its block puts out
  * (`bristlenose/server/notebook_render.py`, `_md_blocks` and `_signal_block`):
  * a quote's block title, its words, who said it and the note; a signal card's
  * block title, label, place, finding, narrative (less the pieces the block
@@ -80,15 +81,58 @@ export function evidenceWords(block: NotebookBlock | undefined, nameOf: (code: s
   return out.filter(Boolean).join("\n");
 }
 
-/** The text of a leaf node as the Markdown writes it: a chip's words (its
- *  node's own plain text, `chips.ts`), a card's, a line break; nothing for a
- *  divider or a removed card. */
+/** The text of a leaf node as the Markdown writes it: a person chip as its
+ *  code, a tag chip as its name (nothing for a tag no longer known), a card's
+ *  words, a line break; nothing for a divider or a removed card. TipTap keeps a
+ *  node's `renderText` as `toText`, not `leafText`, so the chips are named here
+ *  (review, 8 Dec 2026: they counted nothing). */
 function leafText(blocks: Map<string, NotebookBlock>, nameOf: (code: string) => string | undefined) {
   return (node: PMNode): string => {
-    if (node.type.name === "evidence") return `\n${evidenceWords(blocks.get(String(node.attrs.blockId)), nameOf)}\n`;
-    const text = node.type.spec.leafText?.(node) ?? "";
-    return text || (node.isInline ? " " : "\n");
+    const kind = node.type.name;
+    if (kind === "evidence") return `\n${evidenceWords(blocks.get(String(node.attrs.blockId)), nameOf)}\n`;
+    if (kind === "mention") return ` ${String(node.attrs.code ?? "")} `;
+    if (kind === "tag") return ` ${chipNames().tags.get(Number(node.attrs.tagId)) ?? ""} `;
+    return node.isInline ? " " : "\n";
   };
+}
+
+/** Counts kept between changes: a top-level block that is the same node counts
+ *  the same, and a card the same block data (both are replaced, never changed,
+ *  when they change). New caches whenever names or the language change. */
+export interface WordCache {
+  nodes: WeakMap<PMNode, number>;
+  cards: WeakMap<NotebookBlock, number>;
+}
+export const newWordCache = (): WordCache => ({ nodes: new WeakMap(), cards: new WeakMap() });
+
+/** One top-level block's words: its text, and an ordered list's numbers. */
+function blockWords(
+  node: PMNode,
+  blocks: Map<string, NotebookBlock>,
+  nameOf: (code: string) => string | undefined,
+  locale: string | undefined,
+  cache: WordCache,
+): number {
+  if (node.type.name === "evidence") {
+    const block = blocks.get(String(node.attrs.blockId));
+    if (!block) return 0;
+    const known = cache.cards.get(block);
+    if (known !== undefined) return known;
+    const n = countWords(evidenceWords(block, nameOf), locale);
+    cache.cards.set(block, n);
+    return n;
+  }
+  const known = cache.nodes.get(node);
+  if (known !== undefined) return known;
+  const leaf = leafText(blocks, nameOf);
+  let n = node.isLeaf ? countWords(leaf(node), locale) : countWords(node.textBetween(0, node.content.size, "\n", leaf), locale);
+  node.descendants((d) => {
+    if (d.type.name === "orderedList") n += d.childCount; // "1." and on
+    return true;
+  });
+  if (node.type.name === "orderedList") n += node.childCount;
+  cache.nodes.set(node, n);
+  return n;
 }
 
 /** The words of the whole page. */
@@ -97,8 +141,13 @@ export function docWords(
   blocks: Map<string, NotebookBlock>,
   nameOf: (code: string) => string | undefined,
   locale?: string,
+  cache: WordCache = newWordCache(),
 ): number {
-  return countWords(doc.textBetween(0, doc.content.size, "\n", leafText(blocks, nameOf)), locale);
+  let n = 0;
+  doc.forEach((node) => {
+    n += blockWords(node, blocks, nameOf, locale, cache);
+  });
+  return n;
 }
 
 /** The words selected, or null when nothing is: each range's text, and a card
@@ -145,9 +194,10 @@ export const WordCountExt = Extension.create<WordCountOptions>({
   addProseMirrorPlugins() {
     const opts = this.options;
     const nameOf = (code: string) => chipNames().people.get(code);
+    let cache = newWordCache();
     const selection = (state: EditorState) => selectedWords(state, opts.blocks(), nameOf, opts.locale());
     const measure = (state: EditorState): WordState => ({
-      words: docWords(state.doc, opts.blocks(), nameOf, opts.locale()),
+      words: docWords(state.doc, opts.blocks(), nameOf, opts.locale(), cache),
       selected: selection(state),
     });
     return [
@@ -156,6 +206,7 @@ export const WordCountExt = Extension.create<WordCountOptions>({
         state: {
           init: (_, state) => measure(state),
           apply: (tr, was, _old, state) => {
+            if (tr.getMeta(wordCountKey)) cache = newWordCache(); // names or the language changed
             if (tr.docChanged || tr.getMeta(wordCountKey)) return measure(state);
             if (tr.selectionSet) return { words: was.words, selected: selection(state) };
             return was;

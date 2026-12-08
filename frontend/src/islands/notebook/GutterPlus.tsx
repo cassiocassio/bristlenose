@@ -34,7 +34,7 @@ import type { Editor } from "@tiptap/react";
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import { Icon } from "../../components/Icon";
 import { useTranslation } from "react-i18next";
-import { GUTTER, asPicked, blockStart, extendPick, gripPick, pickKey, pickedBlocks, sectionSpan, startCarry } from "./blockSelection";
+import { GUTTER, asPicked, blockStart, extendPick, gripPick, pickKey, pickedBlocks, remScale, sectionSpan, startCarry } from "./blockSelection";
 import { liftLook } from "./carryLook";
 import "./gutter-grip.css";
 import { OPEN_MENU } from "./insertMenu";
@@ -42,6 +42,10 @@ import { FROM_SERVER } from "./evidence";
 
 interface Spot {
   index: number;
+  /** Whether the + is drawn: its seam can be seen. The grip may be drawn without it. */
+  plus: boolean;
+  /** A heading picked: its grip moves it alone (its tooltip says so). */
+  alone: boolean;
   top: number;
   left: number;
   /** Where a text block's grip goes (a card has its own), or null. */
@@ -57,7 +61,8 @@ interface Spot {
 
 /** The margin, from the page outward (owner, 8 Dec 2026, the grip lab's "As
  *  built"): 8 px, the grip's 24 px target, 8 px, the + (tests/test_notebook_plus_size.py
- *  holds these and notebook.css equal). */
+ *  holds these and notebook.css equal). At a root size of 16 px: the stylesheet
+ *  draws them in rem, so the page's zoom scales them (`remScale`). */
 const PLUS_SIZE = 24; // notebook.css .bn-nb-plus, 1.5rem (WCAG 2.5.8)
 export const GRIP_WIDTH = 24; // notebook.css .bn-nb-grip, 1.5rem
 export const GRIP_EDGE = 8; // between the grip and the page, 0.5rem
@@ -133,7 +138,9 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     const dom = editor.view.dom;
     const show = (next: Spot | null) => {
       if (dragging.current) return;
-      const key = next ? `${next.index}:${next.top}:${next.left}:${next.grip}:${next.gripHeight}` : "";
+      const key = next
+        ? `${next.index}:${next.plus}:${next.alone}:${next.top}:${next.left}:${next.grip}:${next.gripTop}:${next.gripHeight}`
+        : "";
       if (key === drawn.current) return;
       drawn.current = key;
       setSpot(next);
@@ -161,14 +168,19 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
      *  the press (review, 6 Dec: it read the press as over, and the + went). */
     const place = (e: { clientX: number; clientY: number }) => {
       const page = dom.getBoundingClientRect();
+      // The stylesheet's sizes in pixels at the page's zoom (review, 8 Dec 2026).
+      const k = remScale();
+      const plusSize = PLUS_SIZE * k;
+      const plusOffset = PLUS_OFFSET * k;
       const rtl = getComputedStyle(dom).direction === "rtl";
       // The report's centre column bounds the gutter: never over a sidebar.
       const column = (dom.closest(".center") ?? document.documentElement).getBoundingClientRect();
-      const left = rtl ? page.right + PLUS_OFFSET - PLUS_SIZE : page.left - PLUS_OFFSET;
-      if (left < column.left || left + PLUS_SIZE > column.right) return show(null); // no room: / and Insert… remain
+      const left = rtl ? page.right + plusOffset - plusSize : page.left - plusOffset;
+      if (left < column.left || left + plusSize > column.right) return show(null); // no room: / and Insert… remain
+      const reach = GUTTER * k;
       const inX = rtl
-        ? e.clientX >= page.left && e.clientX <= Math.min(page.right + GUTTER, column.right)
-        : e.clientX >= Math.max(page.left - GUTTER, column.left) && e.clientX <= page.right;
+        ? e.clientX >= page.left && e.clientX <= Math.min(page.right + reach, column.right)
+        : e.clientX >= Math.max(page.left - reach, column.left) && e.clientX <= page.right;
       if (!inX || e.clientY < page.top || e.clientY >= page.bottom) return show(null);
       const index = blockAtHeight(editor, e.clientY);
       // The title has no line above it to start: the page's own first line is below it.
@@ -176,19 +188,29 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       const r = dom.children[index].getBoundingClientRect();
       // The seam: half way across the gap to the next block.
       const next = dom.children[index + 1];
-      const below = next ? Math.max(0, next.getBoundingClientRect().top - r.bottom) : LAST_GAP;
+      const below = next ? Math.max(0, next.getBoundingClientRect().top - r.bottom) : LAST_GAP * k;
       const seam = r.bottom + below / 2;
-      const top = Math.round(seam - PLUS_SIZE / 2);
+      const top = Math.round(seam - plusSize / 2);
+      const midX = r.left + r.width / 2;
+      // The + only where its seam can be seen: not scrolled away, not under the
+      // sticky toolbar. Probed just inside the block: below the last block the
+      // seam is outside the page (review, 8 Dec 2026).
+      const plus =
+        top >= 0 && top + plusSize <= window.innerHeight && shows(dom, midX, Math.min(seam, r.bottom - 1));
       // A text block's grip, where a card's sits: beside the block's edge, as
-      // deep as the block (notebook.css .bn-nb-grip).
+      // deep as the block (notebook.css .bn-nb-grip), wherever any of the block
+      // can be seen, so a block cut by the window can still be picked up.
       const node = editor.state.doc.child(index);
-      const grip = node.isAtom ? null : Math.round(rtl ? r.right + GRIP_EDGE : r.left - GRIP_EDGE - GRIP_WIDTH);
-      // Only where the + can be seen: not scrolled away, not under the sticky toolbar.
-      if (top < 0 || top + PLUS_SIZE > window.innerHeight || !shows(dom, r.left + r.width / 2, seam)) {
-        return show(null);
-      }
+      const seen = r.bottom > 0 && r.top < window.innerHeight
+        && shows(dom, midX, (Math.max(r.top, 0) + Math.min(r.bottom, window.innerHeight)) / 2);
+      const grip = node.isAtom || !seen
+        ? null
+        : Math.round(rtl ? r.right + GRIP_EDGE * k : r.left - (GRIP_EDGE + GRIP_WIDTH) * k);
+      if (!plus && grip === null) return show(null);
       show({
         index,
+        plus,
+        alone: node.type.name === "heading" && pickedBlocks(editor.state.selection).includes(index),
         top,
         left: Math.round(left),
         grip,
@@ -211,7 +233,12 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     // where the pointer rests, so it never blinks out under a still pointer (F3).
     const changed = ({ transaction }: { transaction: Transaction }) => {
       if (transaction.docChanged && !transaction.getMeta(FROM_SERVER)) return gone();
-      if (last) place(last);
+      if (!last) return;
+      // Resting on the + or the grip, they stay, as for a move (review, 8 Dec 2026):
+      // a server change would otherwise move the + to the next seam under the pointer.
+      const under = typeof document.elementFromPoint === "function" ? document.elementFromPoint(last.clientX, last.clientY) : null;
+      if (under?.closest(".bn-nb-plus, .bn-nb-text-grip")) return;
+      place(last);
     };
     const released = () => {
       pressing.current = false;
@@ -237,7 +264,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
 
   if (!spot || (!editable && !dragging.current)) return null;
   const view = editor.view;
-  const plus = (
+  const plus = !spot.plus ? null : (
     <button
       type="button"
       className="bn-nb-plus"
@@ -261,7 +288,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     </button>
   );
   // Where it adds, drawn while the + is under the pointer (notebook.css).
-  const cue = (
+  const cue = !spot.plus ? null : (
     <span
       className="bn-nb-plus-cue"
       aria-hidden="true"
@@ -277,7 +304,8 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     );
   }
   const index = spot.index;
-  const heading = index < view.state.doc.childCount && view.state.doc.child(index).type.name === "heading";
+  // A heading's grip carries its section, unless the heading is picked (owner, 8 Dec 2026).
+  const section = index < view.state.doc.childCount && view.state.doc.child(index).type.name === "heading" && !spot.alone;
   return (
     <>
       {plus}
@@ -286,7 +314,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
         className="bn-nb-grip bn-nb-text-grip"
         aria-hidden="true"
         draggable
-        title={t(heading ? "grip.moveSection" : "grip.move")}
+        title={t(section ? "grip.moveSection" : "grip.move")}
         style={{ top: spot.gripTop, left: spot.grip, height: spot.gripHeight }}
         // Held, the grip stays drawn while the press turns into a drag.
         onMouseDown={() => {

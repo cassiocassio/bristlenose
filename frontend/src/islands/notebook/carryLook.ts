@@ -87,6 +87,10 @@ interface Look {
   /** Where the pointer holds the landed blocks' first one, from its top left. */
   hold: { x: number; y: number };
   slides: Map<HTMLElement, Animation>;
+  /** The carried blocks' spans, and whether they are drawn closed up now (not
+   *  while a copy is carried: the blocks stay where they are). */
+  spans: { from: number; to: number }[] | null;
+  closed: boolean;
 }
 
 let look: Look | null = null;
@@ -135,11 +139,6 @@ export function carryLookPlugin(): Plugin {
   });
 }
 
-/** Whether a drag's look is drawn (a drop line is not, then). */
-export function isLooking(): boolean {
-  return look !== null;
-}
-
 // ── The picture ─────────────────────────────────────────────────────────────
 
 /** The first line a stack shows for a block: a quote's words and who said them,
@@ -172,6 +171,8 @@ function copyOf(el: HTMLElement): HTMLElement {
   c.classList.remove("bn-nb-in-selection", "ProseMirror-selectednode", "bn-nb-carried");
   c.removeAttribute("id");
   c.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+  // An open clip's player would fetch its media for a picture of one tick.
+  c.querySelectorAll("video, audio, iframe").forEach((n) => n.remove());
   // A field's words are its value, which a copy does not carry.
   const fields = el.querySelectorAll<HTMLInputElement>("input, textarea");
   c.querySelectorAll<HTMLInputElement>("input, textarea").forEach((field, k) => {
@@ -288,7 +289,7 @@ function lift(view: EditorView, blocks: number[], e: DragEvent): void {
   const height = rects.reduce((h, r) => h + r.height, 0) + spacing * (rects.length - 1);
   const stack = !run || height > window.innerHeight * LOOK.fit;
   const { hold, stackHeight } = picture(view, carried, rects, stack, e);
-  look = { view, doc, blocks, others: null, height, spacing, stackHeight, gap: null, hold, slides: new Map() };
+  look = { view, doc, blocks, others: null, height, spacing, stackHeight, gap: null, hold, slides: new Map(), spans: null, closed: false };
   // The page keeps its height while blocks are carried: one that closes up
   // must not shorten the drop zone under the pointer (measured in the lab: it
   // cancelled drops near the old bottom).
@@ -300,6 +301,8 @@ function lift(view: EditorView, blocks: number[], e: DragEvent): void {
     if (look !== mine || view.isDestroyed) return;
     if (view.state.doc !== mine.doc) return; // the page changed first: the line's way, measured live
     const spans = blocks.map((i) => ({ from: blockStart(doc, i), to: blockStart(doc, i) + doc.child(i).nodeSize }));
+    mine.spans = spans;
+    mine.closed = true;
     view.dispatch(view.state.tr.setMeta(lookKey, spans));
     mine.others = measure(view, doc, blocks);
   }, 0);
@@ -357,9 +360,10 @@ function shiftOf(el: HTMLElement): { x: number; y: number } {
 function slide(l: Look, el: HTMLElement, y: number): void {
   if (typeof el.animate !== "function") return;
   const from = shiftOf(el).y;
-  l.slides.get(el)?.cancel();
+  const had = l.slides.get(el);
+  had?.cancel();
   l.slides.delete(el);
-  if (Math.abs(from) < 0.5 && Math.abs(y) < 0.5) return;
+  if (!had && Math.abs(from) < 0.5 && Math.abs(y) < 0.5) return; // still, and staying so
   const anim = el.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${y}px)` }], {
     duration: ms(LOOK.slideMs),
     easing: "ease-out",
@@ -374,10 +378,19 @@ function slide(l: Look, el: HTMLElement, y: number): void {
  * look cannot answer yet (the page not yet measured), and the caller draws the
  * line instead.
  */
-export function lookOver(clientY: number | null): boolean {
+export function lookOver(view: EditorView, clientY: number | null): boolean {
   const l = look;
-  if (!l?.others) return false;
-  const k = clientY === null ? null : gapAmong(l.others, clientY - l.view.dom.getBoundingClientRect().top);
+  if (!l?.others || !l.closed) return false;
+  // Another page's drag, or this page changed under it (the server's word):
+  // the measurements no longer say where blocks are. The room closes and the
+  // line, measured live, takes over for the rest of the drag (review, 8 Dec 2026).
+  if (l.view !== view || view.state.doc !== l.doc) {
+    l.others.forEach((o) => slide(l, o.el, 0));
+    l.others = null;
+    l.gap = null;
+    return false;
+  }
+  const k = clientY === null ? null : gapAmong(l.others, clientY - view.dom.getBoundingClientRect().top);
   if (k === l.gap) return true;
   l.gap = k;
   const shift = k === null ? 0 : roomAt(l, k) + l.spacing;
@@ -385,11 +398,30 @@ export function lookOver(clientY: number | null): boolean {
   return true;
 }
 
+/**
+ * A copy is carried (Option, or Ctrl off the Mac, on writing): the blocks stay
+ * where they are, so they are drawn there, with no room, and the line shows
+ * where the copy goes. Back to a move, they close up again (review, 8 Dec 2026).
+ */
+export function lookCopying(view: EditorView, copying: boolean): void {
+  const l = look;
+  if (!l?.spans || l.view !== view || view.state.doc !== l.doc || copying !== l.closed) return;
+  if (copying) {
+    l.others?.forEach((o) => slide(l, o.el, 0));
+    l.gap = null;
+    l.closed = false;
+    view.dispatch(view.state.tr.setMeta(lookKey, null));
+  } else {
+    l.closed = true;
+    view.dispatch(view.state.tr.setMeta(lookKey, l.spans));
+  }
+}
+
 /** The gap in the page a drop at ``clientY`` lands in, by the measured page;
  *  null when the look cannot say (the caller measures the page as it is). */
 export function lookGap(view: EditorView, clientY: number): number | null {
   const l = look;
-  if (!l?.others || l.view !== view || view.state.doc !== l.doc) return null;
+  if (!l?.others || !l.closed || l.view !== view || view.state.doc !== l.doc) return null;
   const k = gapAmong(l.others, clientY - view.dom.getBoundingClientRect().top);
   return k < l.others.length ? l.others[k].index : l.doc.childCount;
 }
@@ -430,13 +462,15 @@ export function landLook(view: EditorView, tr: Transaction | null, clientX: numb
   }
   look = null;
   const was = tops((l.others ?? []).map((o) => o.el));
+  // Nothing moved and the page did not change: the blocks land where they were.
+  const where = !tr && view.state.doc === l.doc ? l.blocks : null;
   view.dispatch(open(l, tr ?? undefined));
   const duration = ms(LOOK.landMs);
   glide(was, duration);
   if (!duration) return;
   // The landed blocks, from where the picture was: where they were when
   // nothing moved, else what the move left selected (movePicked).
-  let indices = l.blocks;
+  let indices = where ?? [];
   if (tr) {
     const sel = view.state.selection;
     const from = blockIndex(view.state.doc, sel.from);

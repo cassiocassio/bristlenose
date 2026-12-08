@@ -163,6 +163,84 @@ describe("the gutter's +", () => {
     expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).not.toBe(80 - 12);
   });
 
+  it("stays under a resting pointer through a server change, which would place it at the next seam", () => {
+    // Review, 8 Dec 2026: only a move kept it; a change re-placed it from the pointer.
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50); // "One": its + on the seam at 80, reaching into "Two"
+    const plus = view.container.querySelector(".bn-nb-plus") as HTMLElement;
+    act(() => {
+      fireEvent.mouseMove(plus, { clientX: 148, clientY: 88 });
+    });
+    const was = document.elementFromPoint;
+    document.elementFromPoint = () => plus;
+    try {
+      act(() => editor.view.dispatch(editor.state.tr.insertText("!", 3).setMeta(FROM_SERVER, true)));
+      expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.top)).toBe(80 - 12);
+    } finally {
+      document.elementFromPoint = was;
+    }
+  });
+
+  it("is drawn below the page's last block, whose seam is off the page itself", () => {
+    // Review, 8 Dec 2026: the probe at the seam found no page there.
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    const dom = editor.view.dom;
+    const was = document.elementFromPoint;
+    document.elementFromPoint = (_x: number, y: number) => (y < 120 ? dom.children[Math.floor(y / 40)] : document.body);
+    try {
+      point(300, 100); // "Two", the last block (80–120)
+      expect(view.container.querySelector(".bn-nb-plus")).not.toBeNull();
+    } finally {
+      document.elementFromPoint = was;
+    }
+  });
+
+  it("follows the page's zoom: the stylesheet's rem, not fixed pixels", () => {
+    // Review, 8 Dec 2026: utils/zoom.ts sets the root size; at 125% the + and
+    // grip are 30 px and stand 80 px and 10 px out.
+    const root = document.documentElement;
+    const was = root.style.fontSize;
+    root.style.fontSize = "20px";
+    try {
+      const editor = new Editor({
+        extensions: [...baseExtensions(), InsertMenuExt],
+        content: { type: "doc", content: [{ type: "title" }, { type: "paragraph", content: [{ type: "text", text: "One" }] }] },
+      });
+      editors.push(editor);
+      const column = document.createElement("div");
+      column.className = "center";
+      column.getBoundingClientRect = () => rect(0, 0, 1000, 900);
+      column.append(editor.view.dom.parentElement ?? editor.view.dom);
+      editor.view.dom.getBoundingClientRect = () => rect(200, 0, 600, 80);
+      Array.from(editor.view.dom.children).forEach((kid, i) => {
+        (kid as HTMLElement).getBoundingClientRect = () => rect(200, 40 * i, 600, 40 * i + 40);
+      });
+      const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+      point(300, 50);
+      expect(parseFloat((view.container.querySelector(".bn-nb-plus") as HTMLElement).style.left)).toBe(200 - 80);
+      expect(parseFloat((view.container.querySelector(".bn-nb-text-grip") as HTMLElement).style.left)).toBe(200 - 40);
+    } finally {
+      root.style.fontSize = was;
+    }
+  });
+
+  it("keeps a block's grip when its seam is below the window, and draws no + there", () => {
+    // Review, 8 Dec 2026: a block cut by the window could not be picked up.
+    const editor = makeEditor();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    const was = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { value: 70, configurable: true });
+    try {
+      point(300, 50); // "One", 40–80: cut by a 70 px window
+      expect(view.container.querySelector(".bn-nb-plus")).toBeNull();
+      expect(view.container.querySelector(".bn-nb-text-grip")).not.toBeNull();
+    } finally {
+      Object.defineProperty(window, "innerHeight", { value: was, configurable: true });
+    }
+  });
+
   it("follows its block when the page moves under a still pointer, and keeps inside the column", () => {
     const editor = makeEditor();
     const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
@@ -715,6 +793,8 @@ describe("the drag's look: the grip lab's Sortable, as the owner set it (8 Dec 2
     // Picked first (a click on its grip), the heading moves alone.
     point(300, 130); // "Part", now the fourth block
     act(() => fireEvent.click(grip(view.container)));
+    // Picked, its tooltip says it moves alone (review, 8 Dec 2026).
+    expect(grip(view.container).title).toBe("Drag to move. Click to select.");
     dt = transfer();
     act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
     at("drop", editor.view.dom, dt, 50); // the top half of "Next" (40–80)
@@ -776,6 +856,49 @@ describe("the drag's look: the grip lab's Sortable, as the owner set it (8 Dec 2
     } finally {
       restore();
     }
+  });
+
+  it("a page changed mid-drag closes the room, and the line, measured live, takes over", async () => {
+    // Review, 8 Dec 2026: the room went on from measurements of a page that was no more.
+    const { sent, restore } = animations();
+    try {
+      const { editor } = page();
+      const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+      point(300, 90); // "One"
+      const dt = transfer();
+      act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
+      await settle();
+      at("dragover", editor.view.dom, dt, 185);
+      const three = Array.from(editor.view.dom.children)[5];
+      expect(sent.get(three)).toBe("translateY(40px)");
+      // The server's word arrives in "Two".
+      act(() => editor.view.dispatch(editor.state.tr.insertText("!", 16).setMeta(FROM_SERVER, true)));
+      at("dragover", editor.view.dom, dt, 185);
+      expect(sent.get(three)).toBe("translateY(0px)");
+      expect(editor.view.dom.querySelector(".bn-nb-drop-line")).not.toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  it("a copy (Ctrl off the Mac) leaves the blocks where they are, with the line; back to a move, they close up", async () => {
+    // Review, 8 Dec 2026: a copy-drag closed up its source, as if it moved.
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 90); // "One"
+    const dt = transfer();
+    act(() => fireEvent.dragStart(grip(view.container), { dataTransfer: dt }));
+    await settle();
+    const copyOver = new MouseEvent("dragover", { bubbles: true, cancelable: true, clientX: 300, clientY: 185, ctrlKey: true });
+    Object.defineProperty(copyOver, "dataTransfer", { value: dt });
+    act(() => {
+      editor.view.dom.dispatchEvent(copyOver);
+    });
+    expect(editor.view.dom.querySelector(".bn-nb-carried")).toBeNull();
+    expect(editor.view.dom.querySelector(".bn-nb-drop-line")).not.toBeNull();
+    at("dragover", editor.view.dom, dt, 185);
+    expect(editor.view.dom.querySelector(".bn-nb-carried")).not.toBeNull();
+    act(() => window.dispatchEvent(new Event("dragend")));
   });
 
   it("let go anywhere else, everything is put back", async () => {

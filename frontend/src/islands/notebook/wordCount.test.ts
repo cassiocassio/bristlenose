@@ -7,6 +7,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { baseExtensions } from "./schema";
 import type { NotebookBlock } from "./notebookApi";
 import { countWords, docWords, evidenceWords, readingMinutes, selectedWords } from "./wordCount";
+import { chipNames, setChipNames } from "./chips";
 
 const editors: Editor[] = [];
 afterEach(() => editors.splice(0).forEach((e) => e.destroy()));
@@ -110,6 +111,42 @@ describe("the page and the selection", () => {
     const blocks = new Map([["a", quoteBlock()]]);
     const card = countWords(evidenceWords(quoteBlock(), nameOf));
     expect(docWords(editor.state.doc, blocks, nameOf)).toBe(2 + 4 + card + 2);
+  });
+
+  it("counts a person chip as its code and a tag as its name, as the export writes them, and a list's numbers", () => {
+    // Review, 8 Dec 2026: the chips counted nothing (TipTap keeps renderText as
+    // toText, never leafText). _md_inlines writes "p3" and "basket total".
+    const before = chipNames();
+    setChipNames({ ...before, tags: new Map([[7, "basket total"]]) });
+    try {
+      const editor = new Editor({
+        extensions: [...baseExtensions(), Card],
+        content: {
+          type: "doc",
+          content: [
+            { type: "title", content: [{ type: "text", text: "T" }] },
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Ask " },
+                { type: "mention", attrs: { code: "p3" } },
+                { type: "text", text: " about " },
+                { type: "tag", attrs: { tagId: 7 } },
+              ],
+            },
+            {
+              type: "orderedList",
+              content: ["a", "b"].map((w) => ({ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: w }] }] })),
+            },
+          ],
+        },
+      });
+      editors.push(editor);
+      // T; Ask p3 about basket total; "1. a", "2. b".
+      expect(docWords(editor.state.doc, new Map(), nameOf)).toBe(1 + 5 + 4);
+    } finally {
+      setChipNames(before);
+    }
   });
 
   it("counts nothing selected as no count, and the words of a selection", () => {

@@ -198,6 +198,14 @@ describe("Shift-↑ and Shift-↓ extend a selection of blocks", () => {
     let typed = false;
     editor.view.someProp("handleTextInput", (f) => (typed = !!f(editor.view, 0, 0, "x", () => editor.state.tr)));
     expect(typed).toBe(true);
+    // A spelling fix replaces one word inside a picked block: it goes through
+    // (review, 8 Dec 2026), but a block's whole text replaced is refused.
+    const lead = 1 + "Findings".length + 2; // inside "Lead"
+    let refused = true;
+    editor.view.someProp("handleTextInput", (f) => (refused = !!f(editor.view, lead + 1, lead + 3, "ea", () => editor.state.tr)));
+    expect(refused).toBe(false);
+    editor.view.someProp("handleTextInput", (f) => (refused = !!f(editor.view, lead, lead + 4, "x", () => editor.state.tr)));
+    expect(refused).toBe(true);
     // A letter is taken before the browser can type it over the blocks.
     const x = new KeyboardEvent("keydown", { key: "x", bubbles: true, cancelable: true });
     editor.view.dom.dispatchEvent(x);

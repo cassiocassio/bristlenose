@@ -1166,6 +1166,9 @@ function NotebookEditor({
         tags: book ? new Map(tagList.map((tag) => [tag.id, tag.name])) : before.tags,
         tints: book ? new Map(tagList.map((tag) => [tag.id, tag.bg ?? ""])) : before.tints,
       });
+      // The subtitle counts a quote's speaker and a tag by these names.
+      const ed = editorRef.current;
+      if (ed && !ed.isDestroyed) ed.view.dispatch(ed.state.tr.setMeta(wordCountKey, true));
       });
     void load();
     // A tag added, renamed or merged elsewhere; a person renamed while away.

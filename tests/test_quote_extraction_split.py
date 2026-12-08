@@ -28,6 +28,7 @@ from bristlenose.models import (
     TransitionType,
 )
 from bristlenose.stages.s09_quote_extraction import (
+    _boundaries_in_range,
     _choose_split_time,
     _dedupe_overlapping_quotes,
     _split_transcript,
@@ -553,3 +554,73 @@ class TestLargeTranscriptIntegration:
         assert outcome.succeeded == 1
         assert outcome.failed == []
         assert len(result) >= 1
+
+
+# ---------------------------------------------------------------------------
+# The opening topic reaches the prompt (8 Dec 2026)
+# ---------------------------------------------------------------------------
+
+
+def _topics(*at_label: tuple[float, str]) -> SessionTopicMap:
+    return SessionTopicMap(
+        participant_id="p1", session_id="s1",
+        boundaries=[
+            TopicBoundary(
+                timecode_seconds=t, topic_label=label,
+                transition_type=TransitionType.TOPIC_SHIFT,
+            )
+            for t, label in at_label
+        ],
+    )
+
+
+def _starting_at(first: float, n: int = 10) -> PiiCleanTranscript:
+    """`_dense_transcript`, its first cue at ``first`` (a VTT's 00:02) rather than 0.0."""
+    t = _dense_transcript(n_segments=n)
+    return t.model_copy(update={"segments": [
+        s.model_copy(update={"start_time": s.start_time + first, "end_time": s.end_time + first})
+        for s in t.segments
+    ]})
+
+
+class TestOpeningTopic:
+    def test_a_boundary_at_zero_before_the_first_cue_is_kept(self) -> None:
+        """GA, 8 Dec 2026: s08 put the only topic at 0.0, the first cue was at 00:02,
+        and the topic was dropped, so every quote in the session had no label."""
+        kept = _boundaries_in_range(_topics((0.0, "Formación")), _starting_at(2.0).segments)
+
+        assert [(b.timecode_seconds, b.topic_label) for b in kept] == [(2.0, "Formación")]
+
+    def test_a_chunk_keeps_only_the_topic_it_opens_in(self) -> None:
+        topics = _topics((0.0, "Intro"), (20.0, "Settings"), (45.0, "Checkout"), (90.0, "Wrap"))
+        chunk = _dense_transcript(n_segments=10).segments[4:8]  # 40 s to 80 s
+
+        kept = _boundaries_in_range(topics, chunk)
+
+        assert [(b.timecode_seconds, b.topic_label) for b in kept] == [
+            (40.0, "Settings"), (45.0, "Checkout"),
+        ]
+
+    def test_a_boundary_past_the_end_is_still_dropped(self) -> None:
+        """s08's out-of-range rule relies on this filter dropping it."""
+        topics = _topics((0.0, "Intro"), (500.0, "Past the end"))
+
+        kept = _boundaries_in_range(topics, _dense_transcript(n_segments=10).segments)
+
+        assert [b.topic_label for b in kept] == ["Intro"]
+
+    @pytest.mark.asyncio
+    async def test_the_opening_topic_is_in_the_prompt(self) -> None:
+        prompts: list[str] = []
+
+        async def mock_analyze(system_prompt, user_prompt, response_model, **kw):
+            prompts.append(user_prompt)
+            return QuoteExtractionResult(quotes=[])
+
+        await extract_quotes(
+            [_starting_at(2.0)], [_topics((0.0, "Formación"))],
+            _mock_client(mock_analyze), concurrency=1,
+        )
+
+        assert "] Formación" in prompts[0]
+        assert "No topic boundaries identified" not in prompts[0]

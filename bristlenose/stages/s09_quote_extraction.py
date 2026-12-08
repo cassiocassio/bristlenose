@@ -349,9 +349,9 @@ async def _extract_one_pass(
 ) -> list[ExtractedQuote]:
     """Extract quotes from a single transcript (or one chunk of one).
 
-    Topic boundaries are filtered to the transcript's own time range. On the
-    full session this is a no-op (every boundary is in range); on a chunk it
-    drops out-of-window boundaries so the prompt's ``boundaries_text`` never
+    Topic boundaries are scoped to the transcript's own time range: the one in
+    force where it opens (moved to its start) and those inside it. On a chunk
+    this drops out-of-window boundaries so the prompt's ``boundaries_text`` never
     references topics outside the chunk (Finding 5). This is where the
     filtering lives — sub-transcripts don't carry their own topic map, so the
     recursion passes the full map down and each pass scopes it locally.
@@ -743,14 +743,26 @@ def _boundaries_in_range(
     topic_map: SessionTopicMap | None,
     segments: list[TranscriptSegment],
 ) -> list[TopicBoundary]:
-    """Topic boundaries whose timecode falls within the segments' time span."""
+    """The topic boundaries in force across the segments' time span.
+
+    Those inside the span, plus the one in force where it opens, moved to its
+    start. Without that one, a session's opening topic never reached the prompt:
+    s08 puts it at 0.0 and the first segment rarely starts there (a VTT's first
+    cue at 00:02), so its quotes came back with an empty or wrong topic label;
+    80% of the sessions in `trial-runs/` on 8 Dec 2026. A right-hand chunk lost
+    the topic it opens in the same way. A boundary past the end is still dropped
+    (s08's out-of-range rule relies on that).
+    """
     if not topic_map or not topic_map.boundaries:
         return []
     if not segments:
         return list(topic_map.boundaries)
     lo = min(s.start_time for s in segments)
     hi = max(s.end_time for s in segments)
-    return [b for b in topic_map.boundaries if lo <= b.timecode_seconds <= hi]
+    ordered = sorted(topic_map.boundaries, key=lambda b: b.timecode_seconds)
+    opening = [b for b in ordered if b.timecode_seconds <= lo][-1:]
+    inside = [b for b in ordered if lo < b.timecode_seconds <= hi]
+    return [b.model_copy(update={"timecode_seconds": lo}) for b in opening] + inside
 
 
 def _has_participant_speech(segments: list[TranscriptSegment]) -> bool:

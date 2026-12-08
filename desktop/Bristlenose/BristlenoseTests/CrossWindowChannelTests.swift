@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 import WebKit
 
@@ -56,5 +57,42 @@ struct CrossWindowChannelTests {
         let island = try await page(.nonPersistent())
         _ = try await writer.evaluateJavaScript("window.channel.postMessage('notebook')")
         #expect(try await heard(island, within: 0.5).isEmpty)
+    }
+
+    /// The pen follows the window you work in (§4.5.1): a reading window asks
+    /// for it when its page hears `focus`. On the Mac that needs the page to
+    /// hear `focus` when its window becomes key with the web view as first
+    /// responder, which is WebKit's behaviour to prove, not assume.
+    @Test func aPageHearsFocusWhenItsWindowBecomesKey() async throws {
+        let store = WKWebsiteDataStore.nonPersistent()
+        func window(_ web: WKWebView) -> NSWindow {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+                             styleMask: [.titled], backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false
+            w.contentView = web
+            return w
+        }
+        let one = try await page(store)
+        let two = try await page(store)
+        for web in [one, two] {
+            _ = try await web.evaluateJavaScript("window.focused = 0; window.addEventListener('focus', () => { window.focused += 1 })")
+        }
+        let w1 = window(one)
+        let w2 = window(two)
+        defer { w1.close(); w2.close() }
+        NSApp.activate(ignoringOtherApps: true)
+        w1.makeKeyAndOrderFront(nil)
+        w1.makeFirstResponder(one)
+        try await Task.sleep(for: .milliseconds(300))
+        let before = try await two.evaluateJavaScript("window.focused") as? Int ?? -1
+        w2.makeKeyAndOrderFront(nil)
+        w2.makeFirstResponder(two)
+        var after = before
+        for _ in 0..<50 {
+            after = try await two.evaluateJavaScript("window.focused") as? Int ?? -1
+            if after > before { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(after > before, "the page in the window that became key heard no focus (before \(before), after \(after))")
     }
 }

@@ -250,8 +250,13 @@ class TestEmptyChunkPathology:
         assert outcome.succeeded == 0
         assert len(outcome.failed) == 1
 
-    def test_split_transcript_raises_empty_chunk(self) -> None:
-        """_split_transcript raises ValueError when a half has no participant."""
+    def test_split_transcript_keeps_the_participants_half(self) -> None:
+        """A moderator-only half is dropped, not a reason to refuse (8 Dec 2026).
+
+        It can never yield a quote, and the halves together cover every segment,
+        so keeping the other half loses no participant speech; refusing lost the
+        whole interview (FOSSDA s9).
+        """
         # One participant segment then an all-moderator tail: the index-based
         # halves split lands the tail in a participant-free right chunk.
         segments = [
@@ -281,8 +286,57 @@ class TestEmptyChunkPathology:
             session_date=datetime(2026, 1, 10, tzinfo=timezone.utc),
             duration_seconds=40.0, segments=segments,
         )
+        chunks, reason = _split_transcript(transcript, _empty_topic_map(), 0.1)
+        assert reason == "halves"
+        assert len(chunks) == 1
+        kept = chunks[0].segments
+        assert kept[0].speaker_code == "p1"
+        assert len(kept) < len(segments)
+
+    @staticmethod
+    def _two(first: str, second: str, *, second_end: float = 20.0) -> PiiCleanTranscript:
+        def seg(i: int, code: str, start: float, end: float) -> TranscriptSegment:
+            role = SpeakerRole.PARTICIPANT if code == "p1" else SpeakerRole.RESEARCHER
+            return TranscriptSegment(
+                start_time=start, end_time=end, text=f"turn {i} said by {code}",
+                speaker_role=role, speaker_code=code, source="whisper", segment_index=i,
+            )
+
+        return PiiCleanTranscript(
+            participant_id="p1", session_id="s1", source_file="s1.mp4",
+            session_date=datetime(2026, 1, 10, tzinfo=timezone.utc),
+            duration_seconds=second_end,
+            segments=[seg(0, first, 0.0, 10.0), seg(1, second, 10.0, second_end)],
+        )
+
+    def test_split_transcript_refuses_when_no_half_has_the_participant(self) -> None:
+        """Nothing to keep: a StageFailure, never a silent zero (Finding 7)."""
+        four = self._two("m1", "m1")
+        four = four.model_copy(update={"segments": four.segments + [
+            seg.model_copy(update={"segment_index": seg.segment_index + 2,
+                                   "start_time": seg.start_time + 20.0,
+                                   "end_time": seg.end_time + 20.0})
+            for seg in four.segments
+        ]})
         with pytest.raises(ValueError, match="empty chunk"):
-            _split_transcript(transcript, _empty_topic_map(), 0.1)
+            _split_transcript(four, _empty_topic_map(), 0.1)
+
+    def test_split_transcript_refuses_a_kept_half_that_does_not_shrink(self) -> None:
+        """Keeping a half as big as the session would redo the same pass at every depth.
+
+        A topic cut in the middle of one long moderator turn: the left side holds
+        every segment, the right side none.
+        """
+        transcript = self._two("p1", "m1", second_end=1000.0)
+        topic_map = SessionTopicMap(
+            session_id="s1", participant_id="p1",
+            boundaries=[TopicBoundary(
+                timecode_seconds=500.0, topic_label="Later",
+                transition_type=TransitionType.TOPIC_SHIFT,
+            )],
+        )
+        with pytest.raises(ValueError, match="empty chunk"):
+            _split_transcript(transcript, topic_map, 0.1)
 
 
 # ---------------------------------------------------------------------------

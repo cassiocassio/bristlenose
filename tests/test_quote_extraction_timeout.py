@@ -425,9 +425,9 @@ def _misdiarised(n: int = 25, participant_turns: int = 8) -> PiiCleanTranscript:
     """FOSSDA s9 as speech recognition filed it: 25 long turns, the participant's
     speech mostly under ``[m1]``, so every ``[p1]`` turn sits in the first half.
 
-    Halving it leaves a second half with no participant speech, which
-    ``_split_transcript`` refuses ("empty chunk"), so a pass that overruns the
-    deadline cannot be rescued by splitting.
+    Halving it leaves a second half with no participant speech. Until 8 Dec 2026
+    ``_split_transcript`` refused that ("empty chunk"), so a pass that overran
+    the deadline lost the whole interview; now it keeps the participant's half.
     """
     words = "so the licence question came up again and we had to think it through " * 10
     segments = [
@@ -449,10 +449,56 @@ def _misdiarised(n: int = 25, participant_turns: int = 8) -> PiiCleanTranscript:
     )
 
 
-def test_a_misdiarised_overrun_fails_the_session_by_name_and_is_retried(
+class _OverrunsWhole(_Endpoint):
+    """Never answers a job that carries the whole session; answers any part at once."""
+
+    def __init__(self, provider: str, whole: int):
+        super().__init__(provider)
+        self.whole = whole
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        markers = sorted({int(m) for m in _MARKER.findall(request.content)})
+        if len(markers) < self.whole:
+            return await super().__call__(request)
+        self.jobs.append(tuple(markers))
+        await asyncio.sleep(request.extensions["timeout"]["read"])
+        raise httpx2.ReadTimeout("no bytes before the read timeout", request=request)
+
+
+def test_a_misdiarised_overrun_keeps_the_participants_half(monkeypatch) -> None:
+    """Set A, FOSSDA s9: the pass overran at depth 0, and the half with no
+    participant speech used to block the split, so the interview was lost.
+
+    The moderator-only half can never yield a quote, so it is dropped and the
+    participant's half is extracted: the session succeeds, every participant
+    turn the fake quotes is quoted, and the deadline is paid once. Through the
+    real ChatGPT client and SDK; only the network is fake.
+    """
+    transcript = _misdiarised()
+    chunks, _reason = s09._split_transcript(transcript, None, s09._SPLIT_OVERLAP_FRACTION)
+    assert len(chunks) == 1
+    assert len(chunks[0].segments) < len(transcript.segments)
+    endpoint = _OverrunsWhole("openai", whole=len(transcript.segments))
+
+    quotes, outcome, secs = _run(monkeypatch, "openai", transcript, endpoint)
+
+    assert outcome.failed == []
+    assert outcome.succeeded == 1
+    participant = {
+        i for i, seg in enumerate(transcript.segments)
+        if seg.speaker_code == "p1" and i % _QUOTE_EVERY == 0
+    }
+    assert participant and participant <= _covered(quotes)
+    jobs = [job for job in endpoint.jobs if job]
+    assert jobs[0] == tuple(range(len(transcript.segments)))
+    assert jobs[1:] == [tuple(range(len(chunks[0].segments)))]
+    assert secs < s09._PASS_DEADLINE_S + 120, secs
+
+
+def test_a_misdiarised_session_that_never_answers_fails_by_name_and_is_retried(
     monkeypatch, tmp_path,
 ) -> None:
-    """Set A, FOSSDA s9: the pass overran at depth 0 and the halves were refused.
+    """The same shape against a provider that never answers.
 
     The session must come out FAILED under its own id, recorded FAILED in the
     manifest (so the next run does it again and only it), and named in the line
@@ -470,8 +516,6 @@ def test_a_misdiarised_overrun_fails_the_session_by_name_and_is_retried(
     from bristlenose.pipeline import _record_session_outcomes, _summary_warning
 
     transcript = _misdiarised()
-    with pytest.raises(ValueError, match="empty chunk"):
-        s09._split_transcript(transcript, None, s09._SPLIT_OVERLAP_FRACTION)
     endpoint = _Endpoint("openai", black_hole=True)
 
     quotes, outcome, secs = _run(monkeypatch, "openai", transcript, endpoint)
@@ -482,8 +526,9 @@ def test_a_misdiarised_overrun_fails_the_session_by_name_and_is_retried(
     cause = outcome.failed[0].cause
     assert cause.category == CauseCategoryEnum.NETWORK
     assert "PassDeadlineError" in cause.message
-    assert len([job for job in endpoint.jobs if job]) == 1, "no split, so one job"
-    assert secs <= s09._PASS_DEADLINE_S + 60, secs
+    # One deadline per level down the left-hand branch, never more.
+    assert len([job for job in endpoint.jobs if job]) == s09._SPLIT_MAX_DEPTH + 1
+    assert secs <= (s09._SPLIT_MAX_DEPTH + 1) * (s09._PASS_DEADLINE_S + 60), secs
 
     # The manifest: FAILED, not absent and not complete, so a re-run retries it.
     manifest = create_manifest("t", "0")

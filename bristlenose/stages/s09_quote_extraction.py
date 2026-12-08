@@ -838,12 +838,14 @@ def _split_transcript(
     survive; ``segment_index`` values are preserved from the parent.
 
     Returns ``(chunks, reason)`` with ``reason`` a closed enum so the re-id-key
-    log line stays bristlenose-controlled (Finding 16).
+    log line stays bristlenose-controlled (Finding 16). When exactly one chunk
+    has no participant speech, only the other is returned (8 Dec 2026).
 
     Raises:
-        ValueError("empty chunk"): if either chunk has no participant speech
-            (Finding 7) — the caller records a StageFailure rather than
-            silently producing zero quotes.
+        ValueError("empty chunk"): if neither chunk has participant speech, or the
+            only one that does is no smaller than the transcript (Finding 7) —
+            the caller records a StageFailure rather than silently producing zero
+            quotes.
     """
     segments = transcript.segments
     if len(segments) < 2:
@@ -886,10 +888,28 @@ def _split_transcript(
         left_segs = segments[: mid_idx + overlap_count]
         right_segs = segments[mid_idx - overlap_count :]
 
-    if not _has_participant_speech(left_segs) or not _has_participant_speech(
-        right_segs
-    ):
+    left_speaks = _has_participant_speech(left_segs)
+    right_speaks = _has_participant_speech(right_segs)
+    if not left_speaks and not right_speaks:
         raise ValueError("empty chunk")
+    if not (left_speaks and right_speaks):
+        # One side is moderator-only, which the prompt forbids quoting, so it can
+        # never yield a quote: carry on with the side that has the participant,
+        # rather than lose the interview (FOSSDA s9, 5 Dec 2026: speech recognition
+        # filed the interviewee's last nine turns under [m1], a pass overran, and
+        # refusing here cost all of it). The chunks cover every segment, so no
+        # participant speech is dropped. The kept side must be smaller, or the
+        # recursion would redo the same pass at every depth.
+        kept = left_segs if left_speaks else right_segs
+        if len(kept) >= len(segments):
+            raise ValueError("empty chunk")
+        logger.warning(
+            "quote_extraction_split_moderator_only | session=%s | kept=%d | dropped=%d",
+            transcript.session_id,
+            len(kept),
+            len(right_segs if left_speaks else left_segs),
+        )
+        return [transcript.model_copy(update={"segments": kept})], reason
 
     left = transcript.model_copy(update={"segments": left_segs})
     right = transcript.model_copy(update={"segments": right_segs})

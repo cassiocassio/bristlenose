@@ -166,6 +166,11 @@ Two notes for whoever makes the forecast length-aware:
    researcher can re-run, so it is not silent. But a stall on a mis-diarised
    interview currently costs the whole interview.
 
+   **Fixed 8 Dec 2026:** the split now keeps the half that has participant
+   speech and drops the moderator-only half, which can never yield a quote.
+   On this transcript it keeps 19 of 25 turns, then splits normally. It still
+   refuses when neither half has the participant (`TODO.md`, 8 Dec).
+
 3. **One stability pass came back nearly empty, with no warning.**
    `__dec5-default-2` pass 4: s9 returned **1 quote** (other passes: 22–29).
    No deadline line, no stage failure. This is the 62-quote pass that pulls the
@@ -175,7 +180,13 @@ Two notes for whoever makes the forecast length-aware:
    quotes on `gpt-6.1-terra` (sets A and B), 11 on `gpt-5.6-terra`, 8 on
    `gpt-6.2-sol`, against 56 on 5.6 Terra at effort medium and 36 on 6 Luna
    (the re-measure's runs). No error and no truncation (`finish_reason=stop`).
-   Not explained.
+   **Explained 8 Dec 2026: speaker separation, not the model.** Only 765 of
+   s5's 12,454 words are `[p5]`. From about 8 minutes in, the recognizer
+   files both voices as "Speaker A" (201 turns, against 19 for Speaker B),
+   and Speaker A is correctly the moderator, so the prompt is right not to
+   quote it. s9 is the same at 16%. These source transcripts date from April
+   2026, before the voice pass (4 Oct 2026), so a fresh transcription may
+   separate them.
 
 5. **Calls cancelled at the deadline log no tokens.** `llm-calls.jsonl` records
    `outcome: cancelled`, `elapsed_ms: 570006`, and usage `None`. That was 3

@@ -8,6 +8,7 @@
 
 import type { CodebookSignalsListResponse, TagSignal } from "../../utils/types";
 import { apiBase, authHeaders } from "../../utils/api";
+import { announceNotebookWrite } from "../../contexts/ConditionStore";
 
 export type BlockStatus = "ok" | "hidden" | "set_aside" | "gone" | "unavailable";
 
@@ -77,7 +78,9 @@ export class NotebookRequestError extends Error {
   }
 }
 
-async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** `quiet`: a write that changes nothing another page would show (the lease
+ *  timer's renewal), so it is not announced. */
+async function send<T>(method: string, path: string, body?: unknown, quiet = false): Promise<T> {
   const resp = await fetch(`${apiBase()}${path}`, {
     method,
     headers: authHeaders(body === undefined ? {} : { "Content-Type": "application/json" }),
@@ -93,7 +96,10 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     const reason = typeof parsed.reason === "string" ? parsed.reason : `http_${resp.status}`;
     throw new NotebookRequestError({ status: resp.status, reason, body: parsed });
   }
-  return (await resp.json()) as T;
+  const answer = (await resp.json()) as T;
+  // The project's other pages catch up now, not on their next poll.
+  if (method !== "GET" && !quiet) announceNotebookWrite();
+  return answer;
 }
 
 export function getNotebook(client: string): Promise<NotebookResponse> {
@@ -181,7 +187,7 @@ export function takeLease(client: string): Promise<{ revision: number; lineage: 
 
 /** The open editor's timer: keep the lease if it is ours or nobody's. */
 export function renewLease(client: string): Promise<{ held: boolean }> {
-  return send("POST", "/notebook/lease", { client, take: false });
+  return send("POST", "/notebook/lease", { client, take: false }, true);
 }
 
 export function dismissNotice(): Promise<unknown> {

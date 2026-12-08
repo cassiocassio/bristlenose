@@ -29,7 +29,10 @@ const mockRevision = vi.hoisted(() => {
 });
 vi.mock("../../contexts/ConditionStore", async () => {
   const React = await import("react");
-  return { useNotebookRevision: () => React.useSyncExternalStore(mockRevision.sub, mockRevision.get) };
+  return {
+    useNotebookRevision: () => React.useSyncExternalStore(mockRevision.sub, mockRevision.get),
+    announceNotebookWrite: () => {},
+  };
 });
 const quotesCtx = vi.hoisted(() => ({ toggleStar: vi.fn() }));
 vi.mock("../../contexts/QuotesContext", () => quotesCtx);

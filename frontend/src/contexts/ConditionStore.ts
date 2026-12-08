@@ -58,6 +58,14 @@ let inFlight = false;
 let activeProjectId: string | null = null;
 let postedOnce = false;
 let visibilityListenerInstalled = false;
+/** A poll asked for while one was in flight: that poll may have read the
+ *  condition before the write that asked, so it runs once more. */
+let pollAgain = false;
+/** The project's pages tell each other when they write to the notebook, so a
+ *  second window (or a browser tab on `serve`) catches up at once instead of on
+ *  the next tick (docs/design-notebook.md §4.5). Same origin and, in the Mac
+ *  app, the same data store (SharedConfigStore): one channel per project. */
+let channel: BroadcastChannel | null = null;
 
 function setState(next: ConditionState): void {
   state = next;
@@ -113,6 +121,34 @@ async function pollOnce(): Promise<void> {
     // Network blip; the next tick retries.
   } finally {
     inFlight = false;
+    if (pollAgain) {
+      pollAgain = false;
+      void pollOnce();
+    }
+  }
+}
+
+/** Check the condition now: another page wrote, or this window came forward. */
+function checkNow(): void {
+  if (inFlight) pollAgain = true;
+  else void pollOnce();
+}
+
+function openChannel(projectId: string): void {
+  channel?.close();
+  channel = null;
+  if (typeof BroadcastChannel === "undefined") return;
+  channel = new BroadcastChannel(`bn-condition:${projectId}`);
+  channel.onmessage = () => checkNow();
+}
+
+/** Tell the project's other pages this one wrote to the notebook. A page never
+ *  hears its own message. Best effort: the 3 s poll still catches what this misses. */
+export function announceNotebookWrite(): void {
+  try {
+    channel?.postMessage("notebook");
+  } catch {
+    // A closed channel (a project switch mid-write): the poll covers it.
   }
 }
 
@@ -147,8 +183,12 @@ export function startConditionPolling(projectId: string): void {
   setState({ dataVersion: null, lenses: ALL_LENSES, notebookRevision: null });
   if (!visibilityListenerInstalled && typeof document !== "undefined") {
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    // A window brought forward may have sat visible behind another for up to a
+    // tick; a Mac window behind another is not "hidden".
+    window.addEventListener("focus", checkNow);
     visibilityListenerInstalled = true;
   }
+  openChannel(projectId);
   pollOnce().then(() => {
     if (activeProjectId !== null) scheduleNextTick();
   });
@@ -156,6 +196,8 @@ export function startConditionPolling(projectId: string): void {
 
 export function stopConditionPolling(): void {
   activeProjectId = null;
+  channel?.close();
+  channel = null;
   if (pollTimer !== null) {
     clearTimeout(pollTimer);
     pollTimer = null;
@@ -166,6 +208,7 @@ export function stopConditionPolling(): void {
 export function resetConditionStore(): void {
   stopConditionPolling();
   inFlight = false;
+  pollAgain = false;
   postedOnce = false;
   setState({ dataVersion: null, lenses: ALL_LENSES, notebookRevision: null });
 }

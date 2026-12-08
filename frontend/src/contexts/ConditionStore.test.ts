@@ -7,6 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import {
   ALL_LENSES,
+  announceNotebookWrite,
   resetConditionStore,
   startConditionPolling,
   useLenses,
@@ -110,5 +111,67 @@ describe("ConditionStore — lens readiness", () => {
     startConditionPolling("1");
     await tick(0);
     expect(result.current).toEqual({ ...ALL_LENSES, quotes: false });
+  });
+});
+
+describe("ConditionStore — another page wrote to the notebook", () => {
+  // Real timers: the poll's next tick is 3 s away, so a check inside a second
+  // can only have come from the message or the focus.
+  beforeEach(() => vi.useRealTimers());
+
+  async function started(): Promise<void> {
+    fetchMock.mockResolvedValue(respond({ data_version: 1, lenses: ALL_LENSES, notebook_revision: 3 }));
+    startConditionPolling("7");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  }
+
+  it("checks at once when another page of the project announces a write", async () => {
+    await started();
+    const other = new BroadcastChannel("bn-condition:7");
+    other.postMessage("notebook");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2), { timeout: 1000 });
+    other.close();
+  });
+
+  it("hears only its own project", async () => {
+    await started();
+    const other = new BroadcastChannel("bn-condition:8");
+    other.postMessage("notebook");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    other.close();
+  });
+
+  it("tells the project's other pages when it writes", async () => {
+    await started();
+    const heard: unknown[] = [];
+    const other = new BroadcastChannel("bn-condition:7");
+    other.onmessage = (e) => heard.push(e.data);
+    announceNotebookWrite();
+    await vi.waitFor(() => expect(heard).toEqual(["notebook"]), { timeout: 1000 });
+    other.close();
+  });
+
+  it("checks once more when a write is announced while a check is in flight", async () => {
+    await started();
+    let answer!: () => void;
+    fetchMock.mockImplementationOnce(
+      () => new Promise((r) => (answer = () => r(respond({ data_version: 1, lenses: ALL_LENSES, notebook_revision: 3 })))),
+    );
+    window.dispatchEvent(new Event("focus")); // a check now, held open
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const other = new BroadcastChannel("bn-condition:7");
+    other.postMessage("notebook"); // lands while it is in flight
+    await new Promise((r) => setTimeout(r, 100));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    answer();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3), { timeout: 1000 });
+    other.close();
+  });
+
+  it("checks at once when its window comes forward", async () => {
+    await started();
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2), { timeout: 1000 });
   });
 });

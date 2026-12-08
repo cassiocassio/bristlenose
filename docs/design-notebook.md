@@ -209,6 +209,45 @@ A saver that meets a reason it doesn't know never merges and never clears its di
 - A second window, or a browser on `serve`, opens the notebook **read-only**, with "Being edited in another window." and an **Edit Here** button that takes the lease.
 - A taken-over editor goes read-only and keeps its unsaved text in the page until it is copied or discarded. Its next save is refused with `lease_held`.
 
+_Ruled 8 Dec 2026: the banner and **Edit Here** go. The window you type in is the editor, and every other window shows the writing as it happens (§4.5.1, not built yet). The lease stays underneath, out of sight. As built the same day, a window that is only reading catches up as soon as another window of the project writes or it comes forward, not on the next 3-second check (§4.5.1, "Already built")._
+
+#### 4.5.1 The window you type in is the editor (ruled 8 Dec 2026)
+
+**Why.** "Being edited in another window." asks the researcher to manage a lock the app should manage. Worse, the window that is only reading showed older text as if it were current: it caught up only after the editor's 800 ms save and its own next 3-second check, and the check stops while the page is hidden. Notes keeps one note live in two windows, and that is the bar.
+
+**What makes it simple.** One person has one keyboard, so only one window is ever typed in at a time. Nothing has to merge two people's writing. What is needed is a fast, invisible handover, and every window kept up to date.
+
+**The pen.**
+- One window of the project holds the pen. It alone edits, saves (the saver is unchanged: snapshots, 800 ms, at least every 5 s) and holds the server's lease. It alone applies the server's evidence changes (removals from the Quotes card, the consent purge, adds from other lenses), as the lease holder does today, so they still have exactly one author.
+- **The pen follows focus.** A window that shows the notebook and comes forward asks for it. Because every window is live, the move is invisible, and it completes before a person can start typing. A window on another lens never asks.
+- A window that leaves the notebook lens, or closes, gives the pen up. The next window to come forward takes it; with none, the lease expires as today.
+
+**Every window is live.**
+- The pen holder sends each transaction's steps to the project's other pages as it makes them, over the same `BroadcastChannel` as the write announcement (`ConditionStore.ts`). Each message carries a running version. A window applies steps only at its own version; on a gap it asks the holder for the whole document and its version.
+- A window that opens the notebook asks the channel for the document. With no answer within 150 ms (no holder on the channel), it loads the server's, as now.
+- Steps from the holder are applied outside the reader's undo history, and its caret and scroll are mapped through them, so a paragraph typed above does not move what it is reading.
+- Messages carry the bundle's build id; a page on another build ignores them and falls back to the server.
+
+**The handover.**
+1. Window B comes forward and sends "pen?".
+2. The holder, A, stops accepting input, and answers "pen" with its version and the last revision it saved.
+3. B checks it is at that version (asking for the document if not), becomes the holder, and takes the server's lease. The answer gives B the server's revision to save against.
+4. Any of A's text not yet saved is already in B's document, so B's first save carries it. A save of A's still in flight either lands before B's take or is refused with `lease_held`, which A, now only reading, does not report.
+5. A keystroke that reaches B before step 3 completes waits and is applied after it. A composition starts only once B holds the pen.
+6. No answer within 150 ms (A closed, or crashed): B takes the lease from the server directly, reloading the server's document first if it is newer.
+
+**Where the channel does not reach.** Pages in different browsers, or the Mac app and a browser tab on the same `serve`, do not share a channel. They follow through the server: the write announcement does not reach them, so they catch up on the 3-second check. Typing in one takes the lease silently. The existing rule still guards the rare overlap: a window whose unsaved text the server has moved past keeps it read-only under "Another window changed this notebook…" with **Discard Mine** (§20, P3). For one person this needs typing in two apps within the same second, so the remaining message is a fallback, not a screen anyone meets in use.
+
+**What does not change.** Saving and its refusals, the read-only states during a run, newer versions and Re-analyse, the flush on close and quit, and the server's lease (which still guards against two writers whatever the clients do).
+
+**What goes.** "Being edited in another window.", **Edit Here** and their strings, once the handover is built. The 60-second lease kept on a lens switch (§20, P3) gives way to giving the pen up.
+
+**Already built (8 Dec 2026).** The write announcement: after any notebook write except the lease timer's renewal, the page posts on `bn-condition:<project>`, and the project's other pages check the condition at once (one more check if one was in flight). A window also checks when it gets focus, since a Mac window sitting behind another is not "hidden". In the Mac app, windows on one serve session share one data store, so the channel reaches them (`CrossWindowChannelTests`); a view on another store hears nothing. Pinned by `ConditionStore.test.ts` and `notebookApi.test.ts`.
+
+**How it is proven.** Two editors in one test, each on its own channel: steps reach the other before any save; focus moves the pen; a gap asks for the document; a keystroke during the handover is kept; evidence changes are applied once. Two pages in a real browser (Chromium and WebKit): each character appears in the other page before the first save, then typing in the other page carries on with no banner.
+
+**Option 2, if it is ever needed.** Two people, or two apps typing at once, need real co-editing. The next step is ProseMirror's own collaboration module (`prosemirror-collab`), with the server as the authority: it works with our block types, and the steps this design sends are already its format. Yjs or TipTap's collaboration add-on would change how the document is stored, for a problem we do not have.
+
 **Server-made evidence changes reach the lease holder as transactions, not merges:**
 - removals from the Quotes card;
 - the consent purge;

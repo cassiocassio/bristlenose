@@ -1,0 +1,133 @@
+/**
+ * The notebook's block menu and picking, in a real browser against a real
+ * server (docs/design-notebook-margin-states.md §5 and §9, ruled 7 Dec 2026).
+ * The unit tests drive them in jsdom, which lays nothing out: these prove the
+ * grip appears in the gutter where the pointer goes, that a right-click on
+ * picked blocks draws the page's menu instead of the browser's, that its Move
+ * acts, and that ⌘-click (Ctrl-click off the Mac) picks blocks apart and Move
+ * gathers them. WebKit is the Mac app's engine.
+ *
+ * This spec WRITES to the fixture's notebook, so it removes what it wrote.
+ */
+import { test, expect, Page } from '@playwright/test';
+
+test.describe.configure({ mode: 'serial' });
+
+const pickKey = process.platform === 'darwin' ? 'Meta' : 'Control';
+
+/** This run's own words, so a run that failed earlier and left its lines
+ *  behind (the fixture's notebook is kept between runs) never collides. */
+const tag = Date.now().toString(36);
+const ONE = `One ${tag}`;
+const TWO = `Two ${tag}`;
+const THREE = `Three ${tag}`;
+
+/** This run's paragraphs, top to bottom. */
+async function lines(page: Page): Promise<string[]> {
+  const all = await page.locator('.bn-nb-doc > p').allInnerTexts();
+  return all.filter((l) => l.endsWith(tag));
+}
+
+const para = (page: Page, words: string) =>
+  page.locator('.bn-nb-doc > p', { hasText: new RegExp(`^${words}$`) });
+
+/** Hover the gutter beside the paragraph reading `words`, and return its grip. */
+async function gripOf(page: Page, words: string) {
+  const grip = page.locator('.bn-nb-text-grip');
+  // In view, below the sticky toolbar (the gutter draws nothing under it), and
+  // the pointer moved after the scroll has settled (the gutter rightly hides on
+  // a scroll, whose event comes a frame later). Again if the page moved since,
+  // as a hand would reach for it again.
+  await expect(async () => {
+    await para(page, words).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    const box = (await para(page, words).boundingBox())!;
+    await page.mouse.move(box.x - 40, box.y + 6);
+    await page.mouse.move(box.x - 40, box.y + 8);
+    await expect(grip).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 8_000 });
+  return grip;
+}
+
+async function rightClick(page: Page, words: string): Promise<void> {
+  await para(page, words).click({ button: 'right' });
+  await expect(page.locator('.bn-nb-block-menu')).toBeVisible();
+}
+
+const shown = (rows: import('@playwright/test').Locator) =>
+  rows.evaluateAll((els) => els.filter((el) => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)').length);
+
+test('picks blocks by their grip, apart too, and the block menu moves them', async ({ page }) => {
+  await page.goto('/report/notebook/');
+  // A page from an earlier run (the other browser's) may still hold the
+  // notebook: take it over, as a researcher would from a second window.
+  const editHere = page.getByRole('button', { name: 'Edit Here' });
+  const doc = page.locator('.bn-nb-doc[contenteditable="true"]');
+  await expect(doc.or(editHere)).toBeVisible({ timeout: 15_000 });
+  if (await editHere.isVisible()) await editHere.click();
+  await expect(doc).toBeVisible({ timeout: 15_000 });
+  const rows = page.locator('.bn-nb-block-menu [role^="menuitem"]');
+
+  // Three lines of writing below the title.
+  await page.locator('.bn-nb-doc > :first-child').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(ONE);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(TWO);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(THREE);
+  try {
+    await expect.poll(() => lines(page)).toEqual([ONE, TWO, THREE]);
+
+    // A click on a paragraph's grip picks it: one frame.
+    await (await gripOf(page, ONE)).click();
+    await expect(page.locator('.bn-block-frame')).toHaveCount(1);
+
+    // A right-click on the picked block draws the page's menu, not the browser's.
+    await rightClick(page, ONE);
+    await expect(rows.filter({ hasText: 'Move Block Down' })).toHaveCount(1);
+    await expect(rows.filter({ hasText: 'Delete' })).toHaveCount(1);
+    // Opened with the mouse, no row shows chosen (as the Mac's menu does).
+    expect(await shown(rows)).toBe(0);
+    await page.screenshot({ path: test.info().outputPath('block-menu.png') });
+    // The arrow keys show the row they reach; Escape closes it, choosing nothing.
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.bn-nb-block-menu'))).toBe(true);
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => shown(rows)).toBe(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.bn-nb-block-menu')).toHaveCount(0);
+
+    await rightClick(page, ONE);
+    await rows.filter({ hasText: 'Move Block Down' }).click();
+    await expect.poll(() => lines(page)).toEqual([TWO, ONE, THREE]);
+
+    // Picked apart: Two, then Three with the pick key. Two frames, not joined.
+    await (await gripOf(page, TWO)).click();
+    await (await gripOf(page, THREE)).click({ modifiers: [pickKey] });
+    await expect(page.locator('.bn-block-frame')).toHaveCount(2);
+    await expect(page.locator('.bn-block-frame[data-joined-end]')).toHaveCount(0);
+
+    // Move gathers them (§9 #5 (a)): above the block before the first.
+    await rightClick(page, THREE);
+    await rows.filter({ hasText: 'Move Blocks Up' }).click();
+    await expect.poll(() => lines(page)).toEqual([TWO, THREE, ONE]);
+    await page.screenshot({ path: test.info().outputPath('gathered.png') });
+  } finally {
+    // Put the notebook back: pick this run's lines and Delete from the menu.
+    // A clean-up that fails says so without hiding the failure before it.
+    try {
+      await page.keyboard.press('Escape');
+      const left = await lines(page);
+      if (left.length) {
+        await (await gripOf(page, left[0])).click();
+        for (const words of left.slice(1)) await (await gripOf(page, words)).click({ modifiers: [pickKey] });
+        await rightClick(page, left[0]);
+        await rows.filter({ hasText: 'Delete' }).click();
+        await expect.poll(() => lines(page)).toEqual([]);
+      }
+    } catch (e) {
+      console.warn('notebook-block-menu: clean-up failed, this run left its lines:', String(e).split('\n')[0]);
+    }
+  }
+});

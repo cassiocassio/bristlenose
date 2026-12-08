@@ -43,6 +43,8 @@ export function BlockMenuPanel({
   }, [page]);
   const { menuRef } = useMenuKeyboard({ open: true, onClose, triggerRef: pageRef });
   const [place, setPlace] = useState({ left: x, top: y });
+  /** A key has been used: the focused row shows from now (block-menu.css). */
+  const [keyed, setKeyed] = useState(false);
 
   const words = (item: BlockMenuItem) => {
     const [key, count] = blockMenuKey(item);
@@ -109,8 +111,12 @@ export function BlockMenuPanel({
       role="menu"
       style={place}
       onContextMenu={(e) => e.preventDefault()}
+      data-keys={keyed || undefined}
       // The menu's keys are its own: none reach the report's shortcuts behind it.
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        setKeyed(true);
+      }}
     >
       {menu.map((group, g) => [
         g > 0 ? <li key={`sep-${g}`} role="separator" className="bn-nb-insert-sep" /> : null,

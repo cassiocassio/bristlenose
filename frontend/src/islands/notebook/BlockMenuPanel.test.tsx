@@ -56,6 +56,16 @@ describe("the block menu in a browser", () => {
     expect(onRefocus).not.toHaveBeenCalled();
   });
 
+  it("shows the focused row once a key is used, not when opened by the mouse", () => {
+    draw();
+    const menu = screen.getByRole("menu");
+    expect(menu.hasAttribute("data-keys")).toBe(false);
+    fireEvent.keyDown(screen.getAllByRole("menuitem")[0], { key: "ArrowDown" });
+    // block-menu.css draws the focused row under [data-keys]: WebKit does not
+    // count a row focused on ↓ as :focus-visible (seen in WebKit, 8 Dec).
+    expect(menu.hasAttribute("data-keys")).toBe(true);
+  });
+
   it("keeps its keys from the report's shortcuts behind it", () => {
     const behind = vi.fn();
     document.addEventListener("keydown", behind);

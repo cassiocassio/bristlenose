@@ -1,9 +1,13 @@
 /* The block menu in a browser (BlockMenuPanel.tsx): the insert menu's panel and
    rows (.bn-nb-insert, notebook.css), with what a menu of commands adds to a
-   list of choices. The row under the pointer or the arrow keys has the focus,
-   drawn as the insert menu draws its chosen row. */
-.bn-nb-block-menu .bn-nb-insert-row:focus {
-  outline: none;
+   list of choices. The row under the pointer, or reached by the arrow keys, is
+   drawn as the insert menu draws its chosen row. Not the row the menu focuses
+   as it opens: a menu opened with the mouse shows none chosen, as the Mac's
+   does. Once a key is used (data-keys) the focused row shows: WebKit does not
+   count a row the menu focuses on ↓ as :focus-visible (seen 8 Dec). */
+.bn-nb-block-menu .bn-nb-insert-row:focus { outline: none; }
+.bn-nb-block-menu .bn-nb-insert-row:hover,
+.bn-nb-block-menu[data-keys] .bn-nb-insert-row:focus {
   background: var(--bn-colour-accent);
   color: #fff;
 }

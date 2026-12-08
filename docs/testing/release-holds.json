@@ -1,0 +1,13 @@
+{
+  "_policy": "A hold stops a release channel until a named defect is fixed AND pinned by a test. Read by scripts/check-release-holds.py, which build-all.sh (signed builds) and check-pkg-shippable.sh (the precondition inside upload-testflight.sh) run for the app-store channel. A hold opens with closed: null. It closes only by naming the fixing commit (must be an ancestor of HEAD) and at least one test file that pins the fix (must exist on disk); flipping a flag is not enough. waived_for ships exactly one named version past an open hold (for example an App Review resubmission) and stops applying at the next version bump. Never delete an entry: a closed hold is the record of why the channel was stopped.",
+  "holds": {
+    "study-upgrade-compat": {
+      "opened": "2026-12-08",
+      "channels": ["app-store"],
+      "why": "A study must open in every later Bristlenose, silently and with all its work, whichever versions the researcher skipped; today nothing proves that, and an older build meeting a study a newer build touched shows 'This study was opened by a newer Bristlenose' as a start failure (owner, 8 Dec 2026).",
+      "closes_when": "The upgrade design lands (docs/research/reports/Seamless study format upgrades.md) with a test that upgrades a study from every released format to this build and asserts the researcher's work survives.",
+      "closed": null,
+      "waived_for": null
+    }
+  }
+}

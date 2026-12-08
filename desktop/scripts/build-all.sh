@@ -246,6 +246,20 @@ bn_check 1 ok "bundle manifest" "every runtime dir covered by spec"
 "$SCRIPT_DIR/check-deployment-floors.sh" >/dev/null
 bn_check 1 ok "deployment floors" "app 15.0, tests 15.0 (resolved by xcodebuild)"
 
+# 1c-bis. Release holds (docs/testing/release-holds.json). A signed build exports the
+# App Store .pkg, so an open hold on the app-store channel stops it here, in seconds,
+# rather than at upload: a .pkg that is never built cannot be dragged into Transporter
+# either. Ad-hoc dev builds are not held. Opened 8 Dec 2026 for study upgrade
+# compatibility; check-pkg-shippable.sh repeats the check on the artefact itself.
+if [ "$SIGN_IDENTITY" != "-" ]; then
+    if ! _bn_hold_out=$(python3 "$ROOT/scripts/check-release-holds.py" --channel app-store 2>&1); then
+        echo "error: the app-store channel is held — this build cannot ship to Apple:" >&2
+        echo "$_bn_hold_out" >&2
+        exit 1
+    fi
+    bn_check 1 ok "release holds" "none open on app-store"
+fi
+
 if [ "$SIGN_IDENTITY" = "-" ]; then
     bn_check 1 warn "signing identity" \
         "ad-hoc (SIGN_IDENTITY=-) — identity, profile and notarytool checks SKIPPED"

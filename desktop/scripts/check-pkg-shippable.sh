@@ -129,6 +129,18 @@ GOT_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST" 2>/dev/
 GOT_VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST" 2>/dev/null || echo "")
 GOT_BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST" 2>/dev/null || echo "")
 
+# 3b. Release holds (docs/testing/release-holds.json). An open hold on the app-store
+# channel refuses the upload until its fix is in HEAD and pinned by a test, or this
+# exact version is waived. Opened 8 Dec 2026 for study upgrade compatibility. Runs
+# for every pkg, ad-hoc included: there is no flag to skip it, by design.
+if HOLD_OUT=$(python3 "$ROOT/scripts/check-release-holds.py" --channel app-store \
+        --version "${GOT_VER:-?}" 2>&1); then
+    ok "release holds" "none open on app-store"
+else
+    die "release holds" "this channel is held — read the hold below"
+    printf '%s\n' "$HOLD_OUT" | sed 's/^/        /' >&2
+fi
+
 if [ "$GOT_ID" = "$BUNDLE_ID" ]; then
     ok "bundle identifier" "$GOT_ID"
 else

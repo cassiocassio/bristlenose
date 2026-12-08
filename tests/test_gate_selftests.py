@@ -19,6 +19,7 @@ _ROOT = Path(__file__).resolve().parent.parent
 _SELFTESTS = [
     "scripts/test-check-tracked-vs-gitignore.sh",
     "scripts/test-check-locales.py",
+    "scripts/test-check-release-holds.py",
     "desktop/scripts/test-check-logging-hygiene.sh",
     "desktop/scripts/test-check-menu-routing.sh",
     "desktop/scripts/test-check-appearance-seam.sh",

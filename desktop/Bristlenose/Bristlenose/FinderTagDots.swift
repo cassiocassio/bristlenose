@@ -1,0 +1,177 @@
+import AppKit
+
+// The sidebar's Finder-tag dots (`docs/design-finder-tags.md`, step 2b). Shown
+// only with `BristlenoseFinderTags` on.
+
+// MARK: - The colour Finder draws
+
+/// Which colour Finder draws for a tag. Measured on macOS 27 (8 Dec 2026):
+/// a **standard colour name wins** whatever number is stored with it ("Red"
+/// stored as 4, 1, 0 or with no number draws red, matched without regard to
+/// case, "Grey" and "Gray" alike); **any other name draws its stored number**
+/// (a custom tag stored as 3 draws purple, as 6 red). It matters because
+/// iCloud Drive rewrites every stored number to 1 about thirty seconds after
+/// upload, so reading the number alone would grey every tag in iCloud.
+enum FinderTagColour {
+    /// Finder's own names, every spelling it was seen to accept in English.
+    static let englishNames: [String: Int] = [
+        "gray": 1, "grey": 1, "green": 2, "purple": 3,
+        "blue": 4, "yellow": 5, "red": 6, "orange": 7,
+    ]
+
+    /// The standard names, lowercased: the system's labels in the user's
+    /// language (`NSWorkspace.fileLabels`, index = colour number) and English.
+    static func standardNames(fileLabels: [String]) -> [String: Int] {
+        var names = englishNames
+        for (number, label) in fileLabels.enumerated() where (1...7).contains(number) {
+            names[label.lowercased()] = number
+        }
+        return names
+    }
+
+    static let current = standardNames(fileLabels: NSWorkspace.shared.fileLabels)
+
+    /// 1–7 when Finder draws a dot for this tag, 0 when it draws none.
+    static func number(for tag: FinderTag, standard: [String: Int] = current) -> Int {
+        if let named = standard[tag.name.lowercased()] { return named }
+        return tag.hasColour ? tag.colour : 0
+    }
+
+    /// Finder's dot colours. Not `NSWorkspace.fileLabelColors`, which returns
+    /// legacy colours that no longer match what Finder draws.
+    static func systemColour(_ number: Int) -> NSColor? {
+        switch number {
+        case 1: return .systemGray
+        case 2: return .systemGreen
+        case 3: return .systemPurple
+        case 4: return .systemBlue
+        case 5: return .systemYellow
+        case 6: return .systemRed
+        case 7: return .systemOrange
+        default: return nil
+        }
+    }
+}
+
+// MARK: - The column, measured once per reload
+
+/// The trailing columns every project and folder row reserves, from the whole
+/// index, never from what is scrolled into view or inside an expanded folder,
+/// so neither scrolling nor opening a folder moves a column.
+struct FinderTagColumns: Equatable {
+    /// At most three dots, as Finder shows (cap not yet confirmed).
+    static let maxDots = 3
+    static let diameter: CGFloat = 10
+    static let step: CGFloat = 5
+
+    /// The dots column's width; 0 when nothing in the index is tagged.
+    var dotsWidth: CGFloat
+    /// Variant B: an antenna slot on every row while any project has agent
+    /// access, on none otherwise.
+    var antennaSlot: Bool
+
+    static func width(dots: Int) -> CGFloat {
+        dots == 0 ? 0 : diameter + step * CGFloat(dots - 1)
+    }
+
+    static func compute(tags: [UUID: [FinderTag]], projects: [Project],
+                        standard: [String: Int] = FinderTagColour.current) -> FinderTagColumns {
+        let most = projects.map { project in
+            min(maxDots, (tags[project.id] ?? []).filter {
+                FinderTagColour.number(for: $0, standard: standard) != 0
+            }.count)
+        }.max() ?? 0
+        return FinderTagColumns(dotsWidth: width(dots: most),
+                                antennaSlot: projects.contains { $0.agentAccess })
+    }
+}
+
+// MARK: - The cell
+
+/// The cell for project and folder rows with the flag on: an ordinary
+/// `NSTableCellView` that also hands the row's selection style to its dots,
+/// which draw a white outline on a selected row.
+final class FinderTagsCellView: NSTableCellView {
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            for case let dots as FinderTagDotsView in subviews { dots.backgroundStyle = backgroundStyle }
+        }
+    }
+}
+
+// MARK: - The dots
+
+/// A row's dots, right-aligned in their column: 10 pt circles, each further
+/// one 5 pt to the left, the last-stored tag leftmost and in front, a 1 pt
+/// knockout between overlapping dots, and a white outline on a selected row.
+/// Its own tooltip and accessibility element, both the tag names as a list.
+final class FinderTagDotsView: NSView {
+    private let numbers: [Int]
+
+    /// The row's selection style, handed down by `FinderTagsCellView`:
+    /// `NSTableCellView` forwards it to its own controls only.
+    var backgroundStyle: NSView.BackgroundStyle = .normal {
+        didSet { if backgroundStyle != oldValue { needsDisplay = true } }
+    }
+
+    init(tags: [FinderTag], standard: [String: Int] = FinderTagColour.current) {
+        numbers = Array(tags.map { FinderTagColour.number(for: $0, standard: standard) }
+            .filter { $0 != 0 }
+            .prefix(FinderTagColumns.maxDots))
+        super.init(frame: .zero)
+        wantsLayer = true
+        translatesAutoresizingMaskIntoConstraints = false
+        let label = Self.label(for: tags)
+        toolTip = label
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
+        setAccessibilityLabel(label)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// The dots this view draws, in stored order. For tests.
+    var drawnNumbers: [Int] { numbers }
+
+    /// Every tag's name, coloured or not, as the user's language lists them.
+    static func label(for tags: [FinderTag]) -> String {
+        ListFormatter.localizedString(byJoining: tags.map(\.name))
+    }
+
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let d = FinderTagColumns.diameter
+        let y = (bounds.height - d) / 2
+        let selected = backgroundStyle == .emphasized
+        // Back to front: the first stored sits at the right edge, behind.
+        for (i, number) in numbers.enumerated() {
+            guard let colour = FinderTagColour.systemColour(number) else { continue }
+            let x = bounds.maxX - d - FinderTagColumns.step * CGFloat(i)
+            let dot = NSRect(x: x, y: y, width: d, height: d)
+            if i > 0 {
+                // The knockout: clear a ring round this dot through the dots
+                // already drawn, so the row's own colour shows between them.
+                context.saveGState()
+                context.setBlendMode(.clear)
+                context.fillEllipse(in: dot.insetBy(dx: -1, dy: -1))
+                context.restoreGState()
+            }
+            let fill = colour.blended(withFraction: 0.2, of: .white) ?? colour
+            fill.setFill()
+            NSBezierPath(ovalIn: dot).fill()
+            let edge = NSBezierPath(ovalIn: dot.insetBy(dx: 0.25, dy: 0.25))
+            edge.lineWidth = 0.5
+            colour.setStroke()
+            edge.stroke()
+            if selected {
+                let ring = NSBezierPath(ovalIn: dot.insetBy(dx: -0.5, dy: -0.5))
+                ring.lineWidth = 1
+                NSColor.white.setStroke()
+                ring.stroke()
+            }
+        }
+    }
+}

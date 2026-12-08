@@ -421,9 +421,13 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
     var exportingReportProjectID: UUID?
     /// See the representable's `preparingSignalsProjectID`.
     var preparingSignalsProjectID: UUID?
-    /// See the representable's `finderTagsEnabled`. Nothing reads it yet:
-    /// step 2b's cell builder will.
+    /// See the representable's `finderTagsEnabled`. On, project and folder
+    /// rows take the Finder-tags builders (`docs/design-finder-tags.md`);
+    /// off, every row is today's, untouched.
     var finderTagsEnabled = false
+    /// The trailing columns, measured from the whole index once per
+    /// `update()`, never per cell. Nil while the flag is off.
+    private(set) var finderTagColumns: FinderTagColumns?
     var canShowInFinder: (UUID) -> Bool = { _ in false }
     /// See the representable's `canShareWithAgents` / `mcpMounted`.
     var canShareWithAgents: (UUID) -> Bool = { _ in false }
@@ -732,6 +736,10 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         self.activeTab = activeTab
         self.lensesEnabled = lensesEnabled
         self.disabledLenses = disabledLenses
+        finderTagColumns = finderTagsEnabled
+            ? FinderTagColumns.compute(tags: projectIndex?.finderTags ?? [:],
+                                       projects: projectIndex?.projects ?? [])
+            : nil
         let selectionChanged = selection != lastSelection
         if selectionChanged {
             revealSelection = !selection.isEmpty && selection != selectionFromOutline
@@ -1973,6 +1981,13 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
                             dimmed: !lensEnabled(tab))
         case .folder(let id):
             let name = projectIndex?.folders.first { $0.id == id }?.name ?? "Folder"
+            // Folders reserve the columns before they can carry colours
+            // (step 3), so colouring one adds no second layout change.
+            if let columns = finderTagColumns {
+                return taggedSingleLineCell(symbol: "folder", text: name, count: nil, tags: [],
+                                            agentExposedNow: nil, agentProjectID: nil,
+                                            columns: columns)
+            }
             return iconCell(symbol: "folder", text: name)
         case .project(let id):
             guard let project = projectIndex?.projects.first(where: { $0.id == id }) else {
@@ -2006,6 +2021,16 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             // (the cloud slot went with `.inCloud`, 22 Oct 2026) — so only
             // `.agent` crosses over.
             guard let subtitle else {
+                if let columns = finderTagColumns {
+                    return hideIconIfRevealing(
+                        withTooltip(tip,
+                                    taggedSingleLineCell(symbol: symbol, text: project.name,
+                                                         count: count,
+                                                         tags: projectIndex?.finderTags[id] ?? [],
+                                                         agentExposedNow: agentExposure(for: project),
+                                                         agentProjectID: id,
+                                                         columns: columns)), id: id)
+                }
                 var exposed: Bool?
                 if case .agent(let now) = cellRightSlot(for: project) { exposed = now }
                 return hideIconIfRevealing(
@@ -2033,7 +2058,12 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
                                        autocodeLine: variant.autocodeLine,
                                        agentProjectID: id,
                                        rightSlot: cellRightSlot(for: project),
-                                       shimmer: shimmerSubtitle(for: variant))),
+                                       shimmer: shimmerSubtitle(for: variant),
+                                       finderTags: finderTagColumns.map {
+                                           (columns: $0,
+                                            tags: projectIndex?.finderTags[id] ?? [],
+                                            agentExposedNow: agentExposure(for: project))
+                                       })),
                 id: id)
         }
     }
@@ -3305,8 +3335,9 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
                                     autocodeLine: AutoCodeEndedLine? = nil,
                                     agentProjectID: UUID?,
                                     rightSlot: RightSlot,
-                                    shimmer: Bool) -> NSTableCellView {
-        let cell = NSTableCellView()
+                                    shimmer: Bool,
+                                    finderTags: TitleLineTags? = nil) -> NSTableCellView {
+        let cell = finderTags == nil ? NSTableCellView() : FinderTagsCellView()
         let imageView = NSImageView()
         imageView.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         imageView.symbolConfiguration = ProjectCellSpec.iconSymbolConfig
@@ -3447,8 +3478,12 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
 
         // Subtitle-right — run/copy ring (Phase 3) takes precedence, then the
         // agent antenna, then nothing (ProjectRow.subtitleRightSlot). The
-        // ring carries its Phase-4 hover-× cancel via `onStop`.
-        switch rightSlot {
+        // ring carries its Phase-4 hover-× cancel via `onStop`. With Finder
+        // tags on, the antenna lives on the title line instead (variant B), so
+        // the subtitle line keeps only the ring.
+        var subtitleRight = rightSlot
+        if finderTags != nil, case .agent = rightSlot { subtitleRight = .none }
+        switch subtitleRight {
         case .ring(let fraction, let onStop):
             let ring = SidebarActivityRing(fraction: fraction, onStop: onStop)
             ring.setContentHuggingPriority(.required, for: .horizontal)
@@ -3479,7 +3514,14 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             constraints.append(subtitleField.trailingAnchor.constraint(equalTo: cell.trailingAnchor,
                                                                        constant: -ProjectCellSpec.trailingInset))
         }
-        if let count {
+        if let finderTags {
+            constraints += titleLineTrailing(in: cell, name: nameField, count: count,
+                                             tags: finderTags.tags,
+                                             agentExposedNow: finderTags.agentExposedNow,
+                                             agentProjectID: agentProjectID,
+                                             columns: finderTags.columns,
+                                             countOnBaseline: true)
+        } else if let count {
             let countField = Self.countField(count)
             cell.addSubview(countField)
             constraints += [
@@ -3495,6 +3537,168 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         }
         NSLayoutConstraint.activate(constraints)
         return cell
+    }
+
+    // MARK: - Finder tags (flag on only)
+
+    /// What a two-line project row needs to lay out its title line the
+    /// Finder-tags way. Nil while the flag is off: the row is today's.
+    typealias TitleLineTags = (columns: FinderTagColumns, tags: [FinderTag], agentExposedNow: Bool?)
+
+    /// The antenna for a project whatever else its row shows: nil without
+    /// agent access, else solid while its serve is up, pale while it is not.
+    /// Under variant B the antenna is on the title line, so a run's ring on
+    /// the subtitle line no longer hides it (`cellRightSlot`'s accepted hole).
+    private func agentExposure(for project: Project) -> Bool? {
+        guard project.agentAccess else { return nil }
+        return handshakeProjectPaths.contains { AgentActivity.samePath($0, project.path) }
+    }
+
+    /// The one-line project row and the folder row with the flag on: icon,
+    /// name, then the title line's trailing columns. A separate builder, so
+    /// `iconCell`, which lens rows share, is untouched.
+    private func taggedSingleLineCell(symbol: String, text: String, count: String?,
+                                      tags: [FinderTag], agentExposedNow: Bool?,
+                                      agentProjectID: UUID?,
+                                      columns: FinderTagColumns) -> NSTableCellView {
+        let cell = FinderTagsCellView()
+        let imageView = NSImageView()
+        imageView.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        imageView.symbolConfiguration = ProjectCellSpec.iconSymbolConfig
+        imageView.contentTintColor = SidebarPalette.accentOverride
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        let textField = SidebarNameField.label(text)
+        if let ink = SidebarPalette.inkOverride { textField.textColor = ink }
+        textField.lineBreakMode = .byTruncatingTail
+        textField.translatesAutoresizingMaskIntoConstraints = false
+        textField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        cell.imageView = imageView
+        cell.textField = textField
+        cell.addSubview(imageView)
+        cell.addSubview(textField)
+        var constraints: [NSLayoutConstraint] = [
+            imageView.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
+            imageView.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            imageView.widthAnchor.constraint(equalToConstant: ProjectCellSpec.iconWidth),
+            textField.leadingAnchor.constraint(equalTo: imageView.trailingAnchor,
+                                               constant: ProjectCellSpec.iconToText),
+            textField.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+        ]
+        constraints += titleLineTrailing(in: cell, name: textField, count: count, tags: tags,
+                                         agentExposedNow: agentExposedNow,
+                                         agentProjectID: agentProjectID,
+                                         columns: columns, countOnBaseline: false)
+        NSLayoutConstraint.activate(constraints)
+        return cell
+    }
+
+    /// The title line's trailing columns, from the right edge: the antenna
+    /// slot (while any project has agent access), the count slot (two tabular
+    /// digits at least, so a 100+ study widens only its own row), the dots
+    /// column (as wide as the most-tagged row), then the name, which
+    /// truncates. Every slot is reserved whether or not this row fills it, so
+    /// the columns line up down the sidebar. Gaps as the mockup
+    /// (`docs/mockups/sidebar-finder-tags.gen.py`): 4 pt before the antenna,
+    /// 6 pt between the others.
+    private func titleLineTrailing(in cell: NSView, name: NSView, count: String?,
+                                   tags: [FinderTag], agentExposedNow: Bool?,
+                                   agentProjectID: UUID?, columns: FinderTagColumns,
+                                   countOnBaseline: Bool) -> [NSLayoutConstraint] {
+        var constraints: [NSLayoutConstraint] = []
+        var edge = cell.trailingAnchor
+        var gap = -ProjectCellSpec.trailingInset
+
+        /// An empty slot: holds its width and sits on the title line.
+        func slot(width: CGFloat) -> NSLayoutGuide {
+            let guide = NSLayoutGuide()
+            cell.addLayoutGuide(guide)
+            constraints += [
+                guide.widthAnchor.constraint(equalToConstant: width),
+                guide.heightAnchor.constraint(equalToConstant: 0),
+                guide.centerYAnchor.constraint(equalTo: name.centerYAnchor),
+                guide.trailingAnchor.constraint(equalTo: edge, constant: gap),
+            ]
+            return guide
+        }
+
+        if columns.antennaSlot {
+            let guide = slot(width: Self.antennaSlotWidth)
+            if let agentExposedNow {
+                let antenna = agentBadgeView(exposedNow: agentExposedNow, projectID: agentProjectID)
+                cell.addSubview(antenna)
+                constraints += [
+                    antenna.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+                    antenna.centerYAnchor.constraint(equalTo: name.centerYAnchor),
+                ]
+            }
+            edge = guide.leadingAnchor
+            gap = -ProjectCellSpec.subtitleInternal
+        }
+
+        if let count {
+            let field = Self.tabularCountField(count)
+            cell.addSubview(field)
+            constraints += [
+                field.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.countSlotMinWidth),
+                field.trailingAnchor.constraint(equalTo: edge, constant: gap),
+                countOnBaseline
+                    ? field.firstBaselineAnchor.constraint(equalTo: (name as? NSTextField)?
+                        .firstBaselineAnchor ?? name.centerYAnchor)
+                    : field.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+            ]
+            edge = field.leadingAnchor
+        } else {
+            edge = slot(width: Self.countSlotMinWidth).leadingAnchor
+        }
+        gap = -ProjectCellSpec.titleInternal
+
+        if columns.dotsWidth > 0 {
+            let column: NSLayoutXAxisAnchor
+            if tags.contains(where: { FinderTagColour.number(for: $0) != 0 }) {
+                let dots = FinderTagDotsView(tags: tags)
+                cell.addSubview(dots)
+                constraints += [
+                    dots.widthAnchor.constraint(equalToConstant: columns.dotsWidth),
+                    dots.heightAnchor.constraint(equalToConstant: FinderTagColumns.diameter + 2),
+                    dots.centerYAnchor.constraint(equalTo: name.centerYAnchor),
+                    dots.trailingAnchor.constraint(equalTo: edge, constant: gap),
+                ]
+                column = dots.leadingAnchor
+            } else {
+                column = slot(width: columns.dotsWidth).leadingAnchor
+            }
+            edge = column
+        }
+
+        constraints.append(name.trailingAnchor.constraint(lessThanOrEqualTo: edge, constant: gap))
+        return constraints
+    }
+
+    /// The antenna's own width at the subtitle glyph size, so the slot fits
+    /// it exactly.
+    private static let antennaSlotWidth: CGFloat = {
+        let image = NSImage(systemSymbolName: "antenna.radiowaves.left.and.right",
+                            accessibilityDescription: nil)?
+            .withSymbolConfiguration(ProjectCellSpec.subtitleGlyphConfig)
+        return ceil(image?.size.width ?? 13)
+    }()
+
+    private static var countSlotFont: NSFont {
+        .monospacedDigitSystemFont(ofSize: ProjectCellSpec.countFont.pointSize, weight: .regular)
+    }
+
+    /// Two tabular digits: the count slot's minimum, not a fixed width.
+    private static var countSlotMinWidth: CGFloat {
+        ceil(("00" as NSString).size(withAttributes: [.font: countSlotFont]).width)
+    }
+
+    /// `countField` with tabular digits, right-aligned in its slot, so counts
+    /// of different widths share a right edge and a column.
+    private static func tabularCountField(_ text: String) -> NSTextField {
+        let field = countField(text)
+        field.font = countSlotFont
+        field.alignment = .right
+        return field
     }
 
     /// The trailing session count, for the single-line and the two-line cell

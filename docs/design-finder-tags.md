@@ -73,6 +73,17 @@ colour number (1 grey, 2 green, 3 purple, 4 blue, 5 yellow, 6 red, 7 orange; 0 n
 Read the attribute directly (it carries custom-tag colours; `URLResourceKey.tagNamesKey`
 gives names only, and the standard names are localised).
 
+**The stored number is not the colour Finder draws** (measured against Finder, macOS 27,
+8 Dec 2026). **iCloud Drive rewrites every stored number to 1** about thirty seconds
+after upload: a folder tagged `"Red\n6"`, `"Blue\n4"` reads back `"Red\n1"`, `"Blue\n1"`,
+and `labelNumberKey` says Gray, yet Finder still draws red and blue. Finder's rule, from
+a matrix of name and number mismatches: **a standard colour name wins** whatever number
+is stored (Red as 4, 1, 0 or with no number draws red; case is ignored; "Grey" and "Gray"
+both count; "Rot" on an English Mac does not), and **any other name draws its stored
+number** (one custom tag stored as 3 drew purple, as 6 red). So a custom tag on iCloud
+draws grey in Finder too, and we match. `FinderTagColour` applies the same rule, with the
+system's own label names (`NSWorkspace.fileLabels`) and English as the standard names.
+
 - **Read only projects that already hold a lease.** `ProjectIndex` keeps security-scoped
   access open for every ready project, up to `maxConcurrentWatchers` (50). Read under
   that lease; never resolve a bookmark or start a scope for a tag read. Resolving per
@@ -98,8 +109,9 @@ gives names only, and the standard names are localised).
 - **Never read inside cell construction**: cells rebuild on every reload, and
   `reloadData` runs on every progress tick. The dots-column width and the "any project
   has agent access" answer are computed once per `update()`, never per cell.
-- Unverified: whether `getxattr` on a folder iCloud has evicted makes it download.
-  Checked by hand on one evicted folder before the owner looks at step 2b.
+- **Reading an evicted iCloud folder downloads nothing** (checked 8 Dec 2026, macOS 27):
+  with `brctl evict` on the folder and its files, the files stayed dataless with no
+  blocks, the read took 18 ms, and the folder itself never went dataless.
 - No sandbox probe as a test: the tests are hosted in the sandboxed app, and scratch
   folders sit inside its container, where nothing needs a scope.
 
@@ -108,7 +120,9 @@ gives names only, and the standard names are localised).
 sandboxed app stores standard tags with **no colour** ("Red" reads back as colour 0),
 while the same write from an unsandboxed process stores `"Red\n6"`. `FinderTagsTests`
 pins this, so the day the system starts colouring sandboxed writes, a test goes red.
-Every write is read, change, write: re-read just before writing and carry over every
+(Since Finder draws a standard name by its name, a `"Red\n0"` write still shows red in
+Finder and here; writing the number matters for custom tags and on volumes that keep
+it.) Every write is read, change, write: re-read just before writing and carry over every
 entry we do not understand, in order. Removing a colour must never silently delete a
 named custom tag. Then read back and redraw from what is on disk. Unverified: whether
 Spotlight and Finder pick up a directly written attribute at once (Finder's own writes
@@ -126,11 +140,14 @@ go through the same attribute, so expected, but look).
 - Fill ≈ the `NSColor.system*` colour mixed with ~20% white; edge ≈ the system colour.
   **Do not use `NSWorkspace.fileLabelColors`**: it returns legacy colours that do not
   match what Finder draws today.
-- A colourless tag draws no dot. The tooltip and VoiceOver label list every tag name.
+- The colour is Finder's, by the rule under Reading: a standard name's own colour, else
+  the stored number. A colourless tag draws no dot. The tooltip and VoiceOver label list
+  every tag name.
 - The dots are their own view, with their own tooltip (as the antenna has, rather than
   the row's tooltip, which is the subtitle's), and their own accessibility element whose
-  label is the tag names joined by `ListFormatter`: no new locale key. The view follows
-  `backgroundStyle` itself to draw the selected-row outline.
+  label is the tag names joined by `ListFormatter`: no new locale key. The selected-row
+  outline follows `backgroundStyle`, which `NSTableCellView` hands only to its own
+  controls, so flag-on rows use `FinderTagsCellView`, which hands it to the dots.
 
 **Which rows.** Project rows and sidebar-folder rows reserve the dots column; lens rows
 never do. Folders reserve it from step 2b, before they can carry colours, so step 3 adds
@@ -188,7 +205,8 @@ plist by path with the app quit. Don't count on a live redraw from an outside wr
      tests (see Reading; `FinderTagMapTests`).
      The controller gets a plain `finderTagsEnabled` property, set from the
      representable's `@AppStorage`, so tests never write the real container's defaults.
-   - **2b, the cells:** the dots column, count slot and antenna move (B), the tooltip
+   - **2b, the cells (built 8 Dec 2026; `FinderTagCellTests`, `FinderTagColourTests`):**
+     the dots column, count slot and antenna move (B), the tooltip
      and VoiceOver label. No write path, so nothing can be lost. This is the slice to
      look at for real, and it reverts on its own.
 3. **Setting colours:** the write path (re-read, carry over, read back), `Folder.colours`,

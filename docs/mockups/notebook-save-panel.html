@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en" data-color-theme="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export Notebook on the Mac — save panel as a sheet (proposal)</title>
+<style>
+/* Page chrome uses the REAL Bristlenose web tokens (inlined from
+   bristlenose/theme/tokens.css + colors/palette-*.css) — but the ARTEFACT does
+   not, and must not: ReAnalyseConfirmSheet is native SwiftUI. Its pixels come
+   from macOS system metrics, transcribed from the Swift source. See the key. */
+:root {
+  color-scheme: light dark;
+  --bn-font-body: "Inter", "Segoe UI Variable", system-ui, -apple-system, sans-serif;
+  --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --bn-text-micro:.6rem; --bn-text-badge:.72rem; --bn-text-caption:.75rem;
+  --bn-text-label:.8125rem; --bn-text-body:.9375rem; --bn-text-heading:1.125rem;
+  --bn-text-title:1.375rem;
+  --bn-weight-normal:420; --bn-weight-emphasis:490; --bn-weight-strong:700;
+  --bn-space-xs:.15rem; --bn-space-sm:.35rem; --bn-space-md:.75rem;
+  --bn-space-lg:1.5rem; --bn-space-xl:2rem;
+  --bn-radius-sm:3px; --bn-radius-md:6px; --bn-radius-lg:8px; --bn-radius-pill:999px;
+}
+:root, [data-color-theme="default"] {
+  --bn-colour-bg: light-dark(#ffffff,#111111);
+  --bn-colour-text: light-dark(#1a1a1a,#e5e7eb);
+  --bn-colour-muted: light-dark(#6b7280,#9ca3af);
+  --bn-colour-border: light-dark(#e5e7eb,#2d2d2d);
+  --bn-colour-accent: light-dark(#007aff,#0a84ff);
+  --bn-colour-quote-bg: light-dark(#f9fafb,#1a1a1a);
+  --bn-colour-badge-bg: light-dark(#f3f4f6,#252525);
+  --bn-colour-badge-text: light-dark(#374151,#d1d5db);
+  --bn-colour-border-hover: light-dark(#d1d5db,#3a3a3a);
+  --bn-colour-shadow: light-dark(rgba(0,0,0,.1),rgba(0,0,0,.4));
+  --bn-off-track: light-dark(#c7ccd1,#3a3f45);
+  --sys-red: light-dark(#c9342b,#ff453a);
+  --sys-orange: light-dark(#c93400,#ff9f0a);
+}
+[data-color-theme="edo"] {
+  --bn-colour-bg: light-dark(#fdfbf7,#1a1816);
+  --bn-colour-text: light-dark(#1b2230,#e8e3d6);
+  --bn-colour-muted: light-dark(#4a698a,#7ba8a0);
+  --bn-colour-border: light-dark(#d4c9a8,#2d2820);
+  --bn-colour-accent: light-dark(#0f5c9e,#4d9fe0);
+  --bn-colour-quote-bg: light-dark(#f0e9d8,#211e18);
+  --bn-colour-badge-bg: light-dark(#e8dfc9,#2d2820);
+  --bn-colour-badge-text: light-dark(#2d3654,#c4b898);
+  --bn-colour-border-hover: light-dark(#b8ad91,#4a4030);
+  --bn-colour-shadow: light-dark(rgba(30,20,10,.12),rgba(0,0,0,.4));
+  --bn-off-track: light-dark(#c9bd9c,#4a4030);
+}
+* { box-sizing:border-box; }
+html,body { margin:0; padding:0; }
+body { background:var(--bn-colour-bg); color:var(--bn-colour-text);
+  font-family:var(--bn-font-body); font-size:var(--bn-text-body); line-height:1.5;
+  -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1020px; margin:0 auto; padding:clamp(1.25rem,3vw,3rem) clamp(1rem,3vw,2rem) 6rem; }
+.masthead { border-bottom:1px solid var(--bn-colour-border); padding-bottom:var(--bn-space-lg); margin-bottom:var(--bn-space-lg); }
+.eyebrow { font-size:var(--bn-text-caption); letter-spacing:.08em; text-transform:uppercase; color:var(--bn-colour-muted); font-weight:490; }
+.masthead h1 { font-size:clamp(1.5rem,4vw,2rem); margin:.35rem 0 .5rem; font-weight:490; }
+.masthead p { font-size:var(--bn-text-body); color:var(--bn-colour-muted); max-width:74ch; margin:.4rem 0; }
+.controls { display:flex; gap:.4rem; align-items:center; margin-bottom:var(--bn-space-lg); }
+.controls .lbl { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); text-transform:uppercase; letter-spacing:.05em; margin-right:.3rem; }
+.pbtn { font:inherit; font-size:var(--bn-text-label); font-weight:490; padding:.28rem .7rem; border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-pill); background:var(--bn-colour-bg); color:var(--bn-colour-text); cursor:pointer; }
+.pbtn.on { background:var(--bn-colour-accent); border-color:var(--bn-colour-accent); color:#fff; }
+.key { display:flex; gap:1.4rem; flex-wrap:wrap; font-size:var(--bn-text-label); color:var(--bn-colour-muted);
+  border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-md); padding:.7rem 1rem; margin-bottom:var(--bn-space-xl); }
+.key b { font-weight:490; color:var(--bn-colour-text); }
+.key .sw-a { display:inline-block; width:26px; height:13px; border:1px solid var(--bn-colour-border-hover); border-radius:2px; background:var(--bn-colour-bg); vertical-align:-2px; margin-right:.4rem; }
+.key .sw-c { display:inline-block; width:26px; height:13px; border-radius:2px; vertical-align:-2px; margin-right:.4rem;
+  background:repeating-linear-gradient(135deg,transparent 0 4px,var(--bn-colour-border) 4px 5px); border:1px solid var(--bn-colour-border); }
+.sec-head { margin:2.6rem 0 .9rem; }
+.sec-head h2 { font-size:var(--bn-text-title); font-weight:490; margin:0 0 .2rem; }
+.sec-head .sub { color:var(--bn-colour-muted); font-size:var(--bn-text-label); margin:0; max-width:74ch; }
+.frame { border:1px solid var(--bn-colour-border-hover); border-radius:var(--bn-radius-lg); overflow:hidden; background:var(--bn-colour-quote-bg); margin-bottom:.9rem; }
+.frame-bar { display:flex; align-items:center; gap:.45rem; padding:.5rem .8rem; background:var(--bn-colour-badge-bg); border-bottom:1px solid var(--bn-colour-border); }
+.frame-bar .tl { width:10px; height:10px; border-radius:50%; background:var(--bn-off-track); }
+.frame-bar .cap { margin-left:.5rem; font-size:var(--bn-text-badge); font-family:var(--bn-font-mono); color:var(--bn-colour-muted); }
+.frame-body { padding:1.9rem 1.4rem; display:flex; justify-content:center; gap:2.4rem; flex-wrap:wrap; align-items:flex-start; }
+.comm { border-left:3px solid var(--bn-colour-accent); padding:1rem 1.2rem; margin:0 0 2.4rem;
+  background:repeating-linear-gradient(135deg,transparent 0 7px,light-dark(rgba(0,0,0,.022),rgba(255,255,255,.022)) 7px 8px); }
+.comm .tag { font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); text-transform:uppercase; letter-spacing:.08em; color:var(--bn-colour-accent); font-weight:490; }
+.comm h3 { font-size:var(--bn-text-label); font-weight:490; margin:.9rem 0 .3rem; }
+.comm p { font-size:var(--bn-text-label); color:var(--bn-colour-muted); max-width:78ch; margin:.35rem 0; }
+.comm code { font-family:var(--bn-font-mono); font-size:.95em; background:var(--bn-colour-badge-bg); padding:.05rem .3rem; border-radius:var(--bn-radius-sm); color:var(--bn-colour-badge-text); }
+.comm .warn { color:var(--sys-orange); font-weight:490; }
+table.m { border-collapse:collapse; font-size:var(--bn-text-badge); margin:.6rem 0 .2rem; width:100%; max-width:70ch; }
+table.m th, table.m td { text-align:left; padding:.22rem .7rem .22rem 0; border-bottom:1px solid var(--bn-colour-border); vertical-align:top; }
+table.m th { color:var(--bn-colour-text); font-weight:490; }
+table.m td { color:var(--bn-colour-muted); }
+table.m code { background:none; padding:0; color:var(--bn-colour-badge-text); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   ARTEFACT — native macOS. Nothing below this line uses a --bn-* token.
+   Every number is transcribed from ReAnalyseConfirmSheet.swift or from
+   macOS system metrics. See the metrics table in the commentary.
+   ══════════════════════════════════════════════════════════════════════ */
+.mac { font-family:-apple-system, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing:antialiased; }
+.mac.lt { color-scheme:light; }
+.mac.dk { color-scheme:dark; }
+
+/* the host window a sheet drops out of */
+.win { width:520px; border-radius:10px; overflow:hidden;
+  background:light-dark(#f6f6f6,#2a2a2c);
+  box-shadow:0 22px 60px rgba(0,0,0,.30), 0 0 0 .5px light-dark(rgba(0,0,0,.16),rgba(255,255,255,.10));
+  position:relative; }
+.win-tb { height:38px; display:flex; align-items:center; gap:8px; padding:0 13px;
+  background:light-dark(#e9e9e9,#3a3a3c);
+  border-bottom:.5px solid light-dark(rgba(0,0,0,.13),rgba(255,255,255,.10)); }
+.win-tb i { width:12px; height:12px; border-radius:50%; display:block; }
+.win-tb .r { background:#ff5f57; } .win-tb .y { background:#febc2e; } .win-tb .g { background:#28c840; }
+.win-tb .t { margin-left:6px; font-size:13px; font-weight:590; color:light-dark(rgba(0,0,0,.75),rgba(255,255,255,.8)); }
+.win-body { height:330px; background:light-dark(#fff,#1e1e1e); }
+.win-dim { position:absolute; inset:38px 0 0 0; background:rgba(0,0,0,.20); }
+.win .msheet { position:absolute; top:14px; left:50%; transform:translateX(-50%); }
+
+/* ── THE SHEET ── .frame(width: 420) · .padding(22) · VStack spacing 14 ── */
+.msheet {
+  width:420px; padding:22px;
+  display:flex; flex-direction:column; align-items:flex-start; gap:14px;
+  border-radius:10px;
+  background:light-dark(#ececec,#323232);          /* windowBackgroundColor */
+  box-shadow:0 16px 44px rgba(0,0,0,.32), 0 0 0 .5px light-dark(rgba(0,0,0,.18),rgba(255,255,255,.10));
+  color:light-dark(rgba(0,0,0,.85),rgba(255,255,255,.85));   /* labelColor */
+}
+.msheet .icn { width:26px; height:26px; color:light-dark(rgba(0,0,0,.5),rgba(255,255,255,.55)); }
+.msheet .icn svg { width:100%; height:100%; display:block; }
+/* .font(.headline) — macOS 13pt semibold */
+.msheet .ttl { font-size:13px; line-height:16px; font-weight:600; margin:0; }
+/* .font(.callout) + .secondary — macOS 12pt regular */
+.msheet .sub { font-size:12px; line-height:15px; font-weight:400; margin:0;
+  color:light-dark(rgba(0,0,0,.5),rgba(255,255,255,.55)); }
+/* the counted block — inner VStack spacing 3, .padding(.vertical, 2) */
+.msheet .loss { display:flex; flex-direction:column; gap:3px; padding:2px 0; margin:0; }
+.msheet .loss .hd { font-size:12px; line-height:15px; font-weight:500; }
+.msheet .loss .ln { font-size:12px; line-height:15px; font-weight:400; padding-left:12px;
+  color:light-dark(rgba(0,0,0,.5),rgba(255,255,255,.55)); }
+/* HStack { Spacer(); Cancel; Re-analyse } .padding(.top, 4) */
+.msheet .btns { align-self:stretch; display:flex; justify-content:flex-end; gap:10px; padding-top:4px; }
+.mbtn { font:inherit; font-size:13px; line-height:1; height:22px; min-width:66px; padding:0 13px;
+  border-radius:6px; border:.5px solid light-dark(rgba(0,0,0,.20),rgba(255,255,255,.14));
+  background:light-dark(#fff,#5c5c5e); color:light-dark(rgba(0,0,0,.85),rgba(255,255,255,.85));
+  box-shadow:0 .5px 1px light-dark(rgba(0,0,0,.10),rgba(0,0,0,.30)); cursor:default; }
+/* .keyboardShortcut(.defaultAction) — the default button carries the accent fill */
+.mbtn.def { background:light-dark(#007aff,#0a84ff); border-color:transparent; color:#fff;
+  box-shadow:0 .5px 1.5px rgba(0,0,0,.22); }
+/* role: .destructive — the LABEL goes red; the bezel stays ordinary */
+.mbtn.destr { color:light-dark(#d70015,#ff453a); }
+.msheet.wide-name .ttl { max-width:376px; }
+.stateno { font-family:var(--bn-font-mono); font-size:var(--bn-text-micro); color:var(--bn-colour-muted);
+  text-transform:uppercase; letter-spacing:.06em; text-align:center; padding-top:.7rem; }
+.col { display:flex; flex-direction:column; align-items:center; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+<style>
+/* ── Additions for this page: the save panel, a menu, a pop-up, a Finder list.
+   Native macOS again: no --bn-* token below this line. Metrics are AppKit's
+   (NSSavePanel compact form, NSPopUpButton, NSMenu), measured by eye on
+   macOS 26, so they are close, not exact. ── */
+.win.tall { width:640px; }
+.win.tall .win-body { height:420px; }
+/* macOS 26 draws a sheet as a rounded card over the top of the window, as
+   reanalyse-sheet-pixels.html (the shipped sheet) does. */
+.pg { padding:26px 54px; font-family:-apple-system, "SF Pro Text", sans-serif; color:light-dark(#1d1d1f,#e5e5e7); }
+.pg h1 { font-size:22px; font-weight:600; margin:0 0 10px; }
+.pg p { font-size:13px; line-height:19px; margin:0 0 9px; color:light-dark(#3a3a3c,#c7c7cc); }
+.pg .card { border:1px solid light-dark(#e3e3e3,#3a3a3c); border-radius:8px; padding:9px 11px; margin:10px 0; font-size:12px; color:light-dark(#555,#aaa); }
+/* the save panel, compact form, as a sheet */
+.spanel { position:absolute; top:14px; left:50%; transform:translateX(-50%); width:470px;
+  background:light-dark(#ececec,#323232); border-radius:10px;
+  box-shadow:0 16px 44px rgba(0,0,0,.32), 0 0 0 .5px light-dark(rgba(0,0,0,.18),rgba(255,255,255,.10));
+  color:light-dark(rgba(0,0,0,.85),rgba(255,255,255,.85)); font-size:13px; }
+.spanel .rows { padding:18px 22px 10px; display:grid; grid-template-columns:auto 1fr; gap:9px 8px; align-items:center; }
+.spanel .lab { text-align:right; color:light-dark(rgba(0,0,0,.85),rgba(255,255,255,.85)); }
+.fld { height:22px; border-radius:5px; padding:0 7px; display:flex; align-items:center;
+  background:light-dark(#fff,#1e1e1e); border:.5px solid light-dark(rgba(0,0,0,.22),rgba(255,255,255,.16)); }
+.fld .sel { background:light-dark(#b3d7ff,#3f638b); border-radius:2px; padding:0 1px; }
+.fld.tags { color:light-dark(rgba(0,0,0,.3),rgba(255,255,255,.3)); }
+.pop { height:22px; border-radius:5px; padding:0 6px 0 9px; display:inline-flex; align-items:center; justify-content:space-between; gap:18px; min-width:180px;
+  background:light-dark(#fff,#5c5c5e); border:.5px solid light-dark(rgba(0,0,0,.2),rgba(255,255,255,.14)); box-shadow:0 .5px 1px rgba(0,0,0,.12); }
+.pop .chev { width:16px; height:16px; border-radius:4px; background:light-dark(#007aff,#0a84ff); color:#fff; font-size:9px; display:flex; align-items:center; justify-content:center; }
+.spanel .expand { width:22px; height:22px; border-radius:5px; background:light-dark(#fff,#5c5c5e); border:.5px solid light-dark(rgba(0,0,0,.2),rgba(255,255,255,.14)); display:flex; align-items:center; justify-content:center; font-size:9px; }
+.spanel .acc { border-top:.5px solid light-dark(rgba(0,0,0,.14),rgba(255,255,255,.10)); padding:12px 22px 4px 22px; }
+.spanel .acc .r { display:grid; grid-template-columns:76px 1fr; gap:8px; align-items:center; margin-bottom:9px; }
+.chk { display:flex; gap:7px; align-items:flex-start; }
+.chk .bx { flex:none; width:14px; height:14px; border-radius:3.5px; margin-top:1px; background:light-dark(#007aff,#0a84ff); color:#fff; font-size:10px; line-height:14px; text-align:center; }
+.chk .bx.off { background:light-dark(#fff,#5c5c5e); border:.5px solid light-dark(rgba(0,0,0,.25),rgba(255,255,255,.2)); }
+.hint { font-size:11px; line-height:14px; color:light-dark(rgba(0,0,0,.5),rgba(255,255,255,.55)); margin:3px 0 0 21px; }
+.spanel .btns { display:flex; justify-content:flex-end; gap:10px; padding:10px 22px 18px; }
+/* a menu */
+.menu { width:250px; padding:5px; border-radius:9px; font-size:13px;
+  background:light-dark(rgba(246,246,246,.97),rgba(40,40,42,.97));
+  box-shadow:0 10px 32px rgba(0,0,0,.26), 0 0 0 .5px light-dark(rgba(0,0,0,.18),rgba(255,255,255,.14));
+  color:light-dark(rgba(0,0,0,.85),rgba(255,255,255,.85)); }
+.menu .it { display:flex; justify-content:space-between; padding:3px 10px; border-radius:5px; height:22px; align-items:center; }
+.menu .it.hi { background:light-dark(#007aff,#0a84ff); color:#fff; }
+.menu .it .k { color:light-dark(rgba(0,0,0,.4),rgba(255,255,255,.4)); }
+.menu .it.hi .k { color:rgba(255,255,255,.8); }
+.menu .sep { height:.5px; margin:5px 10px; background:light-dark(rgba(0,0,0,.14),rgba(255,255,255,.12)); }
+.menu .it .tk { width:14px; display:inline-block; }
+.menus { display:flex; align-items:flex-start; gap:0; }
+.menus .menu + .menu { margin-left:-6px; margin-top:52px; }
+/* a Finder list */
+.finder { width:420px; border-radius:10px; overflow:hidden; font-size:13px;
+  background:light-dark(#fff,#1e1e1e); box-shadow:0 14px 40px rgba(0,0,0,.22), 0 0 0 .5px light-dark(rgba(0,0,0,.16),rgba(255,255,255,.10));
+  color:light-dark(rgba(0,0,0,.85),rgba(255,255,255,.85)); }
+.finder .row { padding:3px 14px; display:flex; gap:7px; align-items:center; }
+.finder .row:nth-child(even) { background:light-dark(#f4f5f5,#262628); }
+.finder .ic { width:16px; height:13px; border-radius:2px; background:light-dark(#6db3f2,#4a90d9); }
+.finder .ic.f { background:light-dark(#d8d8d8,#5a5a5c); height:15px; width:12px; }
+.finder .in1 { padding-left:32px; } .finder .in2 { padding-left:50px; }
+/* NSAlert on macOS 26: narrow, centred, the app icon on top. */
+.nsalert { position:absolute; top:14px; left:50%; transform:translateX(-50%); width:260px; padding:20px 16px 16px;
+  border-radius:12px; text-align:center; background:light-dark(#ececec,#323232);
+  box-shadow:0 16px 44px rgba(0,0,0,.32), 0 0 0 .5px light-dark(rgba(0,0,0,.18),rgba(255,255,255,.10));
+  color:light-dark(rgba(0,0,0,.85),rgba(255,255,255,.85)); font-size:11px; }
+.nsalert .appicon { width:56px; height:56px; margin:0 auto 10px; border-radius:13px;
+  background:linear-gradient(160deg,#4d9fe0,#0f5c9e); box-shadow:0 1px 3px rgba(0,0,0,.25); }
+.nsalert .t { font-size:13px; font-weight:700; line-height:16px; margin:0 0 6px; }
+.nsalert .i { font-size:11px; line-height:14px; margin:0 0 14px; }
+.nsalert .b { display:flex; gap:8px; }
+.nsalert .b .mbtn { flex:1; min-width:0; padding:0 6px; }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+
+<div class="masthead">
+  <div class="eyebrow">Proposal · desktop · Notebook · 8 Dec 2026</div>
+  <h1>Export Notebook on the Mac: the system’s own save panel, as a sheet</h1>
+  <p>Owner, 8 Dec 2026: “propose native macOS save as dialogs for the save notebook as, using modals, follow the HIG.” Today the Mac app shows the web page’s Export dialog first, then a second, app-wide save panel that floats free of the window. This proposal puts it in one place: the save panel drops from the window as a sheet, with the format and the names choice in it.</p>
+  <p>Nothing here is built. Every word in the frames is a shipped string unless the frame’s bar names it as new; the new ones are in the string plan at the end.</p>
+</div>
+
+<div class="controls">
+  <span class="lbl">Page palette</span>
+  <button class="pbtn on" onclick="setPal('default', this)">Default</button>
+  <button class="pbtn" onclick="setPal('edo', this)">Edo</button>
+</div>
+<div class="key">
+  <span><span class="sw-a"></span><b>Artefact</b>: native macOS pixels, drawn by eye from AppKit. No labels that aren’t in the product.</span>
+  <span><span class="sw-c"></span><b>Commentary</b>: hatched. Why, what it reuses, and what is yours to decide.</span>
+</div>
+
+<!-- ═════════════════════════ 1. The way in ═════════════════════════ -->
+<div class="sec-head">
+  <h2>1. The way in: the menus stay as you ruled them</h2>
+  <p class="sub">File on the Notebook lens. Each row opens the same panel, with its format already chosen.</p>
+</div>
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">File menu · Notebook lens · as built 4 Dec, unchanged</span></div>
+  <div class="frame-body">
+    <div class="mac lt menus">
+      <div class="menu">
+        <div class="it"><span>Export Report…</span><span class="k">⇧⌘E</span></div>
+        <div class="it"><span>Export Notebook…</span><span class="k"></span></div>
+        <div class="it hi"><span>Save Notebook As</span><span class="k">›</span></div>
+      </div>
+      <div class="menu" style="width:150px">
+        <div class="it hi"><span>Markdown…</span></div>
+        <div class="it"><span>Word…</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="comm">
+  <span class="tag">Commentary</span>
+  <p>Export Notebook… presets the format to the web page; Markdown… and Word… preset theirs. The toolbar’s Export popover on this lens does the same and also passes its names switch, which it asks first (your 3 Dec ruling), into the panel’s checkbox, as Export Report already does with <code>?anonymise=</code>.</p>
+  <p><b>One HIG point to put to you, not changed here:</b> in the HIG’s File menu, “Save As…” saves a copy of the document in its own format; writing it in another format is “Export As…” (Preview), or “Export To ›” (Pages, Keynote, Numbers). The notebook’s own format is the notebook, so Markdown and Word are exports. See question 1.</p>
+</div>
+
+<!-- ═════════════════════════ 2. The panel ═════════════════════════ -->
+<div class="sec-head">
+  <h2>2. The save panel, attached to the window</h2>
+  <p class="sub">Compact form (the disclosure button opens the full browser). Format and names live in the panel’s accessory, as in Preview’s Export….</p>
+</div>
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">File ▸ Export Notebook… · light · new words: “Export As:”, “Format:”, “Web Page (HTML)”</span></div>
+  <div class="frame-body">
+    <div class="mac lt">
+      <div class="win tall">
+        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Checkout study</span></div>
+        <div class="win-body"><div class="pg"><h1>Checkout findings</h1><p>People missed the basket total. Four of six looked twice before they found it, and two gave up.</p><div class="card">“I couldn’t find the basket total” · p3 · 12:34</div><p>Next steps</p></div></div>
+        <div class="spanel">
+          <div class="rows">
+            <span class="lab">Export As:</span><span class="fld"><span class="sel">Checkout findings</span>.html</span>
+            <span class="lab">Tags:</span><span class="fld tags"></span>
+            <span class="lab">Where:</span><span style="display:flex;gap:6px"><span class="pop" style="flex:1"><span>Documents</span><span class="chev">⌃⌄</span></span><span class="expand">⌄</span></span>
+          </div>
+          <div class="acc">
+            <div class="r"><span class="lab">Format:</span><span><span class="pop"><span>Web Page (HTML)</span><span class="chev">⌃⌄</span></span></span></div>
+            <div class="chk"><span class="bx off"></span><span>Remove participant names from labels</span></div>
+            <div class="hint">Strips participant names from metadata, filenames, and speaker labels, leaving codes (p1, p2). Moderators and observers keep their names. Names spoken inside quotes are NOT removed.</div>
+          </div>
+          <div class="btns"><button class="mbtn">Cancel</button><button class="mbtn def">Export</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">File ▸ Save Notebook As ▸ Markdown… · dark · the Format pop-up open · new words: “Word Document”</span></div>
+  <div class="frame-body">
+    <div class="mac dk">
+      <div class="win tall">
+        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Checkout study</span></div>
+        <div class="win-body"><div class="pg"><h1>Checkout findings</h1><p>People missed the basket total. Four of six looked twice before they found it, and two gave up.</p></div></div>
+        <div class="spanel">
+          <div class="rows">
+            <span class="lab">Export As:</span><span class="fld"><span class="sel">Checkout findings</span>.md</span>
+            <span class="lab">Tags:</span><span class="fld tags"></span>
+            <span class="lab">Where:</span><span style="display:flex;gap:6px"><span class="pop" style="flex:1"><span>Documents</span><span class="chev">⌃⌄</span></span><span class="expand">⌄</span></span>
+          </div>
+          <div class="acc" style="position:relative">
+            <div class="r"><span class="lab">Format:</span><span><span class="pop"><span>Markdown</span><span class="chev">⌃⌄</span></span></span></div>
+            <div class="menu" style="position:absolute;left:96px;top:-14px;width:190px">
+              <div class="it"><span><span class="tk"></span>Web Page (HTML)</span></div>
+              <div class="it hi"><span><span class="tk">✓</span>Markdown</span></div>
+              <div class="it"><span><span class="tk"></span>Word Document</span></div>
+            </div>
+            <div class="chk"><span class="bx"> ✓</span><span>Remove participant names from labels</span></div>
+            <div class="hint">Strips participant names from metadata, filenames, and speaker labels, leaving codes (p1, p2). Moderators and observers keep their names. Names spoken inside quotes are NOT removed.</div>
+          </div>
+          <div class="btns"><button class="mbtn">Cancel</button><button class="mbtn def">Export</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="comm">
+  <span class="tag">Commentary</span>
+  <h3>Why a sheet</h3>
+  <p>The HIG asks for a save panel attached to the window it saves from, so the person can see which notebook they are exporting and keep working in other windows. Today’s panel is <code>runModal()</code>: app-wide and free-floating (<code>WebView.swift</code>, <code>chooseSaveDestination</code>). Proposed: <code>beginSheetModal(for:)</code> on the report window. Export Report’s panel shares that code, so it would become a sheet in the same change (question 5).</p>
+  <h3>Why the format is in the panel</h3>
+  <p>Preview’s Export… and TextEdit’s Save put the format in a pop-up in the panel. Changing it swaps the extension in the name field. The pop-up sets <code>allowedContentTypes</code> to the one chosen type each time, since AppKit swaps nothing if all three are allowed at once. It remembers the last choice, so the three menu rows are just ways into the one panel. The names checkbox is the one Export Report’s panel already has (<code>ExportAccessoryView.swift</code>), with the same strings.</p>
+  <p><b>This checkbox changes a ruling of yours.</b> On 3 Dec you put the names choice in the Export popover, “first and only there” (<code>NotebookExportDialog.tsx</code>). The File menu rows ask nothing and export with names shown, and the design doc still asks whether they should (§20, “should the File menu items ask too?”). The checkbox answers that: the same control in the same place for both exports, preset from the popover when you come that way. Leaving it out keeps your ruling as it stands. Question 0.</p>
+  <h3>The order: the panel before any work</h3>
+  <p>Today the panel appears only after the server has built the file. With clips that takes minutes, so the question “where?” would come at the end. Proposed order:</p>
+  <ol>
+    <li>Save the notebook from whichever window holds the pen.</li>
+    <li>Show the panel.</li>
+    <li>Run the name check, if names are removed.</li>
+    <li>Download to the chosen place. The anonymised refetch already does this (<code>chosenDestination</code>).</li>
+  </ol>
+  <p>With names removed, the server runs the check again as part of the export and refuses on a hit unless told Export Anyway. Then a save from another window between the alert and the export can't slip a name through.</p>
+  <h3>What it saves, and what it is called</h3>
+  <p>The name field starts with the notebook’s title (“Checkout findings”), as Pages starts with the document’s name. Today the server suggests <code>Checkout-study-notebook.md</code>, from the project name. The label reads “Export As:” and the button Export, for every format, as Pages’ and Keynote’s export panels do (<code>nameFieldLabel</code>, <code>prompt</code>). The web dialog says Save for Markdown and Word (<code>buttons.save</code>); one panel gets one word. It remembers the last folder per format (<code>persistLastSaveDirectory</code>, already built).</p>
+  <h3>What goes away on the Mac</h3>
+  <p>The web Export dialog (<code>NotebookExportDialog.tsx</code>) no longer shows in the app: the panel replaces it. A browser keeps it, because a browser has no save panel to put options in.</p>
+</div>
+
+<!-- ═════════════════════════ 3. The name check ═════════════════════════ -->
+<div class="sec-head">
+  <h2>3. If names are removed and your writing names someone</h2>
+  <p class="sub">After Export, before anything is written. It appears only when the check finds something.</p>
+</div>
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">An NSAlert sheet · light · new words: the title and text split from the shipped one (question 3)</span></div>
+  <div class="frame-body">
+    <div class="mac lt">
+      <div class="win">
+        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Checkout study</span></div>
+        <div class="win-body"></div>
+        <div class="win-dim"></div>
+        <div class="nsalert">
+          <div class="appicon"></div>
+          <p class="t">Your writing may name participants in 3 places.</p>
+          <p class="i">Removing names covers labels, not what you wrote.</p>
+          <div class="b"><button class="mbtn">Cancel</button><button class="mbtn">Export Anyway</button></div>
+        </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="comm">
+  <span class="tag">Commentary</span>
+  <p>This is the web dialog’s name check (<code>dialog.namesFound</code>, <code>dialog.exportAnyway</code>), moved into an <code>NSAlert</code> sheet. Your spec (§12.3) put the check before the panel, but the names choice now lives in the panel, so the check runs once you press Export. Nothing has been written yet, so Cancel loses nothing.</p>
+  <p><b>No default button.</b> The worry is a Return pressed without reading. Your 22 Aug rule says the answer is no default button, never Cancel as default. Cancel leads and Export Anyway trails. Neither is red, because you chose to export.</p>
+  <p><b>Built as an <code>NSAlert</code></b>, not a hand-made sheet: AppKit lays it out, so a long German title stacks the buttons instead of cutting them off. Export Anyway is added first and Cancel second, then the default is cleared. Escape is set on Cancel explicitly, because AppKit only gives Escape to a button called “Cancel” in the system’s language, and the app’s language can differ. It uses the plain app icon (the HIG keeps the caution badge for data loss; question 8).</p>
+  <p>The HIG asks that alert titles not wrap past two lines, so the shipped two-sentence string is split into a title and text (question 3). Your spec also had a Show button that marks each place in the page. It was never built, so it is left out.</p>
+</div>
+
+<!-- ═════════════════════════ 4. Open clips ═════════════════════════ -->
+<div class="sec-head">
+  <h2>4. With open clips: a folder, not a zip</h2>
+  <p class="sub">An open clip travels with the export (your 3 Dec ruling). In a browser that has to be a zip. On the Mac, the panel can save a folder.</p>
+</div>
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">Finder after Export, with two clips open in the notebook · no new words</span></div>
+  <div class="frame-body">
+    <div class="mac lt">
+      <div class="finder">
+        <div class="row"><span class="ic"></span>Checkout findings</div>
+        <div class="row in1"><span class="ic f"></span>notebook.html</div>
+        <div class="row in1"><span class="ic"></span>clips</div>
+        <div class="row in2"><span class="ic f"></span>01 p3 12-34.mp4</div>
+        <div class="row in2"><span class="ic f"></span>02 p5 03-10.mp4</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="comm">
+  <span class="tag">Commentary</span>
+  <p>The name field then reads “Checkout findings” with no extension, and Export makes that folder: the page with <code>clips/</code> beside it, named as the share export already names them (<code>notebook_share.py</code>, <code>notebook_render.py</code>), which is your spec’s §12.3 shape. Keynote’s HTML export does the same. The browser keeps its zip (<code>…notebook.zip</code>, as built). Question 4.</p>
+  <p><b>While the clips are made</b>, which can take minutes, the window carries on. The sidebar row says “Exporting…”, as it does for Export Report (<code>isExportingReport</code>). If a clip can’t be made, an informational alert sheet says so (<code>dialog.clipsMissing</code>), with OK as the default and Show in Finder. By then the files are on disk, so its words must say what was saved. The shipped Mac string is <code>clips.revealMac</code>, “Reveal in Finder”; current macOS menus say “Show in Finder” (question 6). A finished export says nothing: on the Mac, a save that worked is silent.</p>
+</div>
+
+<!-- ═════════════════════════ Decisions ═════════════════════════ -->
+<div class="sec-head"><h2>Yours to decide</h2></div>
+<div class="comm">
+  <span class="tag">Commentary · questions, each with a recommendation</span>
+  <p><b>0. Where the names choice lives on the Mac.</b> In the panel, as Export Report’s does, with the switch taken out of the native Export popover, so the choice is made in one place (<b>recommended</b>; the reviewer’s point, and the 28 Jul rule in <code>MenuCommands.swift</code>: “one command, one dialog”). This reverses your 3 Dec ruling, that names are chosen in the popover “first and only there”, and answers the open question about the File menu rows. Or keep your ruling: no checkbox, the popover’s choice rides along, and the File menu exports with names shown, as built.</p>
+  <p><b>1. The menu’s words.</b> Keep “Save Notebook As ›” (your 3 Dec ruling), or follow the HIG: <b>recommended</b>, one row, “Export Notebook…”, with the Format pop-up doing the rest, as Preview does. The middle way is “Export Notebook As ›” with Web Page…, Markdown…, Word…, as Pages’ “Export To ›” does.</p>
+  <p><b>2. The file’s name.</b> The notebook’s title (<b>recommended</b>, as Pages and Notes do), or today’s project name plus “notebook”.</p>
+  <p><b>3. The alert’s words.</b> Use the shipped two-sentence string as the title, drawn above and with no new strings; or split it into a short title, “Your writing may name participants”, and the rest as the text below (<b>recommended</b>, two new keys in 21 languages).</p>
+  <p><b>4. Clips.</b> A folder on the Mac (<b>recommended</b>), or the zip everywhere.</p>
+  <p><b>5. Export Report too.</b> Move its panel to a sheet in the same change (<b>recommended</b>; it is the same code), or leave it.</p>
+  <p><b>7. Progress and stopping.</b> A long clip export shows “Making the clips (2 of 5)…” (<code>dialog.makingClips</code>, shipped) on the sidebar row, with a way to stop it, and Finder draws the folder filling. Today the row says only “Exporting…”. This is new UI, so it gets drawn for you before it is built (<b>recommended</b>). Or keep “Exporting…”.</p>
+  <p><b>8. The alert’s icon.</b> The plain app icon (<b>recommended</b>; the HIG keeps the caution badge for possible loss of data), or the caution badge, on the view that naming a participant is a kind of loss.</p>
+  <p><b>6. “Reveal in Finder”.</b> Rename the shipped Mac string to “Show in Finder”, macOS’s current word (<b>recommended</b>; one key in 21 languages), or keep it.</p>
+</div>
+
+<div class="sec-head"><h2>Build notes, from the HIG review</h2></div>
+<div class="comm">
+  <span class="tag">Commentary · for whoever builds it</span>
+  <ul>
+    <li><b>The accessory sizes itself.</b> <code>ExportAccessoryView</code> is fixed at 380×70 and would clip with a Format row and the German hint. It should take the panel’s width and its own fitting height (<code>docs/design-control-labels.md</code>).</li>
+    <li><b>Hide extension.</b> <code>canSelectHiddenExtension</code>, then apply the choice to the written file. AppKit only does that for <code>NSDocument</code> apps.</li>
+    <li><b>Two windows on one notebook.</b> An export that is running belongs to the project, not the window. It dims Export Notebook in every window of that project, survives its window closing, and asks before Quit, as Safari does with downloads. The server’s 409 while a job runs stays as the backstop.</li>
+    <li><b>VoiceOver.</b> The pop-up is labelled “Format”, the hint is the checkbox’s accessibility hint, and a finished or failed export is announced.</li>
+    <li><b>The folder.</b> It is written beside the target and swapped in, so a Replace is never half done. Its last place is remembered under its own key, since a folder has no extension. Test what the panel does when the name typed is an existing folder.</li>
+    <li><b>Export Report</b> moves to a sheet in the same change. The seams <code>chooseSaveDestination</code> and <code>showAlert</code> become callbacks, with <code>runModal()</code> kept only for a window that has gone.</li>
+  </ul>
+</div>
+
+<div class="sec-head"><h2>String plan</h2></div>
+<div class="comm">
+  <span class="tag">Commentary · words</span>
+  <table class="m">
+    <tr><th>Where</th><th>Words</th><th>Key</th></tr>
+    <tr><td>Panel accessory</td><td>Remove participant names from labels, and its hint</td><td><code>common.export.anonymise</code>, <code>anonymiseHint</code> (shipped)</td></tr>
+    <tr><td>Panel button</td><td>Export</td><td><code>common.buttons.export</code> (shipped)</td></tr>
+    <tr><td>Panel accessory</td><td>Format:</td><td><b>new</b></td></tr>
+    <tr><td>Format pop-up</td><td>Web Page (HTML) · Markdown · Word Document</td><td><b>new</b>, three keys. “Web Page” is TextEdit’s name for HTML.</td></tr>
+    <tr><td>Alert</td><td>Your writing may name participants in n places. · Removing names covers labels, not what you wrote.</td><td><b>new</b> if split (question 3): a title with plurals and a text, from the shipped <code>notebook.dialog.namesFound</code></td></tr>
+    <tr><td>Alert</td><td>Cancel · Export Anyway</td><td><code>common.buttons.cancel</code>, <code>notebook.dialog.exportAnyway</code> (shipped)</td></tr>
+    <tr><td>Panel</td><td>Export As:</td><td><b>new</b></td></tr>
+    <tr><td>Alert</td><td>n clips couldn’t be made… · Show in Finder</td><td><code>notebook.dialog.clipsMissing</code>, <code>common.export.clips.revealMac</code> (shipped)</td></tr>
+  </table>
+  <p>The new keys go into all 21 locales. The format list is the one the copy session is making shared across export, copy and this panel, so the pop-up reads its labels from there (owner, 8 Dec: “these sessions should share code”).</p>
+</div>
+
+</div>
+<script>
+function setPal(p, btn) {
+  document.documentElement.setAttribute('data-color-theme', p);
+  document.querySelectorAll('.controls .pbtn').forEach(b => b.classList.toggle('on', b === btn));
+}
+</script>
+</body>
+</html>

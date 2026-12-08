@@ -671,6 +671,28 @@ _Superseded by §17 decision 2 (3 Dec): open clips always travel; there is no "I
 - The save panel's accessory has Anonymise and Include the open clips.
 - The name check runs **before** the save panel, as an alert, when names are removed.
 
+_As built (3–4 Dec): on the Mac, the web page's Export dialog (`NotebookExportDialog.tsx`) shows first, then an app-modal save panel (`runModal()` in `WebView.swift`) with no accessory. With open clips it downloads a zip._
+
+**Proposal, 8 Dec 2026: the Mac's own save panel, as a sheet** (owner: "propose native macOS save as dialogs for the save notebook as, using modals, follow the HIG"). Mockup with commentary and the owner's questions: `docs/mockups/notebook-save-panel.html`. Not built; it waits on the owner's answers.
+- **One sheet:** every menu row and the Export popover open `NSSavePanel` on the report window (`beginSheetModal(for:)`), with the format already chosen. On the Mac the web dialog no longer shows; a browser keeps it.
+- **The accessory:** a Format pop-up (Web Page, Markdown, Word) that swaps the file's extension, and Export Report's names checkbox and hint. **The checkbox reverses the 3 Dec ruling** that names are chosen in the Export popover "first and only there"; that's the owner's question 0.
+- **The name field** starts with the notebook's title. The button says Export.
+- **The name check** runs after Export and before anything is written. It's an `NSAlert` sheet with the shipped strings, Cancel and Export Anyway, and no default button.
+- **With open clips:** a folder, holding `notebook.html` and `clips/`, rather than the zip. The browser keeps the zip.
+- **Progress:** the sidebar row's "Exporting…", as Export Report. A clip that couldn't be made gets an alert sheet with Show in Finder.
+- **The format list** is the one the copy-formats session is making shared across export, copy and this panel (owner, 8 Dec: "these sessions should share code").
+- **Changed by a HIG review (8 Dec, Gruber agent; raw notes kept privately):**
+  - **Order:** the panel comes before any server work: save the notebook from the window holding the pen, then the panel, then the check, then the download.
+  - **Labels:** the name field reads "Export As:".
+  - **Format pop-up:** it sets the one chosen type each time, which is what makes the extension swap.
+  - **The alert:** a real `NSAlert`. Its title is split from its text, and Escape is set on Cancel explicitly.
+  - **The names choice:** proposed in the panel only, with the native popover's switch taken out.
+  - **Accessory:** it sizes itself to fit.
+  - **A running export** belongs to the project, not the window.
+  - **Hidden extensions** are honoured, and VoiceOver labels and announcements added.
+  - **Progress:** a determinate "Making the clips (2 of 5)…" with a way to stop, as an owner question.
+  - The mockup's "Build notes" list the rest.
+
 ### 12.4 Clips for sharing
 
 **The share encode:**

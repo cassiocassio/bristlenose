@@ -576,6 +576,21 @@ _Not built: copying evidence as references, and pasting a reference from another
 - A selection shows B, I, H, the highlighter and link. **Built (4 Dec 2026) without the link button**: neither this spec nor the mockup draws a link field yet. _A link field is now drawn as a proposal (`docs/mockups/notebook-add-link.html`, 4 Dec), awaiting the owner's yes._
 - The Format menu (§13) is the menu path for each, and the editor's keys; the bar is pointer only.
 
+### 9.7 Capitals as you type
+
+_Built 8 Dec 2026 (owner: "Auto capitalise headings / AutoCap sentences"; the MVP agreed the same day). Code and its reasons: `frontend/src/islands/notebook/autoCapital.ts`._
+
+- **What:** the first letter of the title, a heading, a paragraph or a list item, and the first letter after `.`, `!` or `?` and a space, becomes a capital. Headings get sentence case, never title case. This follows Word's "Capitalize first letter of sentences" and Google Docs' "Automatically capitalize words".
+- **When:** on the space, punctuation or Return that finishes the word. That lets it leave alone:
+  - "iPhone" and "eBay";
+  - web and email addresses;
+  - the word after an abbreviation (from a short list per language), a single letter or number with a full stop, or an ellipsis.
+- **Only typing:** never a paste, text from another window, a link or a chip.
+- **The escape:** the capital is its own history step, so ⌘Z straight after it (by the keys or Edit ▸ Undo) undoes just the capital, and Backspace straight after it does the same. The menu reads "Undo Typing"; no new strings.
+- **On or off:** the Mac app follows the system's "Capitalize words automatically" (Keyboard ▸ Text Input), told to the page as `window.__BRISTLENOSE_AUTOCAPITALISE__` when a report opens. A change to it reaches the next report opened, not an open one. A browser has no such setting, so it is on there. Probed 8 Dec 2026: the Mac's web view does not capitalise sentence starts itself, so ours never doubles one. With "Correct spelling automatically" on, the web view does turn a lone "i" into "I".
+- **Languages:** the capital is the app language's own (Turkish i → İ, Dutch ij → IJ). A letter with no capital (Japanese, Chinese, Korean) is left alone. The abbreviations are the app language's.
+- **Not built:** adding the full stop itself, the Mac's double-space full stop, a lone "i" → "I" in a browser, and smart quotes in a browser.
+
 ## 10. Video in place
 
 The first inline player (N25). No new route.

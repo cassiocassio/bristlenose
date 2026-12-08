@@ -47,6 +47,17 @@ struct SidebarAutoCodeCapabilityTests {
             .contains { $0.contains("AUTH_TOKEN") })
     }
 
+    /// The notebook's capitals follow the Mac's own setting, on or off, and the page is always
+    /// told which (autoCapital.ts reads it; owner, 8 Dec 2026).
+    @Test func theMacsCapitalisationSettingReachesThePage() {
+        let d = suite()
+        let on = WebView.reportUserScripts(authToken: nil, in: d, capitalises: true)
+        let off = WebView.reportUserScripts(authToken: nil, in: d, capitalises: false)
+        #expect(on.filter { $0 == "window.__BRISTLENOSE_AUTOCAPITALISE__ = true;" }.count == 1)
+        #expect(off.filter { $0 == "window.__BRISTLENOSE_AUTOCAPITALISE__ = false;" }.count == 1)
+        #expect(!off.contains { $0.contains("AUTOCAPITALISE__ = true") })
+    }
+
     /// The key is the one the sidebar itself switches on (`ContentView` reads `appKitSidebar`).
     @Test func theFlagIsTheSidebarsOwnSwitch() {
         #expect(BristlenoseFlags.appKitSidebarKey == "BristlenoseAppKitSidebar")

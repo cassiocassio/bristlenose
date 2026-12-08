@@ -200,7 +200,8 @@ struct WebView: NSViewRepresentable {
     /// about its host before it loads. Read when the view is built, so a change applies to the
     /// next report the app opens.
     @MainActor static func reportUserScripts(authToken: String?,
-                                              in defaults: UserDefaults = .standard) -> [String] {
+                                              in defaults: UserDefaults = .standard,
+                                              capitalises: Bool = NSSpellChecker.isAutomaticCapitalizationEnabled) -> [String] {
         // The React SPA checks this to suppress NavBar/Footer/Header.
         var scripts = ["window.__BRISTLENOSE_EMBEDDED__ = true;"]
 
@@ -225,6 +226,14 @@ struct WebView: NSViewRepresentable {
         if DiagnosticsPreference.isEnabled(defaults) {
             scripts.append("window.__BRISTLENOSE_DIAGNOSTICS__ = true;")
         }
+
+        // The notebook capitals a sentence's first letter as you type only when the Mac's own
+        // "Capitalize words automatically" is on (System Settings ▸ Keyboard ▸ Text Input), as
+        // AppKit's text views do; the web view does not do it itself. Always said, so the page
+        // knows "off" from an app that never told it. Read once per web view, like the
+        // diagnostics flag: a change reaches the page with the next report the app opens.
+        // `autoCapitalOn()` in `frontend/src/islands/notebook/autoCapital.ts`.
+        scripts.append("window.__BRISTLENOSE_AUTOCAPITALISE__ = \(capitalises);")
 
         // Seed the saved subtitle preferences into this partition's (ephemeral)
         // localStorage before the SPA reads them. See BridgeHandler.

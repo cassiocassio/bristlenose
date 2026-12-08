@@ -65,6 +65,7 @@ import { subscribe as subscribeUndo } from "../../contexts/UndoStore";
 import { isEditing } from "../../utils/editing";
 import { isEmbedded } from "../../utils/embedded";
 import { LiveMention, LiveTag, chipNames, setChipNames } from "./chips";
+import { AutoCapitalExt } from "./autoCapital";
 import { WordCountExt, readingMinutes, wordCountKey, type WordState } from "./wordCount";
 import { setNotebookSubtitle } from "../../utils/notebookSubtitle";
 import { InsertMenu, InsertMenuExt, type Person, type TagItem } from "./insertMenu";
@@ -760,6 +761,8 @@ function NotebookEditor({
         label: (s) => (isEmbedded() ? null : wordsLabel.current(s)),
         publish: (s) => setNotebookSubtitle(s ? (wordsLabel.current(s) ?? "") : ""),
       }),
+      // Capitals at a sentence's start, as you type (autoCapital.ts).
+      AutoCapitalExt.configure({ locale: () => i18n.language }),
       UndoRedo,
       UndoNamesExt,
       NewestUndoKeys,

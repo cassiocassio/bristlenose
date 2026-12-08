@@ -8,7 +8,33 @@
 
 import type { CodebookSignalsListResponse, TagSignal } from "../../utils/types";
 import { apiBase, authHeaders } from "../../utils/api";
-import { announceNotebookWrite } from "../../contexts/ConditionStore";
+import { checkConditionNow } from "../../contexts/ConditionStore";
+
+/** The project's pages tell each other when they write to the notebook, so a
+ *  second window (or a browser tab on `serve`) checks the condition at once
+ *  instead of on its next tick (docs/design-notebook.md §4.5.1). Here, in the
+ *  notebook's own chunk, not in the first-paint condition store: only a page
+ *  that has loaded notebook code cares. Same origin and, in the Mac app, the
+ *  same data store (SharedConfigStore). A page never hears its own message. */
+let writes: BroadcastChannel | null = null;
+function writesChannel(): BroadcastChannel | null {
+  if (!writes && typeof BroadcastChannel !== "undefined") {
+    writes = new BroadcastChannel(`bn-condition:${apiBase()}`);
+    writes.onmessage = () => checkConditionNow();
+  }
+  return writes;
+}
+writesChannel();
+
+/** Tell the project's other pages this one wrote to the notebook. Best effort:
+ *  the 3 s poll still catches what this misses. */
+export function announceNotebookWrite(): void {
+  try {
+    writesChannel()?.postMessage("notebook");
+  } catch {
+    // A closed channel: the poll covers it.
+  }
+}
 import type { CardVersion } from "./cardVersion";
 
 export type BlockStatus = "ok" | "hidden" | "set_aside" | "gone" | "unavailable";

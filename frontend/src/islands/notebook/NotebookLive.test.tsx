@@ -33,7 +33,7 @@ vi.mock("../../contexts/ConditionStore", async () => {
   const React = await import("react");
   return {
     useNotebookRevision: () => React.useSyncExternalStore(mockRevision.sub, mockRevision.get),
-    announceNotebookWrite: () => {},
+    checkConditionNow: () => {},
   };
 });
 vi.mock("../../contexts/QuotesContext", () => ({ toggleStar: vi.fn() }));

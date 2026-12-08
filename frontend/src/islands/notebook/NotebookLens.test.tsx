@@ -31,7 +31,7 @@ vi.mock("../../contexts/ConditionStore", async () => {
   const React = await import("react");
   return {
     useNotebookRevision: () => React.useSyncExternalStore(mockRevision.sub, mockRevision.get),
-    announceNotebookWrite: () => {},
+    checkConditionNow: () => {},
   };
 });
 const quotesCtx = vi.hoisted(() => ({ toggleStar: vi.fn() }));

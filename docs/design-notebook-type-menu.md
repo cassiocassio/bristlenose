@@ -12,7 +12,7 @@ _Proposal, 8 Dec 2026, round 2. Nothing is built; the project's UX gate applies 
 - **Not a View menu and not "Display":** the choices are formatting, in the Notebook's Format menu, as submenus.
 - **The leading takes account of the line length and the size,** as Bringhurst would, and affects mainly the user's content, not Bristlenose's elements.
 - **The toolbar keeps round 1's popover structure, apart from the menu bar's menus,** with these rulings applied ("keep that structure but follow my instructions about functionality and behaviour").
-- **Break Long Quoted Paragraphs is not in the Format menu**: "a sub option that doesn't really need to be on the global menu, it's a minor preference." It stays in the toolbar popover.
+- **Break Long Quoted Paragraphs is not in the Format menu**: "a sub option that doesn't really need to be on the global menu, it's a minor preference." It stays in the toolbar popover. Asked whether that holds for Quotes' View ▸ Display too: "Yes, remove it there" (done on `main`, `9f1bf91e6`).
 - **Asked, then discussed (§3.3):** in the Format menu, are Font and Text Size submenus of a Notebook section, or choices that appear only on the Notebook? "We don't want to offer font and size on lenses it doesn't apply to, or imply these choices carry across between lenses."
 - **"Break Long Quoted Paragraphs"**, because a notebook paragraph could be anyone's; changed on the Quotes menu too. **Done on `main`, `b72ec1a8b`:** all 21 locales, each using its house word for a quote (fr *verbatim*, ja *発言*, es *citas*); "Single Column" took HIG title case in the same commit (the owner's standing casing rule). The key is unchanged, so the web menu, the Mac popover and View ▸ Display all read the new words.
 
@@ -162,7 +162,7 @@ Reused: `common:toolbar.displayBreakParagraphs` ("Break Long Quoted Paragraphs",
 1. **Text Size: Small 17, Medium 19, Large 21**, or more steps (round 1 had 15 to 23).
 2. **The toolbar Aa's name: Format** (label and tooltip), or another word.
 3. **The menu bar's names: Notebook Font and Notebook Text Size** (proposed, §3.3), or plain Font and Text Size.
-4. **Break Long Quoted Paragraphs in Quotes' View ▸ Display**: keep it there, or take it out of the menu bar there too (it would stay in the Quotes popover).
+4. ~~**Break Long Quoted Paragraphs in Quotes' View ▸ Display**~~ **Decided 8 Dec: removed there too** (`main`, `9f1bf91e6`); it stays in the Quotes popover and the web Display menu.
 5. **The widest column**: 36 em is about 77 characters of Georgia, just past Bringhurst's 75. Keep it (tuned on 6 Dec), or about 33 em (about 71).
 6. **Paragraph space**: keep `1em`, or tie it to the leading (Bringhurst §2.2.2, a measured fraction of a line).
 7. **Export Notebook… keeps the house page** (Serif, Medium, the rule at the export's width) whatever the reader chose; or follows the reader.

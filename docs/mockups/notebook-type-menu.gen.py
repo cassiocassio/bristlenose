@@ -649,8 +649,8 @@ DECISIONS = """
 <li><b>The toolbar's Aa is named Format</b> (its label and tooltip).</li>
 <li><b>The menu bar's names: Notebook Font and Notebook Text Size</b> (scope in the name; two more keys), or
 plain Font and Text Size (the dimming alone says Notebook).</li>
-<li><b>Break Long Quoted Paragraphs in Quotes' View ▸ Display</b>: keep it there, or take it out of the menu bar
-there too (it would stay in the Quotes popover).</li>
+<li><s>Break Long Quoted Paragraphs in Quotes' View ▸ Display</s> <b>Decided 8 Dec: removed there too</b>; it
+stays in the Quotes popover and the web Display menu.</li>
 <li><b>The widest column, 36 em, is about 77 characters of Georgia</b>: just past Bringhurst's 75. Keep it (you
 tuned it on 6 Dec), or narrow it to about 33 em (about 71).</li>
 <li><b>Paragraph space: keep 1em</b>, or tie it to the leading (Bringhurst §2.2.2).</li>

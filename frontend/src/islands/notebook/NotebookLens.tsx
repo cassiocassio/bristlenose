@@ -667,8 +667,8 @@ function NotebookEditor({
       const at = menuTarget(view, target);
       if (!at) return null;
       if (!at.selection.eq(view.state.selection)) view.dispatch(view.state.tr.setSelection(at.selection));
-      // The page has the keyboard, so the app's Cut and Copy (the web view's
-      // `cut:` and `copy:`) reach the picked blocks, not a card's field.
+      // The page has the keyboard, so the app's Paste (the web view's own
+      // `paste:`) and the Edit menu after it reach the page, not a card's field.
       if (!view.hasFocus()) view.focus();
       const state = view.state;
       holdMenuPlaces(state, at.clicked, at.pasteGap);
@@ -699,12 +699,14 @@ function NotebookEditor({
     [editor, host],
   );
 
-  // What each item does. On the Mac, Cut, Copy and Paste are the app's own
-  // `cut:`, `copy:` and `paste:` (ReportContextMenu.swift); Paste asks the page
-  // first where to land, and the app sends `paste:` only on a true answer, so
-  // a paste with no place never falls through to replacing the picked blocks.
+  // What each item does. On the Mac, Cut and Copy answer the blocks for the app
+  // to put on the pasteboard (WebView.swift), and Paste is the web view's own
+  // `paste:`, sent only when the page answers that it has a place, so a paste
+  // with no place never falls through to replacing the picked blocks.
+  /** The Mac's Cut, waiting for the app to say the pasteboard holds the blocks. */
+  const pendingCut = useRef<(() => void) | null>(null);
   const runBlockCommand = useCallback(
-    (command: BlockCommand): boolean | { html: string; text: string } => {
+    (command: BlockCommand | "cutWritten"): boolean | { html: string; text: string } => {
       if (!editor) return false;
       const view = editor.view;
       const state = view.state;
@@ -722,15 +724,21 @@ function NotebookEditor({
           // would, so neither needs the keyboard, and a window only reading can
           // copy too. On the Mac the app puts them on the pasteboard (its answer
           // is the words); in a browser the page writes the clipboard itself.
+          // Cut removes what it put on the clipboard: the blocks picked at the
+          // choice, and only while they are still what is picked (a key or a
+          // click in between leaves the page alone; review, 8 Dec).
+          const picked = state.selection;
           const cut = () => {
-            if (command === "cut" && view.editable) {
+            if (command === "cut" && view.editable && view.state.selection.eq(picked)) {
               view.dispatch(view.state.tr.deleteSelection().setMeta("uiEvent", "cut").scrollIntoView());
             }
           };
           if (isEmbedded()) {
+            // The app writes the pasteboard from this answer, then says so
+            // (`cutWritten`), and only then do the blocks go.
             const words = blocksForClipboard(view);
             if (!words) return false;
-            cut();
+            pendingCut.current = command === "cut" ? cut : null;
             return words;
           }
           // Cut removes the blocks only once the clipboard holds them whole.
@@ -791,6 +799,12 @@ function NotebookEditor({
         case "delete":
           if (view.editable) view.dispatch(state.tr.deleteSelection().setMeta(REMOVE_EVIDENCE, true).scrollIntoView());
           return true;
+        case "cutWritten": {
+          const run = pendingCut.current;
+          pendingCut.current = null;
+          run?.();
+          return true;
+        }
         case "showInSignals": {
           // The Signals lens lands a card by its id, as it does for a reopened
           // study coming back to one (decision #182: `bn:reveal-anchor`).
@@ -821,10 +835,11 @@ function NotebookEditor({
         return menu?.length ? blockMenuWire(menu) : null;
       });
       const onMenu = (e: Event) => {
-        const detail = (e as CustomEvent<{ action?: string; payload?: { command?: BlockCommand }; result?: unknown }>).detail;
+        const detail = (e as CustomEvent<{ action?: string; payload?: { command?: BlockCommand | "cutWritten" }; result?: unknown }>).detail;
         // The answer goes back to the app (bridge.ts `menuAction`): Paste's says
         // whether the page has a place for it.
         if (detail?.action === "notebookBlock" && detail.payload?.command) detail.result = runBlockCommand(detail.payload.command);
+        // (`cutWritten` is the app's word after the block menu's Cut, not an item.)
       };
       window.addEventListener("bn:menu-action", onMenu);
       return () => {

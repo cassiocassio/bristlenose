@@ -3,6 +3,9 @@
    a card's sits beside the card. Text has no box of its own to hold one. */
 .bn-nb-grip.bn-nb-text-grip {
   position: fixed;
+  /* Placed by left and top from the page's geometry, in either direction: the
+     card grip's logical inset would be "right" in right-to-left. */
+  inset-inline-start: auto;
   z-index: 30;
   opacity: 1;
 }

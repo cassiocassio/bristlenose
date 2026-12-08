@@ -23,7 +23,7 @@
  * by rule, and nothing lands above it.
  */
 
-import { Extension } from "@tiptap/core";
+import { Extension, getTextBetween, getTextSerializersFromSchema } from "@tiptap/core";
 import {
   NodeSelection,
   Plugin,
@@ -35,7 +35,7 @@ import {
   type SelectionBookmark,
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { Fragment, Slice, type Node as PMNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as PMNode, type Schema } from "@tiptap/pm/model";
 import type { Mappable } from "@tiptap/pm/transform";
 import { drawBlockFrames } from "../../utils/blockFrames";
 import { isMac } from "../../utils/platform";
@@ -380,6 +380,18 @@ export function carriedFrom(view: EditorView, target: Node | null): number[] | n
 const holdsEvidence = (doc: PMNode, blocks: readonly number[]) =>
   blocks.some((i) => doc.child(i).type.name === "evidence");
 
+/** The words of ``slice``, as the editor's own copy writes them (chips by their
+ *  text). TipTap's clipboard text reads the selection, not the slice, so a drag
+ *  from a grip, or picked blocks with gaps, would get the wrong words (review,
+ *  8 Dec): this reads the slice. */
+export function sliceText(schema: Schema, slice: Slice): string {
+  const holder = schema.topNodeType.create(null, slice.content);
+  return getTextBetween(holder, { from: 0, to: holder.content.size }, {
+    blockSeparator: "\n\n",
+    textSerializers: getTextSerializersFromSchema(schema),
+  });
+}
+
 /** A click on block ``index``'s grip: that block picked alone, or with the
  *  pick key, joining or leaving the blocks picked (the lab's grip table, §5). */
 export function gripPick(state: EditorState, index: number, toggle: boolean): Selection {
@@ -411,10 +423,10 @@ export function startCarry(view: EditorView, blocks: number[], dt: DataTransfer 
   if (blocks.length > 1) setTimeout(() => carry && view.dom.classList.add("bn-nb-carrying"), 0);
   const slice = new Slice(Fragment.fromArray(blocks.map((i) => doc.child(i))), 0, 0);
   if (dt) {
-    const { dom, text } = view.serializeForClipboard(slice);
+    const { dom } = view.serializeForClipboard(slice);
     dt.clearData();
     dt.setData("text/html", dom.innerHTML);
-    dt.setData("text/plain", text);
+    dt.setData("text/plain", sliceText(view.state.schema, slice));
     dt.effectAllowed = "copyMove";
   }
   (view as unknown as { dragging: { slice: Slice; move: boolean } | null }).dragging = { slice, move: true };
@@ -679,6 +691,27 @@ function endCarry(view: EditorView) {
   setGap(view, null);
 }
 
+/** Drop what is carried at ``clientY``: the blocks, where they are now, land
+ *  at the gap nearest; if one of them left the page, nothing moves, and the
+ *  caller says so (F2). For a drop on the page and one in its gutter. */
+function dropCarry(view: EditorView, was: Carry, clientY: number, refused: () => void): void {
+  if (was.dead) return refused();
+  const blocks = carriedNow(was, view.state.doc);
+  if (!blocks) return refused();
+  const tr = movePicked(view.state, blocks, gapAt(view, clientY));
+  if (tr) view.dispatch(tr);
+  view.focus();
+}
+
+/** Whether a drag at (x, y), off the page itself, is in its gutter: beside the
+ *  blocks, within the reach of the grips and the +. There it is a drop on the
+ *  page, so a grip dragged straight down never has to veer onto the text. */
+function inGutter(view: EditorView, x: number, y: number): boolean {
+  const r = view.dom.getBoundingClientRect();
+  return y >= r.top && y <= r.bottom && x >= r.left - GUTTER_REACH && x <= r.right + GUTTER_REACH;
+}
+const GUTTER_REACH = 60; // GutterPlus.tsx's GUTTER
+
 export interface BlockSelectionOptions {
   /** Said in the status region when a drop moved nothing because a block it
    *  carried left the page while it was being dragged. */
@@ -720,6 +753,27 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             editorView.focus();
           };
           editorView.dom.addEventListener("mousedown", onPick, true);
+          // The gutter takes a drop as the page does (review, 8 Dec): a grip
+          // dragged straight down stays beside the blocks, off the page itself.
+          const gutterOver = (e: DragEvent) => {
+            if (!carry?.blocks || carry.dead || !editorView.editable) return;
+            if (e.target instanceof Node && editorView.dom.contains(e.target)) return; // the page's own
+            if (!inGutter(editorView, e.clientX, e.clientY)) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+            setGap(editorView, gapAt(editorView, e.clientY));
+          };
+          const gutterDrop = (e: DragEvent) => {
+            const was = carry;
+            if (!was?.blocks || !editorView.editable) return;
+            if (e.target instanceof Node && editorView.dom.contains(e.target)) return;
+            if (!inGutter(editorView, e.clientX, e.clientY)) return;
+            e.preventDefault();
+            endCarry(editorView);
+            dropCarry(editorView, was, e.clientY, options.onMoveRefused);
+          };
+          window.addEventListener("dragover", gutterOver);
+          window.addEventListener("drop", gutterDrop);
           // The selection's look: the design system's block frame, drawn behind
           // each selected block (utils/blockFrames.ts), again on every change
           // and whenever the page reflows (a resize, a card's text arriving).
@@ -742,6 +796,8 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             destroy: () => {
               types.forEach((t) => window.removeEventListener(t, backstop, true));
               editorView.dom.removeEventListener("mousedown", onPick, true);
+              window.removeEventListener("dragover", gutterOver);
+              window.removeEventListener("drop", gutterDrop);
               focus.forEach((t) => editorView.dom.removeEventListener(t, settle));
               reflow?.disconnect();
               if (host) drawBlockFrames(host, []);
@@ -895,6 +951,8 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
                 return false;
               }
               setGap(view, gapAt(view, event.clientY));
+              // Quotes only move, Option or not: say so, not a copy it refuses.
+              if (carry.evidence && event.dataTransfer) event.dataTransfer.dropEffect = "move";
               return false;
             },
             dragleave: (view, event) => {
@@ -909,6 +967,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
           },
           handleDrop: (view, event, _slice, moved) => {
             const was = carry;
+            const dragging = view.dragging;
             endCarry(view);
             if (was?.dead) {
               if (moved) options.onMoveRefused();
@@ -918,7 +977,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             // key, a press or a paste): ProseMirror's own move would take the
             // cards out where they were, and the guard has already stripped them
             // from what it would put in. Move nothing (review, 6 Dec).
-            if (!was && moved && view.dragging && sliceHoldsEvidence(view.dragging.slice)) {
+            if (!was && moved && dragging && sliceHoldsEvidence(dragging.slice)) {
               options.onMoveRefused();
               return true;
             }
@@ -926,14 +985,7 @@ export const BlockSelectionExt = Extension.create<BlockSelectionOptions>({
             // The page may have changed under the drag (the server's word
             // arrived): move the blocks where they are now. If one of them left
             // the page, move nothing, and say so (F2).
-            const blocks = carriedNow(was, view.state.doc);
-            if (!blocks) {
-              options.onMoveRefused();
-              return true;
-            }
-            const tr = movePicked(view.state, blocks, gapAt(view, event.clientY));
-            if (tr) view.dispatch(tr);
-            view.focus();
+            dropCarry(view, was, event.clientY, options.onMoveRefused);
             return true;
           },
         },

@@ -85,19 +85,22 @@ final class BristlenoseWebView: WKWebView {
     /// The notebook's block menu. Cut and Copy: the page writes out the picked
     /// blocks as its own copy would, and the app puts them on the pasteboard,
     /// so they never depend on where WebKit's focus is (a window only reading,
-    /// a card's field; review, 8 Dec). Paste is the web view's own `paste:`,
+    /// a card's field; review, 8 Dec). A Cut's blocks go only after that, when
+    /// the app tells the page `cutWritten`. Paste is the web view's own `paste:`,
     /// sent only when the page says it has a place for it (after the blocks,
     /// as in Notes; owner, 7 Dec 2026): with none it would replace them.
     /// Everything else is the page's.
     private func notebookBlock(_ command: String, handler: BridgeHandler, sender: Any?) {
         switch command {
         case "cut", "copy":
-            handler.menuAction("notebookBlock", payload: ["command": command]) { answer in
+            handler.menuAction("notebookBlock", payload: ["command": command]) { [weak handler] answer in
                 guard let words = ReportContextMenu.clipboardWords(answer) else { return }
                 let board = NSPasteboard.general
                 board.clearContents()
                 board.setString(words.html, forType: .html)
                 board.setString(words.text, forType: .string)
+                // Only now, with the blocks on the pasteboard, does a Cut take them away.
+                if command == "cut" { handler?.menuAction("notebookBlock", payload: ["command": "cutWritten"]) }
             }
         case "paste":
             handler.menuAction("notebookBlock", payload: ["command": command]) { [weak self] answer in

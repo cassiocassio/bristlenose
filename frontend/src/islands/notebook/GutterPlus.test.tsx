@@ -464,7 +464,7 @@ describe("a text block's grip (the lab's grip table, §5; 8 Dec)", () => {
     expect(g).not.toBeNull();
     expect(g.getAttribute("aria-hidden")).toBe("true");
     expect(parseFloat(g.style.left)).toBe(200 - 24);
-    expect(parseFloat(g.style.top)).toBe(42);
+    expect(parseFloat(g.style.top)).toBe(40 + (lengthPx("0.25rem") ?? 4));
     point(300, 90); // card a: its own grip, none from the gutter
     expect(grip(view.container)).toBeNull();
     expect(view.container.querySelector(".bn-nb-plus")).not.toBeNull();
@@ -502,17 +502,47 @@ describe("a text block's grip (the lab's grip table, §5; 8 Dec)", () => {
       dropEffect: "",
     };
     act(() => fireEvent.dragStart(grip(view.container)!, { dataTransfer: dt }));
-    expect(data["text/plain"]).toContain("One");
-    expect(data["text/plain"]).toContain("Three");
+    // The words of what is carried, not of whatever lies between (TipTap's
+    // own clipboard text reads the selection's whole span).
+    expect(data["text/plain"]).toBe("One\n\nThree");
     expect(dt.effectAllowed).toBe("copyMove");
-    // Dropped above card a (the pointer in the top half of block 2).
+    // Dropped at the page's end: both go, so the pick moved, not the grip's block alone.
     editor.view.posAtCoords = () => ({ pos: 1, inside: -1, affinity: 0 as const });
-    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 300, clientY: 85 });
+    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 300, clientY: 999 });
     Object.defineProperty(drop, "dataTransfer", { value: dt });
     act(() => {
       editor.view.dom.dispatchEvent(drop);
     });
-    expect(order(editor)).toBe("Findings One Three [a] Two");
+    expect(order(editor)).toBe("Findings [a] Two One Three");
     expect(editor.state.selection).not.toBeInstanceOf(NodeSelection);
+  });
+
+  it("is dropped in the gutter as on the page, so a straight drag down never has to veer", () => {
+    const { editor } = page();
+    const view = render(<GutterPlus editor={editor as unknown as ReactEditor} editable />);
+    point(300, 50); // "One"
+    const dt = { setData: vi.fn(), getData: () => "", clearData: vi.fn(), setDragImage: vi.fn(), types: [], files: [], effectAllowed: "", dropEffect: "" };
+    act(() => fireEvent.dragStart(grip(view.container)!, { dataTransfer: dt }));
+    // In the gutter, beside "Three", off the page itself.
+    const over = new MouseEvent("dragover", { bubbles: true, cancelable: true, clientX: 180, clientY: 165 });
+    Object.defineProperty(over, "dataTransfer", { value: dt });
+    act(() => {
+      document.body.dispatchEvent(over);
+    });
+    expect(over.defaultPrevented).toBe(true); // a drop is taken here
+    const drop = new MouseEvent("drop", { bubbles: true, cancelable: true, clientX: 180, clientY: 165 });
+    Object.defineProperty(drop, "dataTransfer", { value: dt });
+    act(() => {
+      document.body.dispatchEvent(drop);
+    });
+    // The top half of "Three": it lands just above it.
+    expect(order(editor)).toBe("Findings [a] Two One Three");
+    // Too far out is not the gutter: nothing taken.
+    const far = new MouseEvent("dragover", { bubbles: true, cancelable: true, clientX: 20, clientY: 165 });
+    Object.defineProperty(far, "dataTransfer", { value: dt });
+    act(() => {
+      document.body.dispatchEvent(far);
+    });
+    expect(far.defaultPrevented).toBe(false);
   });
 });

@@ -1089,6 +1089,24 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
     return json.content.map((n) => (n.type === "evidence" ? `[${n.attrs?.blockId}]` : (n.content ?? []).map((c) => c.text).join(""))).join(" ");
   };
   const cardOf = (dom: Ed, i: number) => dom.querySelectorAll(".bn-nb-evidence")[i] as HTMLElement;
+  /** Run `fn` where ProseMirror may scroll the caret into view: it asks a range
+   *  of text for its rectangles, and jsdom lays nothing out. */
+  const layoutless = (fn: () => void) => {
+    const proto = Range.prototype as unknown as { getClientRects?: () => DOMRect[]; getBoundingClientRect?: () => DOMRect };
+    const had = "getClientRects" in proto;
+    if (!had) {
+      proto.getClientRects = () => [];
+      proto.getBoundingClientRect = () => new DOMRect();
+    }
+    try {
+      fn();
+    } finally {
+      if (!had) {
+        delete proto.getClientRects;
+        delete proto.getBoundingClientRect;
+      }
+    }
+  };
   const rightClick = (el: Element) =>
     act(() => {
       el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
@@ -1115,19 +1133,7 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
     expect(document.querySelector(".bn-nb-block-menu")).toBeNull();
     expect(order(dom)).toBe("Study Lead [b] [a] End");
     rightClick(cardOf(dom, 1));
-    // Removing scrolls the caret into view, which asks a range of text for its
-    // rectangles: jsdom lays nothing out.
-    const proto = Range.prototype as unknown as { getClientRects?: () => DOMRect[]; getBoundingClientRect?: () => DOMRect };
-    const had = "getClientRects" in proto;
-    if (!had) {
-      proto.getClientRects = () => [];
-      proto.getBoundingClientRect = () => new DOMRect();
-    }
-    fireEvent.click(screen.getByText("Remove from Notebook"));
-    if (!had) {
-      delete proto.getClientRects;
-      delete proto.getBoundingClientRect;
-    }
+    layoutless(() => fireEvent.click(screen.getByText("Remove from Notebook")));
     expect(order(dom)).toBe("Study Lead [b] End");
     // Cut, when the browser refuses the clipboard: nothing leaves the page.
     vi.stubGlobal("navigator", {
@@ -1141,6 +1147,26 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
       await Promise.resolve();
     });
     expect(order(dom)).toBe("Study Lead [b] End");
+    // Only the words could go: the cards stay, or a paste could not rebuild them.
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      clipboard: { write: async () => Promise.reject(new Error("NotAllowed")), writeText: async () => {} },
+    });
+    rightClick(cardOf(dom, 0));
+    await act(async () => {
+      fireEvent.click(screen.getByText("Cut"));
+      await Promise.resolve();
+    });
+    expect(order(dom)).toBe("Study Lead [b] End");
+    // Written whole: the card goes.
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { write: async () => {}, writeText: async () => {} } });
+    rightClick(cardOf(dom, 0));
+    await act(async () => {
+      fireEvent.click(screen.getByText("Cut"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(order(dom)).toBe("Study Lead End");
     // On words not picked: the browser's own menu, never ours.
     const lead = dom.querySelector("p")!;
     const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
@@ -1186,7 +1212,14 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
       window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: paste }));
     });
     expect(paste.result).toBe(true);
-    // Cut: the answer is the blocks for the pasteboard, and they leave the page.
+    // The app's `paste:` that follows lands after the block, never over it.
+    vi.stubGlobal("ClipboardEvent", class extends Event {
+      clipboardData = null;
+    }); // jsdom has none; ProseMirror's paste makes one
+    act(() => layoutless(() => void (dom.editor as unknown as { view: { pasteText: (t: string) => boolean } }).view.pasteText("Pasted")));
+    expect(order(dom)).toBe("Study Lead [b] [a] Pasted End");
+    // Cut: the answer is the blocks for the pasteboard; they leave the page
+    // only once the app says the pasteboard holds them.
     expect(blockMenuAt(cardOf(dom, 0))).not.toBeNull();
     const cut: { action: string; payload: object; result?: { html?: string; text?: string } } = {
       action: "notebookBlock",
@@ -1196,7 +1229,13 @@ describe("the block menu (mockup notebook-block-menus.html, ruled 7 Dec)", () =>
       window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: cut }));
     });
     expect(cut.result?.html).toContain("data-bn-evidence");
-    expect(order(dom)).toBe("Study Lead [a] End");
+    expect(order(dom)).toBe("Study Lead [b] [a] Pasted End");
+    act(() =>
+      layoutless(() =>
+        void window.dispatchEvent(new CustomEvent("bn:menu-action", { detail: { action: "notebookBlock", payload: { command: "cutWritten" } } })),
+      ),
+    );
+    expect(order(dom)).toBe("Study Lead [a] Pasted End");
     await act(async () => {
       expect(await flushOpenNotebook()).toBe(true);
     });

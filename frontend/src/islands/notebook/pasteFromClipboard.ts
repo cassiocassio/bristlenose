@@ -8,14 +8,16 @@
  */
 
 import type { EditorView } from "@tiptap/pm/view";
+import { sliceText } from "./blockSelection";
 
 /** The picked blocks as the editor's own copy writes them (HTML that a paste
  *  into a notebook rebuilds, and plain text), or null with nothing picked. */
 export function blocksForClipboard(view: EditorView): { html: string; text: string } | null {
   const { selection } = view.state;
   if (selection.empty) return null;
-  const { dom, text } = view.serializeForClipboard(selection.content());
-  return { html: dom.innerHTML, text };
+  const slice = selection.content();
+  const { dom } = view.serializeForClipboard(slice);
+  return { html: dom.innerHTML, text: sliceText(view.state.schema, slice) };
 }
 
 /**

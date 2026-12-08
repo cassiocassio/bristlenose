@@ -605,7 +605,8 @@ export function installBridge(deps: BridgeDeps): void {
 
   const ns = {
     /** Returns what a handler put on the event's `detail.result`, for an app
-     *  that waits on the page's answer (the notebook's block-menu Paste). */
+     *  that waits on the page's answer: the notebook's block menu (Paste, whether
+     *  it has a place; Cut and Copy, the blocks for the pasteboard). */
     menuAction(action: string, payload?: object): unknown {
       const detail: { action: string; payload?: object; result?: unknown } = { action, payload };
       window.dispatchEvent(new CustomEvent("bn:menu-action", { detail }));

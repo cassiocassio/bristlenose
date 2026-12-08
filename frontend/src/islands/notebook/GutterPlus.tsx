@@ -37,6 +37,8 @@ interface Spot {
   left: number;
   /** Where a text block's grip goes (a card has its own), or null. */
   grip: number | null;
+  /** Its top: a card's grip sits 0.25rem below the card's top. */
+  gripTop: number;
 }
 
 /** How far into the gutter the + is drawn, and how far the pointer may stray. */
@@ -99,11 +101,17 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
   /** A press on the + is held: moves with the button down keep it (it acts on
    *  release, inside it; docs/design-notebook-margin-states.md, F4). */
   const pressing = useRef(false);
+  /** A drag from a text block's grip is under way: the grip stays drawn, where
+   *  it was, until it ends. Taken away mid-drag (a scroll, the page turning
+   *  read-only), its dragend never fires, and the drag's state would outlive
+   *  it (review, 8 Dec). */
+  const dragging = useRef(false);
 
   useEffect(() => {
     if (!editable) return; // nothing tracked; the render draws nothing either
     const dom = editor.view.dom;
     const show = (next: Spot | null) => {
+      if (dragging.current) return;
       const key = next ? `${next.index}:${next.top}:${next.left}:${next.grip}` : "";
       if (key === drawn.current) return;
       drawn.current = key;
@@ -144,12 +152,13 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
       const node = editor.state.doc.child(index);
       const space = lengthPx(getComputedStyle(dom).getPropertyValue("--bn-space-lg")) ?? 24;
       const grip = node.isAtom ? null : Math.round(rtl ? r.right + space - GRIP_WIDTH : r.left - space);
+      const gripTop = Math.round(r.top + (lengthPx("0.25rem") ?? 4));
       // Beside the block's first line, and only where that line can be seen:
       // not scrolled away, not under the sticky toolbar.
       if (top < 0 || top + PLUS_SIZE > window.innerHeight || !shows(dom, r.left + r.width / 2, top + PLUS_SIZE / 2)) {
         return show(null);
       }
-      show({ index, top, left: Math.round(left), grip });
+      show({ index, top, left: Math.round(left), grip, gripTop });
     };
     const gone = () => show(null);
     // The pointer left the window: nothing is under it here any more, so no
@@ -187,7 +196,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
     };
   }, [editor, editable]);
 
-  if (!spot || !editable) return null;
+  if (!spot || (!editable && !dragging.current)) return null;
   const view = editor.view;
   const plus = (
     <button
@@ -221,7 +230,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
         className="bn-nb-grip bn-nb-text-grip"
         aria-hidden="true"
         draggable
-        style={{ top: spot.top, left: spot.grip }}
+        style={{ top: spot.gripTop, left: spot.grip }}
         // Held, the grip stays drawn while the press turns into a drag.
         onMouseDown={() => {
           pressing.current = true;
@@ -234,6 +243,7 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
         }}
         onDragStart={(e) => {
           if (index >= view.state.doc.childCount) return e.preventDefault();
+          dragging.current = true;
           const picked = pickedBlocks(view.state.selection);
           startCarry(view, picked.includes(index) ? [...picked] : [index], e.dataTransfer);
           const block = view.nodeDOM(blockStart(view.state.doc, index));
@@ -241,8 +251,13 @@ export function GutterPlus({ editor, editable }: { editor: Editor; editable: boo
         }}
         onDragEnd={() => {
           pressing.current = false;
+          dragging.current = false;
           // A drop on the page ends the drag there; one anywhere else ends here.
           (view as unknown as { dragging: unknown }).dragging = null;
+          // The press took the keyboard from the page; it goes back.
+          if (!view.isDestroyed) view.focus();
+          drawn.current = "";
+          setSpot(null);
         }}
       />
     </>

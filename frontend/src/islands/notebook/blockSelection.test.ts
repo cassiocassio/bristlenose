@@ -767,6 +767,17 @@ describe("what the block menu acts on (the Finder's rule) and where its Paste la
     expect(order(editor)).toBe("Findings Lead [a] Pasted [b] Middle [c] End");
   });
 
+  it("an armed Paste waits only briefly: a later paste is the editor's own", () => {
+    const { editor } = makeEditor();
+    holdMenuPlaces(editor.state, 2, 3);
+    expect(holdPaste(editor.state)).toBe(true);
+    expect(armPaste()).toBe(true);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 2000);
+    expect(paste(editor)).toBeFalsy();
+    clock.mockRestore();
+  });
+
   it("has no place, and pastes nothing, once the block it was opened on has gone", () => {
     const { editor } = makeEditor();
     holdMenuPlaces(editor.state, 3, 4);

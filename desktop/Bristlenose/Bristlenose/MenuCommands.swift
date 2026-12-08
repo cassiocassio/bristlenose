@@ -860,16 +860,15 @@ private struct FileMenuContent: View {
         // (asked first, owner 3 Dec 2026); from here names are shown, and the
         // dialog's name check stops before any leaves.
         if notebookLens {
-            Button(i18n.t("notebook.exportNotebook"), systemImage: "text.book.closed") {
-                bridgeHandler.menuAction("exportNotebook", payload: ["format": "html"])
+            Button(i18n.t(NotebookFormat.html.labelKey), systemImage: "text.book.closed") {
+                bridgeHandler.menuAction("exportNotebook", payload: ["format": NotebookFormat.html.rawValue])
             }
             .disabled(!onNotebook)
             Menu(i18n.t("notebook.saveNotebookAs")) {
-                Button(i18n.t("notebook.saveAsMarkdown")) {
-                    bridgeHandler.menuAction("exportNotebook", payload: ["format": "md"])
-                }
-                Button(i18n.t("notebook.saveAsWord")) {
-                    bridgeHandler.menuAction("exportNotebook", payload: ["format": "docx"])
+                ForEach(NotebookFormat.saveAs, id: \.self) { format in
+                    Button(i18n.t(format.labelKey)) {
+                        bridgeHandler.menuAction("exportNotebook", payload: ["format": format.rawValue])
+                    }
                 }
             }
             .disabled(!onNotebook)

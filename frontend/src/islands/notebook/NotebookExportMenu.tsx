@@ -17,7 +17,7 @@
 
 import { useTranslation, type UseTranslationOptions } from "react-i18next";
 import { Icon } from "../../components/Icon";
-import type { NotebookFormat } from "./NotebookExportDialog";
+import { NOTEBOOK_FORMATS, type NotebookFormat } from "./NotebookExportDialog";
 import { ensureNotebookStrings } from "./notebookStrings";
 
 void ensureNotebookStrings();
@@ -38,6 +38,7 @@ export function NotebookExportMenu({
   const { t: tc } = useTranslation();
   const row = (f: NotebookFormat, label: string, testId: string, ariaLabel?: string) => (
     <li
+      key={f}
       role="menuitem"
       tabIndex={-1}
       className="export-dropdown-item"
@@ -74,7 +75,7 @@ export function NotebookExportMenu({
         {tc("export.anonymise")}
       </li>
       <li role="separator" className="export-dropdown-separator" />
-      {row("html", t("exportNotebook"), "export-notebook")}
+      {NOTEBOOK_FORMATS.filter((f) => f.door === "export").map((f) => row(f.id, t(f.label), "export-notebook"))}
       <li role="none" className="export-dropdown-hint">
         {t("exportNotebookHint")}
       </li>
@@ -84,8 +85,9 @@ export function NotebookExportMenu({
       </li>
       {/* Whole sentences, never "Save As" glued to "Markdown…": the order and
           the ellipsis were wrong in Japanese and Turkish (i18n review, 6 Dec). */}
-      {row("md", t("saveAsMarkdown"), "export-notebook-md", t("dialog.markdownHeading"))}
-      {row("docx", t("saveAsWord"), "export-notebook-docx", t("dialog.wordHeading"))}
+      {NOTEBOOK_FORMATS.filter((f) => f.door === "saveAs").map((f) =>
+        row(f.id, t(f.label), `export-notebook-${f.id}`, t(f.heading)),
+      )}
     </>
   );
 }

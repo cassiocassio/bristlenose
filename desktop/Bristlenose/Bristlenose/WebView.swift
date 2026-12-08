@@ -97,8 +97,9 @@ final class BristlenoseWebView: WKWebView {
                 guard let words = ReportContextMenu.clipboardWords(answer) else { return }
                 let board = NSPasteboard.general
                 board.clearContents()
-                board.setString(words.html, forType: .html)
-                board.setString(words.text, forType: .string)
+                for (type, value) in zip(NotebookFormat.clipboard, [words.html, words.text]) {
+                    board.setString(value, forType: type)
+                }
                 // Only now, with the blocks on the pasteboard, does a Cut take them away.
                 if command == "cut" { handler?.menuAction("notebookBlock", payload: ["command": "cutWritten"]) }
             }

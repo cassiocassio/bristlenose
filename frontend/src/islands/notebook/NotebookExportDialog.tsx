@@ -24,22 +24,15 @@ import { resolveBrowserLang } from "../../i18n/LocaleStore";
 import i18n from "../../i18n";
 import { flushOpenNotebook } from "./notebookFlush";
 
-export type NotebookFormat = "html" | "md" | "docx";
+import { formatInfo, notebookFormat, type NotebookFormat } from "./notebookFormats";
+
+// The menu takes the list from here, so the two share one chunk and first
+// paint's preload map gains no entry for a module of its own.
+export { NOTEBOOK_FORMATS } from "./notebookFormats";
+export type { NotebookFormat };
 
 /** Re-render when the notebook's strings arrive. */
 const STRINGS_OPTS = { bindI18nStore: "added" } as UseTranslationOptions<undefined>;
-
-const PATH: Record<NotebookFormat, string> = {
-  html: "export.html",
-  md: "export.md",
-  docx: "export.docx",
-};
-
-const HEADING: Record<NotebookFormat, string> = {
-  html: "dialog.exportHeading",
-  md: "dialog.markdownHeading",
-  docx: "dialog.wordHeading",
-};
 
 function locale(): string {
   return resolveBrowserLang(i18n.language) ?? "en";
@@ -58,7 +51,7 @@ export function download(projectId: string, format: NotebookFormat, anonymise: b
   const params = new URLSearchParams();
   if (anonymise) params.set("anonymise", "true");
   if (format === "html") params.set("locale", locale());
-  clickDownload(`/api/projects/${projectId}/notebook/${PATH[format]}?${params.toString()}`);
+  clickDownload(`/api/projects/${projectId}/notebook/${formatInfo(format).route}?${params.toString()}`);
 }
 
 interface ShareStatus {
@@ -80,16 +73,18 @@ async function post(path: string, body?: unknown): Promise<ShareStatus> {
 }
 
 export function NotebookExportDialog({
-  format,
+  format: asked,
   anonymise,
   onClose,
 }: {
-  format: NotebookFormat | null;
+  /** A format's id (notebookFormats.ts); the Mac's message sends it as a string. */
+  format: string | null;
   /** Chosen in the Export menu, first and only there (owner, 3 Dec 2026). */
   anonymise: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["notebook", "common"], STRINGS_OPTS);
+  const format = asked === null ? null : notebookFormat(asked);
   /** Closed while a step was pending: nothing after it may download (Cancel cancels). */
   const closed = useRef(false);
   useEffect(() => {
@@ -210,7 +205,7 @@ export function NotebookExportDialog({
       modalTestId="bn-notebook-export-modal"
       labelledBy="bn-notebook-export-title"
     >
-      <h2 id="bn-notebook-export-title">{t(HEADING[format])}</h2>
+      <h2 id="bn-notebook-export-title">{t(formatInfo(format).heading)}</h2>
       {format === "html" ? <p className="bn-modal-subtitle">{t("dialog.exportSubtitle")}</p> : null}
       {anonymise ? (
         // Set in the Export menu; said here so the researcher sees what it does.

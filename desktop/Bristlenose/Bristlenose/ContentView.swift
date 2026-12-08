@@ -4561,19 +4561,18 @@ private struct ExportPopoverContent: View {
                 // opens the dialog (`exportNotebook` in AppLayout), as the web menu does.
                 ExportPopoverRow(
                     icon: "square.and.arrow.up",
-                    title: i18n.t("notebook.exportNotebook"),
+                    title: i18n.t(NotebookFormat.html.labelKey),
                     subtitle: i18n.t("notebook.exportNotebookHint")
-                ) { dispatch("exportNotebook", ["format": "html"]) }
+                ) { dispatch("exportNotebook", ["format": NotebookFormat.html.rawValue]) }
                 ExportPopoverDisclosureRow(
                     icon: "doc.text",
                     title: i18n.t("notebook.saveNotebookAs"),
                     subtitle: ""
                 ) {
-                    ExportPopoverSubRow(title: i18n.t("notebook.saveAsMarkdown")) {
-                        dispatch("exportNotebook", ["format": "md"])
-                    }
-                    ExportPopoverSubRow(title: i18n.t("notebook.saveAsWord")) {
-                        dispatch("exportNotebook", ["format": "docx"])
+                    ForEach(NotebookFormat.saveAs, id: \.self) { format in
+                        ExportPopoverSubRow(title: i18n.t(format.labelKey)) {
+                            dispatch("exportNotebook", ["format": format.rawValue])
+                        }
                     }
                 }
             } else {

@@ -229,7 +229,8 @@ function AppShell() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportAnonymise, setExportAnonymise] = useState(false);
   const [notebookExport, setNotebookExport] = useState<{
-    format: "html" | "md" | "docx";
+    /** A format's id; the dialog reads it (notebookFormats.ts, lazy). */
+    format: string;
     anonymise: boolean;
   } | null>(null);
   const [miroOpen, setMiroOpen] = useState(false);
@@ -677,8 +678,7 @@ function AppShell() {
           // The Mac's native Export popover on the Notebook lens: names were chosen
           // there, first (owner, 3 Dec 2026), and ride the payload with the format.
           const p = (payload ?? {}) as { anonymise?: boolean; format?: string };
-          const format = p.format === "md" || p.format === "docx" ? p.format : "html";
-          setNotebookExport({ format, anonymise: p.anonymise ?? false });
+          setNotebookExport({ format: p.format ?? "html", anonymise: p.anonymise ?? false });
           break;
         }
         case "sendToMiro":

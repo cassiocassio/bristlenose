@@ -9,6 +9,7 @@
  */
 
 import type { EditorView } from "@tiptap/pm/view";
+import { CLIPBOARD_FLAVOURS } from "./notebookFormats";
 
 /** The picked blocks as the editor's own copy writes them (HTML that a paste
  *  into a notebook rebuilds, and plain text), or null with nothing picked. */
@@ -32,11 +33,11 @@ export async function copyBlocks(view: EditorView): Promise<"blocks" | "words" |
   if (!words || !clip) return null;
   if (typeof ClipboardItem === "function" && typeof clip.write === "function") {
     try {
+      const parts: Record<string, string> = { "text/html": words.html, "text/plain": words.text };
       await clip.write([
-        new ClipboardItem({
-          "text/html": new Blob([words.html], { type: "text/html" }),
-          "text/plain": new Blob([words.text], { type: "text/plain" }),
-        }),
+        new ClipboardItem(
+          Object.fromEntries(CLIPBOARD_FLAVOURS.map((f) => [f.mime, new Blob([parts[f.mime]], { type: f.mime })])),
+        ),
       ]);
       return "blocks";
     } catch {

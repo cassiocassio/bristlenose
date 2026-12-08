@@ -636,6 +636,8 @@ The first inline player (N25). No new route.
 
 **The HTML writer, and Export Notebook…'s page, use a plain read-only React walker over the IR**, about 100 lines with no ProseMirror. A test asserts the export bundle contains no `prosemirror` string.
 
+**One list of formats for every surface** (8 Dec 2026, owner: the notebook sessions share parts): each output's id, route, extension, MIME type, UTType and words are `notebookFormats.ts` on the page and `NotebookFormat` on the Mac, held to `tests/fixtures/notebook-formats-contract.json` by vitest, Swift and pytest (the routes answer with the listed type and extension, and no export route is missing from the list). The web Export menu and dialog, the Mac's File menu and Export popover, a save panel's Format pop-up and a copy's pasteboard types read it.
+
 **Server-made chrome is codes, localised by the client.** That covers job progress, the error table and gone reasons. The renderer's own words in an output (the file name, left-out lines) use the UI locale at export time, through `bristlenose/i18n.py`.
 
 ### 12.2 Names and clips: two choices, one rule

@@ -21,7 +21,7 @@ function openMenu() {
 }
 
 describe("NotebookTypeMenu", () => {
-  it("opens with Serif, Medium and Break ticked, and nothing about page width", () => {
+  it("opens with Serif, Medium and Break ticked, and five choices besides Break", () => {
     const menu = openMenu();
     expect(menu).toHaveAttribute("role", "menu");
     expect(screen.getByTestId("bn-nb-type-font-serif")).toHaveAttribute("aria-checked", "true");

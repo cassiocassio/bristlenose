@@ -29,6 +29,17 @@ const WRAP_FILL = 0.94;
 
 const PROPS = ["--bn-nb-cpl", "--bn-nb-xh", "--bn-nb-size-px"] as const;
 
+/** Characters a line must move by before the leading follows. A classic
+ *  scrollbar (Windows, Linux) is about 15 px, under 2 characters at 19 px: a
+ *  leading that grows the page enough to bring one in, narrowing the column,
+ *  must not take the leading back and the scrollbar with it, every frame. */
+const CPL_HYSTERESIS = 3;
+
+/** Whether a new count is news: past the hysteresis, or the first one. */
+export function cplMoved(previous: number | null, next: number): boolean {
+  return previous === null || Math.abs(next - previous) >= CPL_HYSTERESIS;
+}
+
 export interface TypeMeasure {
   /** Characters a line, letters and spaces, as Bringhurst counts. */
   cpl: number;
@@ -49,14 +60,17 @@ export function typeMeasure(columnPx: number, advancePx: number, xHeightPx: numb
   };
 }
 
-function measure(doc: HTMLElement): TypeMeasure | null {
-  const cs = getComputedStyle(doc);
-  const sizePx = parseFloat(cs.fontSize);
+function measure(doc: HTMLElement, cs: CSSStyleDeclaration): TypeMeasure | null {
+  // The size as chosen, not as zoomed: View ▸ Zoom scales the root font size
+  // (utils/zoom.ts), which changes the px but not the characters a line.
+  const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const sizePx = (parseFloat(cs.fontSize) * 16) / rootPx;
   const probe = document.createElement("span");
   probe.setAttribute("aria-hidden", "true");
   probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;line-height:1;inset-block-start:0;inset-inline-start:-10000px";
   probe.style.fontFamily = cs.fontFamily;
   probe.style.fontSize = cs.fontSize;
+  const renderedPx = parseFloat(cs.fontSize);
   probe.textContent = SAMPLE;
   document.body.appendChild(probe);
   const advancePx = probe.getBoundingClientRect().width / SAMPLE.length;
@@ -66,7 +80,8 @@ function measure(doc: HTMLElement): TypeMeasure | null {
   probe.style.inlineSize = "1px";
   const xHeightPx = probe.getBoundingClientRect().height;
   probe.remove();
-  return typeMeasure(doc.clientWidth, advancePx, xHeightPx, sizePx);
+  const m = typeMeasure(doc.clientWidth, advancePx, xHeightPx, renderedPx);
+  return m && { ...m, sizePx: Math.round(sizePx * 100) / 100 };
 }
 
 /** Mounted inside the lens's `.bn-notebook`; draws nothing. */
@@ -77,12 +92,26 @@ export function NotebookTypeMeasure() {
     if (!section || typeof ResizeObserver === "undefined") return;
     const root = document.documentElement;
     let frame = 0;
+    // What the last measure saw. The observer fires on every height change too
+    // (each line typed, each card loaded); only a new width, face or size is
+    // worth the probes and their two forced layouts.
+    let seen = "";
+    let cpl: number | null = null;
     const run = () => {
       frame = 0;
       const doc = section.querySelector<HTMLElement>(".bn-nb-doc");
-      const m = doc ? measure(doc) : null;
+      if (!doc) return;
+      const cs = getComputedStyle(doc);
+      const key = `${doc.clientWidth}|${cs.fontFamily}|${cs.fontSize}|${root.style.fontSize}`;
+      if (key === seen) return;
+      const m = measure(doc, cs);
       if (!m) return;
-      root.style.setProperty("--bn-nb-cpl", String(m.cpl));
+      const faceOrSize = seen.split("|").slice(1).join("|") !== key.split("|").slice(1).join("|");
+      seen = key;
+      if (faceOrSize || cplMoved(cpl, m.cpl)) {
+        cpl = m.cpl;
+        root.style.setProperty("--bn-nb-cpl", String(m.cpl));
+      }
       root.style.setProperty("--bn-nb-xh", String(m.xh));
       root.style.setProperty("--bn-nb-size-px", String(m.sizePx));
     };
@@ -94,7 +123,11 @@ export function NotebookTypeMeasure() {
     const ro = new ResizeObserver(schedule);
     ro.observe(section);
     const unsubscribe = subscribeNotebookType(schedule);
-    void document.fonts?.ready.then(schedule);
+    // A web font arriving changes the face's metrics, not the computed family.
+    void document.fonts?.ready.then(() => {
+      seen = "";
+      schedule();
+    });
     schedule();
     return () => {
       ro.disconnect();

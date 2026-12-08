@@ -24,7 +24,9 @@ struct NotebookFormatButton: View {
         Button {
             isPresented.toggle()
         } label: {
-            Label(i18n.t("notebook.type.button"), systemImage: "textformat.size")
+            // `textformat`, the literal "Aa", as the web's mark and the popover's discs
+            // (`textformat.size` is Heading's, and Quotes' Display button's).
+            Label(i18n.t("notebook.type.button"), systemImage: "textformat")
         }
         .help(i18n.t("notebook.type.button"))
         // Nothing to send a choice to without a live report.
@@ -40,6 +42,14 @@ struct NotebookTypePopoverContent: View {
     @ObservedObject var i18n: I18n
 
     private var prefs: NotebookTypePrefs { bridgeHandler.notebookTypePrefs }
+
+    /// The slider's detent while a choice is on its way and the report has not
+    /// echoed it yet, so the thumb never jumps back under the pointer. Cleared by
+    /// the echo, or after a moment whatever happens (a refused send), so the
+    /// slider always comes back to what the report has. DisplayPopoverContent's
+    /// `dragging`, for three detents.
+    @State private var pendingSize: Double?
+    @State private var settle: Task<Void, Never>?
 
     /// The sizes in slider order, with their words.
     private var sizes: [(value: String, key: String)] {
@@ -85,9 +95,11 @@ struct NotebookTypePopoverContent: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    /// An on/off setting: the tick on the first line when the title wraps (it
+    /// wraps in several locales, never truncates), and read as a toggle.
     private func tickRow(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "checkmark")
                     .font(.system(size: 12, weight: .semibold))
                     .opacity(on ? 1 : 0)
@@ -101,13 +113,29 @@ struct NotebookTypePopoverContent: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        // VoiceOver reads it as what it is, a switch with its state.
+        .accessibilityRepresentation {
+            Toggle(title, isOn: Binding(get: { on }, set: { _ in action() }))
+        }
     }
 
     // MARK: - Text Size
 
-    private var sizeIndex: Double {
+    /// Where the report's size sits on the slider.
+    private var reportedIndex: Double {
         Double(sizes.firstIndex { $0.value == prefs.size } ?? 1)
+    }
+
+    private var sizeIndex: Double { pendingSize ?? reportedIndex }
+
+    private func sendSize(_ index: Int) {
+        pendingSize = Double(index)
+        choose("setNotebookSize", sizes[index].value)
+        settle?.cancel()
+        settle = Task {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            if !Task.isCancelled { pendingSize = nil }
+        }
     }
 
     private var sizeSlider: some View {
@@ -120,7 +148,7 @@ struct NotebookTypePopoverContent: View {
                     get: { sizeIndex },
                     set: { v in
                         let i = min(max(Int(v.rounded()), 0), sizes.count - 1)
-                        if sizes[i].value != prefs.size { choose("setNotebookSize", sizes[i].value) }
+                        if Double(i) != sizeIndex { sendSize(i) }
                     }
                 ),
                 in: 0...Double(sizes.count - 1),
@@ -134,6 +162,10 @@ struct NotebookTypePopoverContent: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 2)
+        // The report's echo of what was sent hands the thumb back to it.
+        .onChange(of: prefs.size) { _, _ in
+            if let p = pendingSize, p == reportedIndex { pendingSize = nil }
+        }
     }
 
     /// The three names under the slider, at its ends and its middle, as Density's.

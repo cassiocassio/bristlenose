@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { typeMeasure } from "./notebookTypeMeasure";
+import { cplMoved, typeMeasure } from "./notebookTypeMeasure";
 
-/** The leading rule in notebook-type.css, as arithmetic, to check the measure
- *  against the design's table (docs/design-notebook-type-menu.md §4). */
-function leading(cpl: number, xh: number, size: number): number {
-  const raw = 1.5 + 0.005 * (cpl - 77) + (xh - 0.481) + 2 * (1 / size - 1 / 19);
-  return Math.min(1.7, Math.max(1.35, raw));
-}
+// The leading formula itself is pinned from the stylesheet by
+// tests/test_notebook_type_css.py: a web test cannot read the CSS (the runner
+// stubs CSS imports, and `tsc -b` has no node:fs).
 
 describe("typeMeasure", () => {
   it("counts characters a line, less what word breaks leave", () => {
@@ -14,18 +11,13 @@ describe("typeMeasure", () => {
     const m = typeMeasure(684, 0.4379 * 19, 0.481 * 19, 19)!;
     expect(m.cpl).toBe(77);
     expect(m.xh).toBeCloseTo(0.481, 3);
-    expect(leading(m.cpl, m.xh, m.sizePx)).toBeCloseTo(1.5, 2); // the tuned page
+    expect(m.sizePx).toBe(19);
   });
 
-  it("gives the design's values for a narrow window and for Large", () => {
-    const narrow = typeMeasure(528, 0.4379 * 19, 0.481 * 19, 19)!;
-    expect(narrow.cpl).toBe(60);
-    expect(leading(narrow.cpl, narrow.xh, 19)).toBeCloseTo(1.415, 3);
-    const tiny = typeMeasure(408, 0.4379 * 19, 0.481 * 19, 19)!;
-    expect(leading(tiny.cpl, tiny.xh, 19)).toBe(1.35); // the floor
-    const large = typeMeasure(568, 0.4379 * 21, 0.481 * 21, 21)!;
-    expect(large.cpl).toBe(58);
-    expect(leading(large.cpl, large.xh, 21)).toBeCloseTo(1.39, 2);
+  it("gives the design's counts for a narrow window and for Large", () => {
+    expect(typeMeasure(528, 0.4379 * 19, 0.481 * 19, 19)!.cpl).toBe(60);
+    expect(typeMeasure(408, 0.4379 * 19, 0.481 * 19, 19)!.cpl).toBe(46);
+    expect(typeMeasure(568, 0.4379 * 21, 0.481 * 21, 21)!.cpl).toBe(58);
   });
 
   it("measures nothing from a page not laid out", () => {
@@ -33,5 +25,14 @@ describe("typeMeasure", () => {
     expect(typeMeasure(684, 0, 9, 19)).toBeNull();
     expect(typeMeasure(684, 8, 0, 19)).toBeNull();
     expect(typeMeasure(684, 8, 9, Number.NaN)).toBeNull();
+  });
+});
+
+describe("cplMoved", () => {
+  it("takes the first count, and then only a move of three characters or more", () => {
+    expect(cplMoved(null, 77)).toBe(true);
+    expect(cplMoved(77, 75)).toBe(false); // a classic scrollbar's worth: no change
+    expect(cplMoved(77, 74)).toBe(true);
+    expect(cplMoved(60, 63)).toBe(true);
   });
 });

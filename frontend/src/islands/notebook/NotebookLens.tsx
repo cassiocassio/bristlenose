@@ -1205,7 +1205,7 @@ function NotebookEditor({
     if (!editor) return;
     const onMenu = (e: Event) => {
       if ((e as CustomEvent<{ action?: string }>).detail?.action !== "formatInsert" || !editor.isEditable) return;
-      // A quote's title or note has the keyboard: ⇧⌘I is not the page's then.
+      // A quote's title or note has the keyboard: Format ▸ Insert… is not the page's then.
       const here = document.activeElement;
       if (here instanceof HTMLInputElement || here instanceof HTMLTextAreaElement) return;
       // A card or blocks selected: a new line below them, as the + beside a block

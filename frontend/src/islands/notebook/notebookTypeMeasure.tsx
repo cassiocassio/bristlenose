@@ -13,7 +13,9 @@
  */
 
 import { useEffect, useRef } from "react";
-import { subscribeNotebookType } from "../../contexts/NotebookTypeStore";
+import { getNotebookType, setNotebookType, subscribeNotebookType } from "../../contexts/NotebookTypeStore";
+import { postNotebookTypePrefs } from "../../shims/bridge";
+import { isEmbedded } from "../../utils/embedded";
 import "./notebook-type.css";
 
 /** Research prose, for the face's average advance: the face, not the page's own
@@ -84,9 +86,33 @@ function measure(doc: HTMLElement, cs: CSSStyleDeclaration): TypeMeasure | null 
   return m && { ...m, sizePx: Math.round(sizePx * 100) / 100 };
 }
 
-/** Mounted inside the lens's `.bn-notebook`; draws nothing. */
+/** Mounted inside the lens's `.bn-notebook`; draws nothing. Also the Mac's way
+ *  in: the Format menu and the toolbar popover send `setNotebookFont` /
+ *  `setNotebookSize`, and the values are mirrored back to them. Here, with the
+ *  lens, rather than in AppLayout, so none of it is first-paint code; off the
+ *  Notebook those items are dimmed, and the Mac seeds their ticks from the
+ *  saved preferences. */
 export function NotebookTypeMeasure() {
   const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const onMenu = (e: Event) => {
+      const detail = (e as CustomEvent<{ action?: string; payload?: { value?: unknown } }>).detail;
+      // The store ignores a value it does not know.
+      if (detail?.action === "setNotebookFont") setNotebookType("font", detail.payload?.value);
+      else if (detail?.action === "setNotebookSize") setNotebookType("size", detail.payload?.value);
+    };
+    window.addEventListener("bn:menu-action", onMenu);
+    let unsubscribe = () => {};
+    if (isEmbedded()) {
+      const post = () => postNotebookTypePrefs(getNotebookType());
+      post();
+      unsubscribe = subscribeNotebookType(post);
+    }
+    return () => {
+      window.removeEventListener("bn:menu-action", onMenu);
+      unsubscribe();
+    };
+  }, []);
   useEffect(() => {
     const section = ref.current?.closest<HTMLElement>(".bn-notebook");
     if (!section || typeof ResizeObserver === "undefined") return;

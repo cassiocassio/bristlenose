@@ -329,9 +329,11 @@ final class BridgeHandler: ObservableObject {
 
     /// The Notebook's Font and Text Size, mirrored from the SPA
     /// (`notebook-type-prefs`), for the Format menu's ticks and the toolbar
-    /// popover. The SPA owns and saves them. Resets on `reset()`: a new web
-    /// view re-posts on mount.
-    @Published var notebookTypePrefs: NotebookTypePrefs = .standard
+    /// popover. The SPA owns and saves them, and posts them only once the
+    /// Notebook loads (they are not first-paint code), so this starts, and
+    /// restarts on `reset()`, from the saved preferences: the Format menu's
+    /// dimmed ticks off the Notebook show the reader's choice, not a default.
+    @Published var notebookTypePrefs: NotebookTypePrefs = BridgeHandler.savedNotebookTypePrefs()
 
     /// Whether the Screens board has a card placed by hand, so View ▸ Tidy
     /// enables only when there is something to tidy. Mirrored from the SPA
@@ -426,6 +428,11 @@ final class BridgeHandler: ObservableObject {
             return
         }
         defaults.set(saved, forKey: reportPrefsDefaultsKey)
+    }
+
+    /// The Notebook's saved Font and Text Size, from the `report-pref` mirror.
+    nonisolated static func savedNotebookTypePrefs(defaults: UserDefaults = .standard) -> NotebookTypePrefs {
+        NotebookTypePrefs(saved: defaults.dictionary(forKey: reportPrefsDefaultsKey) as? [String: String] ?? [:])
     }
 
     /// The saved preferences, listed keys only (an older build may have saved
@@ -1930,7 +1937,7 @@ final class BridgeHandler: ObservableObject {
         searchBadgeStyles = .empty
         focusModeActive = false
         displayPrefs = .standard
-        notebookTypePrefs = .standard
+        notebookTypePrefs = Self.savedNotebookTypePrefs()
         screensArrangementCustom = false
         // The saved values, which the next webview is seeded with.
         playerSubtitlesOn = UserDefaults.standard.bool(forKey: Self.playerSubtitlesKey)

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NotebookTypeMenu } from "./NotebookTypeMenu";
-import { _resetNotebookType, getNotebookType } from "../../contexts/NotebookTypeStore";
+import { _resetNotebookType, getNotebookType, setNotebookType } from "../../contexts/NotebookTypeStore";
 import { _resetDisplayPrefs, getDisplayPrefs } from "../../contexts/DisplayPrefsStore";
 
 beforeEach(() => {
@@ -35,9 +35,19 @@ describe("NotebookTypeMenu", () => {
     openMenu();
     fireEvent.click(screen.getByTestId("bn-nb-type-font-sans"));
     fireEvent.click(screen.getByTestId("bn-nb-type-size-large"));
-    expect(getNotebookType()).toEqual({ font: "sans", size: "large" });
+    expect(getNotebookType()).toEqual({ font: "sans", size: 1 });
     expect(screen.getByTestId("bn-nb-type-menu")).toBeInTheDocument();
     expect(screen.getByTestId("bn-nb-type-size-large")).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("ticks a size only on exactly a stop, as Display's Density rows", () => {
+    setNotebookType("size", 0.62); // set between the stops by the Mac's slider
+    openMenu();
+    for (const stop of ["small", "medium", "large"]) {
+      expect(screen.getByTestId(`bn-nb-type-size-${stop}`)).toHaveAttribute("aria-checked", "false");
+    }
+    fireEvent.click(screen.getByTestId("bn-nb-type-size-small"));
+    expect(getNotebookType().size).toBe(0);
   });
 
   it("switches the shared Break setting, the one the Quotes menu shows", () => {

@@ -594,12 +594,14 @@ private struct FormatMenuContent: View {
                     .disabled(!onNotebookType)
                 }
             }
+            // Text Size is continuous (the popover's slider); the menu names its three
+            // stops and ticks one only when the size is exactly on it, as View ▸ Display
+            // does for Density.
             Menu(i18n.t("notebook.type.textSize")) {
-                ForEach([("small", "notebook.type.small"), ("medium", "notebook.type.medium"),
-                         ("large", "notebook.type.large")], id: \.0) { value, key in
-                    Toggle(i18n.t(key), isOn: Binding(
-                        get: { bridgeHandler.notebookTypePrefs.size == value },
-                        set: { _ in bridgeHandler.menuAction("setNotebookSize", payload: ["value": value]) }
+                ForEach(NotebookTypePrefs.sizeStops, id: \.key) { stop in
+                    Toggle(i18n.t(stop.key), isOn: Binding(
+                        get: { bridgeHandler.notebookTypePrefs.size == stop.value },
+                        set: { _ in bridgeHandler.menuAction("setNotebookSize", payload: ["value": stop.value]) }
                     ))
                     .disabled(!onNotebookType)
                 }

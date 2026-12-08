@@ -56,8 +56,24 @@ def test_the_defaults_are_the_tuned_page() -> None:
 def test_every_rule_reaches_only_the_writing() -> None:
     selectors = [s.strip() for block in re.findall(r"([^{}]+)\{", BODY) for s in block.split(",")]
     allowed = re.compile(
-        r'^(html|html \.bn-notebook|html\[data-bn-nb-(font|size)="[a-z]+"\] \.(bn-notebook|bn-nb-doc)|\.bn-nb-type-aa)$'
+        r'^(html|html \.bn-notebook|html\[data-bn-nb-font="[a-z]+"\] \.bn-nb-doc|\.bn-nb-type-aa)$'
     )
     assert selectors, "no rules found"
     assert [s for s in selectors if not allowed.match(s)] == []
     assert "bn-nb-evidence" not in BODY  # the cards keep their own type
+
+
+def _size_px(s: float) -> float:
+    rule = re.search(r"--bn-nb-size:\s*calc\(\s*([\d.]+)rem\s*\+\s*var\(--bn-nb-size-s,\s*([\d.]+)\)\s*\*\s*([\d.]+)rem\s*\);", BODY)
+    assert rule, "no continuous size rule in notebook-type.css"
+    base, default, span = (float(g) for g in rule.groups())
+    assert default == 0.5  # before the store loads: Medium
+    return (base + s * span) * 16
+
+
+def test_text_size_is_continuous_with_the_stops_at_17_19_21() -> None:
+    assert _size_px(0) == pytest.approx(17)  # Small
+    assert _size_px(0.5) == pytest.approx(19)  # Medium, notebook.css's tuned 1.1875rem
+    assert _size_px(1) == pytest.approx(21)  # Large
+    assert _size_px(0.25) == pytest.approx(18)  # anywhere between, not only the stops
+

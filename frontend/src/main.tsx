@@ -6,7 +6,6 @@ import { redirectHashToPathname } from "./utils/hashRedirect";
 import { applySavedZoom } from "./utils/zoom";
 import { applySavedDisplayPrefs } from "./contexts/DisplayPrefsStore";
 import { applySavedFocusMode } from "./contexts/FocusModeStore";
-import { applySavedNotebookType } from "./contexts/NotebookTypeStore";
 import { featureFlags } from "./utils/featureFlags";
 import { notebookPage } from "./notebookPageBoot";
 
@@ -47,8 +46,6 @@ applySavedZoom();
 applySavedDisplayPrefs();
 // Focus Mode persists (owner, 4 Nov 2026): put the saved choice back too.
 applySavedFocusMode();
-// The Notebook's Font and Text Size, before first paint (design-notebook-type-menu.md).
-applySavedNotebookType();
 
 // ── SPA mode (serve) / Export mode ──────────────────────────────────────
 // When #bn-app-root exists, mount the full React Router app.

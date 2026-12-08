@@ -1,6 +1,6 @@
 /**
  * The Notebook's Aa menu in the browser (docs/design-notebook-type-menu.md §3.2):
- * Font (Serif, Sans Serif), Text Size (Small, Medium, Large) and the shared
+ * Font (Serif, Sans Serif), Text Size (its stops Small, Medium, Large) and the shared
  * Break Long Quoted Paragraphs. An icon tab in the tab bar's tools, beside
  * Export, on the Notebook lens only (NavTools); the Notebook has no lens toolbar.
  *
@@ -21,9 +21,10 @@ import { Icon, type IconName } from "../../components/Icon";
 import { setDisplayPref, useDisplayBreaks } from "../../contexts/DisplayPrefsStore";
 import {
   setNotebookType,
+  SIZE_STOPS,
   useNotebookType,
   type NotebookFont,
-  type NotebookSize,
+  type NotebookSizeStop,
 } from "../../contexts/NotebookTypeStore";
 import { ensureNotebookStrings, NOTEBOOK_STRINGS } from "./notebookStrings";
 import "./notebook-type.css";
@@ -84,9 +85,11 @@ export function NotebookTypeMenu() {
       () => setNotebookType("font", value),
     );
 
-  const sizeRow = (value: NotebookSize, icon: IconName, label: string) =>
-    radio(`bn-nb-type-size-${value}`, <Icon name={icon} size="menu" decorative />, label, type.size === value, () =>
-      setNotebookType("size", value),
+  // Text Size is continuous (the Mac popover has a slider); the menu offers its
+  // three named stops, ticked only on exactly a stop, as Display's Density rows.
+  const sizeRow = (stop: NotebookSizeStop, icon: IconName, label: string) =>
+    radio(`bn-nb-type-size-${stop}`, <Icon name={icon} size="menu" decorative />, label, type.size === SIZE_STOPS[stop], () =>
+      setNotebookType("size", SIZE_STOPS[stop]),
     );
 
   const group = (id: string, label: string, rows: React.ReactNode) => (

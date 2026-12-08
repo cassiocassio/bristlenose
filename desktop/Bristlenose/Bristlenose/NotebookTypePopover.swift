@@ -7,7 +7,7 @@ import SwiftUI
 /// The Display popover's structure (owner, 8 Dec 2026: "the right structure for
 /// the menu from the toolbar"), with the Notebook's choices: Font as two rows
 /// whose disc shows "Aa" in the face, the chosen one an accent disc; Text Size as
-/// a slider with three detents named under it; the Break tick row. Same metrics
+/// a continuous slider, Density's, with its three stops named under it; the Break tick row. Same metrics
 /// as `DisplayPopoverContent`. It is its own design, apart from the menu bar's
 /// Format ▸ Font and Text Size, which set the same values.
 ///
@@ -43,20 +43,20 @@ struct NotebookTypePopoverContent: View {
 
     private var prefs: NotebookTypePrefs { bridgeHandler.notebookTypePrefs }
 
-    /// The slider's detent while a choice is on its way and the report has not
-    /// echoed it yet, so the thumb never jumps back under the pointer. Cleared by
-    /// the echo, or after a moment whatever happens (a refused send), so the
-    /// slider always comes back to what the report has. DisplayPopoverContent's
-    /// `dragging`, for three detents.
-    @State private var pendingSize: Double?
+    /// The slider's value while it is being moved, and the bookkeeping that keeps
+    /// it from stuttering: DisplayPopoverContent's Density slider, unchanged in
+    /// kind (owner, 8 Dec 2026: "smooth like we did in the quotes"). The report
+    /// echoes each value a moment later; showing the echo mid-drag would make the
+    /// thumb jump.
+    @State private var dragging: Double?
+    @State private var editing = false
+    @State private var lastSent = Date.distantPast
+    /// A send held back by the throttle, so the last step is never dropped.
+    @State private var trailing: Task<Void, Never>?
+    /// Gives up waiting for an echo, so the thumb can never stay frozen.
     @State private var settle: Task<Void, Never>?
 
-    /// The sizes in slider order, with their words.
-    private var sizes: [(value: String, key: String)] {
-        [("small", "notebook.type.small"), ("medium", "notebook.type.medium"), ("large", "notebook.type.large")]
-    }
-
-    private func choose(_ action: String, _ value: String) {
+    private func choose(_ action: String, _ value: Any) {
         bridgeHandler.menuAction(action, payload: ["value": value])
     }
 
@@ -119,53 +119,90 @@ struct NotebookTypePopoverContent: View {
         }
     }
 
-    // MARK: - Text Size
+    // MARK: - Text Size (Density's slider, by the same logic)
 
-    /// Where the report's size sits on the slider.
-    private var reportedIndex: Double {
-        Double(sizes.firstIndex { $0.value == prefs.size } ?? 1)
+    /// The nearest named stop, for VoiceOver to say.
+    private func sizeWord(_ s: Double) -> String {
+        if s < 0.25 { return i18n.t("notebook.type.small") }
+        if s > 0.75 { return i18n.t("notebook.type.large") }
+        return i18n.t("notebook.type.medium")
     }
 
-    private var sizeIndex: Double { pendingSize ?? reportedIndex }
+    private func sendSize(_ v: Double) {
+        lastSent = Date()
+        choose("setNotebookSize", DensitySliderLogic.rounded(v))
+    }
 
-    private func sendSize(_ index: Int) {
-        pendingSize = Double(index)
-        choose("setNotebookSize", sizes[index].value)
+    /// Live while dragging so the page follows, but not every pixel; a step the
+    /// throttle holds back still goes out a moment later.
+    private func scheduleSize(_ v: Double) {
+        trailing?.cancel()
+        if DensitySliderLogic.shouldSendNow(now: Date(), lastSent: lastSent) {
+            sendSize(v)
+        } else {
+            trailing = Task {
+                try? await Task.sleep(nanoseconds: DensitySliderLogic.trailingDelay)
+                if !Task.isCancelled { sendSize(v) }
+            }
+        }
+        armSettle()
+    }
+
+    /// After the last change, stop showing the slider's own value and follow the
+    /// report again, whether or not an echo arrived.
+    private func armSettle() {
         settle?.cancel()
         settle = Task {
-            try? await Task.sleep(nanoseconds: 600_000_000)
-            if !Task.isCancelled { pendingSize = nil }
+            try? await Task.sleep(nanoseconds: DensitySliderLogic.settleDelay)
+            if !Task.isCancelled { dragging = nil }
         }
     }
 
-    private var sizeSlider: some View {
+    private var sizeControl: some View {
+        let shown = dragging ?? prefs.size
+        return VStack(spacing: 2) { sizeSlider(shown); sizeWords }
+            // The report's echo of what was sent hands the thumb back to it.
+            .onChange(of: prefs.size) { _, newValue in
+                if !editing, let d = dragging, DensitySliderLogic.echoMatches(shown: d, report: newValue) { dragging = nil }
+            }
+    }
+
+    private func sizeSlider(_ shown: Double) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "textformat.size.smaller")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             Slider(
                 value: Binding(
-                    get: { sizeIndex },
+                    get: { shown },
                     set: { v in
-                        let i = min(max(Int(v.rounded()), 0), sizes.count - 1)
-                        if Double(i) != sizeIndex { sendSize(i) }
+                        // Near Medium a mouse drag settles on it exactly, as Density on Normal.
+                        let s = DensitySliderLogic.snapped(v, mouseEditing: editing)
+                        dragging = s
+                        scheduleSize(s)
                     }
                 ),
-                in: 0...Double(sizes.count - 1),
-                step: 1
+                in: 0...1,
+                onEditingChanged: { began in
+                    editing = began
+                    if !began, let d = dragging {
+                        // The final value always goes, and the thumb stays where it was
+                        // let go until the report echoes it.
+                        trailing?.cancel()
+                        sendSize(d)
+                        armSettle()
+                    }
+                }
             )
             .accessibilityLabel(i18n.t("notebook.type.textSize"))
-            .accessibilityValue(i18n.t(sizes[Int(sizeIndex)].key))
+            // The nearest name and the number, so each step says something.
+            .accessibilityValue("\(sizeWord(shown)), \(Int((shown * 100).rounded()))%")
             Image(systemName: "textformat.size.larger")
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 2)
-        // The report's echo of what was sent hands the thumb back to it.
-        .onChange(of: prefs.size) { _, _ in
-            if let p = pendingSize, p == reportedIndex { pendingSize = nil }
-        }
     }
 
     /// The three names under the slider, at its ends and its middle, as Density's.
@@ -196,7 +233,7 @@ struct NotebookTypePopoverContent: View {
             Divider().padding(.vertical, 6)
 
             sectionHeader(i18n.t("notebook.type.textSize"))
-            VStack(spacing: 2) { sizeSlider; sizeWords }
+            sizeControl
 
             Divider().padding(.vertical, 6)
 

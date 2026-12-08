@@ -242,13 +242,13 @@ BIG_A = '<span class="mk-a" style="font-size:15px">A</span>'
 
 def toolbar_popover() -> str:
     """The toolbar's own design (round 1's popover, owner 8 Dec: "the right structure"), with the
-    rulings applied: Font as two disc rows, Text Size as a slider with three detents and the
+    rulings applied: Font as two disc rows, Text Size as a continuous slider (Density's) with the
     three names under it, then the shared tick row. No Page Width. The menu bar's Format menu
     is a separate design and lists the same values its own way."""
     sizes = [NEW["small"], NEW["medium"], NEW["large"]]
     at = 1  # Medium
     pct = 100 * at / (len(sizes) - 1)
-    ticks = "".join(f'<i style="inset-inline-start:{100 * i / (len(sizes) - 1)}%"></i>' for i in range(len(sizes)))
+    ticks = ""  # continuous, as Density's slider (owner, 8 Dec): no detents
 
     def disc(label: str, face: str, on: bool) -> str:
         return (
@@ -374,7 +374,7 @@ FRAMES = [
     note(
         "<p>Two designs, kept apart. The menu bar holds the two type submenus above; "
         "the toolbar's Aa is its own popover, round 1's structure: Font as two rows whose disc shows the "
-        "face, Text Size as a slider with three detents named under it, and the shared Break row. Both "
+        "face, Text Size as Density's continuous slider with its three stops named under it, and the shared Break row. Both "
         "set the same values and show the same state. Neither is called Display; there is no Page Width. "
         "The popover stays open while you try settings, as Display does on Quotes. The title bar shows "
         "what the leading rule worked out for the page under it.</p>"),

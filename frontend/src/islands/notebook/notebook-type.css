@@ -1,7 +1,7 @@
 /* The Notebook's type: Font, Text Size and the leading
    (docs/design-notebook-type-menu.md; mockup docs/mockups/notebook-type-menu.html).
 
-   NotebookTypeStore sets data-bn-nb-font and data-bn-nb-size on <html>; these
+   NotebookTypeStore sets data-bn-nb-font and --bn-nb-size-s on <html>; these
    rules move only the custom properties notebook.css already declares on
    .bn-notebook, and the face of .bn-nb-doc. What reads them is the researcher's
    writing alone: quote and signal cards reset to their own face, size and
@@ -18,12 +18,11 @@ html[data-bn-nb-font="sans"] .bn-nb-doc {
   font-family: var(--bn-font-body);
 }
 
-/* Text Size: Small 17 px, Medium 19 px (notebook.css's tuned value), Large 21 px. */
-html[data-bn-nb-size="small"] .bn-notebook {
-  --bn-nb-size: 1.0625rem;
-}
-html[data-bn-nb-size="large"] .bn-notebook {
-  --bn-nb-size: 1.3125rem;
+/* Text Size: continuous, as Density is on Quotes. --bn-nb-size-s runs 0 (Small,
+   17 px) to 1 (Large, 21 px); 0.5, the default before the store loads, is
+   Medium, notebook.css's tuned 19 px. */
+html .bn-notebook {
+  --bn-nb-size: calc(1.0625rem + var(--bn-nb-size-s, 0.5) * 0.25rem);
 }
 
 /* The leading, after Bringhurst (Elements of Typographic Style §2.1.2, §2.2.1):

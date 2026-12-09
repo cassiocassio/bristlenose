@@ -37,6 +37,14 @@
   "exportNotebook": "Eksportuj notatnik…",
   "exportNotebookHint": "Samodzielny plik HTML",
   "saveNotebookAs": "Zapisz notatnik jako",
+  "saveNotebookAsMenu": "Zapisz notatnik jako…",
+  "saveNotebookAsHint": "Strona internetowa, Markdown lub Word",
+  "formatLabel": "Format:",
+  "formats": {
+    "html": "Strona internetowa",
+    "md": "Markdown",
+    "docx": "Dokument Word"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

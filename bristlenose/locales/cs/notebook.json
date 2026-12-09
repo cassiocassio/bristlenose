@@ -37,6 +37,14 @@
   "exportNotebook": "Exportovat zápisník…",
   "exportNotebookHint": "Samostatné HTML",
   "saveNotebookAs": "Uložit zápisník jako",
+  "saveNotebookAsMenu": "Uložit zápisník jako…",
+  "saveNotebookAsHint": "Webová stránka, Markdown nebo Word",
+  "formatLabel": "Formát:",
+  "formats": {
+    "html": "Webová stránka",
+    "md": "Markdown",
+    "docx": "Dokument Word"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

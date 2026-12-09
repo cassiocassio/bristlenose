@@ -33,6 +33,14 @@
   "exportNotebook": "Exportera anteckningsbok …",
   "exportNotebookHint": "Fristående HTML",
   "saveNotebookAs": "Spara anteckningsbok som",
+  "saveNotebookAsMenu": "Spara anteckningsbok som…",
+  "saveNotebookAsHint": "Webbsida, Markdown eller Word",
+  "formatLabel": "Format:",
+  "formats": {
+    "html": "Webbsida",
+    "md": "Markdown",
+    "docx": "Word-dokument"
+  },
   "saveAsMarkdown": "Markdown …",
   "saveAsWord": "Word …",
   "dialog": {

@@ -33,6 +33,14 @@
   "exportNotebook": "Exporteer notitieboek…",
   "exportNotebookHint": "Zelfstandige HTML",
   "saveNotebookAs": "Bewaar notitieboek als",
+  "saveNotebookAsMenu": "Bewaar notitieboek als…",
+  "saveNotebookAsHint": "Webpagina, Markdown of Word",
+  "formatLabel": "Structuur:",
+  "formats": {
+    "html": "Webpagina",
+    "md": "Markdown",
+    "docx": "Word-document"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

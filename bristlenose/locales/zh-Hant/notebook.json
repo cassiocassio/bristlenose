@@ -31,6 +31,14 @@
   "exportNotebook": "匯出筆記本⋯",
   "exportNotebookHint": "獨立 HTML",
   "saveNotebookAs": "筆記本另存為",
+  "saveNotebookAsMenu": "筆記本另存為…",
+  "saveNotebookAsHint": "網頁、Markdown 或 Word",
+  "formatLabel": "格式：",
+  "formats": {
+    "html": "網頁",
+    "md": "Markdown",
+    "docx": "Word 文件"
+  },
   "saveAsMarkdown": "Markdown⋯",
   "saveAsWord": "Word⋯",
   "dialog": {

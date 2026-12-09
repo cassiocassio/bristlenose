@@ -885,23 +885,15 @@ private struct FileMenuContent: View {
         }
         .disabled(!bridgeHandler.canDispatch || bridgeHandler.activeTab != .screens)
 
-        // The notebook's own outputs (docs/design-notebook.md §13), dimmed off its
-        // lens like the Screens rows. The names question is the export popover's
-        // (asked first, owner 3 Dec 2026); from here names are shown, and the
-        // dialog's name check stops before any leaves.
+        // The notebook's own output (docs/design-notebook.md §12.3, §13), dimmed off
+        // its lens like the Screens rows: the system's save panel with a Format
+        // pop-up (`NotebookSaveAs`). Names are shown from here; the popover's
+        // switch is the one place that removes them.
         if notebookLens {
-            Button(i18n.t(NotebookFormat.html.labelKey), systemImage: "text.book.closed") {
-                bridgeHandler.menuAction("exportNotebook", payload: ["format": NotebookFormat.html.rawValue])
+            Button(i18n.t("notebook.saveNotebookAsMenu"), systemImage: "text.book.closed") {
+                windowCommands?.perform(.saveNotebookAs(anonymise: false))
             }
-            .disabled(!onNotebook)
-            Menu(i18n.t("notebook.saveNotebookAs")) {
-                ForEach(NotebookFormat.saveAs, id: \.self) { format in
-                    Button(i18n.t(format.labelKey)) {
-                        bridgeHandler.menuAction("exportNotebook", payload: ["format": format.rawValue])
-                    }
-                }
-            }
-            .disabled(!onNotebook)
+            .disabled(!onNotebook || windowCommands == nil || bridgeHandler.reportServerPort == nil)
         }
 
         // "Export Anonymised…" was removed here on 28 Jul 2026: anonymise is a

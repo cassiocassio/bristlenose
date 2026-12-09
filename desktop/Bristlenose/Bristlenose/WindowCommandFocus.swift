@@ -47,6 +47,10 @@ enum WindowCommand: Equatable {
     case showMiro
     /// Quotes ▸ Send to FigJam… (behind `BristlenoseFlags.figjamExport`)
     case showFigJam
+    /// File ▸ Save Notebook As… and the Export popover's row on the Notebook lens:
+    /// the system's save panel on this window (`NotebookSaveAs`). `anonymise` is
+    /// the popover's switch; the File menu sends it off, as its other exports do.
+    case saveNotebookAs(anonymise: Bool)
     /// View ▸ Switch Session (⌘⌥L on the Sessions lens).
     case showSessionsSwitcher
     /// Help ▸ Send Feedback… — the sheet opens in the front window only. It was

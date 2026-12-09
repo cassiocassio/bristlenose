@@ -1,5 +1,5 @@
 {
-  "_comment": "The notebook's outputs, one list for every surface (docs/design-notebook.md §12, §9.4): Export Notebook…, Save Notebook As ▸, the Mac's File menu and Export popover, the web Export menu and the export dialog, the save panel's Format pop-up, and what a copy puts on the clipboard. Each format: `id` (the `format` the Mac's menus send in `exportNotebook` and the page's dialogs take), `door` (export = Export Notebook…, saveAs = Save Notebook As ▸), `route` (GET /api/projects/{id}/notebook/<route>), `extension` (the file's), `mime` (what the route answers), `uti` (its UTType, for a save panel or the pasteboard), `label` and `heading` (string keys in `namespace`). `clipboard` is what a copy writes, in order. Vitest (notebookFormats.test.ts) asserts notebookFormats.ts is this; Swift (NotebookFormatContractTests.swift) asserts NotebookFormat is this and that the menus send its ids; pytest (test_notebook_formats_contract.py) asserts each route answers with its mime and extension. Change it here first, then all three.",
+  "_comment": "The notebook's outputs, one list for every surface (docs/design-notebook.md §12, §9.4): on the Mac Save Notebook As… (one row, its save panel's Format pop-up), in a browser Export Notebook… and Save Notebook As ▸ in the web Export menu and the export dialog, the save panel's Format pop-up, and what a copy puts on the clipboard. Each format: `id` (the `format` a route, the web dialogs and the Mac's save carry), `door` (export = Export Notebook…, saveAs = Save Notebook As ▸), `route` (GET /api/projects/{id}/notebook/<route>), `extension` (the file's), `mime` (what the route answers), `uti` (its UTType, for a save panel or the pasteboard), `label`, `heading` and `name` (string keys in `namespace`; `name` is the format's own noun, for a save panel's Format pop-up). `clipboard` is what a copy writes, in order. Vitest (notebookFormats.test.ts) asserts notebookFormats.ts is this; Swift (NotebookFormatContractTests.swift) asserts NotebookFormat is this and that the menus send its ids; pytest (test_notebook_formats_contract.py) asserts each route answers with its mime and extension. Change it here first, then all three.",
   "version": 1,
   "namespace": "notebook",
   "formats": [
@@ -11,7 +11,8 @@
       "mime": "text/html",
       "uti": "public.html",
       "label": "exportNotebook",
-      "heading": "dialog.exportHeading"
+      "heading": "dialog.exportHeading",
+      "name": "formats.html"
     },
     {
       "id": "md",
@@ -21,7 +22,8 @@
       "mime": "text/markdown",
       "uti": "net.daringfireball.markdown",
       "label": "saveAsMarkdown",
-      "heading": "dialog.markdownHeading"
+      "heading": "dialog.markdownHeading",
+      "name": "formats.md"
     },
     {
       "id": "docx",
@@ -31,7 +33,8 @@
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "uti": "org.openxmlformats.wordprocessingml.document",
       "label": "saveAsWord",
-      "heading": "dialog.wordHeading"
+      "heading": "dialog.wordHeading",
+      "name": "formats.docx"
     }
   ],
   "clipboard": [

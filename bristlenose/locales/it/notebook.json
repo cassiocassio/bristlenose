@@ -33,6 +33,14 @@
   "exportNotebook": "Esporta taccuino…",
   "exportNotebookHint": "HTML autonomo",
   "saveNotebookAs": "Salva taccuino come",
+  "saveNotebookAsMenu": "Salva taccuino come…",
+  "saveNotebookAsHint": "Pagina web, Markdown o Word",
+  "formatLabel": "Formato:",
+  "formats": {
+    "html": "Pagina web",
+    "md": "Markdown",
+    "docx": "Documento Word"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

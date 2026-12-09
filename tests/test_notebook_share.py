@@ -321,3 +321,66 @@ def test_the_download_is_the_chosen_file_with_its_clips_in_one_folder(
         assert sorted(z.namelist()) == sorted(
             [f"Study notebook/{wanted}", "Study notebook/clips/01 p1 00-10.mp4"]
         ), fmt
+
+
+def test_the_export_files_are_the_chosen_file_and_its_clips_and_nothing_else(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Mac's Save Notebook As writes the export into a folder file by file
+    (8 Dec 2026), from the same list the zip is made of: the chosen file and the
+    clips made, never a file of the researcher's, a half-made clip, or a link."""
+    _run_job(monkeypatch, tmp_path, _rendered(3), fail={2})
+    (tmp_path / "clips" / "my own edit.mp4").write_bytes(b"researcher's file")
+    assert share.export_files(tmp_path, "md") == ["clips/01 p1 00-10.mp4", "clips/03 p1 00-30.mp4", "notebook.md"]
+    assert share.export_files(tmp_path, "docx")[-1] == "notebook.docx"
+    # A recorded clip that has become a link (a study folder from someone else)
+    # is left out, as the zip leaves it out.
+    outside = tmp_path.parent / "outside.mp4"
+    outside.write_bytes(b"elsewhere")
+    (tmp_path / "clips" / "03 p1 00-30.mp4").unlink()
+    (tmp_path / "clips" / "03 p1 00-30.mp4").symlink_to(outside)
+    assert share.export_files(tmp_path, "md") == ["clips/01 p1 00-10.mp4", "notebook.md"]
+    (tmp_path / "notebook.md").unlink()
+    with pytest.raises(FileNotFoundError):
+        share.export_files(tmp_path, "md")
+
+
+def test_the_files_route_lists_the_export_and_the_file_route_gives_only_those(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GET share/files lists the export just finished; GET share/file hands over
+    one of those names and nothing else, and both refuse an earlier export."""
+    monkeypatch.setattr(share, "FFmpegBackend", _FakeBackend)
+    monkeypatch.setattr(
+        "bristlenose.server.clip_backend.FFmpegBackend.check_available", lambda self: (True, "")
+    )
+    client = AuthTestClient(_app(tmp_path, _two_sessions()))
+    bid = _add(client, dom("p1", 10)).json()["blockId"]
+    nb = _get(client)
+    assert _save(client, nb, _doc(_ev(bid))).status_code == 200
+    with client:
+        assert client.post("/api/projects/1/notebook/share", json={"anonymise": True}).status_code == 200
+        for _ in range(100):
+            st = client.get("/api/projects/1/notebook/share").json()
+            if st["status"] != share.RUNNING:
+                break
+            time.sleep(0.05)
+    files = client.get("/api/projects/1/notebook/share/files?format=md")
+    assert files.status_code == 200, files.text
+    assert files.json() == {"files": ["notebook.md"]}
+    page = client.get("/api/projects/1/notebook/share/file", params={"format": "md", "name": "notebook.md"})
+    assert page.status_code == 200
+    assert page.content == Path(st["folder"], "notebook.md").read_bytes()
+    for name in ("../notebook.md", "clips/../notebook.md", share.RECORD, "notebook.html", "/etc/passwd"):
+        r = client.get("/api/projects/1/notebook/share/file", params={"format": "md", "name": name})
+        assert r.status_code == 404, name
+    # Asked by the export's own id, it answers; by another's, it refuses.
+    job = st["jobId"]
+    assert client.get("/api/projects/1/notebook/share/files", params={"format": "md", "job": job}).status_code == 200
+    other = client.get("/api/projects/1/notebook/share/file", params={"format": "md", "name": "notebook.md", "job": "x"})
+    assert other.status_code == 409 and other.json()["detail"] == "another_export"
+    share._jobs[1]["status"] = share.CANCELLED  # the folder now holds an export not just made
+    assert client.get("/api/projects/1/notebook/share/files?format=md").status_code == 409
+    gone = client.get("/api/projects/1/notebook/share/file", params={"format": "md", "name": "notebook.md"})
+    assert gone.status_code == 409 and gone.json()["detail"] == "no_finished_export"
+    share._jobs.pop(1)

@@ -33,6 +33,14 @@
   "exportNotebook": "Exporter le carnet…",
   "exportNotebookHint": "HTML autonome",
   "saveNotebookAs": "Enregistrer le carnet en",
+  "saveNotebookAsMenu": "Enregistrer le carnet en…",
+  "saveNotebookAsHint": "Page web, Markdown ou Word",
+  "formatLabel": "Format :",
+  "formats": {
+    "html": "Page web",
+    "md": "Markdown",
+    "docx": "Document Word"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

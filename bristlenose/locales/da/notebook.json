@@ -33,6 +33,14 @@
   "exportNotebook": "Eksportér notesbog…",
   "exportNotebookHint": "Selvstændig HTML",
   "saveNotebookAs": "Gem notesbog som",
+  "saveNotebookAsMenu": "Gem notesbog som…",
+  "saveNotebookAsHint": "Webside, Markdown eller Word",
+  "formatLabel": "Format:",
+  "formats": {
+    "html": "Webside",
+    "md": "Markdown",
+    "docx": "Word-dokument"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

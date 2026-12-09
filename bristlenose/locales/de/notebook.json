@@ -33,6 +33,14 @@
   "exportNotebook": "Notizbuch exportieren …",
   "exportNotebookHint": "Eigenständiges HTML",
   "saveNotebookAs": "Notizbuch sichern als",
+  "saveNotebookAsMenu": "Notizbuch sichern als…",
+  "saveNotebookAsHint": "Webseite, Markdown oder Word",
+  "formatLabel": "Format:",
+  "formats": {
+    "html": "Webseite",
+    "md": "Markdown",
+    "docx": "Word-Dokument"
+  },
   "saveAsMarkdown": "Markdown …",
   "saveAsWord": "Word …",
   "dialog": {

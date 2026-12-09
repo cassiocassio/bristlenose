@@ -33,6 +33,14 @@
   "exportNotebook": "Not Defterini Dışa Aktar…",
   "exportNotebookHint": "Bağımsız HTML",
   "saveNotebookAs": "Not Defterini Farklı Kaydet",
+  "saveNotebookAsMenu": "Not Defterini Farklı Kaydet…",
+  "saveNotebookAsHint": "Web sayfası, Markdown veya Word",
+  "formatLabel": "Biçim:",
+  "formats": {
+    "html": "Web Sayfası",
+    "md": "Markdown",
+    "docx": "Word Belgesi"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

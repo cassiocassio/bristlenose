@@ -876,6 +876,22 @@ describe("what assistive technology hears, and the keyboard's way below a card",
     expect(kinds).toEqual(["Study", "Lead", "[a]", "_", "[b]"]);
     expect(editor.state.selection.$from.parent.type.name).toBe("paragraph"); // the caret is on the new line
   }, 40000);
+
+  it("answers the Mac's Save Notebook As… with its title, once what is on screen is saved", async () => {
+    // §12.3, 9 Dec 2026: the app asks before its save panel, and names the file by the title.
+    serve();
+    render(<NotebookLens />);
+    const dom = await editorDom();
+    await waitFor(() => expect(dom.querySelectorAll("[data-node-view-wrapper]").length).toBe(2));
+    const detail: { action: string; result?: unknown } = { action: "prepareNotebookSave" };
+    act(() => {
+      window.dispatchEvent(new CustomEvent("bn:menu-action", { detail }));
+    });
+    const answer = (await detail.result) as { saved: boolean; title: string; clips: number };
+    expect(answer.saved).toBe(true);
+    expect(answer.title).toBe("Study");
+    expect(typeof answer.clips).toBe("number");
+  }, 40000);
 });
 
 describe("the subtitle counts the words (owner, 8 Dec 2026)", () => {

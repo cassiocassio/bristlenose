@@ -37,6 +37,14 @@
   "exportNotebook": "Експортувати блокнот…",
   "exportNotebookHint": "Автономний HTML",
   "saveNotebookAs": "Зберегти блокнот як",
+  "saveNotebookAsMenu": "Зберегти блокнот як…",
+  "saveNotebookAsHint": "Вебсторінка, Markdown або Word",
+  "formatLabel": "Формат:",
+  "formats": {
+    "html": "Вебсторінка",
+    "md": "Markdown",
+    "docx": "Документ Word"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

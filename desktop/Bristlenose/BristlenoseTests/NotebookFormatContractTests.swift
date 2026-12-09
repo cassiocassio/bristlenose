@@ -39,6 +39,7 @@ struct NotebookFormatContractTests {
             #expect(f.typeIdentifier == entry["uti"])
             #expect(f.labelKey == "\(namespace).\(entry["label"] ?? "")")
             #expect(f.headingKey == "\(namespace).\(entry["heading"] ?? "")")
+            #expect(f.nameKey == "\(namespace).\(entry["name"] ?? "")")
         }
     }
 

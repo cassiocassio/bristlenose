@@ -27,6 +27,8 @@ export interface NotebookFormatInfo {
   /** The menu row's words and the dialog's heading, keys in the `notebook` namespace. */
   label: string;
   heading: string;
+  /** The format's own noun, for the Mac's save panel Format pop-up ("Web Page"). */
+  name: string;
 }
 
 export const NOTEBOOK_FORMATS: readonly NotebookFormatInfo[] = [
@@ -39,6 +41,7 @@ export const NOTEBOOK_FORMATS: readonly NotebookFormatInfo[] = [
     uti: "public.html",
     label: "exportNotebook",
     heading: "dialog.exportHeading",
+    name: "formats.html",
   },
   {
     id: "md",
@@ -49,6 +52,7 @@ export const NOTEBOOK_FORMATS: readonly NotebookFormatInfo[] = [
     uti: "net.daringfireball.markdown",
     label: "saveAsMarkdown",
     heading: "dialog.markdownHeading",
+    name: "formats.md",
   },
   {
     id: "docx",
@@ -59,6 +63,7 @@ export const NOTEBOOK_FORMATS: readonly NotebookFormatInfo[] = [
     uti: "org.openxmlformats.wordprocessingml.document",
     label: "saveAsWord",
     heading: "dialog.wordHeading",
+    name: "formats.docx",
   },
 ];
 

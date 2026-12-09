@@ -1941,6 +1941,20 @@ struct ContentView: View {
             if serveManager?.runningPort != nil { showingMiroSheet = true }
         case .showFigJam:
             if serveManager?.runningPort != nil { showingFigJamSheet = true }
+        case .saveNotebookAs(let anonymise):
+            // The system's save panel on this window (§12.3); needs this window's
+            // serve, as Send to FigJam does.
+            guard let port = serveManager?.runningPort else { break }
+            let save = NotebookSaveAs(
+                api: NotebookSaveAPI(port: port, token: serveManager?.authToken),
+                i18n: i18n,
+                projectName: selectedProject?.name ?? "",
+                anonymise: anonymise,
+                bridge: bridgeHandler,
+                // This window: the command came from it (its menu or its toolbar).
+                host: PanelHost.window
+            )
+            Task { _ = await save.run() }
         case .showSessionsSwitcher:
             sessionsSwitcherRequest += 1
         case .showFeedback:
@@ -3282,7 +3296,8 @@ struct ContentView: View {
             ToolbarItem(placement: .primaryAction) {
                 ExportMenuButton(bridgeHandler: bridgeHandler, i18n: i18n,
                                  onMiro: { perform(.showMiro) },
-                                 onFigJam: { perform(.showFigJam) })
+                                 onFigJam: { perform(.showFigJam) },
+                                 onSaveNotebook: { perform(.saveNotebookAs(anonymise: $0)) })
             }
 
             // Contextual — Quotes tab: starred filter toggle + tag sidebar toggle
@@ -4494,6 +4509,9 @@ struct ExportMenuButton: View {
     /// Present the FigJam sheet, which `ContentView` owns. Behind
     /// `BristlenoseFlags.figjamExport`; the row is absent while it is off.
     let onFigJam: () -> Void
+    /// Save Notebook As… on the Notebook lens (`NotebookSaveAs`), with the
+    /// popover's names choice.
+    let onSaveNotebook: (Bool) -> Void
 
     @State private var isPresented = false
 
@@ -4505,7 +4523,8 @@ struct ExportMenuButton: View {
         }
         .help(i18n.t("desktop.toolbar.exportShortcut"))
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            ExportPopoverContent(bridgeHandler: bridgeHandler, i18n: i18n, onMiro: onMiro, onFigJam: onFigJam) {
+            ExportPopoverContent(bridgeHandler: bridgeHandler, i18n: i18n, onMiro: onMiro, onFigJam: onFigJam,
+                                 onSaveNotebook: onSaveNotebook) {
                 isPresented = false
             }
         }
@@ -4519,6 +4538,7 @@ private struct ExportPopoverContent: View {
     @ObservedObject var i18n: I18n
     let onMiro: () -> Void
     let onFigJam: () -> Void
+    let onSaveNotebook: (Bool) -> Void
     let dismiss: () -> Void
 
     /// Global Anonymise — strips participant *names* (display names) from every
@@ -4556,25 +4576,19 @@ private struct ExportPopoverContent: View {
             Divider().padding(.horizontal, 10)
 
             if bridgeHandler.activeTab == .notebook {
-                // The notebook's own outputs; Export Report… stays in File (owner,
-                // 3 Dec 2026). The names switch above applies, chosen first. The SPA
-                // opens the dialog (`exportNotebook` in AppLayout), as the web menu does.
+                // The notebook's own output; Export Report… stays in File (owner,
+                // 3 Dec 2026). One row, the system's save panel with a Format
+                // pop-up (owner, 8 Dec 2026: "the dialog has a place for that").
+                // The names switch above applies, chosen first.
                 ExportPopoverRow(
                     icon: "square.and.arrow.up",
-                    title: i18n.t(NotebookFormat.html.labelKey),
-                    subtitle: i18n.t("notebook.exportNotebookHint")
-                ) { dispatch("exportNotebook", ["format": NotebookFormat.html.rawValue]) }
-                ExportPopoverDisclosureRow(
-                    icon: "doc.text",
-                    title: i18n.t("notebook.saveNotebookAs"),
-                    subtitle: ""
+                    title: i18n.t("notebook.saveNotebookAsMenu"),
+                    subtitle: i18n.t("notebook.saveNotebookAsHint")
                 ) {
-                    ForEach(NotebookFormat.saveAs, id: \.self) { format in
-                        ExportPopoverSubRow(title: i18n.t(format.labelKey)) {
-                            dispatch("exportNotebook", ["format": format.rawValue])
-                        }
-                    }
+                    dismiss()
+                    onSaveNotebook(anonymise)
                 }
+                .disabled(bridgeHandler.reportServerPort == nil)
             } else {
                 ExportPopoverRow(
                     icon: "square.and.arrow.up",

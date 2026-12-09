@@ -33,6 +33,14 @@
   "exportNotebook": "Exportar caderno…",
   "exportNotebookHint": "HTML independente",
   "saveNotebookAs": "Salvar caderno como",
+  "saveNotebookAsMenu": "Salvar caderno como…",
+  "saveNotebookAsHint": "Página da Web, Markdown ou Word",
+  "formatLabel": "Formato:",
+  "formats": {
+    "html": "Página da Web",
+    "md": "Markdown",
+    "docx": "Documento do Word"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

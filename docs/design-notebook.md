@@ -693,6 +693,20 @@ _As built (3–4 Dec): on the Mac, the web page's Export dialog (`NotebookExport
   - "Exporting…" shows on the sidebar row.
 - **Open for the owner:** Export Report the same way (its checkbox and hint go, and it becomes a sheet), the clips folder, the row's subtitle, and the file's name.
 
+**Built 9 Dec 2026, on the Mac (owner: "build for save as"):**
+- **One row, Save Notebook As…** (subtitle "Web page, Markdown or Word"), on the Notebook lens only. It replaces Export Notebook… and Save Notebook As ▸ Markdown…, Word… in the Export popover and the File menu. Its order among the lens's rows may move with the owner's export-menu rethink. The popover passes its Anonymise switch; the File menu row exports with names shown, as before.
+- **The flow** (`desktop/.../NotebookSaveAs.swift`, `WindowCommand.saveNotebookAs`):
+  1. The page saves what is on screen and answers with the title and the open clips (`prepareNotebookSave`, `notebookSavePrepare.ts`).
+  2. The system's `NSSavePanel` opens as a sheet on the window. Its accessory is "Format:" with Web Page, Markdown and Word Document, from the shared format list's `name` keys (`notebook-formats-contract.json`). Choosing a format sets the panel's one type, which swaps the extension. Hide Extension is applied to the written file.
+  3. **No open clips:** the export route's bytes are written as one file.
+  4. **Open clips:** the share job runs; `GET …/notebook/share/files` and `share/file` hand over that job's files, one at a time and downloaded to disk. They are tied to it by `job` (409 `another_export` for any other). The folder is built beside the place chosen, then swapped in whole, so a Replace replaces and a failure part-way leaves what was there. Clips that could not be made: one informational alert, OK or Reveal in Finder.
+- **Kept between saves:** the last format, and the last folder per format (and once for a folder of clips).
+- **Nothing about names** in the panel or after it, and no check.
+- **Failures:** the page didn't answer, the writing isn't all saved, or the server refused: one alert each, in the shipped strings.
+- **Not built:** "Exporting…" on the sidebar row while clips are made. It would have meant borrowing Export Report's state, which other code clears. The browser's Export menu and dialog are unchanged.
+- **Reviewed (code-review agent, 9 Dec; raw notes kept privately):** eight findings. Seven are fixed with tests: the build-aside folder (its test also found that every new folder save failed), the job id, downloading to disk, the window the command came from, the panel's folder set once, a page answer on a throwing save, and a page missing only failing a web-page save. Progress and Cancel while clips are made are owed: they are new UI.
+- **Tested:** pytest for the two routes (only listed names, never an earlier export, never a link, never an export missing its page); vitest for the page's answer; Swift for the model with a fake server and panel; mutation checks on each guard.
+
 ### 12.4 Clips for sharing
 
 **The share encode:**

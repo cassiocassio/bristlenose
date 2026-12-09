@@ -109,6 +109,7 @@ import "./notebook.css";
 import { NotebookTypeMeasure } from "./notebookTypeMeasure";
 import { ensureNotebookStrings } from "./notebookStrings";
 import { setNotebookBlock, setNotebookDirty, setNotebookFlusher } from "./notebookFlush";
+import { prepareNotebookSave } from "./notebookSavePrepare";
 
 const LEASE_RENEW_MS = 30_000;
 /** Save states the status line names, by key; the others are said by a banner. */
@@ -1235,6 +1236,19 @@ function NotebookEditor({
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
+
+  // The Mac's Save Notebook As… asks before its save panel (§12.3): the page
+  // saves what is on screen and answers with the title and the open clips.
+  useEffect(() => {
+    if (!editor) return;
+    const onMenu = (e: Event) => {
+      const detail = (e as CustomEvent<{ action?: string; result?: unknown }>).detail;
+      if (detail?.action !== "prepareNotebookSave") return;
+      detail.result = prepareNotebookSave(() => editor.state.doc.firstChild?.textContent.trim() ?? "");
+    };
+    window.addEventListener("bn:menu-action", onMenu);
+    return () => window.removeEventListener("bn:menu-action", onMenu);
+  }, [editor]);
 
   // Format ▸ Insert… (§9.2; no key for now, owner 8 Dec 2026): a "/" at the caret, which opens the menu.
   useEffect(() => {

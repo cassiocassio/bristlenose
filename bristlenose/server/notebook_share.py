@@ -304,24 +304,37 @@ async def run(
         job["folder"] = str(dest)
 
 
-def zip_export(dest: Path, fmt: str, folder: str) -> bytes:
-    """The last export as one zip: the chosen file and the clips (with their
-    captions) beside it, under ``folder/``. Only files the export recorded, and
-    only ones inside ``dest`` (the record's own name rules)."""
-    import io
-    import zipfile
-
+def export_files(dest: Path, fmt: str) -> list[str]:
+    """The last export's files for ``fmt``: the chosen file and the clips (with
+    their captions) beside it, as names inside ``dest``. Only files the export
+    recorded, only plain files, and only ones inside ``dest`` (the record's own
+    name rules). The zip (a browser) and the Mac's Save Notebook As (a folder,
+    file by file) both read this list."""
     wanted = FORMAT_FILES[fmt]
     names = [n for n in _recorded(dest) if n == wanted or n.startswith("clips/")]
     if wanted not in names:
         raise FileNotFoundError(wanted)
-    buf = io.BytesIO()
     root = dest.resolve()
+    out: list[str] = []
+    for name in sorted(names):
+        f = dest / name
+        if f.is_symlink() or not f.is_file() or not f.resolve().is_relative_to(root):
+            continue
+        out.append(name)
+    if wanted not in out:  # recorded but gone, or no longer a plain file: no page, no export
+        raise FileNotFoundError(wanted)
+    return out
+
+
+def zip_export(dest: Path, fmt: str, folder: str) -> bytes:
+    """The last export as one zip, its files (``export_files``) under ``folder/``."""
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in sorted(names):
+        for name in export_files(dest, fmt):
             f = dest / name
-            if f.is_symlink() or not f.is_file() or not f.resolve().is_relative_to(root):
-                continue
             # A video is already compressed: stored, not deflated again.
             kind = zipfile.ZIP_STORED if f.suffix in (".mp4", ".m4a") else zipfile.ZIP_DEFLATED
             z.write(f, f"{folder}/{name}", compress_type=kind)

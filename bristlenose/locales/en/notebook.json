@@ -33,6 +33,14 @@
   "exportNotebook": "Export Notebook…",
   "exportNotebookHint": "Self-contained HTML",
   "saveNotebookAs": "Save Notebook As",
+  "saveNotebookAsMenu": "Save Notebook As…",
+  "saveNotebookAsHint": "Web page, Markdown or Word",
+  "formatLabel": "Format:",
+  "formats": {
+    "html": "Web Page",
+    "md": "Markdown",
+    "docx": "Word Document"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

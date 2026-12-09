@@ -33,6 +33,14 @@
   "exportNotebook": "Exportar libreta…",
   "exportNotebookHint": "HTML independiente",
   "saveNotebookAs": "Guardar libreta como",
+  "saveNotebookAsMenu": "Guardar libreta como…",
+  "saveNotebookAsHint": "Página web, Markdown o Word",
+  "formatLabel": "Formato:",
+  "formats": {
+    "html": "Página web",
+    "md": "Markdown",
+    "docx": "Documento de Word"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

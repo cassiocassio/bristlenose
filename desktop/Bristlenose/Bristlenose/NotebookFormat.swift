@@ -1,18 +1,19 @@
 import AppKit
 
 /// The notebook's outputs, one list for every surface (docs/design-notebook.md
-/// §12, §9.4): the File menu's Export Notebook… and Save Notebook As ▸, the
-/// Export popover's rows, a save panel's Format pop-up, and the pasteboard types
-/// a copy writes. The page's `notebookFormats.ts` is the same list, and
-/// `tests/fixtures/notebook-formats-contract.json` holds the two (and the
-/// server's routes) together: `NotebookFormatContractTests` here, vitest and
-/// pytest there. The raw value is the `format` the `exportNotebook` message carries.
+/// §12, §9.4): on the Mac, Save Notebook As…'s Format pop-up (`NotebookSaveAs`)
+/// and the routes it fetches; in a browser, the web Export menu's rows and dialog;
+/// and the pasteboard types a copy writes. The page's `notebookFormats.ts` is the
+/// same list, and `tests/fixtures/notebook-formats-contract.json` holds the two
+/// (and the server's routes) together: `NotebookFormatContractTests` here, vitest
+/// and pytest there. The raw value is the `format` a route or message carries.
 enum NotebookFormat: String, CaseIterable, Sendable {
     case html, md, docx
 
     enum Door: String, Sendable { case export, saveAs }
 
-    /// Export Notebook… (the page) or Save Notebook As ▸ (a file).
+    /// Export Notebook… (the page) or Save Notebook As ▸ (a file): the web Export
+    /// menu's doors. The Mac has one row, Save Notebook As…, and a Format pop-up.
     var door: Door { self == .html ? .export : .saveAs }
 
     /// GET /api/projects/{id}/notebook/<route>.
@@ -66,7 +67,16 @@ enum NotebookFormat: String, CaseIterable, Sendable {
         }
     }
 
-    /// Save Notebook As ▸'s rows, in order.
+    /// The format's own noun, for the save panel's Format pop-up ("Web Page").
+    var nameKey: String {
+        switch self {
+        case .html: "notebook.formats.html"
+        case .md: "notebook.formats.md"
+        case .docx: "notebook.formats.docx"
+        }
+    }
+
+    /// The web Export menu's Save Notebook As ▸ rows, in order.
     static var saveAs: [NotebookFormat] { allCases.filter { $0.door == .saveAs } }
 
     /// What a copy from the notebook puts on the pasteboard, in order: the

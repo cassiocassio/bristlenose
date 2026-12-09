@@ -29,6 +29,7 @@ describe("the notebook's formats (the contract)", () => {
     for (const f of NOTEBOOK_FORMATS) {
       expect(typeof lookup(en, f.label), f.label).toBe("string");
       expect(typeof lookup(en, f.heading), f.heading).toBe("string");
+      expect(typeof lookup(en, f.name), f.name).toBe("string");
     }
   });
 

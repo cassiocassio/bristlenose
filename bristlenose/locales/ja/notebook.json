@@ -31,6 +31,14 @@
   "exportNotebook": "ノートを書き出す…",
   "exportNotebookHint": "単体で開けるHTML",
   "saveNotebookAs": "ノートを別の形式で保存",
+  "saveNotebookAsMenu": "ノートを別の形式で保存…",
+  "saveNotebookAsHint": "Webページ、Markdown、Word",
+  "formatLabel": "フォーマット:",
+  "formats": {
+    "html": "Webページ",
+    "md": "Markdown",
+    "docx": "Word書類"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

@@ -33,6 +33,14 @@
   "exportNotebook": "Vie muistikirja…",
   "exportNotebookHint": "Itsenäinen HTML",
   "saveNotebookAs": "Tallenna muistikirja muodossa",
+  "saveNotebookAsMenu": "Tallenna muistikirja muodossa…",
+  "saveNotebookAsHint": "Verkkosivu, Markdown tai Word",
+  "formatLabel": "Muoto:",
+  "formats": {
+    "html": "Verkkosivu",
+    "md": "Markdown",
+    "docx": "Word-asiakirja"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

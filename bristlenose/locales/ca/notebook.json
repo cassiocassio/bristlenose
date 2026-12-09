@@ -33,6 +33,14 @@
   "exportNotebook": "Exporta la llibreta…",
   "exportNotebookHint": "HTML autònom",
   "saveNotebookAs": "Desa la llibreta com a",
+  "saveNotebookAsMenu": "Desa la llibreta com a…",
+  "saveNotebookAsHint": "Pàgina web, Markdown o Word",
+  "formatLabel": "Format:",
+  "formats": {
+    "html": "Pàgina web",
+    "md": "Markdown",
+    "docx": "Document de Word"
+  },
   "saveAsMarkdown": "Markdown…",
   "saveAsWord": "Word…",
   "dialog": {

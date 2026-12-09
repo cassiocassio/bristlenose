@@ -297,21 +297,19 @@ def notebook_share_status(project_id: int, request: Request) -> dict[str, Any]:
     return share.status(project_id)
 
 
-@router.get("/projects/{project_id}/notebook/share/download")
-def download_notebook_share(
-    project_id: int,
-    request: Request,
-    fmt: str = Query("html", alias="format", pattern="^(html|md|docx)$"),
-) -> Response:
-    """The last share export as one zip: the chosen file with its clips beside
-    it (owner, 3 Dec 2026: an open clip travels with what is published)."""
+def _finished_share(request: Request, project_id: int, job: str | None = None) -> tuple[Path, str]:
+    """The folder holding the share export just finished, and the project's
+    name. Refused unless that export finished in this server's life, and, when
+    ``job`` names one, unless it is that export: a caller fetching file by file
+    must never get one file of one export and the next of another (review,
+    9 Dec 2026: another window's export could start between two fetches)."""
     from bristlenose.server import notebook_share as share
     from bristlenose.server.routes.clips_export import _resolve_output_dir
 
     db = _get_db(request)
     try:
         project = _check_project(db, project_id)
-        name = safe_filename(f"{project.name} notebook")
+        name = project.name or ""
     finally:
         db.close()
     output_dir = _resolve_output_dir(request.app.state.project_dir)
@@ -324,8 +322,69 @@ def download_notebook_share(
     # since the server started, the folder holds an earlier export, which may
     # carry names the researcher asked to leave out, or quotes since hidden
     # (security review, 6 Dec 2026).
-    if share.status(project_id).get("status") not in (share.COMPLETED, share.INCOMPLETE):
+    st = share.status(project_id)
+    if st.get("status") not in (share.COMPLETED, share.INCOMPLETE):
         raise HTTPException(status_code=409, detail="no_finished_export")
+    if job is not None and st.get("jobId") != job:
+        raise HTTPException(status_code=409, detail="another_export")
+    return dest, name
+
+
+@router.get("/projects/{project_id}/notebook/share/files")
+def notebook_share_files(
+    project_id: int,
+    request: Request,
+    fmt: str = Query("html", alias="format", pattern="^(html|md|docx)$"),
+    job: str | None = None,
+) -> dict[str, Any]:
+    """The last share export's files, by name: the chosen file and its clips.
+    The Mac's Save Notebook As writes them into the folder the researcher
+    named, one at a time (``share/file``), where a browser takes the zip."""
+    from bristlenose.server import notebook_share as share
+
+    dest, _name = _finished_share(request, project_id, job)
+    try:
+        return {"files": share.export_files(dest, fmt)}
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="No notebook export to download") from None
+
+
+@router.get("/projects/{project_id}/notebook/share/file")
+def notebook_share_file(
+    project_id: int,
+    request: Request,
+    name: str,
+    fmt: str = Query("html", alias="format", pattern="^(html|md|docx)$"),
+    job: str | None = None,
+) -> Response:
+    """One file of the last share export, by a name ``share/files`` listed.
+    Anything else is refused: the list is the only way in."""
+    from fastapi.responses import FileResponse
+
+    from bristlenose.server import notebook_share as share
+
+    dest, _name = _finished_share(request, project_id, job)
+    try:
+        listed = share.export_files(dest, fmt)
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="No notebook export to download") from None
+    if name not in listed:
+        raise HTTPException(status_code=404, detail="Not in the last notebook export")
+    return FileResponse(dest / name)
+
+
+@router.get("/projects/{project_id}/notebook/share/download")
+def download_notebook_share(
+    project_id: int,
+    request: Request,
+    fmt: str = Query("html", alias="format", pattern="^(html|md|docx)$"),
+) -> Response:
+    """The last share export as one zip: the chosen file with its clips beside
+    it (owner, 3 Dec 2026: an open clip travels with what is published)."""
+    from bristlenose.server import notebook_share as share
+
+    dest, project_name = _finished_share(request, project_id)
+    name = safe_filename(f"{project_name} notebook")
     try:
         data = share.zip_export(dest, fmt, name)
     except FileNotFoundError:

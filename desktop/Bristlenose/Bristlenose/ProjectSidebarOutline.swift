@@ -138,6 +138,9 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
     /// It publishes only on change (`ScreenReadingStore.set`), so an unchanged
     /// poll tick costs the sidebar nothing.
     @ObservedObject var screenReading: ScreenReadingStore
+    /// Save Notebook As… making clips, per study: the row's ring and Cancel Save
+    /// (`NotebookSaveProgress`). Observed so a new count re-runs the update.
+    @ObservedObject var notebookSaves: NotebookSaveProgress = .shared
     /// Path of the project the MCP handshake currently names, or nil. The
     /// antenna badge's solid tier: exposed NOW means an agent can reach this
     /// project, which is exactly "a handshake exists naming it" (§5a-bis:
@@ -205,6 +208,7 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
         controller.copyMachinery = copyMachinery
         controller.cloudImport = cloudImport
         controller.screenReading = screenReading
+        controller.notebookSaves = notebookSaves
         // Refresh the callbacks each update so they capture the live binding —
         // the AppKit delegate does not fire for programmatic selection, so the
         // funnel is the SwiftUI binding itself (§2.5).
@@ -348,6 +352,8 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
     weak var pipelineRunner: PipelineRunner?
     weak var liveData: PipelineLiveData?
     weak var copyMachinery: CopyMachinery?
+    /// Save Notebook As… making clips (the row's ring, its ×, Cancel Save).
+    weak var notebookSaves: NotebookSaveProgress?
     weak var cloudImport: CloudImportCoordinator?
     weak var screenReading: ScreenReadingStore?
     var lensItems: [LensItem] = LensItem.all
@@ -2272,6 +2278,7 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             isStopping: liveData?.progress[id]?.isStopping ?? false,
             addingCount: pipelineRunner?.addingInterviews[id],
             exportingReport: exportingReportProjectID == id,
+            notebookSave: notebookSaves?.display(id),
             preparingSignals: preparingSignalsProjectID == id,
             runUsage: pipelineRunner?.runUsage[id],
             copy: copyDisplay(for: project),
@@ -2568,6 +2575,11 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         }
         if let f = copyMachinery?.inFlight, f.projectID == id, f.phase == .copying {
             menu.addItem(menuItem("desktop.menu.project.cancelCopy", #selector(menuCancelCopy(_:))))
+            menu.addItem(.separator())
+        }
+        // The keyboard and VoiceOver route to the save ring's ×, as Cancel Copy is the copy's.
+        if case .making = notebookSaves?.display(id) {
+            menu.addItem(menuItem("desktop.menu.project.cancelSave", #selector(menuCancelSave(_:))))
             menu.addItem(.separator())
         }
         // The keyboard and VoiceOver route to the AutoCode ring's hover ×, as Cancel Copy is the
@@ -2948,6 +2960,11 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         if let id = menuClickedNodeID { onReAnalyse(id) }
     }
 
+    @objc private func menuCancelSave(_ sender: NSMenuItem) {
+        guard let id = menuClickedNodeID else { return }
+        notebookSaves?.cancel(id)
+    }
+
     @objc private func menuCancelCopy(_ sender: NSMenuItem) {
         copyMachinery?.cancel()
     }
@@ -3076,6 +3093,22 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         case .none:
             break
         }
+        // Save Notebook As… making clips: the copy's ring again, its × the save's
+        // Cancel Save; a spinner until the job has counted, and while it stops.
+        // Only beside its own words (review, 9 Dec 2026): ahead of the batch and
+        // copy, which the row's line ranks below it, and never beside another
+        // line, as the AutoCode ring below.
+        if let save = notebookSaves?.display(id) {
+            switch (save, subtitleVariant(for: project)) {
+            case (.making(let done, let total), .savingNotebook):
+                return .ring(fraction: total > 0 ? Double(done) / Double(total) : nil,
+                             onStop: { [weak self] in self?.notebookSaves?.cancel(id) })
+            case (.cancelling, .copyCancelling):
+                return .ring(fraction: nil, onStop: nil)
+            default:
+                break
+            }
+        }
         // The cloud batch reuses the copy ring exactly — `Kind.ring` already
         // means "a determinate, cancellable transfer into this project", which
         // is precisely what a download is. Nothing new is drawn.
@@ -3095,6 +3128,7 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
                 return .ring(fraction: nil, onStop: nil)   // spinner during rollback, no ×
             }
         }
+
         // An AutoCode pass: the copy ring again, its × the pass's Stop (D38). Only while the row
         // says "AutoCode · N of M", so the ring never stands beside another line's words. Once
         // Stop is asked, "Stopping…" and a spinner with no × until the count goes, as a copy's

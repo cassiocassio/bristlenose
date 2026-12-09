@@ -30,12 +30,39 @@ struct NotebookSaveAsTests {
             if failFile { throw NotebookSaveAPI.Failure(status: 500) }
             return fileBytes
         }
+        /// Called on each poll, so a test can press Cancel Save mid-way.
+        var onPoll: (() -> Void)?
+        /// Called while the job is being set up, before the server has it.
+        var onStart: (() -> Void)?
+        /// Called as each file is fetched.
+        var onFile: ((String) -> Void)?
+        /// The server's job exists only once `startShare` has answered: a cancel
+        /// before that finds nothing to stop, as the real route does.
+        var started = false
+        var cancelled = false
+        /// Hold the set-up until a cancel has arrived, so that cancel finds no job.
+        var holdForEarlyCancel = false
+        /// What polls answer once cancelled, in turn (the last repeats).
+        var afterCancel: [NotebookSaveAPI.ShareStatus] = [.init(status: "cancelled")]
+        func cancelShare() async throws {
+            let jobExists = started  // read before the set-up can see this cancel arrive
+            asked.append("cancel")
+            if jobExists { cancelled = true }
+        }
         func startShare(anonymise: Bool, locale: String) async throws -> NotebookSaveAPI.ShareStatus {
             asked.append("share anonymise=\(anonymise)")
+            onStart?()
+            for _ in 0..<20 { await Task.yield() }  // the set-up takes a while
+            if holdForEarlyCancel {
+                for _ in 0..<2_000 where !asked.contains("cancel") { try? await Task.sleep(for: .milliseconds(1)) }
+            }
+            started = true
             return NotebookSaveAPI.ShareStatus(status: "running", jobId: "job-1")
         }
         func shareStatus() async throws -> NotebookSaveAPI.ShareStatus {
             asked.append("status")
+            onPoll?()
+            if cancelled { return afterCancel.count > 1 ? afterCancel.removeFirst() : afterCancel[0] }
             return statuses.count > 1 ? statuses.removeFirst() : statuses[0]
         }
         func shareFiles(_ format: NotebookFormat, job: String?) async throws -> [String] {
@@ -44,6 +71,7 @@ struct NotebookSaveAsTests {
         }
         func shareFile(_ format: NotebookFormat, name: String, job: String?, to dest: URL) async throws {
             asked.append("get \(name) job=\(job ?? "-")")
+            onFile?(name)
             if name == failName { throw NotebookSaveAPI.Failure(status: 409) }
             try Data("bytes of \(name)".utf8).write(to: dest)
         }
@@ -166,6 +194,186 @@ struct NotebookSaveAsTests {
         let outcome = await m.run()
         #expect(outcome == .saved(target), "\(outcome)")
         #expect(FileManager.default.fileExists(atPath: target.appendingPathComponent("notebook.md").path))
+    }
+
+    @Test("the row: a count from the job while the clips are made, and nothing once it ends")
+    func rowProgress() async throws {
+        let dir = try Self.scratch()
+        let server = FakeServer()
+        server.statuses = [.init(status: "running", progress: 1, total: 2), .init(status: "completed")]
+        server.listed = ["notebook.html"]
+        let store = NotebookSaveProgress()
+        let id = UUID()
+        var seen: [NotebookSaveDisplay?] = []
+        server.onPoll = { seen.append(store.display(id)) }
+        let (m, _, _) = Self.model(server, prepared: .init(saved: true, title: "T", clips: 2)) { _ in
+            .init(url: dir.appendingPathComponent("T"), format: .html, hideExtension: false)
+        }
+        m.projectID = id
+        m.progress = store
+        _ = await m.run()
+        // Begun with the page's count, then the job's own count.
+        #expect(seen == [.making(done: 0, total: 2), .making(done: 1, total: 2)])
+        #expect(store.display(id) == nil && !store.isSaving(id))
+    }
+
+    @Test("Cancel Save mid-way: Cancelling… at once, the job is stopped, nothing is written, nothing said")
+    func cancelMidWay() async throws {
+        let dir = try Self.scratch()
+        let target = dir.appendingPathComponent("T")
+        let server = FakeServer()
+        server.statuses = [.init(status: "running", progress: 1, total: 3)]
+        let store = NotebookSaveProgress()
+        let id = UUID()
+        var during: NotebookSaveDisplay?
+        var placeholder = false
+        server.onPoll = {
+            if !server.cancelled, store.display(id) != nil {
+                placeholder = FileManager.default.fileExists(atPath: target.path)
+                store.cancel(id)                 // the ring's ×, or the row's Cancel Save
+                during = store.display(id)
+            }
+        }
+        let (m, alerts, _) = Self.model(server, prepared: .init(saved: true, title: "T", clips: 3)) { _ in
+            .init(url: target, format: .html, hideExtension: false)
+        }
+        m.projectID = id
+        m.progress = store
+        #expect(await m.run() == .cancelled)
+        #expect(during == .cancelling)
+        // An empty folder stood at the place chosen, for Finder to draw on, and went again.
+        #expect(placeholder)
+        // The cancel is sent off asynchronously; give it its turn.
+        for _ in 0..<50 where !server.asked.contains("cancel") { await Task.yield() }
+        #expect(server.asked.contains("cancel"))
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+        #expect(alerts.value.isEmpty)
+        #expect(!store.isSaving(id))
+    }
+
+    @Test("the row's words: the web dialog's own line, its count and its total")
+    func rowWords() {
+        let i18n = I18n()
+        let text = SidebarSubtitleText.activityText(.savingNotebook(done: 1, total: 2), progress: nil,
+                                                    separator: " · ", i18n: i18n)
+        // The test bundle has no translations loaded, so this pins the key and its counts.
+        #expect(text == i18n.plural("notebook.dialog.makingClips", count: 2, ["done": "1"]))
+        #expect(text != i18n.t("common.export.exporting"))
+    }
+
+    @Test("Cancel pressed while the job was being set up is sent again once it exists, and honoured")
+    func cancelDuringSetUp() async throws {
+        let dir = try Self.scratch()
+        let server = FakeServer()
+        server.statuses = [.init(status: "running", progress: 0, total: 3)]
+        let store = NotebookSaveProgress()
+        let id = UUID()
+        server.onStart = { store.cancel(id) }
+        server.holdForEarlyCancel = true
+        let (m, alerts, _) = Self.model(server, prepared: .init(saved: true, title: "T", clips: 3)) { _ in
+            .init(url: dir.appendingPathComponent("T"), format: .html, hideExtension: false)
+        }
+        m.projectID = id
+        m.progress = store
+        m.longest = .seconds(2)
+        #expect(await m.run() == .cancelled)
+        #expect(server.cancelled)       // the job really was stopped, not left to run on
+        #expect(alerts.value.isEmpty && !store.isSaving(id))
+    }
+
+    @Test("a cancelled job still cutting its last clip keeps Cancelling… until it has ended")
+    func stoppingKeepsCancelling() async throws {
+        let dir = try Self.scratch()
+        let server = FakeServer()
+        server.statuses = [.init(status: "running", progress: 1, total: 3)]
+        server.afterCancel = [.init(status: "cancelled", stopping: true), .init(status: "cancelled", stopping: true),
+                              .init(status: "cancelled", stopping: false)]
+        let store = NotebookSaveProgress()
+        let id = UUID()
+        var seen: [NotebookSaveDisplay?] = []
+        server.onPoll = {
+            if store.display(id) != nil, !server.cancelled, server.started { store.cancel(id) }
+            seen.append(store.display(id))
+        }
+        let (m, _, _) = Self.model(server, prepared: .init(saved: true, title: "T", clips: 3)) { _ in
+            .init(url: dir.appendingPathComponent("T"), format: .html, hideExtension: false)
+        }
+        m.projectID = id
+        m.progress = store
+        #expect(await m.run() == .cancelled)
+        // Every poll after the cancel, until the job had ended, still read Cancelling….
+        let after = seen.drop { $0 != .cancelling }
+        #expect(after.count >= 3 && after.allSatisfy { $0 == .cancelling })
+        #expect(!store.isSaving(id))
+    }
+
+    @Test("Cancel during the last file: honoured, and nothing left at the place chosen")
+    func cancelDuringLastFile() async throws {
+        let dir = try Self.scratch()
+        let target = dir.appendingPathComponent("T")
+        let server = FakeServer()
+        server.listed = ["clips/01 p3 12-34.mp4", "notebook.html"]
+        let store = NotebookSaveProgress()
+        let id = UUID()
+        server.onFile = { if $0 == "notebook.html" { store.cancel(id) } }
+        let (m, alerts, _) = Self.model(server, prepared: .init(saved: true, title: "T", clips: 1)) { _ in
+            .init(url: target, format: .html, hideExtension: false)
+        }
+        m.projectID = id
+        m.progress = store
+        #expect(await m.run() == .cancelled)
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+        #expect(alerts.value.isEmpty)
+    }
+
+    @Test("clips missing: the row is clear before the alert is up")
+    func alertAfterTheRowClears() async throws {
+        let dir = try Self.scratch()
+        let server = FakeServer()
+        server.statuses = [.init(status: "incomplete", missing: [2])]
+        let store = NotebookSaveProgress()
+        let id = UUID()
+        let target = dir.appendingPathComponent("T")  // named before the folder exists
+        let (m, _, _) = Self.model(server, prepared: .init(saved: true, title: "T", clips: 2)) { _ in
+            .init(url: target, format: .html, hideExtension: false)
+        }
+        m.projectID = id
+        m.progress = store
+        var savingDuringAlert: Bool?
+        m.alert = { _ in savingDuringAlert = store.isSaving(id); return .alertFirstButtonReturn }
+        #expect(await m.run() == .savedWithout(target, clips: 1))
+        #expect(savingDuringAlert == false)
+    }
+
+    @Test("the progress store: one cancel, a count only while making, and gone when ended")
+    func store() {
+        let store = NotebookSaveProgress()
+        let id = UUID()
+        var cancels = 0
+        #expect(!store.isSaving(id) && !store.isSaving(nil))
+        store.begin(id, total: 4) { cancels += 1 }
+        #expect(store.isSaving(id) && store.display(id) == .making(done: 0, total: 4))
+        store.update(id, done: 2, total: 4)
+        #expect(store.display(id) == .making(done: 2, total: 4))
+        store.cancel(id)
+        store.cancel(id)
+        #expect(cancels == 1 && store.display(id) == .cancelling)
+        store.update(id, done: 3, total: 4) // a late count never undoes "Cancelling…"
+        #expect(store.display(id) == .cancelling)
+        store.end(id)
+        #expect(!store.isSaving(id) && store.display(id) == nil)
+        store.update(id, done: 1, total: 1) // nothing begins from a stray count
+        #expect(store.display(id) == nil)
+        // A server stop waits for the study's save, and runs at once when there is none.
+        var stops = 0
+        store.whenDone(id) { stops += 1 }
+        #expect(stops == 1)
+        store.begin(id, total: 1) {}
+        #expect(store.savingProjects == [id])
+        store.whenDone(id) { stops += 1 }
+        #expect(stops == 1)
+        store.end(id)
+        #expect(stops == 2 && store.savingProjects.isEmpty)
     }
 
     @Test("writing not all on the server: says so, and asks nothing more")

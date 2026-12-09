@@ -408,6 +408,9 @@ struct ContentView: View {
     /// its number up — so the title has to follow, not cache. See
     /// `WindowRoster.compact`.
     @ObservedObject private var windowRoster = WindowRoster.shared
+    /// Save Notebook As… making clips, per study: dims a second press for the
+    /// study while one runs (the sidebar draws its ring from the same store).
+    @ObservedObject private var notebookSaves = NotebookSaveProgress.shared
 
     /// The project this window has already restored the remembered lens for.
     ///
@@ -1908,9 +1911,13 @@ struct ContentView: View {
         switchTask?.cancel()
         guard !windowRoster.anyProjectShown(excluding: windowID) else { return }
         guard let outgoing else { return }
-        // A page leaving with notebook writing saves to this serve first (§4.5).
+        // A page leaving with notebook writing saves to this serve first (§4.5),
+        // and a Save Notebook As… making this study's clips finishes on it first
+        // (review, 9 Dec 2026: stopping it lost the save).
         let fleet = serveFleet
-        NotebookQuitFlush.afterLeavingPagesSave { fleet.managers[outgoing]?.stop() }
+        NotebookQuitFlush.afterLeavingPagesSave {
+            NotebookSaveProgress.shared.whenDone(outgoing) { fleet.managers[outgoing]?.stop() }
+        }
     }
 
     // MARK: - Notification receivers (extracted to reduce body complexity)
@@ -1954,6 +1961,8 @@ struct ContentView: View {
                 // This window: the command came from it (its menu or its toolbar).
                 host: PanelHost.window
             )
+            save.projectID = selectedProject?.id
+            save.progress = .shared
             Task { _ = await save.run() }
         case .showSessionsSwitcher:
             sessionsSwitcherRequest += 1
@@ -3297,7 +3306,8 @@ struct ContentView: View {
                 ExportMenuButton(bridgeHandler: bridgeHandler, i18n: i18n,
                                  onMiro: { perform(.showMiro) },
                                  onFigJam: { perform(.showFigJam) },
-                                 onSaveNotebook: { perform(.saveNotebookAs(anonymise: $0)) })
+                                 onSaveNotebook: { perform(.saveNotebookAs(anonymise: $0)) },
+                                 notebookSaveBusy: notebookSaves.isSaving(selectedProject?.id))
             }
 
             // Contextual — Quotes tab: starred filter toggle + tag sidebar toggle
@@ -4512,6 +4522,8 @@ struct ExportMenuButton: View {
     /// Save Notebook As… on the Notebook lens (`NotebookSaveAs`), with the
     /// popover's names choice.
     let onSaveNotebook: (Bool) -> Void
+    /// A Save Notebook As… is making this study's clips: the row dims until it ends.
+    var notebookSaveBusy = false
 
     @State private var isPresented = false
 
@@ -4524,7 +4536,7 @@ struct ExportMenuButton: View {
         .help(i18n.t("desktop.toolbar.exportShortcut"))
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             ExportPopoverContent(bridgeHandler: bridgeHandler, i18n: i18n, onMiro: onMiro, onFigJam: onFigJam,
-                                 onSaveNotebook: onSaveNotebook) {
+                                 onSaveNotebook: onSaveNotebook, notebookSaveBusy: notebookSaveBusy) {
                 isPresented = false
             }
         }
@@ -4539,6 +4551,7 @@ private struct ExportPopoverContent: View {
     let onMiro: () -> Void
     let onFigJam: () -> Void
     let onSaveNotebook: (Bool) -> Void
+    let notebookSaveBusy: Bool
     let dismiss: () -> Void
 
     /// Global Anonymise — strips participant *names* (display names) from every
@@ -4588,7 +4601,7 @@ private struct ExportPopoverContent: View {
                     dismiss()
                     onSaveNotebook(anonymise)
                 }
-                .disabled(bridgeHandler.reportServerPort == nil)
+                .disabled(bridgeHandler.reportServerPort == nil || notebookSaveBusy)
             } else {
                 ExportPopoverRow(
                     icon: "square.and.arrow.up",

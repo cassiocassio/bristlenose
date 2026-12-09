@@ -298,7 +298,7 @@ struct ProjectRow: View {
                          text: pipelineActivityText(subtitleVariant, separator: " · ") ?? "",
                          style: .secondary)
         case .stopping, .running, .queued, .stopped, .partial, .unreachable,
-             .addingInterviews, .exportingReport, .preparingSignals, .copying, .copyCancelling,
+             .addingInterviews, .exportingReport, .savingNotebook, .preparingSignals, .copying, .copyCancelling,
              .waitingForWhisper:
             subtitleText(prefix: nil,
                          text: pipelineActivityText(subtitleVariant, separator: " · ") ?? "",
@@ -354,6 +354,9 @@ struct ProjectRow: View {
             // Unreachable here, like `.reportError`: the window's export is
             // published to the AppKit sidebar, the shipped row.
             return i18n.t("common.export.exporting")
+        case .savingNotebook(let done, let total):
+            // Unreachable here, like `.exportingReport`: published to the AppKit sidebar.
+            return i18n.plural("notebook.dialog.makingClips", count: total, ["done": String(done)])
         case .preparingSignals:
             // Unreachable here, like `.exportingReport`: the window's bridge
             // state is published to the AppKit sidebar, the shipped row.
@@ -742,7 +745,7 @@ struct ProjectRow: View {
         case .reportError:
             return i18n.t("desktop.pipeline.diagnostic.header.reportError")
         case .stopping, .running, .queued, .stopped, .partial, .unreachable,
-             .addingInterviews, .exportingReport, .preparingSignals, .copying, .copyCancelling,
+             .addingInterviews, .exportingReport, .savingNotebook, .preparingSignals, .copying, .copyCancelling,
              .waitingForWhisper:
             // Comma separator: VoiceOver reads commas as pauses
             // ("Transcribing, 7 of 8, ~1 min left"); "·" doesn't.

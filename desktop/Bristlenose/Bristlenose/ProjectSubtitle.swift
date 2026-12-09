@@ -83,6 +83,13 @@ enum SubtitleVariant: Equatable {
     /// interviews…", and like it an idle-tier activity (decision #24, 22 Oct
     /// 2026). No ring: there is nothing to cancel before the panel.
     case exportingReport
+    /// Save Notebook As… is making the open clips for THIS project's notebook
+    /// (docs/design-notebook.md §12.3; mockup `notebook-save-progress.html`,
+    /// owner 9 Dec 2026). Renders "Making the clips (n of m)…" with the copy's
+    /// ring, whose × (and the row's Cancel Save) stops it. Local file work gets
+    /// the ring, so the window stays usable; `total` 0 is "not counted yet", a
+    /// spinner. Its cancel reads `.copyCancelling`, the copy's "Cancelling…".
+    case savingNotebook(done: Int, total: Int)
     /// The Signals lens is withheld because its first report is being built
     /// (`docs/design-signals-lens-readiness.md` §3.3, 30 Oct 2026). Renders
     /// "Picking up Signals…", an idle-tier activity: a background job the
@@ -250,7 +257,7 @@ extension SubtitleVariant {
             // pop-up is designed out (D38). A Stop has no glyph and so no door.
             return line.glyphKind == nil ? .none : .autocodeFailure
         case .stopping, .running, .queued, .stopped, .partial,
-             .addingInterviews, .exportingReport, .preparingSignals, .runUsage, .copying,
+             .addingInterviews, .exportingReport, .savingNotebook, .preparingSignals, .runUsage, .copying,
              .importingBatch, .readingScreens, .codingQuotes, .copyCancelling, .waitingForWhisper,
              .placeholder:
             return .none
@@ -323,7 +330,7 @@ extension SubtitleVariant {
             // picture and how it amends the `info` ruling.
             return .info
         case .stopping, .running, .queued, .partial,
-             .addingInterviews, .exportingReport, .preparingSignals, .runUsage, .copying,
+             .addingInterviews, .exportingReport, .savingNotebook, .preparingSignals, .runUsage, .copying,
              .importingBatch, .readingScreens, .codingQuotes, .copyCancelling, .waitingForWhisper,
              .ready, .placeholder:
             // Progress, and states the researcher caused. `.stopped` and
@@ -381,6 +388,13 @@ enum SubtitleDelta: Equatable {
 /// `.cancelling` is the rollback window after the user hits cancel.
 enum CopyDisplay: Equatable {
     case copying(fraction: Double)
+    case cancelling
+}
+
+/// Display state of a Save Notebook As… making clips for a project, fed to
+/// `resolve` (`NotebookSaveProgress`). `total` 0 is "not counted yet".
+enum NotebookSaveDisplay: Equatable {
+    case making(done: Int, total: Int)
     case cancelling
 }
 
@@ -450,6 +464,7 @@ enum ProjectSubtitle {
         isStopping: Bool,
         addingCount: Int?,
         exportingReport: Bool = false,
+        notebookSave: NotebookSaveDisplay? = nil,
         preparingSignals: Bool = false,
         runUsage: RunUsageLine? = nil,
         copy: CopyDisplay?,
@@ -529,6 +544,7 @@ enum ProjectSubtitle {
             return resolveIdle(
                 addingCount: addingCount,
                 exportingReport: exportingReport,
+                notebookSave: notebookSave,
                 preparingSignals: preparingSignals,
                 runUsage: runUsage,
                 copy: copy,
@@ -561,6 +577,7 @@ enum ProjectSubtitle {
     private static func resolveIdle(
         addingCount: Int?,
         exportingReport: Bool,
+        notebookSave: NotebookSaveDisplay?,
         preparingSignals: Bool,
         runUsage: RunUsageLine?,
         copy: CopyDisplay?,
@@ -584,6 +601,15 @@ enum ProjectSubtitle {
         // "Adding", which has its own short floor; above the longer-running
         // batch and copy, because it answers a press the researcher just made.
         if exportingReport { return .exportingReport }
+        // Save Notebook As… making its clips: the same tier as the report's export,
+        // just below it (a press seconds old outranks a job minutes long), above
+        // the batch and copy, since the researcher started it and is waiting.
+        if let notebookSave {
+            switch notebookSave {
+            case .making(let done, let total): return .savingNotebook(done: done, total: total)
+            case .cancelling: return .copyCancelling
+            }
+        }
         // A cloud batch outranks a local copy, and both outrank the resting
         // date/delta. The order matters in exactly one situation and it is a
         // real one: a researcher can drop files on a project while a cloud

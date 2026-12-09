@@ -30,6 +30,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from bristlenose.server.busy import tracked
 from bristlenose.server.clip_backend import FFmpegBackend
 from bristlenose.server.clip_manifest import ClipSpec, apply_padding
 from bristlenose.server.clip_subtitles import Cue, to_webvtt
@@ -193,6 +194,7 @@ def _with_files(
     return dataclasses.replace(rendered, blocks=fix(rendered.blocks), manifest=manifest)
 
 
+@tracked("notebook-share")
 async def run(
     project_id: int,
     job: dict[str, Any],
@@ -342,7 +344,14 @@ def zip_export(dest: Path, fmt: str, folder: str) -> bytes:
 
 
 def status(project_id: int) -> dict[str, Any]:
+    """The job's state. ``stopping`` is true from a cancel until the clip being
+    cut finishes and the job has really ended: a new export is refused until
+    then, so the Mac keeps "Cancelling…" on the row until it reads false
+    (review, 9 Dec 2026)."""
     job = _jobs.get(project_id)
     if job is None:
         return {"status": "none"}
-    return {k: v for k, v in job.items() if k != "task"}
+    out = {k: v for k, v in job.items() if k != "task"}
+    task = job.get("task")
+    out["stopping"] = job.get("status") == CANCELLED and task is not None and not task.done()
+    return out

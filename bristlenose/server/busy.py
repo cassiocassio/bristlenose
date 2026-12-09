@@ -8,7 +8,8 @@ and holds the reap while the answer is busy (for at most a ceiling, so a wedged 
 server alive for ever).
 
 **Busy means paid or unrecoverable, on purpose.** AutoCode (an apply pass, and a catch-up that is
-waiting or running) and Signals elaboration. Screens reading and the scene strips are not listed:
+waiting or running), Signals elaboration, and the notebook's clip job (``notebook-share``: the Mac's
+Save Notebook As… is waiting on it, and a reaped server loses the save, which nothing restarts). Screens reading and the scene strips are not listed:
 they spend nothing, they are cached by recording and pick up where they were at the next start, and
 keeping a server alive for a study nobody is looking at would hold the Vision engine and the disk
 for hours. Add a kind only if an interrupted pass costs money or loses work that nothing restarts.

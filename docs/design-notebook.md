@@ -703,7 +703,17 @@ _As built (3–4 Dec): on the Mac, the web page's Export dialog (`NotebookExport
 - **Kept between saves:** the last format, and the last folder per format (and once for a folder of clips).
 - **Nothing about names** in the panel or after it, and no check.
 - **Failures:** the page didn't answer, the writing isn't all saved, or the server refused: one alert each, in the shipped strings.
-- **Not built:** "Exporting…" on the sidebar row while clips are made. It would have meant borrowing Export Report's state, which other code clears. The browser's Export menu and dialog are unchanged.
+- **Progress while the clips are made (built 9 Dec, owner: "Yes, build it"; mockup `docs/mockups/notebook-save-progress.html`).** On the study's sidebar row, as copying into a project shows:
+  - "Making the clips (n of m)…" (the shipped `notebook.dialog.makingClips`) with the copy's ring, filled from the job's own count;
+  - the ring's × and a right-click **Cancel Save** (`desktop.menu.project.cancelSave`, the one new string) stop it. "Cancelling…" shows until the job stops between clips; nothing is written, and nothing is said;
+  - done: the row goes back to how it was, silently;
+  - a second Save Notebook As… dims for that study, in the popover and the File menu, while one runs;
+  - Finder is told the folder is in progress (a published `Progress` with its own stop, unpublished at the end). An empty placeholder folder stands at the place chosen while the clips are made, so Finder has an item to draw on, as Safari's download placeholder does. The content is still built aside and swapped in whole, and a placeholder this save made is removed if the save ends any other way.
+  - **The study's server is kept until the save ends.** The clip job counts as busy work (`@tracked("notebook-share")`), the reaper treats a saving study as shown, and a window's last-study stop waits for the save. A cancel reads "Cancelling…" until the job has really stopped (`stopping` on `GET …/notebook/share`), so a second save never meets a stopping job.
+  - **Reviewed (code-review agent, 9 Dec; raw notes kept privately):** seven findings, all fixed, with tests where the code allows. The ring's gating and the server keep-alive are AppKit and fleet wiring, so they are hand checks.
+  - **The owner's rule:** the ring means "this project is busy, you can still browse other projects"; a sheet means "you can't do other work here". Network sends (Miro, a future Slack post) keep their sheets; local file work gets the ring.
+  - **Code:** `NotebookSaveProgress` (`NotebookSaveAs.swift`) holds each study's count for the row (`SubtitleVariant.savingNotebook`, `ProjectSubtitle.resolve`'s idle tier just below Exporting…).
+  - The browser's Export menu and dialog are unchanged; the web dialog keeps its in-place "Making the clips…".
 - **Reviewed (code-review agent, 9 Dec; raw notes kept privately):** eight findings. Seven are fixed with tests: the build-aside folder (its test also found that every new folder save failed), the job id, downloading to disk, the window the command came from, the panel's folder set once, a page answer on a throwing save, and a page missing only failing a web-page save. Progress and Cancel while clips are made are owed: they are new UI.
 - **Tested:** pytest for the two routes (only listed names, never an earlier export, never a link, never an export missing its page); vitest for the page's answer; Swift for the model with a fake server and panel; mutation checks on each guard.
 

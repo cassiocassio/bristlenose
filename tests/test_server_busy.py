@@ -113,6 +113,10 @@ def test_the_paid_entry_points_are_the_ones_marked() -> None:
     assert getattr(run_autocode_job, "_busy_kind", None) == "autocode"
     assert getattr(reapply_to_new_quotes, "_busy_kind", None) == "autocode"
     assert getattr(generate_elaborations, "_busy_kind", None) == "signals"
+    from bristlenose.server import notebook_share
+
+    # The Mac's Save Notebook As… waits on it; a reaped server loses the save (9 Dec 2026).
+    assert getattr(notebook_share.run, "_busy_kind", None) == "notebook-share"
 
 
 def test_the_route_reports_idle_and_busy(app) -> None:

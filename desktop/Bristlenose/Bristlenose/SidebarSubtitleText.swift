@@ -56,7 +56,7 @@ enum SidebarSubtitleText {
             // popover says it whole).
             return i18n.t("desktop.pipeline.diagnostic.header.reportError")
         case .stopping, .running, .queued, .stopped, .partial, .unreachable,
-             .addingInterviews, .exportingReport, .preparingSignals, .copying, .importingBatch,
+             .addingInterviews, .exportingReport, .savingNotebook, .preparingSignals, .copying, .importingBatch,
              .readingScreens, .codingQuotes, .copyCancelling, .waitingForWhisper:
             return activityText(variant, progress: progress, separator: " · ", i18n: i18n)  // :255-259
         case .runUsage(let line):
@@ -210,6 +210,9 @@ enum SidebarSubtitleText {
             return i18n.plural("desktop.chrome.addingInterviews", count: count)
         case .exportingReport:
             return i18n.t("common.export.exporting")
+        case .savingNotebook(let done, let total):
+            // The web dialog's own line (`notebook.dialog.makingClips`), the shipped words.
+            return i18n.plural("notebook.dialog.makingClips", count: total, ["done": String(done)])
         case .preparingSignals:
             return i18n.t("desktop.chrome.pipeline.pickingUpSignals")
         case .copying(let fraction):

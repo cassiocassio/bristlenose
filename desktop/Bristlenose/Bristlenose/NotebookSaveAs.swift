@@ -31,6 +31,8 @@ protocol NotebookSaveServer: Sendable {
     func file(_ format: NotebookFormat, anonymise: Bool, locale: String) async throws -> Data
     func startShare(anonymise: Bool, locale: String) async throws -> NotebookSaveAPI.ShareStatus
     func shareStatus() async throws -> NotebookSaveAPI.ShareStatus
+    /// Stop the clip job between clips (`POST …/notebook/share/cancel`).
+    func cancelShare() async throws
     func shareFiles(_ format: NotebookFormat, job: String?) async throws -> [String]
     /// One file of that export, written to `dest` (a clip is not held in memory).
     func shareFile(_ format: NotebookFormat, name: String, job: String?, to dest: URL) async throws
@@ -49,6 +51,10 @@ struct NotebookSaveAPI: NotebookSaveServer {
     struct ShareStatus: Decodable, Equatable {
         let status: String
         var jobId: String? = nil
+        var progress: Int? = nil
+        var total: Int? = nil
+        /// Cancelled, and its last clip still being cut: a new export is refused until it ends.
+        var stopping: Bool? = nil
         var missing: [Int]? = nil
         var pageMissing: Bool? = nil
     }
@@ -109,6 +115,13 @@ struct NotebookSaveAPI: NotebookSaveServer {
 
     func shareStatus() async throws -> ShareStatus {
         try JSONDecoder().decode(ShareStatus.self, from: try await get("share"))
+    }
+
+    func cancelShare() async throws {
+        guard let u = url("share/cancel") else { throw Failure(status: 0) }
+        var r = URLRequest(url: u)
+        r.httpMethod = "POST"
+        _ = try await send(r)
     }
 
     private struct Files: Decodable { let files: [String] }
@@ -221,6 +234,12 @@ final class NotebookSaveAs {
     /// How long to wait between asks while the clips are made, and at most in all.
     var pollInterval: Duration = .milliseconds(800)
     var longest: Duration = .seconds(30 * 60)
+    /// The study this notebook belongs to, and where its clip-making shows: the
+    /// sidebar row's ring and the menus' dimming (`NotebookSaveProgress`).
+    var projectID: UUID?
+    var progress: NotebookSaveProgress?
+    /// Cancel Save, the ring's ×, or Finder's: asked once, honoured between clips.
+    private(set) var cancelRequested = false
     /// Show a saved folder in Finder (the clips-missing alert's second button).
     var reveal: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
@@ -278,48 +297,98 @@ final class NotebookSaveAs {
                      forKey: Self.lastFolderKey(folder ? nil : choice.format))
         do {
             if folder {
-                return try await saveFolder(choice)
+                let outcome = try await saveFolder(choice, clips: ready.clips)
+                if case .savedWithout(let url, let missing) = outcome { await sayClipsMissing(url, missing) }
+                return outcome
             }
             let data = try await api.file(choice.format, anonymise: anonymise, locale: i18n.locale)
             try data.write(to: choice.url, options: .atomic)
             Self.hide(choice.url, choice.hideExtension)
             return .saved(choice.url)
         } catch {
+            // Stopped by the researcher: nothing was written, and nothing to say.
+            if cancelRequested { return .cancelled }
             Self.log.error("notebook save failed: \(String(describing: error), privacy: .public)")
             await say(i18n.t("notebook.dialog.saveFailed"))
             return .failed
         }
     }
 
+    /// Stop the clips being made: the row says "Cancelling…" at once, the job
+    /// stops between clips, and the folder is never made (it is built aside).
+    func requestCancel() {
+        guard !cancelRequested else { return }
+        cancelRequested = true
+        if let projectID { progress?.markCancelling(projectID) }
+        let api = api
+        Task { try? await api.cancelShare() }
+    }
+
     /// The page and its clips, made by the share job, written into the folder named.
     /// Built beside it and swapped in only once every file is there: a failure
     /// part-way leaves what was at that name untouched, and no half folder
     /// (review, 9 Dec 2026).
-    private func saveFolder(_ choice: Choice) async throws -> Outcome {
+    private func saveFolder(_ choice: Choice, clips: Int) async throws -> Outcome {
+        let fm = FileManager.default
+        // An empty folder at the place chosen while the clips are made, so Finder
+        // has an item to draw its progress on, as Safari's download placeholder
+        // does. The content is still built aside and swapped in whole, and a
+        // placeholder this save made goes again if it ends any other way.
+        var placeholder = false
+        var finished = false
+        if !fm.fileExists(atPath: choice.url.path) {
+            try fm.createDirectory(at: choice.url, withIntermediateDirectories: false)
+            placeholder = true
+        }
+        // The ring on the study's row (the window stays usable; owner, 9 Dec 2026),
+        // and Finder's progress on the place chosen.
+        if let projectID {
+            progress?.begin(projectID, total: clips) { [weak self] in self?.requestCancel() }
+        }
+        let finder = Self.finderProgress(at: choice.url, total: clips) { [weak self] in
+            Task { @MainActor in self?.requestCancel() }
+        }
+        // The ring and Finder's progress end before anything is said (review, 9 Dec):
+        // `run` shows the clips-missing alert after this returns.
+        defer {
+            if let projectID { progress?.end(projectID) }
+            finder.unpublish()
+            if placeholder && !finished { try? fm.removeItem(at: choice.url) }
+        }
         var status = try await api.startShare(anonymise: anonymise, locale: i18n.locale)
+        // A Cancel pressed while the job was being set up found no job to stop: send it again.
+        if cancelRequested { try? await api.cancelShare() }
         let job = status.jobId
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: longest)
-        while status.status == "running" {
+        // Until the job has ended: a cancelled one keeps "Cancelling…" until its
+        // last clip is cut (`stopping`), so a second Save never meets a stopping job.
+        while status.status == "running" || status.stopping == true {
             guard clock.now < deadline else { throw NotebookSaveAPI.Failure(status: 0) }
             try await Task.sleep(for: pollInterval)
             status = try await api.shareStatus()
+            guard status.status == "running" else { continue }
+            let total = status.total ?? clips
+            let done = min(status.progress ?? 0, total)
+            if let projectID, !cancelRequested { progress?.update(projectID, done: done, total: total) }
+            finder.totalUnitCount = Int64(max(total, 1))
+            finder.completedUnitCount = Int64(done)
         }
+        if cancelRequested || status.status == "cancelled" { return .cancelled }
         // Only the web page needs the page built; Markdown and Word are written either way.
         guard status.status == "completed" || status.status == "incomplete",
               !(choice.format == .html && status.pageMissing == true) else {
             throw NotebookSaveAPI.Failure(status: 0)
         }
         let names = try await api.shareFiles(choice.format, job: job)
-        let fm = FileManager.default
-        // Beside the place chosen, on its volume; asked of the folder it goes in,
-        // since a new save's own name doesn't exist yet.
+        // Beside the place chosen, on its volume; asked of the folder it goes in.
         let build = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask,
                                appropriateFor: choice.url.deletingLastPathComponent(), create: true)
         defer { try? fm.removeItem(at: build) }
         let folder = build.appendingPathComponent(choice.url.lastPathComponent, isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         for name in names {
+            if cancelRequested { throw CancellationError() }
             // The server's list is the only way in (`share/files`); this is the belt.
             let parts = name.split(separator: "/")
             guard !name.hasPrefix("/"), !parts.isEmpty,
@@ -328,21 +397,28 @@ final class NotebookSaveAs {
             try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
             try await api.shareFile(choice.format, name: name, job: job, to: dest)
         }
-        // The panel asked about Replace already; a Replace replaces, whole.
+        // A Cancel during the last file's download is honoured too (review, 9 Dec).
+        if cancelRequested { throw CancellationError() }
+        // The panel asked about Replace already; a Replace replaces, whole. The
+        // placeholder, when this save made one, is what is replaced.
         if fm.fileExists(atPath: choice.url.path) {
             _ = try fm.replaceItemAt(choice.url, withItemAt: folder)
         } else {
             try fm.moveItem(at: folder, to: choice.url)
         }
+        finished = true
         let missing = status.missing?.count ?? 0
-        guard missing > 0 else { return .saved(choice.url) }
+        return missing > 0 ? .savedWithout(choice.url, clips: missing) : .saved(choice.url)
+    }
+
+    /// Some clips couldn't be made: said once the folder is saved and the row is clear.
+    private func sayClipsMissing(_ url: URL, _ missing: Int) async {
         let note = NSAlert()
         note.alertStyle = .informational
         note.messageText = i18n.plural("notebook.dialog.clipsMissing", count: missing)
         note.addButton(withTitle: i18n.t("common.buttons.ok"))
         note.addButton(withTitle: i18n.t("common.export.clips.revealMac"))
-        if await alert(note) == .alertSecondButtonReturn { reveal(choice.url) }
-        return .savedWithout(choice.url, clips: missing)
+        if await alert(note) == .alertSecondButtonReturn { reveal(url) }
     }
 
     private func say(_ text: String) async {
@@ -360,6 +436,19 @@ final class NotebookSaveAs {
         var values = URLResourceValues()
         values.hasHiddenExtension = hidden
         try? u.setResourceValues(values)
+    }
+
+    /// A file in progress at `url`, published so Finder can draw it there and
+    /// offer its own stop, as it does for a download (owner, 9 Dec 2026).
+    static func finderProgress(at url: URL, total: Int, onCancel: @escaping @Sendable () -> Void) -> Progress {
+        let p = Progress(totalUnitCount: Int64(max(total, 1)))
+        p.kind = .file
+        p.fileOperationKind = .downloading
+        p.fileURL = url
+        p.isCancellable = true
+        p.cancellationHandler = onCancel
+        p.publish()
+        return p
     }
 
     // MARK: The page
@@ -491,4 +580,74 @@ final class FormatAccessory: NSObject {
 
     /// For a test: the pop-up's titles, in order.
     var titles: [String] { popUp.itemTitles }
+}
+
+// MARK: - Progress on the row
+
+/// The Save Notebook As… jobs making clips, per study: what the sidebar row
+/// shows ("Making the clips (n of m)…" with the copy's ring), what its × and
+/// Cancel Save stop, and what dims a second Save Notebook As… for that study.
+/// One for the app, as the copy machinery is: a save outlives the menu press.
+@MainActor
+final class NotebookSaveProgress: ObservableObject {
+    static let shared = NotebookSaveProgress()
+
+    struct Entry: Equatable {
+        var done: Int
+        var total: Int
+        var cancelling = false
+    }
+
+    @Published private(set) var entries: [UUID: Entry] = [:]
+    private var cancels: [UUID: () -> Void] = [:]
+
+    func begin(_ id: UUID, total: Int, cancel: @escaping () -> Void) {
+        entries[id] = Entry(done: 0, total: total)
+        cancels[id] = cancel
+    }
+
+    /// A new count from the job; unchanged counts publish nothing.
+    func update(_ id: UUID, done: Int, total: Int) {
+        guard var e = entries[id], !e.cancelling, e.done != done || e.total != total else { return }
+        e.done = done
+        e.total = total
+        entries[id] = e
+    }
+
+    func markCancelling(_ id: UUID) {
+        guard var e = entries[id], !e.cancelling else { return }
+        e.cancelling = true
+        entries[id] = e
+    }
+
+    /// The ring's × and Cancel Save: ask the save to stop (once).
+    func cancel(_ id: UUID) {
+        guard entries[id] != nil, entries[id]?.cancelling == false else { return }
+        cancels[id]?()
+        markCancelling(id)
+    }
+
+    func end(_ id: UUID) {
+        entries[id] = nil
+        cancels[id] = nil
+        let then = afterwards.removeValue(forKey: id) ?? []
+        for run in then { run() }
+    }
+
+    /// Run `then` once no save is making clips for `id` (at once if none is):
+    /// the window's server stop waits for it, or the save loses its server.
+    private var afterwards: [UUID: [() -> Void]] = [:]
+    func whenDone(_ id: UUID, then: @escaping () -> Void) {
+        if entries[id] == nil { then() } else { afterwards[id, default: []].append(then) }
+    }
+
+    /// The studies a save is making clips for: their servers are kept, as shown.
+    var savingProjects: Set<UUID> { Set(entries.keys) }
+
+    func isSaving(_ id: UUID?) -> Bool { id.map { entries[$0] != nil } ?? false }
+
+    func display(_ id: UUID) -> NotebookSaveDisplay? {
+        guard let e = entries[id] else { return nil }
+        return e.cancelling ? .cancelling : .making(done: e.done, total: e.total)
+    }
 }

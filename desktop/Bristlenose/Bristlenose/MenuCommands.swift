@@ -688,6 +688,8 @@ private struct FileMenuContent: View {
     @ObservedObject var serveManager: ServeManager
     @FocusedValue(\.windowCommands) private var windowCommands
     @Environment(\.openWindow) private var openWindow
+    /// Save Notebook As… making a study's clips: its row dims for that study.
+    @ObservedObject private var notebookSaves = NotebookSaveProgress.shared
     /// The Notebook lens, in progress (BristlenoseFlags.notebookLens).
     @AppStorage(BristlenoseFlags.notebookLensKey)
     private var notebookLens: Bool = BristlenoseFlags.notebookLensDefault
@@ -893,7 +895,8 @@ private struct FileMenuContent: View {
             Button(i18n.t("notebook.saveNotebookAsMenu"), systemImage: "text.book.closed") {
                 windowCommands?.perform(.saveNotebookAs(anonymise: false))
             }
-            .disabled(!onNotebook || windowCommands == nil || bridgeHandler.reportServerPort == nil)
+            .disabled(!onNotebook || windowCommands == nil || bridgeHandler.reportServerPort == nil
+                      || notebookSaves.isSaving(frontProjectID))
         }
 
         // "Export Anonymised…" was removed here on 28 Jul 2026: anonymise is a

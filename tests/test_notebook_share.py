@@ -384,3 +384,27 @@ def test_the_files_route_lists_the_export_and_the_file_route_gives_only_those(
     gone = client.get("/api/projects/1/notebook/share/file", params={"format": "md", "name": "notebook.md"})
     assert gone.status_code == 409 and gone.json()["detail"] == "no_finished_export"
     share._jobs.pop(1)
+
+
+def test_a_cancelled_export_says_stopping_until_its_task_has_ended() -> None:
+    """Review, 9 Dec 2026: the route says cancelled at once, but the clip being cut
+    finishes first, and a new export is refused (409) until it has. The Mac keeps
+    "Cancelling…" on the row while ``stopping`` is true, so a second Save waits."""
+
+    class _Task:
+        def __init__(self, done: bool) -> None:
+            self._done = done
+
+        def done(self) -> bool:
+            return self._done
+
+    share._jobs[7] = {"status": share.CANCELLED, "jobId": "j", "task": _Task(False)}
+    try:
+        st = share.status(7)
+        assert st["stopping"] is True and "task" not in st
+        share._jobs[7]["task"] = _Task(True)
+        assert share.status(7)["stopping"] is False
+        share._jobs[7] = {"status": share.RUNNING, "jobId": "j", "task": _Task(False)}
+        assert share.status(7)["stopping"] is False  # running is not stopping
+    finally:
+        share._jobs.pop(7, None)

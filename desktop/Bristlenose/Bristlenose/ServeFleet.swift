@@ -336,6 +336,10 @@ final class ServeFleet: ObservableObject {
         // claim the whole change exists to make true. `deferred` so it runs
         // after the reaping decisions below, on every exit.
         defer { syncHandshake() }
+        // A study a Save Notebook As… is making clips for is kept as if shown: the
+        // save needs its server until the files are fetched, after the job has
+        // finished and stopped saying busy (review, 9 Dec 2026).
+        let shownProjects = shownProjects.union(NotebookSaveProgress.shared.savingProjects)
         acknowledgeNewlyShown(shownProjects)
         let now = ContinuousClock.now
         for id in runningProjects where !shownProjects.contains(id) {

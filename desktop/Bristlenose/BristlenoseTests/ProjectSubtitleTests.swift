@@ -21,6 +21,7 @@ import Testing
         isStopping: Bool = false,
         addingCount: Int? = nil,
         exportingReport: Bool = false,
+        notebookSave: NotebookSaveDisplay? = nil,
         copy: CopyDisplay? = nil,
         lastRunAt: Date? = nil,
         missingCount: Int = 0,
@@ -33,6 +34,7 @@ import Testing
             isStopping: isStopping,
             addingCount: addingCount,
             exportingReport: exportingReport,
+            notebookSave: notebookSave,
             copy: copy,
             importBatch: importBatch,
             lastRunAt: lastRunAt,
@@ -51,6 +53,24 @@ import Testing
                         unanalysedCount: 3) == .exportingReport)
         #expect(resolve(exportingReport: true, copy: .copying(fraction: 0.4)) == .exportingReport)
         #expect(resolve(exportingReport: true, importBatch: (done: 1, total: 4)) == .exportingReport)
+    }
+
+    // MARK: - Save Notebook As… making clips (owner, 9 Dec 2026)
+
+    /// The save's clips take the idle line, as the copy's progress does: above
+    /// a copy, a cloud batch and the deltas, below the run, "Adding…" and the
+    /// report's export (a press seconds old). Its cancel reads the copy's "Cancelling…".
+    @Test func savingANotebookTakesTheIdleLine() {
+        let making = NotebookSaveDisplay.making(done: 1, total: 3)
+        #expect(resolve(notebookSave: making) == .savingNotebook(done: 1, total: 3))
+        #expect(resolve(notebookSave: .cancelling) == .copyCancelling)
+        #expect(resolve(pipelineState: .ready(aDate), notebookSave: making, unanalysedCount: 2)
+                == .savingNotebook(done: 1, total: 3))
+        #expect(resolve(notebookSave: making, copy: .copying(fraction: 0.4)) == .savingNotebook(done: 1, total: 3))
+        #expect(resolve(notebookSave: making, importBatch: (done: 1, total: 4)) == .savingNotebook(done: 1, total: 3))
+        #expect(resolve(pipelineState: .running, notebookSave: making) == .running)
+        #expect(resolve(addingCount: 2, notebookSave: making) == .addingInterviews(count: 2))
+        #expect(resolve(exportingReport: true, notebookSave: making) == .exportingReport)
     }
 
     /// An idle-tier activity, like "Adding N interviews…": the run's own line

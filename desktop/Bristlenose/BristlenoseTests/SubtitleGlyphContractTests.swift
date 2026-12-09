@@ -35,7 +35,7 @@ import Testing
     /// way of.
     enum VariantTag: CaseIterable {
         case cantFind, failed, failedDiagnostic, completedPartial, stopping
-        case running, queued, stopped, partial, unreachable, addingInterviews, exportingReport
+        case running, queued, stopped, partial, unreachable, addingInterviews, exportingReport, savingNotebook
         case preparingSignals, runUsage
         case copying, importingBatch, readingScreens, codingQuotes, copyCancelling, waitingForWhisper
         case ready, deltaOnly, placeholder, reportError, autocodeEnded
@@ -55,6 +55,7 @@ import Testing
         .unreachable(reason: .timedOut),
         .addingInterviews(count: 3),
         .exportingReport,
+        .savingNotebook(done: 1, total: 2),
         .preparingSignals,
         .runUsage(.tokens(412_000)),
         .copying(fraction: 0.5),
@@ -149,7 +150,7 @@ import Testing
         let progress: [SubtitleVariant] = [
             .stopping, .running, .queued(position: 1), .stopped(),
             .partial(transcribeOnly: true), .addingInterviews(count: 1), .exportingReport,
-            .preparingSignals, .runUsage(.costUSD(1.24)),
+            .savingNotebook(done: 1, total: 2), .preparingSignals, .runUsage(.costUSD(1.24)),
             .copying(fraction: 0.5), .importingBatch(done: 1, total: 2),
             .readingScreens(done: 1, total: 2), .codingQuotes(done: 1, total: 2),
             .copyCancelling, .waitingForWhisper, .placeholder,
@@ -283,6 +284,7 @@ private extension SubtitleVariant {
         case .unreachable:      return .unreachable
         case .addingInterviews: return .addingInterviews
         case .exportingReport:  return .exportingReport
+        case .savingNotebook:   return .savingNotebook
         case .preparingSignals: return .preparingSignals
         case .runUsage:         return .runUsage
         case .copying:          return .copying

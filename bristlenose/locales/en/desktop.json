@@ -103,6 +103,7 @@
       "stopAnalysis": "Stop Analysis",
       "stopAutoCode": "Stop AutoCode",
       "cancelCopy": "Cancel Copy",
+      "cancelSave": "Cancel Save",
       "showDiagnostics": "Show Diagnostics…",
       "archive": "Archive…",
       "delete": "Delete…",

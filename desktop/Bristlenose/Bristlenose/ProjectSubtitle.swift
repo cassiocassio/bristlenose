@@ -85,7 +85,7 @@ enum SubtitleVariant: Equatable {
     case exportingReport
     /// Save Notebook As… is making the open clips for THIS project's notebook
     /// (docs/design-notebook.md §12.3; mockup `notebook-save-progress.html`,
-    /// owner 9 Dec 2026). Renders "Making the clips (n of m)…" with the copy's
+    /// owner 9 Dec 2026). Renders "Clipping clips · n of m" with the copy's
     /// ring, whose × (and the row's Cancel Save) stops it. Local file work gets
     /// the ring, so the window stays usable; `total` 0 is "not counted yet", a
     /// spinner. Its cancel reads `.copyCancelling`, the copy's "Cancelling…".

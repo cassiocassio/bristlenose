@@ -532,8 +532,8 @@ final class NotebookSaveAs {
 // MARK: - The Format pop-up
 
 /// "Format:" and its pop-up, the panel's options group, laid out as AppKit lays
-/// out Preview's: a right-aligned label and the control beside it, sized by its
-/// own content, so no language's words are cut.
+/// out Preview's: a right-aligned label and the control beside it, centred in the
+/// panel however wide it is, sized by its own content, so no language's words are cut.
 @MainActor
 final class FormatAccessory: NSObject {
     let view: NSView
@@ -552,7 +552,12 @@ final class FormatAccessory: NSObject {
         }
         popUp.selectItem(at: NotebookFormat.allCases.firstIndex(of: selected) ?? 0)
         popUp.setAccessibilityTitleUIElement(label)
-        let row = NSStackView(views: [label, popUp])
+        // In the stack's centre: AppKit stretches an accessory to the panel's
+        // width, and the options group sits centred, as Preview's and Pixelmator
+        // Pro's do (owner, 9 Dec 2026; measured: with the default gravity the
+        // group sat 18 pt from the left and 149 pt from the right).
+        let row = NSStackView()
+        row.setViews([label, popUp], in: .center)
         row.orientation = .horizontal
         row.alignment = .firstBaseline
         row.spacing = 8

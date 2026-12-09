@@ -251,13 +251,13 @@ struct NotebookSaveAsTests {
         #expect(!store.isSaving(id))
     }
 
-    @Test("the row's words: the web dialog's own line, its count and its total")
+    @Test("the row's words: Clipping clips, its count and its total")
     func rowWords() {
         let i18n = I18n()
         let text = SidebarSubtitleText.activityText(.savingNotebook(done: 1, total: 2), progress: nil,
                                                     separator: " · ", i18n: i18n)
         // The test bundle has no translations loaded, so this pins the key and its counts.
-        #expect(text == i18n.plural("notebook.dialog.makingClips", count: 2, ["done": "1"]))
+        #expect(text == i18n.t("desktop.chrome.pipeline.clippingClips", ["done": "1", "total": "2"]))
         #expect(text != i18n.t("common.export.exporting"))
     }
 
@@ -474,6 +474,19 @@ struct NotebookSaveAsTests {
         accessory.choose(.docx)
         #expect(heard == .docx && accessory.selected == .docx)
         #expect(accessory.view.frame.width > 0 && accessory.view.frame.height > 0)
+    }
+
+    @Test("the Format group stays centred when the panel stretches it, compact or expanded")
+    func formatPopUpIsCentred() throws {
+        let accessory = FormatAccessory(selected: .html, i18n: I18n())
+        let row = try #require(accessory.view as? NSStackView)
+        for width in [370.0, 640.0] {  // the compact panel, and the full browser
+            row.setFrameSize(NSSize(width: width, height: row.frame.height))
+            row.layoutSubtreeIfNeeded()
+            let left = row.arrangedSubviews.first!.frame.minX
+            let right = width - row.arrangedSubviews.last!.frame.maxX
+            #expect(abs(left - right) <= 4, "\(width): \(left) left, \(right) right")
+        }
     }
 }
 

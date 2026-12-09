@@ -211,8 +211,11 @@ enum SidebarSubtitleText {
         case .exportingReport:
             return i18n.t("common.export.exporting")
         case .savingNotebook(let done, let total):
-            // The web dialog's own line (`notebook.dialog.makingClips`), the shipped words.
-            return i18n.plural("notebook.dialog.makingClips", count: total, ["done": String(done)])
+            // "Clipping clips · 2 of 4": the screens line's shape, the count early so a
+            // narrow sidebar keeps most of it (owner, 9 Dec 2026: "still makes me smile").
+            // The web dialog keeps its own "Making the clips…".
+            return i18n.t("desktop.chrome.pipeline.clippingClips",
+                          ["done": String(done), "total": String(total)])
         case .preparingSignals:
             return i18n.t("desktop.chrome.pipeline.pickingUpSignals")
         case .copying(let fraction):

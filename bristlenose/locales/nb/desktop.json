@@ -356,6 +356,7 @@
       "etaUnderMinute": "<1 min igjen",
       "importBatch": "{{done}} av {{total}}",
       "screens": "Skjermer \u00b7 {{done}} av {{total}}",
+      "clippingClips": "Klipper klipp · {{done}} av {{total}}",
       "autocode": "AutoCode \u00b7 {{done}} av {{total}}",
       "copying": "Kopierer · {{percent}} %",
       "stage": {

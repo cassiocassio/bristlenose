@@ -3101,7 +3101,9 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         if let save = notebookSaves?.display(id) {
             switch (save, subtitleVariant(for: project)) {
             case (.making(let done, let total), .savingNotebook):
-                return .ring(fraction: total > 0 ? Double(done) / Double(total) : nil,
+                // A spinner until the first clip is made (the mockup's starting state;
+                // an empty 0% ring read as nothing happening, owner's screenshot 9 Dec).
+                return .ring(fraction: total > 0 && done > 0 ? Double(done) / Double(total) : nil,
                              onStop: { [weak self] in self?.notebookSaves?.cancel(id) })
             case (.cancelling, .copyCancelling):
                 return .ring(fraction: nil, onStop: nil)

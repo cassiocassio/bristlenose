@@ -356,7 +356,8 @@ struct ProjectRow: View {
             return i18n.t("common.export.exporting")
         case .savingNotebook(let done, let total):
             // Unreachable here, like `.exportingReport`: published to the AppKit sidebar.
-            return i18n.plural("notebook.dialog.makingClips", count: total, ["done": String(done)])
+            return i18n.t("desktop.chrome.pipeline.clippingClips",
+                          ["done": String(done), "total": String(total)])
         case .preparingSignals:
             // Unreachable here, like `.exportingReport`: the window's bridge
             // state is published to the AppKit sidebar, the shipped row.

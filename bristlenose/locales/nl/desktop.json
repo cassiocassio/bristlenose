@@ -356,6 +356,7 @@
       "etaUnderMinute": "<1 min resterend",
       "importBatch": "{{done}} van {{total}}",
       "screens": "Schermen \u00b7 {{done}} van {{total}}",
+      "clippingClips": "Clips knippen · {{done}} van {{total}}",
       "autocode": "AutoCode \u00b7 {{done}} van {{total}}",
       "copying": "Kopiëren · {{percent}}%",
       "stage": {

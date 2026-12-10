@@ -548,8 +548,8 @@
       "ingestAudioName": "intervista-con-giulia",
       "ingestMeetingName": "Primo incontro",
       "ingestFolderName": "Studio di usabilita",
-      "clipName1": "Ho questa cosina",
-      "clipName2": "e una cosa nuova",
+      "clipName1": "ho questa cosina",
+      "clipName2": "è una cosa nuova",
       "clipName3": "torno alla home",
       "miroQuote1": "Ho tutte queste\u2026 categorie in cui posso andare ma\u2026 sono\u2026 parecchie, no?",
       "miroQuote2": "Qui la scelta ovvia \u00e8 casalinghi e stoviglie.",
@@ -847,7 +847,7 @@
         "video": "Video — MP4 · MOV · MKV · WebM · AVI · M4V",
         "audio": "Audio — WAV · MP3 · M4A · FLAC · OGG · AAC · WMA",
         "captions": "Sottotitoli — VTT · SRT, abbinati al video per nome",
-        "transcripts": "Trascrizioni — export Word da Zoom, Teams o Meet",
+        "transcripts": "Trascrizioni — export Word da Teams o Meet",
         "folders": "Cartelle — i file di una sessione insieme, formati misti"
       },
       "clipsIllustration": {

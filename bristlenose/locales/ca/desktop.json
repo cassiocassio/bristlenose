@@ -548,8 +548,8 @@
       "ingestAudioName": "entrevista-amb-nuria",
       "ingestMeetingName": "Trucada inicial",
       "ingestFolderName": "Estudi d usabilitat",
-      "clipName1": "Tinc aquesta coseta",
-      "clipName2": "es una cosa nova",
+      "clipName1": "tinc aquesta coseta",
+      "clipName2": "és una cosa nova",
       "clipName3": "tornar a la portada",
       "miroQuote1": "Tinc totes aquestes\u2026 categories on puc anar, per\u00f2\u2026 segurament\u2026 s\u00f3n massa.",
       "miroQuote2": "Aqu\u00ed l\u2019obvi \u00e9s triar parament i vaixella.",
@@ -847,7 +847,7 @@
         "video": "Vídeo — MP4 · MOV · MKV · WebM · AVI · M4V",
         "audio": "Àudio — WAV · MP3 · M4A · FLAC · OGG · AAC · WMA",
         "captions": "Subtítols — VTT · SRT, aparellats amb el vídeo pel nom",
-        "transcripts": "Transcripcions — exportacions Word de Zoom, Teams o Meet",
+        "transcripts": "Transcripcions — exportacions Word de Teams o Meet",
         "folders": "Carpetes — els fitxers d'una sessió junts, de tot tipus"
       },
       "clipsIllustration": {

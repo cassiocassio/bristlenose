@@ -548,7 +548,7 @@
       "ingestAudioName": "interview-met-sanne",
       "ingestMeetingName": "Kennismakingsgesprek",
       "ingestFolderName": "Usability-onderzoek",
-      "clipName1": "Ik heb dit kleine dingetje",
+      "clipName1": "ik heb dit kleine dingetje",
       "clipName2": "het is iets nieuws",
       "clipName3": "terug naar de homepage",
       "miroQuote1": "Ik heb al die\u2026 categorie\u00ebn waar ik heen kan maar\u2026 dat is\u2026 best veel, h\u00e8?",
@@ -847,7 +847,7 @@
         "video": "Video — MP4 · MOV · MKV · WebM · AVI · M4V",
         "audio": "Audio — WAV · MP3 · M4A · FLAC · OGG · AAC · WMA",
         "captions": "Ondertitels — VTT · SRT, op naam gekoppeld aan hun video",
-        "transcripts": "Transcripten — Word-exports uit Zoom, Teams of Meet",
+        "transcripts": "Transcripten — Word-exports uit Teams of Meet",
         "folders": "Mappen — de bestanden van één sessie samen, elke mix"
       },
       "clipsIllustration": {

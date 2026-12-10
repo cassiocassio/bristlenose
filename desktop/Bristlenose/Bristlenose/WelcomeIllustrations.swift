@@ -879,6 +879,9 @@ struct IngestIllustrationView: View {
     // real work, and pretending otherwise by translating it here would put a
     // filename on screen that no export has ever produced.
     //
+    // The folder prefix is Zoom's local-recording shape, seconds included: without them
+    // `_ZOOM_LOCAL_DIR_RE` does not match and the folder is not one session.
+    //
     // The array is a `static let` built before any environment exists, so it
     // carries KEYS and the view resolves them — a string resolved here would
     // freeze in whatever language the app first opened in.
@@ -893,7 +896,7 @@ struct IngestIllustrationView: View {
         .init(icon: "doc.text", surtitle: "transcripts",
               nameKey: "desktop.welcome.examples.ingestMeetingName", prefix: "", suffix: " - Transcript.docx"),
         .init(icon: "folder", surtitle: "folders",
-              nameKey: "desktop.welcome.examples.ingestFolderName", prefix: "2026-01-15 14.30 ", suffix: ""),
+              nameKey: "desktop.welcome.examples.ingestFolderName", prefix: "2026-01-15 14.30.12 ", suffix: ""),
     ]
 
     /// The row's filename, assembled at render time from its three classes.

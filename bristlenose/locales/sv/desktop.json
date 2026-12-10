@@ -548,8 +548,8 @@
       "ingestAudioName": "intervju-med-elsa",
       "ingestMeetingName": "Uppstartsmote",
       "ingestFolderName": "Anvandbarhetsstudie",
-      "clipName1": "Jag har den har lilla saken",
-      "clipName2": "det ar nagot nytt",
+      "clipName1": "jag har den här lilla saken",
+      "clipName2": "det är något nytt",
       "clipName3": "tillbaka till startsidan",
       "miroQuote1": "Jag har alla de h\u00e4r\u2026 kategorierna jag kan g\u00e5 till, men\u2026 det \u00e4r\u2026 ganska m\u00e5nga, va?",
       "miroQuote2": "Det sj\u00e4lvklara h\u00e4r \u00e4r k\u00f6ksredskap och porslin.",
@@ -847,7 +847,7 @@
         "video": "Video \u2013 MP4 \u00b7 MOV \u00b7 MKV \u00b7 WebM \u00b7 AVI \u00b7 M4V",
         "audio": "Ljud \u2013 WAV \u00b7 MP3 \u00b7 M4A \u00b7 FLAC \u00b7 OGG \u00b7 AAC \u00b7 WMA",
         "captions": "Undertexter \u2013 VTT \u00b7 SRT, matchas mot sin video via namnet",
-        "transcripts": "Transkriptioner \u2013 Word-exporter fr\u00e5n Zoom, Teams eller Meet",
+        "transcripts": "Transkriptioner \u2013 Word-exporter fr\u00e5n Teams eller Meet",
         "folders": "Mappar \u2013 en sessions filer tillsammans, i valfri mix"
       },
       "clipsIllustration": {

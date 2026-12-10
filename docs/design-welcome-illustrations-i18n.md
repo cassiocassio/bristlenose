@@ -55,7 +55,7 @@ The Design of Everyday Things · Usability Engineering · Thematic Analysis · E
 
 ## IngestIllustrationView — 5 surtitles (in this pack) + 5 sample filenames
 usability-test-03.mp4 · interview-with-anna.m4a · usability-test-03.vtt ·
-Discovery call - Transcript.docx · 2026-01-15 14.30 Usability study
+Discovery call - Transcript.docx · 2026-01-15 14.30.12 Usability study
 → filenames are research data; a local name (anna → per-locale) and a local date order matter.
 
 ## ClipsIllustrationView — 2 (in this pack via `menu.quotes.extractClips` + `clipsIllustration.subtitle`)
@@ -183,7 +183,7 @@ default.)_
    faithful screenshot argues for leaving them; a teaching surface argues for
    translating. Decide once, record here.
 3. **Sample filenames** — `interview-with-anna.m4a` and the date-ordered
-   folder name (`2026-01-15 14.30 Usability study`) carry a personal name and
+   folder name (`2026-01-15 14.30.12 Usability study`) carry a personal name and
    a date order that read as foreign in most locales.
 4. **Geometry** — these strings sit in fixed-width webviews tuned around the
    English. The same translate-to-length discipline applies, and the webviews

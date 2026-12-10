@@ -603,9 +603,9 @@
       "ingestAudioName": "rozhovor-s-terezou",
       "ingestMeetingName": "Uvodni hovor",
       "ingestFolderName": "Studie pouzitelnosti",
-      "clipName1": "Mam tuhle vecicku",
-      "clipName2": "je to neco noveho",
-      "clipName3": "zpatky na hlavni stranku",
+      "clipName1": "mám tuhle věcičku",
+      "clipName2": "je to něco nového",
+      "clipName3": "zpátky na hlavní stránku",
       "miroQuote1": "M\u00e1m tady v\u0161echny ty\u2026 kategorie, kam m\u016f\u017eu j\u00edt, ale\u2026 je jich\u2026 dost, \u017ee?",
       "miroQuote2": "Nab\u00edz\u00ed se tu vybrat kuchy\u0148sk\u00e9 pot\u0159eby a n\u00e1dob\u00ed.",
       "agentQuestion": "kde se \u00fa\u010dastn\u00edci zasekli p\u0159i placen\u00ed?",
@@ -902,7 +902,7 @@
         "video": "Video \u2014 MP4 \u00b7 MOV \u00b7 MKV \u00b7 WebM \u00b7 AVI \u00b7 M4V",
         "audio": "Audio \u2014 WAV \u00b7 MP3 \u00b7 M4A \u00b7 FLAC \u00b7 OGG \u00b7 AAC \u00b7 WMA",
         "captions": "Titulky \u2014 VTT \u00b7 SRT, k videu p\u0159i\u0159azen\u00e9 podle n\u00e1zvu",
-        "transcripts": "P\u0159episy \u2014 exporty Wordu ze Zoomu, Teams nebo Meetu",
+        "transcripts": "P\u0159episy \u2014 exporty Wordu z Teams nebo Meetu",
         "folders": "Slo\u017eky \u2014 soubory jednoho sezen\u00ed spolu, jak\u00e1koli sm\u011bs"
       },
       "clipsIllustration": {

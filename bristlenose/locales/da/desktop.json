@@ -548,7 +548,7 @@
       "ingestAudioName": "interview-med-freja",
       "ingestMeetingName": "Opstartsmoede",
       "ingestFolderName": "Brugervenlighedsstudie",
-      "clipName1": "Jeg har den her lille ting",
+      "clipName1": "jeg har den her lille ting",
       "clipName2": "det er noget nyt",
       "clipName3": "tilbage til forsiden",
       "miroQuote1": "Jeg har alle de her\u2026 kategorier, jeg kan g\u00e5 ind i, men\u2026 det er\u2026 ret mange, ikke?",
@@ -847,7 +847,7 @@
         "video": "Video — MP4 · MOV · MKV · WebM · AVI · M4V",
         "audio": "Lyd — WAV · MP3 · M4A · FLAC · OGG · AAC · WMA",
         "captions": "Undertekster — VTT · SRT, matchet til deres video på navn",
-        "transcripts": "Transskriptioner — Word-eksporter fra Zoom, Teams eller Meet",
+        "transcripts": "Transskriptioner — Word-eksporter fra Teams eller Meet",
         "folders": "Mapper — én sessions filer samlet, i enhver blanding"
       },
       "clipsIllustration": {

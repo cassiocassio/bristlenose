@@ -604,9 +604,9 @@
       "ingestAudioName": "wywiad-z-zuzanna",
       "ingestMeetingName": "Rozmowa wstepna",
       "ingestFolderName": "Badanie uzytecznosci",
-      "clipName1": "Mam taka rzecz",
-      "clipName2": "to cos nowego",
-      "clipName3": "powrot na strone glowna",
+      "clipName1": "mam taką rzecz",
+      "clipName2": "to coś nowego",
+      "clipName3": "powrót na stronę główną",
       "miroQuote1": "Mam te wszystkie\u2026 kategorie, do kt\u00f3rych mog\u0119 wej\u015b\u0107, ale\u2026 jest ich\u2026 sporo, prawda?",
       "miroQuote2": "Oczywisty wyb\u00f3r to tutaj akcesoria kuchenne i zastawa.",
       "agentQuestion": "gdzie uczestnicy utkn\u0119li przy p\u0142atno\u015bci?",
@@ -903,7 +903,7 @@
         "video": "Wideo — MP4 · MOV · MKV · WebM · AVI · M4V",
         "audio": "Dźwięk — WAV · MP3 · M4A · FLAC · OGG · AAC · WMA",
         "captions": "Napisy — VTT · SRT, parowane z wideo po nazwie",
-        "transcripts": "Transkrypcje — eksporty Word z Zoom, Teams lub Meet",
+        "transcripts": "Transkrypcje — eksporty Word z Teams lub Meet",
         "folders": "Foldery — pliki jednej sesji razem, w dowolnej mieszance"
       },
       "clipsIllustration": {

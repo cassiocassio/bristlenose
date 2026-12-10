@@ -548,7 +548,7 @@
       "ingestAudioName": "intervju-med-ingrid",
       "ingestMeetingName": "Oppstartsmote",
       "ingestFolderName": "Brukervennlighetsstudie",
-      "clipName1": "Jeg har denne lille tingen",
+      "clipName1": "jeg har denne lille tingen",
       "clipName2": "det er noe nytt",
       "clipName3": "tilbake til forsiden",
       "miroQuote1": "Jeg har alle disse\u2026 kategoriene jeg kan g\u00e5 inn i, men\u2026 det er\u2026 ganske mange, ikke sant?",
@@ -847,7 +847,7 @@
         "video": "Video – MP4 · MOV · MKV · WebM · AVI · M4V",
         "audio": "Lyd – WAV · MP3 · M4A · FLAC · OGG · AAC · WMA",
         "captions": "Undertekster – VTT · SRT, matchet til videoen sin etter navn",
-        "transcripts": "Transkripsjoner – Word-eksporter fra Zoom, Teams eller Meet",
+        "transcripts": "Transkripsjoner – Word-eksporter fra Teams eller Meet",
         "folders": "Mapper – filene fra én økt samlet, i valgfri blanding"
       },
       "clipsIllustration": {

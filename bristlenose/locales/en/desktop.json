@@ -549,7 +549,7 @@
       "ingestAudioName": "interview-with-anna",
       "ingestMeetingName": "Discovery call",
       "ingestFolderName": "Usability study",
-      "clipName1": "Ive got this little thing",
+      "clipName1": "ive got this little thing",
       "clipName2": "its a new thing",
       "clipName3": "back to the homepage",
       "miroQuote1": "I\u2019ve got these\u2026 categorizations that I can go to but\u2026 that\u2019s probably\u2026 quite busy.",
@@ -852,7 +852,7 @@
         "video": "Video — MP4 · MOV · MKV · WebM · AVI · M4V",
         "audio": "Audio — WAV · MP3 · M4A · FLAC · OGG · AAC · WMA",
         "captions": "Captions — VTT · SRT, matched to their video by name",
-        "transcripts": "Transcripts — Word exports from Zoom, Teams or Meet",
+        "transcripts": "Transcripts — Word exports from Teams or Meet",
         "folders": "Folders — one session’s files together, any mix"
       },
       "clipsIllustration": {

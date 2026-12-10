@@ -548,9 +548,9 @@
       "ingestAudioName": "interview-mit-lena",
       "ingestMeetingName": "Erstgespraech",
       "ingestFolderName": "Usability-Studie",
-      "clipName1": "Ich hab da so ein Ding",
+      "clipName1": "ich hab da so ein ding",
       "clipName2": "das ist neu",
-      "clipName3": "zurueck zur Startseite",
+      "clipName3": "zurück zur startseite",
       "miroQuote1": "Ich habe all diese\u2026 Kategorien, die ich aufrufen kann, aber\u2026 das ist wohl\u2026 ziemlich viel.",
       "miroQuote2": "Naheliegend w\u00e4re hier K\u00fcchenbedarf und Geschirr.",
       "agentQuestion": "wo sind die Teilnehmenden beim Bezahlen h\u00e4ngen geblieben?",
@@ -847,7 +847,7 @@
         "video": "Video — MP4 · MOV · MKV · WebM · AVI · M4V",
         "audio": "Audio — WAV · MP3 · M4A · FLAC · OGG · AAC · WMA",
         "captions": "Untertitel — VTT · SRT, per Namen dem Video zugeordnet",
-        "transcripts": "Transkripte — Word-Exporte aus Zoom, Teams oder Meet",
+        "transcripts": "Transkripte — Word-Exporte aus Teams oder Meet",
         "folders": "Ordner — alle Dateien eines Interviews, jeder Mix"
       },
       "clipsIllustration": {

@@ -548,7 +548,7 @@
       "ingestAudioName": "haastattelu-liisan-kanssa",
       "ingestMeetingName": "Aloituspalaveri",
       "ingestFolderName": "Kaytettavyystutkimus",
-      "clipName1": "Mulla on tama pikku juttu",
+      "clipName1": "mulla on tämä pikku juttu",
       "clipName2": "se on jotain uutta",
       "clipName3": "takaisin etusivulle",
       "miroQuote1": "Mulla on n\u00e4m\u00e4 kaikki\u2026 kategoriat joihin voin menn\u00e4, mutta\u2026 niit\u00e4 on\u2026 aika paljon.",
@@ -847,7 +847,7 @@
         "video": "Videot \u2014 MP4 \u00b7 MOV \u00b7 MKV \u00b7 WebM \u00b7 AVI \u00b7 M4V",
         "audio": "\u00c4\u00e4ni \u2014 WAV \u00b7 MP3 \u00b7 M4A \u00b7 FLAC \u00b7 OGG \u00b7 AAC \u00b7 WMA",
         "captions": "Tekstitykset \u2014 VTT \u00b7 SRT, yhdistet\u00e4\u00e4n videoon nimen mukaan",
-        "transcripts": "Litteroinnit \u2014 Word-viennit Zoomista, Teamsista tai Meetist\u00e4",
+        "transcripts": "Litteroinnit \u2014 Word-viennit Teamsista tai Meetist\u00e4",
         "folders": "Kansiot \u2014 yhden istunnon tiedostot yhdess\u00e4, sekoitus k\u00e4y"
       },
       "clipsIllustration": {

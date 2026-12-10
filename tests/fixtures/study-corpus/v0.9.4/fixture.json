@@ -1,0 +1,42 @@
+{
+ "built_by": "scripts/build-study-corpus.py v1",
+ "how": "the tag's own bristlenose/ tree, its init_db on an empty file, then synthetic rows in every column (seed)",
+ "tags": [
+  "v0.9.4",
+  "v0.10.0",
+  "v0.10.1"
+ ],
+ "source_commit": "3cad6106a4e0db5cefb1a5b31e33238bf023d0e9",
+ "alembic_revision": null,
+ "schema_signature": "aec3055a2f34405d5f345f7718e7e01dab5c7c756c20806c8f5861b36794409f",
+ "rows": {
+  "cluster_quotes": 3,
+  "codebook_groups": 3,
+  "deleted_badges": 3,
+  "dismissed_signals": 3,
+  "heading_edits": 3,
+  "import_conflicts": 3,
+  "persons": 3,
+  "project_codebook_groups": 3,
+  "projects": 3,
+  "quote_edits": 3,
+  "quote_states": 3,
+  "quote_tags": 3,
+  "quotes": 3,
+  "screen_clusters": 3,
+  "session_speakers": 3,
+  "sessions": 3,
+  "source_files": 3,
+  "tag_definitions": 3,
+  "theme_groups": 3,
+  "theme_quotes": 3,
+  "topic_boundaries": 3,
+  "transcript_segments": 3
+ },
+ "runtime": {
+  "python": "3.12.13",
+  "sqlite": "3.54.1",
+  "sqlalchemy": "2.1.3",
+  "alembic": "1.20.0"
+ }
+}

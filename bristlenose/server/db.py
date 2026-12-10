@@ -6,11 +6,17 @@ import logging
 import os
 from collections.abc import Generator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.engine import URL, Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+
+if TYPE_CHECKING:
+    from alembic.config import Config
+
+    from bristlenose.server.study_format import Probe
 
 logger = logging.getLogger(__name__)
 
@@ -231,25 +237,80 @@ class StudyIsNewerError(RuntimeError):
     """
 
 
-def run_migrations(engine: Engine) -> None:
-    """Run Alembic migrations. Handles fresh, pre-Alembic, and managed DBs.
+def _alembic_config() -> Config:
+    from alembic.config import Config
 
-    Detection logic:
-    - ``alembic_version`` exists → already managed, upgrade to head
-    - No ``alembic_version`` + user tables exist → pre-Alembic DB, stamp
-      at baseline (001) then upgrade to head
-    - No ``alembic_version`` + no user tables → brand-new DB,
-      ``create_all()`` already ran, stamp at head
+    cfg = Config()
+    cfg.set_main_option("script_location", str(Path(__file__).parent / "alembic"))
+    return cfg
+
+
+def known_revisions() -> tuple[set[str], str]:
+    """Every revision this build ships, and its single head."""
+    from alembic.script import ScriptDirectory
+
+    script = ScriptDirectory.from_config(_alembic_config())
+    heads = script.get_heads()
+    if len(heads) != 1:
+        raise RuntimeError(f"the migration chain must have one head, it has {heads}")
+    return {rev.revision for rev in script.walk_revisions()}, heads[0]
+
+
+def probe_study(engine: Engine) -> Probe:
+    """What format the engine's database is in, read without writing to it.
+
+    A file is read through its own ``mode=ro`` connection, never the engine, whose
+    connect handler sets pragmas (``journal_mode=WAL`` is a write). An in-memory
+    database has no file, so it is read through the engine.
+    """
+    from bristlenose.server.study_format import probe
+
+    known, head = known_revisions()
+    path = engine.url.database
+    if path in (None, "", ":memory:"):
+        raw = engine.raw_connection()
+        try:
+            return probe(None, known, head, con=raw.driver_connection)
+        finally:
+            raw.close()
+    return probe(Path(path), known, head)
+
+
+class StudyUpgradeCheckError(RuntimeError):
+    """A migration ran but its result failed SQLite's checks; it was rolled back."""
+
+
+def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
+    """Bring the database to this build's head, all in one SQLite transaction.
+
+    - ``alembic_version`` has a revision: upgrade from it to head.
+    - Tables but no revision: a study from before Alembic (0.9.4 to 0.14.3), or the
+      schema ``create_all()`` just made for a new study. The frozen pre-Alembic repair
+      adds whatever revision 001 assumes and is missing (nothing, for a new study),
+      then it is stamped 001 and upgraded. This is how a new study has always been
+      built: every migration runs after ``create_all()``, and each guards against
+      what that already made.
+
+    **One transaction, really.** Python's ``sqlite3`` driver, in its default mode, does
+    not open a transaction until the first row change, so DDL ran outside the
+    ``BEGIN`` SQLAlchemy thought it had, and a migration failing halfway left the
+    study half-upgraded (measured 10 Dec 2026, ``docs/design-schema-evolution.md``
+    R10). The driver is put in manual mode and ``BEGIN IMMEDIATE`` is issued here, so
+    every ``CREATE``, ``ALTER`` and row change commits together or not at all, and
+    another writer waits rather than slipping in between. Before the commit, SQLite's
+    integrity check must pass and no foreign-key problem may have been added.
+
+    ``back_up_first`` (``init_db`` sets it for an existing study): copy the database
+    before changing it. The copy is taken inside the transaction, after the write lock
+    is held and the revision has been read again, so two processes opening one old
+    study at once cannot both copy it, the second after the first has upgraded it.
     """
     from alembic import command
-    from alembic.config import Config
     from alembic.util.exc import CommandError
 
-    alembic_cfg = Config()
-    alembic_cfg.set_main_option(
-        "script_location", str(Path(__file__).parent / "alembic")
-    )
+    from bristlenose.server.study_format import back_up, repair_legacy_baseline
 
+    alembic_cfg = _alembic_config()
     is_sqlite = engine.dialect.name == "sqlite"
     with engine.connect() as connection:
         # Migration 004 drops a UNIQUE constraint by rebuilding the table
@@ -258,24 +319,40 @@ def run_migrations(engine: Engine) -> None:
         # child join rows (cluster_quotes / theme_quotes) still reference it
         # aborts with "FOREIGN KEY constraint failed". Disable enforcement for
         # the migration: the pragma only takes effect outside a transaction, so
-        # set it at the DBAPI level (bypassing SQLAlchemy autobegin) before
-        # Alembic opens its transaction, and restore it in the finally. Data is
-        # preserved by batch mode (it copies rows); FK references stay valid.
+        # set it at the DBAPI level before the transaction opens, and restore it
+        # in the finally. Data is preserved by batch mode (it copies rows); the
+        # foreign-key check before commit proves the references stayed valid.
         dbapi = connection.connection.dbapi_connection if is_sqlite else None
+        saved_isolation = None
+        fk_before = 0
         if dbapi is not None:
             dbapi.execute("PRAGMA foreign_keys=OFF")
+            # Manual transaction control. Setting this commits any open transaction,
+            # so it is set before ours begins.
+            saved_isolation = dbapi.isolation_level
+            dbapi.isolation_level = None
 
         alembic_cfg.attributes["connection"] = connection
 
-        insp = inspect(engine)
-        tables = set(insp.get_table_names())
-        has_alembic = "alembic_version" in tables
-
         trans = connection.begin()
         try:
-            if has_alembic:
-                # Already managed — upgrade to head. A revision this build does
-                # not ship means a newer Bristlenose migrated it: say so by name.
+            if dbapi is not None:
+                dbapi.execute("BEGIN IMMEDIATE")
+                fk_before = len(dbapi.execute("PRAGMA foreign_key_check").fetchall())
+            tables = set(inspect(connection).get_table_names())
+            revision = None
+            if "alembic_version" in tables:
+                row = connection.exec_driver_sql(
+                    "SELECT version_num FROM alembic_version").first()
+                revision = row[0] if row else None
+            path = engine.url.database
+            if (back_up_first and path not in (None, "", ":memory:")
+                    and revision != known_revisions()[1]):
+                back_up(Path(path))
+            if revision is not None:
+                # A revision this build does not ship means a newer Bristlenose
+                # migrated it (``init_db`` refuses that before getting here; this is
+                # the backstop for a direct caller).
                 try:
                     command.upgrade(alembic_cfg, "head")
                 except CommandError as exc:
@@ -284,29 +361,71 @@ def run_migrations(engine: Engine) -> None:
                             "This study's database is from a newer Bristlenose."
                         ) from exc
                     raise
-            elif tables:
-                # Pre-Alembic DB: tables exist from create_all() + old _migrate_schema()
+            elif tables - {"alembic_version"}:
+                done = repair_legacy_baseline(
+                    lambda sql: connection.exec_driver_sql(sql),
+                    tables,
+                    lambda t: {c["name"] for c in inspect(connection).get_columns(t)},
+                )
+                if done:
+                    logger.info("pre-Alembic study brought to revision 001: %s",
+                                ", ".join(done))
                 command.stamp(alembic_cfg, "001")
                 command.upgrade(alembic_cfg, "head")
             else:
-                # Brand-new empty DB: create_all() just ran, stamp at head
                 command.stamp(alembic_cfg, "head")
+            if dbapi is not None:
+                ok = dbapi.execute("PRAGMA integrity_check").fetchone()[0]
+                fk_after = dbapi.execute("PRAGMA foreign_key_check").fetchall()
+                if ok != "ok" or len(fk_after) > fk_before:
+                    raise StudyUpgradeCheckError(
+                        f"upgrade check failed: integrity {ok!r}, "
+                        f"{len(fk_after) - fk_before} new foreign-key problems"
+                    )
             trans.commit()
         except Exception:
             trans.rollback()
             raise
         finally:
             if dbapi is not None:
-                # Restore enforcement before the connection returns to the pool.
+                # Restore driver mode and enforcement before the connection returns
+                # to the pool. No transaction is open here, so neither commits.
+                dbapi.isolation_level = saved_isolation
                 dbapi.execute("PRAGMA foreign_keys=ON")
 
 
 def init_db(engine: Engine) -> None:
-    """Create all tables and run migrations. Safe to call repeatedly."""
-    from bristlenose.server import models  # noqa: F401 — registers all tables
+    """Open a study's database: create it, upgrade it, or refuse it. Safe to repeat.
 
-    Base.metadata.create_all(bind=engine)
-    run_migrations(engine)
+    The order is the rulebook's (``docs/design-schema-evolution.md`` R4, R9, R10):
+
+    1. Decide what the database is, reading it without writing (``probe_study``).
+    2. A study from a newer Bristlenose, or a file that is not a study: refuse, and
+       nothing has been written to it.
+    3. Empty: a new study. ``create_all()`` makes today's schema, then the
+       migrations are stamped and run as they always have been.
+    4. Already at this build's head: nothing to do. ``create_all()`` never runs on a
+       study that exists, so migrations stay the only record of how a study got its
+       shape, and an old study's upgrade path is the one the corpus test checks.
+    5. Behind, or from before Alembic: copy it first (``study_format.back_up``), then
+       upgrade it in one transaction (``run_migrations``). A failure leaves the study
+       as it was, and the copy beside it.
+    """
+    from bristlenose.server import models  # noqa: F401 — registers all tables
+    from bristlenose.server.study_format import NotAStudyError, StudyFormat
+
+    found = probe_study(engine)
+    if found.format is StudyFormat.NEWER:
+        raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
+    if found.format is StudyFormat.NOT_A_STUDY:
+        raise NotAStudyError("This database is not a Bristlenose study's.")
+    if found.format is StudyFormat.CURRENT:
+        return
+    if found.format is StudyFormat.EMPTY:
+        Base.metadata.create_all(bind=engine)
+        run_migrations(engine)
+    else:
+        run_migrations(engine, back_up_first=True)
 
 
 def ensure_schema(engine: Engine) -> None:

@@ -313,6 +313,12 @@ class TestMigration:
             uuids = conn.execute(sa.text("SELECT uuid FROM persons")).scalars().all()
             columns = {c["name"] for c in sa.inspect(conn).get_columns("session_speakers")}
             version = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar()
+            # The rows above point at a session this hand-made database never had, so
+            # foreign keys go off for the nullability check. Before 10 Dec 2026 they were
+            # already off here by accident: the migration handed the connection back
+            # with enforcement off (``test_study_upgrade_safety``,
+            # ``test_foreign_keys_are_enforced_after_an_upgrade``).
+            conn.connection.dbapi_connection.execute("PRAGMA foreign_keys=OFF")
             conn.execute(sa.text(  # person_id is nullable now: the unknown slot
                 "INSERT INTO session_speakers (session_id, person_id, speaker_code,"
                 " speaker_role, words_spoken, pct_words, pct_time_speaking, source_file)"

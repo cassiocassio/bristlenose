@@ -1,0 +1,231 @@
+"""Shared helpers for the study-format corpus tests (``docs/design-schema-evolution.md``).
+
+Everything here reads databases with the stdlib ``sqlite3`` module and never through
+Bristlenose's own code, so a bug in the code under test cannot also hide itself in the
+measurement.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import sqlite3
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CORPUS = ROOT / "tests" / "fixtures" / "study-corpus"
+DECLARED_SCHEMA = CORPUS / "declared-schema-differences.json"
+DECLARED_VALUES = CORPUS / "declared-value-changes.json"
+
+
+def fixtures() -> list[Path]:
+    """Every archived study database, oldest release first."""
+    def key(p: Path) -> tuple[int, ...]:
+        return tuple(int(x) for x in p.name[1:].split("."))
+    return sorted((p for p in CORPUS.iterdir() if (p / "bristlenose.db").is_file()), key=key)
+
+
+def fixture_meta(fixture: Path) -> dict:
+    return json.loads((fixture / "fixture.json").read_text(encoding="utf-8"))
+
+
+def head_revision() -> str:
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config()
+    cfg.set_main_option("script_location", str(ROOT / "bristlenose" / "server" / "alembic"))
+    heads = ScriptDirectory.from_config(cfg).get_heads()
+    assert len(heads) == 1, f"the migration chain has {len(heads)} heads: {heads}"
+    return heads[0]
+
+
+def _ro(db: Path) -> sqlite3.Connection:
+    return sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+
+
+def user_tables(con: sqlite3.Connection) -> list[str]:
+    return [r[0] for r in con.execute(
+        "select name from sqlite_master where type='table' and name not like 'sqlite_%' "
+        "and name != 'alembic_version' order by name")]
+
+
+def revision(db: Path) -> str | None:
+    con = _ro(db)
+    try:
+        if not con.execute("select 1 from sqlite_master where name='alembic_version'").fetchone():
+            return None
+        row = con.execute("select version_num from alembic_version").fetchone()
+        return row[0] if row else None
+    finally:
+        con.close()
+
+
+def dump(db: Path) -> dict[str, dict[str, dict[str, object]]]:
+    """Every value in every user table: ``{table: {row key: {column: value}}}``.
+
+    A row's key is its declared primary key (or its rowid where it has none), so a value
+    is compared with the same row's value after the upgrade, not with whatever row now
+    sits in its position.
+    """
+    con = _ro(db)
+    try:
+        out: dict[str, dict[str, dict[str, object]]] = {}
+        for t in user_tables(con):
+            info = list(con.execute(f'pragma table_info("{t}")'))
+            cols = [r[1] for r in info]
+            pk = [r[1] for r in sorted(info, key=lambda r: r[5]) if r[5]]
+            sel = ", ".join(f'"{c}"' for c in cols)
+            rows: dict[str, dict[str, object]] = {}
+            if pk:
+                for row in con.execute(f'select {sel} from "{t}"'):
+                    rec = dict(zip(cols, row, strict=True))
+                    rows[json.dumps([rec[c] for c in pk])] = rec
+            else:
+                for row in con.execute(f'select rowid, {sel} from "{t}"'):
+                    rows[json.dumps(["rowid", row[0]])] = dict(zip(cols, row[1:], strict=True))
+            out[t] = rows
+        return out
+    finally:
+        con.close()
+
+
+def _affinity(decl: str) -> str:
+    """SQLite's own type-affinity rules (https://www.sqlite.org/datatype3.html §3.1).
+
+    Two declarations with one affinity store and compare values identically, so
+    ``FLOAT`` and ``DOUBLE``, or ``VARCHAR(36)`` and ``VARCHAR(40)``, are the same column
+    to SQLite. Nullability, defaults, keys and indexes are NOT normalised away.
+    """
+    d = decl.upper()
+    if "INT" in d:
+        return "INTEGER"
+    if any(k in d for k in ("CHAR", "CLOB", "TEXT")):
+        return "TEXT"
+    if not d or "BLOB" in d:
+        return "BLOB"
+    if any(k in d for k in ("REAL", "FLOA", "DOUB")):
+        return "REAL"
+    return "NUMERIC"
+
+
+def _default(v: object) -> object:
+    if isinstance(v, str):
+        v = v.strip()
+        while len(v) > 1 and v[0] == "(" and v[-1] == ")":
+            v = v[1:-1].strip()
+        if len(v) > 1 and v[0] == v[-1] and v[0] in "'\"":
+            v = "'" + v[1:-1] + "'"
+    return v
+
+
+def schema(db: Path) -> dict[str, str]:
+    """The schema as a flat set of comparable facts, ``{fact key: detail}``.
+
+    Keys name one column, index, foreign key or CHECK clause, so a difference reads as
+    one line and can be declared in ``declared-schema-differences.json`` on its own.
+    """
+    con = _ro(db)
+    try:
+        facts: dict[str, str] = {}
+        for t in user_tables(con):
+            facts[f"{t}|table"] = "present"
+            for _cid, name, decl, notnull, default, pk in con.execute(f'pragma table_info("{t}")'):
+                facts[f"{t}|column|{name}"] = json.dumps(
+                    {"type": _affinity(decl or ""), "notnull": bool(notnull),
+                     "default": _default(default), "pk": pk})
+            for _seq, iname, unique, origin, partial in con.execute(f'pragma index_list("{t}")'):
+                if origin == "pk":
+                    continue
+                cols = [r[2] for r in con.execute(f'pragma index_info("{iname}")')]
+                kind = "unique" if unique else "index"
+                facts[f"{t}|{kind}|{','.join(map(str, cols))}"] = json.dumps(
+                    {"partial": bool(partial)})
+            fk_groups: dict[int, list] = {}
+            for r in con.execute(f'pragma foreign_key_list("{t}")'):
+                fk_groups.setdefault(r[0], []).append(r)
+            for rows in fk_groups.values():
+                src = ",".join(r[3] for r in rows)
+                facts[f"{t}|fk|{src}"] = json.dumps(
+                    {"to": rows[0][2], "cols": [r[4] for r in rows],
+                     "on_update": rows[0][5], "on_delete": rows[0][6]})
+            sql = con.execute("select sql from sqlite_master where name=?", (t,)).fetchone()[0]
+            for clause in re.findall(r"CHECK\s*\((.+?)\)\s*(?:,|\)\s*$)", sql or "", re.S):
+                facts[f"{t}|check|{' '.join(clause.split())}"] = "present"
+        return facts
+    finally:
+        con.close()
+
+
+def schema_differences(got: dict[str, str], fresh: dict[str, str]) -> dict[str, str]:
+    """Facts that differ between an upgraded schema and a fresh one."""
+    out = {}
+    for k in sorted(set(got) | set(fresh)):
+        if k not in got:
+            out[k] = f"missing (fresh: {fresh[k]})"
+        elif k not in fresh:
+            out[k] = f"extra (upgraded: {got[k]})"
+        elif got[k] != fresh[k]:
+            out[k] = f"upgraded {got[k]} / fresh {fresh[k]}"
+    return out
+
+
+def integrity(db: Path) -> tuple[str, list]:
+    con = _ro(db)
+    try:
+        return (con.execute("pragma integrity_check").fetchone()[0],
+                con.execute("pragma foreign_key_check").fetchall())
+    finally:
+        con.close()
+
+
+def place(fixture: Path, project: Path) -> Path:
+    """Lay a fixture out as a study folder; return the database path it opens."""
+    from bristlenose.output_paths import project_output_dir
+
+    db = project_output_dir(project) / ".bristlenose" / "bristlenose.db"
+    db.parent.mkdir(parents=True)
+    shutil.copyfile(fixture / "bristlenose.db", db)
+    return db
+
+
+def open_like_serve(project: Path) -> None:
+    """Open a study the way ``bristlenose serve`` does at start (``app.py``)."""
+    from bristlenose.output_paths import project_output_dir
+    from bristlenose.server.db import db_url_for_project, get_engine, init_db
+
+    engine = get_engine(db_url_for_project(project),
+                        study_output_dir=project_output_dir(project))
+    try:
+        init_db(engine)
+    finally:
+        engine.dispose()
+
+
+def fresh_schema(tmp: Path) -> dict[str, str]:
+    """The schema a brand-new study gets from this build."""
+    project = tmp / "fresh-study"
+    project.mkdir()
+    open_like_serve(project)
+    from bristlenose.output_paths import project_output_dir
+
+    return schema(project_output_dir(project) / ".bristlenose" / "bristlenose.db")
+
+
+#: Columns a migration fills with a fresh value each time it runs: a random id, or "now".
+#: Two upgrades of one study differ in these and nothing else
+#: (``test_study_upgrade_corpus.test_upgrades_are_deterministic_but_for_minted_values``).
+#: A value the study already had in these columns is still checked like any other.
+MINTED: dict[tuple[str, str], str] = {
+    ("persons", "uuid"): "013 mints an identity id for each person that had none",
+    ("quotes", "durable_id"): "a migration mints a durable id for each quote that had none",
+    ("sessions", "first_imported_at"): "a migration stamps sessions that had no import time",
+    ("tag_overview_states", "updated_at"): "029 seeds its rows with the time it ran",
+}
+
+
+def without_minted(d: dict) -> dict:
+    """``d`` with every MINTED column blanked, to compare two separate upgrades."""
+    return {t: {k: {c: (None if (t, c) in MINTED else v) for c, v in row.items()}
+                for k, row in rows.items()} for t, rows in d.items()}

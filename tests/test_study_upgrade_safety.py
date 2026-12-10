@@ -26,6 +26,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+from bristlenose.server.study_format import StudyUpgradeError
 from tests import study_corpus as sc
 
 OLDEST = sc.fixtures()[0]  # the longest upgrade path: every migration, plus the repair
@@ -91,8 +92,10 @@ def test_an_exception_at_any_statement_leaves_the_study_as_it_was(
 
     event.listen(Engine, "before_cursor_execute", explode)
     try:
-        with pytest.raises(Exception):  # noqa: B017 — any failure; what matters is the state
+        # Whatever fails, the researcher gets one sentence, never a traceback.
+        with pytest.raises(StudyUpgradeError) as caught:
             sc.open_like_serve(project)
+        assert isinstance(caught.value.__cause__, _InjectedFailureError)
     finally:
         event.remove(Engine, "before_cursor_execute", explode)
 
@@ -201,8 +204,6 @@ def test_a_file_that_is_not_a_study_is_refused_untouched(tmp_path: Path) -> None
 
 def test_no_copy_no_upgrade(tmp_path: Path, monkeypatch) -> None:
     from bristlenose.server import study_format
-    from bristlenose.server.study_format import StudyUpgradeError
-
     project = tmp_path / "study"
     project.mkdir()
     db = sc.place(OLDEST, project)
@@ -294,7 +295,82 @@ def test_an_upgrade_that_breaks_references_is_rolled_back(tmp_path: Path, monkey
     project.mkdir()
     db = sc.place(OLDEST, project)
     before = sc.dump(db)
-    with pytest.raises(StudyUpgradeCheckError):
+    with pytest.raises(StudyUpgradeError) as caught:
         sc.open_like_serve(project)
+    assert isinstance(caught.value.__cause__, StudyUpgradeCheckError)
     assert sc.dump(db) == before
     assert sc.revision(db) == sc.revision(OLDEST / "bristlenose.db")
+
+
+def _serve_line(project: Path, capsys: pytest.CaptureFixture[str]) -> str:
+    import typer
+
+    from bristlenose.cli import _create_admitted_app
+
+    with pytest.raises(typer.Exit) as exit_info:
+        _create_admitted_app(project, False, False)
+    assert exit_info.value.exit_code == 2
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Traceback" not in out
+    return out
+
+
+def test_serve_says_one_sentence_when_an_upgrade_fails(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """What the Mac shows under "Failed to start" is this line (it shows the ✕ line)."""
+    from alembic import command
+
+    def failing_upgrade(*_a: object, **_k: object) -> None:
+        raise RuntimeError("a migration bug")
+
+    monkeypatch.setattr(command, "upgrade", failing_upgrade)
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    before = sc.dump(db)
+    out = _serve_line(project, capsys)
+    assert "couldn't update this study to this version, so it left the study as it was" in out
+    assert "a migration bug" not in out
+    assert sc.dump(db) == before
+
+
+def test_serve_says_another_copy_has_the_study_when_it_is_locked(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    from bristlenose.server import db as db_module
+
+    real = db_module.get_engine
+
+    def quick_engine(*a: object, **k: object):  # noqa: ANN202 — no 5 s wait in a test
+        engine = real(*a, **k)
+        from sqlalchemy import event as sa_event
+
+        sa_event.listen(engine, "connect",
+                        lambda conn, _r: conn.execute("PRAGMA busy_timeout=50"))
+        return engine
+
+    monkeypatch.setattr(db_module, "get_engine", quick_engine)
+    holder = sqlite3.connect(db)
+    holder.execute("BEGIN IMMEDIATE")  # another process mid-write
+    try:
+        out = _serve_line(project, capsys)
+    finally:
+        holder.rollback()
+        holder.close()
+    assert "Another copy of Bristlenose is using this study" in out
+
+
+def test_serve_says_one_sentence_for_a_file_that_is_not_a_study(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    db.unlink()
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE recipes (id INTEGER PRIMARY KEY)")
+    out = _serve_line(project, capsys)
+    assert "wasn't made by Bristlenose" in out

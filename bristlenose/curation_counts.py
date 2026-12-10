@@ -123,6 +123,32 @@ def _counts(conn: sqlite3.Connection) -> CurationCounts:
     )}
     pid = _PROJECT_ID
 
+    def columns(table: str) -> set[str]:
+        if table not in tables:
+            return set()
+        return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+    # A study no build has opened since an upgrade still has an older schema (a
+    # `run --clean` reads it before anything migrates it). Each kind is read the way
+    # the upgrade will convert it, so the count is the one the upgraded study gives:
+    # before 0.13 every tag was the researcher's (the upgrade sets source 'human');
+    # before 0.35 a confirmed name was `name_confirmed` (013 makes it 'confirmed'),
+    # and before 0.33 there was none; picks began with `evidence`. Held, study
+    # format by study format, by tests/test_curation_counts_kinds.py.
+    speaker_cols = columns("session_speakers")
+    if "state" in speaker_cols:
+        renamed_sql = RENAMED_SPEAKERS_SQL.format(pid=pid)
+    elif "name_confirmed" in speaker_cols:
+        renamed_sql = RENAMED_SPEAKERS_SQL.format(pid=pid).replace(
+            "ss.state = 'confirmed'", "ss.name_confirmed = 1")
+    else:
+        renamed_sql = "SELECT 0"
+    human_tag = "t.source = 'human' AND " if "source" in columns("quote_tags") else ""
+    picks_sql = (
+        "SELECT COUNT(*) FROM session_speakers ss JOIN sessions x ON x.id = ss.session_id "
+        f"WHERE ss.evidence = 'pick' AND x.project_id = {pid}"
+    ) if "evidence" in speaker_cols else "SELECT 0"
+
     def count(table: str, sql: str) -> int:
         # A table the schema lacks is an older schema: nothing of that kind to
         # lose. Anything else that fails raises, and the whole read is None.
@@ -137,14 +163,13 @@ def _counts(conn: sqlite3.Connection) -> CurationCounts:
         )),
         tags=count("quote_tags", (
             "SELECT COUNT(*) FROM quote_tags t JOIN quotes q ON q.id = t.quote_id "
-            f"WHERE t.source = 'human' AND q.project_id = {pid}"
+            f"WHERE {human_tag}q.project_id = {pid}"
         )),
         starred_quotes=count("quote_states", (
             "SELECT COUNT(*) FROM quote_states s JOIN quotes q ON q.id = s.quote_id "
             f"WHERE s.is_starred = 1 AND q.project_id = {pid}"
         )),
-        renamed_speakers=count(
-            "session_speakers", RENAMED_SPEAKERS_SQL.format(pid=pid)),
+        renamed_speakers=count("session_speakers", renamed_sql),
         named_themes=count("heading_edits", (
             f"SELECT COUNT(*) FROM heading_edits WHERE project_id = {pid}"
         )),
@@ -158,10 +183,7 @@ def _counts(conn: sqlite3.Connection) -> CurationCounts:
         )),
         # A voice the researcher chose a person for (evidence 'pick'): the
         # pipeline's own matches carry other evidence.
-        speaker_picks=count("session_speakers", (
-            "SELECT COUNT(*) FROM session_speakers ss JOIN sessions x ON x.id = ss.session_id "
-            f"WHERE ss.evidence = 'pick' AND x.project_id = {pid}"
-        )),
+        speaker_picks=count("session_speakers", picks_sql),
         removed_badges=count("deleted_badges", (
             "SELECT COUNT(*) FROM deleted_badges d JOIN quotes q ON q.id = d.quote_id "
             f"WHERE q.project_id = {pid}"

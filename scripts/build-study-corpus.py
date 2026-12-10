@@ -193,6 +193,40 @@ def seed(db: Path) -> dict[str, int]:
     return counts
 
 
+# --- the released-migrations register ----------------------------------------------------
+
+REGISTER = ROOT / "tests" / "fixtures" / "released-migrations.json"
+_VERSIONS = "bristlenose/server/alembic/versions/"
+
+
+def write_register(tags: list[str]) -> dict:
+    """Record every migration file each release shipped, as git blob ids.
+
+    For each file: the first release that shipped it, and its blob id in the newest
+    release that did. ``tests/test_schema_rules.py`` recomputes the blob id of the file
+    on disk and fails on any difference: a released migration never changes (R2).
+    """
+    files: dict[str, dict] = {}
+    for tag in tags:
+        for line in _git("ls-tree", tag, _VERSIONS).splitlines():
+            meta, path = line.split("\t", 1)
+            name = path.rsplit("/", 1)[-1]
+            if not name.endswith(".py") or name == "__init__.py":
+                continue
+            blob = meta.split()[2]
+            entry = files.setdefault(name, {"first_released": tag})
+            entry["latest_release"] = tag
+            entry["blob"] = blob
+    REGISTER.write_text(json.dumps({
+        "_about": "Every Alembic migration a release has shipped, written by "
+                  "scripts/build-study-corpus.py from the release tags. A file listed "
+                  "here never changes (docs/design-schema-evolution.md R2); a mistake "
+                  "in one is fixed by a new migration. Do not edit by hand.",
+        "migrations": dict(sorted(files.items())),
+    }, indent=1) + "\n", encoding="utf-8")
+    return files
+
+
 # --- driver ----------------------------------------------------------------------------
 
 def _existing() -> dict[str, dict]:
@@ -208,6 +242,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="list tags no fixture covers; exit 1 if any")
     args = ap.parse_args()
 
+    write_register(released_tags())
     existing = _existing()
     covered = {t for f in existing.values() for t in f["tags"]}
     tags = args.tag or released_tags()

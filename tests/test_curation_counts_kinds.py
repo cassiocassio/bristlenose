@@ -13,6 +13,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from bristlenose import curation_counts
 
 _SCHEMA = """
@@ -319,3 +321,68 @@ class TestThroughTheRealRoutes:
             counts = curation_counts.read(out)
 
         assert counts is not None and counts.renamed_speakers == 1
+
+
+def _released_formats():  # noqa: ANN202
+    from tests import study_corpus
+
+    return study_corpus.fixtures()
+
+
+@pytest.mark.parametrize("fixture", _released_formats(), ids=lambda p: p.name)
+def test_an_old_study_counts_what_its_upgrade_will_keep(tmp_path: Path, fixture: Path) -> None:
+    """`run --clean` reads a study before anything upgrades it (10 Dec 2026).
+
+    Every study made before 0.35 read as "couldn't count": the SQL named columns its
+    schema did not have yet. Each archived study format, every column filled, must
+    count exactly what the same study counts once upgraded: no fewer (the sheet would
+    understate the loss) and no more.
+    """
+    from tests import study_corpus as sc
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(fixture, project)
+    _curate_everything(db)
+    could_confirm = bool({"name_confirmed", "state"} & _columns(db, "session_speakers"))
+    before = curation_counts.read(db.parent.parent)
+    assert before is not None, f"{fixture.name}: the curation of an un-upgraded study could not be counted"
+    sc.open_like_serve(project)
+    after = curation_counts.read(db.parent.parent)
+    assert after is not None
+    assert before == after
+    assert before.edited_quotes and before.tags and before.starred_quotes, before
+    if could_confirm:
+        assert before.renamed_speakers, f"{fixture.name}: a confirmed name went uncounted"
+
+
+def _columns(db: Path, table: str) -> set[str]:
+    with sqlite3.connect(db) as conn:
+        return {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _curate_everything(db: Path) -> None:
+    """Give the synthetic study real curation: every row on project 1, every kind set.
+
+    The corpus fills each column with a value of the right type, not a meaningful
+    one; a reader branch that only a confirmed name reaches would go untested.
+    """
+    sets = {
+        "quotes": {"project_id": 1}, "sessions": {"project_id": 1},
+        "heading_edits": {"project_id": 1},
+        "quote_states": {"is_starred": 1, "is_hidden": 1},
+        "quote_tags": {"source": "human"},
+        "persons": {"full_name": "Ann Lee", "short_name": "Ann"},
+        "session_speakers": {"name_confirmed": 1, "state": "confirmed", "evidence": "pick"},
+    }
+    conn = sqlite3.connect(db)
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        for table, values in sets.items():
+            have = _columns(db, table)
+            for column, value in values.items():
+                if column in have:
+                    conn.execute(f"UPDATE {table} SET {column} = ?", (value,))
+        conn.commit()
+    finally:
+        conn.close()

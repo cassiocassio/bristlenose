@@ -1,0 +1,150 @@
+{
+ "_about": "Every Alembic migration a release has shipped, written by scripts/build-study-corpus.py from the release tags. A file listed here never changes (docs/design-schema-evolution.md R2); a mistake in one is fixed by a new migration. Do not edit by hand.",
+ "migrations": {
+  "001_baseline.py": {
+   "first_released": "v0.14.4",
+   "latest_release": "v0.49.0",
+   "blob": "73857a7ec8f1712fa828fc5c9aaad469112e4750"
+  },
+  "002_tag_prompts.py": {
+   "first_released": "v0.16.0",
+   "latest_release": "v0.49.0",
+   "blob": "1dafb34b029a3c1fc0cf5710908743c13cac398b"
+  },
+  "003_curation_freeze.py": {
+   "first_released": "v0.20.0",
+   "latest_release": "v0.49.0",
+   "blob": "d12071a4fb7fa99fd86eb079f550151a6445953b"
+  },
+  "004_curation_section_identity.py": {
+   "first_released": "v0.20.0",
+   "latest_release": "v0.49.0",
+   "blob": "e3f430025de8f08edb6b5f1fa1c73e789b1341f1"
+  },
+  "005_curation_new_flag.py": {
+   "first_released": "v0.20.0",
+   "latest_release": "v0.49.0",
+   "blob": "bf00b4c0bbcdcbf0b73a100854abf0a420da5466"
+  },
+  "006_autocode_apply_params.py": {
+   "first_released": "v0.22.0",
+   "latest_release": "v0.49.0",
+   "blob": "c4ef51ec987647c1308d2747db906eb27762b005"
+  },
+  "007_project_framework_state.py": {
+   "first_released": "v0.22.0",
+   "latest_release": "v0.49.0",
+   "blob": "9bc796767e6c55d76b373573eaa3097795856dee"
+  },
+  "008_project_mcp_anonymise.py": {
+   "first_released": "v0.23.0",
+   "latest_release": "v0.49.0",
+   "blob": "6439cbe20d83d0202bdc655f12b6511abb4f2aaa"
+  },
+  "009_autocode_failure_kind.py": {
+   "first_released": "v0.29.0",
+   "latest_release": "v0.49.0",
+   "blob": "2df4a4df15db28c2d30153320df9c6905473f14b"
+  },
+  "010_project_pii_redacted.py": {
+   "first_released": "v0.30.0",
+   "latest_release": "v0.49.0",
+   "blob": "86937cfcae4320cf2e428d3f0921ecde1650cab4"
+  },
+  "011_session_language.py": {
+   "first_released": "v0.32.0",
+   "latest_release": "v0.49.0",
+   "blob": "de6840fdb1353a8d2ea9134f38b2831698f37c53"
+  },
+  "012_session_speaker_name_confirmed.py": {
+   "first_released": "v0.33.0",
+   "latest_release": "v0.49.0",
+   "blob": "a88b16349bafddb189aca15fb87c0f40db9d5943"
+  },
+  "013_moderator_identities.py": {
+   "first_released": "v0.35.0",
+   "latest_release": "v0.49.0",
+   "blob": "4729cbdb9e516abb25caf78711305bf73450ecb7"
+  },
+  "014_held_participant.py": {
+   "first_released": "v0.35.0",
+   "latest_release": "v0.49.0",
+   "blob": "d22f98b1fd71cba7459e74f6dd0bf1d1a3e0df9f"
+  },
+  "015_transcript_layout_edits.py": {
+   "first_released": "v0.35.0",
+   "latest_release": "v0.49.0",
+   "blob": "887c45c077aec95a2871ca38c32e8515bcc961ee"
+  },
+  "016_paragraph_speaker.py": {
+   "first_released": "v0.35.0",
+   "latest_release": "v0.49.0",
+   "blob": "316e8c60d62665e4b88e10ba5ab1cb4a609241dc"
+  },
+  "017_segment_inaudible.py": {
+   "first_released": "v0.38.0",
+   "latest_release": "v0.49.0",
+   "blob": "fc171dac7ee167d391a683da282aac78de9ec5dc"
+  },
+  "018_screen_arrangements.py": {
+   "first_released": "v0.38.0",
+   "latest_release": "v0.49.0",
+   "blob": "8c0c2cc25932033da679932114d5c5ceecf32286"
+  },
+  "019_project_study_id.py": {
+   "first_released": "v0.38.0",
+   "latest_release": "v0.49.0",
+   "blob": "24b8ac5c012128d05ede36b533bfb061d0ee8206"
+  },
+  "020_autocode_catch_up_counts.py": {
+   "first_released": "v0.43.0",
+   "latest_release": "v0.49.0",
+   "blob": "48f1884f596f29bbfa0faf78d7f52106483f7968"
+  },
+  "021_quote_ordinal.py": {
+   "first_released": "v0.43.0",
+   "latest_release": "v0.49.0",
+   "blob": "38f35930626020ba79bc3c6cda409a4482f19726"
+  },
+  "022_autocode_session_stamps.py": {
+   "first_released": "v0.43.0",
+   "latest_release": "v0.49.0",
+   "blob": "d241bfc61c53bdef9e5334357387a95bda030f2c"
+  },
+  "023_signal_snapshots.py": {
+   "first_released": "v0.44.0",
+   "latest_release": "v0.49.0",
+   "blob": "09a5e6557357f86ee0ce2df15116b8ce3bf2352f"
+  },
+  "024_elaboration_evidence_assertions.py": {
+   "first_released": "v0.44.0",
+   "latest_release": "v0.49.0",
+   "blob": "a5c4a2ce5d73e7d009c3f832815807a917ec1697"
+  },
+  "025_autocode_sent_quotes.py": {
+   "first_released": "v0.44.0",
+   "latest_release": "v0.49.0",
+   "blob": "ae9b1847b050c45d809086e1e151456273772753"
+  },
+  "026_quote_breaks.py": {
+   "first_released": "v0.48.0",
+   "latest_release": "v0.49.0",
+   "blob": "ce9bea2cfa037f477ba5b22c0d6eef75294e3fed"
+  },
+  "027_proposed_tag_decided_by.py": {
+   "first_released": "v0.48.0",
+   "latest_release": "v0.49.0",
+   "blob": "1b3a9e6da155592381f0df0348f2c5ad89fd1e90"
+  },
+  "028_autocode_live_accept_line.py": {
+   "first_released": "v0.48.0",
+   "latest_release": "v0.49.0",
+   "blob": "9ca8bd4d73e593411b88dc0e0d366050906d643d"
+  },
+  "029_tag_overview_state.py": {
+   "first_released": "v0.48.0",
+   "latest_release": "v0.49.0",
+   "blob": "1a2e3a87dd5a44736160cf449d602bd109a5379b"
+  }
+ }
+}

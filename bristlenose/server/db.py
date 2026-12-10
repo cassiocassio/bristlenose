@@ -418,14 +418,48 @@ def init_db(engine: Engine) -> None:
     if found.format is StudyFormat.NEWER:
         raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
     if found.format is StudyFormat.NOT_A_STUDY:
-        raise NotAStudyError("This database is not a Bristlenose study's.")
+        raise NotAStudyError(
+            "This study's database file wasn't made by Bristlenose, so Bristlenose "
+            "left it alone.")
     if found.format is StudyFormat.CURRENT:
         return
     if found.format is StudyFormat.EMPTY:
         Base.metadata.create_all(bind=engine)
         run_migrations(engine)
     else:
+        _upgrade(engine)
+
+
+def _upgrade(engine: Engine) -> None:
+    """Upgrade an existing study; any failure reaches the researcher as one sentence.
+
+    Every failure here leaves the study as it was (one transaction, rolled back), so
+    the sentence can say so. The cause goes to the log, with its traceback.
+    """
+    from sqlalchemy.exc import OperationalError
+
+    from bristlenose.server.study_format import StudyUpgradeError
+
+    try:
         run_migrations(engine, back_up_first=True)
+    except (StudyIsNewerError, StudyUpgradeError):
+        raise
+    except OperationalError as exc:
+        logger.error("study upgrade could not start or finish", exc_info=True)
+        if "locked" in str(exc.orig):
+            raise StudyUpgradeError(
+                "Another copy of Bristlenose is using this study. Close it there, "
+                "then open the study again.") from exc
+        raise StudyUpgradeError(_UPGRADE_FAILED) from exc
+    except Exception as exc:
+        logger.error("study upgrade failed and was rolled back", exc_info=True)
+        raise StudyUpgradeError(_UPGRADE_FAILED) from exc
+
+
+_UPGRADE_FAILED = (
+    "Bristlenose couldn't update this study to this version, so it left the study as "
+    "it was. The details are in the study's log."
+)
 
 
 def ensure_schema(engine: Engine) -> None:

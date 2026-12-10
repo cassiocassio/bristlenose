@@ -236,6 +236,7 @@ def _create_admitted_app(project_dir: Path | None, dev: bool, verbose: bool) -> 
     """Keep a second factory-level refusal on the same native/CLI error path."""
     from bristlenose.server.app import create_app
     from bristlenose.server.db import StudyIsNewerError
+    from bristlenose.server.study_format import NotAStudyError, StudyUpgradeError
     from bristlenose.utils.study_startup import StudyStartupRefusedError
 
     try:
@@ -245,6 +246,11 @@ def _create_admitted_app(project_dir: Path | None, dev: bool, verbose: bool) -> 
     except StudyIsNewerError:
         # An older build on a newer study (N147): one line, not Alembic's traceback.
         _say(MessageKind.ERROR, "This study was opened by a newer Bristlenose. Update to open it.")
+        raise typer.Exit(2) from None
+    except (StudyUpgradeError, NotAStudyError) as exc:
+        # Refused or rolled back, the study unchanged (docs/design-schema-evolution.md
+        # R10). The message is written for the researcher; the cause is in the log.
+        _say(MessageKind.ERROR, str(exc))
         raise typer.Exit(2) from None
 
 

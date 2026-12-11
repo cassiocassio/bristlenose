@@ -6,6 +6,8 @@ trued-against: HEAD@main on 2026-10-04
 
 # Away with Undo Debt
 
+> **Superseded as the living record, 11 Dec 2026.** Principles, the inventory of every act on every surface, the ⌘Z routing table and the gaps now live in [`design-undo.md`](design-undo.md); record new undo decisions there. This doc is kept as history and is not updated further.
+
 > _Trued 2026-09-12_ — the **Reorder** row said the gesture was inert and therefore
 > carried no debt, citing two line anchors that had both moved. Drag-to-reorder
 > shipped in `bbda9a6a` (1 Aug 2026), so that row is live debt, and **Move project**

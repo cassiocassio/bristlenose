@@ -4,6 +4,8 @@ last-trued: 2026-10-04
 trued-against: HEAD@main on 2026-10-04
 ---
 
+> **Superseded as the living record, 11 Dec 2026.** Principles, the inventory of every act on every surface, the ⌘Z routing table and the gaps now live in [`design-undo.md`](design-undo.md); record new undo decisions there. This doc is kept as history and is not updated further.
+
 > **Trued 4 Oct 2026 — partly built.** The report now has one undo stack, and four
 > groups below are on it: speaker names (7), quote curation (2: star, hide, text
 > edit, revert), tags (3: add, remove) and headings (6: titles, descriptions).

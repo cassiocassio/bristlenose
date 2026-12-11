@@ -27,6 +27,8 @@ AuthKey_*
 *.mov
 *.avi
 *.mkv
+# The file corpus's synthetic Zoom videos: 4 KB of zeros, no media (tests/test_file_corpus.py)
+!tests/fixtures/file-corpus/**/*.mp4
 output/
 .mypy_cache/
 .pytest_cache/

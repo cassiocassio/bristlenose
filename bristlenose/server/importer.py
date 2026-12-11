@@ -1006,13 +1006,19 @@ def _import_source_files(
             sess.has_video = False
             continue
 
-        # Update session media flags
+        present = source_path.exists()
+        # Update session media flags. `has_media` says the recording can be played
+        # now, so it follows the file: a recording that is missing (a drive not
+        # plugged in, iCloud, a copy deleted) draws its timecodes as plain text, as
+        # a transcript-only session's are, and plays again once it is back, under
+        # any name the fingerprint knows (plan step 3a of
+        # docs/design-schema-evolution.md). `has_video` says the session was
+        # recorded on video, which the thumbnails it left keep showing, so it stays.
+        # A cloud placeholder exists and counts as here: playing it downloads it.
         if file_type in ("video", "audio"):
-            sess.has_media = True
+            sess.has_media = present
             if file_type == "video":
                 sess.has_video = True
-
-        present = source_path.exists()
         rows = db.query(SourceFile).filter_by(session_id=sess.id).all()
         sf = next((f for f in rows if Path(f.path).name == source_path.name), None)
         if sf is None and present:

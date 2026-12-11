@@ -559,3 +559,29 @@ class TestSourceFilesAreReVerified:
         import_project(db, proj)
         sf = db.query(SourceFile).one()
         assert sf.verified_at is None, "a path nothing re-verifies is a stale path"
+
+    def test_a_missing_recording_stops_playing_and_plays_again_when_back(
+        self, db: Session, tmp_path: Path,
+    ) -> None:
+        """Plan step 3a: a recording that is missing draws its timecodes as plain
+        text (`has_media` false) and the session keeps everything; when the file
+        comes back, the next import makes it playable again. `has_video` stays,
+        because the session's thumbnails still show."""
+        proj = self._project(tmp_path, "s1.mp4")
+        recording = proj / "s1.mp4"
+        recording.write_bytes(b"\x00" * 10)
+        import_project(db, proj)
+        sess = db.query(SessionModel).one()
+        assert sess.has_media is True and sess.has_video is True
+
+        recording.unlink()
+        import_project(db, proj)
+        sess = db.query(SessionModel).one()
+        assert sess.has_media is False, "a missing recording offers a player with nothing to play"
+        assert sess.has_video is True
+        assert db.query(SourceFile).count() == 1, "the record of the recording is kept"
+
+        recording.write_bytes(b"\x00" * 10)
+        import_project(db, proj)
+        sess = db.query(SessionModel).one()
+        assert sess.has_media is True, "a recording that came back plays again"

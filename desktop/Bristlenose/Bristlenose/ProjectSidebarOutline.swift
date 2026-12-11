@@ -2814,10 +2814,10 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         // Finder Tags (flag on): the palette of colours, its own group, as in
         // Finder's menus. Only with the folder's access already open: a tag
         // write never opens a scope. Hidden otherwise, as context menus do.
-        if finderTagsEnabled, let index = projectIndex, index.holdsLease(projectID: id) {
+        if finderTagsEnabled, let index = projectIndex, let i18n, index.holdsLease(projectID: id) {
             menu.addItem(.separator())
             menu.addItem(FinderTagPalette.menuItem(
-                applied: FinderTagColour.applied(index.finderTags[id] ?? [])
+                applied: FinderTagColour.applied(index.finderTags[id] ?? []), i18n: i18n
             ) { [weak index] colour, on in
                 index?.setFinderTagColour(colour, on: on, projectID: id)
             })
@@ -2866,10 +2866,10 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             menu.addItem(.separator())
         }
         menu.addItem(menuItem("desktop.menu.folder.rename", #selector(menuRename(_:))))
-        if finderTagsEnabled, let index = projectIndex,
+        if finderTagsEnabled, let index = projectIndex, let i18n,
            let folder = index.folders.first(where: { $0.id == id }) {
             menu.addItem(.separator())
-            menu.addItem(FinderTagPalette.menuItem(applied: Set(folder.colours)) { [weak index] colour, on in
+            menu.addItem(FinderTagPalette.menuItem(applied: Set(folder.colours), i18n: i18n) { [weak index] colour, on in
                 index?.setFolderColour(colour, on: on, folderID: id)
             })
         }

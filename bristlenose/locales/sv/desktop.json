@@ -115,6 +115,10 @@
       "delete": "Radera…",
       "chooseIcon": "Välj symbol"
     },
+    "finderTags": {
+      "add": "Lägg till ”%@”",
+      "remove": "Ta bort ”%@”"
+    },
     "folder": {
       "rename": "Byt namn på mapp",
       "archive": "Arkivera mapp",

@@ -115,6 +115,10 @@
       "delete": "Smazat…",
       "chooseIcon": "Vybrat ikonu"
     },
+    "finderTags": {
+      "add": "Přidat značku „%@“",
+      "remove": "Odstranit značku „%@“"
+    },
     "folder": {
       "rename": "Přejmenovat složku",
       "archive": "Archivovat složku",

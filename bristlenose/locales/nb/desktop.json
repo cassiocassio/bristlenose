@@ -115,6 +115,10 @@
       "delete": "Slett…",
       "chooseIcon": "Velg symbol"
     },
+    "finderTags": {
+      "add": "Legg til «%@»",
+      "remove": "Fjern «%@»"
+    },
     "folder": {
       "rename": "Endre navn på mappe",
       "archive": "Arkiver mappe",

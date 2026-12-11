@@ -115,6 +115,10 @@
       "delete": "Sil…",
       "chooseIcon": "Simge Seç"
     },
+    "finderTags": {
+      "add": "“%@” Ekle",
+      "remove": "Sil: “%@”"
+    },
     "folder": {
       "rename": "Klasörü Yeniden Adlandır",
       "archive": "Klasörü Arşivle",

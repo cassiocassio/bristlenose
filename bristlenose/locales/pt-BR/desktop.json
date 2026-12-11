@@ -115,6 +115,10 @@
       "delete": "Excluir…",
       "chooseIcon": "Escolher Ícone"
     },
+    "finderTags": {
+      "add": "Adicionar “%@”",
+      "remove": "Remover “%@”"
+    },
     "folder": {
       "rename": "Renomear Pasta",
       "archive": "Arquivar Pasta",

@@ -115,6 +115,10 @@
       "delete": "Poista…",
       "chooseIcon": "Valitse kuvake"
     },
+    "finderTags": {
+      "add": "Lisää ”%@”",
+      "remove": "Poista ”%@”"
+    },
     "folder": {
       "rename": "Nimeä kansio uudelleen",
       "archive": "Arkistoi kansio",

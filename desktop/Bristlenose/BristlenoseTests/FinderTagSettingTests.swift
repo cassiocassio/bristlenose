@@ -222,7 +222,7 @@ struct FinderTagSettingTests {
     // MARK: The palette
 
     @Test func thePaletteShowsWhatIsAppliedInFindersOrder() throws {
-        let item = FinderTagPalette.menuItem(applied: [4, 6]) { _, _ in }
+        let item = FinderTagPalette.menuItem(applied: [4, 6], i18n: I18n()) { _, _ in }
         let row = try #require(item.view as? FinderTagPaletteRowView)
         #expect(item.submenu == nil)
         #expect(row.swatches.map(\.number) == FinderTagPalette.order)
@@ -234,7 +234,7 @@ struct FinderTagSettingTests {
     /// building the row with colours applied fires nothing.
     @Test func aPressInThePaletteIsReported() throws {
         let seen = Calls()
-        let item = FinderTagPalette.menuItem(applied: [6]) { colour, on in seen.add(on ? colour : -colour) }
+        let item = FinderTagPalette.menuItem(applied: [6], i18n: I18n()) { colour, on in seen.add(on ? colour : -colour) }
         let row = try #require(item.view as? FinderTagPaletteRowView)
         #expect(seen.colours == [])
         row.press(4)
@@ -335,11 +335,113 @@ struct FinderTagSettingTests {
                                          y: FinderTagPaletteLayout.height + 1)) == nil)
     }
 
+    // MARK: The palette row's caption
+
+    private func english() throws -> I18n {
+        let i18n = I18n()
+        i18n.configure(localesDirectory: try #require(I18n.findLocalesDirectory()))
+        i18n.setLocale("en")
+        return i18n
+    }
+
+    /// Under the pointer the caption names the colour and what a click does,
+    /// in Finder's words; with the pointer on no swatch it is blank.
+    @Test func theCaptionSaysWhatAClickWouldDo() throws {
+        let item = FinderTagPalette.menuItem(applied: [6], i18n: try english()) { _, _ in }
+        let row = try #require(item.view as? FinderTagPaletteRowView)
+        #expect(row.captionText == nil)
+        row.setHovered(4)
+        #expect(row.captionText == "Add “\(FinderTagColour.labelName(4))”")
+        row.setHovered(6)
+        #expect(row.captionText == "Remove “\(FinderTagColour.labelName(6))”")
+        row.setHovered(nil)
+        #expect(row.captionText == nil)
+    }
+
+    /// The caption follows a press: the colour just added now offers removal.
+    @Test func theCaptionFollowsAPress() throws {
+        var state = FinderTagPaletteState(order: FinderTagPalette.order, applied: [])
+        state.hovered = 2
+        #expect(state.caption?.colour == 2 && state.caption?.removes == false)
+        _ = state.press(2)
+        #expect(state.caption?.removes == true)
+        // And the label shown says so.
+        let row = try #require(FinderTagPalette.menuItem(applied: [], i18n: try english()) { _, _ in }.view
+            as? FinderTagPaletteRowView)
+        row.setHovered(2)
+        row.press(2)
+        #expect(row.captionText == "Remove “\(FinderTagColour.labelName(2))”")
+    }
+
+    /// Finder's word order, not ours: the name goes where each language puts it.
+    @Test func theCaptionKeepsEachLanguagesWordOrder() {
+        let german = FinderTagPaletteRowView.CaptionFormats(add: "„%@“ hinzufügen", remove: "„%@“ entfernen")
+        #expect(german.text(removes: false, name: "Rot") == "„Rot“ hinzufügen")
+        #expect(german.text(removes: true, name: "Lila") == "„Lila“ entfernen")
+    }
+
+    /// The row is as wide as its widest caption from the start, so hovering
+    /// never widens the menu and no caption is cut short.
+    @Test func theRowIsWideEnoughForEveryCaption() throws {
+        let long = FinderTagPaletteRowView.CaptionFormats(add: "Добавить тег «%@»", remove: "Удалить тег «%@»")
+        let swatches = FinderTagPalette.order.map {
+            FinderTagPaletteRowView.Swatch(number: $0, colour: .systemRed, name: $0 == 7 ? "Оранжевый" : "Серый")
+        }
+        let row = FinderTagPaletteRowView(swatches: swatches, applied: [], captionFormats: long) { _, _ in }
+        let widest = FinderTagPaletteRowView.widestCaption(swatches, long)
+        let layout = FinderTagPaletteLayout(count: 7)
+        // Russian's longest caption is wider than the swatches' column: the
+        // case where the caption, not the swatches, sets the row's width.
+        #expect(layout.width(widestCaption: widest) > layout.width)
+        #expect(row.frame.width == layout.width(widestCaption: widest))
+        #expect(layout.captionRect(width: row.frame.width).width >= widest)
+        for number in FinderTagPalette.order {
+            row.setHovered(number)
+            let text = try #require(row.captionText)
+            let size = (text as NSString).size(withAttributes: FinderTagPaletteRowView.captionAttributes)
+            #expect(size.width <= layout.captionRect(width: row.frame.width).width)
+            // The label as laid out holds its whole text, under the swatches.
+            row.layoutSubtreeIfNeeded()
+            let label = row.captionLabel
+            #expect(label.cell!.cellSize.width <= label.frame.width)
+            #expect(label.frame.minY >= FinderTagPaletteLayout.height)
+            #expect(label.frame.maxX <= row.bounds.maxX)
+        }
+        // A short caption never narrows the row below its swatches.
+        let short = FinderTagPaletteRowView.CaptionFormats(add: "%@", remove: "%@")
+        #expect(layout.width(widestCaption: FinderTagPaletteRowView.widestCaption(swatches, short)) >= layout.width)
+        #expect(row.frame.height == FinderTagPaletteLayout.height + FinderTagPaletteLayout.captionHeight)
+    }
+
+    /// The caption is a stock label in a disabled item's grey, which AppKit
+    /// draws in a menu as it draws its own dimmed titles, and VoiceOver
+    /// skips it: each swatch already says its name and state.
+    @Test func theCaptionIsALabelInTheDimmedGrey() throws {
+        let row = try #require(FinderTagPalette.menuItem(applied: [], i18n: try english()) { _, _ in }.view
+            as? FinderTagPaletteRowView)
+        #expect(row.captionLabel.superview === row)
+        #expect(row.captionLabel.textColor == .disabledControlTextColor)
+        #expect(!row.captionLabel.isAccessibilityElement())
+        #expect(row.captionLabel.isHidden)
+        row.setHovered(4)
+        #expect(!row.captionLabel.isHidden)
+    }
+
+    /// The caption line sits under the swatches, and the pointer on it is on
+    /// no swatch: the caption blanks rather than the row changing size.
+    @Test func theCaptionLineIsBelowTheSwatches() {
+        let layout = FinderTagPaletteLayout(count: 7)
+        let caption = layout.captionRect(width: 300)
+        #expect(caption.minY >= FinderTagPaletteLayout.height)
+        #expect(caption.minX == FinderTagPaletteLayout.leading)
+        #expect(layout.index(at: CGPoint(x: layout.centre(of: 0).x, y: caption.midY)) == nil)
+    }
+
     // MARK: The palette row for VoiceOver
 
     @Test func eachSwatchIsACheckboxNamedForItsColour() throws {
         let seen = Calls()
-        let item = FinderTagPalette.menuItem(applied: [6]) { colour, on in seen.add(on ? colour : -colour) }
+        let item = FinderTagPalette.menuItem(applied: [6], i18n: I18n()) { colour, on in seen.add(on ? colour : -colour) }
         let row = try #require(item.view as? FinderTagPaletteRowView)
         let children = try #require(row.accessibilityChildren() as? [NSAccessibilityElement])
         #expect(children.count == 7)

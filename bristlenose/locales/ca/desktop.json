@@ -115,6 +115,10 @@
       "delete": "Elimina…",
       "chooseIcon": "Tria una icona"
     },
+    "finderTags": {
+      "add": "Afegeix “%@”",
+      "remove": "Elimina “%@”"
+    },
     "folder": {
       "rename": "Canvia el nom de la carpeta",
       "archive": "Arxiva la carpeta",

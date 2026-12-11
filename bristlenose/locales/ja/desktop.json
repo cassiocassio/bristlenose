@@ -115,6 +115,10 @@
       "delete": "削除…",
       "chooseIcon": "アイコンを選択"
     },
+    "finderTags": {
+      "add": "“%@”を追加",
+      "remove": "“%@”を削除"
+    },
     "folder": {
       "rename": "フォルダ名を変更",
       "archive": "フォルダをアーカイブ",

@@ -1406,6 +1406,8 @@
  "desktop.menu.file.openInNewWindow": "e8e0cc",
  "desktop.menu.file.pageSetup": "c6d5a8",
  "desktop.menu.file.print": "07c371",
+ "desktop.menu.finderTags.add": "f94c06",
+ "desktop.menu.finderTags.remove": "d200ed",
  "desktop.menu.folder.archive": "c96c46",
  "desktop.menu.folder.delete": "0fac01",
  "desktop.menu.folder.rename": "897d4b",

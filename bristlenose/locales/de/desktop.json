@@ -115,6 +115,10 @@
       "delete": "Löschen…",
       "chooseIcon": "Symbol auswählen"
     },
+    "finderTags": {
+      "add": "„%@“ hinzufügen",
+      "remove": "„%@“ entfernen"
+    },
     "folder": {
       "rename": "Ordner umbenennen",
       "archive": "Ordner archivieren",

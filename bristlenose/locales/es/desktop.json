@@ -115,6 +115,10 @@
       "delete": "Eliminar…",
       "chooseIcon": "Elegir icono"
     },
+    "finderTags": {
+      "add": "Añadir “%@”",
+      "remove": "Eliminar “%@”"
+    },
     "folder": {
       "rename": "Renombrar carpeta",
       "archive": "Archivar carpeta",

@@ -231,14 +231,22 @@ enum FinderTagPalette {
                           name: FinderTagColour.labelName($0)) }
     }
 
+    /// The caption's wordings in the app's language: Finder's own, lifted
+    /// from its `LocalizableMerged.strings` (`TG5`, `TG6`) in every locale.
+    static func captionFormats(_ i18n: I18n) -> FinderTagPaletteRowView.CaptionFormats {
+        .init(add: i18n.t("desktop.menu.finderTags.add"),
+              remove: i18n.t("desktop.menu.finderTags.remove"))
+    }
+
     /// The menu item that draws the row. `onChange` is told each colour the
     /// researcher ticks or unticks.
-    static func menuItem(applied: Set<Int>,
+    static func menuItem(applied: Set<Int>, i18n: I18n,
                          onChange: @escaping (_ colour: Int, _ on: Bool) -> Void) -> NSMenuItem {
         // No title until it is known whether VoiceOver speaks one (design
         // doc, open questions); the view draws in its place.
         let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        item.view = FinderTagPaletteRowView(swatches: swatches, applied: applied, onChange: onChange)
+        item.view = FinderTagPaletteRowView(swatches: swatches, applied: applied,
+                                            captionFormats: captionFormats(i18n), onChange: onChange)
         return item
     }
 

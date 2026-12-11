@@ -115,6 +115,10 @@
       "delete": "Verwijder…",
       "chooseIcon": "Kies symbool"
     },
+    "finderTags": {
+      "add": "Voeg '%@' toe",
+      "remove": "Verwijder '%@'"
+    },
     "folder": {
       "rename": "Wijzig mapnaam",
       "archive": "Archiveer map",

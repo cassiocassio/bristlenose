@@ -115,6 +115,10 @@
       "delete": "刪除⋯",
       "chooseIcon": "選擇圖像"
     },
+    "finderTags": {
+      "add": "加入「%@」",
+      "remove": "移除「%@」"
+    },
     "folder": {
       "rename": "重新命名檔案夾",
       "archive": "封存檔案夾",

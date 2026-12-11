@@ -115,6 +115,10 @@
       "delete": "Delete…",
       "chooseIcon": "Choose Icon"
     },
+    "finderTags": {
+      "add": "Add “%@”",
+      "remove": "Remove “%@”"
+    },
     "folder": {
       "rename": "Rename Folder",
       "archive": "Archive Folder",

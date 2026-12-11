@@ -115,6 +115,10 @@
       "delete": "Slet…",
       "chooseIcon": "Vælg symbol"
     },
+    "finderTags": {
+      "add": "Tilføj “%@”",
+      "remove": "Fjern “%@”"
+    },
     "folder": {
       "rename": "Omdøb mappe",
       "archive": "Arkivér mappe",

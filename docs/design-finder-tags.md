@@ -230,9 +230,10 @@ count do not move when a run starts or ends (mockup § 4).
 
 **Menus: our own row of swatches, drawn the way Finder draws its own.** A menu item
 whose `view` is `FinderTagPaletteRowView` (`FinderTagPaletteRow.swift`), built by
-`FinderTagPalette.menuItem(applied:onChange:)` in both context menus. Several colours at
-once, each a toggle. Colour names come from the system (`NSWorkspace.fileLabels`), so no
-locale keys. Measured against Finder's own row on macOS 27 (11 Dec 2026) and drawn the
+`FinderTagPalette.menuItem(applied:i18n:onChange:)` in both context menus. Several
+colours at once, each a toggle. Colour names come from the system
+(`NSWorkspace.fileLabels`); the only locale keys are the hover caption's two (below).
+Measured against Finder's own row on macOS 27 (11 Dec 2026) and drawn the
 same on 15, 26 and 27:
 
 - 13 pt swatches on a 23 pt pitch, the first one's left edge on the menu's title column
@@ -255,10 +256,67 @@ same on 15, 26 and 27:
   menu on macOS 27 never lands visibly on a colour; Finder's keyboard route is its
   **Tags…** item, which we have parked).
 - Light and dark come from `AppAppearance` through the menu, with nothing per surface.
-- **Not drawn:** Finder's caption under the row on hover ("Add “Red”", "Remove
-  “Purple”"). It is new copy, needing keys in every locale or lifted from Finder's
-  `LocalizableMerged.strings` as the undo labels were: the owner's call. No mixed state:
-  the menus act on one row, so a colour is on or off.
+- **The caption** (owner, 11 Dec 2026: "use Finder's"). Under the pointer, a line under
+  the swatches says what a click does, in Finder's words: "Add “Red”" on a colour not
+  applied, "Remove “Purple”" on one that is; blank at rest and when the pointer is on the
+  caption line itself. Finder writes it over the title of the item below the row; we
+  reserve a 22 pt line of our own under the swatches instead, so no other item changes
+  as the pointer moves. It is a stock label in the menu font and
+  `disabledControlTextColor`, the grey of a dimmed menu title, starting on the title
+  column. A label and not text drawn in `draw(_:)`: in a menu AppKit draws a label's
+  grey as it draws its own dimmed titles (126 on 28 in Dark on 27, as the dimmed title),
+  while the same colour drawn by hand came out paler (84) and on 15 in Dark all but
+  vanished (65 on a 66 ground; offscreen renders, 11 Dec 2026). VoiceOver skips the
+  label: each swatch already says its name and state.
+- **Width.** The row is as wide as its widest caption over all seven colours and both
+  wordings, from the moment the menu opens, so hovering never widens the menu and no
+  caption is cut short (`theRowIsWideEnoughForEveryCaption`). The swatches alone need
+  181 pt. In the shortest menu, a folder's (Rename Folder, the row, Delete Folder), the
+  caption makes the menu wider in five locales: Catalan 200 pt, Czech 206, Russian 209,
+  Ukrainian 184 and Turkish 183; German and the other fifteen stay at 181. Measured with
+  the system's colour names on 27; project menus have longer items and were not
+  measured. Rendered in English, German and Russian on 15, 26 and 27, light and dark:
+  `docs/research/nsmenu-palette-macos27/our-row-caption.png` (26 in Dark renders white
+  offscreen: the capture drops the menu's material, as in `comparison.png`).
+- **Where the words come from.** `desktop.menu.finderTags.add` and `.remove`, `%@` for the
+  colour's name, are Finder's own `TG5` ("Add “^0”") and `TG6` ("Remove “^0”") from
+  `/System/Library/CoreServices/Finder.app/Contents/Resources/<lproj>/LocalizableMerged.strings`
+  on macOS 27.0 (26A428), with `^0` turned into `%@`, read for each locale through
+  `scripts/apple-locale-map.json` (11 Dec 2026). Finder's quotes and word order are kept
+  as they are (French with no-break spaces inside the guillemets; Japanese, German,
+  Korean, Turkish and Dutch with the name first). `zh_HK` is identical to `zh_TW`, so
+  `zh-Hant-HK` has no override. Every locale we ship has both strings; none was written
+  by hand.
+
+  | Locale | lproj | Add | Remove |
+  |---|---|---|---|
+  | en | en | Add “%@” | Remove “%@” |
+  | ca | ca | Afegeix “%@” | Elimina “%@” |
+  | cs | cs | Přidat značku „%@“ | Odstranit značku „%@“ |
+  | da | da | Tilføj “%@” | Fjern “%@” |
+  | de | de | „%@“ hinzufügen | „%@“ entfernen |
+  | es | es | Añadir “%@” | Eliminar “%@” |
+  | fi | fi | Lisää ”%@” | Poista ”%@” |
+  | fr | fr | Ajouter « %@ » | Supprimer « %@ » |
+  | it | it | Aggiungi “%@” | Rimuovi “%@” |
+  | ja | ja | “%@”を追加 | “%@”を削除 |
+  | ko | ko | ‘%@’ 추가 | ‘%@’ 제거 |
+  | nb | no | Legg til «%@» | Fjern «%@» |
+  | nl | nl | Voeg '%@' toe | Verwijder '%@' |
+  | pl | pl | Dodaj „%@” | Usuń „%@” |
+  | pt-BR | pt_BR | Adicionar “%@” | Remover “%@” |
+  | pt-PT | pt_PT | Adicionar “%@” | Remover “%@” |
+  | ru | ru | Добавить тег «%@» | Удалить тег «%@» |
+  | sv | sv | Lägg till ”%@” | Ta bort ”%@” |
+  | tr | tr | “%@” Ekle | Sil: “%@” |
+  | uk | uk | Додати «%@» | Вилучити «%@» |
+  | zh-Hant | zh_TW | 加入「%@」 | 移除「%@」 |
+
+- **The name in the caption** is the system's (`FinderTagColour.labelName`), the name the
+  tag is written under, in the language of the Mac. The caption's words follow the app's
+  language. If the two differ (the app set to German on an English Mac), the caption
+  reads „Red“ hinzufügen, as the undo labels do.
+- No mixed state: the menus act on one row, so a colour is on or off.
 
 **Why not AppKit's palette menu.** `NSMenu.palette(colors:titles:selectionHandler:)`
 (macOS 14+) was the first cut (probed 5 Dec 2026). On macOS 27 it draws its marks off the
@@ -371,8 +429,9 @@ the column from 2b (owner's call), and a VoiceOver label that is the bare list o
   offscreen on 15, 26 and 27 (`docs/research/nsmenu-palette-macos27/our-row.png`),
   clicked with synthetic events on all three and by hand in a probe app on 27; not yet
   used by hand in the app itself, nor with VoiceOver running. The menu item's title is
-  empty for now.
+  empty for now. The caption is rendered the same way (`our-row-caption.png`) and not yet
+  seen by hand.
 - **New copy:** the row's menu item may need a title for VoiceOver; if so, **Finder
-  Tags** needs a key in all locales. Finder's hover caption ("Add “Red”") is the same
-  question (Menus). A "this
+  Tags** needs a key in all locales. The hover caption is settled (Finder's words, Menus).
+  A "this
   drive doesn't keep Finder tags" line is not written until a drive is seen dropping them.

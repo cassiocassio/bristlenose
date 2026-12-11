@@ -115,6 +115,10 @@
       "delete": "삭제…",
       "chooseIcon": "아이콘 선택"
     },
+    "finderTags": {
+      "add": "‘%@’ 추가",
+      "remove": "‘%@’ 제거"
+    },
     "folder": {
       "rename": "폴더 이름 변경",
       "archive": "폴더 보관",

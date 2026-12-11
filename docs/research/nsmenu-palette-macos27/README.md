@@ -30,7 +30,10 @@ seven swatches measured against Finder's row on macOS 27, hover grow, centred ma
 26 and 27, and VoiceOver built by hand. `our-row.png`: that row on 15, 26 and 27 (rows),
 light and dark, at rest, hovering blue (not applied) and hovering red (applied); the 26
 dark menus render white because the guest's capture drops the menu material, as in
-`comparison.png`. The report to Apple still stands; nothing of ours depends on the fix.
+`comparison.png`. `our-row-caption.png`: the same row with Finder's hover caption
+("Add “Blue”", "Remove “Red”") in English, German and Russian, on 15, 26 and 27 (rows in
+that order, three languages each), light at rest, light and dark hovering blue and red.
+The report to Apple still stands; nothing of ours depends on the fix.
 
 ## Feedback draft (owner to file in Feedback Assistant)
 

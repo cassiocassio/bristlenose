@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""Build the file corpus: each researcher-work or identity file, written by every release
+that changed its writer, using that release's own code.
+
+Plan step 4c of ``docs/design-schema-evolution.md``. The database corpus
+(``build-study-corpus.py``) runs each tag's own ``init_db``; this does the same for the
+files a study keeps beside its database. For each kind, the tags where its writer's
+source changed are found from git, the tag's ``bristlenose/`` tree is extracted, and a
+small driver calls that release's own writer on a synthetic study:
+
+- ``sessions``: three recordings (two transcripts, one audio file) are ingested by the
+  release's own ``discover_files``/``group_into_sessions``, numbered by its
+  ``SessionRegistry.apply``, given speaker codes, a pinned role and a settled start where
+  the release has them, and saved. ``fixture.json`` records each recording's session id.
+- ``study-marker``: the release's ``study_marker.write`` with a fixed id and a
+  ``copied_from``.
+- ``people``: a ``PeopleFile`` whose every field the release's model declares is filled
+  with a value named after the field, written by its ``write_people_file``.
+
+Releases whose output is byte-identical share one fixture (``fixture.json`` lists the
+tags). Nothing comes from a real study. ``tests/test_file_corpus.py`` then reads each
+fixture with today's code and checks that every value survives.
+
+Fixtures are built once and committed; like the database corpus, an old release's code
+may stop importing under today's dependencies one day, and the fixtures are the evidence.
+
+Usage:
+    .venv/bin/python scripts/build-file-corpus.py           # build missing fixtures
+    .venv/bin/python scripts/build-file-corpus.py --check   # exit 1 if a writer change
+                                                            # has no fixture
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+CORPUS = ROOT / "tests" / "fixtures" / "file-corpus"
+BUILDER_VERSION = 1
+_TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+
+#: Each kind: the sources whose change can change the file, the file(s) the driver
+#: leaves (relative to the study folder the driver makes), and the driver's entry point.
+KINDS: dict[str, dict[str, Any]] = {
+    "sessions": {
+        # The registry, and what makes its keys and starts: ingest's grouping and
+        # names (v0.42.0 changed Zoom keys without touching the registry), the start
+        # rules and the content fingerprint (review, 11 Dec 2026).
+        "sources": ["bristlenose/session_registry.py", "bristlenose/stages/s01_ingest.py",
+                    "bristlenose/utils/session_start.py", "bristlenose/utils/fingerprint.py"],
+        "outputs": ["bristlenose-output/.bristlenose/sessions.json"],
+        "keep_input": True,
+    },
+    "study-marker": {
+        "sources": ["bristlenose/study_marker.py"],
+        "outputs": ["bristlenose-output/.bristlenose/study.json"],
+        "keep_input": False,
+    },
+    "people": {
+        "sources": ["bristlenose/people.py", "bristlenose/models.py"],
+        "outputs": ["bristlenose-output/people.yaml"],
+        "keep_input": False,
+    },
+}
+
+_DRIVER = r'''
+import sys, json, os, inspect, typing, dataclasses, datetime as dt
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from typing import Any
+kind, work = sys.argv[2], Path(sys.argv[3])
+inp, out = work / "input", work / "bristlenose-output"
+inp.mkdir(parents=True); out.mkdir()
+result = {}
+
+if kind == "sessions":
+    # Shapes a real study has: a plain transcript, a Zoom web-portal download (a video
+    # and its transcript, a stated start), an audio file, the same name in two
+    # subfolders. Two runs, the second with a role flip and a session that heard no
+    # participant, so retired labels and placeholders are written where a release has them.
+    names = {
+        "Interview Alice.vtt": "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n<v Alice>Hello there.\n",
+        "GMT20250417-062516_Recording_1920x1200.mp4": None,
+        "GMT20250417-062516_Recording.transcript.vtt":
+            "WEBVTT\n\n00:00:02.000 --> 00:00:05.000\n<v Bob>Good morning.\n",
+        "Session Carol.m4a": None,
+        "north/Interview Dana.vtt": "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<v Dana>North.\n",
+        "south/Interview Dana.vtt": "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n<v Dana>South.\n",
+    }
+    for i, (name, text) in enumerate(names.items()):
+        p = inp / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if text is None:
+            p.write_bytes(b"\x00" * 4096 + name.encode())
+        else:
+            p.write_text(text, encoding="utf-8")
+        t = 1767225600 + i * 86400  # fixed, distinct: ingest orders by date
+        os.utime(p, (t, t))
+    import bristlenose.stages.s01_ingest as ing
+    import bristlenose.session_registry as sr
+
+    def one_run(second):
+        found = ing.discover_files(inp)
+        files = found[0] if isinstance(found, tuple) else found
+        sessions = ing.group_into_sessions(files)
+        if isinstance(sessions, tuple):
+            sessions = sessions[0]
+        reg = sr.SessionRegistry.load(out)
+        if "input_dir" in inspect.signature(reg.apply).parameters:
+            sessions = reg.apply(sessions, inp)
+        else:
+            sessions = reg.apply(sessions)
+        for s in sessions:
+            first = s.files[0].path.name
+            if second and first == "Interview Alice.vtt":
+                # A role flip: the researcher's label now speaks as a participant.
+                reg.record_speakers(s.session_id, {"Speaker A": f"p{s.session_number}"})
+            elif second and first == "Session Carol.m4a" and hasattr(reg, "placeholder_participant"):
+                reg.placeholder_participant(s.session_id)
+            elif not second and first == "Session Carol.m4a":
+                reg.record_speakers(s.session_id, {"Speaker A": "m1"})  # heard no participant
+            elif not second:
+                reg.record_speakers(s.session_id, {"Speaker A": "m1", "Speaker B": f"p{s.session_number}"})
+        if not second and hasattr(reg, "pin") and hasattr(sr, "RolePin"):
+            fields = {f.name for f in dataclasses.fields(sr.RolePin)}
+            kw = {"role": sr.PIN_ROLES[0], "starts": [1.0, 12.5]}  # a role the release knows
+            if "from_code" in fields: kw["from_code"] = "m1"
+            if "person" in fields: kw["person"] = "8a0f1c2e-0000-4000-8000-000000000001"
+            reg.pin(sessions[0].session_id, "Speaker A", sr.RolePin(**kw))
+        if hasattr(reg, "settle_starts"):
+            if "input_dir" in inspect.signature(reg.settle_starts).parameters:
+                reg.settle_starts(sessions, inp)
+            else:
+                reg.settle_starts(sessions)
+        reg.save()
+        return sessions, reg
+
+    one_run(False)
+    sessions, reg = one_run(True)
+    result["sid_by_file"] = {
+        str(f.path.relative_to(inp)): s.session_id for s in sessions for f in s.files}
+    result["speakers"] = {s.session_id: reg.speakers_for(s.session_id) for s in sessions}
+
+elif kind == "study-marker":
+    import bristlenose.study_marker as sm
+    sm.write(out, "5d2b7c1a-0000-4000-8000-00000000c0de", minted_by="run",
+             copied_from="5d2b7c1a-0000-4000-8000-0000000000aa")
+
+elif kind == "people":
+    import bristlenose.models as m
+    from bristlenose.people import write_people_file
+    from pydantic import BaseModel
+    when = dt.datetime(2026, 1, 2, 3, 4, 5)
+
+    def value(name, ann, default):
+        origin, args = typing.get_origin(ann), typing.get_args(ann)
+        if origin is typing.Union or str(origin) == "types.UnionType":
+            real = [a for a in args if a is not type(None)]
+            return value(name, real[0], default) if real else None
+        if origin is typing.Literal:
+            return args[0]
+        if isinstance(ann, type) and issubclass(ann, BaseModel):
+            return fill(ann)
+        if ann is str: return f"{name} value"
+        if ann is bool: return True
+        if ann is int: return 3
+        if ann is float: return 1.5
+        if ann is dt.datetime: return when
+        if ann is dt.date: return when.date()
+        if origin in (list, dict, set, tuple):
+            return default() if callable(default) else default
+        return default
+
+    def fill(model):
+        kw = {}
+        for name, f in model.model_fields.items():
+            if name == "participants":
+                continue
+            default = f.default_factory if f.default_factory is not None else f.default
+            kw[name] = value(name, f.annotation, default)
+        return model(**kw)
+
+    entry_cls = m.PersonEntry
+    people = m.PeopleFile(last_updated=when, participants={"p1": fill(entry_cls), "m1": fill(entry_cls)})
+    write_people_file(people, out)
+
+print("RESULT " + json.dumps(result))
+'''
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(ROOT), *args], check=True,
+                          capture_output=True, text=True).stdout
+
+
+def _key(tag: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in _TAG_RE.match(tag).groups())  # type: ignore[union-attr]
+
+
+def released_tags() -> list[str]:
+    return sorted((t for t in _git("tag").split() if _TAG_RE.match(t)), key=_key)
+
+
+def writer_changes(kind: str, tags: list[str]) -> list[str]:
+    """The tags at which any of the kind's sources differ from the tag before."""
+    changed, last = [], None
+    for tag in tags:
+        blobs = []
+        for src in KINDS[kind]["sources"]:
+            parts = _git("ls-tree", tag, src).split()
+            blobs.append(parts[2] if len(parts) >= 3 else None)
+        if blobs[0] is None:  # the writer doesn't exist yet
+            continue
+        if blobs != last:
+            changed.append(tag)
+        last = blobs
+    return changed
+
+
+def build(kind: str, tag: str, dest: Path) -> dict:
+    """Run ``tag``'s own writer for ``kind``; copy its output to ``dest``."""
+    with tempfile.TemporaryDirectory(prefix="bn-file-corpus-") as tmp:
+        tree, work = Path(tmp) / "tree", Path(tmp) / "work"
+        tree.mkdir()
+        archive = subprocess.run(["git", "-C", str(ROOT), "archive", tag, "bristlenose"],
+                                 check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(tree)], input=archive, check=True)
+        env = {"PATH": "/usr/bin:/bin", "HOME": tmp, "PYTHONDONTWRITEBYTECODE": "1"}
+        r = subprocess.run([sys.executable, "-I", "-c", _DRIVER, str(tree), kind, str(work)],
+                           capture_output=True, text=True, env=env, cwd=tmp, timeout=300)
+        if r.returncode != 0:
+            raise RuntimeError(f"{tag}: its {kind} writer failed:\n{r.stderr[-1500:]}")
+        line = next(ln for ln in r.stdout.splitlines() if ln.startswith("RESULT "))
+        result = json.loads(line[len("RESULT "):])
+        dest.mkdir(parents=True)
+        for rel in KINDS[kind]["outputs"]:
+            src = work / rel
+            if not src.is_file():
+                raise RuntimeError(f"{tag}: its {kind} writer left no {rel}")
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest / rel)
+        if KINDS[kind]["keep_input"]:
+            shutil.copytree(work / "input", dest / "input")
+        return result
+
+
+#: Wall-clock values a writer stamps; left out of the digest, so two releases that
+#: write the same format share a fixture (review, 11 Dec 2026).
+_CLOCK_FIELDS = ("minted_at",)
+
+
+def _digest(folder: Path) -> str:
+    h = hashlib.sha256()
+    for p in sorted(folder.rglob("*")):
+        if p.is_file() and p.name != "fixture.json":
+            data = p.read_bytes()
+            if p.suffix == ".json":
+                obj = json.loads(data)
+                if isinstance(obj, dict):
+                    data = json.dumps({k: v for k, v in obj.items()
+                                       if k not in _CLOCK_FIELDS}, sort_keys=True).encode()
+            h.update(str(p.relative_to(folder)).encode() + b"\0" + data)
+    return h.hexdigest()
+
+
+def existing(kind: str) -> dict[str, dict]:
+    base = CORPUS / kind
+    if not base.is_dir():
+        return {}
+    return {d.name: json.loads((d / "fixture.json").read_text(encoding="utf-8"))
+            for d in sorted(base.iterdir()) if (d / "fixture.json").is_file()}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true",
+                    help="list writer changes no fixture covers; exit 1 if any")
+    ap.add_argument("--kind", action="append", choices=sorted(KINDS))
+    args = ap.parse_args()
+    tags = released_tags()
+    missing_any = False
+    for kind in args.kind or sorted(KINDS):
+        have = existing(kind)
+        covered = {t for f in have.values() for t in f["tags"]}
+        missing = [t for t in writer_changes(kind, tags) if t not in covered]
+        if args.check:
+            for t in missing:
+                print(f"{kind}: no fixture covers {t}, where its writer changed")
+            missing_any |= bool(missing)
+            continue
+        by_digest = {f["digest"]: name for name, f in have.items()}
+        for tag in missing:
+            with tempfile.TemporaryDirectory(prefix="bn-file-corpus-out-") as tmp:
+                staged = Path(tmp) / tag
+                try:
+                    result = build(kind, tag, staged)
+                except RuntimeError as exc:
+                    print(f"SKIP {kind} {tag}: {str(exc).splitlines()[-1]}", file=sys.stderr)
+                    continue
+                digest = _digest(staged)
+                if digest in by_digest:
+                    name = by_digest[digest]
+                    meta_path = CORPUS / kind / name / "fixture.json"
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    meta["tags"] = sorted(set(meta["tags"]) | {tag}, key=_key)
+                    meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+                    print(f"{kind} {tag}: same output as {name}")
+                    continue
+                dest = CORPUS / kind / tag
+                shutil.copytree(staged, dest)
+                meta = {
+                    "built_by": f"scripts/build-file-corpus.py v{BUILDER_VERSION}",
+                    "how": f"the tag's own bristlenose/ tree; its {kind} writer on a "
+                           "synthetic study (see the script's docstring)",
+                    "tags": [tag],
+                    "python": sys.version.split()[0],
+                    "digest": digest,
+                    "result": result,
+                }
+                (dest / "fixture.json").write_text(json.dumps(meta, indent=1) + "\n",
+                                                   encoding="utf-8")
+                by_digest[digest] = tag
+                print(f"{kind} {tag}: built")
+    return 1 if missing_any else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

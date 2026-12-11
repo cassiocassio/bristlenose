@@ -1,0 +1,69 @@
+{
+  "version": 2,
+  "sessions": {
+    "stem:gmt20250417-062516_recording.transcript": "s3",
+    "stem:gmt20250417-062516_recording_1920x1200": "s2",
+    "stem:interview alice": "s1",
+    "stem:interview dana": "s5",
+    "stem:session carol": "s4"
+  },
+  "speakers": {
+    "s1": {
+      "Speaker A": "p1",
+      "Speaker B": "p1",
+      "\u0000retired m1": "m1"
+    },
+    "s2": {
+      "Speaker A": "m1",
+      "Speaker B": "p2"
+    },
+    "s3": {
+      "Speaker A": "m1",
+      "Speaker B": "p3"
+    },
+    "s4": {
+      "Speaker A": "m1",
+      "": "p6"
+    },
+    "s5": {
+      "Speaker A": "m1",
+      "Speaker B": "p5"
+    }
+  },
+  "participants_issued": 6,
+  "pins": {
+    "s1": {
+      "Speaker A": {
+        "role": "researcher",
+        "starts": [
+          1.0,
+          12.5
+        ],
+        "from_code": "m1",
+        "person": "8a0f1c2e-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  "starts": {
+    "s1": {
+      "utc": "2026-01-01T00:00:00+00:00",
+      "source": "birthtime"
+    },
+    "s2": {
+      "utc": "2025-04-17T06:25:16+00:00",
+      "source": "filename_zoned"
+    },
+    "s3": {
+      "utc": "2025-04-17T06:25:16+00:00",
+      "source": "filename_zoned"
+    },
+    "s4": {
+      "utc": "2026-01-04T00:00:00+00:00",
+      "source": "birthtime"
+    },
+    "s5": {
+      "utc": "2026-01-05T00:00:00+00:00",
+      "source": "birthtime"
+    }
+  }
+}

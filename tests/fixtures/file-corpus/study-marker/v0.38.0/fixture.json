@@ -1,0 +1,10 @@
+{
+ "built_by": "scripts/build-file-corpus.py v1",
+ "how": "the tag's own bristlenose/ tree; its study-marker writer on a synthetic study (see the script's docstring)",
+ "tags": [
+  "v0.38.0"
+ ],
+ "python": "3.12.13",
+ "digest": "8fe9b12f0ef4dd72ab989857e01bc10dc37dca7f0e69b36dc907081ba9eae1a4",
+ "result": {}
+}

@@ -1,0 +1,41 @@
+{
+ "built_by": "scripts/build-file-corpus.py v1",
+ "how": "the tag's own bristlenose/ tree; its sessions writer on a synthetic study (see the script's docstring)",
+ "tags": [
+  "v0.33.0"
+ ],
+ "python": "3.12.13",
+ "digest": "8dc3b042020438e0f592aceffd62f6ebf6a4ee62ddb5cb05b42ca2242847d508",
+ "result": {
+  "sid_by_file": {
+   "Interview Alice.vtt": "s1",
+   "GMT20250417-062516_Recording_1920x1200.mp4": "s2",
+   "GMT20250417-062516_Recording.transcript.vtt": "s3",
+   "Session Carol.m4a": "s4",
+   "north/Interview Dana.vtt": "s5",
+   "south/Interview Dana.vtt": "s5"
+  },
+  "speakers": {
+   "s1": {
+    "Speaker A": "p1",
+    "Speaker B": "p1"
+   },
+   "s2": {
+    "Speaker A": "m1",
+    "Speaker B": "p2"
+   },
+   "s3": {
+    "Speaker A": "m1",
+    "Speaker B": "p3"
+   },
+   "s4": {
+    "Speaker A": "m1",
+    "": "p6"
+   },
+   "s5": {
+    "Speaker A": "m1",
+    "Speaker B": "p5"
+   }
+  }
+ }
+}

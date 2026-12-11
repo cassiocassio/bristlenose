@@ -1,5 +1,5 @@
 ---
-status: proposal, direction ruled by the owner on 11 Dec 2026 (R15 in design-schema-evolution.md); not started. Sequenced after the six-step plan in that rulebook. The decisions in "Open decisions" are the owner's.
+status: proposal, direction ruled by the owner on 11 Dec 2026 (R15 in design-schema-evolution.md); not started. Sequenced after the seven-step plan in that rulebook. The decisions in "Open decisions" are the owner's.
 last-trued: 2026-12-11
 trued-against: HEAD@main on 2026-12-11
 ---
@@ -20,7 +20,7 @@ Read [`design-schema-evolution.md`](design-schema-evolution.md) first. Everythin
 
 ## What moves and what stays
 
-The inventory is the persisted-file register (step 3a of the rulebook's plan); until it exists, this is from a sweep on 11 Dec 2026.
+The inventory is the persisted-file register (step 4a of the rulebook's plan); until it exists, this is from a sweep on 11 Dec 2026.
 
 | Kind | Files | Fate |
 |---|---|---|
@@ -56,11 +56,11 @@ The same four parts each time, so each move is small and reviewable:
 3. **Switch readers and writers.** Every reader reads the table; every writer writes the table. The file is no longer written. Older builds need no copy of it: they refuse the newer database anyway.
 4. **Contract.** The file is left in place, untouched, for the contract window (rulebook open decision 5), then deleted by a later release, so a researcher who restores a pre-upgrade copy still has the file that copy expects.
 
-**Tests, each mutation-proven:** for each moved file, the corpus test absorbs a fixture of every released version of it (the per-file fixtures, step 3c of the plan) and checks every value arrives; a damaged file refuses the upgrade and leaves the study byte-identical; an absorb that fails midway leaves neither table rows nor a changed revision.
+**Tests, each mutation-proven:** for each moved file, the corpus test absorbs a fixture of every released version of it (the per-file fixtures, step 4c of the plan) and checks every value arrives; a damaged file refuses the upgrade and leaves the study byte-identical; an absorb that fails midway leaves neither table rows nor a changed revision.
 
 ## Stages
 
-**Preconditions:** the rulebook plan's step 2 (the serve's write guard), step 3 (the register and per-file fixtures, which are this plan's inventory and test data), and the import-deletion fix (which stage 2 removes for good, but which protects studies until then).
+**Preconditions:** the rulebook plan's step 2 (the serve's write guard), step 3 (opening a study never deletes a session because a file is missing, which stage 2 makes permanent by retiring the importer) and step 4 (the register and per-file fixtures, which are this plan's inventory and test data).
 
 **Stage 1: researcher work and small state.** Names, session pins and content keys, session speakers, ingest facts, the house-codebooks marker, carried starts. Small files, high value, and the database already has neighbouring tables (`persons`, `session_speakers`). The pipeline gains read access to the database for these (names, pins), which is the first time a run reads the study's database; it runs read-only and before the run writes anything.
 
@@ -75,11 +75,11 @@ The same four parts each time, so each move is small and reviewable:
 - **Two writers.** SQLite allows one writer at a time. A run writing while a researcher edits the open report needs short transactions on both sides and the busy timeout the engine already sets; a run that holds a write transaction for a whole stage would block every edit.
 - **The database becomes the single point of loss.** Studies often sit in iCloud Drive, OneDrive or Dropbox, which handle a live SQLite file and its `-wal` side file badly. The pre-upgrade copy, the write guard and the rulebook's known edge about sync clients matter more once everything is in one file.
 - **Size of the pre-upgrade copy.** Moving paid model outputs in makes the database, and so each copy, larger. Measure on the largest trial studies before stage 2; if copies grow past a few tens of megabytes, keep the bulkiest outputs as content-named files.
-- **Scope during the reliability phase.** Stage 2 touches the pipeline's whole output path. It is reliability work, not a feature, but it is large; it should start only once the six-step plan is done.
+- **Scope during the reliability phase.** Stage 2 touches the pipeline's whole output path. It is reliability work, not a feature, but it is large; it should start only once the seven-step plan is done.
 
 ## Open decisions
 
-1. **When.** Recommended: after the rulebook's six-step plan; stage 1 first, as its own small piece.
+1. **When.** Recommended: after the rulebook's seven-step plan; stage 1 first, as its own small piece.
 2. **The debug command.** Recommended yes, named and shaped by the owner.
 3. **`llm-calls.jsonl`.** It is a re-identification key and a log. Recommended: stays a file, for the reason in the table.
 4. **Deleting moved files.** Recommended: after the contract window, never on the first upgrade.

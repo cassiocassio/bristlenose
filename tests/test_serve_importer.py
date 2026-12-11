@@ -560,6 +560,17 @@ def _make_quote(
 # ---------------------------------------------------------------------------
 
 
+
+def _run_left_out(db: Session, *session_ids: str) -> None:
+    """What a completed run writes when it leaves sessions out (removed_sessions.py)."""
+    from datetime import datetime, timezone
+
+    db.query(SessionModel).filter(SessionModel.session_id.in_(session_ids)).update(
+        {SessionModel.removed_by_run_at: datetime.now(timezone.utc)}, synchronize_session=False,
+    )
+    db.commit()
+
+
 class TestReimportRemovedSession:
     """When a session is removed between pipeline runs, its data should vanish."""
 
@@ -605,6 +616,7 @@ class TestReimportRemovedSession:
         ]
         themes_v2: list[dict] = []
         _write_pipeline_output(tmp_path, clusters_v2, themes_v2)
+        _run_left_out(db, "s2")
         import_project(db, tmp_path)
 
         # s2 quotes should be gone
@@ -646,6 +658,7 @@ class TestReimportRemovedSession:
             "screen_label": "Login", "description": "", "display_order": 1,
             "quotes": [_make_quote("s1", "p1", 10.0, "Login was easy")],
         }], [])
+        _run_left_out(db, "s2")
         import_project(db, tmp_path)
 
         registered = {
@@ -698,10 +711,12 @@ class TestReimportRemovedSession:
             },
         ]
         _write_pipeline_output(tmp_path, clusters_v2, [])
+        _run_left_out(db, "s2")
         import_project(db, tmp_path)
 
         assert db.query(ClusterQuote).count() == 1
         assert db.query(ThemeQuote).count() == 0
+        assert db.query(Quote).filter_by(session_id="s2").count() == 0
 
 
 class TestReimportPreservesResearcherState:
@@ -919,6 +934,7 @@ class TestReimportCleansRemovedSessionState:
             },
         ]
         _write_pipeline_output(tmp_path, clusters_v2, [])
+        _run_left_out(db, "s2")
         import_project(db, tmp_path)
 
         # s1 state preserved

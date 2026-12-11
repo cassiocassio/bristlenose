@@ -13,6 +13,7 @@ and calling ``import_project`` again against the shared in-memory DB.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -30,6 +31,9 @@ from bristlenose.server.models import (
     Quote,
     QuoteState,
     TagDefinition,
+)
+from bristlenose.server.models import (
+    Session as SessionModel,
 )
 from tests.conftest import AuthTestClient
 from tests.server_fixtures import cluster as _cluster
@@ -157,6 +161,10 @@ class TestFreezeRoundTrip:
             _write_intermediate(
                 tmp_path, [_cluster("Dashboard", [_quote("p1", 10, "Keep")])]
             )
+            # ...and the run that left it out said so (removed_sessions.py).
+            db.query(SessionModel).filter_by(session_id="s2").update(
+                {SessionModel.removed_by_run_at: datetime.now(timezone.utc)})
+            db.commit()
             import_project(db, tmp_path)
             db.commit()
 

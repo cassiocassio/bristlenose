@@ -234,8 +234,9 @@ Tests: `tests/test_server_lifecycle.py` (unit + 1 SIGTERM-delivery smoke test).
 - **`caplog` sees what is logged after `create_app(project_dir=…)` since 20 Oct 2026; before that it saw…**
 - **`db_url="sqlite://"` is ONE connection for every thread — a test that polls while a re-import runs will…**
 
-**Project identity and the importer** (5) — [full entries](gotchas.md#project-identity-and-the-importer)
+**Project identity and the importer** (6) — [full entries](gotchas.md#project-identity-and-the-importer)
 
+- **An import deletes a session only when a completed run recorded leaving it out (11 Dec 2026).**
 - **The SPA always reads project 1, but the importer can create a second row — and when it does, the report…**
 - **A study's own database holds one study, found by its marker — never by path (15 Oct 2026).**
 - **The match branch also heals `name`/`slug` — but ONLY from the `"Untitled"` sentinel; the rename endpoint is the writer it protects.**

@@ -465,6 +465,19 @@ def test_removing_a_session_takes_its_edits_and_the_import_still_runs(tmp_path: 
     resp = client.post("/api/projects/1/transcripts/s2/split",
                        json={"position": 1, "token": 4, "verify": "it is good to be here."})
     assert resp.status_code == 200, resp.text
+    from datetime import datetime, timezone
+
+    from bristlenose.server.models import Session as SessionModel
+
+    # The run that leaves the recording out records it (removed_sessions.py; this
+    # client's database is in memory, so written here), then prunes its files.
+    db = client.app.state.db_factory()
+    try:
+        db.query(SessionModel).filter_by(session_id="s2").update(
+            {SessionModel.removed_by_run_at: datetime.now(timezone.utc)})
+        db.commit()
+    finally:
+        db.close()
     (project / "bristlenose-output" / "transcripts-raw" / "s2.txt").unlink()
     _reimport(client, project)
     sessions = client.get("/api/projects/1/sessions").json()["sessions"]

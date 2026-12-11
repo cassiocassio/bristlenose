@@ -2830,8 +2830,34 @@ def _cleanup_stale_data(
     go with it — pinned or not — because the source material is gone and
     governance requires it.  Freeze protects against re-extraction drift, not
     against the researcher removing an interview.
+
+    **A session is removed only when a run recorded that its ingest left it out**
+    (``Session.removed_by_run_at``, ``removed_sessions.py``).  One whose files are
+    merely missing (a moved, unsynced or half-copied folder) survives with all its
+    quotes and work, hidden ones included: absence is not a state
+    (docs/design-schema-evolution.md plan step 3).
     """
-    # Pinned quotes are protected only while their session is still present.
+    all_db_sessions = (
+        db.query(SessionModel)
+        .filter_by(project_id=project.id)
+        .all()
+    )
+    stale_sessions = [
+        s for s in all_db_sessions
+        if s.session_id not in current_session_ids and s.removed_by_run_at is not None
+    ]
+    kept_missing = sorted(
+        s.session_id for s in all_db_sessions
+        if s.session_id not in current_session_ids and s.removed_by_run_at is None
+    )
+    if kept_missing:
+        logger.warning(
+            "Keeping %d session(s) whose files are missing; no run removed them: %s",
+            len(kept_missing), ", ".join(kept_missing),
+        )
+
+    # Pinned quotes are protected only while their session is still present (a kept-
+    # but-missing session's quotes are all exempt, below).
     pinned_ids = _pinned_quote_ids(db, project.id)
 
     # Scrub the frozen form + durable id from quotes that are no longer pinned
@@ -2864,6 +2890,9 @@ def _cleanup_stale_data(
             Quote.project_id == project.id,
             (Quote.last_imported_at < now) | (Quote.last_imported_at.is_(None)),
             Quote.id.notin_(protected_ids) if protected_ids else sa_text("1=1"),
+            # A kept-but-missing session keeps every quote, hidden ones included: the
+            # files that would say otherwise are the ones that are missing.
+            Quote.session_id.notin_(kept_missing) if kept_missing else sa_text("1=1"),
         )
         .all()
     )
@@ -2987,13 +3016,8 @@ def _cleanup_stale_data(
         ).delete(synchronize_session="fetch")
 
     # --- Stale sessions --------------------------------------------------
-    # Sessions that exist in the DB but not in the current pipeline output
-    all_db_sessions = (
-        db.query(SessionModel)
-        .filter_by(project_id=project.id)
-        .all()
-    )
-    stale_sessions = [s for s in all_db_sessions if s.session_id not in current_session_ids]
+    # Not in the current output, and a run recorded that its ingest left them out
+    # (worked out at the top, before the quotes).
     if stale_sessions:
         stale_session_db_ids = [s.id for s in stale_sessions]
         stale_session_str_ids = [s.session_id for s in stale_sessions]

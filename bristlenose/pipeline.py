@@ -1331,6 +1331,22 @@ _PER_SESSION_DIRS = (
 _PER_SESSION_FILE_RE = re.compile(r"^(?:transcript_)?(s\d+)(?:[._]|$)")
 
 
+def _record_and_prune(output_dir: Path, sessions: Iterable[InputSession]) -> None:
+    """Record in the study's database which sessions this run's ingest left out, then prune.
+
+    The record is what lets an import delete a session (``server/removed_sessions.py``);
+    a missing file alone never does. If it cannot be written the files stay too, so the
+    import keeps the sessions, and the next run records it.
+    """
+    from bristlenose.server.removed_sessions import record_this_runs_sessions
+
+    ids = [s.session_id for s in sessions]
+    if record_this_runs_sessions(output_dir, ids):
+        prune_stale_session_files(output_dir, ids)
+    else:  # a withdrawn participant still in the report is not only a log line's business
+        _print_warn("Couldn't record removed sessions: they stay until the next run")
+
+
 def prune_stale_session_files(output_dir: Path, keep: Iterable[str]) -> list[Path]:
     """Remove the per-session artefacts of sessions that are not in this run.
 
@@ -4378,7 +4394,7 @@ class Pipeline:
             write_manifest(manifest, output_dir)
             release_resume(output_dir)
             # The run succeeded: what it did not produce is not in the project.
-            prune_stale_session_files(output_dir, (s.session_id for s in sessions))
+            _record_and_prune(output_dir, sessions)
 
         elapsed = time.perf_counter() - pipeline_start
 
@@ -4756,7 +4772,7 @@ class Pipeline:
             write_raw_transcripts_md(
                 transcripts, raw_dir, sentence_paragraphs=sentence_paragraphs,
             )
-            prune_stale_session_files(output_dir, (s.session_id for s in sessions))
+            _record_and_prune(output_dir, sessions)
             _print_step("Merged transcripts", time.perf_counter() - t0)
 
         # People file (stats only, no rendering)

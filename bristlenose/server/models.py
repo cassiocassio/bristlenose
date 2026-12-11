@@ -279,6 +279,11 @@ class Session(Base):
     # just-added interview).  The max across sessions is the latest import
     # generation; a later value than the rest means "added since".
     first_imported_at: Mapped[datetime | None] = mapped_column(default=None)
+    #: When a run's ingest left this session out (its recording removed). Only then
+    #: may an import delete it: a session whose files are merely missing keeps its
+    #: work (``removed_sessions.record_this_runs_sessions``, migration 030). Cleared
+    #: when a later run takes the session in again.
+    removed_by_run_at: Mapped[datetime | None] = mapped_column(default=None)
 
     project: Mapped[Project] = relationship(back_populates="sessions")
     source_files: Mapped[list[SourceFile]] = relationship(back_populates="session")

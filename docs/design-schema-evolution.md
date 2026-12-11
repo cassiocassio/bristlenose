@@ -27,6 +27,7 @@ No one can promise zero bugs. These rules promise **nothing the researcher had b
 ## Words used here
 
 - **Released**: present in any git tag or any build uploaded anywhere (TestFlight, App Store, a `.dmg`, PyPI, Homebrew, Snap, Copr). A store build can be uploaded by hand before its tag, so "tagged" alone is not enough.
+- **A study's format**: the chain of frozen migrations it has run, each known by its name and its fingerprint (`released-migrations.json`), plus the version of each file (R7). This, not a version number, is what decides whether a build can open a study: 125 release tags had written 22 database formats by 11 Dec 2026. A version number names a build, for people and for messages; it says nothing a build can rely on about the format, and "beta" or "release" says even less (owner, 11 Dec 2026).
 - **Format epoch**: one combination of every persisted format (Alembic head plus each file's version). Many releases share an epoch.
 - **Format number**: an integer constant each build carries, raised by one whenever its formats change.
 - **Researcher-work files**: the database's main file plus every file R1 classifies as researcher work. This is the set the "touches nothing" tests check.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 import sqlite3
@@ -9,8 +10,9 @@ from collections.abc import Generator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sqlalchemy import create_engine, event, inspect
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import URL, Engine, make_url
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -126,18 +128,21 @@ def get_engine(
     # participant, and that text reaches the log (and, through a failure summary, a job's
     # stored message). The SQL and the error stay; the values do not (23 Nov 2026).
     if url == "sqlite://":
-        return create_engine(
+        memory = create_engine(
             url,
             connect_args={"check_same_thread": False},
             poolclass=StaticPool,
             hide_parameters=True,
         )
+        guard_commits(memory)
+        return memory
     _make_owner_only(url)
     engine = create_engine(
         url, connect_args={"check_same_thread": False}, hide_parameters=True,
     )
     if study_output_dir is not None:
         _bind_under_settle_lock(engine, study_output_dir)
+    guard_commits(engine)
     return engine
 
 
@@ -164,6 +169,79 @@ def _make_owner_only(url: str | URL) -> None:
             os.chmod(path, 0o600)
         except OSError as exc:  # someone else's file, a read-only volume: still open it
             logger.warning("Could not make %s readable by its owner only: %s", path, exc)
+
+
+class StudyChangedElsewhereError(RuntimeError):
+    """Another Bristlenose upgraded this study while this one had it open.
+
+    This build's code writes this build's schema; once the study is at another
+    revision, a write could put a value where the other build's schema means
+    something else, or be lost under it. The write is rolled back before it commits
+    (docs/design-schema-evolution.md, Known edges). Carries no path and no content.
+    """
+
+
+#: Plain English until the owner approves the wording (R114 UX gate); served as the
+#: 409's ``detail``, with no ``reason`` code, so no surface localises it yet.
+STUDY_CHANGED_ELSEWHERE = (
+    "Another copy of Bristlenose updated this study while it was open here, so this "
+    "change was not saved. Close the study and open it again to carry on.")
+
+
+@functools.cache
+def _shipped() -> frozenset[str]:
+    """Every revision this build ships: a study at one of them is in a format it knows."""
+    return frozenset(known_revisions()[0])
+
+
+def guard_commits(engine: Engine) -> None:
+    """Refuse any commit once the study is at a revision this build doesn't ship.
+
+    That is a newer build's upgrade: this build's code writes this build's schema. A
+    newer build at the same head changed nothing this build can see, so it may write.
+
+    Checked at commit, on the committing connection: a connection that wrote holds
+    SQLite's write lock by then, so no other build can change ``alembic_version``
+    between the read and the commit. A check any earlier (a ``before_flush`` or
+    ``begin`` hook) runs before the lock, because the driver opens no transaction
+    until the first row change. One engine-level listener covers the ORM, bulk
+    ``query.delete()``, Core and raw SQL alike. A connection with nothing to commit,
+    or a database with no ``alembic_version`` yet (a study being made), passes.
+    """
+
+    @event.listens_for(engine, "commit")
+    def _refuse_a_commit_to_a_changed_study(conn):  # type: ignore[no-untyped-def]
+        dbapi = conn.connection.dbapi_connection
+        if dbapi is None or not getattr(dbapi, "in_transaction", False):
+            return
+        try:
+            row = dbapi.execute("SELECT version_num FROM alembic_version").fetchone()
+        except sqlite3.OperationalError as exc:
+            if "no such table" in str(exc):
+                return
+            raise
+        if row is None or row[0] in _shipped():
+            return
+        # Roll back here, not leave it to the caller: on a shared connection (the pool's
+        # StaticPool) the refused rows stayed visible, and a later commit kept them.
+        dbapi.rollback()
+        logger.error("a write was refused: the study is at revision %s, which this build "
+                     "doesn't ship; a newer Bristlenose upgraded it", row[0])
+        raise StudyChangedElsewhereError(STUDY_CHANGED_ELSEWHERE)
+
+
+def refuse_if_changed_elsewhere(session: Session) -> None:
+    """The guard's check, made early, for a route that writes a study file before it
+    commits (the rename writes ``metadata.json`` first, on purpose): so a refused
+    write leaves the file alone too. The commit is still checked."""
+    try:
+        row = session.execute(text("SELECT version_num FROM alembic_version")).first()
+    except OperationalError as exc:
+        if "no such table" in str(exc.orig):
+            return
+        raise
+    if row is not None and row[0] not in _shipped():
+        raise StudyChangedElsewhereError(STUDY_CHANGED_ELSEWHERE)
 
 
 _BOUND = "bristlenose_bound"
@@ -546,8 +624,6 @@ def _upgrade(engine: Engine) -> None:
     Every failure here leaves the study as it was (one transaction, rolled back), so
     the sentence can say so. The cause goes to the log, with its traceback.
     """
-    from sqlalchemy.exc import OperationalError
-
     from bristlenose.server.study_format import StudyUpgradeError
 
     try:

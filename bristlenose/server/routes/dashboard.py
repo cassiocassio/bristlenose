@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from bristlenose.output_paths import project_output_dir
 from bristlenose.server import speaker_slots
+from bristlenose.server.db import refuse_if_changed_elsewhere
 from bristlenose.server.export_core import pick_featured_quotes
 from bristlenose.server.grounding import quote_dom_id
 from bristlenose.server.heading_names import HeadingNames, section_anchor, theme_anchor
@@ -747,6 +748,7 @@ def rename_project(
     db = _get_db(request)
     try:
         project = _check_project(db, project_id)
+        refuse_if_changed_elsewhere(db)  # before metadata.json, not only at the commit
         changed = False
         project_dir = request.app.state.project_dir
         if project_dir is not None:

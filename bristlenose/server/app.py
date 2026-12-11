@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.engine import URL, Engine
 from starlette.middleware.cors import CORSMiddleware
@@ -27,7 +27,13 @@ from bristlenose import startup_trace
 from bristlenose.models import AUDIO_EXTENSIONS, VIDEO_EXTENSIONS
 from bristlenose.ports import DEFAULT_SERVE_PORT
 from bristlenose.run_condition import Condition
-from bristlenose.server.db import create_session_factory, db_url_for_project, get_engine, init_db
+from bristlenose.server.db import (
+    StudyChangedElsewhereError,
+    create_session_factory,
+    db_url_for_project,
+    get_engine,
+    init_db,
+)
 from bristlenose.server.middleware import (
     BearerTokenMiddleware,
     LoopbackHostMiddleware,
@@ -269,6 +275,12 @@ def create_app(
     # existing reader expects, and `reason` rides alongside it so the UI can
     # localise without grepping prose. See bristlenose/server/refusal.py.
     app.add_exception_handler(RefusalError, refusal_handler)
+
+    # Another build upgraded the study under this serve (db.guard_commits): the write
+    # was rolled back. One sentence, never a 500 (docs/design-schema-evolution.md).
+    @app.exception_handler(StudyChangedElsewhereError)
+    async def _study_changed_elsewhere(_request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     # Surface tracebacks for unhandled exceptions — FastAPI's default 500
     # handler swallows them.  Always logs to bristlenose.log; returns the

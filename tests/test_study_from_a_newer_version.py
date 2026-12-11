@@ -10,11 +10,11 @@ released version promises about this is a separate, post-v1 question
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 import pytest
 import typer
-from sqlalchemy import text
 
 from bristlenose.server.db import StudyIsNewerError, get_engine, init_db
 
@@ -22,9 +22,13 @@ from bristlenose.server.db import StudyIsNewerError, get_engine, init_db
 def _stamp_from_the_future(db_file: Path) -> None:
     engine = get_engine(f"sqlite:///{db_file}")
     init_db(engine)
-    with engine.begin() as conn:
-        conn.execute(text("UPDATE alembic_version SET version_num = 'zz_from_the_future'"))
     engine.dispose()
+    # The newer build's stamp, written as that build would: not through this build's
+    # engine, which refuses to commit into a study at a revision it doesn't ship.
+    con = sqlite3.connect(db_file)
+    con.execute("UPDATE alembic_version SET version_num = 'zz_from_the_future'")
+    con.commit()
+    con.close()
 
 
 def test_a_database_a_newer_build_migrated_is_named_not_crashed_on(tmp_path: Path) -> None:

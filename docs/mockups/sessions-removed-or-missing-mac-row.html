@@ -175,7 +175,7 @@
 <div class="chrome"><button id="b-light" class="on">light</button><button id="b-dark">dark</button><button id="b-big">larger text</button></div>
 <div class="key"><span><i class="art"></i>Artefact — product pixels only</span><span><i class="com"></i>Commentary — not the product</span></div>
 <div class="case">
-  <p class="cap">1a · a run removed two sessions whose recordings it didn’t find; neither had any of your work</p>
+  <p class="cap">1a · a run removed two sessions whose recordings it didn’t find; neither had any of your work. Each recording is named with where it was, so it can be found</p>
   <div class="pair"><div class="sb"><div class="r sel">
       <div class="ico"><span class="g s-building-2 k-mute"></span></div>
       <div class="stack">
@@ -186,17 +186,25 @@
         <div class="btn">Show Log</div><div class="btn icon"><span class="g s-doc-on-doc"></span></div></div>
       <div class="scroll"><div class="grid"><span class="gg"><span class="g s-exclamationmark-triangle-fill k-warn"></span></span>
             <span class="file">Sessions</span>
-            <span class="why">2 removed, because their recordings weren’t found when the analysis started.</span></div></div>
+            <span class="why">2 removed, because their recordings weren’t found when the analysis started.</span><span class="gg"></span>
+            <span class="file">P3 onboarding.mp4</span>
+            <span class="why">Was in /Volumes/Field drive/Acme</span><span class="gg"></span>
+            <span class="file">P5 checkout.mov</span>
+            <span class="why">Was in /Volumes/Field drive/Acme</span></div></div>
     </div></div>
 </div>
 <div class="case">
-  <p class="cap">1b · the same, and one of the two had stars, edits or tags on it</p>
+  <p class="cap">1b · the same, and one of the two had stars, edits or tags on it: that row says so</p>
   <div class="pair"><div class="popover">
       <div class="head"><div class="verb">7 of 7 sessions analysed</div>
         <div class="btn">Show Log</div><div class="btn icon"><span class="g s-doc-on-doc"></span></div></div>
       <div class="scroll"><div class="grid"><span class="gg"><span class="g s-exclamationmark-triangle-fill k-warn"></span></span>
             <span class="file">Sessions</span>
-            <span class="why">2 removed, because their recordings weren’t found when the analysis started. 1 had your stars, edits or tags.</span></div></div>
+            <span class="why">2 removed, because their recordings weren’t found when the analysis started.</span><span class="gg"></span>
+            <span class="file">P3 onboarding.mp4</span>
+            <span class="why">Was in /Volumes/Field drive/Acme</span><span class="gg"></span>
+            <span class="file">P5 checkout.mov</span>
+            <span class="why">Was in /Volumes/Field drive/Acme. Had your stars, edits or tags.</span></div></div>
     </div></div>
 </div>
 <div class="case">
@@ -259,14 +267,14 @@
   <span class="tag">Commentary — what each case is, and what is open</span>
   <ul>
     <li><b>Reused, not invented.</b> Same row, same popover, same glyph / name / message grid as &ldquo;Done with warnings&rdquo;. The name column says <b>Sessions</b> (the sidebar&rsquo;s own word, already localised), as the Discussion warning says <b>Discussion</b>. No Retry, no buttons: there is nothing to retry.</li>
-    <li><b>1a and 1b</b> come from the run (a new <code>RunWarning</code> kind, counts only on the wire, no names). The count of sessions that held your work is the part you asked for: it is the one that says whether something was lost. A deliberate removal reads as a plain receipt; an unplugged drive reads as a loss you can notice the same day.</li>
+    <li><b>1a and 1b list each removed recording</b> with the folder it was in (owner, 11 Dec), and mark the ones that held your work. The run&rsquo;s summary carries only the count (<code>pipeline-events.jsonl</code> holds ids and counts); the names come from the serve, which reads each session&rsquo;s recording path from the database before the import deletes it, and hands them to the app on this machine behind the bearer token. The count of sessions that held your work is the part you asked for: it is the one that says whether something was lost. A deliberate removal reads as a plain receipt; an unplugged drive reads as a loss you can notice the same day.</li>
     <li><b>2</b> replaces today&rsquo;s terminal-only line for the Mac. The CLI keeps its line, reworded to match: <code>Couldn’t record removed sessions, so they’re still shown</code>.</li>
     <li><b>3a and 3b name every missing file</b> (owner, 11 Dec: so the researcher has a chance to find them), each under the session&rsquo;s recording, which is how a researcher knows a session. Paths are relative to the study folder. Names travel only between the serve and the app on this machine (behind the bearer token), never into <code>pipeline-events.jsonl</code>, whose entries are ids and counts. Each name is selectable text, as the popover&rsquo;s other rows are.</li>
     <li><b>3</b> comes from the serve, not the run: only the import sees missing files. It needs a small path from the import to this row (the serve already answers the Mac&rsquo;s polls; this would be one more field). The row line stays the last analysis&rsquo;s, with the warning glyph, because nothing ran.</li>
     <li><b>Case 4 is the point.</b> No glyph unless something was removed or is missing.</li>
   </ul>
   <p><b>String plan.</b> Four new sentences, in 21 locales: the three in 1a/1b (one key with an optional second sentence, pluralised), 2 and 3. &ldquo;Sessions&rdquo; and the row line exist already.</p>
-  <p><b>Open:</b> (1) the wording of the four sentences; (2) by the same logic as 3, should 1a/1b name the recordings that weren&rsquo;t found (that is how an unplugged drive gets noticed)? The run&rsquo;s warning goes into <code>pipeline-events.jsonl</code>, which carries ids and counts only, so the names would have to come another way (the serve reads them from the database before the import deletes the sessions); (3) in case 3, should the row line change from &ldquo;Analysed today&rdquo; to say something is missing?</p>
+  <p><b>Open:</b> (1) the wording of the sentences; (2) in case 3, should the row line change from &ldquo;Analysed today&rdquo; to say something is missing?</p>
 </div>
 
 <script>

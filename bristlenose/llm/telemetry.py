@@ -25,7 +25,12 @@ an already-running ``bristlenose serve`` or pipeline run. The read
 path tolerates missing/empty JSONL.
 
 **Retention.** ``BRISTLENOSE_LLM_CALLS_RETAIN`` (default 1000) caps the
-file. Trim is invoked from ``run_lifecycle`` at run terminus.
+file. Trim is invoked from ``run_lifecycle`` at run terminus and at the end of
+an AutoCode run. The cap drops older runs only: the newest pipeline run and
+every line after it are always kept, because the Mac's Get Info Usage tab
+draws its per-stage table from that run and its "since" rows from the lines
+after it (11 Dec 2026; a 100-interview study's run plus its AutoCode passes
+passes 1000 lines, and the plain cap cut the run's first stages silently).
 """
 
 from __future__ import annotations
@@ -408,8 +413,47 @@ def record_call(
 # ---------------------------------------------------------------------------
 
 
+def _newest_pipeline_run_start(lines: list[bytes]) -> int | None:
+    """Index of the first line of the newest pipeline run, or ``None``.
+
+    A pipeline run's lines are those whose stage does not start ``serve_``
+    (the serve's AutoCode, Ask, Signals and codebook-builder calls do); this
+    is the split the Mac's ``LLMCallsReader.afterRunRows`` makes too. Lines
+    that don't parse, or carry no ``run_id`` or ``stage``, are skipped.
+    """
+
+    def parsed(raw: bytes) -> dict[str, object] | None:
+        try:
+            row = json.loads(raw)
+        except ValueError:  # includes UnicodeDecodeError
+            return None
+        return row if isinstance(row, dict) else None
+
+    newest: str | None = None
+    for raw in reversed(lines):
+        row = parsed(raw)
+        if row is None:
+            continue
+        stage, run_id = row.get("stage"), row.get("run_id")
+        if isinstance(stage, str) and isinstance(run_id, str) and not stage.startswith("serve_"):
+            newest = run_id
+            break
+    if newest is None:
+        return None
+    for i, raw in enumerate(lines):
+        row = parsed(raw)
+        if row is not None and row.get("run_id") == newest:
+            return i
+    return None
+
+
 def trim_to_cap(path: Path, cap: int | None = None) -> int:
-    """Trim ``path`` in place to the last ``cap`` lines.
+    """Trim ``path`` in place to at most ``cap`` lines, oldest first.
+
+    The newest pipeline run and every line after it are never trimmed, so
+    the file can hold more than ``cap`` lines when that run and the calls
+    since it exceed the cap; only older lines fill whatever room is left.
+    With no pipeline run in the file, the last ``cap`` lines are kept.
 
     Atomic-rewrite: writes to a sibling tempfile then ``os.replace``.
     Fsyncs the tempfile and the parent directory before replace so the
@@ -429,7 +473,14 @@ def trim_to_cap(path: Path, cap: int | None = None) -> int:
     if len(lines) <= cap:
         return len(lines)
 
-    keep = lines[-cap:]
+    protected_from = _newest_pipeline_run_start(lines)
+    if protected_from is None:
+        keep = lines[-cap:]
+    else:
+        room = max(cap - (len(lines) - protected_from), 0)
+        keep = lines[max(protected_from - room, 0):]
+    if len(keep) == len(lines):
+        return len(lines)
     parent = path.parent
     fd, tmp_name = tempfile.mkstemp(prefix=".llm-calls.", suffix=".tmp", dir=parent)
     tmp_path = Path(tmp_name)

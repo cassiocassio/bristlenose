@@ -166,12 +166,15 @@ def test_llm_calls_log_stays_owner_only_after_trim(tmp_path: Path, monkeypatch) 
 
     monkeypatch.delenv("BRISTLENOSE_LLM_TELEMETRY", raising=False)
     run_dir = tmp_path / ".bristlenose"
-    tokens = telemetry.set_run_context("run-1", run_dir)
-    try:
-        for _ in range(5):
-            _record(telemetry)
-    finally:
-        telemetry.reset_run_context(tokens)
+    # An older run to trim: the trim never cuts the newest run (11 Dec 2026),
+    # so a file holding only one run is never rewritten.
+    for run_id, count in (("run-0", 3), ("run-1", 2)):
+        tokens = telemetry.set_run_context(run_id, run_dir)
+        try:
+            for _ in range(count):
+                _record(telemetry)
+        finally:
+            telemetry.reset_run_context(tokens)
     path = run_dir / telemetry.JSONL_FILENAME
     assert telemetry.trim_to_cap(path, cap=2) == 2
     assert _mode(path) == _OWNER_ONLY_AS_READ

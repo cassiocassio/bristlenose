@@ -192,6 +192,68 @@ def test_trim_to_cap_truncates_oldest(tmp_path: Path) -> None:
     assert rows[-1]["i"] == 1499
 
 
+
+def _write_runs(path: Path, *blocks: tuple[str, str, int]) -> None:
+    """Write blocks of (run_id, stage, count) rows, in order."""
+    with path.open("w", encoding="utf-8") as f:
+        for run_id, stage, count in blocks:
+            for i in range(count):
+                f.write(json.dumps({"run_id": run_id, "stage": stage, "i": i}) + "\n")
+
+
+def _rows(path: Path) -> list[dict[str, object]]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_trim_never_cuts_the_newest_run_or_the_calls_after_it(tmp_path: Path) -> None:
+    """A 100-interview study: its run (800 calls) plus AutoCode and Ask since
+    (300) pass the cap. Get Info's per-stage table reads that whole run and
+    its "since" rows read everything after it, so none of it may go; the
+    older run is what the cap drops (11 Dec 2026)."""
+    path = tmp_path / JSONL_FILENAME
+    _write_runs(
+        path,
+        ("run-old", "s09_quote_extraction", 400),
+        ("run-new", "s05b_identify_speakers", 100),
+        ("run-new", "s09_quote_extraction", 700),
+        ("job-autocode", "serve_autocode", 250),
+        ("job-ask", "serve_chat_lens", 50),
+    )
+    kept = trim_to_cap(path, cap=1000)
+    rows = _rows(path)
+    assert kept == len(rows) == 1100
+    assert not any(r["run_id"] == "run-old" for r in rows)
+    assert sum(r["run_id"] == "run-new" for r in rows) == 800
+    assert rows[0] == {"run_id": "run-new", "stage": "s05b_identify_speakers", "i": 0}
+    assert sum(str(r["stage"]).startswith("serve_") for r in rows) == 300
+
+
+def test_trim_fills_the_room_left_with_the_newest_older_lines(tmp_path: Path) -> None:
+    path = tmp_path / JSONL_FILENAME
+    _write_runs(
+        path,
+        ("run-old", "s09_quote_extraction", 600),
+        ("run-new", "s09_quote_extraction", 500),
+        ("job-autocode", "serve_autocode", 200),
+    )
+    assert trim_to_cap(path, cap=1000) == 1000
+    rows = _rows(path)
+    old = [r for r in rows if r["run_id"] == "run-old"]
+    assert [r["i"] for r in old] == list(range(300, 600))
+    assert rows[-1]["run_id"] == "job-autocode"
+
+
+def test_trim_finds_the_run_past_a_damaged_line(tmp_path: Path) -> None:
+    path = tmp_path / JSONL_FILENAME
+    _write_runs(path, ("run-old", "s09_quote_extraction", 5), ("run-new", "s09_quote_extraction", 5))
+    with path.open("a", encoding="utf-8") as f:
+        f.write("{not json\n")
+    assert trim_to_cap(path, cap=4) == 6
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert json.loads(lines[0])["run_id"] == "run-new"
+    assert lines[-1] == "{not json"
+
+
 @pytest.mark.usefixtures("posix_mode_bits")
 def test_trim_to_cap_rewrite_is_owner_only(tmp_path: Path) -> None:
     path = tmp_path / JSONL_FILENAME

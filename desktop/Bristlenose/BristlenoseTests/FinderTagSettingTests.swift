@@ -223,31 +223,135 @@ struct FinderTagSettingTests {
 
     @Test func thePaletteShowsWhatIsAppliedInFindersOrder() throws {
         let item = FinderTagPalette.menuItem(applied: [4, 6]) { _, _ in }
-        let palette = try #require(item.submenu)
-        #expect(palette.presentationStyle == .palette)
-        #expect(palette.items.map(\.title) == FinderTagPalette.order.map(FinderTagColour.labelName))
-        #expect(FinderTagPalette.selection(in: palette) == [4, 6])
+        let row = try #require(item.view as? FinderTagPaletteRowView)
+        #expect(item.submenu == nil)
+        #expect(row.swatches.map(\.number) == FinderTagPalette.order)
+        #expect(row.swatches.map(\.name) == FinderTagPalette.order.map(FinderTagColour.labelName))
+        #expect(FinderTagPalette.selection(in: item) == [4, 6])
     }
 
-    /// A tick in the palette reaches `onChange` as the colour it flipped;
-    /// building the palette with colours applied fires nothing.
-    @Test func aTickInThePaletteIsReported() throws {
+    /// A press on a swatch reaches `onChange` as the colour it flipped;
+    /// building the row with colours applied fires nothing.
+    @Test func aPressInThePaletteIsReported() throws {
         let seen = Calls()
         let item = FinderTagPalette.menuItem(applied: [6]) { colour, on in seen.add(on ? colour : -colour) }
-        let palette = try #require(item.submenu)
+        let row = try #require(item.view as? FinderTagPaletteRowView)
         #expect(seen.colours == [])
-        let blue = try #require(FinderTagPalette.order.firstIndex(of: 4))
-        let red = try #require(FinderTagPalette.order.firstIndex(of: 6))
-        palette.performActionForItem(at: blue)
-        palette.performActionForItem(at: red)
+        row.press(4)
+        row.press(6)
         #expect(seen.colours == [4, -6])
+        #expect(FinderTagPalette.selection(in: item) == [4])
     }
 
-    @Test func aChangeOfSelectionIsTheColoursThatFlipped() {
-        let changes = FinderTagPalette.changes(from: [6, 4], to: [4, 2])
-        #expect(changes.map(\.colour) == [6, 2])
-        #expect(changes.map(\.on) == [false, true])
-        #expect(FinderTagPalette.changes(from: [3], to: [3]).isEmpty)
+    // MARK: The palette row's state
+
+    /// Finder's marks: a tick on an applied colour; under the pointer, "+"
+    /// on one that isn't and "×" on one that is.
+    @Test func eachSwatchCarriesFindersMark() {
+        var state = FinderTagPaletteState(order: FinderTagPalette.order, applied: [6, 2])
+        #expect(state.mark(for: 6) == .tick)
+        #expect(state.mark(for: 4) == .none)
+        state.hovered = 4
+        #expect(state.mark(for: 4) == .add)
+        #expect(state.mark(for: 6) == .tick)
+        state.hovered = 6
+        #expect(state.mark(for: 6) == .remove)
+        #expect(state.mark(for: 4) == .none)
+    }
+
+    @Test func aPressFlipsOneColour() {
+        var state = FinderTagPaletteState(order: FinderTagPalette.order, applied: [6])
+        let on = state.press(4)
+        #expect(on?.colour == 4 && on?.on == true)
+        let off = state.press(6)
+        #expect(off?.colour == 6 && off?.on == false)
+        #expect(state.applied == [4])
+        #expect(state.press(9) == nil)
+        #expect(state.applied == [4])
+    }
+
+    @Test func aColourTheRowDoesNotShowIsNotApplied() {
+        let state = FinderTagPaletteState(order: [6, 7], applied: [6, 0, 9])
+        #expect(state.applied == [6])
+    }
+
+    /// The release of the click that opened the menu, over the row before
+    /// the pointer has moved or pressed in it, chooses nothing.
+    @Test func aReleaseCountsOnlyOnceThePointerHasActedInTheRow() {
+        var state = FinderTagPaletteState(order: FinderTagPalette.order, applied: [])
+        #expect(state.release(over: 4) == nil)
+        #expect(state.applied.isEmpty)
+        state.arm()
+        #expect(state.release(over: nil) == nil)
+        let change = state.release(over: 4)
+        #expect(change?.colour == 4 && change?.on == true)
+        #expect(state.applied == [4])
+    }
+
+    // MARK: The palette row's geometry
+
+    /// A swatch grows about its own centre, and every mark sits on that
+    /// centre whatever its size: the placement macOS 27's palette gets wrong.
+    @Test func marksAreCentredOnTheSwatchAtEverySize() {
+        let layout = FinderTagPaletteLayout(count: 7)
+        for i in 0..<7 {
+            let centre = layout.centre(of: i)
+            for grown in [false, true] {
+                let swatch = layout.swatch(i, grown: grown)
+                #expect(swatch.midX == centre.x && swatch.midY == centre.y)
+                for size in [CGSize(width: 6, height: 5), CGSize(width: 11, height: 12)] {
+                    let mark = FinderTagPaletteRowView.markRect(size, on: swatch)
+                    #expect(mark.midX == centre.x && mark.midY == centre.y)
+                    #expect(mark.size == size)
+                }
+            }
+            #expect(layout.swatch(i, grown: false).width == FinderTagPaletteLayout.diameter)
+            #expect(layout.swatch(i, grown: true).width == FinderTagPaletteLayout.hoverDiameter)
+        }
+    }
+
+    @Test func everyMarkHasASymbol() {
+        #expect(FinderTagPaletteRowView.symbol(for: .none) == nil)
+        for mark: FinderTagPaletteState.Mark in [.tick, .add, .remove] {
+            #expect(FinderTagPaletteRowView.symbol(for: mark) != nil)
+        }
+    }
+
+    /// The pointer is always over one swatch or none: each owns a cell one
+    /// pitch wide, so there is no dead gap and no overlap.
+    @Test func thePointerFindsTheSwatchWhoseCellItIsIn() {
+        let layout = FinderTagPaletteLayout(count: 7)
+        let half = FinderTagPaletteLayout.pitch / 2
+        for i in 0..<7 {
+            let c = layout.centre(of: i)
+            #expect(layout.index(at: c) == i)
+            #expect(layout.index(at: CGPoint(x: c.x - half + 0.5, y: c.y)) == i)
+            #expect(layout.index(at: CGPoint(x: c.x + half - 0.5, y: c.y)) == i)
+        }
+        #expect(layout.index(at: CGPoint(x: 1, y: 10)) == nil)
+        #expect(layout.index(at: CGPoint(x: layout.centre(of: 6).x + half + 1, y: 10)) == nil)
+        #expect(layout.index(at: CGPoint(x: layout.centre(of: 0).x, y: -1)) == nil)
+        #expect(layout.index(at: CGPoint(x: layout.centre(of: 0).x,
+                                         y: FinderTagPaletteLayout.height + 1)) == nil)
+    }
+
+    // MARK: The palette row for VoiceOver
+
+    @Test func eachSwatchIsACheckboxNamedForItsColour() throws {
+        let seen = Calls()
+        let item = FinderTagPalette.menuItem(applied: [6]) { colour, on in seen.add(on ? colour : -colour) }
+        let row = try #require(item.view as? FinderTagPaletteRowView)
+        let children = try #require(row.accessibilityChildren() as? [NSAccessibilityElement])
+        #expect(children.count == 7)
+        #expect(children.map { $0.accessibilityRole() } == Array(repeating: .checkBox, count: 7))
+        #expect(children.map { $0.accessibilityLabel() } == FinderTagPalette.order.map(FinderTagColour.labelName))
+        let red = try #require(FinderTagPalette.order.firstIndex(of: 6))
+        let blue = try #require(FinderTagPalette.order.firstIndex(of: 4))
+        #expect(children[red].accessibilityValue() as? NSNumber == 1)
+        #expect(children[blue].accessibilityValue() as? NSNumber == 0)
+        #expect(children[blue].accessibilityPerformPress())
+        #expect(children[blue].accessibilityValue() as? NSNumber == 1)
+        #expect(seen.colours == [4])
     }
 
     /// A custom tag that is red doesn't tick red, because unticking it would

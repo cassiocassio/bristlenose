@@ -210,51 +210,40 @@ final class FinderTagDotsView: NSView {
 
 // MARK: - The palette menu
 
-/// Finder's row of colour dots in a context menu: AppKit's palette menu
-/// (`NSMenu.palette`, macOS 14+), drawn inline where its presenting item sits.
-/// Several colours at once, each a toggle; the applied ones show selected.
+/// Finder's row of colour dots in a context menu: a menu item whose view is
+/// our own row (`FinderTagPaletteRowView`). The system primitive is AppKit's
+/// `NSMenu.palette`; we depart because on macOS 27 it draws its tick, "+" and
+/// "×" off the swatch, white on the light menu, and Apple is unlikely to fix
+/// it soon (owner, 11 Dec 2026; `docs/research/nsmenu-palette-macos27/`).
+/// Several colours at once, each a toggle; a click toggles one and closes the
+/// menu, as Finder's does.
 @MainActor
 enum FinderTagPalette {
     /// Finder's order in its own menus: red, orange, yellow, green, blue,
     /// purple, grey.
     static let order = [6, 7, 5, 2, 4, 3, 1]
 
-    /// The presenting item, with the palette as its submenu. `onChange` is
-    /// told each colour the researcher ticks or unticks.
+    /// The row's swatches, in `order`, with Finder's colours and the system's
+    /// names for them.
+    static var swatches: [FinderTagPaletteRowView.Swatch] {
+        // A colour missing would shift every name: grey stands in.
+        order.map { .init(number: $0, colour: FinderTagColour.systemColour($0) ?? .systemGray,
+                          name: FinderTagColour.labelName($0)) }
+    }
+
+    /// The menu item that draws the row. `onChange` is told each colour the
+    /// researcher ticks or unticks.
     static func menuItem(applied: Set<Int>,
                          onChange: @escaping (_ colour: Int, _ on: Bool) -> Void) -> NSMenuItem {
-        let shown = Shown(applied)
-        // `map`, not `compactMap`: a colour missing would shift every title.
-        let palette = NSMenu.palette(colors: order.map { FinderTagColour.systemColour($0) ?? .systemGray },
-                                     titles: order.map(FinderTagColour.labelName)) { menu in
-            let now = selection(in: menu)
-            for change in changes(from: shown.colours, to: now) { onChange(change.colour, change.on) }
-            shown.colours = now
-        }
-        palette.selectedItems = palette.items.enumerated()
-            .filter { applied.contains(order[$0.offset]) }.map(\.element)
-        // Not drawn: the palette shows in its place. No title until it is
-        // known whether VoiceOver speaks one (design doc, open questions).
+        // No title until it is known whether VoiceOver speaks one (design
+        // doc, open questions); the view draws in its place.
         let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-        item.submenu = palette
+        item.view = FinderTagPaletteRowView(swatches: swatches, applied: applied, onChange: onChange)
         return item
     }
 
-    /// The colours selected in a palette built by `menuItem`.
-    static func selection(in menu: NSMenu) -> Set<Int> {
-        Set(menu.items.enumerated().filter { $0.element.state == .on && $0.offset < order.count }
-            .map { order[$0.offset] })
-    }
-
-    /// What changed between two selections, in palette order.
-    static func changes(from old: Set<Int>, to new: Set<Int>) -> [(colour: Int, on: Bool)] {
-        order.compactMap { colour in
-            old.contains(colour) == new.contains(colour) ? nil : (colour, new.contains(colour))
-        }
-    }
-
-    private final class Shown {
-        var colours: Set<Int>
-        init(_ colours: Set<Int>) { self.colours = colours }
+    /// The colours applied in a row built by `menuItem`.
+    static func selection(in item: NSMenuItem) -> Set<Int> {
+        (item.view as? FinderTagPaletteRowView)?.state.applied ?? []
     }
 }

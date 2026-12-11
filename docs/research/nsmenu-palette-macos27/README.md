@@ -21,12 +21,16 @@ hierarchy rendered with `cacheDisplay`, hover set with `NSMenu`'s `highlightItem
 - The hover "+" and "×" are AppKit's own; `offStateImage` and `onStateImage` do not
   replace or move them.
 
-**Decision (owner, 11 Dec 2026).** Keep the stock palette and report it to Apple. A tick
-image shifted to cancel the offset was tried and centres the tick, but leaves "+" and
-"×" off-centre and would be 4 pt wrong the other way once Apple fixes it. If the Finder
-tags feature leaves its flag before Apple ships a fix, draw our own palette row instead
-(Finder draws its own): seven swatches, hover grow, centred marks on every version, and
-VoiceOver built by hand.
+**Decision (owner, 11 Dec 2026).** First: keep the stock palette and report it to
+Apple. A tick image shifted to cancel the offset was tried and centres the tick, but leaves
+"+" and "×" off-centre and would be 4 pt wrong the other way once Apple fixes it. Then,
+the same day: Apple is unlikely to fix it soon, so Bristlenose draws its own palette row,
+as Finder does (`FinderTagPaletteRow.swift`; `docs/design-finder-tags.md`, "Menus"):
+seven swatches measured against Finder's row on macOS 27, hover grow, centred marks on 15,
+26 and 27, and VoiceOver built by hand. `our-row.png`: that row on 15, 26 and 27 (rows),
+light and dark, at rest, hovering blue (not applied) and hovering red (applied); the 26
+dark menus render white because the guest's capture drops the menu material, as in
+`comparison.png`. The report to Apple still stands; nothing of ours depends on the fix.
 
 ## Feedback draft (owner to file in Feedback Assistant)
 

@@ -228,26 +228,48 @@ antenna (`cellRightSlot`: ring, then copy, then antenna; an accepted hole). Unde
 antenna is on the title line, so the ring keeps its slot and both show; the dots and
 count do not move when a run starts or ends (mockup § 4).
 
-**Menus: AppKit's palette menu, the control Finder uses.** `NSMenu.palette(colors:titles:
-selectionHandler:)` (macOS 14+, under our macOS 15 floor) builds Finder's row of colour
-dots as real `NSMenuItem`s, set as the submenu of a menu item and drawn inline in its
-place. Probed 5 Dec 2026 by building one: seven items titled with the colour names,
-`presentationStyle == .palette`, `selectionMode == .selectAny` (several colours at
-once), `selectedItems` settable to show which colours are applied, and an item's state
-can be `.mixed` (a multiple selection that disagrees). Colour titles come from the
-system (`NSWorkspace.fileLabels`), so no locale keys for them. The same palette goes in
-the project and folder context menus and, as the menu-bar twin, the Project menu (the
-header says `presentationStyle` is not honoured on the app's main menu itself; a
-submenu of one of its items should be fine, unverified). Not probed headlessly: how it
-draws the applied and mixed states, arrow-key and VoiceOver behaviour, and what the
-presenting item's title is used for (probably spoken, not drawn).
+**Menus: our own row of swatches, drawn the way Finder draws its own.** A menu item
+whose `view` is `FinderTagPaletteRowView` (`FinderTagPaletteRow.swift`), built by
+`FinderTagPalette.menuItem(applied:onChange:)` in both context menus. Several colours at
+once, each a toggle. Colour names come from the system (`NSWorkspace.fileLabels`), so no
+locale keys. Measured against Finder's own row on macOS 27 (11 Dec 2026) and drawn the
+same on 15, 26 and 27:
 
-**macOS 27 draws the palette's marks off the swatch** (measured 11 Dec 2026,
-`docs/research/nsmenu-palette-macos27/`). The tick and the hover "+" and "×" sit about
-4 pt up and right of a swatch that shrank to about 10.5 pt; on 15 and 26 they are
-centred. It is AppKit's own drawing, reproduced in a bare app. Owner's call: keep the
-stock palette and report it to Apple; if the feature leaves its flag before Apple fixes
-it, draw our own palette row (as Finder does) rather than patch the tick.
+- 13 pt swatches on a 23 pt pitch, the first one's left edge on the menu's title column
+  (16 pt from the menu's edge on all three versions); the sidebar dots' fill and hairline.
+- A white tick, centred, on an applied colour. Under the pointer the swatch grows to
+  19 pt about its own centre and shows a centred "+" (not applied) or "×" (applied).
+  Each swatch owns a cell one pitch wide, so the pointer is never between two.
+- **A click toggles one colour and closes the menu**, as Finder's does. The release of
+  the right-click that opened the menu does not choose a colour if the menu happens to
+  open with the pointer over the row: a release counts only once the pointer has moved
+  or pressed in the row (a menu opening under a still pointer sends the row only
+  `mouseEntered`, which shows the hover and does not arm it; measured on 27). A press is
+  followed to its release by the row itself, because macOS 15 otherwise takes the
+  release and closes the menu without a choice (measured in a 15.7 guest; 26 and 27
+  hand it on).
+- VoiceOver: each swatch is an accessibility element, a checkbox named after its colour,
+  checked when applied, pressed to toggle (`FinderTagSettingTests`). Whether VoiceOver
+  walks into a view inside a menu item has not been tried with VoiceOver running.
+- Keyboard: none inside the row. Finder's own row has none either (arrowing through its
+  menu on macOS 27 never lands visibly on a colour; Finder's keyboard route is its
+  **Tags…** item, which we have parked).
+- Light and dark come from `AppAppearance` through the menu, with nothing per surface.
+- **Not drawn:** Finder's caption under the row on hover ("Add “Red”", "Remove
+  “Purple”"). It is new copy, needing keys in every locale or lifted from Finder's
+  `LocalizableMerged.strings` as the undo labels were: the owner's call. No mixed state:
+  the menus act on one row, so a colour is on or off.
+
+**Why not AppKit's palette menu.** `NSMenu.palette(colors:titles:selectionHandler:)`
+(macOS 14+) was the first cut (probed 5 Dec 2026). On macOS 27 it draws its marks off the
+swatch (measured 11 Dec 2026, `docs/research/nsmenu-palette-macos27/`): the tick and the
+hover "+" and "×" sit about 4 pt up and right of a swatch that shrank to about 10.5 pt,
+white, so in the light menu they vanish; on 15 and 26 they are centred. It is AppKit's own
+drawing, reproduced in a bare app, and only the tick can be replaced. Owner's call
+(11 Dec 2026): Apple is unlikely to fix it soon, so we draw our own row, as Finder does.
+Patching the tick alone was rejected: the "+" and "×" can't be moved, and the tick would
+land 4 pt wrong once Apple fixes the offset. The Project-menu twin (held, below) would use
+the same row; a view in a main-menu submenu is unverified.
 
 ## First cut
 
@@ -299,8 +321,8 @@ token field, tag suggestions. Finder already edits tag names.
 Two independent reviews (a Mac-native taste pass and a parsimony pass) of this plan and
 the mockup. Taken up above: the parked flag; read-only first; read per activation, never
 in a cell; skip unreachable projects; the whole-index rule; the run ring; the submenu as
-a menu with a menu-bar twin (now the native palette menu, which also answers the
-Mac review's keyboard and VoiceOver blocker); undo; VoiceOver in the first visible slice; no drive
+a menu with a menu-bar twin (then the native palette menu, now our own row: VoiceOver
+by hand, and no keyboard inside the row, as in Finder's; see Menus); undo; VoiceOver in the first visible slice; no drive
 copy until a drive is seen dropping tags. Not taken up, owner's call:
 
 - **Dots that hug the name, no aligned column** (parsimony): no count slot, no antenna
@@ -345,9 +367,12 @@ the column from 2b (owner's call), and a VoiceOver label that is the bare list o
   unchanged and logs; whether that reads as a dead control is a question for use.
 - **Our own write and the folder watcher.** Whether a `setxattr` on the project folder
   wakes its watcher into a rescan per tick is unmeasured; harmless if so, but look.
-- **The palette in use:** seen in a running menu by the owner (11 Dec 2026): it draws,
-  hover grows the swatch, and on macOS 27 the marks are off-centre (above). Keyboard
-  and VoiceOver not yet tried. The presenting item's title is empty for now.
-- **New copy:** the palette's presenting item needs a title (probably spoken by
-  VoiceOver, not drawn); if so, **Finder Tags** needs a key in all locales. A "this
+- **The row in use:** our own row replaced the stock palette (11 Dec 2026), rendered
+  offscreen on 15, 26 and 27 (`docs/research/nsmenu-palette-macos27/our-row.png`),
+  clicked with synthetic events on all three and by hand in a probe app on 27; not yet
+  used by hand in the app itself, nor with VoiceOver running. The menu item's title is
+  empty for now.
+- **New copy:** the row's menu item may need a title for VoiceOver; if so, **Finder
+  Tags** needs a key in all locales. Finder's hover caption ("Add “Red”") is the same
+  question (Menus). A "this
   drive doesn't keep Finder tags" line is not written until a drive is seen dropping them.

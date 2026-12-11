@@ -89,7 +89,8 @@
    "version": {
     "field": "schema",
     "current": 1,
-    "constant": "bristlenose.study_marker:SCHEMA"
+    "constant": "bristlenose.study_marker:SCHEMA",
+    "on_newer": "refuse"
    },
    "older_build_on_newer": "read as absent (study_marker.py), so a build may mint a new study id: the reason R7 forbids bumping it while builds up to 0.49.0 are in use",
    "since": "0.38.0"
@@ -133,7 +134,8 @@
    "version": {
     "field": "version",
     "current": 3,
-    "constant": "bristlenose.session_registry:REGISTRY_VERSION"
+    "constant": "bristlenose.session_registry:REGISTRY_VERSION",
+    "on_newer": "refuse"
    },
    "older_build_on_newer": "refuse (session_registry.py)",
    "since": "0.33.0"
@@ -156,7 +158,8 @@
    "version": {
     "field": "version",
     "current": 1,
-    "constant": "bristlenose.session_registry:CARRIED_STARTS_VERSION"
+    "constant": "bristlenose.session_registry:CARRIED_STARTS_VERSION",
+    "on_newer": "refuse"
    },
    "older_build_on_newer": "ignored: an older build never reads it, and the starts are lost to that run",
    "since": "0.33.0"
@@ -221,7 +224,8 @@
    "version": {
     "field": "schema_version",
     "current": 1,
-    "constant": "bristlenose.manifest:PipelineManifest.schema_version"
+    "constant": "bristlenose.manifest:PipelineManifest.schema_version",
+    "on_newer": "refuse"
    },
    "older_build_on_newer": "unknown fields dropped on rewrite; an unreadable one reads as absent, so stages re-run (manifest.py)",
    "since": "0.10.2"
@@ -245,7 +249,8 @@
    "version": {
     "field": "schema_version",
     "current": 1,
-    "constant": "bristlenose.events:SCHEMA_VERSION"
+    "constant": "bristlenose.events:SCHEMA_VERSION",
+    "on_newer": "refuse"
    },
    "older_build_on_newer": "fail closed on a known event that no longer fits",
    "since": "0.15.0"
@@ -414,12 +419,14 @@
     "session-speakers.json": {
      "field": "version",
      "current": 2,
-     "constant": "bristlenose.people:SESSION_SPEAKERS_VERSION"
+     "constant": "bristlenose.people:SESSION_SPEAKERS_VERSION",
+     "on_newer": "refuse"
     },
     "discussion.json": {
      "field": "version",
      "current": 1,
-     "constant": "bristlenose.discussion.models:RECORD_VERSION"
+     "constant": "bristlenose.discussion.models:RECORD_VERSION",
+     "on_newer": "refuse"
     }
    }
   },
@@ -484,7 +491,8 @@
    "version": {
     "field": "version",
     "current": 1,
-    "constant": "bristlenose.utils.scene_colour:VERSION"
+    "constant": "bristlenose.utils.scene_colour:VERSION",
+    "on_newer": "rebuild"
    },
    "older_build_on_newer": "recomputed (cache key)",
    "since": "0.35.0"
@@ -507,7 +515,8 @@
    "version": {
     "field": "version",
     "current": 2,
-    "constant": "bristlenose.utils.scene_strip:VERSION"
+    "constant": "bristlenose.utils.scene_strip:VERSION",
+    "on_newer": "rebuild"
    },
    "older_build_on_newer": "recomputed (cache key)",
    "since": "0.38.0"
@@ -530,7 +539,8 @@
    "version": {
     "field": "version",
     "current": 1,
-    "constant": "bristlenose.utils.turn_frames:VERSION"
+    "constant": "bristlenose.utils.turn_frames:VERSION",
+    "on_newer": "rebuild"
    },
    "older_build_on_newer": "recomputed (cache key)",
    "since": "0.38.0"
@@ -553,7 +563,8 @@
    "version": {
     "field": "version",
     "current": 1,
-    "constant": "bristlenose.transcription_quality:RECORD_VERSION"
+    "constant": "bristlenose.transcription_quality:RECORD_VERSION",
+    "on_newer": "ignore"
    },
    "older_build_on_newer": "ignored (only the current version is read)",
    "since": "0.38.0"
@@ -578,7 +589,8 @@
    "version": {
     "field": "version",
     "current": 5,
-    "constant": "bristlenose.screen_text:INDEX_VERSION"
+    "constant": "bristlenose.screen_text:INDEX_VERSION",
+    "on_newer": "rebuild"
    },
    "older_build_on_newer": "older indexes deleted; a newer one is kept",
    "since": "0.38.0"

@@ -326,11 +326,13 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 
 class StudyIsNewerError(RuntimeError):
-    """The study's database was migrated by a newer Bristlenose than this one.
+    """The study was written by a newer Bristlenose than this one.
 
-    Alembic cannot find the revision the database is stamped at, because this build
-    does not ship it. Opening it would mean guessing at a schema we have not seen,
-    so it is refused (N147, 1 Nov 2026). Carries no path and no study content.
+    Its database is stamped at a revision this build does not ship, so Alembic can't
+    find it (N147, 1 Nov 2026); or, since plan step 4b, one of its versioned files is
+    at a version this build can't read (``persisted_register.newer_files``). Opening it
+    would mean guessing at a format we have not seen, so it is refused. Carries no
+    path and no study content.
     """
 
 
@@ -551,14 +553,22 @@ def refuse_a_newer_study(output_dir: Path) -> None:
     which moves and deletes folders, before ``init_db`` decides about the database.
     For a study a newer Bristlenose wrote, that recovery is the newer build's to do,
     by its own rules: an older build doing it first broke "a newer study is refused
-    untouched" (found by review, 11 Dec 2026). Both the study's database and the
-    set-aside one are read with a plain read-only connection; nothing is written.
+    untouched" (found by review, 11 Dec 2026). In the study and in the set-aside tree,
+    the versioned files the register marks ``on_newer: refuse`` are read first (plan
+    step 4b), then the databases, with a plain read-only connection; nothing is
+    written.
     """
+    from bristlenose.persisted_register import newer_files
     from bristlenose.server.study_format import StudyFormat, probe
     from bristlenose.utils.output_backup import backup_path_for
 
-    files = [tree / ".bristlenose" / "bristlenose.db"
-             for tree in (output_dir, backup_path_for(output_dir))]
+    trees = (output_dir, backup_path_for(output_dir))
+    # A study is newer in its files too (plan step 4b): ``study.json`` at an unknown
+    # schema used to read as absent, so this build could mint the study a new id.
+    for tree in trees:
+        if newer_files(tree):
+            raise StudyIsNewerError("This study has files from a newer Bristlenose.")
+    files = [tree / ".bristlenose" / "bristlenose.db" for tree in trees]
     files = [f for f in files if f.is_file()]
     if not files:
         return

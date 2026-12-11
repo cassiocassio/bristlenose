@@ -26,8 +26,16 @@ def fixtures() -> list[Path]:
     one) sorts after the fixture it started from. Only a folder with both files counts,
     so a fixture half-written by the builder is not picked up.
     """
-    def key(p: Path) -> tuple[tuple[int, ...], ...]:
-        return tuple(tuple(int(x) for x in part[1:].split(".")) for part in p.name.split("+"))
+    def part_key(part: str) -> tuple[object, ...]:
+        # "v0.49.0" sorts by version; "upload-20261212-0a1b2c3d4e" (an uploaded build
+        # with no tag, R14) after every tag, by its commit date.
+        if part.startswith("upload-"):
+            _, date, sha = part.split("-", 2)
+            return (1, int(date), sha)
+        return (0, *(int(x) for x in part[1:].split(".")))
+
+    def key(p: Path) -> tuple[tuple[object, ...], ...]:
+        return tuple(part_key(part) for part in p.name.split("+"))
     return sorted((p for p in CORPUS.iterdir()
                    if (p / "bristlenose.db").is_file() and (p / "fixture.json").is_file()),
                   key=key)

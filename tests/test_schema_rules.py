@@ -160,3 +160,201 @@ def test_the_register_lists_every_migration_a_tag_shipped() -> None:
     assert shipped <= set(_register()), (
         f"{newest} shipped {sorted(shipped - set(_register()))} but the register does not "
         "list them. Run scripts/build-study-corpus.py")
+
+
+# --- R14: the register only grows, and every build that left is archived ------------------
+
+
+def test_every_entry_records_the_revision_ids_of_its_own_file() -> None:
+    """The register's chain is what check-migrations-frozen.py reads in an artefact."""
+    wrong = []
+    for name, entry in _register().items():
+        path = VERSIONS / name
+        if "revision" not in entry or "down_revision" not in entry:
+            wrong.append(f"{name}: no revision ids")
+        elif path.exists() and _blob_id(path) == entry["blob"] and (
+                entry["revision"], entry["down_revision"]) != (
+                _module_attr(path, "revision"), _module_attr(path, "down_revision")):
+            wrong.append(f"{name}: ids differ from the file's")
+    assert not wrong, "\n".join(wrong)
+
+
+def test_every_uploaded_build_has_an_archived_study() -> None:
+    """A beta that reached testers made studies; their format is in the corpus (R14)."""
+    corpus = ROOT / "tests" / "fixtures" / "study-corpus"
+    archived = {u["commit"] for f in corpus.glob("*/fixture.json")
+                for u in json.loads(f.read_text(encoding="utf-8")).get("uploads", [])}
+    uploads = {e[k].split(":", 1)[1] for e in _register().values()
+               for k in ("first_released", "latest_release") if e[k].startswith("upload:")}
+    assert uploads <= archived, (
+        f"uploaded builds {sorted(uploads - archived)} have no archived study. "
+        "Run `scripts/build-study-corpus.py --ref <commit>` and commit the corpus")
+
+
+def _register_history() -> list[tuple[str, dict[str, dict]]]:
+    try:
+        shas = subprocess.run(
+            ["git", "-C", str(ROOT), "log", "--format=%H", "--", str(REGISTER.relative_to(ROOT))],
+            capture_output=True, text=True, timeout=30, check=True).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out = []
+    for sha in shas:
+        text = subprocess.run(["git", "-C", str(ROOT), "show", f"{sha}:{REGISTER.relative_to(ROOT)}"],
+                              capture_output=True, text=True, timeout=30, check=True).stdout
+        out.append((sha[:10], json.loads(text)["migrations"]))
+    return out
+
+
+def test_the_register_only_ever_grows() -> None:
+    """Append-only: no committed version of the register lost or changed an entry (R2, R14)."""
+    history = _register_history()
+    if not history:
+        pytest.skip("the register has no git history in this checkout")
+    now = _register()
+    lost = []
+    for sha, old in history:
+        for name, entry in old.items():
+            cur = now.get(name)
+            if cur is None:
+                lost.append(f"{name}: in {sha}, gone now")
+            elif (cur["blob"], cur["first_released"]) != (entry["blob"], entry["first_released"]):
+                lost.append(f"{name}: changed since {sha}")
+    assert not lost, ("The register is append-only; a mistake in a migration is fixed by a new "
+                      "migration, never by editing its entry:\n" + "\n".join(lost))
+
+
+def _load_corpus_script():
+    import importlib.util  # noqa: PLC0415
+    spec = importlib.util.spec_from_file_location(
+        "bn_build_study_corpus", ROOT / "scripts" / "build-study-corpus.py")
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _mig(rev: str, down: str | None, extra: str = "") -> str:
+    return f'revision = "{rev}"\ndown_revision = {down!r}\n{extra}'
+
+
+def test_the_register_freezes_appends_and_refuses_in_a_scratch_repo(tmp_path, monkeypatch) -> None:
+    """build-study-corpus.py's rules on a real git history: append, fork, edit, removal."""
+    corpus = _load_corpus_script()
+    monkeypatch.setattr(corpus, "ROOT", tmp_path)
+    versions = tmp_path / "bristlenose" / "server" / "alembic" / "versions"
+    versions.mkdir(parents=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.email=t@t", "-c",
+                               "user.name=t", *args], capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def commit(files: dict[str, str], tag: str | None = None) -> str:
+        for f in versions.glob("*.py"):
+            f.unlink()
+        for name, text in files.items():
+            (versions / name).write_text(text, encoding="utf-8")
+        git("add", "-A")
+        git("commit", "-q", "--allow-empty", "-m", "x")
+        if tag:
+            git("tag", tag)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q")
+    a, b = _mig("001", None), _mig("002", "001")
+    commit({"001_a.py": a}, "v1.0.0")
+    commit({"001_a.py": a, "002_b.py": b}, "v1.1.0")
+
+    entries: dict[str, dict] = {}
+    assert corpus.merge_tags(entries, ["v1.0.0", "v1.1.0"]) == ["001_a.py", "002_b.py"]
+    assert entries["001_a.py"]["latest_release"] == "v1.1.0"
+    assert entries["002_b.py"]["first_released"] == "v1.1.0"
+
+    # An upload whose new migration follows the head is frozen as upload:<commit>.
+    c = _mig("abc123abc123", "002")
+    sha = commit({"001_a.py": a, "002_b.py": b, "003_c.py": c})
+    assert corpus.register_upload(entries, sha) == ["003_c.py"]
+    assert entries["003_c.py"]["first_released"] == f"upload:{sha}"
+
+    # A sibling on the same parent is a fork: two published heads.
+    fork = commit({"001_a.py": a, "002_b.py": b, "003_c.py": c,
+                   "004_d.py": _mig("def456def456", "002")})
+    with pytest.raises(corpus.RegisterError, match="One published head"):
+        corpus.register_upload(dict(entries), fork)
+
+    # So are two new migrations on the head: two branches each freezing one on the same parent.
+    twins = commit({"001_a.py": a, "002_b.py": b, "003_c.py": c,
+                    "005_e.py": _mig("aaa111aaa111", "abc123abc123"),
+                    "006_f.py": _mig("bbb222bbb222", "abc123abc123")})
+    with pytest.raises(corpus.RegisterError, match="more than one of them"):
+        corpus.register_upload(dict(entries), twins)
+
+    # Editing a frozen migration is refused, whoever ships it.
+    edited = commit({"001_a.py": a, "002_b.py": b, "003_c.py": c + "# changed\n"})
+    with pytest.raises(corpus.RegisterError, match="never changes"):
+        corpus.register_upload(dict(entries), edited)
+    git("tag", "v1.2.0")
+    with pytest.raises(corpus.RegisterError, match="never changes"):
+        corpus.merge_tags(dict(entries), ["v1.2.0"])
+
+    # So is a build without a migration a study may already have.
+    without = commit({"001_a.py": a, "002_b.py": b})
+    with pytest.raises(corpus.RegisterError, match="lacks registered migrations"):
+        corpus.register_upload(dict(entries), without)
+
+    # A tag no newer than an entry's latest release is history the register is past.
+    entries["001_a.py"]["blob"] = "0" * 40
+    assert corpus.merge_tags(entries, ["v1.0.0"]) == []
+
+
+def test_an_upload_then_its_tag_and_main_never_writes_on_check_or_refusal(tmp_path, monkeypatch) -> None:
+    """The tag that follows a beta moves latest_release on and keeps first_released; ``--check``
+    writes nothing; a refused tag saves nothing."""
+    import sys
+
+    corpus = _load_corpus_script()
+    monkeypatch.setattr(corpus, "ROOT", tmp_path)
+    monkeypatch.setattr(corpus, "REGISTER", tmp_path / "register.json")
+    monkeypatch.setattr(corpus, "CORPUS", tmp_path / "corpus")
+    (tmp_path / "corpus").mkdir()
+    versions = tmp_path / "bristlenose" / "server" / "alembic" / "versions"
+    versions.mkdir(parents=True)
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(tmp_path), "-c", "user.email=t@t", "-c",
+                               "user.name=t", *args], capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    git("init", "-q")
+    (versions / "001_a.py").write_text(_mig("001", None), encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "x")
+    git("tag", "v1.0.0")
+    (versions / "002_b.py").write_text(_mig("abcabcabcabc", "001"), encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-q", "-m", "beta")
+    beta = git("rev-parse", "HEAD")
+
+    entries: dict[str, dict] = {}
+    corpus.merge_tags(entries, ["v1.0.0"])
+    corpus.register_upload(entries, beta)
+    corpus.save_register(entries)
+    git("tag", "v1.1.0")  # the release that follows the beta, same migration
+    saved = corpus.REGISTER.read_bytes()
+
+    monkeypatch.setattr(sys, "argv", ["build-study-corpus.py", "--check"])
+    assert corpus.main() == 1  # stale: v1.1.0 is not in the register yet
+    assert corpus.REGISTER.read_bytes() == saved
+
+    entries = corpus.load_register()
+    corpus.merge_tags(entries, ["v1.0.0", "v1.1.0"])
+    assert entries["002_b.py"]["first_released"] == f"upload:{beta}"
+    assert entries["002_b.py"]["latest_release"] == "v1.1.0"
+
+    (versions / "002_b.py").write_text(_mig("abcabcabcabc", "001", "# edited\n"), encoding="utf-8")
+    git("commit", "-qam", "edit a frozen migration")
+    git("tag", "v1.2.0")
+    monkeypatch.setattr(sys, "argv", ["build-study-corpus.py"])
+    assert corpus.main() == 1  # refused: v1.2.0 edits a shipped migration
+    assert corpus.REGISTER.read_bytes() == saved

@@ -29,7 +29,13 @@ trap 'rm -rf "$TMP"' EXIT
 PASS=0; FAIL=0
 
 # --- the scratch scripts directory: the real gate + report.sh, and stub sibling gates ----------------
-S="$TMP/scripts"; mkdir -p "$S" "$TMP/bin"
+# The gate reaches the repository's scripts/ as ../../scripts from its own directory, so the
+# scratch copy sits at desktop/scripts and a stub frozen-migrations checker at scripts/.
+S="$TMP/desktop/scripts"; mkdir -p "$S" "$TMP/bin" "$TMP/scripts"
+printf '%s\n' '#!/usr/bin/env python3' 'import os, sys' \
+    'if os.environ.get("STUB_FROZEN", "ok") == "ok": print("migrations frozen: ok"); sys.exit(0)' \
+    'print("migrations frozen: REFUSED"); print("  030_x.py: not frozen (stub)"); sys.exit(1)' \
+    > "$TMP/scripts/check-migrations-frozen.py"
 cp "$SCRIPT_DIR/check-dmg-shippable.sh" "$SCRIPT_DIR/report.sh" "$S/"
 [ -f "$SCRIPT_DIR/sink.sh" ] && cp "$SCRIPT_DIR/sink.sh" "$S/"
 for sib in check-mcp-helper:STUB_MCP check-speech-helper:STUB_SPEECH check-sidecar-mlx-floor:STUB_MLX; do
@@ -137,6 +143,8 @@ run "an image whose signature does not verify is refused" 1 "codesign --verify f
 run "an image with no stapled ticket is refused" 1 "no ticket stapled" "$DMG" "$GOOD" STUB_STAPLE=bad
 run "an image Gatekeeper rejects is refused (the 4 Aug incident)" 1 "image Gatekeeper" "$DMG" "$GOOD" STUB_GK_IMG=bad
 run "an image that will not mount is refused" 1 "hdiutil could not attach" "$DMG" "$GOOD" STUB_MOUNT=bad
+run "an image whose migrations are all frozen passes that row" 0 "every migration in the sidecar registered" "$DMG" "$GOOD"
+run "an image carrying a migration that is not frozen is refused" 1 "030_x.py: not frozen" "$DMG" "$GOOD" STUB_FROZEN=bad
 
 EMPTY="$TMP/tree-empty"; mkdir -p "$EMPTY"
 run "an image with no app at its root is refused" 1 "no .app found" "$DMG" "$EMPTY"

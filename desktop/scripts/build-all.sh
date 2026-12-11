@@ -260,6 +260,19 @@ if [ "$SIGN_IDENTITY" != "-" ]; then
     bn_check 1 ok "release holds" "none open on app-store"
 fi
 
+# 1c-ter. Migrations frozen (docs/design-schema-evolution.md R14). A signed build is
+# uploaded to TestFlight, where it upgrades testers' studies; a migration it carries must
+# already be registered and its study format archived, or the next build may change it
+# under them. check-pkg-shippable.sh repeats this on the app inside the .pkg.
+if [ "$SIGN_IDENTITY" != "-" ]; then
+    if ! _bn_frozen_out=$(python3 "$ROOT/scripts/check-migrations-frozen.py" 2>&1); then
+        echo "error: migrations not frozen — this build cannot leave the machine:" >&2
+        echo "$_bn_frozen_out" >&2
+        exit 1
+    fi
+    bn_check 1 ok "migrations frozen" "every migration registered, head archived"
+fi
+
 if [ "$SIGN_IDENTITY" = "-" ]; then
     bn_check 1 warn "signing identity" \
         "ad-hoc (SIGN_IDENTITY=-) — identity, profile and notarytool checks SKIPPED"

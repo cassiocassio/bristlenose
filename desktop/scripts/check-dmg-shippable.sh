@@ -192,6 +192,15 @@ else
         fail "sidecar MLX floor" "$(printf '%s' "$MLX_OUT" | { grep FAIL || tail -1; } | head -1 | sed 's/^ *//')"
     fi
 
+    # Migrations frozen (docs/design-schema-evolution.md R14). A .dmg reaches
+    # researchers with no tag, so every migration in its sidecar must already be
+    # registered with the same text and its study format archived.
+    if FROZEN_OUT="$(python3 "$SCRIPT_DIR/../../scripts/check-migrations-frozen.py" "$INNER_APP" 2>&1)"; then
+        pass "migrations frozen" "every migration in the sidecar registered, head archived"
+    else
+        fail "migrations frozen" "$(printf '%s' "$FROZEN_OUT" | { grep -v '^migrations frozen: REFUSED' || tail -1; } | head -1 | sed 's/^ *//')"
+    fi
+
     # No model in the bundle. Every release to 0.49.0 shipped Resources/models: a
     # faster-whisper small.en (483 MB, two thirds of the .dmg) left from the
     # February alpha, which nothing could load, since the sidecar is MLX-only.

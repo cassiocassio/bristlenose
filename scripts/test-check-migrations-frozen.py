@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Self-test for check-migrations-frozen.py: drive every refusal red, and the passes green.
+
+Each case builds a scratch repository root (register, one archived fixture, migration
+files) and asserts the exit code AND the line that explains it, so a case cannot pass
+on the wrong refusal. Artefacts are checked as an .app-shaped directory, a wheel and
+an sdist. Then it pins the callers: the checker is only a gate while every route a
+build can leave by runs it.
+
+Run by tests/test_gate_selftests.py with the rest of the suite.
+Exit: 0 every case behaved · 1 at least one did not.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+CHECKER = HERE / "check-migrations-frozen.py"
+SUFFIX = "bristlenose/server/alembic/versions/"
+
+#: Every route by which a build can leave the machine (R14), and the invocation it must
+#: carry on a line that is not a comment. Text, so a call moved under a guard that never
+#: runs still passes here: the pkg and dmg self-tests prove those two by behaviour.
+CALLERS = {
+    "desktop/scripts/build-all.sh": 'python3 "$ROOT/scripts/check-migrations-frozen.py"',
+    "desktop/scripts/build-dmg.sh": 'python3 "$ROOT/scripts/check-migrations-frozen.py"',
+    "desktop/scripts/check-pkg-shippable.sh":
+        'python3 "$ROOT/scripts/check-migrations-frozen.py" "$APP"',
+    "desktop/scripts/check-dmg-shippable.sh":
+        'python3 "$SCRIPT_DIR/../../scripts/check-migrations-frozen.py" "$INNER_APP"',
+    "desktop/Bristlenose/Bristlenose.xcodeproj/project.pbxproj":
+        r'/usr/bin/python3 \"${SRCROOT}/../../scripts/check-migrations-frozen.py\" '
+        r'\"${PROJECT_DIR}/Resources/bristlenose-sidecar\" || exit 1',
+    ".github/workflows/release.yml":
+        "run: python scripts/check-migrations-frozen.py dist/*.whl dist/*.tar.gz",
+    ".github/workflows/snap.yml": "run: python3 scripts/check-migrations-frozen.py",
+}
+
+
+def calls(path: str, needle: str) -> bool:
+    text = (ROOT / path).read_text(encoding="utf-8")
+    if path.endswith(".pbxproj"):  # one shellScript string; comments are "\n# ..." in it
+        return any(needle in part and not part.lstrip().startswith("#")
+                   for part in text.split("\\n"))
+    return any(needle in line and not line.lstrip().startswith("#")
+               for line in text.splitlines())
+
+results: list[tuple[str, bool, str]] = []
+
+
+def mig(rev: str, down: str | None, body: str = "") -> bytes:
+    return (f'"""m {rev}"""\nrevision = "{rev}"\ndown_revision = {down!r}\n'
+            f"def upgrade():\n    pass{body}\n").encode()
+
+
+def blob(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()  # noqa: S324
+
+
+FILES = {"001_a.py": mig("001", None), "002_b.py": mig("002", "001")}
+
+
+def make_root(tmp: Path, *, files: dict[str, bytes] | None = None,
+              registered: dict[str, bytes] | None = None, archived_rev: str = "002",
+              with_revisions: bool = True) -> Path:
+    root = tmp / "root"
+    shutil.rmtree(root, ignore_errors=True)
+    versions = root / SUFFIX
+    versions.mkdir(parents=True)
+    (versions / "__init__.py").write_bytes(b"")
+    for name, data in (FILES if files is None else files).items():
+        (versions / name).write_bytes(data)
+    entries = {}
+    for name, data in (FILES if registered is None else registered).items():
+        e: dict[str, str | None] = {
+            "first_released": "v1.0.0", "latest_release": "v1.0.0", "blob": blob(data)}
+        if with_revisions:
+            text = data.decode()
+            e["revision"] = text.split('revision = "')[1].split('"')[0]
+            down = text.split("down_revision = ")[1].split("\n")[0]
+            e["down_revision"] = None if down == "None" else down.strip("'\"")
+        entries[name] = e
+    fx = root / "tests" / "fixtures"
+    (fx / "study-corpus" / "v1.0.0").mkdir(parents=True)
+    (fx / "study-corpus" / "v1.0.0" / "bristlenose.db").write_bytes(b"")
+    (fx / "study-corpus" / "v1.0.0" / "fixture.json").write_text(
+        json.dumps({"tags": ["v1.0.0"], "alembic_revision": archived_rev}), encoding="utf-8")
+    (fx / "released-migrations.json").write_text(json.dumps({"migrations": entries}),
+                                                 encoding="utf-8")
+    return root
+
+
+def run(root: Path, *artefacts: Path) -> tuple[int, str]:
+    r = subprocess.run([sys.executable, str(CHECKER), "--root", str(root), *map(str, artefacts)],
+                       capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+def case(name: str, root: Path, want_code: int, want_line: str, *artefacts: Path) -> None:
+    code, out = run(root, *artefacts)
+    ok = code == want_code and want_line in out
+    results.append((name, ok, f"exit {code}, wanted {want_code} with {want_line!r}\n{out}"))
+
+
+def app_dir(tmp: Path, files: dict[str, bytes]) -> Path:
+    app = tmp / "Fake.app"
+    shutil.rmtree(app, ignore_errors=True)
+    d = app / "Contents/Resources/bristlenose-sidecar/_internal" / SUFFIX
+    d.mkdir(parents=True)
+    for name, data in files.items():
+        (d / name).write_bytes(data)
+        (d / "__pycache__").mkdir(exist_ok=True)
+        (d / "__pycache__" / (name + "c")).write_bytes(b"\0")
+    return app
+
+
+def wheel(tmp: Path, files: dict[str, bytes]) -> Path:
+    path = tmp / "bristlenose-9.9.9-py3-none-any.whl"
+    with zipfile.ZipFile(path, "w") as z:
+        for name, data in files.items():
+            z.writestr(SUFFIX + name, data)
+        z.writestr("bristlenose/__init__.py", b"")
+    return path
+
+
+def sdist(tmp: Path, files: dict[str, bytes], link: str | None = None) -> Path:
+    path = tmp / "bristlenose-9.9.9.tar.gz"
+    with tarfile.open(path, "w:gz") as t:
+        for name, data in files.items():
+            info = tarfile.TarInfo("bristlenose-9.9.9/" + SUFFIX + name)
+            info.size = len(data)
+            t.addfile(info, io.BytesIO(data))
+        if link:  # a hard-link member pip would extract as one more migration
+            info = tarfile.TarInfo("bristlenose-9.9.9/" + SUFFIX + link)
+            info.type = tarfile.LNKTYPE
+            info.linkname = "bristlenose-9.9.9/" + SUFFIX + "001_a.py"
+            t.addfile(info)
+    return path
+
+
+def git_root(tmp: Path) -> Path:
+    root = make_root(tmp)
+    for args in (["init", "-q"], ["add", "-A"],
+                 ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "x"]):
+        subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+    return root
+
+
+def main() -> int:
+    with tempfile.TemporaryDirectory(prefix="bn-frozen-") as t:
+        tmp = Path(t)
+        new = {**FILES, "003_c.py": mig("003", "002")}
+        edited = {**FILES, "002_b.py": mig("002", "001", "\n    # changed")}
+
+        case("intact tree", make_root(tmp), 0, "all registered; head archived")
+        case("a new migration is not frozen", make_root(tmp, files=new), 1, "003_c.py: not frozen")
+        case("an edited migration", make_root(tmp, files=edited), 1, "002_b.py: edited since v1.0.0")
+        case("a registered migration is missing", make_root(tmp, files={"001_a.py": FILES["001_a.py"]}),
+             1, "002_b.py: missing, but v1.0.0 shipped it")
+        case("the head is not archived", make_root(tmp, archived_rev="001"), 1,
+             "no study at revision 002 is archived")
+        forked = {**FILES, "003_c.py": mig("003", "001")}
+        case("two heads", make_root(tmp, files=forked, registered=forked), 1, "heads are ['002', '003']")
+        case("a register without revision ids", make_root(tmp, with_revisions=False), 2,
+             "without revision ids")
+        bad = make_root(tmp)
+        (bad / "tests/fixtures/released-migrations.json").write_text("{not json", encoding="utf-8")
+        case("an unreadable register", bad, 2, "cannot check")
+
+        root = make_root(tmp)
+        case("an intact app", root, 0, "all registered; head archived", app_dir(tmp, FILES))
+        case("an app with an edited migration", root, 1, "002_b.py: edited since",
+             app_dir(tmp, edited))
+        case("an app with no migrations", root, 1, "no migrations found", app_dir(tmp, {}))
+        case("an intact wheel", root, 0, "all registered; head archived", wheel(tmp, FILES))
+        case("a wheel with a new migration", root, 1, "003_c.py: not frozen", wheel(tmp, new))
+        case("an intact sdist", root, 0, "all registered; head archived", sdist(tmp, FILES))
+        case("an sdist missing a migration", root, 1, "002_b.py: missing",
+             sdist(tmp, {"001_a.py": FILES["001_a.py"]}))
+        case("an sdist with a link member among the migrations", root, 2,
+             "not a regular file", sdist(tmp, FILES, link="003_c.py"))
+        committed = git_root(tmp)
+        case("a committed freeze in a git checkout", committed, 0, "all registered; head archived")
+        register = committed / "tests/fixtures/released-migrations.json"
+        register.write_text(register.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        case("a freeze not yet committed", committed, 1, "the freeze is not committed")
+        not_an_artefact = tmp / "notes.txt"
+        not_an_artefact.write_text("x", encoding="utf-8")
+        case("something that is not an artefact", root, 2, "not a directory, wheel or sdist",
+             not_an_artefact)
+
+    # Not "this repository's tree passes": a migration is frozen when a build leaves, not
+    # when its file lands, so a tree with one not yet frozen is a normal day's work.
+    for path, needle in CALLERS.items():
+        results.append((f"caller {path}", calls(path, needle),
+                        f"{path} no longer runs the checker: {needle}"))
+
+    failed = [r for r in results if not r[1]]
+    for name, ok, detail in results:
+        print(f"{'ok  ' if ok else 'FAIL'} {name}")
+        if not ok:
+            print("     " + detail.replace("\n", "\n     "))
+    print(f"{len(results) - len(failed)}/{len(results)} cases behaved")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

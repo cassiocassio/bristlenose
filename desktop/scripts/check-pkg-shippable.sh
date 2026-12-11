@@ -141,6 +141,17 @@ else
     printf '%s\n' "$HOLD_OUT" | sed 's/^/        /' >&2
 fi
 
+# 3c. Migrations frozen (docs/design-schema-evolution.md R14): every migration in the
+# app's sidecar is registered with the same text and its study format archived, so a
+# TestFlight build never upgrades a tester's study with a migration a later build may
+# change. Checked on the artefact, not the tree: this is what ships.
+if FROZEN_OUT=$(python3 "$ROOT/scripts/check-migrations-frozen.py" "$APP" 2>&1); then
+    ok "migrations frozen" "every migration in the sidecar registered, head archived"
+else
+    die "migrations frozen" "this build carries a migration that is not frozen"
+    printf '%s\n' "$FROZEN_OUT" | sed 's/^/        /' >&2
+fi
+
 if [ "$GOT_ID" = "$BUNDLE_ID" ]; then
     ok "bundle identifier" "$GOT_ID"
 else

@@ -20,7 +20,12 @@ importing one day. The fixtures are the evidence; this script is how they were m
 Usage:
     .venv/bin/python scripts/build-study-corpus.py            # build missing fixtures
     .venv/bin/python scripts/build-study-corpus.py --tag v0.49.0
-    .venv/bin/python scripts/build-study-corpus.py --check    # list tags with no fixture
+    .venv/bin/python scripts/build-study-corpus.py --check    # writes nothing; exit 1 if a
+                                                              # tag has no fixture or the
+                                                              # register is behind the tags
+    .venv/bin/python scripts/build-study-corpus.py --ref HEAD --label "0.50.0 (7400)"
+        # before uploading a build that carries no tag: freeze its migrations and archive
+        # its study format (R14), then commit both, then build
 
 Stdlib only, apart from running each tag's code under this venv's interpreter.
 """
@@ -194,37 +199,160 @@ def seed(db: Path) -> dict[str, int]:
 
 
 # --- the released-migrations register ----------------------------------------------------
+#
+# The register is append-only (docs/design-schema-evolution.md R2, R14). An entry, once
+# written, keeps its blob and its first release forever; a later tag or upload may only
+# add entries, and only on top of the register's one head. Until 11 Dec 2026 the register
+# was rebuilt from the tags on every run, newest blob winning, so an edited migration that
+# reached a tag would have been blessed by the next run and R2's test would have passed.
+# 004_curation_section_identity.py is the one migration whose text changed across tags
+# (v0.20.0, v0.30.0, v0.37.0), before the register existed; it is recorded at the blob
+# v0.37.0 shipped, and the older tags' blobs are history, not a conflict.
 
 REGISTER = ROOT / "tests" / "fixtures" / "released-migrations.json"
 _VERSIONS = "bristlenose/server/alembic/versions/"
+_ABOUT = ("Every Alembic migration a build has shipped, release tags and uploaded betas alike, "
+          "written by scripts/build-study-corpus.py. Append-only: an entry never changes or "
+          "goes (docs/design-schema-evolution.md R2, R14); a mistake in a migration is fixed "
+          "by a new migration. Do not edit by hand.")
+UPLOAD = "upload:"
 
 
-def write_register(tags: list[str]) -> dict:
-    """Record every migration file each release shipped, as git blob ids.
+class RegisterError(Exception):
+    """A tag or upload would change or fork the register; nothing was written."""
 
-    For each file: the first release that shipped it, and its blob id in the newest
-    release that did. ``tests/test_schema_rules.py`` recomputes the blob id of the file
-    on disk and fails on any difference: a released migration never changes (R2).
+
+def load_register() -> dict[str, dict]:
+    if not REGISTER.exists():
+        return {}
+    return json.loads(REGISTER.read_text(encoding="utf-8"))["migrations"]
+
+
+def save_register(entries: dict[str, dict]) -> None:
+    REGISTER.write_text(json.dumps({"_about": _ABOUT, "migrations": dict(sorted(entries.items()))},
+                                   indent=1) + "\n", encoding="utf-8")
+
+
+def _files_at(ref: str) -> dict[str, str]:
+    """Migration file name -> git blob id, at ``ref``."""
+    out = {}
+    for line in _git("ls-tree", ref, _VERSIONS).splitlines():
+        meta, path = line.split("\t", 1)
+        name = path.rsplit("/", 1)[-1]
+        if name.endswith(".py") and name != "__init__.py":
+            out[name] = meta.split()[2]
+    return out
+
+
+def _revision_ids(source: str) -> tuple[str, str | None]:
+    """(revision, down_revision) read from a migration's text, without importing it."""
+    import ast  # noqa: PLC0415
+    found: dict[str, object] = {}
+    for node in ast.parse(source).body:
+        targets = (node.targets if isinstance(node, ast.Assign)
+                   else [node.target] if isinstance(node, ast.AnnAssign) and node.value else [])
+        for tgt in targets:
+            if isinstance(tgt, ast.Name) and tgt.id in ("revision", "down_revision"):
+                found[tgt.id] = ast.literal_eval(node.value)  # type: ignore[arg-type]
+    rev, down = found.get("revision"), found.get("down_revision")
+    if not isinstance(rev, str) or not (down is None or isinstance(down, str)):
+        raise RegisterError(f"cannot read revision/down_revision: {rev!r}, {down!r}")
+    return rev, down
+
+
+def _blob_revisions(blob: str) -> tuple[str, str | None]:
+    return _revision_ids(_git("cat-file", "blob", blob))
+
+
+def register_head(entries: dict[str, dict]) -> str | None:
+    """The one revision no registered migration names as its parent."""
+    revs = {e["revision"] for e in entries.values()}
+    downs = {e["down_revision"] for e in entries.values()}
+    heads = sorted(revs - downs)
+    if len(heads) > 1:
+        raise RegisterError(f"the register has {len(heads)} heads: {heads}")
+    return heads[0] if heads else None
+
+
+def _tag_key(label: str) -> tuple[int, ...] | None:
+    m = _TAG_RE.match(label)
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def _add_new(entries: dict[str, dict], new: dict[str, str], origin: str) -> list[str]:
+    """Add unregistered files (name -> blob) shipped by ``origin``, in chain order.
+
+    Each must take the register's head as its parent: one published head (R14). Two
+    branches that each freeze a migration on the same parent can never both reach
+    researchers, so the second one rebases before it ships.
     """
-    files: dict[str, dict] = {}
+    pending = {name: (blob, *_blob_revisions(blob)) for name, blob in new.items()}
+    added = []
+    while pending:
+        head = register_head(entries)
+        nxt = [n for n, (_b, _rev, down) in pending.items() if down == head]
+        if len(nxt) != 1:
+            raise RegisterError(
+                f"{origin} ships {sorted(pending)}, but the register's head is {head!r} and "
+                f"{'none' if not nxt else 'more than one'} of them takes it as its parent. "
+                "One published head: rebase the branch onto the newest registered migration")
+        name = nxt[0]
+        blob, rev, down = pending.pop(name)
+        entries[name] = {"first_released": origin, "latest_release": origin, "blob": blob,
+                         "revision": rev, "down_revision": down}
+        added.append(name)
+    return added
+
+
+def merge_tags(entries: dict[str, dict], tags: list[str]) -> list[str]:
+    """Fold release tags into the register; return the names added. Raises on a conflict.
+
+    A tag may add migrations and move an entry's ``latest_release`` forward; it may not
+    ship a registered migration with a different blob, unless the tag is no newer than
+    the entry's ``latest_release`` (history the register already records past).
+    """
+    added: list[str] = []
     for tag in tags:
-        for line in _git("ls-tree", tag, _VERSIONS).splitlines():
-            meta, path = line.split("\t", 1)
-            name = path.rsplit("/", 1)[-1]
-            if not name.endswith(".py") or name == "__init__.py":
+        files = _files_at(tag)
+        new = {}
+        for name, blob in files.items():
+            entry = entries.get(name)
+            if entry is None:
+                new[name] = blob
                 continue
-            blob = meta.split()[2]
-            entry = files.setdefault(name, {"first_released": tag})
-            entry["latest_release"] = tag
-            entry["blob"] = blob
-    REGISTER.write_text(json.dumps({
-        "_about": "Every Alembic migration a release has shipped, written by "
-                  "scripts/build-study-corpus.py from the release tags. A file listed "
-                  "here never changes (docs/design-schema-evolution.md R2); a mistake "
-                  "in one is fixed by a new migration. Do not edit by hand.",
-        "migrations": dict(sorted(files.items())),
-    }, indent=1) + "\n", encoding="utf-8")
-    return files
+            latest = _tag_key(entry["latest_release"])
+            if entry["blob"] != blob:
+                if latest is not None and _tag_key(tag) <= latest:  # type: ignore[operator]
+                    continue
+                raise RegisterError(
+                    f"{tag} ships {name} with blob {blob[:12]}, but {entry['first_released']} "
+                    f"shipped {entry['blob'][:12]}. A shipped migration never changes (R2)")
+            if latest is None or _tag_key(tag) > latest:  # type: ignore[operator]
+                entry["latest_release"] = tag
+        added += _add_new(entries, new, tag)
+    return added
+
+
+def register_upload(entries: dict[str, dict], commit: str) -> list[str]:
+    """Freeze every migration at ``commit`` before a build of it leaves the machine (R14)."""
+    files = _files_at(commit)
+    origin = UPLOAD + commit
+    gone = sorted(set(entries) - set(files))
+    if gone:
+        raise RegisterError(f"{commit[:12]} lacks registered migrations {gone}: a build without "
+                            "them cannot upgrade a study that has them")
+    changed = sorted(n for n, b in files.items() if n in entries and entries[n]["blob"] != b)
+    if changed:
+        raise RegisterError(f"{commit[:12]} changes registered migrations {changed}. A shipped "
+                            "migration never changes (R2): put the change in a new migration")
+    return _add_new(entries, {n: b for n, b in files.items() if n not in entries}, origin)
+
+
+def backfill_revisions(entries: dict[str, dict]) -> None:
+    """Record each entry's revision ids, read from its own registered blob."""
+    for entry in entries.values():
+        if "revision" not in entry:
+            entry["revision"], entry["down_revision"] = _blob_revisions(entry["blob"])
 
 
 # --- chained fixtures --------------------------------------------------------------------
@@ -312,6 +440,71 @@ def build_chains(tags: list[str]) -> None:
                 print(f"{name}: NEW (alembic {rev}, {outcome})", flush=True)
 
 
+# --- uploads ---------------------------------------------------------------------------
+#
+# A build that leaves the machine without a tag (TestFlight, a .dmg) is a release to
+# the people who run it (R14). Its study format is archived like a tag's: the commit's
+# own init_db, seeded; a commit whose database matches an existing fixture is added to
+# that fixture's "uploads" instead.
+
+def _upload_name(commit: str) -> str:
+    date = _git("show", "-s", "--format=%cd", "--date=format:%Y%m%d", commit).strip()
+    return f"upload-{date}-{commit[:10]}"
+
+
+def archive_upload(commit: str, label: str | None) -> int:
+    record = {"commit": commit, **({"label": label} if label else {})}
+    existing = _existing()
+    for name, meta in existing.items():
+        if any(u.get("commit") == commit for u in meta.get("uploads", [])):
+            print(f"{commit[:12]}: already archived in {name}")
+            return 0
+    with tempfile.TemporaryDirectory(prefix="bn-corpus-db-") as tmp:
+        db = Path(tmp) / "bristlenose.db"
+        try:
+            build_schema(commit, db)
+        except RuntimeError as exc:
+            print(f"{commit[:12]}: its init_db failed, nothing archived:\n{exc}", file=sys.stderr)
+            return 1
+        sig = schema_signature(db)
+        for name, meta in existing.items():
+            if meta.get("opened") or meta["schema_signature"] != sig:
+                continue
+            meta.setdefault("uploads", []).append(record)
+            (CORPUS / name / "fixture.json").write_text(json.dumps(meta, indent=1) + "\n",
+                                                       encoding="utf-8")
+            print(f"{commit[:12]}: same schema as {name}, recorded there")
+            return 0
+        import alembic  # noqa: PLC0415
+        import sqlalchemy  # noqa: PLC0415 — only for the provenance record
+        con = sqlite3.connect(db.absolute().as_uri() + "?mode=ro", uri=True)
+        try:
+            head = con.execute("select version_num from alembic_version").fetchone()[0]
+        finally:
+            con.close()
+        counts = seed(db)
+        name = _upload_name(commit)
+        dest = CORPUS / name
+        dest.mkdir(parents=True)
+        shutil.copy2(db, dest / "bristlenose.db")
+        meta = {
+            "built_by": f"scripts/build-study-corpus.py v{BUILDER_VERSION}",
+            "how": "the uploaded commit's own bristlenose/ tree, its init_db on an empty "
+                   "file, then synthetic rows in every column (seed)",
+            "tags": [],
+            "uploads": [record],
+            "source_commit": commit,
+            "alembic_revision": head,
+            "schema_signature": sig,
+            "rows": counts,
+            "runtime": {"python": sys.version.split()[0], "sqlite": sqlite3.sqlite_version,
+                        "sqlalchemy": sqlalchemy.__version__, "alembic": alembic.__version__},
+        }
+        (dest / "fixture.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+        print(f"{commit[:12]}: NEW fixture {name} (alembic {head})")
+    return 0
+
+
 # --- driver ----------------------------------------------------------------------------
 
 def _existing() -> dict[str, dict]:
@@ -327,17 +520,45 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="list tags no fixture covers; exit 1 if any")
     ap.add_argument("--chains", action="store_true",
                     help="also open each pre-Alembic fixture with every later release")
+    ap.add_argument("--ref", metavar="COMMIT",
+                    help="freeze the migrations at COMMIT and archive its study format, "
+                         "before a build of it is uploaded (TestFlight, a .dmg, PyPI)")
+    ap.add_argument("--label", help="with --ref: the version and build, e.g. '0.50.0 (7400)'")
     args = ap.parse_args()
 
-    write_register(released_tags())
+    entries = load_register()
+    backfill_revisions(entries)
+    before = json.dumps(entries, sort_keys=True)
+    try:
+        added = merge_tags(entries, released_tags())
+    except RegisterError as exc:
+        print(f"register: {exc}", file=sys.stderr)
+        return 1
     existing = _existing()
     covered = {t for f in existing.values() for t in f["tags"]}
     tags = args.tag or released_tags()
     missing = [t for t in tags if t not in covered]
     if args.check:
+        stale = json.dumps(entries, sort_keys=True) != before
+        for name in added:
+            print(f"the register does not list {name}, which a tag shipped")
+        if stale and not added:
+            print("the register is out of date with the tags")
         for t in missing:
             print(f"no fixture covers {t}")
-        return 1 if missing else 0
+        return 1 if (missing or stale) else 0
+    if args.ref:
+        commit = _git("rev-parse", f"{args.ref}^{{commit}}").strip()
+        try:
+            added += register_upload(entries, commit)
+        except RegisterError as exc:
+            print(f"register: {exc}", file=sys.stderr)
+            return 1
+        save_register(entries)
+        for name in added:
+            print(f"registered {name}")
+        return archive_upload(commit, args.label)
+    save_register(entries)
 
     by_sig = {f["schema_signature"]: name for name, f in existing.items() if not f.get("opened")}
     CORPUS.mkdir(parents=True, exist_ok=True)

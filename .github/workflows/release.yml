@@ -65,6 +65,12 @@ jobs:
       - name: Build sdist and wheel
         run: python -m build
 
+      # R14 (docs/design-schema-evolution.md): every migration the wheel and
+      # sdist carry is registered with the same text and its study format
+      # archived. Checked on the artefacts, which are what PyPI publishes.
+      - name: Migrations frozen
+        run: python scripts/check-migrations-frozen.py dist/*.whl dist/*.tar.gz
+
       # SBOMs scoped to what actually ships, not the CI venv. The Python
       # SBOM is generated from a clean install of the built wheel (runtime
       # deps only — no pytest/ruff/build tooling), unlike ci.yml's

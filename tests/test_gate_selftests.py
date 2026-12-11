@@ -20,6 +20,7 @@ _SELFTESTS = [
     "scripts/test-check-tracked-vs-gitignore.sh",
     "scripts/test-check-locales.py",
     "scripts/test-check-release-holds.py",
+    "scripts/test-check-migrations-frozen.py",
     "desktop/scripts/test-check-logging-hygiene.sh",
     "desktop/scripts/test-check-menu-routing.sh",
     "desktop/scripts/test-check-appearance-seam.sh",

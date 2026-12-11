@@ -65,6 +65,13 @@ jobs:
             echo "HEAD is not a release tag — version gets $(cat .snap-version-suffix)"
           fi
 
+      # R14 (docs/design-schema-evolution.md): a snap that can reach the store carries
+      # only frozen migrations. Only the runs that can publish (a dispatch, for edge; a
+      # tag, for stable): a migration is frozen when a build leaves, not when it lands.
+      - name: Migrations frozen
+        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        run: python3 scripts/check-migrations-frozen.py
+
       # SHA-pinned (supply-chain) — immutable commit, version tracked in comment.
       - uses: canonical/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79  # v1.3.0
         id: snapcraft

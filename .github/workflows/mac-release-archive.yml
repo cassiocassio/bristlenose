@@ -57,6 +57,11 @@ jobs:
           mkdir -p desktop/Bristlenose/Resources/bristlenose-sidecar
           touch desktop/Bristlenose/Resources/bristlenose-sidecar/bristlenose-sidecar
           chmod +x desktop/Bristlenose/Resources/bristlenose-sidecar/bristlenose-sidecar
+          # A Release build checks the sidecar's migrations are frozen (R14); the stub
+          # carries the registered ones, so a migration not yet frozen on main doesn't
+          # fail the rehearsal. A real archive carries the built sidecar's.
+          python3 scripts/copy-frozen-migrations.py \
+            desktop/Bristlenose/Resources/bristlenose-sidecar/_internal/bristlenose/server/alembic/versions
 
       - name: Generate build-info source
         run: desktop/scripts/generate-build-info.sh

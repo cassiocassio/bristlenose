@@ -81,6 +81,10 @@ build_app() {
     fi
     cc -o "$app/Contents/MacOS/Bristlenose" "$WORK/m.c" 2>/dev/null
     cp "$app/Contents/MacOS/Bristlenose" "$app/Contents/Resources/bristlenose-sidecar/bristlenose-sidecar"
+    # The frozen migrations, where PyInstaller puts them (row 3c). The registered copies,
+    # not the tree's: a migration not yet frozen must not turn this suite red.
+    python3 "$ROOT/scripts/copy-frozen-migrations.py" \
+        "$app/Contents/Resources/bristlenose-sidecar/_internal/bristlenose/server/alembic/versions" >&2
     cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -395,6 +399,12 @@ export BN_NM="$WORK/nm-broken"
 reject_case "nm fails → scan could not run" "✗.*Accelerate imports.*could not run" "$D"
 unset BN_NM
 
+# --- a migration edited after it shipped (R2, R14) ---------------------------
+D=$WORK/a5; mkdir -p "$D"; A=$(build_app "$D")
+printf '# edited after release\n' >> "$A/Contents/Resources/bristlenose-sidecar/_internal/bristlenose/server/alembic/versions/029_tag_overview_state.py"
+sign_app "$A" "$ENTS"
+reject_case "edited migration" "✗.*migrations frozen" "$D"
+
 # --- positive controls: the intact fixture passes every row above ------------
 # Without these, a row that always fails passes its negative case. The output is
 # captured once and read with a herestring, not a pipe: under pipefail `grep -q`
@@ -417,6 +427,7 @@ expect_row_passes "no extension in today's build → row passes" "✓.*extension
 expect_row_passes "no extension → BA adapter row passes" "✓.*BA adapter.*no extension"
 expect_row_passes "no models folder → row passes" "✓.*bundled model.*no Resources/models"
 expect_row_passes "no plain Accelerate import → row passes" "✓.*Accelerate imports.*no plain Accelerate import and no JIT"
+expect_row_passes "every migration frozen → row passes" "✓.*migrations frozen"
 
 # --- 9. usage: not a pkg ------------------------------------------------------
 if "$GATE" "$WORK/nope.pkg" >/dev/null 2>&1; then

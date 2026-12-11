@@ -254,6 +254,14 @@ ok "notarytool profile: $NOTARY_PROFILE"
 
 ok "target: $DMG_NAME  ·  team $TEAM_ID"
 
+# Migrations frozen (docs/design-schema-evolution.md R14). A .dmg reaches researchers
+# without a release tag, so a migration it carries must already be registered and its
+# study format archived; check-dmg-shippable.sh repeats this on the app in the image.
+_bn_frozen_out=$(python3 "$ROOT/scripts/check-migrations-frozen.py" 2>&1) \
+    || die "migrations not frozen — this build cannot leave the machine:
+$_bn_frozen_out"
+ok "migrations frozen"
+
 # ------------------------------------------------------------
 # 1b. Swift unit suite — the .dmg channel's gate
 # ------------------------------------------------------------

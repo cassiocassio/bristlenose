@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The wave</title>
+<style>
+:root{--bg:#f4f4f4;--panel:#fff;--ink:#161616;--muted:#525252;--line:#e0e0e0;--accent:#0f62fe;--hover:#e8e8e8;--ok:#198038;--go:#1fa84f;--must:#d02670;--should:#0a7fa8;--could:#6f6f6f;--warn:#8e6a00}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--panel:#262626;--ink:#f4f4f4;--muted:#a8a8a8;--line:#393939;--accent:#78a9ff;--hover:#333;--ok:#42be65;--go:#3ddc68;--must:#ff7eb6;--should:#33b1ff;--could:#a8a8a8;--warn:#f1c21b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px 16px 64px}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+h1:focus{outline:none}
+h2.earlier{font-size:14px;font-weight:600;margin:32px 0 8px}
+.sub{color:var(--muted);font-size:12px;margin:0 0 12px}
+#msg,.nudge{margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);background:var(--panel);font-size:13px}
+#msg{border-left:3px solid var(--warn)}
+#msg:empty{display:none}
+.nudge{color:var(--muted)}
+#msg button{all:unset;cursor:pointer;color:var(--accent);margin-left:8px;text-decoration:underline}
+#msg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
+@media (max-width:980px){.cols{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.cols{grid-template-columns:1fr}}
+.g .ring{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--muted);display:inline-block}
+.col{display:flex;flex-direction:column;gap:.25rem}
+.col h2{margin:0;padding:8px 12px;font-size:12px;font-weight:600;color:var(--muted);background:var(--panel);border:1px solid var(--line);display:flex;justify-content:space-between}
+.g{display:inline-flex;gap:6px;align-items:center;position:relative}
+.g svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.g.todo{color:var(--accent)}.g.todo svg{fill:currentColor}
+.g .go{width:11px;height:11px;border-radius:50%;background:var(--go);display:inline-block}
+.g .lab{color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 1.5px var(--panel)}
+.g .dot{margin-left:-9px;margin-top:-9px;margin-right:3px}
+.card{padding:8px 12px;background:var(--panel);border:1px solid var(--line);font-size:13px}
+.card[draggable=true]{cursor:grab}
+.card.drag{opacity:.5}
+.col.over h2{border-color:var(--accent)}
+.card,.empty{position:relative}
+.ins-before::before,.ins-after::after{content:"";position:absolute;left:0;right:0;height:2px;border-radius:1px;background:var(--accent);pointer-events:none}
+.ins-before::before{top:calc(-.125rem - 1px)}
+.ins-after::after{bottom:calc(-.125rem - 1px)}
+.card.landed{animation:landed 1.2s ease-out}
+@keyframes landed{from{box-shadow:0 0 0 2px var(--accent)}to{box-shadow:0 0 0 2px transparent}}
+@media (prefers-reduced-motion:reduce){.card.landed{animation:none;outline:1px solid var(--accent)}}
+.foot{display:flex;justify-content:flex-end;margin:8px 0 0}
+.trash{all:unset;cursor:pointer;color:var(--muted);padding:3px;border-radius:3px;display:inline-flex}
+.trash svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.trash:hover{color:var(--ink);background:var(--hover)}
+.trash:focus-visible,.confirm button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.trash[aria-disabled=true]{cursor:progress;opacity:.5}
+.confirm{border:1px solid var(--line);padding:8px 10px;font-size:12px;max-width:100%}
+.confirm p{margin:0 0 8px}
+.confirm:focus{outline:2px solid var(--accent);outline-offset:1px}
+.crow{display:flex;gap:8px;justify-content:flex-end}
+.confirm button{all:unset;cursor:pointer;font-size:12px;padding:2px 10px;border:1px solid var(--line);border-radius:3px}
+.confirm button:hover{background:var(--hover)}
+.confirm button[aria-disabled=true]{cursor:progress;opacity:.5}
+.pk{position:relative;display:inline-flex;align-items:center;align-self:center;font-size:12px;border:1px solid transparent;border-radius:999px;padding:0 6px;min-width:1.4em;justify-content:center;color:var(--muted)}
+.pk .v{pointer-events:none}
+.pk select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit}
+.pk-pri .v{font-weight:600}
+.pk-sz{font-size:10px;line-height:1.5;border-color:var(--line)}
+.pk.empty{border-color:transparent;opacity:0}
+.card:hover .pk.empty,.pk.empty:focus-within{opacity:.7}
+.card:hover .pk,.pk:focus-within{border-color:var(--line);background:var(--panel)}
+.pk:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.pk[aria-disabled=true]{cursor:progress}
+.row{display:flex;gap:8px;align-items:baseline}
+.t{flex:1;all:unset;cursor:pointer;flex:1;font-weight:600}
+.t:hover{text-decoration:underline}
+.t:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pk.pri-must{color:var(--must)}.pk.pri-should{color:var(--should)}.pk.pri-could{color:var(--could)}
+.s{color:var(--muted);font-size:12px;white-space:nowrap}
+.card.done .t{color:var(--muted);text-decoration:line-through}
+.body{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.body dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:0 12px}
+.body dd{margin:0 0 4px;color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:4px 12px;margin:8px 0 0}
+.acts button,.more{all:unset;cursor:pointer;color:var(--accent);font-size:12px;text-decoration:underline}
+.acts button[aria-disabled=true]{cursor:progress;opacity:.5}
+.acts button:focus-visible,.more:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.x{all:unset;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:0 4px;border-radius:2px;align-self:flex-start}
+.x:hover{color:var(--ink);background:var(--hover)}
+.x:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.x[aria-disabled=true]{cursor:progress;opacity:.5}
+.text{margin:6px 0 0;color:var(--ink);font-size:12px}
+.text p{margin:0 0 8px}
+.empty{background:var(--panel);border:1px solid var(--line);padding:16px 12px;color:var(--muted);font-size:13px}
+.empty a{color:var(--accent)}
+details.w0{background:var(--panel);border:1px solid var(--line)}
+details.w0>summary{cursor:pointer;padding:8px 12px;font-size:13px;list-style:none}
+details.w0>summary::-webkit-details-marker{display:none}
+details.w0>summary::before{content:"\25B8\00a0\00a0"}
+details.w0[open]>summary::before{content:"\25BE\00a0\00a0"}
+details.w0>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ws{padding:0 12px 12px}
+.ws h3{margin:12px 0 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.w0row{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:13px}
+.w0row.done .t{color:var(--muted)}
+.w0row .wait{color:var(--warn);font-size:12px}
+.w0note{margin:2px 0 6px 22px;font-size:12px;color:var(--muted);white-space:pre-wrap}
+.ic{width:14px;flex:none;display:inline-flex;align-items:center;color:var(--muted);position:relative}
+.ic svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.ic.todo,.ic.doing{color:var(--accent)}.ic.todo svg,.ic.doing svg{fill:currentColor}
+.ic .dot{position:absolute;right:-3px;bottom:-2px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="top" tabindex="-1">The wave</h1>
+<p class="sub" id="sub"></p>
+<p id="msg" role="status" aria-live="polite"></p>
+<p class="vh" id="ok" role="status" aria-live="polite"></p>
+<p class="nudge" id="nudge" role="status" hidden></p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="f" viewBox="0 0 16 16"><path d="M3.5 14V2.5M3.5 3h8.2l-1.7 3 1.7 3H3.5"/></symbol>
+  <symbol id="bin" viewBox="0 0 16 16"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5"/></symbol>
+  <symbol id="tk" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7"/></symbol>
+</svg>
+<div class="cols" id="cols"></div>
+<h2 class="earlier">Earlier</h2>
+<div id="w0"></div>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("data").textContent);
+  var ITEMS = DATA.items || [], BY = {}, seq = 0, busy = {}, openCard = {}, asked = {}, again = false;
+  ITEMS.forEach(function (d) { BY[d.h] = d; });
+  var KEYM = document.querySelector('meta[name="bn-wave"]'), KEY = KEYM ? KEYM.content : "";
+  var CARDS = ITEMS.filter(function (d) { return d.w; }).map(function (d) { return { h: d.h, card: d.card, state: d.w, sz: d.sz || null }; });
+  var COLS = [["todo", "To do", "Nothing waiting."], ["doing", "In progress", "Nothing in progress."], ["done", "Done", "Nothing done yet."], ["ice", "Icebox", "Nothing parked."]];
+  var CAP = 12;
+  var MOS = { Must: "M", Should: "S", Could: "C", "Won't": "W", Icebox: "I" };
+  var RELOAD = { no_such_item: 1, no_such_card: 1, marker_moved: 1, ambiguous: 1, duplicate_card: 1 };
+  var WORDS = {
+    ambiguous: "Two items have exactly the same first line, so I can't tell which one you mean. Change one of them in 100days.md. Nothing was written.",
+    duplicate_card: "Two lines in 100days.md carry the same card number. Change one of them. Nothing was written.",
+    file_changed: "100days.md changed while I was writing, so nothing was written. Try again.",
+    no_such_item: "That item has moved or changed since this page was built. Nothing was written.",
+    no_such_card: "That card is no longer in the wave file. Nothing was written.",
+    marker_moved: "The marker for that card isn't at the end of its line any more, so I left it alone. Nothing was written. Fix it in 100days.md.",
+    done_locked: "A done item stays put. Move it back to To do first.",
+    wave_off: "The wave isn't switched on for this copy of the file. Nothing was written.",
+    file_changed_late: "Another program saved 100days.md at the same moment. Your move is written, and that program's version is kept in the backups folder in a file named LATE. Check the file.",
+    file_changed_late_lost: "Another program saved 100days.md at the same moment, and I could not keep its version. Your move is written. Check that your last edit is still in the file.",
+    hard_linked: "100days.md has more than one name on disk, so I won't rewrite it. Nothing was written.",
+    symlink: "100days.md is a shortcut to another file, so I won't rewrite it. Nothing was written.",
+    line_too_long: "That item's first line is too long for me to mark safely. Nothing was written.",
+    not_utf8: "100days.md has a character I can't read, so I won't touch it. Nothing was written.",
+    write_failed: "The file could not be written (a locked file, a full disk or a read-only folder). Nothing was written.",
+    busy: "Another program is writing 100days.md right now. Nothing was written. Try again in a moment.",
+    status_unsupported: "That item's title isn't written as plain bold text, so I can't strike it through safely. Change it in 100days.md. Nothing was written.",
+    odd_layout: "A loose line sits right next to that item, or next to its new list, so I can't tell which lines belong to it. Nothing was written.",
+    too_big_to_delete: "That item is far longer than one item should be, so I won't remove it for you. Nothing was written.",
+    no_place: "That category has no list for that priority, and I don't make up headings. Nothing was written.",
+    ambiguous_target: "More than one list matches that, so I can't tell which you mean. Nothing was written.",
+    bad_target: "I can't set that value. Nothing was written.",
+    forbidden: "The home server refused that. Reload the page. Nothing was written.",
+    bad_reply: "The home server's answer wasn't something I could read. I can't tell whether that was written."
+  };
+  var NS = "http://www.w3.org/2000/svg";
+  function el(id) { return document.getElementById(id); }
+  function h(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function icon(id) {
+    var s = document.createElementNS(NS, "svg"); s.setAttribute("aria-hidden", "true");
+    var u = document.createElementNS(NS, "use"); u.setAttribute("href", "#" + id); s.appendChild(u); return s;
+  }
+  function glyph(state, withLabel) {
+    var g = h("span", "g " + state);
+    if (state === "doing") g.appendChild(h("i", "go")); else if (state === "ice") g.appendChild(h("i", "ring")); else g.appendChild(icon(state === "done" ? "tk" : "f"));
+    if (withLabel) g.appendChild(h("span", "lab", withLabel));
+    return g;
+  }
+  function say(text, reload) {
+    var m = el("msg"); m.textContent = text || "";
+    if (text && reload) { var b = h("button", "", "Reload the page"); b.type = "button"; b.addEventListener("click", function () { location.reload(); }); m.appendChild(b); }
+  }
+  function announce(text) { var o = el("ok"); o.textContent = ""; setTimeout(function () { o.textContent = text; }, 30); }
+  function anyBusy() { for (var k in busy) if (busy[k]) return true; return false; }
+  function api(method, path, body) {
+    var hd = { "X-Bn-Wave": KEY }; if (body) hd["Content-Type"] = "application/json";
+    return fetch(path, { method: method, headers: hd, body: body ? JSON.stringify(body) : undefined, cache: "no-store" })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, code: "bad_reply" }; }); });
+  }
+  function titleOfText(t) {
+    var first = String(t).split("\n")[0];
+    var m = first.match(/\*\*(.+?)\*\*/);
+    return (m ? m[1] : first.replace(/^- /, "")).replace(/~~/g, "").trim().slice(0, 110);
+  }
+  function fetchTitle(hash) {
+    if (asked[hash]) return;
+    asked[hash] = true;
+    api("GET", "/api/wave/text?h=" + hash).then(function (t) {
+      if (t.ok) { BY[hash] = { h: hash, title: titleOfText(t.text), cat: "", mos: "none", last: null }; draw(); } else asked[hash] = false;
+    }, function () { asked[hash] = false; });
+  }
+  function overlay() {
+    if (!KEY) return;
+    var mine = seq;
+    api("GET", "/api/wave").then(function (r) {
+      if (mine !== seq) { if (anyBusy()) again = true; else overlay(); return; }
+      if (!r.ok) { if (!el("msg").textContent) say("The cards are as of when this page was built: I couldn't read the file's current state."); return; }
+      CARDS = r.board.map(function (b) { return { h: b.h, card: b.card, state: b.state, sz: b.size || null }; });
+      CARDS.forEach(function (c) { if (!BY[c.h]) fetchTitle(c.h); });
+      draw();
+    }, function () { if (!el("msg").textContent) say("The cards are as of when this page was built: I can't reach the home server."); });
+  }
+  var dragging = null, askDelete = {};
+  function removeForGood(c) {
+    var k = c.card;
+    if (!KEY || busy[k]) return;
+    busy[k] = true; seq++; say(""); draw("x" + k);
+    function finish() { busy[k] = false; seq++; }
+    api("POST", "/api/wave", { op: "delete", card: k, h: c.h }).then(function (r) {
+      finish(); delete askDelete[k];
+      if (r.ok) { CARDS = CARDS.filter(function (x) { return x.card !== k; }); delete openCard[k]; announce("Removed from 100days.md."); draw("x" + k + ":gone"); }
+      else { say(WORDS[r.code] || "That didn't work, and I don't know why. I've re-read the file; what you see is what it says.", !!RELOAD[r.code]); draw("x" + k); }
+      if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
+    }, function () { finish(); delete askDelete[k]; say("I can't tell whether that was written. Showing what the file says now."); draw(); overlay(); });
+  }
+  function clearOver() { Array.prototype.forEach.call(document.querySelectorAll(".col.over,.ins-before,.ins-after"), function (s) { s.classList.remove("over", "ins-before", "ins-after"); }); }
+  var landed = null;
+  function showGap(sec, y) {            // the line goes in the gap nearest the pointer: above, between or below cards, never on one
+    Array.prototype.forEach.call(sec.querySelectorAll(".ins-before,.ins-after"), function (n) { n.classList.remove("ins-before", "ins-after"); });
+    var cs = Array.prototype.filter.call(sec.querySelectorAll(".card"), function (c) { return !c.classList.contains("drag"); }), before = null;
+    for (var i = 0; i < cs.length; i++) { var r = cs[i].getBoundingClientRect(); if (y < r.top + r.height / 2) { before = cs[i]; break; } }
+    if (before) before.classList.add("ins-before");
+    else if (cs.length) cs[cs.length - 1].classList.add("ins-after");
+    else { var em = sec.querySelector(".empty"); if (em) em.classList.add("ins-after"); }
+  }
+  function find(card) { for (var i = 0; i < CARDS.length; i++) if (CARDS[i].card === card) return CARDS[i]; return null; }
+  function isIce(c) { return (BY[c.h] || {}).mos === "Icebox"; }          // Icebox is the item's priority in the file, not a state of the card
+  function inCol(c, col) { return col === "ice" ? isIce(c) : !isIce(c) && c.state === col; }
+  function sameCol(c, col) { return inCol(c, col); }
+  /* One drop is one or two writes, each checked and backed up by the server on its own: into Icebox it is the priority; out of
+     Icebox it is the priority back to Could (the neutral live one) and then the state, if that differs. It stops at the first refusal. */
+  function plan(c, state) {
+    var k = c.card, reqs = [];
+    if (state === "out") return [{ op: "unsend", card: k, h: c.h }];
+    if (state === "ice") return [{ op: "field", h: c.h, field: "mos", value: "Icebox" }];
+    if (isIce(c)) reqs.push({ op: "field", h: c.h, field: "mos", value: "Could" });
+    if (c.state !== state) reqs.push({ op: "state", card: k, h: c.h, state: state });
+    return reqs;
+  }
+  function move(c, state) {
+    var k = c.card;
+    if (!KEY || busy[k] || (state !== "out" && sameCol(c, state))) return;
+    busy[k] = true; seq++; say(""); draw("m" + k);
+    var reqs = plan(c, state);
+    var label = { out: "Taken out of the wave.", todo: "Moved to To do.", doing: "Moved to In progress.", done: "Moved to Done.", ice: "Moved to Icebox." }[state];
+    function finish() { busy[k] = false; seq++; }
+    function step(i) {
+      if (i === reqs.length) return Promise.resolve({ ok: true });
+      return api("POST", "/api/wave", reqs[i]).then(function (r) {
+        if (!r.ok) return r;
+        var cur = find(k), d = BY[c.h];
+        if (reqs[i].op === "unsend") CARDS = CARDS.filter(function (x) { return x.card !== k; });
+        else if (reqs[i].op === "field") { if (d) d.mos = r.mos; }
+        else if (cur) cur.state = reqs[i].state;
+        return step(i + 1);
+      });
+    }
+    step(0).then(function (r) {
+      finish();
+      var cur = find(k);
+      if (r.ok) { if (cur) landed = k; announce(label); }
+      else {
+        say(WORDS[r.code] || "That didn't work, and I don't know why. I've re-read the file; what you see is what it says.", !!RELOAD[r.code]);
+        if (r.code === "file_changed_late" || r.code === "file_changed_late_lost") { var q = find(k); if (q && state !== "out" && state !== "ice") q.state = state; }
+      }
+      draw("m" + k + (state === "out" ? ":gone" : "")); landed = null;
+      if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
+    }, function () {
+      finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("m" + k); overlay();
+    });
+  }
+  var PRIS = ["Must", "Should", "Could", "Won't", "Icebox", "none"];
+  function hasList(cat, mos) { return ITEMS.some(function (x) { return x.cat === cat && x.mos === mos; }); }
+  /* A value shown as a letter or a pill that is a pulldown on mouseover or focus: a transparent native select sits over the
+     visible value, so the list that opens has the full words and keyboard and screen readers get a real control. */
+  function pick(kind, label, options, current, shown, cls, word, k, onChange) {
+    var w = h("span", "pk pk-" + kind + (current === "none" ? " empty" : "") + (cls ? " " + cls : ""));
+    w.appendChild(h("span", "v", shown));
+    if (!KEY) return w;                                  // a saved copy of the page can show the value, not change it
+    var sel = h("select"); sel.setAttribute("aria-label", label + ": " + word); sel.setAttribute("data-f", kind + k);
+    sel.setAttribute("aria-disabled", busy[k] ? "true" : "false");
+    options.forEach(function (o) { var op = h("option", "", o[1]); op.value = o[0]; if (o[2]) op.disabled = true; sel.appendChild(op); });
+    sel.value = current;
+    sel.addEventListener("change", function () { if (!busy[k] && sel.value !== current) onChange(sel.value); });
+    w.appendChild(sel); return w;
+  }
+  function setPri(c, value) {
+    var k = c.card, d = BY[c.h];
+    if (!KEY || busy[k] || !d || (d.mos || "none") === value) return;
+    busy[k] = true; seq++; say(""); draw("pri" + k);
+    function finish() { busy[k] = false; seq++; }
+    api("POST", "/api/wave", { op: "field", h: c.h, field: "mos", value: value }).then(function (r) {
+      finish();
+      if (r.ok) { d.mos = r.mos; d.cat = r.cat; landed = k; announce(r.mos === "Icebox" ? "Moved to Icebox." : "Priority changed."); }
+      else say(WORDS[r.code] || "That didn't work, and I don't know why. Nothing is shown changed.", !!RELOAD[r.code]);
+      draw("pri" + k); landed = null;
+      if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
+    }, function () { finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("pri" + k); overlay(); });
+  }
+  function setSize(c, sz) {
+    var k = c.card;
+    if (!KEY || busy[k] || (c.sz || "none") === sz) return;
+    busy[k] = true; seq++; say(""); draw("sz" + k);
+    function finish() { busy[k] = false; seq++; }
+    api("POST", "/api/wave", { op: "size", card: k, h: c.h, size: sz }).then(function (r) {
+      finish();
+      var cur = find(k);
+      if (r.ok) { if (cur) cur.sz = sz === "none" ? null : sz; announce(sz === "none" ? "Size removed." : "Size " + sz + "."); }
+      else say(WORDS[r.code] || "That didn't work, and I don't know why. I've re-read the file; what you see is what it says.", !!RELOAD[r.code]);
+      draw("sz" + k);
+      if (!r.ok) overlay(); else if (again && !anyBusy()) { again = false; overlay(); }
+    }, function () { finish(); say("I can't tell whether that was written. Showing what the file says now."); draw("sz" + k); overlay(); });
+  }
+  /* The item as written is one long run of sentences. Show it as short paragraphs: the title is already on the card, the
+     markup marks come off, and each sentence starts a new paragraph (but not after "e.g.", "vs." or a number). */
+  function pretty(text) {
+    var lines = String(text).split("\n"), first = lines.shift().replace(/^- /, "").replace(/^\s*\*\*.+?\*\*\s*(\u2014|-|:)?\s*/, "");
+    var blocks = [first].concat(lines.map(function (l) { return l.trim(); }));
+    var out = [];
+    blocks.join("\n").replace(/\*\*|~~/g, "").split(/\n+/).forEach(function (para) {
+      var sentences = [], cur = "";
+      para.split(/(?<=[.!?])\s+/).forEach(function (piece) {
+        cur = cur ? cur + " " + piece : piece;
+        var last = cur.split(/\s+/).pop();
+        if (/^(e\.g|i\.e|vs|etc|no|approx|cf)\.$/i.test(last) || /\d\.$/.test(last) && cur.length < 4) return;
+        sentences.push(cur); cur = "";
+      });
+      if (cur) sentences.push(cur);
+      sentences.forEach(function (sn) { if (sn.trim()) out.push(h("p", "", sn)); });
+    });
+    return out.length ? out : [h("p", "", "Nothing more written.")];
+  }
+  function load(d, hash, k) {
+    if (d.loading || d.tried) return;
+    if (!KEY) { d.tried = true; return; }
+    d.loading = true; d.tried = true;
+    function done() { d.loading = false; var a = document.activeElement, f = a && a.getAttribute && a.getAttribute("data-f"); draw(f || undefined); }          // never writes into a node: a redraw may have replaced the card meanwhile
+    api("GET", "/api/wave/text?h=" + hash).then(function (r) {
+      if (r.ok) d.full = r.text + (r.truncated ? "\n(cut: the item is longer than this shows)" : "");
+      else say(WORDS[r.code] || "I couldn't read that item.", !!RELOAD[r.code] || !WORDS[r.code]);
+      done();
+    }, function () { say("I can't reach the home server."); done(); });
+  }
+  function card(c) {
+    var k = c.card, d = BY[c.h] || { title: "(added since this page was built)", mos: "none" };
+    var isOpen = !!openCard[k];
+    var e = h("div", "card" + (c.state === "done" ? " done" : "") + (isOpen ? " open" : "") + (landed === k ? " landed" : ""));
+    if (KEY) {                                   // drag the card to another column: the same move as the button, nothing else
+      e.draggable = true; e.setAttribute("data-card", String(k));
+      e.addEventListener("dragstart", function (ev) {
+        if (busy[k]) { ev.preventDefault(); return; }
+        dragging = c; e.classList.add("drag");
+        if (ev.dataTransfer) { ev.dataTransfer.effectAllowed = "move"; try { ev.dataTransfer.setData("text/plain", d.title); } catch (x) { /* some browsers refuse; the drag still works from `dragging` */ } }
+      });
+      e.addEventListener("dragend", function () { dragging = null; e.classList.remove("drag"); clearOver(); });
+    }
+    var row = h("div", "row");
+    var t = h("button", "t", d.title); t.type = "button"; t.setAttribute("aria-expanded", isOpen ? "true" : "false"); t.setAttribute("data-f", "t" + k);
+    t.addEventListener("click", function () { openCard[k] = !openCard[k]; if (openCard[k]) d.tried = false; draw("t" + k); });
+    row.appendChild(t);
+    var pm = d.mos || "none";
+    row.appendChild(pick("pri", "Priority", PRIS.map(function (m) { return [m, m === "none" ? "No priority" : m, m !== pm && !hasList(d.cat, m)]; }), pm,
+      MOS[pm] || "\u2013", pm === "none" ? "" : "pri-" + pm.replace(/[^a-z]/gi, "").toLowerCase(), pm === "none" ? "No priority" : pm, k, function (v) { setPri(c, v); }));
+    row.appendChild(pick("sz", "Size", [["none", "No size"], ["XS", "XS"], ["S", "S"], ["M", "M"], ["L", "L"]], c.sz || "none",
+      c.sz || "\u2013", "", c.sz || "not set", k, function (v) { setSize(c, v); }));
+    if (KEY && isOpen && c.state !== "done") {      // a done card stays put (move it back first), so it has no way out
+      var x = h("button", "x", "\u00d7"); x.type = "button"; x.title = "Take out of the wave"; x.setAttribute("aria-label", "Take out of the wave");
+      x.setAttribute("aria-disabled", busy[k] ? "true" : "false"); x.setAttribute("data-f", "m" + k + "out");
+      x.addEventListener("click", function () { move(c, "out"); }); row.appendChild(x);
+    }
+    e.appendChild(row);
+    var ft = null;
+    if (KEY && isOpen) {
+      ft = h("div", "foot");                    // bottom right: remove the item from the file altogether (a strike-through is "done"; this is "never existed")
+      if (!askDelete[k]) {
+        var tb = h("button", "trash"); tb.type = "button"; tb.title = "Remove from 100days.md"; tb.setAttribute("aria-label", "Remove from 100days.md");
+        tb.setAttribute("data-f", "x" + k); tb.setAttribute("aria-disabled", busy[k] ? "true" : "false");
+        tb.appendChild(icon("bin"));
+        tb.addEventListener("click", function () { if (busy[k]) return; askDelete[k] = true; draw("xc" + k); });
+        ft.appendChild(tb);
+      } else {
+        var cf = h("div", "confirm"); cf.setAttribute("role", "group"); cf.setAttribute("aria-label", "Remove this item for good?"); cf.tabIndex = -1; cf.setAttribute("data-f", "xc" + k);
+        cf.appendChild(h("p", "", "Remove this item from 100days.md for good? It won't be marked done: it will be as if it was never written. A backup of the file is kept."));
+        var cr = h("div", "crow"), keep = h("button", "", "Keep it"), go = h("button", "", "Remove for good");
+        keep.type = "button"; go.type = "button"; keep.setAttribute("data-f", "xk" + k); go.setAttribute("data-f", "xg" + k);
+        go.setAttribute("aria-disabled", busy[k] ? "true" : "false");
+        keep.addEventListener("click", function () { delete askDelete[k]; draw("x" + k); });
+        go.addEventListener("click", function () { removeForGood(c); });
+        cf.addEventListener("keydown", function (ev) { if (ev.key === "Escape") { delete askDelete[k]; draw("x" + k); } });
+        cr.appendChild(keep); cr.appendChild(go); cf.appendChild(cr); ft.appendChild(cf);
+      }
+    }
+    if (isOpen) {                                  // the title opens and closes the card; the item's words are simply there
+      var out = h("div", "text");
+      if (d.full) pretty(d.full).forEach(function (n) { out.appendChild(n); });
+      else if (!KEY) out.textContent = "Open this page from the home server to read the whole item.";
+      else if (d.tried && !d.loading) out.textContent = "Couldn't read the item.";
+      else { out.textContent = "Reading\u2026"; load(d, c.h, k); }
+      e.appendChild(out);
+    }
+    if (ft) e.appendChild(ft);                      // the bin is the last thing in an open card, bottom right
+    return e;
+  }
+  function offWords() {
+    return location.protocol === "file:"
+      ? "This page is a saved copy, so cards can't be moved. Open it from the home server."
+      : "Moving cards is switched off: the home server was started without a backlog file to write.";
+  }
+  function draw(focusKey) {
+    var cols = el("cols"); cols.textContent = "";
+    COLS.forEach(function (col) {
+      var mine = CARDS.filter(function (c) { return inCol(c, col[0]); });
+      var sec = h("section", "col"); sec.setAttribute("aria-label", col[1]);
+      if (KEY) {
+        sec.addEventListener("dragover", function (ev) { if (!dragging || sameCol(dragging, col[0])) return; ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move"; if (!sec.classList.contains("over")) { clearOver(); sec.classList.add("over"); } showGap(sec, ev.clientY); });
+        sec.addEventListener("dragleave", function (ev) { if (!ev.relatedTarget || !sec.contains(ev.relatedTarget)) sec.classList.remove("over"); });
+        sec.addEventListener("drop", function (ev) {
+          ev.preventDefault(); var c = dragging; dragging = null; clearOver();
+          if (c && !sameCol(c, col[0])) move(c, col[0]);
+        });
+      }
+      var hd = h("h2"); hd.appendChild(glyph(col[0], col[1])); hd.appendChild(h("span", "", String(mine.length))); sec.appendChild(hd);
+      if (!mine.length) sec.appendChild(h("div", "empty", col[2]));
+      mine.forEach(function (c) { sec.appendChild(card(c)); });
+      cols.appendChild(sec);
+    });
+    var open = CARDS.filter(function (c) { return c.state !== "done" && !isIce(c); }).length;
+    var iced = CARDS.filter(isIce).length, fin = CARDS.filter(function (c) { return c.state === "done" && !isIce(c); }).length;
+    el("sub").textContent = CARDS.length ? open + " open, " + fin + " done" + (iced ? ", " + iced + " in the Icebox" : "") + ". Cards live in the backlog file as a marker at the end of an item's first line; this page only reads and moves them." : "";
+    var n = el("nudge"); n.hidden = open <= CAP; if (open > CAP) n.textContent = open + " open cards. The wave works best at " + CAP + " or fewer. Nothing is blocked.";
+    if (!CARDS.length) {
+      var none = h("div", "empty"); none.appendChild(h("b", "", "No wave yet.")); none.appendChild(document.createElement("br"));
+      none.appendChild(document.createTextNode("Send items here with the flag in the "));
+      var a = h("a", "", "Bugs table"); a.href = "/d/bugs"; none.appendChild(a); none.appendChild(document.createTextNode("."));
+      cols.textContent = ""; cols.style.display = "block"; var box = h("div", "col"); box.appendChild(none); cols.appendChild(box);
+    } else cols.style.display = "";
+    if (focusKey) refocus(focusKey);
+  }
+  /* Every redraw rebuilds the cards, so the control that was used is found again and given focus back; a card that has
+     gone leaves focus at the top of the page, not nowhere. */
+  function refocus(key) {
+    var gone = /:gone$/.test(key); key = key.replace(/:gone$/, "");
+    var target = gone ? null : el("cols").querySelector('[data-f="' + key + '"]');
+    if (!target && /^m/.test(key)) { var num = key.replace(/^m(\d+).*/, "$1"); target = el("cols").querySelector('[data-f="t' + num + '"]'); }
+    (target || el("top")).focus();
+  }
+  /* Wave 0: the App Store launch tracker's cards, kept as history. Read only. */
+  function launch() {
+    var L = DATA.launch, root = el("w0");
+    if (L && L.error) { root.appendChild(h("p", "sub", "The earlier wave could not be read: the launch tracker's data is not in the shape this page expects.")); return; }
+    if (!L || !Array.isArray(L.items) || !L.items.length) { root.appendChild(h("p", "sub", "No earlier waves.")); return; }
+    var by = {}; L.items.forEach(function (i) { by[i.id] = i; });
+    var cnt = { done: 0, doing: 0, todo: 0 }; L.items.forEach(function (i) { var s = cnt[i.status] != null ? i.status : "todo"; cnt[s]++; });
+    var det = h("details", "w0"), sum = h("summary", "", "Wave 0: the App Store launch. " + cnt.done + " done, " + cnt.doing + " in progress, " + cnt.todo + " to do.");
+    det.appendChild(sum);
+    var wrap = h("div", "ws");
+    var wss = (Array.isArray(L.workstreams) ? L.workstreams : []).slice(), known = {};
+    wss.forEach(function (w) { known[w] = true; });
+    if (L.items.some(function (i) { return !known[i.ws]; })) wss.push(null);
+    wss.forEach(function (ws) {
+      var mine = L.items.filter(function (i) { return ws === null ? !known[i.ws] : i.ws === ws; }); if (!mine.length) return;
+      wrap.appendChild(h("h3", "", ws === null ? "Other" : ws));
+      mine.forEach(function (i) {
+        var st = cnt[i.status] != null ? i.status : "todo";
+        var r = h("div", "w0row " + st), ic = h("span", "ic " + st);
+        ic.appendChild(icon(st === "done" ? "tk" : "f")); if (st === "doing") ic.appendChild(h("i", "dot")); r.appendChild(ic);
+        var t = h("button", "t", i.title); t.type = "button"; t.setAttribute("aria-expanded", "false"); r.appendChild(t);
+        r.appendChild(h("span", "vh", ({ done: "done", doing: "in progress", todo: "to do" })[st]));
+        if (i.size) r.appendChild(h("span", "s", i.size));
+        var waiting = (Array.isArray(i.deps) ? i.deps : []).filter(function (d) { return by[d] && by[d].status !== "done"; }).length;
+        if (st !== "done" && waiting) r.appendChild(h("span", "wait", "waiting on " + waiting));
+        wrap.appendChild(r);
+        var note = null;
+        t.addEventListener("click", function () {
+          if (note) { note.remove(); note = null; t.setAttribute("aria-expanded", "false"); return; }
+          var bits = [];
+          if (i.who) bits.push("Who: " + i.who);
+          if (i.session) bits.push("Session: " + i.session);
+          if (i.links && i.links.length) bits.push("Links: " + i.links.map(function (l) { return l.label; }).join(", "));
+          if (i.note) bits.push(i.note + (i.cut ? " (cut: the note is longer than this shows)" : ""));
+          note = h("div", "w0note", bits.length ? bits.join("\n") : "Nothing more recorded."); r.after(note); t.setAttribute("aria-expanded", "true");
+        });
+      });
+    });
+    det.appendChild(wrap); root.appendChild(det);
+  }
+  if (!KEY) say(offWords());
+  draw();
+  try { launch(); } catch (e) { el("w0").appendChild(h("p", "sub", "The earlier wave could not be drawn.")); }   // never at the cost of the live board
+  overlay();
+})();
+</script>
+</body>
+</html>

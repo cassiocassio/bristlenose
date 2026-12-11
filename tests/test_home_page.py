@@ -89,11 +89,21 @@ def test_no_dom_sinks_in_the_template_the_scripts_or_the_built_page():
 
 @pytest.mark.parametrize("url,ok", [
     ("file:///Users/x/dashboard.html", True), ("http://localhost:8210/_local/visitors.html", True),
-    ("http://127.0.0.1:8210/", True), ("https://bristlenose.app/", False), ("javascript:alert(1)", False),
+    ("http://127.0.0.1:8210/", True), ("https://bristlenose.app/", True), ("javascript:alert(1)", False),
+    ("https://github.com/cassiocassio/bristlenose/actions", True), ("https://github.com/someone-else/x", False),
+    ("https://github.com.evil.example/cassiocassio/", False), ("https://bristlenose.app.evil.example/", False),
+    ("https://bristlenose.app:444/", False), ("https://user@bristlenose.app/", False), ("https://evil.example/", False),
+    ("http://bristlenose.app/", False),
     ("http://localhost.evil.com/", False), ("http://user@localhost/", False), ("file://host/etc/passwd", False),
     ("data:text/html,<script>", False), ("", False), (None, False)])
 def test_only_file_and_localhost_urls_become_links(url, ok):
     assert (hl.safe_link(url) is not None) == ok
+
+
+def test_the_outside_link_list_is_the_same_in_python_and_javascript():
+    js = (ROOT / "scripts" / "home-page.js").read_text(encoding="utf-8")
+    block = re.search(r"var EXTERNAL_PREFIXES = \[(.*?)\];", js, re.S).group(1)
+    assert tuple(re.findall(r'"([^"]+)"', block)) == hl.EXTERNAL_PREFIXES
 
 
 def test_panel_itself_drops_an_unsafe_link_before_the_page_ever_sees_it():
@@ -125,3 +135,38 @@ def test_the_page_run_in_jsdom_shows_what_a_person_would_see(tmp_path):
         pytest.skip("jsdom is absent: " + r.stderr.strip())
     assert r.returncode == 0, r.stdout + r.stderr
     assert "0 failed" in r.stdout, r.stdout
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_the_need_box_run_in_jsdom_marks_a_clock_only_inside_its_lead_time(tmp_path):
+    day = 86400
+    box = hl.panel("need", "Need to know", span=2, as_of=NOW - 60, max_age=day, body=[{
+        "kind": "need",
+        "waiting": [{"text": "App Review: build 7297", "since": NOW - day - 60, "link": None}],
+        "stuck": [{"text": "<img src=x onerror=alert(1)>", "hot": True, "link": "https://evil.example/x"}],
+        "clocks": [{"what": "inside", "epoch": NOW + 29 * day + 600, "lead": 30, "fix": "rebuild", "link": "https://github.com/cassiocassio/bristlenose/actions"},
+                   {"what": "outside", "epoch": NOW + 39 * day + 600, "lead": 14, "fix": "", "link": None},
+                   {"what": "past", "epoch": NOW - 3600, "lead": 14, "fix": "", "link": None}],
+        "quiet": [], "not_checked": ["DreamHost mail"]}])
+    f = tmp_path / "home.html"
+    f.write_text(hl.build_page([box], NOW), encoding="utf-8")
+    r = subprocess.run(["node", str(ROOT / "tests" / "home_need_dom.js"), str(f)], capture_output=True, text=True,
+                       timeout=120, env=dict(os.environ, HOME_NOW_S=str(NOW)))
+    if r.returncode == 3:
+        pytest.skip("jsdom is absent: " + r.stderr.strip())
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_written_feedback_in_jsdom_is_text_only_clickable_and_capped_at_eight(tmp_path):
+    items = [{"epoch": NOW - 100 * i, "rating": "hate", "problem": i == 0, "version": "0.48.0", "text": "z" * 200,
+              "short": "z" * 90 + "\u2026"} for i in range(10)]
+    items[1]["text"] = items[1]["short"] = "<img src=x onerror=alert(1)>"
+    box = hl.panel("feedback", "User feedback", as_of=NOW - 60, max_age=86400, body=[{"kind": "messages", "items": items}])
+    f = tmp_path / "home.html"
+    f.write_text(hl.build_page([box], NOW), encoding="utf-8")
+    r = subprocess.run(["node", str(ROOT / "tests" / "home_msgs_dom.js"), str(f)], capture_output=True, text=True,
+                       timeout=120, env=dict(os.environ, HOME_NOW_S=str(NOW)))
+    if r.returncode == 3:
+        pytest.skip("jsdom is absent: " + r.stderr.strip())
+    assert r.returncode == 0, r.stdout + r.stderr

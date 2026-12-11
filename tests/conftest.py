@@ -847,3 +847,19 @@ def open_files_movable() -> None:
 
     if sys.platform == "win32":
         pytest.skip("Windows will not move, rename or delete a file or folder that is held open")
+
+
+@pytest.fixture(autouse=True)
+def _no_test_writes_backups_into_the_owners_folder(tmp_path_factory, monkeypatch):
+    """The board-sync tests call the real backlog writer on fixtures; without this they left tiny backups in the owner's
+    real backup folder (found 30 Nov 2026). A test that wants the default folder sets it itself."""
+    import sys
+
+    scripts = str(Path(__file__).resolve().parent.parent / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import wave_io
+
+    monkeypatch.setattr(wave_io, "DEFAULT_BACKUP_DIR", tmp_path_factory.mktemp("wave-backups"))
+    monkeypatch.setattr(wave_io, "LATE_WAIT_SECONDS", 0.02)       # the real wait is a quarter of a second per write
+    yield

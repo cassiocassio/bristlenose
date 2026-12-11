@@ -8,8 +8,9 @@ the clock how old each panel is; this command only makes the data under it fresh
 docs/private/design-home-dashboard.md. Standard library only.
 
 Every job is a fixed argv list built in this file: never a shell, never built from the page or from
-data. A job that fails never touches a panel's time: the last good file keeps its own age and the
-panel says it could not ask.
+data. A job that fails never touches a panel's time: the last good file keeps its own age, so the
+panel turns "old" at its own limit. Only the host read also records the failure itself ("could not ask");
+the others print it to the terminal and the log.
 
   --offline   skip every job that touches the network (scp, ssh, gh); read what is already on disk
   --no-open   write the page, do not open it
@@ -40,8 +41,8 @@ PYTEST_LIVE = Path.home() / ".cache" / "bristlenose" / "pytest-live.txt"
 _SAFE = re.compile(r"^[A-Za-z0-9._/-]+$")
 
 # The one remote command: a literal, with nothing interpolated into it. It runs python3 on the host and
-# prints key=value lines (digits only): the counts heartbeat, what the live /app/news answers and its
-# expiry, and the feedback RATING COUNTS. The messages are never printed, so they never leave the host.
+# prints key=value lines: the counts heartbeat, what the live /app/news answers and its expiry, the feedback
+# RATING COUNTS, and the last eight written feedback messages (one JSON line each, cut to 300 characters).
 # No single quote may appear inside it (it is wrapped in single quotes for the remote shell).
 REMOTE_PY = (
     "import calendar,csv,json,os,time,base64,urllib.error,urllib.request\n"
@@ -63,6 +64,7 @@ REMOTE_PY = (
     "except Exception:\n"
     " pass\n"
     "c={k:0 for k in (\"hate\",\"dislike\",\"neutral\",\"like\",\"love\",\"other\",\"total\",\"problems\",\"newest_epoch\")}\n"
+    "ms=[]\n"
     "try:\n"
     " f=open(h+\"/bristlenose.app/data/feedback.csv\",encoding=\"utf-8\",errors=\"replace\")\n"
     "except FileNotFoundError:\n"
@@ -72,6 +74,9 @@ REMOTE_PY = (
     " c[v if v in (\"hate\",\"dislike\",\"neutral\",\"like\",\"love\") else \"other\"]+=1\n"
     " c[\"total\"]+=1\n"
     " c[\"problems\"]+=1 if row.get(\"kind\")==\"problem\" else 0\n"
+    " m=\" \".join((row.get(\"message\") or \"\").split())[:300]\n"
+    " if m:\n"
+    "  ms.append(((row.get(\"time\") or \"\")[:19],v,row.get(\"kind\") or \"\",(row.get(\"version\") or \"\")[:20],m))\n"
     " try:\n"
     "  c[\"newest_epoch\"]=max(c[\"newest_epoch\"],calendar.timegm(time.strptime((row.get(\"time\") or \"\")[:19],\"%Y-%m-%d %H:%M:%S\")))\n"
     " except ValueError:\n"
@@ -79,6 +84,9 @@ REMOTE_PY = (
     "print(\"heartbeat_epoch=%d\"%hb());print(\"news_status=%d\"%st);print(\"news_expires_epoch=%d\"%ex)\n"
     "for k in (\"hate\",\"dislike\",\"neutral\",\"like\",\"love\",\"other\",\"total\",\"problems\",\"newest_epoch\"):\n"
     " print(\"%s=%d\"%(k,c[k]))\n"
+    "ms.sort(reverse=True)\n"
+    "for t,v,k,ver,m in ms[:8]:\n"
+    " print(\"m=\"+json.dumps([t,v,k,ver,m]))\n"
 )
 REMOTE_CMD = "python3 -I -c '" + REMOTE_PY + "'"       # -I: no user site-packages or PYTHON* variables on a shared account
 assert "'" not in REMOTE_PY
@@ -110,7 +118,9 @@ def load_config(path: Path | None = None, home: Path | None = None) -> dict:
     return {"website_repo": pathval("website_repo", home / "Code" / "bristlenose-website"),
             "counts_dir": pathval("counts_dir", home / "bristlenose-counts"),
             "host_alias": alias, "expiries": expiries,
-            "private": ROOT / "docs" / "private", "out": OUT_DIR}
+            "needs": raw.get("needs") if isinstance(raw.get("needs"), dict) else {},
+            "private": pathval("private_dir", ROOT / "docs" / "private"), "out": OUT_DIR,
+            "release_root": pathval("release_root", ROOT)}              # the checkout where releases run: it holds .release/
 
 
 # ---- jobs ----------------------------------------------------------------------------------------
@@ -145,15 +155,21 @@ def job_argv(cfg: dict) -> dict:
     """Every job, by name. The allowlist test reads this."""
     web = cfg["website_repo"]
     jobs = {
-        "release": {"argv": [sys.executable, str(HERE / "release-board.py"), "--out", str(cfg["out"] / "release")],
+        "release": {"argv": [sys.executable, str(HERE / "release-board.py"), "--root", str(cfg["release_root"]), "--out", str(cfg["out"] / "release")],
                     "net": False, "timeout": 120, "fresh_for": 0},
         "counts": {"argv": [str(web / "scripts" / "counts-refresh.sh"), "--no-open"],
                    "net": True, "timeout": 120, "fresh_for": 6 * 3600},
         "ci": {"argv": ["gh", "run", "list", "-R", GH_REPO, "--workflow", "ci.yml", "--branch", "main", "--limit", "5",
-                        "--json", "conclusion,status,createdAt,headSha,event"],
+                        "--json", "conclusion,status,createdAt,headSha,event,url"],
                "net": True, "timeout": 20, "fresh_for": 900},
     }
+    jobs["atlas"] = {"argv": [sys.executable, str(HERE / "backlog-atlas-build.py"), "--private", str(cfg["private"]), "--out", str(cfg["out"])],
+                     "net": False, "timeout": 120, "fresh_for": 20 * 3600}
+    jobs["issues"] = {"argv": ["gh", "issue", "list", "-R", GH_REPO, "--state", "open", "--limit", "100", "--json", "createdAt,labels,assignees"],
+                      "net": True, "timeout": 20, "fresh_for": 3600}
     if cfg.get("host_alias"):
+        jobs["visitors"] = {"argv": [str(web / "scripts" / "visitors.sh"), "--stdout"],
+                            "net": True, "timeout": 120, "fresh_for": 20 * 3600}
         jobs["host"] = {"argv": ["ssh", *SSH_OPTIONS, cfg["host_alias"], REMOTE_CMD],
                         "net": True, "timeout": 40, "fresh_for": 3600}
     return jobs
@@ -193,16 +209,47 @@ def record_ci(out: Path, status: str, stdout: bytes) -> None:
         return
     if not isinstance(rows, list):
         return
-    keep = [{k: r.get(k) for k in ("conclusion", "status", "createdAt", "headSha", "event")}
+    keep = [{k: r.get(k) for k in ("conclusion", "status", "createdAt", "headSha", "event", "url")}
             for r in rows if isinstance(r, dict) and r.get("event") != "pull_request"]
     if keep:
         hl.atomic_write(out / "ci.json", json.dumps({"runs": keep}))
 
 
+def record_issues(out: Path, status: str, stdout: bytes, now: float) -> None:
+    """issues.json keeps a count and the newest creation time. No titles, no authors: strangers type those."""
+    if status != "ok":
+        return
+    try:
+        rows = json.loads(stdout.decode("utf-8", "replace"))
+    except ValueError:
+        return
+    if not isinstance(rows, list):
+        return
+    rows = [r for r in rows if isinstance(r, dict)]
+    epochs = [e for e in (hl.iso_z_to_epoch(r.get("createdAt")) for r in rows) if e is not None]
+    untriaged = sum(1 for r in rows if not r.get("labels") and not r.get("assignees"))      # nobody has labelled or taken it
+    hl.atomic_write(out / "issues.json", json.dumps({"as_of": now, "open": len(rows), "untriaged": untriaged,
+                                                     "new_7d": sum(1 for e in epochs if now - e <= 7 * 86400),
+                                                     "newest_epoch": int(max(epochs)) if epochs else 0}))
+
+
+def record_visitors(out: Path, status: str, stdout: bytes, now: float) -> None:
+    """visitors.json keeps the summary (a few counts); visitors.html keeps the report so the panel can open it.
+    A report that is not one leaves both files alone: a bad read must not turn last week's counts into none."""
+    if status != "ok":
+        return
+    report = stdout.decode("utf-8", "replace")
+    summary = hl.summarise_visitors(report)
+    if summary is not None:
+        hl.atomic_write(out / "visitors.html", report)        # the report itself (the script zeroes each address's last part), served at /d/visitors
+        hl.atomic_write(out / "visitors.json", json.dumps({**summary, "as_of": now}))
+
+
 def run_jobs(cfg: dict, offline: bool, now: float, say=print) -> None:
     out = cfg["out"]
     marks = {"release": out / "release" / "board.json", "counts": cfg["counts_dir"] / "heartbeat",
-             "ci": out / "ci.json", "host": out / "host.json"}
+             "ci": out / "ci.json", "host": out / "host.json", "visitors": out / "visitors.json",
+             "issues": out / "issues.json", "atlas": out / "atlas.html"}
     hs = hl.read_host_state(out)
     host_mark = hs["last_good"]["fetched_at"] if hs and hs["last_good"] else None   # a failed read must not stop the next retry
     for name, job in job_argv(cfg).items():
@@ -215,6 +262,10 @@ def run_jobs(cfg: dict, offline: bool, now: float, say=print) -> None:
             record_host(out, status, stdout, now)
         elif name == "ci":
             record_ci(out, status, stdout)
+        elif name == "visitors":
+            record_visitors(out, status, stdout, now)
+        elif name == "issues":
+            record_issues(out, status, stdout, now)
         if name == "release" and (out / "release").is_dir():
             os.chmod(str(out / "release"), 0o700)
         say(f"  {name}: {status}")
@@ -246,11 +297,18 @@ def current_version() -> str | None:
 
 
 def read_panels(cfg: dict) -> list[dict]:
+    panels = read_other_panels(cfg)
+    need = guarded("need", "Need to know", lambda: hl.read_needs(panels, cfg.get("needs"), time.time(), hl.read_issues(cfg["out"])))
+    feedback = [p for p in panels if p.get("id") == "feedback"]       # beside the need box: the other place a person is waiting
+    return [need, *feedback, *(p for p in panels if p.get("id") != "feedback")]
+
+
+def read_other_panels(cfg: dict) -> list[dict]:
     out = cfg["out"]
     host_on = cfg.get("host_alias") is not None
     return [
         guarded("installs", "Installs calling home", lambda: hl.read_installs(cfg["website_repo"], cfg["counts_dir"])),
-        guarded("visitors", "Website visitors", hl.read_visitors),
+        guarded("visitors", "Website visitors", lambda: hl.read_visitors(out)),
         guarded("release", "Release", lambda: hl.read_release(out, current_version())),
         guarded("tests", "Tests and CI", lambda: hl.read_tests(PYTEST_LIVE, out, head_commit_epoch())),
         guarded("bugs", "Bug campaign", lambda: hl.read_bugs(cfg["private"] / "bug-campaign")),
@@ -280,6 +338,13 @@ def main(argv: list[str] | None = None) -> int:
     page = hl.build_page(read_panels(cfg), time.time())
     target = cfg["out"] / "home.html"
     hl.atomic_write(target, page)
+    fresh_atlas = cfg["out"] / "atlas.html"                                  # rebuilt daily by the atlas job; the owner's own copy is the fallback
+    hl.file_link(fresh_atlas if fresh_atlas.exists() else cfg["private"] / "backlog-viz" / "mockups" / "atlas-mockups.html", "days")
+    if (cfg["out"] / "backlog.html").exists():                               # the Bugs tab: the backlog as a sortable table, not the finished campaign page
+        hl.file_link(cfg["out"] / "backlog.html", "bugs")
+    if (cfg["out"] / "wave.html").exists():                                  # the Wave tab: the near-term board, read from the markers in the backlog
+        hl.file_link(cfg["out"] / "wave.html", "wave")
+    hl.atomic_write(cfg["out"] / "links.json", json.dumps(hl.LOCAL_LINKS))     # the server serves only these, by fixed key
     print(f"home: wrote {target}")
     if not no_open and sys.platform == "darwin":
         run(["open", str(target)], 10)

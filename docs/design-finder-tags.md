@@ -242,6 +242,13 @@ submenu of one of its items should be fine, unverified). Not probed headlessly: 
 draws the applied and mixed states, arrow-key and VoiceOver behaviour, and what the
 presenting item's title is used for (probably spoken, not drawn).
 
+**macOS 27 draws the palette's marks off the swatch** (measured 11 Dec 2026,
+`docs/research/nsmenu-palette-macos27/`). The tick and the hover "+" and "×" sit about
+4 pt up and right of a swatch that shrank to about 10.5 pt; on 15 and 26 they are
+centred. It is AppKit's own drawing, reproduced in a bare app. Owner's call: keep the
+stock palette and report it to Apple; if the feature leaves its flag before Apple fixes
+it, draw our own palette row (as Finder does) rather than patch the tick.
+
 ## First cut
 
 Every step behind `BristlenoseFinderTags`. The outline itself only draws with
@@ -338,9 +345,9 @@ the column from 2b (owner's call), and a VoiceOver label that is the bare list o
   unchanged and logs; whether that reads as a dead control is a question for use.
 - **Our own write and the folder watcher.** Whether a `setxattr` on the project folder
   wakes its watcher into a rescan per tick is unmeasured; harmless if so, but look.
-- **The palette in use:** built and unit-tested, not yet seen in a running menu
-  (11 Dec 2026): how it draws inside our context menus, the applied state, keyboard
-  and VoiceOver. The presenting item's title is empty for now.
+- **The palette in use:** seen in a running menu by the owner (11 Dec 2026): it draws,
+  hover grows the swatch, and on macOS 27 the marks are off-centre (above). Keyboard
+  and VoiceOver not yet tried. The presenting item's title is empty for now.
 - **New copy:** the palette's presenting item needs a title (probably spoken by
   VoiceOver, not drawn); if so, **Finder Tags** needs a key in all locales. A "this
   drive doesn't keep Finder tags" line is not written until a drive is seen dropping them.

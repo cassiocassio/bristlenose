@@ -34,7 +34,7 @@ No one can promise zero bugs. These rules promise **nothing the researcher had b
 
 ## What counts as persisted
 
-Everything below outlives a run and is read back by a later build, possibly a much later one. The last column is what **shipped builds** do when they meet a newer version of the file; a rule may not assume they do anything better.
+Everything below outlives a run and is read back by a later build, possibly a much later one. **This table is incomplete** (about 44 kinds of file by a sweep on 11 Dec 2026, against 14 rows here); step 3 of the plan replaces it with a register the tests hold. The last column is what **shipped builds** do when they meet a newer version of the file; a rule may not assume they do anything better.
 
 | Store | Where | Version today | Shipped builds on a newer one |
 |---|---|---|---|
@@ -324,12 +324,17 @@ Each step lands on `main` on its own, with its tests mutation-proven (break the 
    - The serve records the head it started with; inside every write transaction (a SQLAlchemy `before_flush` or connection-level `begin` hook on the engine `create_session_factory` binds) it reads `alembic_version`, and if it moved, rolls back and raises a typed error the API returns as one sentence. The pipeline's import (`importer.import_project`) checks the same way before it writes.
    - Tests: two engines on one study; the second upgrades; the first's next write is refused and leaves no row. A data-only migration (no `schema_version` change) must trip it too.
    - The sentence the researcher sees needs a mockup and owner approval before it ships (R114 UX gate); until then the guard can land behind the existing error path with a plain English line.
-3. **Copy records and retention** (R10, retention).
+3. **The persisted-file register (R1, R7), definitive and enforced** (owner, 11 Dec 2026: moved up from last, because everything after it depends on knowing what the files are).
+   - A quick sweep on 11 Dec 2026 found about 44 kinds of persisted file (about 33 in a study, about 11 per machine), about 6 of them versioned; the table under "What counts as persisted" has 14 rows and misses at least ten. The register replaces that table as the source.
+   - One data file both Python and Swift read (the repo's contract-in-data pattern). Each entry: where it lives (study or machine) and its path pattern; who writes and who reads it (Python, Swift, the report); its kind (researcher work, free to rebuild, paid to rebuild); its version field and current version, and what an older build does on meeting a newer one; the release that introduced it.
+   - Three tests hold it. (a) Derived from the running thing: run the smoke pipeline and the serve in a scratch folder, list every file they create, fail on any the register doesn't name; a static sweep of file-name literals in `bristlenose/` and `desktop/` backs it up. (b) Each versioned entry's version equals the code's constant, so a bump is a register edit. (c) The archive keeps each release's whole `.bristlenose/` folder and `people.yaml`, not only the database (today `tests/fixtures/study-corpus/<tag>/` holds `bristlenose.db` and `fixture.json`), and the corpus test upgrades every registered file, not only the schema.
+   - Done when: a new persisted file cannot land without an entry, and every researcher-work file is upgrade-tested across released formats.
+4. **Copy records and retention** (R10, retention).
    - `make_copy` writes `pre-upgrade-from-<revision>.json` (maker's version, build, date) beside each copy, atomically, owner-only like the copy.
    - After a successful open, delete each copy whose maker's version is lower than this build's and whose record is more than 90 days old. Never in a build that refused the study; never a copy without a record (copies made before this step stay until open decision 3 rules on them); a clock set back deletes nothing early.
    - Tests: the decision table (version lower/equal/higher × age under/over 90 days × record missing/damaged); a refusing build leaves every copy; a crash between deleting the copy and its record leaves something that opens. The restore recipe in R6 is updated.
-4. **The last-writer record and the three refusals** (R8, open decisions 4 and 6). Larger: the database records which build last upgraded it, so a refusal can say "a development build", "Bristlenose 0.51" or "the 0.51 beta" instead of "a newer Bristlenose". Starts with a mockup of the three messages for owner approval, then the R8 design (where the record lives, given that builds up to 0.49.0 refuse any new migration). Not started before steps 1 to 3.
-5. **The rest of the table above** (R1 register, R7 unknown fields including `projects.json`, the Swift readers), in that order, as the reliability phase allows.
+5. **The last-writer record and the three refusals** (R8, open decisions 4 and 6). Larger: the database records which build last upgraded it, so a refusal can say "a development build", "Bristlenose 0.51" or "the 0.51 beta" instead of "a newer Bristlenose". Starts with a mockup of the three messages for owner approval, then the R8 design (where the record lives, given that builds up to 0.49.0 refuse any new migration). Not started before steps 1 to 4.
+6. **The rest of the table above** (R7 unknown fields including `projects.json`, the Swift readers), in that order, as the reliability phase allows.
 
 ## Known edges
 

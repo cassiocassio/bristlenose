@@ -43,7 +43,7 @@ Everything below outlives a run and is read back by a later build, possibly a mu
 | Session registry | `.bristlenose/sessions.json` | `version` 3 | refuse (`session_registry.py:219-222`) |
 | Pipeline manifest | `.bristlenose/pipeline-manifest.json` | `schema_version` 1, never read | drop unknown fields on rewrite; an unreadable one reads as absent, so stages re-run (`manifest.py:197-202`) |
 | Run events and run condition | `.bristlenose/pipeline-events.jsonl` | `SCHEMA_VERSION` 1 | fail closed on a known event that no longer fits |
-| People | `people.yaml` | none | read what they know |
+| People | `people.yaml`: machine-owned, written and read only by Bristlenose; hand editing is not supported (owner, 11 Dec 2026). It still carries the researcher's name edits into the next run (write-through, `_write_through_people_yaml` in `server/routes/data.py`) | none | read what they know |
 | Intermediate JSON, speaker info, metadata | `.bristlenose/intermediate/` | mostly none | a file that fails validation is a cache miss, recomputed and possibly re-paid |
 | Screen-text index | `.bristlenose/` | versioned | older indexes deleted |
 | Transcripts | `.txt` with parsed headers and timecodes | none | parsed by a fixed reader |
@@ -328,6 +328,7 @@ Each step lands on `main` on its own, with its tests mutation-proven (break the 
    - A quick sweep on 11 Dec 2026 found about 44 kinds of persisted file (about 33 in a study, about 11 per machine), about 6 of them versioned; the table under "What counts as persisted" has 14 rows and misses at least ten. The register replaces that table as the source.
    - One data file both Python and Swift read (the repo's contract-in-data pattern). Each entry: where it lives (study or machine) and its path pattern; who writes and who reads it (Python, Swift, the report); its kind (researcher work, free to rebuild, paid to rebuild); its version field and current version, and what an older build does on meeting a newer one; the release that introduced it.
    - Three tests hold it. (a) Derived from the running thing: run the smoke pipeline and the serve in a scratch folder, list every file they create, fail on any the register doesn't name; a static sweep of file-name literals in `bristlenose/` and `desktop/` backs it up. (b) Each versioned entry's version equals the code's constant, so a bump is a register edit. (c) The archive keeps each release's whole `.bristlenose/` folder and `people.yaml`, not only the database (today `tests/fixtures/study-corpus/<tag>/` holds `bristlenose.db` and `fixture.json`), and the corpus test upgrades every registered file, not only the schema.
+   - `people.yaml` is machine-owned (owner, 11 Dec 2026), so its upgrade need not preserve hand edits, comments or layout. It is researcher work only because it carries name edits into re-runs; once the pipeline reads names from the database instead, it becomes an output and leaves the set of files that need real upgrades.
    - Done when: a new persisted file cannot land without an entry, and every researcher-work file is upgrade-tested across released formats.
 4. **Copy records and retention** (R10, retention).
    - `make_copy` writes `pre-upgrade-from-<revision>.json` (maker's version, build, date) beside each copy, atomically, owner-only like the copy.

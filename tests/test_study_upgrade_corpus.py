@@ -68,7 +68,7 @@ def _verify_025_session_stamps(before: Dump, after: Dump, db_before: Path) -> li
     """025 turned each session stamp into one sent-register row per quote that counted."""
     if "autocode_session_stamps" not in before:
         return []
-    con = sqlite3.connect(f"file:{db_before}?mode=ro", uri=True)
+    con = sqlite3.connect(db_before.absolute().as_uri() + "?mode=ro", uri=True)
     try:
         want = set(con.execute(
             "SELECT st.job_id, q.id FROM autocode_session_stamps st"
@@ -134,7 +134,7 @@ def classify(fact: str, got: dict[str, str], fresh: dict[str, str]) -> str:
 
 
 def _nulls(db: Path, table: str, column: str) -> int:
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.absolute().as_uri() + "?mode=ro", uri=True)
     try:
         return con.execute(f'select count(*) from "{table}" where "{column}" is null').fetchone()[0]
     finally:

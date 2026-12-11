@@ -374,3 +374,19 @@ def test_serve_says_one_sentence_for_a_file_that_is_not_a_study(
         conn.execute("CREATE TABLE recipes (id INTEGER PRIMARY KEY)")
     out = _serve_line(project, capsys)
     assert "wasn't made by Bristlenose" in out
+
+
+@pytest.mark.parametrize("folder", ["Round #2", "what? why", "50% done"])
+def test_an_old_study_in_a_folder_with_uri_characters_upgrades(tmp_path: Path, folder: str) -> None:
+    """The read-only probe and the copy open the file by URI (N197's trap, 10 Dec 2026).
+
+    Interpolated raw, a ``#`` or ``?`` in a folder name cuts the path short.
+    """
+    project = tmp_path / folder
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    before = sc.dump(db)
+    sc.open_like_serve(project)
+    assert sc.revision(db) == sc.head_revision()
+    assert (db.parent / "pre-upgrade-backup.sqlite").exists()
+    assert sc.dump(db.parent / "pre-upgrade-backup.sqlite") == before

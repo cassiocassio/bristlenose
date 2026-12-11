@@ -75,7 +75,7 @@ def released_tags() -> list[str]:
 
 def schema_signature(db: Path) -> str:
     """Hash of the schema as SQLite stores it, plus the Alembic stamp."""
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.absolute().as_uri() + "?mode=ro", uri=True)
     try:
         rows = sorted(con.execute(
             "select type, name, tbl_name, coalesce(sql, '') from sqlite_master "
@@ -274,7 +274,7 @@ def main() -> int:
                     json.dumps(meta, indent=1) + "\n", encoding="utf-8")
                 print(f"{tag}: same schema as {name}")
                 continue
-            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            con = sqlite3.connect(db.absolute().as_uri() + "?mode=ro", uri=True)
             has_alembic = con.execute(
                 "select 1 from sqlite_master where name='alembic_version'").fetchone()
             head = con.execute("select version_num from alembic_version").fetchone()[0] \

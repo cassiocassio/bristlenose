@@ -65,6 +65,17 @@ class NotAStudyError(RuntimeError):
     """The database file is not a Bristlenose study's. Nothing was changed."""
 
 
+def read_only_uri(db_path: Path) -> str:
+    """The URI that opens ``db_path`` read-only, whatever its folder is called.
+
+    ``as_uri()`` percent-encodes the path. Interpolated raw, a ``#`` or ``?`` in a
+    folder name ("Round #2") ends the path early and drops ``mode=ro``, and SQLite
+    creates an empty database at the shortened path: the probe then read a real
+    study as empty (found 10 Dec 2026; N197 is the same trap in the writer).
+    """
+    return db_path.absolute().as_uri() + "?mode=ro"
+
+
 def probe(db_path: Path | None, known: set[str], head: str,
           con: sqlite3.Connection | None = None) -> Probe:
     """Decide what the database is, without writing anything.
@@ -76,7 +87,7 @@ def probe(db_path: Path | None, known: set[str], head: str,
     if con is None:
         if db_path is None or not db_path.exists() or db_path.stat().st_size == 0:
             return Probe(StudyFormat.EMPTY, None, frozenset())
-        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        con = sqlite3.connect(read_only_uri(db_path), uri=True)
     try:
         tables = frozenset(r[0] for r in con.execute(
             "select name from sqlite_master where type='table' and name not like 'sqlite_%'"))
@@ -215,7 +226,7 @@ def back_up(db_path: Path) -> Path:
     tmp = db_path.with_name(BACKUP_NAME + ".partial")
     try:
         tmp.unlink(missing_ok=True)
-        src = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        src = sqlite3.connect(read_only_uri(db_path), uri=True)
         try:
             out = sqlite3.connect(tmp)
             try:

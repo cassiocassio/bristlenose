@@ -42,7 +42,7 @@ def head_revision() -> str:
 
 
 def _ro(db: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    return sqlite3.connect(db.absolute().as_uri() + "?mode=ro", uri=True)
 
 
 def user_tables(con: sqlite3.Connection) -> list[str]:

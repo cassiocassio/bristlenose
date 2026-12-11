@@ -214,3 +214,21 @@ def test_a_study_with_an_ordinary_name_is_never_reported(
     with caplog.at_level("WARNING", logger="bristlenose.server.db"):
         db_url_for_project(study)
     assert [r for r in caplog.records if r.levelname == "WARNING"] == []
+
+
+def test_no_sqlite_uri_is_built_by_interpolating_a_path() -> None:
+    """Every ``file:`` URI in the package comes from ``as_uri()`` (10 Dec 2026).
+
+    The writer was fixed in N197; the upgrade probe and its copy made the same
+    mistake six weeks later, and a ``?`` in a folder name made the probe create an
+    empty database beside the study and read the study as empty. A source sweep,
+    because the trap is the habit, not one call site.
+    """
+    import re
+
+    root = Path(__file__).resolve().parent.parent / "bristlenose"
+    raw = re.compile(r"""f["']file:\{""")
+    hits = [f"{p.relative_to(root.parent)}:{n}" for p in root.rglob("*.py")
+            for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if raw.search(line)]
+    assert not hits, "build the URI with Path.absolute().as_uri(): " + ", ".join(hits)

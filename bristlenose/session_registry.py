@@ -102,6 +102,8 @@ def registry_path(output_dir: Path) -> Path:
 #: What a Re-analyse hands the new run: each recording's best start, keyed by
 #: content. Read once by the next registry load, then folded in and deleted.
 CARRIED_STARTS_FILENAME = "carried-starts.json"
+#: Its format version; a reader takes only this one (docs/design-schema-evolution.md R7).
+CARRIED_STARTS_VERSION = 1
 
 
 def carried_starts_path(output_dir: Path) -> Path:
@@ -154,7 +156,8 @@ def write_carried_starts(output_dir: Path, starts: dict[str, dict[str, str]]) ->
         return
     path = carried_starts_path(output_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"version": 1, "starts": starts}, indent=2), encoding="utf-8")
+    payload = {"version": CARRIED_STARTS_VERSION, "starts": starts}
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
 @dataclass
@@ -852,7 +855,8 @@ def _read_carried(output_dir: Path) -> dict[str, dict[str, str]]:
     except (OSError, ValueError):
         logger.warning("ignoring an unreadable %s", path)
         return {}
-    raw = data.get("starts") if isinstance(data, dict) and data.get("version") == 1 else None
+    current = isinstance(data, dict) and data.get("version") == CARRIED_STARTS_VERSION
+    raw = data.get("starts") if current else None
     if not isinstance(raw, dict):
         return {}
     from bristlenose.utils.session_start import source_rank

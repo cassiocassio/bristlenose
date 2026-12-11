@@ -199,6 +199,7 @@ def run_pipeline(
     runs: int = 1,
     role_pass: Callable[[list[TranscriptSegment]], list[SpeakerInfo]] | None = None,
     project_name: str = "pair-test",
+    output_name: str = "output",
 ) -> Harness:
     """Drive the real ``Pipeline.run`` ``runs`` times over ``tmp_path``.
 
@@ -210,7 +211,7 @@ def run_pipeline(
     """
     input_dir = tmp_path / "input"
     input_dir.mkdir(exist_ok=True)
-    output_dir = tmp_path / "output"
+    output_dir = tmp_path / output_name
     h = Harness(input_dir=input_dir, output_dir=output_dir)
 
     settings = BristlenoseSettings(

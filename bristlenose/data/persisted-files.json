@@ -1,0 +1,1224 @@
+{
+ "_comment": "The register of everything Bristlenose persists: every file or store that outlives a run and is read back by a later build. docs/design-schema-evolution.md, rule R1 and plan step 4a. tests/test_persisted_files_register.py holds it: a file a run or a serve writes that no entry names fails the build, as does a file-name literal in bristlenose/ or a UserDefaults key in the Mac app that no entry names, and every versioned entry's current version must equal its code's constant, so a bump is a register edit. Paths are globs relative to the entry's root; ** spans folders.",
+ "version": 1,
+ "kinds": {
+  "researcher-work": "the researcher made it; losing it loses work",
+  "identity": "says which study or session a thing is; losing it splits or renumbers",
+  "paid-to-rebuild": "a model or a long transcription made it; rebuilding costs money or time",
+  "free-to-rebuild": "rebuilt from other files at no cost",
+  "record": "a history of what happened; nothing rebuilds it, and losing it loses no work",
+  "export": "a deliverable the researcher asked for",
+  "setting": "a choice the researcher made about the app"
+ },
+ "roots": {
+  "output": "the study's output folder (<input>/bristlenose-output by default)",
+  "output-parent": "the folder that holds the output folder",
+  "config": "~/.config/bristlenose, or $XDG_CONFIG_HOME/bristlenose",
+  "app-support": "~/Library/Application Support/Bristlenose, in the app's container on the Mac; $XDG_DATA_HOME/Bristlenose on Linux",
+  "cache": "~/.cache, or $XDG_CACHE_HOME; in the app's container on the Mac",
+  "user-defaults": "UserDefaults, domain app.bristlenose",
+  "keychain": "the login Keychain",
+  "report-storage": "the report's localStorage",
+  "home": "the user's home folder",
+  "app-group": "the team app group's container, <container>/Bristlenose (Mac only; shared with the MCP helper)"
+ },
+ "entries": [
+  {
+   "id": "study-database",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/bristlenose.db",
+    ".bristlenose/bristlenose.db-wal",
+    ".bristlenose/bristlenose.db-shm",
+    ".bristlenose/bristlenose.db-journal"
+   ],
+   "kind": "researcher-work",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "The study's database: the researcher's work (stars, tags, edits, names, hidden quotes) and the imported analysis. Classified per table and column by R1, not here.",
+   "version": {
+    "field": "alembic_version.version_num",
+    "current": null,
+    "derived": "the migration head, read from bristlenose/server/alembic/versions by tests/test_migrations.py::_migration_head"
+   },
+   "older_build_on_newer": "refuse: exit 2 with one English line (_create_admitted_app in cli.py); the Mac shows it under Failed to start",
+   "since": "0.9.4"
+  },
+  {
+   "id": "pre-upgrade-copy",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/pre-upgrade-from-*.sqlite"
+   ],
+   "kind": "researcher-work",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "The copy of the database made before each upgrade (R10), one per revision upgraded from; never named bristlenose.db* so no reader opens it as the study.",
+   "version": null,
+   "older_build_on_newer": "kept; never opened as a study",
+   "since": "unreleased"
+  },
+  {
+   "id": "study-marker",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/study.json"
+   ],
+   "kind": "identity",
+   "written_by": [
+    "python",
+    "swift"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "The study's identity (its id), so a moved or copied folder is still the same study.",
+   "version": {
+    "field": "schema",
+    "current": 1,
+    "constant": "bristlenose.study_marker:SCHEMA"
+   },
+   "older_build_on_newer": "read as absent (study_marker.py), so a build may mint a new study id: the reason R7 forbids bumping it while builds up to 0.49.0 are in use",
+   "since": "0.38.0"
+  },
+  {
+   "id": "study-note",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    "bristlenose-study.txt"
+   ],
+   "kind": "identity",
+   "written_by": [
+    "python",
+    "swift"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "The study's Spotlight beacon: a plain-text file carrying the study id, which the Mac's Locate searches for when a study's folder has moved (StudyMarker.swift, LocateFlow.swift).",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.38.0"
+  },
+  {
+   "id": "session-registry",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/sessions.json"
+   ],
+   "kind": "identity",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Sticky session ids, speaker codes, role pins, session starts and content fingerprints, so nothing renumbers between runs.",
+   "version": {
+    "field": "version",
+    "current": 3,
+    "constant": "bristlenose.session_registry:REGISTRY_VERSION"
+   },
+   "older_build_on_newer": "refuse (session_registry.py)",
+   "since": "0.33.0"
+  },
+  {
+   "id": "carried-starts",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/carried-starts.json"
+   ],
+   "kind": "identity",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "What a Re-analyse hands the new run: each recording's best start, keyed by content. Read once by the next registry load, folded into sessions.json and deleted.",
+   "version": {
+    "field": "version",
+    "current": 1,
+    "constant": "bristlenose.session_registry:CARRIED_STARTS_VERSION"
+   },
+   "older_build_on_newer": "ignored: an older build never reads it, and the starts are lost to that run",
+   "since": "0.33.0"
+  },
+  {
+   "id": "project-metadata",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/intermediate/metadata.json"
+   ],
+   "kind": "researcher-work",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "The project's name, and whether the researcher gave it (-p); the rename route writes it too.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.7.1"
+  },
+  {
+   "id": "people",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    "people.yaml"
+   ],
+   "kind": "researcher-work",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "Participants' names and roles. Machine-owned (owner, 11 Dec 2026): carries the researcher's name edits into the next run until the pipeline reads names from the database.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.4.1"
+  },
+  {
+   "id": "pipeline-manifest",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/pipeline-manifest.json",
+    ".bristlenose/pipeline-manifest.resume.json"
+   ],
+   "kind": "paid-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "Which stages and sessions are done, with the hashes that vouch for their cached files. Losing it re-runs, and may re-pay, every stage. The .resume copy is the previous run's, held for resume until a run completes.",
+   "version": {
+    "field": "schema_version",
+    "current": 1,
+    "constant": "bristlenose.manifest:PipelineManifest.schema_version"
+   },
+   "older_build_on_newer": "unknown fields dropped on rewrite; an unreadable one reads as absent, so stages re-run (manifest.py)",
+   "since": "0.10.2"
+  },
+  {
+   "id": "run-events",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/pipeline-events.jsonl"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "The run's lifecycle events and outcome, the source of the Mac's status line and diagnostic popover.",
+   "version": {
+    "field": "schema_version",
+    "current": 1,
+    "constant": "bristlenose.events:SCHEMA_VERSION"
+   },
+   "older_build_on_newer": "fail closed on a known event that no longer fits",
+   "since": "0.15.0"
+  },
+  {
+   "id": "llm-calls",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/llm-calls.jsonl"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "One line per model call (tokens, cost, timing). A re-identification key: never in an export.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.15.1"
+  },
+  {
+   "id": "pii-summary",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/pii_summary.txt"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [],
+   "purpose": "What PII redaction replaced. A re-identification key: never in an export.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.2.0"
+  },
+  {
+   "id": "study-log",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/bristlenose.log",
+    ".bristlenose/bristlenose.log.*"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "swift"
+   ],
+   "purpose": "The study's log file, rotated.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.10.3"
+  },
+  {
+   "id": "run-pid",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/run.pid"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "The running analysis's process, so another start can tell a live run from a stranded one.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.15.0"
+  },
+  {
+   "id": "last-run-failure",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/last-run-failure.log"
+   ],
+   "kind": "record",
+   "written_by": [
+    "swift"
+   ],
+   "read_by": [
+    "swift"
+   ],
+   "purpose": "The tail of the last failed run's output, written by the Mac app when a run it started fails, for the diagnostic popover.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.15.14"
+  },
+  {
+   "id": "shoal-feed",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/shoal-feed.jsonl"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "swift"
+   ],
+   "purpose": "Sentiment-tagged fragments for the Mac's analysis animation; no participant text.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.19.0"
+  },
+  {
+   "id": "autocode-markers",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/house-codebooks.json",
+    ".bristlenose/autocode-awaiting-key"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "AutoCode's notes to the next serve start: which house codebook ran, and that a catch-up waits for a key.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.47.0"
+  },
+  {
+   "id": "stage-outputs-paid",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/intermediate/topic_boundaries.json",
+    ".bristlenose/intermediate/extracted_quotes.json",
+    ".bristlenose/intermediate/screen_clusters.json",
+    ".bristlenose/intermediate/theme_groups.json",
+    ".bristlenose/intermediate/discussion.json",
+    ".bristlenose/intermediate/session-speakers.json",
+    ".bristlenose/intermediate/speaker-info/s*.json"
+   ],
+   "kind": "paid-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "What the model stages returned: topics, quotes, sections, themes, the Discussion record, speaker names and roles. The importer reads them into the database.",
+   "version": null,
+   "older_build_on_newer": "a file that fails validation is a cache miss, recomputed and possibly re-paid",
+   "since": "0.2.0",
+   "versions": {
+    "session-speakers.json": {
+     "field": "version",
+     "current": 2,
+     "constant": "bristlenose.people:SESSION_SPEAKERS_VERSION"
+    },
+    "discussion.json": {
+     "field": "version",
+     "current": 1,
+     "constant": "bristlenose.discussion.models:RECORD_VERSION"
+    }
+   }
+  },
+  {
+   "id": "stage-outputs-free",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/intermediate/session_segments.json",
+    ".bristlenose/intermediate/ingest-facts.json"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Transcript segments before merging, and what ingest found, for the readable chain and the importer.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.10.3"
+  },
+  {
+   "id": "transcripts",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    "transcripts-raw/s*.txt",
+    "transcripts-raw/s*.md",
+    "transcripts-raw/README.md",
+    "transcripts-cooked/s*.txt",
+    "transcripts-cooked/s*.md"
+   ],
+   "kind": "paid-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Each session's transcript as transcribed (raw) and redacted (cooked). The .txt is canonical; the importer rebuilds sessions from their headers.",
+   "version": null,
+   "older_build_on_newer": "parsed by a fixed reader",
+   "since": "0.6.9"
+  },
+  {
+   "id": "scene-colours",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/intermediate/scene-colours/s*.json"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "One colour per speaker turn for the session tapestry.",
+   "version": {
+    "field": "version",
+    "current": 1,
+    "constant": "bristlenose.utils.scene_colour:VERSION"
+   },
+   "older_build_on_newer": "recomputed (cache key)",
+   "since": "0.35.0"
+  },
+  {
+   "id": "scene-strips",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/intermediate/scene-strips/*.json"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "The tapestry's scene strips, computed by serve.",
+   "version": {
+    "field": "version",
+    "current": 2,
+    "constant": "bristlenose.utils.scene_strip:VERSION"
+   },
+   "older_build_on_newer": "recomputed (cache key)",
+   "since": "0.38.0"
+  },
+  {
+   "id": "turn-frames",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/intermediate/turn-frames/*.json"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "The hover thumbnail's frames per turn, computed by serve.",
+   "version": {
+    "field": "version",
+    "current": 1,
+    "constant": "bristlenose.utils.turn_frames:VERSION"
+   },
+   "older_build_on_newer": "recomputed (cache key)",
+   "since": "0.38.0"
+  },
+  {
+   "id": "transcription-quality",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/intermediate/transcription-quality/s*.json"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "A numbers-only record of how each session's transcription went. Never in an export.",
+   "version": {
+    "field": "version",
+    "current": 1,
+    "constant": "bristlenose.transcription_quality:RECORD_VERSION"
+   },
+   "older_build_on_newer": "ignored (only the current version is read)",
+   "since": "0.38.0"
+  },
+  {
+   "id": "screen-text",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/intermediate/screen-text/*.json",
+    ".bristlenose/intermediate/screen-text/stills/*.jpg"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "swift"
+   ],
+   "purpose": "The Screens lens: what was read on participants' screens, and the stills. Bearer-only; never in an export.",
+   "version": {
+    "field": "version",
+    "current": 5,
+    "constant": "bristlenose.screen_text:INDEX_VERSION"
+   },
+   "older_build_on_newer": "older indexes deleted; a newer one is kept",
+   "since": "0.38.0"
+  },
+  {
+   "id": "scratch",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/temp/s*_extracted.wav",
+    ".bristlenose/temp/*"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Working files: each session's extracted audio (s*_extracted.wav, a whole interview's voice, kept after the run; retention is future scope, owner 11 Dec 2026).",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.2.0"
+  },
+  {
+   "id": "crash-leftovers",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/pre-upgrade-from-*.sqlite.partial",
+    ".bristlenose/**/*.tmp"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [],
+   "purpose": "What a crash can leave half-written: an upgrade copy before it is checked and moved into place (study_format.make_copy), and an atomic write's temporary file. Never read back; the next upgrade or write replaces it.",
+   "version": null,
+   "older_build_on_newer": "ignored",
+   "since": null
+  },
+  {
+   "id": "report-files",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    "bristlenose-*-report.html",
+    "bristlenose-*-report.md",
+    "codebook.html",
+    "analysis.html",
+    "sessions/transcript_s*.html",
+    "assets/bristlenose-theme.css",
+    "assets/bristlenose-logo.png",
+    "assets/bristlenose-logo-dark.png",
+    "assets/bristlenose-player.html",
+    "index.html"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "report"
+   ],
+   "purpose": "The static report and its pages (the deprecated renderer's output) and assets. index.html is a relative symlink to the report the serve makes for its static mount.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.6.9"
+  },
+  {
+   "id": "thumbnails",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    "assets/thumbnails/s*.jpg",
+    "assets/thumbnails/s*.jpg.src"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python",
+    "report"
+   ],
+   "purpose": "Each session's thumbnail, with a stamp of the recording it came from. Kept when a recording goes missing (plan step 3a).",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.9.2"
+  },
+  {
+   "id": "clip-exports",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    "clips/clips_manifest.json",
+    "clips/*.vtt",
+    "clips/**",
+    "clips (*)/**"
+   ],
+   "kind": "export",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Video clips the researcher exported, with their subtitles and manifest; a --clean carries them across under a dated name.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.14.4"
+  },
+  {
+   "id": "screen-exports",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    "screens/.screens_manifest.json",
+    "screens/**",
+    "screens (*)/**"
+   ],
+   "kind": "export",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Screengrabs the researcher exported, with their manifest.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.39.0"
+  },
+  {
+   "id": "reanalyse-backup",
+   "scope": "study",
+   "root": "output-parent",
+   "paths": [
+    ".*-previous/**",
+    ".*-previous-discarding*/**",
+    ".*-failed*/**"
+   ],
+   "kind": "researcher-work",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "The previous output folder, kept until a Re-analyse's new report exists, and a failed one set aside. The -previous tree is read back (restored); a -failed or -discarding one is not read, only kept or reclaimed.",
+   "version": null,
+   "older_build_on_newer": "may be restored by a later build",
+   "since": "0.15.18"
+  },
+  {
+   "id": "user-config",
+   "scope": "machine",
+   "root": "config",
+   "paths": [
+    ".env"
+   ],
+   "kind": "setting",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Provider keys and the current provider (bristlenose configure / use), for the CLI.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.22.0"
+  },
+  {
+   "id": "instance-database",
+   "scope": "machine",
+   "root": "config",
+   "paths": [
+    "bristlenose.db",
+    "bristlenose.db-wal",
+    "bristlenose.db-shm"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "The fallback database a serve uses with no project; cross-project data is planned here.",
+   "version": null,
+   "older_build_on_newer": "refuse, as a study database",
+   "since": "0.9.4"
+  },
+  {
+   "id": "timing-profiles",
+   "scope": "machine",
+   "root": "config",
+   "paths": [
+    "timing.json",
+    "board-timing.json"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Stage and board timing estimates (Welford profiles).",
+   "version": {
+    "field": "version",
+    "current": 1,
+    "constant": "pattern:bristlenose/timing.py:\\{\"version\": (\\d+), \"profiles\""
+   },
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.9.2"
+  },
+  {
+   "id": "machine-caches",
+   "scope": "machine",
+   "root": "config",
+   "paths": [
+    ".hardware-cache.json",
+    ".doctor-ran"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Hardware detection cache (24 h) and the doctor's first-run sentinel.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.13.5"
+  },
+  {
+   "id": "preflight-state",
+   "scope": "machine",
+   "root": "app-support",
+   "paths": [
+    "state.json"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "The provider key check's 24-hour state (Linux: $XDG_DATA_HOME/Bristlenose).",
+   "version": {
+    "field": "version",
+    "current": 1,
+    "constant": "bristlenose.preflight.api_key:_STATE_VERSION"
+   },
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.15.5"
+  },
+  {
+   "id": "man-page",
+   "scope": "machine",
+   "root": "home",
+   "paths": [
+    ".local/share/man/man1/bristlenose.1"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [],
+   "purpose": "The man page, installed by the CLI for man(1).",
+   "version": null,
+   "older_build_on_newer": "overwritten",
+   "since": "0.6.6"
+  },
+  {
+   "id": "model-downloads",
+   "scope": "machine",
+   "root": "cache",
+   "paths": [
+    "huggingface/**",
+    "bristlenose/models/**"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Downloaded models: Whisper, the voice and PII models.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.6.0"
+  },
+  {
+   "id": "mac-project-list",
+   "scope": "machine",
+   "root": "app-support",
+   "paths": [
+    "projects.json"
+   ],
+   "kind": "researcher-work",
+   "written_by": [
+    "swift"
+   ],
+   "read_by": [
+    "swift"
+   ],
+   "purpose": "The Mac sidebar: projects, folders, order, names and icons.",
+   "version": {
+    "field": "schemaVersion",
+    "current": 1,
+    "constant": "swift:desktop/Bristlenose/Bristlenose/ProjectIndex.swift:currentSchemaVersion"
+   },
+   "older_build_on_newer": "the file is set aside as damaged and a new list started",
+   "since": "0.14.1"
+  },
+  {
+   "id": "mcp-handshake",
+   "scope": "machine",
+   "root": "app-group",
+   "paths": [
+    "mcp-handshake.json"
+   ],
+   "kind": "free-to-rebuild",
+   "written_by": [
+    "swift"
+   ],
+   "read_by": [
+    "mcp-helper",
+    "python"
+   ],
+   "purpose": "Where the fronted study's MCP endpoint is, for the agent extension.",
+   "version": {
+    "field": "schema",
+    "current": 2,
+    "constant": "pattern:desktop/Bristlenose/Bristlenose/MCPHandshake.swift:\"schema\": (\\d+)"
+   },
+   "older_build_on_newer": "a schema-1 reader uses the schema-1 keys, which are still written for it",
+   "since": "0.23.0"
+  },
+  {
+   "id": "mac-run-records",
+   "scope": "machine",
+   "root": "app-support",
+   "paths": [
+    "pids/*.pid",
+    "run-queue.lock"
+   ],
+   "kind": "record",
+   "written_by": [
+    "swift"
+   ],
+   "read_by": [
+    "swift"
+   ],
+   "purpose": "The Mac's record of the analyses it started (one pid file per project, to find an orphan after a crash) and the lock on its run queue.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": null
+  },
+  {
+   "id": "mac-preferences",
+   "scope": "machine",
+   "root": "user-defaults",
+   "paths": [],
+   "kind": "setting",
+   "written_by": [
+    "swift"
+   ],
+   "read_by": [
+    "swift"
+   ],
+   "purpose": "The Mac app's preferences and small state (UserDefaults, domain app.bristlenose). Each key is listed; a family built at runtime is a glob. The OAuth keys are development overrides of a sign-in's client; NSWindow and NSSplitView keys are AppKit's own autosave.",
+   "version": null,
+   "older_build_on_newer": "exact-match decode per key",
+   "since": "0.14.1",
+   "keys": [
+    "AppleLanguages",
+    "BristlenoseAnimateSidebarRowHeight",
+    "BristlenoseAppKitSidebar",
+    "BristlenoseAppleSpeech",
+    "BristlenoseBackgroundAssets",
+    "BristlenoseBoardClipLinks",
+    "BristlenoseDebugPillTrailing",
+    "BristlenoseDebugSidebarFit",
+    "BristlenoseFigJamExport",
+    "BristlenoseFinderTags",
+    "BristlenoseQuoteEdits",
+    "BristlenoseSidebarTintAlpha",
+    "BristlenoseStandbySidecar",
+    "BristlenoseWelcomeTintCandidate",
+    "GoogleOAuthClientID",
+    "MicrosoftOAuthClientID",
+    "MicrosoftOAuthRedirectURI",
+    "MicrosoftOAuthTenant",
+    "ZoomOAuthPublicClientID",
+    "ZoomOAuthRedirectURI",
+    "activeProvider",
+    "aiConsentVersion",
+    "analysisUsageDisplay",
+    "appearance",
+    "autocodeEndedLines",
+    "azureAPIVersion",
+    "azureDeployment",
+    "azureEndpoint",
+    "burnSubtitlesInClips",
+    "configuredProjectsFolderBookmark",
+    "configuredProjectsFolderPath",
+    "consentLog",
+    "defaultProjectsFolder",
+    "language",
+    "llmConcurrency",
+    "llmModel",
+    "mcpAnonymise",
+    "miroConnectionIdentity",
+    "news.counts",
+    "news.enabled",
+    "palette",
+    "piiEnabled",
+    "piiModelPackDirectory",
+    "providerProblemRecord",
+    "randomProjectIcons",
+    "readSharedScreens",
+    "reportPrefs",
+    "reviewGallery.reviewed",
+    "runQueue.v1",
+    "selectedProjectID",
+    "showAnalysisAnimation",
+    "showDiagnosticsMenu",
+    "showWelcomeOnLaunch",
+    "subtitlesInPlayer",
+    "transcriptionEngine",
+    "typography",
+    "whisperBackend",
+    "whisperDownloadAsked",
+    "whisperDownloadStoppedByUser",
+    "whisperModel",
+    "whisperPackVerifiedFingerprint"
+   ],
+   "key_families": [
+    "NSOutlineView Items *",
+    "NSSplitView Subview Frames *",
+    "NSTableView Columns *",
+    "NSWindow Frame *",
+    "export.lastSaveDirectory.*",
+    "keychain.shared.*",
+    "llmModel_*",
+    "llmValidation_*_keyHash",
+    "llmValidation_*_lastCheckedAt",
+    "llmValidation_*_status",
+    "news.*",
+    "welcome.rotator.*"
+   ],
+   "variable_keys": {
+    "BristlenoseShared.swift": {
+     "\"llmModel_\\(": "llmModel_*: the model chosen per provider"
+    },
+    "AIConsentView.swift": {
+     "\"llmModel_\\(": "llmModel_*"
+    },
+    "LLMSettingsView.swift": {
+     "\"llmModel_\\(": "llmModel_*"
+    },
+    "LLMValidator.swift": {
+     "hashKey(": "llmValidation_*_keyHash",
+     "verdictKey(": "llmValidation_*_status",
+     "timestampKey(": "llmValidation_*_lastCheckedAt"
+    },
+    "KeychainHelper.swift": {
+     "key(service:": "keychain.shared.*: the ledger of keys copied to the shared Keychain",
+     "Self.key(service:": "keychain.shared.*",
+     "Ledger.key(service:": "keychain.shared.*"
+    },
+    "NewsFetcher.swift": {
+     "k.": "news.* (or news.debug.*): the news check's state, through NewsStateKeys",
+     "world.keys.": "news.*, the same keys through the injected world"
+    },
+    "WelcomeHomeView.swift": {
+     "storageKey": "welcome.rotator.*: each rotator's place, built from its storageKey in SlotRotator.init",
+     "storageKey + ": "welcome.rotator.*.id and .visits, the same rotator's"
+    },
+    "WebView.swift": {
+     "key": "export.lastSaveDirectory.*, built per file extension",
+     "lastSaveDirectoryKey(": "export.lastSaveDirectory.*",
+     "window": "an NSMapTable of popout windows, not UserDefaults",
+     "$0": "the same NSMapTable"
+    },
+    "BackgroundAssetsAcquirer.swift": {
+     "key": "the pack stamp store's key, an init argument defaulting to whisperPackVerifiedFingerprint"
+    },
+    "BristlenoseFlags.swift": {
+     "key": "NewsPreferences reads news.enabled and news.counts through a helper"
+    },
+    "OllamaDownloadModel.swift": {
+     "key": "activate(tag:) writes activeProvider, llmModel_ollama and llmModel from a list"
+    },
+    "SidebarAutosaveMigration.swift": {
+     "key": "removes AppKit's NSSplitView Subview Frames keys it has read back"
+    },
+    "TeamsOAuth.swift": {
+     "key": "its three Microsoft override keys, read through a helper"
+    },
+    "ZoomOAuth.swift": {
+     "key": "its two Zoom override keys, read through a helper"
+    }
+   }
+  },
+  {
+   "id": "keychain",
+   "scope": "machine",
+   "root": "keychain",
+   "paths": [],
+   "kind": "setting",
+   "written_by": [
+    "swift",
+    "python"
+   ],
+   "read_by": [
+    "swift",
+    "python"
+   ],
+   "purpose": "Provider keys and per-project MCP tokens, in the Keychain. Not files; listed so the register is the whole picture.",
+   "version": null,
+   "older_build_on_newer": "unversioned: reads what it knows",
+   "since": "0.14.1"
+  },
+  {
+   "id": "report-local-storage",
+   "scope": "machine",
+   "root": "report-storage",
+   "paths": [],
+   "kind": "setting",
+   "written_by": [
+    "report"
+   ],
+   "read_by": [
+    "report"
+   ],
+   "purpose": "The report's per-key preferences in the web view's storage. Does not survive quitting the Mac app.",
+   "version": null,
+   "older_build_on_newer": "per key",
+   "since": "0.2.0"
+  }
+ ],
+ "not_persisted": {
+  "-figjam-board.json": {
+   "where": [
+    "server/routes/figjam.py"
+   ],
+   "reason": "a download's file name (the FigJam board), served as a response, never saved by Bristlenose"
+  },
+  "-quotes.csv": {
+   "where": [
+    "server/routes/quotes_export.py"
+   ],
+   "reason": "a download's file name (the quotes CSV), served as a response, never saved by Bristlenose"
+  },
+  "-quotes.xlsx": {
+   "where": [
+    "server/routes/quotes_export.py"
+   ],
+   "reason": "a download's file name (the quotes spreadsheet), served as a response, never saved by Bristlenose"
+  },
+  "app.css": {
+   "where": [
+    "server/routes/export.py"
+   ],
+   "reason": "read: the export bundle's stylesheet, a build output in the package"
+  },
+  "audio.wav": {
+   "where": [
+    "stages/s05_transcribe.py"
+   ],
+   "reason": "scratch in a TemporaryDirectory the Apple speech pass deletes (stages/s05_transcribe.py)"
+  },
+  "common.json": {
+   "where": [
+    "doctor.py"
+   ],
+   "reason": "read: a locale file in the package, which the doctor checks"
+  },
+  "config.json": {
+   "where": [
+    "preflight/whisper.py",
+    "whisper_pins.py"
+   ],
+   "reason": "read: a Whisper model's config in the model cache, checked against its pin"
+  },
+  "manifest.json": {
+   "where": [
+    "utils/fs.py"
+   ],
+   "reason": "a name ingest skips as ours (utils/fs.py _ARTEFACT_NAMES), from an early build; nothing writes it today"
+  },
+  "meta.json": {
+   "where": [
+    "stages/s07_pii_removal.py"
+   ],
+   "reason": "read: a spaCy model folder's own file, to tell a model folder"
+  },
+  "out.json": {
+   "where": [
+    "stages/s05_transcribe.py"
+   ],
+   "reason": "scratch in the same TemporaryDirectory"
+  },
+  "pipx_metadata.json": {
+   "where": [
+    "utils/install_channel.py"
+   ],
+   "reason": "read: pipx's own file, to tell the install channel"
+  },
+  "probe.wav": {
+   "where": [
+    "doctor.py"
+   ],
+   "reason": "scratch: the doctor's audio probe, in a temporary folder"
+  },
+  "report.html": {
+   "where": [
+    "cli.py"
+   ],
+   "reason": "scratch: the CLI's temporary preview, in a TemporaryDirectory"
+  },
+  "subtitles.ass": {
+   "where": [
+    "server/clip_backend.py"
+   ],
+   "reason": "scratch in a mkdtemp the clip burn deletes (server/clip_backend.py)"
+  }
+ },
+ "since_method": "the first release tag containing the first commit that added the entry's writer literal (git log -S); an approximation, for orientation, not a contract",
+ "swift_not_persisted": {
+  "unused.json": "the sidebar lab's throwaway project list, in a temporary folder (SidebarLabView.swift, development only)"
+ }
+}

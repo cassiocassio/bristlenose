@@ -59,9 +59,9 @@ The JSON shapes are a contract other people's tools will read, so they are versi
 - **Opening the study is the rulebook's.** `export` opens a study exactly as the serve does (`docs/design-schema-evolution.md`, "How an upgrade runs"): an older study is upgraded after its copy is made; a newer one is refused, untouched. Whether an export, which only reads, should instead refuse to upgrade is open decision 3.
 - **CLI chrome is English** (CLAUDE.md); the HTML export's own language follows the app's rule for it.
 
-## Check before reuse
+## Checked: hidden quotes and clips (11 Dec 2026)
 
-- `_load_starred_quotes` in `server/routes/clips_export.py` filters on starred and evidence but not on hidden. Whether a quote can be starred and hidden at once is unchecked; if it can, Extract Video Clips clips a hidden quote today. Settle it before the CLI calls the same function.
+`_load_starred_quotes` in `server/routes/clips_export.py` filters on starred but not hidden, and hiding a quote doesn't clear its star. It is not a leak: the clip set is always drawn from `speaker_slots.analysis_quotes`, which leaves hidden quotes out, and `_load_starred_quotes` only supplies ids for ordering. Pinned by `tests/test_serve_hidden_counts_nowhere.py` (`test_a_starred_quote_that_is_hidden_is_not_clipped`). When the CLI reuses the clip builder, it draws from the same place.
 
 ## Open decisions
 

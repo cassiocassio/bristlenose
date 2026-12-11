@@ -167,6 +167,7 @@ def _make_owner_only(url: str | URL) -> None:
 
 
 _BOUND = "bristlenose_bound"
+_OPENED = "bristlenose_opened_file"
 
 
 def _bind_under_settle_lock(engine: Engine, output_dir: Path) -> None:
@@ -185,8 +186,10 @@ def _bind_under_settle_lock(engine: Engine, output_dir: Path) -> None:
             dbapi_connection = dialect.connect(*cargs, **cparams)
             _set_sqlite_pragma(dbapi_connection, None)
             dbapi_connection.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
+            identity = _opened_file(dbapi_connection)
         if connection_record is not None:
             connection_record.info[_BOUND] = True
+            connection_record.info[_OPENED] = identity
         return dbapi_connection
 
 
@@ -222,6 +225,21 @@ def _set_sqlite_pragma(dbapi_connection, connection_record):  # type: ignore[no-
     cursor.execute("PRAGMA wal_autocheckpoint=1")
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+    if connection_record is not None:
+        connection_record.info[_OPENED] = _opened_file(dbapi_connection)
+
+
+def _opened_file(dbapi_connection) -> tuple[int, int] | None:  # type: ignore[no-untyped-def]
+    """Which file (device, inode) this connection opened, for the upgrade's copy.
+
+    A Re-analyse restore can swap the study's folder while a connection is open; the
+    connection keeps the old file. ``run_migrations`` compares this with the path's
+    file before putting the copy beside it, so a copy never lands beside another study.
+    """
+    from bristlenose.server.study_format import file_identity
+
+    row = dbapi_connection.execute("PRAGMA database_list").fetchone()
+    return file_identity(row[2]) if row and row[2] else None
 
 
 def create_session_factory(engine: Engine) -> sessionmaker[Session]:
@@ -314,8 +332,11 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
     from alembic.util.exc import CommandError
 
     from bristlenose.server.study_format import (
+        _MOVED,
+        CopyChangedError,
         StudyUpgradeError,
         discard_copy,
+        file_identity,
         install_copy,
         make_copy,
         missing_baseline,
@@ -380,13 +401,23 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
                 trans = None
                 discard_copy(copy)
                 copied_at = data_version()
-                copy = make_copy(dbapi, Path(path))  # type: ignore[arg-type]
+                try:
+                    copy = make_copy(dbapi, Path(path))  # type: ignore[arg-type]
+                except CopyChangedError:
+                    if data_version() == copied_at:
+                        raise  # nothing committed meanwhile: the copy itself is bad
+                    copy = None  # a commit landed while it was checked: copy again
             else:
                 raise StudyUpgradeError(
                     "This study kept changing while Bristlenose tried to update it, so "
                     "it left the study as it was. Close other copies of Bristlenose, "
                     "then open it again.")
             if wanted:
+                opened = connection.connection.info.get(_OPENED)
+                if opened is not None and file_identity(path) != opened:  # type: ignore[arg-type]
+                    # The study's folder was swapped since this connection opened it:
+                    # the copy would land beside another study (review, 11 Dec 2026).
+                    raise StudyUpgradeError(_MOVED)
                 install_copy(copy, Path(path), revision)  # type: ignore[arg-type]
             else:
                 # Another process upgraded it while this one was copying: nothing to do,
@@ -448,15 +479,23 @@ def refuse_a_newer_study(output_dir: Path) -> None:
     from bristlenose.server.study_format import StudyFormat, probe
     from bristlenose.utils.output_backup import backup_path_for
 
+    files = [tree / ".bristlenose" / "bristlenose.db"
+             for tree in (output_dir, backup_path_for(output_dir))]
+    files = [f for f in files if f.is_file()]
+    if not files:
+        return
     known, head = known_revisions()
-    for tree in (output_dir, backup_path_for(output_dir)):
-        db_file = tree / ".bristlenose" / "bristlenose.db"
+    for db_file in files:
         try:
             found = probe(db_file, known, head)
-        except sqlite3.Error:
+        except (sqlite3.Error, OSError):
             continue  # unreadable here: init_db, or the recovery, will say so
         if found.format is StudyFormat.NEWER:
             raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
+
+
+_UNREADABLE = ("Bristlenose can't read this study's database, so it left it alone. "
+               "The details are in the study's log.")
 
 
 def init_db(engine: Engine) -> None:
@@ -479,7 +518,13 @@ def init_db(engine: Engine) -> None:
     from bristlenose.server import models  # noqa: F401 — registers all tables
     from bristlenose.server.study_format import NotAStudyError, StudyFormat
 
-    found = probe_study(engine)
+    try:
+        found = probe_study(engine)
+    except sqlite3.DatabaseError as exc:
+        # Damaged, or not SQLite at all: one sentence, never a traceback (review,
+        # 11 Dec 2026). Nothing has written to it.
+        logger.error("could not read the study's database: %s", exc, exc_info=True)
+        raise NotAStudyError(_UNREADABLE) from exc
     if found.format is StudyFormat.NEWER:
         raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
     if found.format is StudyFormat.NOT_A_STUDY:

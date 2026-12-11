@@ -444,22 +444,23 @@ def test_a_newer_build_upgrading_meanwhile_keeps_its_copy(
     assert sc.dump(db) == study_before
 
 
-def test_the_copy_is_of_the_file_being_upgraded_even_if_its_folder_moved(tmp_path: Path) -> None:
+def test_a_study_whose_folder_moved_while_opening_is_refused_untouched(tmp_path: Path) -> None:
     """A Re-analyse restore can swap the study's folder after the engine opened it.
 
-    The serve's engine binds each connection to one folder's files (WAL mode, the
-    ``-wal`` and ``-shm`` held open), so the upgrade runs on that file. The copy is made
-    from the same connection, so it is of that file too, not of whatever now sits at
-    its path (found by review, 11 Dec 2026: the copy used to reopen the path).
+    The serve's engine binds each connection to one folder's files, so the upgrade would
+    run on the file that moved away, and its copy would be put beside the other study
+    now at the path: restoring that copy there would bring back the wrong study. So the
+    open is refused before anything is written, and the next open starts afresh (found
+    by review, 11 Dec 2026).
     """
     from bristlenose.output_paths import project_output_dir
     from bristlenose.server.db import db_url_for_project, get_engine, run_migrations
-    from bristlenose.server.study_format import backup_path
+    from bristlenose.server.study_format import StudyUpgradeError
 
     project = tmp_path / "study"
     project.mkdir()
     db = sc.place(OLDEST, project)
-    being_upgraded = sc.dump(db)
+    moved_before = sc.dump(db)
     out = project_output_dir(project)
     engine = get_engine(db_url_for_project(project), study_output_dir=out)
     try:
@@ -472,16 +473,16 @@ def test_the_copy_is_of_the_file_being_upgraded_even_if_its_folder_moved(tmp_pat
         other = sc.fixtures()[-1] / "bristlenose.db"
         (state / db.name).write_bytes(other.read_bytes())  # another study at the path
         other_before = sc.dump(db)
-        run_migrations(engine, back_up_first=True)
+        with pytest.raises(StudyUpgradeError, match="moved"):
+            run_migrations(engine, back_up_first=True)
     finally:
         engine.dispose()
-    upgraded = set_aside / db.name
-    assert sc.revision(upgraded) == sc.head_revision()
+    moved = set_aside / db.name
+    assert sc.revision(moved) == sc.revision(OLDEST / "bristlenose.db")
+    assert sc.dump(moved) == moved_before, "the study that moved was changed"
     assert sc.dump(db) == other_before, "the study now at the path was touched"
-    copies = sorted(state.glob("pre-upgrade-from-*")) + sorted(set_aside.glob("pre-upgrade-from-*"))
-    assert len(copies) == 1, copies
-    assert copies[0].name == backup_path(db, sc.revision(OLDEST / "bristlenose.db")).name
-    assert sc.dump(copies[0]) == being_upgraded
+    leftovers = sorted(state.glob("pre-upgrade-from-*")) + sorted(set_aside.glob("pre-upgrade-from-*"))
+    assert leftovers == []
 
 
 def _after_the_copy(monkeypatch: pytest.MonkeyPatch, action) -> None:  # noqa: ANN001
@@ -597,3 +598,102 @@ def test_a_newer_study_is_refused_before_crash_recovery_moves_anything(
     with pytest.raises(StudyIsNewerError):
         create_app(project_dir=project)
     assert snapshot() == before
+
+
+def test_a_commit_while_the_copy_is_checked_is_copied_again(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The copy's rows are compared with the study's after the backup; a commit landing
+    between the two used to refuse the open as "check free space" (review, 11 Dec 2026).
+    It is copied again, and the copy kept is of the study as it was upgraded."""
+    from bristlenose.server import study_format
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    real = study_format._backup_into
+    calls = []
+
+    def backup_then_commit(src, out):  # noqa: ANN001, ANN202
+        real(src, out)
+        calls.append(True)
+        if len(calls) == 1:
+            with sqlite3.connect(db) as other:
+                other.execute("DELETE FROM quote_tags WHERE rowid = "
+                              "(SELECT max(rowid) FROM quote_tags)")
+
+    monkeypatch.setattr(study_format, "_backup_into", backup_then_commit)
+    sc.open_like_serve(project)
+    assert len(calls) == 2, "the copy was not made again"
+    assert sc.revision(db) == sc.head_revision()
+    copies = sorted(db.parent.glob("pre-upgrade-from-*"))
+    assert len(copies) == 1, copies
+    with sqlite3.connect(copies[0]) as conn:
+        assert conn.execute("select count(*) from quote_tags").fetchone()[0] == 2
+
+
+def test_the_copy_is_readable_only_by_its_owner(tmp_path: Path) -> None:
+    """The copy holds participant names and every quote, like the database (review,
+    11 Dec 2026: it was created at the umask, readable by every account)."""
+    import stat
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    sc.open_like_serve(project)
+    (copy,) = db.parent.glob("pre-upgrade-from-*")
+    assert stat.S_IMODE(copy.stat().st_mode) == 0o600
+
+
+@pytest.mark.parametrize("content", [b"not a database at all" * 50, b"SQLite format 3\x00" + b"\xff" * 4000])
+def test_a_damaged_database_gets_one_sentence(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str], content: bytes) -> None:
+    """A file SQLite can't read escaped as a traceback (review, 11 Dec 2026)."""
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    db.write_bytes(content)
+    out = _serve_line(project, capsys)
+    assert "can't read this study's database" in out
+    assert db.read_bytes() == content
+
+
+def test_a_newer_study_is_refused_as_newer_even_with_events_this_build_cant_read(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A newer build's event kinds made the startup check refuse its studies as an
+    unverifiable analysis, with no word that updating fixes it (review, 11 Dec 2026)."""
+    from bristlenose.output_paths import project_output_dir
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(sc.fixtures()[-1], project)
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE alembic_version SET version_num = 'f00dfeedbeef'")
+    events = project_output_dir(project) / ".bristlenose" / "pipeline-events.jsonl"
+    events.write_text('{"schema_version": 99, "kind": "a_kind_from_the_future"}\n',
+                      encoding="utf-8")
+    out = _serve_line(project, capsys)
+    assert "newer Bristlenose" in out
+
+
+def test_the_cli_admission_refuses_a_newer_study_as_newer(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """`run`, `analyze`, `transcribe` and `serve` check a study before anything else."""
+    import typer
+
+    from bristlenose.cli import _refuse_unsafe_study
+    from bristlenose.output_paths import project_output_dir
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(sc.fixtures()[-1], project)
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE alembic_version SET version_num = 'f00dfeedbeef'")
+    out_dir = project_output_dir(project)
+    (out_dir / ".bristlenose" / "pipeline-events.jsonl").write_text(
+        '{"schema_version": 99, "kind": "a_kind_from_the_future"}\n', encoding="utf-8")
+    before = db.read_bytes()
+    with pytest.raises(typer.Exit) as exit_info:
+        _refuse_unsafe_study(out_dir)
+    assert exit_info.value.exit_code == 2
+    assert "newer Bristlenose" in " ".join(capsys.readouterr().out.split())
+    assert db.read_bytes() == before

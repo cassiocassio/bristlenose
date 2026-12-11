@@ -210,8 +210,16 @@ def _confirm_clean_discards(output_dir: Path, project: str) -> None:
 
 
 def _refuse_unsafe_study(output_dir: Path) -> None:
+    from bristlenose.server.db import StudyIsNewerError, refuse_a_newer_study
     from bristlenose.utils.study_startup import StudyStartupRefusedError, require_study_startup
 
+    # A newer build's study first: its events can't be read here, and the startup check
+    # would refuse it as an unverifiable analysis rather than say "update" (review, 11 Dec).
+    try:
+        refuse_a_newer_study(output_dir)
+    except StudyIsNewerError:
+        _say(MessageKind.ERROR, "This study was opened by a newer Bristlenose. Update to open it.")
+        raise typer.Exit(2) from None
     try:
         require_study_startup(output_dir)
     except StudyStartupRefusedError as exc:

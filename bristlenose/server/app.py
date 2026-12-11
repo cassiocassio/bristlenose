@@ -218,10 +218,12 @@ def create_app(
         from bristlenose.utils.output_backup import RestoreOutcome, reclaim_after_crash
         from bristlenose.utils.study_startup import require_study_startup
 
-        require_study_startup(project_output_dir(project_dir))
-        # A study a newer build wrote is refused before the recovery below moves
-        # anything (docs/design-schema-evolution.md R9).
+        # A study a newer build wrote is refused first: before the recovery below moves
+        # anything, and before the startup check, which can't read a newer build's
+        # events and would refuse it for the wrong reason (docs/design-schema-evolution.md
+        # R9; review, 11 Dec 2026).
         refuse_a_newer_study(project_output_dir(project_dir))
+        require_study_startup(project_output_dir(project_dir))
 
         # A crashed run's backup goes back BEFORE anything creates the output
         # folder: once the log and database exist there, the folder looks like

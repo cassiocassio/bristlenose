@@ -7,8 +7,9 @@ for the database. Three jobs, in the order ``db.init_db`` uses them:
    it is: empty, from before Alembic, behind this build, current, from a newer build, or
    not a Bristlenose study. Nothing is created, migrated or set (not even a pragma)
    until this has decided, so a study from a newer build is refused untouched.
-2. ``repair_legacy_baseline`` brings a database from before Alembic (0.9.4 to 0.14.3) up
-   to revision 001's schema, which Alembic's ``001`` migration assumes but never built.
+2. ``repair_legacy_baseline`` completes revision 001's schema, which Alembic's ``001``
+   migration assumes but never built, on a database from before Alembic (0.9.4 to 0.14.3)
+   and on one that 0.14.4 to 0.15.x stamped ``001`` or ``002`` without building it.
    The SQL is frozen here, copied from what those releases wrote; it must never be
    generated from today's models (R5).
 3. ``make_copy`` copies the database with SQLite's backup API, from the very connection
@@ -49,7 +50,7 @@ _IDENTITY_TABLES = frozenset({"projects", "quotes"})
 
 
 class StudyFormat(Enum):
-    EMPTY = "empty"  # no file, or no tables: a new study
+    EMPTY = "empty"  # no file, or no tables and no stamp we can't read: a new study
     PRE_ALEMBIC = "pre-alembic"  # 0.9.4–0.14.3, or one a failed earlier open half-stamped
     BEHIND = "behind"  # a revision this build knows, older than its head
     CURRENT = "current"  # this build's head
@@ -255,6 +256,27 @@ _COPY_FAILED = ("Bristlenose could not make a safe copy of this study before upd
                 "so it left the study as it was. Check there is free space on the disk.")
 
 
+class CopyChangedError(StudyUpgradeError):
+    """The copy's rows differ from the study's: another connection wrote meanwhile.
+
+    ``run_migrations`` copies again when ``PRAGMA data_version`` confirms a commit
+    landed; otherwise it is a bad copy and the upgrade does not start (review, 11 Dec).
+    """
+
+
+_MOVED = ("This study was moved while Bristlenose was opening it, so Bristlenose left "
+          "it as it was. Open it again.")
+
+
+def file_identity(path: str | Path) -> tuple[int, int] | None:
+    """The file at ``path`` now (device, inode), or None if there is none."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino)
+
+
 def make_copy(src: sqlite3.Connection, db_path: Path) -> Path:
     """Copy the database ``src`` is connected to, and check the copy. Returns its path.
 
@@ -269,7 +291,12 @@ def make_copy(src: sqlite3.Connection, db_path: Path) -> Path:
     # (the race test caught a shared name, 11 Dec 2026).
     tmp = db_path.with_name(
         f"{BACKUP_PREFIX}{os.getpid()}-{secrets.token_hex(4)}.sqlite.partial")
+    from bristlenose.utils.fs import open_private
+
     try:
+        # Owner-only, like the database it copies: participant names and every quote
+        # (review, 11 Dec 2026: the copy was created at the umask, readable by all).
+        os.close(open_private(tmp, os.O_WRONLY | os.O_CREAT))
         out = sqlite3.connect(tmp)
         try:
             _backup_into(src, out)
@@ -283,9 +310,12 @@ def make_copy(src: sqlite3.Connection, db_path: Path) -> Path:
     except (OSError, sqlite3.Error) as exc:
         tmp.unlink(missing_ok=True)
         raise StudyUpgradeError(_COPY_FAILED) from exc
-    if ok != "ok" or not same:
+    if ok != "ok":
         tmp.unlink(missing_ok=True)
         raise StudyUpgradeError(_COPY_FAILED)
+    if not same:
+        tmp.unlink(missing_ok=True)
+        raise CopyChangedError(_COPY_FAILED)
     return tmp
 
 

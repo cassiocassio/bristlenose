@@ -129,10 +129,11 @@ New migrations take Alembic's random hex revision ids; filenames keep an ordinal
 - **Bump a version only when an older reader would misread the file**, and check the "shipped builds" column first. `study.json`'s `schema` must not be bumped while builds up to 0.49.0 are in use: they would read the bumped file as absent and could mint a new study id.
 - An unknown value or a newer version gets an explicit outcome: open, open read-only, or refuse. **Never "the file isn't there".**
 - A newer file is never rewritten by an older build.
+- **A reader that fails on part of a file never saves the file without that part** (owner, 11 Dec 2026). A field it knows but can't parse (a bug, or a value it never expected) is written back exactly as it was read, or the whole file opens read-only. "Read what I understand, then save" loses work with no error: a newer build that can't parse an older build's decorations on quotes would otherwise write its next version without them.
 
 *Why:* "treat as absent" is the expensive failure: an unreadable manifest re-runs every stage and can pay for them again; an absent `study.json` can split a study's identity.
 *Today:* the manifest's `schema_version` is never read; Pydantic drops unknown fields when the manifest is rewritten; an unknown `StageStatus` makes the whole manifest read as absent (`manifest.py:197-202`); intermediate JSON is mostly unversioned.
-*Enforced by:* a test that every persisted model round-trips an unknown field and declares a version. Planned.
+*Enforced by:* a test that every persisted model round-trips an unknown field and declares a version, and a test that a known field holding a value its reader can't parse survives a read and a save unchanged (or the file is refused for writing). Planned (step 6 of the plan).
 
 ### R8. A study records the oldest build that may read it and the oldest that may write it
 
@@ -340,7 +341,7 @@ Each step lands on `main` on its own, with its tests mutation-proven (break the 
    - A deliberate removal through Bristlenose deletes every copy and its record (owner, 11 Dec 2026): first list the actions that remove researcher or participant data, then wire each one; a test per action.
    - Tests: the decision table (version lower/equal/higher × age under/over 90 days × record missing/damaged); a refusing build leaves every copy; an orphan record or an orphan copy is handled by a stated rule (an orphan copy is kept; an orphan record is deleted). The restore recipe in R6 is updated.
 5. **The last-writer record and the three refusals** (R8, open decisions 4 and 6). The database records which build last upgraded it, so a refusal can say "a development build", "Bristlenose 0.51" or "the 0.51 beta" instead of "a newer Bristlenose". Where it lives is settled first, because step 3's admission and step 4's records overlap with it: `PRAGMA user_version` and `application_id` are header fields, not migrations, so builds up to 0.49.0 don't refuse a study for them, and they commit atomically inside R10's transaction; only a new table (`study_format`) would make every older build refuse. Then a mockup of the three messages for owner approval. A refusal can only be this specific from the first release that carries the record; older builds keep their one English line.
-6. **The rest, deferred by name** so none is forgotten: R7 unknown fields (including `projects.json`); the Swift readers over the corpus; R6's unreleased head migrating a copy (a development build opening a trial study, which step 1 doesn't cover: it gates shipping); R9's no model call on open and `run` checking before it writes; R10's folder with an analysis but no database refused; R3's test that a drop raises the read floor; R11's evicted study.
+6. **The rest, deferred by name** so none is forgotten: R7 unknown fields and unparseable known fields (including `projects.json`); the Swift readers over the corpus; R6's unreleased head migrating a copy (a development build opening a trial study, which step 1 doesn't cover: it gates shipping); R9's no model call on open and `run` checking before it writes; R10's folder with an analysis but no database refused; R3's test that a drop raises the read floor; R11's evicted study.
 
 **Found by review, not yet placed in the order (owner to decide):**
 

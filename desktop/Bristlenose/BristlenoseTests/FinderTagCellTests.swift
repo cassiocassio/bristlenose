@@ -159,9 +159,11 @@ struct FinderTagCellTests {
         }
     }
 
-    /// The rect Auto Layout placed: a text field's frame carries insets.
+    /// The rect Auto Layout placed: a text field's frame carries insets, and
+    /// the dots view overhangs its column by the outline's pad.
     private func placed(_ view: NSView?) -> NSRect {
         guard let view else { return .zero }
+        if view is FinderTagDotsView { return view.frame.insetBy(dx: FinderTagDotsView.ringPad, dy: 0) }
         return view.alignmentRect(forFrame: view.frame)
     }
 
@@ -187,10 +189,10 @@ struct FinderTagCellTests {
         let d = try #require(dots(cell))
         let c = try #require(count(cell))
         let name = try #require(cell.textField)
-        #expect(d.frame.width == 15)
+        #expect(placed(d).width == 15)
         #expect(d.drawnNumbers == [6, 4])
-        #expect(abs(placed(c).minX - d.frame.maxX - 6) < 0.5)
-        #expect(placed(name).maxX <= d.frame.minX - 6 + 0.5)
+        #expect(abs(placed(c).minX - placed(d).maxX - 6) < 0.5)
+        #expect(placed(name).maxX <= placed(d).minX - 6 + 0.5)
         #expect(abs(placed(c).maxX - (cell.frame.width - ProjectCellSpec.trailingInset)) < 0.5)
     }
 
@@ -209,12 +211,12 @@ struct FinderTagCellTests {
         let ca = try rig.cell(.project(a.id)), cb = try rig.cell(.project(b.id))
         let cc = try rig.cell(.project(c.id)), cf = try rig.cell(.folder(folder.id))
         let da = try #require(dots(ca)), db = try #require(dots(cb))
-        #expect(da.frame == db.frame, "the dots column moved between rows")
-        #expect(da.frame.width == 20)
+        #expect(placed(da) == placed(db), "the dots column moved between rows")
+        #expect(placed(da).width == 20)
         #expect(placed(count(ca)).maxX == placed(count(cb)).maxX)
         #expect(placed(count(ca)).minX == placed(count(cb)).minX, "one- and two-digit counts differ")
         #expect(dots(cc) == nil)
-        let columnStart = da.frame.minX - ProjectCellSpec.titleInternal
+        let columnStart = placed(da).minX - ProjectCellSpec.titleInternal
         #expect(abs(placed(cc.textField).maxX - columnStart) < 0.5)
         #expect(abs(placed(cf.textField).maxX - columnStart) < 0.5,
                 "a folder row doesn't reserve the columns")
@@ -232,7 +234,7 @@ struct FinderTagCellTests {
         #expect(antenna(cs) != nil)
         #expect(antenna(cp) == nil)
         #expect(placed(count(cs)).maxX == placed(count(cp)).maxX)
-        #expect(dots(cs)?.frame == dots(cp)?.frame)
+        #expect(placed(dots(cs)) == placed(dots(cp)))
         let slot = try #require(antenna(cs)).frame
         #expect(abs(placed(count(cs)).maxX - (slot.minX - ProjectCellSpec.subtitleInternal)) < 1)
 
@@ -266,7 +268,7 @@ struct FinderTagCellTests {
         let cb = try rig.cell(.project(big.id)), cs = try rig.cell(.project(small.id))
         #expect(placed(count(cb)).maxX == placed(count(cs)).maxX)
         #expect(placed(count(cb)).width > placed(count(cs)).width)
-        #expect((dots(cb)?.frame.minX ?? 0) < (dots(cs)?.frame.minX ?? 0))
+        #expect(placed(dots(cb)).minX < placed(dots(cs)).minX)
     }
 
     /// The dots answer a hover and VoiceOver with every tag's name, the
@@ -283,6 +285,24 @@ struct FinderTagCellTests {
         #expect(d.drawnNumbers == [6], "iCloud's Red\\n1 must still draw red, and a colourless tag nothing")
         cell.backgroundStyle = .emphasized
         #expect(d.backgroundStyle == .emphasized)
+    }
+
+    /// A selected row's white outline stands 1 pt outside the outer dots; the
+    /// view has room for it, so it isn't cut flat at either end.
+    @Test func theSelectedOutlineIsNotClipped() throws {
+        let d = FinderTagDotsView(tags: [FinderTag(name: "Red", colour: 6),
+                                         FinderTag(name: "Blue", colour: 4)])
+        d.frame = NSRect(x: 0, y: 0, width: FinderTagColumns.width(dots: 2) + 2 * FinderTagDotsView.ringPad,
+                         height: FinderTagColumns.diameter + 2)
+        d.backgroundStyle = .emphasized
+        let rep = try #require(d.bitmapImageRepForCachingDisplay(in: d.bounds))
+        d.cacheDisplay(in: d.bounds, to: rep)
+        let mid = rep.pixelsHigh / 2
+        for x in [0, rep.pixelsWide - 1] {
+            let c = try #require(rep.colorAt(x: x, y: mid)?.usingColorSpace(.sRGB))
+            #expect(c.alphaComponent > 0.5 && c.redComponent > 0.8 && c.greenComponent > 0.8
+                    && c.blueComponent > 0.8, "pixel \(x) is \(c), not the white outline")
+        }
     }
 
     /// Only colourless tags: the column is held, nothing is drawn.

@@ -26,7 +26,12 @@ struct FinderTagsTests {
         try FinderTagReader.tags(atPath: url.path).get()
     }
 
-    @Test func theFlagIsOffUnlessWrittenOn() {
+    /// Launched with `-BristlenoseFinderTags YES` (the scheme's QA argument
+    /// ticked), the argument domain answers for every defaults suite, so the
+    /// default can't be observed: skipped then, not failed.
+    @Test(.enabled(if: UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[
+        BristlenoseFlags.finderTagsKey] == nil))
+    func theFlagIsOffUnlessWrittenOn() {
         let suite = "bn-flag-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -109,5 +114,21 @@ struct FinderTagsTests {
         let path = FileManager.default.temporaryDirectory
             .appendingPathComponent("BristlenoseTests-gone-\(UUID().uuidString)").path
         #expect(FinderTagReader.tags(atPath: path) == .failure(.unreadable(errno: ENOENT)))
+    }
+
+    /// A folder labelled the old way has its colour only in FinderInfo. The
+    /// system reports a tag rebuilt from it, Finder draws it, and so do we;
+    /// an empty tags list falls back the same way.
+    @Test func aLegacyLabelReadsAsItsColour() throws {
+        let url = try scratchFolder()
+        defer { try? FileManager.default.removeItem(at: url) }
+        var info = [UInt8](repeating: 0, count: 32)
+        info[9] = 0x0C   // label 6, red
+        _ = info.withUnsafeBytes { setxattr(url.path, "com.apple.FinderInfo", $0.baseAddress, 32, 0, 0) }
+        #expect(try read(url) == [FinderTag(name: "Red", colour: 6)])
+        try writeRaw([], to: url)
+        #expect(try read(url) == [FinderTag(name: "Red", colour: 6)])
+        try writeRaw(["Blue\n4"], to: url)
+        #expect(try read(url) == [FinderTag(name: "Blue", colour: 4)], "the tags win when there are any")
     }
 }

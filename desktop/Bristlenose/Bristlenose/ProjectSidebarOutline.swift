@@ -233,6 +233,10 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
         controller.serveFailures = serveFailures
         controller.exportingReportProjectID = exportingReportProjectID
         controller.preparingSignalsProjectID = preparingSignalsProjectID
+        // Switched on live: read now, not at the next activation. The first
+        // update (controller still false) asks too; at launch that read
+        // collapses with the leases' own.
+        if finderTagsEnabled, !controller.finderTagsEnabled { projectIndex.scheduleFinderTagRead() }
         controller.finderTagsEnabled = finderTagsEnabled
         controller.noteAgentCalls(lastAgentCallAt)
         controller.onRemoveProject = onRemoveProject
@@ -3653,21 +3657,23 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         gap = -ProjectCellSpec.titleInternal
 
         if columns.dotsWidth > 0 {
-            let column: NSLayoutXAxisAnchor
             if tags.contains(where: { FinderTagColour.number(for: $0) != 0 }) {
+                // The view overhangs the column by `ringPad` each side, for the
+                // selected-row outline; the dots themselves fill the column.
+                let pad = FinderTagDotsView.ringPad
                 let dots = FinderTagDotsView(tags: tags)
                 cell.addSubview(dots)
                 constraints += [
-                    dots.widthAnchor.constraint(equalToConstant: columns.dotsWidth),
+                    dots.widthAnchor.constraint(equalToConstant: columns.dotsWidth + 2 * pad),
                     dots.heightAnchor.constraint(equalToConstant: FinderTagColumns.diameter + 2),
                     dots.centerYAnchor.constraint(equalTo: name.centerYAnchor),
-                    dots.trailingAnchor.constraint(equalTo: edge, constant: gap),
+                    dots.trailingAnchor.constraint(equalTo: edge, constant: gap + pad),
                 ]
-                column = dots.leadingAnchor
+                edge = dots.leadingAnchor
+                gap += pad
             } else {
-                column = slot(width: columns.dotsWidth).leadingAnchor
+                edge = slot(width: columns.dotsWidth).leadingAnchor
             }
-            edge = column
         }
 
         constraints.append(name.trailingAnchor.constraint(lessThanOrEqualTo: edge, constant: gap))

@@ -108,6 +108,11 @@ final class FinderTagsCellView: NSTableCellView {
 final class FinderTagDotsView: NSView {
     private let numbers: [Int]
 
+    /// Room on each side for the selected-row outline, which stands 1 pt
+    /// outside the outer dots: the view is the column plus this on both sides,
+    /// and the cell places it so the dots themselves sit in the column.
+    static let ringPad: CGFloat = 1
+
     /// The row's selection style, handed down by `FinderTagsCellView`:
     /// `NSTableCellView` forwards it to its own controls only.
     var backgroundStyle: NSView.BackgroundStyle = .normal {
@@ -149,7 +154,7 @@ final class FinderTagDotsView: NSView {
         // Back to front: the first stored sits at the right edge, behind.
         for (i, number) in numbers.enumerated() {
             guard let colour = FinderTagColour.systemColour(number) else { continue }
-            let x = bounds.maxX - d - FinderTagColumns.step * CGFloat(i)
+            let x = bounds.maxX - Self.ringPad - d - FinderTagColumns.step * CGFloat(i)
             let dot = NSRect(x: x, y: y, width: d, height: d)
             if i > 0 {
                 // The knockout: clear a ring round this dot through the dots

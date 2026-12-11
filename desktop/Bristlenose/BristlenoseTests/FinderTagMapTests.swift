@@ -47,8 +47,13 @@ struct FinderTagMapTests {
         #expect(result == 0, "setxattr failed: errno \(errno)")
     }
 
+    /// Wait for the scheduled read, and any read it scheduled after itself.
     private func settle(_ index: ProjectIndex) async {
-        await index.finderTagRead?.value
+        var last: Task<Void, Never>?
+        while let read = index.finderTagRead, read != last {
+            last = read
+            await read.value
+        }
     }
 
     /// Opening a project's lease is enough: adding it reads its tags with no
@@ -122,34 +127,87 @@ struct FinderTagMapTests {
         #expect(rig.index.finderTags[project.id] != nil)
 
         rig.index.removeProject(id: project.id)
+        await settle(rig.index)
         #expect(rig.index.finderTags[project.id] == nil)
     }
 
-    /// Newest wins: a slow read (a sleeping NAS) that finishes after a newer
-    /// one must not publish over it.
-    @Test func aStaleReadDoesNotOverwriteANewerOne() async throws {
+    /// A folder on a share that has stopped answering must not hold up the
+    /// others, and while its read is stuck it is not read again: one parked
+    /// thread per dead share, not one per activation.
+    @Test func aFolderThatDoesntAnswerHoldsUpNothing() async throws {
         let rig = try makeRig()
         defer { try? FileManager.default.removeItem(at: rig.root) }
-        let project = rig.index.addProject(name: "p", path: try folder("p", in: rig).path)
+        let stuckDir = try folder("stuck", in: rig, tags: ["Red\n6"])
+        let stuck = rig.index.addProject(name: "stuck", path: stuckDir.path)
+        let fine = rig.index.addProject(name: "fine", path: try folder("fine", in: rig).path)
         await settle(rig.index)
 
         let gate = Gate()
-        rig.index.readFinderTagsAt = { _ in
-            gate.entered.signal()
-            gate.release.wait()
-            return .success([FinderTag(name: "Old", colour: 1)])
+        let seen = PathLog()
+        rig.index.finderTagReadTimeout = 0.2
+        rig.index.readFinderTagsAt = { path in
+            seen.add(path)
+            if path == stuckDir.path { gate.release.wait() }
+            return .success([FinderTag(name: "Blue", colour: 4)])
         }
-        let slow = Task { await rig.index.readFinderTags() }
-        await Task.detached { gate.entered.wait() }.value
-
-        rig.index.readFinderTagsAt = { _ in .success([FinderTag(name: "New", colour: 4)]) }
         await rig.index.readFinderTags()
-        #expect(rig.index.finderTags[project.id] == [FinderTag(name: "New", colour: 4)])
+        #expect(rig.index.finderTags[fine.id] == [FinderTag(name: "Blue", colour: 4)])
+        #expect(rig.index.finderTags[stuck.id] == [FinderTag(name: "Red", colour: 6)],
+                "a folder that didn't answer keeps its last tags")
 
+        await rig.index.readFinderTags()
+        #expect(seen.paths.filter { $0 == stuckDir.path }.count == 1,
+                "a stuck folder was read again while its first read was parked")
         gate.release.signal()
-        await slow.value
-        #expect(rig.index.finderTags[project.id] == [FinderTag(name: "New", colour: 4)],
-                "the slow read published over the newer one")
+        while FinderTagReadPool.pathsInFlight.contains(stuckDir.path) { await Task.yield() }
+    }
+
+    /// One read at a time: asking while one runs leaves one more to follow it,
+    /// which sees what changed meanwhile.
+    @Test func aReadAskedForDuringAReadFollowsIt() async throws {
+        let rig = try makeRig()
+        defer { try? FileManager.default.removeItem(at: rig.root) }
+        let dir = try folder("p", in: rig)
+        let project = rig.index.addProject(name: "p", path: dir.path)
+        await settle(rig.index)
+
+        let gate = Gate()
+        let seen = PathLog()
+        rig.index.readFinderTagsAt = { path in
+            seen.add(path)
+            if seen.paths.count == 1 { gate.entered.signal(); gate.release.wait() }
+            return FinderTagReader.tags(atPath: path)
+        }
+        rig.index.scheduleFinderTagRead()
+        await Task.detached { gate.entered.wait() }.value
+        try write(["Green\n2"], to: dir)
+        rig.index.scheduleFinderTagRead()
+        rig.index.scheduleFinderTagRead()
+        gate.release.signal()
+        await settle(rig.index)
+        #expect(seen.paths.count == 2, "expected the running read and exactly one more")
+        #expect(rig.index.finderTags[project.id] == [FinderTag(name: "Green", colour: 2)])
+    }
+
+    /// A relocate closes the lease and opens it again in one turn; the dots
+    /// must not blink, nor the outline reload, when nothing changed.
+    @Test func aRelocateKeepsTheTagsWithoutAPublish() async throws {
+        let rig = try makeRig()
+        defer { try? FileManager.default.removeItem(at: rig.root) }
+        let dir = try folder("before", in: rig, tags: ["Red\n6"])
+        let project = rig.index.addProject(name: "p", path: dir.path)
+        await settle(rig.index)
+
+        let moved = rig.root.appendingPathComponent("after")
+        try FileManager.default.moveItem(at: dir, to: moved)
+        let count = Counter()
+        let sub = rig.index.$finderTags.dropFirst().sink { _ in count.n += 1 }
+        defer { sub.cancel() }
+        rig.index.relocateProject(id: project.id, newPath: moved.path)
+        await settle(rig.index)
+        #expect(rig.index.hasWatcher(projectID: project.id), "the test needs the lease back")
+        #expect(rig.index.finderTags[project.id] == [FinderTag(name: "Red", colour: 6)])
+        #expect(count.n == 0)
     }
 
     /// Every publish reloads every window's outline, so an activation that

@@ -1,6 +1,6 @@
 ---
 status: proposed (parked — the beta takes almost no new features)
-last-trued: 2026-12-08
+last-trued: 2026-12-11
 ---
 
 # macOS Finder tags in the Mac sidebar
@@ -97,18 +97,33 @@ system's own label names (`NSWorkspace.fileLabels`) and English as the standard 
 - **When to read:** on app activation, and whenever a project's lease opens (added by
   panel or drop, a volume mounted while the app is in front, a relocate, a folder that
   returns). Prune ids that left the index. Later (step 3), also when a menu opens.
-- **Off the main thread, newest wins.** One detached task reads the snapshot of leased
-  paths, as `syncIfAFolderReturned` does; a generation counter drops a slow read (a NAS)
-  that finishes after a newer one. Publish only when the map changed: an unconditional
-  publish reloads every window's outline on each ⌘-Tab. A folder that can't be read
-  this time keeps the tags last read, so a volume's hiccup doesn't make the dots blink.
-  Built as `ProjectIndex.finderTags` (step 2a): the read is asked for in
-  `startLeaseAndWatcher`, the one place every lease opens, and on activation; calls in
-  one main-actor turn collapse into one read, since launch opens up to fifty leases in a
-  loop. Its gate is a closure on the index, so tests never touch the real defaults.
+- **Off the main thread, one read at a time, each folder bounded.** `FinderTagReadPool`
+  reads every leased folder on a thread of its own and waits at most two seconds for
+  the lot; a folder that hasn't answered (a sleeping NAS can park a `getxattr` for a
+  minute) keeps the tags last read, and while that read is stuck the folder isn't read
+  again, so a dead share parks one thread, not one per activation, and never holds up
+  the other projects (`BoundedFileCheck`'s pattern for `stat`). A read asked for while
+  one runs is remembered, and one more read follows. Publish only when the map changed:
+  an unconditional publish reloads every window's outline on each ⌘-Tab. A folder that
+  can't be read this time keeps the tags last read, so a volume's hiccup doesn't make
+  the dots blink. A closed lease drops its project's tags at the next read, not at once,
+  so a relocate (close, then reopen in the same turn) doesn't blink either. Built as
+  `ProjectIndex.finderTags` (step 2a): the read is asked for in `startLeaseAndWatcher`,
+  the one place every lease opens, on activation, and when the flag is switched on;
+  calls in one main-actor turn collapse into one read, since launch opens up to fifty
+  leases in a loop. Its gate is a closure on the index, so tests never touch the real
+  defaults. (Review, 10 Dec 2026: the first cut used a generation counter and one
+  serial detached read, so one hung share froze every project's tags.)
 - **Never read inside cell construction**: cells rebuild on every reload, and
   `reloadData` runs on every progress tick. The dots-column width and the "any project
   has agent access" answer are computed once per `update()`, never per cell.
+- **The legacy label counts** (measured 10 Dec 2026, macOS 27). The system's own tag
+  write also sets the old colour label in `com.apple.FinderInfo` (the finder flags'
+  `0x000E`, byte 9) to the last coloured tag's number, and removes `FinderInfo` when no
+  tag has a colour. With the tags attribute absent or an empty list, the system reports
+  a tag rebuilt from that label (`tagNamesKey` says `["Red"]`), so a folder labelled the
+  old way, or one whose tags attribute was removed by hand, still shows a colour.
+  `FinderTagReader` does the same: no tags, or an empty list, falls back to the label.
 - **Reading an evicted iCloud folder downloads nothing** (checked 8 Dec 2026, macOS 27):
   with `brctl evict` on the folder and its files, the files stayed dataless with no
   blocks, the read took 18 ms, and the folder itself never went dataless.
@@ -124,7 +139,11 @@ pins this, so the day the system starts colouring sandboxed writes, a test goes 
 Finder and here; writing the number matters for custom tags and on volumes that keep
 it.) Every write is read, change, write: re-read just before writing and carry over every
 entry we do not understand, in order. Removing a colour must never silently delete a
-named custom tag. Then read back and redraw from what is on disk. Unverified: whether
+named custom tag. **Keep the legacy label in step** (`FinderTagWriter`), as the
+system's write does: the last coloured tag's number, cleared when none is left. Writing
+only the tags attribute would leave a stale label, from which the system rebuilds the
+colour the researcher just took off. Then read back and redraw from what is on disk.
+Unverified: whether
 Spotlight and Finder pick up a directly written attribute at once (Finder's own writes
 go through the same attribute, so expected, but look).
 
@@ -142,7 +161,12 @@ go through the same attribute, so expected, but look).
   match what Finder draws today.
 - The colour is Finder's, by the rule under Reading: a standard name's own colour, else
   the stored number. A colourless tag draws no dot. The tooltip and VoiceOver label list
-  every tag name.
+  every tag name, on the dots: **a row whose tags are all colourless has no dots, so its
+  names are shown nowhere** (as in Finder's name column). Pinned by
+  `aRowWithOnlyColourlessTagsDrawsNoDots`; if the names should be reachable there too,
+  that is a decision for the owner, not a fix.
+- The view is 1 pt wider than the column on each side (`FinderTagDotsView.ringPad`), so
+  a selected row's outline, which stands 1 pt outside the outer dots, isn't cut flat.
 - The dots are their own view, with their own tooltip (as the antenna has, rather than
   the row's tooltip, which is the subtitle's), and their own accessibility element whose
   label is the tag names joined by `ListFormatter`: no new locale key. The selected-row
@@ -252,6 +276,9 @@ the column from 2b (owner's call), and a VoiceOver label that is the bare list o
   language, and a mixed multi-selection (the outline allows multiple selection;
   `buildProjectMenu` takes one id today). Method: a states × events table filled in from
   Finder on scratch folders.
+- **Renamed standard tags and the cap.** Whether `NSWorkspace.fileLabels` returns a
+  standard tag the researcher has renamed in Finder's settings, and with more than three
+  coloured tags which three Finder shows (we draw the first three stored). Unmeasured.
 - **Unmeasured:** light-mode dot colours, the white ring in light mode, every colour on
   the blue selection in a key window and on the grey one in a window that is not key,
   more than three tags, colourless and same-colour tags, and what each cloud service and

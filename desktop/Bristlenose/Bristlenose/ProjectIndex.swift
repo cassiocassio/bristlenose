@@ -413,7 +413,8 @@ final class ProjectIndex: ObservableObject {
     /// a project is absent when it has no tags, holds no lease (past the
     /// watcher cap, unmounted, before its access opens), or has not been read
     /// yet. Published only when it changes: every window's outline reloads on
-    /// a publish. Empty while `BristlenoseFinderTags` is off.
+    /// a publish. Not read while `BristlenoseFinderTags` is off (it keeps
+    /// whatever was read last, which nothing draws).
     @Published private(set) var finderTags: [UUID: [FinderTag]] = [:]
     /// Whether to read tags at all. A test sets it, so no test writes the
     /// real container's defaults.
@@ -422,12 +423,15 @@ final class ProjectIndex: ObservableObject {
     var readFinderTagsAt: @Sendable (String) -> Result<[FinderTag], FinderTagReader.ReadError> = {
         FinderTagReader.tags(atPath: $0)
     }
+    /// How long a read waits for the slowest folder (`FinderTagReadPool`).
+    var finderTagReadTimeout: TimeInterval = 2
     /// The read last scheduled, for a test to await.
     private(set) var finderTagRead: Task<Void, Never>?
     private var finderTagReadQueued = false
-    /// Bumped by each read; a read that finishes after a newer one started
-    /// (a slow NAS) is dropped rather than published over it.
-    private var finderTagGeneration = 0
+    /// One read at a time. A read asked for while one runs sets
+    /// `finderTagRereadWanted`, and one more read follows it.
+    private var finderTagReading = false
+    private var finderTagRereadWanted = false
 
     private let fileURL: URL
 
@@ -1658,7 +1662,9 @@ final class ProjectIndex: ObservableObject {
     /// main-actor turn collapse into one: launch opens up to fifty leases in a
     /// loop, and fifty reads of a growing list would be wasted work.
     func scheduleFinderTagRead() {
-        guard finderTagsEnabled(), !finderTagReadQueued else { return }
+        guard finderTagsEnabled() else { return }
+        if finderTagReading { finderTagRereadWanted = true; return }
+        guard !finderTagReadQueued else { return }
         finderTagReadQueued = true
         finderTagRead = Task { [weak self] in
             guard let self else { return }
@@ -1671,27 +1677,32 @@ final class ProjectIndex: ObservableObject {
     /// actor, and publish if anything changed. Never resolves a bookmark or
     /// starts a scope: a project without a lease is not read and shows no tags
     /// (`docs/design-finder-tags.md`, Reading). A folder that can't be read
-    /// keeps the tags last read, so a slow volume's hiccup doesn't flicker.
+    /// keeps the tags last read, so a slow volume's hiccup doesn't flicker; so
+    /// does one that doesn't answer within `finderTagReadTimeout`. A project
+    /// whose lease has closed is dropped here, not when it closes, so a
+    /// relocate (close, then reopen) doesn't blink.
     func readFinderTags() async {
-        finderTagGeneration += 1
-        let generation = finderTagGeneration
+        if finderTagReading { finderTagRereadWanted = true; return }
+        finderTagReading = true
         let targets = projects.filter { leases[$0.id] != nil }.map { ($0.id, $0.path) }
-        let read = readFinderTagsAt
-        let results = await Task.detached {
-            targets.map { ($0.0, read($0.1)) }
-        }.value
-        guard generation == finderTagGeneration else { return }
+        let results = await FinderTagReadPool.read(targets, timeout: finderTagReadTimeout,
+                                                   using: readFinderTagsAt)
         var next: [UUID: [FinderTag]] = [:]
         // Filtered again: a lease may have closed while the read ran.
-        for (id, result) in results where leases[id] != nil {
-            switch result {
-            case .success(let tags):
+        for (id, _) in targets where leases[id] != nil {
+            switch results[id] {
+            case .success(let tags)?:
                 if !tags.isEmpty { next[id] = tags }
-            case .failure:
+            case .failure?, nil:
                 if let kept = finderTags[id] { next[id] = kept }
             }
         }
         if next != finderTags { finderTags = next }
+        finderTagReading = false
+        if finderTagRereadWanted {
+            finderTagRereadWanted = false
+            scheduleFinderTagRead()
+        }
     }
 
     /// Borrow the lease URL for a project. Returned URL has security scope
@@ -1729,8 +1740,10 @@ final class ProjectIndex: ObservableObject {
         }
         leases.removeValue(forKey: id)
         unanalysed.removeValue(forKey: id)
-        // No lease, no tags; guarded so an untagged project publishes nothing.
-        if finderTags[id] != nil { finderTags.removeValue(forKey: id) }
+        // No lease, no tags: the next read drops them. Not removed here, so a
+        // relocate (close, then reopen in the same turn) doesn't blink the
+        // dots or reload the outline twice.
+        if finderTags[id] != nil { scheduleFinderTagRead() }
     }
 
     private func handleWatcherUpdate(projectID: UUID, state: UnanalysedState) {

@@ -145,7 +145,8 @@ by `SidebarUndoHistoryTests.aNewReportActClearsTheSidebarsHistory` and
   the report's redo list); remove a study; ⇧⌘Z. The sidebar has nothing to redo,
   so Redo goes to the report and re-stars, an act from *before* the removal. Now ⌘Z
   undoes the removal first, though the re-star is newer. In one history (Finder,
-  `NSUndoManager`) the removal would have cleared the redo list. Gap G2.
+  `NSUndoManager`) the removal would have cleared the redo list. Gap G2, **fixed
+  11 Dec 2026** for Edit ▸ Redo (see G2).
 - **⌘Z inside the transcript editor on the Mac skips the sidebar.** See §3.3 and gap G3.
 - **Multi-window.** The sidebar's history is app-wide and each window has its own
   report history. A new act in window B's report clears sidebar steps made from
@@ -477,7 +478,7 @@ never a wrong act.
 
 | Event | Sidebar history | Report history |
 |---|---|---|
-| New sidebar act (remove, delete folder, colour) | pushed; sidebar redo cleared (`URS:259-262`) | **untouched — its redo survives** (G2) |
+| New sidebar act (remove, delete folder, colour) | pushed; sidebar redo cleared (`URS:259-262`) | untouched, but Edit ▸ Redo holds its older redo back (`reportRedoAllowance`, G2 fixed) |
 | New report act (a push) | **cleared, undo and redo** (`BH:1467` → `URS:246`) | pushed; redo cleared (`US:127`) |
 | ⌘Z into the sidebar | step moves to sidebar redo | untouched |
 | ⌘Z into the report | **sidebar redo dropped** (`MC:791`) | entry moves to report redo |
@@ -619,6 +620,18 @@ Ranked by what a researcher loses, then by how often it happens.
   keeps `pushes`). Add the sequence to `SidebarUndoHistoryTests` and
   `UndoStore.test.ts`.
 - *Owner:* no.
+- **Fixed 11 Dec 2026, natively, not as proposed.** The store keeps
+  `reportRedoAllowance`: 0 after a sidebar act, +1 for each ⌘Z routed into the
+  report, −1 for each ⇧⌘Z routed there, nil again on the report's next new act.
+  Edit ▸ Redo reaches the report only while it is positive or nil
+  (`EditRedoRoute`, `SidebarUndoHistoryTests`: the sequence above, and redo of
+  report steps undone after the sidebar act). Chosen because it needs no new
+  bridge message and no SPA change. **What it leaves:** the report's redo list
+  itself is not cleared, so a redo that bypasses the Edit menu (the transcript
+  editor's own key handler, G3) can still replay a pre-sidebar step; and the
+  allowance is app-wide while each window's report has its own list. If G3 is
+  fixed by routing the transcript's keys through the menu, the first goes; the
+  bridge `clearRedo()` above remains the fix at the source if either bites.
 
 **G3. ⌘Z in the Mac transcript editor bypasses the Edit menu.**
 - *Failure:* in paragraph editing, Edit ▸ Undo is gone from the menu and ⌘Z

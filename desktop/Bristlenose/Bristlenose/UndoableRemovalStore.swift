@@ -25,8 +25,9 @@ import SwiftUI
 /// (`settle()`), so whatever is here is always newer than anything there, and
 /// ⌘Z takes from here first. The cost: an edit in the report drops the
 /// sidebar's history. Undoing *into* the report drops the sidebar's redo list
-/// (`dropRedo()`), so Redo never replays a sidebar act ahead of a report one
-/// undone after it.
+/// (`reportUndone()`), so Redo never replays a sidebar act ahead of a report
+/// one undone after it; and a new sidebar act holds back the report's older
+/// redo steps (`reportRedoAllowance`), so Redo never replays those either.
 ///
 /// **Batch semantics.** One removal step may carry many studies (⌘⌫ with N
 /// rows selected), or many folders, never both: undo restores them all.
@@ -87,6 +88,18 @@ final class UndoableRemovalStore: ObservableObject {
 
     @Published private(set) var undoSteps: [Step] = []
     @Published private(set) var redoSteps: [Step] = []
+
+    /// How many of the report's own redo steps Redo may still take. In one
+    /// history a new act clears every redo; a new sidebar act cannot clear the
+    /// report's, so it holds them here instead: 0 after a sidebar act, one more
+    /// for each step ⌘Z then takes from the report (those are newer than the
+    /// sidebar act), one less for each one Redo puts back. nil means no sidebar
+    /// act since the report's last new act, so the report's redo is all
+    /// current (audit gap 2, `docs/design-undo.md`).
+    @Published private(set) var reportRedoAllowance: Int?
+
+    /// Whether Redo may go to the report's history now.
+    var reportRedoAllowed: Bool { reportRedoAllowance.map { $0 > 0 } ?? true }
 
     private weak var projectIndex: ProjectIndex?
 
@@ -246,12 +259,21 @@ final class UndoableRemovalStore: ObservableObject {
     func settle() {
         if !undoSteps.isEmpty { undoSteps = [] }
         if !redoSteps.isEmpty { redoSteps = [] }
+        // The report's new act cleared its own redo: what is left is current.
+        if reportRedoAllowance != nil { reportRedoAllowance = nil }
     }
 
-    /// Undo has gone past this history into the report's: a sidebar redo
-    /// would now replay out of order, so it goes.
-    func dropRedo() {
+    /// ⌘Z went past this history into the report's: a sidebar redo would now
+    /// replay out of order, so it goes, and the step just undone there may be
+    /// redone.
+    func reportUndone() {
         if !redoSteps.isEmpty { redoSteps = [] }
+        if let allowance = reportRedoAllowance { reportRedoAllowance = allowance + 1 }
+    }
+
+    /// Redo put back one of the report's steps.
+    func reportRedone() {
+        if let allowance = reportRedoAllowance, allowance > 0 { reportRedoAllowance = allowance - 1 }
     }
 
     // MARK: - Private
@@ -259,6 +281,8 @@ final class UndoableRemovalStore: ObservableObject {
     private func record(_ step: Step) {
         undoSteps.append(step)
         redoSteps = []
+        // A new act: every redo older than it is dead, the report's included.
+        reportRedoAllowance = 0
     }
 
     /// A colour change whose write changed nothing, or failed, is not a step.
@@ -373,7 +397,9 @@ enum EditUndoRoute: Equatable {
 /// Which history Edit ▸ Redo and ⇧⌘Z take from: the same order as Undo. The
 /// sidebar's redo list only holds steps undone after anything the report could
 /// redo, because undoing into the report drops it
-/// (`UndoableRemovalStore.dropRedo`).
+/// (`UndoableRemovalStore.reportUndone`). The report's redo counts only when
+/// `UndoableRemovalStore.reportRedoAllowed`: a new sidebar act holds back the
+/// report's redo steps older than it.
 enum EditRedoRoute: Equatable {
     case textField, sidebar, report, none
 

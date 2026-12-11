@@ -273,7 +273,70 @@ struct SidebarUndoHistoryTests {
         rig.index.setFolderColour(5, on: true, folderID: folder.id)
         rig.store.undo()
         #expect(rig.store.canRedo)
-        rig.store.dropRedo()
+        rig.store.reportUndone()
         #expect(!rig.store.canRedo)
+    }
+
+    // MARK: Redo across the two histories (audit gap 2, `docs/design-undo.md`)
+
+    private func undoState(canUndo: Bool, canRedo: Bool, pushes: Int) -> [String: Any] {
+        ["type": "undo-state", "canUndo": canUndo, "canRedo": canRedo,
+         "undoLabel": canUndo ? "Undo Star" : NSNull(), "redoLabel": canRedo ? "Redo Star" : NSNull(),
+         "pushes": pushes]
+    }
+
+    /// Where Redo goes, decided as the Edit menu decides it.
+    private func redoRoute(_ rig: Rig, _ bridge: BridgeHandler) -> EditRedoRoute {
+        EditRedoRoute.resolve(sidebarCanRedo: rig.store.canRedo,
+                              reportCanRedo: bridge.canRedo && rig.store.reportRedoAllowed)
+    }
+
+    /// Star, ⌘Z, remove a study, ⇧⌘Z: in one history the removal cleared the
+    /// star's redo, so Redo has nothing to do. It used to bring the star back,
+    /// out of order.
+    @Test func aSidebarActHoldsBackTheReportsOlderRedo() throws {
+        let rig = try Rig()
+        let bridge = BridgeHandler()
+        bridge.removalStore = rig.store
+        let study = rig.index.addProject(name: "Alpha", path: "/tmp/a")
+
+        bridge.handleMessage(undoState(canUndo: true, canRedo: false, pushes: 1))   // star
+        rig.store.reportUndone()                                                  // ⌘Z
+        bridge.handleMessage(undoState(canUndo: false, canRedo: true, pushes: 1))
+        #expect(redoRoute(rig, bridge) == .report)
+
+        rig.store.removeFromSidebar(study)
+        #expect(redoRoute(rig, bridge) == .none, "the star's redo is older than the removal")
+    }
+
+    /// What ⌘Z takes from the report after a sidebar act is newer than it, so
+    /// Redo may put back exactly those steps, and no further.
+    @Test func reportStepsUndoneAfterASidebarActCanBeRedone() throws {
+        let rig = try Rig()
+        let bridge = BridgeHandler()
+        bridge.removalStore = rig.store
+        let study = rig.index.addProject(name: "Alpha", path: "/tmp/a")
+        bridge.handleMessage(undoState(canUndo: true, canRedo: true, pushes: 2))
+
+        rig.store.removeFromSidebar(study)
+        rig.store.undo()                       // the removal, back
+        rig.store.reportUndone()               // ⌘Z on into the report
+        #expect(redoRoute(rig, bridge) == .report)
+        rig.store.reportRedone()               // ⇧⌘Z puts that one back
+        #expect(redoRoute(rig, bridge) == .none, "the report's next redo predates the removal")
+    }
+
+    /// A new act on the report clears its own redo, so the hold has done its job.
+    @Test func aNewReportActLiftsTheHold() throws {
+        let rig = try Rig()
+        let bridge = BridgeHandler()
+        bridge.removalStore = rig.store
+        let study = rig.index.addProject(name: "Alpha", path: "/tmp/a")
+        bridge.handleMessage(undoState(canUndo: true, canRedo: false, pushes: 1))
+
+        rig.store.removeFromSidebar(study)
+        #expect(!rig.store.reportRedoAllowed)
+        bridge.handleMessage(undoState(canUndo: true, canRedo: false, pushes: 2))
+        #expect(rig.store.reportRedoAllowed)
     }
 }

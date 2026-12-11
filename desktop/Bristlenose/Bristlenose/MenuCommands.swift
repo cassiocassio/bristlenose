@@ -758,6 +758,7 @@ private struct UndoRedoMenuContent: View {
     private var redoLabel: String {
         if textEditing.isEditing { return i18n.t("desktop.menu.edit.redo") }
         if let label = removalStore.redoLabel(i18n) { return label }
+        guard removalStore.reportRedoAllowed else { return i18n.t("desktop.menu.edit.redo") }
         return bridgeHandler.redoLabel ?? i18n.t("desktop.menu.edit.redo")
     }
 
@@ -772,7 +773,8 @@ private struct UndoRedoMenuContent: View {
     private func redoRoute(textEditing: Bool) -> EditRedoRoute {
         EditRedoRoute.resolve(textEditing: textEditing,
                               sidebarCanRedo: removalStore.canRedo,
-                              reportCanRedo: bridgeHandler.canDispatch && bridgeHandler.canRedo)
+                              reportCanRedo: bridgeHandler.canDispatch && bridgeHandler.canRedo
+                                  && removalStore.reportRedoAllowed)
     }
 
     var body: some View {
@@ -788,7 +790,7 @@ private struct UndoRedoMenuContent: View {
                 case .report:
                     // Past the sidebar's history now: its redo would replay
                     // ahead of what is undone here (`EditRedoRoute`).
-                    removalStore.dropRedo()
+                    removalStore.reportUndone()
                     bridgeHandler.menuAction("undo")
                 case .none: break
                 }
@@ -800,7 +802,9 @@ private struct UndoRedoMenuContent: View {
                 switch redoRoute(textEditing: TextEditingFocus.isEditing()) {
                 case .textField: TextEditingFocus.redo()
                 case .sidebar: removalStore.redo()
-                case .report: bridgeHandler.menuAction("redo")
+                case .report:
+                    removalStore.reportRedone()
+                    bridgeHandler.menuAction("redo")
                 case .none: break
                 }
             }

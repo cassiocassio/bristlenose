@@ -171,7 +171,8 @@ command that routes by `EditUndoRoute`: a text field, then the sidebar, then the
   end.
 - **Against the report.** A new act on the report clears the sidebar's history, so it
   is always the newer and ⌘Z takes from it first; undoing on into the report drops the
-  sidebar's redo, so Redo never replays out of order. The cost: a report edit drops the
+  sidebar's redo, and a new sidebar act holds back the report's older redo, so Redo
+  never replays out of order (`docs/design-undo.md` G2). The cost: a report edit drops the
   sidebar's history, where Finder (one history) would keep it.
 - **Labels are Finder's own,** lifted from Finder's `LocalizableMerged.strings` in all 21
   locales (`undoAddFinderTag`, `redoAddFinderTag`, `undoRemoveFinderTag`,

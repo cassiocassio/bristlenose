@@ -46,12 +46,12 @@ struct TextEditingFocusTests {
 
     @Test("A field in use is first, ahead of a pending removal and the report")
     func theFieldGoesFirst() {
-        #expect(EditUndoRoute.resolve(textEditing: true, removalPending: true,
+        #expect(EditUndoRoute.resolve(textEditing: true, sidebarCanUndo: true,
                                       reportCanUndo: true) == .textField)
-        #expect(EditUndoRoute.resolve(textEditing: true, removalPending: false,
+        #expect(EditUndoRoute.resolve(textEditing: true, sidebarCanUndo: false,
                                       reportCanUndo: false) == .textField,
                 "even with nothing else to undo, ⌘Z is the field's and must not be dimmed")
-        #expect(EditUndoRoute.resolve(removalPending: true, reportCanUndo: true) == .removal)
+        #expect(EditUndoRoute.resolve(sidebarCanUndo: true, reportCanUndo: true) == .sidebar)
     }
 
     // MARK: - Who is editing

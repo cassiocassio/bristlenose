@@ -61,7 +61,7 @@ struct FolderDeleteUndoTests {
         #expect(Self.rootNames(index) == ["A", "X", "Y", "Z", "B", "C"])
         #expect(store.hasPending)
 
-        store.undoLastRemoval()
+        store.undo()
 
         #expect(Self.rootNames(index) == ["A", "F", "B", "C"])
         #expect(Self.names(in: folder.id, index) == ["X", "Y", "Z"])
@@ -76,7 +76,7 @@ struct FolderDeleteUndoTests {
         index.setFolderCollapsed(id: folder.id, collapsed: true)
 
         store.deleteFolders([folder.id])
-        store.undoLastRemoval()
+        store.undo()
 
         let back = index.folders.first { $0.id == folder.id }
         #expect(back?.name == "F")
@@ -97,7 +97,7 @@ struct FolderDeleteUndoTests {
         #expect(store.pendingFolderCount == 2)
         #expect(store.pendingFolderName == nil)
 
-        store.undoLastRemoval()
+        store.undo()
 
         #expect(Self.rootNames(index) == ["A", "F", "B", "C", "G"])
         #expect(Self.names(in: first.id, index) == ["X", "Y", "Z"])
@@ -113,7 +113,7 @@ struct FolderDeleteUndoTests {
         let y = index.projects.first { $0.name == "Y" }!
         index.moveProject(projectId: y.id, toFolder: other.id)
 
-        store.undoLastRemoval()
+        store.undo()
 
         #expect(Self.names(in: folder.id, index) == ["X", "Z"])
         #expect(Self.names(in: other.id, index) == ["Y"])
@@ -127,7 +127,7 @@ struct FolderDeleteUndoTests {
         let y = index.projects.first { $0.name == "Y" }!
         index.removeProject(id: y.id)
 
-        store.undoLastRemoval()
+        store.undo()
 
         #expect(Self.names(in: folder.id, index) == ["X", "Z"])
         #expect(!index.projects.contains { $0.name == "Y" })
@@ -140,7 +140,7 @@ struct FolderDeleteUndoTests {
         store.deleteFolders([folder.id])
         index.addFolder(name: "F")
 
-        store.undoLastRemoval()
+        store.undo()
 
         let names = index.folders.map(\.name).sorted()
         #expect(names == ["F", "F 2"])
@@ -154,14 +154,14 @@ struct FolderDeleteUndoTests {
         let removed = ProjectIndex.RemovedFolder(
             folder: folder, memberIds: [], rootIndex: 1)
 
-        store.undoLastRemoval()
+        store.undo()
         index.restoreFolder(removed)
 
         #expect(index.folders.filter { $0.id == folder.id }.count == 1)
         #expect(Self.names(in: folder.id, index) == ["X", "Y", "Z"])
     }
 
-    @Test func aNewDeleteSettlesTheOldOne() {
+    @Test func twoDeletesUndoNewestFirst() {
         let (store, index, dir) = Self.makeStore()
         defer { try? FileManager.default.removeItem(at: dir) }
         let first = Self.seed(index)
@@ -169,11 +169,24 @@ struct FolderDeleteUndoTests {
 
         store.deleteFolders([first.id])
         store.deleteFolders([second.id])
-        store.undoLastRemoval()
-
-        // Only the most recent delete is undoable, as for a batch of studies.
+        store.undo()
         #expect(index.folders.map(\.id) == [second.id])
-        #expect(store.pendingFolderName == nil)
+        #expect(store.pendingFolderName == "F", "the older delete is next")
+        store.undo()
+        #expect(Set(index.folders.map(\.id)) == [first.id, second.id])
+    }
+
+    @Test func redoDeletesTheFolderAgain() {
+        let (store, index, dir) = Self.makeStore()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let folder = Self.seed(index)
+
+        store.deleteFolders([folder.id])
+        store.undo()
+        store.redo()
+        #expect(!index.folders.contains { $0.id == folder.id })
+        store.undo()
+        #expect(Self.names(in: folder.id, index) == ["X", "Y", "Z"])
     }
 
     @Test func deletingAFolderThatIsGoneMakesNothingPending() {
@@ -206,7 +219,7 @@ struct FolderDeleteUndoTests {
         store.setOnUndo { restored = $0 }
 
         store.deleteFolders([folder.id], priorSelection: [.folder(folder.id)])
-        store.undoLastRemoval()
+        store.undo()
 
         #expect(restored == [.folder(folder.id)])
     }
@@ -231,6 +244,13 @@ struct FolderDeleteUndoTests {
             let many = i.t("desktop.menu.edit.undoDeleteFolders")
             #expect(one != enOne && one.contains("%@"), "\(locale): \(one)")
             #expect(many != enMany && !many.contains("%@"), "\(locale): \(many)")
+            for key in ["redoRemove", "redoDeleteFolder", "undoAddFinderTag", "redoAddFinderTag",
+                        "undoRemoveFinderTag", "redoRemoveFinderTag"] {
+                let value = i.t("desktop.menu.edit.\(key)")
+                #expect(value != en.t("desktop.menu.edit.\(key)") && value.contains("%@"),
+                        "\(locale) \(key): \(value)")
+            }
+            #expect(i.t("desktop.menu.edit.redoDeleteFolders") != en.t("desktop.menu.edit.redoDeleteFolders"))
         }
     }
 }

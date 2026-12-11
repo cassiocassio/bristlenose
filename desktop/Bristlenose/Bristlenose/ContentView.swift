@@ -1176,6 +1176,18 @@ struct ContentView: View {
             // A new act on this window's report settles a pending sidebar
             // removal, so ⌘Z reaches the report again (BridgeHandler).
             bridgeHandler.removalStore = removalStore
+            // Redo of a removal takes the same care as Remove: a study running
+            // or queued stays, and a removed study's warm sidecar stops.
+            let runner = pipelineRunner
+            let fleet = serveFleet
+            removalStore.setRemovalHooks(
+                canRemove: { id in
+                    switch runner.state[id] {
+                    case .running, .queued: return false
+                    default: return true
+                    }
+                },
+                willRemove: { id in fleet.discard(id) })
             // The report's Open … in New Window: this study, at that place.
             // Fresh token, so it opens even beside a window already on it.
             bridgeHandler.openInNewWindow = { place in
@@ -1321,6 +1333,12 @@ struct ContentView: View {
         // binding is the single source of truth the auto toolbar button already
         // drives. See `SidebarVisibilityFocus.swift`.
         .focusedSceneValue(\.sidebarVisibility, $columnVisibility)
+        // Redo removed rows again: this window lets go of them.
+        .onReceive(NotificationCenter.default.publisher(for: .sidebarRowsRemovedAgain)) { note in
+            if let gone = note.userInfo?["selection"] as? Set<SidebarSelection> {
+                selection.subtract(gone)
+            }
+        }
         // Undo restored a removal batch — re-apply the prior selection.
         .onReceive(NotificationCenter.default.publisher(for: .undoableRemovalRestoredSelection)) { note in
             if let restored = note.userInfo?["selection"] as? Set<SidebarSelection> {

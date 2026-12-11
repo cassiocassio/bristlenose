@@ -745,30 +745,34 @@ private struct UndoRedoMenuContent: View {
     @ObservedObject var textEditing: TextEditingWatcher
     @ObservedObject var i18n: I18n
 
-    /// A native text field's undo is the field's: it never names a removal.
-    /// Otherwise a pending removal goes first: it is always the newer act,
-    /// because a new act on the report settles it (`BridgeHandler`,
+    /// A native text field's undo is the field's: it never names a sidebar
+    /// act. Otherwise the sidebar's history goes first: it is always the newer,
+    /// because a new act on the report clears it (`BridgeHandler`,
     /// `undo-state`). `EditUndoRoute` holds the rule.
     private var undoLabel: String {
         if textEditing.isEditing { return i18n.t("desktop.menu.edit.undo") }
-        if let name = removalStore.pendingName {
-            return String(format: i18n.t("desktop.menu.edit.undoRemove"), name)
-        }
-        if let name = removalStore.pendingFolderName {
-            return String(format: i18n.t("desktop.menu.edit.undoDeleteFolder"), name)
-        }
-        if removalStore.pendingFolderCount > 1 {
-            return i18n.t("desktop.menu.edit.undoDeleteFolders")
-        }
+        if let label = removalStore.undoLabel(i18n) { return label }
         return bridgeHandler.undoLabel ?? i18n.t("desktop.menu.edit.undo")
     }
 
-    /// The report's undo needs a live channel; a pending sidebar removal is
+    private var redoLabel: String {
+        if textEditing.isEditing { return i18n.t("desktop.menu.edit.redo") }
+        if let label = removalStore.redoLabel(i18n) { return label }
+        return bridgeHandler.redoLabel ?? i18n.t("desktop.menu.edit.redo")
+    }
+
+    /// The report's undo needs a live channel; the sidebar's history is
     /// native and does not (R70: `canUndo` outlives a dead sidecar).
     private func route(textEditing: Bool) -> EditUndoRoute {
         EditUndoRoute.resolve(textEditing: textEditing,
-                              removalPending: removalStore.hasPending,
+                              sidebarCanUndo: removalStore.hasPending,
                               reportCanUndo: bridgeHandler.canDispatch && bridgeHandler.canUndo)
+    }
+
+    private func redoRoute(textEditing: Bool) -> EditRedoRoute {
+        EditRedoRoute.resolve(textEditing: textEditing,
+                              sidebarCanRedo: removalStore.canRedo,
+                              reportCanRedo: bridgeHandler.canDispatch && bridgeHandler.canRedo)
     }
 
     var body: some View {
@@ -780,23 +784,28 @@ private struct UndoRedoMenuContent: View {
                 // by code is first responder before any update has told the menu.
                 switch route(textEditing: TextEditingFocus.isEditing()) {
                 case .textField: TextEditingFocus.undo()
-                case .removal: removalStore.undoLastRemoval()
-                case .report: bridgeHandler.menuAction("undo")
+                case .sidebar: removalStore.undo()
+                case .report:
+                    // Past the sidebar's history now: its redo would replay
+                    // ahead of what is undone here (`EditRedoRoute`).
+                    removalStore.dropRedo()
+                    bridgeHandler.menuAction("undo")
                 case .none: break
                 }
             }
             .keyboardShortcut("z", modifiers: .command)
             .disabled(route(textEditing: textEditing.isEditing) == .none)
 
-            Button(textEditing.isEditing
-                   ? i18n.t("desktop.menu.edit.redo")
-                   : (bridgeHandler.redoLabel ?? i18n.t("desktop.menu.edit.redo")),
-                   systemImage: "arrow.uturn.forward") {
-                if !TextEditingFocus.redo() { bridgeHandler.menuAction("redo") }
+            Button(redoLabel, systemImage: "arrow.uturn.forward") {
+                switch redoRoute(textEditing: TextEditingFocus.isEditing()) {
+                case .textField: TextEditingFocus.redo()
+                case .sidebar: removalStore.redo()
+                case .report: bridgeHandler.menuAction("redo")
+                case .none: break
+                }
             }
             .keyboardShortcut("z", modifiers: [.command, .shift])
-            .disabled(!(textEditing.isEditing
-                        || (bridgeHandler.canDispatch && bridgeHandler.canRedo)))
+            .disabled(redoRoute(textEditing: textEditing.isEditing) == .none)
         }
     }
 }

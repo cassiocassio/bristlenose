@@ -1465,7 +1465,7 @@ final class BridgeHandler: ObservableObject {
             redoLabel = body["redoLabel"] as? String
             let pushes = body["pushes"] as? Int ?? 0
             if pushes > reportUndoPushes {
-                removalStore?.commitIfPending()
+                removalStore?.settle()
             }
             reportUndoPushes = pushes
 

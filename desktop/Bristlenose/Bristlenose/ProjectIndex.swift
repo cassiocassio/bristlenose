@@ -1089,13 +1089,16 @@ final class ProjectIndex: ObservableObject {
     /// Apply or take off one Finder-tag colour on a sidebar folder (step 3). A
     /// colour applied goes last, as Finder adds a tag; applying one already
     /// there, or taking off one that isn't, changes nothing and saves nothing.
-    func setFolderColour(_ colour: Int, on: Bool, folderID id: UUID) {
+    /// `recording: false` is undo and redo themselves, which the history
+    /// moves between its own lists.
+    func setFolderColour(_ colour: Int, on: Bool, folderID id: UUID, recording: Bool = true) {
         guard (1...7).contains(colour), let index = folders.firstIndex(where: { $0.id == id }) else { return }
         var colours = folders[index].colours
         guard colours.contains(colour) != on else { return }
         if on { colours.append(colour) } else { colours.removeAll { $0 == colour } }
         folders[index].colours = colours
         save()
+        if recording { onFolderColourChange?(id, colour, on) }
     }
 
     /// Set folder collapsed state (persisted to projects.json).
@@ -1749,44 +1752,94 @@ final class ProjectIndex: ObservableObject {
     }
 
     /// What does one write. A test swaps it to hold a write open.
-    var writeFinderTagColourAt: @Sendable (FinderTagWriteRequest) -> FinderTagWriter.WriteError? = { request in
-        if case .failure(let error) = FinderTagWriter.setColour(
+    var writeFinderTagColourAt: @Sendable (FinderTagWriteRequest)
+        -> Result<FinderTagWriter.Change?, FinderTagWriter.WriteError> = { request in
+        FinderTagWriter.setColour(
             request.colour, on: request.on, atPath: request.path, standard: request.standard,
             labelName: request.labelNames.indices.contains(request.colour)
                 ? request.labelNames[request.colour] : "",
-            labelNames: request.labelNames) { return error }
-        return nil
+            labelNames: request.labelNames)
     }
 
     /// Each project's last write, so its writes land in the order asked while
     /// another project's run alongside: one share that stops answering holds
-    /// up only its own project's ticks.
+    /// up only its own project's ticks. Undo and redo join the same chain.
     private var finderTagWrites: [UUID: Task<Void, Never>] = [:]
     /// The writes still chained, for a test to await.
     var finderTagWritesInFlight: [Task<Void, Never>] { Array(finderTagWrites.values) }
     func finderTagWriteTask(projectID: UUID) -> Task<Void, Never>? { finderTagWrites[projectID] }
 
+    /// The sidebar's undo history (`UndoableRemovalStore`) listens here: a
+    /// colour change is recorded when ticked, so the history keeps the order
+    /// the researcher acted in, and dropped again if its write came to nothing.
+    var onFinderTagChange: ((FinderTagChange) -> Void)?
+    var onFinderTagChangeCameToNothing: ((FinderTagChange) -> Void)?
+    /// A sidebar folder's colour was ticked (folder, colour, on).
+    var onFolderColourChange: ((UUID, Int, Bool) -> Void)?
+
     /// Apply or take off one colour in a project folder's Finder tags (step 3),
     /// under the lease already open, off the main thread (`FinderTagWriter`).
     /// Then read back: the row shows what is on disk, so a write a volume
     /// refused is never shown as done.
-    func setFinderTagColour(_ colour: Int, on: Bool, projectID id: UUID) {
+    @discardableResult
+    func setFinderTagColour(_ colour: Int, on: Bool, projectID id: UUID) -> FinderTagChange? {
         guard finderTagsEnabled(), (1...7).contains(colour), leases[id] != nil,
-              projects.contains(where: { $0.id == id && !$0.path.isEmpty }) else { return }
+              projects.contains(where: { $0.id == id && !$0.path.isEmpty }) else { return nil }
         let standard = FinderTagColour.current
         let labelNames = FinderTagColour.labelNames
+        let change = FinderTagChange(projectID: id, colour: colour, on: on,
+                                     labelName: FinderTagColour.labelName(colour))
+        onFinderTagChange?(change)
         let previous = finderTagWrites[id]
         finderTagWrites[id] = Task { [weak self] in
             await previous?.value
+            guard let self else { return }
             // Asked again now, not when ticked: while an earlier write ran the
             // project may have been relocated or removed, or lost its lease.
-            guard let self, self.leases[id] != nil,
-                  let path = self.projects.first(where: { $0.id == id })?.path, !path.isEmpty else { return }
+            guard self.leases[id] != nil,
+                  let path = self.projects.first(where: { $0.id == id })?.path, !path.isEmpty else {
+                self.onFinderTagChangeCameToNothing?(change)
+                return
+            }
             let request = FinderTagWriteRequest(colour: colour, on: on, path: path,
                                                 standard: standard, labelNames: labelNames)
             let write = self.writeFinderTagColourAt
-            let error = await FinderTagWriter.perform { write(request) }
-            if let error { log.notice("finder tag write failed: \(String(describing: error), privacy: .public)") }
+            switch await FinderTagWriter.perform({ write(request) }) {
+            case .success(let written?):
+                change.written = written
+            case .success(nil):
+                self.onFinderTagChangeCameToNothing?(change)
+            case .failure(let error):
+                log.notice("finder tag write failed: \(String(describing: error), privacy: .public)")
+                self.onFinderTagChangeCameToNothing?(change)
+            }
+            self.scheduleFinderTagRead()
+        }
+        return change
+    }
+
+    /// Undo (or redo) one colour change, behind any write still running on
+    /// that project. Puts the folder's tags back exactly, unless something
+    /// changed them since, in which case only that colour is flipped back.
+    func revertFinderTagChange(_ change: FinderTagChange, undo: Bool) {
+        let id = change.projectID
+        let colour = change.colour
+        let on = undo ? !change.on : change.on
+        let standard = FinderTagColour.current
+        let labelNames = FinderTagColour.labelNames
+        let labelName = change.labelName
+        let previous = finderTagWrites[id]
+        finderTagWrites[id] = Task { [weak self] in
+            await previous?.value
+            guard let self, let written = change.written, self.leases[id] != nil,
+                  let path = self.projects.first(where: { $0.id == id })?.path, !path.isEmpty else { return }
+            let target = undo ? written.before : written.after
+            let expected = undo ? written.after : written.before
+            let error = await FinderTagWriter.perform {
+                FinderTagWriter.restore(target, expecting: expected, orSet: colour, on: on, atPath: path,
+                                        standard: standard, labelName: labelName, labelNames: labelNames)
+            }
+            if let error { log.notice("finder tag undo failed: \(String(describing: error), privacy: .public)") }
             self.scheduleFinderTagRead()
         }
     }
@@ -2174,4 +2227,25 @@ extension Notification.Name {
     /// folder watcher, or bookmark healing in `refreshAvailability`. Posted by
     /// `ProjectIndex.postPathChanged`; `userInfo["id"]: UUID`, `["path"]: String`.
     static let bristlenoseProjectPathChanged = Notification.Name("bristlenoseProjectPathChanged")
+}
+
+/// One colour change on a project folder, for the sidebar's undo history:
+/// recorded when ticked, filled in when its write lands.
+@MainActor
+final class FinderTagChange {
+    let projectID: UUID
+    let colour: Int
+    let on: Bool
+    /// The colour's name as the system shows it, for the Edit menu.
+    let labelName: String
+    /// The folder's tags before and after; nil until the write lands, and for
+    /// good if it changed nothing.
+    var written: FinderTagWriter.Change?
+
+    init(projectID: UUID, colour: Int, on: Bool, labelName: String) {
+        self.projectID = projectID
+        self.colour = colour
+        self.on = on
+        self.labelName = labelName
+    }
 }

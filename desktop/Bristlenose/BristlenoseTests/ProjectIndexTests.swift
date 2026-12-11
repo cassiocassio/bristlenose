@@ -675,7 +675,7 @@ struct ProjectIndexTests {
 
         store.removeFromSidebar(index.projects.first { $0.id == p.id }!)
         index.removeFolder(id: folder.id)
-        store.undoLastRemoval()
+        store.undo()
 
         let restored = index.projects.first { $0.id == p.id }
         #expect(restored != nil)
@@ -701,7 +701,7 @@ struct ProjectIndexTests {
 
         store.removeFromSidebar(index.projects.first { $0.id == first.id }!)
         let again = index.addProject(name: "Interviews", path: study.path)   // the drop
-        store.undoLastRemoval()
+        store.undo()
 
         #expect(index.projects.count == 1, "two rows would each start a report server on one database")
         #expect(index.projects.first?.id == again.id, "the row the researcher just added stays")
@@ -726,7 +726,7 @@ struct ProjectIndexTests {
         store.removeFromSidebar(index.projects.first { $0.id == p.id }!,
                                 priorSelection: [.project(p.id), .folder(folder.id)])
         index.removeFolder(id: folder.id)
-        store.undoLastRemoval()
+        store.undo()
 
         #expect(reselected == [.project(p.id)], "the deleted folder is not selected again")
     }
@@ -746,7 +746,7 @@ struct ProjectIndexTests {
         store.removeFromSidebar(index.projects.first { $0.id == first.id }!,
                                 priorSelection: [.project(first.id)])
         let again = index.addProject(name: "Interviews", path: study.path)
-        store.undoLastRemoval()
+        store.undo()
 
         #expect(reselected == [.project(again.id)],
                 "the removed row is not in the sidebar; the press shows the row that is")
@@ -774,12 +774,12 @@ struct ProjectIndexTests {
         #expect(store.pendingName == "Alpha")
         #expect(store.pendingCount == 1)
 
-        store.undoLastRemoval()
+        store.undo()
         #expect(index.projects.count == 1)
         #expect(!store.hasPending)
     }
 
-    @MainActor @Test func removalStore_secondRemove_commitsFirst() {
+    @MainActor @Test func removalStore_twoRemovals_undoStepsBackThroughBoth() {
         let (index, tempDir) = Self.makeTempIndex()
         defer { Self.cleanup(tempDir) }
 
@@ -790,12 +790,15 @@ struct ProjectIndexTests {
 
         store.removeFromSidebar(a)
         store.removeFromSidebar(b)
-        // Only the most recent removal is undoable.
+        // The newest is named first, as Finder's history does (11 Dec 2026).
         #expect(store.pendingName == "Beta")
-        store.undoLastRemoval()
-        // Alpha was committed by the second remove call — it stays gone.
+        store.undo()
         #expect(index.projects.contains { $0.id == b.id })
         #expect(!index.projects.contains { $0.id == a.id })
+        #expect(store.pendingName == "Alpha")
+        store.undo()
+        #expect(index.projects.contains { $0.id == a.id })
+        #expect(!store.hasPending)
     }
 
     @MainActor @Test func removalStore_batchRemove_undoRestoresAll() {
@@ -814,7 +817,7 @@ struct ProjectIndexTests {
         // pendingName is nil for batches > 1.
         #expect(store.pendingName == nil)
 
-        store.undoLastRemoval()
+        store.undo()
         #expect(index.projects.count == 3)
     }
 
@@ -834,7 +837,7 @@ struct ProjectIndexTests {
 
         let priorSelection: Set<SidebarSelection> = [.project(a.id), .project(b.id)]
         store.removeFromSidebar([a, b], priorSelection: priorSelection)
-        store.undoLastRemoval()
+        store.undo()
         #expect(restored == priorSelection)
     }
 
@@ -859,7 +862,7 @@ struct ProjectIndexTests {
         let store = UndoableRemovalStore()
         store.setProjectIndex(index)
         store.removeFromSidebar(snapshot)
-        store.undoLastRemoval()
+        store.undo()
 
         let restored = index.projects.first { $0.id == p.id }
         #expect(restored?.bookmarkData == bookmarkBytes)
@@ -992,28 +995,7 @@ struct ProjectIndexTests {
         #expect(store.hasPending, "the undo must still be there")
         #expect(store.pendingName == "Onboarding diaries")
 
-        store.undoLastRemoval()
+        store.undo()
         #expect(index.projects.contains { $0.id == p.id })
-    }
-
-    @MainActor @Test func aSecondRemovalSupersedesTheFirst() {
-        // One level of undo, superseded by the next removal — which is what an
-        // undo stack does, and the only thing that ends a pending batch now.
-        let (index, tempDir) = ProjectIndexTests.makeTempIndex()
-        defer { ProjectIndexTests.cleanup(tempDir) }
-
-        let a = index.addProject(name: "Alpha", path: "/tmp/a")
-        let b = index.addProject(name: "Beta", path: "/tmp/b")
-        let store = UndoableRemovalStore()
-        store.setProjectIndex(index)
-
-        store.removeFromSidebar(a)
-        store.removeFromSidebar(b)
-        #expect(store.pendingName == "Beta")
-
-        store.undoLastRemoval()
-        #expect(index.projects.contains { $0.id == b.id })
-        #expect(!index.projects.contains { $0.id == a.id }, "Alpha is gone for good")
-        #expect(!store.hasPending)
     }
 }

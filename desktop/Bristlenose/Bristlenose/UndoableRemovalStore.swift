@@ -1,44 +1,40 @@
 import Foundation
 import SwiftUI
 
-/// Tracks projects removed from the sidebar and still restorable via Undo.
+/// The sidebar's undo history: removing studies, deleting folders, and the
+/// colours set from the sidebar's context menus (Finder tags on a study's
+/// folder, colours on a sidebar folder).
 ///
-/// HANDOFF §5: removal skips the confirm dialog because undo is available.
-/// While a pending removal exists, the Edit > Undo command and Cmd+Z route to
-/// `undoLastRemoval()` instead of the web-side undo, with the menu label
-/// changing to "Undo Remove `<name>`" (single) or "Undo Remove `<N>` Projects"
-/// (batch). The on-disk folder is untouched throughout — only the sidebar
-/// entries go.
+/// **Many steps, with Redo, as of 11 Dec 2026.** The owner checked Finder:
+/// colour, colour, ⌘Z, ⌘Z steps back one at a time, and Redo steps forward
+/// again, each named in the Edit menu. Until then this store held one pending
+/// removal, which the next removal committed. Now every sidebar act goes on
+/// one list; Undo takes the newest off and puts it on the redo list, Redo puts
+/// it back, and a new sidebar act clears the redo list, as `NSUndoManager`
+/// does. The on-disk study folder is never touched by a removal; only the
+/// sidebar rows go.
 ///
 /// **There is no clock, as of 19 Aug 2026.** The undo used to expire after 8
-/// seconds — and because Cmd+Z routes here, *the keyboard shortcut expired
-/// too*, not just the toast that advertised it. That is a toast-shaped
-/// constraint leaking into the model: a Mac user's one assumption about undo is
-/// that it waits for them. Remove is already non-destructive, so the fuse
-/// bought nothing and cost the guarantee. A pending removal now survives until
-/// the next one supersedes it, which is what an undo stack does.
+/// seconds, and because ⌘Z routes here, *the keyboard shortcut expired too*.
+/// A Mac user's one assumption about undo is that it waits for them. Floating
+/// notifications are not the feedback surface here
+/// (`docs/design-analysis-lifecycle.md` §4.2); Edit ▸ Undo names the action.
 ///
-/// The toast that carried the Undo button is gone with it — see
-/// `docs/design-analysis-lifecycle.md` §4.2 for why floating notifications are
-/// not the feedback surface here. Edit ▸ Undo names the action, permanently,
-/// where every Mac user already looks.
+/// **Order against the report.** The report keeps its own history (the
+/// `undo-state` bridge message). A new act on the report clears this one
+/// (`settle()`), so whatever is here is always newer than anything there, and
+/// ⌘Z takes from here first. The cost: an edit in the report drops the
+/// sidebar's history. Undoing *into* the report drops the sidebar's redo list
+/// (`dropRedo()`), so Redo never replays a sidebar act ahead of a report one
+/// undone after it.
 ///
-/// **Batch semantics.** A single `Pending` may carry one or many entries. The
-/// multi-row case (Cmd+Backspace with N rows selected) creates ONE Pending
-/// containing all N — undo restores all of them as a single transaction, and
-/// the menu reads "Undo Remove N Projects". If a second batch arrives while a
-/// first is still pending, the first commits silently — only the most recent
-/// batch is undoable. Two views with cardinality is plenty; a multi-deep queue
-/// is a different feature.
+/// **Batch semantics.** One removal step may carry many studies (⌘⌫ with N
+/// rows selected), or many folders, never both: undo restores them all.
 ///
-/// **Cmd+Z routing.** Wired via the Edit menu's `keyboardShortcut("z")` in
-/// `MenuCommands.UndoRedoMenuContent`. Deliberately **not** `NSUndoManager`:
-/// that would braid removal-undo with whatever responder chain holds focus,
-/// and the report's WKWebView owns text-editing undo. `UndoRedoMenuContent`
-/// already gates the whole Edit ▸ Undo item behind `!isEditing` for exactly
-/// that reason. With the fuse gone, this route delivers what the system
-/// manager would — an undo that names its action and waits — without the
-/// braiding.
+/// **⌘Z routing.** Wired via the Edit menu's `keyboardShortcut("z")` in
+/// `MenuCommands.UndoRedoMenuContent`. Deliberately **not** the responder
+/// chain's `NSUndoManager`: that would braid this history with whatever holds
+/// focus, and the report's WKWebView owns text-editing undo.
 @MainActor
 final class UndoableRemovalStore: ObservableObject {
 
@@ -55,7 +51,7 @@ final class UndoableRemovalStore: ObservableObject {
         }
     }
 
-    /// A pending batch awaiting either undo or auto-commit.
+    /// One removal step: studies removed, or folders deleted, together.
     struct Pending: Identifiable, Equatable {
         let id = UUID()
         let entries: [Entry]
@@ -82,7 +78,15 @@ final class UndoableRemovalStore: ObservableObject {
         static func == (lhs: Pending, rhs: Pending) -> Bool { lhs.id == rhs.id }
     }
 
-    @Published private(set) var pending: Pending?
+    /// One act in the history.
+    enum Step {
+        case removal(Pending)
+        case finderTag(FinderTagChange)
+        case folderColour(folderID: UUID, colour: Int, on: Bool, name: String)
+    }
+
+    @Published private(set) var undoSteps: [Step] = []
+    @Published private(set) var redoSteps: [Step] = []
 
     private weak var projectIndex: ProjectIndex?
 
@@ -91,8 +95,22 @@ final class UndoableRemovalStore: ObservableObject {
     /// `setOnUndo` so the store doesn't reach into SwiftUI state directly.
     private var onUndo: ((Set<SidebarSelection>) -> Void)?
 
+    /// What Redo of a removal asks the app before removing a study again: a
+    /// study running or queued since is left alone, as Remove would leave it
+    /// (`ContentView.partitionRemovable`).
+    private var canRemoveAgain: (UUID) -> Bool = { _ in true }
+    /// What Redo of a removal does first for each study, as Remove does:
+    /// stop its warm sidecar.
+    private var willRemoveAgain: (UUID) -> Void = { _ in }
+
     func setProjectIndex(_ index: ProjectIndex) {
         self.projectIndex = index
+        index.onFinderTagChange = { [weak self] change in self?.record(.finderTag(change)) }
+        index.onFinderTagChangeCameToNothing = { [weak self] change in self?.forget(change) }
+        index.onFolderColourChange = { [weak self] id, colour, on in
+            self?.record(.folderColour(folderID: id, colour: colour, on: on,
+                                       name: FinderTagColour.labelName(colour)))
+        }
     }
 
     /// Register the selection-restore callback. ContentView calls this once
@@ -101,42 +119,70 @@ final class UndoableRemovalStore: ObservableObject {
         self.onUndo = handler
     }
 
-    /// True while an undo is available.
-    var hasPending: Bool { pending != nil }
+    /// What Redo of a removal checks and does, from ContentView, which owns
+    /// the pipeline and the sidecars.
+    func setRemovalHooks(canRemove: @escaping (UUID) -> Bool, willRemove: @escaping (UUID) -> Void) {
+        canRemoveAgain = canRemove
+        willRemoveAgain = willRemove
+    }
 
-    /// Display name for the pending project when batch size is 1. Used by
-    /// the Edit menu's "Undo Remove `<name>`" label.
+    /// True while there is something to undo.
+    var hasPending: Bool { !undoSteps.isEmpty }
+    var canRedo: Bool { !redoSteps.isEmpty }
+
+    /// The newest step, when it is a removal.
+    var pending: Pending? {
+        if case .removal(let batch) = undoSteps.last { return batch }
+        return nil
+    }
+
+    /// Display name for the pending project when batch size is 1.
     var pendingName: String? { pending?.soleName }
 
-    /// Number of pending entries (0 when nothing is pending).
+    /// Number of studies in the newest step (0 unless it is a removal).
     var pendingCount: Int { pending?.count ?? 0 }
 
-    /// The deleted folder's name when the pending undo is one folder's delete.
+    /// The deleted folder's name when the newest step is one folder's delete.
     var pendingFolderName: String? { pending?.soleFolderName }
 
-    /// How many folders the pending undo brings back (0 for a study removal).
+    /// How many folders the newest step brings back (0 unless a folder delete).
     var pendingFolderCount: Int { pending?.folders.count ?? 0 }
 
-    /// Snapshot one or more projects, remove them from the index, and start
-    /// the undo window. The whole batch is a single undoable transaction.
-    /// If another batch is already pending, it commits silently first — the
-    /// caller has no further chance to undo it.
+    /// Edit ▸ Undo's title for the newest step; nil when there is none.
+    func undoLabel(_ i18n: I18n) -> String? { undoSteps.last.map { Self.label(for: $0, undo: true, i18n) } }
+
+    /// Edit ▸ Redo's title for the step Redo would take; nil when there is none.
+    func redoLabel(_ i18n: I18n) -> String? { redoSteps.last.map { Self.label(for: $0, undo: false, i18n) } }
+
+    static func label(for step: Step, undo: Bool, _ i18n: I18n) -> String {
+        let verb = undo ? "undo" : "redo"
+        func named(_ key: String, _ name: String) -> String {
+            String(format: i18n.t("desktop.menu.edit.\(verb)\(key)"), name)
+        }
+        switch step {
+        case .removal(let batch):
+            if let name = batch.soleName { return named("Remove", name) }
+            if let name = batch.soleFolderName { return named("DeleteFolder", name) }
+            if batch.folders.count > 1 { return i18n.t("desktop.menu.edit.\(verb)DeleteFolders") }
+            return i18n.t("desktop.menu.edit.\(verb)")
+        case .finderTag(let change):
+            return named(change.on ? "AddFinderTag" : "RemoveFinderTag", change.labelName)
+        case .folderColour(_, _, let on, let name):
+            return named(on ? "AddFinderTag" : "RemoveFinderTag", name)
+        }
+    }
+
+    /// Snapshot one or more projects, remove them from the index, and record
+    /// the removal. The whole batch is a single step.
     ///
     /// `priorSelection` is the sidebar selection at the moment of removal —
     /// restored on undo. Pass `[]` if the caller doesn't track it.
     func removeFromSidebar(_ projects: [Project], priorSelection: Set<SidebarSelection> = []) {
         guard let index = projectIndex, !projects.isEmpty else { return }
-        commitIfPending()
-
         let entries = projects.map { project in
             Entry(project: project, folderId: project.folderId, position: project.position)
         }
-        let batch = Pending(
-            entries: entries,
-            priorSelection: priorSelection,
-            removedAt: Date()
-        )
-        pending = batch
+        record(.removal(Pending(entries: entries, priorSelection: priorSelection, removedAt: Date())))
         for project in projects {
             index.removeProject(id: project.id)
         }
@@ -148,23 +194,85 @@ final class UndoableRemovalStore: ObservableObject {
         removeFromSidebar([project], priorSelection: priorSelection)
     }
 
-    /// Delete folders, keeping their studies at the sidebar root, and start the undo
-    /// window (R54). One transaction, like a study batch: Edit ▸ Undo brings every
-    /// folder back with its studies, in place. Folder ids that no longer exist are
-    /// skipped; nothing becomes pending if none was removed.
+    /// Delete folders, keeping their studies at the sidebar root, and record
+    /// the delete (R54). One step, like a study batch: Edit ▸ Undo brings every
+    /// folder back with its studies, in place. Folder ids that no longer exist
+    /// are skipped; nothing is recorded if none was removed.
     func deleteFolders(_ ids: [UUID], priorSelection: Set<SidebarSelection> = []) {
         guard let index = projectIndex, !ids.isEmpty else { return }
-        commitIfPending()
         let removed = ids.compactMap { index.removeFolder(id: $0) }
         guard !removed.isEmpty else { return }
-        pending = Pending(entries: [], folders: removed,
-                          priorSelection: priorSelection, removedAt: Date())
+        record(.removal(Pending(entries: [], folders: removed,
+                                priorSelection: priorSelection, removedAt: Date())))
     }
 
-    /// Restore the pending batch. No-op if nothing is pending.
-    /// Re-applies the captured selection via the registered `onUndo` callback.
-    func undoLastRemoval() {
-        guard let batch = pending, let index = projectIndex else { return }
+    /// Undo the newest step and keep it for Redo. No-op when there is none.
+    func undo() {
+        guard let step = undoSteps.popLast() else { return }
+        switch step {
+        case .removal(let batch):
+            restore(batch)
+        case .finderTag(let change):
+            projectIndex?.revertFinderTagChange(change, undo: true)
+        case .folderColour(let id, let colour, let on, _):
+            projectIndex?.setFolderColour(colour, on: !on, folderID: id, recording: false)
+        }
+        redoSteps.append(step)
+    }
+
+    /// Do again the step Undo last took back. No-op when there is none.
+    func redo() {
+        guard let step = redoSteps.popLast() else { return }
+        switch step {
+        case .removal(let batch):
+            // A removal done again is a fresh snapshot: rows may have moved
+            // since, and a study running now stays.
+            if let again = removeAgain(batch) { undoSteps.append(.removal(again)) }
+        case .finderTag(let change):
+            projectIndex?.revertFinderTagChange(change, undo: false)
+            undoSteps.append(step)
+        case .folderColour(let id, let colour, let on, _):
+            projectIndex?.setFolderColour(colour, on: on, folderID: id, recording: false)
+            undoSteps.append(step)
+        }
+    }
+
+    /// Clear the history, because the researcher has moved on to the report
+    /// (`BridgeHandler`'s `undo-state`, 4 Oct 2026): a new act there.
+    ///
+    /// No timer calls this. Without it, a removal made an hour ago answered
+    /// ⌘Z ahead of every report edit since, in every window; settling the
+    /// sidebar when the researcher moves on is how Mail behaves.
+    func settle() {
+        if !undoSteps.isEmpty { undoSteps = [] }
+        if !redoSteps.isEmpty { redoSteps = [] }
+    }
+
+    /// Undo has gone past this history into the report's: a sidebar redo
+    /// would now replay out of order, so it goes.
+    func dropRedo() {
+        if !redoSteps.isEmpty { redoSteps = [] }
+    }
+
+    // MARK: - Private
+
+    private func record(_ step: Step) {
+        undoSteps.append(step)
+        redoSteps = []
+    }
+
+    /// A colour change whose write changed nothing, or failed, is not a step.
+    private func forget(_ change: FinderTagChange) {
+        func isIt(_ step: Step) -> Bool {
+            if case .finderTag(let other) = step { return other === change }
+            return false
+        }
+        undoSteps.removeAll(where: isIt)
+        redoSteps.removeAll(where: isIt)
+    }
+
+    private func restore(_ batch: Pending) {
+        guard let index = projectIndex else { return }
         for entry in batch.entries {
             index.restoreProject(entry.project,
                                  folderId: entry.folderId,
@@ -175,7 +283,6 @@ final class UndoableRemovalStore: ObservableObject {
         for removed in batch.folders.reversed() {
             index.restoreFolder(removed)
         }
-        pending = nil
         // Only rows that exist. A restore that stood down because the folder was
         // dropped back as a new row selects that row, so the press shows where
         // the study is; a folder deleted meanwhile is not selected again.
@@ -198,16 +305,29 @@ final class UndoableRemovalStore: ObservableObject {
         }
     }
 
-    /// Commit the pending removal, because something newer supersedes it — a
-    /// newer removal, or a new act on the report (`BridgeHandler`'s
-    /// `undo-state`, 4 Oct 2026). After this the batch is gone for good.
-    ///
-    /// No timer calls this. Without the report's half, a removal made an hour
-    /// ago answered ⌘Z ahead of every report edit since, in every window;
-    /// settling it when the researcher moves on is how Mail behaves.
-    func commitIfPending() {
-        guard pending != nil else { return }
-        pending = nil
+    /// Redo a removal: the same studies or folders, as they stand now.
+    private func removeAgain(_ batch: Pending) -> Pending? {
+        guard let index = projectIndex else { return nil }
+        let projects = batch.entries.compactMap { entry in
+            index.projects.first(where: { $0.id == entry.project.id })
+        }.filter { canRemoveAgain($0.id) }
+        if !projects.isEmpty {
+            let ids = projects.map(\.id)
+            NotificationCenter.default.post(name: .bristlenoseWillRemoveProjects, object: nil,
+                                            userInfo: ["ids": ids])
+            for id in ids { willRemoveAgain(id) }
+            NotificationCenter.default.post(name: .sidebarRowsRemovedAgain, object: nil,
+                                            userInfo: ["selection": Set(ids.map { SidebarSelection.project($0) })])
+            for project in projects { index.removeProject(id: project.id) }
+        }
+        let folders = batch.folders.compactMap { index.removeFolder(id: $0.folder.id) }
+        if !folders.isEmpty {
+            NotificationCenter.default.post(name: .sidebarRowsRemovedAgain, object: nil,
+                                            userInfo: ["selection": Set(folders.map { SidebarSelection.folder($0.folder.id) })])
+        }
+        guard !projects.isEmpty || !folders.isEmpty else { return nil }
+        return Pending(entries: projects.map { Entry(project: $0, folderId: $0.folderId, position: $0.position) },
+                       folders: folders, priorSelection: batch.priorSelection, removedAt: Date())
     }
 }
 
@@ -223,25 +343,45 @@ extension Notification.Name {
     static let bristlenoseWillRemoveProjects =
         Notification.Name("bristlenoseWillRemoveProjects")
 
+    /// Posted by Redo of a removal: each window drops these rows from its
+    /// selection. `userInfo["selection"]` is a `Set<SidebarSelection>`.
+    static let sidebarRowsRemovedAgain = Notification.Name("bristlenoseSidebarRowsRemovedAgain")
+
     static let undoableRemovalRestoredSelection =
         Notification.Name("bristlenoseUndoableRemovalRestoredSelection")
 }
 
 /// Which history Edit ▸ Undo and ⌘Z take from. Three share the key: a native
-/// text field the researcher is typing in, the sidebar's pending removal, and
-/// the report's own (`undo-state`). The field goes first, always: ⌘Z while
-/// typing edits the text and never reaches either of the others (N140, see
-/// `TextEditingFocus`). A pending removal is always the newer of the other two,
-/// because a new act on the report settles it
-/// (`UndoableRemovalStore.commitIfPending`), so it goes before the report.
+/// text field the researcher is typing in, the sidebar's history, and the
+/// report's own (`undo-state`). The field goes first, always: ⌘Z while typing
+/// edits the text and never reaches either of the others (N140, see
+/// `TextEditingFocus`). The sidebar's history is always newer than the
+/// report's, because a new act on the report clears it
+/// (`UndoableRemovalStore.settle`), so it goes before the report.
 enum EditUndoRoute: Equatable {
-    case textField, removal, report, none
+    case textField, sidebar, report, none
 
     static func resolve(
-        textEditing: Bool = false, removalPending: Bool, reportCanUndo: Bool
+        textEditing: Bool = false, sidebarCanUndo: Bool, reportCanUndo: Bool
     ) -> EditUndoRoute {
         if textEditing { return .textField }
-        if removalPending { return .removal }
+        if sidebarCanUndo { return .sidebar }
         return reportCanUndo ? .report : .none
+    }
+}
+
+/// Which history Edit ▸ Redo and ⇧⌘Z take from: the same order as Undo. The
+/// sidebar's redo list only holds steps undone after anything the report could
+/// redo, because undoing into the report drops it
+/// (`UndoableRemovalStore.dropRedo`).
+enum EditRedoRoute: Equatable {
+    case textField, sidebar, report, none
+
+    static func resolve(
+        textEditing: Bool = false, sidebarCanRedo: Bool, reportCanRedo: Bool
+    ) -> EditRedoRoute {
+        if textEditing { return .textField }
+        if sidebarCanRedo { return .sidebar }
+        return reportCanRedo ? .report : .none
     }
 }

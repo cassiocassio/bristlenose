@@ -152,19 +152,38 @@ Unverified: whether
 Spotlight and Finder pick up a directly written attribute at once (Finder's own writes
 go through the same attribute, so expected, but look).
 
-**Undo.** A colour change on either kind of row is one ⌘Z. **Not built (held, 11 Dec
-2026):** ⌘Z here is not `NSUndoManager`. Edit ▸ Undo is a SwiftUI command
-(`UndoRedoMenuContent` in `MenuCommands.swift`) that routes by `EditUndoRoute` to a text
-field, then a pending sidebar removal (`UndoableRemovalStore`, deliberately not
-`NSUndoManager`), then the report; a registration on the window's undo manager would
-never be reached. Undo for colours needs a place in that route (which act is newest
-when a removal, a report edit and a colour change are all pending) and an Edit-menu
-label ("Undo …", new copy in every locale): the owner's call, not a guess. The write
-path already returns the entries it replaced (`FinderTagWriter.setColour`) and
-`FinderTagWriter.write` puts them back exactly, so the model half is ready. Undo
-must write that `before` back, never re-tick: unticking removes every entry with one
-of the colour's standard names ("Gray" and "Grey"), re-ticking adds one, at the end.
-`restoreFolder` already brings a deleted folder back with its colours.
+**Undo** (built 11 Dec 2026; `SidebarUndoHistoryTests`). A colour change on either kind
+of row is one step in the sidebar's undo history, which since the same day holds many
+steps with Redo, as Finder's does. The owner checked Finder: colour, colour, ⌘Z (the
+first colour only), ⌘Z (no colour). The history is `UndoableRemovalStore`: removals,
+folder deletes and colour changes on one list, deliberately not the responder chain's
+`NSUndoManager` (the report's WKWebView owns text undo, and Edit ▸ Undo is a SwiftUI
+command that routes by `EditUndoRoute`: a text field, then the sidebar, then the report;
+`EditRedoRoute` the same for Redo).
+- **Order.** A tick is recorded when ticked, not when its write lands, so the history is
+  in the order the researcher acted; an undo pressed while the write runs waits for it
+  (same per-project chain). A tick whose write changed nothing or failed is dropped.
+- **Exact, unless Finder moved first.** The write returns the tags before and after
+  (`FinderTagWriter.Change`). Undo writes `before` back if the folder still holds `after`,
+  else flips just that colour back, so a tag added in Finder meanwhile survives
+  (`FinderTagWriter.restore`). Never re-tick blindly: unticking removes every entry with
+  one of the colour's standard names ("Gray" and "Grey") and re-ticking adds one, at the
+  end.
+- **Against the report.** A new act on the report clears the sidebar's history, so it
+  is always the newer and ⌘Z takes from it first; undoing on into the report drops the
+  sidebar's redo, so Redo never replays out of order. The cost: a report edit drops the
+  sidebar's history, where Finder (one history) would keep it.
+- **Labels are Finder's own,** lifted from Finder's `LocalizableMerged.strings` in all 21
+  locales (`undoAddFinderTag`, `redoAddFinderTag`, `undoRemoveFinderTag`,
+  `redoRemoveFinderTag`: "Undo Add Tag “Red”"), so the Edit menu reads as Finder's does.
+  They say "Tag", not "Finder Tag": the naming rule above is bent here, on the grounds
+  that a sidebar label shows only straight after a sidebar act (the order rule), so it
+  cannot be read as a codebook tag. **Owner to confirm.** Removals gained Redo labels
+  (`redoRemove`, `redoDeleteFolder`, `redoDeleteFolders`), written to match each locale's
+  Undo label; fi and nb follow Finder's "…sittenkin" / "…likevel" shape. Translation
+  review owed.
+- Redo of a removal is a fresh removal: a study running or queued since stays, and a
+  removed study's warm sidecar stops, as Remove does.
 
 **Drawing the dots** (measured from a 2x Finder list-view screenshot, dark mode):
 - 10 pt circles, each further dot 5 pt to the left; right-aligned; at most three
@@ -255,8 +274,8 @@ plist by path with the app quit. Don't count on a live redraw from an outside wr
    `Folder.colours` (left out of `projects.json` while empty), the palette in both
    context menus (`FinderTagPalette`, its own group after the housekeeping items; on a
    project only while its lease is open), folder rows drawing their colours, and a
-   refresh when a context menu or Get Info opens. **Held:** undo (see Undo), and the
-   Project-menu twin, which waits for `MenuCommands.swift` to be free of another
+   refresh when a context menu or Get Info opens, and undo with Redo (see Undo).
+   **Held:** the Project-menu twin, which waits for `MenuCommands.swift` to be free of another
    session's edits and has the same open question about the main menu. A palette tick
    is single-row: it acts on the right-clicked row, as every other context-menu item
    does. A write a volume refuses is logged and the row redraws from what is on disk;

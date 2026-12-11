@@ -127,21 +127,71 @@ enum FinderTagWriter {
         }
     }
 
+    /// A folder's entries at one moment, held as plist data so it can cross to
+    /// the writer's threads and back, and compared as the entries it holds.
+    struct Snapshot: Sendable, Equatable {
+        let data: Data
+
+        init?(_ entries: [Any]) {
+            guard let data = try? PropertyListSerialization.data(
+                fromPropertyList: entries, format: .binary, options: 0) else { return nil }
+            self.data = data
+        }
+
+        var entries: [Any] {
+            (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [Any] ?? []
+        }
+
+        static func == (lhs: Snapshot, rhs: Snapshot) -> Bool {
+            (lhs.entries as NSArray).isEqual(to: rhs.entries)
+        }
+    }
+
+    /// What one write did, for undo and redo.
+    struct Change: Sendable, Equatable {
+        let before: Snapshot
+        let after: Snapshot
+    }
+
     /// Apply or take off one colour on the folder at `path`, re-reading first.
-    /// Returns the entries as they were before, for undo, or nil when nothing
+    /// Returns the entries before and after, for undo, or nil when nothing
     /// needed changing.
     @discardableResult
     static func setColour(_ colour: Int, on: Bool, atPath path: String,
                           standard: [String: Int] = FinderTagColour.current,
                           labelName: String,
-                          labelNames: [String] = FinderTagReader.legacyNames) -> Result<[Any]?, WriteError> {
+                          labelNames: [String] = FinderTagReader.legacyNames) -> Result<Change?, WriteError> {
         switch rawEntries(atPath: path, labelNames: labelNames) {
         case .failure(let error): return .failure(error)
         case .success(let before):
             let after = toggled(before, colour: colour, on: on, standard: standard, labelName: labelName)
             if (after as NSArray).isEqual(to: before) { return .success(nil) }
+            guard let old = Snapshot(before), let new = Snapshot(after) else { return .failure(.malformed) }
             if let error = write(after, atPath: path, standard: standard) { return .failure(error) }
-            return .success(before)
+            return .success(Change(before: old, after: new))
+        }
+    }
+
+    /// Undo or redo one change: put `target` back exactly if the folder still
+    /// holds `expected`, so nothing has touched it since. Otherwise apply just
+    /// the colour (`colour`, `on`), so a change made in Finder meanwhile is
+    /// kept rather than overwritten.
+    static func restore(_ target: Snapshot, expecting expected: Snapshot,
+                        orSet colour: Int, on: Bool, atPath path: String,
+                        standard: [String: Int] = FinderTagColour.current,
+                        labelName: String,
+                        labelNames: [String] = FinderTagReader.legacyNames) -> WriteError? {
+        switch rawEntries(atPath: path, labelNames: labelNames) {
+        case .failure(let error): return error
+        case .success(let now):
+            if (now as NSArray).isEqual(to: expected.entries) {
+                return write(target.entries, atPath: path, standard: standard)
+            }
+            if case .failure(let error) = setColour(colour, on: on, atPath: path, standard: standard,
+                                                    labelName: labelName, labelNames: labelNames) {
+                return error
+            }
+            return nil
         }
     }
 

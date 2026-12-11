@@ -37,13 +37,13 @@ struct RemovalUndoPrecedenceTests {
         bridge.handleMessage(Self.undoState(false, pushes: 0))
 
         store.removeFromSidebar(index.addProject(name: "Alpha", path: "/tmp/a"))
-        #expect(EditUndoRoute.resolve(removalPending: store.hasPending,
-                                      reportCanUndo: bridge.canUndo) == .removal)
+        #expect(EditUndoRoute.resolve(sidebarCanUndo: store.hasPending,
+                                      reportCanUndo: bridge.canUndo) == .sidebar)
 
         // The researcher stars a quote: the report records a new act.
         bridge.handleMessage(Self.undoState(true, pushes: 1))
         #expect(!store.hasPending)
-        #expect(EditUndoRoute.resolve(removalPending: store.hasPending,
+        #expect(EditUndoRoute.resolve(sidebarCanUndo: store.hasPending,
                                       reportCanUndo: bridge.canUndo) == .report)
     }
 
@@ -60,9 +60,9 @@ struct RemovalUndoPrecedenceTests {
         bridge.handleMessage(Self.undoState(true, pushes: 3))
 
         #expect(store.hasPending)
-        #expect(EditUndoRoute.resolve(removalPending: store.hasPending,
-                                      reportCanUndo: bridge.canUndo) == .removal)
-        store.undoLastRemoval()
+        #expect(EditUndoRoute.resolve(sidebarCanUndo: store.hasPending,
+                                      reportCanUndo: bridge.canUndo) == .sidebar)
+        store.undo()
         #expect(index.projects.count == 1)
     }
 
@@ -80,8 +80,8 @@ struct RemovalUndoPrecedenceTests {
     }
 
     @Test func theRouteIsTheNewerStackOrNothing() {
-        #expect(EditUndoRoute.resolve(removalPending: true, reportCanUndo: true) == .removal)
-        #expect(EditUndoRoute.resolve(removalPending: false, reportCanUndo: true) == .report)
-        #expect(EditUndoRoute.resolve(removalPending: false, reportCanUndo: false) == .none)
+        #expect(EditUndoRoute.resolve(sidebarCanUndo: true, reportCanUndo: true) == .sidebar)
+        #expect(EditUndoRoute.resolve(sidebarCanUndo: false, reportCanUndo: true) == .report)
+        #expect(EditUndoRoute.resolve(sidebarCanUndo: false, reportCanUndo: false) == .none)
     }
 }

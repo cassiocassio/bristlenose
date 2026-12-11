@@ -82,7 +82,7 @@ struct FinderTagWriterTests {
         let first = FinderTagWriter.setColour(6, on: true, atPath: url.path,
                                               standard: standard, labelName: "Red")
         // The entries before the write, for undo: none.
-        #expect((try? first.get())?.count == 0)
+        #expect((try? first.get())??.before.entries.count == 0)
         FinderTagWriter.setColour(4, on: true, atPath: url.path, standard: standard, labelName: "Blue")
         #expect(systemTags(url).names == ["Red", "Blue"])
         #expect(systemTags(url).label == 4)
@@ -130,9 +130,9 @@ struct FinderTagWriterTests {
         defer { try? FileManager.default.removeItem(at: url) }
         FinderTagWriter.setColour(5, on: true, atPath: url.path, standard: standard, labelName: "Yellow")
         FinderTagWriter.setColour(6, on: true, atPath: url.path, standard: standard, labelName: "Red")
-        let before = try #require(try FinderTagWriter.setColour(
+        let change = try #require(try FinderTagWriter.setColour(
             5, on: false, atPath: url.path, standard: standard, labelName: "Yellow").get())
-        #expect(FinderTagWriter.write(before, atPath: url.path, standard: standard) == nil)
+        #expect(FinderTagWriter.write(change.before.entries, atPath: url.path, standard: standard) == nil)
         #expect(systemTags(url).names == ["Yellow", "Red"])
         #expect(systemTags(url).label == 6)
     }

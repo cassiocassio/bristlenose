@@ -30,7 +30,8 @@ The inventory is the persisted-file register (step 4a of the rulebook's plan); u
 | Identity anchor | `study.json`, `bristlenose-study.txt` | **Stays.** Identity must survive the database being lost or recreated (Re-analyse, `run --clean`); Spotlight indexes the text file. |
 | Outputs | reports, transcript `.txt` and `.md`, clips, thumbnails | **Stay**, written from the database, never read back once stage 2 lands. |
 | Large caches | screen text, scene strips, turn frames, scene colours, Whisper models | **Stay**, named by content and version: in the database they would swell every pre-upgrade copy. |
-| Logs and re-identification records | `bristlenose.log`, `last-run-failure.log`, `llm-calls.jsonl`, `pii_summary.txt` | **Stay**, apart on purpose so an export cannot carry them by accident. |
+| Logs and re-identification records | `bristlenose.log`, `last-run-failure.log`, `pii_summary.txt` | **Stay**, apart on purpose so an export cannot carry them by accident. |
+| The model-call record | `llm-calls.jsonl` | **Decided during the move** (open decision 3). |
 | Per machine | `projects.json`, UserDefaults, Keychain, CLI config, timing histories, the MCP handshake | **Out of scope.** Not part of a study; Alembic governs each study's database. |
 
 ## Today's data flow, and the target
@@ -54,7 +55,7 @@ The same four parts each time, so each move is small and reviewable:
 1. **Expand.** A migration adds the table (R3: additive).
 2. **Absorb, inside the upgrade's transaction.** After the migrations and before the integrity check in `run_migrations`, a step reads the file, at whichever released version it is (R7), and inserts its contents, if the table holds nothing for this study yet. It runs in the same transaction as the migration, so the schema change and the data arrive together or not at all, and the pre-upgrade copy covers both. It is not an Alembic migration, because migrations import no Bristlenose code (R5) and file readers are Bristlenose code. A file it can't read refuses the upgrade (R7's new rule: never save without the part you couldn't read), never absorbs half of it.
 3. **Switch readers and writers.** Every reader reads the table; every writer writes the table. The file is no longer written. Older builds need no copy of it: they refuse the newer database anyway.
-4. **Contract.** The file is left in place, untouched, for the contract window (rulebook open decision 5), then deleted by a later release, so a researcher who restores a pre-upgrade copy still has the file that copy expects.
+4. **Contract.** The file is left in place, untouched, for the contract window (rulebook open decision 5), so a researcher who restores a pre-upgrade copy still has the file that copy expects, then deleted by a later release. Nobody reads these files by hand, and a file left beside the table it was moved into is a second copy of the truth that only one side updates (owner, 11 Dec 2026).
 
 **Tests, each mutation-proven:** for each moved file, the corpus test absorbs a fixture of every released version of it (the per-file fixtures, step 4c of the plan) and checks every value arrives; a damaged file refuses the upgrade and leaves the study byte-identical; an absorb that fails midway leaves neither table rows nor a changed revision.
 
@@ -68,7 +69,7 @@ The same four parts each time, so each move is small and reviewable:
 
 **Stage 3: run state.** The manifest, events and run condition move in; the Swift readers that read them during a run switch to SQLite (read-only, WAL). Last, because the Mac reads these live and the change spans two languages.
 
-**A debug view.** Intermediate JSON can be read by eye today; that goes. A small command that writes a study's database out as JSON, for debugging and support, gives it back. It is a new CLI command, so it needs the owner's yes and the three user-facing surfaces (README, man page, the website's CLI page).
+**A command that writes a study out as JSON** (owner: yes, 11 Dec 2026). Intermediate JSON can be read by eye today; that goes. The command gives it back, and does more: a CLI user can hand a study to their own agent or another tool without running the serve (the MCP endpoint needs one running). Its name is the owner's (open decision 2). It is a new CLI command, so it lands with the three user-facing surfaces (README, man page, the website's CLI page). What it leaves out is decided with the export's rules: hidden quotes and re-identification records stay out unless asked for.
 
 ## The hard parts
 
@@ -77,9 +78,9 @@ The same four parts each time, so each move is small and reviewable:
 - **Size of the pre-upgrade copy.** Moving paid model outputs in makes the database, and so each copy, larger. Measure on the largest trial studies before stage 2; if copies grow past a few tens of megabytes, keep the bulkiest outputs as content-named files.
 - **Scope during the reliability phase.** Stage 2 touches the pipeline's whole output path. It is reliability work, not a feature, but it is large; it should start only once the seven-step plan is done.
 
-## Open decisions
+## Decisions
 
-1. **When.** Recommended: after the rulebook's seven-step plan; stage 1 first, as its own small piece.
-2. **The debug command.** Recommended yes, named and shaped by the owner.
-3. **`llm-calls.jsonl`.** It is a re-identification key and a log. Recommended: stays a file, for the reason in the table.
-4. **Deleting moved files.** Recommended: after the contract window, never on the first upgrade.
+1. **When** (owner, 11 Dec 2026): after the rulebook's seven-step plan; stage 1 first, as its own small piece.
+2. **A command that writes a study out as JSON** (owner, 11 Dec 2026): yes, for CLI users handing a study to their agent or other tools as much as for debugging. Not `dump`. **Open: the name.**
+3. **`llm-calls.jsonl`** (owner, 11 Dec 2026): not yet; decided as part of the move. What reads it today: the Mac's Get Info window (Usage tab: tokens, models and estimated cost per stage of the last run, and calls since), the pre-run cost forecast (this study's own medians, ahead of the shipped baselines), the predicted cost written on each new row, the development-only run inspector (`/api/dev/run`), and `scripts/regenerate-cohort-baselines.py`, which builds the shipped baselines from the maintainer's trial studies. Every reader tolerates a missing or damaged file: Get Info shows no usage, the forecast falls back to the shipped baselines. Nothing a researcher made depends on it. It is capped at 1000 rows and kept out of exports and backups.
+4. **Deleting moved files** (owner, 11 Dec 2026): delete once the contents are safely in the database, but only after the contract window, because restoring a pre-upgrade copy is a promise and that copy expects the file.

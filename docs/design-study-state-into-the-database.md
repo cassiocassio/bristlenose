@@ -69,7 +69,7 @@ The same four parts each time, so each move is small and reviewable:
 
 **Stage 3: run state.** The manifest, events and run condition move in; the Swift readers that read them during a run switch to SQLite (read-only, WAL). Last, because the Mac reads these live and the change spans two languages.
 
-**A command that writes a study out as JSON** (owner: yes, 11 Dec 2026). Intermediate JSON can be read by eye today; that goes. The command gives it back, and does more: a CLI user can hand a study to their own agent or another tool without running the serve (the MCP endpoint needs one running). Its name is the owner's (open decision 2). It is a new CLI command, so it lands with the three user-facing surfaces (README, man page, the website's CLI page). What it leaves out is decided with the export's rules: hidden quotes and re-identification records stay out unless asked for.
+**A command that writes a study out as JSON** (owner: yes, 11 Dec 2026). Intermediate JSON can be read by eye today; that goes. The command gives it back, and does more: a CLI user can hand a study to their own agent or another tool without running the serve (the MCP endpoint needs one running). Named `bristlenose export` by the owner; its design is [`design-cli-export.md`](design-cli-export.md). It is a new CLI command, so it lands with the three user-facing surfaces (README, man page, the website's CLI page). What it leaves out is decided with the export's rules: hidden quotes and re-identification records stay out unless asked for.
 
 ## The hard parts
 
@@ -81,6 +81,6 @@ The same four parts each time, so each move is small and reviewable:
 ## Decisions
 
 1. **When** (owner, 11 Dec 2026): after the rulebook's seven-step plan; stage 1 first, as its own small piece.
-2. **A command that writes a study out as JSON** (owner, 11 Dec 2026): yes, for CLI users handing a study to their agent or other tools as much as for debugging. Not `dump`. **Open: the name.**
+2. **A command that writes a study out as JSON** (owner, 11 Dec 2026): yes, for CLI users handing a study to their agent or other tools as much as for debugging. Named `bristlenose export` (owner, 11 Dec 2026), and widened to every export the Mac app does that is easy to replicate, plus terminal formats: [`design-cli-export.md`](design-cli-export.md).
 3. **`llm-calls.jsonl`** (owner, 11 Dec 2026): not yet; decided as part of the move. What reads it today: the Mac's Get Info window (Usage tab: tokens, models and estimated cost per stage of the last run, and calls since), the pre-run cost forecast (this study's own medians, ahead of the shipped baselines), the predicted cost written on each new row, the development-only run inspector (`/api/dev/run`), and `scripts/regenerate-cohort-baselines.py`, which builds the shipped baselines from the maintainer's trial studies. Every reader tolerates a missing or damaged file: Get Info shows no usage, the forecast falls back to the shipped baselines. Nothing a researcher made depends on it. It is capped at 1000 rows and kept out of exports and backups.
 4. **Deleting moved files** (owner, 11 Dec 2026): delete once the contents are safely in the database, but only after the contract window, because restoring a pre-upgrade copy is a promise and that copy expects the file.

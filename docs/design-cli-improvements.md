@@ -438,6 +438,8 @@ Works but could be prettier with proper column alignment or Rich tables.
 
 ### Markdown report as the CLI deliverable (post-100-days)
 
+> **11 Dec 2026:** the surface for this is now `bristlenose export --format md` ([`design-cli-export.md`](design-cli-export.md)); the design pass below is still owed.
+
 The static HTML report is on the deletion path as a *user-facing surface* — `--static` and `bristlenose render` are being removed in A3 (the file still gets written as a sealed byproduct of stage 12, just nowhere referenced). The interactive React SPA via `bristlenose serve` is the product.
 
 But the CLI population (engineers, devrel, OSS-research folk) has a separate, legitimate need: a deliverable that plays to terminal strengths — emailable, greppable, diffable, pipeable through `pandoc`, checkable-into-git, attachable-to-Slack, pasteable-into-a-paper. The static HTML doesn't serve that; a well-designed **markdown report** would.

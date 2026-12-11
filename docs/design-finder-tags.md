@@ -175,7 +175,9 @@ command that routes by `EditUndoRoute`: a text field, then the sidebar, then the
   sidebar's history, where Finder (one history) would keep it.
 - **Labels are Finder's own,** lifted from Finder's `LocalizableMerged.strings` in all 21
   locales (`undoAddFinderTag`, `redoAddFinderTag`, `undoRemoveFinderTag`,
-  `redoRemoveFinderTag`: "Undo Add Tag “Red”"), so the Edit menu reads as Finder's does.
+  `redoRemoveFinderTag`), so the Edit menu reads as Finder's does. English alone departs
+  from Finder's "Undo Add Tag “Red”": the owner chose adjective-noun order, "Undo Add
+  “Red” Tag" (11 Dec 2026); every other language keeps Apple's own wording and order.
   They say "Tag", not "Finder Tag": the naming rule above is bent here, on the grounds
   that a sidebar label shows only straight after a sidebar act (the order rule), so it
   cannot be read as a codebook tag. **Owner to confirm.** Removals gained Redo labels

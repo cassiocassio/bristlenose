@@ -95,13 +95,13 @@ struct SidebarUndoHistoryTests {
 
         rig.index.setFinderTagColour(4, on: true, projectID: project.id)
         await rig.settle()
-        #expect(rig.store.undoLabel(i18n) == "Undo Add Tag \u{201C}\(blue)\u{201D}")
+        #expect(rig.store.undoLabel(i18n) == "Undo Add \u{201C}\(blue)\u{201D} Tag")
         rig.index.setFinderTagColour(4, on: false, projectID: project.id)
         await rig.settle()
-        #expect(rig.store.undoLabel(i18n) == "Undo Remove Tag \u{201C}\(blue)\u{201D}")
+        #expect(rig.store.undoLabel(i18n) == "Undo Remove \u{201C}\(blue)\u{201D} Tag")
         rig.store.undo()
         await rig.settle()
-        #expect(rig.store.redoLabel(i18n) == "Redo Remove Tag \u{201C}\(blue)\u{201D}")
+        #expect(rig.store.redoLabel(i18n) == "Redo Remove \u{201C}\(blue)\u{201D} Tag")
     }
 
     /// Undo puts the earlier tags back exactly only if nothing touched the
@@ -177,7 +177,7 @@ struct SidebarUndoHistoryTests {
 
         rig.index.setFolderColour(5, on: true, folderID: folder.id)
         rig.index.setFolderColour(2, on: true, folderID: folder.id)
-        #expect(rig.store.undoLabel(i18n) == "Undo Add Tag \u{201C}\(FinderTagColour.labelName(2))\u{201D}")
+        #expect(rig.store.undoLabel(i18n) == "Undo Add \u{201C}\(FinderTagColour.labelName(2))\u{201D} Tag")
         rig.store.undo()
         #expect(rig.index.folders.first?.colours == [5])
         rig.store.undo()

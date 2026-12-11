@@ -229,9 +229,15 @@ struct Folder: Identifiable, Hashable, Codable {
     var collapsed: Bool
     var position: Int
     var createdAt: Date
+    /// Finder-tag colour numbers (1–7), in the order applied: colours only, no
+    /// names, since a name on a Bristlenose-only grouping can be searched
+    /// nowhere (`docs/design-finder-tags.md`). Left out of `projects.json`
+    /// while empty, so a file written with `BristlenoseFinderTags` off is
+    /// unchanged.
+    var colours: [Int] = []
 
     enum CodingKeys: String, CodingKey {
-        case id, name, collapsed, position
+        case id, name, collapsed, position, colours
         case createdAt = "created_at"
     }
 
@@ -244,6 +250,17 @@ struct Folder: Identifiable, Hashable, Codable {
         collapsed = try container.decodeIfPresent(Bool.self, forKey: .collapsed) ?? false
         position = try container.decodeIfPresent(Int.self, forKey: .position) ?? 0
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        colours = try container.decodeIfPresent([Int].self, forKey: .colours) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(collapsed, forKey: .collapsed)
+        try container.encode(position, forKey: .position)
+        try container.encode(createdAt, forKey: .createdAt)
+        if !colours.isEmpty { try container.encode(colours, forKey: .colours) }
     }
 
     init(id: UUID, name: String, collapsed: Bool = false, position: Int = 0, createdAt: Date = Date()) {
@@ -1069,6 +1086,18 @@ final class ProjectIndex: ObservableObject {
         save()
     }
 
+    /// Apply or take off one Finder-tag colour on a sidebar folder (step 3). A
+    /// colour applied goes last, as Finder adds a tag; applying one already
+    /// there, or taking off one that isn't, changes nothing and saves nothing.
+    func setFolderColour(_ colour: Int, on: Bool, folderID id: UUID) {
+        guard (1...7).contains(colour), let index = folders.firstIndex(where: { $0.id == id }) else { return }
+        var colours = folders[index].colours
+        guard colours.contains(colour) != on else { return }
+        if on { colours.append(colour) } else { colours.removeAll { $0 == colour } }
+        folders[index].colours = colours
+        save()
+    }
+
     /// Set folder collapsed state (persisted to projects.json).
     func setFolderCollapsed(id: UUID, collapsed: Bool) {
         guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
@@ -1702,6 +1731,63 @@ final class ProjectIndex: ObservableObject {
         if finderTagRereadWanted {
             finderTagRereadWanted = false
             scheduleFinderTagRead()
+        }
+    }
+
+    /// Whether a project holds a lease now, without opening one: a tag write,
+    /// like a tag read, never starts a scope (`docs/design-finder-tags.md`).
+    func holdsLease(projectID: UUID) -> Bool { leases[projectID] != nil }
+
+    /// One colour change for the writer: plain values, taken on the main
+    /// actor, so nothing AppKit is touched off it.
+    struct FinderTagWriteRequest: Sendable {
+        let colour: Int
+        let on: Bool
+        let path: String
+        let standard: [String: Int]
+        let labelNames: [String]
+    }
+
+    /// What does one write. A test swaps it to hold a write open.
+    var writeFinderTagColourAt: @Sendable (FinderTagWriteRequest) -> FinderTagWriter.WriteError? = { request in
+        if case .failure(let error) = FinderTagWriter.setColour(
+            request.colour, on: request.on, atPath: request.path, standard: request.standard,
+            labelName: request.labelNames.indices.contains(request.colour)
+                ? request.labelNames[request.colour] : "",
+            labelNames: request.labelNames) { return error }
+        return nil
+    }
+
+    /// Each project's last write, so its writes land in the order asked while
+    /// another project's run alongside: one share that stops answering holds
+    /// up only its own project's ticks.
+    private var finderTagWrites: [UUID: Task<Void, Never>] = [:]
+    /// The writes still chained, for a test to await.
+    var finderTagWritesInFlight: [Task<Void, Never>] { Array(finderTagWrites.values) }
+    func finderTagWriteTask(projectID: UUID) -> Task<Void, Never>? { finderTagWrites[projectID] }
+
+    /// Apply or take off one colour in a project folder's Finder tags (step 3),
+    /// under the lease already open, off the main thread (`FinderTagWriter`).
+    /// Then read back: the row shows what is on disk, so a write a volume
+    /// refused is never shown as done.
+    func setFinderTagColour(_ colour: Int, on: Bool, projectID id: UUID) {
+        guard finderTagsEnabled(), (1...7).contains(colour), leases[id] != nil,
+              projects.contains(where: { $0.id == id && !$0.path.isEmpty }) else { return }
+        let standard = FinderTagColour.current
+        let labelNames = FinderTagColour.labelNames
+        let previous = finderTagWrites[id]
+        finderTagWrites[id] = Task { [weak self] in
+            await previous?.value
+            // Asked again now, not when ticked: while an earlier write ran the
+            // project may have been relocated or removed, or lost its lease.
+            guard let self, self.leases[id] != nil,
+                  let path = self.projects.first(where: { $0.id == id })?.path, !path.isEmpty else { return }
+            let request = FinderTagWriteRequest(colour: colour, on: on, path: path,
+                                                standard: standard, labelNames: labelNames)
+            let write = self.writeFinderTagColourAt
+            let error = await FinderTagWriter.perform { write(request) }
+            if let error { log.notice("finder tag write failed: \(String(describing: error), privacy: .public)") }
+            self.scheduleFinderTagRead()
         }
     }
 

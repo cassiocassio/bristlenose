@@ -305,6 +305,23 @@ struct FinderTagCellTests {
         }
     }
 
+    /// A sidebar folder draws its colours in the projects' column, named as
+    /// the system names the colours.
+    @Test func aColouredFolderDrawsInTheSameColumn() async throws {
+        let rig = try Rig()
+        let p = try rig.project("Study", tags: ["Red\n6", "Blue\n4"], count: 3)
+        let folder = rig.index.addFolder(name: "Clients")
+        rig.index.setFolderColour(7, on: true, folderID: folder.id)
+        rig.index.setFolderColour(3, on: true, folderID: folder.id)
+        await rig.show()
+        let df = try #require(dots(try rig.cell(.folder(folder.id))))
+        let dp = try #require(dots(try rig.cell(.project(p.id))))
+        #expect(df.drawnNumbers == [7, 3])
+        #expect(placed(df).maxX == placed(dp).maxX)
+        #expect(df.toolTip == ListFormatter.localizedString(
+            byJoining: [FinderTagColour.labelName(7), FinderTagColour.labelName(3)]))
+    }
+
     /// Only colourless tags: the column is held, nothing is drawn.
     @Test func aRowWithOnlyColourlessTagsDrawsNoDots() async throws {
         let rig = try Rig()

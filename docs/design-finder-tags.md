@@ -142,13 +142,29 @@ entry we do not understand, in order. Removing a colour must never silently dele
 named custom tag. **Keep the legacy label in step** (`FinderTagWriter`), as the
 system's write does: the last coloured tag's number, cleared when none is left. Writing
 only the tags attribute would leave a stale label, from which the system rebuilds the
-colour the researcher just took off. Then read back and redraw from what is on disk.
+colour the researcher just took off. A folder with only the label, given a second
+colour, gets the rebuilt tag written out as a real entry, named as the system names
+that colour. Writes run off the main thread on a concurrent queue, chained per
+project, so one project's ticks land in order while a share that has stopped
+answering holds up only its own project; each write asks again for the lease and path
+when its turn comes. Then read back and redraw from what is on disk.
 Unverified: whether
 Spotlight and Finder pick up a directly written attribute at once (Finder's own writes
 go through the same attribute, so expected, but look).
 
-**Undo.** A colour change on either kind of row is one ⌘Z through `NSUndoManager`.
-`restoreFolder` covers only deleting a folder.
+**Undo.** A colour change on either kind of row is one ⌘Z. **Not built (held, 11 Dec
+2026):** ⌘Z here is not `NSUndoManager`. Edit ▸ Undo is a SwiftUI command
+(`UndoRedoMenuContent` in `MenuCommands.swift`) that routes by `EditUndoRoute` to a text
+field, then a pending sidebar removal (`UndoableRemovalStore`, deliberately not
+`NSUndoManager`), then the report; a registration on the window's undo manager would
+never be reached. Undo for colours needs a place in that route (which act is newest
+when a removal, a report edit and a colour change are all pending) and an Edit-menu
+label ("Undo …", new copy in every locale): the owner's call, not a guess. The write
+path already returns the entries it replaced (`FinderTagWriter.setColour`) and
+`FinderTagWriter.write` puts them back exactly, so the model half is ready. Undo
+must write that `before` back, never re-tick: unticking removes every entry with one
+of the colour's standard names ("Gray" and "Grey"), re-ticking adds one, at the end.
+`restoreFolder` already brings a deleted folder back with its colours.
 
 **Drawing the dots** (measured from a 2x Finder list-view screenshot, dark mode):
 - 10 pt circles, each further dot 5 pt to the left; right-aligned; at most three
@@ -233,10 +249,18 @@ plist by path with the app quit. Don't count on a live redraw from an outside wr
      the dots column, count slot and antenna move (B), the tooltip
      and VoiceOver label. No write path, so nothing can be lost. This is the slice to
      look at for real, and it reverts on its own.
-3. **Setting colours:** the write path (re-read, carry over, read back), `Folder.colours`,
-   the palette menu in both context menus and the Project menu, undo, and a refresh when
-   a menu or Get Info opens, landing together so projects and folders get colours on
-   the same day.
+3. **Setting colours** (built 11 Dec 2026, except where held; `FinderTagWriterTests`,
+   `FinderTagSettingTests`): the write path (`FinderTagWriter`: re-read, carry over,
+   legacy label, one write at a time off the main thread, then read back),
+   `Folder.colours` (left out of `projects.json` while empty), the palette in both
+   context menus (`FinderTagPalette`, its own group after the housekeeping items; on a
+   project only while its lease is open), folder rows drawing their colours, and a
+   refresh when a context menu or Get Info opens. **Held:** undo (see Undo), and the
+   Project-menu twin, which waits for `MenuCommands.swift` to be free of another
+   session's edits and has the same open question about the main menu. A palette tick
+   is single-row: it acts on the right-clicked row, as every other context-menu item
+   does. A write a volume refuses is logged and the row redraws from what is on disk;
+   there is no failure copy.
 
 Parked: a **Finder Tags…** item and token-field popover (Finder's **Tags…**), a Get Info
 token field, tag suggestions. Finder already edits tag names.
@@ -283,6 +307,18 @@ the column from 2b (owner's call), and a VoiceOver label that is the bare list o
   the blue selection in a key window and on the grey one in a window that is not key,
   more than three tags, colourless and same-colour tags, and what each cloud service and
   drive format does (record findings dated, not as promises).
+- **English names on a non-English Mac.** The standard names are the system's labels
+  plus English (measured on an English Mac only). If a German Finder does not treat
+  "Red" as standard, a custom tag a researcher named "Red" draws its stored number
+  there, and unticking red in our palette would delete it. Measure on a German Mac
+  before the flag is offered to anyone outside English (review, 11 Dec 2026).
+- **Refused writes are silent.** A tick on a volume that refuses it redraws the row
+  unchanged and logs; whether that reads as a dead control is a question for use.
+- **Our own write and the folder watcher.** Whether a `setxattr` on the project folder
+  wakes its watcher into a rescan per tick is unmeasured; harmless if so, but look.
+- **The palette in use:** built and unit-tested, not yet seen in a running menu
+  (11 Dec 2026): how it draws inside our context menus, the applied state, keyboard
+  and VoiceOver. The presenting item's title is empty for now.
 - **New copy:** the palette's presenting item needs a title (probably spoken by
   VoiceOver, not drawn); if so, **Finder Tags** needs a key in all locales. A "this
   drive doesn't keep Finder tags" line is not written until a drive is seen dropping them.

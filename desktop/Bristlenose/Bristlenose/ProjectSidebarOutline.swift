@@ -742,7 +742,8 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
         self.disabledLenses = disabledLenses
         finderTagColumns = finderTagsEnabled
             ? FinderTagColumns.compute(tags: projectIndex?.finderTags ?? [:],
-                                       projects: projectIndex?.projects ?? [])
+                                       projects: projectIndex?.projects ?? [],
+                                       folders: projectIndex?.folders ?? [])
             : nil
         let selectionChanged = selection != lastSelection
         if selectionChanged {
@@ -1984,11 +1985,13 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             return iconCell(symbol: lens?.systemImage ?? "circle", text: lensLabel(tab),
                             dimmed: !lensEnabled(tab))
         case .folder(let id):
-            let name = projectIndex?.folders.first { $0.id == id }?.name ?? "Folder"
-            // Folders reserve the columns before they can carry colours
-            // (step 3), so colouring one adds no second layout change.
+            let folder = projectIndex?.folders.first { $0.id == id }
+            let name = folder?.name ?? "Folder"
+            // Folders keep the same columns as projects, and draw their own
+            // colours there (colours only: `Folder.colours`).
             if let columns = finderTagColumns {
-                return taggedSingleLineCell(symbol: "folder", text: name, count: nil, tags: [],
+                return taggedSingleLineCell(symbol: "folder", text: name, count: nil,
+                                            tags: FinderTagColour.folderTags(folder?.colours ?? []),
                                             agentExposedNow: nil, agentProjectID: nil,
                                             columns: columns)
             }
@@ -2652,6 +2655,9 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        // Tags changed in Finder while Bristlenose stayed in front are picked
+        // up here; the palette shows what was last read.
+        if finderTagsEnabled { projectIndex?.scheduleFinderTagRead() }
         let row = outlineView.clickedRow
         guard row >= 0, let node = outlineView.item(atRow: row) as? OutlineNode else {
             menuClickedNodeID = nil
@@ -2805,6 +2811,18 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             menu.addItem(moveItem)
         }
 
+        // Finder Tags (flag on): the palette of colours, its own group, as in
+        // Finder's menus. Only with the folder's access already open: a tag
+        // write never opens a scope. Hidden otherwise, as context menus do.
+        if finderTagsEnabled, let index = projectIndex, index.holdsLease(projectID: id) {
+            menu.addItem(.separator())
+            menu.addItem(FinderTagPalette.menuItem(
+                applied: FinderTagColour.applied(index.finderTags[id] ?? [])
+            ) { [weak index] colour, on in
+                index?.setFinderTagColour(colour, on: on, projectID: id)
+            })
+        }
+
         // Turn On/Off Agent Access — its own group, below the housekeeping
         // block, above Remove from Sidebar (§3.6a: adjacent to Show in
         // Finder it would assert an equivalence between revealing files
@@ -2848,6 +2866,13 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             menu.addItem(.separator())
         }
         menu.addItem(menuItem("desktop.menu.folder.rename", #selector(menuRename(_:))))
+        if finderTagsEnabled, let index = projectIndex,
+           let folder = index.folders.first(where: { $0.id == id }) {
+            menu.addItem(.separator())
+            menu.addItem(FinderTagPalette.menuItem(applied: Set(folder.colours)) { [weak index] colour, on in
+                index?.setFolderColour(colour, on: on, folderID: id)
+            })
+        }
         // Archive withdrawn 20 Oct 2026 (R66): it was always present and always
         // dimmed, wired to a no-op selector — unimplemented, not ungated. The
         // menu bar's Folder ▸ Archive went the same way (`ProjectMenuContent`,
@@ -3139,6 +3164,7 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
     }
 
     @objc private func menuGetInfo(_ sender: NSMenuItem) {
+        if finderTagsEnabled { projectIndex?.scheduleFinderTagRead() }
         if let id = menuClickedNodeID { presentGetInfo(projectID: id) }
     }
 

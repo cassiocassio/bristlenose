@@ -31,6 +31,31 @@ enum FinderTagColour {
 
     static let current = standardNames(fileLabels: NSWorkspace.shared.fileLabels)
 
+    /// The system's names for the seven colours, index = colour number: the
+    /// palette's titles and a folder colour's name. English if the system
+    /// gives fewer than eight.
+    static let labelNames: [String] = {
+        let labels = NSWorkspace.shared.fileLabels
+        return labels.count >= 8 ? labels : FinderTagReader.legacyNames
+    }()
+
+    static func labelName(_ number: Int) -> String {
+        labelNames.indices.contains(number) ? labelNames[number] : ""
+    }
+
+    /// The colours a palette shows as applied: those a tag carries by its
+    /// **name**. A custom tag that is red doesn't tick red, because unticking
+    /// red would not remove it (`FinderTagWriter`).
+    static func applied(_ tags: [FinderTag], standard: [String: Int] = current) -> Set<Int> {
+        Set(tags.compactMap { standard[$0.name.lowercased()] })
+    }
+
+    /// A sidebar folder's colours as tags, so its row draws and names them as
+    /// a project's are.
+    static func folderTags(_ colours: [Int]) -> [FinderTag] {
+        colours.filter { (1...7).contains($0) }.map { FinderTag(name: labelName($0), colour: $0) }
+    }
+
     /// 1–7 when Finder draws a dot for this tag, 0 when it draws none.
     static func number(for tag: FinderTag, standard: [String: Int] = current) -> Int {
         if let named = standard[tag.name.lowercased()] { return named }
@@ -74,13 +99,15 @@ struct FinderTagColumns: Equatable {
         dots == 0 ? 0 : diameter + step * CGFloat(dots - 1)
     }
 
-    static func compute(tags: [UUID: [FinderTag]], projects: [Project],
+    static func compute(tags: [UUID: [FinderTag]], projects: [Project], folders: [Folder] = [],
                         standard: [String: Int] = FinderTagColour.current) -> FinderTagColumns {
-        let most = projects.map { project in
+        let projectMost = projects.map { project in
             min(maxDots, (tags[project.id] ?? []).filter {
                 FinderTagColour.number(for: $0, standard: standard) != 0
             }.count)
         }.max() ?? 0
+        let folderMost = folders.map { min(maxDots, FinderTagColour.folderTags($0.colours).count) }.max() ?? 0
+        let most = max(projectMost, folderMost)
         return FinderTagColumns(dotsWidth: width(dots: most),
                                 antennaSlot: projects.contains { $0.agentAccess })
     }
@@ -178,5 +205,56 @@ final class FinderTagDotsView: NSView {
                 ring.stroke()
             }
         }
+    }
+}
+
+// MARK: - The palette menu
+
+/// Finder's row of colour dots in a context menu: AppKit's palette menu
+/// (`NSMenu.palette`, macOS 14+), drawn inline where its presenting item sits.
+/// Several colours at once, each a toggle; the applied ones show selected.
+@MainActor
+enum FinderTagPalette {
+    /// Finder's order in its own menus: red, orange, yellow, green, blue,
+    /// purple, grey.
+    static let order = [6, 7, 5, 2, 4, 3, 1]
+
+    /// The presenting item, with the palette as its submenu. `onChange` is
+    /// told each colour the researcher ticks or unticks.
+    static func menuItem(applied: Set<Int>,
+                         onChange: @escaping (_ colour: Int, _ on: Bool) -> Void) -> NSMenuItem {
+        let shown = Shown(applied)
+        // `map`, not `compactMap`: a colour missing would shift every title.
+        let palette = NSMenu.palette(colors: order.map { FinderTagColour.systemColour($0) ?? .systemGray },
+                                     titles: order.map(FinderTagColour.labelName)) { menu in
+            let now = selection(in: menu)
+            for change in changes(from: shown.colours, to: now) { onChange(change.colour, change.on) }
+            shown.colours = now
+        }
+        palette.selectedItems = palette.items.enumerated()
+            .filter { applied.contains(order[$0.offset]) }.map(\.element)
+        // Not drawn: the palette shows in its place. No title until it is
+        // known whether VoiceOver speaks one (design doc, open questions).
+        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        item.submenu = palette
+        return item
+    }
+
+    /// The colours selected in a palette built by `menuItem`.
+    static func selection(in menu: NSMenu) -> Set<Int> {
+        Set(menu.items.enumerated().filter { $0.element.state == .on && $0.offset < order.count }
+            .map { order[$0.offset] })
+    }
+
+    /// What changed between two selections, in palette order.
+    static func changes(from old: Set<Int>, to new: Set<Int>) -> [(colour: Int, on: Bool)] {
+        order.compactMap { colour in
+            old.contains(colour) == new.contains(colour) ? nil : (colour, new.contains(colour))
+        }
+    }
+
+    private final class Shown {
+        var colours: Set<Int>
+        init(_ colours: Set<Int>) { self.colours = colours }
     }
 }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sqlite3
 from collections.abc import Generator
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -285,11 +286,12 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
 
     - ``alembic_version`` has a revision: upgrade from it to head.
     - Tables but no revision: a study from before Alembic (0.9.4 to 0.14.3), or the
-      schema ``create_all()`` just made for a new study. The frozen pre-Alembic repair
-      adds whatever revision 001 assumes and is missing (nothing, for a new study),
-      then it is stamped 001 and upgraded. This is how a new study has always been
-      built: every migration runs after ``create_all()``, and each guards against
-      what that already made.
+      schema ``create_all()`` just made for a new study. It is stamped 001 and upgraded.
+      This is how a new study has always been built: every migration runs after
+      ``create_all()``, and each guards against what that already made.
+    - Either way, whatever revision 001's frozen baseline has and the study lacks is
+      added first (``study_format.missing_baseline``): releases from 0.14.4 stamped
+      pre-Alembic studies 001 blind, and some took them on to 002.
 
     **One transaction, really.** Python's ``sqlite3`` driver, in its default mode, does
     not open a transaction until the first row change, so DDL ran outside the
@@ -301,27 +303,35 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
     integrity check must pass and no foreign-key problem may have been added.
 
     ``back_up_first`` (``init_db`` sets it for an existing study): copy the database
-    before changing it. The copy is taken inside the transaction, after the write lock
-    is held and the revision has been read again, so two processes opening one old
-    study at once cannot both copy it, the second after the first has upgraded it.
+    before changing it. The copy is made from this same connection, outside the
+    transaction (SQLite's backup API can't read through its own write lock), and kept
+    only if, once the lock is held, ``PRAGMA data_version`` shows no other connection
+    committed since and the revision is one this build knows. So a second process
+    that upgraded the study meanwhile, or a newer build that did, never has its
+    original's copy replaced by an upgraded one (found by review, 11 Dec 2026).
     """
     from alembic import command
     from alembic.util.exc import CommandError
 
-    from bristlenose.server.study_format import back_up, repair_legacy_baseline
+    from bristlenose.server.study_format import (
+        StudyUpgradeError,
+        discard_copy,
+        install_copy,
+        make_copy,
+        missing_baseline,
+        repair_legacy_baseline,
+    )
 
     alembic_cfg = _alembic_config()
+    known, head = known_revisions()
     is_sqlite = engine.dialect.name == "sqlite"
+    path = engine.url.database
+    file_backed = path not in (None, "", ":memory:")
     with engine.connect() as connection:
-        # Migration 004 drops a UNIQUE constraint by rebuilding the table
-        # (Alembic SQLite batch mode: create temp -> copy -> DROP old -> rename).
-        # The connect handler enables foreign keys, so DROPping the parent while
-        # child join rows (cluster_quotes / theme_quotes) still reference it
-        # aborts with "FOREIGN KEY constraint failed". Disable enforcement for
-        # the migration: the pragma only takes effect outside a transaction, so
-        # set it at the DBAPI level before the transaction opens, and restore it
-        # in the finally. Data is preserved by batch mode (it copies rows); the
-        # foreign-key check before commit proves the references stayed valid.
+        # Foreign-key enforcement off for the migration: batch mode rebuilds a table
+        # by DROPping it while child rows still point at it (004). The pragma only
+        # takes effect outside a transaction, so it is set here and restored in the
+        # finally; the foreign-key check before commit proves references held.
         dbapi = connection.connection.dbapi_connection if is_sqlite else None
         saved_isolation = None
         fk_before = 0
@@ -334,25 +344,62 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
 
         alembic_cfg.attributes["connection"] = connection
 
-        trans = connection.begin()
+        def columns_of(table: str) -> set[str]:
+            return {c["name"] for c in inspect(connection).get_columns(table)}
+
+        def data_version() -> int:
+            assert dbapi is not None
+            return int(dbapi.execute("PRAGMA data_version").fetchone()[0])
+
+        copy: Path | None = None
+        copied_at: int | None = None
+        trans = None
         try:
+            for _attempt in range(5):
+                trans = connection.begin()
+                if dbapi is not None:
+                    dbapi.execute("BEGIN IMMEDIATE")
+                tables = set(inspect(connection).get_table_names())
+                revision = None
+                if "alembic_version" in tables:
+                    row = connection.exec_driver_sql(
+                        "SELECT version_num FROM alembic_version").first()
+                    revision = row[0] if row else None
+                if revision is not None and revision not in known:
+                    # A newer build stamped it, perhaps while this one waited for the
+                    # lock. Refused before any copy is kept or anything is written.
+                    raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
+                short = missing_baseline(tables, columns_of)
+                wanted = (back_up_first and file_backed and dbapi is not None
+                          and (revision != head or bool(short)))
+                if not wanted or (copy is not None and data_version() == copied_at):
+                    break
+                # No copy yet, or another connection committed since it was made:
+                # let go of the lock, copy from this connection, and look again.
+                trans.rollback()
+                trans = None
+                discard_copy(copy)
+                copied_at = data_version()
+                copy = make_copy(dbapi, Path(path))  # type: ignore[arg-type]
+            else:
+                raise StudyUpgradeError(
+                    "This study kept changing while Bristlenose tried to update it, so "
+                    "it left the study as it was. Close other copies of Bristlenose, "
+                    "then open it again.")
+            if wanted:
+                install_copy(copy, Path(path), revision)  # type: ignore[arg-type]
+            else:
+                # Another process upgraded it while this one was copying: nothing to do,
+                # and the copy just made is of a study that no longer exists.
+                discard_copy(copy)
+            copy = None
             if dbapi is not None:
-                dbapi.execute("BEGIN IMMEDIATE")
                 fk_before = len(dbapi.execute("PRAGMA foreign_key_check").fetchall())
-            tables = set(inspect(connection).get_table_names())
-            revision = None
-            if "alembic_version" in tables:
-                row = connection.exec_driver_sql(
-                    "SELECT version_num FROM alembic_version").first()
-                revision = row[0] if row else None
-            path = engine.url.database
-            if (back_up_first and path not in (None, "", ":memory:")
-                    and revision != known_revisions()[1]):
-                back_up(Path(path))
+            if short:
+                done = repair_legacy_baseline(
+                    lambda sql: connection.exec_driver_sql(sql), tables, columns_of)
+                logger.info("revision 001's baseline completed: %s", ", ".join(done))
             if revision is not None:
-                # A revision this build does not ship means a newer Bristlenose
-                # migrated it (``init_db`` refuses that before getting here; this is
-                # the backstop for a direct caller).
                 try:
                     command.upgrade(alembic_cfg, "head")
                 except CommandError as exc:
@@ -362,14 +409,6 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
                         ) from exc
                     raise
             elif tables - {"alembic_version"}:
-                done = repair_legacy_baseline(
-                    lambda sql: connection.exec_driver_sql(sql),
-                    tables,
-                    lambda t: {c["name"] for c in inspect(connection).get_columns(t)},
-                )
-                if done:
-                    logger.info("pre-Alembic study brought to revision 001: %s",
-                                ", ".join(done))
                 command.stamp(alembic_cfg, "001")
                 command.upgrade(alembic_cfg, "head")
             else:
@@ -384,7 +423,9 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
                     )
             trans.commit()
         except Exception:
-            trans.rollback()
+            if trans is not None:
+                trans.rollback()
+            discard_copy(copy)
             raise
         finally:
             if dbapi is not None:
@@ -392,6 +433,30 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
                 # to the pool. No transaction is open here, so neither commits.
                 dbapi.isolation_level = saved_isolation
                 dbapi.execute("PRAGMA foreign_keys=ON")
+
+
+def refuse_a_newer_study(output_dir: Path) -> None:
+    """Refuse, before start-up touches anything, a study a newer build has written.
+
+    Serve start puts back a crashed run's set-aside report (``reclaim_after_crash``),
+    which moves and deletes folders, before ``init_db`` decides about the database.
+    For a study a newer Bristlenose wrote, that recovery is the newer build's to do,
+    by its own rules: an older build doing it first broke "a newer study is refused
+    untouched" (found by review, 11 Dec 2026). Both the study's database and the
+    set-aside one are read with a plain read-only connection; nothing is written.
+    """
+    from bristlenose.server.study_format import StudyFormat, probe
+    from bristlenose.utils.output_backup import backup_path_for
+
+    known, head = known_revisions()
+    for tree in (output_dir, backup_path_for(output_dir)):
+        db_file = tree / ".bristlenose" / "bristlenose.db"
+        try:
+            found = probe(db_file, known, head)
+        except sqlite3.Error:
+            continue  # unreadable here: init_db, or the recovery, will say so
+        if found.format is StudyFormat.NEWER:
+            raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
 
 
 def init_db(engine: Engine) -> None:
@@ -407,7 +472,7 @@ def init_db(engine: Engine) -> None:
     4. Already at this build's head: nothing to do. ``create_all()`` never runs on a
        study that exists, so migrations stay the only record of how a study got its
        shape, and an old study's upgrade path is the one the corpus test checks.
-    5. Behind, or from before Alembic: copy it first (``study_format.back_up``), then
+    5. Behind, or from before Alembic: copy it first (``study_format.make_copy``), then
        upgrade it in one transaction (``run_migrations``). A failure leaves the study
        as it was, and the copy beside it.
     """

@@ -1,0 +1,323 @@
+---
+status: rulebook, revision 3. The promise is the owner's (8 and 10 Dec 2026). The rules are the engineering that keeps it; each says what enforces it. Revision 2 applied an independent review (Fable, 10 Dec 2026). Revision 3 (11 Dec 2026) records the implementation: one approach reconciled from this rulebook and an independent one written blind (Codex), then attacked by a second Codex pass. Open decisions are at the end.
+last-trued: 2026-12-11
+trued-against: HEAD@main on 2026-12-11
+---
+
+# Persisted data: the schema evolution rulebook
+
+**Read this before you add, rename, remove or reinterpret anything Bristlenose writes to disk and reads back later.** That covers a column, a table, a field in a JSON or YAML file, an enum value, a file's location, and what a stored value means. It applies to people and agent sessions alike.
+
+Until December 2026 the schema changed whenever a feature needed it, and the check was "the current build works". That was fine while the only studies were the maintainer's. Once a researcher keeps a study on their own disk, every format Bristlenose has ever written is a published contract: it can't be recalled, and a test of today's code says nothing about last spring's study. This rulebook replaces "remember to be careful" with rules a test can fail on.
+
+The evidence behind it (what a study holds today, how often formats changed, prior art from Firefox, PostgreSQL, SQLite, Git, Delta Lake, Lightroom, Zotero and others) is in [the upgrade research report](research/reports/Seamless%20study%20format%20upgrades.md) and its notes.
+
+## The promise
+
+**Old study, newer Bristlenose: it opens, silently, with all its work, every time.** It doesn't matter which versions the researcher skipped or how long the study sat untouched. If something nobody foresaw goes wrong on a real Mac, the study is left exactly as it was before the upgrade began, and the next release can open it.
+
+**Newer study, older Bristlenose: it says so plainly and touches nothing.** An older build can't understand data written for a feature it doesn't have, so "update to open this" is the honest answer. This case is rare: a second Mac, a colleague's older install, or the CLI lagging the app on the same folder. The older build changes nothing the researcher owns, spends nothing, and shows one calm line, never a crash screen.
+
+No one can promise zero bugs. These rules promise **nothing the researcher had before an upgrade is lost, and no study is left half-upgraded**, and the tests check that mechanically. (Restoring a pre-upgrade copy would discard work done after the upgrade, which is why the copy is a safety net for a failed upgrade, not an undo button.)
+
+**Builds already shipped can't be changed.** Every build up to and including 0.49.0 refuses any study whose Alembic revision it doesn't ship, and reads a newer `study.json` as absent. The rules below protect builds from the first release that carries them; for older builds the only protection is to add database migrations rarely.
+
+## Words used here
+
+- **Released**: present in any git tag or any build uploaded anywhere (TestFlight, App Store, a `.dmg`, PyPI, Homebrew, Snap, Copr). A store build can be uploaded by hand before its tag, so "tagged" alone is not enough.
+- **Format epoch**: one combination of every persisted format (Alembic head plus each file's version). Many releases share an epoch.
+- **Format number**: an integer constant each build carries, raised by one whenever its formats change.
+- **Researcher-work files**: the database's main file plus every file R1 classifies as researcher work. This is the set the "touches nothing" tests check.
+
+## What counts as persisted
+
+Everything below outlives a run and is read back by a later build, possibly a much later one. The last column is what **shipped builds** do when they meet a newer version of the file; a rule may not assume they do anything better.
+
+| Store | Where | Version today | Shipped builds on a newer one |
+|---|---|---|---|
+| Study database | `.bristlenose/bristlenose.db`, Alembic | revision id, linear chain 001 to 029; new ones random hex (R6) | refuse (exit 2, one English line, `_create_admitted_app` in `cli.py`) |
+| Study marker | `study.json` | `schema` 1 | **read it as absent** (`study_marker.py:91-93`), so may mint a new study id |
+| Session registry | `.bristlenose/sessions.json` | `version` 3 | refuse (`session_registry.py:219-222`) |
+| Pipeline manifest | `.bristlenose/pipeline-manifest.json` | `schema_version` 1, never read | drop unknown fields on rewrite; an unreadable one reads as absent, so stages re-run (`manifest.py:197-202`) |
+| Run events and run condition | `.bristlenose/pipeline-events.jsonl` | `SCHEMA_VERSION` 1 | fail closed on a known event that no longer fits |
+| People | `people.yaml` | none | read what they know |
+| Intermediate JSON, speaker info, metadata | `.bristlenose/intermediate/` | mostly none | a file that fails validation is a cache miss, recomputed and possibly re-paid |
+| Screen-text index | `.bristlenose/` | versioned | older indexes deleted |
+| Transcripts | `.txt` with parsed headers and timecodes | none | parsed by a fixed reader |
+| Re-analyse backup | set-aside tree from the last Re-analyse | whatever wrote it | may be restored by a later build |
+| Mac project list | `projects.json` (Application Support) | `Project.currentSchemaVersion` 1 | set the file aside as damaged |
+| Mac run queue, preferences | UserDefaults | `runQueue.v1`; preferences none | exact-match decode |
+| Report preferences | SPA `localStorage` | per key | per key |
+| CLI configuration | `~/.config/bristlenose/` | none | read what they know |
+
+**Readers outside the Python models also depend on the schema.** The Mac app reads the study database with its own SQL (`GetInfoReaders.swift`, `CurationCountsReader.swift`, `SourceFilesReader.swift`), as does `bristlenose/curation_counts.py`. They read studies that may not have been upgraded yet, so they must work on every format, and a contract step (R3) can break them. `curation_counts.py` reads each older schema the way its upgrade will convert it, and `tests/test_curation_counts_kinds.py` holds that, for every archived format, the counts before the upgrade equal the counts after (until 11 Dec 2026, every study from before 0.35 read as "couldn't count"). **The Swift readers are not held yet:** `CurationCountsReader.swift` still returns "couldn't count" for a study from before 0.35 that no build has opened since. That is safe (the Re-analyse sheet asks whenever it can't count) but not seamless; porting the column-aware reading and a Swift test over the corpus is owed.
+
+Every store is one of three kinds, and the kind decides how hard its migration must be:
+
+- **Researcher work**: stars, tags, edits, hidden quotes, names, speaker choices, codebook decisions, arrangements, quote breaks. Must migrate perfectly, forever.
+- **Free to rebuild**: anything derivable from files already on disk without a model call. Discard it when stale.
+- **Paid to rebuild**: anything that cost an LLM or transcription call (intermediate JSON from LLM stages, elaboration caches, proposed tags, Signals snapshots, cloud transcripts). Keep it, version it, and never rebuild it silently.
+
+## The rules
+
+Each rule has its reason, where Bristlenose stands today, and what enforces it. "Planned" means the test is designed but not written yet.
+
+### R1. Classify before you persist
+
+Every table and every persisted file is registered as researcher work, free to rebuild, or paid to rebuild, in one register that code reads. A table that mixes kinds (`session_speakers`, `proposed_tags` with its `decided_by`, `projects`) is classified per column; every other table is classified whole. Anything that needs "the researcher's tables" derives it from the register.
+
+*Why:* only researcher work needs a flawless migration; the other two can be versioned caches. A hand-kept list goes stale silently.
+*Today:* `_CURATION_TABLES` (`bristlenose/server/importer.py:299`) is a hand-kept list, deliberately "named rather than derived" by its comment (`importer.py:296-298`). It already lacks `quote_breaks` (migration 026) and `tag_overview_states` (029). This rulebook overrules the comment: the list's purpose is re-checked against the register when the register lands.
+*Enforced by:* a structural test that fails on any unclassified table or file, like `tests/test_serve_export_coverage.py` does for routes. Planned.
+
+### R2. A released migration never changes
+
+Once a migration has been released (see "Words used here"), its file is frozen. A mistake in it is fixed by a new migration.
+
+*Why:* a study already upgraded by the old text will never run the new text. Editing history splits users into two schemas that share a revision id.
+*History:* 9 commits edited migration files after they landed on `main`. Only 004's edits (`7aaa7f375`, `fe02a7d29`, typing tidy-ups) came after a release; five others (011, 021, 022, 025, 029) changed on `main` before their first tag, after trial studies could have run the old text. On 11 Dec 2026 all 29 files matched the copy in v0.49.0 exactly.
+*Enforced by:* `tests/fixtures/released-migrations.json` records, for every migration a release tag shipped, its git blob id and the first and latest release that shipped it. `scripts/build-study-corpus.py` writes it from the tags; `test_a_released_migration_never_changes` (`tests/test_schema_rules.py`) recomputes each file's blob id from its bytes and fails on any edit or deletion, and `test_the_register_lists_every_migration_a_tag_shipped` fails when a newer tag shipped a migration the register lacks. Mutation-proven.
+
+### R3. Changes are additive; removal goes through expand and contract
+
+Adding a table, or a column that is nullable or has a default, is always allowed. Renaming, dropping, or changing what a stored value means is never done in one step:
+
+1. **Expand**: add the new shape and copy the data into it. Code writes both shapes and reads the new one, falling back to the old.
+2. **Contract**: drop the old shape no sooner than the window in open decision 5 (releases and months, since there is no telemetry to say which builds are still in use), and raise the read floor with it (R8).
+
+*Why:* from the first release that carries R8, an additive change keeps later older builds able to read a newer study, and the expand step gives the Mac's own SQL readers a release to catch up. It does nothing for builds up to 0.49.0, which refuse any new migration.
+*Today:* 19 of 29 migrations are purely additive; 004, 013 and 025 remove or rebuild.
+*Enforced by:* review for meaning changes, which no test can see. A test that any migration dropping a table or column also raises the read floor is planned.
+
+### R4. One route to a schema
+
+There are exactly three starting points, and each has one route (`init_db` in `bristlenose/server/db.py`):
+
+1. **Empty database**: `create_all()`, then stamp `001` and run every migration, each guarded against what `create_all()` already made. This is how a new study has always been built, so a new study and an upgraded one go through the same migration code.
+2. **Alembic-managed database**: migrations only. Never `create_all()`.
+3. **A database short of revision 001's baseline**: a study from before Alembic (tables, no `alembic_version`; 0.9.4 to 0.14.3), **or one a release from 0.14.4 to 0.49.0 opened and stamped `001` blind**, which may since have been upgraded partway or to head. The frozen repair in `bristlenose/server/study_format.py` (`_LEGACY_TABLES`, `_LEGACY_COLUMNS`, copied from what 0.13.0 wrote and from v0.14.3's `_migrate_schema()`) adds what is missing, inside the upgrade's transaction and after its copy, then the study is stamped `001` if it had no revision, and migrated. No migration drops any of those tables or columns, so adding them at any revision is safe.
+
+A database upgraded from any format must end with a schema **no stricter than a fresh one's**, compared after normalisation (columns with type affinity, nullability and default; unique constraints; indexes; foreign keys; check clauses), never by raw `sqlite_schema` text, because `ADD COLUMN` appends and can't add every constraint `create_all()` does. Looser is allowed: an extra SQL default, or nullable where a fresh study is `NOT NULL` provided no `NULL` is actually stored. Anything missing or stricter fails, unless it is declared in `tests/fixtures/study-corpus/declared-schema-differences.json` (empty on 11 Dec 2026) in a commit that says why; a declaration that no longer occurs also fails, so the register cannot rot.
+
+*Why:* when tables appear in an old database from today's models before the migrations run, the migrations stop being the record of how a study reached its shape, and an older build that is about to refuse a newer study has already written to it.
+*History:* until 10 Dec 2026 `init_db` ran `create_all()` and then the migrations on every open, and stamped a pre-Alembic study `001` blind. `001_baseline.py` is a no-op, so a 0.12.2 study never got `quote_tags.source` and two of the maintainer's real studies could not open ("no such column: source"). `tests/test_migrations.py` built its "pre-Alembic" database with today's `create_all()`, so it could not catch this: a gate that could not fail.
+*Enforced by:* `tests/test_study_upgrade_corpus.py`, on every archived study, including those made by real pre-Alembic releases and those a later release opened blind (chained fixtures). Mutation-proven: skipping the repair fails it.
+
+### R5. A migration is a frozen snapshot
+
+A migration uses Alembic operations and plain SQL, with any table shapes it needs written out inside the file. It never imports Bristlenose code. (`alembic/env.py` imports `bristlenose.server.db` to find the metadata; that is the environment, not a migration, and is allowed.)
+
+*Why:* app models change after a migration ships; a migration that imports them changes with them, and replays differently for a year-old study.
+*Today:* kept. None of the 29 migrations imports from `bristlenose` (three mention it in comments).
+*Enforced by:* `test_migrations_never_import_bristlenose` (`tests/test_schema_rules.py`) parses every migration and fails on any `bristlenose` import. Mutation-proven.
+
+### R6. Revision ids are random; there is one head; unreleased migrations never touch a real study in place
+
+New migrations take Alembic's random hex revision ids; filenames keep an ordinal prefix for people. The chain has exactly one head. A build whose head revision is not in `released-migrations.json` (R2) does not migrate a study in place: it migrates a copy, or proceeds in place only when `BRISTLENOSE_DEV_MIGRATE_IN_PLACE=1` is set.
+
+*Why:* sequential ids collide across branches. A study migrated by a branch's `030` looks "at head" to a `main` that later ships a different `030`, so `main`'s migration never runs. The check is mechanical because a build can't know what branch it came from or which studies are "real".
+*Today:* 001 to 029 keep their sequential ids (released, so frozen by R2). Every new migration is started with `scripts/new-migration.py`, which takes a random 12-hex-digit id and the current head as its parent and writes the obligations into the file's header. Builds still migrate whatever they open, in place; what an unreleased head does is open decision 6. Meanwhile the pre-upgrade copy (R10) makes a branch build's upgrade of a trial study recoverable: quit Bristlenose, delete `bristlenose.db` and any `bristlenose.db-wal` and `-shm` beside it, and copy `pre-upgrade-from-<revision>.sqlite` (the revision the study was at) to `bristlenose.db`.
+*Enforced by:* `tests/test_schema_rules.py`: one root, one head, no two migrations sharing a parent or a revision (`test_one_head_and_a_linear_chain`); a new migration's id is 12 hex digits (`test_a_new_migration_takes_a_random_id`); the sequential ids are closed (`test_every_grandfathered_id_is_released`). Mutation-proven. The "unreleased head migrates a copy" test is planned with decision 6.
+
+### R7. Every persisted file has a version, readers check it, and versions move rarely
+
+- Every JSON or YAML file a later build reads carries a version field.
+- **Adding a field never bumps the version.** Readers keep fields they don't understand and write them back unchanged.
+- **Bump a version only when an older reader would misread the file**, and check the "shipped builds" column first. `study.json`'s `schema` must not be bumped while builds up to 0.49.0 are in use: they would read the bumped file as absent and could mint a new study id.
+- An unknown value or a newer version gets an explicit outcome: open, open read-only, or refuse. **Never "the file isn't there".**
+- A newer file is never rewritten by an older build.
+
+*Why:* "treat as absent" is the expensive failure: an unreadable manifest re-runs every stage and can pay for them again; an absent `study.json` can split a study's identity.
+*Today:* the manifest's `schema_version` is never read; Pydantic drops unknown fields when the manifest is rewritten; an unknown `StageStatus` makes the whole manifest read as absent (`manifest.py:197-202`); intermediate JSON is mostly unversioned.
+*Enforced by:* a test that every persisted model round-trips an unknown field and declares a version. Planned.
+
+### R8. A study records the oldest build that may read it and the oldest that may write it
+
+Each build carries a **format number** (an integer constant). The database records, outside Alembic's own table:
+
+- `PRAGMA application_id`: a fixed constant marking the file as a Bristlenose study.
+- `PRAGMA user_version`: the **read floor**, the lowest format number that can safely read this study.
+- A one-row table `study_format`: the **write floor** and the version of the last build that wrote the study.
+
+A build reads these with a plain read-only SQLite connection before anything else (R9). If its format number is below the read floor, it refuses with a typed exit code. If it is at or above the read floor but below the write floor, it may open the study read-only, once read-only opening exists (decision 4); until then it refuses. **Any new migration raises the write floor** to the current format number, because an older build writing into a newer database would skip the newer build's backfills (021's ordinals, 025's sent register, 029's seed) and can fail on new `NOT NULL` columns. Only a contract step (R3) raises the read floor. `application_id` 0 and `user_version` 0 mean a database from before this rule, handled as today.
+
+*Why:* this is the Delta Lake model (separate reader and writer requirements), with the same decision-from-data that SQLite's file header and Git's repository extensions give. It replaces catching Alembic's "locate revision" error text.
+*Today:* the only signal is that error, matched as text (`bristlenose/server/db.py:282`). The refusal is one English line (`bristlenose/cli.py:247`) that the Mac shows as "Failed to start".
+*Enforced by:* the older-build tests below. Planned.
+
+### R9. Opening a study changes nothing and spends nothing until the version check has decided
+
+The first thing any command does with a study, `serve` and `run` alike, is the R8 check through a raw read-only SQLite open (`mode=ro`, no pragmas) plus reading each file's version. Before it decides, nothing in the researcher-work files is created, migrated, imported, deleted or reindexed, and no pragma is set (`journal_mode=WAL` is a write). The run log is the only file written early, and it lives outside the researcher-work files. Opening a study never calls an LLM or any cloud service, after an upgrade or otherwise.
+
+*Why:* every safeguard today is reached after the build has already written to the study. And a researcher opening a year-old study must not be charged for it.
+*Today:* `init_db` first reads the database through `study_format.probe`, a fresh `mode=ro` connection that sets no pragma (its URI built by `read_only_uri`, never by interpolating the path: a `?` or `#` in a folder name otherwise drops `mode=ro` and makes SQLite create an empty file beside the study, 10 Dec 2026). Serve start refuses a study a newer build wrote (its database, or the one a crashed Re-analyse set aside) **before** crash recovery moves or deletes anything (`refuse_a_newer_study`, called in `create_app` ahead of `reclaim_after_crash`; until 11 Dec 2026 recovery ran first). A newer study or a file that isn't a study is refused before the engine's first connection, so `journal_mode=WAL` is never set on it; the only trace a refusal may leave is an empty `-wal` and a `-shm` beside a study already in WAL mode, which SQLite creates for any read. `create_all()` runs only on an empty database. Still open: every command logs to `.bristlenose/bristlenose.log` before the check, and serve start may rebuild Signals snapshots whose `payload_version` is out of date when a cloud key is configured (`_schedule_missing_signal_snapshot`, `bristlenose/server/app.py`); whether that reaches the LLM on a cache miss is not yet measured.
+*Enforced by:* `test_a_newer_study_is_refused_untouched` (rollback-journal and WAL studies, every byte compared), `test_a_bare_version_stamp_from_a_newer_build_is_refused_untouched`, `test_a_file_that_is_not_a_study_is_refused_untouched` and `test_a_newer_study_is_refused_before_crash_recovery_moves_anything` (the whole folder compared, both trees) in `tests/test_study_upgrade_safety.py`; `test_no_sqlite_uri_is_built_by_interpolating_a_path` sweeps the package for the URI trap. Mutation-proven: running `create_all()` before the probe, or letting a newer study through to Alembic, fails them. A no-LLM-call check on open is planned.
+
+### R10. An upgrade is one real transaction, after a verified copy, under the write lock
+
+`run_migrations` in `bristlenose/server/db.py`, for a study that exists and is behind (or short of its baseline, R4):
+
+1. Put the driver in manual transaction mode (`isolation_level = None`, set before any transaction is open, because setting it commits one) and switch foreign-key enforcement off (a batch-mode table rebuild needs it; the pragma is ignored inside a transaction).
+2. `BEGIN IMMEDIATE`: the write lock. A second process opening the same study waits on SQLite's busy timeout. Nothing else can write until this one commits or rolls back.
+3. Read the tables and the revision **again**, inside the lock: the probe's answer may be stale by now. A revision this build doesn't know (a newer build upgraded it meanwhile) is refused here, before any copy is kept. If another process has already upgraded it to this build's head, there is nothing to do.
+4. **Copy first.** If no copy has been made yet, let go of the lock and make one: `study_format.make_copy` copies **from this same connection** (the backup API can't read through a connection holding its own write lock, so it runs between transactions), with SQLite's backup API, which includes whatever is committed in the write-ahead log. Copying from the connection, not by reopening the path, means the copy is of the file being upgraded even if a Re-analyse restore has swapped the study's folder since the engine opened it. The copy is switched out of WAL mode (one self-contained file), its `integrity_check` and every table's row count are checked against the original, and it waits under a name unique to this process. Then take the lock again and go back to step 3. If `PRAGMA data_version` shows another connection committed since the copy was made (the serve saving a star, say), the copy is out of date: discard it and copy again (at most five times, then refuse).
+5. Install the copy as `pre-upgrade-from-<revision>.sqlite` (`pre-upgrade-from-pre-alembic.sqlite` for a study from before Alembic). **One copy per revision upgraded from:** a later upgrade never overwrites an earlier one's copy. If the copy can't be made or installed, the upgrade does not start, and the researcher is told to check disk space.
+6. Complete revision 001's baseline if it is short (R4), stamp `001` if there was no revision, and run the migrations, all inside the same transaction.
+7. Before the commit: `PRAGMA integrity_check` must say `ok`, and `foreign_key_check` must report no more problems than it did before the upgrade.
+8. Commit. Any exception at any step rolls back everything: every `CREATE`, `ALTER` and row change. A copy not yet installed is deleted.
+9. In a `finally`: restore the driver's mode and switch foreign keys back on before the connection returns to the pool.
+
+Every failure reaches the researcher as one sentence (`StudyUpgradeError`): the study was left as it was, or another copy of Bristlenose is using it. The cause and its traceback go to the log. The CLI prints the sentence with exit 2, and the Mac shows that line under "Failed to start". A study is never left half-upgraded.
+
+**What "left as it was" means, exactly.** A refused study (newer, or not a study) is byte-identical. A failed upgrade keeps every value, the schema and the revision exactly as they were, but the file may have been switched to WAL journal mode, because the engine's first connection sets it (as every serve has since WAL mode landed). That is a header change, not a change to the researcher's data, and the study opens in any build.
+
+*Why this and not "migrate a copy, then swap it in"* (revision 2's design, and the blind rulebook's): SQLite's own journal already gives all-or-nothing, once the driver stops committing DDL early, and it does so for every reader at once. Swapping a new file over the database breaks what holds the old one open: the serve's pooled connections keep the old inode (the `run --clean` incident, `ensure_schema`), a `-wal`/`-shm` pair belongs to the file it was made for, the Mac's `immutable=1` readers assume the file doesn't change under them, and in iCloud Drive or Dropbox a swap can upload as a conflict copy. In place, inside one transaction, with a verified copy beside it, has none of those problems and is the same promise.
+
+*History:* until 10 Dec 2026 migrations ran in place without a real transaction. pysqlite in its default mode doesn't open a transaction until the first row change, so DDL committed as it ran: verified with SQLAlchemy 2.1.3, a `CREATE TABLE` and `ALTER TABLE` survived `rollback()`, and a failed open of a pre-Alembic study left 6 and 12 new tables behind in two real studies. There was no copy. A latent second bug: after a batch-mode migration, the pooled connection went back with foreign keys off, because the `PRAGMA foreign_keys=ON` ran inside the driver's implicit transaction, where SQLite ignores it.
+*Constraints:* the copy must not reuse the Re-analyse "previous" slot in `output_backup.py`, which crash recovery puts back. A conflict copy a sync client makes (`bristlenose 2.db` and the like) is never opened as the study. **Not done yet:** a study folder that shows signs of a past analysis but has no database must not be given a fresh, empty one (today `ensure_schema` and an empty-database open would make it a silently blank study).
+*Enforced by:* `tests/test_study_upgrade_safety.py`, on the oldest archived study (the longest path: the repair and all 29 migrations, over 100 statements): an exception injected at 40 points through the upgrade leaves every value and the revision exactly as they were; the process killed (`os._exit`) at 6 points leaves a study that opens and upgrades cleanly; no copy means no upgrade; four processes racing to open one old study end with one upgrade and exactly one copy, equal to the original; a star saved between the copy and the lock is in the copy; another process upgrading between the copy and the lock leaves no stray copy; a newer build upgrading meanwhile is refused and its copy kept; the copy is of the file being upgraded even after its folder was swapped; a migration that orphans rows is rolled back by the check before the commit; foreign keys are on afterwards on every pooled connection; a study locked by another process gets the "another copy" sentence. Mutation-proven, one mutant per step: removing `BEGIN IMMEDIATE`, the copy, the re-check under the lock, the `data_version` check, the stale-copy discard, copying from the connection, the copy's journal switch, the check before the commit, or the restored foreign keys each fails a test.
+
+### R11. A dormant study is an old starting point, and more than a database
+
+A study untouched for a year meets every change since at once. So:
+
+- every non-database file it holds must upgrade too (R7);
+- a parser or prompt version bump must not turn its paid caches into misses that silently re-pay (R9);
+- its files may be cloud placeholders (iCloud Drive and Dropbox evict untouched files), so the upgrade materialises what it reads with a bound, through `fs.ensure_materialised`, and never treats a placeholder as damage;
+- the Mac's own records of it (`projects.json`, the folder's security-scoped bookmark) were written by an older app and follow R7's keep-what-you-don't-understand rule;
+- a Re-analyse backup tree written by an old build is itself an old study if a later build restores it.
+
+*Enforced by:* the archive includes an evicted-study case and the no-repay check. Planned.
+
+### R12. Data is never "re-run" as a migration strategy
+
+A migration that can't carry researcher work across does not ship. "Existing projects are re-run, not migrated", the ruling for migration 013 on 3 Oct 2026, was acceptable with no users. It isn't now.
+
+*Enforced by:* the corpus test compares every value of every row, so lost work fails it; a deliberate conversion is declared with a verifier, never skipped.
+
+### R13. The support floor is declared, and pruning happens only at a watershed
+
+The oldest format Bristlenose upgrades from is written down. Old migrations are removed only at a declared watershed release, never before 1.0, and the release notes say so.
+
+*Why:* Firefox pruned Places migrations from before 68 at 72, and its old test fixtures had already rotted. Pruning silently strands the dormant study.
+
+## How an upgrade runs
+
+As built (11 Dec 2026). The R8 floors are not built yet; they will join the first step.
+
+```
+init_db(engine)
+  └─ probe: fresh mode=ro connection, no pragma; classifies the file
+       ├─ newer revision            → StudyIsNewerError: "Update to open it." Nothing written.
+       ├─ not a study               → NotAStudyError. Nothing written.
+       ├─ empty                     → create_all, stamp 001, every migration (guarded)
+       ├─ current, baseline whole   → open
+       └─ behind, pre-Alembic, or baseline short (blind-stamped by 0.14.4–0.49.0)
+            → run_migrations: manual mode, BEGIN IMMEDIATE, re-read revision,
+              verified copy (pre-upgrade-from-<rev>.sqlite), repair baseline,
+              stamp 001 if unstamped, upgrade to head, integrity + foreign-key check,
+              COMMIT — or ROLLBACK and one sentence: the study is as it was
+```
+
+## The test apparatus
+
+**Read this before changing anything Bristlenose persists.** It is what turns the promise into something a red test can refuse. A session that edits a migration, `models.py`, the probe, or a reader of the database is reminded by `.claude/hooks/persisted-format-reminder.sh`; Codex and other harnesses are pointed here by `AGENTS.md`.
+
+### The corpus: every study format a release has made
+
+`tests/fixtures/study-corpus/` holds one SQLite study per **distinct schema** among all release tags from 0.9.4 on (22 on 11 Dec 2026, from 125 tags), plus the **chained** states (below). Each is built by `scripts/build-study-corpus.py`, never by hand:
+
+- The release's own code makes it: `git archive <tag> bristlenose`, then that tree's `init_db` on an empty file, in a subprocess with `-I`. Old releases' code runs against today's virtual environment; it worked for all 125 tags, so no dependency pinning was needed (open decision 2 is moot unless that changes).
+- Every column of every table is filled, three rows each, with deterministic values of the right type, inserted in foreign-key order: so a migration that drops, truncates or re-types a value has something to lose. Values are synthetic, not meaningful; a reader branch that needs a meaningful combination (a confirmed name in project 1) is exercised by giving the copy real curation in the test (`_curate_everything` in `tests/test_curation_counts_kinds.py`).
+- `fixture.json` records the tags it covers, the source commit, the revision, the schema signature, the row counts and the runtime that built it.
+- **Chained fixtures** (`v0.12.0+v0.20.0`): a pre-Alembic study, then opened once by a later release, left exactly as that release left it, failure included. Every release from 0.14.4 to 0.49.0 is tried on every pre-Alembic format; a result is kept when its schema, revision or outcome is new. These are the states a real researcher's dormant study can be in, and the corpus missed one until 11 Dec 2026 (c19 among the maintainer's trial studies).
+
+Commands:
+
+```
+.venv/bin/python scripts/build-study-corpus.py            # add fixtures for tags not yet covered; rewrite the register
+.venv/bin/python scripts/build-study-corpus.py --chains   # also the chained states (about 10 minutes)
+.venv/bin/python scripts/build-study-corpus.py --check    # exit 1 if a tag has no fixture
+```
+
+**After every release tag, run the builder and commit `tests/fixtures/study-corpus/` and `tests/fixtures/released-migrations.json`** before anything else lands. `test_every_release_tag_has_an_archived_study` fails until you do (it skips in CI, whose shallow checkout has no tags; the maintainer's full run before every commit has them). Fixtures are committed and never regenerated in normal work: an old release may not be rebuildable later.
+
+### What the tests demand: the quality bar
+
+Every test below runs in the default `pytest` (not behind `slow`), so CI and the pre-commit full run block on it, and each was proven able to fail by breaking the code on purpose.
+
+| Test | The bar |
+|---|---|
+| `tests/test_study_upgrade_corpus.py` | Every archived study, opened through the serve's own path, reaches head. **Every value of every row is identical** after the upgrade, except: columns a migration mints (`MINTED` in `tests/study_corpus.py`: random ids, timestamps), and declared conversions (`CONVERSIONS`, each with a verifier that re-derives the expected value from the original, never a skip). Integrity check clean; no new foreign-key problems; schema no stricter than a fresh study's (R4); a pre-upgrade copy equal to the original exists (and none is made when the study was already current); a second open changes nothing; two upgrades of the same study agree except for minted values. |
+| `tests/test_study_upgrade_safety.py` | All-or-nothing and refusals, on the oldest study (R10, R9): failure injected at 40 points, process killed at 6, newer and foreign files byte-identical, no copy no upgrade, four racing processes, rolled back on broken references, foreign keys restored, one sentence for every failure, folder names with `#`, `?` and `%`. |
+| `tests/test_schema_rules.py` | Released migrations never change; no `bristlenose` import in a migration; one head, linear chain; random ids for new migrations; the sequential ids closed; every release tag archived; the register lists every shipped migration (R2, R5, R6). |
+| `tests/test_curation_counts_kinds.py` | For every archived format, `curation_counts` counts the same before the upgrade as after it, with every kind of curation set: an un-upgraded study is never under-counted, so `run --clean` never discards work without asking. |
+| `tests/test_migrations.py`, `tests/test_serve_moderator_identities.py` | Per-migration checks written with each migration. |
+
+**When one of these goes red, the change is wrong, not the test.** A red corpus test means a real researcher's study would lose work or fail to open. The only legitimate edits are: a `CONVERSIONS` entry with a verifier for a deliberate change of meaning (R3); a `MINTED` entry for a column a migration fills with a fresh random or time value; a `declared-schema-differences.json` entry for an intended schema difference. Each in a commit that says why. Loosening a comparison, skipping a fixture, or regenerating a fixture to make a test pass is never legitimate.
+
+**When you change a test in this apparatus, prove it can still fail.** Break the code it guards, watch it go red, undo the break (by reverse patch, never by restoring a whole-file copy), and say so in the commit. That is how each row above was established.
+
+### Adding a migration, step by step
+
+1. `.venv/bin/python scripts/new-migration.py "what it does"`: a file with a random id, the head as its parent, and the obligations in its header.
+2. Additive only (R3): a new table, or a column that is nullable or has a `server_default`. Guard every step, because it also runs after `create_all()` on a new study. Plain SQL and Alembic operations; never import `bristlenose` (R5).
+3. Make the same change in `models.py`, with the same server default, so a new study and an upgraded one agree.
+4. If an existing value changes meaning, add a `CONVERSIONS` entry with a verifier, and check every reader of the old meaning, the Mac's SQL readers included.
+5. Run `tests/test_study_upgrade_corpus.py tests/test_study_upgrade_safety.py tests/test_schema_rules.py tests/test_curation_counts_kinds.py`, then the full suite.
+6. Remember who can't open the result: every build up to 0.49.0 refuses any study your migration touched. Add migrations rarely, and batch them into one release.
+
+### Adding or changing any other persisted data
+
+1. **Does it need to persist?** If it can be computed from what's on disk for free, don't store it, or store it as a free-to-rebuild cache.
+2. **Classify it** (R1): researcher work, free to rebuild, or paid to rebuild.
+3. **Removing, renaming or changing meaning**: expand now, contract after the window, and raise the read floor with the contract (R3, R8). Check every reader, the Mac's SQL readers included.
+4. **A new field in a JSON or YAML file**: add it, don't bump the version (R7). Bump only if an older reader would misread the file, and check the "shipped builds" column before you do.
+5. **A new paid cache, or a change to what invalidates one**: confirm an upgraded study doesn't re-pay (R9, R11).
+
+### Planned, not built
+
+These rules have no test yet; a change in their area is reviewed against the rule by hand until one exists.
+
+| Rule | The test it needs |
+|---|---|
+| R1 | a register classifying every table and persisted file; a structural test failing on anything unclassified |
+| R7 | every persisted model round-trips an unknown field and declares a version |
+| R8 | read and write floors in the database; synthetic future studies get a typed outcome |
+| R9 | opening a study makes no LLM call (Signals rebuild on serve start is unmeasured); `run` checks the study before writing |
+| R10 | a folder with signs of a past analysis and no database is refused, never given an empty one |
+| R11 | an evicted (cloud placeholder) study; an upgraded study re-analyses with every paid cache a hit |
+| Swift | `CurationCountsReader.swift` and the other SQL readers over the corpus; `projects.json` at past versions |
+
+## Known edges
+
+Found and weighed, not fixed, each for a stated reason. Revisit when the reason changes.
+
+- **Migration 004 can strand a renamed heading.** If, before 004, one cluster was named "Checkout" and another literally "Cluster 7", and both headings were renamed, 004's slug rename skips the first edit (its target key is taken) and the edit stays in `heading_edits` under a key nothing reads. Nothing is deleted, so a later repair migration could re-map it. 004 is released and frozen (R2), and refusing the upgrade would be worse than a heading showing its generated name. The corpus can't see it: its heading keys are synthetic. (Codex review, 11 Dec 2026; not reproduced on real data.)
+- **`run --clean` counts no names typed before 0.33.** Before `name_confirmed` (012), a name the researcher typed and one the pipeline found are indistinguishable, and since N130 (12 Nov 2026) only confirmed names count, so a study whose only curation is typed speaker names counts zero and `--clean` does not ask. Arranged Screens boards (`screen_arrangements`) and quote breaks (`quote_breaks`) are not counted at all. Which kinds count is a product decision with copy in 21 locales, so it is the owner's, not an upgrade rule's.
+- **The Mac's SQL readers** read only the current schema (see "What counts as persisted").
+- **The run log** (`.bristlenose/bristlenose.log`) is written before any check, by every command.
+- **A sync client's conflict copy** (`bristlenose 2.db`) is never opened as the study; nothing tells the researcher it exists.
+
+**The release hold.** `study-upgrade-compat` in `docs/testing/release-holds.json` blocks every App Store and TestFlight build until the upgrade tests exist. Those it named (the corpus test, its coverage test, the interrupted-upgrade test) now exist and run in the default suite. Closing the hold is the owner's decision.
+
+## Changing this rulebook
+
+A rule changes only by owner decision, recorded here with a date. A rule may be relaxed for one migration only if that migration's file says which rule, why, and what test covers the gap.
+
+## Open decisions
+
+Recommended answers are in the research report's "Owner decisions"; the ones that bound this rulebook:
+
+1. **Support floor (R13):** how far back "every previous version" reaches. Built to the widest answer: every release from 0.9.4, the first that wrote a database (22 formats and 54 chained states on 11 Dec 2026). Narrowing it is the decision; nothing needs it yet.
+2. **Pinning old releases' dependencies when building the archive:** not needed so far. Every tag's own code built its study against today's environment. Revisit if a future tag fails to.
+3. **How long pre-upgrade copies are kept (R10):** today, forever: one per revision upgraded from, beside the database, never exported. Recommended: delete a copy once a later upgrade has verified, or after 30 days. Kept longer, a copy holds quotes the researcher later hid or deleted for consent (`docs/methodology/consent-gradient.md`).
+4. **Older build meets newer study (R8):** refuse calmly now; open read-only once floors exist and a mockup is approved.
+5. **The contract window (R3):** recommended no sooner than three releases and six months after the expand step, since nothing reports which builds are still in use.
+6. **A build whose newest migration is unreleased (R6):** a `main` or branch build carrying a migration no release has shipped upgrades whatever trial study it opens, and every released build then refuses that study (the 8 Dec 2026 incident). Options: refuse to migrate in place unless an environment variable says so; migrate a copy; or rely on the pre-upgrade copy as today. A choice about the maintainer's own daily workflow.
+
+## Relation to other documents
+
+- [`design-upgrades-and-compatibility.md`](design-upgrades-and-compatibility.md) (proposal, 1 Nov 2026) asked whether to adopt these promises at v1. The owner ruled on 8 Dec 2026 to adopt them now. That document's decisions 1 to 5 are answered here and in the report; decision 6 (deprecation windows) is R13 and decision 5 above.
+- [`design-versioned-study-state.md`](design-versioned-study-state.md) needs R1's register for its "no drift" test.
+- [`design-channel-version-lag.md`](design-channel-version-lag.md) explains why several builds read one study at once.

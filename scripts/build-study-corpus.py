@@ -89,7 +89,7 @@ def schema_signature(db: Path) -> str:
 
 
 def build_schema(tag: str, out: Path) -> None:
-    """Run ``tag``'s own init_db on an empty database at ``out``."""
+    """Run ``tag``'s own init_db on the database at ``out`` (empty, or an old study)."""
     with tempfile.TemporaryDirectory(prefix="bn-corpus-") as tmp:
         tree = Path(tmp) / "tree"
         tree.mkdir()
@@ -227,6 +227,91 @@ def write_register(tags: list[str]) -> dict:
     return files
 
 
+# --- chained fixtures --------------------------------------------------------------------
+#
+# A study is not only ever opened by the release that made it. Every release from
+# 0.14.4 to 0.49.0, opening a study from before Alembic, ran create_all and stamped
+# it 001 blind, without the columns the removed _migrate_schema() used to add; some
+# then upgraded it partway, some failed and left their tables behind. Those states
+# exist on researchers' disks (the maintainer had one, 10 Dec 2026). Each one is
+# made here by the real later release, from the seeded pre-Alembic fixture, and
+# kept when its result (schema, revision, outcome) is new.
+
+FIRST_OPENER = (0, 14, 4)
+
+
+def _key(tag: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in tag[1:].split("."))
+
+
+def _open_with(tag: str, db: Path) -> str:
+    """Let ``tag`` open the study at ``db``; return "ok" or its error's last line."""
+    try:
+        build_schema(tag, db)
+        return "ok"
+    except RuntimeError as exc:
+        lines = [ln for ln in str(exc).splitlines() if ln.strip()]
+        return lines[-1][:200] if lines else "failed"
+
+
+def _settle(db: Path) -> None:
+    """Fold any write-ahead log into the file, as a closed study would be."""
+    con = sqlite3.connect(db)
+    try:
+        con.execute("PRAGMA journal_mode=DELETE")
+    finally:
+        con.close()
+    for side in ("-wal", "-shm"):
+        Path(str(db) + side).unlink(missing_ok=True)
+
+
+def build_chains(tags: list[str]) -> None:
+    existing = _existing()
+    seen = {(f["schema_signature"], f.get("alembic_revision"), f.get("opened", {}).get("outcome"))
+            for f in existing.values() if f.get("opened")}
+    olds = [(n, f) for n, f in existing.items()
+            if f.get("alembic_revision") is None and not f.get("opened")]
+    openers = [t for t in tags if _key(t) >= FIRST_OPENER]
+    for old_name, old_meta in sorted(olds, key=lambda nf: _key(nf[0])):
+        for opener in openers:
+            with tempfile.TemporaryDirectory(prefix="bn-chain-") as tmp:
+                db = Path(tmp) / "bristlenose.db"
+                shutil.copy2(CORPUS / old_name / "bristlenose.db", db)
+                outcome = _open_with(opener, db)
+                _settle(db)
+                sig = schema_signature(db)
+                con = sqlite3.connect(db.absolute().as_uri() + "?mode=ro", uri=True)
+                try:
+                    has = con.execute("select 1 from sqlite_master where name='alembic_version'"
+                                      ).fetchone()
+                    row = con.execute("select version_num from alembic_version").fetchone() \
+                        if has else None
+                finally:
+                    con.close()
+                rev = row[0] if row else None
+                if (sig, rev, outcome) in seen:
+                    continue
+                seen.add((sig, rev, outcome))
+                name = f"{old_name}+{opener}"
+                dest = CORPUS / name
+                dest.mkdir()
+                shutil.copy2(db, dest / "bristlenose.db")
+                meta = {
+                    "built_by": f"scripts/build-study-corpus.py v{BUILDER_VERSION}",
+                    "how": f"the {old_name} fixture, then opened once by {opener}'s own "
+                           "init_db, left exactly as that release left it",
+                    "tags": [],
+                    "opened": {"made_by": old_name, "opened_by": opener, "outcome": outcome},
+                    "source_commit": _git("rev-list", "-n", "1", opener).strip(),
+                    "alembic_revision": rev,
+                    "schema_signature": sig,
+                    "rows": old_meta["rows"],
+                }
+                (dest / "fixture.json").write_text(json.dumps(meta, indent=1) + "\n",
+                                                   encoding="utf-8")
+                print(f"{name}: NEW (alembic {rev}, {outcome})", flush=True)
+
+
 # --- driver ----------------------------------------------------------------------------
 
 def _existing() -> dict[str, dict]:
@@ -240,6 +325,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tag", action="append", help="build only these tags")
     ap.add_argument("--check", action="store_true", help="list tags no fixture covers; exit 1 if any")
+    ap.add_argument("--chains", action="store_true",
+                    help="also open each pre-Alembic fixture with every later release")
     args = ap.parse_args()
 
     write_register(released_tags())
@@ -252,7 +339,7 @@ def main() -> int:
             print(f"no fixture covers {t}")
         return 1 if missing else 0
 
-    by_sig = {f["schema_signature"]: name for name, f in existing.items()}
+    by_sig = {f["schema_signature"]: name for name, f in existing.items() if not f.get("opened")}
     CORPUS.mkdir(parents=True, exist_ok=True)
     import alembic  # noqa: PLC0415
     import sqlalchemy  # noqa: PLC0415 — only for the provenance record
@@ -300,6 +387,8 @@ def main() -> int:
             (dest / "fixture.json").write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
             by_sig[sig] = name
             print(f"{tag}: NEW fixture (alembic {head})")
+    if args.chains:
+        build_chains(released_tags())
     return 0
 
 

@@ -38,6 +38,10 @@
           {
             "type": "command",
             "command": ".claude/hooks/swift-native-first.sh"
+          },
+          {
+            "type": "command",
+            "command": ".claude/hooks/persisted-format-reminder.sh"
           }
         ]
       }

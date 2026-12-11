@@ -11,8 +11,10 @@ for the database. Three jobs, in the order ``db.init_db`` uses them:
    to revision 001's schema, which Alembic's ``001`` migration assumes but never built.
    The SQL is frozen here, copied from what those releases wrote; it must never be
    generated from today's models (R5).
-3. ``back_up`` copies the database with SQLite's backup API, which includes the
-   write-ahead log, before an upgrade, and checks the copy.
+3. ``make_copy`` copies the database with SQLite's backup API, from the very connection
+   that will upgrade it (so it is the same file, whatever happens to its path), and
+   checks the copy; ``install_copy`` puts it in place once ``db.run_migrations`` has
+   confirmed, under the write lock, that nothing changed since.
 
 The upgrade itself runs in ``db.run_migrations``, inside one SQLite transaction.
 """
@@ -20,6 +22,8 @@ The upgrade itself runs in ``db.run_migrations``, inside one SQLite transaction.
 from __future__ import annotations
 
 import logging
+import os
+import secrets
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -28,10 +32,16 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-#: Name of the copy made before an upgrade, beside the database. One slot: the next
-#: successful upgrade replaces it. Never named ``bristlenose.db*``, so nothing that looks
-#: for a study's database (the Mac's readers, the stray-database check) can open it.
-BACKUP_NAME = "pre-upgrade-backup.sqlite"
+#: The copy made before an upgrade, beside the database, one per revision upgraded
+#: from (``pre-upgrade-from-005.sqlite``, ``pre-upgrade-from-pre-alembic.sqlite``): a
+#: later upgrade never overwrites an earlier one's copy. Never named ``bristlenose.db*``,
+#: so nothing that looks for a study's database (the Mac's readers, the stray-database
+#: check) can open it.
+BACKUP_PREFIX = "pre-upgrade-from-"
+
+
+def backup_path(db_path: Path, revision: str | None) -> Path:
+    return db_path.with_name(f"{BACKUP_PREFIX}{revision or 'pre-alembic'}.sqlite")
 
 #: Tables every Bristlenose study database has had since 0.9.4. A database without them
 #: is not a study, whatever else it holds.
@@ -93,6 +103,13 @@ def probe(db_path: Path | None, known: set[str], head: str,
             "select name from sqlite_master where type='table' and name not like 'sqlite_%'"))
         user = tables - {"alembic_version"}
         if not user:
+            # A version stamp with nothing beside it is still a stamp: one this build
+            # doesn't know means a newer build made it, so it is refused untouched
+            # rather than filled in by create_all (found by review, 11 Dec 2026).
+            stamps = ([r[0] for r in con.execute("select version_num from alembic_version")]
+                      if "alembic_version" in tables else [])
+            if any(rev not in known for rev in stamps):
+                return Probe(StudyFormat.NEWER, stamps[0], tables)
             return Probe(StudyFormat.EMPTY, None, tables)
         if not _IDENTITY_TABLES <= user:
             return Probe(StudyFormat.NOT_A_STUDY, None, tables)
@@ -179,25 +196,45 @@ _LEGACY_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+def missing_baseline(
+    tables: set[str], columns_of: Callable[[str], set[str]],
+) -> list[tuple[str, tuple[str, ...]]]:
+    """What revision 001's frozen baseline has that this study lacks, as (what, SQL).
+
+    Empty for every study made by 0.14.4 or later on an empty file. Not empty for a
+    study from before Alembic, and for one that a release from 0.14.4 to 0.49.0 opened
+    and stamped 001 blind: 0.14.4 and 0.15.x left those at 001 or 002 (c19 of the
+    maintainer's trial studies, 10 Dec 2026); later releases failed at 003 and left
+    them unstamped. The chained fixtures hold every such state. No migration drops any
+    of these tables or columns, so adding them at any revision is safe.
+    """
+    user = tables - {"alembic_version"}
+    if not user:
+        return []
+    missing: list[tuple[str, tuple[str, ...]]] = []
+    for table, statements in _LEGACY_TABLES:
+        if table not in tables:
+            missing.append((f"table {table}", statements))
+    for table, column, sql in _LEGACY_COLUMNS:
+        if table in tables and column not in columns_of(table):
+            missing.append((f"column {table}.{column}", (sql,)))
+    return missing
+
+
 def repair_legacy_baseline(
     execute: Callable[[str], object], tables: set[str], columns_of: Callable[[str], set[str]],
 ) -> list[str]:
-    """Bring a pre-Alembic database up to revision 001's schema. Returns what it did.
+    """Add whatever of revision 001's baseline is missing (``missing_baseline``).
 
     ``execute(sql)`` runs a statement inside the caller's transaction; ``columns_of(t)``
     returns a table's column names. Only adds: a table or column already there is left
-    exactly as it is.
+    exactly as it is. Returns what it added.
     """
     done: list[str] = []
-    for table, statements in _LEGACY_TABLES:
-        if table not in tables:
-            for sql in statements:
-                execute(sql)
-            done.append(f"table {table}")
-    for table, column, sql in _LEGACY_COLUMNS:
-        if table in tables and column not in columns_of(table):
+    for what, statements in missing_baseline(tables, columns_of):
+        for sql in statements:
             execute(sql)
-            done.append(f"column {table}.{column}")
+        done.append(what)
     return done
 
 
@@ -214,38 +251,55 @@ def _backup_into(src: sqlite3.Connection, out: sqlite3.Connection) -> None:
     src.backup(out)
 
 
-def back_up(db_path: Path) -> Path:
-    """Copy the study's database beside it before an upgrade, and check the copy.
+_COPY_FAILED = ("Bristlenose could not make a safe copy of this study before updating it, "
+                "so it left the study as it was. Check there is free space on the disk.")
 
-    Uses SQLite's backup API, so whatever is committed in the write-ahead log is in the
-    copy. Written to a temporary name and renamed into the one backup slot only once it
-    checks out, so a failed copy never replaces a good older one. Raises
-    ``StudyUpgradeError`` (and the upgrade does not start) if the copy cannot be made.
+
+def make_copy(src: sqlite3.Connection, db_path: Path) -> Path:
+    """Copy the database ``src`` is connected to, and check the copy. Returns its path.
+
+    ``src`` is the connection that will run the upgrade, outside any transaction (the
+    backup API can't read through a connection holding its own write lock). Copying
+    from it rather than reopening ``db_path`` means the copy is of the file being
+    upgraded even if the study's folder was swapped meanwhile (a Re-analyse restore).
+    The copy goes to a ``.partial`` name; ``install_copy`` moves it into place. Raises
+    ``StudyUpgradeError`` (and the upgrade does not start) if it can't be made.
     """
-    dest = db_path.with_name(BACKUP_NAME)
-    tmp = db_path.with_name(BACKUP_NAME + ".partial")
+    # Its own name per attempt: two processes opening one old study copy at once
+    # (the race test caught a shared name, 11 Dec 2026).
+    tmp = db_path.with_name(
+        f"{BACKUP_PREFIX}{os.getpid()}-{secrets.token_hex(4)}.sqlite.partial")
     try:
-        tmp.unlink(missing_ok=True)
-        src = sqlite3.connect(read_only_uri(db_path), uri=True)
+        out = sqlite3.connect(tmp)
         try:
-            out = sqlite3.connect(tmp)
-            try:
-                _backup_into(src, out)
-                ok = out.execute("pragma integrity_check").fetchone()[0]
-                same = _counts(out) == _counts(src)
-            finally:
-                out.close()
+            _backup_into(src, out)
+            # One self-contained file: the copy inherits the study's WAL mode, and a
+            # copy in WAL mode grows -wal and -shm files beside it when read.
+            out.execute("PRAGMA journal_mode=DELETE")
+            ok = out.execute("pragma integrity_check").fetchone()[0]
+            same = _counts(out) == _counts(src)
         finally:
-            src.close()
-        if ok != "ok" or not same:
-            raise StudyUpgradeError(
-                "Bristlenose could not make a safe copy of this study before updating it, "
-                "so it left the study as it was.")
-        tmp.replace(dest)
+            out.close()
     except (OSError, sqlite3.Error) as exc:
         tmp.unlink(missing_ok=True)
-        raise StudyUpgradeError(
-            "Bristlenose could not make a safe copy of this study before updating it, so "
-            "it left the study as it was. Check there is free space on the disk.") from exc
-    logger.info("study database backed up before upgrade to %s", dest.name)
+        raise StudyUpgradeError(_COPY_FAILED) from exc
+    if ok != "ok" or not same:
+        tmp.unlink(missing_ok=True)
+        raise StudyUpgradeError(_COPY_FAILED)
+    return tmp
+
+
+def install_copy(tmp: Path, db_path: Path, revision: str | None) -> Path:
+    dest = backup_path(db_path, revision)
+    try:
+        tmp.replace(dest)
+    except OSError as exc:
+        tmp.unlink(missing_ok=True)
+        raise StudyUpgradeError(_COPY_FAILED) from exc
+    logger.info("study database copied before upgrade to %s", dest.name)
     return dest
+
+
+def discard_copy(tmp: Path | None) -> None:
+    if tmp is not None:
+        tmp.unlink(missing_ok=True)

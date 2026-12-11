@@ -222,8 +222,9 @@ Tests: `tests/test_server_lifecycle.py` (unit + 1 SIGTERM-delivery smoke test).
 
 **The full entries — the incident, the measurement, the fix — are in [`gotchas.md`](gotchas.md), by theme.** Read the theme's section before working in that area. This index is the rule and the tell, nothing more: one line per entry, same order as the file. Add a new gotcha to `gotchas.md` and its headline here.
 
-**Database, migrations and test harness** (8) — [full entries](gotchas.md#database-migrations-and-test-harness)
+**Database, migrations and test harness** (9) — [full entries](gotchas.md#database-migrations-and-test-harness)
 
+- **Opening a study is the rulebook's, not a free-for-all: `init_db` probes read-only first, upgrades in one real transaction after a copy, and every value of every released format is checked (`docs/design-schema-evolution.md`).**
 - **`import_project` PASSIVE-checkpoints the WAL after its final commit (`_checkpoint_wal`) — don't remove it.**
 - **Alembic: on a fresh DB every revision's `upgrade()` RUNS, after `create_all()`**
 - **The migration head is derived, not pinned — `tests/test_migrations.py::_migration_head()` reads the version…**

@@ -65,28 +65,50 @@ def _verify_013_name_confirmed(before: Dump, after: Dump, db_before: Path) -> li
 
 
 def _verify_025_session_stamps(before: Dump, after: Dump, db_before: Path) -> list[str]:
-    """025 turned each session stamp into one sent-register row per quote that counted."""
-    if "autocode_session_stamps" not in before:
-        return []
+    """025 built the sent register from proposals and session stamps: exactly these rows.
+
+    Computed independently from the study before the upgrade, in 025's order with its
+    first-wins ``INSERT OR IGNORE``: every proposal's (job, quote), then every quote of
+    a stamped session that counted (not hidden, not a researcher's or observer's own
+    line). Rows and times must match exactly: a missing row re-sends a quote and
+    re-pays; an extra one stops a quote ever being coded (review, 11 Dec 2026).
+    """
+    if "autocode_sent_quotes" in before:
+        return []  # 025 did not run on this study; the rows are compared as values
     con = sqlite3.connect(db_before.absolute().as_uri() + "?mode=ro", uri=True)
     try:
-        want = set(con.execute(
-            "SELECT st.job_id, q.id FROM autocode_session_stamps st"
-            " JOIN sessions s ON s.id = st.session_id"
-            " JOIN quotes q ON q.project_id = s.project_id AND q.session_id = s.session_id"
-            " WHERE NOT EXISTS (SELECT 1 FROM quote_states qs"
-            "   WHERE qs.quote_id = q.id AND qs.is_hidden = 1)"
-            " AND NOT EXISTS (SELECT 1 FROM session_speakers sp WHERE sp.session_id = s.id"
-            "   AND sp.speaker_code = q.participant_id AND sp.speaker_code LIKE 'p%'"
-            "   AND sp.speaker_role IN ('researcher', 'observer'))").fetchall())
+        tables = {r[0] for r in con.execute("select name from sqlite_master where type='table'")}
+        rows: list[tuple[int, int, str | None]] = []
+        if {"proposed_tags", "autocode_jobs"} <= tables:
+            rows += con.execute(
+                "SELECT p.job_id, p.quote_id, COALESCE(p.reviewed_at, j.started_at)"
+                " FROM proposed_tags p JOIN autocode_jobs j ON j.id = p.job_id").fetchall()
+        if "autocode_session_stamps" in tables:
+            rows += con.execute(
+                "SELECT st.job_id, q.id, st.coded_at FROM autocode_session_stamps st"
+                " JOIN sessions s ON s.id = st.session_id"
+                " JOIN quotes q ON q.project_id = s.project_id AND q.session_id = s.session_id"
+                " WHERE NOT EXISTS (SELECT 1 FROM quote_states qs"
+                "   WHERE qs.quote_id = q.id AND qs.is_hidden = 1)"
+                " AND NOT EXISTS (SELECT 1 FROM session_speakers sp WHERE sp.session_id = s.id"
+                "   AND sp.speaker_code = q.participant_id AND sp.speaker_code LIKE 'p%'"
+                "   AND sp.speaker_role IN ('researcher', 'observer'))").fetchall()
     finally:
         con.close()
-    have = {(r["job_id"], r["quote_id"]) for r in after["autocode_sent_quotes"].values()}
-    missing = want - have
-    jobs = {r["job_id"] for r in before["autocode_session_stamps"].values()}
-    gone_jobs = jobs - {r["id"] for r in after["autocode_jobs"].values()}
-    return ([f"stamped quote {m} not in the sent register" for m in sorted(missing)]
-            + [f"stamped job {j} gone" for j in sorted(gone_jobs)])
+    want: dict[tuple[int, int], str | None] = {}
+    for job, quote, at in rows:
+        want.setdefault((job, quote), at)
+    have = {(r["job_id"], r["quote_id"]): r["sent_at"]
+            for r in after.get("autocode_sent_quotes", {}).values()}
+    problems = [f"sent register lacks {k}" for k in sorted(set(want) - set(have))]
+    problems += [f"sent register has an invented row {k}" for k in sorted(set(have) - set(want))]
+    problems += [f"sent {k} at {have[k]!r}, expected {at!r}" for k, at in sorted(want.items())
+                 if k in have and at is not None and str(have[k]) != str(at)]
+    if "autocode_session_stamps" in before:
+        jobs = {r["job_id"] for r in before["autocode_session_stamps"].values()}
+        problems += [f"stamped job {j} gone" for j in sorted(
+            jobs - {r["id"] for r in after["autocode_jobs"].values()})]
+    return problems
 
 
 #: (table, column or "*" for the whole table, migration, why, verifier)
@@ -172,11 +194,12 @@ def test_the_corpus_is_not_empty() -> None:
 
 @pytest.mark.parametrize("fixture", FIXTURES, ids=lambda p: p.name)
 def test_old_study_upgrades_with_every_value(fixture: Path, tmp_path: Path, fresh) -> None:
-    from bristlenose.server.study_format import BACKUP_NAME
+    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path
 
     project = tmp_path / "study"
     project.mkdir()
     db = sc.place(fixture, project)
+    sc.link_logical_keys(db)
     original = tmp_path / "original.db"
     original.write_bytes(db.read_bytes())
     before = sc.dump(db)
@@ -217,11 +240,12 @@ def test_old_study_upgrades_with_every_value(fixture: Path, tmp_path: Path, fres
     assert not problems, (f"{len(problems)} schema differences a new study would not "
                           "tolerate:\n" + "\n".join(problems))
 
-    backup = db.with_name(BACKUP_NAME)
+    copies = sorted(p.name for p in db.parent.iterdir() if p.name.startswith(BACKUP_PREFIX))
     if was_current:
-        assert not backup.exists(), "a study already at head was copied for no upgrade"
+        assert not copies, "a study already at head was copied for no upgrade"
     else:
-        assert backup.exists(), "the study was upgraded without a copy made first"
+        backup = backup_path(db, sc.revision(fixture / "bristlenose.db"))
+        assert copies == [backup.name], f"expected one finished copy, found {copies}"
         assert sc.dump(backup) == before, "the pre-upgrade copy differs from the study"
 
     sc.open_like_serve(project)
@@ -280,3 +304,53 @@ def test_upgrades_are_deterministic_but_for_minted_values(fixture: Path, tmp_pat
         sc.open_like_serve(project)
         dumps.append(sc.dump(db))
     assert sc.without_minted(dumps[0]) == sc.without_minted(dumps[1])
+
+
+def _has_stamps(fixture: Path) -> bool:
+    con = sqlite3.connect((fixture / "bristlenose.db").absolute().as_uri() + "?mode=ro", uri=True)
+    try:
+        return ("autocode_session_stamps" in sc.user_tables(con) and con.execute(
+            "select count(*) from autocode_session_stamps").fetchone()[0] > 0)
+    finally:
+        con.close()
+
+
+#: Studies whose session-stamp table has rows (the chained ones a later release opened
+#: have the table, made empty by that release's create_all, and nothing to convert).
+_STAMPED = [f for f in FIXTURES if _has_stamps(f)]
+
+
+@pytest.mark.parametrize("fixture", _STAMPED, ids=lambda p: p.name)
+def test_025_sends_exactly_the_stamped_quotes_that_counted(fixture: Path, tmp_path: Path) -> None:
+    """Migration 025's session-stamp half, alone and with meaning (review, 11 Dec 2026).
+
+    In the corpus the seeded proposals already name every quote, so the stamp half
+    could convert nothing and the general check still passed. Here the proposals are
+    removed, quote *i* belongs to session *i*, and the study's own hidden flags decide:
+    the register must hold exactly the stamped quotes that are not hidden, each with
+    its stamp's time.
+    """
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(fixture, project)
+    sc.link_logical_keys(db)
+    with sqlite3.connect(db) as conn:
+        conn.execute("DELETE FROM proposed_tags")
+        conn.execute("UPDATE session_speakers SET speaker_role = 'participant'")
+        expected = set(conn.execute(
+            "SELECT st.job_id, q.id, st.coded_at FROM autocode_session_stamps st"
+            " JOIN sessions s ON s.id = st.session_id"
+            " JOIN quotes q ON q.project_id = s.project_id AND q.session_id = s.session_id"
+            " WHERE COALESCE((SELECT is_hidden FROM quote_states WHERE quote_id = q.id), 0) = 0"
+        ).fetchall())
+        hidden_stamped = conn.execute(
+            "SELECT count(*) FROM autocode_session_stamps st"
+            " JOIN sessions s ON s.id = st.session_id"
+            " JOIN quotes q ON q.project_id = s.project_id AND q.session_id = s.session_id"
+            " JOIN quote_states qs ON qs.quote_id = q.id AND qs.is_hidden = 1").fetchone()[0]
+    assert expected, f"{fixture.name}: no stamped session has a quote to convert"
+    assert hidden_stamped, "the scenario needs a hidden stamped quote to prove exclusion"
+    sc.open_like_serve(project)
+    with sqlite3.connect(db) as conn:
+        got = set(conn.execute("SELECT job_id, quote_id, sent_at FROM autocode_sent_quotes"))
+    assert got == expected

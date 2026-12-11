@@ -13,6 +13,15 @@ Codex too: read their `SKILL.md` files and follow them using the available tools
 They contain BN-specific setup and close-out knowledge; do not replace them
 with a generic branch/worktree routine.
 
+**Before changing anything Bristlenose persists** (a migration under
+`bristlenose/server/alembic/versions/`, `bristlenose/server/models.py`, a JSON or
+YAML file a later build reads, or anything that reads a study's database), read
+`docs/design-schema-evolution.md`: the promise, the rules and the test apparatus.
+Claude Code gets this as a hook when it first edits such a file; you get it here.
+Start a migration with `scripts/new-migration.py`, never edit a released one, and
+treat a red `tests/test_study_upgrade_corpus.py` as a wrong change, never a wrong
+fixture.
+
 ## Shared checkout is the default
 
 Ordinary work belongs in the established main checkout (the maintainer's is

@@ -20,10 +20,17 @@ DECLARED_VALUES = CORPUS / "declared-value-changes.json"
 
 
 def fixtures() -> list[Path]:
-    """Every archived study database, oldest release first."""
-    def key(p: Path) -> tuple[int, ...]:
-        return tuple(int(x) for x in p.name[1:].split("."))
-    return sorted((p for p in CORPUS.iterdir() if (p / "bristlenose.db").is_file()), key=key)
+    """Every archived study database, oldest release first.
+
+    A chained fixture (``v0.12.0+v0.20.0``: made by one release, then opened by a later
+    one) sorts after the fixture it started from. Only a folder with both files counts,
+    so a fixture half-written by the builder is not picked up.
+    """
+    def key(p: Path) -> tuple[tuple[int, ...], ...]:
+        return tuple(tuple(int(x) for x in part[1:].split(".")) for part in p.name.split("+"))
+    return sorted((p for p in CORPUS.iterdir()
+                   if (p / "bristlenose.db").is_file() and (p / "fixture.json").is_file()),
+                  key=key)
 
 
 def fixture_meta(fixture: Path) -> dict:
@@ -229,3 +236,30 @@ def without_minted(d: dict) -> dict:
     """``d`` with every MINTED column blanked, to compare two separate upgrades."""
     return {t: {k: {c: (None if (t, c) in MINTED else v) for c, v in row.items()}
                 for k, row in rows.items()} for t, rows in d.items()}
+
+
+def link_logical_keys(db: Path) -> None:
+    """Make the links the schema doesn't declare hold in the synthetic rows.
+
+    The seeder fills each column on its own, so ``quotes.session_id`` ("quotes.session_id.0")
+    never equals ``sessions.session_id``: a migration that joins on them (025) found
+    nothing to convert, and its check passed vacuously (found by review, 11 Dec 2026).
+    Quote *i* is given session *i*'s ``session_id`` and project, so every row stays
+    distinct and the joins see real rows.
+    """
+    con = sqlite3.connect(db)
+    try:
+        cols = {t: {r[1] for r in con.execute(f'pragma table_info("{t}")')}
+                for t in ("quotes", "sessions")}
+        if not ({"session_id", "project_id"} <= cols["quotes"] & cols["sessions"]):
+            return
+        sessions = con.execute(
+            "select session_id, project_id from sessions order by rowid").fetchall()
+        quotes = [r[0] for r in con.execute("select rowid from quotes order by rowid")]
+        con.execute("PRAGMA foreign_keys=OFF")
+        for rowid, (session_id, project_id) in zip(quotes, sessions, strict=False):
+            con.execute("update quotes set session_id = ?, project_id = ? where rowid = ?",
+                        (session_id, project_id, rowid))
+        con.commit()
+    finally:
+        con.close()

@@ -1,0 +1,39 @@
+{
+ "built_by": "scripts/build-study-corpus.py v1",
+ "how": "the v0.10.3 fixture, then opened once by v0.48.0's own init_db, left exactly as that release left it",
+ "tags": [],
+ "opened": {
+  "made_by": "v0.10.3",
+  "opened_by": "v0.48.0",
+  "outcome": "(Background on this error at: https://sqlalche.me/e/21/e3q8)"
+ },
+ "source_commit": "8f6bbf4140fa4cb5ceedd39c347506c88d7a1f1d",
+ "alembic_revision": null,
+ "schema_signature": "06e6c3428745c842a7d98ad52a406886217097ab9f28ffdb1719d92046a5c551",
+ "rows": {
+  "autocode_jobs": 3,
+  "cluster_quotes": 3,
+  "codebook_groups": 3,
+  "deleted_badges": 3,
+  "dismissed_signals": 3,
+  "heading_edits": 3,
+  "import_conflicts": 3,
+  "persons": 3,
+  "project_codebook_groups": 3,
+  "projects": 3,
+  "proposed_tags": 3,
+  "quote_edits": 3,
+  "quote_states": 3,
+  "quote_tags": 3,
+  "quotes": 3,
+  "screen_clusters": 3,
+  "session_speakers": 3,
+  "sessions": 3,
+  "source_files": 3,
+  "tag_definitions": 3,
+  "theme_groups": 3,
+  "theme_quotes": 3,
+  "topic_boundaries": 3,
+  "transcript_segments": 3
+ }
+}

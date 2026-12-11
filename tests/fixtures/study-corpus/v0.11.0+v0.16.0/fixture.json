@@ -1,0 +1,40 @@
+{
+ "built_by": "scripts/build-study-corpus.py v1",
+ "how": "the v0.11.0 fixture, then opened once by v0.16.0's own init_db, left exactly as that release left it",
+ "tags": [],
+ "opened": {
+  "made_by": "v0.11.0",
+  "opened_by": "v0.16.0",
+  "outcome": "ok"
+ },
+ "source_commit": "73a41b62338d8e506dcc67745f548e6dbff50049",
+ "alembic_revision": "002",
+ "schema_signature": "8f10c2101cd96ce1a0e74a8fdc14aa69d9007a0b64f28ae16f92dbf8ecb7e21c",
+ "rows": {
+  "autocode_jobs": 3,
+  "cluster_quotes": 3,
+  "codebook_groups": 3,
+  "deleted_badges": 3,
+  "dismissed_signals": 3,
+  "elaboration_caches": 3,
+  "heading_edits": 3,
+  "import_conflicts": 3,
+  "persons": 3,
+  "project_codebook_groups": 3,
+  "projects": 3,
+  "proposed_tags": 3,
+  "quote_edits": 3,
+  "quote_states": 3,
+  "quote_tags": 3,
+  "quotes": 3,
+  "screen_clusters": 3,
+  "session_speakers": 3,
+  "sessions": 3,
+  "source_files": 3,
+  "tag_definitions": 3,
+  "theme_groups": 3,
+  "theme_quotes": 3,
+  "topic_boundaries": 3,
+  "transcript_segments": 3
+ }
+}

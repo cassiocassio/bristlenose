@@ -217,8 +217,7 @@ def test_no_copy_no_upgrade(tmp_path: Path, monkeypatch) -> None:
         sc.open_like_serve(project)
     assert sc.revision(db) == sc.revision(OLDEST / "bristlenose.db")
     assert sc.dump(db) == before
-    assert not db.with_name(study_format.BACKUP_NAME).exists()
-    assert not db.with_name(study_format.BACKUP_NAME + ".partial").exists()
+    assert not [p for p in db.parent.iterdir() if p.name.startswith(study_format.BACKUP_PREFIX)]
 
 
 _OPEN = r"""
@@ -231,7 +230,7 @@ sc.open_like_serve(Path(sys.argv[2]))
 
 
 def test_two_processes_opening_one_old_study_at_once(tmp_path: Path, upgraded_reference) -> None:
-    from bristlenose.server.study_format import BACKUP_NAME
+    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path
 
     project = tmp_path / "study"
     project.mkdir()
@@ -244,8 +243,10 @@ def test_two_processes_opening_one_old_study_at_once(tmp_path: Path, upgraded_re
     for p, (_out, err) in zip(procs, results, strict=True):
         assert p.returncode == 0, err[-800:]
     assert sc.without_minted(sc.dump(db)) == sc.without_minted(upgraded_reference)
-    assert sc.dump(db.with_name(BACKUP_NAME)) == before, (
-        "the copy beside the study is not its pre-upgrade state")
+    backup = backup_path(db, sc.revision(OLDEST / "bristlenose.db"))
+    assert sc.dump(backup) == before, "the copy beside the study is not its pre-upgrade state"
+    copies = [p.name for p in db.parent.iterdir() if p.name.startswith(BACKUP_PREFIX)]
+    assert copies == [backup.name], f"leftover copies: {copies}"
 
 
 def test_foreign_keys_are_enforced_after_an_upgrade(tmp_path: Path) -> None:
@@ -388,5 +389,211 @@ def test_an_old_study_in_a_folder_with_uri_characters_upgrades(tmp_path: Path, f
     before = sc.dump(db)
     sc.open_like_serve(project)
     assert sc.revision(db) == sc.head_revision()
-    assert (db.parent / "pre-upgrade-backup.sqlite").exists()
-    assert sc.dump(db.parent / "pre-upgrade-backup.sqlite") == before
+    from bristlenose.server.study_format import backup_path
+
+    assert sc.dump(backup_path(db, sc.revision(OLDEST / "bristlenose.db"))) == before
+
+
+def test_a_bare_version_stamp_from_a_newer_build_is_refused_untouched(tmp_path: Path) -> None:
+    """Only ``alembic_version``, stamped with a revision this build doesn't ship."""
+    from bristlenose.server.db import StudyIsNewerError
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    db.unlink()
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+        conn.execute("INSERT INTO alembic_version VALUES ('f00dfeedbeef')")
+    before = db.read_bytes()
+    with pytest.raises(StudyIsNewerError):
+        sc.open_like_serve(project)
+    assert db.read_bytes() == before
+
+
+def test_a_newer_build_upgrading_meanwhile_keeps_its_copy(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """This build saw an old study; a newer build upgraded it before this one got the lock.
+
+    Under the lock this build reads a revision it doesn't know. It must refuse without
+    making or keeping a copy: the copy beside the study is the newer build's, of the
+    original, and replacing it with the upgraded study would lose the only way back.
+    """
+    from bristlenose.server import db as db_module
+    from bristlenose.server.db import StudyIsNewerError
+    from bristlenose.server.study_format import BACKUP_PREFIX, Probe, StudyFormat
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    original = sc.dump(db)
+    sc.open_like_serve(project)  # the "newer build": upgrades and keeps its copy
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE alembic_version SET version_num = 'f00dfeedbeef'")
+    copies_before = {p.name: p.read_bytes() for p in db.parent.iterdir()
+                     if p.name.startswith(BACKUP_PREFIX)}
+    study_before = sc.dump(db)
+    stale = Probe(StudyFormat.PRE_ALEMBIC, None, frozenset({"projects", "quotes"}))
+    monkeypatch.setattr(db_module, "probe_study", lambda _engine: stale)
+    with pytest.raises(StudyIsNewerError):
+        sc.open_like_serve(project)
+    copies_after = {p.name: p.read_bytes() for p in db.parent.iterdir()
+                    if p.name.startswith(BACKUP_PREFIX)}
+    assert copies_after == copies_before
+    assert sc.dump(next(db.parent / n for n in copies_before if n.endswith(".sqlite"))) == original
+    assert sc.dump(db) == study_before
+
+
+def test_the_copy_is_of_the_file_being_upgraded_even_if_its_folder_moved(tmp_path: Path) -> None:
+    """A Re-analyse restore can swap the study's folder after the engine opened it.
+
+    The serve's engine binds each connection to one folder's files (WAL mode, the
+    ``-wal`` and ``-shm`` held open), so the upgrade runs on that file. The copy is made
+    from the same connection, so it is of that file too, not of whatever now sits at
+    its path (found by review, 11 Dec 2026: the copy used to reopen the path).
+    """
+    from bristlenose.output_paths import project_output_dir
+    from bristlenose.server.db import db_url_for_project, get_engine, run_migrations
+    from bristlenose.server.study_format import backup_path
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    being_upgraded = sc.dump(db)
+    out = project_output_dir(project)
+    engine = get_engine(db_url_for_project(project), study_output_dir=out)
+    try:
+        with engine.connect() as conn:  # bound: this tree's three files held open
+            conn.exec_driver_sql("select 1")
+        state = db.parent
+        set_aside = state.with_name("set-aside")
+        state.rename(set_aside)
+        state.mkdir()
+        other = sc.fixtures()[-1] / "bristlenose.db"
+        (state / db.name).write_bytes(other.read_bytes())  # another study at the path
+        other_before = sc.dump(db)
+        run_migrations(engine, back_up_first=True)
+    finally:
+        engine.dispose()
+    upgraded = set_aside / db.name
+    assert sc.revision(upgraded) == sc.head_revision()
+    assert sc.dump(db) == other_before, "the study now at the path was touched"
+    copies = sorted(state.glob("pre-upgrade-from-*")) + sorted(set_aside.glob("pre-upgrade-from-*"))
+    assert len(copies) == 1, copies
+    assert copies[0].name == backup_path(db, sc.revision(OLDEST / "bristlenose.db")).name
+    assert sc.dump(copies[0]) == being_upgraded
+
+
+def _after_the_copy(monkeypatch: pytest.MonkeyPatch, action) -> None:  # noqa: ANN001
+    """Run ``action`` once, right after the first copy is made, before the lock."""
+    from bristlenose.server import study_format
+
+    real = study_format.make_copy
+    done = []
+
+    def make_copy_then_act(src, db_path):  # noqa: ANN001, ANN202
+        tmp = real(src, db_path)
+        if not done:
+            done.append(True)
+            action()
+        return tmp
+
+    monkeypatch.setattr(study_format, "make_copy", make_copy_then_act)
+
+
+def test_a_write_between_the_copy_and_the_lock_is_in_the_copy(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The serve may commit a star while the copy is being made, outside the lock.
+
+    ``PRAGMA data_version`` shows another connection committed, so the copy is made
+    again: the copy beside the upgraded study is what the study held at the upgrade.
+    """
+    from bristlenose.server.study_format import backup_path
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+
+    def a_curation_edit() -> None:
+        with sqlite3.connect(db) as conn:
+            conn.execute("UPDATE quote_states SET is_starred = 1 - is_starred")
+
+    _after_the_copy(monkeypatch, a_curation_edit)
+    sc.open_like_serve(project)
+    copy = backup_path(db, sc.revision(OLDEST / "bristlenose.db"))
+    starred = {r[0]: r[1] for r in sqlite3.connect(copy).execute(
+        "select quote_id, is_starred from quote_states")}
+    original = {r[0]: r[1] for r in sqlite3.connect(OLDEST / "bristlenose.db").execute(
+        "select quote_id, is_starred from quote_states")}
+    assert starred == {k: 1 - v for k, v in original.items()}, "the copy missed the edit"
+
+
+def test_another_process_upgrading_between_the_copy_and_the_lock(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The other process upgrades and keeps its copy; this one finds nothing to do.
+
+    Its own copy, of a study that no longer exists, must not be left beside it.
+    """
+    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(OLDEST, project)
+    before = sc.dump(db)
+    other = subprocess.run  # the other process: a real one, so no shared state
+
+    def another_process_upgrades() -> None:
+        r = other([sys.executable, "-c", _OPEN, str(sc.ROOT), str(project)],
+                  capture_output=True, text=True, timeout=120)
+        assert r.returncode == 0, r.stderr[-800:]
+
+    _after_the_copy(monkeypatch, another_process_upgrades)
+    sc.open_like_serve(project)
+    copies = sorted(p.name for p in db.parent.iterdir() if p.name.startswith(BACKUP_PREFIX))
+    expected = backup_path(db, sc.revision(OLDEST / "bristlenose.db")).name
+    assert copies == [expected], copies
+    assert sc.dump(db.parent / expected) == before
+    assert sc.revision(db) == sc.head_revision()
+
+
+@pytest.mark.parametrize("newer_tree", ["study", "set-aside"])
+def test_a_newer_study_is_refused_before_crash_recovery_moves_anything(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, newer_tree: str) -> None:
+    """Serve start's crash recovery used to run before the database check (review, 11 Dec).
+
+    A newer build's crashed Re-analyse is its own to recover. Whether the study's
+    database or the set-aside one is newer, the older build refuses first.
+    """
+    from bristlenose.output_paths import project_output_dir
+    from bristlenose.server.app import create_app
+    from bristlenose.server.db import StudyIsNewerError
+    from bristlenose.utils import output_backup
+
+    project = tmp_path / "study"
+    project.mkdir()
+    db = sc.place(sc.fixtures()[-1], project)
+    out = project_output_dir(project)
+    set_aside = output_backup.backup_path_for(out)
+    (set_aside / ".bristlenose").mkdir(parents=True)
+    (set_aside / ".bristlenose" / "bristlenose.db").write_bytes(db.read_bytes())
+    target = db if newer_tree == "study" else set_aside / ".bristlenose" / "bristlenose.db"
+    with sqlite3.connect(target) as conn:
+        conn.execute("UPDATE alembic_version SET version_num = 'f00dfeedbeef'")
+
+    def snapshot() -> dict[str, bytes]:
+        return {str(p.relative_to(tmp_path)): p.read_bytes()
+                for p in sorted(tmp_path.rglob("*")) if p.is_file()}
+
+    def must_not_run(_out: Path) -> None:
+        raise AssertionError("crash recovery ran before the newer study was refused")
+
+    from bristlenose.utils import study_startup
+
+    # The machine-ownership check refuses this hand-made layout earlier still; out of
+    # the way, so what is tested is the database check against recovery.
+    monkeypatch.setattr(study_startup, "require_study_startup", lambda _out: None)
+    monkeypatch.setattr(output_backup, "reclaim_after_crash", must_not_run)
+    before = snapshot()
+    with pytest.raises(StudyIsNewerError):
+        create_app(project_dir=project)
+    assert snapshot() == before

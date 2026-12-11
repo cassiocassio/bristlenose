@@ -302,7 +302,7 @@ Found and weighed, not fixed, each for a stated reason. Revisit when the reason 
 - **An older build's serve still running on the study.** Nothing stops a newer build upgrading a study while an older build's serve has it open; the older serve then writes into the newer schema without the newer build's backfills. This is what R8's write floor is for; until then, an upgrade only waits for the write lock.
 - **A sync client's conflict copy** (`bristlenose 2.db`) is never opened as the study; nothing tells the researcher it exists.
 
-**The release hold.** `study-upgrade-compat` in `docs/testing/release-holds.json` blocks every App Store and TestFlight build until the upgrade tests exist. Those it named (the corpus test, its coverage test, the interrupted-upgrade test) now exist and run in the default suite. Closing the hold is the owner's decision.
+**The release hold.** `study-upgrade-compat` in `docs/testing/release-holds.json` blocked every App Store and TestFlight build from 8 Dec 2026 until the upgrade tests existed. The owner closed it on 11 Dec 2026, naming `d0dfc27c6` and the two test files that pin the fix (`tests/test_study_upgrade_corpus.py`, `tests/test_study_upgrade_safety.py`). The entry stays in the register as the record of why the channel was stopped; a future format defect of the same kind opens a new hold rather than reopening this one.
 
 ## Changing this rulebook
 

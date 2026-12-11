@@ -6,7 +6,16 @@
       "channels": ["app-store"],
       "why": "A study must open in every later Bristlenose, silently and with all its work, whichever versions the researcher skipped; today nothing proves that, and an older build meeting a study a newer build touched shows 'This study was opened by a newer Bristlenose' as a start failure (owner, 8 Dec 2026).",
       "closes_when": "The upgrade design lands (docs/research/reports/Seamless study format upgrades.md) with a test that upgrades a study from every released format to this build and asserts the researcher's work survives.",
-      "closed": null,
+      "closed": {
+        "date": "2026-12-11",
+        "by": "owner",
+        "commit": "d0dfc27c6",
+        "pinned_by": [
+          "tests/test_study_upgrade_corpus.py",
+          "tests/test_study_upgrade_safety.py"
+        ],
+        "note": "Every released format (22) and 54 skipped-version chains upgrade to this build with every value compared; a study that can't be upgraded is refused untouched. Design: docs/design-schema-evolution.md."
+      },
       "waived_for": null
     }
   }

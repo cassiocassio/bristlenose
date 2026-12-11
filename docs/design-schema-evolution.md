@@ -222,6 +222,16 @@ The oldest format Bristlenose upgrades from is written down. Old migrations are 
 *Today:* not enforced. `scripts/build-study-corpus.py` builds the register and the corpus from tags matching `^v\d+\.\d+\.\d+$`, and the tag goes last, after the Mac uploads, so a build can leave carrying migrations nothing has frozen. Internal TestFlight builds already go to researchers with real studies. A store build has been uploaded by hand through Transporter (0.49.0 (7297), `docs/release-log.md`). There are no CLI pre-release tags; a tag such as `v0.50.0rc1` would publish (`release.yml` fires on `v*`) while the builder ignores it, so none may be pushed until the builder registers it.
 *Enforced by:* planned, step 1 of the plan under "Planned, not built".
 
+### R15. New researcher work and study state go in the database, never in a new file
+
+A new kind of researcher work (anything R1 would classify as researcher work) or of study state that a later build reads back goes in the study's database, as a migration. It never gets a new JSON, YAML or text file of its own. Existing files are moved in by a staged plan ([`design-study-state-into-the-database.md`](design-study-state-into-the-database.md)), not one at a time as features touch them.
+
+Files remain for four things only: the study's identity anchor (`study.json`, `bristlenose-study.txt`), which must survive the database being lost or recreated; outputs written from the database and never read back (reports, transcripts, clips); large caches named by content and version (screen text, scene strips, frames); and logs and re-identification records, kept apart so an export can't carry them by accident.
+
+*Why:* owner, 11 Dec 2026. The database has one governed mechanism (Alembic, one transaction, every released format tested), and an older build refuses a newer database untouched; a file is read by older code that can save over what it doesn't understand (R7's gaps, which builds up to 0.49.0 can never close). Every new file is one more format with its own versioning, readers in two languages, and a hole the corpus doesn't cover until someone builds one.
+*Today:* about 44 kinds of persisted file (step 3 of the plan); the pipeline writes files and the serve rebuilds the database from them on every start (`importer.import_project`).
+*Enforced by:* review, until the register (step 3a) exists; then a register entry of kind researcher work or study state outside the database fails a test unless it is listed as one of the four exceptions or as awaiting the staged move.
+
 ## How an upgrade runs
 
 As built (11 Dec 2026). The R8 floors are not built yet; they will join the first step.
@@ -380,6 +390,7 @@ Recommended answers are in the research report's "Owner decisions"; the ones tha
 
 ## Relation to other documents
 
+- [`design-study-state-into-the-database.md`](design-study-state-into-the-database.md) (proposal, 11 Dec 2026) plans moving a study's researcher work and state out of files into the database, as R15 requires of new ones.
 - [`design-upgrades-and-compatibility.md`](design-upgrades-and-compatibility.md) (proposal, 1 Nov 2026) asked whether to adopt these promises at v1. The owner ruled on 8 Dec 2026 to adopt them now. That document's decisions 1 to 5 are answered here and in the report; decision 6 (deprecation windows) is R13 and decision 5 above.
 - [`design-versioned-study-state.md`](design-versioned-study-state.md) needs R1's register for its "no drift" test.
 - [`design-channel-version-lag.md`](design-channel-version-lag.md) explains why several builds read one study at once.

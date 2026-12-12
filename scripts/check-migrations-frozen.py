@@ -174,6 +174,35 @@ def archived_heads(root: Path) -> dict[str, str]:
     return out
 
 
+def chain_problems(where: str, revs: dict[str, str | None]) -> list[str]:
+    """One chain: a single root, every parent present, every migration reached from it.
+
+    Checking heads alone passes a migration whose parent is absent and a loop of
+    migrations hanging off nothing, since neither adds a head (Codex review, 12 Dec 2026).
+    """
+    missing = sorted(f"{rev} -> {down}" for rev, down in revs.items()
+                     if down is not None and down not in revs)
+    if missing:
+        return [f"{where}: a migration's parent is not among the migrations: {missing}"]
+    roots = sorted(r for r, d in revs.items() if d is None)
+    if len(roots) != 1:
+        return [f"{where}: the chain needs one first migration, found {roots}"]
+    children: dict[str, list[str]] = {}
+    for rev, down in revs.items():
+        if down is not None:
+            children.setdefault(down, []).append(rev)
+    seen, todo = set(), [roots[0]]
+    while todo:
+        rev = todo.pop()
+        if rev not in seen:
+            seen.add(rev)
+            todo += children.get(rev, [])
+    stray = sorted(set(revs) - seen)
+    if stray:
+        return [f"{where}: migrations not reached from the first one: {stray}"]
+    return []
+
+
 def check_set(where: str, files: dict[str, bytes], register: dict[str, dict[str, Any]],
               archived: dict[str, str]) -> list[str]:
     problems: list[str] = []
@@ -190,10 +219,17 @@ def check_set(where: str, files: dict[str, bytes], register: dict[str, dict[str,
                         "it; this build could not open a study that has it.")
     if problems:
         return problems
-    revs = {}
-    for name, data in files.items():
+    revs: dict[str, str | None] = {}
+    for name, data in sorted(files.items()):
         rev, down = revision_ids(data, where + name)
+        if rev in revs:
+            problems.append(f"{where}{name}: revision {rev} is used by another migration too")
         revs[rev] = down
+    if problems:
+        return problems
+    problems += chain_problems(where, revs)
+    if problems:
+        return problems
     downs = set(revs.values())
     heads = sorted(r for r in revs if r not in downs)
     reg_heads = sorted({e["revision"] for e in register.values()}

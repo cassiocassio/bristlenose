@@ -45,6 +45,8 @@ CALLERS = {
     ".github/workflows/release.yml":
         "run: python scripts/check-migrations-frozen.py dist/*.whl dist/*.tar.gz",
     ".github/workflows/snap.yml": "run: python3 scripts/check-migrations-frozen.py",
+    # Before the tag: release.yml checks the wheel only after the tag is pushed.
+    "scripts/release.sh": 'TAG_CMD="python3 scripts/check-migrations-frozen.py ||',
 }
 
 
@@ -172,6 +174,19 @@ def main() -> int:
              "no study at revision 002 is archived")
         forked = {**FILES, "003_c.py": mig("003", "001")}
         case("two heads", make_root(tmp, files=forked, registered=forked), 1, "heads are ['002', '003']")
+        # Shapes that add no head, so a heads-only check passed them (Codex, 12 Dec 2026).
+        orphan = {**FILES, "003_c.py": mig("003", "999")}
+        case("a parent that isn't there", make_root(tmp, files=orphan, registered=orphan), 1,
+             "parent is not among the migrations: ['003 -> 999']")
+        loop = {**FILES, "003_c.py": mig("003", "004"), "004_d.py": mig("004", "003")}
+        case("a loop hanging off nothing", make_root(tmp, files=loop, registered=loop), 1,
+             "not reached from the first one: ['003', '004']")
+        twice = {**FILES, "003_c.py": mig("002", "001")}
+        case("one revision in two files", make_root(tmp, files=twice, registered=twice), 1,
+             "revision 002 is used by another migration too")
+        two_roots = {**FILES, "003_c.py": mig("003", None), "004_d.py": mig("004", "003")}
+        case("two first migrations", make_root(tmp, files=two_roots, registered=two_roots), 1,
+             "needs one first migration, found ['001', '003']")
         case("a register without revision ids", make_root(tmp, with_revisions=False), 2,
              "without revision ids")
         bad = make_root(tmp)

@@ -1934,7 +1934,10 @@ cmd_run() {
     CI_SHA_FILE="$RUNDIR/ci-sha"
     # The verdict names a sha; the tag is the act. They must agree at the
     # MOMENT of tagging — resumes and concurrent sessions both move HEAD.
-    TAG_CMD="_v=\$(verdict_tag_provenance); [ \"\$_v\" = ok ] || { echo \"refusing (\$_v): the tag must land on the exact commit strict CI validated — see $CI_SHA_FILE. If the new HEAD should ship: release.sh retry $V strict-ci\"; exit 1; }; git tag v$V && git push origin v$V"
+    # The migration gate again, on the commit about to be tagged: the tag publishes the
+    # wheel, and release.yml's own check of it runs only after the tag is pushed (R14,
+    # docs/design-schema-evolution.md). build-all ran it too, but a run can --skip that.
+    TAG_CMD="python3 scripts/check-migrations-frozen.py || { echo \"refusing: the migrations on this commit are not frozen (output above)\"; exit 1; }; _v=\$(verdict_tag_provenance); [ \"\$_v\" = ok ] || { echo \"refusing (\$_v): the tag must land on the exact commit strict CI validated — see $CI_SHA_FILE. If the new HEAD should ship: release.sh retry $V strict-ci\"; exit 1; }; git tag v$V && git push origin v$V"
     # --event workflow_dispatch is LOAD-BEARING.
     #
     # push-main (the step before) creates a ci.yml run on main from a `push`

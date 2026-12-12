@@ -16,7 +16,7 @@ Mistral already works as an inner provider of any-llm (`--llm any-llm`, `mistral
 | 2 | Id and name | `mistral` as the config value, "Mistral" in user text. No aliases. | Owner |
 | 3 | Default model | Chosen from a measured native run on the FOSSDA interviews, as Gemini and ChatGPT were. Large unless measured otherwise (Small drops required fields on long output [W]). | Spike |
 | 4 | Existing users | Migrate `anyllm` + `mistral:*` to `mistral`, and adopt the stored `anyllm_mistral` key so nobody re-enters it. | Owner (at flag removal) |
-| 5 | Release | **Behind a parked-feature flag** until quality is measured (§6). | Owner ruling, 12 Dec 2026 |
+| 5 | Release | **Behind a parked-feature flag** until quality is measured (§6). Python: a `Config` field `experimental_mistral`. | Owner ruling, 12 Dec 2026 |
 
 Why (a) over (b): option (b) means a PyInstaller hiddenimport for the sidecar, a CVE-tracking cost on the Snap and Copr wheelhouses, and the `httpx2` quirk (§3.2). Why a spike first: Mistral's own SDK is the documented path, and OpenAI-compatibility on `json_schema`, error shapes and `finish_reason` is unverified [?].
 
@@ -132,7 +132,7 @@ Ruled by the owner on 12 Dec 2026: build all of it, keep it out of researchers' 
 
 **One flag, two spellings, one meaning.**
 
-- **Python:** a `Config` field `experimental_mistral: bool = False`, spelled like the two that ship (`experimental_codebook_lab`, `experimental_chat_lens`), so the Mac host can pass `BRISTLENOSE_EXPERIMENTAL_MISTRAL=1` to the sidecar and `tests/test_env_name_parity.py` is satisfied (Swift may only set what Python reads). The feature-flags doc advises a `bristlenose/feature_flags.py` with `DEFAULTS` and `reset_feature_flags()` for a third Python flag and notes it is unexercised: take that shape if the owner prefers; the Config-field spelling is the smaller step and matches both shipped flags.
+- **Python:** a `Config` field `experimental_mistral: bool = False`, spelled like the two that ship (`experimental_codebook_lab`, `experimental_chat_lens`), so the Mac host can pass `BRISTLENOSE_EXPERIMENTAL_MISTRAL=1` to the sidecar and `tests/test_env_name_parity.py` is satisfied (Swift may only set what Python reads). **Decided by the owner, 12 Dec 2026: a Config field.** The `bristlenose/feature_flags.py` shape that `design-feature-flags.md` §6 suggests for a third Python flag is unexercised and is not taken; the first-use note there should be updated when this lands (Mistral is the third Python flag, and the doc's `DEFAULTS` / `reset_feature_flags()` gap is still open). Tests flip the field on a `Config` instance, never the environment.
 - **Swift:** a `BristlenoseFlags` key (`mistralProvider`), default off in every build configuration including DEBUG, read by views through `@AppStorage`, flipped with `defaults write app.bristlenose mistralProvider -bool YES`, plus a Diagnostics toggle so a TestFlight tester can flip it from the app. When on, the host sets the Python env above.
 
 **What the flag hides** (discovery only): the provider's row in Settings and the consent text; `configure mistral`, `use mistral`, `--llm mistral` and the first-run guidance line; the `doctor` rows; the pipeline catalogue entry; the README, man page and `--help` mentions (docs follow the ship, not the build).

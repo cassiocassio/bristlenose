@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import WebKit
 
 #if DEBUG
 /// A named, reproducible state of the app for screenshots (Debug builds only).
@@ -59,6 +60,8 @@ struct ScreenshotScene: Codable, Equatable {
     enum InAppState: Equatable {
         case settings(pane: String)
         case cloudImport(platform: CloudPlatform, scenario: CloudImportScenario)
+        /// Clicks the first playable timecode on the page, which opens the popout player.
+        case player
     }
 
     static let settingsPanes: Set<String> =
@@ -70,6 +73,8 @@ struct ScreenshotScene: Codable, Equatable {
         switch (parts.first, parts.count) {
         case ("settings", 2) where Self.settingsPanes.contains(parts[1]):
             return .settings(pane: parts[1])
+        case ("player", 1):
+            return .player
         case ("import", 3):
             guard let platform = CloudPlatform(rawValue: parts[1]),
                   let scenario = CloudImportScenario(rawValue: parts[2])
@@ -140,11 +145,20 @@ struct ScreenshotScene: Codable, Equatable {
     /// Opens the scene's in-app state, if any. Settings is an AppKit window; the import sheet is
     /// driven by the same notification the Diagnostics menu posts.
     @MainActor
-    func openInAppState(cloudImport: CloudImportCoordinator? = nil) {
+    func openInAppState(cloudImport: CloudImportCoordinator? = nil, webView: WKWebView? = nil) {
         guard let state = try? parseOpen() else { return }
         switch state {
         case .settings(let pane):
             SettingsWindow.shared.show(pane: .init(pane))
+        case .player:
+            // The popout opens from the page (`window.open` on a timecode click), so click one.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                Task { @MainActor in
+                    _ = try? await webView?.callAsyncJavaScript(
+                        "document.querySelector('a.timecode[data-participant]')?.click()",
+                        arguments: [:], in: nil, contentWorld: .page)
+                }
+            }
         case .cloudImport(let platform, let scenario):
             NotificationCenter.default.post(
                 name: .openCloudImportFixture,

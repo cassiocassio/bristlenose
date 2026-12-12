@@ -31,6 +31,9 @@ final class ScreenshotSceneTests: XCTestCase {
         let s = try ScreenshotScene.load(from: write(withOpen("import:teams:storeScreenshot")))
         XCTAssertEqual(try s.parseOpen(), .cloudImport(platform: .teams, scenario: .storeScreenshot))
     }
+    func testOpenPlayerParses() throws {
+        XCTAssertEqual(try ScreenshotScene.load(from: write(withOpen("player"))).parseOpen(), .player)
+    }
     func testOpenAbsentIsNil() throws {
         XCTAssertNil(try ScreenshotScene.load(from: write(good)).parseOpen())
     }

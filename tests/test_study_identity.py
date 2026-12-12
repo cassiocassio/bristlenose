@@ -270,19 +270,53 @@ def test_a_database_outside_the_study_folder_still_matches_by_path(tmp_path: Pat
     engine.dispose()
 
 
+_SWIFT_MARKER = (Path(__file__).resolve().parent.parent
+                 / "desktop/Bristlenose/Bristlenose/StudyMarker.swift")
+
+
+def _swift_remint_keys() -> tuple[int, list[str]]:
+    """The schema constant and the keys ``StudyMarker.remint`` writes, from the source.
+
+    Read from the Swift file rather than copied here, so a key the app adds or drops
+    is a red test, not a hand-kept list that agrees with itself (Ockham review,
+    12 Dec 2026: the app is a second writer of study.json).
+    """
+    import re
+
+    source = _SWIFT_MARKER.read_text(encoding="utf-8")
+    schema = re.search(r"static let schema = (\d+)", source)
+    body = source[source.index("static func remint("):]
+    literal = re.search(r"let payload: \[String: Any\] = \[(.*?)\n\s*\]", body, re.S)
+    assert schema and literal, "StudyMarker.swift no longer has the shape this test reads"
+    return int(schema.group(1)), re.findall(r'^\s*"(\w+)":', literal.group(1), re.M)
+
+
+def test_the_swift_writer_writes_what_python_writes(tmp_path: Path) -> None:
+    """The app's ``remint`` and Python's ``write`` put the same keys in study.json,
+    under the same schema number."""
+    schema, keys = _swift_remint_keys()
+    out = tmp_path / "bristlenose-output"
+    study_marker.write(out, str(uuid.uuid4()), minted_by="app", copied_from=str(uuid.uuid4()))
+    python = json.loads(study_marker.marker_path(out).read_text(encoding="utf-8"))
+    assert schema == study_marker.SCHEMA
+    assert sorted(keys) == sorted(python)
+
+
 def test_the_swift_writer_shape_reads(tmp_path: Path) -> None:
-    """What ``StudyMarker.remint`` writes (sorted keys, minted_by app, a
-    copied_from id) is a marker Python reads. ``StudyMarkerTests`` pins the
-    other direction."""
+    """What ``StudyMarker.remint`` writes (its keys read from the Swift source, sorted,
+    minted_by app, a copied_from id) is a marker Python reads. ``StudyMarkerTests``
+    pins the other direction."""
+    schema, keys = _swift_remint_keys()
+    fresh, original = str(uuid.uuid4()), str(uuid.uuid4())
+    values = {"schema": schema, "study_id": fresh, "minted_at": "2026-10-15T10:00:00Z",
+              "minted_by": "app", "copied_from": original}
     out = tmp_path / "bristlenose-output"
     path = study_marker.marker_path(out)
     path.parent.mkdir(parents=True)
-    fresh, original = str(uuid.uuid4()), str(uuid.uuid4())
-    path.write_text(json.dumps({
-        "copied_from": original, "minted_at": "2026-10-15T10:00:00Z",
-        "minted_by": "app", "schema": 1, "study_id": fresh,
-    }, indent=2, sort_keys=True), encoding="utf-8")
+    path.write_text(json.dumps({k: values[k] for k in keys}, indent=2, sort_keys=True),
+                    encoding="utf-8")
     assert study_marker.read(out) == fresh
+    assert study_marker.copied_from(out) == original
 
 
 def test_a_mid_run_import_never_deletes_a_fork(tmp_path: Path) -> None:

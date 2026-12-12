@@ -1,8 +1,10 @@
 # Mistral as a built-in provider
 
-Status: proposal, 12 Dec 2026. Nothing here is built. Mockup: [`mockups/mistral-settings-states.html`](mockups/mistral-settings-states.html).
+Status: proposal, 12 Dec 2026. Nothing here is built. **Owner ruling, 12 Dec 2026: ship behind a flag while quality is tested (§6).** Mockup: [`mockups/mistral-settings-states.html`](mockups/mistral-settings-states.html).
 
 Mistral already works as an inner provider of any-llm (`--llm any-llm`, `mistral:mistral-large-latest`; [design-any-llm.md](design-any-llm.md)): CLI only, behind the optional `bristlenose[any-llm]` extra, not in the Mac app. This makes it the seventh built-in provider (Claude, ChatGPT, Azure OpenAI, Gemini, Local, any-llm, then Mistral) and retires the any-llm route for Mistral only. any-llm keeps its other inner providers.
+
+**Why (owner, 12 Dec 2026).** The owner is convinced Mistral is serious and that its models will improve, and expects it to be an important niche player: a European provider, with visible London presence, for researchers whose clients ask where the data goes. That is a reason to build it now and a reason not to oversell it: the only measured quality (Large, Oct 2026) is a step below Sonnet, and its EU residency and zero-retention terms are unverified [?]. Say "a European provider option" in product copy, never "private" or "sovereign", until the terms are read and recorded (CLAUDE.md: Bristlenose does not pitch itself as privacy-first, and the analysis is still an outbound call).
 
 **Evidence marks.** **[W]** measured on the 23 Oct 2026 paid walk (`design-any-llm-models.md` §3.2). **[C file]** read from code. **[R]** verified by the 12 Dec 2026 web research (`mistralai/client-python` README, issue #279, PR #335, PyPI). **[?]** unverified: this cloud session could not reach mistral.ai, and the research found nothing on these. Every [?] is a spike item, not a fact.
 
@@ -13,7 +15,8 @@ Mistral already works as an inner provider of any-llm (`--llm any-llm`, `mistral
 | 1 | SDK | **(a) the `openai` SDK with `base_url=https://api.mistral.ai/v1`.** No new dependency, already in the sidecar spec, the Ollama path works this way. Fall back to **(b) `mistralai`** if the spike shows a gap. | Spike |
 | 2 | Id and name | `mistral` as the config value, "Mistral" in user text. No aliases. | Owner |
 | 3 | Default model | Chosen from a measured native run on the FOSSDA interviews, as Gemini and ChatGPT were. Large unless measured otherwise (Small drops required fields on long output [W]). | Spike |
-| 4 | Existing users | Migrate `anyllm` + `mistral:*` to `mistral`, and adopt the stored `anyllm_mistral` key so nobody re-enters it. | Owner |
+| 4 | Existing users | Migrate `anyllm` + `mistral:*` to `mistral`, and adopt the stored `anyllm_mistral` key so nobody re-enters it. | Owner (at flag removal) |
+| 5 | Release | **Behind a parked-feature flag** until quality is measured (§6). | Owner ruling, 12 Dec 2026 |
 
 Why (a) over (b): option (b) means a PyInstaller hiddenimport for the sidecar, a CVE-tracking cost on the Snap and Copr wheelhouses, and the `httpx2` quirk (§3.2). Why a spike first: Mistral's own SDK is the documented path, and OpenAI-compatibility on `json_schema`, error shapes and `finish_reason` is unverified [?].
 
@@ -42,7 +45,7 @@ Phase 1 traps the walk review already paid for (`design-any-llm-models.md` §5):
 - A native `mistral` row starts "untested" in `pipeline_view/catalogue.py`: the catalogue rates a route, not a model.
 - Free-tier key help says a paid top-up is needed: Mistral's free plan has no API quota [W].
 
-**Phase 2, migration.** A settings migration from `anyllm` + `mistral:*`, started with `scripts/new-migration.py`, held to `docs/design-schema-evolution.md`. Decide what `use mistral:<model>` does for anyone who typed it before.
+**Phase 2, migration (at flag removal, §6, not before: while flagged, any-llm's Mistral route keeps working untouched).** A settings migration from `anyllm` + `mistral:*`, started with `scripts/new-migration.py`, held to `docs/design-schema-evolution.md`. Decide what `use mistral:<model>` does for anyone who typed it before.
 
 **Phase 3, Mac app.** `LLMProvider.swift` (case, name, icon, default, models, links); `KeychainHelper.swift` (service name, env-var name, `sharedWithCLI`) with `tests/test_swift_python_contract.py` failing on disagreement; `LLMValidator.swift` (probe `GET api.mistral.ai/v1/models`, status mapping); `NetworkBlock.swift`, `BristlenoseShared.swift` (`cloudProviders`, key shape: Mistral keys have no distinctive prefix [?]); `PipelineRunner.swift` regexes; `LLMSettingsView`, `AIConsentView`, `ProviderProblem`, `FailureMessage`, `SidebarSubtitleText`, `EventLogReader`; the sidecar spec only under option (b). Reuse the existing key-only pane; invent no new UX (R114 gate).
 
@@ -111,7 +114,8 @@ Rules that follow:
 - **Do not use the shipped rate-limit sentence for the free plan.** "Try again in a minute" is wrong for a permanent zero.
 - **No "no quota" category.** It is a five-site change across the Swift mirrors and 21 locales, and the remedy (add credit) is the same as out of credit.
 - **Classify on the structured signal first** (code, then header, then message, then status), as the classifier header requires. Never on the status alone: a 429 is both a throttle and the free-plan wall.
-- **Scope the new rule to Mistral**, like the Anthropic and OpenAI billing rules, so another provider's 429 never gets a top-up story.
+- **Key the new rule to Mistral's wire signal, not to a Mistral-only idea.** "This plan has nothing to spend" is a general class, and the classifier already holds its precedent: an OpenAI account with no credit gets a 429 `insufficient_quota`, classified `OUT_OF_CREDIT` (`failure_classifier.py`). What is Mistral-specific is only how it says so (a limit of 0 in a response header, on an otherwise ordinary 429) and that its free plan is zero rather than capped. Each provider gets its own arm keyed on its own signal, so a 429 elsewhere never gets a top-up story.
+- **A free tier with a real cap is a different thing and stays `RATE_LIMITED`.** Gemini folds rate limit, quota and free-tier cap into one `RESOURCE_EXHAUSTED`, so we say "rate limit reached" and do not invent a top-up (`failure_classifier.py` header); OpenRouter's free models (50 requests a day until $10 has been bought, [W]) are the same shape. The test for the Mistral arm is "the limit is zero and permanent", not "it is a free plan". Free-tier key help is then per provider: Gemini's tier is usable for a trial (check its data terms first), Mistral's is not.
 - **A content block is `ContentBlockedError`, never an empty reply** (`llm/gotchas.md`), once the spike shows what Mistral returns.
 
 ## 5. Open points for the owner
@@ -121,3 +125,26 @@ Rules that follow:
 3. Whether to migrate any-llm Mistral users automatically (decision 4) or leave them on any-llm.
 4. The default model, from the measured native run.
 5. Whether the free plan should be refused at `configure` time when the spike shows a reliable signal, or only reported after a run.
+
+## 6. Shipping behind a flag
+
+Ruled by the owner on 12 Dec 2026: build all of it, keep it out of researchers' sight until the quality run says it is good enough. The mechanism follows `docs/design-feature-flags.md` §1, §6 and §7 (a parked flag, "not good enough yet", never `#if DEBUG` and never a bare env var).
+
+**One flag, two spellings, one meaning.**
+
+- **Python:** a `Config` field `experimental_mistral: bool = False`, spelled like the two that ship (`experimental_codebook_lab`, `experimental_chat_lens`), so the Mac host can pass `BRISTLENOSE_EXPERIMENTAL_MISTRAL=1` to the sidecar and `tests/test_env_name_parity.py` is satisfied (Swift may only set what Python reads). The feature-flags doc advises a `bristlenose/feature_flags.py` with `DEFAULTS` and `reset_feature_flags()` for a third Python flag and notes it is unexercised: take that shape if the owner prefers; the Config-field spelling is the smaller step and matches both shipped flags.
+- **Swift:** a `BristlenoseFlags` key (`mistralProvider`), default off in every build configuration including DEBUG, read by views through `@AppStorage`, flipped with `defaults write app.bristlenose mistralProvider -bool YES`, plus a Diagnostics toggle so a TestFlight tester can flip it from the app. When on, the host sets the Python env above.
+
+**What the flag hides** (discovery only): the provider's row in Settings and the consent text; `configure mistral`, `use mistral`, `--llm mistral` and the first-run guidance line; the `doctor` rows; the pipeline catalogue entry; the README, man page and `--help` mentions (docs follow the ship, not the build).
+
+**What it must not touch:** the any-llm Mistral route, which keeps working exactly as today, and every other provider.
+
+**A flagged-off run that names Mistral fails closed.** If `llm_provider=mistral` reaches a build with the flag off (a copied `.env`, a stale preference), refuse the run with a plain message, never fall back to another provider and never warn and continue (`design-feature-flags.md` §7, last row). A researcher's transcripts must not go to a provider they did not choose.
+
+**Test discipline, both required in the same file** (feature-flags §1): flag forced on for the tests that specify Mistral's behaviour (Phase 5); and the shipped state asserted separately, with the flag off, that none of the hidden surfaces appear and that a Mistral-named run refuses. The Swift suite runs against the shipped state (default off) so it cannot pass only because a flag is on.
+
+**What the flag does not do.** It does not make the data flow acceptable by itself: when the flag is on, transcripts go to Mistral. While it is limited to internal testers that is a known audience; before any external tester or release, the three privacy and terms pages and the consent text must be edited (Phase 6), and the Experiment-plan training notice needs the owner's wording.
+
+**Exit criteria (owner to set; proposed measures).** Run the Phase 0 method natively and decide against: timecode-in-turn (Large was 80% against Sonnet's 93-94% [W]); quote count and length; invented screens; AutoCode calibration; faith; cost per interview; and the spike's verified answers on residency and retention. Then, in one change: delete the flag (a flag left behind is a key whose leftover `false` hides the feature), run the Phase 2 migration, write the Phase 6 docs, and bump the minor.
+
+**If quality does not arrive,** the flag is also the retirement path: the code stays parked, the any-llm route covers the long tail, and nothing user-facing was ever promised.

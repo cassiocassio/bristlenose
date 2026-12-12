@@ -283,9 +283,9 @@ table.strings td.new{color:#ffd479;}
 <tr><td>Row while copying</td><td>Copying · 38%</td><td>shipped (<code>copying</code>)</td></tr>
 <tr><td>Row menu while copying</td><td>Cancel Copy</td><td>shipped (<code>cancelCopy</code>)</td></tr>
 <tr><td>No room, title and message</td><td>Not enough disk space · This copy needs 14.2 GB free, but only 3.1 GB is available on the destination volume.</td><td>shipped (<code>copyDiskSpace…</code>)</td></tr>
-<tr><td>No room, button</td><td>Choose Another Place…</td><td class="new">new</td></tr>
+<tr><td>No room, button</td><td>Choose Another Location…</td><td class="new">new</td></tr>
 <tr><td>No room, button</td><td>Update This Project</td><td>approved 12 Dec</td></tr>
-<tr><td>Save panel, message</td><td>There isn’t room beside the original. Choose another place for the copy.</td><td class="new">new</td></tr>
+<tr><td>Save panel, message</td><td>There isn’t room beside the original. Choose another location for the copy.</td><td class="new">new</td></tr>
 <tr><td>Save panel, button</td><td>Copy</td><td class="new">new</td></tr>
 <tr><td>Failure, title</td><td>Couldn’t copy “Checkout study”</td><td class="new">new</td></tr>
 <tr><td>Failure, causes</td><td>One of its recordings wasn’t downloaded to this Mac in time. · It’s being analysed right now. · (the error’s own sentence)</td><td class="new">new (first follows shipped <code>cloud_fetch</code>)</td></tr>
@@ -345,12 +345,12 @@ const S={
      'In Finder the two folders sit side by side as if duplicated there (the selection in the Finder frame is only to point at it). The original’s modification date doesn’t move: nothing in it was written.',
      'The copy is the one updated by the beta; a released version later opening the copy refuses it with the approved “A beta of Bristlenose 0.52 updated this project” line. The original still opens anywhere.']},
  noroom:{label:'6 No room beside it',cap:'6 · Space checked before anything is written, and there isn’t enough beside the original',
-   html:()=>win(ORIG+OTHER,'',alertBox('Not enough disk space','This copy needs 14.2 GB free, but only 3.1 GB is available on the destination volume.',[['Choose Another Place…',1],['Update This Project',0],['Cancel',0]])),
+   html:()=>win(ORIG+OTHER,'',alertBox('Not enough disk space','This copy needs 14.2 GB free, but only 3.1 GB is available on the destination volume.',[['Choose Another Location…',1],['Update This Project',0],['Cancel',0]])),
    notes:['Replaces the approved “no room” alert, which asked before the copy could know where it was going. The title and message are the drag-in copy’s shipped ones.',
      'Only on a disk that can’t clone: beside the original on an APFS disk the copy is a clone and needs almost nothing, so this doesn’t appear there.',
-     'Choose Another Place… is the default (it keeps the original safe); Update This Project stays available but never on Return. The ellipsis: the button opens a panel (HIG).']},
- elsewhere:{label:'7 Another place',cap:'7 · Only after Choose Another Place…: the save panel New Project uses',
-   html:()=>win(ORIG+OTHER,'','<div class="dim"></div><div class="sheet save"><div class="msg">There isn’t room beside the original. Choose another place for the copy.</div>'+
+     'Choose Another Location… is the default (it keeps the original safe); Update This Project stays available but never on Return. The ellipsis: the button opens a panel (HIG).']},
+ elsewhere:{label:'7 Another location',cap:'7 · Only after Choose Another Location…: the save panel New Project uses',
+   html:()=>win(ORIG+OTHER,'','<div class="dim"></div><div class="sheet save"><div class="msg">There isn’t room beside the original. Choose another location for the copy.</div>'+
      '<div class="rows"><label>Save As:</label><span class="field">Interviews copy</span><label>Tags:</label><span class="field" style="color:var(--tertiary)">&nbsp;</span>'+
      '<label>Where:</label><span class="pop"><span class="fold"></span>Backup ⌄</span></div><div class="foot"><span class="sp"></span><span class="pbtn">Cancel</span><span class="pbtn def">Copy</span></div></div>'),
    notes:['The one place the researcher chooses a location, because the default one can’t take it. The compact save panel New Project already shows, name prefilled as Finder would name it.',

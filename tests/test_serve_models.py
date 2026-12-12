@@ -106,6 +106,7 @@ class TestTableCreation:
         "project_framework_states",
         "tag_overview_states",
         "alembic_version",
+        "study_format",  # who last changed the format (migration 031)
     }
 
     def test_all_tables_exist(self, engine) -> None:  # type: ignore[no-untyped-def]

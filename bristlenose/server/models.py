@@ -832,6 +832,25 @@ class TagOverviewState(Base):
     updated_at: Mapped[datetime] = mapped_column(default=func.now())
 
 
+class StudyFormatRecord(Base):
+    """Which build last created or upgraded this study's format (R8, migration 031).
+
+    One row (``id`` 1), written by ``db.run_migrations`` in the upgrade's own
+    transaction. Read by a build too old to open the study, through a read-only
+    connection, so its refusal can name who made the study newer. Facts only: the
+    build's version and git build, and its migration head.
+    """
+
+    __tablename__ = "study_format"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    version: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    build: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    head: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    channel: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    written_at: Mapped[datetime] = mapped_column(default=func.now(), server_default=func.now())
+
+
 class ElaborationCache(Base):
     """Cached LLM-generated signal elaboration.
 

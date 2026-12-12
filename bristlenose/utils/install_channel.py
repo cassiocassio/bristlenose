@@ -17,9 +17,37 @@ any-llm).
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from itertools import pairwise
 from pathlib import Path
+
+#: The Mac app's channels, set by Swift for its sidecar (``DistributionChannel.swift``):
+#: ``store`` is the App Store and TestFlight, one binary that can't tell which it is.
+DESKTOP_CHANNELS = frozenset({"store", "dmg", "debug"})
+DESKTOP_CHANNEL_ENV = "_BRISTLENOSE_DISTRIBUTION_CHANNEL"
+
+
+def writer_channel() -> str:
+    """How the running build reached this machine, as a study's format record keeps it.
+
+    The Mac's three (``store``, ``dmg``, ``debug``) from the variable Swift sets; then
+    ``source`` for a git checkout (a development build, like ``debug``); then ``snap``
+    or ``rpm`` from the install's own marker, and ``install_channel()``'s four. Never
+    raises: an unknown answer is ``pip``, the plainest (docs/design-schema-evolution.md
+    plan step 6).
+    """
+    mac = os.environ.get(DESKTOP_CHANNEL_ENV, "")
+    if mac in DESKTOP_CHANNELS:
+        return mac
+    from bristlenose._build import _from_generated, build_sha
+
+    if _from_generated() is None and build_sha() != "unknown":
+        return "source"
+    from bristlenose.doctor_fixes import detect_install_method
+
+    method = detect_install_method()
+    return method if method in ("snap", "rpm") else install_channel()
 
 
 def install_channel() -> str:

@@ -19,7 +19,7 @@ from sqlalchemy.pool import StaticPool
 if TYPE_CHECKING:
     from alembic.config import Config
 
-    from bristlenose.server.study_format import Probe
+    from bristlenose.server.study_format import LastWriter, Probe
 
 logger = logging.getLogger(__name__)
 
@@ -338,7 +338,27 @@ class StudyIsNewerError(RuntimeError):
     at a version this build can't read (``persisted_register.newer_files``). Opening it
     would mean guessing at a format we have not seen, so it is refused. Carries no
     path and no study content.
+
+    ``last_writer`` is the study's format record when it has one (plan step 6), so
+    the refusal can name who made it newer; ``copy`` is the pre-upgrade copy that
+    build made, if one is still there (a development build's refusal offers it).
     """
+
+    def __init__(self, message: str, last_writer: LastWriter | None = None,
+                 copy: Path | None = None) -> None:
+        super().__init__(message)
+        self.last_writer = last_writer
+        self.copy = copy
+
+
+def _newer(message: str, db_path: Path | str | None) -> StudyIsNewerError:
+    """The refusal for a newer study, carrying what its database says about its writer."""
+    from bristlenose.server.study_format import copy_made_by, read_last_writer
+
+    if db_path in (None, "", ":memory:"):
+        return StudyIsNewerError(message)
+    writer = read_last_writer(Path(db_path))  # type: ignore[arg-type]
+    return StudyIsNewerError(message, writer, copy_made_by(Path(db_path), writer))  # type: ignore[arg-type]
 
 
 def _alembic_config() -> Config:
@@ -425,6 +445,7 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
         install_copy,
         make_copy,
         missing_baseline,
+        record_writer,
         repair_legacy_baseline,
     )
 
@@ -474,7 +495,7 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
                 if revision is not None and revision not in known:
                     # A newer build stamped it, perhaps while this one waited for the
                     # lock. Refused before any copy is kept or anything is written.
-                    raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
+                    raise _newer("This study's database is from a newer Bristlenose.", path)
                 short = missing_baseline(tables, columns_of)
                 wanted = (back_up_first and file_backed and dbapi is not None
                           and (revision != head or bool(short)))
@@ -520,8 +541,8 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
                     command.upgrade(alembic_cfg, "head")
                 except CommandError as exc:
                     if "locate revision" in str(exc):
-                        raise StudyIsNewerError(
-                            "This study's database is from a newer Bristlenose."
+                        raise _newer(
+                            "This study's database is from a newer Bristlenose.", path
                         ) from exc
                     raise
             elif tables - {"alembic_version"}:
@@ -529,6 +550,11 @@ def run_migrations(engine: Engine, *, back_up_first: bool = False) -> None:
                 command.upgrade(alembic_cfg, "head")
             else:
                 command.stamp(alembic_cfg, "head")
+            if (revision != head or short) and "study_format" in set(
+                    inspect(connection).get_table_names()):
+                # The format changed: say who changed it (R8, plan step 6), in this
+                # same transaction, so the record and the format can't disagree.
+                record_writer(lambda sql, params: connection.execute(text(sql), params), head)
             if dbapi is not None:
                 ok = dbapi.execute("PRAGMA integrity_check").fetchone()[0]
                 fk_after = dbapi.execute("PRAGMA foreign_key_check").fetchall()
@@ -572,7 +598,8 @@ def refuse_a_newer_study(output_dir: Path) -> None:
     # schema used to read as absent, so this build could mint the study a new id.
     for tree in trees:
         if newer_files(tree):
-            raise StudyIsNewerError("This study has files from a newer Bristlenose.")
+            raise _newer("This study has files from a newer Bristlenose.",
+                         tree / ".bristlenose" / "bristlenose.db")
     files = [tree / ".bristlenose" / "bristlenose.db" for tree in trees]
     files = [f for f in files if f.is_file()]
     if not files:
@@ -584,7 +611,7 @@ def refuse_a_newer_study(output_dir: Path) -> None:
         except (sqlite3.Error, OSError):
             continue  # unreadable here: init_db, or the recovery, will say so
         if found.format is StudyFormat.NEWER:
-            raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
+            raise _newer("This study's database is from a newer Bristlenose.", db_file)
 
 
 _UNREADABLE = ("Bristlenose can't read this study's database, so it left it alone. "
@@ -622,7 +649,7 @@ def init_db(engine: Engine) -> None:
         logger.error("could not read the study's database: %s", exc, exc_info=True)
         raise NotAStudyError(_UNREADABLE) from exc
     if found.format is StudyFormat.NEWER:
-        raise StudyIsNewerError("This study's database is from a newer Bristlenose.")
+        raise _newer("This study's database is from a newer Bristlenose.", engine.url.database)
     if found.format is StudyFormat.NOT_A_STUDY:
         raise NotAStudyError(
             "This study's database file wasn't made by Bristlenose, so Bristlenose "

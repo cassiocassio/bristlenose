@@ -237,6 +237,7 @@ MINTED: dict[tuple[str, str], str] = {
     ("quotes", "durable_id"): "a migration mints a durable id for each quote that had none",
     ("sessions", "first_imported_at"): "a migration stamps sessions that had no import time",
     ("tag_overview_states", "updated_at"): "029 seeds its rows with the time it ran",
+    ("study_format", "written_at"): "an upgrade records when it changed the format",
 }
 
 

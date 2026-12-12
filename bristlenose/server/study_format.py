@@ -48,6 +48,86 @@ logger = logging.getLogger(__name__)
 BACKUP_PREFIX = "pre-upgrade-from-"
 
 
+#: ``PRAGMA application_id``: "BRNS" as a big-endian integer (R8). Migration 031 sets
+#: it and keeps its own copy of the number (R5); a test holds the two equal.
+APPLICATION_ID = 0x42524E53
+
+
+@dataclass(frozen=True)
+class LastWriter:
+    """The build that last created or upgraded a study's format (``study_format``)."""
+
+    version: str
+    build: str
+    head: str
+    channel: str
+
+
+def read_last_writer(db_path: Path) -> LastWriter | None:
+    """The study's format record, read without writing, or None.
+
+    None for a study from before the record (0.50 and older), a missing or damaged
+    file, or an empty table: a refusal then says "a newer Bristlenose", as it always
+    did. Never raises; a refusal must not fail for want of its detail.
+    """
+    try:
+        if not db_path.is_file():
+            return None
+        con = sqlite3.connect(read_only_uri(db_path), uri=True)
+        try:
+            row = con.execute(
+                "select version, build, head, channel from study_format where id = 1"
+            ).fetchone()
+        finally:
+            con.close()
+    except (sqlite3.Error, OSError):
+        return None
+    if row is None:
+        return None
+    return LastWriter(*(str(v or "") for v in row))
+
+
+def record_writer(execute: Callable[[str, dict[str, object]], object], head: str) -> None:
+    """Overwrite the record with this build, inside the caller's upgrade transaction.
+
+    Called only when the format changed (a new study, an upgrade, a baseline repair),
+    so the record names who last changed it, not who last opened it.
+    """
+    from bristlenose import __version__
+    from bristlenose._build import build_sha
+    from bristlenose.utils.install_channel import writer_channel
+
+    build = build_sha()
+    execute(
+        "INSERT OR REPLACE INTO study_format (id, version, build, head, channel, written_at)"
+        " VALUES (1, :version, :build, :head, :channel, :written_at)",
+        {"version": __version__, "build": "" if build == "unknown" else build,
+         "head": head, "channel": writer_channel(),
+         "written_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")},
+    )
+    execute("DELETE FROM study_format WHERE id != 1", {})
+
+
+def copy_made_by(db_path: Path, writer: LastWriter | None) -> Path | None:
+    """The newest pre-upgrade copy that ``writer``'s own build made, or None.
+
+    A development build's refusal offers that copy (owner, 12 Dec 2026): it is the
+    study as it was before that build changed it. Matched on the git build, so a copy
+    made by another build, or one with no readable record, is never offered.
+    """
+    if writer is None or not writer.build:
+        return None
+    found: list[tuple[str, Path]] = []
+    for copy in db_path.parent.glob(f"{BACKUP_PREFIX}*.sqlite"):
+        try:
+            record = json.loads(record_path(copy).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and record.get("build") == writer.build:
+            found.append((str(record.get("made_at", "")), copy))
+    return max(found)[1] if found else None
+
+
 def backup_path(db_path: Path, revision: str | None) -> Path:
     return db_path.with_name(f"{BACKUP_PREFIX}{revision or 'pre-alembic'}.sqlite")
 

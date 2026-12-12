@@ -1208,6 +1208,9 @@ struct ContentView: View {
             if seed?.project == nil, let scene = ScreenshotScene.active,
                let target = projectIndex.projects.first(where: { $0.name == scene.project }) {
                 seed = WindowSeed.fresh(project: target.id, lens: scene.lens)
+                // A window opened with no value may not keep a written seed, so select directly too.
+                if selection.isEmpty { selection = [.project(target.id)] }
+                NSLog("screenshot scene: selected \(target.name)")
             }
             #endif
             if selection.isEmpty {

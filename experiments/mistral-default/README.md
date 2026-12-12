@@ -16,10 +16,19 @@ of hands-on time plus unattended runs; expected spend under €5 (extrapolated f
 - [ ] **Public data only, for the whole spike.** FOSSDA and the test sessions. The Experiment plan may
       train on requests (Oct walk), and what the paid plan does by default is one of the things
       this spike must read (§C). Never send a real participant's transcript.
-- [ ] **Two keys if you can:** (a) a fresh account, **not** topped up, to capture the free-plan wall
-      before it disappears; (b) a topped-up key (one-off €10 turned quota on in October). Do §A.0 with (a)
-      first, then top up.
-- [ ] If the console offers a spend limit, set it to €10.
+- [ ] **Keys.** The existing account is already funded (€10.00 bought 23 Oct 2026, credit history showed €10.00
+      remaining on 12 Dec, auto-recharge disabled, credits show no expiry): use it for key (b). **Do not top up
+      again.** Key (a), for the free-plan wall (§A.0), needs a **second, never-funded account** (a new organisation
+      under another email), because this one can no longer show it. If you would rather not create one, skip A.0
+      and say so in the record; the October capture (429, `x-ratelimit-limit-req-minute: 0`) stands.
+- [ ] **Billing semantics first (2 minutes).** The October walk recorded about €0.13 of spend, yet the billing page
+      still shows the full €10.00 remaining. Before trusting "under €5" read the console's **Usage** page
+      and note: does usage appear there, and when does it reduce the credit balance (per request, daily,
+      monthly invoice)? Record the answer; it decides whether a spend limit protects you, and what Bristlenose
+      can honestly say about "out of credit" (a balance that never falls cannot run out at the call).
+- [ ] **Limits.** Open the console's **Billing > Limits** and **API > Rate limits** pages and record what they let you
+      set (a spend cap? per-key limits? per-model tokens per minute) and your current tier. Set a spend cap if one
+      exists.
 - [ ] Keys go in the shell only: `read -rs MISTRAL_API_KEY && export MISTRAL_API_KEY` (and
       `MISTRAL_FREE_KEY` for (a)). Never in a file in the repo; never pasted into this chat.
 - [ ] Captures go in a gitignored folder: `export SPIKE=trial-runs/mistral-spike && mkdir -p $SPIKE`.
@@ -33,7 +42,7 @@ of hands-on time plus unattended runs; expected spend under €5 (extrapolated f
 Use `curl -sS -D $SPIKE/<n>.headers -o $SPIKE/<n>.body -w '%{http_code}\n'` so status, **all response
 headers** and body are kept apart. Record each as one line in the results table.
 
-- [ ] **A.0 free plan wall (key a, before top-up).** `POST /v1/chat/completions` with the smallest
+- [ ] **A.0 free plan wall (key a, second unfunded account only).** `POST /v1/chat/completions` with the smallest
       model and `max_tokens: 5`. Expect 429. Record: status, body (`code`, message), and the headers,
       especially `x-ratelimit-limit-req-minute` and whether `Retry-After` exists. **Then
       `GET /v1/models` with the same key: 200 or not?** This decides whether the Settings probe can
@@ -98,7 +107,10 @@ Record each answer with the **page URL, the date read and a short quote** (so th
       available, how is it enabled (per workspace? by request?), and what does it cost? Which
       sub-processors? What does the **Experiment** plan do differently?
 - [ ] **Rate-limit tiers:** how a workspace moves between them, and what "per model, tokens per minute" means
-      in practice at the Large tier.
+      in practice at the Large tier (the **API > Rate limits** page lists yours).
+- [ ] **The console's own Privacy pages** (the sidebar has one under API and one under Vibe): read the **API** one and
+      record exactly what each setting says and its current state on this account (any training, logging or
+      retention toggle). That page is the most direct answer to "what happens to a transcript".
 - [ ] **API key format** (any prefix or fixed length?). The Mac key-shape check depends on it.
 - [ ] Whether the console has **spend limits** and per-key limits.
 

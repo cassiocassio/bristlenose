@@ -1515,7 +1515,22 @@
     "unknownBody": "Знайдено незавершений аналіз, але Mac, на якому його запущено, не вдалося перевірити.",
     "consequence": "Це дослідження не можна переглядати чи редагувати тут.",
     "anotherMac": "іншому Mac",
-    "todayAt": "сьогодні о {{time}}"
+    "todayAt": "сьогодні о {{time}}",
+    "newerRow": "Потрібна новіша версія Bristlenose",
+    "developmentRow": "Оновлено збіркою для розробки",
+    "titleRelease": "Відкрито в Bristlenose {{version}}",
+    "titleReleaseCLI": "Відкрито в Bristlenose {{version}} для командного рядка",
+    "titleBeta": "Відкрито в бета-версії Bristlenose {{version}}",
+    "titleDevelopment": "Відкрито в збірці для розробки",
+    "titleUnknown": "Відкрито в новішій версії Bristlenose",
+    "bodyRelease": "Цей проєкт востаннє оновив Bristlenose {{version}}, і ця версія не може його відкрити.",
+    "bodyReleaseCLI": "Цей проєкт востаннє оновив Bristlenose {{version}} для командного рядка, і ця версія не може його відкрити.",
+    "bodyBeta": "Цей проєкт оновила бета-версія Bristlenose {{version}}, тож відкрити його може лише ця бета-версія або новіша версія.",
+    "bodyDevelopment": "Цей проєкт востаннє оновила збірка Bristlenose для розробки ({{version}}, збірка {{build}}), і жодна випущена версія поки не може його відкрити.",
+    "bodyDevelopmentNoBuild": "Цей проєкт востаннє оновила збірка Bristlenose для розробки ({{version}}), і жодна випущена версія поки не може його відкрити.",
+    "bodyUnknown": "Цей проєкт востаннє оновила новіша версія Bristlenose, і ця версія не може його відкрити.",
+    "updateToOpen": "Оновіть Bristlenose, щоб відкрити його.",
+    "copyKept": "Копію, зроблену до цього оновлення, збережено."
   },
   "runBanner": {
     "finished": "\u0410\u043d\u0430\u043b\u0456\u0437 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u043e",

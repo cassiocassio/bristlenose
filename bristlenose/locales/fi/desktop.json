@@ -1415,7 +1415,22 @@
     "unknownBody": "Löytyi keskeneräinen analyysi, mutta sen käynnistänyttä Macia ei voitu vahvistaa.",
     "consequence": "Tätä tutkimusta ei voi katsella eikä muokata tässä.",
     "anotherMac": "toisella Macilla",
-    "todayAt": "tänään klo {{time}}"
+    "todayAt": "tänään klo {{time}}",
+    "newerRow": "Vaatii uudemman Bristlenosen",
+    "developmentRow": "Kehitysversion päivittämä",
+    "titleRelease": "Avattu Bristlenose {{version}} -versiolla",
+    "titleReleaseCLI": "Avattu komentorivin Bristlenose {{version}} -versiolla",
+    "titleBeta": "Avattu Bristlenose {{version}} -beetalla",
+    "titleDevelopment": "Avattu kehitysversiolla",
+    "titleUnknown": "Avattu uudemmalla Bristlenosella",
+    "bodyRelease": "Bristlenose {{version}} päivitti tämän projektin viimeksi, eikä tämä versio voi avata sitä.",
+    "bodyReleaseCLI": "Komentorivin Bristlenose {{version}} päivitti tämän projektin viimeksi, eikä tämä versio voi avata sitä.",
+    "bodyBeta": "Bristlenose {{version}} -beeta päivitti tämän projektin, joten vain se beeta tai myöhempi versio voi avata sen.",
+    "bodyDevelopment": "Bristlenosen kehitysversio ({{version}}, koontiversio {{build}}) päivitti tämän projektin viimeksi, eikä mikään julkaistu versio voi vielä avata sitä.",
+    "bodyDevelopmentNoBuild": "Bristlenosen kehitysversio ({{version}}) päivitti tämän projektin viimeksi, eikä mikään julkaistu versio voi vielä avata sitä.",
+    "bodyUnknown": "Uudempi Bristlenose päivitti tämän projektin viimeksi, eikä tämä versio voi avata sitä.",
+    "updateToOpen": "Päivitä Bristlenose avataksesi sen.",
+    "copyKept": "Ennen tätä päivitystä tehty kopio säilytettiin."
   },
   "runBanner": {
     "finished": "Analyysi valmis",

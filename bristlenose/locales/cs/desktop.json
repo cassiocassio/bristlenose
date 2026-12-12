@@ -1496,7 +1496,22 @@
     "unknownBody": "Byla nalezena nedokončená analýza, ale Mac, který ji spustil, se nepodařilo ověřit.",
     "consequence": "Tuto studii zde nelze zobrazit ani upravovat.",
     "anotherMac": "jiném Macu",
-    "todayAt": "dnes v {{time}}"
+    "todayAt": "dnes v {{time}}",
+    "newerRow": "Vyžaduje novější Bristlenose",
+    "developmentRow": "Aktualizováno vývojovou verzí",
+    "titleRelease": "Otevřeno v Bristlenose {{version}}",
+    "titleReleaseCLI": "Otevřeno v Bristlenose {{version}} pro příkazový řádek",
+    "titleBeta": "Otevřeno v betaverzi Bristlenose {{version}}",
+    "titleDevelopment": "Otevřeno ve vývojové verzi",
+    "titleUnknown": "Otevřeno v novějším Bristlenose",
+    "bodyRelease": "Tento projekt naposledy aktualizoval Bristlenose {{version}} a tato verze ho nedokáže otevřít.",
+    "bodyReleaseCLI": "Tento projekt naposledy aktualizoval Bristlenose {{version}} pro příkazový řádek a tato verze ho nedokáže otevřít.",
+    "bodyBeta": "Tento projekt aktualizovala betaverze Bristlenose {{version}}, takže ho otevře jen tato betaverze nebo novější verze.",
+    "bodyDevelopment": "Tento projekt naposledy aktualizovala vývojová verze Bristlenose ({{version}}, sestavení {{build}}) a žádná vydaná verze ho zatím nedokáže otevřít.",
+    "bodyDevelopmentNoBuild": "Tento projekt naposledy aktualizovala vývojová verze Bristlenose ({{version}}) a žádná vydaná verze ho zatím nedokáže otevřít.",
+    "bodyUnknown": "Tento projekt naposledy aktualizoval novější Bristlenose a tato verze ho nedokáže otevřít.",
+    "updateToOpen": "Chcete-li ho otevřít, aktualizujte Bristlenose.",
+    "copyKept": "Kopie z doby před touto aktualizací byla zachována."
   },
   "runBanner": {
     "finished": "Anal\u00fdza dokon\u010dena",

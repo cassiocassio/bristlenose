@@ -107,6 +107,15 @@ struct ProjectDiagnosticPopover: View {
             if autocodeFailure != nil {
                 // The AutoCode variant offers Copy alone (below).
                 EmptyView()
+            } else if let copy = startupRefusal?.copyURL(
+                projectFolder: URL(fileURLWithPath: project.path, isDirectory: true)) {
+                // A development build's refusal reveals the copy it left (approved 12 Dec 2026).
+                Button(i18n.t("desktop.menu.project.showInFinder")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([copy])
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize(horizontal: true, vertical: false)
             } else if startupRefusal == nil, state.needsFolderAccess, let onLocate {
                 Button(i18n.t("desktop.chrome.locate")) { onLocate() }
                     .buttonStyle(.bordered)
@@ -210,12 +219,7 @@ struct ProjectDiagnosticPopover: View {
     @ViewBuilder
     private func popoverBodyForCurrentState() -> some View {
         if let startupRefusal {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(startupRefusal.detail(using: i18n))
-                Text(startupRefusal.consequence(using: i18n))
-            }
-            .font(.callout)
-            .textSelection(.enabled)
+            refusalBody(startupRefusal)
         } else if let autocodeFailure {
             autocodeBody(autocodeFailure)
         } else if let reportCrash {
@@ -280,6 +284,15 @@ struct ProjectDiagnosticPopover: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func refusalBody(_ refusal: StudyStartupRefusal) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(refusal.detail(using: i18n))
+            if let consequence = refusal.consequence(using: i18n) { Text(consequence) }
+        }
+        .font(.callout)
+        .textSelection(.enabled)
+    }
+
     @ViewBuilder
     private func popoverBodyForPipelineState() -> some View {
         switch state {
@@ -287,12 +300,7 @@ struct ProjectDiagnosticPopover: View {
             bucketsBody(summary: summary)
         case .failed(let message, let category):
             if let refusal = message.startupRefusal {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(refusal.detail(using: i18n))
-                    Text(refusal.consequence(using: i18n))
-                }
-                .font(.callout)
-                .textSelection(.enabled)
+                refusalBody(refusal)
             } else {
                 degradedBody(message: message, category: category)
             }

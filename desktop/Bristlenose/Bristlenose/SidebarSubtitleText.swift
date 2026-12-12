@@ -30,7 +30,7 @@ enum SidebarSubtitleText {
             // Text + glyph both derive from `availability` (`:234`).
             return availability.subtitle(using: i18n)
         case .failed(let message, let category):
-            if let refusal = message.startupRefusal { return refusal.headline(using: i18n) }
+            if let refusal = message.startupRefusal { return refusal.rowLabel(using: i18n) }
             // **Not the summary.** `.failed` used to pass Python's raw sentence
             // straight through — "All topic segmentation calls failed." is 36
             // chars against a ~22-char row budget, so it truncated mid-phrase in

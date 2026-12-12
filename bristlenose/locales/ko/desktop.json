@@ -1365,7 +1365,22 @@
     "unknownBody": "완료되지 않은 분석이 발견되었지만, 분석을 시작한 Mac을 확인할 수 없습니다.",
     "consequence": "이 연구는 여기에서 보거나 편집할 수 없습니다.",
     "anotherMac": "다른 Mac",
-    "todayAt": "오늘 {{time}}"
+    "todayAt": "오늘 {{time}}",
+    "newerRow": "최신 Bristlenose 필요",
+    "developmentRow": "개발 빌드로 업데이트됨",
+    "titleRelease": "Bristlenose {{version}}에서 열림",
+    "titleReleaseCLI": "명령줄용 Bristlenose {{version}}에서 열림",
+    "titleBeta": "Bristlenose {{version}} 베타에서 열림",
+    "titleDevelopment": "개발 빌드에서 열림",
+    "titleUnknown": "최신 Bristlenose에서 열림",
+    "bodyRelease": "이 프로젝트는 마지막으로 Bristlenose {{version}}에서 업데이트되어 이 버전으로는 열 수 없습니다.",
+    "bodyReleaseCLI": "이 프로젝트는 마지막으로 명령줄용 Bristlenose {{version}}에서 업데이트되어 이 버전으로는 열 수 없습니다.",
+    "bodyBeta": "이 프로젝트는 Bristlenose {{version}} 베타에서 업데이트되어 해당 베타 또는 이후 버전에서만 열 수 있습니다.",
+    "bodyDevelopment": "이 프로젝트는 마지막으로 Bristlenose 개발 빌드({{version}}, 빌드 {{build}})에서 업데이트되어 아직 출시된 버전으로는 열 수 없습니다.",
+    "bodyDevelopmentNoBuild": "이 프로젝트는 마지막으로 Bristlenose 개발 빌드({{version}})에서 업데이트되어 아직 출시된 버전으로는 열 수 없습니다.",
+    "bodyUnknown": "이 프로젝트는 마지막으로 최신 Bristlenose에서 업데이트되어 이 버전으로는 열 수 없습니다.",
+    "updateToOpen": "열려면 Bristlenose를 업데이트하세요.",
+    "copyKept": "해당 업데이트 이전의 사본이 보관되었습니다."
   },
   "runBanner": {
     "finished": "\ubd84\uc11d\uc774 \uc644\ub8cc\ub418\uc5c8\uc2b5\ub2c8\ub2e4",

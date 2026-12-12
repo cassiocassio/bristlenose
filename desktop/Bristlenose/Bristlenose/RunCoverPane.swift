@@ -115,18 +115,9 @@ struct RunCoverPane: View {
         summary: PipelineSummary?
     ) -> some View {
         if let refusal = sentence.startupRefusal {
-            ContentUnavailableView {
-                Label(refusal.headline(using: i18n), systemImage: "exclamationmark.triangle")
-            } description: {
-                VStack(spacing: 12) {
-                    Text(refusal.detail(using: i18n))
-                    Text(refusal.consequence(using: i18n))
-                }
-            } actions: {
-                Button(i18n.t("desktop.boot.retry"), action: onRetryStartup)
-                    .keyboardShortcut(.defaultAction)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            StartupRefusalPane(refusal: refusal,
+                               projectFolder: URL(fileURLWithPath: project.path, isDirectory: true),
+                               retry: onRetryStartup)
         } else {
             ContentUnavailableView {
                 Label(i18n.t("desktop.chrome.failedTitle"), systemImage: "exclamationmark.triangle")

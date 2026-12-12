@@ -1415,7 +1415,22 @@
     "unknownBody": "Er is een onvoltooide analyse gevonden, maar de Mac die deze heeft gestart kon niet worden geverifieerd.",
     "consequence": "Dit onderzoek kan hier niet worden bekeken of bewerkt.",
     "anotherMac": "een andere Mac",
-    "todayAt": "vandaag om {{time}}"
+    "todayAt": "vandaag om {{time}}",
+    "newerRow": "Nieuwere Bristlenose nodig",
+    "developmentRow": "Bijgewerkt door een ontwikkelversie",
+    "titleRelease": "Geopend met Bristlenose {{version}}",
+    "titleReleaseCLI": "Geopend met Bristlenose {{version}} voor de opdrachtregel",
+    "titleBeta": "Geopend met een bèta van Bristlenose {{version}}",
+    "titleDevelopment": "Geopend met een ontwikkelversie",
+    "titleUnknown": "Geopend met een nieuwere Bristlenose",
+    "bodyRelease": "Bristlenose {{version}} heeft dit project als laatste bijgewerkt en deze versie kan het niet openen.",
+    "bodyReleaseCLI": "Bristlenose {{version}} voor de opdrachtregel heeft dit project als laatste bijgewerkt en deze versie kan het niet openen.",
+    "bodyBeta": "Een bèta van Bristlenose {{version}} heeft dit project bijgewerkt, dus alleen die bèta of een latere versie kan het openen.",
+    "bodyDevelopment": "Een ontwikkelversie van Bristlenose ({{version}}, build {{build}}) heeft dit project als laatste bijgewerkt en nog geen uitgebrachte versie kan het openen.",
+    "bodyDevelopmentNoBuild": "Een ontwikkelversie van Bristlenose ({{version}}) heeft dit project als laatste bijgewerkt en nog geen uitgebrachte versie kan het openen.",
+    "bodyUnknown": "Een nieuwere Bristlenose heeft dit project als laatste bijgewerkt en deze versie kan het niet openen.",
+    "updateToOpen": "Werk Bristlenose bij om het te openen.",
+    "copyKept": "Er is een kopie van vóór die update bewaard."
   },
   "runBanner": {
     "finished": "Analyse voltooid",

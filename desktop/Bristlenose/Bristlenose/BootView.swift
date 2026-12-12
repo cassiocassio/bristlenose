@@ -45,6 +45,9 @@ struct BootView: View {
     /// no argument.
     var project: UUID? = nil
 
+    /// The study's folder, where a refusal can point at a file in it.
+    var projectFolder: URL? = nil
+
     @EnvironmentObject var i18n: I18n
     @State private var detailsExpanded = false
     @EnvironmentObject var serveFleet: ServeFleet
@@ -124,18 +127,7 @@ struct BootView: View {
         message: FailureMessage, retry: @escaping () -> Void, sendFeedback: @escaping () -> Void
     ) -> some View {
         if let refusal = message.startupRefusal {
-            ContentUnavailableView {
-                Label(refusal.headline(using: i18n), systemImage: "exclamationmark.triangle")
-            } description: {
-                VStack(spacing: 12) {
-                    Text(refusal.detail(using: i18n))
-                    Text(refusal.consequence(using: i18n))
-                }
-            } actions: {
-                Button(i18n.t("desktop.boot.retry"), action: retry)
-                    .keyboardShortcut(.defaultAction)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            StartupRefusalPane(refusal: refusal, projectFolder: projectFolder, retry: retry)
         } else {
             ContentUnavailableView {
                 Label(statusText, systemImage: "exclamationmark.triangle")

@@ -260,7 +260,7 @@ struct ProjectRow: View {
             // `SidebarSubtitleText.text` for why (row budget is ~22 chars; the
             // summary goes to the popover). Kept identical to the shipped
             // AppKit cell so the retired row can't disagree with it.
-            let text = message.startupRefusal?.headline(using: i18n)
+            let text = message.startupRefusal?.rowLabel(using: i18n)
                 ?? SidebarSubtitleText.failedText(
                     category: category, provider: message.vars["provider"],
                     messageKey: message.key, i18n: i18n)

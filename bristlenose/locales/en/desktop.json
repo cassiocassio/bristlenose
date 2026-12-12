@@ -1420,7 +1420,22 @@
     "unknownBody": "An unfinished analysis was found, but the Mac that started it could not be verified.",
     "consequence": "This study cannot be viewed or edited here.",
     "anotherMac": "another Mac",
-    "todayAt": "today at {{time}}"
+    "todayAt": "today at {{time}}",
+    "newerRow": "Needs a newer Bristlenose",
+    "developmentRow": "Updated by a development build",
+    "titleRelease": "Opened by Bristlenose {{version}}",
+    "titleReleaseCLI": "Opened by Bristlenose {{version}} for the command line",
+    "titleBeta": "Opened by a beta of Bristlenose {{version}}",
+    "titleDevelopment": "Opened by a development build",
+    "titleUnknown": "Opened by a newer Bristlenose",
+    "bodyRelease": "Bristlenose {{version}} last updated this project, and this version can’t open it.",
+    "bodyReleaseCLI": "Bristlenose {{version}} for the command line last updated this project, and this version can’t open it.",
+    "bodyBeta": "A beta of Bristlenose {{version}} updated this project, so only that beta or a later version can open it.",
+    "bodyDevelopment": "A development build of Bristlenose ({{version}}, build {{build}}) last updated this project, and no released version can open it yet.",
+    "bodyDevelopmentNoBuild": "A development build of Bristlenose ({{version}}) last updated this project, and no released version can open it yet.",
+    "bodyUnknown": "A newer Bristlenose last updated this project, and this version can’t open it.",
+    "updateToOpen": "Update Bristlenose to open it.",
+    "copyKept": "A copy from before that update was kept."
   },
   "runBanner": {
     "finished": "Analysis finished",

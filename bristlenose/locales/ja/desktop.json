@@ -1365,7 +1365,22 @@
     "unknownBody": "未完了の分析が見つかりましたが、それを開始した Mac を確認できませんでした。",
     "consequence": "この調査は、ここでは表示も編集もできません。",
     "anotherMac": "別の Mac",
-    "todayAt": "今日 {{time}}"
+    "todayAt": "今日 {{time}}",
+    "newerRow": "新しい Bristlenose が必要",
+    "developmentRow": "開発ビルドで更新済み",
+    "titleRelease": "Bristlenose {{version}} で開かれました",
+    "titleReleaseCLI": "コマンドライン版 Bristlenose {{version}} で開かれました",
+    "titleBeta": "Bristlenose {{version}} のベータ版で開かれました",
+    "titleDevelopment": "開発ビルドで開かれました",
+    "titleUnknown": "新しい Bristlenose で開かれました",
+    "bodyRelease": "このプロジェクトは最後に Bristlenose {{version}} で更新されたため、このバージョンでは開けません。",
+    "bodyReleaseCLI": "このプロジェクトは最後にコマンドライン版 Bristlenose {{version}} で更新されたため、このバージョンでは開けません。",
+    "bodyBeta": "このプロジェクトは Bristlenose {{version}} のベータ版で更新されたため、そのベータ版かそれ以降のバージョンでしか開けません。",
+    "bodyDevelopment": "このプロジェクトは最後に Bristlenose の開発ビルド（{{version}}、ビルド {{build}}）で更新されたため、リリース済みのバージョンではまだ開けません。",
+    "bodyDevelopmentNoBuild": "このプロジェクトは最後に Bristlenose の開発ビルド（{{version}}）で更新されたため、リリース済みのバージョンではまだ開けません。",
+    "bodyUnknown": "このプロジェクトは最後に新しい Bristlenose で更新されたため、このバージョンでは開けません。",
+    "updateToOpen": "開くには Bristlenose をアップデートしてください。",
+    "copyKept": "その更新前のコピーが保管されています。"
   },
   "runBanner": {
     "finished": "\u5206\u6790\u304c\u5b8c\u4e86\u3057\u307e\u3057\u305f",

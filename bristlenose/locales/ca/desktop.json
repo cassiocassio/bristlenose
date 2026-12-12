@@ -1415,7 +1415,22 @@
     "unknownBody": "S'ha trobat una anàlisi sense acabar, però no s'ha pogut verificar el Mac que la va iniciar.",
     "consequence": "Aquest estudi no es pot veure ni editar aquí.",
     "anotherMac": "un altre Mac",
-    "todayAt": "avui a les {{time}}"
+    "todayAt": "avui a les {{time}}",
+    "newerRow": "Necessita un Bristlenose més recent",
+    "developmentRow": "Actualitzat per una versió de desenvolupament",
+    "titleRelease": "Obert amb Bristlenose {{version}}",
+    "titleReleaseCLI": "Obert amb Bristlenose {{version}} per a la línia d'ordres",
+    "titleBeta": "Obert amb una beta de Bristlenose {{version}}",
+    "titleDevelopment": "Obert amb una versió de desenvolupament",
+    "titleUnknown": "Obert amb un Bristlenose més recent",
+    "bodyRelease": "Bristlenose {{version}} va actualitzar aquest projecte per última vegada i aquesta versió no el pot obrir.",
+    "bodyReleaseCLI": "Bristlenose {{version}} per a la línia d'ordres va actualitzar aquest projecte per última vegada i aquesta versió no el pot obrir.",
+    "bodyBeta": "Una beta de Bristlenose {{version}} va actualitzar aquest projecte, així que només aquesta beta o una versió posterior el pot obrir.",
+    "bodyDevelopment": "Una versió de desenvolupament de Bristlenose ({{version}}, compilació {{build}}) va actualitzar aquest projecte per última vegada i encara cap versió publicada no el pot obrir.",
+    "bodyDevelopmentNoBuild": "Una versió de desenvolupament de Bristlenose ({{version}}) va actualitzar aquest projecte per última vegada i encara cap versió publicada no el pot obrir.",
+    "bodyUnknown": "Un Bristlenose més recent va actualitzar aquest projecte per última vegada i aquesta versió no el pot obrir.",
+    "updateToOpen": "Actualitza Bristlenose per obrir-lo.",
+    "copyKept": "S'ha conservat una còpia d'abans d'aquella actualització."
   },
   "runBanner": {
     "finished": "An\u00e0lisi acabada",

@@ -91,7 +91,7 @@ def test_the_boot_pane_opens_its_own_windows_sheet() -> None:
     # this window's flag, the sidebar ladybug's door, never a broadcast.
     view = _sources()["ContentView.swift"]
     start = view.index("BootView(phase: .failed(")
-    call = view[start : view.index("project: project.id)", start)]
+    call = view[start : view.index("project: project.id", start)]
     assert "showingFeedbackSheet = true" in call
     assert "NotificationCenter" not in call
     assert "isRetry: true" in call

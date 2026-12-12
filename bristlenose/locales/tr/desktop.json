@@ -1415,7 +1415,22 @@
     "unknownBody": "Tamamlanmamış bir analiz bulundu ancak onu başlatan Mac doğrulanamadı.",
     "consequence": "Bu çalışma burada görüntülenemez veya düzenlenemez.",
     "anotherMac": "başka bir Mac",
-    "todayAt": "bugün saat {{time}}"
+    "todayAt": "bugün saat {{time}}",
+    "newerRow": "Daha yeni bir Bristlenose gerekiyor",
+    "developmentRow": "Bir geliştirme sürümü tarafından güncellendi",
+    "titleRelease": "Bristlenose {{version}} ile açıldı",
+    "titleReleaseCLI": "Komut satırı için Bristlenose {{version}} ile açıldı",
+    "titleBeta": "Bristlenose {{version}} beta sürümüyle açıldı",
+    "titleDevelopment": "Bir geliştirme sürümüyle açıldı",
+    "titleUnknown": "Daha yeni bir Bristlenose ile açıldı",
+    "bodyRelease": "Bu projeyi en son Bristlenose {{version}} güncelledi ve bu sürüm onu açamıyor.",
+    "bodyReleaseCLI": "Bu projeyi en son komut satırı için Bristlenose {{version}} güncelledi ve bu sürüm onu açamıyor.",
+    "bodyBeta": "Bu projeyi Bristlenose {{version}} beta sürümü güncelledi, bu yüzden onu yalnızca o beta ya da daha yeni bir sürüm açabilir.",
+    "bodyDevelopment": "Bu projeyi en son Bristlenose’un bir geliştirme sürümü ({{version}}, yapı {{build}}) güncelledi ve henüz yayımlanmış hiçbir sürüm onu açamıyor.",
+    "bodyDevelopmentNoBuild": "Bu projeyi en son Bristlenose’un bir geliştirme sürümü ({{version}}) güncelledi ve henüz yayımlanmış hiçbir sürüm onu açamıyor.",
+    "bodyUnknown": "Bu projeyi en son daha yeni bir Bristlenose güncelledi ve bu sürüm onu açamıyor.",
+    "updateToOpen": "Açmak için Bristlenose’u güncelleyin.",
+    "copyKept": "O güncellemeden önceki bir kopya saklandı."
   },
   "runBanner": {
     "finished": "Analiz tamamland\u0131",

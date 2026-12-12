@@ -330,3 +330,71 @@ struct StudyStartupRefusalPipelineTests {
     }
 }
 
+
+/// A study a newer Bristlenose updated (plan step 6): Python sends the facts, the Mac
+/// words them as approved in docs/mockups/newer-study-refusal.html (12 Dec 2026).
+@MainActor
+@Suite("Newer-study refusal words")
+struct NewerStudyRefusalTests {
+    private func parse(_ json: String) throws -> StudyStartupRefusal {
+        try #require(StudyStartupRefusal.fromLine(StudyStartupRefusal.prefix + json))
+    }
+
+    @Test("A release on the Mac: the row says less than the popover, and says to update")
+    func release() throws {
+        let value = try parse(#"{"reason":"newer_study","writer_kind":"release","writer_version":"0.99.0","writer_build":"abc","writer_on_mac":true,"copy":null}"#)
+        #expect(value.writer == .release)
+        #expect(value.rowLabel(using: I18n()) == "Needs a newer Bristlenose")
+        #expect(value.headline(using: I18n()) == "Opened by Bristlenose 0.99")
+        #expect(String(value.detail(using: I18n()).characters)
+            == "Bristlenose 0.99 last updated this project, and this version can’t open it.")
+        #expect(value.consequence(using: I18n()) == "Update Bristlenose to open it.")
+        #expect(value.copyName == nil)
+    }
+
+    @Test("The command line names its side; a beta says only that beta or later opens it")
+    func otherSides() throws {
+        let cli = try parse(#"{"reason":"newer_study","writer_kind":"release","writer_version":"0.99.0","writer_on_mac":false}"#)
+        #expect(cli.headline(using: I18n()) == "Opened by Bristlenose 0.99 for the command line")
+        let beta = try parse(#"{"reason":"newer_study","writer_kind":"beta","writer_version":"0.99.0","writer_on_mac":true}"#)
+        #expect(beta.headline(using: I18n()) == "Opened by a beta of Bristlenose 0.99")
+        #expect(beta.consequence(using: I18n()) == nil)
+        let unknown = try parse(#"{"reason":"newer_study","writer_kind":"unknown"}"#)
+        #expect(unknown.headline(using: I18n()) == "Opened by a newer Bristlenose")
+        #expect(unknown.consequence(using: I18n()) == "Update Bristlenose to open it.")
+    }
+
+    @Test("A development build names its build and points at its copy, only a copy's name")
+    func development() throws {
+        let value = try parse(#"{"reason":"newer_study","writer_kind":"development","writer_version":"0.50.0","writer_build":"3f9c2a1","writer_on_mac":true,"copy":"pre-upgrade-from-029.sqlite"}"#)
+        #expect(value.rowLabel(using: I18n()) == "Updated by a development build")
+        #expect(value.headline(using: I18n()) == "Opened by a development build")
+        #expect(String(value.detail(using: I18n()).characters).contains("(0.50.0, build 3f9c2a1)"))
+        #expect(value.consequence(using: I18n()) == "A copy from before that update was kept.")
+        let folder = URL(fileURLWithPath: "/Studies/Checkout", isDirectory: true)
+        #expect(value.copyURL(projectFolder: folder)?.path
+            == "/Studies/Checkout/bristlenose-output/.bristlenose/pre-upgrade-from-029.sqlite")
+        for hostile in ["../../etc/passwd", "pre-upgrade-from-029.sqlite/../x.sqlite", "bristlenose.db"] {
+            let bad = StudyStartupRefusal(reason: .newerStudy, machineName: nil, startedAt: nil,
+                                          writerKind: "development", writerVersion: "0.50.0",
+                                          writerBuild: "3f9c2a1", writerOnMac: true, copy: hostile)
+            #expect(bad.copyName == nil, "\(hostile)")
+            #expect(bad.consequence(using: I18n()) == nil)
+        }
+    }
+
+    @Test("A release in this app's own minor keeps its patch, so the two can be told apart")
+    func shortVersion() {
+        #expect(StudyStartupRefusal.shortVersion("0.52.0", ours: "0.50.2") == "0.52")
+        #expect(StudyStartupRefusal.shortVersion("0.50.3", ours: "0.50.2") == "0.50.3")
+        #expect(StudyStartupRefusal.shortVersion("garbage", ours: "0.50.2") == "garbage")
+    }
+
+    @Test("The existing refusals keep their words")
+    func existingUnchanged() {
+        let foreign = StudyStartupRefusal(reason: .foreign, machineName: "Home Mac", startedAt: nil)
+        #expect(foreign.writer == nil)
+        #expect(foreign.rowLabel(using: I18n()) == "Started on another Mac")
+        #expect(foreign.consequence(using: I18n()) == "This study cannot be viewed or edited here.")
+    }
+}

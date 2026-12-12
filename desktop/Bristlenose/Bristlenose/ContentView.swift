@@ -4340,7 +4340,8 @@ struct ContentView: View {
                             feedbackSheetMode = .problem(initialMessage:
                                 BootView.problemReportMessage(for: error, i18n: i18n))
                             showingFeedbackSheet = true
-                        }), project: project.id)
+                        }), project: project.id,
+                        projectFolder: URL(fileURLWithPath: project.path, isDirectory: true))
                     }
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: bridgeHandler.isReady)

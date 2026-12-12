@@ -1415,7 +1415,22 @@
     "unknownBody": "Det ble funnet en uferdig analyse, men Macen som startet den, kunne ikke bekreftes.",
     "consequence": "Denne studien kan ikke vises eller redigeres her.",
     "anotherMac": "en annen Mac",
-    "todayAt": "i dag kl. {{time}}"
+    "todayAt": "i dag kl. {{time}}",
+    "newerRow": "Krever en nyere Bristlenose",
+    "developmentRow": "Oppdatert av en utviklingsversjon",
+    "titleRelease": "Åpnet med Bristlenose {{version}}",
+    "titleReleaseCLI": "Åpnet med Bristlenose {{version}} for kommandolinjen",
+    "titleBeta": "Åpnet med en beta av Bristlenose {{version}}",
+    "titleDevelopment": "Åpnet med en utviklingsversjon",
+    "titleUnknown": "Åpnet med en nyere Bristlenose",
+    "bodyRelease": "Bristlenose {{version}} oppdaterte dette prosjektet sist, og denne versjonen kan ikke åpne det.",
+    "bodyReleaseCLI": "Bristlenose {{version}} for kommandolinjen oppdaterte dette prosjektet sist, og denne versjonen kan ikke åpne det.",
+    "bodyBeta": "En beta av Bristlenose {{version}} oppdaterte dette prosjektet, så bare den betaen eller en nyere versjon kan åpne det.",
+    "bodyDevelopment": "En utviklingsversjon av Bristlenose ({{version}}, bygg {{build}}) oppdaterte dette prosjektet sist, og ingen utgitt versjon kan åpne det ennå.",
+    "bodyDevelopmentNoBuild": "En utviklingsversjon av Bristlenose ({{version}}) oppdaterte dette prosjektet sist, og ingen utgitt versjon kan åpne det ennå.",
+    "bodyUnknown": "En nyere Bristlenose oppdaterte dette prosjektet sist, og denne versjonen kan ikke åpne det.",
+    "updateToOpen": "Oppdater Bristlenose for å åpne det.",
+    "copyKept": "En kopi fra før den oppdateringen ble beholdt."
   },
   "runBanner": {
     "finished": "Analysen er ferdig",

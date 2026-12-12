@@ -1365,7 +1365,22 @@
     "unknownBody": "找到一項未完成的分析，但無法確認啟動它的 Mac。",
     "consequence": "這個研究無法在這裡檢視或編輯。",
     "anotherMac": "另一部 Mac",
-    "todayAt": "今天 {{time}}"
+    "todayAt": "今天 {{time}}",
+    "newerRow": "需要較新版本的 Bristlenose",
+    "developmentRow": "已由開發版本更新",
+    "titleRelease": "已由 Bristlenose {{version}} 開啟",
+    "titleReleaseCLI": "已由命令列版 Bristlenose {{version}} 開啟",
+    "titleBeta": "已由 Bristlenose {{version}} Beta版開啟",
+    "titleDevelopment": "已由開發版本開啟",
+    "titleUnknown": "已由較新版本的 Bristlenose 開啟",
+    "bodyRelease": "此專案最後由 Bristlenose {{version}} 更新，此版本無法開啟。",
+    "bodyReleaseCLI": "此專案最後由命令列版 Bristlenose {{version}} 更新，此版本無法開啟。",
+    "bodyBeta": "此專案已由 Bristlenose {{version}} Beta版更新，因此只有該 Beta版或更新的版本能開啟。",
+    "bodyDevelopment": "此專案最後由 Bristlenose 的開發版本（{{version}}，建置版本 {{build}}）更新，目前沒有已發佈的版本能開啟。",
+    "bodyDevelopmentNoBuild": "此專案最後由 Bristlenose 的開發版本（{{version}}）更新，目前沒有已發佈的版本能開啟。",
+    "bodyUnknown": "此專案最後由較新版本的 Bristlenose 更新，此版本無法開啟。",
+    "updateToOpen": "請更新 Bristlenose 以開啟此專案。",
+    "copyKept": "已保留該次更新前的副本。"
   },
   "runBanner": {
     "finished": "\u5206\u6790\u5df2\u5b8c\u6210",

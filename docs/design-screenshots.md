@@ -97,6 +97,8 @@ Docs are English-only today and meant to be translated one day. Cost of staying 
 
 Each phase ships something useful on its own.
 
+**Order, set by the owner on 12 Dec 2026.** The store set is the small part of the work, and it can be rerun the way it was made on 29 Nov for the next store release, so it does **not** gate anything and needs no new pipeline first. The big jobs are the **homepage rows and carousels** (twelve rows, about twenty images, all hand-made on the old IKEA data, none with alt text) and then **every docs page** (about forty pages, 88 numbered steps, one page illustrated today). The pipeline is built for those, and the store set is moved onto it afterwards, so that the later bimonthly rebuild comes free. The catalogue of what each homepage row and docs page needs is `docs/design-screenshots-catalogue.md`. Read the phases below in this order: **0, then 1 (web shots, now aimed at the homepage and docs), then 2 (native), 3 (states), then the store rebuild, then 4 and 5.**
+
 0. **Rules.** Mark the deprecations in `design-docs-system.md`; the deny-list and shot checker; decide storage.
 1. **Web docs shots, English, light and dark.** A frozen public English study, a Playwright driver, a shot bundle and manifest the website repo consumes. Needs no app hook.
 2. **The scene hook and native English.** A spike first (does a Debug build run in the guest?), then the hook, the nine 29 Nov store frames rebuilt from scenes and compared with the hand-made set, the compositor, the contact sheet, native docs shots.

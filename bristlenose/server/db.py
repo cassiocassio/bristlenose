@@ -355,10 +355,11 @@ def _newer(message: str, db_path: Path | str | None) -> StudyIsNewerError:
     """The refusal for a newer study, carrying what its database says about its writer."""
     from bristlenose.server.study_format import copy_made_by, read_last_writer
 
-    if db_path in (None, "", ":memory:"):
+    if db_path is None or db_path in ("", ":memory:"):
         return StudyIsNewerError(message)
-    writer = read_last_writer(Path(db_path))  # type: ignore[arg-type]
-    return StudyIsNewerError(message, writer, copy_made_by(Path(db_path), writer))  # type: ignore[arg-type]
+    db_file = Path(db_path)
+    writer = read_last_writer(db_file)
+    return StudyIsNewerError(message, writer, copy_made_by(db_file, writer))
 
 
 def _alembic_config() -> Config:

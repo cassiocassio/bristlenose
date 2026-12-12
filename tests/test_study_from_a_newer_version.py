@@ -3,7 +3,8 @@
 Opening a study in an older Bristlenose (an un-upgraded Homebrew or pip CLI, an older Mac
 build) after a newer one had migrated its database made Alembic raise "Can't locate revision"
 out of ``create_app``: a traceback, the report never opened, and the researcher thought the
-study was broken. Beta behaviour, decided 1 Nov 2026: say it in one line and exit 2. What a
+study was broken. Beta behaviour, decided 1 Nov 2026: say it in one line and exit 2; since 12 Dec 2026
+the line names who made the study newer (tests/test_newer_study_words.py). What a
 released version promises about this is a separate, post-v1 question
 (docs/design-upgrades-and-compatibility.md).
 """
@@ -27,6 +28,7 @@ def _stamp_from_the_future(db_file: Path) -> None:
     # engine, which refuses to commit into a study at a revision it doesn't ship.
     con = sqlite3.connect(db_file)
     con.execute("UPDATE alembic_version SET version_num = 'zz_from_the_future'")
+    con.execute("UPDATE study_format SET version = '0.99.0', build = '', channel = 'brew'")
     con.commit()
     con.close()
 
@@ -58,5 +60,8 @@ def test_serve_says_one_line_and_exits_2(tmp_path: Path, capsys: pytest.CaptureF
         _create_admitted_app(project, False, False)
     assert exit_info.value.exit_code == 2
     out = " ".join(capsys.readouterr().out.split())
-    assert "This study was opened by a newer Bristlenose. Update to open it." in out
+    from bristlenose import __version__
+
+    assert (f"Bristlenose 0.99 last updated this project, and this version ({__version__}) "
+            "can\u2019t open it.") in out
     assert "Traceback" not in out

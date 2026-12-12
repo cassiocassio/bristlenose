@@ -36,6 +36,7 @@ if TYPE_CHECKING:  # imported lazily at runtime; mypy still resolves the name
     from fastapi import FastAPI
 
     from bristlenose.config import BristlenoseSettings
+    from bristlenose.server.db import StudyIsNewerError
     from bristlenose.status import ProjectStatus
     from bristlenose.timing import PipelineEvent, TimingEstimator
     from bristlenose.utils.study_startup import StudyStartupRefusedError
@@ -217,9 +218,8 @@ def _refuse_unsafe_study(output_dir: Path) -> None:
     # would refuse it as an unverifiable analysis rather than say "update" (review, 11 Dec).
     try:
         refuse_a_newer_study(output_dir)
-    except StudyIsNewerError:
-        _say(MessageKind.ERROR, "This study was opened by a newer Bristlenose. Update to open it.")
-        raise typer.Exit(2) from None
+    except StudyIsNewerError as exc:
+        _refuse_newer_study(exc)
     try:
         require_study_startup(output_dir)
     except StudyStartupRefusedError as exc:
@@ -240,6 +240,32 @@ def _exit_startup_refusal(exc: StudyStartupRefusedError) -> NoReturn:
     raise typer.Exit(STUDY_STARTUP_REFUSAL_EXIT_CODE) from exc
 
 
+def _refuse_newer_study(exc: StudyIsNewerError) -> NoReturn:
+    """Name who made the study newer and say what to do (plan step 6, R8).
+
+    The Mac gets the facts on one machine line and says it in its own words; the
+    terminal gets the approved English (``utils/newer_study.py``).
+    """
+    from rich.markup import escape
+
+    from bristlenose import __version__
+    from bristlenose.utils.install_channel import writer_channel
+    from bristlenose.utils.newer_study import desktop_facts, terminal_lines
+    from bristlenose.utils.study_startup import STUDY_STARTUP_REFUSAL_EXIT_CODE
+
+    lines = terminal_lines(exc, writer_channel(), __version__)
+    hosted = os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1"
+    if hosted:
+        import json
+
+        console.print("@study-startup-refused " + json.dumps(desktop_facts(exc), ensure_ascii=False),
+                      markup=False, highlight=False, soft_wrap=True)
+    _say(MessageKind.ERROR, escape(lines[0]))
+    for line in lines[1:]:
+        console.print("  " + line, markup=False, highlight=False)
+    raise typer.Exit(STUDY_STARTUP_REFUSAL_EXIT_CODE if hosted else 2) from exc
+
+
 def _create_admitted_app(project_dir: Path | None, dev: bool, verbose: bool) -> FastAPI:
     """Keep a second factory-level refusal on the same native/CLI error path."""
     from bristlenose.server.app import create_app
@@ -251,10 +277,9 @@ def _create_admitted_app(project_dir: Path | None, dev: bool, verbose: bool) -> 
         return create_app(project_dir=project_dir, dev=dev, verbose=verbose)
     except StudyStartupRefusedError as exc:
         _exit_startup_refusal(exc)
-    except StudyIsNewerError:
-        # An older build on a newer study (N147): one line, not Alembic's traceback.
-        _say(MessageKind.ERROR, "This study was opened by a newer Bristlenose. Update to open it.")
-        raise typer.Exit(2) from None
+    except StudyIsNewerError as exc:
+        # An older build on a newer study (N147): who made it newer, not a traceback.
+        _refuse_newer_study(exc)
     except (StudyUpgradeError, NotAStudyError) as exc:
         # Refused or rolled back, the study unchanged (docs/design-schema-evolution.md
         # R10). The message is written for the researcher; the cause is in the log.

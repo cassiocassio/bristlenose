@@ -22,7 +22,7 @@ Why (a) over (b): option (b) means a PyInstaller hiddenimport for the sidecar, a
 
 ## 2. Phases
 
-**Phase 0, spike (on the owner's machine; half a day).** One live structured-output call through both SDKs. Record, in `docs/research/mistral-<month>-2026.md`:
+**Phase 0, spike (on the owner's machine; half a day). The runnable plan is [`experiments/mistral-default/README.md`](../experiments/mistral-default/README.md).** One live structured-output call through both SDKs. Record, in `docs/research/mistral-<month>-2026.md`:
 
 - Does `response_format: json_schema` with `strict` work through the `openai` SDK; what does a schema Mistral refuses return (compare DeepSeek's 400 and the `json_object` fallback, [W]).
 - Which params are refused (`max_completion_tokens` vs `max_tokens`, `temperature`, `stream_options`, extra fields).

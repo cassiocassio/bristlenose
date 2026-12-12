@@ -1203,6 +1203,7 @@ struct ContentView: View {
             // restored windows come back on five studies rather than five
             // copies of whichever was selected last.
             #if DEBUG
+            NSLog("screenshot scene: onAppear seed.project=\(String(describing: seed?.project)) known=\(projectIndex.projects.map(\.name))")
             // A screenshot scene names the study and lens this window lands on.
             if seed?.project == nil, let scene = ScreenshotScene.active,
                let target = projectIndex.projects.first(where: { $0.name == scene.project }) {

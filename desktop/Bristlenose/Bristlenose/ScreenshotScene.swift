@@ -79,6 +79,7 @@ struct ScreenshotScene: Codable, Equatable {
     static let active: ScreenshotScene? = {
         let scene = fromEnvironment()
         scene?.applyAppearance()
+        NSLog("screenshot scene: \(scene == nil ? "none" : "active \(scene!.project)/\(scene!.lens)")")
         return scene
     }()
 

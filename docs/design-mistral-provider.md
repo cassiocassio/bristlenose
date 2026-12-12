@@ -26,10 +26,21 @@ Why (a) over (b): option (b) means a PyInstaller hiddenimport for the sidecar, a
 - `finish_reason` for truncation and for a content block; the `model_length` error shape.
 - Whether `GET /v1/models` answers 200 for a free-plan key (decides §4.2).
 - Whether the 429 header `x-ratelimit-limit-req-minute` reaches the exception, on each SDK.
+- The default-model measurement reuses the walks' method (`design-any-llm-models.md` §1): three FOSSDA interviews (right screen count is 0) and the 18-minute UX session, Sonnet 4.6 run twice as the reference (its A-vs-B agreement, 90% and 85%, is the noise floor no model can beat), scored on faith, coverage overlap, timecode-in-turn and invented screens. Large's cost was never split from Small's, so measure it.
 - Model list, context windows, structured-output support per model, verified prices, key format, retirement dates.
 - Magistral (reasoning) models: is `content` a list of chunks rather than a string.
 
 **Phase 1, Python core.** `providers.py` (`ProviderSpec`, `CredentialSpec`); `config.py` (`mistral_api_key`, aliases `BRISTLENOSE_MISTRAL_API_KEY` / `MISTRAL_API_KEY`, key-field map, `_populate_keys_from_keychain`); `llm/client.py` (`_analyze_mistral`, lazy import, timeout, our own retry loop, endpoint and key maps, dispatch); `llm/pricing.py`, `billing_hints.py`, `failure_classifier.py`, `telemetry.py`; `preflight/api_key.py` (`_validate_mistral`, `_SUPPORTED_PROVIDERS`); `doctor.py` and `doctor_fixes.py` (key row, host probe, `api_key_missing_mistral`, `api_key_invalid_mistral`); `cli.py` (`configure`, `use`, first-run guidance, and the "For Mistral, OpenRouter and others" hint at line 700, which becomes wrong); cohort baselines; `output_language.py`, `run_lifecycle.py`, `events.py`, `pipeline_view/catalogue.py` and its fixtures, `server/status_page.py`, `server/run_inspector.py`.
+
+Phase 1 traps the walk review already paid for (`design-any-llm-models.md` §5):
+
+- Log a provider error as status and message, never its body, and never the reply text at stage sites: a body can carry the transcript back (`58dc0deed`).
+- Escape provider text in CLI warning lines (`markup=False` or `escape()`); `[name]` is eaten and a stray `[/b]` can crash a run after the paid calls (`f61c62c8a`).
+- Salvage keeps a reply only when more quotes pass than fail, and is tested through the Mistral call path, not only the helper (`35fa67388`).
+- Match a thinking refusal by its own words, never a model id (`663399814`); and never send `reasoning_effort="low"` (gotcha 3).
+- A `.env` can outrank `use` and `configure`; `configure mistral` must name the overriding file, and walks pass `--llm` (`ac926c395`).
+- A native `mistral` row starts "untested" in `pipeline_view/catalogue.py`: the catalogue rates a route, not a model.
+- Free-tier key help says a paid top-up is needed: Mistral's free plan has no API quota [W].
 
 **Phase 2, migration.** A settings migration from `anyllm` + `mistral:*`, started with `scripts/new-migration.py`, held to `docs/design-schema-evolution.md`. Decide what `use mistral:<model>` does for anyone who typed it before.
 
@@ -37,7 +48,7 @@ Why (a) over (b): option (b) means a PyInstaller hiddenimport for the sidecar, a
 
 **Phase 4, frontend, locales, links.** `SettingsModal.tsx` config-reference row; any new string in all 21 full locales (`check-locales.py --strict`); `provider-links.json` first, then `scripts/check-provider-links.py` and `tests/test_provider_links.py`; check the vendor-terms rule for "Mistral".
 
-**Phase 5, tests.** `tests/test_mistral.py` modelled on `test_gemini.py`; extend `test_providers`, `test_provider_horror_scenarios`, `test_provider_resolution`, `test_credentials`, `test_doctor`, `test_preflight_api_key`, `test_llm_failure_classifier`; Swift `LLMProviderTests`, `LLMValidatorTests`, `ActiveProviderChoiceTests`, `ProviderNotSetUpTests`, `FailureCategory*`, `ModelUnavailable*`. Add Mistral to `scripts/test-providers-live.py` and `check-providers-live.py` (paid, opt-in). Prove each new test can fail.
+**Phase 5, tests.** `tests/test_mistral.py` modelled on `test_gemini.py`; extend `test_providers`, `test_provider_horror_scenarios`, `test_provider_resolution`, `test_credentials`, `test_doctor`, `test_preflight_api_key`, `test_llm_failure_classifier`; Swift `LLMProviderTests`, `LLMValidatorTests`, `ActiveProviderChoiceTests`, `ProviderNotSetUpTests`, `FailureCategory*`, `ModelUnavailable*`. Add Mistral to `scripts/test-providers-live.py` and `check-providers-live.py` (paid, opt-in). Prove each new test can fail. Add an AutoCode calibration check: with a framework that does not fit the data (Nielsen's heuristics on oral history), a well-calibrated model gives every quote 0.10-0.20 and excludes it, as Sonnet 4.6 and DeepSeek Flash did; Mistral Large proposed a tag at 0.3-0.7 for every quote [W]. Do not offer AutoCode on Mistral as equal until measured. Do not offer Small as a cheaper default: it dropped required fields on long output and the schema retry recovered 0 of 1 sessions [W].
 
 **Phase 6, docs and packaging.** `README.md`, `INSTALL.md`, `SECURITY.md`, `ACKNOWLEDGEMENTS.md`, the man page, `llm/CLAUDE.md` and `gotchas.md`. Owed in the website repo: `docs-src/cli.md` and **all three** privacy and terms pages, because Mistral AI becomes a new recipient of transcripts (an EU company). `scripts/check-store-listing.py` for the App Store listing. Snap and Copr change only under option (b).
 
@@ -52,7 +63,8 @@ Release shape: a minor bump (it adds a capability). No push, tag or release is a
 3. **Never send `reasoning_effort="low"`.** Mistral maps every level except `auto`/`none` to `"high"`, so "low" switches thinking on (`llm/gotchas.md`). Send nothing, or `"none"` where the model accepts it, and verify per model [?].
 4. **Limits are per model**, in tokens a minute (console ▸ API ▸ Limits), 20K to 5M [W]. A native 429 is therefore mostly a per-model throttle.
 5. **The 38-minute shared pool with no `Retry-After` was measured through OpenRouter**, not native [W]. Do not assume it for a native key; do keep the short backoff budget (about 44 s) rather than waiting for a pool.
-6. **Small drops required fields on long outputs** (`start_timecode`, `topic_label`; `screen_label` in one of four clustering calls) [W]. Large was clean. Salvage (`_validate_repairing`) applies, but the default must not be Small.
+6. **Large has the weakest timecodes in the table [W].** Its timecode landed in the right speaker turn for 80% of quotes on FOSSDA (Sonnet 93-94%, every other finisher 83-99%). Large also extracted 35 quotes against Sonnet's 70-76, each about twice as long, at 81% overlap with Sonnet's coverage (noise floor 90%). Timecodes drive the deep-linked transcript pages, so the default-model run (§2, Phase 0) must score timecodes against `timecode_guard.py`, not only parseability.
+6a. **Small drops required fields on long outputs** (`start_timecode`, `topic_label`; `screen_label` in one of four clustering calls) [W]. Large was clean. Salvage (`_validate_repairing`) applies, but the default must not be Small.
 7. **Billing reports under the requested alias** (`mistral-large-latest`), not the snapshot it resolved to [W]. Cost accounting keys on the alias; a pinned snapshot may not match the console.
 8. **Cost on the walk:** 72 requests, €0.13 [W]. Cheap to test; not a reason to skip the measured default.
 9. **Experiment-plan requests may be used for training** [W]. Consent and privacy copy (owner-written).
@@ -91,6 +103,8 @@ The one new behaviour is a state, not a field: a free-plan key may pass the Sett
 | 429 otherwise | `RATE_LIMITED` | Unavailable, shipped `rateLimited` copy | rate limit reached | none |
 | 403 `tier_not_allowed` (1910) | `MODEL_UNAVAILABLE` | Unavailable | doesn't offer the chosen model | none |
 | 402, if it occurs | `OUT_OF_CREDIT` (existing rule) | Out of credit | no credit | none |
+
+The same rule must cover **every path that classifies a Mistral 429**, not only the run: `configure` (today a 429 reads "Not valid", [W] open item), the run preflight, `doctor`, and the Mac `LLMValidator`/`classify` (which scopes credit detection to Claude and ChatGPT by design and needs a Mistral arm). A free-plan key must never be told its key is invalid, and never told to wait.
 
 Rules that follow:
 

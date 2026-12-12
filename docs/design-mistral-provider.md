@@ -1,6 +1,6 @@
 # Mistral as a built-in provider
 
-Status: proposal, 12 Dec 2026. Nothing here is built. **Owner ruling, 12 Dec 2026: ship "in testing": exposed and marked on the CLI and in the SPA, built and usable in the Mac app for the owner's channels only, never in the App Store build (§6).** Mockup: [`mockups/mistral-settings-states.html`](mockups/mistral-settings-states.html).
+Status: proposal, 12 Dec 2026. Nothing here is built. **Owner ruling, 12 Dec 2026: ship "in testing": exposed and marked on the CLI and in the SPA, built and usable in the Mac app for the owner's channels only, hidden by default in the App Store build, enabled there only by a deliberate `defaults write` (§6).** Mockup: [`mockups/mistral-settings-states.html`](mockups/mistral-settings-states.html).
 
 Mistral already works as an inner provider of any-llm (`--llm any-llm`, `mistral:mistral-large-latest`; [design-any-llm.md](design-any-llm.md)): CLI only, behind the optional `bristlenose[any-llm]` extra, not in the Mac app. This makes it the seventh built-in provider (Claude, ChatGPT, Azure OpenAI, Gemini, Local, any-llm, then Mistral) and retires the any-llm route for Mistral only. any-llm keeps its other inner providers.
 
@@ -16,7 +16,7 @@ Mistral already works as an inner provider of any-llm (`--llm any-llm`, `mistral
 | 2 | Id and name | `mistral` as the config value, "Mistral" in user text. No aliases. | Owner |
 | 3 | Default model | Chosen from a measured native run on the FOSSDA interviews, as Gemini and ChatGPT were. Large unless measured otherwise (Small drops required fields on long output [W]). | Spike |
 | 4 | Existing users | Migrate `anyllm` + `mistral:*` to `mistral`, and adopt the stored `anyllm_mistral` key so nobody re-enters it. | Owner (when "in testing" ends) |
-| 5 | Release | **In testing (§6).** CLI and SPA expose Mistral, marked "in testing" in help, man page and Settings. The Mac app offers it only on the Debug and Developer ID `.dmg` channels, never on `appStoreOrTestFlight`. No Python hide-flag. | Owner ruling, 12 Dec 2026 (supersedes the earlier Config-field ruling) |
+| 5 | Release | **In testing (§6).** CLI and SPA expose Mistral, marked "in testing" in help and man page. The Mac app hides it behind a `BristlenoseFlags` key, default off in every build including the App Store's, switched on by `defaults write`. No Python hide-flag; no "beta" or "testing" word in the Mac app's own strings. | Owner ruling, 12 Dec 2026 (the Mac mechanism revised the same day, twice) |
 
 Why (a) over (b): option (b) means a PyInstaller hiddenimport for the sidecar, a CVE-tracking cost on the Snap and Copr wheelhouses, and the `httpx2` quirk (§3.2). Why a spike first: Mistral's own SDK is the documented path, and OpenAI-compatibility on `json_schema`, error shapes and `finish_reason` is unverified [?].
 
@@ -128,27 +128,26 @@ Rules that follow:
 
 ## 6. Shipping "in testing"
 
-Ruled by the owner on 12 Dec 2026, replacing the same day's earlier ruling (a hidden Python `Config` flag). The split is by **audience**, not by finished-ness:
+Ruled by the owner on 12 Dec 2026, revised twice the same day (first a hidden Python `Config` flag, then a Mac build-channel gate; this is the settled shape). Two aims: nobody is nudged into Mistral before its output is recommendable, and Apple is not given a reason to read the app as a "beta". The owner is content for a determined user of the App Store build to switch it on, and prefers the same mechanism the app already uses for niche choices.
 
 | Surface | Who sees Mistral | Mechanism |
 |---|---|---|
 | CLI (PyPI, Homebrew, Snap, Copr) | everyone who installs it, marked "in testing" | no gate; wording in `--help`, the man page and the `configure`/`use` output |
-| React SPA (`serve`, export) | everyone, marked "in testing" | no gate; a label in the provider listing |
-| Mac app, Debug build and Developer ID `.dmg` beta | the owner and beta testers; fully working UX | `DistributionChannel` (compile-time) |
-| Mac app, App Store and TestFlight | nobody | the same gate, fail-closed: the `#else` default |
+| React SPA in a browser (`serve`, export) | everyone, marked "in testing" | no gate |
+| React SPA inside the Mac app's web view | nobody unless the Mac flag is on | `isEmbedded()` (§6.2) |
+| Mac app, every channel (Debug, `.dmg`, TestFlight, App Store) | only someone who switches it on; full working UX when they do | `BristlenoseFlags` key, default off everywhere |
 
-**There is no `experimental_mistral` flag any more.** A Python hide-flag would contradict "the CLI exposes it", and the Mac app's audience is already a build question. Nothing parked, nothing to delete later except the label.
+**There is no `experimental_mistral` flag.** A Python hide-flag would contradict "the CLI exposes it".
 
-### 6.1 The Mac gate
+### 6.1 The Mac flag
 
-- **Mechanism:** `DistributionChannel` (`DistributionChannel.swift`), which is `#if DEBUG` / `DEVELOPER_ID_BETA` with the App Store and TestFlight case as the `#else` default, so a misconfigured Release build cannot offer Mistral. This is a *which build* question (`design-feature-flags.md` §2), not a parking question, so a `UserDefaults` flag is the wrong tool: a tester on the wrong channel could flip it open.
-- **Add a property of its own,** not a reuse of `exposesDebugTools` (its name and its Guideline 2.1 rationale are about debug menus): `offersProvidersInTesting`, true for `.debug` and `.developerID`, false for `.appStoreOrTestFlight`.
-- **One chokepoint.** `LLMProvider.allCases` is read directly in at least `LLMSettingsView` (provider groups, `commitAPIKeys`, key sync at lines ~257, 931, 1078, 1092) and `AIConsentView` (~191). Adding an enum case would put Mistral in all of them on every channel. Add `LLMProvider.offered(in channel:)`, a pure function filtering `allCases` (Mistral only where `offersProvidersInTesting`), and replace every `allCases` read with it. A test asserts that no source file reads `LLMProvider.allCases` outside that function, so a future provider cannot bypass the gate by accident.
-- **Testable without rebuilding:** the Swift suite runs in Debug, where the channel is `.debug`, so tests call `offered(in: .appStoreOrTestFlight)` with the channel injected, as `CloudPlatform.zoomOffered(flag:diagnostics:)` does. The shipped state is asserted in the same file as the on state.
-- **Keys are gated too.** `KeychainHelper.sharedWithCLI` is a static set the app uses to adopt and write login-keychain copies. Mistral joins it only on the offered channels; otherwise an App Store build would adopt a Mistral key a CLI user stored, and write copies it never shows. Check what else enumerates providers: the env-var map (~line 242), `BristlenoseShared.cloudProviders` (527), the key-shape check (583), the `PipelineRunner` no-key regex (3577), and `NetworkBlock`.
-- **A stored choice must not escape the gate.** If the active provider was saved as Mistral (by a Debug build, or a shared preference) and the build does not offer it, fall back to "not set up" with the shipped message, never run it. Verify first whether the app reads the CLI's current provider at all; if it does not, this is a one-line guard rather than a feature.
-- **Strings.** "Mistral" is a product name. The "in testing" tag is new copy: one key in `desktop.json` and the SPA, all 21 full locales, wording owner-written. It only renders on the offered channels, but `check-locales.py --strict` still counts it.
-- **The pane is the real one.** Phase 3's work is unchanged and complete on those channels: validator, key pane, consent, error pills, sidebar subtitle. "Ready" means the owner can configure a key, run an analysis and see each failure state, even if the output is not yet recommendable.
+- **Mechanism:** a `BristlenoseFlags` key, `BristlenoseMistralProvider`, a `UserDefaults` bool, **default off in every build configuration including Debug and the App Store's** (so the Swift suite runs against the shipped state). Read by views through `@AppStorage` so a flip redraws live. This is the parked-feature mechanism of `design-feature-flags.md` §6, used for the Finder-tags and AppKit-sidebar flags. Not `DistributionChannel`: that is a build-identity gate for debug tools, and using it here would make the owner's test build and a user's build different in ways a `defaults write` cannot bridge.
+- **Flipping it:** `defaults write app.bristlenose BristlenoseMistralProvider -bool YES` (which may miss the sandboxed app's container, as `BristlenoseFlags.swift` warns), or per run in Xcode (Edit Scheme > Run > Arguments Passed On Launch: `-BristlenoseMistralProvider YES`). No Diagnostics toggle by default; add one (the `CloudPlatform.zoomOffered(flag:diagnostics:)` pattern) only if the owner wants a tester to flip it from the app, because every Diagnostics menu entry is more surface for App Review to read.
+- **No "beta" or "testing" word in the Mac app.** Apple's Guideline 2.2 is, as I recall it and have not re-read it, against betas and trial versions on the Store; that is the sniffiness to avoid. With the flag off nothing about Mistral is on screen. With it on, the pane is the ordinary key-only pane, with no marker: whoever enabled it knows what it is. So the Mac adds **no new "in testing" string and no new locale key.** The marker lives only on the CLI and in the browser SPA.
+- **One chokepoint.** `LLMProvider.allCases` is read directly in at least `LLMSettingsView` (provider groups, `commitAPIKeys`, key sync, around lines 257, 931, 1078, 1092) and `AIConsentView` (~191). Adding the enum case would put Mistral in all of them regardless of the flag. Add `LLMProvider.offered(mistral: Bool)`, a pure function that filters `allCases`, take the flag from one place, and replace every `allCases` read with it. A test fails if any source file reads `LLMProvider.allCases` outside that function, so a later provider cannot bypass the flag by accident.
+- **Keys follow the flag.** `KeychainHelper.sharedWithCLI` is a static set the app uses to adopt and write login-keychain copies. Mistral joins it only while the flag is on; otherwise a default App Store user with a Mistral key stored by the CLI would have it adopted and copied. Also check what else enumerates providers: the env-var map (~line 242), `BristlenoseShared.cloudProviders` (527), the key-shape check (583), the `PipelineRunner` no-key regex (3577) and `NetworkBlock`.
+- **Turning the flag off must not strand a run.** If the active provider was saved as Mistral and the flag is now off, fall back to "not set up" with the shipped message and never run it. Check first whether the app reads the CLI's current provider at all; if not, this is a one-line guard.
+- **The pane is real when the flag is on.** Phase 3's work is complete behind it: validator, key pane, consent, error pills, sidebar subtitle. "Ready" means the owner can configure a key, run an analysis and see every failure state, even if the output is not yet recommendable.
 
 ### 6.2 CLI and SPA
 
@@ -156,15 +155,15 @@ Ruled by the owner on 12 Dec 2026, replacing the same day's earlier ruling (a hi
 - **`configure mistral` and `use mistral`** print the same marker once. The first-run guidance does **not** list Mistral among the recommended providers; it is reachable, not suggested.
 - **The pipeline catalogue** shows the native `mistral` row as "untested" (it rates a route, not a model).
 - **Default model** stays whatever the Phase 0 run names, and the doc for it says "in testing" until the exit criteria below are met.
-- **SPA:** the provider listing and the config-reference row (`SettingsModal.tsx`) carry the label.
+- **SPA:** the config-reference row for `BRISTLENOSE_MISTRAL_API_KEY` in `SettingsModal.tsx` carries the "in testing" label, and is rendered only when `!isEmbedded()`. `SettingsModal` is mounted by `AppLayout`, so inside the Mac app's web view it would otherwise show the label to App Store users, flag or no flag. The label is one SPA key in 21 locales, wording owner-written.
 
 ### 6.3 What "in testing" does not change
 
-- **The data flow is real.** Anyone on the CLI who picks Mistral sends transcripts to Mistral. So the three privacy and terms pages and the consent text must be edited **before the first release that carries the CLI exposure**, not at the end of testing (an earlier draft of this section had that backwards). The Experiment-plan training notice needs the owner's wording. The Mac gate protects App Store users from the app's own UI; it does not cover the CLI.
+- **The data flow is real.** Anyone on the CLI who picks Mistral sends transcripts to Mistral. So the three privacy and terms pages and the consent text must be edited **before the first release that carries the CLI exposure**, not at the end of testing (an earlier draft of this section had that backwards). The Experiment-plan training notice needs the owner's wording. The Mac flag keeps Mistral out of the app's default UI; it does not cover the CLI.
 - **Say "a European provider option", never "private" or "sovereign",** until the spike records residency and retention terms (CLAUDE.md).
 - **The any-llm Mistral route is unaffected** and keeps working through testing.
 - **Release shape:** the CLI exposure is a feature, so a minor bump, with a changelog line under **New** that says "in testing".
 
 ### 6.4 Exit criteria (owner to set; proposed measures)
 
-Run the Phase 0 method natively and decide against: timecode-in-turn (Large was 80% against Sonnet's 93-94% [W]); quote count and length; invented screens; AutoCode calibration; faith; cost per interview; and the spike's verified answers on residency and retention. When met, in one change: drop the "in testing" label and its locale key, widen the Mac gate to all channels (delete `offersProvidersInTesting` and `offered(in:)`), run the Phase 2 migration, update README and `docs-src`, and bump the minor. If quality does not arrive, nothing needs retiring beyond the label: the any-llm route covers the long tail.
+Run the Phase 0 method natively and decide against: timecode-in-turn (Large was 80% against Sonnet's 93-94% [W]); quote count and length; invented screens; AutoCode calibration; faith; cost per interview; and the spike's verified answers on residency and retention. When met, in one change: drop the "in testing" label and its locale key, delete the Mac flag and `LLMProvider.offered(mistral:)`, so Mistral is offered everywhere, run the Phase 2 migration, update README and `docs-src`, and bump the minor. If quality does not arrive, nothing needs retiring beyond the label: the any-llm route covers the long tail.

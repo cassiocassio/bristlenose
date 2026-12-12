@@ -1259,7 +1259,7 @@ struct ContentView: View {
         #if DEBUG
         .onChange(of: bridgeHandler.documentState) { _, state in
             if state == .spa, let scene = ScreenshotScene.active {
-                scene.openInAppState()
+                scene.openInAppState(cloudImport: cloudImport)
                 scene.writeReady(frame: NSApp.keyWindow?.frame)
             }
         }

@@ -131,7 +131,7 @@ struct ScreenshotScene: Codable, Equatable {
     /// Opens the scene's in-app state, if any. Settings is an AppKit window; the import sheet is
     /// driven by the same notification the Diagnostics menu posts.
     @MainActor
-    func openInAppState() {
+    func openInAppState(cloudImport: CloudImportCoordinator? = nil) {
         guard let state = try? parseOpen() else { return }
         switch state {
         case .settings(let pane):
@@ -140,6 +140,11 @@ struct ScreenshotScene: Codable, Equatable {
             NotificationCenter.default.post(
                 name: .openCloudImportFixture,
                 object: FixtureRequest(platform: platform, scenario: scenario))
+            // The store frame shows the interviews ticked (not the internal meetings). The rows
+            // load asynchronously, so tick once they are there.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                cloudImport?.store?.tickInterviewsForScene()
+            }
         }
     }
 
@@ -191,6 +196,17 @@ struct ScreenshotScene: Codable, Equatable {
         guard let path = env[environmentKey], !path.isEmpty else { return nil }
         do { return try load(from: URL(fileURLWithPath: path)) }
         catch { log("screenshot scene ignored: \(error)"); return nil }
+    }
+}
+
+extension CloudImportStore {
+    /// Scene-only: tick the interview rows, leave the internal meetings unticked.
+    @MainActor
+    func tickInterviewsForScene() {
+        for row in visibleRows where row.title.localizedCaseInsensitiveContains("interview")
+            && !row.title.localizedCaseInsensitiveContains("debrief") {
+            _ = toggle(row.id)
+        }
     }
 }
 #endif

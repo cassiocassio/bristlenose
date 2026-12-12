@@ -429,6 +429,16 @@ EOF
             echo "note=fingerprint per sidecar-source-hash.sh (the shared recipe; do not re-enumerate its inputs here)"
         } > "$SOURCE_STAMP"
         _say "Stamped .source-stamp: ${SOURCE_HASH:0:12}…"
+
+        # The file formats this bundle writes (sessions.json, study.json, people.yaml),
+        # run under the sidecar's venv so its dependencies count. check-migrations-frozen.py
+        # refuses a Release bundle whose stamp is missing or names a format
+        # tests/fixtures/file-corpus/ doesn't archive (docs/design-schema-evolution.md
+        # R14). A Debug build carries on without one; that gate is where it stops.
+        if ! "$PYTHON" "$ROOT/scripts/build-file-corpus.py" --stamp "$BUNDLE/.file-formats.json"; then
+            rm -f "$BUNDLE/.file-formats.json"
+            echo "warning: no .file-formats.json written; a Release build of this sidecar will be refused" >&2
+        fi
     fi
 else
     _layer P "skip (${SOURCE_HASH:0:12} matches; bundle present)"

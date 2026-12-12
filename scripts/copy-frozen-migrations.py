@@ -8,7 +8,12 @@ leaves the machine, not when its file lands (docs/design-schema-evolution.md R14
 copies only the files tests/fixtures/released-migrations.json registers, each the tree's
 copy with the registered blob.
 
-Stdlib only, Python 3.9. Usage: copy-frozen-migrations.py DEST
+With --stamp PATH it also writes the file-formats stamp a built sidecar carries
+(.file-formats.json), naming one archived format of each kind from
+tests/fixtures/file-corpus/, so the stand-in passes that check too. A real build's stamp
+is what its own code writes (build-sidecar.sh).
+
+Stdlib only, Python 3.9. Usage: copy-frozen-migrations.py DEST [--stamp PATH]
 Exit: 0 copied · 1 a registered migration is missing or edited in the tree · 2 usage.
 """
 
@@ -25,6 +30,9 @@ REGISTER = ROOT / "tests" / "fixtures" / "released-migrations.json"
 
 
 def main(argv: list[str]) -> int:
+    stamp = None
+    if len(argv) == 3 and argv[1] == "--stamp":
+        stamp, argv = Path(argv[2]), argv[:1]
     if len(argv) != 1:
         print(__doc__, file=sys.stderr)
         return 2
@@ -39,6 +47,14 @@ def main(argv: list[str]) -> int:
             print(f"{name}: missing or edited in the tree; it is registered", file=sys.stderr)
             return 1
         (dest / name).write_bytes(data)
+    if stamp is not None:
+        digests = {}
+        for meta in sorted((ROOT / "tests" / "fixtures" / "file-corpus").glob("*/*/fixture.json")):
+            digests.setdefault(meta.parent.parent.name,
+                               json.loads(meta.read_text(encoding="utf-8"))["digest"])
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(json.dumps({"builder": "copy-frozen-migrations.py (a stand-in)",
+                                     "digests": digests}, indent=1) + "\n", encoding="utf-8")
     return 0
 
 

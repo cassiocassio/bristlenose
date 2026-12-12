@@ -22,6 +22,12 @@ WHAT IT CHECKS, on the working tree or on a built artefact:
   3. the files form one chain whose head is the register's head
   4. a study at that head is archived in tests/fixtures/study-corpus/ (made by that
      build's own code), so the upgrade test covers the format being shipped
+  5. on a built app or sidecar: the stamp build-sidecar.sh wrote (.file-formats.json, the
+     digest of what the bundle's own code writes as sessions.json, study.json and
+     people.yaml) names only formats tests/fixtures/file-corpus/ archives. A missing stamp
+     is a refusal: the bundle carries no Python source this script could run instead.
+     On the tree, the same check is `scripts/build-file-corpus.py --check-tree`, which
+     needs the project's venv; build-all.sh and build-dmg.sh run both.
 
 CALLERS (a gate nothing calls is a comment; scripts/test-check-migrations-frozen.py
 fails if one of these stops calling it):
@@ -35,7 +41,9 @@ fails if one of these stops calling it):
   .github/workflows/release.yml            on the wheel and sdist, before PyPI
   .github/workflows/snap.yml               on the tree, in a run that can publish (a
                                            dispatch for edge, a tag for stable)
-The register and the corpus must also be committed (in a git checkout): a migration is
+  scripts/release.sh                       the tag step, before `git tag` (release.yml
+                                           checks the wheel only after the tag is pushed)
+The register and the corpora must also be committed (in a git checkout): a migration is
 frozen by the commit that registers it.
 
 Usage:
@@ -69,6 +77,12 @@ SUFFIX = "bristlenose/server/alembic/versions/"
 FIX = ("Freeze it before building: `.venv/bin/python scripts/build-study-corpus.py --ref HEAD`, "
        "commit tests/fixtures/released-migrations.json and tests/fixtures/study-corpus/, "
        "then build again (docs/design-schema-evolution.md R14).")
+FILE_FIX = ("Freeze it before building: `.venv/bin/python scripts/build-study-corpus.py --ref HEAD`, "
+            "commit tests/fixtures/file-corpus/, rebuild the sidecar, then build again "
+            "(docs/design-schema-evolution.md R14).")
+#: Where build-sidecar.sh leaves the stamp: the sidecar folder, or that folder in an .app.
+STAMP = ".file-formats.json"
+STAMP_PLACES = (STAMP, "Contents/Resources/bristlenose-sidecar/" + STAMP)
 
 
 class UnreadableError(Exception):
@@ -243,7 +257,37 @@ def check_set(where: str, files: dict[str, bytes], register: dict[str, dict[str,
     return problems
 
 
-_FROZEN_BY = ["tests/fixtures/released-migrations.json", "tests/fixtures/study-corpus"]
+_FROZEN_BY = ["tests/fixtures/released-migrations.json", "tests/fixtures/study-corpus",
+              "tests/fixtures/file-corpus"]
+
+
+def archived_formats(root: Path) -> dict[str, set[str]]:
+    """Per kind of file, the digests of the formats tests/fixtures/file-corpus/ archives."""
+    out: dict[str, set[str]] = {}
+    base = root / "tests" / "fixtures" / "file-corpus"
+    for meta in sorted(base.glob("*/*/fixture.json")):
+        out.setdefault(meta.parent.parent.name, set()).add(
+            json.loads(meta.read_text(encoding="utf-8"))["digest"])
+    return out
+
+
+def stamp_problems(label: str, base: Path, formats: dict[str, set[str]]) -> list[str]:
+    """A built app or sidecar folder writes only archived formats, by its stamp."""
+    found = [base / rel for rel in STAMP_PLACES if (base / rel).is_file()]
+    if not found:
+        return [f"{label}: no {STAMP}, so nothing says which file formats it writes. "
+                "Rebuild the sidecar with desktop/scripts/build-sidecar.sh, which writes it."]
+    try:
+        digests = json.loads(found[0].read_text(encoding="utf-8"))["digests"]
+        if not isinstance(digests, dict):
+            raise TypeError("digests is not a mapping")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise UnreadableError(f"{found[0]}: {exc}") from exc
+    problems = [f"{label}: its stamp does not say what it writes as {kind}"
+                for kind in sorted(set(formats) - set(digests))]
+    problems += [f"{label}: it writes a {kind} format no fixture archives. {FILE_FIX}"
+                 for kind, d in sorted(digests.items()) if d not in formats.get(kind, set())]
+    return problems
 
 
 def uncommitted(root: Path) -> list[str]:
@@ -278,6 +322,7 @@ def main(argv: list[str] | None = None) -> int:
             raise UnreadableError("the register has entries without revision ids: run "
                              "scripts/build-study-corpus.py once")
         archived = archived_heads(args.root)
+        formats = archived_formats(args.root)
         pending = uncommitted(args.root)
         if args.artefacts:
             targets = [(str(p), migration_sets(p)) for p in args.artefacts]
@@ -293,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
     if pending:
         problems.append(
             f"the freeze is not committed ({', '.join(pending[:3])}"
-            f"{' …' if len(pending) > 3 else ''}): commit the register and the corpus, "
+            f"{' …' if len(pending) > 3 else ''}): commit the register and the corpora, "
             "then build again (R14: a migration is frozen by the commit that registers it).")
     checked = 0
     for label, sets in targets:
@@ -308,12 +353,22 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"migrations frozen: cannot check: {exc}", file=sys.stderr)
                 return 2
             checked += len(files)
+    for path in args.artefacts:
+        if path.is_dir():
+            try:
+                problems += stamp_problems(str(path), path, formats)
+            except UnreadableError as exc:
+                print(f"migrations frozen: cannot check: {exc}", file=sys.stderr)
+                return 2
     if problems:
         print("migrations frozen: REFUSED", file=sys.stderr)
         for p in problems:
             print(f"  {p}", file=sys.stderr)
         return 1
-    print(f"migrations frozen: {checked} migration files, all registered; head archived")
+    stamped = sum(p.is_dir() for p in args.artefacts)
+    print(f"migrations frozen: {checked} migration files, all registered; head archived"
+          + (f"; file formats archived in {stamped} bundle{'s' if stamped != 1 else ''}"
+             if stamped else ""))
     return 0
 
 

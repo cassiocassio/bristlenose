@@ -557,6 +557,16 @@ def main() -> int:
         save_register(entries)
         for name in added:
             print(f"registered {name}")
+        # The files a study keeps (sessions.json, study.json, people.yaml) are frozen by
+        # the same command, before archive_upload's early returns: an upload with no new
+        # migration still leaves with whatever those writers write (R14).
+        files = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "build-file-corpus.py"), "--ref", commit,
+             *(["--label", args.label] if args.label else [])], check=False)
+        if files.returncode != 0:
+            print("file formats: not archived; nothing about this build is frozen yet",
+                  file=sys.stderr)
+            return 1
         return archive_upload(commit, args.label)
     save_register(entries)
 

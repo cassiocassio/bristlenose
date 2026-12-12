@@ -84,7 +84,8 @@ build_app() {
     # The frozen migrations, where PyInstaller puts them (row 3c). The registered copies,
     # not the tree's: a migration not yet frozen must not turn this suite red.
     python3 "$ROOT/scripts/copy-frozen-migrations.py" \
-        "$app/Contents/Resources/bristlenose-sidecar/_internal/bristlenose/server/alembic/versions" >&2
+        "$app/Contents/Resources/bristlenose-sidecar/_internal/bristlenose/server/alembic/versions" \
+        --stamp "$app/Contents/Resources/bristlenose-sidecar/.file-formats.json" >&2
     cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

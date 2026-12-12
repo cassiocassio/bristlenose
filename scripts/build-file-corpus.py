@@ -24,10 +24,21 @@ fixture with today's code and checks that every value survives.
 Fixtures are built once and committed; like the database corpus, an old release's code
 may stop importing under today's dependencies one day, and the fixtures are the evidence.
 
+A build that leaves without a tag (TestFlight, a .dmg) is a release too (R14), so its
+formats are frozen before it goes: ``--ref`` archives a commit's (run by
+``build-study-corpus.py --ref``), ``--check-tree`` refuses a tree that writes a format no
+fixture archives (the build pre-flights and the tag step), and ``--stamp`` records what
+the tree writes into a built sidecar, where ``check-migrations-frozen.py`` reads it.
+Archive by output, not by source: most source changes leave the output identical.
+
 Usage:
-    .venv/bin/python scripts/build-file-corpus.py           # build missing fixtures
-    .venv/bin/python scripts/build-file-corpus.py --check   # exit 1 if a writer change
-                                                            # has no fixture
+    .venv/bin/python scripts/build-file-corpus.py              # build missing fixtures
+    .venv/bin/python scripts/build-file-corpus.py --check      # exit 1 if a writer change
+                                                               # has no fixture
+    .venv/bin/python scripts/build-file-corpus.py --check-tree # exit 1 if the tree writes
+                                                               # an unarchived format
+    .venv/bin/python scripts/build-file-corpus.py --ref HEAD   # archive HEAD's formats
+    .venv-sidecar/bin/python scripts/build-file-corpus.py --stamp PATH
 """
 
 from __future__ import annotations
@@ -226,14 +237,24 @@ def writer_changes(kind: str, tags: list[str]) -> list[str]:
     return changed
 
 
-def build(kind: str, tag: str, dest: Path) -> dict:
-    """Run ``tag``'s own writer for ``kind``; copy its output to ``dest``."""
+def build(kind: str, tag: str | Path, dest: Path) -> dict:
+    """Run ``tag``'s own writer for ``kind``; copy its output to ``dest``.
+
+    ``tag`` is a git ref (its ``bristlenose/`` tree is extracted) or a folder holding a
+    ``bristlenose/`` package to run as it is (the working tree, for ``--check-tree`` and
+    ``--stamp``). The writer runs under this interpreter, so ``--stamp`` run by the
+    sidecar's venv sees the sidecar's dependencies.
+    """
     with tempfile.TemporaryDirectory(prefix="bn-file-corpus-") as tmp:
-        tree, work = Path(tmp) / "tree", Path(tmp) / "work"
-        tree.mkdir()
-        archive = subprocess.run(["git", "-C", str(ROOT), "archive", tag, "bristlenose"],
-                                 check=True, capture_output=True).stdout
-        subprocess.run(["tar", "-x", "-C", str(tree)], input=archive, check=True)
+        work = Path(tmp) / "work"
+        if isinstance(tag, Path):
+            tree = tag
+        else:
+            tree = Path(tmp) / "tree"
+            tree.mkdir()
+            archive = subprocess.run(["git", "-C", str(ROOT), "archive", tag, "bristlenose"],
+                                     check=True, capture_output=True).stdout
+            subprocess.run(["tar", "-x", "-C", str(tree)], input=archive, check=True)
         env = {"PATH": "/usr/bin:/bin", "HOME": tmp, "PYTHONDONTWRITEBYTECODE": "1"}
         r = subprocess.run([sys.executable, "-I", "-c", _DRIVER, str(tree), kind, str(work)],
                            capture_output=True, text=True, env=env, cwd=tmp, timeout=300)
@@ -253,8 +274,9 @@ def build(kind: str, tag: str, dest: Path) -> dict:
         return result
 
 
-#: Wall-clock values a writer stamps; left out of the digest, so two releases that
-#: write the same format share a fixture (review, 11 Dec 2026).
+#: Wall-clock values a writer stamps. Their value is left out of the digest, so two
+#: releases that write the same format share a fixture (review, 11 Dec 2026); the key
+#: stays in, so a writer that stops writing one changes the digest (Codex, 12 Dec 2026).
 _CLOCK_FIELDS = ("minted_at",)
 
 
@@ -266,8 +288,8 @@ def _digest(folder: Path) -> str:
             if p.suffix == ".json":
                 obj = json.loads(data)
                 if isinstance(obj, dict):
-                    data = json.dumps({k: v for k, v in obj.items()
-                                       if k not in _CLOCK_FIELDS}, sort_keys=True).encode()
+                    data = json.dumps({k: ("<clock>" if k in _CLOCK_FIELDS else v)
+                                       for k, v in obj.items()}, sort_keys=True).encode()
             h.update(str(p.relative_to(folder)).encode() + b"\0" + data)
     return h.hexdigest()
 
@@ -280,12 +302,145 @@ def existing(kind: str) -> dict[str, dict]:
             for d in sorted(base.iterdir()) if (d / "fixture.json").is_file()}
 
 
+# --- a build that leaves without a tag (R14: a beta is a release) ----------------------
+
+#: What to run when a build writes a format nothing archives. One command freezes both
+#: the migrations and these files; it archives the commit, so commit the change first.
+FIX = ("Commit the change, then freeze it before building: `.venv/bin/python "
+       "scripts/build-study-corpus.py --ref HEAD` (it archives these files too), commit "
+       "tests/fixtures/, then build again (docs/design-schema-evolution.md R14).")
+STAMP_NAME = ".file-formats.json"
+
+
+def tree_digests(tree: Path) -> dict[str, str]:
+    """What ``tree``'s own writers write, per kind, as the digests fixtures record."""
+    out = {}
+    for kind in sorted(KINDS):
+        with tempfile.TemporaryDirectory(prefix="bn-file-corpus-out-") as tmp:
+            staged = Path(tmp) / "out"
+            build(kind, tree, staged)
+            out[kind] = _digest(staged)
+    return out
+
+
+def unarchived(digests: dict[str, str]) -> list[str]:
+    """The kinds whose digest no fixture records."""
+    return [k for k, d in sorted(digests.items())
+            if d not in {f["digest"] for f in existing(k).values()}]
+
+
+def check_tree(tree: Path) -> int:
+    """Exit 0 when every format ``tree`` writes is archived, 1 when one is not, 2 when
+    a writer can't run (which a gate must treat as a refusal)."""
+    try:
+        digests = tree_digests(tree)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        print(f"file formats: cannot check: {exc}", file=sys.stderr)
+        return 2
+    missing = unarchived(digests)
+    if missing:
+        print("file formats: REFUSED", file=sys.stderr)
+        for kind in missing:
+            print(f"  {kind}: this tree writes a format no fixture archives. {FIX}",
+                  file=sys.stderr)
+        return 1
+    print(f"file formats: {len(digests)} kinds, each written as an archived fixture holds it")
+    return 0
+
+
+def write_stamp(path: Path) -> int:
+    """Record what this tree's writers write, under this interpreter, for a bundle.
+
+    ``build-sidecar.sh`` runs it with the sidecar's venv, so the digests are what the
+    shipped code and its shipped dependencies write; ``check-migrations-frozen.py``
+    reads them from the built app, which carries no Python source to run.
+    """
+    try:
+        digests = tree_digests(ROOT)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        print(f"file formats: could not record them, no stamp written: {exc}", file=sys.stderr)
+        return 2
+    path.write_text(json.dumps({"builder": BUILDER_VERSION, "digests": digests}, indent=1)
+                    + "\n", encoding="utf-8")
+    print(f"file formats: recorded in {path}")
+    return 0
+
+
+def _upload_name(commit: str) -> str:
+    date = _git("show", "-s", "--format=%cd", "--date=format:%Y%m%d", commit).strip()
+    return f"upload-{date}-{commit[:10]}"
+
+
+def archive_ref(commit: str, label: str | None) -> int:
+    """Archive what ``commit``'s writers write, before a build of it leaves untagged.
+
+    Usually no new fixture: the output matches one already archived, and the commit is
+    recorded there under ``uploads``. Idempotent. Any writer that fails is a failure,
+    never a skip: an upload must not leave with a format nobody archived.
+    """
+    record = {"commit": commit, **({"label": label} if label else {})}
+    for kind in sorted(KINDS):
+        have = existing(kind)
+        if any(u.get("commit") == commit for f in have.values() for u in f.get("uploads", [])):
+            print(f"{kind} {commit[:12]}: already archived")
+            continue
+        with tempfile.TemporaryDirectory(prefix="bn-file-corpus-out-") as tmp:
+            staged = Path(tmp) / "out"
+            try:
+                result = build(kind, commit, staged)
+            except (RuntimeError, subprocess.SubprocessError) as exc:
+                print(f"{kind} {commit[:12]}: nothing archived: {exc}", file=sys.stderr)
+                return 1
+            digest = _digest(staged)
+            match = next((name for name, f in have.items() if f["digest"] == digest), None)
+            if match:
+                meta_path = CORPUS / kind / match / "fixture.json"
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                meta.setdefault("uploads", []).append(record)
+                meta_path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8")
+                print(f"{kind} {commit[:12]}: same output as {match}, recorded there")
+                continue
+            name = _upload_name(commit)
+            dest = CORPUS / kind / name
+            shutil.copytree(staged, dest)
+            meta = {
+                "built_by": f"scripts/build-file-corpus.py v{BUILDER_VERSION}",
+                "how": f"the uploaded commit's own bristlenose/ tree; its {kind} writer on a "
+                       "synthetic study (see the script's docstring)",
+                "tags": [],
+                "uploads": [record],
+                "python": sys.version.split()[0],
+                "digest": digest,
+                "result": result,
+            }
+            (dest / "fixture.json").write_text(json.dumps(meta, indent=1) + "\n",
+                                               encoding="utf-8")
+            print(f"{kind} {commit[:12]}: NEW fixture {name}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true",
                     help="list writer changes no fixture covers; exit 1 if any")
     ap.add_argument("--kind", action="append", choices=sorted(KINDS))
+    ap.add_argument("--check-tree", action="store_true",
+                    help="refuse (exit 1) if the working tree writes a format no fixture "
+                         "archives; a build's pre-flight")
+    ap.add_argument("--stamp", type=Path, metavar="PATH",
+                    help="write the digests of what the working tree writes, under this "
+                         "interpreter, to PATH (build-sidecar.sh, into the bundle)")
+    ap.add_argument("--ref", metavar="COMMIT",
+                    help="archive what COMMIT writes, before a build of it is uploaded "
+                         "(build-study-corpus.py --ref runs this)")
+    ap.add_argument("--label", help="with --ref: the version and build, e.g. '0.50.0 (7400)'")
     args = ap.parse_args()
+    if args.check_tree:
+        return check_tree(ROOT)
+    if args.stamp:
+        return write_stamp(args.stamp)
+    if args.ref:
+        return archive_ref(_git("rev-parse", f"{args.ref}^{{commit}}").strip(), args.label)
     tags = released_tags()
     missing_any = False
     for kind in args.kind or sorted(KINDS):

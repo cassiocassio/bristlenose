@@ -86,13 +86,15 @@ standard flow:
 # 2. Bump (writes __init__.py + man page + pbxproj, stages them; no commit, no tag)
 ./scripts/bump-version.py minor        # or: patch / major / an explicit x.y.z
 
-# 2b. Freeze the migrations BEFORE building anything that leaves the machine
-#     (TestFlight, .dmg, PyPI): a beta is a release (docs/design-schema-evolution.md R14).
-#     Registers every migration at HEAD and archives a study HEAD's own code makes.
-#     Every build route refuses without it, or with it uncommitted (check-migrations-frozen.py).
+# 2b. Freeze the migrations and file formats BEFORE building anything that leaves the
+#     machine (TestFlight, .dmg, PyPI): a beta is a release (docs/design-schema-evolution.md R14).
+#     Registers every migration at HEAD, archives a study HEAD's own code makes, and records
+#     what HEAD writes as sessions.json, study.json and people.yaml (build-file-corpus.py --ref).
+#     Every build route refuses without it, or with it uncommitted (check-migrations-frozen.py;
+#     build-file-corpus.py --check-tree on the tree, the sidecar's stamp on a built app).
 #     The commit it records is the one before the bump: same migrations, other version.
 .venv/bin/python scripts/build-study-corpus.py --ref HEAD --label "X.Y.Z (BUILD)"
-git add tests/fixtures/released-migrations.json tests/fixtures/study-corpus
+git add tests/fixtures/released-migrations.json tests/fixtures/study-corpus tests/fixtures/file-corpus
 
 # 3. Stage CHANGELOG+README (bump staged the rest), commit, THEN tag —
 #    the tag must point at the bump commit, so it cannot come first

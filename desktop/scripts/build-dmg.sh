@@ -261,6 +261,11 @@ _bn_frozen_out=$(python3 "$ROOT/scripts/check-migrations-frozen.py" 2>&1) \
     || die "migrations not frozen — this build cannot leave the machine:
 $_bn_frozen_out"
 ok "migrations frozen"
+# The files a study keeps, by running this tree's own writers (needs the project's venv).
+_bn_formats_out=$("$ROOT/.venv/bin/python" "$ROOT/scripts/build-file-corpus.py" --check-tree 2>&1) \
+    || die "file formats not frozen — this build cannot leave the machine:
+$_bn_formats_out"
+ok "file formats frozen"
 
 # ------------------------------------------------------------
 # 1b. Swift unit suite — the .dmg channel's gate

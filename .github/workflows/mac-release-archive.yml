@@ -59,9 +59,11 @@ jobs:
           chmod +x desktop/Bristlenose/Resources/bristlenose-sidecar/bristlenose-sidecar
           # A Release build checks the sidecar's migrations are frozen (R14); the stub
           # carries the registered ones, so a migration not yet frozen on main doesn't
-          # fail the rehearsal. A real archive carries the built sidecar's.
+          # fail the rehearsal, and a file-formats stamp naming archived formats. A real
+          # archive carries the built sidecar's own.
           python3 scripts/copy-frozen-migrations.py \
-            desktop/Bristlenose/Resources/bristlenose-sidecar/_internal/bristlenose/server/alembic/versions
+            desktop/Bristlenose/Resources/bristlenose-sidecar/_internal/bristlenose/server/alembic/versions \
+            --stamp desktop/Bristlenose/Resources/bristlenose-sidecar/.file-formats.json
 
       - name: Generate build-info source
         run: desktop/scripts/generate-build-info.sh

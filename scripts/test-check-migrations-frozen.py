@@ -49,6 +49,19 @@ CALLERS = {
     "scripts/release.sh": 'TAG_CMD="python3 scripts/check-migrations-frozen.py ||',
 }
 
+#: The tree's file formats (sessions.json, study.json, people.yaml) run the tree's own
+#: writers, which needs the project's venv, so they are a second command beside the
+#: checker on the routes that check a tree. A built app's stamp is checked by the checker.
+FORMAT_CALLERS = {
+    "desktop/scripts/build-all.sh":
+        '"$ROOT/.venv/bin/python" "$ROOT/scripts/build-file-corpus.py" --check-tree',
+    "desktop/scripts/build-dmg.sh":
+        '"$ROOT/.venv/bin/python" "$ROOT/scripts/build-file-corpus.py" --check-tree',
+    "scripts/release.sh": ".venv/bin/python scripts/build-file-corpus.py --check-tree ||",
+    "desktop/scripts/build-sidecar.sh":
+        '"$PYTHON" "$ROOT/scripts/build-file-corpus.py" --stamp "$BUNDLE/.file-formats.json"',
+}
+
 
 def calls(path: str, needle: str) -> bool:
     text = (ROOT / path).read_text(encoding="utf-8")
@@ -100,7 +113,15 @@ def make_root(tmp: Path, *, files: dict[str, bytes] | None = None,
         json.dumps({"tags": ["v1.0.0"], "alembic_revision": archived_rev}), encoding="utf-8")
     (fx / "released-migrations.json").write_text(json.dumps({"migrations": entries}),
                                                  encoding="utf-8")
+    for kind, digest in FORMATS.items():
+        (fx / "file-corpus" / kind / "v1.0.0").mkdir(parents=True)
+        (fx / "file-corpus" / kind / "v1.0.0" / "fixture.json").write_text(
+            json.dumps({"tags": ["v1.0.0"], "digest": digest}), encoding="utf-8")
     return root
+
+
+#: The archived formats in every scratch root, and the stamp a good bundle carries.
+FORMATS = {"sessions": "s1", "people": "p1"}
 
 
 def run(root: Path, *artefacts: Path) -> tuple[int, str]:
@@ -115,11 +136,15 @@ def case(name: str, root: Path, want_code: int, want_line: str, *artefacts: Path
     results.append((name, ok, f"exit {code}, wanted {want_code} with {want_line!r}\n{out}"))
 
 
-def app_dir(tmp: Path, files: dict[str, bytes]) -> Path:
+def app_dir(tmp: Path, files: dict[str, bytes], stamp: dict | str | None = None) -> Path:
     app = tmp / "Fake.app"
     shutil.rmtree(app, ignore_errors=True)
     d = app / "Contents/Resources/bristlenose-sidecar/_internal" / SUFFIX
     d.mkdir(parents=True)
+    stamp = {"digests": FORMATS} if stamp is None else stamp
+    if stamp != "none":
+        (app / "Contents/Resources/bristlenose-sidecar/.file-formats.json").write_text(
+            stamp if isinstance(stamp, str) else json.dumps(stamp), encoding="utf-8")
     for name, data in files.items():
         (d / name).write_bytes(data)
         (d / "__pycache__").mkdir(exist_ok=True)
@@ -198,6 +223,21 @@ def main() -> int:
         case("an app with an edited migration", root, 1, "002_b.py: edited since",
              app_dir(tmp, edited))
         case("an app with no migrations", root, 1, "no migrations found", app_dir(tmp, {}))
+        # The file formats the bundle writes, by the stamp build-sidecar.sh leaves (R14).
+        case("an intact app says its formats are archived", root, 0,
+             "file formats archived in 1 bundle", app_dir(tmp, FILES))
+        case("an app with no stamp", root, 1, "no .file-formats.json",
+             app_dir(tmp, FILES, stamp="none"))
+        case("an app writing a format nothing archives", root, 1,
+             "it writes a people format no fixture archives",
+             app_dir(tmp, FILES, stamp={"digests": {**FORMATS, "people": "p2"}}))
+        case("an app whose stamp leaves a kind out", root, 1,
+             "does not say what it writes as sessions",
+             app_dir(tmp, FILES, stamp={"digests": {"people": "p1"}}))
+        case("an unreadable stamp", root, 2, "cannot check", app_dir(tmp, FILES, stamp="{no"))
+        sidecar = app_dir(tmp, FILES) / "Contents/Resources/bristlenose-sidecar"
+        case("a sidecar folder, as Xcode's copy phase checks it", root, 0,
+             "file formats archived in 1 bundle", sidecar)
         case("an intact wheel", root, 0, "all registered; head archived", wheel(tmp, FILES))
         case("a wheel with a new migration", root, 1, "003_c.py: not frozen", wheel(tmp, new))
         case("an intact sdist", root, 0, "all registered; head archived", sdist(tmp, FILES))
@@ -210,6 +250,10 @@ def main() -> int:
         register = committed / "tests/fixtures/released-migrations.json"
         register.write_text(register.read_text(encoding="utf-8") + "\n", encoding="utf-8")
         case("a freeze not yet committed", committed, 1, "the freeze is not committed")
+        subprocess.run(["git", "-C", str(committed), "restore", "--", "."], check=True)
+        fx = committed / "tests/fixtures/file-corpus/people/v1.0.0/fixture.json"
+        fx.write_text(fx.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+        case("a file-format freeze not yet committed", committed, 1, "the freeze is not committed")
         not_an_artefact = tmp / "notes.txt"
         not_an_artefact.write_text("x", encoding="utf-8")
         case("something that is not an artefact", root, 2, "not a directory, wheel or sdist",
@@ -220,6 +264,9 @@ def main() -> int:
     for path, needle in CALLERS.items():
         results.append((f"caller {path}", calls(path, needle),
                         f"{path} no longer runs the checker: {needle}"))
+    for path, needle in FORMAT_CALLERS.items():
+        results.append((f"file-format caller {path}", calls(path, needle),
+                        f"{path} no longer runs the file-format check: {needle}"))
 
     failed = [r for r in results if not r[1]]
     for name, ok, detail in results:

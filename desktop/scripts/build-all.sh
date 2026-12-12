@@ -271,6 +271,15 @@ if [ "$SIGN_IDENTITY" != "-" ]; then
         exit 1
     fi
     bn_check 1 ok "migrations frozen" "every migration registered, head archived"
+    # The files a study keeps, by running this tree's own writers (R14): needs the
+    # project's venv, so it is a second command. The .app's stamp is checked again
+    # inside the .pkg by check-pkg-shippable.sh.
+    if ! _bn_formats_out=$("$ROOT/.venv/bin/python" "$ROOT/scripts/build-file-corpus.py" --check-tree 2>&1); then
+        echo "error: file formats not frozen — this build cannot leave the machine:" >&2
+        echo "$_bn_formats_out" >&2
+        exit 1
+    fi
+    bn_check 1 ok "file formats frozen" "sessions.json, study.json, people.yaml archived"
 fi
 
 if [ "$SIGN_IDENTITY" = "-" ]; then

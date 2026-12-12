@@ -169,7 +169,9 @@ struct WebView: NSViewRepresentable {
         // lens's Layout menu (`frontend/src/utils/debugBuild.ts`). Release builds — the App
         // Store, TestFlight and the Developer-ID beta — never carry it.
         #if DEBUG
-        scripts.append("window.__BRISTLENOSE_DEBUG_BUILD__ = true;")
+        if ScreenshotScene.active?.hideDebugChrome != true {
+            scripts.append("window.__BRISTLENOSE_DEBUG_BUILD__ = true;")
+        }
         #endif
 
         // The AppKit sidebar draws AutoCode's progress and endings, so the report draws no

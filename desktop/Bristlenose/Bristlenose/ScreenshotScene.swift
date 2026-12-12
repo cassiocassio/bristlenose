@@ -75,6 +75,20 @@ struct ScreenshotScene: Codable, Equatable {
         guard !project.isEmpty, !projectsIndex.isEmpty else { throw SceneError.invalid("project") }
     }
 
+    /// The scene for this launch, read once. Nil in every normal launch.
+    static let active: ScreenshotScene? = {
+        let scene = fromEnvironment()
+        scene?.applyAppearance()
+        return scene
+    }()
+
+    var projectsIndexURL: URL { URL(fileURLWithPath: projectsIndex) }
+
+    /// Sets the appearance through the app's own key, before the first window draws.
+    func applyAppearance() {
+        UserDefaults.standard.set(appearance.rawValue, forKey: "appearance")
+    }
+
     /// The scene named by the environment, or nil when none is set or it is bad.
     static func fromEnvironment(_ env: [String: String] = ProcessInfo.processInfo.environment,
                                 log: (String) -> Void = { print($0) }) -> ScreenshotScene? {

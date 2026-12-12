@@ -105,6 +105,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @main
 struct BristlenoseApp: App {
+    /// True only in a Debug launch that names a screenshot scene.
+    static var screenshotSceneActive: Bool {
+        #if DEBUG
+        return ScreenshotScene.active != nil
+        #else
+        return false
+        #endif
+    }
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     /// Handed to the app delegate so a Dock-icon click can open a window when
@@ -131,7 +139,11 @@ struct BristlenoseApp: App {
     /// Holds the agent-access observer that designates the exposed study.
     @State private var agentAccessFanOut: (any NSObjectProtocol)?
     @State private var standbyScheduled = false
+    #if DEBUG
+    @StateObject private var projectIndex = ProjectIndex(fileURL: ScreenshotScene.active?.projectsIndexURL)
+    #else
     @StateObject private var projectIndex = ProjectIndex()
+    #endif
 
     /// Owns the single import window's store. App-level rather than
     /// scene-level: one window globally (§9), so one store, or two windows
@@ -230,7 +242,7 @@ struct BristlenoseApp: App {
                     // window's block-and-quit sheet must not sit behind a lesson.
                     if !appDelegate.welcomeOfferedThisLaunch {
                         appDelegate.welcomeOfferedThisLaunch = true
-                        if WelcomeWindow.showsOnLaunch && !AlphaBuild.isExpired() {
+                        if WelcomeWindow.showsOnLaunch && !AlphaBuild.isExpired() && !Self.screenshotSceneActive {
                             Task { @MainActor in openWindow(id: WelcomeWindow.id) }
                         }
                     }
@@ -426,7 +438,12 @@ struct BristlenoseApp: App {
                     selectedProjectID: nil
                 ))
         }
+        #if DEBUG
+        .defaultSize(width: ScreenshotScene.active?.window.width ?? 1000,
+                     height: ScreenshotScene.active?.window.height ?? 700)
+        #else
         .defaultSize(width: 1000, height: 700)
+        #endif
         .windowResizability(.contentMinSize)
         .commands {
             // No `bridgeHandler` parameter: each window owns its own (Stage

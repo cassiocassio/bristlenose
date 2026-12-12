@@ -261,7 +261,7 @@ table.strings td.new{color:#ffd479;}
 <div class="key"><span><i class="art"></i>Artefact: product pixels only</span><span><i class="com"></i>Commentary: not product UI</span></div>
 <div class="flow" id="flow"></div>
 <div class="chrome"><label id="cause-l">Cause <select id="cause">
-<option value="cloud">A recording wasn’t downloaded in time</option>
+<option value="cloud">A recording isn’t on this Mac</option>
 <option value="busy">It’s being analysed elsewhere</option>
 <option value="full">The disk filled up during the copy</option>
 <option value="other">Any other error</option>
@@ -288,7 +288,7 @@ table.strings td.new{color:#ffd479;}
 <tr><td>Save panel, message</td><td>There isn’t room beside the original. Choose another location for the copy.</td><td class="new">new</td></tr>
 <tr><td>Save panel, button</td><td>Copy</td><td class="new">new</td></tr>
 <tr><td>Failure, title</td><td>Couldn’t copy “Checkout study”</td><td class="new">new</td></tr>
-<tr><td>Failure, causes</td><td>One of its recordings wasn’t downloaded to this Mac in time. · It’s being analysed right now. · (the error’s own sentence)</td><td class="new">new (first follows shipped <code>cloud_fetch</code>)</td></tr>
+<tr><td>Failure, causes</td><td>One of its recordings wasn’t found on this Mac. (owner wording, 12 Dec) · It’s being analysed right now. · (the error’s own sentence)</td><td class="new">new</td></tr>
 <tr><td>Failure, second line</td><td>The original hasn’t changed.</td><td class="new">new</td></tr>
 <tr><td>Failure, buttons</td><td>Try Again · Cancel</td><td>shipped (<code>tryAgain</code>, <code>cancel</code>)</td></tr>
 <tr><td>Development refusal, no copy</td><td>the approved first line alone</td><td>approved 12 Dec</td></tr>
@@ -309,7 +309,7 @@ function win(rows,main,overlay){return '<div class="win"><div class="tbar"><i></
 function alertBox(title,msg,btns){return '<div class="dim"></div><div class="alert"><img src="'+ICON+'" alt=""><h3>'+title+'</h3><p>'+msg+'</p><div class="btns">'+
   btns.map(([t,d])=>'<div class="b'+(d?' def':'')+'">'+t+'</div>').join('')+'</div></div>';}
 const ORIG=row('Checkout study',8,1,'');
-const CAUSE={cloud:'One of its recordings wasn’t downloaded to this Mac in time.',busy:'It’s being analysed right now.',
+const CAUSE={cloud:'One of its recordings wasn’t found on this Mac.',busy:'It’s being analysed right now.',
   full:'There’s no space left on “Macintosh HD”.',other:'“Interview 3.mov” couldn’t be read.'};
 const S={
  ask:{label:'1 Work on a copy?',cap:'1 · The question (approved 12 Dec, unchanged)',
@@ -359,7 +359,7 @@ const S={
  failed:{label:'8 Couldn’t copy',cap:'8 · The copy failed part-way; the partial copy is removed',
    html:()=>win(ORIG+OTHER,'',alertBox('Couldn’t copy “Checkout study”',CAUSE[$('cause').value]+' The original hasn’t changed.',[['Try Again',1],['Cancel',0]])),
    notes:['One cause, as a fact, then the reassurance a researcher acts on. Use the Cause menu above for the four kinds.',
-     '“wasn’t downloaded to this Mac in time” follows the shipped <code>cloud_fetch</code> sentence (pattern B): no provider, no advice, no filename. Try Again simply tries again.',
+     '“wasn’t found on this Mac” (owner wording, 12 Dec) covers a recording whose download didn’t arrive within the time limit and one that has gone: pattern B, no provider, no advice, no filename, and no claim about why. Try Again simply tries again.',
      '“It’s being analysed right now” covers a run already holding the project (the command line, or another Mac on a shared folder). A live database is never copied while written; the copy uses SQLite’s own backup and refuses rather than copying a run in flight.',
      'No Update This Project here, deliberately: the riskier choice stays behind the first question. Cancel leaves the original closed and unchanged.']},
  devnocopy:{label:'9 Dev refusal, no copy',cap:'9 · The development-build refusal when no copy from that build exists',

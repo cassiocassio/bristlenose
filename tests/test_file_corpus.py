@@ -175,8 +175,8 @@ def test_a_run_on_an_old_registry_saves_the_current_version_dropping_no_curation
     for sid, pins in (old.get("pins") or {}).items():
         for label, pin in pins.items():
             assert again.pins[sid][label].to_json() == pin
-    for sid in (old.get("starts") or {}):
-        assert sid in again.starts, f"{sid}'s stored start was dropped"
+    for sid, start in (old.get("starts") or {}).items():
+        assert again.starts.get(sid) == start, f"{sid}'s stored start changed or was dropped"
     assert again.participants_issued >= old["participants_issued"]
 
 
@@ -239,9 +239,11 @@ def test_an_old_people_file_keeps_every_name_the_researcher_gave(
 
     imported = _load_people_for_import(out)
     assert imported is not None, "serve's import read no names from this file"
+    # Every field the importer carries, named here, so a reader that returns less fails.
     for pid, entry in old["participants"].items():
-        for name, value in imported[pid].items():
-            assert value == entry["editable"].get(name, ""), f"{pid}.{name} lost on import"
+        for name in ("full_name", "short_name", "role", "persona", "notes"):
+            assert imported[pid][name] == entry["editable"].get(name, ""), (
+                f"{pid}.{name} lost on import")
 
     write_people_file(people, out)
     again = yaml.safe_load((out / "people.yaml").read_text(encoding="utf-8"))

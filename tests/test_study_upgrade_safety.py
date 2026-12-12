@@ -230,7 +230,7 @@ sc.open_like_serve(Path(sys.argv[2]))
 
 
 def test_two_processes_opening_one_old_study_at_once(tmp_path: Path, upgraded_reference) -> None:
-    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path
+    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path, record_path
 
     project = tmp_path / "study"
     project.mkdir()
@@ -246,7 +246,8 @@ def test_two_processes_opening_one_old_study_at_once(tmp_path: Path, upgraded_re
     backup = backup_path(db, sc.revision(OLDEST / "bristlenose.db"))
     assert sc.dump(backup) == before, "the copy beside the study is not its pre-upgrade state"
     copies = [p.name for p in db.parent.iterdir() if p.name.startswith(BACKUP_PREFIX)]
-    assert copies == [backup.name], f"leftover copies: {copies}"
+    assert sorted(copies) == sorted([backup.name, record_path(backup).name]), (
+        f"leftover copies: {copies}")
 
 
 def test_foreign_keys_are_enforced_after_an_upgrade(tmp_path: Path) -> None:
@@ -535,7 +536,7 @@ def test_another_process_upgrading_between_the_copy_and_the_lock(
 
     Its own copy, of a study that no longer exists, must not be left beside it.
     """
-    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path
+    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path, record_path
 
     project = tmp_path / "study"
     project.mkdir()
@@ -551,9 +552,9 @@ def test_another_process_upgrading_between_the_copy_and_the_lock(
     _after_the_copy(monkeypatch, another_process_upgrades)
     sc.open_like_serve(project)
     copies = sorted(p.name for p in db.parent.iterdir() if p.name.startswith(BACKUP_PREFIX))
-    expected = backup_path(db, sc.revision(OLDEST / "bristlenose.db")).name
-    assert copies == [expected], copies
-    assert sc.dump(db.parent / expected) == before
+    expected = backup_path(db, sc.revision(OLDEST / "bristlenose.db"))
+    assert copies == sorted([expected.name, record_path(expected).name]), copies
+    assert sc.dump(expected) == before
     assert sc.revision(db) == sc.head_revision()
 
 
@@ -625,7 +626,7 @@ def test_a_commit_while_the_copy_is_checked_is_copied_again(
     sc.open_like_serve(project)
     assert len(calls) == 2, "the copy was not made again"
     assert sc.revision(db) == sc.head_revision()
-    copies = sorted(db.parent.glob("pre-upgrade-from-*"))
+    copies = sorted(db.parent.glob("pre-upgrade-from-*.sqlite"))
     assert len(copies) == 1, copies
     with sqlite3.connect(copies[0]) as conn:
         assert conn.execute("select count(*) from quote_tags").fetchone()[0] == 2
@@ -640,7 +641,7 @@ def test_the_copy_is_readable_only_by_its_owner(tmp_path: Path) -> None:
     project.mkdir()
     db = sc.place(OLDEST, project)
     sc.open_like_serve(project)
-    (copy,) = db.parent.glob("pre-upgrade-from-*")
+    (copy,) = db.parent.glob("pre-upgrade-from-*.sqlite")
     assert stat.S_IMODE(copy.stat().st_mode) == 0o600
 
 

@@ -55,7 +55,8 @@
    "scope": "study",
    "root": "output",
    "paths": [
-    ".bristlenose/pre-upgrade-from-*.sqlite"
+    ".bristlenose/pre-upgrade-from-*.sqlite",
+    ".bristlenose/pre-upgrade-from-*.json"
    ],
    "kind": "researcher-work",
    "written_by": [
@@ -64,7 +65,7 @@
    "read_by": [
     "python"
    ],
-   "purpose": "The copy of the database made before each upgrade (R10), one per revision upgraded from; never named bristlenose.db* so no reader opens it as the study.",
+   "purpose": "The copy of the database made before each upgrade (R10), one per revision upgraded from; never named bristlenose.db* so no reader opens it as the study. Its .json record (the version and build that made it, and when) decides retention: deleted after a successful open by a higher version once 90 days old, and with every copy when the researcher removes a session.",
    "version": null,
    "older_build_on_newer": "kept; never opened as a study",
    "since": "unreleased"

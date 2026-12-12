@@ -163,10 +163,15 @@ def _make_owner_only(url: str | URL) -> None:
         os.close(open_private(db_path, os.O_WRONLY | os.O_CREAT))
         return
     for path in (db_path, Path(f"{db_path}-wal"), Path(f"{db_path}-shm")):
-        if not path.exists():
-            continue
         try:
-            os.chmod(path, 0o600)
+            mode = path.stat().st_mode & 0o777
+            # Take away everyone else's access; leave the owner's as it is. A plain 0o600
+            # made a study the researcher had made read-only writable, and upgraded it
+            # (attack battery, 12 Dec 2026). Unchanged files are not touched at all.
+            if mode & 0o077:
+                os.chmod(path, mode & 0o700)
+        except FileNotFoundError:
+            continue
         except OSError as exc:  # someone else's file, a read-only volume: still open it
             logger.warning("Could not make %s readable by its owner only: %s", path, exc)
 
@@ -602,6 +607,9 @@ def init_db(engine: Engine) -> None:
     5. Behind, or from before Alembic: copy it first (``study_format.make_copy``), then
        upgrade it in one transaction (``run_migrations``). A failure leaves the study
        as it was, and the copy beside it.
+    6. Opened: delete the pre-upgrade copies the retention rule says may go
+       (``study_format.prune_copies``). A refusal above never gets here, nor does an
+       empty or missing database, whose copies may be all that is left (R10).
     """
     from bristlenose.server import models  # noqa: F401 — registers all tables
     from bristlenose.server.study_format import NotAStudyError, StudyFormat
@@ -619,13 +627,21 @@ def init_db(engine: Engine) -> None:
         raise NotAStudyError(
             "This study's database file wasn't made by Bristlenose, so Bristlenose "
             "left it alone.")
-    if found.format is StudyFormat.CURRENT:
-        return
     if found.format is StudyFormat.EMPTY:
+        # A new study, or one whose database is missing or empty: nothing was opened,
+        # so nothing has earned the cutover, and its copies may be all that is left of
+        # it (review, 12 Dec 2026). They stay.
         Base.metadata.create_all(bind=engine)
         run_migrations(engine)
-    else:
+        return
+    if found.format is not StudyFormat.CURRENT:
         _upgrade(engine)
+    # Last, and only once the study is open: a refusal above leaves every copy (R10).
+    path = engine.url.database
+    if path and path != ":memory:":
+        from bristlenose.server.study_format import prune_copies
+
+        prune_copies(Path(path))
 
 
 def _upgrade(engine: Engine) -> None:

@@ -673,7 +673,13 @@ def import_project(db: Session, project_dir: Path) -> Project:
             missing_output,
         )
     else:
-        _cleanup_stale_data(db, project, session_ids, now)
+        if _cleanup_stale_data(db, project, session_ids, now):
+            # Inside the removal's transaction, before it commits: a crash after
+            # the commit would otherwise leave the copies for good, since the next
+            # import has nothing left to remove. A crash before it leaves the
+            # session stamped `removed_by_run_at`, so the next import removes it
+            # and comes back here (review, 12 Dec 2026).
+            _delete_pre_upgrade_copies(db)
     # A removed session can take a moderator's first appearance with it.
     from bristlenose.server.speaker_slots import renumber
 
@@ -2809,13 +2815,42 @@ def _prune_arrangements(db: Session, project: Project) -> None:
             db.delete(row)
 
 
+def _delete_pre_upgrade_copies(db: Session) -> None:
+    """A session was removed: its pre-upgrade copies go too (R10, retention).
+
+    The copies hold the removed interview, and removing one is a deliberate act,
+    often a withdrawn consent (owner, 11 Dec 2026; consent-gradient.md). Called
+    inside the removal's transaction, before it commits (see the caller). If that
+    import then fails, the copies are gone and the session is still there, stamped,
+    and goes at the next import: the copies are a way back from a bad upgrade, not
+    from a removal.
+    """
+    from bristlenose.server.study_format import delete_all_copies
+
+    path = db.get_bind().engine.url.database  # Engine.engine is itself
+    if not path or path == ":memory:":
+        return
+    try:
+        gone = delete_all_copies(Path(path))
+    except OSError:
+        logger.error("a removed session is still in a pre-upgrade copy, which could not "
+                     "be deleted", exc_info=True)
+        return
+    if gone:
+        logger.info("pre-upgrade copies deleted with the removed session: %s",
+                    ", ".join(p.name for p in gone))
+
+
 def _cleanup_stale_data(
     db: Session,
     project: Project,
     current_session_ids: set[str],
     now: datetime,
-) -> None:
+) -> bool:
     """Remove data from previous pipeline runs that no longer exists.
+
+    Returns whether a session was removed: the caller then deletes the study's
+    pre-upgrade copies, which still hold it, before this transaction commits.
 
     After a re-run where videos were added or removed, the intermediate
     JSON reflects the new state.  Entities touched during *this* import
@@ -3116,3 +3151,4 @@ def _cleanup_stale_data(
             quote = db.get(Quote, tq.quote_id)
             if not quote:
                 db.delete(tq)
+    return bool(stale_sessions)

@@ -194,7 +194,7 @@ def test_the_corpus_is_not_empty() -> None:
 
 @pytest.mark.parametrize("fixture", FIXTURES, ids=lambda p: p.name)
 def test_old_study_upgrades_with_every_value(fixture: Path, tmp_path: Path, fresh) -> None:
-    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path
+    from bristlenose.server.study_format import BACKUP_PREFIX, backup_path, record_path
 
     project = tmp_path / "study"
     project.mkdir()
@@ -245,7 +245,8 @@ def test_old_study_upgrades_with_every_value(fixture: Path, tmp_path: Path, fres
         assert not copies, "a study already at head was copied for no upgrade"
     else:
         backup = backup_path(db, sc.revision(fixture / "bristlenose.db"))
-        assert copies == [backup.name], f"expected one finished copy, found {copies}"
+        assert copies == sorted([backup.name, record_path(backup).name]), (
+            f"expected one finished copy and its record, found {copies}")
         assert sc.dump(backup) == before, "the pre-upgrade copy differs from the study"
 
     sc.open_like_serve(project)

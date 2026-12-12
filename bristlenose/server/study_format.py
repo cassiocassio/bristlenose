@@ -15,19 +15,26 @@ for the database. Three jobs, in the order ``db.init_db`` uses them:
 3. ``make_copy`` copies the database with SQLite's backup API, from the very connection
    that will upgrade it (so it is the same file, whatever happens to its path), and
    checks the copy; ``install_copy`` puts it in place once ``db.run_migrations`` has
-   confirmed, under the write lock, that nothing changed since.
+   confirmed, under the write lock, that nothing changed since, with its record
+   (``pre-upgrade-from-<revision>.json``: the version and build that made it, and when).
+4. ``prune_copies`` is the last thing a successful open does: it deletes each copy a
+   higher version has now opened past, once the copy is more than 90 days old (R10,
+   retention). ``delete_all_copies`` is for a deliberate removal of the researcher's data.
 
 The upgrade itself runs in ``db.run_migrations``, inside one SQLite transaction.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import re
 import secrets
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 
@@ -43,6 +50,24 @@ BACKUP_PREFIX = "pre-upgrade-from-"
 
 def backup_path(db_path: Path, revision: str | None) -> Path:
     return db_path.with_name(f"{BACKUP_PREFIX}{revision or 'pre-alembic'}.sqlite")
+
+
+def record_path(copy: Path) -> Path:
+    """The copy's record: who made it and when (R10, retention)."""
+    return copy.with_suffix(".json")
+
+
+#: A copy is kept at least this long after it was made, even once a higher version has
+#: opened the study: TestFlight's limit, so no beta that made a copy can still be running
+#: when it goes (owner, 11 Dec 2026; docs/design-schema-evolution.md R10, retention).
+RETENTION = timedelta(days=90)
+
+_VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+
+
+def _version_key(value: object) -> tuple[int, int, int] | None:
+    m = _VERSION_RE.match(value) if isinstance(value, str) else None
+    return (int(m[1]), int(m[2]), int(m[3])) if m else None
 
 #: Tables every Bristlenose study database has had since 0.9.4. A database without them
 #: is not a study, whatever else it holds.
@@ -320,14 +345,123 @@ def make_copy(src: sqlite3.Connection, db_path: Path) -> Path:
 
 
 def install_copy(tmp: Path, db_path: Path, revision: str | None) -> Path:
+    """Put the checked copy in place, its record first, so no copy is without one."""
+    from bristlenose import __version__
+    from bristlenose._build import build_sha
+
     dest = backup_path(db_path, revision)
+    record = record_path(dest)
+    payload = {
+        "version": __version__,
+        "build": build_sha(),
+        "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    staged = record.with_name(f".{record.name}.{os.getpid()}.tmp")
     try:
+        staged.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
+        staged.replace(record)
         tmp.replace(dest)
     except OSError as exc:
         tmp.unlink(missing_ok=True)
+        staged.unlink(missing_ok=True)
         raise StudyUpgradeError(_COPY_FAILED) from exc
     logger.info("study database copied before upgrade to %s", dest.name)
     return dest
+
+
+def _copy_due(record: Path, version: tuple[int, int, int], now: datetime) -> bool:
+    """Whether this copy may go: made by a lower version, and more than 90 days ago.
+
+    Anything this can't read keeps the copy: a damaged record, a version or date in a
+    form it doesn't know, or a date in the future (a clock set back deletes nothing).
+    """
+    try:
+        data = json.loads(record.read_text(encoding="utf-8"))
+        made_by = _version_key(data.get("version")) if isinstance(data, dict) else None
+        made_at = datetime.fromisoformat(data["made_at"]) if made_by else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    if made_by is None or made_at is None or made_at.tzinfo is None:
+        return False
+    return made_by < version and now - made_at > RETENTION
+
+
+def prune_copies(db_path: Path, *, now: datetime | None = None,
+                 version: str | None = None) -> list[Path]:
+    """After a successful open: delete each copy a higher version has opened past.
+
+    A copy goes when this build's version is higher than its maker's and the copy is
+    more than 90 days old (R10, retention). A copy with no record is kept (copies made
+    before records existed). A record with no copy is left: about 100 bytes, no
+    participant data, and deleting it raced a concurrent upgrade between writing a
+    record and renaming its copy into place (review, 12 Dec 2026). Only a build that
+    opened the study calls this; one that refused it never does (R9). Before deleting
+    anything, the study itself must pass SQLite's ``quick_check``: a damaged study
+    keeps its way back (review, 12 Dec 2026). The check runs only when a copy is due,
+    a few times in a copy's life, never on an ordinary open. Returns what it deleted.
+    Never raises: a copy that can't be deleted today is tried at the next open.
+    """
+    from bristlenose import __version__
+
+    this = _version_key(version or __version__)
+    if this is None:
+        return []
+    now = now or datetime.now(timezone.utc)
+    due = [record for record in sorted(db_path.parent.glob(f"{BACKUP_PREFIX}*.json"))
+           if record.with_suffix(".sqlite").exists() and _copy_due(record, this, now)]
+    if not due or not _study_is_sound(db_path):
+        return []
+    gone: list[Path] = []
+    for record in due:
+        copy = record.with_suffix(".sqlite")
+        try:
+            copy.unlink()  # the copy first: a crash between leaves a lone record
+            gone.append(copy)
+            record.unlink()
+            gone.append(record)
+        except OSError:
+            logger.warning("could not delete the pre-upgrade copy %s", copy.name, exc_info=True)
+    if gone:
+        logger.info("pre-upgrade copies deleted: %s", ", ".join(p.name for p in gone))
+    return gone
+
+
+def _study_is_sound(db_path: Path) -> bool:
+    """Does SQLite's ``quick_check`` pass on the study, read through ``mode=ro``?"""
+    try:
+        con = sqlite3.connect(read_only_uri(db_path), uri=True)
+        try:
+            rows = con.execute("PRAGMA quick_check").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        logger.warning("the study failed its check; its pre-upgrade copies are kept",
+                       exc_info=True)
+        return False
+    if rows != [("ok",)]:
+        logger.warning("the study failed its check (%s); its pre-upgrade copies are kept",
+                       rows[0][0] if rows else "no answer")
+        return False
+    return True
+
+
+def delete_all_copies(db_path: Path) -> list[Path]:
+    """Delete every pre-upgrade copy and record: the researcher removed data on purpose.
+
+    The copies hold what was removed, so they go too, whatever their age (owner,
+    11 Dec 2026; docs/methodology/consent-gradient.md). Raises ``OSError`` if one
+    can't be deleted, so the caller can say so rather than leave it.
+    """
+    found = db_path.parent.glob(f"{BACKUP_PREFIX}*")
+    # Records last: a copy whose unlink fails keeps its record, so the next prune can
+    # still judge it (review, 12 Dec 2026); a copy with no record is kept for ever.
+    order = {".sqlite": 0, ".partial": 0, ".json": 1}
+    gone: list[Path] = []
+    for path in sorted((p for p in found if p.suffix in order),
+                       key=lambda p: (order[p.suffix], p.name)):
+        path.unlink(missing_ok=True)
+        gone.append(path)
+    return gone
 
 
 def discard_copy(tmp: Path | None) -> None:

@@ -1019,7 +1019,7 @@ cmd_plan() {
         cmd="${cmd//__V__/$V}"; cmd="${cmd//__WF_CI__/$WF_CI}"; cmd="${cmd//__WF_STRICT__/$WF_STRICT_INPUT}"; cmd="${cmd//__WF_SNAP__/$WF_SNAP}"
         case "$cmd" in
             __BUMP__)   cmd="./scripts/bump-version.py <minor|patch> && git commit" ;;
-            __TAG__)    cmd="git tag v$V && git push origin v$V" ;;
+            __TAG__)    cmd="frozen? && git tag v$V && git push origin v$V" ;;
             __DISPATCH__) cmd="gh workflow run $WF_CI --ref main -f $WF_STRICT_INPUT=true" ;;
             __CIWAIT__) cmd="wait for the strict CI run it dispatched" ;;
         esac

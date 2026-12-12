@@ -36,7 +36,7 @@ trued-against: design-docs-system.md D4/D5 (3 Aug 2026), design-lens-system-audi
 | Fidelity | The real app, real macOS chrome | Web engine for report content (D2: document body does not fork); native for chrome |
 | Data | One flattering, clean study per locale | Many states: empty, running, failed, misconfigured |
 | Count | ~9 frames per locale, **at most 10 per set, one set per locale** | Tens to hundreds of crops |
-| Theme | **Chosen per frame.** The store has no theme variant, so a set may mix a few dark frames among light ones | Every shot light and dark, as a pair |
+| Theme | **Chosen per frame and persisted** (owner, 12 Dec: about 7 light and 3 dark in a set of 10). Both themes of every frame are always captured, since the unused one is reused on the website and docs, so the choice costs nothing | Every shot light and dark, as a pair |
 | Review | Human, by contact sheet and diff | By exception: deltas and gate failures |
 | Landing | Frames compositor → `asc-listing.py shots` | A shot bundle and manifest the website repo consumes |
 
@@ -75,7 +75,7 @@ shots.yaml      ─┘                                                          
 - **Which build.** Store frames come from a **Debug build of the release commit, run in the guest** with the scene hook. The store build itself cannot run there (StoreKit is off outside the Store channel and the `.dmg` has an alpha expiry), so subscription scenes use the frozen `SubscriptionStore` state, not StoreKit. A release-safe scene mechanism or a Release-vs-Debug pixel comparison was considered and dropped: no Release store build can run in a guest to compare against, and a signed entitlement plus binary gate costs more than the risk it removes. What is checked instead is the on-screen chrome (above).
 - **Web engine.** Playwright WebKit **on the Mac**, over a second fixture path in `serve-fixture.cjs` (the existing fixture is the smoke fixture). Linux WebKit has no SF fonts and audit §8 calls it "a tripwire", so no Docker or CI baselines until a docs-drift complaint earns them. Covers document-body shots; native shots cover chrome and anything where the app's embedded layout differs.
 - **Native engine.** The Tart guest as the guest walk uses it. Language: set **both** the app's `language` default and `AppleLanguages` on a wiped container, then relaunch (`I18n.swift` reads `language` first; AppKit menus read `AppleLanguages`; an explicit `AppleLanguages` is not overwritten). Scene `steps` use accessibility **identifiers**, not English names (`walk.sh` is English-only), proven on German in step 4.2. The picture is `screencapture -l<id>`; `-o` removes the shadow but **not** the alpha, so raw captures stay transparent and the compositor places them on an opaque backdrop.
-- **Compositor** (`frame-layouts.export.cjs` today, saved picks and layouts only). Becomes: read versioned layouts and captions, resolve each frame's raw shot by `id + theme + locale`, **fail on a missing shot**, write the final PNG, and pass it through `check-store-listing.py`'s size and alpha check.
+- **Compositor** (`frame-layouts.export.cjs` today, saved picks and layouts only). Becomes: read versioned layouts and captions and each frame's **persisted theme choice** (a field of the layout file, so a rebuild reproduces the same light/dark split), resolve each frame's raw shot by `id + theme + locale`, **fail on a missing shot**, write the final PNG, and pass it through `check-store-listing.py`'s size and alpha check.
 - **Locale map.** One map, store locale → app locale → study, in one Python place keyed like `asc-listing`'s frame folders (the store has ~25 locales, the app 21 plus `zh-Hant-HK`). Capture once per app locale; fan out at upload. Not a new Seam: it lives in one file.
 - **Gates** are hard exits of the shot command that calls them, so none is soft and none needs a `soft-gates.json` row: pixel size, alpha, the deny-list, per-locale clipping and overflow, the on-screen wording rule, the English-in-a-non-English-study check, the contact sheet and diff against the last accepted run (built on the guest walk's `report.py` and masks, not new code). **The wording rule differs by consumer:** a store frame may not describe the app as beta, demo or prerelease; "Start Free Trial" is legitimate in a subscription scene.
 - **Storage (open).** Docs shots regenerate and are not committed. Native frames and the per-locale raw library are binary and large: release artefacts outside git, manifest in git.
@@ -84,7 +84,7 @@ shots.yaml      ─┘                                                          
 
 A Mac App Store release **about every other month.** Each one:
 
-- **The store set is rebuilt, not retouched:** every frame, every language, with dark frames where the set chooses them, no hand capture. The human reads a contact sheet per locale and the diff against the last accepted set, and signs off by exception.
+- **The store set is rebuilt, not retouched:** every frame, every language, each in the theme the owner chose for it (about 7 light, 3 dark), no hand capture. Both themes are captured for every frame either way. The human reads a contact sheet per locale and the diff against the last accepted set, and signs off by exception.
 - **The docs stay illustrated and current in both themes:** a page names shot ids and the bundle is regenerated, so a page cannot silently keep a stale shot's file.
 
 The rebuild is a **pre-submission step of the Mac store flow**, run before uploading the store build, **outside `release.sh` and with no tie to the tag**: the guest walk is deliberately "never inside" the release cycle, and the tag is the PyPI, Homebrew and Snap act, which marketing images must not block. A 21-locale native run is hours of relaunches, not the walk's 4 minutes: it runs the night before, unattended, after a **preflight** (Iona mounted, guest free, Screen Recording grant current; it lapses every 30 days). The store submission waits for the owner's yes on the contact sheet.
@@ -106,7 +106,7 @@ Each phase ships something useful on its own.
 
 ## Open questions for the owner
 
-1. **Dark on the store.** The store has one set per locale and no theme variant, so dark is a per-frame choice within a ≤10-frame set; light/dark pairs live on the website and docs. Is that what you want from "light and dark examples"?
+1. ~~Dark on the store.~~ **Answered 12 Dec:** the owner picks which frames are light and which dark (about 7 and 3), and the choice is persisted. Every frame is captured in both themes regardless, because the other one is used elsewhere.
 2. **Debug build for store frames** (the recommendation above, with the on-screen chrome gate), or do you want to pursue a release-safe mechanism despite the cost?
 3. **A public, committable English study** as the face of the docs, separate from Opholdsstue?
 4. **Storage** for the binary raw library: release artefacts, a private bucket, or the private repo?

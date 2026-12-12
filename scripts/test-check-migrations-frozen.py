@@ -57,7 +57,7 @@ FORMAT_CALLERS = {
         '"$ROOT/.venv/bin/python" "$ROOT/scripts/build-file-corpus.py" --check-tree',
     "desktop/scripts/build-dmg.sh":
         '"$ROOT/.venv/bin/python" "$ROOT/scripts/build-file-corpus.py" --check-tree',
-    "scripts/release.sh": ".venv/bin/python scripts/build-file-corpus.py --check-tree ||",
+    "scripts/release.sh": ".venv/bin/python scripts/build-file-corpus.py --check-ref HEAD ||",
     "desktop/scripts/build-sidecar.sh":
         '"$PYTHON" "$ROOT/scripts/build-file-corpus.py" --stamp "$BUNDLE/.file-formats.json"',
 }

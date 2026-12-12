@@ -160,3 +160,17 @@ def test_the_study_freeze_stops_when_the_file_freeze_fails(monkeypatch: pytest.M
     code, calls = _study_corpus_main(monkeypatch, 1)
     assert code == 1
     assert "study" not in calls
+
+
+def test_the_tag_step_checks_the_commit_not_the_checkout(
+        corpus_mod: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """A tag publishes the commit, so a concurrent session's uncommitted writer edit must
+    not decide the verdict (review, 12 Dec 2026): --check-ref runs the commit's writers."""
+    corpus = tmp_path / "file-corpus"
+    corpus.mkdir()
+    monkeypatch.setattr(corpus_mod, "CORPUS", corpus)
+    head = corpus_mod._git("rev-parse", "HEAD").strip()
+    monkeypatch.setattr("sys.argv", ["build-file-corpus.py", "--check-ref", "HEAD"])
+    assert corpus_mod.main() == 1
+    assert f"commit {head[:12]} writes a format no fixture archives" in capsys.readouterr().err

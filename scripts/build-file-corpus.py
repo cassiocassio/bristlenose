@@ -312,8 +312,11 @@ FIX = ("Commit the change, then freeze it before building: `.venv/bin/python "
 STAMP_NAME = ".file-formats.json"
 
 
-def tree_digests(tree: Path) -> dict[str, str]:
-    """What ``tree``'s own writers write, per kind, as the digests fixtures record."""
+def tree_digests(tree: Path | str) -> dict[str, str]:
+    """What ``tree``'s own writers write, per kind, as the digests fixtures record.
+
+    ``tree`` is a folder holding ``bristlenose/`` or a git ref (see ``build``).
+    """
     out = {}
     for kind in sorted(KINDS):
         with tempfile.TemporaryDirectory(prefix="bn-file-corpus-out-") as tmp:
@@ -329,8 +332,8 @@ def unarchived(digests: dict[str, str]) -> list[str]:
             if d not in {f["digest"] for f in existing(k).values()}]
 
 
-def check_tree(tree: Path) -> int:
-    """Exit 0 when every format ``tree`` writes is archived, 1 when one is not, 2 when
+def check_tree(tree: Path | str) -> int:
+    """Exit 0 when every format ``tree`` (a folder or a git ref) writes is archived, 1 when one is not, 2 when
     a writer can't run (which a gate must treat as a refusal)."""
     try:
         digests = tree_digests(tree)
@@ -338,10 +341,11 @@ def check_tree(tree: Path) -> int:
         print(f"file formats: cannot check: {exc}", file=sys.stderr)
         return 2
     missing = unarchived(digests)
+    what = "this tree" if isinstance(tree, Path) else f"commit {tree[:12]}"
     if missing:
         print("file formats: REFUSED", file=sys.stderr)
         for kind in missing:
-            print(f"  {kind}: this tree writes a format no fixture archives. {FIX}",
+            print(f"  {kind}: {what} writes a format no fixture archives. {FIX}",
                   file=sys.stderr)
         return 1
     print(f"file formats: {len(digests)} kinds, each written as an archived fixture holds it")
@@ -427,6 +431,9 @@ def main() -> int:
     ap.add_argument("--check-tree", action="store_true",
                     help="refuse (exit 1) if the working tree writes a format no fixture "
                          "archives; a build's pre-flight")
+    ap.add_argument("--check-ref", metavar="REF",
+                    help="the same, on a commit's own tree rather than the working tree: the "
+                         "release tag step, which publishes the commit, not the checkout")
     ap.add_argument("--stamp", type=Path, metavar="PATH",
                     help="write the digests of what the working tree writes, under this "
                          "interpreter, to PATH (build-sidecar.sh, into the bundle)")
@@ -437,6 +444,8 @@ def main() -> int:
     args = ap.parse_args()
     if args.check_tree:
         return check_tree(ROOT)
+    if args.check_ref:
+        return check_tree(_git("rev-parse", f"{args.check_ref}^{{commit}}").strip())
     if args.stamp:
         return write_stamp(args.stamp)
     if args.ref:

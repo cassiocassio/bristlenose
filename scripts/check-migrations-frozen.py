@@ -276,7 +276,8 @@ def stamp_problems(label: str, base: Path, formats: dict[str, set[str]]) -> list
     found = [base / rel for rel in STAMP_PLACES if (base / rel).is_file()]
     if not found:
         return [f"{label}: no {STAMP}, so nothing says which file formats it writes. "
-                "Rebuild the sidecar with desktop/scripts/build-sidecar.sh, which writes it."]
+                "Rebuild the sidecar with `desktop/scripts/build-sidecar.sh --force`, which writes it "
+                "(without --force, a bundle whose source is unchanged is kept as it is)."]
     try:
         digests = json.loads(found[0].read_text(encoding="utf-8"))["digests"]
         if not isinstance(digests, dict):

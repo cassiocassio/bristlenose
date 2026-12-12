@@ -1202,6 +1202,13 @@ struct ContentView: View {
             // fallback. Under Stage 3b the scene value is per window, so five
             // restored windows come back on five studies rather than five
             // copies of whichever was selected last.
+            #if DEBUG
+            // A screenshot scene names the study and lens this window lands on.
+            if seed?.project == nil, let scene = ScreenshotScene.active,
+               let target = projectIndex.projects.first(where: { $0.name == scene.project }) {
+                seed = WindowSeed.fresh(project: target.id, lens: scene.lens)
+            }
+            #endif
             if selection.isEmpty {
                 // **A window opens on a study only if its seed names one.**
                 //

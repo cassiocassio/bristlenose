@@ -114,6 +114,16 @@ def revision_ids(data: bytes, name: str) -> tuple[str, str | None]:
                     found[tgt.id] = ast.literal_eval(value)
                 except ValueError as exc:
                     raise UnreadableError(f"{name}: {tgt.id} is not a literal") from exc
+    top = {id(n) for n in tree.body}
+    for node in ast.walk(tree):
+        if id(node) in top or not isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            continue
+        names = node.targets if isinstance(node, ast.Assign) else [node.target]
+        if any(isinstance(n, ast.Name) and n.id in ("revision", "down_revision") for n in names):
+            # Alembic reads the module's attribute after it runs; a second assignment
+            # inside an if or a function would make it load a revision this check never
+            # saw (synthetic attack, 12 Dec 2026).
+            raise UnreadableError(f"{name}: revision ids must be set once, at the top level")
     rev, down = found.get("revision"), found.get("down_revision")
     if not isinstance(rev, str) or not (down is None or isinstance(down, str)):
         raise UnreadableError(f"{name}: no readable revision/down_revision")
@@ -278,10 +288,14 @@ def stamp_problems(label: str, base: Path, formats: dict[str, set[str]]) -> list
         return [f"{label}: no {STAMP}, so nothing says which file formats it writes. "
                 "Rebuild the sidecar with `desktop/scripts/build-sidecar.sh --force`, which writes it "
                 "(without --force, a bundle whose source is unchanged is kept as it is)."]
+    if len(found) > 1:
+        # One bundle, one stamp: a second could hide the true one (synthetic attack).
+        return [f"{label}: two {STAMP} files ({', '.join(str(f) for f in found)})"]
     try:
         digests = json.loads(found[0].read_text(encoding="utf-8"))["digests"]
-        if not isinstance(digests, dict):
-            raise TypeError("digests is not a mapping")
+        if not isinstance(digests, dict) or not all(
+                isinstance(k, str) and isinstance(v, str) for k, v in digests.items()):
+            raise TypeError("digests is not a mapping of names to digests")
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise UnreadableError(f"{found[0]}: {exc}") from exc
     problems = [f"{label}: its stamp does not say what it writes as {kind}"

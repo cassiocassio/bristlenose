@@ -212,6 +212,9 @@ def main() -> int:
         two_roots = {**FILES, "003_c.py": mig("003", None), "004_d.py": mig("004", "003")}
         case("two first migrations", make_root(tmp, files=two_roots, registered=two_roots), 1,
              "needs one first migration, found ['001', '003']")
+        sneaky = {**FILES, "002_b.py": mig("002", "001", "\nif True:\n    revision = '999'")}
+        case("a revision set again below the top level", make_root(tmp, files=sneaky,
+             registered=sneaky), 2, "must be set once, at the top level")
         case("a register without revision ids", make_root(tmp, with_revisions=False), 2,
              "without revision ids")
         bad = make_root(tmp)
@@ -235,6 +238,11 @@ def main() -> int:
              "does not say what it writes as sessions",
              app_dir(tmp, FILES, stamp={"digests": {"people": "p1"}}))
         case("an unreadable stamp", root, 2, "cannot check", app_dir(tmp, FILES, stamp="{no"))
+        case("a stamp whose digest is not text", root, 2, "not a mapping of names to digests",
+             app_dir(tmp, FILES, stamp={"digests": {"sessions": ["s1"], "people": "p1"}}))
+        two = app_dir(tmp, FILES, stamp={"digests": {**FORMATS, "people": "p2"}})
+        (two / ".file-formats.json").write_text(json.dumps({"digests": FORMATS}), encoding="utf-8")
+        case("a second stamp that would hide the true one", root, 1, "two .file-formats.json", two)
         sidecar = app_dir(tmp, FILES) / "Contents/Resources/bristlenose-sidecar"
         case("a sidecar folder, as Xcode's copy phase checks it", root, 0,
              "file formats archived in 1 bundle", sidecar)

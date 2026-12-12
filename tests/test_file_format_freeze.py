@@ -174,3 +174,26 @@ def test_the_tag_step_checks_the_commit_not_the_checkout(
     monkeypatch.setattr("sys.argv", ["build-file-corpus.py", "--check-ref", "HEAD"])
     assert corpus_mod.main() == 1
     assert f"commit {head[:12]} writes a format no fixture archives" in capsys.readouterr().err
+
+
+def test_a_writer_whose_output_varies_is_refused_with_a_reason(
+        corpus_mod: ModuleType, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """Otherwise --ref archives a digest the next check never reproduces, and every build
+    is refused with advice that can't help (synthetic attack, 12 Dec 2026)."""
+    runs = iter([{"people": "a", "sessions": "s"}, {"people": "b", "sessions": "s"}])
+    monkeypatch.setattr(corpus_mod, "tree_digests", lambda _tree: next(runs))
+    assert corpus_mod.check_tree(ROOT) == 2
+    assert "people: the writer's output differs between two runs" in capsys.readouterr().err
+
+
+def test_ref_refuses_a_writer_whose_output_varies(
+        corpus_mod: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    corpus = tmp_path / "file-corpus"
+    corpus.mkdir()
+    monkeypatch.setattr(corpus_mod, "CORPUS", corpus)
+    calls = iter(range(100))
+    monkeypatch.setattr(corpus_mod, "_digest", lambda _folder: f"d{next(calls)}")
+    head = corpus_mod._git("rev-parse", "HEAD").strip()
+    assert corpus_mod.archive_ref(head, None) == 1
+    assert not list(corpus.rglob("fixture.json"))

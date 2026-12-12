@@ -326,6 +326,23 @@ def tree_digests(tree: Path | str) -> dict[str, str]:
     return out
 
 
+def stable_digests(tree: Path | str) -> dict[str, str]:
+    """``tree_digests`` twice, refusing writers whose output differs between runs.
+
+    A writer that writes a random or clock value outside ``_CLOCK_FIELDS`` can never be
+    frozen: ``--ref`` would archive a digest the next check doesn't reproduce, and every
+    build would be refused with advice that can't help (synthetic attack, 12 Dec 2026).
+    """
+    first, second = tree_digests(tree), tree_digests(tree)
+    varying = sorted(k for k in first if first[k] != second.get(k))
+    if varying:
+        raise RuntimeError(
+            f"{', '.join(varying)}: the writer's output differs between two runs, so no "
+            "fixture can hold it. A clock value goes in _CLOCK_FIELDS; anything random "
+            "is a bug in the writer.")
+    return first
+
+
 def unarchived(digests: dict[str, str]) -> list[str]:
     """The kinds whose digest no fixture records."""
     return [k for k, d in sorted(digests.items())
@@ -336,7 +353,7 @@ def check_tree(tree: Path | str) -> int:
     """Exit 0 when every format ``tree`` (a folder or a git ref) writes is archived, 1 when one is not, 2 when
     a writer can't run (which a gate must treat as a refusal)."""
     try:
-        digests = tree_digests(tree)
+        digests = stable_digests(tree)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
         print(f"file formats: cannot check: {exc}", file=sys.stderr)
         return 2
@@ -360,7 +377,7 @@ def write_stamp(path: Path) -> int:
     reads them from the built app, which carries no Python source to run.
     """
     try:
-        digests = tree_digests(ROOT)
+        digests = stable_digests(ROOT)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
         print(f"file formats: could not record them, no stamp written: {exc}", file=sys.stderr)
         return 2
@@ -392,10 +409,15 @@ def archive_ref(commit: str, label: str | None) -> int:
             staged = Path(tmp) / "out"
             try:
                 result = build(kind, commit, staged)
+                build(kind, commit, Path(tmp) / "again")
             except (RuntimeError, subprocess.SubprocessError) as exc:
                 print(f"{kind} {commit[:12]}: nothing archived: {exc}", file=sys.stderr)
                 return 1
             digest = _digest(staged)
+            if _digest(Path(tmp) / "again") != digest:
+                print(f"{kind} {commit[:12]}: nothing archived: the writer's output differs "
+                      "between two runs, so no fixture can hold it", file=sys.stderr)
+                return 1
             match = next((name for name, f in have.items() if f["digest"] == digest), None)
             if match:
                 meta_path = CORPUS / kind / match / "fixture.json"

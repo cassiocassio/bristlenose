@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" data-color-theme="default">
+<head><meta charset="utf-8"><title>Mistral — Settings pane states</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+
+/* ============================================================================
+   REAL Bristlenose tokens, inlined verbatim from the shipped design system
+   (bristlenose/theme/tokens.css + colors/palette-*.css). Palette swap via
+   data-color-theme; dark via light-dark() + color-scheme. See
+   docs/design-codebook-library.md for the plan this mock reviews.
+   ========================================================================= */
+:root {
+  color-scheme: light dark;
+  --bn-font-body: "Inter", "Segoe UI Variable", system-ui, -apple-system, sans-serif;
+  --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --bn-text-micro:.6rem; --bn-text-badge:.72rem; --bn-text-caption:.75rem;
+  --bn-text-label:.8125rem; --bn-text-body:.9375rem; --bn-text-heading:1.125rem;
+  --bn-text-title:1.375rem; --bn-text-display:1.75rem;
+  --bn-weight-normal:420; --bn-weight-emphasis:490; --bn-weight-strong:700;
+  --bn-transition-fast:.15s ease; --bn-transition-slow:.3s ease;
+  --bn-space-xs:.15rem; --bn-space-sm:.35rem; --bn-space-md:.75rem;
+  --bn-space-lg:1.5rem; --bn-space-xl:2rem;
+  --bn-radius-sm:3px; --bn-radius-md:6px; --bn-radius-lg:8px; --bn-radius-pill:999px;
+  /* group tints (tokens.css) — shared across palettes */
+  --bn-emo-1-bg:   light-dark(oklch(94% 0.03 340), oklch(50% 0.12 340));
+  --bn-task-1-bg:  light-dark(oklch(94% 0.03 130), oklch(50% 0.10 130));
+  --bn-ux-1-bg:    light-dark(oklch(94% 0.03 225), oklch(50% 0.12 225));
+  --bn-trust-1-bg: light-dark(oklch(94% 0.03 300), oklch(50% 0.12 300));
+  --bn-opp-1-bg:   light-dark(oklch(94% 0.03 75),  oklch(50% 0.10 75));
+}
+:root, [data-color-theme="default"] {
+  --bn-colour-bg:          light-dark(#ffffff, #111111);
+  --bn-colour-text:        light-dark(#1a1a1a, #e5e7eb);
+  --bn-colour-muted:       light-dark(#6b7280, #9ca3af);
+  --bn-colour-border:      light-dark(#e5e7eb, #2d2d2d);
+  --bn-colour-accent:      light-dark(#007aff, #0a84ff);
+  --bn-colour-hover:       light-dark(#e8f0fe, #1e293b);
+  --bn-colour-quote-bg:    light-dark(#f9fafb, #1a1a1a);
+  --bn-colour-badge-bg:    light-dark(#f3f4f6, #252525);
+  --bn-colour-badge-text:  light-dark(#374151, #d1d5db);
+  --bn-colour-border-hover:light-dark(#d1d5db, #3a3a3a);
+  --bn-colour-shadow:      light-dark(rgba(0,0,0,0.1), rgba(0,0,0,0.4));
+  --bn-off-track:          light-dark(#c7ccd1, #3a3f45);
+  --bn-positive:           light-dark(#16a34a, #4ade80);
+}
+[data-color-theme="edo"] {
+  --bn-colour-bg:          light-dark(#fdfbf7, #1a1816);
+  --bn-colour-text:        light-dark(#1b2230, #e8e3d6);
+  --bn-colour-muted:       light-dark(#4a698a, #7ba8a0);
+  --bn-colour-border:      light-dark(#d4c9a8, #2d2820);
+  --bn-colour-accent:      light-dark(#0f5c9e, #4d9fe0);
+  --bn-colour-hover:       light-dark(#ede5d1, #252118);
+  --bn-colour-quote-bg:    light-dark(#f0e9d8, #211e18);
+  --bn-colour-badge-bg:    light-dark(#e8dfc9, #2d2820);
+  --bn-colour-badge-text:  light-dark(#2d3654, #c4b898);
+  --bn-colour-border-hover:light-dark(#b8ad91, #4a4030);
+  --bn-colour-shadow:      light-dark(rgba(30,20,10,0.12), rgba(0,0,0,0.4));
+  --bn-off-track:          light-dark(#c9bd9c, #4a4030);
+  --bn-positive:           light-dark(#0f7a4a, #6bd39a);
+}
+
+
+* { box-sizing:border-box; }
+html,body { margin:0; padding:0; }
+body { background:var(--bn-colour-bg); color:var(--bn-colour-text); font-family:var(--bn-font-body);
+  font-size:var(--bn-text-body); line-height:1.5; -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1100px; margin:0 auto; padding:var(--bn-space-lg); }
+h1 { font-size:var(--bn-text-title); margin:0 0 var(--bn-space-sm); font-weight:var(--bn-weight-emphasis); }
+.key { display:flex; gap:var(--bn-space-lg); font-size:var(--bn-text-caption); color:var(--bn-colour-muted); margin:var(--bn-space-md) 0 var(--bn-space-lg); }
+.key b { color:var(--bn-colour-text); font-weight:var(--bn-weight-emphasis); }
+.frames { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:var(--bn-space-lg); align-items:start; }
+.frame { border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-lg); overflow:hidden; background:var(--bn-colour-bg); box-shadow:0 2px 8px var(--bn-colour-shadow); }
+.chrome { font:var(--bn-text-caption)/1.3 var(--bn-font-mono); color:var(--bn-colour-muted); background:var(--bn-colour-quote-bg); border-bottom:1px solid var(--bn-colour-border); padding:var(--bn-space-sm) var(--bn-space-md); }
+.pane { padding:var(--bn-space-md); display:flex; flex-direction:column; gap:var(--bn-space-md); }
+.sec { border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-md); background:var(--bn-colour-quote-bg); }
+.sec > h3 { margin:0; padding:var(--bn-space-sm) var(--bn-space-md) 0; font-size:var(--bn-text-caption); font-weight:var(--bn-weight-emphasis); color:var(--bn-colour-muted); }
+.row { display:flex; align-items:baseline; justify-content:space-between; gap:var(--bn-space-md); padding:var(--bn-space-sm) var(--bn-space-md); font-size:var(--bn-text-label); }
+.row + .row { border-top:1px solid var(--bn-colour-border); }
+.row .l { flex:none; } .row .v { text-align:right; min-width:0; overflow-wrap:anywhere; }
+.row.stack { flex-direction:column; align-items:stretch; }
+.mono { font-family:var(--bn-font-mono); font-size:var(--bn-text-caption); }
+.field { font-family:var(--bn-font-mono); font-size:var(--bn-text-caption); border:1px solid var(--bn-colour-border-hover); border-radius:var(--bn-radius-sm); background:var(--bn-colour-bg); padding:3px 8px; }
+.dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; background:var(--bn-positive); }
+.dot.warn { background:#d97706; } .dot.err { background:#dc2626; }
+.msg { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); padding:0 var(--bn-space-md) var(--bn-space-sm); }
+.links { display:flex; gap:var(--bn-space-md); font-size:var(--bn-text-label); color:var(--bn-colour-accent); padding:var(--bn-space-sm) var(--bn-space-md); }
+.apply-btn { color:#fff; background:var(--bn-colour-accent); border:0; border-radius:var(--bn-radius-md); padding:5px 12px; font:inherit; font-size:var(--bn-text-label); }
+.ghost { background:transparent; color:var(--bn-colour-text); border:1px solid var(--bn-colour-border-hover); border-radius:var(--bn-radius-md); padding:5px 12px; font:inherit; font-size:var(--bn-text-label); }
+.btns { display:flex; gap:var(--bn-space-sm); padding:0 var(--bn-space-md) var(--bn-space-md); }
+.pill { display:inline-block; font-size:var(--bn-text-badge); border-radius:var(--bn-radius-pill); padding:1px 8px; background:var(--bn-colour-badge-bg); color:var(--bn-colour-badge-text); }
+.pill.warn { background:light-dark(#fef3c7,#3b2e0a); color:light-dark(#92400e,#fcd34d); }
+.comm { margin-top:var(--bn-space-lg); border:7px solid transparent; border-left:3px solid var(--bn-colour-muted);
+  background:linear-gradient(var(--bn-colour-bg),var(--bn-colour-bg)) padding-box,
+  repeating-linear-gradient(135deg,var(--bn-colour-border) 0 5px,transparent 5px 10px) border-box; padding:var(--bn-space-md) var(--bn-space-lg); }
+.comm h2 { font:var(--bn-text-caption) var(--bn-font-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--bn-colour-muted); margin:0 0 var(--bn-space-sm); }
+.comm h4 { margin:var(--bn-space-md) 0 var(--bn-space-xs); font-size:var(--bn-text-label); }
+.comm p, .comm li { font-size:var(--bn-text-label); } .comm ul { padding-left:1.2rem; margin:var(--bn-space-xs) 0; }
+table { border-collapse:collapse; width:100%; font-size:var(--bn-text-caption); margin:var(--bn-space-sm) 0; }
+th,td { text-align:left; vertical-align:top; border-bottom:1px solid var(--bn-colour-border); padding:4px 8px; }
+th { color:var(--bn-colour-muted); font-weight:var(--bn-weight-emphasis); }
+code { font-family:var(--bn-font-mono); font-size:.92em; }
+@media (max-width:900px){ .frames{grid-template-columns:1fr;} }
+
+</style></head>
+<body><div class="wrap">
+<h1>Mistral in Settings ▸ LLM Provider</h1>
+<div class="key"><span><b>Framed</b> = the pixels that would ship</span><span><b>Hatched band</b> = commentary, not product</span>
+<span>PROPOSED 12 Dec 2026</span></div>
+
+<div class="frames">
+<div class="frame"><div class="chrome">A · key set, check passed</div>
+<div class="pane">
+  <div class="sec"><h3>Status</h3>
+    <div class="row"><span class="l"><span class="dot "></span>Online</span><span class="v"></span></div></div>
+  <div class="sec"><h3>API Key</h3>
+    <div class="row"><span class="field" style="flex:1">•••••••••••••••••••••ab1</span><span class="v">Show API key</span></div></div>
+  <div class="sec"><h3>Model</h3>
+    <div class="row"><span class="mono">mistral-large-latest</span><span class="v">⌃</span></div></div>
+  <div class="links"><span>Pricing</span><span>Keys</span></div>
+  <div class="btns"><button class="apply-btn">Use this provider</button></div>
+</div></div>
+<div class="frame"><div class="chrome">B · run found the plan has no API quota</div>
+<div class="pane">
+  <div class="sec"><h3>Status</h3>
+    <div class="row"><span class="l"><span class="dot err"></span>Out of credit</span><span class="v"></span></div><div class="msg">Mistral is out of credit. Your key is fine — top up your account to use it.</div></div>
+  <div class="sec"><h3>API Key</h3>
+    <div class="row"><span class="field" style="flex:1">•••••••••••••••••••••ab1</span><span class="v">Show API key</span></div></div>
+  <div class="sec"><h3>Model</h3>
+    <div class="row"><span class="mono">mistral-large-latest</span><span class="v">⌃</span></div></div>
+  <div class="links"><span>Pricing</span><span>Keys</span></div>
+  <div class="btns"><button class="ghost">Add funds…</button><button class="apply-btn">Use this provider</button></div>
+</div></div>
+<div class="frame"><div class="chrome">C · busy, key fine</div>
+<div class="pane">
+  <div class="sec"><h3>Status</h3>
+    <div class="row"><span class="l"><span class="dot warn"></span>Unavailable</span><span class="v"></span></div><div class="msg">Mistral is rate-limited right now (429). Your key is fine — try again in a minute.</div></div>
+  <div class="sec"><h3>API Key</h3>
+    <div class="row"><span class="field" style="flex:1">•••••••••••••••••••••ab1</span><span class="v">Show API key</span></div></div>
+  <div class="sec"><h3>Model</h3>
+    <div class="row"><span class="mono">mistral-large-latest</span><span class="v">⌃</span></div></div>
+  <div class="links"><span>Pricing</span><span>Keys</span></div>
+  <div class="btns"><button class="apply-btn">Use this provider</button></div>
+</div></div>
+</div>
+
+<div class="comm">
+<h2>Commentary — not part of the product</h2>
+
+<h4>What differs from Gemini or Claude: nothing in the fields</h4>
+<p>Mistral is key + model, like Claude, ChatGPT and Gemini. No endpoint, deployment or API version, so it does not need Azure's
+section or Azure's taller window (<code>SettingsRefitTests</code> keeps the non-Azure providers at one size). Frame A is the existing
+key-only pane with Mistral's name, links and model list. The links, the model list and the default are unverified until the live spike.</p>
+
+<h4>What does differ: a state, not a parameter</h4>
+<p>From the 23 Oct 2026 paid walk (<code>docs/design-any-llm-models.md</code> §3.2): a new Experiment (free) account has <b>no API quota</b>.
+Every call is a 429 <code>Rate limit exceeded</code>, and only the response header <code>x-ratelimit-limit-req-minute: 0</code> shows it is permanent. A one-off €10 prepaid
+top-up turned it on. If the Settings probe is a free <code>GET /v1/models</code> it will very likely answer 200 for such a key
+(<b>unverified</b>; OpenAI's does, and that is why a spend-limited ChatGPT key shows green until a run says otherwise). So frame A can be a lie for a
+free-plan key, and only a run can say so, the same shape as the existing key-spend-limit precedent (<code>recordsKeySpendLimit</code>).</p>
+
+<h4>Proposal: reuse existing states and copy, add no new category</h4>
+<table>
+<tr><th>Mistral wire</th><th>Python kind</th><th>Settings state</th><th>Run-failure pill</th><th>New strings</th></tr>
+<tr><td>401 <code>Invalid API Key</code></td><td>INVALID_KEY</td><td>Invalid key</td><td>Key rejected</td><td>none</td></tr>
+<tr><td>429 + <code>x-ratelimit-limit-req-minute: 0</code> (free plan)</td><td>OUT_OF_CREDIT (new rule, Mistral-scoped, header-keyed)</td><td>B: Out of credit</td><td>no credit · Add funds…</td><td>none: "top up your account" is the true remedy</td></tr>
+<tr><td>429 otherwise (per-model tokens/minute)</td><td>RATE_LIMITED</td><td>C, shipped <code>rateLimited</code> copy</td><td>"rate limit reached. Try again soon."</td><td>none</td></tr>
+<tr><td>403 <code>tier_not_allowed</code> (code 1910)</td><td>MODEL_UNAVAILABLE</td><td>Unavailable</td><td>"doesn't offer the chosen model"</td><td>none</td></tr>
+<tr><td>402 (if it ever occurs)</td><td>OUT_OF_CREDIT (existing rule)</td><td>B</td><td>no credit</td><td>none</td></tr>
+</table>
+<p><b>Why not the shipped rate-limit copy for the free plan:</b> "try again in a minute" is wrong for a permanent zero, and a researcher would wait on it.
+<b>Why not invent a "no quota" status:</b> a new category is a five-site change across the Swift
+mirrors and 21 locales (<code>docs/design-any-llm.md</code> §5), and the remedy is identical to out of credit.</p>
+
+<h4>Open points for the owner</h4>
+<ul>
+<li><b>Does the header survive?</b> The rule needs the response headers on the exception. The mistralai SDK's <code>MistralError</code> carries <code>headers</code> (verified, research run); through the <code>openai</code> SDK it is <code>exc.response.headers</code>. Verify in the spike either way.</li>
+<li><b>Training notice (owner-written copy, not drawn).</b> Experiment-plan requests may be used for training, so the consent screen (<code>AIConsentView</code>) may need a Mistral line. Needs your wording and the three privacy pages, not mine.</li>
+<li><b>Shared-pool 429s.</b> The 38-minute no-<code>Retry-After</code> pool was measured through OpenRouter. A native key has its own per-model limits, so frame C is the expected case and the pool is not drawn.</li>
+<li><b>The model list in frames A to C</b> is a placeholder name, not a recommendation.</li>
+</ul>
+<p style="color:var(--bn-colour-muted);font-size:var(--bn-text-caption)">Strings in the frames are shipped <code>desktop.llmSettings.*</code> keys, with {provider} filled as "Mistral". Layout is drawn with the shipped tokens but not extracted from <code>LLMSettingsView.swift</code>; check it against a real screenshot before treating spacing as final.</p>
+</div>
+</div></body></html>

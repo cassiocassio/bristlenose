@@ -180,52 +180,91 @@ select{font:13px var(--sf)}.terminal{width:100%;box-sizing:border-box;background
 
 .chrome select{font:inherit}
 </style></head><body>
-<h1>A study a newer Bristlenose opened: three refusals (step 6)</h1>
-<p class="sub">Proposed for owner review (docs/design-schema-evolution.md plan step 6, R8, open decisions 4 and 6). Uses the existing sidebar row, diagnostic popover, unavailable pane and terminal refusal; nothing new but the words. Not active in the app.</p>
+<h1>A study a newer Bristlenose updated: the refusals (step 6)</h1>
+<p class="sub">Proposed for owner review (docs/design-schema-evolution.md plan step 6, R8, open decisions 4 and 6; revised 12 Dec 2026 with the owner's rulings on channels). Uses the existing sidebar row, diagnostic popover, unavailable pane and terminal refusal; nothing new but the words. Not active in the app.</p>
 <div class="key"><span><i class="art"></i>Artefact — product pixels only</span><span><i class="com"></i>Commentary — not product UI</span></div>
-<div class="chrome"><label>Who opened it last <select id="writer">
-<option value="release">A released Bristlenose (0.51)</option>
+<div class="chrome"><label>Who updated it last <select id="writer">
+<option value="store">Bristlenose 0.51 for Mac (App Store or TestFlight)</option>
+<option value="dmg">A beta of 0.51 for Mac (.dmg)</option>
+<option value="cli">Bristlenose 0.51 for the command line</option>
 <option value="dev">A development build</option>
 <option value="unknown">A build from before the record (0.50 or older)</option>
+</select></label> <label>Who is opening it <select id="reader">
+<option value="mac">The Mac app (any channel)</option>
+<option value="brew">The command line (Homebrew)</option>
+<option value="pipx">The command line (pipx)</option>
+<option value="snap">The command line (Snap)</option>
 </select></label> <button id="light">Light</button><button id="dark">Dark</button></div>
+<div id="mac-surfaces">
 <div class="case"><p class="cap">Sidebar row and its existing diagnostic popover</p><div class="pair">
 <div class="sb"><div class="r sel"><div class="ico"><span class="g s-figure-climbing k-mute"></span></div><div class="stack"><div class="tl"><span class="nm">Checkout study</span><span class="cnt">8</span></div><div class="st"><span class="g s-exclamationmark-triangle-fill k-warn"></span><span class="stx" id="row-status"></span></div></div></div></div>
 <div class="popover"><div class="head"><div class="verb" id="popover-title"></div><button class="btn">Copy details</button></div><div class="scroll"><div class="cause"><div class="msg" id="popover-copy"></div></div></div></div>
 </div></div>
 <div class="case"><p class="cap">Open study: existing unavailable-pane layout</p><div class="preview-pane"><span class="g s-exclamationmark-triangle-fill"></span><h3 class="refusal-title" id="pane-title"></h3><div class="reason" id="pane-copy"></div></div></div>
-<div class="case"><p class="cap">Terminal: existing one-line refusal (serve and run), exit code 2</p><pre class="terminal" id="terminal"></pre></div>
+</div>
+<div class="case" id="cli-surface"><p class="cap">Terminal: existing refusal (serve and run), exit code 2</p><pre class="terminal" id="terminal"></pre></div>
 <section class="commentary"><b>Commentary — not product UI</b>
 <ul>
-<li>What changes: the refusal names who made the study newer, read from a record the study carries from this build on (the version, the build and the date of the last build that changed its format). Today every case reads as the third option.</li>
-<li><b>A released Bristlenose</b>: names the version, so the researcher knows what to update to. No Retry: nothing here changes until Bristlenose is updated.</li>
-<li><b>A development build</b>: the owner ruled this is the maintainer's problem (decision 6), but the message should say so at once. It names the build and points at the pre-upgrade copy, which is the way back (R6 restore recipe).</li>
-<li><b>Before the record</b>: a study made newer by a build without the record (0.50 or older) can only say "a newer Bristlenose", as today.</li>
-<li><b>"The 0.51 beta" is not offered.</b> A TestFlight build and the App Store build of one version are one binary, so the record can't say which made the study. If the owner wants it, the Mac would have to pass the receipt type to the engine; that is a separate decision.</li>
-<li>Sidebar label: "Needs a newer Bristlenose" replaces "Failed to start" for this cause only, the same way the startup refusal has its own label. Question for the owner.</li>
-<li>Read-only opening of a newer study (decision 4) is not part of this: still refused.</li>
+<li><b>Two facts make the message:</b> who last updated the study (read from a one-row record it carries from this build on: version, build, channel) and how the build reading it was installed. A Mac build knows only "App Store or TestFlight", ".dmg beta" or "debug"; the command line knows Homebrew, pipx, uv, pip or Snap.</li>
+<li><b>The store is never named</b> (owner, 12 Dec): an App Store build and a TestFlight build are one binary and can't tell which they are, so "from the App Store" would be wrong for a tester. The Mac says "Update Bristlenose"; the terminal gives this install's exact command, as the doctor already does.</li>
+<li><b>"A beta of Bristlenose 0.51"</b> appears only when the study was updated by the .dmg beta (owner, 12 Dec: guideline 2.2 keeps betas off the store; it says nothing against a released app knowing a beta wrote a file). It never says ".dmg", gives no link and says nothing about downloading. A TestFlight build records itself as the store channel, so it reads as "Bristlenose 0.51".</li>
+<li><b>"If no update is offered yet, the version that updated it isn't out yet."</b> Every case but a development build carries it, because updating can find nothing: a TestFlight or beta build ahead of the store, a colleague's newer build on a shared folder, the Mac ahead of the command line before a release reaches PyPI. It's true in every case, so no build has to guess.</li>
+<li><b>"for Mac" and "for the command line"</b> name the other side only when it differs from the reader's, the likeliest case for someone who uses both.</li>
+<li><b>A development build</b> (decision 6, the maintainer's problem) names the build and points at the pre-upgrade copy. Only there: anywhere else restoring the copy would throw away a colleague's or a newer build's work. Its row says "Updated by a development build", since such a build can carry a lower version than the reader.</li>
+<li>Not said: why a store build is behind (automatic updates off, a firewall, a Mac its IT manages). The build can't see it and the action is the same.</li>
+<li>Sidebar label "Needs a newer Bristlenose" replaces "Failed to start" for this cause only. Read-only opening of a newer study (decision 4) is not part of this: still refused.</li>
 </ul>
-<table class="map"><tr><th>Case</th><th>Main pane and popover copy</th><th>Terminal</th></tr>
-<tr><td>Released</td><td id="map-release"></td><td id="mapt-release"></td></tr>
-<tr><td>Development build</td><td id="map-dev"></td><td id="mapt-dev"></td></tr>
-<tr><td>Before the record</td><td id="map-unknown"></td><td id="mapt-unknown"></td></tr></table>
+<table class="map"><tr><th>#</th><th>Updated by</th><th>Opened by</th><th>Message</th></tr><tbody id="map"></tbody></table>
 </section>
 <script>
 const $=id=>document.getElementById(id);
-const COPY={
-  release:{row:'Needs a newer Bristlenose', title:'Opened by Bristlenose 0.51',
-    body:['Bristlenose 0.51 last updated this study, and this version can\u2019t open it.','Update Bristlenose to open it.'],
-    term:'\u2717 This study was opened by Bristlenose 0.51. Update to open it.'},
-  dev:{row:'Needs a newer Bristlenose', title:'Opened by a development build',
-    body:['A development build of Bristlenose (0.50.0, build 3f9c2a1) last updated this study, and no released version can open it yet.','Its copy from before that update is in the study\u2019s .bristlenose folder.'],
-    term:'\u2717 This study was opened by a development build (0.50.0, 3f9c2a1). No released Bristlenose can open it yet; its pre-upgrade copy is in .bristlenose.'},
-  unknown:{row:'Needs a newer Bristlenose', title:'Opened by a newer Bristlenose',
-    body:['A newer Bristlenose last updated this study, and this version can\u2019t open it.','Update Bristlenose to open it.'],
-    term:'\u2717 This study was opened by a newer Bristlenose. Update to open it.'}};
-function para(target, lines){target.innerHTML='';for(const l of lines){const p=document.createElement('p');p.textContent=l;target.appendChild(p);}}
-function render(){const c=COPY[$('writer').value];
-  $('row-status').textContent=c.row;$('popover-title').textContent=c.title;para($('popover-copy'),c.body);
-  $('pane-title').textContent=c.title;para($('pane-copy'),c.body);$('terminal').textContent='$ bristlenose serve ~/Studies/checkout\n'+c.term;}
-for(const k of Object.keys(COPY)){$('map-'+k).innerHTML='<b>'+COPY[k].title+'</b><br>'+COPY[k].body.join('<br><br>');$('mapt-'+k).textContent=COPY[k].term;}
-$('writer').onchange=render;$('light').onclick=()=>document.body.classList.remove('dark');$('dark').onclick=()=>document.body.classList.add('dark');
+const UPDATE={brew:'brew upgrade cassiocassio/bristlenose/bristlenose',pipx:'pipx upgrade bristlenose',snap:'sudo snap refresh bristlenose'};
+const NOT_OUT='If no update is offered yet, the version that updated it isn’t out yet.';
+function who(w, onMac){
+  if(w==='store') return onMac?'Bristlenose 0.51':'Bristlenose 0.51 for Mac';
+  if(w==='dmg') return onMac?'A beta of Bristlenose 0.51':'A beta of Bristlenose 0.51 for Mac';
+  if(w==='cli') return onMac?'Bristlenose 0.51 for the command line':'Bristlenose 0.51';
+  if(w==='dev') return 'A development build of Bristlenose (0.50.0, build 3f9c2a1)';
+  return 'A newer Bristlenose';
+}
+function lower(s){return s.charAt(0).toLowerCase()+s.slice(1);}
+function message(w, r){
+  const onMac=r==='mac', name=who(w,onMac);
+  const title=(w==='dev')?'Opened by a development build':'Opened by '+(name.startsWith('A ')?lower(name):name);
+  const row=(w==='dev')?'Updated by a development build':'Needs a newer Bristlenose';
+  let body, term;
+  if(w==='dev'){
+    body=[name+' last updated this study, and no released version can open it yet.','Its copy from before that update is in the study’s .bristlenose folder.'];
+    term='✗ A development build (0.50.0, 3f9c2a1) last updated this study, and no released Bristlenose can open it yet.\n  Its pre-upgrade copy is in .bristlenose.';
+  } else {
+    body=[name+' last updated this study, and this version can’t open it.','Update Bristlenose to open it. '+NOT_OUT];
+    term=onMac?'':'✗ '+name+' last updated this study, and this version (0.50.2) can’t open it.\n  Update with: '+UPDATE[r]+'\n  '+NOT_OUT;
+  }
+  return {row,title,body,term};
+}
+function para(t, lines){t.innerHTML='';for(const l of lines){const p=document.createElement('p');p.textContent=l;t.appendChild(p);}}
+function render(){
+  const w=$('writer').value, r=$('reader').value, c=message(w,r), onMac=r==='mac';
+  $('mac-surfaces').style.display=onMac?'':'none'; $('cli-surface').style.display=onMac?'none':'';
+  $('row-status').textContent=c.row; $('popover-title').textContent=c.title; para($('popover-copy'),c.body);
+  $('pane-title').textContent=c.title; para($('pane-copy'),c.body);
+  $('terminal').textContent='$ bristlenose serve ~/Studies/checkout\n'+c.term;
+}
+const CASES=[
+ ['store','mac','A newer App Store release; this Mac has automatic updates off, or the store is blocked'],
+ ['store','mac','A TestFlight build on a second Mac or a colleague’s, opened by the App Store build'],
+ ['store','mac','A newer TestFlight build, opened by an older TestFlight build (same words: the tester knows where updates come from)'],
+ ['dmg','mac','The .dmg beta, opened by an App Store or TestFlight build'],
+ ['dmg','mac','The .dmg beta, opened by an older .dmg'],
+ ['cli','mac','The command line, opened by the Mac app'],
+ ['store','brew','The Mac app, opened by the command line'],
+ ['dev','mac','A development build, opened by anything'],
+ ['unknown','mac','A build from before the record']];
+const map=$('map');
+CASES.forEach(([w,r,label],i)=>{const c=message(w,r);const tr=document.createElement('tr');
+  const text=(r==='mac')?'<b>'+c.title+'</b><br>'+c.body.join('<br>'):'<code>'+c.term.replace(/</g,'&lt;').replace(/\n/g,'<br>')+'</code>';
+  tr.innerHTML='<td class="k">'+(i+1)+'</td><td colspan="2">'+label+'</td><td>'+text+'</td>';map.appendChild(tr);});
+$('writer').onchange=render; $('reader').onchange=render;
+$('light').onclick=()=>document.body.classList.remove('dark'); $('dark').onclick=()=>document.body.classList.add('dark');
 render();
 </script></body></html>

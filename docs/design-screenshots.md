@@ -1,148 +1,146 @@
 ---
-status: proposed 11 Dec 2026; nothing built. Important, not urgent (owner, 11 Dec); parked while the first App Store approval is pending. The submitted frames stay as approved on 29 Nov. Supersedes the capture thinking in `design-docs-system.md` Part D4–D5 where marked DEPRECATED below.
-last-trued: 2026-12-11
-trued-against: design-docs-system.md D4/D5 (3 Aug 2026), design-lens-system-audit.md §8 (24 Nov), design-guest-walk.md (20 Oct), bristlenose/llm/output_language.py (22 Sep), the App Store frames work (29 Nov), scripts/asc-listing.py `shots`
+status: proposed 11 Dec 2026, revised 12 Dec after a three-way review (Fable, a blind Codex pass, William of Ockham adjudicating); nothing built. Important, not urgent (owner, 11 Dec); parked while the first App Store approval is pending. The submitted frames stay as approved on 29 Nov. Supersedes the capture thinking in `design-docs-system.md` Part D4–D5 where marked DEPRECATED below.
+last-trued: 2026-12-12
+trued-against: design-docs-system.md D4/D5 (3 Aug 2026), design-lens-system-audit.md §8 (24 Nov), design-guest-walk.md (20 Oct), bristlenose/llm/output_language.py (22 Sep), scripts/asc-listing.py `shots`, desktop/Bristlenose/Bristlenose/I18n.swift, SubscriptionStore.swift
 ---
 
-# Screenshots: one pipeline for the store, the docs and the website
+# Screenshots: one pipeline for the store and the docs
 
-*A plan, 11 Dec 2026. Every figure is a proposal unless dated. Private launch notes are referred to, never quoted.*
+*A plan, 11 Dec 2026, revised 12 Dec. Every figure is a proposal unless dated. Private launch notes are referred to, never quoted.*
 
 ## Why this replaces the old thinking
 
-`design-docs-system.md` Part D was written on 3 Aug 2026 for one consumer (the docs), one language, a handful of shots. Since then the store set was made by hand, the store listing went multilingual, the guest walk and the Playwright and style-guide routes appeared, and generated text started following the UI language. The questions are now: **two consumers with different needs, light and dark, any of 21 languages, several app configurations, and data a reader finds credible.** Done by hand that is thousands of images; it has to be a pipeline.
+`design-docs-system.md` Part D was written on 3 Aug 2026 for one consumer (the docs), one language, a handful of shots. Since then the store set was made by hand, the store listing went multilingual, the guest walk and the Playwright and style-guide routes appeared, and generated text started following the UI language. The questions are now: **two consumers with different needs, light and dark, many languages, several app configurations, and data a reader finds credible.** Done by hand that is thousands of images; it has to be a pipeline.
 
 ## Old assumptions, marked
 
 | Assumption (where) | Status | Why |
 |---|---|---|
-| ~~"English-only images; 21 locales × 2 themes is the arithmetic that kills it" (docs D5)~~ | **DEPRECATED** | The arithmetic is machine time once capture is unattended, and the store already ships per-locale screenshot sets (`asc-listing.py shots`). English stays the default; locale becomes an axis you switch on per shot set (§ Axes). |
-| ~~"Hand-crop the one or two inline controls. No infrastructure." (D4 step 1)~~ | **DEPRECATED** | The store set was hand-captured on 29 Nov and cost a session of judgement calls; it is the thing we do not want to repeat. |
-| ~~"Native shots stay small and deliberately chosen" (D4)~~ | **DEPRECATED as a size limit**, kept as a *necessity test*. | The catalogue below is allowed to be large; each shot still has to justify itself on the D1 ladder. |
-| ~~Demo data is the Fishkeeping set; "the smoke fixture is too small to photograph well" (D4)~~ | **DEPRECATED** | Opholdsstue (fictional shop, sanitised from a real study) is now the subject of the store set. Fishkeeping stays a stress dataset, not a face. |
-| ~~"Regenerate web shots every build and never commit" as the whole policy (D4)~~ | **NARROWED** | Holds for web-engine shots. Native shots need a GUI session, so they are regenerated per release and stored as build artefacts, not per website build. |
-| ~~XCUITest for navigation "only if re-shooting proves painful" (D4 step 3)~~ | **DEPRECATED** | The guest walk already drives the signed app by accessibility names; that is the navigation engine. Keep `screencapture -l<windowID>` for the picture. |
-| ~~A host-side capture kit tied to one Mac's display geometry~~ | **DEPRECATED** | `shot.sh`/`arrange.applescript` hard-code one machine's coordinates. Capture runs in a clean Tart guest (clean desktop, chosen wallpaper, nothing behind the window). |
-| ~~Storybook as the route to component shots~~ | **DEPRECATED** | `/report/style-guide` exists as a route (25 Nov); Playwright is the floor (audit §8). |
-| D1 ladder (words, glyph, cropped shot, nothing), the necessity test, D2 channel rule, D3 SF Symbols (screenshot yes, redraw no) | **STILL TRUE** | Unchanged; they govern *what* is worth shooting. |
-| `--screenshot-mode` as "the load-bearing investment" (D4 step 2) | **STILL TRUE, widened** | Now a *scene* (state × locale × theme × size × steps), not a single launch flag. See Phase 2. |
+| ~~"English-only images; 21 locales × 2 themes is the arithmetic that kills it" (docs D5)~~ | **DEPRECATED** | Once capture is unattended the arithmetic is machine time, and the store already ships per-locale screenshot sets (`asc-listing.py shots`). English stays the docs default; locale is an axis switched on per shot set. |
+| ~~"Hand-crop the one or two inline controls. No infrastructure." (D4 step 1)~~ | **DEPRECATED** | The 29 Nov store set was hand-captured and cost a session of judgement calls; it is the thing we do not want to repeat. |
+| ~~"Native shots stay small and deliberately chosen" (D4)~~ | **DEPRECATED as a size limit**, kept as a *necessity test* | The catalogue may be large; each shot still has to justify itself on the D1 ladder. |
+| ~~Demo data is the Fishkeeping set; the smoke fixture "too small to photograph well" (D4)~~ | **DEPRECATED** | Opholdsstue (fictional shop, sanitised from a real study) is the store set's subject. Fishkeeping stays a stress dataset. |
+| ~~"Regenerate web shots every build and never commit" as the whole policy (D4)~~ | **NARROWED** | Holds for web-engine docs shots. Native shots need a GUI session, so they are built per store submission and kept as artefacts. |
+| ~~XCUITest for navigation "only if re-shooting proves painful" (D4 step 3)~~ | **DEPRECATED** | The guest walk already drives the app by accessibility element; that is the navigation engine. `screencapture -l<windowID>` stays for the picture. |
+| ~~A host-side capture kit tied to one Mac's display geometry~~ | **DEPRECATED** | `shot.sh`/`arrange.applescript` hard-code one machine's coordinates. Capture runs in a clean Tart guest. |
+| ~~Storybook as the route to component shots~~ | **DEPRECATED here** | `/report/style-guide` exists as a route (25 Nov) and Playwright is the floor. Audit §8 still lists Storybook as a candidate; this is this doc's ruling, not the audit's. |
+| D1 ladder, necessity test, D2 channel rule, D3 SF Symbols (screenshot yes, redraw no) | **STILL TRUE** | They govern *what* is worth shooting. |
+| `--screenshot-mode` as "the load-bearing investment" (D4 step 2) | **STILL TRUE, widened** | Now a *scene* (study × locale × theme × size × steps), not one flag. |
 
-## Two consumers, one shot library
+## Two consumers, one catalogue
 
-| | Marketing (App Store, later website hero) | Documentation (public website) |
+| | Store (App Store) | Docs (public website) |
 |---|---|---|
 | Job | Persuade in two seconds | Show something the words cannot (necessity test) |
 | Unit | A composed 2880×1800 frame: headline, crop, backdrop | A tight crop, light+dark pair, @2x, inline in a page |
-| Fidelity | Real signed app, real macOS chrome | Web-engine fine for report content (D2: document body does not fork); native for chrome |
-| Data | One flattering, fully clean study, per locale | Many states, including empty, running, failed, misconfigured |
-| Count | ~9 frames × locales × themes | Tens to hundreds of crops, many configurations |
-| Review | Human, every frame, at full size | By exception: only deltas and gate failures |
-| Landing | Frames lab → `asc-listing.py shots` | Website `assets/shots/` (WebP), referenced by page + shot id |
+| Fidelity | The real app, real macOS chrome | Web engine for report content (D2: document body does not fork); native for chrome |
+| Data | One flattering, clean study per locale | Many states: empty, running, failed, misconfigured |
+| Count | ~9 frames per locale, **at most 10 per set, one set per locale** | Tens to hundreds of crops |
+| Theme | **Chosen per frame.** The store has no theme variant, so a set may mix a few dark frames among light ones | Every shot light and dark, as a pair |
+| Review | Human, by contact sheet and diff | By exception: deltas and gate failures |
+| Landing | Frames compositor → `asc-listing.py shots` | A shot bundle and manifest the website repo consumes |
 
-Both draw on **one catalogue of raw shots** (`shots.yaml`, below); the frames lab and the docs build are consumers. A store frame may layer several raw shots; a docs page takes one.
+Both draw on one catalogue, `shots.yaml`. A store frame may layer several raw shots; a docs page takes one.
 
-## Axes (what a shot varies over)
+## Axes
 
 1. **Surface:** web SPA (Playwright) vs native chrome and sheets (the app).
-2. **Theme:** light, dark; also Edo palettes when a shot is *about* a theme.
-3. **Language:** the UI locale **and** the language of the study's generated text. `output_language.py` (22 Sep) makes sections and themes come back in the UI language, so a German UI over an English-analysed study is not credible. A localised shot needs a study analysed in that locale (§ Data).
-4. **Configuration:** provider chosen and key state (never a key visible); local model (Ollama phase); agent access on/off; platform channel (CLI, Mac); project state (empty, running, failed, complete); subscription state; import sources. Most already have seeds: `BRISTLENOSE_DEBUG_DIAGNOSTIC_FIXTURE`, `_OLLAMA_PHASE`, `_SUBSCRIPTION`, the Azure scenarios, `FixtureCloudSource(.storeScreenshot)`.
-5. **Window size and scale:** 1440×900 points for store; docs crops follow content.
+2. **Theme:** light, dark.
+3. **Language:** the UI locale **and** the language of the study's generated text (§ Credible test data).
+4. **Configuration:** provider and key state (never a key visible), local model (Ollama phase), agent access, project state (empty, running, failed, complete), subscription state, import sources. Seeds that exist: `BRISTLENOSE_DEBUG_DIAGNOSTIC_FIXTURE`, `_OLLAMA_PHASE`, `_SUBSCRIPTION`, `_ALPHA_DAYS`, and `FixtureCloudSource(.storeScreenshot)`. (The Azure scenarios are an experiment, not a seed.)
+5. **Window size:** 1440×900 points for the store; docs crops follow content.
 
-Arithmetic, to size the thing honestly: store 9 frames × 2 themes × 21 locales = 378 captures; docs 60 shots × 2 themes × 21 = 2,520. Neither is a hand job, and neither needs to be generated on day one: the catalogue says which shots take which axes (most docs shots: English, light+dark; a few "language-visible" ones: all locales).
+Arithmetic: store 9 frames × 21 app locales = 189 captures, uploaded across the store's ~25 locale folders; docs 60 shots × 2 themes = 120 in English, more only if the website is localised. Neither is a hand job.
 
 ## Credible test data
 
-Credibility has four parts: a plausible subject, realistic dialogue, **real pipeline output** (analysis the product actually produced, not hand-edited), and no participant data.
+Four parts: a plausible subject, realistic dialogue, **real pipeline output** (not hand-edited), and no participant data.
 
-- **Frozen studies, not live runs.** A shot must never spend an LLM call or drift with a prompt change. Each fixture study is analysed once, then archived as a committed, versioned study (the same shape the study-upgrade corpus uses, `tests/fixtures/study-corpus/`). Re-analysing is a deliberate, dated act, because it changes every shot.
-- **Set of studies (proposed):**
-  - *Opholdsstue* (English): the store face. Stays private (derived from a real study); store frames only.
-  - *A public, committable English study* for docs: generated per `docs/testing/test-data-generation.md`, topic chosen for photogenic quotes and a full tag/sentiment/signal spread; clean of profanity (store rule 2.3.8) and brands.
-  - *One study per shipped language*, dialogue written in that language (the generator already supports "any language"), analysed with that UI locale so themes and sections are native. Start with a small number of locales, not 21 (Phase 4).
-- **Safety gate on every capture:** a deny-list sweep (real names, maintainer's name, client names, emails, paths, keys) over the study text *and* the captured frame text (OCR on the host; the guest's Vision OCR fails on macOS 27, so OCR runs after the frames come out). The Teams fixture test (`CloudImportStoreScreenshotTests`) is the model: read every string the scene can show.
+- **Frozen studies, not live runs.** A shot never spends an LLM call. Each fixture study is analysed once and archived. It is *not* the study-upgrade corpus, which is built by each tag's own code and never regenerated: a frozen study is a persisted format that later builds will migrate. So every run opens a **pristine copy**, the manifest records the study's **migration head**, and "a changed shot means the app changed" holds only within one head. Re-analysing a study is a separate, dated act.
+- **Studies (proposed):** *Opholdsstue* (English, private, store frames only); a *public, committable English study* for docs, generated per `docs/testing/test-data-generation.md`, photogenic, clean of profanity and brands; later *one study per shipped language*, dialogue written in that language.
+- **Video.** `test-data-generation.md` produces VTT only. The synced-video and import frames need synthetic video and thumbnails: its own step (1.1b), with a size budget decided before ~21 studies exist.
+- **Generated text under the target locale.** `output_language.py` steers sections and themes, but signal names, AutoCode rationales, codebook definitions and chat are unsteered (its docstring lists them), and lead-in steering for quote extraction is uncommitted work. Freezing a localised study must generate all of these under the target locale, **step 4.1 is blocked until that steering lands**, and a check flags English generated text in a non-English study.
+- **Safety gate.** A deny-list (real names, the maintainer, clients, emails, paths, keys) swept over the study text **and the text the scene can show: the DOM for web shots, the accessibility tree the scene dumps for native ones.** No OCR (unreliable across 21 scripts, and Vision fails in the guest). `CloudImportStoreScreenshotTests` is the model.
 
 ## Architecture
 
 ```
-study fixtures  ─┐
-scene (state)   ─┼─►  driver (guest or Playwright)  ─►  raw shots + manifest  ─►  consumers
-shots.yaml      ─┘                                                                ├─ frames lab → store PNGs → asc-listing shots
-                                                                                  ├─ docs build  → WebP crops → website assets/shots
-                                                                                  └─ carousels
+study fixtures ─┐
+scene           ─┼─►  driver (Playwright | Tart guest)  ─►  raw shots + manifest ─┬─► compositor → store PNGs → asc-listing shots
+shots.yaml      ─┘                                                                └─► bundle → website repo
 ```
 
-- **`shots.yaml`** (public, in the repo; private paths come from env): one entry per shot: `id`, `feature`, `step` (for carousels), `consumers` (store frame n / docs page), `ladder` rung, `engine` (web|native), `scene`, `axes` it varies over, `crop`, `alt` text key. A shot with no consumer fails a gate (no orphans); a docs page cites shot ids and the build fails on a missing one.
-- **Scene** = the approved launch-hook plan (`BRISTLENOSE_DEBUG_SCREENSHOT_SCENE=<scene.json>`, Debug-only, `#if DEBUG`), widened: `study`, `locale`, `appearance`, `palette`, `window`, `lens`/`place`, `seeds` (a list of the existing debug seeds above), `steps` (optional accessibility-name script for open sheets and menus), and a `scene-ready.json` handshake. Debug chrome is hidden in a scene.
-- **Web engine** (Playwright, already boots `serve` on a fixture): `colorScheme × locale` matrix over `locator.screenshot()`, in the pinned Docker image so baselines are deterministic. Covers all document-body shots. Cheap, parallel, runs in CI.
-- **Native engine** (Tart guest, as the guest walk): needs the hook for state, the walker for steps, `screencapture -o -l<id>` for an alpha-free window picture. Language is passed at launch (`-AppleLanguages`) *and* the app's own language setting; the app latches `Bundle.preferredLocalizations` at launch, so a locale change is a relaunch, never a live switch (to verify per `desktop/gotchas.md`).
-- **Gates, mechanical:** exact pixel size; no alpha; PII deny-list; no "beta/trial/demo" wording on screen; clipping and overflow per locale (extends `no-horizontal-overflow.spec.ts`); image diff against the last accepted run, masked like the guest walk's `masks.json`; a contact sheet per locale for the human pass.
-- **Freshness:** each raw shot records the app version, git sha, scene hash and study id. The docs build warns when a page's shots predate the last release that touched their screen.
-- **Storage (open):** web docs shots regenerate and are not committed. Native store frames and the per-locale raw library are binary and large; keep them as release artefacts outside git, with the manifest in git.
+- **`shots.yaml`** (public; private paths from env). Start with `id`, `engine` (web|native), `scene`, `crop`, `theme`, `consumers`; the manifest adds `locale`, app version, git sha, scene hash, study id and migration head. Grow it only when a real shot needs a field. Docs pages cite shot ids, never file names; a missing id fails the website build. A shot with no consumer fails the shot command.
+- **Scene** = the launch hook (`BRISTLENOSE_DEBUG_SCREENSHOT_SCENE=<scene.json>`, `#if DEBUG`; its row goes into `design-feature-flags.md` §4 in step 2.1): `study`, `locale`, `appearance`, `window`, `lens`/`place`, `seeds`, `steps`, and a `scene-ready.json` handshake. A scene pins **clock, time zone and window scale** (the guest is en_GB/London with relative dates masked, not fixed), shows no debug, alpha or expiry chrome, and grants the sandboxed app its study folder without an Open panel (the walk drives the panel; a scene needs another way, settled in 2.0). `scene-ready` fires on real completion signals, not the 500 ms delay `ContentView` uses for debug fixtures, and reports the **resolved locale**, which the driver asserts.
+- **Which build.** Store frames come from a **Debug build of the release commit, run in the guest** with the scene hook. The store build itself cannot run there (StoreKit is off outside the Store channel and the `.dmg` has an alpha expiry), so subscription scenes use the frozen `SubscriptionStore` state, not StoreKit. A release-safe scene mechanism or a Release-vs-Debug pixel comparison was considered and dropped: no Release store build can run in a guest to compare against, and a signed entitlement plus binary gate costs more than the risk it removes. What is checked instead is the on-screen chrome (above).
+- **Web engine.** Playwright WebKit **on the Mac**, over a second fixture path in `serve-fixture.cjs` (the existing fixture is the smoke fixture). Linux WebKit has no SF fonts and audit §8 calls it "a tripwire", so no Docker or CI baselines until a docs-drift complaint earns them. Covers document-body shots; native shots cover chrome and anything where the app's embedded layout differs.
+- **Native engine.** The Tart guest as the guest walk uses it. Language: set **both** the app's `language` default and `AppleLanguages` on a wiped container, then relaunch (`I18n.swift` reads `language` first; AppKit menus read `AppleLanguages`; an explicit `AppleLanguages` is not overwritten). Scene `steps` use accessibility **identifiers**, not English names (`walk.sh` is English-only), proven on German in step 4.2. The picture is `screencapture -l<id>`; `-o` removes the shadow but **not** the alpha, so raw captures stay transparent and the compositor places them on an opaque backdrop.
+- **Compositor** (`frame-layouts.export.cjs` today, saved picks and layouts only). Becomes: read versioned layouts and captions, resolve each frame's raw shot by `id + theme + locale`, **fail on a missing shot**, write the final PNG, and pass it through `check-store-listing.py`'s size and alpha check.
+- **Locale map.** One map, store locale → app locale → study, in one Python place keyed like `asc-listing`'s frame folders (the store has ~25 locales, the app 21 plus `zh-Hant-HK`). Capture once per app locale; fan out at upload. Not a new Seam: it lives in one file.
+- **Gates** are hard exits of the shot command that calls them, so none is soft and none needs a `soft-gates.json` row: pixel size, alpha, the deny-list, per-locale clipping and overflow, the on-screen wording rule, the English-in-a-non-English-study check, the contact sheet and diff against the last accepted run (built on the guest walk's `report.py` and masks, not new code). **The wording rule differs by consumer:** a store frame may not describe the app as beta, demo or prerelease; "Start Free Trial" is legitimate in a subscription scene.
+- **Storage (open).** Docs shots regenerate and are not committed. Native frames and the per-locale raw library are binary and large: release artefacts outside git, manifest in git.
 
-## Cadence: the requirement that sets the design (owner, 11 Dec 2026)
+## Cadence (owner, 11 Dec 2026)
 
-A Mac App Store release **every other month**. At each one:
+A Mac App Store release **about every other month.** Each one:
 
-- **The store set is rebuilt, not retouched:** every frame, **every language, light and dark**, with no hand capture. Nothing is judged shot by shot; the human looks at a contact sheet per locale and at the diff against the last accepted set, and signs off by exception.
-- **The docs are illustrated and current in both themes.** Docs shots are never "taken once": a page names shot ids, the build regenerates them, and a page whose screen changed since its shot was made is flagged, not left to rot.
+- **The store set is rebuilt, not retouched:** every frame, every language, with dark frames where the set chooses them, no hand capture. The human reads a contact sheet per locale and the diff against the last accepted set, and signs off by exception.
+- **The docs stay illustrated and current in both themes:** a page names shot ids and the bundle is regenerated, so a page cannot silently keep a stale shot's file.
 
-So the rebuild is **a release step**, not a project: `release.sh` runs it on the release candidate (the signed build, in the guest), it posts the contact-sheet diff, and the tag waits for the owner's yes on that diff. Budget per run, to be measured in Phase 2: capture is machine time overnight; review is minutes per locale on deltas only. Two consequences:
-
-- **Release builds are what get shot, eventually.** The Debug-only hook is right for Phases 1–3 (docs and development), but a store set taken from a Debug build with chrome hidden is a standing risk at every release. Before Phase 5, decide between a release-safe scene mechanism (a signed, entitlement-free way to select a scene, with a new binary gate) and a mandatory Release-vs-Debug pixel comparison per release. This is Open question 5, now with a deadline.
-- **The study fixtures are the stable ground.** Prompts and models change between releases; a frozen analysed study per language does not, so a changed screenshot means the *app* changed. Re-analysing a fixture is a separate, announced act.
+The rebuild is a **pre-submission step of the Mac store flow**, run before uploading the store build, **outside `release.sh` and with no tie to the tag**: the guest walk is deliberately "never inside" the release cycle, and the tag is the PyPI, Homebrew and Snap act, which marketing images must not block. A 21-locale native run is hours of relaunches, not the walk's 4 minutes: it runs the night before, unattended, after a **preflight** (Iona mounted, guest free, Screen Recording grant current; it lapses every 30 days). The store submission waits for the owner's yes on the contact sheet.
 
 ### Docs language: English now, every language later (owner, 11 Dec 2026)
 
-The public docs are English-only today and are meant to be translated one day. So the docs pipeline is built **locale-ready but English-only**, which costs almost nothing now and avoids a rebuild later:
-
-- A docs page cites a shot by **id, never by file name**; the build resolves `id + theme + locale`, and falls back to English when a locale has no shot. Turning on a language is then a catalogue change, not a page edit.
-- Every docs shot already carries `locale` in its manifest and runs through the same scene/locale mechanism the store uses. Only English is *scheduled* for docs; the store's per-locale runs prove the machinery every other month.
-- Alt text and captions live in the page's locale file, not in the image or the catalogue.
-- A shot is marked **language-visible** (its pixels contain translated UI or generated text) or **language-neutral** (an icon, a glyph crop, a diagram). Neutral shots are captured once and shared by all locales; only language-visible ones multiply. That flag is what keeps "all languages, one day" affordable, and it is the first thing to decide when a shot is added.
-- The D5 argument returns in a smaller form: cost scales with the number of language-visible docs shots × themes × locales, so the ladder's habit of preferring words and inline glyphs (which need no locale variant) over screenshots stays the cheapest way to be multilingual.
+Docs are English-only today and meant to be translated one day. Cost of staying ready is two habits, nothing more: **pages cite shot ids, never file names**, and **the manifest carries `locale`**. The machinery to resolve a locale with English fallback, a language-visible flag and per-locale alt text is deferred to Phase 4 or to the day the website localises a page, because none of it has a consumer yet. Preferring words and inline glyphs to screenshots (the D1 ladder) stays the cheapest way to be multilingual.
 
 ## Phasing
 
-Each phase ships something useful on its own and does not need the next.
+Each phase ships something useful on its own.
 
-0. **Settle the rules (days).** Mark the deprecations above in `design-docs-system.md`; fix the `shots.yaml` schema; write the deny-list; decide storage. No code.
-1. **Web docs shots, English, light+dark (about a week).** Playwright matrix over a frozen public English study; WebP output into the website build. Needs no app hook. First consumer: the parked session-timeline page, then the report-content pages. Proves the manifest, the gates and the data.
-2. **The scene hook + native English (the approved plan).** Build `ScreenshotScene.swift`, run it in the guest, reproduce the 29 Nov store frames from scenes and compare to the hand-made set. Retires the host kit. Adds native chrome shots to the docs.
-3. **Configurations.** Scene `seeds` and `steps` for the state matrix (provider, Ollama phases, agent access, empty/running/failed, import sources, subscription), with a docs shot per state that earns a rung-3 slot.
-4. **Language.** One non-English study end to end (pick a language with long labels, e.g. German, so the gates are tested hardest), both engines, light+dark; then store locales (all of them, every release); docs locales stay unscheduled until the website localises its pages, but nothing in Phases 1–3 may assume English (ids not file names, `locale` in the manifest, language-visible flag).
-5. **Unattended, per release.** The release step that rebuilds the whole store set (all locales, light and dark) from the release candidate and posts the contact-sheet diff; a nightly guest run beside the guest walk to catch drift between releases; freshness warnings in the docs build; carousels for the website. Done when a bimonthly release needs no hand capture.
+0. **Rules.** Mark the deprecations in `design-docs-system.md`; the deny-list and shot checker; decide storage.
+1. **Web docs shots, English, light and dark.** A frozen public English study, a Playwright driver, a shot bundle and manifest the website repo consumes. Needs no app hook.
+2. **The scene hook and native English.** A spike first (does a Debug build run in the guest?), then the hook, the nine 29 Nov store frames rebuilt from scenes and compared with the hand-made set, the compositor, the contact sheet, native docs shots.
+3. **Configurations.** Scene `seeds` and `steps` for the state matrix, with a docs shot per state that earns one.
+4. **Language.** German end to end (long labels test the gates hardest), then the store locales, with a replace mode in the uploader first. Blocked on generated-text steering.
+5. **Unattended.** The nightly-before-submission run with its preflight.
 
 ## Open questions for the owner
 
-1. ~~Which locales get their own store screenshot set?~~ **Answered 11 Dec: all of them, rebuilt every release.** What remains is order of delivery (Phase 4) and whether Apple's fallback should cover any locale while it waits.
-2. Is a public, committable English study acceptable as the face of the docs, separate from Opholdsstue?
-3. Storage for the binary raw library: release artefacts, a private bucket, or the private repo?
-4. Do docs shots of report content come from Playwright (WebKit trunk, not WKWebView), or must every docs shot be the real app? The D2 channel rule says content does not fork, so Playwright is enough for content; the cost is a slightly different font rasteriser.
-5. Is the Debug-only hook still acceptable given store frames then come from a Debug build with chrome hidden, and each store set gets a one-off Release comparison?
+1. **Dark on the store.** The store has one set per locale and no theme variant, so dark is a per-frame choice within a ≤10-frame set; light/dark pairs live on the website and docs. Is that what you want from "light and dark examples"?
+2. **Debug build for store frames** (the recommendation above, with the on-screen chrome gate), or do you want to pursue a release-safe mechanism despite the cost?
+3. **A public, committable English study** as the face of the docs, separate from Opholdsstue?
+4. **Storage** for the binary raw library: release artefacts, a private bucket, or the private repo?
+5. **Localised study text** for ~20 languages the owner cannot proofread: accept model-written dialogue plus the mechanical checks, or add a native-reader pass for some locales?
 
 ## Steps, each with something you can use the day it lands
 
-The phases above, cut into steps. Every step ends in an output that is useful even if the next step never happens.
+Sizes are rough and **provisional until one complete English-and-German frame exists** (step 4.2); several depend on step 2.0.
 
 | # | Step | Useful output | Size |
 |---|---|---|---|
-| 0.1 | Mark the deprecations in `design-docs-system.md` D4–D5 and point them here | Nobody follows the old English-only, hand-crop plan | an hour |
-| 0.2 | Write the PII deny-list and a `check-shot.py` (pixel size, no alpha, deny-list over a study's text) | A gate that also checks the existing nine store frames today | half a day |
-| 1.1 | Freeze a public English study: generate per `test-data-generation.md`, analyse once, archive | A committable, credible, photogenic study every later step uses; also a better demo for the CLI and e2e | 1–2 days |
-| 1.2 | Playwright shot driver over that study, light and dark, `shots.yaml` with five entries | Five docs-quality web shots, reproducible with one command | 2 days |
-| 1.3 | Website build step: resolve shot ids to WebP, fail on a missing id | The parked session-timeline page can publish, with real pictures | 1 day |
-| 1.4 | Cover the report-content docs pages (quotes, tags, signals, codebook, export) | Most of the docs illustrated in both themes; first freshness warnings | 3–4 days |
-| 2.1 | Build the scene hook (the approved plan) with unit tests | A Debug build that opens a named scene and writes `scene-ready.json`; hand capture becomes repeatable even before automation | 2–3 days |
-| 2.2 | Scene files for the nine 29 Nov store frames; run them in the Tart guest with `screencapture -o -l` | Raw captures that match the hand-made set; the host kit retired | 3 days |
-| 2.3 | Contact sheet plus diff-against-last-accepted | A one-page review of any rebuild; also catches drift nightly | 1–2 days |
-| 2.4 | Native docs shots (Settings, sheets, menus) | The chrome pages of the docs illustrated | 2 days |
-| 3.1 | Scene `seeds` and `steps` for configuration states | Shots of provider, local model, agent access, empty/running/failed states | 3–4 days |
-| 3.2 | Docs pages for those states get their rung-3 shots | Troubleshooting and setup pages illustrated | 2 days |
-| 4.1 | One non-English study, analysed in that locale (German first), web engine | German docs-style shots; the overflow and clipping gates proven on long labels | 3 days |
-| 4.2 | Same locale through the native engine, light and dark | A full German store set, built unattended | 2 days |
-| 4.3 | Fan out to the remaining store locales, one study each | Every store locale has its own set; `asc-listing.py shots` uploads them | 1–2 weeks, mostly study writing |
-| 5.1 | Decide the release-safe scene mechanism, or the Debug-vs-Release comparison | The standing risk closed | 1–2 days |
-| 5.2 | Wire the rebuild into `release.sh`; nightly run beside the guest walk | A bimonthly release needs no hand capture | 2–3 days |
+| 0.1 | Mark the deprecations in `design-docs-system.md` D4–D5 and point here | Nobody follows the old plan | an hour |
+| 0.2 | The deny-list and `check-shot.py` (pixel size, alpha, deny-list over study text and DOM/accessibility text) | A gate that also checks the nine store frames today | half a day |
+| 1.1 | Freeze a public English study: generate, analyse once, archive; record migration head | A committable, credible study every later step uses; a better demo for the CLI and e2e too | 1–2 days |
+| 1.1b | Synthetic video and thumbnails for the study | The synced-video and import frames become possible | 1–2 days |
+| 1.2 | A second Playwright fixture path for the frozen study; shot driver, light and dark, five catalogue entries, run in Playwright WebKit on the Mac | Five docs-quality web shots from one command | 3 days |
+| 1.3 | Emit a shot bundle and manifest; the website repo consumes it and fails on a missing id | The parked session-timeline page can publish with real pictures | 1–2 days |
+| 1.4 | Cover the report-content pages (quotes, tags, signals, codebook, export) | Most docs illustrated in both themes | 3–4 days |
+| 2.0 | **Spike:** launch a Debug build in `walk27-base` with env passed in; settle how the sandboxed app gets its study folder | The native engine proven or killed before any scene work | half a day |
+| 2.1 | The scene hook, with unit tests, pinned clock/zone/scale, hidden debug chrome, a real-readiness `scene-ready`, and its row in `design-feature-flags.md` §4 | A named scene opens repeatably; hand capture is repeatable even before automation | 2–3 days |
+| 2.2 | Scene files for the nine 29 Nov frames, run in the guest | Raw captures matching the hand-made set; the host kit retired | 3 days |
+| 2.3 | The compositor step (versioned layouts and captions, fail on a missing shot, size and alpha check) | A reproducible final frame, not just a raw capture | 1–2 days |
+| 2.4 | Contact sheet and diff against the last accepted run, on the guest walk's `report.py` and masks | A one-page review of any rebuild | 1–2 days |
+| 2.5 | Native docs shots (Settings, sheets, menus) | The chrome pages illustrated | 2 days |
+| 3.1 | Scene `seeds` and `steps` for configuration states | Shots of provider, local model, agent access, empty/running/failed | 3–4 days |
+| 3.2 | Docs pages for those states get their shots | Troubleshooting and setup pages illustrated | 2 days |
+| 4.0 | **Replace mode for `asc-listing.py shots`:** on an editable version, delete and re-upload a locale's set, `en-GB` included, resumable, with a read-back | A rebuilt set can actually replace the live one | 1 day |
+| 4.1 | One non-English study (German), analysed in that locale, web engine. **Blocked on generated-text steering** | German docs-style shots; overflow and clipping gates proven on long labels | 3 days |
+| 4.2 | German through the native engine, with identifier-based steps and the locale map | A full German store set, built unattended | 2 days |
+| 4.3 | Remaining locales, one study each | Every store locale has its own set; `shots` uploads them | 1–2 weeks plus the owner's call on proofreading |
+| 5.1 | The pre-submission run with its preflight (Iona, guest, grant) | A bimonthly store submission needs no hand capture | 2 days |
 
-**Useful stopping points:** after 1.4 the docs are illustrated in English, light and dark. After 2.3 the store set is reproducible in English. After 4.3 every store language is covered. After 5.2 it needs nobody.
+**Useful stopping points:** after 1.4 the docs are illustrated in English, light and dark. After 2.4 the English store set is reproducible. After 4.3 every store language is covered. After 5.1 it needs nobody.
+
+## Left out on purpose
+
+OCR over frames; a Release-vs-Debug comparison and a release-safe scene mechanism; Docker and CI image baselines; freshness inference and warnings in the docs build; carousels; the Edo palette axis; a nightly drift run beside the guest walk; the language-visible flag, locale resolution with fallback and per-locale alt files; a new Seam for the locale map. Each can be added when a consumer or a failure asks for it.

@@ -952,6 +952,12 @@ struct LLMSettingsView: View {
 
     private func statusFor(_ provider: LLMProvider) -> ProviderStatus {
         if provider == .azure, let fixture { return fixture.status }
+        #if DEBUG
+        // A screenshot scene may fix the board's statuses (never written anywhere).
+        if let shown = ScreenshotScene.active?.llmStatuses?[provider.rawValue] {
+            return shown == "online" ? .online : .notSetUp
+        }
+        #endif
         return statuses[provider, default: .notSetUp]
     }
 

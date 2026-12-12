@@ -30,6 +30,9 @@ struct ScreenshotScene: Codable, Equatable {
     /// An in-app state to open once the report is up: `settings:<pane>` or
     /// `import:<platform>:<scenario>`. Nil leaves the window as is.
     var open: String?
+    /// Fixed provider statuses for the Settings board, keyed by provider id (`anthropic`,
+    /// `openai`, `google`, `azure`, `local`), value `online` or `notSetUp`. Display only.
+    var llmStatuses: [String: String]?
 
     init(projectsIndex: String, project: String, lens: String, place: String? = nil,
          window: Size, appearance: Appearance, hideDebugChrome: Bool = true, open: String? = nil) {
@@ -49,6 +52,7 @@ struct ScreenshotScene: Codable, Equatable {
         appearance = try c.decode(Appearance.self, forKey: .appearance)
         hideDebugChrome = try c.decodeIfPresent(Bool.self, forKey: .hideDebugChrome) ?? true
         open = try c.decodeIfPresent(String.self, forKey: .open)
+        llmStatuses = try c.decodeIfPresent([String: String].self, forKey: .llmStatuses)
     }
 
     /// What `open` asks for, parsed. Nil means no in-app state.
@@ -104,6 +108,11 @@ struct ScreenshotScene: Codable, Equatable {
         }
         guard !project.isEmpty, !projectsIndex.isEmpty else { throw SceneError.invalid("project") }
         _ = try parseOpen()
+        for (k, v) in llmStatuses ?? [:] {
+            guard LLMProvider(rawValue: k) != nil, v == "online" || v == "notSetUp" else {
+                throw SceneError.invalid("llmStatuses \(k)=\(v)")
+            }
+        }
     }
 
     /// The scene for this launch, read once. Nil in every normal launch.

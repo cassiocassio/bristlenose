@@ -39,6 +39,12 @@ final class ScreenshotSceneTests: XCTestCase {
         XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("import:teams:nope"))))
         XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("dance"))))
     }
+    func testLLMStatusesValidate() throws {
+        let ok = good.replacingOccurrences(of: "\"appearance\":\"dark\"", with: "\"appearance\":\"dark\",\"llmStatuses\":{\"anthropic\":\"online\",\"google\":\"notSetUp\"}")
+        XCTAssertEqual(try ScreenshotScene.load(from: write(ok)).llmStatuses?["anthropic"], "online")
+        let bad = good.replacingOccurrences(of: "\"appearance\":\"dark\"", with: "\"appearance\":\"dark\",\"llmStatuses\":{\"nope\":\"online\"}")
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(bad)))
+    }
     func testBadJSONIsMalformed() {
         XCTAssertThrowsError(try ScreenshotScene.load(from: write("{nope")))
     }

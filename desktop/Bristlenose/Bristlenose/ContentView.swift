@@ -1220,6 +1220,10 @@ struct ContentView: View {
                         w.center()
                         w.makeKeyAndOrderFront(nil)
                         NSLog("screenshot scene: sized and activated \(w.frame)")
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                            scene.writeShot(of: w)
+                            NSLog("screenshot scene: shot written")
+                        }
                     }
                 }
             }

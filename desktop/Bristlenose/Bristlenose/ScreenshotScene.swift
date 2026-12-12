@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 #if DEBUG
 /// A named, reproducible state of the app for screenshots (Debug builds only).
@@ -110,6 +111,17 @@ struct ScreenshotScene: Codable, Equatable {
         if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) {
             try? data.write(to: url, options: .atomic)
         }
+    }
+
+    /// Captures the scene's own window to `scene-shot.png` beside the scene file. Rendered by
+    /// the app from its own view, so it needs no screen-recording permission and no display.
+    @MainActor
+    func writeShot(of window: NSWindow, environment: [String: String] = ProcessInfo.processInfo.environment) {
+        guard let path = environment[Self.environmentKey], let view = window.contentView?.superview ?? window.contentView else { return }
+        let url = URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("scene-shot.png")
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        if let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: url, options: .atomic) }
     }
 
     /// The scene named by the environment, or nil when none is set or it is bad.

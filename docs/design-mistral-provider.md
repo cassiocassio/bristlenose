@@ -1,0 +1,109 @@
+# Mistral as a built-in provider
+
+Status: proposal, 12 Dec 2026. Nothing here is built. Mockup: [`mockups/mistral-settings-states.html`](mockups/mistral-settings-states.html).
+
+Mistral already works as an inner provider of any-llm (`--llm any-llm`, `mistral:mistral-large-latest`; [design-any-llm.md](design-any-llm.md)): CLI only, behind the optional `bristlenose[any-llm]` extra, not in the Mac app. This makes it the seventh built-in provider (Claude, ChatGPT, Azure OpenAI, Gemini, Local, any-llm, then Mistral) and retires the any-llm route for Mistral only. any-llm keeps its other inner providers.
+
+**Evidence marks.** **[W]** measured on the 23 Oct 2026 paid walk (`design-any-llm-models.md` §3.2). **[C file]** read from code. **[R]** verified by the 12 Dec 2026 web research (`mistralai/client-python` README, issue #279, PR #335, PyPI). **[?]** unverified: this cloud session could not reach mistral.ai, and the research found nothing on these. Every [?] is a spike item, not a fact.
+
+## 1. Decisions
+
+| # | Question | Recommendation | Settled by |
+|---|---|---|---|
+| 1 | SDK | **(a) the `openai` SDK with `base_url=https://api.mistral.ai/v1`.** No new dependency, already in the sidecar spec, the Ollama path works this way. Fall back to **(b) `mistralai`** if the spike shows a gap. | Spike |
+| 2 | Id and name | `mistral` as the config value, "Mistral" in user text. No aliases. | Owner |
+| 3 | Default model | Chosen from a measured native run on the FOSSDA interviews, as Gemini and ChatGPT were. Large unless measured otherwise (Small drops required fields on long output [W]). | Spike |
+| 4 | Existing users | Migrate `anyllm` + `mistral:*` to `mistral`, and adopt the stored `anyllm_mistral` key so nobody re-enters it. | Owner |
+
+Why (a) over (b): option (b) means a PyInstaller hiddenimport for the sidecar, a CVE-tracking cost on the Snap and Copr wheelhouses, and the `httpx2` quirk (§3.2). Why a spike first: Mistral's own SDK is the documented path, and OpenAI-compatibility on `json_schema`, error shapes and `finish_reason` is unverified [?].
+
+## 2. Phases
+
+**Phase 0, spike (on the owner's machine; half a day).** One live structured-output call through both SDKs. Record, in `docs/research/mistral-<month>-2026.md`:
+
+- Does `response_format: json_schema` with `strict` work through the `openai` SDK; what does a schema Mistral refuses return (compare DeepSeek's 400 and the `json_object` fallback, [W]).
+- Which params are refused (`max_completion_tokens` vs `max_tokens`, `temperature`, `stream_options`, extra fields).
+- `finish_reason` for truncation and for a content block; the `model_length` error shape.
+- Whether `GET /v1/models` answers 200 for a free-plan key (decides §4.2).
+- Whether the 429 header `x-ratelimit-limit-req-minute` reaches the exception, on each SDK.
+- Model list, context windows, structured-output support per model, verified prices, key format, retirement dates.
+- Magistral (reasoning) models: is `content` a list of chunks rather than a string.
+
+**Phase 1, Python core.** `providers.py` (`ProviderSpec`, `CredentialSpec`); `config.py` (`mistral_api_key`, aliases `BRISTLENOSE_MISTRAL_API_KEY` / `MISTRAL_API_KEY`, key-field map, `_populate_keys_from_keychain`); `llm/client.py` (`_analyze_mistral`, lazy import, timeout, our own retry loop, endpoint and key maps, dispatch); `llm/pricing.py`, `billing_hints.py`, `failure_classifier.py`, `telemetry.py`; `preflight/api_key.py` (`_validate_mistral`, `_SUPPORTED_PROVIDERS`); `doctor.py` and `doctor_fixes.py` (key row, host probe, `api_key_missing_mistral`, `api_key_invalid_mistral`); `cli.py` (`configure`, `use`, first-run guidance, and the "For Mistral, OpenRouter and others" hint at line 700, which becomes wrong); cohort baselines; `output_language.py`, `run_lifecycle.py`, `events.py`, `pipeline_view/catalogue.py` and its fixtures, `server/status_page.py`, `server/run_inspector.py`.
+
+**Phase 2, migration.** A settings migration from `anyllm` + `mistral:*`, started with `scripts/new-migration.py`, held to `docs/design-schema-evolution.md`. Decide what `use mistral:<model>` does for anyone who typed it before.
+
+**Phase 3, Mac app.** `LLMProvider.swift` (case, name, icon, default, models, links); `KeychainHelper.swift` (service name, env-var name, `sharedWithCLI`) with `tests/test_swift_python_contract.py` failing on disagreement; `LLMValidator.swift` (probe `GET api.mistral.ai/v1/models`, status mapping); `NetworkBlock.swift`, `BristlenoseShared.swift` (`cloudProviders`, key shape: Mistral keys have no distinctive prefix [?]); `PipelineRunner.swift` regexes; `LLMSettingsView`, `AIConsentView`, `ProviderProblem`, `FailureMessage`, `SidebarSubtitleText`, `EventLogReader`; the sidecar spec only under option (b). Reuse the existing key-only pane; invent no new UX (R114 gate).
+
+**Phase 4, frontend, locales, links.** `SettingsModal.tsx` config-reference row; any new string in all 21 full locales (`check-locales.py --strict`); `provider-links.json` first, then `scripts/check-provider-links.py` and `tests/test_provider_links.py`; check the vendor-terms rule for "Mistral".
+
+**Phase 5, tests.** `tests/test_mistral.py` modelled on `test_gemini.py`; extend `test_providers`, `test_provider_horror_scenarios`, `test_provider_resolution`, `test_credentials`, `test_doctor`, `test_preflight_api_key`, `test_llm_failure_classifier`; Swift `LLMProviderTests`, `LLMValidatorTests`, `ActiveProviderChoiceTests`, `ProviderNotSetUpTests`, `FailureCategory*`, `ModelUnavailable*`. Add Mistral to `scripts/test-providers-live.py` and `check-providers-live.py` (paid, opt-in). Prove each new test can fail.
+
+**Phase 6, docs and packaging.** `README.md`, `INSTALL.md`, `SECURITY.md`, `ACKNOWLEDGEMENTS.md`, the man page, `llm/CLAUDE.md` and `gotchas.md`. Owed in the website repo: `docs-src/cli.md` and **all three** privacy and terms pages, because Mistral AI becomes a new recipient of transcripts (an EU company). `scripts/check-store-listing.py` for the App Store listing. Snap and Copr change only under option (b).
+
+Release shape: a minor bump (it adds a capability). No push, tag or release is authorised by this document.
+
+## 3. Gotchas to design around
+
+### 3.1 From our own walks (first-hand)
+
+1. **The free plan has no API quota [W].** A new Experiment account gets 429 `Rate limit exceeded`; only `x-ratelimit-limit-req-minute: 0` shows it is permanent. A one-off €10 prepaid top-up turned it on.
+2. **Error shapes [W].** 401 `{"detail":"Invalid API Key"}`; 429 code `1300`; 403 `tier_not_allowed`, code `1910`.
+3. **Never send `reasoning_effort="low"`.** Mistral maps every level except `auto`/`none` to `"high"`, so "low" switches thinking on (`llm/gotchas.md`). Send nothing, or `"none"` where the model accepts it, and verify per model [?].
+4. **Limits are per model**, in tokens a minute (console ▸ API ▸ Limits), 20K to 5M [W]. A native 429 is therefore mostly a per-model throttle.
+5. **The 38-minute shared pool with no `Retry-After` was measured through OpenRouter**, not native [W]. Do not assume it for a native key; do keep the short backoff budget (about 44 s) rather than waiting for a pool.
+6. **Small drops required fields on long outputs** (`start_timecode`, `topic_label`; `screen_label` in one of four clustering calls) [W]. Large was clean. Salvage (`_validate_repairing`) applies, but the default must not be Small.
+7. **Billing reports under the requested alias** (`mistral-large-latest`), not the snapshot it resolved to [W]. Cost accounting keys on the alias; a pinned snapshot may not match the console.
+8. **Cost on the walk:** 72 requests, €0.13 [W]. Cheap to test; not a reason to skip the measured default.
+9. **Experiment-plan requests may be used for training** [W]. Consent and privacy copy (owner-written).
+10. **Out-of-credit 402 was not captured** [W]. The rule exists (`status=402` in `failure_classifier.py`); the wire is unverified for native Mistral.
+11. **The SDK retries once**, and `Mistral(...)` rejects a uniform `max_retries` on any-llm 1.27 [C `llm/gotchas.md`]. We own the retry loop and honour `Retry-After` (kept as a string).
+12. **`mistralai` logs whole request bodies at DEBUG when `MISTRAL_DEBUG` is set** [C `logging.py`, R]. Keep the logger at WARNING so a debug run log never holds a transcript. Applies to option (b) only.
+13. **`mistralai` imports `httpx2` as `httpx`; its `ConnectError` is not httpx's** [C `anyllm.py`, R]. Match network failures by class name, as `_NETWORK_NAMES` does. Applies to option (b) only.
+14. **Stage-9 shortfalls must be named.** On the walk, two of three sessions came back with no quotes and the run said only "Extracted 15 quotes" (`pipeline.py` `_quote_shortfall`, since fixed). Keep that path under test for Mistral.
+
+### 3.2 From the web research (12 Dec 2026; narrow)
+
+15. **Do not use the SDK's Pydantic parse helpers (`chat.parse_async`) for strict schemas.** `conlist(min_length/max_length)` raised `ValueError: Unexpected type: 3` in `rec_strict_json_schema` (mistralai 1.9.11); fixed by PR #302, issue #279 closed 10 Mar 2026 [R]. Build the schema ourselves and validate with Pydantic locally, as the other providers do.
+16. **The SDK moved.** The official SDK imports from `mistralai.client` (v1 used top-level `mistralai`); Azure and GCP moved to `mistralai.azure.client` and `mistralai.gcp.client`; the error root is `MistralError` (`status_code`, `body`, `headers`, `raw_response`), 422 is `HTTPValidationError`, and there is no `SDKError` [R]. `billing_hints.py` and `anyllm.py` reference `SDKError` today and need checking against the pinned version.
+17. **The SDK is regenerated, and minor bumps break things.** 1.12.0 shipped as a minor with breaking beta changes and a new optional `websockets` dependency [R]. Pin exactly and test on upgrade, as any-llm already is.
+
+Two research claims were refuted and are not relied on: that Pydantic's own schema generation is a more robust alternative to the SDK's rewriter, and a specific description of `retry_config` behaviour.
+
+### 3.3 Unknown, to settle in the spike
+
+`json_schema` strictness and refusals; refused parameters; `finish_reason` values; Magistral chunked `content`; model aliases vs pinned snapshots and the retirement schedule; context windows; EU residency and zero-data-retention terms; usage and token-count fields; key format. Plan nothing that depends on these until they are recorded.
+
+## 4. Settings and errors
+
+### 4.1 Settings
+
+Mistral is key plus model: no endpoint, deployment or API version, so no Azure-style section and no taller window. The mockup's frame A is the existing key-only pane with Mistral's name, links and model list. The links, the model list and the default are unverified until the spike.
+
+### 4.2 Errors: reuse the existing states, add no category
+
+The one new behaviour is a state, not a field: a free-plan key may pass the Settings check (a free `GET /v1/models` likely answers 200 [?]) and then fail every run. Only a run can see it, which is the key-spend-limit precedent (`recordsKeySpendLimit`).
+
+| Mistral wire | Python kind | Settings state | Run-failure pill | New strings |
+|---|---|---|---|---|
+| 401 `Invalid API Key` | `INVALID_KEY` | Invalid key | Key rejected | none |
+| 429 + `x-ratelimit-limit-req-minute: 0` | `OUT_OF_CREDIT` (new Mistral-scoped, header-keyed rule) | Out of credit | no credit, Add funds… | none |
+| 429 otherwise | `RATE_LIMITED` | Unavailable, shipped `rateLimited` copy | rate limit reached | none |
+| 403 `tier_not_allowed` (1910) | `MODEL_UNAVAILABLE` | Unavailable | doesn't offer the chosen model | none |
+| 402, if it occurs | `OUT_OF_CREDIT` (existing rule) | Out of credit | no credit | none |
+
+Rules that follow:
+
+- **Do not use the shipped rate-limit sentence for the free plan.** "Try again in a minute" is wrong for a permanent zero.
+- **No "no quota" category.** It is a five-site change across the Swift mirrors and 21 locales, and the remedy (add credit) is the same as out of credit.
+- **Classify on the structured signal first** (code, then header, then message, then status), as the classifier header requires. Never on the status alone: a 429 is both a throttle and the free-plan wall.
+- **Scope the new rule to Mistral**, like the Anthropic and OpenAI billing rules, so another provider's 429 never gets a top-up story.
+- **A content block is `ContentBlockedError`, never an empty reply** (`llm/gotchas.md`), once the spike shows what Mistral returns.
+
+## 5. Open points for the owner
+
+1. SDK choice (decision 1), after the spike.
+2. The training notice: wording for the consent screen and the three privacy pages.
+3. Whether to migrate any-llm Mistral users automatically (decision 4) or leave them on any-llm.
+4. The default model, from the measured native run.
+5. Whether the free plan should be refused at `configure` time when the spike shows a reliable signal, or only reported after a run.

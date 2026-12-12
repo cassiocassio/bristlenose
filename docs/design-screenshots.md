@@ -146,3 +146,13 @@ Sizes are rough and **provisional until one complete English-and-German frame ex
 ## Left out on purpose
 
 OCR over frames; a Release-vs-Debug comparison and a release-safe scene mechanism; Docker and CI image baselines; freshness inference and warnings in the docs build; carousels; the Edo palette axis; a nightly drift run beside the guest walk; the language-visible flag, locale resolution with fallback and per-locale alt files; a new Seam for the locale map. Each can be added when a consumer or a failure asks for it.
+
+## Hook status, 12 Dec 2026 (overnight run)
+
+Built: parser, tests (6 pass), wiring for index, window size, appearance, Welcome skip, debug flag, project and lens landing (`ScreenshotScene.swift`, `BristlenoseApp.swift`, `WebView.swift`, `ContentView.swift`). Debug build compiles.
+
+**Not verified.** Launched headless with a real scene (one-project `projects.json` pointing at the disposable Opholdsstue copy), the app stayed up but no sidecar started for the study and `screencapture` had no display, so landing was not observed. Next run needs a screen (or a Tart guest) and a look.
+
+**Hazard to fix before use:** a Debug build shares the bundle id `app.bristlenose` and so the real preferences domain. `applyAppearance()` writes the persisted `appearance` key, which would change the owner's own setting. Run scenes only in a guest, or switch to applying `NSApp.appearance` directly without persisting. The overnight launch did not change the owner's setting (plist untouched at 00:12).
+
+`scene-ready.json` is not written: it needs a real "report is up" signal from the web view.

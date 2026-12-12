@@ -198,9 +198,9 @@ select{font:13px var(--sf)}.terminal{width:100%;box-sizing:border-box;background
 <div id="mac-surfaces">
 <div class="case"><p class="cap">Sidebar row and its existing diagnostic popover</p><div class="pair">
 <div class="sb"><div class="r sel"><div class="ico"><span class="g s-figure-climbing k-mute"></span></div><div class="stack"><div class="tl"><span class="nm">Checkout study</span><span class="cnt">8</span></div><div class="st"><span class="g s-exclamationmark-triangle-fill k-warn"></span><span class="stx" id="row-status"></span></div></div></div></div>
-<div class="popover"><div class="head"><div class="verb" id="popover-title"></div><button class="btn">Copy details</button></div><div class="scroll"><div class="cause"><div class="msg" id="popover-copy"></div></div></div></div>
+<div class="popover"><div class="head"><div class="verb" id="popover-title"></div><button class="btn" id="popover-reveal">Show in Finder</button><button class="btn">Copy details</button></div><div class="scroll"><div class="cause"><div class="msg" id="popover-copy"></div></div></div></div>
 </div></div>
-<div class="case"><p class="cap">Open study: existing unavailable-pane layout</p><div class="preview-pane"><span class="g s-exclamationmark-triangle-fill"></span><h3 class="refusal-title" id="pane-title"></h3><div class="reason" id="pane-copy"></div></div></div>
+<div class="case"><p class="cap">Open study: existing unavailable-pane layout</p><div class="preview-pane"><span class="g s-exclamationmark-triangle-fill"></span><h3 class="refusal-title" id="pane-title"></h3><div class="reason" id="pane-copy"></div><div id="pane-reveal"><button>Show in Finder</button></div></div></div>
 </div>
 <div class="case" id="cli-surface"><p class="cap">Terminal: existing refusal (serve and run), exit code 2</p><pre class="terminal" id="terminal"></pre></div>
 <section class="commentary"><b>Commentary — not product UI</b>
@@ -233,7 +233,7 @@ function message(w, r){
   const row=(w==='dev')?'Updated by a development build':'Needs a newer Bristlenose';
   let body, term;
   if(w==='dev'){
-    body=[name+' last updated this project, and no released version can open it yet.','Its copy from before that update is in the project’s .bristlenose folder.'];
+    body=[name+' last updated this project, and no released version can open it yet.','A copy from before that update was kept.'];
     term='✗ A development build (0.50.0, 3f9c2a1) last updated this project, and no released Bristlenose can open it yet.\n  Its pre-upgrade copy is in .bristlenose.';
   } else if(w==='dmg'){
     body=[name+' updated this project, so only that beta or a later version can open it.'];
@@ -248,6 +248,9 @@ function para(t, lines){t.innerHTML='';for(const l of lines){const p=document.cr
 function render(){
   const w=$('writer').value, r=$('reader').value, c=message(w,r), onMac=r==='mac';
   $('mac-surfaces').style.display=onMac?'':'none'; $('cli-surface').style.display=onMac?'none':'';
+  // Show in Finder (owner, 12 Dec 2026): development build only; reveals the newest
+  // pre-upgrade copy, selected, inside the project's .bristlenose folder.
+  $('popover-reveal').style.display=$('pane-reveal').style.display=(w==='dev')?'':'none';
   $('row-status').textContent=c.row; $('popover-title').textContent=c.title; para($('popover-copy'),c.body);
   $('pane-title').textContent=c.title; para($('pane-copy'),c.body);
   $('terminal').textContent='$ bristlenose serve ~/Studies/checkout\n'+c.term;

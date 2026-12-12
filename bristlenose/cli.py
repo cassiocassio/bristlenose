@@ -36,7 +36,7 @@ if TYPE_CHECKING:  # imported lazily at runtime; mypy still resolves the name
     from fastapi import FastAPI
 
     from bristlenose.config import BristlenoseSettings
-    from bristlenose.server.db import StudyIsNewerError
+    from bristlenose.server.db import StudyIsNewerError, StudyUpgradeNeedsConsentError
     from bristlenose.status import ProjectStatus
     from bristlenose.timing import PipelineEvent, TimingEstimator
     from bristlenose.utils.study_startup import StudyStartupRefusedError
@@ -211,7 +211,12 @@ def _confirm_clean_discards(output_dir: Path, project: str) -> None:
 
 
 def _refuse_unsafe_study(output_dir: Path) -> None:
-    from bristlenose.server.db import StudyIsNewerError, refuse_a_newer_study
+    from bristlenose.server.db import (
+        StudyIsNewerError,
+        StudyUpgradeNeedsConsentError,
+        refuse_a_newer_study,
+        refuse_an_unconsented_upgrade,
+    )
     from bristlenose.utils.study_startup import StudyStartupRefusedError, require_study_startup
 
     # A newer build's study first: its events can't be read here, and the startup check
@@ -220,6 +225,10 @@ def _refuse_unsafe_study(output_dir: Path) -> None:
         refuse_a_newer_study(output_dir)
     except StudyIsNewerError as exc:
         _refuse_newer_study(exc)
+    try:
+        refuse_an_unconsented_upgrade(output_dir)
+    except StudyUpgradeNeedsConsentError as exc:
+        _ask_before_upgrade(exc)
     try:
         require_study_startup(output_dir)
     except StudyStartupRefusedError as exc:
@@ -266,10 +275,28 @@ def _refuse_newer_study(exc: StudyIsNewerError) -> NoReturn:
     raise typer.Exit(STUDY_STARTUP_REFUSAL_EXIT_CODE if hosted else 2) from exc
 
 
+def _ask_before_upgrade(exc: StudyUpgradeNeedsConsentError) -> NoReturn:
+    """A .dmg beta or Debug build stops before an upgrade no release could open.
+
+    The Mac asks "Work on a copy of this project?" and starts again with the answer
+    (plan step 6). Nothing else sets the channels that ask, so the terminal line is for
+    a maintainer who set one by hand.
+    """
+    from bristlenose.server.db import UPGRADE_CONSENT_ENV
+    from bristlenose.utils.study_startup import STUDY_STARTUP_REFUSAL_EXIT_CODE
+
+    hosted = os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1"
+    if hosted:
+        console.print('@study-startup-refused {"reason": "upgrade_needs_consent"}',
+                      markup=False, highlight=False, soft_wrap=True)
+    _say(MessageKind.WARNING, f"{exc} To go ahead, set {UPGRADE_CONSENT_ENV}=1.")
+    raise typer.Exit(STUDY_STARTUP_REFUSAL_EXIT_CODE if hosted else 2) from exc
+
+
 def _create_admitted_app(project_dir: Path | None, dev: bool, verbose: bool) -> FastAPI:
     """Keep a second factory-level refusal on the same native/CLI error path."""
     from bristlenose.server.app import create_app
-    from bristlenose.server.db import StudyIsNewerError
+    from bristlenose.server.db import StudyIsNewerError, StudyUpgradeNeedsConsentError
     from bristlenose.server.study_format import NotAStudyError, StudyUpgradeError
     from bristlenose.utils.study_startup import StudyStartupRefusedError
 
@@ -280,6 +307,8 @@ def _create_admitted_app(project_dir: Path | None, dev: bool, verbose: bool) -> 
     except StudyIsNewerError as exc:
         # An older build on a newer study (N147): who made it newer, not a traceback.
         _refuse_newer_study(exc)
+    except StudyUpgradeNeedsConsentError as exc:
+        _ask_before_upgrade(exc)
     except (StudyUpgradeError, NotAStudyError) as exc:
         # Refused or rolled back, the study unchanged (docs/design-schema-evolution.md
         # R10). The message is written for the researcher; the cause is in the log.

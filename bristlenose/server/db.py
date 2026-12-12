@@ -362,6 +362,87 @@ def _newer(message: str, db_path: Path | str | None) -> StudyIsNewerError:
     return StudyIsNewerError(message, writer, copy_made_by(db_file, writer))
 
 
+#: Set by the Mac when the researcher has answered "Work on a copy of this project?":
+#: on the copy, or on the original after Update This Project (plan step 6).
+UPGRADE_CONSENT_ENV = "_BRISTLENOSE_UPGRADE_CONSENT"
+
+#: The builds that ask before an upgrade no release could open: the Mac's ``.dmg``
+#: beta and Debug builds. A store build upgrades silently (its format ships, R14); the
+#: command line has no betas and never asks; a source checkout is the maintainer's own.
+ASKING_CHANNELS = frozenset({"dmg", "debug"})
+
+#: A study one of these last changed already carries a format no release may open, so
+#: asking again before the next such upgrade would protect nothing.
+_UNRELEASED_WRITERS = frozenset({"dmg", "debug", "source"})
+
+
+class StudyUpgradeNeedsConsentError(RuntimeError):
+    """A ``.dmg`` beta or Debug build would upgrade a study to a format no release opens.
+
+    Raised before anything is written, unless the Mac passed the researcher's answer
+    (``UPGRADE_CONSENT_ENV``). The Mac asks "Work on a copy of this project?" and starts
+    again with the answer (docs/mockups/beta-copy-before-upgrade.html, approved 12 Dec
+    2026). Carries no path and no study content.
+    """
+
+
+def _unreleased_from(revision: str | None) -> list[str]:
+    """The migrations an upgrade from ``revision`` runs that no release has shipped."""
+    from alembic.script import ScriptDirectory
+
+    from bristlenose.server.released_revisions import RELEASED
+
+    _known, head = known_revisions()
+    script = ScriptDirectory.from_config(_alembic_config())
+    return [r.revision for r in script.iterate_revisions(head, revision or "base")
+            if r.revision not in RELEASED]
+
+
+def upgrade_needs_consent(db_path: Path | None, revision: str | None) -> bool:
+    """Whether this build must ask before upgrading the study from ``revision``.
+
+    Only a ``.dmg`` beta or a Debug build asks; only when the upgrade includes a
+    migration no release has shipped (an upgrade a store build would make the same way
+    needs no question); never twice, so not when a beta or development build already
+    changed the study; never once the researcher has answered.
+    """
+    from bristlenose.server.study_format import read_last_writer
+    from bristlenose.utils.install_channel import writer_channel
+
+    if os.environ.get(UPGRADE_CONSENT_ENV) == "1" or writer_channel() not in ASKING_CHANNELS:
+        return False
+    writer = read_last_writer(db_path) if db_path is not None else None
+    if writer is not None and writer.channel in _UNRELEASED_WRITERS:
+        return False
+    return bool(_unreleased_from(revision))
+
+
+def refuse_an_unconsented_upgrade(output_dir: Path) -> None:
+    """Ask, through the caller, before any start-up step writes to a study it would upgrade.
+
+    Run beside ``refuse_a_newer_study``, before crash recovery moves anything, on both
+    the study and the tree a crashed run set aside (whichever ``init_db`` later opens).
+    ``init_db`` asks again at the upgrade itself, for any door that skipped this.
+    """
+    from bristlenose.server.study_format import StudyFormat, probe
+    from bristlenose.utils.output_backup import backup_path_for
+
+    known, head = known_revisions()
+    for tree in (output_dir, backup_path_for(output_dir)):
+        db_file = tree / ".bristlenose" / "bristlenose.db"
+        if not db_file.is_file():
+            continue
+        try:
+            found = probe(db_file, known, head)
+        except (sqlite3.Error, OSError):
+            continue  # unreadable: init_db will say so
+        if (found.format in (StudyFormat.BEHIND, StudyFormat.PRE_ALEMBIC)
+                and upgrade_needs_consent(db_file, found.revision)):
+            raise StudyUpgradeNeedsConsentError(
+                "This build would update the study to a format no released Bristlenose "
+                "can open, so it asks first.")
+
+
 def _alembic_config() -> Config:
     from alembic.config import Config
 
@@ -666,6 +747,12 @@ def init_db(engine: Engine) -> None:
         run_migrations(engine)
         return
     if found.format is not StudyFormat.CURRENT:
+        path = engine.url.database
+        db_file = Path(path) if path and path != ":memory:" else None
+        if upgrade_needs_consent(db_file, found.revision):
+            raise StudyUpgradeNeedsConsentError(
+                "This build would update the study to a format no released Bristlenose "
+                "can open, so it asks first.")
         _upgrade(engine)
     # Last, and only once the study is open: a refusal above leaves every copy (R10).
     path = engine.url.database

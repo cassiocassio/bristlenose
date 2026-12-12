@@ -1,0 +1,219 @@
+"""A .dmg beta or Debug build asks before an upgrade no release could open (plan step 6).
+
+Owner, 12 Dec 2026: before a beta or Debug build changes a project's format in a way no
+released version could open, it asks "Work on a copy of this project?" (the Mac's alert,
+docs/mockups/beta-copy-before-upgrade.html). It asks only when the upgrade includes a
+migration no release has shipped, never twice, and never once answered. Python stops
+before writing anything; the Mac asks and starts again with the answer.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+import typer
+
+from tests import study_corpus as sc
+
+ROOT = Path(__file__).resolve().parent.parent
+NEWEST_RELEASED = sc.fixtures()[-1]
+
+
+@pytest.fixture
+def mac(monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+    """Set the Mac's channel the way Swift does for its sidecar."""
+    from bristlenose.server.db import UPGRADE_CONSENT_ENV
+    from bristlenose.utils.install_channel import DESKTOP_CHANNEL_ENV
+
+    monkeypatch.delenv(UPGRADE_CONSENT_ENV, raising=False)
+
+    def set_channel(channel: str) -> None:
+        monkeypatch.setenv(DESKTOP_CHANNEL_ENV, channel)
+
+    return set_channel
+
+
+def _old_study(tmp_path: Path) -> tuple[Path, Path]:
+    project = tmp_path / "study"
+    project.mkdir()
+    return project, sc.place(NEWEST_RELEASED, project)
+
+
+def _open(db: Path) -> None:
+    from bristlenose.server.db import get_engine, init_db, sqlite_url
+
+    engine = get_engine(sqlite_url(db))
+    try:
+        init_db(engine)
+    finally:
+        engine.dispose()
+
+
+def _revision(db: Path) -> str:
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        return con.execute("select version_num from alembic_version").fetchone()[0]
+    finally:
+        con.close()
+
+
+def test_the_shipped_list_is_what_the_register_says() -> None:
+    """The package carries which migrations a release shipped; the register is the truth."""
+    from bristlenose.server.released_revisions import RELEASED
+
+    spec = importlib.util.spec_from_file_location(
+        "build_study_corpus", ROOT / "scripts" / "build-study-corpus.py")
+    assert spec is not None and spec.loader is not None
+    corpus = importlib.util.module_from_spec(spec)
+    sys.modules["build_study_corpus"] = corpus
+    spec.loader.exec_module(corpus)
+    entries = corpus.load_register()
+    assert corpus.released_module(entries) == corpus.released_module_path().read_text(
+        encoding="utf-8")
+    tagged = {e["revision"] for e in entries.values()
+              if e["first_released"].startswith("v") or e["latest_release"].startswith("v")}
+    assert tagged == RELEASED
+
+
+@pytest.mark.parametrize("channel", ["dmg", "debug"])
+def test_a_beta_or_debug_build_stops_before_writing(
+        channel: str, mac, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    from bristlenose.server.db import StudyUpgradeNeedsConsentError
+
+    mac(channel)
+    _project, db = _old_study(tmp_path)
+    before = db.read_bytes()
+    with pytest.raises(StudyUpgradeNeedsConsentError):
+        _open(db)
+    assert db.read_bytes() == before
+    assert not list(db.parent.glob("pre-upgrade-from-*")), "nothing written, not even a copy"
+
+
+@pytest.mark.parametrize("channel", ["store", "source", "brew", "pipx", "uv", "pip", "snap"])
+def test_every_other_build_upgrades_without_asking(
+        channel: str, mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    from bristlenose.utils import install_channel as ic
+
+    if channel in ic.DESKTOP_CHANNELS:
+        mac(channel)
+    else:
+        monkeypatch.setattr(ic, "writer_channel", lambda: channel)
+    _project, db = _old_study(tmp_path)
+    _open(db)
+    assert _revision(db) == sc.head_revision()
+
+
+def test_the_answer_lets_it_upgrade_and_the_record_says_so(
+        mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    from bristlenose.server.db import UPGRADE_CONSENT_ENV
+    from bristlenose.server.study_format import read_last_writer
+
+    mac("dmg")
+    monkeypatch.setenv(UPGRADE_CONSENT_ENV, "1")
+    _project, db = _old_study(tmp_path)
+    _open(db)
+    assert _revision(db) == sc.head_revision()
+    writer = read_last_writer(db)
+    assert writer is not None and writer.channel == "dmg"
+
+
+@pytest.mark.parametrize("last", ["dmg", "debug", "source"])
+def test_never_twice(last: str, mac, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """A study a beta or development build already changed carries an unreleased format:
+    asking again before the next such upgrade would protect nothing."""
+    from bristlenose.server.db import upgrade_needs_consent
+
+    mac("dmg")
+    _project, db = _old_study(tmp_path)
+    con = sqlite3.connect(db)
+    con.execute("create table study_format (id integer primary key, version text, build text, "
+                "head text, channel text, written_at text)")
+    con.execute("insert into study_format values (1, '0.50.0', 'x', '029', ?, '')", (last,))
+    con.commit()
+    con.close()
+    assert not upgrade_needs_consent(db, "029")
+
+
+def test_an_upgrade_a_release_would_make_too_needs_no_question(
+        mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    from bristlenose.server import released_revisions
+    from bristlenose.server.db import known_revisions, upgrade_needs_consent
+
+    mac("dmg")
+    _project, db = _old_study(tmp_path)
+    assert upgrade_needs_consent(db, "029")
+    monkeypatch.setattr(released_revisions, "RELEASED", frozenset(known_revisions()[0]))
+    assert not upgrade_needs_consent(db, "029")
+    # A study from before Alembic crosses every migration, the unreleased ones included.
+    monkeypatch.setattr(released_revisions, "RELEASED", frozenset({"001"}))
+    assert upgrade_needs_consent(db, None)
+
+
+def test_admission_asks_about_the_report_a_crashed_run_set_aside(
+        mac, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """Crash recovery would put that report back, and init_db would then upgrade it."""
+    from bristlenose.output_paths import project_output_dir
+    from bristlenose.server.db import StudyUpgradeNeedsConsentError, refuse_an_unconsented_upgrade
+    from bristlenose.utils.output_backup import backup_path_for
+
+    mac("debug")
+    project = tmp_path / "study"
+    project.mkdir()
+    output = project_output_dir(project)
+    aside = backup_path_for(output) / ".bristlenose" / "bristlenose.db"
+    aside.parent.mkdir(parents=True)
+    aside.write_bytes((NEWEST_RELEASED / "bristlenose.db").read_bytes())
+    with pytest.raises(StudyUpgradeNeedsConsentError):
+        refuse_an_unconsented_upgrade(output)
+
+
+@pytest.mark.parametrize("door", ["serve", "run"])
+def test_hosted_by_the_mac_both_doors_ask_and_exit_75(
+        door: str, mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:  # type: ignore[no-untyped-def]
+    from bristlenose.cli import _create_admitted_app, _refuse_unsafe_study
+    from bristlenose.output_paths import project_output_dir
+    from bristlenose.utils.study_startup import STUDY_STARTUP_REFUSAL_EXIT_CODE
+
+    mac("dmg")
+    monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+    project, db = _old_study(tmp_path)
+    before = db.read_bytes()
+    with pytest.raises(typer.Exit) as exit_info:
+        if door == "serve":
+            _create_admitted_app(project, False, False)
+        else:
+            _refuse_unsafe_study(project_output_dir(project))
+    assert exit_info.value.exit_code == STUDY_STARTUP_REFUSAL_EXIT_CODE
+    line = next(x for x in capsys.readouterr().out.splitlines()
+                if x.startswith("@study-startup-refused "))
+    assert json.loads(line.removeprefix("@study-startup-refused ")) == {
+        "reason": "upgrade_needs_consent"}
+    assert db.read_bytes() == before
+
+
+def test_serve_asks_before_crash_recovery_moves_anything(
+        mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    """If recovery ran first, a Cancel would leave the study rearranged by a build that
+    was told no (Codex review, 12 Dec 2026)."""
+    from bristlenose.output_paths import project_output_dir
+    from bristlenose.server.app import create_app
+    from bristlenose.server.db import StudyUpgradeNeedsConsentError
+    from bristlenose.utils.output_backup import backup_path_for
+
+    mac("dmg")
+    project = tmp_path / "study"
+    project.mkdir()
+    aside = backup_path_for(project_output_dir(project))
+    db = aside / ".bristlenose" / "bristlenose.db"
+    db.parent.mkdir(parents=True)
+    db.write_bytes((NEWEST_RELEASED / "bristlenose.db").read_bytes())
+    with pytest.raises(StudyUpgradeNeedsConsentError):
+        create_app(project_dir=project)
+    assert db.is_file(), "the set-aside report was moved before the question"
+    assert not project_output_dir(project).exists()

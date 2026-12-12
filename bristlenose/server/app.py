@@ -220,7 +220,7 @@ def create_app(
         # (possibly future) output folder — so the log is too.
         from bristlenose.logging import setup_logging
         from bristlenose.output_paths import project_output_dir
-        from bristlenose.server.db import refuse_a_newer_study
+        from bristlenose.server.db import refuse_a_newer_study, refuse_an_unconsented_upgrade
         from bristlenose.utils.output_backup import RestoreOutcome, reclaim_after_crash
         from bristlenose.utils.study_startup import require_study_startup
 
@@ -229,6 +229,9 @@ def create_app(
         # events and would refuse it for the wrong reason (docs/design-schema-evolution.md
         # R9; review, 11 Dec 2026).
         refuse_a_newer_study(project_output_dir(project_dir))
+        # A .dmg beta or Debug build asks before an upgrade no release could open
+        # (plan step 6), before the recovery below moves anything.
+        refuse_an_unconsented_upgrade(project_output_dir(project_dir))
         require_study_startup(project_output_dir(project_dir))
 
         # A crashed run's backup goes back BEFORE anything creates the output

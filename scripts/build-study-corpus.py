@@ -231,6 +231,38 @@ def load_register() -> dict[str, dict]:
 def save_register(entries: dict[str, dict]) -> None:
     REGISTER.write_text(json.dumps({"_about": _ABOUT, "migrations": dict(sorted(entries.items()))},
                                    indent=1) + "\n", encoding="utf-8")
+    module = released_module_path()
+    module.parent.mkdir(parents=True, exist_ok=True)
+    module.write_text(released_module(entries), encoding="utf-8")
+
+
+def released_module_path() -> Path:
+    """The revisions a release tag has shipped, in the package, for the beta's question
+    before an upgrade (plan step 6): the register isn't shipped, so this travels instead.
+    Under ``ROOT`` when asked, so a test that moves the root writes nothing in the tree."""
+    return ROOT / "bristlenose" / "server" / "released_revisions.py"
+
+
+_RELEASED_HEADER = '''"""The migrations a release has shipped. Written by ``scripts/build-study-corpus.py``.
+
+Derived from ``tests/fixtures/released-migrations.json``: a revision whose entry names a
+release tag (``v…``), not only an uploaded beta. A ``.dmg`` beta or a Debug build asks
+before an upgrade that includes any other revision, because no release could then open
+the study (docs/design-schema-evolution.md plan step 6). The register is not shipped in
+the package, so the fact travels here; ``tests/test_upgrade_consent.py`` fails if the two
+disagree. Do not edit by hand.
+"""
+
+'''
+
+
+def released_module(entries: dict[str, dict]) -> str:
+    """``released_revisions.py`` as the register says it should read."""
+    revs = sorted(e["revision"] for e in entries.values()
+                  if str(e.get("first_released", "")).startswith("v")
+                  or str(e.get("latest_release", "")).startswith("v"))
+    return (_RELEASED_HEADER + "RELEASED = frozenset({\n"
+            + "".join(f'    "{r}",\n' for r in revs) + "})\n")
 
 
 def _files_at(ref: str) -> dict[str, str]:

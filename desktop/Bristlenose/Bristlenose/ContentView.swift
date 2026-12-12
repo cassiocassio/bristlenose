@@ -1237,6 +1237,11 @@ struct ContentView: View {
         // `WindowSeed.projectToOpen`), so the study is also taken when the seed changes.
         .onChange(of: seed?.project) { _, _ in applySeedSelection() }
         #if DEBUG
+        .onChange(of: bridgeHandler.documentState) { _, state in
+            if state == .spa, let scene = ScreenshotScene.active {
+                scene.writeReady(frame: NSApp.keyWindow?.frame)
+            }
+        }
         // Debug-only: apply BRISTLENOSE_DEBUG_DIAGNOSTIC_FIXTURE only to
         // the currently-selected project, so the other sidebar rows keep
         // their real state for comparison. 500ms delay lets the per-project

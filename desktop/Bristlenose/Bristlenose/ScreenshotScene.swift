@@ -93,6 +93,24 @@ struct ScreenshotScene: Codable, Equatable {
         UserDefaults.standard.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
     }
 
+    /// Tells a capture script the report is up: written beside the scene file when the SPA
+    /// reports it is mounted (`DocumentState.spa`). The script still waits for its own
+    /// settle, since lens restore and data loading follow the mount.
+    func writeReady(frame: CGRect?, environment: [String: String] = ProcessInfo.processInfo.environment) {
+        guard let path = environment[Self.environmentKey] else { return }
+        let url = URL(fileURLWithPath: path).deletingLastPathComponent()
+            .appendingPathComponent("scene-ready.json")
+        let payload: [String: Any] = [
+            "project": project, "lens": lens, "appearance": appearance.rawValue,
+            "locale": Locale.preferredLanguages.first ?? "",
+            "frame": frame.map { [$0.origin.x, $0.origin.y, $0.size.width, $0.size.height] } ?? [],
+            "state": "spa-mounted",
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
     /// The scene named by the environment, or nil when none is set or it is bad.
     static func fromEnvironment(_ env: [String: String] = ProcessInfo.processInfo.environment,
                                 log: (String) -> Void = { print($0) }) -> ScreenshotScene? {

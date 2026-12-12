@@ -84,9 +84,13 @@ struct ScreenshotScene: Codable, Equatable {
 
     var projectsIndexURL: URL { URL(fileURLWithPath: projectsIndex) }
 
-    /// Sets the appearance through the app's own key, before the first window draws.
+    /// Overrides the app's own appearance key for this launch only, before the first window
+    /// draws. The argument domain lives in memory and outranks the stored value, so the
+    /// owner's persisted setting is never written (a Debug build shares `app.bristlenose`).
     func applyAppearance() {
-        UserDefaults.standard.set(appearance.rawValue, forKey: "appearance")
+        var args = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        args["appearance"] = appearance.rawValue
+        UserDefaults.standard.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
     }
 
     /// The scene named by the environment, or nil when none is set or it is bad.

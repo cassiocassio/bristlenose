@@ -153,6 +153,6 @@ Built: parser, tests (6 pass), wiring for index, window size, appearance, Welcom
 
 **Not verified.** Launched headless with a real scene (one-project `projects.json` pointing at the disposable Opholdsstue copy), the app stayed up but no sidecar started for the study and `screencapture` had no display, so landing was not observed. Next run needs a screen (or a Tart guest) and a look.
 
-**Hazard to fix before use:** a Debug build shares the bundle id `app.bristlenose` and so the real preferences domain. `applyAppearance()` writes the persisted `appearance` key, which would change the owner's own setting. Run scenes only in a guest, or switch to applying `NSApp.appearance` directly without persisting. The overnight launch did not change the owner's setting (plist untouched at 00:12).
+**Hazard (fixed in the next commit, in-memory argument-domain override, nothing persisted):** a Debug build shares the bundle id `app.bristlenose` and so the real preferences domain. `applyAppearance()` writes the persisted `appearance` key, which would change the owner's own setting. Run scenes only in a guest, or switch to applying `NSApp.appearance` directly without persisting. The overnight launch did not change the owner's setting (plist untouched at 00:12).
 
 `scene-ready.json` is not written: it needs a real "report is up" signal from the web view.

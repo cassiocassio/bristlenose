@@ -20,6 +20,25 @@ final class ScreenshotSceneTests: XCTestCase {
         XCTAssertEqual(s.appearance, .dark)
         XCTAssertTrue(s.hideDebugChrome)
     }
+    private func withOpen(_ open: String) -> String {
+        good.replacingOccurrences(of: "\"appearance\":\"dark\"", with: "\"appearance\":\"dark\",\"open\":\"\(open)\"")
+    }
+    func testOpenSettingsPaneParses() throws {
+        let s = try ScreenshotScene.load(from: write(withOpen("settings:llm")))
+        XCTAssertEqual(try s.parseOpen(), .settings(pane: "llm"))
+    }
+    func testOpenImportParses() throws {
+        let s = try ScreenshotScene.load(from: write(withOpen("import:teams:storeScreenshot")))
+        XCTAssertEqual(try s.parseOpen(), .cloudImport(platform: .teams, scenario: .storeScreenshot))
+    }
+    func testOpenAbsentIsNil() throws {
+        XCTAssertNil(try ScreenshotScene.load(from: write(good)).parseOpen())
+    }
+    func testUnknownOpenIsRejected() {
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("settings:nope"))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("import:teams:nope"))))
+        XCTAssertThrowsError(try ScreenshotScene.load(from: write(withOpen("dance"))))
+    }
     func testBadJSONIsMalformed() {
         XCTAssertThrowsError(try ScreenshotScene.load(from: write("{nope")))
     }

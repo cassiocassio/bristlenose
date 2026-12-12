@@ -27,12 +27,15 @@ struct ScreenshotScene: Codable, Equatable {
     var window: Size
     var appearance: Appearance
     var hideDebugChrome: Bool = true
+    /// An in-app state to open once the report is up: `settings:<pane>` or
+    /// `import:<platform>:<scenario>`. Nil leaves the window as is.
+    var open: String?
 
     init(projectsIndex: String, project: String, lens: String, place: String? = nil,
-         window: Size, appearance: Appearance, hideDebugChrome: Bool = true) {
+         window: Size, appearance: Appearance, hideDebugChrome: Bool = true, open: String? = nil) {
         self.projectsIndex = projectsIndex; self.project = project; self.lens = lens
         self.place = place; self.window = window; self.appearance = appearance
-        self.hideDebugChrome = hideDebugChrome
+        self.hideDebugChrome = hideDebugChrome; self.open = open
     }
 
     // Synthesised Codable requires a defaulted `var` too; a scene may omit it.
@@ -45,6 +48,32 @@ struct ScreenshotScene: Codable, Equatable {
         window = try c.decode(Size.self, forKey: .window)
         appearance = try c.decode(Appearance.self, forKey: .appearance)
         hideDebugChrome = try c.decodeIfPresent(Bool.self, forKey: .hideDebugChrome) ?? true
+        open = try c.decodeIfPresent(String.self, forKey: .open)
+    }
+
+    /// What `open` asks for, parsed. Nil means no in-app state.
+    enum InAppState: Equatable {
+        case settings(pane: String)
+        case cloudImport(platform: CloudPlatform, scenario: CloudImportScenario)
+    }
+
+    static let settingsPanes: Set<String> =
+        ["general", "appearance", "llm", "transcription", "accounts", "mcpAgents"]
+
+    func parseOpen() throws -> InAppState? {
+        guard let open else { return nil }
+        let parts = open.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        switch (parts.first, parts.count) {
+        case ("settings", 2) where Self.settingsPanes.contains(parts[1]):
+            return .settings(pane: parts[1])
+        case ("import", 3):
+            guard let platform = CloudPlatform(rawValue: parts[1]),
+                  let scenario = CloudImportScenario(rawValue: parts[2])
+            else { throw SceneError.invalid("open \(open)") }
+            return .cloudImport(platform: platform, scenario: scenario)
+        default:
+            throw SceneError.invalid("open \(open)")
+        }
     }
 
     /// Lens spellings the scene may name (LensMemory's).
@@ -74,6 +103,7 @@ struct ScreenshotScene: Codable, Equatable {
             throw SceneError.invalid("window \(window.width)x\(window.height)")
         }
         guard !project.isEmpty, !projectsIndex.isEmpty else { throw SceneError.invalid("project") }
+        _ = try parseOpen()
     }
 
     /// The scene for this launch, read once. Nil in every normal launch.
@@ -98,6 +128,21 @@ struct ScreenshotScene: Codable, Equatable {
     /// Tells a capture script the report is up: written beside the scene file when the SPA
     /// reports it is mounted (`DocumentState.spa`). The script still waits for its own
     /// settle, since lens restore and data loading follow the mount.
+    /// Opens the scene's in-app state, if any. Settings is an AppKit window; the import sheet is
+    /// driven by the same notification the Diagnostics menu posts.
+    @MainActor
+    func openInAppState() {
+        guard let state = try? parseOpen() else { return }
+        switch state {
+        case .settings(let pane):
+            SettingsWindow.shared.show(pane: .init(pane))
+        case .cloudImport(let platform, let scenario):
+            NotificationCenter.default.post(
+                name: .openCloudImportFixture,
+                object: FixtureRequest(platform: platform, scenario: scenario))
+        }
+    }
+
     func writeReady(frame: CGRect?, environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard let path = environment[Self.environmentKey] else { return }
         let url = URL(fileURLWithPath: path).deletingLastPathComponent()

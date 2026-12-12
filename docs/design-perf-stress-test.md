@@ -84,7 +84,7 @@ Usage: ./scripts/perf-stress.sh [--quotes N] [--skip-generate] [--with-lighthous
 
 Steps:
 1. Run `generate-stress-fixture.py` (unless `--skip-generate`)
-2. Delete any existing `.bristlenose/bristlenose.db` (force fresh import)
+2. Delete any existing `.bristlenose/bristlenose.db`, its `-wal` and `-shm`, and any `pre-upgrade-from-*` files beside it (force fresh import; a missing database beside a copy or a non-empty log is refused, not rebuilt)
 3. Start `bristlenose serve trial-runs/stress-test-1500 --port 8153 --no-open`, timing the startup (`time` around wait-for-ready) — captures SQLite import duration
 4. Wait for server ready. Log import time in summary table (if >20s at 1,500 quotes, that's a separate finding — batch inserts needed)
 5. Run Playwright stress test (DOM counts, API timing)

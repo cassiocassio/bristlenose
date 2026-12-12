@@ -165,20 +165,69 @@ def test_a_long_events_log_is_probed_quickly(tmp_path: Path) -> None:
 # --- the database: files beside it, permissions, a missing or empty database -----------
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gap: an empty database file in a folder that holds an analysis opens as a new, "
-    "blank study (R10 'Not done yet'); perfect would refuse it untouched"))
-def test_an_empty_database_beside_an_analysis_is_not_opened_as_a_new_study(
-        tmp_path: Path) -> None:
-    project, out = _study(tmp_path)
+@pytest.mark.parametrize("database", [None, b""], ids=["missing", "empty"])
+def test_a_lost_database_beside_its_copies_is_refused_and_left_as_it_was(
+        tmp_path: Path, database: bytes | None) -> None:
+    """Sync lost it, a disk filled, or the restore recipe is half done: never a blank study."""
+    project, out = _study(tmp_path, OLDEST)
+    sc.open_like_serve(project)  # upgraded, so a copy sits beside it
     db = out / ".bristlenose" / "bristlenose.db"
-    db.write_bytes(b"")
+    db.unlink()
+    if database is not None:
+        db.write_bytes(database)
+    before = _snapshot(out)
+    result = _open(project)
+    assert result.startswith("refused: NotAStudyError"), result
+    after = _snapshot(out)
+    if database is None:  # the engine makes the file owner-only before the check
+        assert after.pop(".bristlenose/bristlenose.db") == _EMPTY
+    assert after == before
+    assert list((out / ".bristlenose").glob("pre-upgrade-from-*.sqlite"))
+
+
+@pytest.mark.parametrize("signs", ["copies", "log"])
+def test_the_log_names_the_way_back_the_signs_offer(
+        tmp_path: Path, signs: str, caplog: pytest.LogCaptureFixture) -> None:
+    """The newest copy by age, not by name; with only a log, no copy is promised."""
+    import logging
+    import os
+
+    from bristlenose.server.db import _refuse_a_lost_database, get_engine, sqlite_url
+    from bristlenose.server.study_format import NotAStudyError
+
+    db = tmp_path / "bristlenose.db"
+    if signs == "copies":
+        for name, age in (("pre-upgrade-from-ffff.sqlite", 9000),
+                          ("pre-upgrade-from-0000.sqlite", 10)):
+            (tmp_path / name).write_bytes(b"x")
+            os.utime(tmp_path / name, (os.path.getmtime(tmp_path / name) - age,) * 2)
+    else:
+        (tmp_path / "bristlenose.db-wal").write_bytes(b"frames")
+    engine = get_engine(sqlite_url(db))
+    with caplog.at_level(logging.ERROR), pytest.raises(NotAStudyError):
+        _refuse_a_lost_database(engine)
+    engine.dispose()
+    text = caplog.text
+    if signs == "copies":
+        assert "copy pre-upgrade-from-0000.sqlite to bristlenose.db" in text
+    else:
+        assert "pre-upgrade" not in text and "from a backup" in text
+    assert "delete " in text
+
+
+def test_a_study_run_but_never_opened_still_opens(tmp_path: Path) -> None:
+    """The ordinary first open: an analysis, no database, nothing showing one was lost."""
+    from bristlenose.output_paths import project_output_dir
+
+    project = tmp_path / "study"
+    project.mkdir()
+    out = project_output_dir(project)
+    (out / ".bristlenose").mkdir(parents=True)
     (out / ".bristlenose" / "sessions.json").write_text(json.dumps(
         {"version": 3, "sessions": {"stem:a": "s1"}, "speakers": {}, "participants_issued": 1}),
         encoding="utf-8")
-    before = _snapshot(out)
-    result = _open(project)
-    assert result.startswith("refused") and _snapshot(out) == before, result
+    (out / ".bristlenose" / "bristlenose.db").write_bytes(b"")
+    assert _open(project) == "opened"
 
 
 def test_a_write_ahead_log_from_another_database_does_not_reach_this_one(
@@ -350,9 +399,6 @@ def test_a_hand_edited_name_yaml_reads_as_a_number_keeps_every_name(tmp_path: Pa
     assert people.participants["p1"].editable.short_name == "2024"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "gap: a field a newer build added to sessions.json without a version bump is dropped "
-    "when an older build saves the file (R7 allows additive fields only with a bump)"))
 def test_a_newer_builds_extra_field_in_the_registry_survives_an_older_save(
         tmp_path: Path) -> None:
     from bristlenose.session_registry import SessionRegistry
@@ -394,3 +440,105 @@ def test_a_large_old_study_upgrades_with_every_quote_in_reasonable_time(tmp_path
     assert con.execute("select count(*) from quotes").fetchone()[0] == count
     con.close()
     assert took < 60, f"the upgrade took {took:.0f} s"
+
+
+def test_the_registry_knows_exactly_the_fields_it_saves(tmp_path: Path) -> None:
+    """A field added to ``save`` but not to the known list would be kept twice over;
+    one in the list that ``save`` no longer writes would be dropped silently."""
+    from bristlenose.session_registry import _KNOWN_FIELDS, SessionRegistry
+
+    out = tmp_path / "bristlenose-output"
+    SessionRegistry.load(out).save()
+    saved = json.loads((out / ".bristlenose" / "sessions.json").read_text(encoding="utf-8"))
+    assert set(saved) == _KNOWN_FIELDS
+
+
+def test_an_unknown_field_never_overrides_a_known_one(tmp_path: Path) -> None:
+    from bristlenose.session_registry import SessionRegistry
+
+    out = tmp_path / "bristlenose-output"
+    (out / ".bristlenose").mkdir(parents=True)
+    (out / ".bristlenose" / "sessions.json").write_text(json.dumps({
+        "version": 3, "sessions": {"stem:a": "s1"}, "speakers": {}, "participants_issued": 1,
+        "zz_newer": 1}), encoding="utf-8")
+    reg = SessionRegistry.load(out)
+    reg.unknown["sessions"] = {}  # as if a newer build's name clashed with ours
+    reg.save()
+    saved = json.loads((out / ".bristlenose" / "sessions.json").read_text(encoding="utf-8"))
+    assert saved["sessions"] == {"stem:a": "s1"} and saved["zz_newer"] == 1
+
+
+# --- the old releases' session keys (open decision 10) ------------------------------------
+
+
+def _apply(out: Path, inp: Path, registry: dict) -> list:
+    from bristlenose.session_registry import SessionRegistry
+    from bristlenose.stages.s01_ingest import discover_files, group_into_sessions
+
+    (out / ".bristlenose").mkdir(parents=True, exist_ok=True)
+    (out / ".bristlenose" / "sessions.json").write_text(json.dumps(registry), encoding="utf-8")
+    reg = SessionRegistry.load(out)
+    found = discover_files(inp)
+    files = found[0] if isinstance(found, tuple) else found
+    return reg.apply(group_into_sessions(files), inp)
+
+
+def test_an_old_name_never_takes_a_number_a_recording_owns(tmp_path: Path) -> None:
+    """A number found by content is that recording's; the old rules only reach numbers no
+    content has claimed, or a different recording under an old name would inherit it."""
+    from bristlenose.session_registry import FP_PREFIX
+    from bristlenose.utils.fingerprint import content_fingerprint
+
+    inp = tmp_path / "input"
+    (inp / "north").mkdir(parents=True)
+    (inp / "south").mkdir()
+    (inp / "north" / "Interview Dana.m4a").write_bytes(b"north's recording" * 100)
+    (inp / "south" / "Interview Dana.m4a").write_bytes(b"a different recording" * 100)
+    owner = content_fingerprint(inp / "north" / "Interview Dana.m4a")
+    # s5 is content-owned by north's bytes; the old unqualified name also points at it.
+    registry = {"version": 3, "sessions": {f"{FP_PREFIX}{owner}": "s5",
+                                            "stem:interview dana": "s5"},
+                "speakers": {}, "participants_issued": 5}
+    (inp / "north" / "Interview Dana.m4a").unlink()  # north's recording is gone
+    sessions = _apply(tmp_path / "out", inp, registry)
+    (south,) = sessions
+    assert south.session_id != "s5", "a different recording inherited s5 by an old name"
+
+
+def test_a_transcript_alone_never_takes_the_recordings_old_number(tmp_path: Path) -> None:
+    """0.37 analysed one of these three files as s1, the recording. Today they are two
+    sessions, and the one holding only a transcript comes first; it must not take s1
+    (review, 12 Dec 2026)."""
+    import os
+    import time
+
+    inp = tmp_path / "input"
+    (inp / "alice").mkdir(parents=True)
+    (inp / "bob").mkdir()
+    early, late = time.time() - 7200, time.time() - 3600
+    (inp / "bob" / "interview.vtt").write_text("WEBVTT\n", encoding="utf-8")
+    os.utime(inp / "bob" / "interview.vtt", (early, early))
+    (inp / "alice" / "interview.mp4").write_bytes(b"alice's recording" * 100)
+    (inp / "alice" / "interview.vtt").write_text("WEBVTT\n\n", encoding="utf-8")
+    for name in ("interview.mp4", "interview.vtt"):
+        os.utime(inp / "alice" / name, (late, late))
+    registry = {"version": 2, "sessions": {"stem:interview": "s1"},
+                "speakers": {"s1": {"Speaker A": "p1"}}, "participants_issued": 1}
+    sessions = _apply(tmp_path / "out", inp, registry)
+    assert len(sessions) == 2, "the setup needs the files split into two sessions"
+    assert sessions[0].session_id != "s1" or any(
+        f.path.suffix == ".mp4" for f in sessions[0].files), "bob was not ordered first"
+    with_recording = next(s for s in sessions if any(f.path.suffix == ".mp4" for f in s.files))
+    assert with_recording.session_id == "s1"
+
+
+def test_a_v2_registry_keeps_one_name_in_two_folders_on_one_number(tmp_path: Path) -> None:
+    inp = tmp_path / "input"
+    (inp / "north").mkdir(parents=True)
+    (inp / "south").mkdir()
+    (inp / "north" / "Interview Dana.vtt").write_text("WEBVTT\n", encoding="utf-8")
+    (inp / "south" / "Interview Dana.vtt").write_text("WEBVTT\n\n", encoding="utf-8")
+    registry = {"version": 2, "sessions": {"stem:interview dana": "s5"},
+                "speakers": {"s5": {"Speaker A": "p5"}}, "participants_issued": 5}
+    sessions = _apply(tmp_path / "out", inp, registry)
+    assert sorted(s.session_id for s in sessions) == ["s5", "s6"]

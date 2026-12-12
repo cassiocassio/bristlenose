@@ -336,8 +336,10 @@ def test_a_fresh_start_discards_the_copies_with_the_report(tmp_path: Path) -> No
 
 @pytest.mark.parametrize("database", [None, b""], ids=["missing", "empty"])
 def test_an_open_that_finds_no_study_keeps_every_copy(tmp_path: Path, database: bytes | None) -> None:
-    """A missing or empty database: nothing was opened, and the copies may be all that's left."""
+    """A missing or empty database beside copies is refused (R10), and the copies stay:
+    nothing was opened, and they may be all that's left."""
     from bristlenose.server.db import get_engine, init_db, sqlite_url
+    from bristlenose.server.study_format import NotAStudyError
 
     state = tmp_path / "state"
     state.mkdir()
@@ -348,7 +350,8 @@ def test_an_open_that_finds_no_study_keeps_every_copy(tmp_path: Path, database: 
         db.write_bytes(database)
     engine = get_engine(sqlite_url(db))
     try:
-        init_db(engine)
+        with pytest.raises(NotAStudyError):
+            init_db(engine)
     finally:
         engine.dispose()
     assert due.exists()
@@ -396,3 +399,16 @@ def test_the_check_runs_only_when_a_copy_is_due(
     monkeypatch.setattr(study_format, "_study_is_sound", lambda p: checked.append(p) or True)
     study_format.prune_copies(tmp_path / "bristlenose.db", now=NOW, version="0.49.0")
     assert checked == []
+
+
+def test_the_signs_of_a_lost_database(tmp_path: Path) -> None:
+    from bristlenose.server.study_format import backup_path, signs_of_a_lost_database
+
+    db = tmp_path / "bristlenose.db"
+    assert signs_of_a_lost_database(db) == []
+    Path(f"{db}-wal").write_bytes(b"")
+    assert signs_of_a_lost_database(db) == [], "an empty log is what any read leaves"
+    Path(f"{db}-wal").write_bytes(b"frames")
+    assert signs_of_a_lost_database(db) == ["bristlenose.db-wal"]
+    backup_path(db, "005").write_bytes(b"a copy")
+    assert signs_of_a_lost_database(db) == ["pre-upgrade-from-005.sqlite", "bristlenose.db-wal"]

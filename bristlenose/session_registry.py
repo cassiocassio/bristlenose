@@ -183,6 +183,11 @@ def pin_starts(starts: list[float]) -> list[float]:
     return sorted(round(float(t), 2) for t in starts)
 
 
+#: Every top-level field some release has written; anything else is kept unread.
+_KNOWN_FIELDS = frozenset({"version", "sessions", "speakers", "participants_issued",
+                           "pins", "starts", "hints"})
+
+
 @dataclass
 class SessionRegistry:
     path: Path
@@ -197,6 +202,10 @@ class SessionRegistry:
     #: Starts a Re-analyse carried over, by fingerprint; used for a session the
     #: new run would otherwise start worse, and dropped once the registry saves.
     carried: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: Top-level fields this build doesn't know, from a newer build that added one
+    #: (adding a field never bumps the version, R7). Written back as they were, so
+    #: an older build's save never drops them (attack battery, 12 Dec 2026).
+    unknown: dict[str, Any] = field(default_factory=dict)
 
     # ── persistence ──────────────────────────────────────────────────────
 
@@ -250,6 +259,7 @@ class SessionRegistry:
             starts=_readable_starts(data.get("starts")),
             hints=_readable_hints(data.get("hints")),
             carried=carried,
+            unknown={k: v for k, v in data.items() if k not in _KNOWN_FIELDS},
         )
 
     def save(self) -> None:
@@ -267,6 +277,7 @@ class SessionRegistry:
             "starts": {sid: self.starts[sid] for sid in sorted(self.starts)},
             "hints": dict(sorted(self.hints.items())),
         }
+        payload.update((k, v) for k, v in self.unknown.items() if k not in payload)
         fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".sessions.", suffix=".tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -304,6 +315,7 @@ class SessionRegistry:
         a weaker key. ``input_dir`` lets the registry remember places relative
         to the interview folder; without it nothing is remembered.
         """
+        from bristlenose.session_keys_v037 import session_key as session_key_v037
         from bristlenose.stages.s01_ingest import (
             fold_duplicate_recording,
             fold_duplicate_transcript,
@@ -521,6 +533,30 @@ class SessionRegistry:
                     )
                     continue
                 claim(i, sid)
+        # A registry written by 0.33.0 to 0.37.0 holds only name keys made by the
+        # rules those releases grouped by, which today's grouping no longer
+        # computes for a Zoom web-portal pair or one name in two subfolders. A
+        # session today's keys missed tries each of its files' keys under those
+        # rules. Every such file is tried in one pass, recordings before
+        # transcripts and then in those releases' own order (created, then name),
+        # so when two sessions hold files that were once one, the one with the
+        # recording that release analysed keeps the number (open decision 10, 12
+        # Dec 2026; review the same day). Only numbers no recording's content has
+        # claimed: a registry from 0.38.0 on finds its sessions by content.
+        candidates = sorted(
+            ((not _is_media(f.path), f.created_at, f.path.name, i, f)
+             for i, session in enumerate(sessions)
+             if resolved[i] is None and i not in folded
+             for f in session.files),
+            key=lambda c: c[:4],
+        )
+        for _transcript, _made, _name, i, f in candidates:
+            if resolved[i] is not None:
+                continue
+            sid = self.sessions.get(session_key_v037([f]))
+            if sid is not None and sid not in content_owned and claim(i, sid):
+                logger.info("%s keeps %s, found by the name an older release gave it",
+                            named[i], sid)
 
         for i, session in enumerate(sessions):
             if i in folded:

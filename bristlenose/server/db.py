@@ -628,9 +628,12 @@ def init_db(engine: Engine) -> None:
             "This study's database file wasn't made by Bristlenose, so Bristlenose "
             "left it alone.")
     if found.format is StudyFormat.EMPTY:
-        # A new study, or one whose database is missing or empty: nothing was opened,
-        # so nothing has earned the cutover, and its copies may be all that is left of
-        # it (review, 12 Dec 2026). They stay.
+        # A new study, or one whose database is missing or empty. If something beside
+        # it shows a database was there (sync lost it, a disk filled, the restore
+        # recipe half done), refuse rather than give the study a blank one (R10). The
+        # copies are never pruned here: nothing was opened to earn the cutover, and
+        # they may be all that is left of it (review, 12 Dec 2026).
+        _refuse_a_lost_database(engine)
         Base.metadata.create_all(bind=engine)
         run_migrations(engine)
         return
@@ -642,6 +645,31 @@ def init_db(engine: Engine) -> None:
         from bristlenose.server.study_format import prune_copies
 
         prune_copies(Path(path))
+
+
+def _refuse_a_lost_database(engine: Engine) -> None:
+    from bristlenose.server.study_format import NotAStudyError, signs_of_a_lost_database
+
+    path = engine.url.database
+    if not path or path == ":memory:":
+        return
+    signs = signs_of_a_lost_database(Path(path))
+    if not signs:
+        return
+    copies = [s for s in signs if s.endswith(".sqlite")]
+    if copies:
+        # Names sort by revision, not age; the newest copy is the last one made.
+        newest = max(copies, key=lambda name: (Path(path).parent / name).stat().st_mtime)
+        way_back = (f"to bring the study back as it was before its last upgrade, quit "
+                    f"Bristlenose and copy {newest} to bristlenose.db")
+    else:
+        way_back = ("the log holds the study's latest changes, not the study: restore "
+                    "bristlenose.db from a backup and keep bristlenose.db-wal beside it")
+    logger.error(
+        "the study's database is missing or empty, but %s beside it show it held a "
+        "study; Bristlenose made no new one. %s%s. To start the study afresh instead, "
+        "delete %s", ", ".join(signs), way_back[0].upper(), way_back[1:], " and ".join(signs))
+    raise NotAStudyError(_UNREADABLE)
 
 
 def _upgrade(engine: Engine) -> None:

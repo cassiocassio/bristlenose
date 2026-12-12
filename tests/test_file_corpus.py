@@ -112,20 +112,7 @@ def test_a_session_grouped_as_before_keeps_its_number_speakers_pins_and_start(
     assert reg.participants_issued == old["participants_issued"]
 
 
-#: Releases that grouped a study's files differently from today, whose registry has no
-#: content key to find the session by. Today's run gives the regrouped session a new
-#: number, and the old session's speakers are left under a number nothing uses: before
-#: 0.42.0 a Zoom web-portal video and its transcript were two sessions, and before 0.38.0
-#: the same name in two subfolders was one. Found by this corpus (review, 11 Dec 2026);
-#: strict, so a fix turns these red until the mark is removed.
-_REGROUPED_WITHOUT_CONTENT_KEYS = {"v0.33.0", "v0.35.0", "v0.37.0"}
-
-
-@pytest.mark.parametrize("fixture", [
-    pytest.param(f, marks=pytest.mark.xfail(
-        strict=True, reason="a regrouped session is renumbered: registry has no content key"))
-    if f.name in _REGROUPED_WITHOUT_CONTENT_KEYS else f
-    for f in _fixtures("sessions")], ids=lambda p: p.name)
+@pytest.mark.parametrize("fixture", _fixtures("sessions"), ids=lambda p: p.name)
 def test_a_regrouped_session_keeps_its_recordings_number(
         fixture: Path, tmp_path: Path) -> None:
     """A recording keeps the number it had, whatever else joined or left its session.
@@ -286,3 +273,46 @@ def test_every_release_that_changed_a_writer_has_a_fixture(
     assert code == 0, (capsys.readouterr().out
                        + "Run `.venv/bin/python scripts/build-file-corpus.py` and commit "
                        "tests/fixtures/file-corpus/")
+
+
+#: The frozen module's bytes. The test below compares it with each release, but needs the
+#: tags, which CI's shallow checkout lacks; this hash fails anywhere if the file changes.
+_FROZEN_RULES_DIGEST = "662087543d6dfd88e9623859faa9360c85350f6e6434409be7054aec45bf8258"
+
+
+def test_the_frozen_key_rules_never_change() -> None:
+    import hashlib
+
+    import bristlenose.session_keys_v037 as frozen
+
+    data = Path(frozen.__file__).read_bytes().replace(b"\r\n", b"\n")  # a Windows checkout
+    assert hashlib.sha256(data).hexdigest() == _FROZEN_RULES_DIGEST, (
+        "bristlenose/session_keys_v037.py is frozen: it must stay what 0.33.0 to 0.37.0 "
+        "shipped (open decision 10)")
+
+
+@pytest.mark.parametrize("tag", ["v0.33.0", "v0.34.0", "v0.35.0", "v0.36.0", "v0.37.0"])
+def test_the_frozen_key_rules_are_what_each_release_shipped(tag: str) -> None:
+    """``session_keys_v037`` is a record: every definition in it is the tag's, verbatim."""
+    import ast
+
+    if tag not in _local_tags():
+        pytest.skip(f"{tag} is not in this clone")
+    shipped = subprocess.run(
+        ["git", "-C", str(ROOT), "show", f"{tag}:bristlenose/stages/s01_ingest.py"],
+        capture_output=True, text=True, timeout=30, check=True).stdout
+    frozen = (ROOT / "bristlenose" / "session_keys_v037.py").read_text(encoding="utf-8")
+
+    def definitions(src: str) -> dict[str, str]:
+        out = {}
+        for node in ast.parse(src).body:
+            if isinstance(node, ast.FunctionDef):
+                out[node.name] = ast.get_source_segment(src, node)
+            elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+                out[node.targets[0].id] = ast.get_source_segment(src, node)
+        return out
+
+    mine, theirs = definitions(frozen), definitions(shipped)
+    assert mine, "the frozen module defines nothing"
+    for name, source in mine.items():
+        assert theirs.get(name) == source, f"{name} is not {tag}'s"

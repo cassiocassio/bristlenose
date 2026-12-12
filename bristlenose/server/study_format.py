@@ -386,6 +386,23 @@ def _copy_due(record: Path, version: tuple[int, int, int], now: datetime) -> boo
     return made_by < version and now - made_at > RETENTION
 
 
+def signs_of_a_lost_database(db_path: Path) -> list[str]:
+    """What beside a missing or empty database shows a study's database was there.
+
+    A pre-upgrade copy (only an upgrade of an existing database makes one), or a
+    write-ahead log with something in it. A folder a run analysed and no serve has
+    opened has neither, so its first open still builds the database (R10).
+    """
+    signs = sorted(p.name for p in db_path.parent.glob(f"{BACKUP_PREFIX}*.sqlite"))
+    wal = Path(f"{db_path}-wal")
+    try:
+        if wal.stat().st_size > 0:
+            signs.append(wal.name)
+    except OSError:
+        pass
+    return signs
+
+
 def prune_copies(db_path: Path, *, now: datetime | None = None,
                  version: str | None = None) -> list[Path]:
     """After a successful open: delete each copy a higher version has opened past.

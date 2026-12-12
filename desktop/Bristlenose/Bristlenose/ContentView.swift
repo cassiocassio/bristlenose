@@ -1211,6 +1211,17 @@ struct ContentView: View {
                 // A window opened with no value may not keep a written seed, so select directly too.
                 if selection.isEmpty { selection = [.project(target.id)] }
                 NSLog("screenshot scene: selected \(target.name)")
+                // A window that is not key starts no sidecar (lazy, below), and a capture wants a
+                // key window at the scene's size, so activate and size it once it exists.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    NSApp.activate(ignoringOtherApps: true)
+                    if let w = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) {
+                        w.setContentSize(NSSize(width: scene.window.width, height: scene.window.height))
+                        w.center()
+                        w.makeKeyAndOrderFront(nil)
+                        NSLog("screenshot scene: sized and activated \(w.frame)")
+                    }
+                }
             }
             #endif
             if selection.isEmpty {

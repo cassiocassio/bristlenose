@@ -180,13 +180,13 @@ select{font:13px var(--sf)}.terminal{width:100%;box-sizing:border-box;background
 
 .chrome select{font:inherit}
 </style></head><body>
-<h1>A study a newer Bristlenose updated: the refusals (step 6)</h1>
+<h1>A project a newer Bristlenose updated: the refusals (step 6)</h1>
 <p class="sub">Proposed for owner review (docs/design-schema-evolution.md plan step 6, R8, open decisions 4 and 6; revised 12 Dec 2026 with the owner's rulings on channels). Uses the existing sidebar row, diagnostic popover, unavailable pane and terminal refusal; nothing new but the words. Not active in the app.</p>
 <div class="key"><span><i class="art"></i>Artefact — product pixels only</span><span><i class="com"></i>Commentary — not product UI</span></div>
 <div class="chrome"><label>Who updated it last <select id="writer">
-<option value="store">Bristlenose 0.51 for Mac (App Store or TestFlight)</option>
-<option value="dmg">A beta of 0.51 for Mac (.dmg)</option>
-<option value="cli">Bristlenose 0.51 for the command line</option>
+<option value="store">Bristlenose 0.52 for Mac (App Store or TestFlight)</option>
+<option value="dmg">A beta of 0.52 for Mac (.dmg)</option>
+<option value="cli">Bristlenose 0.52 for the command line</option>
 <option value="dev">A development build</option>
 <option value="unknown">A build from before the record (0.50 or older)</option>
 </select></label> <label>Who is opening it <select id="reader">
@@ -207,8 +207,8 @@ select{font:13px var(--sf)}.terminal{width:100%;box-sizing:border-box;background
 <ul>
 <li><b>Two facts make the message:</b> who last updated the study (read from a one-row record it carries from this build on: version, build, channel) and how the build reading it was installed. A Mac build knows only "App Store or TestFlight", ".dmg beta" or "debug"; the command line knows Homebrew, pipx, uv, pip or Snap.</li>
 <li><b>The store is never named</b> (owner, 12 Dec): an App Store build and a TestFlight build are one binary and can't tell which they are, so "from the App Store" would be wrong for a tester. The Mac says "Update Bristlenose"; the terminal gives this install's exact command, as the doctor already does.</li>
-<li><b>"A beta of Bristlenose 0.51"</b> appears only when the study was updated by the .dmg beta (owner, 12 Dec: guideline 2.2 keeps betas off the store; it says nothing against a released app knowing a beta wrote a file). It never says ".dmg", gives no link and says nothing about downloading. A TestFlight build records itself as the store channel, so it reads as "Bristlenose 0.51".</li>
-<li><b>"If no update is offered yet, the version that updated it isn't out yet."</b> Every case but a development build carries it, because updating can find nothing: a TestFlight or beta build ahead of the store, a colleague's newer build on a shared folder, the Mac ahead of the command line before a release reaches PyPI. It's true in every case, so no build has to guess.</li>
+<li><b>"A beta of Bristlenose 0.52"</b> appears only when the .dmg beta updated the project, which it does only after the tester chose Update This Project over a copy (<a href="beta-copy-before-upgrade.html" style="color:#fff">beta-copy-before-upgrade.html</a>). Owner, 12 Dec: guideline 2.2 keeps betas off the store and says nothing against a released app knowing a beta wrote a file. It never says ".dmg", gives no link and says nothing about downloading. A TestFlight build records itself as the store channel, so it reads as "Bristlenose 0.52".</li>
+<li><b>No "update to a version that isn’t out".</b> A release’s refusal says to update, and getting the update is the researcher’s job, firewall or not (owner, 12 Dec). A beta’s refusal says only that beta or a later version opens the project, a fact the tester chose; testers who would rather not live with it work on a copy.</li>
 <li><b>"for Mac" and "for the command line"</b> name the other side only when it differs from the reader's, the likeliest case for someone who uses both.</li>
 <li><b>A development build</b> (decision 6, the maintainer's problem) names the build and points at the pre-upgrade copy. Only there: anywhere else restoring the copy would throw away a colleague's or a newer build's work. Its row says "Updated by a development build", since such a build can carry a lower version than the reader.</li>
 <li>Not said: why a store build is behind (automatic updates off, a firewall, a Mac its IT manages). The build can't see it and the action is the same.</li>
@@ -219,11 +219,10 @@ select{font:13px var(--sf)}.terminal{width:100%;box-sizing:border-box;background
 <script>
 const $=id=>document.getElementById(id);
 const UPDATE={brew:'brew upgrade cassiocassio/bristlenose/bristlenose',pipx:'pipx upgrade bristlenose',snap:'sudo snap refresh bristlenose'};
-const NOT_OUT='If no update is offered yet, the version that updated it isn’t out yet.';
 function who(w, onMac){
-  if(w==='store') return onMac?'Bristlenose 0.51':'Bristlenose 0.51 for Mac';
-  if(w==='dmg') return onMac?'A beta of Bristlenose 0.51':'A beta of Bristlenose 0.51 for Mac';
-  if(w==='cli') return onMac?'Bristlenose 0.51 for the command line':'Bristlenose 0.51';
+  if(w==='store') return onMac?'Bristlenose 0.52':'Bristlenose 0.52 for Mac';
+  if(w==='dmg') return onMac?'A beta of Bristlenose 0.52':'A beta of Bristlenose 0.52 for Mac';
+  if(w==='cli') return onMac?'Bristlenose 0.52 for the command line':'Bristlenose 0.52';
   if(w==='dev') return 'A development build of Bristlenose (0.50.0, build 3f9c2a1)';
   return 'A newer Bristlenose';
 }
@@ -234,11 +233,14 @@ function message(w, r){
   const row=(w==='dev')?'Updated by a development build':'Needs a newer Bristlenose';
   let body, term;
   if(w==='dev'){
-    body=[name+' last updated this study, and no released version can open it yet.','Its copy from before that update is in the study’s .bristlenose folder.'];
-    term='✗ A development build (0.50.0, 3f9c2a1) last updated this study, and no released Bristlenose can open it yet.\n  Its pre-upgrade copy is in .bristlenose.';
+    body=[name+' last updated this project, and no released version can open it yet.','Its copy from before that update is in the project’s .bristlenose folder.'];
+    term='✗ A development build (0.50.0, 3f9c2a1) last updated this project, and no released Bristlenose can open it yet.\n  Its pre-upgrade copy is in .bristlenose.';
+  } else if(w==='dmg'){
+    body=[name+' updated this project, so only that beta or a later version can open it.'];
+    term='✗ '+name+' updated this project, so only that beta or a later version can open it.';
   } else {
-    body=[name+' last updated this study, and this version can’t open it.','Update Bristlenose to open it. '+NOT_OUT];
-    term=onMac?'':'✗ '+name+' last updated this study, and this version (0.50.2) can’t open it.\n  Update with: '+UPDATE[r]+'\n  '+NOT_OUT;
+    body=[name+' last updated this project, and this version can’t open it.','Update Bristlenose to open it.'];
+    term=onMac?'':'✗ '+name+' last updated this project, and this version (0.50.2) can’t open it.\n  Update with: '+UPDATE[r];
   }
   return {row,title,body,term};
 }

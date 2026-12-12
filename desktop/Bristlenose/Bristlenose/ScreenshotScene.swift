@@ -143,6 +143,22 @@ struct ScreenshotScene: Codable, Equatable {
         }
     }
 
+    /// Renders every other visible app window (Settings, a sheet host, the import window) to
+    /// `scene-shot-<n>.png` beside the scene file, with the title in `scene-windows.json`.
+    @MainActor
+    func writeOpenedWindows(excluding main: NSWindow?) {
+        guard let path = ProcessInfo.processInfo.environment[Self.environmentKey] else { return }
+        let dir = URL(fileURLWithPath: path).deletingLastPathComponent()
+        var titles: [String] = []
+        for (n, w) in NSApp.windows.filter({ $0 !== main && $0.isVisible && $0.frame.width > 200 }).enumerated() {
+            titles.append(w.title)
+            writeShot(of: w, to: dir.appendingPathComponent("scene-shot-\(n).png"))
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: titles) {
+            try? data.write(to: dir.appendingPathComponent("scene-windows.json"), options: .atomic)
+        }
+    }
+
     func writeReady(frame: CGRect?, environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard let path = environment[Self.environmentKey] else { return }
         let url = URL(fileURLWithPath: path).deletingLastPathComponent()
@@ -161,9 +177,9 @@ struct ScreenshotScene: Codable, Equatable {
     /// Captures the scene's own window to `scene-shot.png` beside the scene file. Rendered by
     /// the app from its own view, so it needs no screen-recording permission and no display.
     @MainActor
-    func writeShot(of window: NSWindow, environment: [String: String] = ProcessInfo.processInfo.environment) {
+    func writeShot(of window: NSWindow, to target: URL? = nil, environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard let path = environment[Self.environmentKey], let view = window.contentView?.superview ?? window.contentView else { return }
-        let url = URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("scene-shot.png")
+        let url = target ?? URL(fileURLWithPath: path).deletingLastPathComponent().appendingPathComponent("scene-shot.png")
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         if let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: url, options: .atomic) }

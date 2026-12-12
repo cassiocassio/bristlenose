@@ -1222,6 +1222,7 @@ struct ContentView: View {
                         NSLog("screenshot scene: sized and activated \(w.frame)")
                         DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                             scene.writeShot(of: w)
+                            scene.writeOpenedWindows(excluding: w)
                             NSLog("screenshot scene: shot written")
                         }
                     }

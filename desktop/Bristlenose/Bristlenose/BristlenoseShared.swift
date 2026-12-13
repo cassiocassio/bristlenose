@@ -229,6 +229,9 @@ enum BristlenoseShared {
         // leaving an orphan holding a port). CLI users don't get this — they
         // may legitimately nohup the server.
         env["_BRISTLENOSE_HOSTED_BY_DESKTOP"] = "1"
+        // Which build this is, as a study's format record keeps it: a .dmg beta or a
+        // Debug build asks before an upgrade no release opens (`db.ASKING_CHANNELS`).
+        env["_BRISTLENOSE_DISTRIBUTION_CHANNEL"] = DistributionChannel.current.wireName
         // Activate the desktop presentation themes on the served <html>.
         // data-platform="desktop" gates the SF Pro type scale (tokens-desktop.css);
         // without this the native type system ships dark (built-but-unplugged).

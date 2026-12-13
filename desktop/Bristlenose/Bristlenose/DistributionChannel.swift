@@ -40,6 +40,17 @@ enum DistributionChannel {
         #endif
     }()
 
+    /// The name the sidecar reads (`install_channel.DESKTOP_CHANNELS`), pinned by
+    /// `tests/test_distribution_channel_parity.py`: one App Store / TestFlight binary is
+    /// "store"; the `.dmg` beta and a Debug build ask before an upgrade no release opens.
+    var wireName: String {
+        switch self {
+        case .debug: return "debug"
+        case .developerID: return "dmg"
+        case .appStoreOrTestFlight: return "store"
+        }
+    }
+
     /// Debug tools show ONLY in local dev and the Developer-ID beta. Never in an
     /// App Store or TestFlight build (both fall in `.appStoreOrTestFlight`).
     var exposesDebugTools: Bool {

@@ -363,7 +363,11 @@ def _newer(message: str, db_path: Path | str | None) -> StudyIsNewerError:
 
 
 #: Set by the Mac when the researcher has answered "Work on a copy of this project?":
-#: on the copy, or on the original after Update This Project (plan step 6).
+#: on the copy, or on the original after Update This Project (plan step 6). Its value
+#: is the output folder the answer was given for, and it answers for that study only
+#: (and the tree a crashed run set aside beside it): a standby engine claims whichever
+#: study opens next, and an answer with no folder would reach the wrong one
+#: (docs/mockups/beta-copy-flow-logic.html, leak L1).
 UPGRADE_CONSENT_ENV = "_BRISTLENOSE_UPGRADE_CONSENT"
 
 #: The builds that ask before an upgrade no release could open: the Mac's ``.dmg``
@@ -398,6 +402,18 @@ def _unreleased_from(revision: str | None) -> list[str]:
             if r.revision not in RELEASED]
 
 
+def _answered_for(db_path: Path | None) -> bool:
+    """Whether the researcher's answer was given for the study holding ``db_path``."""
+    from bristlenose.utils.output_backup import backup_path_for
+
+    given = os.environ.get(UPGRADE_CONSENT_ENV, "")
+    if not given or db_path is None:
+        return False
+    answered = Path(given).resolve()
+    tree = db_path.resolve().parent.parent
+    return tree in (answered, backup_path_for(answered))
+
+
 def upgrade_needs_consent(db_path: Path | None, revision: str | None) -> bool:
     """Whether this build must ask before upgrading the study from ``revision``.
 
@@ -409,7 +425,7 @@ def upgrade_needs_consent(db_path: Path | None, revision: str | None) -> bool:
     from bristlenose.server.study_format import read_last_writer
     from bristlenose.utils.install_channel import writer_channel
 
-    if os.environ.get(UPGRADE_CONSENT_ENV) == "1" or writer_channel() not in ASKING_CHANNELS:
+    if _answered_for(db_path) or writer_channel() not in ASKING_CHANNELS:
         return False
     writer = read_last_writer(db_path) if db_path is not None else None
     if writer is not None and writer.channel in _UNRELEASED_WRITERS:

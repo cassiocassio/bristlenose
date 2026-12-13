@@ -114,12 +114,43 @@ def test_the_answer_lets_it_upgrade_and_the_record_says_so(
     from bristlenose.server.study_format import read_last_writer
 
     mac("dmg")
-    monkeypatch.setenv(UPGRADE_CONSENT_ENV, "1")
     _project, db = _old_study(tmp_path)
+    monkeypatch.setenv(UPGRADE_CONSENT_ENV, str(db.parent.parent))
     _open(db)
     assert _revision(db) == sc.head_revision()
     writer = read_last_writer(db)
     assert writer is not None and writer.channel == "dmg"
+
+
+@pytest.mark.parametrize("given", ["1", "another"])
+def test_an_answer_for_another_study_is_no_answer(
+        given: str, mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    """A standby engine claims whichever study opens next, so an answer that names no
+    folder, or another one, must not upgrade this study (beta-copy-flow-logic.html L1)."""
+    from bristlenose.server.db import UPGRADE_CONSENT_ENV, StudyUpgradeNeedsConsentError
+
+    mac("dmg")
+    _project, db = _old_study(tmp_path)
+    other = tmp_path / "other" / "bristlenose-output"
+    monkeypatch.setenv(UPGRADE_CONSENT_ENV, given if given == "1" else str(other))
+    before = _revision(db)
+    with pytest.raises(StudyUpgradeNeedsConsentError):
+        _open(db)
+    assert _revision(db) == before
+
+
+def test_the_answer_covers_the_tree_a_crashed_run_set_aside(
+        mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    from bristlenose.server.db import UPGRADE_CONSENT_ENV, upgrade_needs_consent
+    from bristlenose.utils.output_backup import backup_path_for
+
+    mac("dmg")
+    output = tmp_path / "study" / "bristlenose-output"
+    monkeypatch.setenv(UPGRADE_CONSENT_ENV, str(output))
+    set_aside = backup_path_for(output) / ".bristlenose" / "bristlenose.db"
+    assert upgrade_needs_consent(set_aside, "029") is False
+    elsewhere = tmp_path / "x" / "bristlenose-output" / ".bristlenose" / "bristlenose.db"
+    assert upgrade_needs_consent(elsewhere, "029") is True
 
 
 @pytest.mark.parametrize("last", ["dmg", "debug", "source"])

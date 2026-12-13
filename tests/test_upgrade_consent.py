@@ -228,6 +228,27 @@ def test_hosted_by_the_mac_both_doors_ask_and_exit_75(
     assert db.read_bytes() == before
 
 
+def test_the_terminal_says_how_to_answer_and_following_it_works(
+        mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:  # type: ignore[no-untyped-def]
+    """It said "set …=1" after the answer came to name its folder, and "1" is no answer."""
+    from bristlenose.cli import _refuse_unsafe_study
+    from bristlenose.output_paths import project_output_dir
+    from bristlenose.server.db import UPGRADE_CONSENT_ENV
+
+    mac("debug")
+    monkeypatch.delenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", raising=False)
+    project, _db = _old_study(tmp_path)
+    output = project_output_dir(project)
+    with pytest.raises(typer.Exit) as exit_info:
+        _refuse_unsafe_study(output)
+    assert exit_info.value.exit_code == 2
+    said = " ".join(capsys.readouterr().out.split())
+    assert f"set {UPGRADE_CONSENT_ENV} to the study's bristlenose-output folder" in said
+    monkeypatch.setenv(UPGRADE_CONSENT_ENV, str(output))
+    _refuse_unsafe_study(output)  # no refusal: the instruction works
+
+
 def test_serve_asks_before_crash_recovery_moves_anything(
         mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
     """If recovery ran first, a Cancel would leave the study rearranged by a build that

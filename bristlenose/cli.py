@@ -289,7 +289,9 @@ def _ask_before_upgrade(exc: StudyUpgradeNeedsConsentError) -> NoReturn:
     if hosted:
         console.print('@study-startup-refused {"reason": "upgrade_needs_consent"}',
                       markup=False, highlight=False, soft_wrap=True)
-    _say(MessageKind.WARNING, f"{exc} To go ahead, set {UPGRADE_CONSENT_ENV}=1.")
+    # The answer names the study it is for (db._answered_for), so "=1" is no answer.
+    _say(MessageKind.WARNING,
+         f"{exc} To go ahead, set {UPGRADE_CONSENT_ENV} to the study's bristlenose-output folder.")
     raise typer.Exit(STUDY_STARTUP_REFUSAL_EXIT_CODE if hosted else 2) from exc
 
 

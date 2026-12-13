@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- 2026-12-13 APPROVED (owner took all five suggestions, 13 Dec):  the logic behind the approved Work on a Copy screens (schema evolution step 6).
+<!-- 2026-12-13 APPROVED (owner took all five suggestions, 13 Dec), BUILT 13 Dec (e0e0f3fc5 engine side, 01577adea the flow, c32a82e3d the switch):
+     the logic behind the approved Work on a Copy screens (schema evolution step 6). Cells the build changed say so ("Built:"); "As built" below lists the rest.
      Screens: beta-copy-before-upgrade.html (the question) and beta-copy-after-the-choice.html (what follows), both approved 12 Dec 2026.
      This page adds no wording. One data list (TRANSITIONS below) draws the table and the per-state detail, so they cannot disagree. -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -105,12 +106,13 @@
   <span><span class="tag leak">leak</span> a place the answer could reach the wrong study</span>
 </div>
 
-<h2>What the code says today (checked 13 Dec 2026)</h2>
+<h2>What the code said before the build (checked 13 Dec 2026)</h2>
+<p>Kept as the reasoning the build rests on. Where a fact changed, the bullet says what it is now.</p>
 <ul>
   <li><b>A copied folder carries the original's study marker</b> (<code>.bristlenose/study.json</code>). The sidebar already spots this and gives the later row its own id (<code>ProjectIndex.captureStudyID</code>, using <code>StudyMarker.remint(folder:copiedFrom:)</code>). The copy flow will call <code>remint</code> itself, straight after the copy is in place and before the copy's engine starts, so the guess about which row is "later" never comes into it. Agent Access tokens are keyed by study id, so the copy starts with none.</li>
   <li><b>Analyse asks too.</b> <code>run</code>, <code>analyze</code> and <code>transcribe</code> all call <code>_refuse_unsafe_study</code> before writing, so clicking Analyse on an older study in a beta refuses with the same <code>upgrade_needs_consent</code> line (question 1).</li>
   <li><b>A standby engine has the generic environment</b> (<code>childEnvironment(for:)</code>) and claims whichever study is opened next. If the answer travelled in its environment, it would reach the wrong study (leak L1).</li>
-  <li><b>The answer is <code>_BRISTLENOSE_UPGRADE_CONSENT=1</code> today</b>, with no path (<code>db.upgrade_needs_consent</code>). I propose it carries the output folder it was given for, and Python ignores it for any other folder. That is a one-line change on each side, and it closes L1 and L2.</li>
+  <li><b>The answer was <code>_BRISTLENOSE_UPGRADE_CONSENT=1</code></b>, with no path. <b>Now</b> it is the output folder it was given for, and Python ignores it for any other study, or for the tree a crashed run set aside of another (<code>db._answered_for</code>, 41ce4e771); the terminal's instruction says so (a9a44ba13).</li>
   <li><b>The drag-in copier already does three things this flow needs:</b> a hidden staging name renamed into place at the end (<code>.Interviews copy.bristlenose-copy</code>); one copy at a time (<code>inFlight</code>, with the shipped "already copying" sentence); and an APFS clone on the same volume. It refuses a file that isn't on this Mac. This flow reads such a file within a time limit instead (pattern A), which is a change to the copier, not new UX.</li>
   <li><b>A copy contains everything a study holds</b> (the register, <code>bristlenose/data/persisted-files.json</code>): its recordings, the database and its pre-upgrade copies, the logs, and the running analysis's pid file. The copy leaves out the pid file and macOS metadata files. The database is copied through SQLite's backup, as the approved screen 8 note says, never as raw bytes.</li>
 </ul>
@@ -153,13 +155,32 @@
 <p>The owner took the suggestion on all five. Q4 needs no new words: the system’s sentence and the second half of the approved save-panel message. Q5: right below the original, in the same group, Agent Access off.</p>
 <ol class="qs" id="qs"></ol>
 
-<h2>What the build would add that isn't a screen</h2>
+<h2>What the build would add that isn't a screen (as planned; built, see below)</h2>
 <div class="note">
   <ul>
     <li><b>A copy journal</b>: one small file in the app's support folder naming the staging folder and the copy's sidebar row while a copy runs. On launch, a journal left behind means a quit or crash mid-copy: the staging folder and the row are removed, then the journal. A new entry in the persisted-files register.</li>
     <li><b>The answer names its folder</b> (<code>_BRISTLENOSE_UPGRADE_CONSENT=&lt;output folder&gt;</code>), on a cold spawn only.</li>
     <li><b>The copier reads a file that isn't on this Mac within a time limit</b> rather than refusing it; a timeout is the approved "wasn’t found on this Mac" cause.</li>
     <li><b>Last, the switch</b>: the Mac sends its channel (<code>_BRISTLENOSE_DISTRIBUTION_CHANNEL</code>). Until then none of this can be reached, which is why it goes last.</li>
+  </ul>
+</div>
+
+<h2>As built, 13 Dec 2026</h2>
+<div class="note">
+  <ul>
+    <li><b>Where it lives.</b> The table is <code>UpgradeCopyFlow.run</code>, a loop over these states with the screens and the disk behind two protocols, so <code>UpgradeCopyFlowTests</code> walks the cells without a window (17 tests, real copies in a temporary folder). The screens are NSAlert sheets, the open panel and the save panel (<code>AppKitUpgradeCopyScreens</code>); the app side is <code>AppUpgradeCopyHost</code>; the copier is <code>ProjectCopy</code>.</li>
+    <li><b>The question.</b> The serve's and Analyse's refusal both become a flag on the study, never a failure (<code>ServeManager.handleTermination</code>, <code>PipelineRunner.asksBeforeUpgrade</code>). A window takes it only while it is key and not already asking, and taking it is test-and-set, so two windows never both ask and the sheet lands on the window that asks.</li>
+    <li><b>The answer.</b> One-shot per study path on that study's own engine and run, added to the one spawn, never to <code>childEnvironment</code>; a start carrying it never claims a standby (L1, L2).</li>
+    <li><b>Nothing opens a half-made copy.</b> While a copy is made its folder is in a set that <code>ServeManager.start</code> and <code>PipelineRunner.start</code> refuse.</li>
+    <li><b>Names.</b> The copy is named as AppKit names a duplicate, in each language’s own pattern (<code>Document.loctable</code>: “Copie de …” is not a suffix); Allow and the Copy button are Apple’s words; Try Again is the app’s own existing word in each language.</li>
+    <li><b>The switch.</b> <code>childEnvironment</code> sends <code>_BRISTLENOSE_DISTRIBUTION_CHANNEL</code>: <code>debug</code>, <code>dmg</code> or <code>store</code> (c32a82e3d). A study’s format record now names that build too. Revert that commit alone to turn the question off.</li>
+  </ul>
+  <p><b>Not checked yet, or known short of the table:</b></p>
+  <ul>
+    <li>The tests run outside the App Sandbox. The permission panel and the save panel’s grant are reasoned from AppKit’s documented behaviour and want a walk in a sandboxed Debug build or the <code>.dmg</code>.</li>
+    <li>Cancel Copy cannot interrupt a bounded read of a recording that isn’t on this Mac (up to 30 minutes), and listing a folder that isn’t on this Mac happens before any screen.</li>
+    <li>After Analyse with Update This Project, or on a finished copy, the engine and the run start together, each with the answer. The update runs under the database lock and checks for another writer, so the second should find it done; no test runs the two at once.</li>
+    <li>A quit between the copy going into place and the journal being cleared removes the finished copy’s row; its folder stays, and dragging it in brings it back. That is the table’s order.</li>
   </ul>
 </div>
 
@@ -204,10 +225,10 @@ const T=[
  ['COPY','e7','OPEN','approved','Staging renamed into place as “Interviews copy”; study id reminted with copied_from; the journal removed.','The row stops showing the ring and starts opening.'],
  ['COPY','e8','FAIL','approved','The staging folder removed; the journal removed.','Screen 8 with one cause.'],
  ['COPY','e9','CXL','approved','Removal begins.','The ring while it goes.'],
- ['COPY','e12','REST','mine','On launch the journal is found: the staging folder and the copy’s row are removed, then the journal.','The sidebar as before the choice. Opening the original asks again. Nothing half-made ever looks like a project.'],
+ ['COPY','e12','REST','mine','Built: as the app’s project list loads, before any window: the journal is found, the folder it names is removed only if it has the staging name or the unfinished marker, then the copy’s row, then the journal.','The sidebar as before the choice. Opening the original asks again. Nothing half-made ever looks like a project.'],
  ['COPY','e13','COPY','mine','The copy carries on, as a drag-in copy does.','The ring stays on the copy’s row wherever you are.'],
- ['COPY','e14','COPY','approved','Nothing yet.','The same question; after Work on a Copy the analysis waits for the copy and runs on it once it is open (Q1, 13 Dec).',1],
- ['COPY','e1','COPY','approved','A second copy waits its turn: one copy runs at a time.','The shipped “already copying” sentence.'],
+ ['COPY','e14','COPY','approved','Nothing yet.','The same question; after Work on a Copy the analysis waits for the copy and runs on it once it is open (Q1, 13 Dec). Built: Analyse on the copy’s row waits and runs once the copy is in place; a question raised meanwhile waits on its study and is asked when this flow ends.',1],
+ ['COPY','e1','COPY','approved','A second copy waits its turn: one copy runs at a time. Built: checked before the journal or any folder, so the first copy’s are never touched.','Screen 8 with the shipped “already copying” sentence, and Try Again.'],
 
  ['CXL','e7','REST','approved','Staging folder and journal gone. The original never touched.','The copy’s row goes. What the original shows then is question 3.',3],
  ['CXL','e12','REST','mine','The journal finishes the removal on launch.','As for a quit while copying.'],
@@ -216,10 +237,10 @@ const T=[
  ['ROOM','e2','UPD','approved','The original is started again with the answer.','The original opens.'],
  ['ROOM','e3','REST','approved','Nothing.','',2],
 
- ['WHERE','e5','COPY','approved','The panel’s grant covers that folder. Journal, then staging there.','The copy’s row still sits under the original in the sidebar.'],
+ ['WHERE','e5','COPY','approved','Built: the panel grants that one place, not the folder around it (App Sandbox), so the journal, then that folder, made with an unfinished marker and filled in place; no staging name, no rename. The marker goes last.','The copy’s row still sits under the original in the sidebar. In Finder the folder is visible while it fills, as a Finder copy is.'],
  ['WHERE','e6','ROOM','approved','Nothing.','Screen 6 again, with that place’s numbers.'],
- ['WHERE','e3','ROOM','mine','Nothing.','Back to screen 6: the choice is still open there.'],
- ['WHERE','e16','FAIL','mine','Nothing.','Screen 8 with the error’s own sentence (a locked or read-only disk).'],
+ ['WHERE','e3','ROOM / ASK','mine','Nothing.','Back to screen 6 when the panel came from there. Built: back to the question when it came from a folder that can’t be written, which has no numbers to show.'],
+ ['WHERE','e16','FAIL / WHERE','mine','Nothing.','Screen 8 with the error’s own sentence (a locked or read-only disk). Built: a name that already exists (Replace in the panel) brings the save panel back with the system’s sentence and the approved line; the researcher’s folder is never replaced.'],
 
  ['FAIL','e11','SPACE','approved','Nothing until the check passes.','Copying again, from the start.'],
  ['FAIL','e3','REST','approved','Nothing.','',3],

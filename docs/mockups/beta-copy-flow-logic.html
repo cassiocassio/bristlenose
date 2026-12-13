@@ -1,0 +1,365 @@
+<!doctype html>
+<!-- 2026-12-13 PROPOSED, for the owner's review: the logic behind the approved Work on a Copy screens (schema evolution step 6).
+     Screens: beta-copy-before-upgrade.html (the question) and beta-copy-after-the-choice.html (what follows), both approved 12 Dec 2026.
+     This page adds no wording. One data list (TRANSITIONS below) draws the table and the per-state detail, so they cannot disagree. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work on a copy: states, events and sequence</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --sf:-apple-system,"SF Pro Text",system-ui,sans-serif;
+    --mono:ui-monospace,Menlo,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;
+    --bg:light-dark(#fbfbfa,#1c1c1e); --ink:light-dark(#1d1d1f,#ececee); --muted:light-dark(#6b6b70,#9a9aa0);
+    --rule:light-dark(#e3e3e6,#3a3a3e); --card:light-dark(#fff,#262628);
+    --ok:light-dark(#e3f4e6,#1f3a25); --ok-ink:light-dark(#1f6b33,#8fd6a0);
+    --mine:light-dark(#e4eefc,#1c2c45); --mine-ink:light-dark(#1d4f9c,#9cc0f5);
+    --open:light-dark(#fff1d6,#3f3215); --open-ink:light-dark(#8a5a00,#f2c86b);
+    --leak:light-dark(#c62828,#ff7b72);
+    --hatch:light-dark(rgba(0,0,0,.10),rgba(255,255,255,.12));
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:28px 28px 80px;font:13.5px/1.55 var(--sf);background:var(--bg);color:var(--ink);max-width:1180px}
+  h1{font-size:21px;margin:0 0 6px}
+  h2{font-size:16px;margin:38px 0 6px;padding-top:12px;border-top:1px solid var(--rule)}
+  h3{font-size:13.5px;margin:18px 0 4px}
+  p{margin:6px 0;max-width:86ch}
+  code,.m{font-family:var(--mono);font-size:12px}
+  code{background:var(--hatch);padding:1px 4px;border-radius:4px}
+  a{color:var(--mine-ink)}
+  .lede{color:var(--muted);max-width:86ch}
+  .key{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}
+  .tag{display:inline-block;font:600 10.5px/1 var(--mono);letter-spacing:.04em;padding:3px 6px;border-radius:4px;text-transform:uppercase;vertical-align:1px}
+  .tag.approved{background:var(--ok);color:var(--ok-ink)}
+  .tag.mine{background:var(--mine);color:var(--mine-ink)}
+  .tag.open{background:var(--open);color:var(--open-ink)}
+  .tag.leak{background:transparent;color:var(--leak);border:1px solid var(--leak)}
+  ul{margin:6px 0;padding-left:20px;max-width:90ch} li{margin:3px 0}
+
+  /* commentary band: hatching in the edge only (house rule) */
+  .note{border:7px solid transparent;border-left:3px solid var(--muted);
+    background:linear-gradient(var(--bg),var(--bg)) padding-box,
+      repeating-linear-gradient(135deg,var(--hatch) 0 5px,transparent 5px 10px) border-box;
+    padding:6px 12px;margin:10px 0;max-width:92ch}
+  .note::before{content:"Commentary";display:block;font:600 10px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+
+  /* states */
+  .states{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin:10px 0}
+  .st{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:9px 11px}
+  .st b.code{font:700 11px/1 var(--mono);background:var(--hatch);padding:3px 5px;border-radius:4px;margin-right:6px}
+  .st .scr{font-size:11.5px;color:var(--muted)}
+  .st .row{font-size:12px;margin-top:4px}
+  .st .row span{color:var(--muted)}
+
+  /* matrix */
+  .scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--card)}
+  table.mx{border-collapse:collapse;font-size:11.5px;min-width:100%}
+  table.mx th,table.mx td{border-bottom:1px solid var(--rule);border-right:1px solid var(--rule);padding:4px 5px;text-align:center;vertical-align:middle}
+  table.mx thead th{font-weight:600;font-size:10.5px;line-height:1.25;vertical-align:bottom;min-width:62px;max-width:86px;background:var(--bg);position:sticky;top:0}
+  table.mx tbody th{text-align:left;white-space:nowrap;font-weight:600;background:var(--bg);position:sticky;left:0;z-index:1}
+  table.mx td{font:600 11px/1.2 var(--mono);cursor:pointer}
+  table.mx td.na{color:var(--rule);cursor:default;font-weight:400}
+  table.mx td.approved{background:var(--ok);color:var(--ok-ink)}
+  table.mx td.mine{background:var(--mine);color:var(--mine-ink)}
+  table.mx td.open{background:var(--open);color:var(--open-ink)}
+  table.mx td.hit{outline:2px solid var(--ink);outline-offset:-2px}
+
+  /* detail */
+  .det{margin:8px 0 0}
+  .det table{border-collapse:collapse;width:100%;font-size:12.5px;background:var(--card);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+  .det th,.det td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--rule)}
+  .det thead th{font-size:11px;color:var(--muted);font-weight:600;background:var(--bg)}
+  .det td.to{font:600 11.5px var(--mono);white-space:nowrap}
+  .det tr.flash td{background:var(--hatch)}
+  .det .q{font-weight:600;color:var(--open-ink)}
+
+  /* sequence */
+  .seqbar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .seqbar button{font:12px/1 var(--sf);padding:6px 11px;border-radius:7px;border:1px solid var(--rule);background:var(--card);color:var(--ink);cursor:pointer}
+  .seqbar button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  #seq{background:var(--card);border:1px solid var(--rule);border-radius:8px;overflow-x:auto}
+  #seq svg{display:block}
+  #seq text{font-family:var(--sf);fill:var(--ink)}
+  #seq .lane{font-weight:600;font-size:12px}
+  #seq .life{stroke:var(--rule);stroke-dasharray:3 4}
+  #seq .msg{stroke:var(--ink);stroke-width:1.2;fill:none}
+  #seq .msg.ret{stroke-dasharray:5 3}
+  #seq .lbl{font-size:11.5px}
+  #seq .num{font:600 10px var(--mono);fill:var(--muted)}
+  #seq .box{fill:var(--hatch);stroke:none}
+  #seq .boxt{font-size:11px;fill:var(--muted);font-style:italic}
+  #seq .leak{stroke:var(--leak);fill:none;stroke-width:1.4}
+  #seq .leakt{fill:var(--leak);font:700 10.5px var(--mono)}
+  .legend{font-size:12px;color:var(--muted);margin:6px 0}
+
+  ol.qs{max-width:92ch;padding-left:22px} ol.qs li{margin:10px 0}
+  ol.qs .sug{color:var(--muted)}
+</style></head><body>
+
+<h1>Work on a copy: states, events and sequence</h1>
+<p class="lede">The approved screens show what the researcher sees. This page shows what happens between them: every state, every event that can arrive in each one, what is on disk then, and the path the researcher's answer takes from the app to the engine. It adds no words to the product. Screens: <a href="beta-copy-before-upgrade.html">the question</a> and <a href="beta-copy-after-the-choice.html">what follows the choice</a> (both approved 12 Dec 2026).</p>
+
+<div class="key">
+  <span><span class="tag approved">approved</span> decided by the owner on 12 Dec, or already shipped</span>
+  <span><span class="tag mine">my call</span> I decide it, you review it</span>
+  <span><span class="tag open">open</span> a question for you, numbered below</span>
+  <span><span class="tag leak">leak</span> a place the answer could reach the wrong study</span>
+</div>
+
+<h2>What the code says today (checked 13 Dec 2026)</h2>
+<ul>
+  <li><b>A copied folder carries the original's study marker</b> (<code>.bristlenose/study.json</code>). The sidebar already spots this and gives the later row its own id (<code>ProjectIndex.captureStudyID</code>, using <code>StudyMarker.remint(folder:copiedFrom:)</code>). The copy flow will call <code>remint</code> itself, straight after the copy is in place and before the copy's engine starts, so the guess about which row is "later" never comes into it. Agent Access tokens are keyed by study id, so the copy starts with none.</li>
+  <li><b>Analyse asks too.</b> <code>run</code>, <code>analyze</code> and <code>transcribe</code> all call <code>_refuse_unsafe_study</code> before writing, so clicking Analyse on an older study in a beta refuses with the same <code>upgrade_needs_consent</code> line (question 1).</li>
+  <li><b>A standby engine has the generic environment</b> (<code>childEnvironment(for:)</code>) and claims whichever study is opened next. If the answer travelled in its environment, it would reach the wrong study (leak L1).</li>
+  <li><b>The answer is <code>_BRISTLENOSE_UPGRADE_CONSENT=1</code> today</b>, with no path (<code>db.upgrade_needs_consent</code>). I propose it carries the output folder it was given for, and Python ignores it for any other folder. That is a one-line change on each side, and it closes L1 and L2.</li>
+  <li><b>The drag-in copier already does three things this flow needs:</b> a hidden staging name renamed into place at the end (<code>.Interviews copy.bristlenose-copy</code>); one copy at a time (<code>inFlight</code>, with the shipped "already copying" sentence); and an APFS clone on the same volume. It refuses a file that isn't on this Mac. This flow reads such a file within a time limit instead (pattern A), which is a change to the copier, not new UX.</li>
+  <li><b>A copy contains everything a study holds</b> (the register, <code>bristlenose/data/persisted-files.json</code>): its recordings, the database and its pre-upgrade copies, the logs, and the running analysis's pid file. The copy leaves out the pid file and macOS metadata files. The database is copied through SQLite's backup, as the approved screen 8 note says, never as raw bytes.</li>
+</ul>
+
+<h2>The states</h2>
+<div class="states" id="states"></div>
+
+<h2>States × events</h2>
+<p>Rows are states and columns are events. A cell names the next state; click it for what is on disk and what you see. A grey dot means the event can't happen in that state: an alert or panel is a sheet, so the window waits for an answer.</p>
+<div class="scroll"><table class="mx" id="mx"></table></div>
+
+<h2>Each state in full</h2>
+<div id="detail"></div>
+
+<h2>Sequence: the app, the engine and the disk</h2>
+<p>The answer crosses the process boundary twice: the engine refuses and exits, and then the app starts a new engine on the copy, carrying the answer. Choose a path:</p>
+<div class="seqbar" id="seqbar"></div>
+<div id="seq"></div>
+<p class="legend">Solid arrow: a call or a write. Dashed arrow: a reply, or a line on the engine's output. Grey band: a note on what is true at that moment.</p>
+
+<div class="note">
+  <p><b>L1, a standby engine.</b> A standby is started before anyone picks a study, with the generic environment, and claims the next one opened. Rule: a start that carries the answer is always a cold spawn, never a standby claim. The answer names the copy's output folder, so a standby that got it anyway would ignore it for any other study.</p>
+  <p><b>L2, a restart.</b> The answer is added to that one spawn call, never to <code>childEnvironment</code>. So an automatic restart of the copy's engine, or any other study's engine, never inherits it. If the copy's engine crashes before the update finished, opening the copy asks again: rare, and honest.</p>
+  <p><b>L3, the original during the copy.</b> The original's engine has already exited before a byte is copied, so this app isn't writing it. An analysis started from the command line holds the pid file, and the copy stops with the approved "It’s being analysed right now." The database goes through SQLite's backup, which reads one consistent moment.</p>
+</div>
+
+<h2>Space</h2>
+<div class="note">
+  <p>The check runs before anything is written, against <code>volumeAvailableCapacityForImportantUsageKey</code> (as the drag-in copier does). It counts:</p>
+  <ul>
+    <li>On the same APFS volume, a file on this Mac counts as nothing, because it is cloned.</li>
+    <li>A file that isn't on this Mac counts at full size. It is read within a time limit, and its arrival can't be predicted, so the check assumes it arrives.</li>
+    <li>The database counts at full size (the backup writes a new file), and once more for the pre-upgrade copy the update makes inside the copy.</li>
+    <li>On another volume, everything counts at full size.</li>
+  </ul>
+  <p>So on the usual Mac (one APFS disk, recordings on it) the check passes with almost nothing free, and screen 6 appears only for an external or network disk, or a study whose recordings are in the cloud.</p>
+</div>
+
+<h2>Open questions</h2>
+<ol class="qs" id="qs"></ol>
+
+<h2>What the build would add that isn't a screen</h2>
+<div class="note">
+  <ul>
+    <li><b>A copy journal</b>: one small file in the app's support folder naming the staging folder and the copy's sidebar row while a copy runs. On launch, a journal left behind means a quit or crash mid-copy: the staging folder and the row are removed, then the journal. A new entry in the persisted-files register.</li>
+    <li><b>The answer names its folder</b> (<code>_BRISTLENOSE_UPGRADE_CONSENT=&lt;output folder&gt;</code>), on a cold spawn only.</li>
+    <li><b>The copier reads a file that isn't on this Mac within a time limit</b> rather than refusing it; a timeout is the approved "wasn’t found on this Mac" cause.</li>
+    <li><b>Last, the switch</b>: the Mac sends its channel (<code>_BRISTLENOSE_DISTRIBUTION_CHANNEL</code>). Until then none of this can be reached, which is why it goes last.</li>
+  </ul>
+</div>
+
+<script>
+const STATES=[
+ {id:'ASK',  name:'Asking',                  scr:'screen 1 (approved)',   disk:'Nothing written. The original’s engine has exited.', see:'“Work on a copy of this project?” on the window.'},
+ {id:'PERM', name:'Waiting for permission',  scr:'screen 2 (approved)',   disk:'Nothing written.', see:'The open panel with Allow, only with no grant beside the original.'},
+ {id:'SPACE',name:'Checking space',          scr:'no screen: instant',    disk:'Nothing written.', see:'Nothing new; the question has closed.'},
+ {id:'COPY', name:'Copying',                 scr:'screen 3 (approved)',   disk:'The journal, and the hidden staging folder filling.', see:'The copy’s row under the original: “Copying · N%” and the ring.'},
+ {id:'CXL',  name:'Cancelling',              scr:'screen 4 (shipped)',    disk:'The staging folder being removed.', see:'The row’s ring while it goes.'},
+ {id:'ROOM', name:'No room',                 scr:'screen 6 (approved)',   disk:'Nothing written.', see:'“Not enough disk space” with Choose Another Location….'},
+ {id:'WHERE',name:'Choosing a location',     scr:'screen 7 (approved)',   disk:'Nothing written.', see:'The save panel, name prefilled “Interviews copy”.'},
+ {id:'FAIL', name:'Couldn’t copy',           scr:'screen 8 (approved)',   disk:'The partial copy removed. The original unchanged.', see:'“Couldn’t copy “Checkout study”” with Try Again and Cancel.'},
+ {id:'UPD',  name:'Updating the original',   scr:'no new screen: the boot view', disk:'R10’s pre-upgrade copy, then one transaction.', see:'The original opening, as any project does.'},
+ {id:'OPEN', name:'Opening the copy',        scr:'no new screen: the boot view', disk:'Copy in place, its own study id; then the update, on the copy only.', see:'The copy’s row selected, opening.'},
+ {id:'DONE', name:'Copy open',               scr:'screen 5 (approved)',   disk:'Two folders side by side; the original’s date unchanged.', see:'The copy’s report. No “copy made” message.'},
+ {id:'UPDONE',name:'Original open, updated', scr:'no new screen',         disk:'The original in this build’s format, with its pre-upgrade copy.', see:'The original’s report.'},
+ {id:'REST', name:'Closed, unchanged',       scr:'no approved words (Q2)',disk:'The original as it was. Nothing of a copy anywhere.', see:'Open: what the row and pane show.'},
+];
+const EVENTS=[
+ ['e1','Work on a Copy'],['e2','Update This Project'],['e3','Cancel (alert or panel)'],['e4','Allow'],
+ ['e5','Room enough'],['e6','Room short'],['e16','Can’t write here'],['e7','Finishes'],['e8','Fails or times out'],
+ ['e9','Cancel Copy'],['e10','Choose Another Location…'],['e11','Try Again'],['e12','Quit or crash, relaunch'],
+ ['e13','Switch project or close window'],['e14','Analyse the original'],['e15','Open the original later'],
+];
+// who: approved | mine | open. q: question number.
+const T=[
+ ['ASK','e1','PERM / SPACE','approved','Nothing yet.','The panel if there is no grant for the folder the copy goes in; otherwise nothing, and copying starts.'],
+ ['ASK','e2','UPD','approved','The original is started again, cold, with the answer naming its own folder.','The original opens.'],
+ ['ASK','e3','REST','open','Nothing.','',2],
+ ['ASK','e12','REST','mine','Nothing was written, and the answer isn’t remembered.','After relaunch, opening the original asks again.'],
+ ['ASK','e15','ASK','mine','Nothing.','Opening the original in this build always asks, because it is never changed until you choose.'],
+
+ ['PERM','e4','SPACE','approved','A bookmark for the folder, kept, so this is asked once per folder.','If you chose a different folder in the panel, the panel comes back (my call).'],
+ ['PERM','e3','ASK','approved','Nothing.','Back to the question.'],
+ ['PERM','e12','REST','mine','Nothing.','After relaunch, opening the original asks again.'],
+
+ ['SPACE','e5','COPY','approved','The journal first, then the staging folder.','The copy’s row appears at once, under the original, selected.'],
+ ['SPACE','e6','ROOM','approved','Nothing.','Screen 6, with the numbers.'],
+ ['SPACE','e16','?','open','Nothing.','A folder this Mac can read but not write: a read-only share, or a synced folder you can only view.',4],
+
+ ['COPY','e7','OPEN','approved','Staging renamed into place as “Interviews copy”; study id reminted with copied_from; the journal removed.','The row stops showing the ring and starts opening.'],
+ ['COPY','e8','FAIL','approved','The staging folder removed; the journal removed.','Screen 8 with one cause.'],
+ ['COPY','e9','CXL','approved','Removal begins.','The ring while it goes.'],
+ ['COPY','e12','REST','mine','On launch the journal is found: the staging folder and the copy’s row are removed, then the journal.','The sidebar as before the choice. Opening the original asks again. Nothing half-made ever looks like a project.'],
+ ['COPY','e13','COPY','mine','The copy carries on, as a drag-in copy does.','The ring stays on the copy’s row wherever you are.'],
+ ['COPY','e14','?','open','The original would be analysed by this build, which is itself an update.','',1],
+ ['COPY','e1','COPY','approved','A second copy waits its turn: one copy runs at a time.','The shipped “already copying” sentence.'],
+
+ ['CXL','e7','REST','approved','Staging folder and journal gone. The original never touched.','The copy’s row goes. What the original shows then is question 3.',3],
+ ['CXL','e12','REST','mine','The journal finishes the removal on launch.','As for a quit while copying.'],
+
+ ['ROOM','e10','WHERE','approved','Nothing.','The save panel.'],
+ ['ROOM','e2','UPD','approved','The original is started again with the answer.','The original opens.'],
+ ['ROOM','e3','REST','approved','Nothing.','',2],
+
+ ['WHERE','e5','COPY','approved','The panel’s grant covers that folder. Journal, then staging there.','The copy’s row still sits under the original in the sidebar.'],
+ ['WHERE','e6','ROOM','approved','Nothing.','Screen 6 again, with that place’s numbers.'],
+ ['WHERE','e3','ROOM','mine','Nothing.','Back to screen 6: the choice is still open there.'],
+ ['WHERE','e16','FAIL','mine','Nothing.','Screen 8 with the error’s own sentence (a locked or read-only disk).'],
+
+ ['FAIL','e11','SPACE','approved','Nothing until the check passes.','Copying again, from the start.'],
+ ['FAIL','e3','REST','approved','Nothing.','',3],
+
+ ['UPD','e7','UPDONE','approved','Pre-upgrade copy, the update, and the study_format record naming this build.','The original’s report.'],
+ ['UPD','e8','REST','approved','The update is one transaction: nothing changed.','The upgrade failure the rulebook already defines.'],
+ ['UPD','e12','ASK','mine','One transaction: the original is either updated or as it was.','If it wasn’t updated, opening it asks again: the answer isn’t remembered.'],
+
+ ['OPEN','e7','DONE','approved','The copy updated, with its own pre-upgrade copy.','The copy’s report.'],
+ ['OPEN','e8','DONE','mine','The copy is as copied; the original untouched.','The copy’s row shows the upgrade failure the rulebook already defines.'],
+ ['OPEN','e12','ASK','mine','The copy exists, perhaps not yet updated.','Opening the copy may ask again (L2). Rare.'],
+ ['OPEN','e13','OPEN','mine','The copy’s engine keeps starting.','Nothing; the row shows it opening.'],
+
+ ['DONE','e15','ASK','mine','Nothing.','Opening the original in this build asks again, every time.',3],
+ ['DONE','e14','?','open','Analysing the original would update it.','',1],
+ ['UPDONE','e15','UPDONE','approved','Nothing: it is in this build’s format now.','It opens without asking.'],
+
+ ['REST','e15','ASK','mine','Nothing.','',3],
+ ['REST','e14','?','open','Analyse would update the original.','',1],
+];
+
+const QS=[
+ ['<b>Analyse.</b> Analyse on an older study in a beta would update it too, so the engine refuses with the same question. Does Analyse show the same alert? After Work on a Copy, does the analysis then run on the copy?',
+  'My suggestion: the same alert; after Work on a Copy the analysis is queued on the copy and starts once it is open; Update This Project analyses the original.'],
+ ['<b>Cancel at the question.</b> The original stays closed and unchanged. What do its row and its pane show?',
+  'My suggestion: the row as it was before you opened it, with no new label; the pane shows the question again the next time the row is selected. No new words.'],
+ ['<b>After a cancelled or failed copy, and after a finished one.</b> The original is closed and unchanged. Does opening it again ask again?',
+  'My suggestion: yes, every time this build opens it, because opening it is what would update it. A beta tester will only see this on studies they keep opening in the beta.'],
+ ['<b>A folder this Mac can read but not write</b> (a read-only share, or a synced folder you can only view). Go straight to the save panel, as no room does, or show “Couldn’t copy” with the system’s sentence?',
+  'My suggestion: the save panel, with the approved no-room message replaced by the system’s sentence. That needs one new sentence, or else “Couldn’t copy”.'],
+ ['<b>What the copy inherits in the sidebar.</b> Agent Access, its place in a folder group, its position.',
+  'My suggestion: right below the original, in the same group, Agent Access off (it has its own study id, so it has no token anyway).'],
+];
+
+const $=id=>document.getElementById(id);
+const byState=s=>T.filter(t=>t[0]===s);
+$('states').innerHTML=STATES.map(s=>'<div class="st"><b class="code">'+s.id+'</b><b>'+s.name+'</b><div class="scr">'+s.scr+'</div><div class="row"><span>Disk:</span> '+s.disk+'</div><div class="row"><span>You see:</span> '+s.see+'</div></div>').join('');
+
+// matrix
+let h='<thead><tr><th></th>'+EVENTS.map(e=>'<th>'+e[1]+'</th>').join('')+'</tr></thead><tbody>';
+STATES.forEach(s=>{
+  h+='<tr><th>'+s.id+' · '+s.name+'</th>';
+  EVENTS.forEach(e=>{
+    const t=T.find(t=>t[0]===s.id&&t[1]===e[0]);
+    if(!t){h+='<td class="na">·</td>';return;}
+    h+='<td class="'+t[3]+'" data-k="'+s.id+'-'+e[0]+'" title="'+t[3]+'">'+(t[6]?t[2]+' Q'+t[6]:t[2])+'</td>';
+  });
+  h+='</tr>';
+});
+$('mx').innerHTML=h+'</tbody>';
+
+// detail
+const evName=k=>EVENTS.find(e=>e[0]===k)[1];
+$('detail').innerHTML=STATES.map(s=>{
+  const rows=byState(s.id); if(!rows.length) return '';
+  return '<h3>'+s.id+' · '+s.name+' <span class="m" style="color:var(--muted);font-weight:400">'+s.scr+'</span></h3><div class="det"><table><thead><tr><th style="width:17%">Event</th><th style="width:11%">Next</th><th style="width:32%">On disk</th><th>You see</th><th style="width:9%"></th></tr></thead><tbody>'+
+   rows.map(t=>'<tr id="d-'+t[0]+'-'+t[1]+'"><td>'+evName(t[1])+'</td><td class="to">'+t[2]+'</td><td>'+t[4]+'</td><td>'+(t[5]||'')+(t[6]?' <span class="q">Question '+t[6]+'.</span>':'')+'</td><td><span class="tag '+t[3]+'">'+(t[3]==='mine'?'my call':t[3])+'</span></td></tr>').join('')+
+   '</tbody></table></div>';
+}).join('');
+document.querySelectorAll('#mx td[data-k]').forEach(td=>td.addEventListener('click',()=>{
+  document.querySelectorAll('#mx td.hit,.det tr.flash').forEach(x=>x.classList.remove('hit','flash'));
+  td.classList.add('hit'); const r=$('d-'+td.dataset.k); r.classList.add('flash'); r.scrollIntoView({block:'center',behavior:'smooth'});
+}));
+
+$('qs').innerHTML=QS.map(q=>'<li>'+q[0]+'<br><span class="sug">'+q[1]+'</span></li>').join('');
+
+// ---- sequence diagrams ----
+const LANES=['You','App','Engine (original)','Disk','Engine (copy)'];
+const HEAD=[
+ ['You','App','Open “Checkout study”'],
+ ['App','Engine (original)','start: cold, or a standby claims it'],
+ ['Engine (original)','Disk','read only: study at 029, this build at 031; 030 and 031 never shipped'],
+ ['Engine (original)','App','@study-startup-refused {"reason":"upgrade_needs_consent"}, exit 75','ret'],
+ ['note','Nothing written. The original’s engine is gone.'],
+ ['App','You','“Work on a copy of this project?”','ret'],
+ ['You','App','Work on a Copy'],
+ ['App','Disk','a grant for “Studies”? If not: the open panel, Allow'],
+];
+const COPYTAIL=[
+ ['App','Disk','journal: staging folder and the copy’s row'],
+ ['App','You','row “Checkout study copy”, Copying · N%','ret'],
+ ['App','Disk','copy into “.Interviews copy.bristlenose-copy”: files cloned or read within a limit, the database by SQLite backup, no pid file'],
+ ['App','Disk','rename to “Interviews copy”; remint study id (copied_from); remove journal'],
+ ['App','Engine (copy)','cold spawn, _BRISTLENOSE_UPGRADE_CONSENT=<the copy’s output folder>','','L1 L2'],
+ ['Engine (copy)','Disk','answer names this folder: pre-upgrade copy, update in one transaction, study_format names this build'],
+ ['Engine (copy)','App','ready','ret'],
+ ['App','You','the copy’s report','ret'],
+];
+const SEQS={
+ happy:{label:'Happy path',steps:[...HEAD,['App','Disk','space: same APFS volume, recordings cloned; database twice'],...COPYTAIL]},
+ noroom:{label:'No room beside it',steps:[...HEAD,
+   ['App','Disk','space: an external disk, nothing can be cloned: short'],
+   ['App','You','“Not enough disk space”, Choose Another Location…','ret'],
+   ['You','App','Choose Another Location…'],
+   ['App','You','save panel: “There isn’t room beside the original…”','ret'],
+   ['You','App','Copy (to “Backup”); the panel grants that folder'],
+   ['App','Disk','space at “Backup”: enough'],
+   ['note','From here as the happy path, at “Backup”. In the sidebar the copy still sits under the original.'],
+   ...COPYTAIL.slice(0,2)]},
+ quit:{label:'Quit or crash mid-copy',steps:[...HEAD,['App','Disk','space: enough'],
+   ...COPYTAIL.slice(0,3),
+   ['You','App','Quit, or the app crashes, at 38%'],
+   ['note','On disk: the original untouched, a half-full hidden staging folder, and the journal naming it.'],
+   ['You','App','Relaunch'],
+   ['App','Disk','journal found: remove the staging folder and the copy’s row, then the journal'],
+   ['App','You','the sidebar as before the choice','ret'],
+   ['You','App','Open “Checkout study”'],
+   ['note','Steps 2 to 5 again: it asks again. Nothing half-made ever looked like a project.']]},
+ update:{label:'Update This Project',steps:[...HEAD.slice(0,6),
+   ['You','App','Update This Project'],
+   ['App','Engine (original)','cold spawn, _BRISTLENOSE_UPGRADE_CONSENT=<the original’s output folder>','','L1 L2'],
+   ['Engine (original)','Disk','answer names this folder: pre-upgrade copy (R10), update in one transaction'],
+   ['Engine (original)','App','ready','ret'],
+   ['App','You','the original’s report','ret'],
+   ['note','Earlier versions now refuse it with the approved “A beta of Bristlenose 0.52 updated this project” words.']]},
+};
+function drawSeq(key){
+  document.querySelectorAll('#seqbar button').forEach(b=>b.classList.toggle('on',b.dataset.k===key));
+  const steps=SEQS[key].steps, W=1120, left=40, lw=(W-left-20)/LANES.length, top=52, rowH=38;
+  const x=n=>left+lw*LANES.indexOf(n)+lw/2;
+  const H=top+steps.length*rowH+20;
+  let s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink)"/></marker></defs>';
+  LANES.forEach(l=>{s+='<text class="lane" x="'+x(l)+'" y="22" text-anchor="middle">'+l+'</text><line class="life" x1="'+x(l)+'" y1="30" x2="'+x(l)+'" y2="'+(H-8)+'"/>';});
+  let n=0;
+  steps.forEach((st,i)=>{
+    const y=top+i*rowH+16;
+    if(st[0]==='note'){s+='<rect class="box" x="'+(left)+'" y="'+(y-13)+'" width="'+(W-left-20)+'" height="22" rx="4"/><text class="boxt" x="'+(left+10)+'" y="'+(y+2)+'">'+st[1]+'</text>';return;}
+    n++;
+    const a=x(st[0]), b=x(st[1]), ret=st[3]==='ret';
+    s+='<g style="color:var(--ink)"><line class="msg'+(ret?' ret':'')+'" x1="'+a+'" y1="'+(y+9)+'" x2="'+b+'" y2="'+(y+9)+'" marker-end="url(#ah)" style="stroke:currentColor"/></g>';
+    const mid=Math.min(a,b)+6, anchor='start', room=Math.floor((W-12-mid)/6.2);
+    const words=st[2].split(' '), lines=[''];
+    words.forEach(w=>{const c=lines[lines.length-1]; if((c+' '+w).trim().length>room&&c) lines.push(w); else lines[lines.length-1]=(c+' '+w).trim();});
+    s+='<text class="num" x="'+(Math.min(a,b)-4)+'" y="'+(y+2)+'" text-anchor="end">'+n+'</text>';
+    lines.forEach((ln,j)=>{s+='<text class="lbl" x="'+mid+'" y="'+(y+1-(lines.length-1-j)*13)+'" text-anchor="'+anchor+'">'+ln.replace(/</g,'&lt;')+'</text>';});
+    if(st[4]){const lx=Math.max(a,b)+8; s+='<rect class="leak" x="'+(lx-3)+'" y="'+(y-8)+'" width="'+(st[4].length*7.2+8)+'" height="18" rx="3"/><text class="leakt" x="'+(lx+1)+'" y="'+(y+5)+'">'+st[4]+'</text>';}
+  });
+  $('seq').innerHTML=s+'</svg>';
+}
+$('seqbar').innerHTML=Object.entries(SEQS).map(([k,v])=>'<button data-k="'+k+'">'+v.label+'</button>').join('');
+document.querySelectorAll('#seqbar button').forEach(b=>b.addEventListener('click',()=>drawSeq(b.dataset.k)));
+drawSeq('happy');
+</script>
+</body></html>

@@ -945,7 +945,8 @@
    "root": "app-support",
    "paths": [
     "pids/*.pid",
-    "run-queue.lock"
+    "run-queue.lock",
+    "project-copy.json"
    ],
    "kind": "record",
    "written_by": [
@@ -954,7 +955,7 @@
    "read_by": [
     "swift"
    ],
-   "purpose": "The Mac's record of the analyses it started (one pid file per project, to find an orphan after a crash) and the lock on its run queue.",
+   "purpose": "The Mac's record of the analyses it started (one pid file per project, to find an orphan after a crash) the lock on its run queue, and the journal of a Work on a Copy in progress, so a quit mid-copy leaves nothing (docs/mockups/beta-copy-flow-logic.html).",
    "version": null,
    "older_build_on_newer": "unversioned: reads what it knows",
    "since": null

@@ -1,0 +1,376 @@
+import Foundation
+import SQLite3
+import Testing
+@testable import Bristlenose
+
+/// "Work on a copy of this project?" and what follows each answer, walked cell by cell
+/// against `docs/mockups/beta-copy-flow-logic.html`: the screens are scripted, the copy
+/// is real, in a temporary folder.
+@MainActor
+@Suite("Work on a Copy flow")
+struct UpgradeCopyFlowTests {
+
+    // MARK: - Scripted screens
+
+    final class Screens: UpgradeCopyScreens {
+        var answers: [UpgradeQuestionAnswer]
+        var permissions: [URL?] = []
+        var rooms: [NoRoomAnswer] = []
+        var locations: [URL?] = []
+        var retries: [Bool] = []
+        var shown: [String] = []
+
+        init(_ answers: [UpgradeQuestionAnswer]) { self.answers = answers }
+
+        func ask(message: String) async -> UpgradeQuestionAnswer {
+            shown.append("ask"); return answers.removeFirst()
+        }
+        func askPermission(for folder: URL) async -> URL? {
+            shown.append("permission:\(folder.lastPathComponent)"); return permissions.removeFirst()
+        }
+        func noRoom(needed: Int64, available: Int64) async -> NoRoomAnswer {
+            shown.append("noRoom"); return rooms.removeFirst()
+        }
+        func chooseLocation(message: String, name: String, near folder: URL) async -> URL? {
+            shown.append("save:\(name):\(message)"); return locations.removeFirst()
+        }
+        func couldNotCopy(name: String, cause: String) async -> Bool {
+            shown.append("failed:\(cause)"); return retries.removeFirst()
+        }
+    }
+
+    // MARK: - A host on a temporary folder
+
+    class Host: UpgradeCopyHost {
+        var probes: [String: [WriteProbe]] = [:]
+        var room: (URL) -> Int64? = { _ in nil }
+        var copyFails: [ProjectCopy.Failure] = []
+        var events: [String] = []
+        var rows: [UUID] = []
+        var journal: ProjectCopyJournal?
+        var isCopying = false
+        var journalFails = false
+
+        func questionMessage(for original: Project) -> String { "question" }
+        var noRoomMessage: String { "no room" }
+        func cannotWriteMessage(_ s: String) -> String { s + " + choose" }
+        func causeSentence(_ f: ProjectCopy.Failure) -> String {
+            switch f {
+            case .recordingNotOnThisMac: return "not on this Mac"
+            case .beingAnalysed: return "being analysed"
+            case .system(let s): return s
+            case .noRoom, .cancelled: return ""
+            }
+        }
+        var alreadyCopyingSentence: String { "already copying" }
+
+        func freeFolderName(for name: String, in parent: URL) -> String {
+            ProjectCopy.copyName(of: name, one: "{{name}} copy", numbered: "{{name}} copy {{n}}") {
+                FileManager.default.fileExists(atPath: parent.appendingPathComponent($0).path)
+            }
+        }
+        func probeWrite(in folder: URL) -> WriteProbe {
+            var queue = probes[folder.lastPathComponent] ?? []
+            guard !queue.isEmpty else { return .ok }
+            let next = queue.removeFirst()
+            probes[folder.lastPathComponent] = queue
+            return next
+        }
+        func keepGrant(for folder: URL) { events.append("grant:\(folder.lastPathComponent)") }
+        func isBeingAnalysed(_ source: URL) -> Bool { false }
+        func plan(source: URL) async throws -> [ProjectCopy.Entry] { try ProjectCopy.plan(source: source) }
+        func checkRoom(_ e: [ProjectCopy.Entry], source: URL, destinationParent: URL) throws {
+            try ProjectCopy.checkRoom(e, source: source, destinationParent: destinationParent, available: room)
+        }
+        func addCopyRow(of original: Project, id: UUID, stagingPath: String) -> Project {
+            #expect(journal?.rowID == id, "the journal names the row before the row exists")
+            let row = Project(id: id, name: original.name + " copy", path: stagingPath)
+            rows.append(row.id)
+            events.append("row")
+            return row
+        }
+        func removeCopyRow(_ id: UUID) { rows.removeAll { $0 == id }; events.append("row removed") }
+        func runCopy(_ entries: [ProjectCopy.Entry], from source: URL, into staging: URL,
+                     row: Project) async throws {
+            #expect(journal?.staging == staging.path, "the journal names the staging folder first")
+            if !copyFails.isEmpty { throw copyFails.removeFirst() }
+            try ProjectCopy.copy(entries, from: source, into: staging)
+        }
+        func writeJournal(_ j: ProjectCopyJournal) throws {
+            if journalFails { throw CocoaError(.fileWriteNoPermission) }
+            #expect(!FileManager.default.fileExists(atPath: j.staging), "the journal comes before the folder")
+            journal = j
+        }
+        func clearJournal() { journal = nil }
+        func copyIsReady(_ row: Project, at destination: URL) { events.append("open:\(destination.lastPathComponent)") }
+        func updateOriginal(_ original: Project) { events.append("update") }
+    }
+
+    private func scratch() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bn-flow-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private func original(in root: URL) throws -> Project {
+        let p = root.appendingPathComponent("Interviews", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: p.appendingPathComponent("bristlenose-output/.bristlenose"), withIntermediateDirectories: true)
+        try Data("video".utf8).write(to: p.appendingPathComponent("p1.mp4"))
+        try """
+        {"schema": 1, "study_id": "22222222-2222-2222-2222-222222222222", "minted_at": "2026-12-01T00:00:00+00:00", "minted_by": "serve", "copied_from": null}
+        """.write(to: StudyMarker.url(forFolder: p), atomically: true, encoding: .utf8)
+        // The database is what a clone cannot save, so it is what "no room" is about.
+        var db: OpaquePointer?
+        sqlite3_open(p.appendingPathComponent(ProjectCopy.databaseRelative).path, &db)
+        sqlite3_exec(db, "create table quotes(t text); insert into quotes values('kept');", nil, nil, nil)
+        sqlite3_close(db)
+        return Project(id: UUID(), name: "Interviews", path: p.path)
+    }
+
+    private func listing(_ dir: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted()
+    }
+
+    // MARK: - ASK
+
+    @Test func cancelChangesNothing() async throws {
+        let root = try scratch()
+        let host = Host()
+        let outcome = await UpgradeCopyFlow(screens: Screens([.cancel]), host: host)
+            .run(original: try original(in: root))
+        #expect(outcome == .closed)
+        #expect(host.events.isEmpty)
+        #expect(listing(root) == ["Interviews"])
+    }
+
+    @Test func updateOpensTheOriginalWithTheAnswer() async throws {
+        let host = Host()
+        let outcome = await UpgradeCopyFlow(screens: Screens([.update]), host: host)
+            .run(original: try original(in: try scratch()))
+        #expect(outcome == .updated)
+        #expect(host.events == ["update"])
+    }
+
+    // MARK: - SPACE → COPY → OPEN
+
+    @Test func aCopyGoesBesideTheOriginalAndOpens() async throws {
+        let root = try scratch()
+        let host = Host()
+        let outcome = await UpgradeCopyFlow(screens: Screens([.copy]), host: host)
+            .run(original: try original(in: root))
+        let dest = root.appendingPathComponent("Interviews copy")
+        guard case .copied(_, let destination) = outcome else {
+            Issue.record("expected a copy, got \(outcome)"); return
+        }
+        #expect(destination.lastPathComponent == "Interviews copy")
+        #expect(listing(root) == ["Interviews", "Interviews copy"], "no staging folder left")
+        #expect(FileManager.default.fileExists(atPath: dest.appendingPathComponent("p1.mp4").path))
+        #expect(StudyMarker.read(folder: dest) != "22222222-2222-2222-2222-222222222222")
+        #expect(StudyMarker.read(folder: root.appendingPathComponent("Interviews"))
+                == "22222222-2222-2222-2222-222222222222")
+        #expect(host.events == ["row", "open:Interviews copy"])
+        #expect(host.journal == nil)
+    }
+
+    // MARK: - PERM
+
+    @Test func noGrantAsksOnceThenCopies() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.probes[root.lastPathComponent] = [.noPermission("no permission")]
+        let screens = Screens([.copy])
+        screens.permissions = [root]
+        let outcome = await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root))
+        #expect(screens.shown == ["ask", "permission:\(root.lastPathComponent)"])
+        #expect(host.events.first == "grant:\(root.lastPathComponent)")
+        if case .copied = outcome {} else { Issue.record("expected a copy, got \(outcome)") }
+    }
+
+    @Test func cancellingThePermissionGoesBackToTheQuestion() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.probes[root.lastPathComponent] = [.noPermission("no permission")]
+        let screens = Screens([.copy, .cancel])
+        screens.permissions = [nil]
+        let outcome = await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root))
+        #expect(outcome == .closed)
+        #expect(screens.shown == ["ask", "permission:\(root.lastPathComponent)", "ask"])
+        #expect(listing(root) == ["Interviews"])
+    }
+
+    // MARK: - ROOM and WHERE
+
+    @Test func noRoomThenCancellingThePanelReturnsToTheChoice() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.room = { _ in 0 }
+        let screens = Screens([.copy])
+        screens.rooms = [.elsewhere, .cancel]
+        screens.locations = [nil]
+        let outcome = await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root))
+        #expect(outcome == .closed)
+        #expect(screens.shown == ["ask", "noRoom", "save:Interviews copy:no room", "noRoom"])
+        #expect(listing(root) == ["Interviews"], "nothing was written")
+    }
+
+    /// The save panel grants the one place chosen, not the folder around it (App Sandbox),
+    /// so the copy is made in that place and nothing is written beside it.
+    @Test func noRoomThenAnotherLocationCopiesIntoThePlaceChosen() async throws {
+        let root = try scratch()
+        let other = try scratch()
+        let host = Host()
+        host.room = { $0.path == root.path ? 0 : nil }
+        let screens = Screens([.copy])
+        screens.rooms = [.elsewhere]
+        screens.locations = [other.appendingPathComponent("Elsewhere")]
+        let outcome = await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root))
+        let dest = other.appendingPathComponent("Elsewhere")
+        #expect(outcome == .copied(row: host.rows[0], destination: dest))
+        #expect(listing(other) == ["Elsewhere"], "nothing beside the place chosen")
+        #expect(listing(root) == ["Interviews"])
+        #expect(listing(dest).contains("p1.mp4"))
+        #expect(!listing(dest).contains(ProjectCopy.unfinishedMarker))
+        #expect(StudyMarker.read(folder: dest) != "22222222-2222-2222-2222-222222222222")
+    }
+
+    @Test func aChosenNameThatExistsIsNeverReplaced() async throws {
+        let root = try scratch()
+        let other = try scratch()
+        let theirs = other.appendingPathComponent("Elsewhere")
+        try FileManager.default.createDirectory(at: theirs, withIntermediateDirectories: false)
+        try Data("theirs".utf8).write(to: theirs.appendingPathComponent("notes.txt"))
+        let host = Host()
+        host.room = { $0.path == root.path ? 0 : nil }
+        let screens = Screens([.copy])
+        screens.rooms = [.elsewhere, .cancel]
+        screens.locations = [theirs, nil]
+        #expect(await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root)) == .closed)
+        #expect(listing(theirs) == ["notes.txt"])
+        #expect(screens.shown.filter { $0.hasPrefix("save:") }.count == 2, "the save panel again")
+        #expect(screens.shown.last == "noRoom", "Cancel there goes back to the choice it came from")
+        #expect(host.journal == nil)
+    }
+
+    @Test func aSecondCopyWaitsWithoutTouchingTheFirst() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.isCopying = true
+        let first = ProjectCopyJournal(staging: "/elsewhere/.A copy.bristlenose-copy", rowID: UUID())
+        host.journal = first
+        let screens = Screens([.copy])
+        screens.retries = [false]
+        #expect(await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root)) == .closed)
+        #expect(screens.shown.last == "failed:already copying")
+        #expect(host.journal == first)
+        #expect(host.rows.isEmpty)
+        #expect(listing(root) == ["Interviews"])
+    }
+
+    @Test func aJournalThatCannotBeWrittenStopsBeforeTheDisk() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.journalFails = true
+        let screens = Screens([.copy])
+        screens.retries = [false]
+        #expect(await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root)) == .closed)
+        #expect(host.rows.isEmpty)
+        #expect(listing(root) == ["Interviews"])
+    }
+
+    @Test func noRoomThenUpdateUpdatesTheOriginal() async throws {
+        let host = Host()
+        host.room = { _ in 0 }
+        let screens = Screens([.copy])
+        screens.rooms = [.update]
+        #expect(await UpgradeCopyFlow(screens: screens, host: host)
+            .run(original: try original(in: try scratch())) == .updated)
+        #expect(host.events == ["update"])
+    }
+
+    @Test func aFolderThatCannotBeWrittenOffersTheSavePanelWithTheSystemsSentence() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.probes[root.lastPathComponent] = [.refused("The volume is read only.")]
+        let screens = Screens([.copy, .cancel])
+        screens.locations = [nil]
+        _ = await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root))
+        #expect(screens.shown == ["ask", "save:Interviews copy:The volume is read only. + choose", "ask"])
+    }
+
+    @Test func aChosenPlaceThatCannotBeWrittenIsCouldNotCopy() async throws {
+        let root = try scratch()
+        let other = try scratch()
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: other.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: other.path) }
+        let host = Host()
+        host.room = { $0.path == root.path ? 0 : nil }
+        let screens = Screens([.copy])
+        screens.rooms = [.elsewhere]
+        screens.locations = [other.appendingPathComponent("Elsewhere")]
+        screens.retries = [false]
+        #expect(await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root)) == .closed)
+        #expect(screens.shown.last?.hasPrefix("failed:") == true)
+        #expect(host.journal == nil)
+        #expect(listing(other).isEmpty)
+    }
+
+    // MARK: - FAIL and CXL
+
+    @Test func aFailedCopyLeavesNothingAndTryAgainCopies() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.copyFails = [.recordingNotOnThisMac]
+        let screens = Screens([.copy])
+        screens.retries = [true]
+        let outcome = await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root))
+        #expect(screens.shown == ["ask", "failed:not on this Mac"])
+        #expect(host.events == ["row", "row removed", "row", "open:Interviews copy"])
+        if case .copied = outcome {} else { Issue.record("expected a copy, got \(outcome)") }
+        #expect(listing(root) == ["Interviews", "Interviews copy"])
+    }
+
+    @Test func aCancelledCopyLeavesTheSidebarAndDiskAsBefore() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.copyFails = [.cancelled]
+        let outcome = await UpgradeCopyFlow(screens: Screens([.copy]), host: host)
+            .run(original: try original(in: root))
+        #expect(outcome == .closed)
+        #expect(host.rows.isEmpty)
+        #expect(host.journal == nil)
+        #expect(listing(root) == ["Interviews"])
+    }
+
+    @Test func nothingStartsOnAFolderWhileItIsBeingCopied() async throws {
+        let root = try scratch()
+        final class Watching: Host {
+            var seen: [Bool] = []
+            override func runCopy(_ entries: [ProjectCopy.Entry], from source: URL, into staging: URL,
+                                  row: Project) async throws {
+                seen.append(ProjectCopy.isBeingMade(staging.path))
+                seen.append(ProjectCopy.isBeingMade(staging.deletingLastPathComponent()
+                    .appendingPathComponent("Interviews copy").path))
+                try await super.runCopy(entries, from: source, into: staging, row: row)
+            }
+        }
+        let host = Watching()
+        _ = await UpgradeCopyFlow(screens: Screens([.copy]), host: host).run(original: try original(in: root))
+        #expect(host.seen == [true, true])
+        #expect(!ProjectCopy.isBeingMade(root.appendingPathComponent("Interviews copy").path),
+                "released once the copy is in place")
+    }
+
+    // MARK: - Words
+
+    @Test func theQuestionNamesTheBuild() {
+        let i18n = I18n()
+        let beta = UpgradeCopyText.question(name: "Interviews", i18n: i18n, channel: .developerID,
+                                            version: "0.52.3", build: "abc1234")
+        #expect(beta == "This 0.52 beta will update “Interviews”, and earlier versions of Bristlenose won’t open it after that. A copy leaves the original as it is.")
+        let dev = UpgradeCopyText.question(name: "Interviews", i18n: i18n, channel: .debug,
+                                           version: "0.52.3", build: "abc1234")
+        #expect(dev.hasPrefix("This development build (0.52.3, build abc1234) will update “Interviews”"))
+    }
+}

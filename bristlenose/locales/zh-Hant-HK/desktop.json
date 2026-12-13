@@ -44,5 +44,9 @@
   "getInfo": {
     "menuItem": "取得資料",
     "windowTitle": "「{{name}}」資料"
+  },
+  "studyStartup": {
+    "copyNameNumbered": "{{name}}副本{{n}}",
+    "copySaveButton": "複製"
   }
 }

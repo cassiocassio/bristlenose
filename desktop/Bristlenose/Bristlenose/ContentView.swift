@@ -589,6 +589,55 @@ struct ContentView: View {
         selection.count == 1 ? selection.first : nil
     }
 
+    /// The selected study, when its engine stopped to ask "Work on a copy of this
+    /// project?" (plan step 6). Read by the `.onChange` that runs `UpgradeCopyFlow`.
+    ///
+    /// Nil while this window is not key or already runs the flow: the question waits on the
+    /// study, and this turns non-nil (firing the `.onChange`) the moment the window can ask
+    /// it, so a question is never lost, and the sheet lands on the window that asks.
+    private var studyAsksBeforeUpgrade: UUID? {
+        guard windowIsKey, !upgradeFlowRunning, let project = selectedProject,
+              serveFleet.manager(for: project.id).asksBeforeUpgrade else { return nil }
+        return project.id
+    }
+
+    /// The selected study, when its Analyse stopped to ask the same question.
+    private var analyseAsksBeforeUpgrade: UUID? {
+        guard windowIsKey, !upgradeFlowRunning, let project = selectedProject,
+              pipelineRunner.asksBeforeUpgrade.contains(project.id) else { return nil }
+        return project.id
+    }
+
+    /// One flow at a time per window; the question is never stacked on itself.
+    @State private var upgradeFlowRunning = false
+
+    /// "Work on a copy of this project?" for `id`, and, when Analyse asked, the analysis
+    /// on whichever the researcher chose (docs/mockups/beta-copy-flow-logic.html).
+    private func runUpgradeCopyFlow(for id: UUID, thenAnalyse: Bool) {
+        guard let original = projectIndex.projects.first(where: { $0.id == id }) else { return }
+        upgradeFlowRunning = true
+        let host = AppUpgradeCopyHost(
+            i18n: i18n, projectIndex: projectIndex, serveFleet: serveFleet,
+            copyMachinery: copyMachinery, pipelineRunner: pipelineRunner,
+            select: { selection = [.project($0)] })
+        Task { @MainActor in
+            let outcome = await UpgradeCopyFlow(
+                screens: AppKitUpgradeCopyScreens(i18n: i18n), host: host
+            ).run(original: original)
+            upgradeFlowRunning = false
+            guard thenAnalyse else { return }
+            let target: Project?
+            switch outcome {
+            case .closed: target = nil
+            case .updated: target = original
+            case .copied(let row, _): target = projectIndex.projects.first { $0.id == row }
+            }
+            guard let target else { return }
+            pipelineRunner.answerNextRun(forProjectPath: target.path)
+            pipelineRunner.start(project: target)
+        }
+    }
+
     /// The currently selected project (when exactly one project is selected).
     /// Computed so that mutations to `projectIndex.projects` (e.g. rename,
     /// updateLastOpened) don't break selection — the UUID is stable.
@@ -1098,6 +1147,20 @@ struct ContentView: View {
                 pendingStart = (id: id, path: path)
             }
         }
+        // "Work on a copy of this project?" (plan step 6): the serve's question and
+        // Analyse's, each taken at once so a second window on the study does not ask
+        // too; Cancel leaves the row as it was (Q1, Q2, 13 Dec 2026).
+        .modifier(UpgradeQuestionHooks(
+            serveAsks: studyAsksBeforeUpgrade,
+            analyseAsks: analyseAsksBeforeUpgrade,
+            onServeAsks: { id in
+                guard !upgradeFlowRunning, serveFleet.manager(for: id).takeUpgradeQuestion() else { return }
+                runUpgradeCopyFlow(for: id, thenAnalyse: false)
+            },
+            onAnalyseAsks: { id in
+                guard !upgradeFlowRunning, pipelineRunner.takeUpgradeQuestion(id) else { return }
+                runUpgradeCopyFlow(for: id, thenAnalyse: true)
+            }))
         // When consent is granted (version updated), start serve for the
         // already-selected project if one exists.
         .onChange(of: consentVersion) { _, newVersion in

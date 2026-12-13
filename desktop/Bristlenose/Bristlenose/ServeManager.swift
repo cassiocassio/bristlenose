@@ -701,6 +701,43 @@ final class ServeManager: ObservableObject {
     /// close each other's `serve-ready`.
     private var perfScope: String { String(UInt(bitPattern: ObjectIdentifier(self).hashValue)) }
 
+    /// The variable the engine reads the researcher's answer from (`db.UPGRADE_CONSENT_ENV`).
+    static let upgradeConsentVariable = "_BRISTLENOSE_UPGRADE_CONSENT"
+
+    /// Whether the engine stopped to ask before updating this study (plan step 6).
+    var asksBeforeUpgrade: Bool { instance.asksBeforeUpgrade }
+
+    /// The window takes the question: true for the one caller that got it, so two windows
+    /// on the study never both ask.
+    func takeUpgradeQuestion() -> Bool {
+        guard instance.asksBeforeUpgrade else { return false }
+        instance.asksBeforeUpgrade = false
+        return true
+    }
+
+    /// Answers waiting for their start, by project path. One-shot: the next start of
+    /// exactly that path takes it, whoever makes it (the copy's row moving to its final
+    /// folder starts the serve too, and must not start it without the answer).
+    private var upgradeAnswers: Set<String> = []
+
+    /// The researcher chose Work on a Copy (for the copy) or Update This Project (for the
+    /// original): let the next start of `projectPath` update it.
+    func answerNextStart(forProjectPath projectPath: String) {
+        upgradeAnswers.insert(ProjectCopy.pathKey(projectPath))
+    }
+
+    /// Whether this start carries the answer; taking it uses it up.
+    func takeUpgradeAnswer(forProjectPath projectPath: String) -> Bool {
+        upgradeAnswers.remove(ProjectCopy.pathKey(projectPath)) != nil
+    }
+
+    /// The value the engine matches against the study it opens: the output folder, the
+    /// tree `db._answered_for` compares (the database's grandparent).
+    nonisolated static func upgradeConsentValue(forProjectPath projectPath: String) -> String {
+        URL(fileURLWithPath: projectPath, isDirectory: true)
+            .appendingPathComponent(ProjectCopy.outputFolder, isDirectory: true).path
+    }
+
     func start(projectPath: String, isRetry: Bool = false) {
         // Expired alpha `.dmg` builds never start the sidecar (AlphaBuild is a
         // no-op on Debug / App Store / TestFlight). The expiry flow blocks the
@@ -708,6 +745,12 @@ final class ServeManager: ObservableObject {
         // restore, consent grant, retry — can serve behind them.
         guard !AlphaBuild.isExpired() else {
             log.notice("serve start refused — alpha build expired")
+            return
+        }
+        // A folder still being copied is not a project yet: an engine on it would write
+        // into a half-made copy (docs/mockups/beta-copy-flow-logic.html, COPY).
+        guard !ProjectCopy.isBeingMade(projectPath) else {
+            log.notice("serve start deferred — the project is still being copied")
             return
         }
         // **Already serving, or starting, exactly this project? Nothing to do.**
@@ -778,6 +821,7 @@ final class ServeManager: ObservableObject {
         PerfSignpost.begin(.serveReady, scope: perfScope)
         outputLines = []
         instance.pendingStartupRefusal = nil
+        instance.asksBeforeUpgrade = false
         // Clean slate for this sidecar's stdout captures. Critical for the cold
         // path of switchProject(to:), which *parks* the outgoing sidecar rather
         // than stop()-ing it — so `process` is nil here, the defensive stop()
@@ -858,6 +902,14 @@ final class ServeManager: ObservableObject {
             StudyMarker.read(folder: URL(fileURLWithPath: projectPath))
         ) ?? MCPTokenStore.mintEphemeral()
         env["_BRISTLENOSE_MCP_TOKEN"] = mcpToken
+        // The researcher's answer to "Work on a copy of this project?", for this one
+        // start of this one study: named by its output folder, never in
+        // `childEnvironment`, so no restart and no other study inherits it (leaks L1
+        // and L2, docs/mockups/beta-copy-flow-logic.html).
+        let answered = takeUpgradeAnswer(forProjectPath: projectPath)
+        if answered {
+            env[Self.upgradeConsentVariable] = Self.upgradeConsentValue(forProjectPath: projectPath)
+        }
         proc.environment = env
         instance.spawnedReadsScreens = Self.readsScreens(env)
         instance.spawnedEnvFingerprint = ServeEnvStaleness.fingerprint(env)
@@ -867,7 +919,9 @@ final class ServeManager: ObservableObject {
         // process, the same pipe protocol and the same watchdog, minus the boot. Anything that
         // stops it (no standby, stale environment, a study it could not read) is the cold spawn
         // below, exactly as before. See docs/design-standby-sidecar.md.
-        if let adopted = claimStandby(projectPath: projectPath, mcpToken: mcpToken ?? "") {
+        // A start carrying the answer is always a cold spawn: a standby was booted with the
+        // generic environment and would not carry it.
+        if !answered, let adopted = claimStandby(projectPath: projectPath, mcpToken: mcpToken ?? "") {
             self.process = adopted.process
             adoptedStandby = adopted
             readTask = adopted.readTask
@@ -1473,6 +1527,12 @@ final class ServeManager: ObservableObject {
             mcpInstanceID = nil
             dropHandshake()
             if status == StudyStartupRefusal.exitCode {
+                // A question, not a failure: the row stays as it was and the window asks.
+                if instance.pendingStartupRefusal?.reason == .upgradeNeedsConsent {
+                    instance.asksBeforeUpgrade = true
+                    state = .idle
+                    return
+                }
                 state = .failed(error: (instance.pendingStartupRefusal ?? .unverified).failureMessage)
                 return
             }

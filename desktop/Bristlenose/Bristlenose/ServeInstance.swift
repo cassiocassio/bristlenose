@@ -71,6 +71,12 @@ final class ServeInstance: ObservableObject {
     /// Untrusted display facts; only the dedicated process exit confirms refusal.
     var pendingStartupRefusal: StudyStartupRefusal?
 
+    /// The engine stopped before updating the study, because this beta or Debug build
+    /// asks first: the window asks "Work on a copy of this project?" (plan step 6). Set
+    /// only by the refusal's exit, cleared by the next start and when the window has
+    /// taken the question.
+    @Published var asksBeforeUpgrade = false
+
     /// Bristlenose version from `/api/health`, shown in the About panel.
     @Published var serverVersion: String?
 

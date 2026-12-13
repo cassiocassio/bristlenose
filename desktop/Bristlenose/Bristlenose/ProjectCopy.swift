@@ -59,16 +59,55 @@ enum ProjectCopy {
         "\(databaseRelative)-journal",
     ]
 
+    // MARK: - In progress
+
+    /// Folders being made into a copy right now (the staging folder, and the destination
+    /// it becomes). Nothing may start an engine or a run on them.
+    @MainActor private static var inProgress: Set<String> = []
+
+    @MainActor static func isBeingMade(_ path: String) -> Bool {
+        inProgress.contains(pathKey(path))
+    }
+
+    @MainActor static func markBeingMade(_ urls: [URL], _ on: Bool) {
+        for url in urls {
+            let key = pathKey(url.path)
+            if on { inProgress.insert(key) } else { inProgress.remove(key) }
+        }
+    }
+
+    /// One spelling for a folder that may not exist yet: its parent's real path (symlinks
+    /// and `/private` resolved, as the sidebar's own paths and Python's `resolve()` are),
+    /// then its name. Keys the in-progress set and the one-shot answers.
+    nonisolated static func pathKey(_ path: String) -> String {
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        let parent = ScanSelection.realPath(url.deletingLastPathComponent().path)
+        return (parent as NSString).appendingPathComponent(url.lastPathComponent)
+    }
+
+    /// Written first into a folder a copy is being made in, removed last. Recovery removes
+    /// a folder only if it holds this, or has the staging name, so a damaged journal can
+    /// never point it at the researcher's work.
+    static let unfinishedMarker = ".bristlenose-copy-unfinished"
+
     // MARK: - Names
 
-    /// The name a copy takes, as Finder names a duplicate: "Interviews copy", then
-    /// "Interviews copy 2", "Interviews copy 3". `suffix` is the localised word Finder uses.
-    nonisolated static func copyName(of name: String, suffix: String, taken: (String) -> Bool) -> String {
-        let first = "\(name) \(suffix)"
+    /// The name a copy takes, as the Mac names a duplicate: "Interviews copy", then
+    /// "Interviews copy 2", "Interviews copy 3". The two patterns are AppKit's own, per
+    /// language (`Document.loctable`, "%@ copy" and "%1$@ copy %2$@"), as locale keys with
+    /// `{{name}}` and `{{n}}`: French puts the word after a dash, Russian before the name.
+    nonisolated static func copyName(
+        of name: String, one: String, numbered: String, taken: (String) -> Bool
+    ) -> String {
+        let first = one.replacingOccurrences(of: "{{name}}", with: name)
         if !taken(first) { return first }
         var n = 2
-        while taken("\(first) \(n)") { n += 1 }
-        return "\(first) \(n)"
+        func nth() -> String {
+            numbered.replacingOccurrences(of: "{{name}}", with: name)
+                .replacingOccurrences(of: "{{n}}", with: String(n))
+        }
+        while taken(nth()) { n += 1 }
+        return nth()
     }
 
     /// Where a copy is built before it is whole: beside its destination, hidden, with the
@@ -175,7 +214,9 @@ enum ProjectCopy {
         let total = max(Double(entries.reduce(Int64(0)) { $0 + $1.size }), 1)
         var done: Int64 = 0
         do {
-            do { try fm.createDirectory(at: staging, withIntermediateDirectories: false) }
+            // The flow makes the staging folder first, so the copy's row has a folder to
+            // stand on (one a crash left is removed before that).
+            do { try fm.createDirectory(at: staging, withIntermediateDirectories: true) }
             catch { throw Failure.system(error.localizedDescription) }
             for e in entries {
                 if isCancelled() { throw Failure.cancelled }
@@ -218,11 +259,21 @@ enum ProjectCopy {
             try? fm.removeItem(at: staging)
             throw Failure.system(error.localizedDescription)
         }
+        try? fm.removeItem(at: destination.appendingPathComponent(unfinishedMarker))
         // The copy carries the original's marker; it gets its own now, before anything opens
         // it, so the sidebar never holds one study twice and an agent configured against the
         // original never follows the copy (docs/design-project-identity.md §9).
         guard let originalStudyID else { return nil }
         return try? StudyMarker.remint(folder: destination, copiedFrom: originalStudyID)
+    }
+
+    /// A copy made in the place the save panel granted: no rename, so it becomes a project
+    /// when its unfinished marker goes. Then it gets its own study id, as `finish` gives one.
+    nonisolated static func finishInPlace(destination: URL, originalStudyID: String?) throws {
+        do { try FileManager.default.removeItem(at: destination.appendingPathComponent(unfinishedMarker)) }
+        catch { throw Failure.system(error.localizedDescription) }
+        guard let originalStudyID else { return }
+        _ = try? StudyMarker.remint(folder: destination, copiedFrom: originalStudyID)
     }
 
     /// The database, through SQLite's own backup: one consistent moment, with any committed
@@ -335,14 +386,17 @@ struct ProjectCopyJournal: Codable, Equatable {
     }
 
     /// At launch: remove what an interrupted copy left, and return the sidebar row to drop.
-    /// Only a folder with the staging suffix is ever removed, so a damaged journal cannot
-    /// point this at the researcher's work.
+    /// Only a folder with the staging suffix, or holding the unfinished marker, is ever
+    /// removed, so a damaged journal cannot point this at the researcher's work.
     @discardableResult
     static func recover(at url: URL = defaultURL) -> UUID? {
         guard let journal = read(at: url) else { clear(at: url); return nil }
         let staging = URL(fileURLWithPath: journal.staging, isDirectory: true)
-        if staging.lastPathComponent.hasPrefix("."),
-           staging.lastPathComponent.hasSuffix(".bristlenose-copy") {
+        let named = staging.lastPathComponent.hasPrefix(".")
+            && staging.lastPathComponent.hasSuffix(".bristlenose-copy")
+        let marked = FileManager.default.fileExists(
+            atPath: staging.appendingPathComponent(ProjectCopy.unfinishedMarker).path)
+        if named || marked {
             try? FileManager.default.removeItem(at: staging)
         }
         clear(at: url)

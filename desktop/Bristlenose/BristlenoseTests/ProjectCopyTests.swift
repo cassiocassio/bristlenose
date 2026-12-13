@@ -54,8 +54,15 @@ struct ProjectCopyTests {
 
     @Test func namesFollowFinder() {
         let taken: Set<String> = ["Interviews copy", "Interviews copy 2"]
-        #expect(ProjectCopy.copyName(of: "Interviews", suffix: "copy", taken: { _ in false }) == "Interviews copy")
-        #expect(ProjectCopy.copyName(of: "Interviews", suffix: "copy", taken: taken.contains) == "Interviews copy 3")
+        let en = (one: "{{name}} copy", numbered: "{{name}} copy {{n}}")
+        #expect(ProjectCopy.copyName(of: "Interviews", one: en.one, numbered: en.numbered,
+                                     taken: { _ in false }) == "Interviews copy")
+        #expect(ProjectCopy.copyName(of: "Interviews", one: en.one, numbered: en.numbered,
+                                     taken: taken.contains) == "Interviews copy 3")
+        // Apple's Russian puts the word first for one copy and after the name for more.
+        #expect(ProjectCopy.copyName(of: "Интервью", one: "Копия {{name}}",
+                                     numbered: "{{name}} — копия {{n}}",
+                                     taken: { $0 == "Копия Интервью" }) == "Интервью — копия 2")
     }
 
     @Test func copiesEverythingButTheLiveRunAndTheLitter() throws {
@@ -160,5 +167,13 @@ struct ProjectCopyTests {
         try ProjectCopyJournal.write(.init(staging: work.path, rowID: row), to: journalURL)
         ProjectCopyJournal.recover(at: journalURL)
         #expect(FileManager.default.fileExists(atPath: work.path))
+
+        // A copy made in a place the save panel chose carries the unfinished marker instead.
+        let chosen = root.appendingPathComponent("Elsewhere", isDirectory: true)
+        try FileManager.default.createDirectory(at: chosen, withIntermediateDirectories: true)
+        try Data().write(to: chosen.appendingPathComponent(ProjectCopy.unfinishedMarker))
+        try ProjectCopyJournal.write(.init(staging: chosen.path, rowID: row), to: journalURL)
+        ProjectCopyJournal.recover(at: journalURL)
+        #expect(!FileManager.default.fileExists(atPath: chosen.path))
     }
 }

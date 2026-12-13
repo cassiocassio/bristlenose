@@ -473,6 +473,14 @@ final class ProjectIndex: ObservableObject {
             self.fileURL = appSupport.appendingPathComponent("projects.json")
         }
         load()
+        // The app's own index, before any window or watcher: a Work on a Copy copy a quit
+        // or crash interrupted leaves no folder and no row (COPY × quit, CXL × quit). Not
+        // for an index a test made.
+        if fileURL == nil, let row = ProjectCopyJournal.recover(),
+           projects.contains(where: { $0.id == row }) {
+            projects.removeAll { $0.id == row }
+            save()
+        }
         syncWatchers()
         observeActivation()
     }
@@ -617,6 +625,44 @@ final class ProjectIndex: ObservableObject {
         // Flag the just-assigned icon for its one-shot reveal. Only when an icon
         // was actually assigned — an opted-out project (nil) plays nothing.
         if assignedIcon != nil { pendingIconReveal = project.id }
+        return project
+    }
+
+    /// Add the row for a Work on a Copy copy: right below the original, in the same folder
+    /// group (owner, 13 Dec 2026), named as Finder names a duplicate. `path` is the hidden
+    /// staging folder while the copy is made; `relocateProject` moves the row to the
+    /// finished folder.
+    @discardableResult
+    func addCopy(of original: Project, id: UUID = UUID(), name: String, path: String) -> Project {
+        let minted = mint(path)
+        let path = minted?.path ?? path
+        let below = original.position + 1
+        for i in projects.indices where projects[i].folderId == original.folderId
+            && projects[i].position >= below {
+            projects[i].position += 1
+        }
+        if original.folderId == nil {
+            for i in folders.indices where folders[i].position >= below { folders[i].position += 1 }
+        }
+        let project = Project(
+            id: id,
+            name: uniqueName(name, excluding: nil),
+            path: path,
+            icon: RandomProjectIcon.iconForNewProject(name: name, existing: Set(projects.compactMap(\.icon))),
+            location: path.isEmpty ? nil : Self.detectLocation(for: path),
+            bookmarkData: minted?.data,
+            folderId: original.folderId,
+            position: below,
+            createdAt: Date(),
+            lastOpened: nil,
+            lastSeenPath: path,
+            resourceIdentifier: Self.captureResourceIdentifier(for: path),
+            schemaVersion: Project.currentSchemaVersion
+        )
+        let at = (projects.firstIndex { $0.id == original.id }).map { $0 + 1 } ?? projects.endIndex
+        projects.insert(project, at: at)
+        save()
+        syncWatchers()
         return project
     }
 

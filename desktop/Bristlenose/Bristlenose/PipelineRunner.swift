@@ -410,6 +410,26 @@ final class PipelineRunner: ObservableObject {
         subsystem: "app.bristlenose", category: "pipeline"
     )
 
+    /// Studies whose Analyse stopped to ask "Work on a copy of this project?" (plan step 6,
+    /// Q1 13 Dec 2026): the same question the serve asks, raised by the window showing it.
+    @Published private(set) var asksBeforeUpgrade: Set<UUID> = []
+
+    /// True for the one caller that got the question.
+    func takeUpgradeQuestion(_ id: UUID) -> Bool { asksBeforeUpgrade.remove(id) != nil }
+
+    /// Studies whose Analyse was asked for while their folder was still being copied: the
+    /// analysis runs on the copy once it is in place (COPY × e14).
+    private(set) var waitingForCopy: Set<UUID> = []
+
+    func takeWaitingForCopy(_ id: UUID) -> Bool { waitingForCopy.remove(id) != nil }
+
+    /// Answers waiting for their run, by project path; one-shot, as `ServeManager`'s.
+    private var upgradeAnswers: Set<String> = []
+
+    func answerNextRun(forProjectPath path: String) {
+        upgradeAnswers.insert(ProjectCopy.pathKey(path))
+    }
+
     @Published private(set) var state: [UUID: PipelineState] = [:] {
         didSet {
             syncSleepAssertion()
@@ -2139,6 +2159,8 @@ final class PipelineRunner: ObservableObject {
         /// The subscription check said no. A researcher's request is waiting
         /// on the paywall; an automatic one shows nothing.
         case heldForSubscription
+        /// The project's folder is still being copied (Work on a Copy): not a project yet.
+        case beingCopied
     }
 
     /// Whisper re-runs the subscription check held, retried by
@@ -2227,6 +2249,16 @@ final class PipelineRunner: ObservableObject {
             // get here, log and no-op rather than synthesising a fake failure
             // (the user can't "Retry" their way out of consent).
             return .noConsent
+        }
+
+        // A folder still being copied is not a project yet: a run would write into a
+        // half-made copy (docs/mockups/beta-copy-flow-logic.html, COPY).
+        if ProjectCopy.isBeingMade(project.path) {
+            waitingForCopy.insert(project.id)
+            Self.logger.notice(
+                "start deferred — the project is still being copied (project=\(project.id.uuidString, privacy: .public))"
+            )
+            return .beingCopied
         }
 
         // If this project is currently an attached orphan (.running but
@@ -2819,6 +2851,12 @@ final class PipelineRunner: ObservableObject {
         // rather than fetching a second copy (bristlenose/preflight/whisper.py).
         WhisperDownloadModel.shared.updateLowDisk()  // the pill and the deferral read the same disk
         proc.environment?.merge(WhisperDownloadModel.shared.runEnvironment) { _, new in new }
+        // The researcher's answer for this one run of this one study (never in
+        // `childEnvironment`, so no other spawn inherits it).
+        if upgradeAnswers.remove(ProjectCopy.pathKey(project.path)) != nil {
+            proc.environment?[ServeManager.upgradeConsentVariable] =
+                ServeManager.upgradeConsentValue(forProjectPath: project.path)
+        }
 
         let pipe = Pipe()
         proc.standardOutput = pipe
@@ -3080,6 +3118,13 @@ final class PipelineRunner: ObservableObject {
                     """
                 )
             }
+        case .treatAsFailure where Self.asksBeforeUpgrade(outcome: outcome, lines: lines):
+            // A question, not a failure: nothing was written, the row goes back to what
+            // its folder says, and the window asks (Q1).
+            leftBehind?.cancel()
+            state[projectID] = nil
+            asksBeforeUpgrade.insert(projectID)
+            if let project { scan(project: project) }
         case .treatAsFailure:
             leftBehind?.cancel()
             state[projectID] = deriveFailureState(
@@ -3284,6 +3329,12 @@ final class PipelineRunner: ObservableObject {
             """
         )
         return (derived, leftBehind)
+    }
+
+    /// Whether the run stopped before updating the study because this build asks first.
+    nonisolated static func asksBeforeUpgrade(outcome: ProcessOutcome, lines: [String]) -> Bool {
+        guard case .exited(let code) = outcome, code == StudyStartupRefusal.exitCode else { return false }
+        return lines.reversed().compactMap(StudyStartupRefusal.fromLine).first?.reason == .upgradeNeedsConsent
     }
 
     /// Categorise a non-zero exit into `.failed(summary, category:)`. Extracted

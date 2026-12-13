@@ -289,6 +289,39 @@ final class CopyMachinery: ObservableObject {
         return try await task.value
     }
 
+    /// Copy a whole project into `staging` for Work on a Copy (plan step 6), showing the
+    /// shipped ring and Cancel Copy on the copy's row (`projectID`). The work is
+    /// `ProjectCopy.copy`; this adds only the one-at-a-time rule, the progress and the
+    /// cancel. Throws `ProjectCopy.Failure`; the staging folder is gone on any throw.
+    func copyProject(
+        _ entries: [ProjectCopy.Entry], from source: URL, into staging: URL,
+        projectID: UUID, projectName: String
+    ) async throws {
+        guard inFlight == nil else { throw CopyError.alreadyInFlight }
+        let total = entries.reduce(Int64(0)) { $0 + $1.size }
+        inFlight = InFlight(projectID: projectID, projectName: projectName,
+                            phase: .copying, progress: 0, totalBytes: total)
+        let task = Task.detached { [weak self] () throws -> [URL] in
+            var lastSent = -1.0
+            try ProjectCopy.copy(
+                entries, from: source, into: staging,
+                isCancelled: { Task.isCancelled },
+                progress: { fraction in
+                    // A tick a percent, not a file: a project holds thousands of small files.
+                    guard fraction - lastSent >= 0.01 || fraction >= 1 else { return }
+                    lastSent = fraction
+                    Task { @MainActor [weak self] in self?.inFlight?.progress = fraction }
+                })
+            return []
+        }
+        currentTask = task
+        defer {
+            inFlight = nil
+            currentTask = nil
+        }
+        _ = try await task.value
+    }
+
     // MARK: - Pure helpers (testable)
 
     /// One source file and its relative-to-root destination subpath.

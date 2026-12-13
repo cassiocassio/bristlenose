@@ -9,6 +9,11 @@ struct StudyStartupRefusal: Equatable, Decodable, Sendable {
         /// A newer Bristlenose changed the study's format (plan step 6): Python names
         /// who, as facts, and the Mac words it (docs/mockups/newer-study-refusal.html).
         case newerStudy = "newer_study"
+        /// A `.dmg` beta or Debug build would update the study to a format no release
+        /// opens, so it asks first (plan step 6). Not a failure: `ServeManager` turns it
+        /// into the "Work on a copy of this project?" question, and the serve goes back
+        /// to rest (docs/mockups/beta-copy-flow-logic.html).
+        case upgradeNeedsConsent = "upgrade_needs_consent"
     }
 
     static let exitCode: Int32 = 75
@@ -93,6 +98,11 @@ struct StudyStartupRefusal: Equatable, Decodable, Sendable {
             english = "An unfinished analysis was found, but the Mac that started it could not be verified. This study cannot be viewed or edited here."
         case .newerStudy:
             english = "A newer Bristlenose last updated this project, and this version can’t open it."
+        case .upgradeNeedsConsent:
+            // Never shown: the serve and Analyse both turn this refusal into the question
+            // (`ServeManager.handleTermination`, `PipelineRunner.asksBeforeUpgrade`). The
+            // English is the forensic record's, for a log, and so needs no key.
+            english = "Stopped before an upgrade no release opens, to ask first."
         }
         return FailureMessage(english: english, startupRefusal: self)
     }

@@ -69,6 +69,9 @@ def flat(sample: dict) -> tuple[list[str], list[float], list[bool], list[bool]]:
 def tokenise_quote(text: str) -> list[tuple[str, str]]:
     """Quote words with a first-pass kind: 'cut', 'bracket' or 'word'."""
     out, in_br = [], False
+    # models often glue the mark to a word ("what's new.... I clicked"); space it out so it counts
+    # as a cut, not as silently dropped words. Runs of 3+ dots, or the ellipsis character.
+    text = re.sub(r"(\.{3,}|…)", r" \1 ", text)
     for w in text.split():
         if in_br or w.startswith("["):
             out.append((w, "bracket"))

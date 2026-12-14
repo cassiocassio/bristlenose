@@ -53,13 +53,31 @@ FILLERS = {"um", "umm", "uh", "uhh", "er", "erm", "ah", "hmm", "hm", "mm", "like
            "yeah", "okay", "ok", "just", "actually", "basically", "right"}
 
 
+LABEL_MAX = 4  # the most tokens a speaker label runs to
+
+
+def label_len(words: list[str]) -> int:
+    """How many leading tokens are the line's speaker label: 2 for "(Speaker A)", 1 for "(Ana)", 0 for none.
+
+    The transcript writer puts the label after the speaker code, and the lab reads transcripts with the
+    labels left in the text. They stay in the word stream (word numbers must not move: the owner's marks
+    are kept by word number), but nobody said them."""
+    if words and words[0].startswith("("):
+        for k, w in enumerate(words[:LABEL_MAX]):
+            if w.endswith(")"):
+                return k + 1
+    return 0
+
+
 def flat(sample: dict) -> tuple[list[str], list[float], list[bool], list[bool]]:
     toks, times, part, ign = [], [], [], []
     for t in sample["turns"]:
-        for w in t["words"]:
+        n_label = label_len(t["words"])
+        for k, w in enumerate(t["words"]):
             n = norm(w)
-            # ignorable when silently dropped: filler words, stutters ("it's it's"), bare punctuation
-            ign.append(not n or n in FILLERS or (bool(toks) and toks[-1] == n))
+            # ignorable when silently dropped: filler words, stutters ("it's it's"), bare punctuation,
+            # and the line's speaker label (a quote that runs across a line break has not left it out)
+            ign.append(k < n_label or not n or n in FILLERS or (bool(toks) and toks[-1] == n))
             toks.append(n)
             times.append(t["start"])
             part.append(t["role"] == "participant")
@@ -82,6 +100,42 @@ def tokenise_quote(text: str) -> list[tuple[str, str]]:
             # a word glued to an ellipsis ("so...") keeps the word; the dots are not a word
             out.append((w, "word"))
     return out
+
+
+LEAD_FAR = 12    # source words between a quote's first matched block and its second before the first is doubted
+LEAD_REACH = 12  # how far before the second block the same words are looked for
+
+
+def settle_lead(blocks: list[difflib.Match], qn: list[str], toks: list[str], base: int) -> list[difflib.Match]:
+    """Put a stray leading match beside the rest of the quote.
+
+    difflib takes the earliest of several equal matches. Where a quote opens with a word or two and then
+    leaves words out ("Okay... maybe I'd have to try"), the opening is matched to the first "okay" in the
+    window, well before the quote, and every word in between counts as left out. So a first block that
+    sits more than LEAD_FAR words before the second is moved to the same words within LEAD_REACH words
+    before it. If they are not there and the block is one or two words, it is left unmatched (the quote
+    words then show as new) and the next block is looked at the same way. A longer block stays put.
+
+    Measured 14 Dec 2026 over the 4,113 quotes of the grid, against a check that finds the quote's own
+    excerpt first: starts more than 8 words apart, 105 before this and 7 after; no end moved.
+    docs/design-prompt-ledger.md, Scoring traps."""
+    bl = list(blocks)
+    while len(bl) > 1 and bl[1].b - (bl[0].b + bl[0].size) > LEAD_FAR:
+        m = bl[0]
+        want = qn[m.a:m.a + m.size]
+        nxt = base + bl[1].b
+        hit = None
+        for s in range(nxt - m.size, max(base, nxt - m.size - LEAD_REACH) - 1, -1):
+            if toks[s:s + m.size] == want:
+                hit = s
+                break
+        if hit is not None:
+            bl[0] = difflib.Match(m.a, hit - base, m.size)
+            break
+        if m.size > 2:
+            break
+        bl.pop(0)
+    return bl
 
 
 def align_quote(q: dict, toks: list[str], times: list[float], ign: list[bool]) -> dict:
@@ -110,6 +164,7 @@ def align_quote(q: dict, toks: list[str], times: list[float], ign: list[bool]) -
         if n > best[0]:
             best = (n, bl, 0, len(toks))
     _, blocks, base, _ = best
+    blocks = settle_lead(blocks, qn, toks, base)
 
     qmatch: dict[int, int] = {}
     for m in blocks:

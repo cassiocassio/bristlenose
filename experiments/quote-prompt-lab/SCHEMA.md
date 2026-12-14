@@ -63,13 +63,16 @@ Column order is the order of `models`.
          { k: "new", w: "wanted" }, { k: "moved", w: "again" } ],
   dropped: [131, 132],          // global source words INSIDE g0..g1 that the quote left out with no "…" marking it
   cut: [140, 141],              // global source words INSIDE g0..g1 removed at a "…" the model marked (dim, not struck)
+  ignored: [150],               // global source words INSIDE g0..g1 the quote left out that do not count as left out:
+                                // fillers, stutters, bare punctuation, and a line's speaker label (drawn as cut)
   match: 0.83 }                 // share of the quote's words found in source, in order
 ```
 `ops` is the quote text word by word. `same` = found in the source at that point in
 order; `new` = not in the source (reworded, invented); `moved` = in the source but out
 of order; `bracket` = inserted clarification in `[ ]`; `cut` = an ellipsis the model
 used to mark a cut. Words of the source the quote kept are those in `g0..g1` that are
-in neither `dropped` nor `cut` (so the page can brighten them).
+in none of `dropped`, `cut` and `ignored` (so the page can brighten them). The page's
+count of "source words kept" subtracts only `dropped` and `cut`, so it runs a little high.
 
 **Stats** (all numbers; percentages 0–100, one decimal at most)
 ```

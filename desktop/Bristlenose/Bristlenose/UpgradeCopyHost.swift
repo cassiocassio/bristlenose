@@ -106,7 +106,14 @@ final class AppUpgradeCopyHost: UpgradeCopyHost {
     func copyIsReady(_ row: Project, at destination: URL) {
         // The answer first: moving the row starts the copy's engine in the window showing it.
         serveFleet.manager(for: row.id).answerNextStart(forProjectPath: destination.path)
+        let before = projectIndex.projects.first(where: { $0.id == row.id })?.path
         projectIndex.relocateProject(id: row.id, newPath: destination.path)
+        // A copy made where the save panel put it was written in place, so the row never
+        // moves and the move's announcement never comes: announce it, or the copy stays
+        // blank behind a start that was put off while it was being made (walk, 14 Dec).
+        if let after = projectIndex.projects.first(where: { $0.id == row.id })?.path, after == before {
+            ProjectIndex.postPathChanged(id: row.id, path: after)
+        }
         // An Analyse asked for while it was copying runs now, on the copy (COPY × e14).
         if pipelineRunner.takeWaitingForCopy(row.id),
            let copy = projectIndex.projects.first(where: { $0.id == row.id }) {

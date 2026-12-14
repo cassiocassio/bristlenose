@@ -8,6 +8,8 @@ Prompt templates in `bristlenose/llm/prompts/*.md` carry a `version:` field in t
 
 If unsure, archive — disk is cheap, missed audit trails are not.
 
+**Before rewording a prompt, read `docs/design-prompt-ledger.md`.** It lists the wordings and input changes already tried, each with the measurement that kept or rejected it, so that an idea that failed is not retried unseen. The archive holds the text of retired versions; the ledger holds why. Every wording you test gets an entry there, kept or not.
+
 ## Untrusted-input boundary (prompt injection)
 
 Every render call site that interpolates participant-derived content into an LLM prompt **must** wrap it via `bristlenose.llm.boundary.wrap_untrusted(name, content)`. The helper produces a per-call random-nonce sentinel envelope and escapes closing-tag-shaped substrings as defence-in-depth. The covered variables are `transcript_text`, `quotes_json`, `transcript_sample`, `signals_text`, `formatted_quotes`. A unit test in `tests/test_prompt_boundary.py` reads each call site's source and fails closed if a future edit drops the wrapper. When adding a new prompt template that interpolates untrusted text: (1) add the system-prompt preface naming the `<untrusted_*>` envelope, (2) wrap the variable at the render call site, (3) add the new (file, variable) pair to `CALL_SITES` in the test. See `docs/design-prompt-injection-defence.md` for the threat model and the Phase B roadmap (label allowlist, red-team corpus).
@@ -160,9 +162,10 @@ If the default is too low for a workload (very long transcripts with many quotes
 - A second request builder drifts from the first the day a default moves.
 - A terse fixture prompt is a different test from the product.
 
-**Prompts and platform quirks** (4) — [full entries](gotchas.md#prompts-and-platform-quirks)
+**Prompts and platform quirks** (5) — [full entries](gotchas.md#prompts-and-platform-quirks)
 
 - Python 3.14 + pydantic v1 crash — `import presidio_analyzer` → spacy → pydantic v1 → `ConfigError`…
 - A length rule in a prompt is calibrated per model, and the production model obeys where the cheap…
 - A "most quotes between N and M words" line is a hard cap on Sonnet 5.5; thinking off is a prompt-coupled per-model setting, and a reply can stop early with no error
 - A literal brace in a prompt breaks it (`str.format`), and `test_no_double_braces` forbids the doubled fix: write a worked example in words
+- Where a quote ends follows the transcript's lines more than the rule's wording: an exception for the researcher's "Okay." moved nothing it was meant to and joined answers across real questions (`docs/design-prompt-ledger.md`)

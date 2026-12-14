@@ -47,6 +47,7 @@ Moved verbatim from the root `CLAUDE.md` on 5 Nov 2026 to cut what every session
 
 **Analysis / research methodology:**
 - `docs/design-research-methodology.md` — read before changing prompts or analysis logic
+- `docs/design-prompt-ledger.md` — **read before rewording any LLM prompt.** The wordings and input changes already tried, kept and not kept, each with the measurement that decided it; add an entry for every wording you test
 - `docs/academic-sources.html` — theoretical foundations
 - `docs/design-signals-future.md`, `docs/design-quote-sequences.md`, `docs/design-dashboard-stats.md`, `docs/design-signal-elaboration.md`
 

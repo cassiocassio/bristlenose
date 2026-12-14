@@ -197,6 +197,11 @@ table.ov tr.cur td{background:var(--accent-bg)}
 table.ov td.fk{text-align:left;line-height:1.35}
 table.ov td.fk small{color:var(--mute);display:block}
 table.ov td.fk b.best{color:var(--ok)} table.ov td.fk b.worst{color:var(--err)}
+/* moderator words the transcript credits to the participant: italic, own colour */
+:root{--mi:#9a6a00;--mi-bg:rgba(200,150,0,.16)} :root[data-theme=dark]{--mi:#f0c24b;--mi-bg:rgba(240,194,75,.18)}
+i.mi,.mw.mi{font-style:italic;color:var(--mi);background:var(--mi-bg);border-radius:2px}
+.mi-seg{display:flex;height:7px;background:var(--bar-bg);border-radius:4px;overflow:hidden}
+.mi-seg i{display:block;height:100%}
 .ty-none{--tc:var(--mute)} .fw.ty-none{text-decoration-style:solid;text-decoration-thickness:2px}
 /* review view */
 :root{--pass:hsl(48 95% 80%);--v-yes:var(--ok);--v-maybe:var(--warn);--v-no:var(--mute)}
@@ -331,7 +336,8 @@ function sdata(s){
   var W=new Array(N),wn=new Array(N),h=0x811c9dc5;
   s.turns.forEach(function(t,ti){for(var k=0;k<t.words.length;k++){turnOf[t.g+k]=ti;role[t.g+k]=t.role==='participant'?1:(t.role==='observer'?2:0);W[t.g+k]=t.words[k]}});
   for(var i=0;i<N;i++){var w=W[i]||'';wn[i]=norm(w);for(var c=0;c<w.length;c++){h^=w.charCodeAt(c);h=Math.imul(h,16777619)}h^=1;h=Math.imul(h,16777619)}
-  return SC[s.id]={N:N,turnOf:turnOf,role:role,W:W,wn:wn,fp:s.id+':'+N+':'+(h>>>0).toString(16)};
+  var MI=new Uint8Array(N),nmi=0;(s.mod_in_turn||[]).forEach(function(g){if(g>=0&&g<N){MI[g]=1;nmi++}});
+  return SC[s.id]={N:N,turnOf:turnOf,role:role,W:W,wn:wn,MI:MI,nmi:nmi,fp:s.id+':'+N+':'+(h>>>0).toString(16)};
 }
 var RC={};
 function prep(run,s){
@@ -634,16 +640,17 @@ var COLS=[['n_quotes','quotes',0],['median_quote_words','median words',0],['sele
 var METRICS=[['exact_pct','quotes word for word'],['selected_pct','participant words selected'],['new_pct','new words'],['moved_pct','moved words']];
 function renderOverview(s,p,mods){
   var h='<div class="twocol"><div><table class="ov"><thead><tr><th>Model</th><th>status</th>';
-  COLS.forEach(function(c){h+='<th>'+c[1]+'</th>'});h+='<th>findings kept</th><th>over-kept</th><th>thirds</th><th>cost</th><th>sec</th><th>tokens in/out</th></tr></thead><tbody>';
+  COLS.forEach(function(c){h+='<th>'+c[1]+'</th>'});h+='<th>findings kept</th><th>over-kept</th><th title="moderator words inside participant turns: quoted · cut with a mark · cut with no mark · not in any quote">moderator in turn</th><th>thirds</th><th>cost</th><th>sec</th><th>tokens in/out</th></tr></thead><tbody>';
   mods.forEach(function(m){var r=findRun(s.id,p.id,m.id);
     h+='<tr><td>'+esc(m.label)+' <span style="color:var(--mute)">'+esc(m.tag||'')+'</span></td>';
-    if(!r){h+='<td colspan="'+(COLS.length+7)+'" style="text-align:left;color:var(--mute)">not run</td></tr>';return}
+    if(!r){h+='<td colspan="'+(COLS.length+8)+'" style="text-align:left;color:var(--mute)">not run</td></tr>';return}
     h+='<td>'+badgeTxt(r.status)+'</td>';
     COLS.forEach(function(c){var v=r.stats&&r.stats[c[0]];h+='<td class="c">'+(c[2]?pc(v):(v==null?'–':v))+(c[2]&&v!=null?'<i style="width:'+Math.min(100,v)+'%"></i>':'')+'</td>'});
     var V=goldList(s.id).length&&runUsable(r)?survive(s,r):null;
     h+='<td title="'+esc(V?breakdown(V):'')+'">'+(V?V.n.kept+'/'+V.total:'–')+'</td>';
     var O=runUsable(r)?overkept(s,r):null,osh=O&&O.tw?100*O.w/O.tw:0;
     h+='<td title="'+esc(O&&O.has?okTitle(O,osh):'no passage of this model has been answered in the Review view')+'">'+(O&&O.has?O.n+' · '+pc(osh):'–')+'</td>';
+    var MO=modStats(s,r);h+='<td title="'+esc(MO?modTitle(MO):'no labelled moderator words in this sample')+'">'+(MO?MO.quoted+' · '+MO.marked+' · '+MO.silent+' · '+MO.unquoted:'–')+'</td>';
     var t=r.stats&&r.stats.third_pct;h+='<td>'+(t?t.map(function(x){return Math.round(x)}).join(' · '):'–')+'</td>';
     h+='<td>'+money(r.cost_usd)+'</td><td>'+(r.seconds!=null?r.seconds.toFixed(0):'–')+'</td><td>'+(r.tokens_in||0)+' / '+(r.tokens_out||0)+'</td></tr>';
   });
@@ -712,9 +719,11 @@ $('prBody').addEventListener('click',function(e){var b=e.target.closest('#ptabs 
 
 // ---------- words / cells ----------
 function turnWordsHTML(t,mkRun){
-  var out='',i=0,n=t.words.length;
-  while(i<n){var j=i,key=mkRun.key(t.g+i);while(j+1<n&&mkRun.key(t.g+j+1)===key)j++;
-    out+=mkRun.open(t.g+i,key)+esc(t.words.slice(i,j+1).join(' '))+'</span>'+(j<n-1?' ':'');i=j+1}
+  var out='',i=0,n=t.words.length,MI=sdata(curSample()).MI;
+  function kk(g){return mkRun.key(g)+(MI[g]?'\u0001':'')}
+  while(i<n){var j=i,key=kk(t.g+i);while(j+1<n&&kk(t.g+j+1)===key)j++;
+    var txt=esc(t.words.slice(i,j+1).join(' '));if(MI[t.g+i])txt='<i class="mi" title="moderator words inside the participant\u2019s turn">'+txt+'</i>';
+    out+=mkRun.open(t.g+i,mkRun.key(t.g+i))+txt+'</span>'+(j<n-1?' ':'');i=j+1}
   return out;
 }
 function cellClass(t){return t.role==='moderator'?'mod':t.role==='observer'?'obs':''}
@@ -735,12 +744,13 @@ function heatCell(t,heat,M){
 }
 var CWON=false,CWSET=null;
 function wordCell(t,heat,M,withHeat,FP,FL,starts){
-  var out='',n=t.words.length;
+  var out='',n=t.words.length,MIarr=sdata(curSample()).MI;
   for(var k=0;k<n;k++){
     var g=t.g+k,fi=FP[g],F=fi>=0?FL[fi]:null,cls='mw',st='',inside=false;
     (starts[g]||[]).forEach(function(f){out+='<span class="flab ty-'+tyc(f)+'" data-fid="'+f.uid+'">#'+f.n+' '+tyn(f)+(spansOf(f).length>1?' · '+spansOf(f).length+' parts':'')+'</span>'});
     if(withHeat&&t.role==='participant'&&M){var fr=heat[g]/M;cls+=' heat';st=' style="opacity:'+(.4+.6*fr).toFixed(2)+';background:hsl(var(--heat-h) var(--heat-s) var(--heat-l) / '+(fr*.42).toFixed(2)+')"'}
     if(F){var fsp=spansOf(F),isSt=fsp.some(function(x){return x[0]===g}),isEn=fsp.some(function(x){return x[1]===g});cls+=' fw ty-'+tyc(F)+(isSt?' fst':'')+(isEn?' fen':'');inside=!isEn&&k<n-1}
+    if(MIarr[g])cls+=' mi';
     if(CWON)cls+=CWSET[k]?' in':' out';
     out+='<span class="'+cls+'" data-g="'+g+'"'+(F?' data-fid="'+F.uid+'"':'')+st+'>'+esc(t.words[k])+(inside?' ':'')+'</span>'+(!inside&&k<n-1?' ':'');
   }
@@ -760,6 +770,21 @@ function cardHTML(Q,ci){
     (Q.excerpt?'<div class="exc">excerpt: '+esc(Q.excerpt)+'</div>':'')+'</div>';
 }
 
+// ---------- moderator words inside participant turns ----------
+// Four outcomes for each labelled word: quoted as the participant's, cut with a mark, cut with no mark
+// (left out inside a quote), or not in any quote.
+var MIC=[['quoted','var(--err)','quoted as the participant\u2019s'],['marked','var(--warn)','cut with a mark (\u2026)'],['silent','var(--mi)','cut with no mark, inside a quote'],['unquoted','var(--ok)','not in any quote']];
+function modStats(s,r){
+  var d=sdata(s);if(!d.nmi||!runUsable(r))return null;
+  var P=prep(r,s),o={quoted:0,marked:0,silent:0,unquoted:0,total:d.nmi};
+  for(var g=0;g<d.N;g++)if(d.MI[g]){if(P.q[g]<0)o.unquoted++;else if(P.ct[g])o.marked++;else if(P.dr[g])o.silent++;else o.quoted++}
+  return o;
+}
+function modTitle(o){return o.total+' moderator words sit inside participant turns (hand labels): '+MIC.map(function(c){return o[c[0]]+' '+c[2]}).join(', ')}
+function modLine(o){
+  var seg=MIC.map(function(c){return o[c[0]]?'<i style="width:'+(100*o[c[0]]/o.total)+'%;background:'+c[1]+'"></i>':''}).join('');
+  return '<span class="k" title="'+esc(modTitle(o))+'"><i class="mi" style="background:none">mod words</i></span><span class="mi-seg" title="'+esc(modTitle(o))+'">'+seg+'</span><span class="v" title="'+esc(modTitle(o))+'">'+o.quoted+' · '+o.marked+' · '+o.silent+' · '+o.unquoted+'</span>';
+}
 // ---------- header ----------
 function bar(v,col){return '<span class="bar"><i style="width:'+Math.max(0,Math.min(100,v||0))+'%;background:'+col+'"></i></span>'}
 function stLine(k,v,col,txt,title){return '<span class="k" title="'+esc(title||'')+'">'+k+'</span>'+bar(v,col)+'<span class="v">'+txt+'</span>'}
@@ -773,6 +798,7 @@ function headCell(m,r,ci,s){
     stLine('word for word',st.exact_pct,'var(--bar-exact)',pc(st.exact_pct),'quotes with no new and no moved words')+
     stLine('new words',Math.min(100,(st.new_pct||0)*4),'var(--bar-new)',pc(st.new_pct),'share of quote words not in the source (bar scaled x4)')+
     stLine('moved words',Math.min(100,(st.moved_pct||0)*4),'var(--bar-mov)',pc(st.moved_pct),'share of quote words out of order (bar scaled x4)')+
+    (function(o){return o?modLine(o):''})(modStats(s,r))+
     (goldList(s.id).length&&runUsable(r)?(function(V){return stLine('findings kept',100*V.n.kept/V.total,'var(--ok)',V.n.kept+'/'+V.total,breakdown(V))})(survive(s,r)):'')+
     (runUsable(r)?(function(o){if(!o.has)return '';var sh=o.tw?100*o.w/o.tw:0;return stLine('over-kept',Math.min(100,sh*4),'var(--err)',o.n+' · '+pc(sh),okTitle(o,sh)+' (bar scaled x4)')})(overkept(s,r)):'')+'</div>';
   h+='<div class="meta">'+esc(m.tag||'')+' · '+money(r.cost_usd)+' · '+(r.seconds!=null?r.seconds.toFixed(0)+'s':'–')+' · '+(r.calls||1)+' call'+((r.calls||1)===1?'':'s')+'</div>'+(r.error?'<div class="errtxt">'+esc(r.error)+'</div>':'')+'</div>';
@@ -845,7 +871,7 @@ function renderLegend(){
   var keys='<span class="spacer"></span><span class="keys">← → prompt · ↑ ↓ or 1–9 sample · m view · g mark · r review</span>';
   var tl=goldList(S.sample).length||S.mode==='g'?TYPES.map(function(t){return '<span class="ty-'+t.id+'"><span class="fw ty-'+t.id+'" style="padding:0 6px">'+t.id+'</span> '+(S.mode==='g'?'<span class="keys">'+t.key+'</span>':'')+'</span>'}).join(' ')+' <span class="ty-none"><span class="fw ty-none" style="padding:0 6px">finding</span> '+(S.mode==='g'?'<span class="keys">↵</span>':'')+'</span> <span>✓ kept · ✕ not selected · ◖ clipped · ◍ hollowed · ⑂ split</span>':'';
   $('legend').innerHTML=keys+(S.mode==='r'?'<span class="keys">review: y valuable · n not valuable · s skip · u undo last · ↑ ↓ move</span>':tl+(S.mode!=='q'?
-    '<span><span class="sw" style="background:hsl(152 68% 80%)"></span>kept (one hue per quote)</span><span><span style="opacity:.4">dim</span> not kept</span><span><s style="opacity:.6">struck</s> left out inside a quote</span>'+(S.mode==='h'?'<span>Transcript column: brighter = more models kept it</span>':'')+'':
+    '<span><span class="sw" style="background:hsl(152 68% 80%)"></span>kept (one hue per quote)</span><span><span style="opacity:.4">dim</span> not kept</span><span><s style="opacity:.6">struck</s> left out inside a quote</span>'+(sdata(curSample()).nmi?'<span><i class="mi">italic</i> moderator words inside the participant\u2019s turn</span>':'')+(S.mode==='h'?'<span>Transcript column: brighter = more models kept it</span>':'')+'':
     '<span><span class="o-new">new</span> not in the source</span><span><span class="o-moved">moved</span> out of order</span><span><span class="o-bracket">[bracket]</span> added</span><span><span class="o-cut">…</span> marked cut</span><span>plain = same as the source</span>'));
 }
 function sizePre(){var sc=$('scroller');$('pre').style.setProperty('--vw',sc.clientWidth+'px')}

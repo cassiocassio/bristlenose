@@ -205,9 +205,42 @@ def stats_for(quotes: list[dict], sample: dict, toks: list[str], part: list[bool
     )
 
 
+def mod_in_turn(sample: dict, labels: list[dict]) -> list[int]:
+    """Global word indices of moderator words that sit inside a participant's turn (hand labels, status "sure").
+
+    Each phrase is found in the participant-only word stream. A label with a `context` matches context + phrase
+    and marks only the phrase. A phrase that occurs more than once is taken at the occurrence nearest its `at` time."""
+    stream = [(t["g"] + k, norm(w), t["start"]) for t in sample["turns"] if t["role"] == "participant"
+              for k, w in enumerate(t["words"])]
+    toks = [x[1] for x in stream]
+    out: set[int] = set()
+    for lab_ in labels:
+        if lab_.get("status") != "sure":
+            continue
+        ph = [norm(w) for w in lab_["phrase"].split()]
+        cx = [norm(w) for w in lab_.get("context", "").split()]
+        want = cx + ph
+        hits = [i + len(cx) for i in range(len(toks) - len(want) + 1) if toks[i:i + len(want)] == want]
+        if not hits:
+            print(f"  moderator-in-turn: not found in {sample['id']}: {lab_['phrase'][:40]!r}")
+            continue
+        mm, ss = (lab_.get("at") or "0:0").split(":")[-2:]
+        at = int(mm) * 60 + int(ss)
+        i = min(hits, key=lambda h: abs(stream[h][2] - at))
+        out.update(stream[i + k][0] for k in range(len(ph)))
+    return sorted(out)
+
+
 def main() -> None:
     out = lab.OUT
     samples = {m["id"]: load_sample(m) for m in lab.SAMPLES}
+    mit = out / "moderator-in-turn.json"  # optional hand labels (private, beside data.js): see mod_in_turn()
+    if mit.exists():
+        lbl = json.loads(mit.read_text(encoding="utf-8")).get("samples", {})
+        for sid, smp in samples.items():
+            if lbl.get(sid):
+                smp["mod_in_turn"] = mod_in_turn(smp, lbl[sid])
+                print(f"  {sid}: {len(smp['mod_in_turn'])} moderator words inside participant turns")
     flats = {sid: flat(s) for sid, s in samples.items()}
     runs = []
     for f in sorted((out / "cells").glob("*.json")):

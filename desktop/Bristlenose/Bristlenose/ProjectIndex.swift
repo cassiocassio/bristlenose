@@ -476,10 +476,22 @@ final class ProjectIndex: ObservableObject {
         // The app's own index, before any window or watcher: a Work on a Copy copy a quit
         // or crash interrupted leaves no folder and no row (COPY × quit, CXL × quit). Not
         // for an index a test made.
-        if fileURL == nil, let row = ProjectCopyJournal.recover(),
-           projects.contains(where: { $0.id == row }) {
-            projects.removeAll { $0.id == row }
-            save()
+        if fileURL == nil, let journal = ProjectCopyJournal.read() {
+            // Under the sandbox a folder the save panel chose, or one beside the original,
+            // is out of reach after a relaunch; the row's bookmark is the way back in
+            // (walk, 14 Dec: without it the half-made copy stayed and the journal went).
+            let scoped = projects.first(where: { $0.id == journal.rowID })?.bookmarkData
+                .flatMap { data -> URL? in
+                    var stale = false
+                    return try? URL(resolvingBookmarkData: data, options: .withSecurityScope,
+                                    relativeTo: nil, bookmarkDataIsStale: &stale)
+                }
+            let accessing = scoped?.startAccessingSecurityScopedResource() ?? false
+            if let row = ProjectCopyJournal.recover(), projects.contains(where: { $0.id == row }) {
+                projects.removeAll { $0.id == row }
+                save()
+            }
+            if accessing { scoped?.stopAccessingSecurityScopedResource() }
         }
         syncWatchers()
         observeActivation()

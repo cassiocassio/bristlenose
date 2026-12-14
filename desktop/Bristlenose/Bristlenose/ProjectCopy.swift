@@ -427,10 +427,16 @@ struct ProjectCopyJournal: Codable, Equatable {
         let marked = FileManager.default.fileExists(
             atPath: staging.appendingPathComponent(ProjectCopy.unfinishedMarker).path)
         if named || marked {
-            try? FileManager.default.removeItem(at: staging)
+            do {
+                try FileManager.default.removeItem(at: staging)
+                log.notice("copy: removed what an interrupted copy left")
+            } catch {
+                log.error("copy: could not remove what an interrupted copy left: \(error.localizedDescription, privacy: .public)")
+            }
+        } else {
+            log.notice("copy: an interrupted copy left nothing this app can see to remove")
         }
         clear(at: url)
-        log.notice("copy: removed what an interrupted copy left")
         return journal.rowID
     }
 }

@@ -153,6 +153,14 @@ struct UpgradeCopyFlow {
                     }
                     continue
                 }
+                // Never inside the original: its next analysis would take in the copy's
+                // recordings too. The panel comes back, as for a name that exists.
+                let src = source.standardizedFileURL.path
+                let at = chosen.standardizedFileURL.path
+                if at == src || at.hasPrefix(src + "/") {
+                    step = .choosingLocation(message: message, dest, back: from)
+                    continue
+                }
                 step = .probing(Destination(
                     parent: chosen.deletingLastPathComponent(),
                     folderName: chosen.lastPathComponent, inPlace: true))
@@ -217,11 +225,14 @@ struct UpgradeCopyFlow {
             }
             host.clearJournal()
         }
+        var made = false
         do {
             if !dest.inPlace { try? fm.removeItem(at: target) }   // one a crash left
             try fm.createDirectory(at: target, withIntermediateDirectories: false)
+            made = true
             try Data().write(to: target.appendingPathComponent(ProjectCopy.unfinishedMarker))
         } catch {
+            if made { try? fm.removeItem(at: target) }   // the folder this step made, empty
             host.clearJournal()
             if dest.inPlace, (error as NSError).code == CocoaError.fileWriteFileExists.rawValue {
                 throw Stop.exists(error.localizedDescription)

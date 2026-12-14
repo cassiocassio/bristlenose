@@ -191,6 +191,33 @@ struct ProjectCopyTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["Interviews"])
     }
 
+    @Test func aJournalWhoseDiskIsAwayIsKeptForTheNextLaunch() throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let journalURL = root.appendingPathComponent("project-copy.json")
+        let away = URL(fileURLWithPath: "/Volumes/bn-not-mounted-\(UUID().uuidString)/Interviews copy")
+        let row = UUID()
+        try ProjectCopyJournal.write(.init(staging: away.path, rowID: row), to: journalURL)
+        #expect(ProjectCopyJournal.recover(at: journalURL) == nil)
+        #expect(ProjectCopyJournal.read(at: journalURL)?.rowID == row)
+    }
+
+    @Test func cancelDuringTheLastFileStillCancels() throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try project(in: root)
+        let entries = try ProjectCopy.plan(source: source, isDataless: { _ in false })
+        let staging = root.appendingPathComponent(".Interviews copy.bristlenose-copy", isDirectory: true)
+        var copied = 0
+        // Cancel arrives once every entry has been copied, as it would during the last file.
+        #expect(throws: ProjectCopy.Failure.cancelled) {
+            try ProjectCopy.copy(entries, from: source, into: staging,
+                                 isCancelled: { copied >= entries.count },
+                                 progress: { _ in copied += 1 })
+        }
+        #expect(!FileManager.default.fileExists(atPath: staging.path))
+    }
+
     @Test func aJournalLeftByACrashRemovesOnlyTheStagingFolder() throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(at: root) }

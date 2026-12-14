@@ -51,7 +51,10 @@ final class AppUpgradeCopyHost: UpgradeCopyHost {
     var alreadyCopyingSentence: String { i18n.t("desktop.chrome.copyAlreadyInFlight") }
 
     func freeFolderName(for name: String, in parent: URL) -> String {
-        ProjectCopy.copyName(of: name, one: t("copyName"), numbered: t("copyNameNumbered")) { candidate in
+        // The kept grant first: without it every name looks free under the sandbox, and
+        // a second copy is sent to the save panel instead of being "copy 2" (review, 14 Dec).
+        CopyFolderGrants.use(parent)
+        return ProjectCopy.copyName(of: name, one: t("copyName"), numbered: t("copyNameNumbered")) { candidate in
             FileManager.default.fileExists(atPath: parent.appendingPathComponent(candidate).path)
                 || FileManager.default.fileExists(
                     atPath: ProjectCopy.stagingURL(for: parent.appendingPathComponent(candidate)).path)

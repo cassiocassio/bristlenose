@@ -249,6 +249,8 @@ enum ProjectCopy {
                 done += e.size
                 progress(Double(done) / total)
             }
+            // Cancel pressed during the last file still cancels (review, 14 Dec).
+            if isCancelled() { throw Failure.cancelled }
         } catch {
             try? fm.removeItem(at: staging)
             // The disk filled while copying (the check can't see what else is writing, and
@@ -416,6 +418,8 @@ struct ProjectCopyJournal: Codable, Equatable {
     }
 
     /// At launch: remove what an interrupted copy left, and return the sidebar row to drop.
+    /// Nil, with the journal kept, when it is there but couldn't be removed, or its disk is
+    /// out of reach: the row's bookmark is the next launch's way back in.
     /// Only a folder with the staging suffix, or holding the unfinished marker, is ever
     /// removed, so a damaged journal cannot point this at the researcher's work.
     @discardableResult
@@ -431,8 +435,15 @@ struct ProjectCopyJournal: Codable, Equatable {
                 try FileManager.default.removeItem(at: staging)
                 log.notice("copy: removed what an interrupted copy left")
             } catch {
+                // Kept, with its row, for the next launch: dropped, the half-made copy
+                // would stay on the disk with nothing pointing at it (review, 14 Dec).
                 log.error("copy: could not remove what an interrupted copy left: \(error.localizedDescription, privacy: .public)")
+                return nil
             }
+        } else if !FileManager.default.fileExists(atPath: staging.deletingLastPathComponent().path) {
+            // A disk that isn't there now: the copy may be on it, so try again next launch.
+            log.notice("copy: what an interrupted copy left is out of reach; trying again next launch")
+            return nil
         } else {
             log.notice("copy: an interrupted copy left nothing this app can see to remove")
         }

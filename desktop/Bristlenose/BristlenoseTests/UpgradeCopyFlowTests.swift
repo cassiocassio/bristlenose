@@ -294,6 +294,23 @@ struct UpgradeCopyFlowTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["Interviews"])
     }
 
+    @Test func aPlaceInsideTheOriginalBringsThePanelBack() async throws {
+        let root = try scratch()
+        let host = Host()
+        let source = try original(in: root)
+        let screens = Screens([.copy])
+        host.room = { _ in 0 }
+        screens.rooms = [.elsewhere]
+        let inside = URL(fileURLWithPath: source.path).appendingPathComponent("Interviews copy")
+        screens.locations = [inside, nil]
+        screens.rooms.append(.cancel)
+        #expect(await UpgradeCopyFlow(screens: screens, host: host).run(original: source) == .closed)
+        #expect(screens.shown == ["ask", "noRoom", "save:Interviews copy:no room",
+                                  "save:Interviews copy:no room", "noRoom"])
+        #expect(!FileManager.default.fileExists(atPath: inside.path))
+        #expect(host.rows.isEmpty && host.journal == nil)
+    }
+
     @Test func noRoomThenUpdateUpdatesTheOriginal() async throws {
         let host = Host()
         host.room = { _ in 0 }

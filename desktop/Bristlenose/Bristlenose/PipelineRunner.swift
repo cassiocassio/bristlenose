@@ -417,6 +417,13 @@ final class PipelineRunner: ObservableObject {
     /// True for the one caller that got the question.
     func takeUpgradeQuestion(_ id: UUID) -> Bool { asksBeforeUpgrade.remove(id) != nil }
 
+    /// Of those, the ones that were a Re-analyse: the run after the answer starts clean too.
+    private var cleanAfterUpgradeQuestion: Set<UUID> = []
+
+    func takeCleanAfterUpgradeQuestion(_ id: UUID) -> Bool {
+        cleanAfterUpgradeQuestion.remove(id) != nil
+    }
+
     /// Studies whose Analyse was asked for while their folder was still being copied: the
     /// analysis runs on the copy once it is in place (COPY × e14).
     private(set) var waitingForCopy: Set<UUID> = []
@@ -3123,6 +3130,7 @@ final class PipelineRunner: ObservableObject {
             // its folder says, and the window asks (Q1).
             leftBehind?.cancel()
             state[projectID] = nil
+            if currentClean { cleanAfterUpgradeQuestion.insert(projectID) }
             asksBeforeUpgrade.insert(projectID)
             if let project { scan(project: project) }
         case .treatAsFailure:

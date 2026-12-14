@@ -614,6 +614,7 @@ struct ContentView: View {
     /// "Work on a copy of this project?" for `id`, and, when Analyse asked, the analysis
     /// on whichever the researcher chose (docs/mockups/beta-copy-flow-logic.html).
     private func runUpgradeCopyFlow(for id: UUID, thenAnalyse: Bool) {
+        let clean = thenAnalyse && pipelineRunner.takeCleanAfterUpgradeQuestion(id)
         guard let original = projectIndex.projects.first(where: { $0.id == id }) else { return }
         upgradeFlowRunning = true
         let host = AppUpgradeCopyHost(
@@ -634,7 +635,8 @@ struct ContentView: View {
             }
             guard let target else { return }
             pipelineRunner.answerNextRun(forProjectPath: target.path)
-            pipelineRunner.start(project: target)
+            // A Re-analyse that stopped to ask is still a Re-analyse (review, 14 Dec).
+            pipelineRunner.start(project: target, clean: clean)
         }
     }
 

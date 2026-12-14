@@ -487,9 +487,18 @@ final class ProjectIndex: ObservableObject {
                                     relativeTo: nil, bookmarkDataIsStale: &stale)
                 }
             let accessing = scoped?.startAccessingSecurityScopedResource() ?? false
-            if let row = ProjectCopyJournal.recover(), projects.contains(where: { $0.id == row }) {
-                projects.removeAll { $0.id == row }
-                save()
+            if let row = ProjectCopyJournal.recover() {
+                if projects.contains(where: { $0.id == row }) {
+                    projects.removeAll { $0.id == row }
+                    save()
+                }
+            } else if projects.first(where: { $0.id == journal.rowID })?.bookmarkData == nil {
+                // No row to come back through: nothing a later launch could reach either.
+                // (A bookmark that didn't resolve is kept: its disk may be away.)
+                ProjectCopyJournal.clear()
+            } else {
+                // Kept for the next launch; until then nothing may start on the half-made copy.
+                ProjectCopy.markBeingMade([URL(fileURLWithPath: journal.staging, isDirectory: true)], true)
             }
             if accessing { scoped?.stopAccessingSecurityScopedResource() }
         }
@@ -1027,6 +1036,9 @@ final class ProjectIndex: ObservableObject {
     /// and an agent configured against the original would follow the copy.
     @discardableResult
     func captureStudyID(id: UUID, folder: URL) -> String? {
+        // A copy still being made has the original's marker until it is finished; a
+        // re-mint now would write into it mid-copy (review, 14 Dec).
+        guard !ProjectCopy.isBeingMade(folder.path) else { return nil }
         guard let index = projects.firstIndex(where: { $0.id == id }),
               var studyID = StudyMarker.read(folder: folder) else { return nil }
         if let other = projects.firstIndex(where: {

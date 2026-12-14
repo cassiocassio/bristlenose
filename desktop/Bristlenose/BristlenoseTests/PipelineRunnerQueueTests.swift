@@ -246,6 +246,21 @@ struct PipelineRunnerQueueTests {
         #expect(rig.launches.last?.clean == true, "the queued Re-analyse lost --clean")
     }
 
+    @Test func aReAnalyseThatStopsToAskIsStillCleanAfterTheAnswer() async {
+        let rig = Rig(); defer { rig.cleanUp() }
+        let a = rig.project("A"), b = rig.project("B")
+        for (project, clean) in [(a, true), (b, false)] {
+            rig.runner.start(project: project, clean: clean)
+            let launch = rig.launches.last!
+            launch.lines.yield(#"@study-startup-refused {"reason": "upgrade_needs_consent"}"#)
+            launch.exit(.exited(code: StudyStartupRefusal.exitCode))
+            await until { rig.runner.asksBeforeUpgrade.contains(project.id) }
+        }
+        #expect(rig.runner.takeCleanAfterUpgradeQuestion(a.id), "the Re-analyse lost --clean")
+        #expect(!rig.runner.takeCleanAfterUpgradeQuestion(a.id), "taken once")
+        #expect(!rig.runner.takeCleanAfterUpgradeQuestion(b.id), "an Analyse stays an Analyse")
+    }
+
     @Test func reAnalyseOfAStudyAlreadyQueuedIsKeptAndNeverUndone() async {
         let rig = Rig(); defer { rig.cleanUp() }
         let a = rig.project("A"), b = rig.project("B"), c = rig.project("C")

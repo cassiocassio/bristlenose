@@ -651,9 +651,13 @@ final class CopyMachinery: ObservableObject {
 
     nonisolated static func availableBytes(at url: URL) -> Int64? {
         let values = try? url.resourceValues(
-            forKeys: [.volumeAvailableCapacityForImportantUsageKey]
+            forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
         )
-        return values?.volumeAvailableCapacityForImportantUsage
+        // Some network and non-APFS volumes answer 0 for "important usage" (review, 14 Dec).
+        if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 {
+            return important
+        }
+        return values?.volumeAvailableCapacity.map(Int64.init)
     }
 
     /// Delete every successfully-written destination, best-effort. Logs

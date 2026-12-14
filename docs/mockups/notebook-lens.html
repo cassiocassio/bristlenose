@@ -4792,6 +4792,9 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
 .ex-switch .sw.off::after { left: 2px; }
 .ex-div { height: 1px; margin: 4px 10px; background: light-dark(rgba(0,0,0,.1), rgba(255,255,255,.12)); }
 .ex-row { display: flex; align-items: flex-start; gap: 10px; padding: 6px 12px; margin: 0 6px; border-radius: 6px; cursor: default; }
+.ex-burn { display: block; padding: 0 12px 6px 38px; font-size: 11px; cursor: default; }
+.ex-proposed { margin: 2px 8px; padding: 3px 8px; font-size: 11px; color: var(--bn-colour-muted); border-left: 3px solid light-dark(#a8925a, #8d7a50);
+  background: repeating-linear-gradient(135deg, light-dark(rgba(201,183,138,.35), rgba(107,95,68,.45)) 0 3px, transparent 3px 6px); }
 .ex-row:hover, .ex-sub:hover { background: light-dark(rgba(0,0,0,.06), rgba(255,255,255,.08)); }
 .ex-ico { width: 18px; flex: none; color: var(--bn-colour-accent); padding-top: 1px; }
 .ex-ico svg { width: 15px; height: 15px; display: block; }
@@ -5096,6 +5099,7 @@ html.bn-alt .mk-menu .mi .no-alt { display: none; }
     <li><b>Notebook:</b> type <code>/</code> for blocks and objects (filter by typing), <code>@</code> for people (the shipped person badge), <code>#</code> for tags (the shipped badge). <code># </code> at the start of a line makes a heading; Enter makes a new block; Backspace in an empty block removes it. Select text for B / I / H / highlighter. Drag a block by ⠿ to reorder.</li>
     <li><b>Outline</b> (right of the page): move the <b>window</b> slider. Wide: a readable outline in the margin. Medium: a strip of marks that opens on hover; click a heading to pin it, and the page moves aside rather than being covered. Narrow: a button at the top right. <b>Drag in the outline to reorder</b>: a heading takes its whole section with it; the content reflows and the moved blocks flash where they landed. You can also drop a card from the Quotes lens straight onto the outline. Keyboard: <code>⌥⌘↑</code> / <code>⌥⌘↓</code> moves the block (or section) you're typing in (Format ▸ Move Block Up / Down).</li>
     <li><b>Agent block:</b> marked in the agent's voice until you Accept it or type into it.</li>
+    <li><b>Master policy for Anonymise:</b> <code>docs/design-anonymise-global.md</code>. Proposed: Anonymise becomes one global, sticky preference shared by every export surface, the Notebook, agents and Settings; the toggle stays in the Export popover; each preview, hand-off and save step shows a read-only line (Participant names removed / included). Nothing built. The Anonymise tick in this mockup's hand-off sheets starts from the popover's switch because it is that same global preference (the shipped popover's switch is not yet sticky: it opens off each time).</li>
     <li><b>Publish</b> (toolbar, Notebook only): each item opens a preview of what that destination actually gets. Tick the anonymise box to see names drop to codes.</li>
   </ol>
 
@@ -6515,6 +6519,7 @@ function exportRows() {
   // exports it confused. File ▸ Export Report… still offers it from any lens.
   const rows = view === "notebook" ? [] : [["report", "Export Report…", "Self contained HTML", EX_ICONS.report, null]];
   if (view === "notebook") {
+    rows.push(["proposedNote", "Proposed, not shipped: the Notebook rows below", null, null, null]);
     // Owner, 3 Dec: the web export first, named so it never reads as the whole report's export.
     rows.push(["exportNotebook", "Export Notebook\u2026", "Self contained HTML", EX_ICONS.report, null,
       ["Export Notebook\u2026", "live", "Export", "Export Notebook"]]);
@@ -6530,13 +6535,14 @@ function exportRows() {
   if (view === "quotes") {
     rows.push(["copyQuotes", "Copy Quotes", "Lean — quote, code, name, timecode", EX_ICONS.copy, null]);
     rows.push(["saveSpreadsheet", "Save as Spreadsheet…", "Rich — 11 columns for sorting and analysis", EX_ICONS.sheet, null]);
-    rows.push(["extractClips", "Extract Video Clips", "Trimmed clip per quote", EX_ICONS.film, null]);
+    rows.push(["extractClips", "Extract Video Clips\u2026", "Trimmed clip per quote", EX_ICONS.film, null]);
+    rows.push(["burnSubtitles", "Burn Subtitles into Clips", null, null, null]); // the shipped checkbox under Extract Video Clips (ContentView.swift)
   }
   rows.push(null);
   rows.push(["miro", "Send to Miro…", "Quotes as stickies on a new board", EX_ICONS.miro, null]);
   return rows;
 }
-let exOpen = null;
+let exOpen = null, burnSubs = false;
 function drawExport() {
   const m = $("#mkExport");
   m.innerHTML =
@@ -6544,6 +6550,8 @@ function drawExport() {
     '<span class="sw' + (exportAnon ? "" : " off") + '" role="switch" aria-checked="' + exportAnon + '"></span></label><div class="ex-div"></div>' +
     exportRows().map((r, k) => {
       if (!r) return '<div class="ex-div"></div>';
+      if (r[0] === "proposedNote") return '<div class="ex-proposed">' + r[1] + "</div>";
+      if (r[0] === "burnSubtitles") return '<label class="ex-burn"><input type="checkbox"' + (burnSubs ? " checked" : "") + "> " + r[1] + "</label>";
       const open = exOpen === r[0];
       return '<div class="ex-row" data-k="' + k + '"><span class="ex-ico">' + r[3] + '</span><span class="ex-txt"><span>' + r[1] + "</span><small>" + r[2] + "</small></span>" +
         (r[4] ? '<span class="ex-chev' + (open ? " open" : "") + '">›</span>' : "") + "</div>" +
@@ -6561,6 +6569,8 @@ $("#pubBtn").addEventListener("click", e => {
 $("#mkExport").addEventListener("click", e => {
   e.stopPropagation();
   if (e.target.closest(".ex-switch")) { exportAnon = !exportAnon; drawExport(); return; }
+  if (e.target.closest(".ex-burn")) { burnSubs = !burnSubs; drawExport(); return; }
+  if (e.target.closest(".ex-proposed")) return;
   const sub = e.target.closest(".ex-sub");
   if (sub) {
     const r = exportRows()[+sub.dataset.k], it = r[4][+sub.dataset.j];

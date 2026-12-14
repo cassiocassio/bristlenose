@@ -1,272 +1,1404 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-color-theme="default">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Export — bringing macOS to parity (SPA reference + 2 native variants)</title>
+<title>Export menus: web dropdown, Mac popover, Mac menu bar (as shipped, with proposals labelled)</title>
 <style>
-  /* ───── Resolved Bristlenose warm-paper theme tokens (bristlenose/theme/) ───── */
-  :root {
-    --bn-colour-bg: #f5f0e6; --bn-colour-text: #1a1a1a; --bn-colour-border: #d4c9a8;
-    --bn-colour-muted: #5a7d9b; --bn-colour-accent: #1e3a5f; --bn-colour-quote-bg: #f0e9d8;
-    --bn-colour-shadow: rgba(30,20,10,0.12);
-    --bn-radius-md: 6px; --bn-space-sm: 0.35rem;
-    --bn-text-label: 0.8125rem; --bn-text-caption: 0.75rem;
-    --bn-font-body: -apple-system,"SF Pro Text","SF Pro",system-ui,"Inter","Segoe UI",sans-serif;
-    --bn-transition-fast: 120ms ease;
-  }
+/* Real design-system CSS, inlined whole or by line range from the tree. Each block is headed with its path. */
+/* ════ bristlenose/theme/tokens.css — lines 1–507 ════ */
+/* Design tokens — the single source of truth for all visual decisions.
+
+   This file contains STRUCTURAL tokens (layout, spacing, radii, transitions),
+   ANALYTICAL tokens (sentiment colours, codebook tag colours, heatmap), and
+   SEMANTIC ALIASES that name a decision rather than a value (the inline
+   edit-field set below). An alias points at a palette token, so it costs no
+   per-palette maintenance and cannot drift from the palette it borrows from.
+
+   TYPOGRAPHY tokens are in tokens-typography.css (web) / tokens-desktop.css (macOS).
+   COLOUR PALETTE tokens are in colors/palette-default.css and colors/palette-edo.css.
+
+   Override palette tokens with data-color-theme="<name>" on <html>.
+   Override platform tokens with data-platform="desktop" on <html>. */
+
+:root {
+    /* Sentiment colours (v0.7+ taxonomy) — analytical, NOT theme-overridable.
+       See docs/academic-sources.html for theoretical foundations. */
+
+    /* Negative sentiments */
+    --bn-sentiment-frustration: #ea580c;
+    --bn-sentiment-frustration-bg: #fff7ed;
+    --bn-sentiment-confusion: #dc2626;
+    /* Error text — sentiment-frustration (#ea580c) is a fill hue, only 3.56:1
+       on white as body text; this darker shade clears WCAG AA (4.5:1). */
+    --bn-colour-error-text: #c2410c;
+    --bn-sentiment-confusion-bg: #fef2f2;
+    --bn-sentiment-doubt: #7c3aed;
+    --bn-sentiment-doubt-bg: #f5f3ff;
+
+    /* Neutral (investigation flag) */
+    --bn-sentiment-surprise: #d97706;
+    --bn-sentiment-surprise-bg: #fffbeb;
+
+    /* Positive sentiments */
+    --bn-sentiment-satisfaction: #16a34a;
+    --bn-sentiment-satisfaction-bg: #f0fdf4;
+    --bn-sentiment-delight: #059669;
+    --bn-sentiment-delight-bg: #ecfdf5;
+    --bn-sentiment-confidence: #2563eb;
+    --bn-sentiment-confidence-bg: #eff6ff;
+
+    /* Analysis heatmap — OKLCH colour ramp tokens */
+    --bn-heat-frustration-h: 55;
+    --bn-heat-confusion-h: 30;
+    --bn-heat-doubt-h: 295;
+    --bn-heat-surprise-h: 75;
+    --bn-heat-satisfaction-h: 155;
+    --bn-heat-delight-h: 170;
+    --bn-heat-confidence-h: 260;
+    --bn-heat-chroma: 0.12;
+    --bn-heat-l-min: 95%;
+    --bn-heat-l-max: 45%;
+    --bn-heat-depleted-h: 75;
+    --bn-heat-depleted-chroma: 0.08;
+
+    /* Codebook user-tag colours — OKLCH v5 pentadic palette.
+       5 sets at ~72° hue anchors, ±25° per set, ~12° steps.
+       Light mode: washed (pale bg, dark text).
+       Dark mode: saturated (mid-dark bg, white text).
+       See immutable-chasing-patterson plan for rationale. */
+
+    /* UX set (blue, H=225-275, anchor 250) */
+    --bn-ux-1-bg: oklch(94% 0.03 225);
+    --bn-ux-2-bg: oklch(94% 0.03 237);
+    --bn-ux-3-bg: oklch(94% 0.03 250);
+    --bn-ux-4-bg: oklch(94% 0.03 263);
+    --bn-ux-5-bg: oklch(94% 0.03 275);
+
+    /* Emotion set (red-pink, H=340-40, anchor 10) */
+    --bn-emo-1-bg: oklch(94% 0.03 340);
+    --bn-emo-2-bg: oklch(94% 0.03 352);
+    --bn-emo-3-bg: oklch(94% 0.03 4);
+    --bn-emo-4-bg: oklch(94% 0.03 16);
+    --bn-emo-5-bg: oklch(94% 0.03 28);
+    --bn-emo-6-bg: oklch(94% 0.03 40);
+
+    /* Task set (green-teal, H=130-180, anchor 155) */
+    --bn-task-1-bg: oklch(94% 0.03 130);
+    --bn-task-2-bg: oklch(94% 0.03 142);
+    --bn-task-3-bg: oklch(94% 0.03 155);
+    --bn-task-4-bg: oklch(94% 0.03 168);
+    --bn-task-5-bg: oklch(94% 0.03 180);
+
+    /* Trust set (purple, H=275-325, anchor 300) */
+    --bn-trust-1-bg: oklch(94% 0.03 275);
+    --bn-trust-2-bg: oklch(94% 0.03 287);
+    --bn-trust-3-bg: oklch(94% 0.03 300);
+    --bn-trust-4-bg: oklch(94% 0.03 313);
+    --bn-trust-5-bg: oklch(94% 0.03 325);
+
+    /* Opportunity set (amber, H=50-100, anchor 75) */
+    --bn-opp-1-bg: oklch(94% 0.03 50);
+    --bn-opp-2-bg: oklch(94% 0.03 62);
+    --bn-opp-3-bg: oklch(94% 0.03 75);
+    --bn-opp-4-bg: oklch(94% 0.03 88);
+    --bn-opp-5-bg: oklch(94% 0.03 100);
+
+    /* Sentiment set — numeric aliases for the codebook colour system.
+       Maps index-based getTagBg() to the existing named sentiment vars. */
+    --bn-sentiment-1-bg: var(--bn-sentiment-frustration-bg);
+    --bn-sentiment-2-bg: var(--bn-sentiment-confusion-bg);
+    --bn-sentiment-3-bg: var(--bn-sentiment-doubt-bg);
+    --bn-sentiment-4-bg: var(--bn-sentiment-surprise-bg);
+    --bn-sentiment-5-bg: var(--bn-sentiment-satisfaction-bg);
+    --bn-sentiment-6-bg: var(--bn-sentiment-delight-bg);
+    --bn-sentiment-7-bg: var(--bn-sentiment-confidence-bg);
+
+    /* Custom / ungrouped */
+    --bn-custom-bg: oklch(94% 0.005 260);
+
+    /* Group card background tints (very subtle set tint for codebook panel) */
+    --bn-group-ux:        oklch(97% 0.015 250);
+    --bn-group-emo:       oklch(97% 0.015 10);
+    --bn-group-task:      oklch(97% 0.015 155);
+    --bn-group-trust:     oklch(97% 0.015 300);
+    --bn-group-opp:       oklch(97% 0.015 75);
+    --bn-group-sentiment: oklch(97% 0.010 200);
+
+    /* Micro histogram bar colours (slightly more saturated than badge bg) */
+    --bn-bar-ux:        oklch(70% 0.08 250);
+    --bn-bar-emo:       oklch(70% 0.08 10);
+    --bn-bar-task:      oklch(70% 0.06 155);
+    --bn-bar-trust:     oklch(70% 0.07 300);
+    --bn-bar-opp:       oklch(72% 0.07 75);
+    --bn-bar-sentiment: oklch(65% 0.06 200);
+
+    /* Set indicator dots (saturated anchors for codebook panel) */
+    --bn-set-ux-dot: oklch(50% 0.12 250);
+    --bn-set-emo-dot: oklch(50% 0.12 10);
+    --bn-set-task-dot: oklch(50% 0.10 155);
+    --bn-set-trust-dot: oklch(50% 0.11 300);
+    --bn-set-opp-dot: oklch(52% 0.11 75);
+
+    /* Legacy sentiment colours (deprecated — kept for backward compat) */
+    --bn-colour-confusion: var(--bn-sentiment-confusion);
+    --bn-colour-confusion-bg: var(--bn-sentiment-confusion-bg);
+    --bn-colour-frustration: var(--bn-sentiment-frustration);
+    --bn-colour-frustration-bg: var(--bn-sentiment-frustration-bg);
+    --bn-colour-delight: var(--bn-sentiment-delight);
+    --bn-colour-delight-bg: var(--bn-sentiment-delight-bg);
+
+    /* Layout */
+    --bn-max-width: 52rem;
+    --bn-quote-max-width: 23rem;   /* card reading measure — ~5 words/line */
+    --bn-grid-gap: 1.25rem;        /* gap between grid columns */
+    --bn-flow-tolerance: 5em;      /* grid-lanes masonry: how much height imbalance
+                                      to tolerate before breaking reading order.
+                                      Safari 26.4+ only. Provisional — tuned on the
+                                      Phase-1 mockup, pending real-corpus validation. */
+    --bn-toolbar-height: 3rem;
+
+    /* Sidebar layout (serve-mode dual-sidebar with resizable panels) */
+    --bn-sidebar-width: 280px;   /* default panel width */
+    --bn-sidebar-min: 200px;     /* minimum resize bound */
+    --bn-sidebar-max: 480px;     /* maximum resize bound */
+    --bn-rail-width: 36px;       /* collapsed icon rail width */
+    --bn-minimap-width: 5rem;    /* minimap column incl. breathing room (80px; ~56px content + 12px each side) */
+    --bn-overlay-duration: 0.3s;   /* overlay open/close animation speed */
+
+    /* Dialogs (atoms/modal.css, components/Dialog.tsx) — the macOS sheet, measured
+       24 Oct 2026 from a stock Save sheet in light mode on macOS 27: the window
+       behind is pulled towards a light grey rather than covered in black (no
+       blur), the sheet has a ~20 pt radius and a shadow offset downward, and it
+       slides 32 pt down into place while it fades in. Dark values below are
+       a judgement, not a measurement. */
+    --bn-overlay-scrim: rgb(170 170 170 / 0.59);
+    --bn-overlay-z: 1000;
+    --bn-toast-z: 1100;                     /* a notification stays above a dialog */
+    --bn-modal-bg: var(--bn-colour-bg);
+    --bn-modal-radius: 20px;
+    --bn-modal-hairline: rgb(0 0 0 / 0.1);
+    --bn-modal-shadow-colour: rgb(0 0 0 / 0.3);
+    --bn-modal-shadow: 0 0 0 1px var(--bn-modal-hairline), 0 10px 40px var(--bn-modal-shadow-colour);
+    --bn-modal-offset: 32px;                /* the sheet drops this far into place */
+    --bn-modal-enter: 230ms;                /* the drop, and the backdrop dimming */
+    --bn-modal-enter-fade: 100ms;           /* solid early; the drop carries on */
+    --bn-modal-enter-ease: cubic-bezier(0, 0, 0.58, 1);
+    --bn-modal-exit: 240ms;                 /* rise, fade and backdrop together, linear */
+    /* Native-looking controls in a dialog: the segmented control's track and raised segment, and
+       the round help button, in the system's own greys (the Mac sheet draws the real ones). Not
+       palette colours: they are the platform's, the same in every palette. Dark below. */
+    --bn-control-track: #e8e8ed;
+    --bn-control-raised-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+    --bn-help-button-bg: #e8e8ea;
+    --bn-help-button-bg-hover: #dcdcdf;
+    --bn-help-button-bg-active: #cfcfd3;
+    --bn-help-button-ink: #1d1d1f;
+    --bn-help-button-size: 26px;
+    --bn-gutter-left: 2rem;        /* gap: rail/sidebar → center content */
+    --bn-gutter-right: 0.5rem;     /* gap: center content → minimap column */
+
+    /* (--bn-first-baseline retired 25 Jul 2026. It was a cross-seam datum
+       aligning webview baselines to the native sidebar's "Project" row — an
+       alignment the red-background test proved unrealisable (the webview's
+       layout viewport starts at the toolbar seam, below that native baseline).
+       With the toolbar-inset residual now 0, content and the flanking inspector
+       share one web-internal datum of --bn-space-xl below the seam; the base
+       .tag-sidebar bleed and the body top-pad already agree. See
+       organisms/sidebar.css § "First-baseline datum".) */
+
+    /* Breakpoints — reference values for @media queries across the system.
+       CSS @media can't consume var(), so use these values directly in
+       media queries and reference the token name in a comment.
+       When adding a new media query, pick from this list or add a new entry. */
+    --bn-breakpoint-compact:  500px;   /* help overlay, single-column fallback */
+    --bn-breakpoint-toolbar:  600px;   /* toolbar collapse (planned) */
+    --bn-breakpoint-content:  1100px;  /* transcript annotation margin layout */
+    --bn-breakpoint-wide:     1400px;  /* 16"+ / wide displays — dashboard featured quotes go to 5 across */
+
+    /* Spacing scale */
+    --bn-space-xs: 0.15rem;
+    --bn-space-sm: 0.35rem;
+    --bn-space-md: 0.75rem;
+    --bn-space-lg: 1.5rem;
+    --bn-space-xl: 2rem;
+    --bn-space-2xl: 3rem;
+
+    /* Signals lens — semantic spacing aliases. The card keeps one generous
+       reading rhythm even when it is one member of a compound location. */
+    --bn-signal-card-inset: var(--bn-space-2xl);
+    --bn-signal-card-section-gap: var(--bn-space-xl);
+    --bn-signal-card-evidence-gap: var(--bn-space-md);
+    --bn-signal-card-quote-inset: var(--bn-space-md);
+    --bn-signal-card-footer-gap: var(--bn-space-lg);
+    --bn-signal-card-assertion-gap: var(--bn-space-sm);
+
+    /* "New"-material marker (atoms/badge.css .bn-new-badge, the Contents dot in
+       organisms/sidebar.css). One green, two strengths: translucent highlighter
+       ink behind the word, and the solid green of the Contents dot. The word
+       is a dark green ink on the highlighter. Chosen 1 Dec 2026 in
+       docs/mockups/new-badge-led-decay.html; dark values in the block below. */
+    --bn-colour-new-highlight: #75fb4c;
+    --bn-colour-new-ink: rgb(117 251 76 / 0.55);        /* the highlighter, light paper */
+    --bn-colour-new-ink-pool: rgb(117 251 76 / 0.69);   /* ink pooled where the nib lands and lifts */
+    --bn-colour-new-ink-streak: rgb(117 251 76 / 0.09); /* felt streaks along the stroke */
+    --bn-colour-new-highlight-text: #0e5a24;            /* 7.0:1 on the ink over white */
+    /* The dismiss fade: a capacitor discharging through an LED. Brightness
+       falls as e^(-t/τ) and stops at the LED's forward voltage, τ = 230 ms,
+       dark at 277 ms. The curve itself is the bn-new-discharge keyframes. */
+    --bn-new-discharge-duration: 277ms;
+    --bn-new-dot-size: 7px;                             /* the sidebar status dot's size */
+
+    /* Radii */
+    --bn-radius-sm: 3px;
+    --bn-radius-md: 6px;
+    --bn-radius-lg: 8px;
+    --bn-radius-pill: 999px;
+
+    /* ── Inline edit fields — READ THIS BEFORE STYLING A NEW ONE ──────────
+     *
+     * An inline edit field is a piece of text the researcher can click into
+     * and retype: a theme heading, a session name, a code group's title, a
+     * code. There are exactly TWO treatments and the choice is mechanical,
+     * decided by the GROUND the field sits on, not by which lens you are in:
+     *
+     *   field on page background  →  --bn-field-edit-fill-on-page  (tints up)
+     *   field on a tinted surface →  --bn-field-edit-fill-on-tint  (blanks to
+     *                                                               neutral)
+     *
+     * Both carry --bn-field-edit-edge at 1px. The fill inverts because the
+     * ground does; the edge never changes, so the signal is one signal.
+     * Border or outline is yours to pick — outline for a span in running
+     * prose (it costs no layout and will not reflow the line), border for
+     * something that already has a box. That is a mechanism, not a meaning.
+     *
+     * DO NOT invent a third fill. Two surfaces got one each before these
+     * tokens existed (a quote-bg tint, a page-bg blank) and two more got
+     * nothing at all, which is how "is this field live?" came to have four
+     * answers on one screen.
+     *
+     * THE ONE EXEMPTION is quote cropping — `.crop-editable` and the bracket
+     * handles in molecules/editable-text.css. That is not "edit this text",
+     * it is "move this boundary", it was designed as a single signal with the
+     * burnt-amber brackets, and it keeps --bn-colour-crop-bg. Do not reach
+     * for that yellow for anything else, and do not restyle crop to match
+     * these: a different verb is allowed a different look. The token was
+     * called --bn-colour-editing-bg until 20 Sep 2026; it was renamed
+     * because a token named for a state it must not be used in is how the
+     * four-answers-on-one-screen problem started. */
+    --bn-field-edit-edge: var(--bn-colour-accent);
+    --bn-field-edit-fill-on-page: var(--bn-colour-quote-bg);
+    --bn-field-edit-fill-on-tint: var(--bn-colour-bg);
+    --bn-field-edit-radius: var(--bn-radius-sm);
+    --bn-field-edit-offset: 1px;
+
+    /* Section-divider keyline — the colour of the h2 / .section-heading /
+       .framework-section-header bottom rules and the header <hr>. Aliases
+       --bn-colour-border by default (visible); set to `transparent`
+       (globally here, or per-surface) to hide every section divider WITHOUT
+       moving anything — the 1px box still lays out, it just stops painting.
+       The reversible borders-off experiment. Table-header (th) rules keep
+       --bn-colour-border (data-grid chrome, not a section divider).
+       See docs/design-lens-template.md § Keylines. */
+    --bn-colour-keyline: var(--bn-colour-border);
+
+    /* Transitions */
+    --bn-transition-fast: 0.15s ease;
+    --bn-transition-normal: 0.2s ease;
+    --bn-transition-slow: 0.3s ease;
+
+    /* Focus Mode — the distraction-free reading state (templates/focus-mode.css,
+       docs/design-focus-mode.md). Structural, NOT palette-overridable: the whole
+       transform is colour-free by design, which is what lets it compose with
+       every palette × appearance with zero per-palette overrides. Deliberately
+       here and not in colors/_contract.css — a Focus token in the contract would
+       oblige every future palette author to answer a question the feature
+       doesn't ask. "Dusk, not a light-switch": no overshoot, no bounce — the
+       wrong register for reading evidence. */
+    --bn-focus-ghost-opacity: 0.14;
+    --bn-focus-heading-opacity: 0.4;
+    --bn-focus-dur: 320ms;
+    --bn-focus-ease: ease-in-out;
+    /* How much of a receded card's outline survives — the border is mixed
+       toward transparent by the remainder. One number for both lenses (the
+       quote card's left edge, the signal card's box and fused seam); it was a
+       literal 40% in two places until the Signals lens made it three. */
+    --bn-focus-outline-mix: 40%;
+
+    /* Arrival — the "you are here" cue on the thing a link landed on: a
+       transcript paragraph, a quote card, a group heading
+       (atoms/arrival.css, docs/design-arrival-flash.md). Seconds, not the
+       Acknowledge range, because the eye is still travelling when it starts.
+       Structural, like Focus: the colour is an alias of the palette's
+       highlight, so every palette × appearance answers through the contract
+       it already keeps. */
+    --bn-arrival-colour: var(--bn-colour-highlight);
+    --bn-arrival-duration: 5s;
+    --bn-arrival-easing: ease-out;
+
+    /* Tentative — what a proposal wears while nobody has decided it: an AutoCode
+       tag on a quote card or in Screens (atoms/badge.css .badge-proposed), the
+       review dialog's tentative counter and a row's tag that Apply would leave
+       tentative (molecules/threshold-review.css), and a name the pipeline
+       proposed and nobody has confirmed (molecules/person-badge.css
+       .bn-person-proposed, keyline only, owner 26 Nov). One line for all four:
+       dotted, not dashed, because the dots are less aggressive (owner, 25 Nov
+       2026, set in the keyline lab at /report/keyline-lab, which tunes these
+       tokens in place). currentColor resolves on the element that draws the
+       line, so each tag keeps its own ink. The tag rests at the opacity; while a
+       run lands it breathes down to the pulse low and up to the pulse high, then
+       calms back to rest (D8, docs/design-autocode-landing-plan.md). The counter
+       pulses between the same two. */
+    --bn-tentative-keyline: 1px dotted currentColor;
+    --bn-tentative-opacity: 0.72;
+    --bn-tentative-pulse-low: 0.5;
+    --bn-tentative-pulse-high: 0.78;
+
+    /* Thinking-shimmer — the "work in progress" travelling-sheen for text.
+       Shared cross-surface spec, locked 18 Jul 2026 (docs/design-motion.md
+       §4.7.1). Consuming surfaces set --bn-shimmer-base (resting text colour)
+       and --bn-shimmer-peak (the pole the band moves toward: white where text
+       is dark, the surface background where text is light) so the sheen has
+       headroom in every theme. See atoms/shimmer.css. */
+    --bn-shimmer-contrast: 5%;    /* band peak = 5% from base toward the peak pole */
+    --bn-shimmer-band: 34%;       /* feathered band width, as % of the gradient */
+    --bn-shimmer-angle: 100deg;   /* slight off-horizontal tilt */
+    --bn-shimmer-sweep: 1800ms;   /* travel time (documentation; keyframe encodes the split) */
+    --bn-shimmer-gap: 900ms;      /* dark hold between sweeps (documentation) */
+    --bn-shimmer-period: 2700ms;  /* sweep + gap — the animation duration */
+    --bn-shimmer-easing: ease-in-out;
+
+    /* Block shimmer and ghost (docs/design-motion.md §4.7.2). Contrast follows area: slabs
+       (thumbnail, card) take a third of the text value; small shapes (sparkline bars, the
+       4.5px strip) take 8%, because a third-contrast sweep cannot be seen on so few pixels.
+       The peak is a translucent ink tint laid OVER the element's own fill. */
+    --bn-skeleton-base: var(--bn-colour-badge-bg);
+    --bn-skeleton-contrast: 2.7%;
+    --bn-skeleton-contrast-small: 8%;
+    --bn-skeleton-peak: color-mix(in srgb, var(--bn-colour-text) var(--bn-skeleton-contrast), transparent);
+    --bn-skeleton-peak-small: color-mix(in srgb, var(--bn-colour-text) var(--bn-skeleton-contrast-small), transparent);
+
+    /* Legacy aliases — used by inline styles in generated HTML.
+       Theme authors: override the --bn-* versions above;
+       these aliases follow automatically. */
+    --font-body: var(--bn-font-body);
+    --font-mono: var(--bn-font-mono);
+    --colour-bg: var(--bn-colour-bg);
+    --colour-text: var(--bn-colour-text);
+    --colour-muted: var(--bn-colour-muted);
+    --colour-border: var(--bn-colour-border);
+    --colour-accent: var(--bn-colour-accent);
+    --colour-quote-bg: var(--bn-colour-quote-bg);
+    --colour-badge-bg: var(--bn-colour-badge-bg);
+    --colour-badge-text: var(--bn-colour-badge-text);
+    --colour-confusion: var(--bn-colour-confusion);
+    --colour-frustration: var(--bn-colour-frustration);
+    --colour-delight: var(--bn-colour-delight);
+    --colour-suggestion: var(--bn-colour-suggestion);
+    --max-width: var(--bn-max-width);
+}
+
+/* Dark mode overrides for analytical tokens.
+   Palette colours are handled in their own palette-*.css files. */
+
+@supports (color: light-dark(#000, #fff)) {
+    :root {
+        color-scheme: light dark;
+
+        /* "New" marker on dark paper: thinner ink, a pale green word (a dark
+           green would vanish here; 5.8:1 on the ink over #1c1c1c). */
+        --bn-colour-new-ink:            light-dark(rgb(117 251 76 / 0.55), rgb(117 251 76 / 0.32));
+        --bn-colour-new-ink-pool:       light-dark(rgb(117 251 76 / 0.69), rgb(117 251 76 / 0.46));
+        --bn-colour-new-highlight-text: light-dark(#0e5a24, #c4f7b4);
+
+        /* Native-looking dialog controls (see the light values above) */
+        --bn-control-track:          light-dark(#e8e8ed, #2c2c30);
+        --bn-help-button-bg:         light-dark(#e8e8ea, #3a3a3c);
+        --bn-help-button-bg-hover:   light-dark(#dcdcdf, #48484a);
+        --bn-help-button-bg-active:  light-dark(#cfcfd3, #545456);
+        --bn-help-button-ink:        light-dark(#1d1d1f, #f5f5f7);
+
+        /* Sentiment colours (v0.7+ taxonomy) — foreground hues lighter on dark */
+        --bn-sentiment-frustration:      light-dark(#ea580c, #fb923c);
+        --bn-sentiment-frustration-bg:   light-dark(#fff7ed, #2d1d0e);
+        --bn-sentiment-confusion:        light-dark(#dc2626, #f87171);
+        --bn-colour-error-text:          light-dark(#c2410c, #fb923c);
+        --bn-sentiment-confusion-bg:     light-dark(#fef2f2, #2d1515);
+        --bn-sentiment-doubt:            light-dark(#7c3aed, #a78bfa);
+        --bn-sentiment-doubt-bg:         light-dark(#f5f3ff, #1e1533);
+        --bn-sentiment-surprise:         light-dark(#d97706, #fbbf24);
+        --bn-sentiment-surprise-bg:      light-dark(#fffbeb, #2d2305);
+        --bn-sentiment-satisfaction:     light-dark(#16a34a, #4ade80);
+        --bn-sentiment-satisfaction-bg:  light-dark(#f0fdf4, #0f2918);
+        --bn-sentiment-delight:          light-dark(#059669, #34d399);
+        --bn-sentiment-delight-bg:       light-dark(#ecfdf5, #0d261c);
+        --bn-sentiment-confidence:       light-dark(#2563eb, #60a5fa);
+        --bn-sentiment-confidence-bg:    light-dark(#eff6ff, #111d2e);
+
+        /* Analysis heatmap — dark mode overrides */
+        --bn-heat-chroma: light-dark(0.12, 0.10);
+        --bn-heat-l-min: light-dark(95%, 30%);
+        --bn-heat-l-max: light-dark(45%, 75%);
+        --bn-heat-depleted-chroma: light-dark(0.08, 0.06);
+
+        /* Codebook user-tag colours — dark mode: saturated bg, white text */
+        --bn-ux-1-bg: light-dark(oklch(94% 0.03 225), oklch(50% 0.12 225));
+        --bn-ux-2-bg: light-dark(oklch(94% 0.03 237), oklch(48% 0.11 237));
+        --bn-ux-3-bg: light-dark(oklch(94% 0.03 250), oklch(53% 0.12 250));
+        --bn-ux-4-bg: light-dark(oklch(94% 0.03 263), oklch(55% 0.10 263));
+        --bn-ux-5-bg: light-dark(oklch(94% 0.03 275), oklch(49% 0.11 275));
+        --bn-emo-1-bg: light-dark(oklch(94% 0.03 340), oklch(50% 0.12 340));
+        --bn-emo-2-bg: light-dark(oklch(94% 0.03 352), oklch(48% 0.11 352));
+        --bn-emo-3-bg: light-dark(oklch(94% 0.03 4), oklch(53% 0.10 4));
+        --bn-emo-4-bg: light-dark(oklch(94% 0.03 16), oklch(49% 0.12 16));
+        --bn-emo-5-bg: light-dark(oklch(94% 0.03 28), oklch(55% 0.10 28));
+        --bn-emo-6-bg: light-dark(oklch(94% 0.03 40), oklch(51% 0.11 40));
+        --bn-task-1-bg: light-dark(oklch(94% 0.03 130), oklch(50% 0.10 130));
+        --bn-task-2-bg: light-dark(oklch(94% 0.03 142), oklch(48% 0.09 142));
+        --bn-task-3-bg: light-dark(oklch(94% 0.03 155), oklch(53% 0.09 155));
+        --bn-task-4-bg: light-dark(oklch(94% 0.03 168), oklch(49% 0.10 168));
+        --bn-task-5-bg: light-dark(oklch(94% 0.03 180), oklch(51% 0.09 180));
+        --bn-trust-1-bg: light-dark(oklch(94% 0.03 275), oklch(50% 0.11 275));
+        --bn-trust-2-bg: light-dark(oklch(94% 0.03 287), oklch(48% 0.10 287));
+        --bn-trust-3-bg: light-dark(oklch(94% 0.03 300), oklch(53% 0.10 300));
+        --bn-trust-4-bg: light-dark(oklch(94% 0.03 313), oklch(49% 0.11 313));
+        --bn-trust-5-bg: light-dark(oklch(94% 0.03 325), oklch(51% 0.10 325));
+        --bn-opp-1-bg: light-dark(oklch(94% 0.03 50), oklch(52% 0.11 50));
+        --bn-opp-2-bg: light-dark(oklch(94% 0.03 62), oklch(50% 0.10 62));
+        --bn-opp-3-bg: light-dark(oklch(94% 0.03 75), oklch(54% 0.12 75));
+        --bn-opp-4-bg: light-dark(oklch(94% 0.03 88), oklch(48% 0.10 88));
+        --bn-opp-5-bg: light-dark(oklch(94% 0.03 100), oklch(51% 0.11 100));
+        --bn-custom-bg: light-dark(oklch(94% 0.005 260), oklch(52% 0.02 260));
+        /* Group card background tints */
+        --bn-group-ux:        light-dark(oklch(97% 0.015 250), oklch(22% 0.025 250));
+        --bn-group-emo:       light-dark(oklch(97% 0.015 10),  oklch(22% 0.025 10));
+        --bn-group-task:      light-dark(oklch(97% 0.015 155), oklch(22% 0.020 155));
+        --bn-group-trust:     light-dark(oklch(97% 0.015 300), oklch(22% 0.025 300));
+        --bn-group-opp:       light-dark(oklch(97% 0.015 75),  oklch(22% 0.022 75));
+        --bn-group-sentiment: light-dark(oklch(97% 0.010 200), oklch(22% 0.015 200));
+
+        /* Micro histogram bar colours */
+        --bn-bar-ux:        light-dark(oklch(70% 0.08 250), oklch(55% 0.08 250));
+        --bn-bar-emo:       light-dark(oklch(70% 0.08 10),  oklch(55% 0.08 10));
+        --bn-bar-task:      light-dark(oklch(70% 0.06 155), oklch(55% 0.06 155));
+        --bn-bar-trust:     light-dark(oklch(70% 0.07 300), oklch(55% 0.07 300));
+        --bn-bar-opp:       light-dark(oklch(72% 0.07 75),  oklch(57% 0.07 75));
+        --bn-bar-sentiment: light-dark(oklch(65% 0.06 200), oklch(50% 0.06 200));
+
+        --bn-set-ux-dot: light-dark(oklch(50% 0.12 250), oklch(60% 0.10 250));
+        --bn-set-emo-dot: light-dark(oklch(50% 0.12 10), oklch(60% 0.10 10));
+        --bn-set-task-dot: light-dark(oklch(50% 0.10 155), oklch(60% 0.08 155));
+        --bn-set-trust-dot: light-dark(oklch(50% 0.11 300), oklch(60% 0.09 300));
+        --bn-set-opp-dot: light-dark(oklch(52% 0.11 75), oklch(62% 0.09 75));
+
+        /* Legacy aliases (deprecated) */
+        --bn-colour-confusion:        var(--bn-sentiment-confusion);
+        --bn-colour-confusion-bg:     var(--bn-sentiment-confusion-bg);
+        --bn-colour-frustration:      var(--bn-sentiment-frustration);
+        --bn-colour-frustration-bg:   var(--bn-sentiment-frustration-bg);
+        --bn-colour-delight:          var(--bn-sentiment-delight);
+        --bn-colour-delight-bg:       var(--bn-sentiment-delight-bg);
+
+        /* Dialogs in dark: the page dims towards black, and the sheet is a raised
+           surface, lighter than the page, with a light hairline, the way a dark
+           macOS sheet reads. Without the lift a dark card vanished into the dimmed
+           dark report (docs/mockups/modal-crash-way-out.html, dark frame). */
+        --bn-overlay-scrim:        light-dark(rgb(170 170 170 / 0.59), rgb(0 0 0 / 0.5));
+        --bn-modal-bg:             light-dark(var(--bn-colour-bg), color-mix(in srgb, var(--bn-colour-bg), white 9%));
+        --bn-modal-hairline:       light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14));
+        --bn-modal-shadow-colour:  light-dark(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.6));
+    }
+
+    /* Explicit overrides — lock theme regardless of OS preference */
+    [data-theme="light"]:root { color-scheme: light; }
+    [data-theme="dark"]:root  { color-scheme: dark; }
+}
+
+/* ════ bristlenose/theme/tokens-typography.css — lines 1–101 ════ */
+/* Typography tokens — web defaults (Inter Variable from Google Fonts).
+   Desktop overrides are in tokens-desktop.css.
+
+   Scale D — 8 stops. Semantic intent:
+   - label (13px) = app's voice (chrome, UI labels, navigation, context)
+   - body  (15px) = participant's voice (quote text, transcript segments)
+
+   Archive of previous scale: tokens-typography-v1.css */
+
+:root {
+    /* Font family — Inter Variable loaded from Google Fonts (see index.html).
+       Fallback chain: Segoe UI Variable (Win 11), Segoe UI (Win 10),
+       system-ui, SF Pro (macOS), CJK families. */
+    --bn-font-body: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system,
+        "Hiragino Kaku Gothic ProN", "Hiragino Sans",   /* macOS Japanese */
+        "Yu Gothic UI",                                  /* Windows Japanese */
+        "Malgun Gothic",                                 /* Windows Korean */
+        "Apple SD Gothic Neo",                           /* macOS Korean */
+        "Noto Sans CJK JP", "Noto Sans CJK KR",         /* Linux CJK */
+        sans-serif;
+    /* One mono stack for both scales (docs/design-monospace-roles.md §4, §6). No "SF Mono" by
+       name: it resolves only on Macs with Apple's developer download, so it made the developer's
+       view differ from every researcher's. WebKit reaches the system SF Mono via ui-monospace;
+       Chromium on a Mac has no ui-monospace and takes Menlo; Windows 11 Cascadia Mono, Windows 10
+       Consolas; Linux DejaVu. The generic is last and reached nowhere measured: it is Courier in
+       Chromium on a Mac and Courier New in Windows 10's Edge. */
+    --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    --bn-font-editorial: Georgia, "Times New Roman", serif;
+
+    /* Font weight scale — tuned for variable fonts (Inter, SF Pro, Segoe UI Variable).
+       On static fonts (Win 10 Segoe UI), 370/420→400 and 490→400 — acceptable degradation. */
+    --bn-weight-light: 370;      /* subordinate text (sidebar nav links, secondary lists) */
+    --bn-weight-normal: 420;     /* body text, descriptions, quote content */
+    --bn-weight-emphasis: 490;   /* headings, labels, section titles */
+    --bn-weight-starred: 520;    /* starred quotes — pop above emphasis, below strong */
+    --bn-weight-semibold: 600;   /* a chosen word in a text-only switch (picker scope) */
+    --bn-weight-strong: 700;     /* delete buttons, page title, action glyphs */
+
+    /* Icon stroke = the stem of the text beside it, as a fraction of the font size
+       (docs/design-icon-system.md § Weight; measured on Inter and SF Pro, which agree
+       to 2%). A context set in a heavier weight sets --bn-icon-stem beside its
+       font-weight. No light value: the SPA's Inter is served 400..700, so 370 renders 400. */
+    --bn-icon-stem-normal: 0.092;
+    --bn-icon-stem-emphasis: 0.106;
+    --bn-icon-stem-starred: 0.111;
+    --bn-icon-stem-semibold: 0.127;
+    --bn-icon-stem-strong: 0.146;
+    --bn-icon-stem: var(--bn-icon-stem-normal);
+
+    /* Monospace weights — three values, chosen against measured rendering on every face the
+       stack reaches (docs/design-monospace-roles.md §6). 400–490 is Regular in Menlo, Consolas
+       and Cascadia Mono and varies only in SF Mono; Windows matches the nearest weight, so
+       Consolas turns Bold at 550 and Cascadia SemiBold at 500. */
+    --bn-weight-mono: 400;          /* every mono role at rest */
+    --bn-weight-mono-tag: 460;      /* tags, light appearance: SF Mono +9%, Regular elsewhere; 400 in dark (below) */
+    --bn-weight-mono-emphasis: 560; /* the one step up (a path that names the screen): Bold in Menlo and Consolas */
+
+    /* Typography scale — 8 stops, size + line-height pairs.
+       Line-height decreases as size increases (Bringhurst principle:
+       large letterforms provide visual anchoring, need less leading). */
+    --bn-text-micro:       0.6rem;      /* 9.6px  — delete ×, confidence badges */
+    --bn-text-micro-lh:    1.2;
+    --bn-text-badge:       0.72rem;     /* 11.5px — badges, group headers, tag counts */
+    --bn-text-badge-lh:    1.3;
+    --bn-text-caption:     0.75rem;     /* 12px   — footnotes, footer, modal footer, kbd */
+    --bn-text-caption-lh:  1.4;
+    --bn-text-label:       0.8125rem;   /* 13px   — toolbar, filters, context, timecodes (app voice) */
+    --bn-text-label-lh:    1.45;
+    --bn-text-body:        0.9375rem;   /* 15px   — quote text, transcript segments (participant voice) */
+    --bn-text-body-lh:     1.5;
+    --bn-text-heading:     1.125rem;    /* 18px   — section headings, h3, modal titles */
+    --bn-text-heading-lh:  1.3;
+    --bn-text-title:       1.375rem;    /* 22px   — page titles, h2, logotype */
+    --bn-text-title-lh:    1.25;
+    --bn-text-display:     1.75rem;     /* 28px   — report h1 */
+    --bn-text-display-lh:  1.2;
+
+    /* Signal card finding hierarchy. The title is a compact app heading;
+       the claim is the generous editorial statement beneath it. */
+    --bn-text-signal-title: 0.9375rem;
+    --bn-text-signal-title-lh: 1.5;
+    --bn-track-signal-title: 0;
+    --bn-weight-signal-title: var(--bn-weight-strong);
+    --bn-text-signal-claim: 1.29375rem;
+    --bn-text-signal-claim-lh: 1.4;
+    --bn-track-signal-claim: -0.005em;
+    --bn-weight-signal-claim: 500;
+}
+
+/* Tags drop to Regular in the dark appearance: light text on a dark tint already reads heavier,
+   and dark tags measure 6.2–9.3:1 against light's 3.1–5.2:1 (docs/design-monospace-roles.md).
+   font-weight cannot follow light-dark(), so the token follows the two scopes the palettes use. */
+[data-theme="dark"] {
+    --bn-weight-mono-tag: var(--bn-weight-mono);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bn-weight-mono-tag: var(--bn-weight-mono);
+    }
+}
+
+/* ════ bristlenose/theme/colors/palette-default.css — lines 1–182 ════ */
+/* palette-default — Bristlenose's standard blue/grey colour theme.
+   This is the web-mode default palette, loaded as :root fallback.
+   Tokens defined here are overridden by any active [data-color-theme] palette.
+
+   To create a new theme: copy this file, change the selector to
+   [data-color-theme="your-theme"], and remap every token.
+   See _contract.css for the full list of required tokens. */
+
+:root,
+[data-color-theme="default"] {
+    /* Colour palette */
+    --bn-colour-bg: #ffffff;
+    --bn-colour-text: #1a1a1a;
+    --bn-colour-muted: #6b7280;
+    --bn-colour-border: #e5e7eb;
+    --bn-colour-accent: #007aff;
+    --bn-colour-hover: #e8f0fe;
+    --bn-colour-inspector-bg: #f9f9fa;          /* Inspector chrome — Xcode Tahoe's flat inspector tint (~2% off white) */
+
+    /* Semantic surfaces */
+    --bn-colour-quote-bg: #f9fafb;
+    --bn-colour-paper: #f6f7f8;                 /* Transcript ground: a cool neutral, 1.07:1 under the sheet */
+    --bn-colour-sheet: #ffffff;                 /* A quote lifted off the paper */
+    --bn-colour-badge-bg-paper: #ebedf0;        /* Badges on the paper (#f3f4f6 vanishes there) */
+    --bn-colour-badge-bg: #f3f4f6;
+    --bn-colour-badge-text: #374151;
+    --bn-colour-user-tag-bg: #f3f4f6;
+    --bn-colour-user-tag-text: #4b5563;
+    --bn-colour-crop-bg: #fffbe6;
+    --bn-crop-handle-colour: #c4850a;
+    --bn-crop-handle-hover: #a06d08;
+    --bn-colour-active-bg: #f0fdf4;
+    --bn-colour-highlight: #fef08a;
+
+    /* Destructive action */
+    --bn-colour-negative: #dc2626;
+
+    /* Success and caution — the other two semantic kinds */
+    --bn-colour-positive: #16a34a;
+    --bn-colour-warning: #f59e0b;
+    --bn-colour-positive-text: #15803d;
+    --bn-colour-warning-text: #b45309;
+
+    /* Playback-sync glow */
+    --bn-glow-colour: rgba(0, 122, 255, 0.06);
+    --bn-glow-colour-strong: rgba(0, 122, 255, 0.11);
+
+    /* Minimap */
+    --bn-minimap-quote: #e5e7eb;
+    --bn-minimap-heading: #b0b5bd;
+    --bn-minimap-viewport-bg: rgba(0, 122, 255, 0.15);
+    --bn-minimap-viewport-border: rgba(0, 122, 255, 0.3);
+
+    /* Transcript coverage bar */
+    --bn-coverage-report: #93b4f4;
+    --bn-coverage-moderator: #d97706;
+    --bn-coverage-omitted: #d1d5db;
+
+    /* Group card background tints */
+    --bn-group-none: #f9fafb;
+
+    /* Micro histogram bar — neutral */
+    --bn-bar-none: #d1d5db;
+
+    /* Interactive elements */
+    --bn-colour-border-hover: #d1d5db;
+    --bn-colour-icon-idle: #c9ccd1;
+    --bn-colour-starred: #999;
+    --bn-colour-shadow: rgba(0, 0, 0, 0.1);
+
+    /* Focus state */
+    --bn-focus-shadow: 0 3px 12px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05);
+    --bn-focus-ring: 0 0 0 2px rgba(0, 122, 255, 0.12);
+
+    /* Hover backgrounds */
+    --bn-hover-bg: rgba(0, 0, 0, 0.04);
+    --bn-hover-bg-subtle: rgba(0, 0, 0, 0.03);
+
+    /* Selection state */
+    --bn-selection-bg: #eef4fc;
+    --bn-selection-border: #007aff;
+    --bn-selection-bg-inactive: #e5e7eb;
+    --bn-selection-border-inactive: #9ca3af;
+    /* Sidebar nav selected-row capsule — NSColor unemphasizedSelectedContentBackgroundColor,
+       sampled (no canonical Apple hex; dynamic + vibrant composite). Re-sample at OS bumps. */
+    --bn-nav-selection-bg: #efefef;
+
+    /* Sidebar overlay */
+    --bn-overlay-shadow: 4px 0 16px rgba(0, 0, 0, 0.08);
+
+    /* Legacy aliases */
+    --bn-colour-suggestion: #007aff;
+    --bn-colour-suggestion-bg: #eff6ff;
+}
+
+/* Dark mode — uses light-dark() with the color-scheme property.
+   Browsers without light-dark() support (~13%) fall back to the
+   plain light values above. */
+
+@supports (color: light-dark(#000, #fff)) {
+    :root,
+    [data-color-theme="default"] {
+        /* Colour palette */
+        --bn-colour-bg:               light-dark(#ffffff, #1c1c1c);   /* Dark: the paper, the darkest surface of the ladder (10 L*). Everything else steps away from it: quote cards, then inspector chrome, then the native sidebar */
+        --bn-colour-text:             light-dark(#1a1a1a, #e5e7eb);
+        --bn-colour-muted:            light-dark(#6b7280, #9ca3af);
+        --bn-colour-border:           light-dark(#e5e7eb, #2d2d2d);
+        --bn-colour-accent:           light-dark(#007aff, #0a84ff);
+        --bn-colour-hover:            light-dark(#e8f0fe, #1e293b);
+        --bn-colour-inspector-bg:     light-dark(#f9f9fa, #212121);   /* Inspector chrome — dark: one step up from the quote cards (12.7 L* against 11.8), neutral grey with no hue */
+
+        /* Semantic surfaces */
+        --bn-colour-quote-bg:         light-dark(#f9fafb, #1f1f1f);   /* Dark: lifted off the paper (1.5 L*) but below the inspector chrome */
+        --bn-colour-paper:            light-dark(#f6f7f8, #1c1c1c);   /* Transcript ground; dark is the page itself */
+        --bn-colour-sheet:            light-dark(#ffffff, #252525);   /* A quote lifted: 1.07:1 / 1.11:1 off the paper */
+        --bn-colour-badge-bg-paper:   light-dark(#ebedf0, #252525);
+        --bn-colour-badge-bg:         light-dark(#f3f4f6, #252525);
+        --bn-colour-badge-text:       light-dark(#374151, #d1d5db);
+        --bn-colour-user-tag-bg:      light-dark(#f3f4f6, #252525);
+        --bn-colour-user-tag-text:    light-dark(#4b5563, #d1d5db);
+        --bn-colour-crop-bg:          light-dark(#fffbe6, #2a2614);
+        --bn-crop-handle-colour:      light-dark(#c4850a, #f0b830);
+        --bn-crop-handle-hover:       light-dark(#a06d08, #f5cc60);
+        --bn-colour-active-bg:        light-dark(#f0fdf4, #0f2918);
+        --bn-colour-highlight:        light-dark(#fef08a, #854d0e);
+        --bn-colour-cited-bg:         light-dark(#fef9c3, #3b2f05);
+
+        /* Playback-sync glow */
+        --bn-glow-colour:             light-dark(rgba(0, 122, 255, 0.06), rgba(10, 132, 255, 0.12));
+        --bn-glow-colour-strong:      light-dark(rgba(0, 122, 255, 0.11), rgba(10, 132, 255, 0.2));
+
+        /* Minimap */
+        --bn-minimap-quote:           light-dark(#e5e7eb, #333333);
+        --bn-minimap-heading:         light-dark(#b0b5bd, #555555);
+        --bn-minimap-viewport-bg:     light-dark(rgba(0, 122, 255, 0.15), rgba(10, 132, 255, 0.2));
+        --bn-minimap-viewport-border: light-dark(rgba(0, 122, 255, 0.3), rgba(10, 132, 255, 0.4));
+
+        /* Transcript coverage bar */
+        --bn-coverage-report:    light-dark(#93b4f4, #4a7ecf);
+        --bn-coverage-moderator: light-dark(#d97706, #fbbf24);
+        --bn-coverage-omitted:   light-dark(#d1d5db, #4b5563);
+
+        /* Group card — neutral */
+        --bn-group-none:      light-dark(#f9fafb, #1e1e1e);
+
+        /* Micro histogram bar — neutral */
+        --bn-bar-none:      light-dark(#d1d5db, #4b5563);
+
+        /* Destructive action */
+        --bn-colour-negative:         light-dark(#dc2626, #ef4444);
+
+        /* Success and caution */
+        --bn-colour-positive:         light-dark(#16a34a, #22c55e);
+        --bn-colour-warning:          light-dark(#f59e0b, #fbbf24);
+        /* Status text: the same two kinds as small text, 4.5:1 on the inspector tint */
+        --bn-colour-positive-text:    light-dark(#15803d, #22c55e);
+        --bn-colour-warning-text:     light-dark(#b45309, #fbbf24);
+
+        /* Interactive elements */
+        --bn-colour-border-hover:     light-dark(#d1d5db, #4b5563);
+        --bn-colour-icon-idle:        light-dark(#c9ccd1, #595959);
+        --bn-colour-starred:          light-dark(#999, #ccc);
+        --bn-colour-shadow:           light-dark(rgba(0,0,0,0.1), rgba(0,0,0,0.4));
+
+        /* Focus and selection */
+        --bn-focus-ring:              0 0 0 2px light-dark(rgba(0, 122, 255, 0.12), rgba(10, 132, 255, 0.2));
+        --bn-selection-bg:            light-dark(#eef4fc, #1a2838);
+        --bn-selection-border:        light-dark(#007aff, #0a84ff);
+        --bn-selection-bg-inactive:     light-dark(#e5e7eb, #262626);
+        --bn-selection-border-inactive: light-dark(#9ca3af, #4b5563);
+        --bn-nav-selection-bg:          light-dark(#efefef, #2b2b2b);
+
+        /* Hover backgrounds */
+        --bn-hover-bg:                light-dark(rgba(0,0,0,0.04), rgba(255,255,255,0.06));
+        --bn-hover-bg-subtle:         light-dark(rgba(0,0,0,0.03), rgba(255,255,255,0.04));
+
+        /* Legacy aliases (deprecated) */
+        --bn-colour-suggestion:       light-dark(#007aff, #0a84ff);
+        --bn-colour-suggestion-bg:    light-dark(#eff6ff, #111d2e);
+    }
+}
+
+/* ════ bristlenose/theme/colors/palette-edo.css — lines 1–195 ════ */
+/* palette-edo — Edo-period Japanese art colour theme.
+   Sampled from three artworks seen at the British Museum Samurai exhibition,
+   1 Mar 2026. See docs/mockups/edo-colour-palette.html for source analysis.
+
+   Pigments: rokusho (verdigris), sumi (iron-gall ink), cinnabar vermillion,
+   bero-ai (Prussian blue), yellow ochre.
+
+   Desktop default. Activate: data-color-theme="edo" on <html>.
+   Env/CLI: BRISTLENOSE_PALETTE=edo or --palette edo (canonical; BRISTLENOSE_COLOR_THEME
+   is the deprecated alias). Internal <html> attribute stays data-color-theme (glossary §Display settings).
+
+   ── v1 decisions (Jul 2026) ──
+   Accent uses Prussian blue's vivid UNDERTONE (#0f5c9e), not the dull masstone
+   sampled off aged prints — that masstone reads too low-chroma for links/icons/selection.
+   Dark accent is vivid blue (#4d9fe0), not verdigris. Background is bright Paper
+   White (#fdfbf7). Body ink is passport navy (#1b2230 / #e8e3d6 dark).
+
+   Alternatives considered — for future edo2/edo3 variants (explore in
+   docs/mockups/edo-theme-studio.html):
+     paper  — Snow White #fdfbf7, Warm off-white #f0e9d8, Washi Cream #ede5d1 (warmer/more washi)
+     accent — masstone Prussian #0f5c9e, midpoint #164e80, electric #2a7ac0; dark verdigris #7ba8a0
+     ink    — Sumi Black #1b2230 light / Sail Parchment #d4c9a8 dark; Moonlight #e4e6ea (cool dark ink)
+   Known follow-up: warm surfaces (quote-bg #f0e9d8, hover #ede5d1, badge #e8dfc9)
+   now read warmer against the brighter paper — revisit surface harmony next pass. */
+
+[data-color-theme="edo"] {
+    /* Colour palette — warm paper with indigo/verdigris accents */
+    --bn-colour-bg: #fdfbf7;                    /* Paper White — bright near-white */
+    --bn-colour-text: #1b2230;                   /* Passport navy — near-black, indigo whisper */
+    --bn-colour-muted: #4a698a;                  /* Storm Slate — atmospheric grey-blue (AA 4.5:1 on paper + quote-bg) */
+    --bn-colour-border: #d4c9a8;                 /* Sail Parchment — warm border */
+    --bn-colour-accent: #0f5c9e;                 /* Vivid Prussian — bero-ai undertone */
+    --bn-colour-hover: #ede5d1;                  /* Washi Cream tint — warm hover */
+    --bn-colour-inspector-bg: #f7f2e6;           /* Inspector chrome — warm washi; the mirror of Xcode's #f9f9fa (Apple cools the neutral, Edo warms the paper). One notch off Paper White, lighter than quote-bg so it reads as chrome not content */
+
+    /* Semantic surfaces */
+    --bn-colour-quote-bg: #f0e9d8;              /* Warm off-white */
+    --bn-colour-paper: #f7f2e6;                 /* Transcript ground: washi under Paper White */
+    --bn-colour-sheet: #fdfbf7;                 /* A quote lifted: Paper White, 1.08:1 off the washi */
+    --bn-colour-badge-bg-paper: #e8dfc9;        /* Edo's badge already reads on washi (1.19:1) */
+    --bn-colour-badge-bg: #e8dfc9;              /* Parchment badge */
+    --bn-colour-badge-text: #2d3654;            /* Court Indigo */
+    --bn-colour-user-tag-bg: #e8dfc9;
+    --bn-colour-user-tag-text: #3d4a5c;
+    --bn-colour-crop-bg: #f5ecd0;               /* Gold Ochre tint */
+    --bn-crop-handle-colour: #b5432a;           /* Vermillion */
+    --bn-crop-handle-hover: #8b3a3a;            /* Bengara Red */
+    --bn-colour-active-bg: #e8f0e4;             /* Pine Green tint */
+    --bn-colour-highlight: #c4a96a;             /* Gold Ochre highlight */
+
+    /* Destructive action — vermillion */
+    --bn-colour-negative: #b5432a;
+
+    /* Success — Pine Green (matsuba-iro), the hue active-bg already tints toward.
+       Caution — Gold Ochre, deepened for legibility on paper. */
+    --bn-colour-positive: #4a6b4a;
+    --bn-colour-warning: #a8842c;
+    --bn-colour-positive-text: #4a6b4a;
+    --bn-colour-warning-text: #866923;
+
+    /* Playback-sync glow — Prussian Blue based */
+    --bn-glow-colour: rgba(15, 92, 158, 0.08);
+    --bn-glow-colour-strong: rgba(15, 92, 158, 0.15);
+
+    /* Minimap — warm parchment tones */
+    --bn-minimap-quote: #d4c9a8;
+    --bn-minimap-heading: #9e8b6e;
+    --bn-minimap-viewport-bg: rgba(15, 92, 158, 0.12);
+    --bn-minimap-viewport-border: rgba(15, 92, 158, 0.25);
+
+    /* Transcript coverage bar */
+    --bn-coverage-report: #5a7d9b;
+    --bn-coverage-moderator: #c4a96a;
+    --bn-coverage-omitted: #d4c9a8;
+
+    /* Group card — neutral */
+    --bn-group-none: #f0e9d8;
+
+    /* Micro histogram bar — neutral */
+    --bn-bar-none: #c4b898;
+
+    /* Interactive elements */
+    --bn-colour-border-hover: #b8ad91;
+    --bn-colour-icon-idle: #b8ad91;
+    --bn-colour-starred: #9e8b6e;
+    --bn-colour-shadow: rgba(30, 20, 10, 0.12);
+
+    /* Focus state */
+    --bn-focus-shadow: 0 3px 12px rgba(30, 20, 10, 0.12), 0 0 0 1px rgba(30, 20, 10, 0.06);
+    --bn-focus-ring: 0 0 0 2px rgba(15, 92, 158, 0.15);
+
+    /* Hover backgrounds */
+    --bn-hover-bg: rgba(30, 20, 10, 0.05);
+    --bn-hover-bg-subtle: rgba(30, 20, 10, 0.03);
+
+    /* Selection state — Prussian Blue */
+    --bn-selection-bg: #e0e8f0;
+    --bn-selection-border: #0f5c9e;
+    --bn-selection-bg-inactive: #e8e2d4;
+    --bn-selection-border-inactive: #b8ad91;
+    /* Sidebar nav selected-row capsule — warm parchment grey (edo's native-grey analogue) */
+    --bn-nav-selection-bg: #e6ddc9;
+
+    /* Sidebar overlay */
+    --bn-overlay-shadow: 4px 0 16px rgba(30, 20, 10, 0.10);
+
+    /* Legacy aliases */
+    --bn-colour-suggestion: #0f5c9e;
+    --bn-colour-suggestion-bg: #e0e8f0;
+}
+
+/* Dark mode — Sumi Black bg, warm parchment text */
+
+@supports (color: light-dark(#000, #fff)) {
+    [data-color-theme="edo"] {
+        /* Colour palette */
+        --bn-colour-bg:               light-dark(#fdfbf7, #1a1816);
+        --bn-colour-text:             light-dark(#1b2230, #e8e3d6);
+        --bn-colour-muted:            light-dark(#4a698a, #7ba8a0);
+        --bn-colour-border:           light-dark(#d4c9a8, #2d2820);
+        --bn-colour-accent:           light-dark(#0f5c9e, #4d9fe0);
+        --bn-colour-hover:            light-dark(#ede5d1, #252118);
+        --bn-colour-inspector-bg:     light-dark(#f7f2e6, #211e18);   /* Inspector chrome — warm washi light / one warm step off Sumi dark */
+
+        /* Semantic surfaces */
+        --bn-colour-quote-bg:         light-dark(#f0e9d8, #211e18);
+        --bn-colour-paper:            light-dark(#f7f2e6, #1a1816);   /* Washi / Sumi */
+        --bn-colour-sheet:            light-dark(#fdfbf7, #26221b);   /* 1.08:1 / 1.12:1 off the paper */
+        --bn-colour-badge-bg-paper:   light-dark(#e8dfc9, #2d2820);
+        --bn-colour-badge-bg:         light-dark(#e8dfc9, #2d2820);
+        --bn-colour-badge-text:       light-dark(#2d3654, #c4b898);
+        --bn-colour-user-tag-bg:      light-dark(#e8dfc9, #2d2820);
+        --bn-colour-user-tag-text:    light-dark(#3d4a5c, #c4b898);
+        --bn-colour-crop-bg:          light-dark(#f5ecd0, #2d2614);
+        --bn-crop-handle-colour:      light-dark(#b5432a, #e06a4a);
+        --bn-crop-handle-hover:       light-dark(#8b3a3a, #e88a6a);
+        --bn-colour-active-bg:        light-dark(#e8f0e4, #1a2818);
+        --bn-colour-highlight:        light-dark(#c4a96a, #6b5528);
+        --bn-colour-cited-bg:         light-dark(#f5ecd0, #3b3010);
+
+        /* Playback-sync glow */
+        --bn-glow-colour:             light-dark(rgba(15, 92, 158, 0.08), rgba(77, 159, 224, 0.10));
+        --bn-glow-colour-strong:      light-dark(rgba(15, 92, 158, 0.15), rgba(77, 159, 224, 0.18));
+
+        /* Minimap */
+        --bn-minimap-quote:           light-dark(#d4c9a8, #2d2820);
+        --bn-minimap-heading:         light-dark(#9e8b6e, #4a4030);
+        --bn-minimap-viewport-bg:     light-dark(rgba(15, 92, 158, 0.12), rgba(77, 159, 224, 0.15));
+        --bn-minimap-viewport-border: light-dark(rgba(15, 92, 158, 0.25), rgba(77, 159, 224, 0.3));
+
+        /* Transcript coverage bar */
+        --bn-coverage-report:    light-dark(#5a7d9b, #4a6a80);
+        --bn-coverage-moderator: light-dark(#c4a96a, #a08848);
+        --bn-coverage-omitted:   light-dark(#d4c9a8, #3d3830);
+
+        /* Group card — neutral */
+        --bn-group-none:      light-dark(#f0e9d8, #211e18);
+
+        /* Micro histogram bar — neutral */
+        --bn-bar-none:      light-dark(#c4b898, #4a4030);
+
+        /* Destructive action — vermillion */
+        --bn-colour-negative:         light-dark(#b5432a, #e06a4a);
+
+        /* Success — Pine Green; caution — Gold Ochre */
+        --bn-colour-positive:         light-dark(#4a6b4a, #7fa87f);
+        --bn-colour-warning:          light-dark(#a8842c, #c4a96a);
+        /* Status text: the same two kinds as small text, 4.5:1 on the inspector tint */
+        --bn-colour-positive-text:    light-dark(#4a6b4a, #7fa87f);
+        --bn-colour-warning-text:     light-dark(#866923, #c4a96a);
+
+        /* Interactive elements */
+        --bn-colour-border-hover:     light-dark(#b8ad91, #4a4030);
+        --bn-colour-icon-idle:        light-dark(#b8ad91, #4a4030);
+        --bn-colour-starred:          light-dark(#9e8b6e, #b8a880);
+        --bn-colour-shadow:           light-dark(rgba(30,20,10,0.12), rgba(0,0,0,0.4));
+
+        /* Focus and selection */
+        --bn-focus-ring:              0 0 0 2px light-dark(rgba(15, 92, 158, 0.15), rgba(77, 159, 224, 0.2));
+        --bn-selection-bg:            light-dark(#e0e8f0, #1e2830);
+        --bn-selection-border:        light-dark(#0f5c9e, #4d9fe0);
+        --bn-selection-bg-inactive:     light-dark(#e8e2d4, #26231d);
+        --bn-selection-border-inactive: light-dark(#b8ad91, #4a4030);
+        --bn-nav-selection-bg:          light-dark(#e6ddc9, #2d2922);
+
+        /* Hover backgrounds */
+        --bn-hover-bg:                light-dark(rgba(30,20,10,0.05), rgba(212,201,168,0.06));
+        --bn-hover-bg-subtle:         light-dark(rgba(30,20,10,0.03), rgba(212,201,168,0.04));
+
+        /* Legacy aliases */
+        --bn-colour-suggestion:       light-dark(#0f5c9e, #4d9fe0);
+        --bn-colour-suggestion-bg:    light-dark(#e0e8f0, #1e2830);
+    }
+}
+
+/* ════ bristlenose/theme/atoms/icon.css — lines 1–37 ════ */
+/* Atom: icon — Lucide glyphs drawn by `components/Icon.tsx`.
+   One em square by default, sitting on the text it accompanies.
+
+   Stroke is the stem of that text, never under a pixel: em resolves against the
+   text the icon sits in, so a 15 px label draws a heavier line than a 13 px one,
+   and a context in a heavier weight sets --bn-icon-stem (tokens-typography.css).
+   This beats Lucide's stroke-width="2" attribute; `nonScalingStroke` keeps the
+   width in screen pixels at any box size (docs/design-icon-system.md § Weight). */
+
+.bn-icon {
+    display: inline-block;
+    flex: none;
+    stroke-width: max(1px, calc(var(--bn-icon-stem) * 1em));
+}
+
+/* The default box, at zero specificity: a control that sizes its own icon
+   (`.bn-tp-nav svg { width: 6px }`) wins, and an icon given `px` keeps the
+   width/height attributes it was drawn with. */
+:where(.bn-icon:not(.bn-icon--px)) {
+    width: 1em;
+    height: 1em;
+}
+:where(.bn-icon) {
+    vertical-align: -0.125em;
+}
+
+/* A menu's check gutter: the tick sized to the row's text, about 9 px of
+   visible check at a 13 px label. Used by the person picker, the Export
+   menu and the search token menu, so the web app has one tick (owner,
+   6 Oct 2026; design-people.md §J8.8). Lucide's check fills two thirds of
+   its box, so 1em keeps the ~9 px the improvised 0.9em tick drew. */
+.bn-icon--menu {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+}
+
+/* ════ bristlenose/theme/organisms/global-nav.css — lines 1–104 ════ */
+/* Organism: global-nav — top-level tab bar for report navigation */
+
+.bn-global-nav {
+    display: flex;
+    /* Wraps to a second row rather than running under the minimap when the
+       centre column is narrower than the tabs (both sidebars open, a long
+       locale, an extra lens). An interim answer, chosen 15 Oct 2026. */
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0;
+    border-bottom: 1px solid var(--bn-colour-border);
+    margin-bottom: var(--bn-space-lg);
+}
+
+.bn-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--bn-space-sm);
+    padding: 0.6rem 1rem;
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    font-family: var(--bn-font-body);
+    font-size: var(--bn-text-label);
+    font-weight: var(--bn-weight-emphasis);
+    --bn-icon-stem: var(--bn-icon-stem-emphasis);  /* icons follow the tab's text weight */
+    color: var(--bn-colour-muted);
+    cursor: pointer;
+    text-decoration: none;
+    transition: color var(--bn-transition-fast), border-color var(--bn-transition-fast);
+    white-space: nowrap;
+}
+
+.bn-tab:hover {
+    color: var(--bn-colour-text);
+}
+
+/* A lens with nothing to show yet, during a run (progressive lenses): the
+   tab stays visible and is not a link — NavBar renders it as a span with
+   aria-disabled. It keeps the inactive tab's muted text and refuses the hover
+   that would promise a destination. The theme has no disabled tier distinct
+   from muted, so at rest it looks like an inactive tab: a design call owed
+   (docs/design-progressive-lenses.md §7). */
+.bn-tab[aria-disabled="true"],
+.bn-tab[aria-disabled="true"]:hover {
+    color: var(--bn-colour-muted);
+    cursor: default;
+}
+
+.bn-tab.active {
+    color: var(--bn-colour-accent);
+    border-bottom-color: var(--bn-colour-accent);
+}
+
+/* Spacer pushes icon tabs to the right (the sealed static report's nav). */
+.bn-tab-spacer {
+    flex: 1;
+}
+
+/* The SPA's icon tabs, as one group: when the bar wraps they move to the next
+   row together, still right-aligned, rather than splitting across rows. */
+.bn-tab-tools {
+    display: flex;
+    align-items: stretch;
+    margin-left: auto;
+}
+
+/* Icon-only utility tabs (Settings, About) */
+.bn-tab-icon {
+    padding: 0.6rem 0.75rem;
+}
+
+/* Condensed: the first step of the fit cascade (SidebarStore "Fit to width"),
+   taken before any panel closes. Both horizontal paddings drop to 0.6 of their
+   normal value. NavBar measures these from probes, so they live only here.
+   Never on the FULL probe (`.bn-nav-probe > .bn-tab`): it sits inside the bar,
+   so while the bar is condensed it took the condensed padding too, the bar
+   measured its full width as its condensed one, judged full spacing to fit,
+   went back to it, measured again and condensed — every frame, at any width
+   just under full (19 Oct 2026). The condensed probe sits one span deeper. */
+.bn-global-nav--condensed .bn-tab:not(.bn-nav-probe > .bn-tab) {
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+}
+.bn-global-nav--condensed .bn-tab-icon:not(.bn-nav-probe > .bn-tab-icon) {
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+}
+
+/* The tab bar's two measuring probes: empty tabs whose width is their padding.
+   Out of flow, out of sight, and no width of their own for the page to scroll. */
+.bn-nav-probe {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.bn-tab-icon svg {
+    display: block;
+}
+/* ════ bristlenose/theme/organisms/global-nav.css — lines 360–446 ════ */
+/* Export dropdown (NavBar) — action menu for quote/report exports */
+.export-dropdown-wrapper {
+    position: relative;
+}
+
+.export-dropdown-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin: 0.25rem 0 0;
+    padding: 0.25rem 0;
+    list-style: none;
+    background: var(--bn-colour-bg);
+    border: 1px solid var(--bn-colour-border);
+    border-radius: var(--bn-radius-md);
+    box-shadow: 0 4px 12px var(--bn-colour-shadow);
+    min-width: 14rem;
+    z-index: 200;
+}
+
+.export-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: var(--bn-space-sm);
+    padding: 0.4rem 0.85rem;
+    font-size: var(--bn-text-label);
+    color: var(--bn-colour-text);
+    cursor: pointer;
+    transition: background var(--bn-transition-fast);
+    white-space: nowrap;
+}
+
+.export-dropdown-item:hover,
+.export-dropdown-item:focus {
+    background: var(--bn-colour-quote-bg);
+    outline: none;
+}
+
+/* The tint alone is ~1.05:1 against the menu, so keyboard focus also gets the
+   house ring (badge.css's focus-visible). */
+.export-dropdown-item:focus-visible {
+    outline: 2px solid var(--bn-colour-accent);
+    outline-offset: -2px;
+}
+
+.export-dropdown-hint {
+    padding: 0 0.85rem 0.25rem;
+    font-size: var(--bn-text-caption);
+    color: var(--bn-colour-muted);
+    list-style: none;
+}
+
+/* Scope-picker group: a muted category label above three indented scope rows
+   (All / Selected / Starred). Mirrors the native Quotes menu taxonomy. */
+.export-dropdown-group-label {
+    padding: 0.35rem 0.85rem 0.1rem;
+    font-size: var(--bn-text-caption);
+    font-weight: var(--bn-weight-emphasis);
+    color: var(--bn-colour-muted);
+    list-style: none;
+}
+
+.export-dropdown-scope {
+    padding-left: 1.5rem;
+}
+
+/* The checkmark gutter of a menuitemcheckbox row (Burn subtitles…), hung in
+   the scope indent so the label lines up with the scope rows above it. */
+.export-dropdown-check {
+    display: inline-block;
+    width: 0.75rem;
+    margin-left: -1rem;
+    text-align: center;
+}
+
+.export-dropdown-item.is-disabled {
+    color: var(--bn-colour-muted);
+    cursor: default;
+    pointer-events: none;
+}
+
+.export-dropdown-separator {
+    height: 0;
+    margin: 0.25rem 0;
+    border-top: 1px solid var(--bn-colour-border);
+    list-style: none;
+}
+
+
+  /* ═══════ mockup chrome (not the product). Page paper = the real tokens above. ═══════ */
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 2.5rem 2rem 4rem; background: #ece6da; font-family: var(--bn-font-body); color: #2a2a2a; -webkit-font-smoothing: antialiased; }
-  h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
-  .lede { color: #5b5b5b; max-width: 64rem; line-height: 1.5; margin: 0 0 1.25rem; font-size: 0.93rem; }
-  code { font-family: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: 0.85em; background: rgba(0,0,0,0.05); padding: 0.05rem 0.3rem; border-radius: 4px; }
-  h2.scene { font-size: 1.02rem; margin: 2.25rem 0 0.2rem; }
-  .scene-sub { color: #777; font-size: 0.85rem; margin: 0 0 1rem; }
-
-  .controls { display: flex; align-items: center; gap: 0.75rem; margin: 0.5rem 0 1.25rem; }
-  .seg { display: inline-flex; border: 1px solid #c9bfa6; border-radius: 8px; overflow: hidden; background: #fff; }
-  .seg button { appearance: none; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 0.85rem; padding: 0.45rem 1rem; color: #444; }
+  html { color-scheme: light dark; }
+  body { margin: 0; padding: 2rem 2rem 4rem; background: var(--bn-colour-quote-bg); color: var(--bn-colour-text); font-family: var(--bn-font-body); -webkit-font-smoothing: antialiased; }
+  h1 { font-size: 1.35rem; margin: 0 0 .35rem; }
+  h2.scene { font-size: 1.05rem; margin: 2.6rem 0 .25rem; }
+  .scene-sub { color: var(--bn-colour-muted); font-size: .85rem; margin: 0 0 1rem; max-width: 64rem; }
+  .lede { color: var(--bn-colour-muted); max-width: 64rem; line-height: 1.5; margin: 0 0 1rem; font-size: .93rem; }
+  code { font-family: var(--bn-font-mono); font-size: .85em; background: var(--bn-colour-hover); padding: .05rem .3rem; border-radius: 4px; }
+  .ctl { position: sticky; top: 0; z-index: 400; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: .5rem .8rem; margin: 0 0 1rem; background: var(--bn-colour-bg); border: 1px solid var(--bn-colour-border); border-radius: 8px; }
+  .ctl .lbl { font-size: var(--bn-text-caption); text-transform: uppercase; letter-spacing: .05em; color: var(--bn-colour-muted); margin-right: .3rem; }
+  .seg { display: inline-flex; border: 1px solid var(--bn-colour-border); border-radius: 8px; overflow: hidden; }
+  .seg button { appearance: none; border: 0; background: var(--bn-colour-bg); color: var(--bn-colour-text); cursor: pointer; font: inherit; font-size: var(--bn-text-label); padding: .35rem .85rem; }
   .seg button.active { background: var(--bn-colour-accent); color: #fff; }
-  .controls .hint { font-size: 0.82rem; color: #6b6b6b; }
-
-  .panel > .cap { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: #7a7060; margin-bottom: 0.5rem; }
-  .panel > .sub { font-size: 0.78rem; color: #888; margin: 0 0 0.85rem; }
-
-  /* window chrome */
-  .spa-window { background: var(--bn-colour-bg); border: 1px solid var(--bn-colour-border); border-radius: 10px; box-shadow: 0 8px 26px rgba(30,20,10,0.10); }
-  .mac-window { background: linear-gradient(#fcfcfc,#f3f3f3); border: 1px solid #d7d7d7; border-radius: 10px; box-shadow: 0 8px 26px rgba(0,0,0,0.13); font-family: -apple-system,"SF Pro Text",system-ui,sans-serif; }
+  /* commentary: hatched edge band only, never behind text */
+  .cm { border: 7px solid transparent; border-left: 3px solid var(--bn-colour-muted); max-width: 66rem; margin: 1rem 0; padding: .6rem .9rem;
+        background: linear-gradient(var(--bn-colour-quote-bg), var(--bn-colour-quote-bg)) padding-box, repeating-linear-gradient(135deg, var(--bn-colour-border) 0 5px, transparent 5px 10px) border-box;
+        font-size: .86rem; line-height: 1.6; }
+  .cm .tag { font-family: var(--bn-font-mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--bn-colour-muted); display: block; margin-bottom: .25rem; }
+  .cm ul { margin: .3rem 0 0; padding-left: 1.1rem; } .cm li { margin: .15rem 0; }
+  .cm table { border-collapse: collapse; font-size: .8rem; width: 100%; margin-top: .4rem; }
+  .cm th, .cm td { text-align: left; vertical-align: top; padding: .25rem .5rem; border-bottom: 1px solid var(--bn-colour-border); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); gap: 1.6rem 2rem; align-items: start; max-width: 96rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 1.2rem; align-items: flex-start; }
+  figure.frame { margin: 0; }
+  .frame-bar { font-family: var(--bn-font-mono); font-size: .72rem; color: var(--bn-colour-muted); padding: 0 0 .3rem; letter-spacing: .02em; }
+  .proposed-bar .frame-bar span, figure.is-proposed-fig .frame-bar span { color: var(--bn-colour-accent); }
+  .frame-bar span::before { content: "frame: "; opacity: .6; }
+  /* web frames: real component CSS above; these only size the frame */
+  .web-frame { background: var(--bn-colour-bg); color: var(--bn-colour-text); border: 1px solid var(--bn-colour-border); border-radius: 10px; padding: 0 .75rem; box-shadow: 0 8px 26px var(--bn-colour-shadow); }
+  .web-frame.scheme-light { color-scheme: light; } .web-frame.scheme-dark { color-scheme: dark; }
+  .web-frame .bn-global-nav { margin-bottom: 0; }
+  .web-frame .bn-tab.active { color: var(--bn-colour-text); border-bottom-color: var(--bn-colour-accent); }
+  .web-body { min-height: var(--wh, 660px); }
+  .web-frame.is-proposed .web-body { min-height: calc(var(--wh, 660px) + 120px); }
+  .export-dropdown-menu { z-index: 5; }
+  .mk-prop-row .mk-grow { flex: 1; }
+  .export-dropdown-hint.mk-long { white-space: normal; max-width: 19rem; line-height: 1.35; }
+  /* bn switch recipe (skill §3), used only in the proposed web frame */
+  .sw { width: 38px; height: 22px; border-radius: 11px; background: var(--bn-off-track, #c9c9cd); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+  body[data-web-tab="quotes"] .t-s, body[data-web-tab="screens"] .t-q, body[data-web-tab="other"] .t-q, body[data-web-tab="other"] .t-s { display: none; }
+  /* macOS frames: native look, light only, hand-drawn (SwiftUI system colours, not bn tokens) */
+  .mac-window { background: linear-gradient(#fcfcfc,#f3f3f3); border: 1px solid #d7d7d7; border-radius: 10px; box-shadow: 0 8px 26px rgba(0,0,0,.13); font-family: -apple-system,"SF Pro Text",system-ui,sans-serif; color: #1d1d1f; color-scheme: light; min-width: 24rem; }
   .mac-titlebar { height: 30px; display: flex; align-items: center; gap: 7px; padding: 0 12px; border-bottom: 1px solid #e2e2e2; background: linear-gradient(#f6f6f6,#ececec); border-radius: 10px 10px 0 0; }
   .traffic { width: 11px; height: 11px; border-radius: 50%; } .traffic.r{background:#ff5f57}.traffic.y{background:#febc2e}.traffic.g{background:#28c840}
-  .toolbar { display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.7rem; }
-  .spa-toolbar { border-bottom: 1px solid var(--bn-colour-border); }
-  .mac-toolbar { border-bottom: 1px solid #e6e6e6; }
-  .tabs { margin-right: auto; display: flex; gap: 2px; }
-  .spa-tabs span { font-size: var(--bn-text-label); color: var(--bn-colour-muted); padding: 0.3rem 0.55rem; border-radius: 6px; }
-  .spa-tabs span.on { color: var(--bn-colour-text); background: var(--bn-colour-quote-bg); font-weight: 600; }
-  .mac-tabs span { font-size: 13px; color: #555; padding: 3px 8px; border-radius: 6px; }
-  .mac-tabs span.on { background: #e3e3e3; color: #111; font-weight: 590; }
-  .bn-tab-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--bn-colour-border); background: #fff; color: var(--bn-colour-text); }
-  .bn-tab-icon.active { background: var(--bn-colour-quote-bg); }
+  .mac-toolbar { display: flex; align-items: center; gap: .4rem; padding: .5rem .7rem; border-bottom: 1px solid #e6e6e6; }
+  .mac-tabs { margin-right: auto; display: flex; gap: 2px; } .mac-tabs span { font-size: 13px; color: #555; padding: 3px 8px; border-radius: 6px; } .mac-tabs span.on { background: #e3e3e3; color: #111; font-weight: 590; }
   .mac-tbtn { width: 30px; height: 26px; border-radius: 6px; border: 1px solid #dcdcdc; background: linear-gradient(#fff,#f4f4f4); display: inline-flex; align-items: center; justify-content: center; color: #3a3a3a; }
-  .anchor { position: relative; }
-  .win-body { min-height: 70px; }
-
-  /* ───────── SPA dropdown — REAL classes, unchanged ───────── */
-  .export-dropdown-menu { position: absolute; top: 100%; right: 0; margin: 0.25rem 0 0; padding: 0.25rem 0; list-style: none; background: #fffdf8; border: 1px solid var(--bn-colour-border); border-radius: var(--bn-radius-md); box-shadow: 0 4px 12px var(--bn-colour-shadow); min-width: 15rem; z-index: 50; }
-  .export-dropdown-item { display: flex; align-items: center; gap: var(--bn-space-sm); padding: 0.4rem 0.85rem; font-size: var(--bn-text-label); color: var(--bn-colour-text); cursor: default; transition: background var(--bn-transition-fast); white-space: nowrap; }
-  .export-dropdown-item:hover { background: var(--bn-colour-quote-bg); }
-  .export-dropdown-hint { padding: 0 0.85rem 0.25rem; font-size: var(--bn-text-caption); color: var(--bn-colour-muted); list-style: none; }
-  .export-dropdown-separator { height: 0; margin: 0.25rem 0; border-top: 1px solid var(--bn-colour-border); list-style: none; }
-
-  /* ───────── macOS shared bits ───────── */
-  .mac-switch { width: 30px; height: 18px; border-radius: 9px; background: #2c6cf0; position: relative; flex: 0 0 auto; transition: background .15s; }
+  .anchor { position: relative; } .win-body { min-height: var(--mh, 330px); }
+  .mac-switch { width: 30px; height: 18px; border-radius: 9px; background: #2c6cf0; position: relative; flex: none; }
   .mac-switch.off { background: #c9c9cd; }
-  .mac-switch::after { content:""; position: absolute; top: 2px; left: 14px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
+  .mac-switch::after { content:""; position: absolute; top: 2px; left: 14px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
   .mac-switch.off::after { left: 2px; }
-  .mac-grouptitle { font-size: 11px; font-weight: 600; color: #8d8d92; padding: 6px 12px 2px; letter-spacing: .02em; }
-  .mac-sep { height: 0; border-top: 0.5px solid rgba(0,0,0,0.13); margin: 5px 8px; }
+  .mac-sep { height: 0; border-top: .5px solid rgba(0,0,0,.13); margin: 5px 8px; }
+  .mac-grouptitle { font-size: 11px; font-weight: 600; color: #8d8d92; padding: 6px 12px 2px; }
+  .mac-pop { position: absolute; top: 100%; right: 0; margin-top: 7px; width: 308px; padding: 6px 0; background: rgba(252,252,252,.98); border: .5px solid rgba(0,0,0,.14); border-radius: 11px; box-shadow: 0 14px 38px rgba(0,0,0,.24); z-index: 5; }
+  .pop-toggle { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  .pt-txt { display: flex; flex-direction: column; flex: 1; line-height: 1.25; }
+  .pt-title { font-size: 13px; color: #1d1d1f; } .pt-sub { font-size: 10px; color: #8a8a8a; margin-top: 1px; }
+  .pop-row { display: flex; align-items: flex-start; gap: 10px; padding: 6px 12px; margin: 0 6px; border-radius: 6px; }
+  .pop-row:hover { background: rgba(0,0,0,.06); } .pop-row.dim { opacity: .4; }
+  .pop-ic { flex: 0 0 18px; margin-top: 1px; color: #2c6cf0; }
+  .pop-txt { display: flex; flex-direction: column; flex: 1; line-height: 1.25; }
+  .pop-title { font-size: 13px; color: #1d1d1f; } .pop-sub { font-size: 10px; color: #8a8a8a; margin-top: 1px; }
+  .pop-chevron { margin-left: auto; color: #8a8a8a; align-self: center; font-size: 12px; transition: transform .15s; } .pop-chevron.open { transform: rotate(90deg); }
+  .pop-more { margin: 0 6px; } .pop-subrow { padding: 5px 12px 5px 40px; font-size: 13px; border-radius: 6px; } .pop-subrow:hover { background: rgba(0,0,0,.06); }
+  .pop-burn { display: flex; align-items: center; gap: 6px; padding: 0 12px 6px 38px; font-size: 11px; color: #1d1d1f; }
+  .mac-cb { width: 12px; height: 12px; border-radius: 3px; border: 1px solid #b9b9bd; background: #fff; display: inline-block; flex: none; }
+  .mac-cb.on { background: #2c6cf0; border-color: #2c6cf0; }
+  .mac-menu { background: rgba(248,248,248,.98); border: .5px solid rgba(0,0,0,.14); border-radius: 9px; box-shadow: 0 12px 34px rgba(0,0,0,.22); padding: 5px 6px; min-width: 15rem; font-family: -apple-system,"SF Pro Text",system-ui,sans-serif; color: #1d1d1f; color-scheme: light; }
+  .mac-menu.static { position: static; display: inline-block; }
+  .mac-item { display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 8px; font-size: 13.5px; line-height: 1.5; border-radius: 5px; white-space: nowrap; }
+  .mac-item:hover { background: #2c6cf0; color: #fff; } .mac-item.dim { opacity: .4; }
+  .mac-item .check { width: 14px; text-align: center; } .mac-item .grow { flex: 1; } .mac-item .kbd { opacity: .55; margin-left: 1.5rem; } .mac-item .chev { opacity: .5; }
+  .mini .mac-menu { min-width: 14rem; }
+  .mac-save { width: 380px; padding: 12px 20px; background: #f3f3f3; border: 1px solid #d7d7d7; border-radius: 8px; font-family: -apple-system,"SF Pro Text",system-ui,sans-serif; color: #1d1d1f; color-scheme: light; }
+  .sv-cb { display: flex; gap: 6px; align-items: center; font-size: 13px; } .sv-hint { font-size: 11px; color: #8a8a8a; margin-top: 4px; }
+  .hidden { display: none !important; }
 
-  /* Variant A — basic NSMenu */
-  .mac-menu { position: absolute; top: 100%; right: 0; margin-top: 7px; background: rgba(248,248,248,0.98); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border: 0.5px solid rgba(0,0,0,0.14); border-radius: 9px; box-shadow: 0 12px 34px rgba(0,0,0,0.22); padding: 5px 6px; min-width: 16rem; z-index: 50; }
-  .mac-item { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 12px; font-size: 13.5px; line-height: 1.5; color: #1d1d1f; border-radius: 5px; white-space: nowrap; }
-  .mac-item:hover { background: #2c6cf0; color: #fff; }
-  .mac-item .check { width: 14px; text-align: center; opacity: 0; }
-  .mac-item.checked .check { opacity: 1; }
-  .mac-item .grow { flex: 1; }
-  .mac-item .ell { opacity: .55; } .mac-item:hover .ell { opacity: .85; }
-  .mac-item .chev { opacity: .5; } .mac-item:hover .chev { opacity: .9; }
-  .mac-item.open { background: #2c6cf0; color: #fff; } .mac-item.open .chev { opacity: .9; }
-  /* submenu flyout */
-  .mac-flyout { position: absolute; top: 142px; right: -188px; background: rgba(248,248,248,0.98); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border: 0.5px solid rgba(0,0,0,0.14); border-radius: 9px; box-shadow: 0 12px 34px rgba(0,0,0,0.22); padding: 5px 6px; min-width: 12rem; z-index: 60; }
-
-  /* Variant B — richer popover */
-  .mac-pop { position: absolute; top: 100%; right: 0; margin-top: 7px; background: rgba(252,252,252,0.98); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border: 0.5px solid rgba(0,0,0,0.14); border-radius: 11px; box-shadow: 0 14px 38px rgba(0,0,0,0.24); padding: 6px; min-width: 19rem; z-index: 50; }
-  .pop-toggle { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; }
-  .pop-toggle .pt-txt { display: flex; flex-direction: column; flex: 1; line-height: 1.25; }
-  .pop-toggle .pt-title { font-size: 13.5px; font-weight: 560; color: #1d1d1f; }
-  .pop-toggle .pt-sub { font-size: 11px; color: #8a8a8a; margin-top: 1px; }
-  .pop-row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 10px; border-radius: 7px; cursor: default; }
-  .pop-row:hover { background: rgba(0,0,0,0.055); }
-  .pop-ic { flex: 0 0 18px; margin-top: 1px; color: var(--bn-colour-accent); }
-  .pop-txt { display: flex; flex-direction: column; line-height: 1.25; flex: 1; }
-  .pop-title { font-size: 13.5px; font-weight: 530; color: #1d1d1f; }
-  .pop-sub { font-size: 11px; color: #8a8a8a; margin-top: 1px; }
-  .pop-chevron { margin-left: auto; color: #b0b0b0; align-self: center; }
-  /* inline disclosure (more options) */
-  .pop-more { padding: 2px 6px 4px; }
-  .pop-subrow { display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 30px; font-size: 12.5px; color: #3a3a3a; border-radius: 6px; }
-  .pop-subrow:hover { background: rgba(0,0,0,0.05); }
-  .pop-subrow .ck { width: 13px; opacity: 0; color: var(--bn-colour-accent); } .pop-subrow.on .ck { opacity: 1; }
-
-  .twoup { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: start; max-width: 72rem; }
-  @media (max-width: 860px) { .twoup { grid-template-columns: 1fr; } }
-
-  .legend { margin-top: 2.5rem; max-width: 72rem; background: #fffdf8; border: 1px solid var(--bn-colour-border); border-radius: 10px; padding: 1.1rem 1.4rem; }
-  .legend h2 { font-size: 0.95rem; margin: 0 0 0.6rem; }
-  .legend ul { margin: 0; padding-left: 1.1rem; font-size: 0.86rem; line-height: 1.7; }
-  .tag { display:inline-block; font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radius: 4px; background:#eadfc6; color:#6b5f44; }
 </style>
 </head>
 <body>
-  <h1>Export — bringing macOS to parity</h1>
-  <p class="lede">
-    The <strong>SPA dropdown stays as the reference</strong> (real <code>.export-dropdown-*</code> classes, unchanged).
-    The job is the <strong>macOS</strong> affordance. Two variants below, both at feature parity and both adopting the
-    macOS-Tahoe patterns from your Wi-Fi-menu reference: a global <strong>Anonymise</strong> control (strips participant
-    names from <em>every</em> export — report, copy, spreadsheet, clips), <strong>group titles</strong>, and an
-    <strong>expanding submenu</strong> for secondary options. Canonical order: <strong>Export Report first</strong>, quote
-    actions under a group title (Quotes tab only).
-  </p>
+  <h1>Export menus, as shipped</h1>
+  <p class="lede">Every word and control inside a frame is the shipped build: the strings are keys from <code>bristlenose/locales/en/desktop.json</code> and <code>common.json</code>, the web menu is drawn with the real <code>.export-dropdown-*</code> CSS lifted from <code>organisms/global-nav.css</code>, and the Mac popover follows <code>ExportPopoverContent</code> in <code>ContentView.swift</code>. A frame whose chrome bar says <strong>proposed, not shipped</strong> is a proposal; nothing else in the artefact is.</p>
 
-  <div class="controls">
-    <div class="seg">
-      <button id="tab-quotes" class="active" onclick="setTab('quotes')">Quotes tab</button>
-      <button id="tab-other" onclick="setTab('other')">Other tab</button>
-    </div>
-    <span class="hint">Quote actions show only on Quotes; <strong>Export Report</strong> + <strong>Anonymise</strong> are universal.</span>
+  <div class="cm"><span class="tag">Commentary, not product</span>
+    Hatched bands like this one are commentary. Everything inside a bar-labelled frame is the artefact. Mac frames are hand-drawn approximations of SwiftUI (light mode only, SF Symbols approximated, system colours rather than bn tokens); web frames are real component CSS in both light and dark.
+    <br /><strong>Master policy:</strong> <code>docs/design-anonymise-global.md</code> (proposed: one global sticky Anonymise preference; toggle in the pulldown, read-only line &lsquo;Participant names removed/included&rsquo; on each save panel/toast; nothing built).
   </div>
 
-  <!-- ───────────── Reference: SPA (unchanged) ───────────── -->
-  <h2 class="scene">Reference · SPA dropdown (stays as-is)</h2>
-  <p class="scene-sub">Anonymise remains the checkbox inside the Export Report modal on the web side.</p>
-  <div class="panel" style="max-width: 34rem;">
-    <div class="spa-window">
-      <div class="toolbar spa-toolbar">
-        <div class="tabs spa-tabs"><span class="spa-q on">Quotes</span><span>Codebook</span><span>Analysis</span></div>
-        <div class="bn-tab-icon">🔍</div>
-        <div class="anchor">
-          <div class="bn-tab-icon active" title="Export">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10v3.5h12V10"/><path d="M8 2v8"/><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
-          </div>
-          <ul class="export-dropdown-menu">
-            <li><div class="export-dropdown-item">Export Report...</div><li class="export-dropdown-separator spa-quote"></li></li>
-            <li class="spa-quote"><div class="export-dropdown-item">Copy 12 Quotes</div><div class="export-dropdown-hint">Paste into Miro, Excel, or Google Sheets</div><li class="export-dropdown-separator"></li></li>
-            <li class="spa-quote"><div class="export-dropdown-item">Save as Spreadsheet</div><li class="export-dropdown-separator"></li></li>
-            <li class="spa-quote"><div class="export-dropdown-item">Extract Video Clips…</div></li>
-          </ul>
-        </div>
-      </div>
-      <div class="win-body"></div>
-    </div>
+  <div class="ctl">
+    <span><span class="lbl">Web tab</span><span class="seg" id="webtabs"><button data-t="quotes">Quotes</button><button data-t="screens">Screens</button><button data-t="sessions">Sessions</button><button data-t="codebook">Codebooks</button></span></span>
+    <span><span class="lbl">Palette</span><span class="seg" id="pal"><button data-p="default" class="active">default</button><button data-p="edo">edo</button></span></span>
   </div>
 
-  <!-- ───────────── macOS, two variants ───────────── -->
-  <h2 class="scene">macOS · two ways to reach parity</h2>
-  <p class="scene-sub">Pick one (or a hybrid). Both carry the Anonymise toggle and the CSV / XLSX format submenu; Ⓐ groups with titles, Ⓑ leads with subtitles.</p>
-  <div class="twoup">
-
-    <!-- Variant A: basic NSMenu -->
-    <div class="panel">
-      <div class="cap">Ⓐ Basic menu (NSMenu)</div>
-      <div class="sub">Native, minimal. Anonymise = checkable item. Submenu = flyout.</div>
-      <div class="mac-window">
-        <div class="mac-titlebar"><span class="traffic r"></span><span class="traffic y"></span><span class="traffic g"></span></div>
-        <div class="toolbar mac-toolbar">
-          <div class="tabs mac-tabs"><span class="mac-q on">Quotes</span><span>Codebook</span><span>Analysis</span></div>
-          <div class="mac-tbtn" title="Search">🔍</div>
-          <div class="anchor">
-            <div class="mac-tbtn" title="Export">
-              <svg width="15" height="16" viewBox="0 0 16 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v9"/><path d="M5 4l3-3 3 3"/><path d="M3 8.5H2v6.5h12V8.5h-1"/></svg>
-            </div>
-            <div class="mac-menu">
-              <div class="mac-item checked"><span class="check">✓</span><span class="grow">Anonymise (remove names)</span></div>
-              <div class="mac-sep"></div>
-              <div class="mac-item"><span class="check"></span><span class="grow">Export Report</span><span class="ell">…</span></div>
-              <div class="mac-grouptitle mac-quote">Quotes</div>
-              <div class="mac-item mac-quote"><span class="check"></span><span class="grow">Copy Quotes</span></div>
-              <div class="mac-item mac-quote"><span class="check"></span><span class="grow">Save as Spreadsheet</span><span class="ell">…</span></div>
-              <div class="mac-item mac-quote"><span class="check"></span><span class="grow">Extract Video Clips</span><span class="ell">…</span></div>
-              <div class="mac-sep mac-quote"></div>
-              <div class="mac-item mac-quote open"><span class="check"></span><span class="grow">Quotes to include</span><span class="chev">›</span></div>
-            </div>
-            <!-- submenu flyout (shown expanded) -->
-            <div class="mac-flyout mac-quote">
-              <div class="mac-item checked"><span class="check">✓</span><span class="grow">All quotes</span></div>
-              <div class="mac-item"><span class="check"></span><span class="grow">Starred only</span></div>
-              <div class="mac-item"><span class="check"></span><span class="grow">Selected only</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="win-body" style="min-height: 120px;"></div>
-      </div>
-    </div>
-
-    <!-- Variant B: richer popover -->
-    <div class="panel">
-      <div class="cap">Ⓑ Richer popover</div>
-      <div class="sub">Custom SwiftUI popover. Anonymise = pill switch. Subtitles + inline disclosure.</div>
-      <div class="mac-window">
-        <div class="mac-titlebar"><span class="traffic r"></span><span class="traffic y"></span><span class="traffic g"></span></div>
-        <div class="toolbar mac-toolbar">
-          <div class="tabs mac-tabs"><span class="mac-q on">Quotes</span><span>Codebook</span><span>Analysis</span></div>
-          <div class="mac-tbtn" title="Search">🔍</div>
-          <div class="anchor">
-            <div class="mac-tbtn" title="Export">
-              <svg width="15" height="16" viewBox="0 0 16 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v9"/><path d="M5 4l3-3 3 3"/><path d="M3 8.5H2v6.5h12V8.5h-1"/></svg>
-            </div>
-            <div class="mac-pop">
-              <div class="pop-toggle">
-                <span class="pt-txt"><span class="pt-title">Anonymise</span><span class="pt-sub">Remove participant names</span></span>
-                <span class="mac-switch"></span>
-              </div>
-              <div class="mac-sep"></div>
-              <div class="pop-row">
-                <span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v9"/><path d="M5.5 5L9 1.5 12.5 5"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span>
-                <span class="pop-txt"><span class="pop-title">Export Report…</span><span class="pop-sub">Self contained HTML</span></span>
-              </div>
-              <!-- Copy Quotes is a disclosure: pick scope (All / Selected / Starred) with live counts -->
-              <div class="pop-row mac-quote" onclick="this.nextElementSibling.classList.toggle('hidden')">
-                <span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="9" height="12" rx="1.5"/><path d="M6 14.5v1A1.5 1.5 0 007.5 17h6A1.5 1.5 0 0015 15.5v-9A1.5 1.5 0 0013.5 5H12"/></svg></span>
-                <span class="pop-txt"><span class="pop-title">Copy Quotes</span><span class="pop-sub">Lean — quote, code, name, timecode</span></span>
-                <span class="pop-chevron">⌄</span>
-              </div>
-              <div class="pop-more pop-scope mac-quote">
-                <div class="pop-subrow">All (34)</div>
-                <div class="pop-subrow">Selected (16)</div>
-                <div class="pop-subrow">Starred (8)</div>
-              </div>
-              <!-- Spreadsheet row is a disclosure: pick CSV or XLSX (both ship) -->
-              <div class="pop-row mac-quote" onclick="this.nextElementSibling.classList.toggle('hidden')">
-                <span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="13" height="11" rx="1.5"/><path d="M2.5 7.5h13M7 3.5v11"/></svg></span>
-                <span class="pop-txt"><span class="pop-title">Save as Spreadsheet…</span><span class="pop-sub">Rich — 11 columns for sorting and analysis</span></span>
-                <span class="pop-chevron">⌄</span>
-              </div>
-              <div class="pop-more pop-fmt mac-quote">
-                <div class="pop-subrow">CSV</div>
-                <div class="pop-subrow">XLSX</div>
-              </div>
-              <div class="pop-row mac-quote">
-                <span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="13" height="10" rx="1.5"/><path d="M2.5 7h13M5 4v3M9 4v3M13 4v3"/></svg></span>
-                <span class="pop-txt"><span class="pop-title">Extract Video Clips…</span><span class="pop-sub">Trimmed clip per quote</span></span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="win-body" style="min-height: 120px;"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="legend">
-    <h2>What each variant gives you</h2>
+  <h2 class="scene">1 &middot; WEB export dropdown, as shipped</h2>
+  <p class="scene-sub">Source: <code>frontend/src/components/ExportDropdown.tsx</code>. The Sessions and Codebooks tabs get the same short menu (Export Report&hellip;, Send to Miro&hellip;, Send to FigJam&hellip;).</p>
+  <div class="grid"><figure class="frame"><figcaption class="frame-bar"><span>WEB, shipped: ExportDropdown.tsx, light</span></figcaption><div class="web-frame scheme-light"><nav class="bn-global-nav"><button class="bn-tab" data-tab="sessions">Sessions</button><button class="bn-tab" data-tab="quotes">Quotes</button><button class="bn-tab" data-tab="screens">Screens</button><button class="bn-tab" data-tab="codebook">Codebooks</button><div class="bn-tab-tools"><div class="export-dropdown-wrapper"><button class="bn-tab bn-tab-icon" aria-label="Export" aria-haspopup="menu" aria-expanded="true" title="Export"><svg class="bn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></button><ul role="menu" class="export-dropdown-menu"><div class="t-q"><li role="presentation" class="export-dropdown-group-label">Copy Quotes</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="none" class="export-dropdown-hint">Paste into Miro, Excel, or Google Sheets</li><li role="separator" class="export-dropdown-separator"></li><li role="presentation" class="export-dropdown-group-label">Save as Spreadsheet</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="separator" class="export-dropdown-separator"></li><li role="presentation" class="export-dropdown-group-label">Extract Video Clips…</li><li role="menuitemcheckbox" aria-checked="false" class="export-dropdown-item export-dropdown-scope"><span class="export-dropdown-check" aria-hidden="true"></span>Burn subtitles into the video (for slides)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="separator" class="export-dropdown-separator"></li></div><div class="t-s"><li role="menuitem" class="export-dropdown-item">Export screens</li><li role="none" class="export-dropdown-hint">Every screenshot, full size, in a folder</li><li role="separator" class="export-dropdown-separator"></li></div><li role="menuitem" class="export-dropdown-item">Export Report...</li><li role="separator" class="export-dropdown-separator"></li><li role="menuitem" class="export-dropdown-item">Send to Miro…</li><li role="menuitem" class="export-dropdown-item">Send to FigJam…</li></ul></div></div></nav><div class="web-body"></div></div></figure><figure class="frame"><figcaption class="frame-bar"><span>WEB, shipped: ExportDropdown.tsx, dark</span></figcaption><div class="web-frame scheme-dark"><nav class="bn-global-nav"><button class="bn-tab" data-tab="sessions">Sessions</button><button class="bn-tab" data-tab="quotes">Quotes</button><button class="bn-tab" data-tab="screens">Screens</button><button class="bn-tab" data-tab="codebook">Codebooks</button><div class="bn-tab-tools"><div class="export-dropdown-wrapper"><button class="bn-tab bn-tab-icon" aria-label="Export" aria-haspopup="menu" aria-expanded="true" title="Export"><svg class="bn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></button><ul role="menu" class="export-dropdown-menu"><div class="t-q"><li role="presentation" class="export-dropdown-group-label">Copy Quotes</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="none" class="export-dropdown-hint">Paste into Miro, Excel, or Google Sheets</li><li role="separator" class="export-dropdown-separator"></li><li role="presentation" class="export-dropdown-group-label">Save as Spreadsheet</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="separator" class="export-dropdown-separator"></li><li role="presentation" class="export-dropdown-group-label">Extract Video Clips…</li><li role="menuitemcheckbox" aria-checked="false" class="export-dropdown-item export-dropdown-scope"><span class="export-dropdown-check" aria-hidden="true"></span>Burn subtitles into the video (for slides)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="separator" class="export-dropdown-separator"></li></div><div class="t-s"><li role="menuitem" class="export-dropdown-item">Export screens</li><li role="none" class="export-dropdown-hint">Every screenshot, full size, in a folder</li><li role="separator" class="export-dropdown-separator"></li></div><li role="menuitem" class="export-dropdown-item">Export Report...</li><li role="separator" class="export-dropdown-separator"></li><li role="menuitem" class="export-dropdown-item">Send to Miro…</li><li role="menuitem" class="export-dropdown-item">Send to FigJam…</li></ul></div></div></nav><div class="web-body"></div></div></figure><figure class="frame is-proposed-fig"><figcaption class="frame-bar"><span>WEB, PROPOSED, NOT SHIPPED: adds the switch row at the top</span></figcaption><div class="web-frame scheme-light is-proposed"><nav class="bn-global-nav"><button class="bn-tab" data-tab="sessions">Sessions</button><button class="bn-tab" data-tab="quotes">Quotes</button><button class="bn-tab" data-tab="screens">Screens</button><button class="bn-tab" data-tab="codebook">Codebooks</button><div class="bn-tab-tools"><div class="export-dropdown-wrapper"><button class="bn-tab bn-tab-icon" aria-label="Export" aria-haspopup="menu" aria-expanded="true" title="Export"><svg class="bn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></button><ul role="menu" class="export-dropdown-menu"><li role="menuitemcheckbox" aria-checked="false" class="export-dropdown-item mk-prop-row"><span class="mk-grow">Anonymise</span><span class="sw" aria-hidden="true"></span></li><li role="none" class="export-dropdown-hint mk-long">Remove participant names</li><li role="separator" class="export-dropdown-separator"></li><div class="t-q"><li role="presentation" class="export-dropdown-group-label">Copy Quotes</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="none" class="export-dropdown-hint">Paste into Miro, Excel, or Google Sheets</li><li role="separator" class="export-dropdown-separator"></li><li role="presentation" class="export-dropdown-group-label">Save as Spreadsheet</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="separator" class="export-dropdown-separator"></li><li role="presentation" class="export-dropdown-group-label">Extract Video Clips…</li><li role="menuitemcheckbox" aria-checked="false" class="export-dropdown-item export-dropdown-scope"><span class="export-dropdown-check" aria-hidden="true"></span>Burn subtitles into the video (for slides)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">All (34)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope is-disabled" aria-disabled="true">Selected (0)</li><li role="menuitem" class="export-dropdown-item export-dropdown-scope">Starred (8)</li><li role="separator" class="export-dropdown-separator"></li></div><div class="t-s"><li role="menuitem" class="export-dropdown-item">Export screens</li><li role="none" class="export-dropdown-hint">Every screenshot, full size, in a folder</li><li role="separator" class="export-dropdown-separator"></li></div><li role="menuitem" class="export-dropdown-item">Export Report...</li><li role="separator" class="export-dropdown-separator"></li><li role="menuitem" class="export-dropdown-item">Send to Miro…</li><li role="menuitem" class="export-dropdown-item">Send to FigJam…</li></ul></div></div></nav><div class="web-body"></div></div></figure></div>
+  <div class="cm"><span class="tag">Commentary, not product</span>
     <ul>
-      <li><strong>Ⓐ Basic menu</strong> — fastest to build (pure SwiftUI <code>Menu</code> / <code>NSMenu</code>), fully native, keyboard + VoiceOver for free. Anonymise is a checkmark toggle; "more options" is a real submenu flyout. Cost: no descriptive subtitles (one line per row).</li>
-      <li><strong>Ⓑ Richer popover</strong> — custom SwiftUI popover (same family as the diagnostic popover). Carries subtitles, a pill switch, and inline disclosure — closest to the SPA's information density. Cost: more code, hand-rolled keyboard/AX, must track macOS menu metrics by hand.</li>
-      <li><strong>Anonymise is global</strong> in both — strips participant names from report, copy, spreadsheet, and clips alike. (Confirmed: "don't put user names in the export of whatever kind.") This means the per-export endpoints all gain an <code>anonymise</code> pass-through; today only the report + quotes endpoints honour it.</li>
-      <li><strong>SPA unchanged</strong> — anonymise stays the checkbox in the Export Report modal there. <span class="tag">parked: Miro push · PowerPoint slides</span></li>
+      <li><strong>Today the web dropdown has no Anonymise control at all.</strong> Copy, Save as Spreadsheet and Extract Video Clips always pass <code>anonymise=false</code> (<code>runScoped</code> in <code>ExportDropdown.tsx</code>; the comment there says it rides the Export Report modal checkbox, labelled &ldquo;Remove participant names from labels&rdquo;). Export Report&hellip;, Send to Miro&hellip; and Send to FigJam&hellip; open their own panels.</li>
+      <li>Selected (0) is dimmed because nothing is selected; each scope row dims when its set is empty. Export Report&hellip; also dims while the first analysis is still delivering (not drawn).</li>
+      <li>Third frame, <strong>proposed, not shipped</strong>: the web switch uses the Mac popover's own strings, &ldquo;Anonymise&rdquo; with the hint &ldquo;Remove participant names&rdquo; under it, so the two surfaces say the same thing. The switch itself is a new element in this menu (the bn <code>.sw</code> recipe); nothing like it exists in the dropdown today, and the Mac switch stays &ldquo;Anonymise&rdquo; / &ldquo;Remove participant names&rdquo;.</li>
+      <li>Web and Mac differ on purpose or by accident: web spreadsheet has no CSV/XLSX choice, shows its scope rows always, has no Reveal Transcripts, and spells Export Report with three dots; Mac says &ldquo;Export Report…&rdquo;.</li>
     </ul>
   </div>
 
+  <h2 class="scene">2 &middot; MAC export popover, as shipped</h2>
+  <p class="scene-sub">Source: <code>ExportPopoverContent</code> (<code>ContentView.swift</code>), 308 pt wide. The toolbar button&rsquo;s tooltip is &ldquo;Export (⌘⇧E)&rdquo;. The popover is recreated on each open, so the switch always starts off.</p>
+  <div class="row"><figure class="frame"><figcaption class="frame-bar"><span>MAC, shipped: Quotes tab, nothing selected or starred (Copy Quotes is a plain row)</span></figcaption><div class="mac-window"><div class="mac-titlebar"><span class="traffic r"></span><span class="traffic y"></span><span class="traffic g"></span></div><div class="mac-toolbar"><div class="mac-tabs"><span>Sessions</span><span class="on">Quotes</span><span>Screens</span><span>Codebooks</span></div><div class="anchor"><div class="mac-tbtn" title="Export (⌘⇧E)"><svg width="15" height="16" viewBox="0 0 16 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v9"/><path d="M5 4l3-3 3 3"/><path d="M3 8.5H2v6.5h12V8.5h-1"/></svg></div><div class="mac-pop"><div class="pop-toggle"><span class="pt-txt"><span class="pt-title">Anonymise</span><span class="pt-sub">Remove participant names</span></span><span class="mac-switch off"></span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9"/><path d="M5.5 5L9 1.5 12.5 5"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Export Report…</span><span class="pop-sub">Self contained HTML</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2.5" width="9" height="12" rx="1.5"/><path d="M6 14.5v1A1.5 1.5 0 007.5 17h6A1.5 1.5 0 0015 15.5v-9A1.5 1.5 0 0013.5 5H12"/></svg></span><span class="pop-txt"><span class="pop-title">Copy Quotes</span><span class="pop-sub">Lean — quote, code, name, timecode</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="13" height="11" rx="1.5"/><path d="M2.5 7.5h13M7 3.5v11"/></svg></span><span class="pop-txt"><span class="pop-title">Save as Spreadsheet…</span><span class="pop-sub">Rich — 11 columns for sorting and analysis</span></span><span class="pop-chevron">›</span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="13" height="10" rx="1.5"/><path d="M2.5 7h13M5 4v3M9 4v3M13 4v3"/></svg></span><span class="pop-txt"><span class="pop-title">Extract Video Clips…</span><span class="pop-sub">Trimmed clip per quote</span></span></div><div class="pop-burn"><span class="mac-cb"></span><span>Burn Subtitles into Clips</span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="10" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="2.5" y="10" width="5.5" height="5.5" rx="1"/><rect x="10" y="10" width="5.5" height="5.5" rx="1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to Miro…</span><span class="pop-sub">Quotes as stickies on a new board</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 1.5v9"/><path d="M5.5 7L9 10.5 12.5 7"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to FigJam…</span><span class="pop-sub">A board file for the FigJam plugin</span></span></div></div></div></div><div class="win-body" style="min-height:440px"></div></div></figure><figure class="frame"><figcaption class="frame-bar"><span>MAC, shipped: Quotes tab, 16 selected, 8 starred; Anonymise switched on; Copy and Spreadsheet expanded</span></figcaption><div class="mac-window"><div class="mac-titlebar"><span class="traffic r"></span><span class="traffic y"></span><span class="traffic g"></span></div><div class="mac-toolbar"><div class="mac-tabs"><span>Sessions</span><span class="on">Quotes</span><span>Screens</span><span>Codebooks</span></div><div class="anchor"><div class="mac-tbtn" title="Export (⌘⇧E)"><svg width="15" height="16" viewBox="0 0 16 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v9"/><path d="M5 4l3-3 3 3"/><path d="M3 8.5H2v6.5h12V8.5h-1"/></svg></div><div class="mac-pop"><div class="pop-toggle"><span class="pt-txt"><span class="pt-title">Anonymise</span><span class="pt-sub">Remove participant names</span></span><span class="mac-switch"></span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9"/><path d="M5.5 5L9 1.5 12.5 5"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Export Report…</span><span class="pop-sub">Self contained HTML</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2.5" width="9" height="12" rx="1.5"/><path d="M6 14.5v1A1.5 1.5 0 007.5 17h6A1.5 1.5 0 0015 15.5v-9A1.5 1.5 0 0013.5 5H12"/></svg></span><span class="pop-txt"><span class="pop-title">Copy Quotes</span><span class="pop-sub">Lean — quote, code, name, timecode</span></span><span class="pop-chevron open">›</span></div><div class="pop-more"><div class="pop-subrow">All (34)</div><div class="pop-subrow">Selected (16)</div><div class="pop-subrow">Starred (8)</div></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="13" height="11" rx="1.5"/><path d="M2.5 7.5h13M7 3.5v11"/></svg></span><span class="pop-txt"><span class="pop-title">Save as Spreadsheet…</span><span class="pop-sub">Rich — 11 columns for sorting and analysis</span></span><span class="pop-chevron open">›</span></div><div class="pop-more"><div class="pop-subrow">CSV</div><div class="pop-subrow">XLSX</div></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="13" height="10" rx="1.5"/><path d="M2.5 7h13M5 4v3M9 4v3M13 4v3"/></svg></span><span class="pop-txt"><span class="pop-title">Extract Video Clips…</span><span class="pop-sub">Trimmed clip per quote</span></span></div><div class="pop-burn"><span class="mac-cb"></span><span>Burn Subtitles into Clips</span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="10" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="2.5" y="10" width="5.5" height="5.5" rx="1"/><rect x="10" y="10" width="5.5" height="5.5" rx="1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to Miro…</span><span class="pop-sub">Quotes as stickies on a new board</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 1.5v9"/><path d="M5.5 7L9 10.5 12.5 7"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to FigJam…</span><span class="pop-sub">A board file for the FigJam plugin</span></span></div></div></div></div><div class="win-body" style="min-height:640px"></div></div></figure></div>
+  <div class="row" style="margin-top:1.2rem"><figure class="frame"><figcaption class="frame-bar"><span>MAC, shipped: Screens tab (no Quotes rows, no FigJam row)</span></figcaption><div class="mac-window"><div class="mac-titlebar"><span class="traffic r"></span><span class="traffic y"></span><span class="traffic g"></span></div><div class="mac-toolbar"><div class="mac-tabs"><span>Sessions</span><span>Quotes</span><span class="on">Screens</span><span>Codebooks</span></div><div class="anchor"><div class="mac-tbtn" title="Export (⌘⇧E)"><svg width="15" height="16" viewBox="0 0 16 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v9"/><path d="M5 4l3-3 3 3"/><path d="M3 8.5H2v6.5h12V8.5h-1"/></svg></div><div class="mac-pop"><div class="pop-toggle"><span class="pt-txt"><span class="pt-title">Anonymise</span><span class="pt-sub">Remove participant names</span></span><span class="mac-switch off"></span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9"/><path d="M5.5 5L9 1.5 12.5 5"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Export Report…</span><span class="pop-sub">Self contained HTML</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="2.5" width="9" height="12" rx="1.5"/><path d="M6 14.5v1A1.5 1.5 0 007.5 17h6A1.5 1.5 0 0015 15.5v-9A1.5 1.5 0 0013.5 5H12"/></svg></span><span class="pop-txt"><span class="pop-title">Copy Screens</span><span class="pop-sub">Paste into Miro or FigJam</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3.5" width="14" height="11" rx="1.5"/><circle cx="6.5" cy="7.5" r="1.2"/><path d="M2.5 13l4-3.5 3 2.5 2.5-2 3.5 3"/></svg></span><span class="pop-txt"><span class="pop-title">Export Screens</span><span class="pop-sub">Every screenshot, full size, in a folder</span></span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="10" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="2.5" y="10" width="5.5" height="5.5" rx="1"/><rect x="10" y="10" width="5.5" height="5.5" rx="1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to Miro…</span><span class="pop-sub">Screenshots and their quotes on a new board</span></span></div></div></div></div><div class="win-body" style="min-height:330px"></div></div></figure><figure class="frame"><figcaption class="frame-bar"><span>MAC, shipped: Sessions tab</span></figcaption><div class="mac-window"><div class="mac-titlebar"><span class="traffic r"></span><span class="traffic y"></span><span class="traffic g"></span></div><div class="mac-toolbar"><div class="mac-tabs"><span class="on">Sessions</span><span>Quotes</span><span>Screens</span><span>Codebooks</span></div><div class="anchor"><div class="mac-tbtn" title="Export (⌘⇧E)"><svg width="15" height="16" viewBox="0 0 16 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v9"/><path d="M5 4l3-3 3 3"/><path d="M3 8.5H2v6.5h12V8.5h-1"/></svg></div><div class="mac-pop"><div class="pop-toggle"><span class="pt-txt"><span class="pt-title">Anonymise</span><span class="pt-sub">Remove participant names</span></span><span class="mac-switch off"></span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9"/><path d="M5.5 5L9 1.5 12.5 5"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Export Report…</span><span class="pop-sub">Self contained HTML</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5.5A1.5 1.5 0 013.5 4h3l1.5 1.5h6A1.5 1.5 0 0115.5 7v6.5A1.5 1.5 0 0114 15H3.5A1.5 1.5 0 012 13.5z"/></svg></span><span class="pop-txt"><span class="pop-title">Reveal Transcripts in Finder</span><span class="pop-sub">The transcript files on disk</span></span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="10" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="2.5" y="10" width="5.5" height="5.5" rx="1"/><rect x="10" y="10" width="5.5" height="5.5" rx="1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to Miro…</span><span class="pop-sub">Quotes as stickies on a new board</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 1.5v9"/><path d="M5.5 7L9 10.5 12.5 7"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to FigJam…</span><span class="pop-sub">A board file for the FigJam plugin</span></span></div></div></div></div><div class="win-body" style="min-height:330px"></div></div></figure><figure class="frame"><figcaption class="frame-bar"><span>MAC, shipped: any other tab (Codebooks)</span></figcaption><div class="mac-window"><div class="mac-titlebar"><span class="traffic r"></span><span class="traffic y"></span><span class="traffic g"></span></div><div class="mac-toolbar"><div class="mac-tabs"><span>Sessions</span><span>Quotes</span><span>Screens</span><span class="on">Codebooks</span></div><div class="anchor"><div class="mac-tbtn" title="Export (⌘⇧E)"><svg width="15" height="16" viewBox="0 0 16 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v9"/><path d="M5 4l3-3 3 3"/><path d="M3 8.5H2v6.5h12V8.5h-1"/></svg></div><div class="mac-pop"><div class="pop-toggle"><span class="pt-txt"><span class="pt-title">Anonymise</span><span class="pt-sub">Remove participant names</span></span><span class="mac-switch off"></span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v9"/><path d="M5.5 5L9 1.5 12.5 5"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Export Report…</span><span class="pop-sub">Self contained HTML</span></span></div><div class="mac-sep"></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="10" y="2.5" width="5.5" height="5.5" rx="1"/><rect x="2.5" y="10" width="5.5" height="5.5" rx="1"/><rect x="10" y="10" width="5.5" height="5.5" rx="1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to Miro…</span><span class="pop-sub">Quotes as stickies on a new board</span></span></div><div class="pop-row"><span class="pop-ic"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 1.5v9"/><path d="M5.5 7L9 10.5 12.5 7"/><path d="M3 9.5H2v6.5h14V9.5h-1"/></svg></span><span class="pop-txt"><span class="pop-title">Send to FigJam…</span><span class="pop-sub">A board file for the FigJam plugin</span></span></div></div></div></div><div class="win-body" style="min-height:330px"></div></div></figure></div>
+  <div class="cm"><span class="tag">Commentary, not product</span>
+    <ul>
+      <li>This is the &ldquo;richer popover&rdquo; the earlier version of this page called Variant B. It is the shipped control; the basic-menu Variant A is not built (scene 5).</li>
+      <li>Anonymise is a <strong>switch</strong> (<code>.toggleStyle(.switch)</code>); Burn Subtitles into Clips is a small <strong>checkbox</strong> that does not close the popover; Copy Quotes becomes a disclosure only when something is selected or starred, and zero-count scopes are hidden here (the menu bar keeps them dimmed). The scope and format rows are disclosures with a chevron that turns 90&deg;.</li>
+      <li>Export Report&hellip; dims while the report is partial. Send to Miro&hellip; dims without a running report server. Send to FigJam&hellip; is hidden on Screens and when its flag is off (on by default).</li>
+      <li>The switch sets the payload&rsquo;s <code>anonymise</code> for whichever Mac export is picked next. Reveal Transcripts in Finder is native and ignores it.</li>
+    </ul>
+  </div>
+
+  <h2 class="scene">3 &middot; MAC menu bar and save panel, as shipped</h2>
+  <p class="scene-sub">Sources: <code>MenuCommands.swift</code> and <code>ExportAccessoryView.swift</code> / <code>WebView.swift</code>. SF Symbol icons on the menu items are not drawn.</p>
+  <div class="row"><figure class="frame mini"><figcaption class="frame-bar"><span>File menu, export items only; Quotes tab frontmost</span></figcaption><div class="mac-menu static"><div class="mac-item"><span class="check"></span><span class="grow">Export Report…</span><span class="kbd">⇧⌘E</span></div><div class="mac-item dim"><span class="check"></span><span class="grow">Export Screens</span><span class="kbd"></span></div><div class="mac-item dim"><span class="check"></span><span class="grow">Copy Screens</span><span class="kbd"></span></div></div></figure><figure class="frame mini"><figcaption class="frame-bar"><span>Quotes menu, export section only; Burn Subtitles shown ticked</span></figcaption><div class="mac-menu static"><div class="mac-item"><span class="check"></span><span class="grow">Copy Quotes</span><span class="kbd"></span><span class="chev">›</span></div><div class="mac-item"><span class="check"></span><span class="grow">Save as Spreadsheet…</span><span class="kbd"></span><span class="chev">›</span></div><div class="mac-item"><span class="check"></span><span class="grow">Extract Video Clips…</span><span class="kbd"></span></div><div class="mac-item"><span class="check">✓</span><span class="grow">Burn Subtitles into Clips</span><span class="kbd"></span></div><div class="mac-item"><span class="check"></span><span class="grow">Send to Miro…</span><span class="kbd"></span></div><div class="mac-item"><span class="check"></span><span class="grow">Send to FigJam…</span><span class="kbd"></span></div></div></figure><figure class="frame mini"><figcaption class="frame-bar"><span>Copy Quotes submenu; nothing selected, 8 starred</span></figcaption><div class="mac-menu static"><div class="mac-item"><span class="check"></span><span class="grow">All (34)</span><span class="kbd"></span></div><div class="mac-item dim"><span class="check"></span><span class="grow">Selected (0)</span><span class="kbd"></span></div><div class="mac-item"><span class="check"></span><span class="grow">Starred (8)</span><span class="kbd"></span></div></div></figure><figure class="frame mini"><figcaption class="frame-bar"><span>Save as Spreadsheet submenu</span></figcaption><div class="mac-menu static"><div class="mac-item"><span class="check"></span><span class="grow">CSV</span><span class="kbd"></span></div><div class="mac-item"><span class="check"></span><span class="grow">XLSX</span><span class="kbd"></span></div></div></figure><figure class="frame mini"><figcaption class="frame-bar"><span>Project menu, one item (next to Show in Finder)</span></figcaption><div class="mac-menu static"><div class="mac-item"><span class="check"></span><span class="grow">Reveal Transcripts in Finder</span><span class="kbd"></span></div></div></figure></div>
+  <div class="row" style="margin-top:1.2rem"><figure class="frame"><figcaption class="frame-bar"><span>NSSavePanel accessory (Export Report only)</span></figcaption><div class="mac-save"><label class="sv-cb"><span class="mac-cb"></span><span>Remove participant names from labels</span></label><div class="sv-hint">Strips participant names from metadata, filenames, and speaker labels, leaving codes (p1, p2). Moderators and observers keep their names. Names spoken inside quotes are NOT removed.</div></div></figure></div>
+  <div class="cm"><span class="tag">Commentary, not product</span>
+    <ul>
+      <li><strong>The menu bar has no Anonymise item</strong> (a TODO in <code>MenuCommands.swift</code> says it is waiting for a shared persisted flag). So the Quotes-menu exports send the default, off.</li>
+      <li>Export Screens and Copy Screens live in File and dim off the Screens tab; Reveal Transcripts in Finder sits in the Project menu. Export Report&hellip; is <code>&#8679;&#8984;E</code>.</li>
+      <li>The Export Report save panel carries its own checkbox, &ldquo;Remove participant names from labels&rdquo;. That is a second, separate anonymise control from the popover switch; the master policy proposes retiring it.</li>
+    </ul>
+  </div>
+
+  <h2 class="scene">4 &middot; Anonymise wording, shipped vs proposed</h2>
+  <div class="cm"><span class="tag">Commentary, not product</span>
+    <table>
+      <tr><th>Surface</th><th>Shipped</th><th>Proposed, not shipped</th></tr>
+      <tr><td>Web dropdown</td><td>no control</td><td>switch &ldquo;Anonymise&rdquo; + hint &ldquo;Remove participant names&rdquo;</td></tr>
+      <tr><td>Web Export Report modal and Mac save panel</td><td>checkbox &ldquo;Remove participant names from labels&rdquo;; hint &ldquo;Strips participant names from metadata, filenames, and speaker labels, leaving codes (p1, p2). Moderators and observers keep their names. Names spoken inside quotes are NOT removed.&rdquo;</td><td>retired in favour of the global preference</td></tr>
+      <tr><td>Mac popover</td><td>switch &ldquo;Anonymise&rdquo; / &ldquo;Remove participant names&rdquo;</td><td>unchanged</td></tr>
+      <tr><td>Save panel / toast</td><td>none</td><td>read-only line &ldquo;Participant names removed/included&rdquo; (owner wording, not in any locale file)</td></tr>
+    </table>
+  </div>
+
+  <h2 class="scene">5 &middot; Earlier sketch, proposed, not shipped</h2>
+  <p class="scene-sub">The first version of this page offered a basic <code>NSMenu</code> as Variant &#9400; against the popover. It was not built. Its labels now use the shipped strings; the group title &ldquo;Quotes&rdquo; (nav label reused) and the idea of a &ldquo;Quotes to include&rdquo; submenu (an earlier sketch; the shipped scope words are in the flyout) are the proposal.</p>
+  <div class="row"><figure class="frame mini"><figcaption class="frame-bar"><span>Ⓐ basic NSMenu, proposed, not shipped</span></figcaption><div class="mac-menu static"><div class="mac-item checked"><span class="check">✓</span><span class="grow">Anonymise</span></div><div class="mac-sep"></div><div class="mac-item"><span class="check"></span><span class="grow">Export Report…</span></div><div class="mac-grouptitle">Quotes</div><div class="mac-item"><span class="check"></span><span class="grow">Copy Quotes</span></div><div class="mac-item"><span class="check"></span><span class="grow">Save as Spreadsheet…</span></div><div class="mac-item"><span class="check"></span><span class="grow">Extract Video Clips…</span></div><div class="mac-sep"></div><div class="mac-item"><span class="check"></span><span class="grow">Send to Miro…</span></div><div class="mac-item"><span class="check"></span><span class="grow">Send to FigJam…</span></div></div></figure><figure class="frame mini"><figcaption class="frame-bar"><span>proposed Ⓐ copy-scope flyout, shipped scope strings</span></figcaption><div class="mac-menu static"><div class="mac-item"><span class="check"></span><span class="grow">All (34)</span><span class="kbd"></span></div><div class="mac-item"><span class="check"></span><span class="grow">Selected (16)</span><span class="kbd"></span></div><div class="mac-item"><span class="check"></span><span class="grow">Starred (8)</span><span class="kbd"></span></div></div></figure></div>
+  <div class="cm"><span class="tag">Commentary, not product</span>
+    Cost of &#9400;: no descriptive subtitles (one line per row), so the hints &ldquo;Remove participant names&rdquo;, &ldquo;Paste into Miro, Excel, or Google Sheets&rdquo; and the rest would be lost. Gain: pure SwiftUI <code>Menu</code>, VoiceOver and keyboard for free. Parked, per the code comment in <code>ContentView.swift</code>: PowerPoint quote slides.
+  </div>
+
 <script>
-  function setTab(which) {
-    var q = which === 'quotes';
-    document.querySelectorAll('.spa-quote, .mac-quote').forEach(function (el) { el.style.display = q ? '' : 'none'; });
-    document.getElementById('tab-quotes').classList.toggle('active', q);
-    document.getElementById('tab-other').classList.toggle('active', !q);
-    document.querySelectorAll('.spa-q, .mac-q').forEach(function (el) { el.classList.toggle('on', q); });
-  }
-  // simple .hidden helper
-  var s = document.createElement('style'); s.textContent = '.hidden{display:none!important}'; document.head.appendChild(s);
+
+  (function () {
+    var heights = { sessions: 240, quotes: 660, screens: 300, codebook: 240 };
+    function setWebTab(t) {
+      var key = (t === 'sessions' || t === 'codebook') ? 'other' : t;
+      document.body.setAttribute('data-web-tab', key);
+      document.querySelectorAll('.web-frame').forEach(function (f) { f.style.setProperty('--wh', heights[t] + 'px'); });
+      document.querySelectorAll('.web-frame .bn-global-nav .bn-tab[data-tab]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === t); });
+      document.querySelectorAll('#webtabs button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-t') === t); });
+    }
+    document.querySelectorAll('#webtabs button').forEach(function (b) { b.addEventListener('click', function () { setWebTab(b.getAttribute('data-t')); }); });
+    function setPal(p) {
+      if (p === 'default') document.documentElement.removeAttribute('data-color-theme'); else document.documentElement.setAttribute('data-color-theme', p);
+      document.querySelectorAll('#pal button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-p') === p); });
+    }
+    document.querySelectorAll('#pal button').forEach(function (b) { b.addEventListener('click', function () { setPal(b.getAttribute('data-p')); }); });
+    setWebTab('quotes');
+  })();
+
 </script>
 </body>
 </html>

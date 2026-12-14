@@ -4,6 +4,14 @@ Manual QA steps waiting to be confirmed. Per-item — say "QA done for X" to che
 
 ---
 
+## Quote extraction prompt 0.6.0 — long answers keep their words
+
+**Date:** 14 Dec 2026 · Claude Sonnet 5.5 · committed on main.
+
+- [ ] **Long answers on Sonnet 5.5.** Run a real study with a long-answer interview on Claude Sonnet 5.5 (about $0.15 a session): open Quotes and compare a long answer in the transcript with its quotes. Most of what the participant said should be in the quotes, with `...` wherever words were cut. Costs money; one interview is enough. Then the same on ChatGPT or Gemini if you have a key.
+
+---
+
 ## Deferred Sessions navigation — reliability #92
 
 **Date:** 25 Oct 2026 · Codex · uncommitted on main.

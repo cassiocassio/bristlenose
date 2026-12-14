@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Quote prompt lab</title>
+<style>
+:root{
+  --bg:#faf9f6; --panel:#fff; --fg:#1f1f22; --mute:#6a6a72; --faint:#a4a4ab; --line:#e4e1da; --line2:#efede8;
+  --accent:#2f6aa8; --accent-bg:#e3edf8;
+  --ks:68%; --kl:80%; --ka:1;
+  --heat-h:212; --heat-s:70%; --heat-l:52%;
+  --new-bg:hsl(0 78% 91%); --new-fg:#9a1c1c; --new-ln:#d03030;
+  --mov-bg:hsl(30 95% 86%); --mov-fg:#8a4400; --mov-ln:#d27800;
+  --brk-bg:hsl(210 80% 91%); --brk-fg:#1b4f94;
+  --cut-fg:#8a8a92;
+  --ok:#2e7d4f; --warn:#a86a00; --err:#b3261e;
+  --bar-sel:#2f6aa8; --bar-exact:#2e7d4f; --bar-new:#d03030; --bar-mov:#d27800; --bar-bg:#ebe8e1;
+  --shadow:0 6px 24px rgba(0,0,0,.14);
+}
+:root[data-theme=dark]{
+  --bg:#161719; --panel:#1e2023; --fg:#e7e5e1; --mute:#9b9ba3; --faint:#62626a; --line:#2e3034; --line2:#25272a;
+  --accent:#7fb0e6; --accent-bg:#22324a;
+  --ks:52%; --kl:30%; --ka:1;
+  --heat-l:62%;
+  --new-bg:hsl(0 50% 24%); --new-fg:#ffb4ab; --new-ln:#ff6b60;
+  --mov-bg:hsl(30 60% 22%); --mov-fg:#ffc98a; --mov-ln:#ff9f2e;
+  --brk-bg:hsl(210 50% 24%); --brk-fg:#a9cdf6;
+  --cut-fg:#8a8a92;
+  --ok:#62c48a; --warn:#e0a33a; --err:#ff8a80;
+  --bar-sel:#7fb0e6; --bar-exact:#62c48a; --bar-new:#ff6b60; --bar-mov:#ff9f2e; --bar-bg:#2a2c30;
+  --shadow:0 6px 24px rgba(0,0,0,.5);
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html{height:100%;background:var(--bg)}
+body{position:fixed;inset:0;margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* top bar */
+#top{flex:none;border-bottom:1px solid var(--line);background:var(--panel);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+#top h1{font-size:14px;margin:0;font-weight:650;letter-spacing:.01em}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grp>label.cap,.grp>.cap{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--bg)}
+.seg button{border:0;background:transparent;padding:4px 11px;cursor:pointer;border-right:1px solid var(--line);white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button[aria-checked=true],.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+:root[data-theme=dark] .seg button[aria-checked=true],:root[data-theme=dark] .seg button[aria-pressed=true]{color:#0d1a2a}
+.seg button:hover:not([aria-checked=true]):not([aria-pressed=true]){background:var(--line2)}
+.models label{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 6px;border:1px solid var(--line);border-radius:7px;cursor:pointer;background:var(--bg)}
+.models label small{color:var(--mute)}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:4px 10px;cursor:pointer}
+.btn:hover{background:var(--line2)}
+.spacer{flex:1}
+#mkhelp{margin:6px 14px 8px;max-width:110ch;font-size:12.5px;line-height:1.5;color:var(--fg)}
+#mkhelp>div{margin:0 0 6px}
+#legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);align-items:center}
+/* scroller */
+#scroller{flex:1;overflow:auto;position:relative;scroll-behavior:auto}
+.pre{position:sticky;left:0;width:var(--vw,100%);padding:10px 14px 0}
+details.panel{border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-bottom:10px}
+details.panel>summary{cursor:pointer;padding:7px 12px;font-weight:600;list-style:none;display:flex;gap:10px;align-items:baseline}
+details.panel>summary::-webkit-details-marker{display:none}
+details.panel>summary::before{content:"▸";color:var(--mute);width:12px;display:inline-block}
+details.panel[open]>summary::before{content:"▾"}
+details.panel>summary small{color:var(--mute);font-weight:400}
+.panel .body{padding:2px 12px 12px;overflow-x:auto}
+table.ov{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+table.ov th,table.ov td{padding:4px 10px;text-align:right;border-bottom:1px solid var(--line2);white-space:nowrap}
+table.ov th:first-child,table.ov td:first-child{text-align:left}
+table.ov th{font-weight:600;color:var(--mute);font-size:12px}
+table.ov td.c{position:relative;min-width:64px}
+table.ov td.c i{position:absolute;left:0;bottom:0;height:3px;background:var(--bar-sel);opacity:.7}
+table.ov td.hit{cursor:pointer}
+table.ov td.hit:hover{background:var(--accent-bg)}
+table.ov tr.cur td{background:var(--accent-bg)}
+.twocol{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.ptext{white-space:pre-wrap;font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0;max-width:110ch}
+.pdiff{font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;max-width:110ch}
+.pdiff div{white-space:pre-wrap;padding:0 8px;border-left:3px solid transparent}
+.pdiff .add{background:hsl(140 55% 90%);border-color:#2e7d4f}
+.pdiff .del{background:hsl(0 70% 92%);border-color:#c0392b;text-decoration:line-through;text-decoration-color:rgba(192,57,43,.45)}
+.pdiff .eq{color:var(--mute)}
+.pdiff ins{background:hsl(140 60% 76%);text-decoration:none}
+.pdiff del{background:hsl(0 75% 82%)}
+:root[data-theme=dark] .pdiff .add{background:hsl(140 30% 17%)}
+:root[data-theme=dark] .pdiff .del{background:hsl(0 35% 19%)}
+:root[data-theme=dark] .pdiff ins{background:hsl(140 40% 28%)}
+:root[data-theme=dark] .pdiff del{background:hsl(0 45% 32%)}
+.tabs{display:flex;gap:6px;margin:6px 0 8px}
+/* grid */
+#grid{min-width:100%}
+.row{display:grid;grid-template-columns:var(--cols);border-bottom:1px solid var(--line2)}
+.row.t{content-visibility:auto;contain-intrinsic-size:auto 90px}
+.row.t:hover>.cell{background:rgba(120,120,130,.06)}
+.cell{padding:6px 10px;border-left:1px solid var(--line2);min-width:0;overflow-wrap:anywhere}
+.cell.g{position:sticky;left:0;z-index:2;background:var(--bg);border-left:0;font-size:11.5px;color:var(--mute);line-height:1.35;padding:7px 6px 6px 12px;font-variant-numeric:tabular-nums}
+.row.t:hover>.cell.g{background:var(--bg)}
+.g b{display:block;color:var(--fg);font-weight:600}
+.g .role{font-size:10.5px;letter-spacing:.04em}
+.row.head{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line)}
+.row.head>.cell{background:var(--bg);padding:8px 10px 8px}
+.row.head>.cell.g{z-index:6}
+.hname{display:flex;gap:6px;align-items:baseline;margin-bottom:4px;min-width:0}
+.hname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hname b{font-size:13.5px}
+.hname .tag{font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:0 7px}
+.badge{margin-left:auto;font-size:11px;font-weight:600;border-radius:10px;padding:0 8px;border:1px solid currentColor;white-space:nowrap}
+.badge.ok{color:var(--ok)} .badge.partial{color:var(--warn)} .badge.error{color:var(--err)} .badge.none{color:var(--mute)}
+.errtxt{font-size:12px;color:var(--err);margin:2px 0 4px;line-height:1.35}
+.mm{position:relative;height:16px;margin:4px 0 6px;border:1px solid var(--line);border-radius:3px;cursor:pointer;background:var(--panel)}
+.mm canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:2px}
+.mm .vp{position:absolute;top:-2px;bottom:-2px;border:1.5px solid var(--fg);border-radius:2px;pointer-events:none;min-width:3px}
+.st{display:grid;grid-template-columns:78px 1fr 62px;gap:6px;align-items:center;font-size:12px;line-height:1.5}
+.st .k{color:var(--mute);white-space:nowrap}
+.st .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:7px;background:var(--bar-bg);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:4px}
+.meta{font-size:11.5px;color:var(--mute);margin-top:3px;font-variant-numeric:tabular-nums}
+/* words */
+.w{display:block;font-size:13.5px;line-height:1.62}
+.kq{background:hsl(var(--h) var(--ks) var(--kl) / var(--ka));border-radius:2px;padding:1px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.kq.hl{outline:2px solid hsl(var(--h) 70% 40%);outline-offset:0}
+.uq{opacity:.4}
+.dq{text-decoration:line-through;text-decoration-thickness:1.5px;opacity:.5;background:repeating-linear-gradient(135deg,transparent 0 3px,hsl(var(--h) 40% 50% / .18) 3px 5px)}
+.heat{border-radius:2px;padding:1px 0}
+.mod .w{font-size:12.5px;color:var(--mute)}
+.obs .w{font-size:12.5px;color:var(--mute);font-style:italic}
+.mod .uq,.obs .uq{opacity:.8}
+.nodata{color:var(--mute);font-size:12.5px;font-style:italic}
+.nocol{background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(120,120,130,.07) 8px 9px)}
+/* quote cards */
+.qc{border-left:4px solid hsl(var(--h) 60% 52%);background:var(--panel);border-radius:0 6px 6px 0;padding:5px 9px 6px;margin:2px 0 8px;box-shadow:0 0 0 1px var(--line2)}
+.qc.hl{box-shadow:0 0 0 2px hsl(var(--h) 70% 45%)}
+.qc .qh{font-size:11.5px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;margin-bottom:2px;font-variant-numeric:tabular-nums}
+.qc .qt{font-size:13.5px;line-height:1.6}
+.qc .sc{margin-left:auto;display:inline-flex;gap:5px;align-items:center}
+.qc .sc .bar{width:38px}
+.o-new{background:var(--new-bg);color:var(--new-fg);text-decoration:underline wavy var(--new-ln);text-underline-offset:3px;border-radius:2px;padding:0 1px}
+.o-moved{background:var(--mov-bg);color:var(--mov-fg);text-decoration:underline dashed var(--mov-ln);text-underline-offset:3px;border-radius:2px;padding:0 1px}
+.o-moved::before{content:"↷";font-size:.8em;margin-right:1px}
+.o-bracket{background:var(--brk-bg);color:var(--brk-fg);border-radius:2px;padding:0 1px;font-style:italic}
+.o-cut{color:var(--cut-fg);font-weight:700;padding:0 2px}
+.qc .dropn{font-size:11.5px;color:var(--mute);margin-top:2px}
+.qc .exc{font-size:11.5px;color:var(--mute);margin-top:3px;border-top:1px dotted var(--line);padding-top:3px}
+/* tooltip */
+#tip{position:fixed;z-index:50;max-width:380px;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 11px;box-shadow:var(--shadow);font-size:12.5px;pointer-events:none;display:none;line-height:1.45}
+#tip .th{color:var(--mute);font-size:11.5px;margin-bottom:3px}
+#fatal{padding:30px;font-size:15px}
+.sw{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.keys{color:var(--faint);font-size:11.5px}
+/* fixture banner */
+#fixture{flex:none;background:repeating-linear-gradient(135deg,#b3261e 0 14px,#8c1d17 14px 28px);color:#fff;font-weight:800;letter-spacing:.09em;text-align:center;padding:6px 10px;font-size:14px;text-transform:uppercase}
+/* gold set / findings */
+:root{--t-problem:#d55e00;--t-delight:#0072b2;--t-suggestion:#009e73;--t-other:#b0508a;--hol:#8a3fb0;--flash:rgba(255,200,0,.55)}
+:root[data-theme=dark]{--t-problem:#ff8a3d;--t-delight:#56b4e9;--t-suggestion:#3ddba5;--t-other:#e6a1c9;--hol:#cf9bf2;--flash:rgba(255,214,0,.4)}
+.ty-problem{--tc:var(--t-problem)} .ty-delight{--tc:var(--t-delight)} .ty-suggestion{--tc:var(--t-suggestion)} .ty-other{--tc:var(--t-other)}
+.fw{text-decoration-line:underline;text-decoration-color:var(--tc);text-decoration-thickness:3px;text-underline-offset:3px;text-decoration-skip-ink:none}
+.fw.ty-problem{text-decoration-style:solid} .fw.ty-delight{text-decoration-style:double;text-decoration-thickness:4px}
+.fw.ty-suggestion{text-decoration-style:dashed} .fw.ty-other{text-decoration-style:dotted;text-decoration-thickness:4px}
+.fw.fst{box-shadow:inset 3px 0 0 var(--tc)} .fw.fen{box-shadow:inset -3px 0 0 var(--tc)} .fw.fst.fen{box-shadow:inset 3px 0 0 var(--tc),inset -3px 0 0 var(--tc)}
+.fw.flash{background:var(--flash);outline:2px solid var(--tc)}
+.flab{font-size:10px;font-weight:700;letter-spacing:.03em;color:var(--tc);border:1px solid var(--tc);border-radius:3px;padding:0 3px;margin-right:3px;vertical-align:1px;text-transform:uppercase;white-space:nowrap;line-height:1.35;display:inline-block}
+.flab.flash{background:var(--flash)}
+.mk .mw{cursor:text;user-select:none;-webkit-user-select:none}
+.mk .mw:hover{background:var(--accent-bg)}
+.mw.psel{background:var(--accent-bg);outline:1px solid var(--accent)}
+.fms{display:flex;flex-wrap:wrap;gap:3px 4px;margin:0 0 4px}
+.fm{font:inherit;font-size:11px;font-weight:600;border:1px solid currentColor;border-radius:10px;padding:0 7px;background:var(--bg);cursor:pointer;white-space:nowrap;line-height:1.5}
+.fm.kept{color:var(--ok)} .fm.miss{color:var(--err)} .fm.clip{color:var(--warn)} .fm.hollow{color:var(--hol)} .fm.split{color:var(--accent)}
+.goldinfo{font-size:12px;color:var(--mute)} #goldMsg{font-size:12px;color:var(--mute);max-width:46ch}
+#pop{position:fixed;z-index:60;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:9px;padding:9px 11px;box-shadow:var(--shadow);width:350px;display:none}
+#pop .pt{font-size:12.5px;color:var(--mute);margin-bottom:7px;max-height:5.4em;overflow:auto;line-height:1.4}
+#pop .tb{display:flex;gap:5px;flex-wrap:wrap}
+#pop .tb button{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:3px 9px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+#pop .tb button:hover{background:var(--line2)} #pop .tb button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-bg)}
+#pop kbd{font:inherit;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+#pop .sw2{display:inline-block;width:16px;height:0;border-bottom:3px solid var(--tc)}
+#pop .ft{margin-top:7px;font-size:11.5px;color:var(--mute)}
+table.ov td.fk{text-align:left;line-height:1.35}
+table.ov td.fk small{color:var(--mute);display:block}
+table.ov td.fk b.best{color:var(--ok)} table.ov td.fk b.worst{color:var(--err)}
+.ty-none{--tc:var(--mute)} .fw.ty-none{text-decoration-style:solid;text-decoration-thickness:2px}
+/* review view */
+:root{--pass:hsl(48 95% 80%);--v-yes:var(--ok);--v-maybe:var(--warn);--v-no:var(--mute)}
+:root[data-theme=dark]{--pass:hsl(48 55% 26%)}
+#stub{flex:none;background:repeating-linear-gradient(135deg,#8a5a00 0 14px,#6b4500 14px 28px);color:#fff;font-weight:800;letter-spacing:.07em;text-align:center;padding:5px 10px;font-size:13px;text-transform:uppercase}
+.rv{max-width:900px;padding:6px 18px 70px}
+.rv h2{font-size:15px;margin:14px 0 4px}
+.rv .lede{color:var(--mute);font-size:12.5px;line-height:1.5;max-width:78ch;margin:0 0 6px}
+.rvprog{display:flex;gap:12px;align-items:center;font-size:12.5px;margin:8px 0 4px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.rvprog .bar{width:220px}
+.rvwarn{border:1px solid var(--warn);border-left-width:4px;border-radius:6px;padding:6px 10px;margin:8px 0;font-size:12.5px;background:var(--panel)}
+.rvstub{border:2px solid #b3730d;border-radius:6px;padding:6px 10px;margin:8px 0;font-size:13px;font-weight:700;background:var(--panel);color:var(--warn)}
+.rvlock{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;background:var(--panel);padding:14px 16px;margin:16px 0;max-width:70ch;line-height:1.55}
+.rvlock h2{margin-top:0}
+.rc{border:1px solid var(--line);border-left:4px solid var(--faint);border-radius:8px;background:var(--panel);padding:8px 12px 9px;margin:10px 0;content-visibility:auto;contain-intrinsic-size:auto 170px;scroll-margin:70px}
+.rc.active{border-color:var(--accent);border-left-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
+.rc.a-y{border-left-color:var(--ok)} .rc.a-n{border-left-color:var(--err)} .rc.a-s{border-left-color:var(--warn)}
+.rc.done:not(.active){opacity:.72}
+.rch{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-bottom:4px;font-variant-numeric:tabular-nums}
+.rch .by{display:inline-flex;gap:4px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:10px;padding:0 7px;font-size:11px;color:var(--fg);background:var(--bg);white-space:nowrap}
+.chip sup{color:var(--mute);margin-left:2px}
+.vp{display:inline-block;border:1px solid currentColor;border-radius:10px;padding:0 8px;font-weight:600;font-size:11px;white-space:nowrap}
+.v-yes{color:var(--v-yes)} .v-maybe{color:var(--v-maybe)} .v-no{color:var(--v-no)} .v-none{color:var(--mute)}
+.rctx{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.rctx .cx{color:var(--mute)}
+.rcp{background:var(--pass);color:inherit;border-radius:3px;padding:1px 2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.tsep{font-size:10.5px;color:var(--faint);border:1px solid var(--line);border-radius:3px;padding:0 3px;margin:0 2px;font-style:normal}
+.rcj{margin:6px 0 2px;font-size:13px;line-height:1.45}
+.rcj b{color:var(--mute);font-weight:600}
+.rca{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:7px}
+.rca button{border:1px solid var(--line);background:var(--bg);border-radius:7px;padding:3px 11px;cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+.rca button:hover{background:var(--line2)}
+.rca button.yes{border-color:var(--ok)} .rca button.no{border-color:var(--err)}
+.rca button[aria-pressed=true]{background:var(--accent-bg);border-color:var(--accent);font-weight:600}
+.rca kbd{font:inherit;font-size:11px;color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.rca .res{font-size:12.5px;color:var(--mute)}
+/* row verdicts, consensus, outliers */
+.mk .row.t [data-tog] .mw.out{opacity:.36}
+.mk .row.t [data-tog] .mw.in{opacity:1}
+.mw.cw{background-image:linear-gradient(var(--accent),var(--accent));background-size:100% 2px;background-position:0 100%;background-repeat:no-repeat}
+.vbar{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin:6px 0 2px;font-size:12px;color:var(--mute);line-height:1.4}
+.vbar b{color:var(--fg);font-weight:600}
+.vbar button,.vm button{font:inherit;font-size:11.5px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:1px 8px;cursor:pointer;line-height:1.5}
+.vbar button:hover,.vm button:hover{background:var(--line2)}
+.vbar button.pri{border-color:var(--accent);color:var(--fg);font-weight:600}
+.vbar .done{color:var(--ok);font-weight:600}
+.vm{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;margin:0 0 4px;font-size:11.5px;color:var(--mute)}
+.vm .od{color:var(--warn);font-weight:700}
+.vm button.flg[aria-pressed=true]{border-color:var(--err);color:var(--err);font-weight:600}
+.vm button.gld[aria-pressed=true]{border-color:var(--ok);color:var(--ok);font-weight:600}
+.cell.odd{box-shadow:inset 3px 0 0 var(--warn)}
+.row.flashrow>.cell{background:var(--flash)!important}
+.otitem{padding:5px 8px;border-top:1px solid var(--line2);font-size:12.5px;line-height:1.5;cursor:pointer}
+.otitem:hover{background:var(--line2)}
+.otitem u{text-decoration-color:var(--err);text-decoration-thickness:2px;text-underline-offset:2px;font-weight:600}
+.otitem .ex{color:var(--mute)}
+@media (prefers-reduced-motion:no-preference){.kq,.qc{transition:box-shadow .08s}}
+</style>
+</head>
+<body>
+<div id="fatal" hidden>Could not read <code>data.js</code>. Put it in the same folder as this page.</div>
+<div id="fixture" role="alert" hidden>FIXTURE DATA, NOT REAL MODEL OUTPUT</div>
+<div id="stub" role="alert" hidden>STUB JUDGE VERDICTS (review.js), NOT A MODEL'S OPINION</div>
+<div id="top">
+  <h1>Quote prompt lab</h1>
+  <div class="grp"><span class="cap">Sample</span><div class="seg" id="pickSample" role="radiogroup" aria-label="Sample"></div></div>
+  <div class="grp"><span class="cap">Prompt</span><div class="seg" id="pickPrompt" role="radiogroup" aria-label="Prompt version"></div></div>
+  <div class="grp models" id="pickModels" role="group" aria-label="Models"><span class="cap">Models</span></div>
+  <div class="grp"><span class="cap">View</span><div class="seg" id="pickMode" role="radiogroup" aria-label="View mode">
+    <button role="radio" data-v="h">Highlights</button><button role="radio" data-v="q">Quotes</button><button role="radio" data-v="g" title="Mark findings on the transcript (g)">Mark</button><button role="radio" data-v="r" title="Review what nobody marked: the judge's verdicts, your yes or no (r)">Review</button></div></div>
+  <div class="grp"><span class="cap">Gold set</span><span class="goldinfo" id="goldInfo"></span><button class="btn" id="goldExp">Export gold.json</button><button class="btn" id="goldImp">Import gold.json</button><input type="file" id="goldFile" accept=".json,application/json" hidden><span id="goldMsg" role="status" aria-live="polite"></span><span id="asNote" class="goldinfo"></span></div>
+  <div class="grp" id="rvGrp"><span class="cap">Review</span><span class="goldinfo" id="rvInfo"></span><button class="btn" id="rvExp">Export review.json</button><button class="btn" id="rvImp">Import review.json</button><input type="file" id="rvFile" accept=".json,application/json" hidden></div>
+  <span class="spacer"></span>
+  <button class="btn" id="theme" aria-label="Toggle light and dark">Theme</button>
+</div>
+<div id="scroller">
+  <div class="pre" id="pre">
+    <details class="panel" id="ovPanel"><summary>Overview <small id="ovSub"></small></summary><div class="body" id="ovBody"></div></details>
+    <details class="panel" id="prPanel"><summary>Prompt <small id="prSub"></small></summary><div class="body" id="prBody"></div></details>
+    <details class="panel" id="otPanel"><summary>Outliers <small id="otSub"></small></summary><div class="body" id="otBody"></div></details>
+    <div id="legend"></div>
+    <div id="mkhelp" hidden></div>
+  </div>
+  <div id="grid"></div>
+</div>
+<div id="tip" role="tooltip"></div>
+<div id="pop" role="dialog" aria-label="Finding" tabindex="-1"></div>
+
+<script>var _v=Date.now();document.write('<script src="data.js?'+_v+'"><\/script><script src="review.js?'+_v+'" onerror="this.remove()"><\/script>')</script>
+<script>
+(function(){
+"use strict";
+var LAB = window.LAB;
+if(!LAB || !LAB.samples){ document.getElementById('fatal').hidden=false; document.getElementById('top').hidden=true; document.getElementById('scroller').hidden=true; return; }
+var $ = function(id){return document.getElementById(id)};
+if(LAB.fixture){$('fixture').hidden=false;document.title='FIXTURE DATA - '+document.title}
+var HUES=[38,72,112,152,178,204,232,266,296,330];
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function fmtT(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),r=s%60;return m+':'+(r<10?'0':'')+r}
+function pc(x){return (x==null?'–':(Math.round(x*10)/10)+'%')}
+function money(x){return x==null?'–':'$'+x.toFixed(2)}
+
+// ---------- state ----------
+var S={sample:LAB.samples[0].id,prompt:LAB.prompts[0].id,models:new Set(LAB.models.map(function(m){return m.id})),mode:'h',theme:null,metric:'exact_pct',pview:'diff',pend:null,edit:null};
+(function readHash(){
+  try{var h=new URLSearchParams(location.hash.slice(1));
+    if(h.get('s')&&LAB.samples.some(function(s){return s.id===h.get('s')}))S.sample=h.get('s');
+    if(h.get('p')&&LAB.prompts.some(function(s){return s.id===h.get('p')}))S.prompt=h.get('p');
+    if(h.get('m')!==null){var ids=h.get('m').split(',');S.models=new Set(LAB.models.filter(function(m){return ids.indexOf(m.id)>=0}).map(function(m){return m.id}))}
+    if(h.get('v')==='q'||h.get('v')==='g'||h.get('v')==='r')S.mode=h.get('v');
+    if(h.get('t')==='dark'||h.get('t')==='light')S.theme=h.get('t');
+  }catch(e){}
+})();
+function writeHash(){var h=new URLSearchParams();h.set('s',S.sample);h.set('p',S.prompt);h.set('m',Array.from(S.models).join(','));h.set('v',S.mode);if(S.theme)h.set('t',S.theme);history.replaceState(null,'','#'+h.toString())}
+
+// ---------- theme ----------
+var mq=window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){var t=S.theme||(mq.matches?'dark':'light');document.documentElement.setAttribute('data-theme',t);$('theme').textContent=t==='dark'?'Theme: dark':'Theme: light'}
+mq.addEventListener&&mq.addEventListener('change',function(){if(!S.theme){applyTheme();drawMinimaps()}});
+$('theme').addEventListener('click',function(){var cur=document.documentElement.getAttribute('data-theme');S.theme=cur==='dark'?'light':'dark';applyTheme();writeHash();drawMinimaps()});
+
+// ---------- derived caches ----------
+function norm(t){return String(t).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[^\p{L}\p{N}_']/gu,'')}
+var SC={}; // per sample
+function sdata(s){
+  if(SC[s.id])return SC[s.id];
+  var N=s.n_words||s.turns.reduce(function(a,t){return a+t.words.length},0);
+  var turnOf=new Int32Array(N),role=new Uint8Array(N); // 0 mod,1 part,2 obs
+  var W=new Array(N),wn=new Array(N),h=0x811c9dc5;
+  s.turns.forEach(function(t,ti){for(var k=0;k<t.words.length;k++){turnOf[t.g+k]=ti;role[t.g+k]=t.role==='participant'?1:(t.role==='observer'?2:0);W[t.g+k]=t.words[k]}});
+  for(var i=0;i<N;i++){var w=W[i]||'';wn[i]=norm(w);for(var c=0;c<w.length;c++){h^=w.charCodeAt(c);h=Math.imul(h,16777619)}h^=1;h=Math.imul(h,16777619)}
+  return SC[s.id]={N:N,turnOf:turnOf,role:role,W:W,wn:wn,fp:s.id+':'+N+':'+(h>>>0).toString(16)};
+}
+var RC={};
+function prep(run,s){
+  var key=run.sample+'|'+run.prompt+'|'+run.model;if(RC[key])return RC[key];
+  var d=sdata(s),N=d.N,q=new Int16Array(N).fill(-1),dr=new Uint8Array(N),ct=new Uint8Array(N),byTurn={},unm=[],byId={};
+  (run.quotes||[]).forEach(function(Q){
+    byId[Q.id]=Q;
+    if(Q.g0<0||Q.g1<0){unm.push(Q);return}
+    for(var g=Q.g0;g<=Q.g1&&g<N;g++){q[g]=Q.id;dr[g]=0;ct[g]=0}
+    (Q.dropped||[]).forEach(function(g){if(g>=0&&g<N)dr[g]=1});
+    (Q.cut||[]).forEach(function(g){if(g>=0&&g<N){ct[g]=1;dr[g]=0}});
+    (Q.ignored||[]).forEach(function(g){if(g>=0&&g<N){ct[g]=1;dr[g]=0}}); // um, uh, like...: the model took them out, so they are not the quote
+    var ti=d.turnOf[Math.min(Q.g0,N-1)];(byTurn[ti]=byTurn[ti]||[]).push(Q);
+  });
+  return RC[key]={q:q,dr:dr,ct:ct,byTurn:byTurn,unm:unm,byId:byId};
+}
+function findRun(sid,pid,mid){for(var i=0;i<LAB.runs.length;i++){var r=LAB.runs[i];if(r.sample===sid&&r.prompt===pid&&r.model===mid)return r}return null}
+function curSample(){return LAB.samples.filter(function(s){return s.id===S.sample})[0]}
+function curPrompt(){return LAB.prompts.filter(function(s){return s.id===S.prompt})[0]}
+function visModels(){return LAB.models.filter(function(m){return S.models.has(m.id)})}
+
+// ---------- diff ----------
+function lcs(a,b){ // returns ops [{t,v}] ; t '=', '-', '+'
+  var n=a.length,m=b.length,p=0;
+  while(p<n&&p<m&&a[p]===b[p])p++;
+  var e=0;while(e<n-p&&e<m-p&&a[n-1-e]===b[m-1-e])e++;
+  var A=a.slice(p,n-e),B=b.slice(p,m-e),x=A.length,y=B.length,out=[],i,j;
+  for(i=0;i<p;i++)out.push({t:'=',v:a[i]});
+  var W=y+1,dp=new Uint16Array((x+1)*W);
+  for(i=x-1;i>=0;i--)for(j=y-1;j>=0;j--)dp[i*W+j]=A[i]===B[j]?dp[(i+1)*W+j+1]+1:Math.max(dp[(i+1)*W+j],dp[i*W+j+1]);
+  i=0;j=0;
+  while(i<x&&j<y){if(A[i]===B[j]){out.push({t:'=',v:A[i]});i++;j++}else if(dp[(i+1)*W+j]>=dp[i*W+j+1]){out.push({t:'-',v:A[i++]})}else{out.push({t:'+',v:B[j++]})}}
+  while(i<x)out.push({t:'-',v:A[i++]});while(j<y)out.push({t:'+',v:B[j++]});
+  for(i=n-e;i<n;i++)out.push({t:'=',v:a[i]});
+  return out;
+}
+function wordMark(a,b){ // returns [htmlOld, htmlNew]
+  var A=a.split(/(\s+)/),B=b.split(/(\s+)/),ops=lcs(A,B),o='',n='';
+  ops.forEach(function(p){var v=esc(p.v);
+    if(p.t==='=' ){o+=v;n+=v}
+    else if(p.t==='-')o+=/^\s+$/.test(p.v)?v:'<del>'+v+'</del>';
+    else n+=/^\s+$/.test(p.v)?v:'<ins>'+v+'</ins>';});
+  return [o,n];
+}
+function diffHtml(oldT,newT){
+  var ops=lcs(oldT.split('\n'),newT.split('\n')),html='',i=0,changed=0;
+  while(i<ops.length){
+    if(ops[i].t==='='){html+='<div class="eq">'+(esc(ops[i].v)||' ')+'</div>';i++;continue}
+    var dels=[],adds=[];
+    while(i<ops.length&&ops[i].t!=='='){(ops[i].t==='-'?dels:adds).push(ops[i].v);i++}
+    changed+=dels.length+adds.length;
+    var k=Math.min(dels.length,adds.length),dh=[],ah=[];
+    for(var j=0;j<dels.length;j++){if(j<k){dh.push(wordMark(dels[j],adds[j])[0]);ah.push(wordMark(dels[j],adds[j])[1])}else dh.push(esc(dels[j]))}
+    for(j=k;j<adds.length;j++)ah.push(esc(adds[j]));
+    dh.forEach(function(h){html+='<div class="del">− '+h+'</div>'});
+    ah.forEach(function(h){html+='<div class="add">+ '+h+'</div>'});
+  }
+  return {html:html,changed:changed};
+}
+
+// ---------- pickers ----------
+function buildPickers(){
+  var ps=$('pickSample');ps.innerHTML='';
+  LAB.samples.forEach(function(s,i){var b=document.createElement('button');b.setAttribute('role','radio');b.dataset.id=s.id;b.textContent=(i+1)+' · '+s.title;b.title=s.blurb||'';ps.appendChild(b)});
+  var pp=$('pickPrompt');pp.innerHTML='';
+  LAB.prompts.forEach(function(p){var b=document.createElement('button');b.setAttribute('role','radio');b.dataset.id=p.id;b.textContent=p.label;b.title=p.note||'';pp.appendChild(b)});
+  var pm=$('pickModels');
+  LAB.models.forEach(function(m){var l=document.createElement('label');l.innerHTML='<input type="checkbox" data-id="'+esc(m.id)+'"> <span>'+esc(m.label)+'</span> <small>'+esc(m.tag||'')+'</small>';pm.appendChild(l)});
+}
+function syncPickers(){
+  Array.prototype.forEach.call($('pickSample').children,function(b){b.setAttribute('aria-checked',b.dataset.id===S.sample)});
+  Array.prototype.forEach.call($('pickPrompt').children,function(b){b.setAttribute('aria-checked',b.dataset.id===S.prompt)});
+  Array.prototype.forEach.call($('pickMode').children,function(b){b.setAttribute('aria-checked',b.dataset.v===S.mode)});
+  Array.prototype.forEach.call($('pickModels').querySelectorAll('input'),function(i){i.checked=S.models.has(i.dataset.id)});
+}
+$('pickSample').addEventListener('click',function(e){var b=e.target.closest('button');if(b){S.sample=b.dataset.id;render(true)}});
+$('pickPrompt').addEventListener('click',function(e){var b=e.target.closest('button');if(b){S.prompt=b.dataset.id;render()}});
+$('pickMode').addEventListener('click',function(e){var b=e.target.closest('button');if(b){S.mode=b.dataset.v;render()}});
+$('pickModels').addEventListener('change',function(e){var i=e.target;if(!i.dataset.id)return;if(i.checked)S.models.add(i.dataset.id);else S.models.delete(i.dataset.id);render()});
+
+document.addEventListener('keydown',function(e){
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  var t=e.target,tag=t&&t.tagName;if(tag==='SELECT'||tag==='TEXTAREA'||(tag==='INPUT'&&t.type==='text'))return;
+  if(popOpen()){popKey(e);return}
+  if(S.mode==='r'&&rvKey(e))return;
+  var pi=LAB.prompts.findIndex(function(p){return p.id===S.prompt}),si=LAB.samples.findIndex(function(p){return p.id===S.sample});
+  if(e.key==='ArrowLeft'){if(pi>0){S.prompt=LAB.prompts[pi-1].id;render()}e.preventDefault()}
+  else if(e.key==='ArrowRight'){if(pi<LAB.prompts.length-1){S.prompt=LAB.prompts[pi+1].id;render()}e.preventDefault()}
+  else if(e.key==='ArrowUp'){if(si>0){S.sample=LAB.samples[si-1].id;render(true)}e.preventDefault()}
+  else if(e.key==='ArrowDown'){if(si<LAB.samples.length-1){S.sample=LAB.samples[si+1].id;render(true)}e.preventDefault()}
+  else if(e.key==='m'||e.key==='M'){S.mode=S.mode==='h'?'q':S.mode==='q'?'g':'h';render()}
+  else if(e.key==='g'||e.key==='G'){S.mode=S.mode==='g'?'h':'g';render()}
+  else if(e.key==='r'||e.key==='R'){S.mode=S.mode==='r'?'h':'r';S.rvScroll=true;render(true)}
+  else if((e.key==='n'||e.key==='N')&&S.mode==='g'){nextRow();e.preventDefault()}
+  else if(/^[1-9]$/.test(e.key)){var k=+e.key-1;if(LAB.samples[k]){S.sample=LAB.samples[k].id;render(true)}}
+});
+
+// ---------- gold set: findings the researcher marks on the transcript ----------
+var TYPES=[{id:'problem',key:'1'},{id:'delight',key:'2'},{id:'suggestion',key:'3'},{id:'other',key:'4'}];
+function isType(t){return TYPES.some(function(x){return x.id===t})}
+function okType(t){return !t||isType(t)} // a finding may have no type
+function tyc(F){return F.type||'none'}
+function tyn(F){return F.type||'finding'}
+var PFX='qpl.gold.v1|',GOLD={},GV=1,storeOK=true,SVC={};
+function uid(){return Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-3)}
+function gkey(s){return PFX+s.id+'|'+sdata(s).fp}
+function fsort(list){list.sort(function(a,b){return a.g0-b.g0||a.g1-b.g1});list.forEach(function(f,i){f.n=i+1})}
+function wordsText(s,g0,g1){return sdata(s).W.slice(g0,g1+1).join(' ')}
+// a finding is one or more PARTS (word ranges): marked words that belong together, with the gaps between left out
+function normSpans(sp){var o=[];sp.map(function(x){return [x[0],x[1]]}).sort(function(a,b){return a[0]-b[0]||a[1]-b[1]}).forEach(function(x){var l=o[o.length-1];if(l&&x[0]<=l[1]+1)l[1]=Math.max(l[1],x[1]);else o.push(x)});return o}
+function validSpans(sp,N){if(!Array.isArray(sp)||!sp.length)return null;for(var i=0;i<sp.length;i++){var x=sp[i];if(!Array.isArray(x)||!Number.isInteger(x[0])||!Number.isInteger(x[1])||x[0]<0||x[1]<x[0]||x[1]>=N)return null}return normSpans(sp)}
+function spansOf(f){return f.spans&&f.spans.length?f.spans:[[f.g0,f.g1]]}
+function spanText(s,sp){return sp.map(function(x){return wordsText(s,x[0],x[1])}).join(' … ')}
+function spanWords(sp){var n=0;sp.forEach(function(x){n+=x[1]-x[0]+1});return n}
+function inSpans(sp,g){for(var i=0;i<sp.length;i++)if(g>=sp[i][0]&&g<=sp[i][1])return true;return false}
+function spansHit(sp,a,b){for(var i=0;i<sp.length;i++)if(sp[i][0]<=b&&sp[i][1]>=a)return true;return false}
+function mkFinding(s,sp,type,uidv){sp=normSpans(sp);return {uid:uidv||uid(),g0:sp[0][0],g1:sp[sp.length-1][1],spans:sp,type:type||'',text:spanText(s,sp)}}
+function loadGold(){
+  LAB.samples.forEach(function(s){
+    var N=sdata(s).N,list=[];
+    try{var raw=localStorage.getItem(gkey(s));if(raw)list=(JSON.parse(raw).findings||[])}catch(e){storeOK=false}
+    list=list.filter(function(f){return f&&Number.isInteger(f.g0)&&Number.isInteger(f.g1)&&f.g0>=0&&f.g1>=f.g0&&f.g1<N&&okType(f.type)})
+      .map(function(f){return mkFinding(s,validSpans(f.spans,N)||[[f.g0,f.g1]],f.type,f.uid)});
+    fsort(list);GOLD[s.id]=list;
+  });
+}
+function goldList(sid){return GOLD[sid]||[]}
+function saveGold(s){
+  GV++;SVC={};autosave();
+  try{var k=gkey(s),l=goldList(s.id);
+    if(l.length)localStorage.setItem(k,JSON.stringify({sample:s.id,fp:sdata(s).fp,findings:l.map(function(f){return {uid:f.uid,g0:f.g0,g1:f.g1,spans:f.spans,type:f.type,text:f.text}})}));
+    else localStorage.removeItem(k)}catch(e){storeOK=false}
+}
+function staleCount(s){ // findings stored for another version of this sample's text
+  var n=0;try{var mine=gkey(s),pre=PFX+s.id+'|';for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+    if(k.indexOf(pre)===0&&k!==mine){try{n+=(JSON.parse(localStorage.getItem(k)).findings||[]).length}catch(e){}}}}catch(e){}
+  return n;
+}
+function addSpansFinding(s,sp,type){var l=GOLD[s.id],f=mkFinding(s,sp,type);l.push(f);fsort(l);saveGold(s);return f}
+function addFinding(s,g0,g1,type){return addSpansFinding(s,[[g0,g1]],type)}
+function findG(sid,uidv){var l=goldList(sid);for(var i=0;i<l.length;i++)if(l[i].uid===uidv)return l[i];return null}
+function findF(uidv){return findG(S.sample,uidv)}
+function sameG(sid,sp){var l=goldList(sid),k=JSON.stringify(sp);for(var i=0;i<l.length;i++)if(JSON.stringify(spansOf(l[i]))===k)return l[i];return null}
+function exactG(sid,g0,g1){return sameG(sid,[[g0,g1]])}
+function totalFindings(){var n=0;LAB.samples.forEach(function(s){n+=goldList(s.id).length});return n}
+function goldInfo(){
+  var s=curSample(),n=goldList(s.id).length,st=staleCount(s);
+  $('goldInfo').textContent=n+' in this sample · '+totalFindings()+' in all'+(storeOK?'':' · NOT SAVED (storage unavailable, use Export)');
+  if(st&&!$('goldMsg').textContent)$('goldMsg').textContent=st+' saved finding'+(st===1?'':'s')+' belong to a different version of this sample and are hidden.';
+  rvInfoUpdate();
+}
+function say(t){$('goldMsg').textContent=t}
+// auto-save: after any change to findings, verdicts or flags, send the lot to serve.py (a plain file server has no /autosave)
+var ASV={t:null,ok:null};
+function autosave(){
+  if(navigator.webdriver)return; // an automated test browser must never overwrite the owner's saved marks
+  clearTimeout(ASV.t);
+  ASV.t=setTimeout(function(){
+    if(location.protocol==='file:'){asNote(false);return}
+    fetch('/autosave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(goldObj())})
+      .then(function(r){asNote(r.ok)}).catch(function(){asNote(false)});
+  },500);
+}
+function asNote(ok){
+  ASV.ok=ok;var e=$('asNote');if(!e)return;
+  e.textContent=ok?'auto-saved '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}):'NOT auto-saving: start the lab with serve.py, or use Export';
+  e.style.color=ok?'var(--mute)':'var(--err)';
+}
+function importRows(rs){
+  if(!rs||typeof rs!=='object')return;
+  LAB.samples.forEach(function(s){var x=rs[s.id];if(!x)return;var o=ROWS[s.id],nt=s.turns.length;
+    Object.keys(x.verdicts||{}).forEach(function(k){var v=x.verdicts[k];if(Number.isInteger(+k)&&+k>=0&&+k<nt&&v&&(v.k==='consensus'||v.k==='model')&&!o.v[k])o.v[k]={k:v.k,m:v.m}});
+    Object.keys(x.drafts||{}).forEach(function(k){var v=x.drafts[k];if(Number.isInteger(+k)&&+k>=0&&+k<nt&&Array.isArray(v)&&!o.d[k])o.d[k]=v.filter(function(y){return Array.isArray(y)&&Number.isInteger(y[0])&&Number.isInteger(y[1])&&y[0]<=y[1]})});
+    Object.keys(x.flags||{}).forEach(function(k){if(typeof k==='string'&&k.split('|').length===3)o.f[k]=1});
+    saveRows(s)})
+}
+function goldObj(){
+  var o={};LAB.samples.forEach(function(s){var l=goldList(s.id);if(l.length)o[s.id]=l.map(function(f){var e={g0:f.g0,g1:f.g1,type:f.type||null,text:f.text};if(spansOf(f).length>1)e.spans=f.spans;return e})});
+  var rows={};LAB.samples.forEach(function(s){var r=ROWS[s.id];if(r&&(Object.keys(r.v).length||Object.keys(r.f).length||Object.keys(r.d).length))rows[s.id]={verdicts:r.v,flags:r.f,drafts:r.d}});if(Object.keys(rows).length)o._rows=rows;
+  return o;
+}
+$('goldExp').addEventListener('click',function(){
+  var o=goldObj();
+  var a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)+'\n'],{type:'application/json'}));
+  a.href=u;a.download='gold.json';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},2000);
+  say('Exported '+totalFindings()+' finding'+(totalFindings()===1?'':'s')+' to gold.json.');
+});
+$('goldImp').addEventListener('click',function(){$('goldFile').click()});
+$('goldFile').addEventListener('change',function(){
+  var f=this.files&&this.files[0],inp=this;if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    var o;try{o=JSON.parse(rd.result)}catch(e){say('Import failed: not valid JSON.');inp.value='';return}
+    var added=0,dup=0,typed=0,skipped=0,why={};
+    function skip(r){skipped++;why[r]=(why[r]||0)+1}
+    Object.keys(o||{}).forEach(function(sid){
+      if(sid==='_rows'){importRows(o._rows);return}
+      if(sid[0]==='_')return;
+      var s=LAB.samples.filter(function(x){return x.id===sid})[0],arr=o[sid];
+      if(!s||!Array.isArray(arr)){skip('unknown sample');return}
+      var N=sdata(s).N;
+      arr.forEach(function(it){
+        if(!it||!Number.isInteger(it.g0)||!Number.isInteger(it.g1)||it.g0<0||it.g1<it.g0||it.g1>=N){skip('bad span');return}
+        if(!okType(it.type)){skip('unknown type');return}
+        var sp=it.spans===undefined?[[it.g0,it.g1]]:validSpans(it.spans,N);if(!sp){skip('bad parts');return}
+        if(typeof it.text==='string'&&it.text.replace(/\s+/g,' ').trim()!==spanText(s,sp)){skip('text differs from this data');return}
+        var l=GOLD[sid],ex=sameG(sid,sp);if(ex){dup++;if(!ex.type&&it.type){ex.type=it.type;typed++}return}
+        l.push(mkFinding(s,sp,it.type));added++;
+      });
+      fsort(GOLD[sid]);saveGold(s);
+    });
+    var w=Object.keys(why).map(function(k){return why[k]+' '+k}).join(', ');
+    say('Imported '+added+' finding'+(added===1?'':'s')+(dup?', '+dup+' already there'+(typed?' ('+typed+' got a type)':''):'')+(skipped?', '+skipped+' skipped ('+w+')':'')+'.');
+    inp.value='';render();
+  };
+  rd.readAsText(f);
+});
+
+// ---------- survival: did each finding make it into a quote? ----------
+// Inserted words (new / moved) have no source position, so locate each one between the two source words
+// that its neighbours in the quote matched. Walk the quote's "same" words along the source words the
+// quote kept (g0..g1 without dropped and cut words), word by word.
+function insertions(Q,d){
+  if(Q._ins)return Q._ins;
+  var dr={},ct={},cand=[],g;
+  (Q.dropped||[]).forEach(function(x){dr[x]=1});(Q.cut||[]).forEach(function(x){ct[x]=1});
+  for(g=Q.g0;g<=Q.g1;g++)if(!dr[g]&&!ct[g])cand.push(g);
+  var ci=0,prev=-1,pend=0,ins=[];
+  (Q.ops||[]).forEach(function(o){
+    if(o.k==='new'||o.k==='moved'){pend++;return}
+    if(o.k!=='same')return;
+    var n=norm(o.w);if(!n)return;
+    var j=ci;while(j<cand.length&&d.wn[cand[j]]!==n)j++;
+    if(j>=cand.length)return;
+    var at=cand[j];ci=j+1;
+    if(pend){ins.push({a:prev,b:at,n:pend});pend=0}
+    prev=at;
+  });
+  return Q._ins=ins;
+}
+function hollowness(Q,F,d){
+  var sp=spansOf(F),inF=function(g){return inSpans(sp,g)};
+  var dropped=(Q.dropped||[]).filter(inF).length,cut=(Q.cut||[]).filter(inF).length,ins=0;
+  insertions(Q,d).forEach(function(x){if(sp.some(function(y){return x.a>=y[0]&&x.b<=y[1]}))ins+=x.n});
+  return {dropped:dropped,ins:ins,cut:cut};
+}
+var CLS=[['kept','kept','✓'],['miss','not selected','✕'],['clip','clipped','◖'],['hollow','hollowed','◍'],['split','split','⑂']];
+function classify(F,qs,d){
+  var cover=[],over=[];
+  var sp=spansOf(F);
+  qs.forEach(function(Q){if(spansHit(sp,Q.g0,Q.g1)){over.push(Q);if(Q.g0<=F.g0&&Q.g1>=F.g1)cover.push(Q)}});
+  if(cover.length){
+    var bad=null;
+    for(var i=0;i<cover.length;i++){var h=hollowness(cover[i],F,d);
+      if(!h.dropped&&!h.ins)return {cls:'kept',q:cover[i].id,cut:h.cut};
+      if(!bad||h.dropped+h.ins<bad.dropped+bad.ins)bad={q:cover[i].id,dropped:h.dropped,ins:h.ins}}
+    return {cls:'hollow',q:bad.q,dropped:bad.dropped,ins:bad.ins};
+  }
+  if(!over.length)return {cls:'miss'};
+  var len=spanWords(sp),seen={},n=0;
+  over.forEach(function(Q){sp.forEach(function(x){for(var g=Math.max(Q.g0,x[0]);g<=Math.min(Q.g1,x[1]);g++)if(!seen[g]){seen[g]=1;n++}})});
+  var ids=over.map(function(Q){return Q.id});
+  return n===len&&over.length>1?{cls:'split',qs:ids}:{cls:'clip',qs:ids,have:n,of:len};
+}
+function runUsable(r){return !!r&&!(r.status==='error'&&!(r.quotes&&r.quotes.length))}
+function survive(s,r){
+  var key=r.sample+'|'+r.prompt+'|'+r.model,c=SVC[key];if(c)return c;
+  var l=goldList(s.id),d=sdata(s),qs=(r.quotes||[]).filter(function(Q){return Q.g0>=0&&Q.g1>=Q.g0}),n={kept:0,miss:0,clip:0,hollow:0,split:0};
+  var res=l.map(function(F){var v=classify(F,qs,d);n[v.cls]++;return v});
+  return SVC[key]={res:res,n:n,total:l.length};
+}
+function whyText(F,v){
+  var q=function(i){return '#'+i};
+  switch(v.cls){
+    case 'kept':return 'kept whole in quote '+q(v.q)+(v.cut?' ('+v.cut+' word'+(v.cut===1?'':'s')+' cut at a marked …)':'');
+    case 'miss':return 'no quote touches it';
+    case 'clip':return 'quote'+(v.qs.length>1?'s ':' ')+v.qs.map(q).join(', ')+' cover'+(v.qs.length>1?'':'s')+' only '+v.have+' of its '+v.of+' words';
+    case 'hollow':return 'inside quote '+q(v.q)+', but '+(v.dropped?v.dropped+' word'+(v.dropped===1?'':'s')+' left out':'')+(v.dropped&&v.ins?' and ':'')+(v.ins?v.ins+' new or moved word'+(v.ins===1?'':'s')+' inside it':'');
+    case 'split':return 'only covered by quotes '+v.qs.map(q).join(' + ')+', each partial';
+  }
+  return '';
+}
+function breakdown(V){return CLS.map(function(c){return c[1]+' '+V.n[c[0]]}).join(' · ')}
+function clsInfo(c){return CLS.filter(function(x){return x[0]===c})[0]}
+function chipHTML(F,v,ci){var ci2=clsInfo(v.cls);
+  return '<button class="fm '+v.cls+'" data-fid="'+F.uid+'" data-c="'+ci+'" data-fm="1">'+ci2[2]+' #'+F.n+' '+ci2[1]+'</button>'}
+// per finding: nearest narrowest owner of each word, for drawing
+function fprim(FL,N){var a=new Int16Array(N).fill(-1);
+  FL.map(function(f,i){return i}).sort(function(x,y){return spanWords(spansOf(FL[y]))-spanWords(spansOf(FL[x]))}).forEach(function(i){spansOf(FL[i]).forEach(function(x){for(var g=x[0];g<=x[1];g++)a[g]=i})});return a}
+function flash(uidv){
+  var els=$('grid').querySelectorAll('[data-fid="'+uidv+'"]:not(.fm)');if(!els.length)return;
+  Array.prototype.forEach.call(els,function(e){e.classList.add('flash')});
+  var sc=$('scroller'),hd=document.querySelector('#grid .row.head'),hh=hd?hd.offsetHeight:0,r=els[0].getBoundingClientRect(),sr=sc.getBoundingClientRect();
+  if(r.top<sr.top+hh+6||r.bottom>sr.bottom-6)sc.scrollTop+=r.top-sr.top-hh-60;
+  setTimeout(function(){Array.prototype.forEach.call(els,function(e){e.classList.remove('flash')})},1500);
+}
+
+// ---------- overview ----------
+var COLS=[['n_quotes','quotes',0],['median_quote_words','median words',0],['selected_pct','selected',1],['exact_pct','word for word',1],['same_pct','same',1],['new_pct','new',1],['moved_pct','moved',1],['bracket_pct','[ ]',1],['cut_pct','cut …',1],['excerpt_cover_median','excerpt cover',1]];
+var METRICS=[['exact_pct','quotes word for word'],['selected_pct','participant words selected'],['new_pct','new words'],['moved_pct','moved words']];
+function renderOverview(s,p,mods){
+  var h='<div class="twocol"><div><table class="ov"><thead><tr><th>Model</th><th>status</th>';
+  COLS.forEach(function(c){h+='<th>'+c[1]+'</th>'});h+='<th>findings kept</th><th>over-kept</th><th>thirds</th><th>cost</th><th>sec</th><th>tokens in/out</th></tr></thead><tbody>';
+  mods.forEach(function(m){var r=findRun(s.id,p.id,m.id);
+    h+='<tr><td>'+esc(m.label)+' <span style="color:var(--mute)">'+esc(m.tag||'')+'</span></td>';
+    if(!r){h+='<td colspan="'+(COLS.length+7)+'" style="text-align:left;color:var(--mute)">not run</td></tr>';return}
+    h+='<td>'+badgeTxt(r.status)+'</td>';
+    COLS.forEach(function(c){var v=r.stats&&r.stats[c[0]];h+='<td class="c">'+(c[2]?pc(v):(v==null?'–':v))+(c[2]&&v!=null?'<i style="width:'+Math.min(100,v)+'%"></i>':'')+'</td>'});
+    var V=goldList(s.id).length&&runUsable(r)?survive(s,r):null;
+    h+='<td title="'+esc(V?breakdown(V):'')+'">'+(V?V.n.kept+'/'+V.total:'–')+'</td>';
+    var O=runUsable(r)?overkept(s,r):null,osh=O&&O.tw?100*O.w/O.tw:0;
+    h+='<td title="'+esc(O&&O.has?okTitle(O,osh):'no passage of this model has been answered in the Review view')+'">'+(O&&O.has?O.n+' · '+pc(osh):'–')+'</td>';
+    var t=r.stats&&r.stats.third_pct;h+='<td>'+(t?t.map(function(x){return Math.round(x)}).join(' · '):'–')+'</td>';
+    h+='<td>'+money(r.cost_usd)+'</td><td>'+(r.seconds!=null?r.seconds.toFixed(0):'–')+'</td><td>'+(r.tokens_in||0)+' / '+(r.tokens_out||0)+'</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  // matrix
+  h+='<div><div style="margin-bottom:6px;display:flex;gap:8px;align-items:center"><span style="color:var(--mute);font-size:12px">By prompt:</span><select id="metric" aria-label="Metric">';
+  METRICS.forEach(function(m){h+='<option value="'+m[0]+'"'+(S.metric===m[0]?' selected':'')+'>'+m[1]+'</option>'});
+  h+='</select></div><table class="ov"><thead><tr><th>Prompt</th>';
+  mods.forEach(function(m){h+='<th>'+esc(m.tag||m.label)+'</th>'});h+='</tr></thead><tbody>';
+  LAB.prompts.forEach(function(pp){h+='<tr class="'+(pp.id===p.id?'cur':'')+'"><td>'+esc(pp.label)+'</td>';
+    mods.forEach(function(m){var r=findRun(s.id,pp.id,m.id);
+      if(!r||r.status==='error'&&!(r.quotes&&r.quotes.length)){h+='<td class="hit" data-p="'+pp.id+'" style="color:var(--mute)">'+(r?'error':'not run')+'</td>';return}
+      var v=r.stats[S.metric];var good=(S.metric==='new_pct'||S.metric==='moved_pct')?1-Math.min(1,v/25):v/100;
+      h+='<td class="c hit" data-p="'+pp.id+'" style="background:hsl('+Math.round(good*120)+' 55% 50% / .22)">'+pc(v)+(r.status==='partial'?' *':'')+'</td>'});
+    h+='</tr>'});
+  h+='</tbody></table><div style="color:var(--mute);font-size:11.5px;margin-top:4px">* partial run · click a row to switch prompt</div></div>';
+  h+=findingsMatrix(s,p,mods)+overkeptMatrix(s,p,mods)+'</div>';
+  $('ovBody').innerHTML=h;
+  $('ovSub').textContent='— '+s.title+' · '+p.label;
+  var sel=$('metric');sel&&sel.addEventListener('change',function(){S.metric=sel.value;renderOverview(s,p,mods)});
+}
+// kept / total for one (prompt, model) over the current sample or every sample that has findings
+function fcount(pid,mid,all){
+  var k=0,n=0,missing=0,list=all?LAB.samples:[curSample()];
+  list.forEach(function(s){if(!goldList(s.id).length)return;var r=findRun(s.id,pid,mid);
+    if(!runUsable(r)){missing++;return}var V=survive(s,r);k+=V.n.kept;n+=V.total});
+  return {k:k,n:n,missing:missing};
+}
+function findingsMatrix(s,p,mods){
+  var tot=totalFindings();
+  var h='<div><div style="margin-bottom:6px;color:var(--mute);font-size:12px">Findings kept (gold set)</div>';
+  if(!tot)return h+'<div class="nodata">No findings marked yet. Press <b>g</b> (Mark view) and drag over words in the transcript.</div></div>';
+  var cells={};
+  LAB.prompts.forEach(function(pp){mods.forEach(function(m){cells[pp.id+'|'+m.id]={cur:fcount(pp.id,m.id,false),all:fcount(pp.id,m.id,true)}})});
+  // best and worst prompt per model, separately for the sample and for all samples
+  var mark={};
+  mods.forEach(function(m){['cur','all'].forEach(function(w){
+    var rs=[];LAB.prompts.forEach(function(pp){var c=cells[pp.id+'|'+m.id][w];if(c.n&&!(w==='all'&&c.missing))rs.push([pp.id,c.k/c.n])});
+    if(rs.length<2)return;var hi=Math.max.apply(null,rs.map(function(x){return x[1]})),lo=Math.min.apply(null,rs.map(function(x){return x[1]}));
+    if(hi===lo)return;rs.forEach(function(x){mark[x[0]+'|'+m.id+'|'+w]=x[1]===hi?'best':x[1]===lo?'worst':''})})});
+  h+='<table class="ov"><thead><tr><th>Prompt</th>';mods.forEach(function(m){h+='<th>'+esc(m.tag||m.label)+'</th>'});h+='</tr></thead><tbody>';
+  LAB.prompts.forEach(function(pp){h+='<tr class="'+(pp.id===p.id?'cur':'')+'"><td>'+esc(pp.label)+'</td>';
+    mods.forEach(function(m){var c=cells[pp.id+'|'+m.id],a=c.all,u=c.cur;
+      var bg=a.n?' style="background:hsl('+Math.round(a.k/a.n*120)+' 55% 50% / .22)"':'';
+      function line(c,w,label){var mk=mark[pp.id+'|'+m.id+'|'+w]||'';
+        if(!c.n)return '<small>'+label+' –</small>';
+        return '<small>'+label+'</small><b class="'+mk+'">'+c.k+'/'+c.n+' · '+Math.round(100*c.k/c.n)+'%'+(mk==='best'?' ▲':mk==='worst'?' ▼':'')+(w==='all'&&c.missing?' *':'')+'</b>'}
+      h+='<td class="fk hit" data-p="'+pp.id+'"'+bg+' title="'+esc('best ▲ and worst ▼ prompt for this model, by share of findings kept')+'">'+line(u,'cur','this sample')+line(a,'all','all samples')+'</td>'});
+    h+='</tr>'});
+  return h+'</tbody></table><div style="color:var(--mute);font-size:11.5px;margin-top:4px">▲ best prompt for that model · ▼ worst · * some samples not run, not counted · '+tot+' findings in all</div></div>';
+}
+function badgeTxt(st){return st==='ok'?'✓ ok':st==='partial'?'! partial':st==='error'?'✕ error':'–'}
+$('ovBody').addEventListener('click',function(e){var td=e.target.closest('td.hit');if(td&&td.dataset.p){S.prompt=td.dataset.p;render()}});
+
+// ---------- prompt panel ----------
+function renderPrompt(){
+  var p=curPrompt(),i=LAB.prompts.indexOf(p),prev=i>0?LAB.prompts[i-1]:null;
+  $('prSub').textContent='— '+p.label+(p.note?' · '+p.note:'');
+  var h='<div class="tabs seg" style="display:inline-flex" id="ptabs"><button data-v="text" aria-pressed="'+(S.pview==='text')+'">Prompt text</button>'+
+    (prev?'<button data-v="diff" aria-pressed="'+(S.pview==='diff')+'">Changes since '+esc(prev.label)+'</button>':'')+'</div>';
+  if(S.pview==='diff'&&prev){var d=diffHtml(prev.text||'',p.text||'');h+='<div style="color:var(--mute);font-size:12px;margin-bottom:4px">'+d.changed+' line'+(d.changed===1?'':'s')+' changed</div><div class="pdiff">'+d.html+'</div>'}
+  else h+='<pre class="ptext">'+esc(p.text||'')+'</pre>';
+  $('prBody').innerHTML=h;
+}
+$('prBody').addEventListener('click',function(e){var b=e.target.closest('#ptabs button');if(b){S.pview=b.dataset.v;renderPrompt()}});
+
+// ---------- words / cells ----------
+function turnWordsHTML(t,mkRun){
+  var out='',i=0,n=t.words.length;
+  while(i<n){var j=i,key=mkRun.key(t.g+i);while(j+1<n&&mkRun.key(t.g+j+1)===key)j++;
+    out+=mkRun.open(t.g+i,key)+esc(t.words.slice(i,j+1).join(' '))+'</span>'+(j<n-1?' ':'');i=j+1}
+  return out;
+}
+function cellClass(t){return t.role==='moderator'?'mod':t.role==='observer'?'obs':''}
+function highlightCell(t,run,P,ci){
+  var q=P.q,dr=P.dr,ct=P.ct;
+  return '<span class="w">'+turnWordsHTML(t,{
+    key:function(g){return (q[g]<0||ct[g])?'u':(dr[g]?'d'+q[g]:'k'+q[g])},
+    open:function(g,k){if(k==='u')return '<span class="uq">';var id=q[g],h=HUES[id%HUES.length];
+      return '<span class="'+(k[0]==='d'?'dq':'kq')+'" style="--h:'+h+'" data-q="'+id+'" data-c="'+ci+'">'}
+  })+'</span>';
+}
+function heatCell(t,heat,M){
+  if(t.role!=='participant'||!M)return '<span class="w">'+esc(t.words.join(' '))+'</span>';
+  return '<span class="w">'+turnWordsHTML(t,{
+    key:function(g){return heat[g]},
+    open:function(g,k){var f=k/M;return '<span class="heat" style="opacity:'+(0.4+0.6*f).toFixed(2)+';background:hsl(var(--heat-h) var(--heat-s) var(--heat-l) / '+(f*0.42).toFixed(2)+')">'}
+  })+'</span>';
+}
+var CWON=false,CWSET=null;
+function wordCell(t,heat,M,withHeat,FP,FL,starts){
+  var out='',n=t.words.length;
+  for(var k=0;k<n;k++){
+    var g=t.g+k,fi=FP[g],F=fi>=0?FL[fi]:null,cls='mw',st='',inside=false;
+    (starts[g]||[]).forEach(function(f){out+='<span class="flab ty-'+tyc(f)+'" data-fid="'+f.uid+'">#'+f.n+' '+tyn(f)+(spansOf(f).length>1?' · '+spansOf(f).length+' parts':'')+'</span>'});
+    if(withHeat&&t.role==='participant'&&M){var fr=heat[g]/M;cls+=' heat';st=' style="opacity:'+(.4+.6*fr).toFixed(2)+';background:hsl(var(--heat-h) var(--heat-s) var(--heat-l) / '+(fr*.42).toFixed(2)+')"'}
+    if(F){var fsp=spansOf(F),isSt=fsp.some(function(x){return x[0]===g}),isEn=fsp.some(function(x){return x[1]===g});cls+=' fw ty-'+tyc(F)+(isSt?' fst':'')+(isEn?' fen':'');inside=!isEn&&k<n-1}
+    if(CWON)cls+=CWSET[k]?' in':' out';
+    out+='<span class="'+cls+'" data-g="'+g+'"'+(F?' data-fid="'+F.uid+'"':'')+st+'>'+esc(t.words[k])+(inside?' ':'')+'</span>'+(!inside&&k<n-1?' ':'');
+  }
+  return '<span class="w">'+out+'</span>';
+}
+function opsHTML(ops){
+  return ops.map(function(o){var w=esc(o.w);
+    return o.k==='same'?w:'<span class="o-'+o.k+'" title="'+({new:'not in the source',moved:'out of order',bracket:'added clarification',cut:'marked cut'})[o.k]+'">'+w+'</span>'}).join(' ');
+}
+function cardHTML(Q,ci){
+  var h=HUES[Q.id%HUES.length],ms=Q.match;
+  return '<div class="qc" data-q="'+Q.id+'" data-c="'+ci+'" style="--h:'+h+'"><div class="qh"><b style="color:var(--fg)">#'+Q.id+'</b><span>'+fmtT(Q.start)+'</span>'+
+    (Q.topic?'<span>'+esc(Q.topic)+'</span>':'')+(Q.sentiment?'<span>'+esc(Q.sentiment)+'</span>':'')+
+    '<span class="sc" title="share of quote words found in the source, in order">match '+(ms==null?'–':Math.round(ms*100)+'%')+'<span class="bar"><i style="width:'+Math.round((ms||0)*100)+'%;background:'+(ms>=.9?'var(--bar-exact)':ms>=.75?'var(--bar-mov)':'var(--bar-new)')+'"></i></span></span></div>'+
+    '<div class="qt">'+opsHTML(Q.ops||[])+'</div>'+
+    ((Q.dropped&&Q.dropped.length)?'<div class="dropn">'+Q.dropped.length+' source word'+(Q.dropped.length===1?'':'s')+' left out inside this quote, unmarked</div>':'')+
+    (Q.excerpt?'<div class="exc">excerpt: '+esc(Q.excerpt)+'</div>':'')+'</div>';
+}
+
+// ---------- header ----------
+function bar(v,col){return '<span class="bar"><i style="width:'+Math.max(0,Math.min(100,v||0))+'%;background:'+col+'"></i></span>'}
+function stLine(k,v,col,txt,title){return '<span class="k" title="'+esc(title||'')+'">'+k+'</span>'+bar(v,col)+'<span class="v">'+txt+'</span>'}
+function headCell(m,r,ci,s){
+  var h='<div class="cell" data-ci="'+ci+'"><div class="hname"><b title="'+esc(m.label)+' ('+esc(m.tag||'')+')">'+esc(m.label)+'</b><span class="badge '+(r?r.status:'none')+'">'+(r?badgeTxt(r.status):'not run')+'</span></div>';
+  if(!r)return h+'<div class="meta">'+esc(m.tag||'')+'</div><div class="nodata">No run for this sample and prompt.</div></div>';
+  var st=r.stats||{};
+  h+='<div class="mm" data-ci="'+ci+'" title="Selected words along the whole transcript. Click to jump."><canvas></canvas><div class="vp"></div></div>';
+  h+='<div class="st">'+stLine('quotes',Math.min(100,(st.n_quotes||0)),'var(--faint)',(st.n_quotes||0)+' · '+(st.median_quote_words||0)+'w','number of quotes · median words')+
+    stLine('selected',st.selected_pct,'var(--bar-sel)',pc(st.selected_pct),'participant words kept')+
+    stLine('word for word',st.exact_pct,'var(--bar-exact)',pc(st.exact_pct),'quotes with no new and no moved words')+
+    stLine('new words',Math.min(100,(st.new_pct||0)*4),'var(--bar-new)',pc(st.new_pct),'share of quote words not in the source (bar scaled x4)')+
+    stLine('moved words',Math.min(100,(st.moved_pct||0)*4),'var(--bar-mov)',pc(st.moved_pct),'share of quote words out of order (bar scaled x4)')+
+    (goldList(s.id).length&&runUsable(r)?(function(V){return stLine('findings kept',100*V.n.kept/V.total,'var(--ok)',V.n.kept+'/'+V.total,breakdown(V))})(survive(s,r)):'')+
+    (runUsable(r)?(function(o){if(!o.has)return '';var sh=o.tw?100*o.w/o.tw:0;return stLine('over-kept',Math.min(100,sh*4),'var(--err)',o.n+' · '+pc(sh),okTitle(o,sh)+' (bar scaled x4)')})(overkept(s,r)):'')+'</div>';
+  h+='<div class="meta">'+esc(m.tag||'')+' · '+money(r.cost_usd)+' · '+(r.seconds!=null?r.seconds.toFixed(0)+'s':'–')+' · '+(r.calls||1)+' call'+((r.calls||1)===1?'':'s')+'</div>'+(r.error?'<div class="errtxt">'+esc(r.error)+'</div>':'')+'</div>';
+  return h;
+}
+
+// ---------- main render ----------
+var CUR={rows:[],mm:[],s:null,mods:[]};
+function render(resetScroll){
+  var s=curSample(),p=curPrompt(),mods=visModels(),d=sdata(s),N=d.N;
+  syncPickers();applyTheme();writeHash();
+  var nc=mods.length+1;
+  var grid=$('grid');
+  grid.style.setProperty('--cols','88px repeat('+nc+',minmax(270px,1fr))');
+  grid.style.minWidth='calc(88px + '+nc+' * 270px)';
+  var runs=mods.map(function(m){return findRun(s.id,p.id,m.id)});
+  var preps=runs.map(function(r){return r?prep(r,s):null});
+  var live=preps.filter(function(x){return x}).length;
+  if(S.mode==='r'){renderReview(s,p,mods,runs,preps,d,resetScroll);return}
+  // heat
+  closePop();
+  var FL=goldList(s.id),FP=fprim(FL,N),FST={},FT={},FTS={};
+  FL.forEach(function(f){(FST[f.g0]=FST[f.g0]||[]).push(f);var a=d.turnOf[f.g0],b=d.turnOf[f.g1];for(var x=a;x<=b;x++)FT[x]=1;(FTS[a]=FTS[a]||[]).push(f)});
+  var A=S.mode==='g'?analyse(s,runs,preps):null;
+  var heat=new Uint8Array(N);
+  preps.forEach(function(P){if(!P)return;for(var g=0;g<N;g++)if(P.q[g]>=0&&!P.dr[g]&&!P.ct[g])heat[g]++});
+  var html='<div class="row head"><div class="cell g"></div><div class="cell"><div class="hname"><b>Transcript</b><span class="tag">raw text</span></div>'+
+    '<div style="font-size:12px;color:var(--mute);line-height:1.4">'+esc(s.title)+'<br>'+d.N+' words, '+s.n_participant_words+' from participants</div>'+
+    (S.mode==='g'?'':S.mode==='h'?'<div style="margin-top:8px;font-size:11.5px;color:var(--mute)">Brightness = how many of the '+live+' shown models kept the word</div><div style="display:flex;margin-top:3px;border:1px solid var(--line);border-radius:3px;overflow:hidden">'+
+      [0,1,2,3,4].map(function(i){var f=i/4;return '<span style="flex:1;height:10px;opacity:'+(.4+.6*f).toFixed(2)+';background:hsl(var(--heat-h) var(--heat-s) var(--heat-l) / '+(f*.42).toFixed(2)+')"></span>'}).join('')+'</div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mute)"><span>none</span><span>all</span></div>'
+      :'<div style="margin-top:8px;font-size:11.5px;color:var(--mute)">Quote cards start in the turn where the model’s quote begins. Empty cell = nothing quoted there.</div>')+
+    '</div>';
+  mods.forEach(function(m,i){html+=headCell(m,runs[i],i,s)});
+  html+='</div>';
+  s.turns.forEach(function(t,ti){
+    var cc=cellClass(t);
+    html+='<div class="row t" data-ti="'+ti+'"><div class="cell g"><b>'+fmtT(t.start)+'</b>'+esc(t.speaker)+'<div class="role">'+esc(t.role)+'</div></div>';
+    CWON=!!(A&&A.rows[ti]);if(CWON)CWSET=rowSet(s,ti,A).a;
+    html+='<div class="cell '+cc+'"'+(CWON?' data-tog="'+ti+'"':'')+'>'+((S.mode==='g'||FT[ti])?wordCell(t,heat,live,S.mode==='h',FP,FL,FST):S.mode==='h'?heatCell(t,heat,live):'<span class="w">'+esc(t.words.join(' '))+'</span>')+(A&&A.rows[ti]?rowBar(s,ti,A):'')+'</div>';
+    CWON=false;
+    mods.forEach(function(m,ci){
+      var r=runs[ci],P=preps[ci];
+      if(!r){html+='<div class="cell nocol">'+(ti===0?'<div class="nodata">not run</div>':'')+'</div>';return}
+      var inner='',chips='',V=(FL.length&&runUsable(r))?survive(s,r):null;
+      if(V&&FTS[ti])chips='<div class="fms">'+FTS[ti].map(function(F){return chipHTML(F,V.res[F.n-1],ci)}).join('')+'</div>';
+      if(S.mode!=='q')inner+=highlightCell(t,r,P,ci);
+      else{(P.byTurn[ti]||[]).forEach(function(Q){inner+=cardHTML(Q,ci)})}
+      if(ti===0&&(!r.quotes||!r.quotes.length))inner='<div class="nodata">'+(r.status==='error'?'No quotes: the run failed.':'No quotes.')+'</div>'+(S.mode!=='q'?highlightCell(t,r,P,ci):'');
+      var vm=A&&A.rows[ti]?modelStrip(s,p,ti,A,ci,m,P):{};
+      html+='<div class="cell '+cc+(vm.odd?' odd':'')+'">'+(vm.html||'')+chips+inner+'</div>';
+    });
+    html+='</div>';
+  });
+  if(S.mode==='q'){
+    var any=preps.some(function(P){return P&&P.unm.length});
+    if(any){html+='<div class="row"><div class="cell g"><b>?</b>unmatched</div><div class="cell"><div class="nodata">Quotes that could not be placed in the transcript.</div></div>';
+      preps.forEach(function(P,ci){html+='<div class="cell">'+(P?P.unm.map(function(Q){return cardHTML(Q,ci)}).join(''):'')+'</div>'});html+='</div>'}
+  }
+  grid.innerHTML=html;
+  grid.classList.toggle('mk',S.mode==='g');
+  $('mkhelp').innerHTML=S.mode==='g'?('<div style="margin-top:8px;font-size:12px;color:var(--fg);line-height:1.5"><b>Mark findings.</b> Drag over words, then press <b>Enter</b> to mark them as a finding, or <b>1</b> problem, <b>2</b> delight, <b>3</b> suggestion, <b>4</b> other to give it a type. <b>Esc</b> cancels. <b>Shift</b>-click extends the selection; <b>⌘</b>-click (Ctrl on Windows) adds or removes words, and <b>⌘</b>-drag does a run of them, so a quote can have gaps in it. Click a marked finding to change or delete it. The model columns show what each model kept, with a marker for each finding.</div>'+(A?rowHelp(s,A):'')):'';$('mkhelp').hidden=S.mode!=='g';
+  CUR={rows:Array.prototype.slice.call(grid.querySelectorAll('.row.t')),s:s,p:p,mods:mods,runs:runs,preps:preps,d:d,mw:[],A:A};
+  Array.prototype.forEach.call(grid.querySelectorAll('.mw'),function(e){CUR.mw[+e.dataset.g]=e});
+  goldInfo();
+  renderOverview(s,p,mods);renderPrompt();renderOutliers(p,mods);renderLegend();
+  if(resetScroll)$('scroller').scrollTop=0;
+  sizePre();drawMinimaps();updateVP();
+}
+function renderLegend(){
+  var keys='<span class="spacer"></span><span class="keys">← → prompt · ↑ ↓ or 1–9 sample · m view · g mark · r review</span>';
+  var tl=goldList(S.sample).length||S.mode==='g'?TYPES.map(function(t){return '<span class="ty-'+t.id+'"><span class="fw ty-'+t.id+'" style="padding:0 6px">'+t.id+'</span> '+(S.mode==='g'?'<span class="keys">'+t.key+'</span>':'')+'</span>'}).join(' ')+' <span class="ty-none"><span class="fw ty-none" style="padding:0 6px">finding</span> '+(S.mode==='g'?'<span class="keys">↵</span>':'')+'</span> <span>✓ kept · ✕ not selected · ◖ clipped · ◍ hollowed · ⑂ split</span>':'';
+  $('legend').innerHTML=keys+(S.mode==='r'?'<span class="keys">review: y valuable · n not valuable · s skip · u undo last · ↑ ↓ move</span>':tl+(S.mode!=='q'?
+    '<span><span class="sw" style="background:hsl(152 68% 80%)"></span>kept (one hue per quote)</span><span><span style="opacity:.4">dim</span> not kept</span><span><s style="opacity:.6">struck</s> left out inside a quote</span>'+(S.mode==='h'?'<span>Transcript column: brighter = more models kept it</span>':'')+'':
+    '<span><span class="o-new">new</span> not in the source</span><span><span class="o-moved">moved</span> out of order</span><span><span class="o-bracket">[bracket]</span> added</span><span><span class="o-cut">…</span> marked cut</span><span>plain = same as the source</span>'));
+}
+function sizePre(){var sc=$('scroller');$('pre').style.setProperty('--vw',sc.clientWidth+'px')}
+window.addEventListener('resize',function(){sizePre();updateVP()});
+if(window.ResizeObserver)new ResizeObserver(function(){sizePre();updateVP()}).observe($('scroller'));
+if(window.visualViewport)visualViewport.addEventListener('resize',function(){sizePre();updateVP()});
+window.addEventListener('pageshow',function(){sizePre();updateVP()});
+
+// ---------- minimaps ----------
+var NB=320;
+function drawMinimaps(){
+  if(!CUR.s)return;
+  var cs=getComputedStyle(document.documentElement),ks=cs.getPropertyValue('--ks').trim(),kl=cs.getPropertyValue('--kl').trim();
+  var dark=document.documentElement.getAttribute('data-theme')==='dark',mod=dark?'#2b2d31':'#ebe8e1',N=CUR.d.N,role=CUR.d.role;
+  var mms=document.querySelectorAll('#grid .mm');
+  Array.prototype.forEach.call(mms,function(el){
+    var ci=+el.dataset.ci,P=CUR.preps[ci];if(!P)return;
+    var cv=el.querySelector('canvas');cv.width=NB;cv.height=16;var c=cv.getContext('2d');
+    var kept=new Float32Array(NB),part=new Float32Array(NB),qi=new Int16Array(NB).fill(-1);
+    for(var g=0;g<N;g++){var b=Math.min(NB-1,Math.floor(g*NB/N));
+      if(role[g]===1){part[b]++;if(P.q[g]>=0&&!P.dr[g]&&!P.ct[g]){kept[b]++;qi[b]=P.q[g]}}}
+    for(var b2=0;b2<NB;b2++){
+      if(!part[b2]){c.fillStyle=mod;c.globalAlpha=.55;c.fillRect(b2,0,1,16);c.globalAlpha=1;continue}
+      var f=kept[b2]/part[b2];
+      if(f>0){c.fillStyle='hsl('+HUES[qi[b2]%HUES.length]+' '+(dark?'55%':'65%')+' '+(dark?'55%':'52%')+')';c.globalAlpha=.25+.75*f;c.fillRect(b2,2,1,12);c.globalAlpha=1}
+    }
+  });
+  c0:;
+}
+$('grid').addEventListener('click',function(e){
+  var mm=e.target.closest('.mm');if(!mm)return;
+  var r=mm.getBoundingClientRect(),f=(e.clientX-r.left)/r.width,g=Math.floor(f*CUR.d.N),ti=CUR.d.turnOf[Math.max(0,Math.min(CUR.d.N-1,g))],row=CUR.rows[ti];
+  if(row){var hd=document.querySelector('#grid .row.head').offsetHeight;$('scroller').scrollTop=row.offsetTop-hd-4}
+});
+var vpPending=false;
+function updateVP(){
+  if(vpPending)return;vpPending=true;
+  requestAnimationFrame(function(){vpPending=false;
+    if(!CUR.rows.length)return;
+    var sc=$('scroller'),hd=document.querySelector('#grid .row.head'),hh=hd?hd.offsetHeight:0,top=sc.scrollTop+hh,bot=sc.scrollTop+sc.clientHeight;
+    var rows=CUR.rows,g0=0,g1=CUR.d.N,s=CUR.s,found0=false;
+    for(var i=0;i<rows.length;i++){var o=rows[i].offsetTop,e=o+rows[i].offsetHeight;
+      if(!found0&&e>top){g0=s.turns[i].g;found0=true}
+      if(o<bot)g1=s.turns[i].g+s.turns[i].words.length}
+    var N=CUR.d.N;
+    Array.prototype.forEach.call(document.querySelectorAll('#grid .mm .vp'),function(v){v.style.left=(100*g0/N)+'%';v.style.width=Math.max(.5,100*(g1-g0)/N)+'%'});
+  });
+}
+$('scroller').addEventListener('scroll',updateVP,{passive:true});
+
+// ---------- hover / tooltip ----------
+var tip=$('tip'),hlEls=[];
+function clearHL(){hlEls.forEach(function(e){e.classList.remove('hl')});hlEls=[]}
+$('grid').addEventListener('mouseover',function(e){
+  var el=e.target.closest('[data-q]');clearHL();
+  if(!el||!el.closest('#grid .row.t')){tip.style.display='none';return}
+  var ci=el.dataset.c,id=el.dataset.q;
+  hlEls=Array.prototype.slice.call($('grid').querySelectorAll('[data-c="'+ci+'"][data-q="'+id+'"]'));hlEls.forEach(function(x){x.classList.add('hl')});
+  var P=CUR.preps[+ci],Q=P&&P.byId[id],m=CUR.mods[+ci];if(!Q)return;
+  var kept=Q.g0>=0?(Q.g1-Q.g0+1-(Q.dropped?Q.dropped.length:0)-(Q.cut?Q.cut.length:0)):0;
+  tip.innerHTML='<div class="th"><b style="color:var(--fg)">#'+Q.id+'</b> · '+esc(m.label)+' · '+fmtT(Q.start)+'–'+fmtT(Q.end)+(Q.topic?' · '+esc(Q.topic):'')+(Q.sentiment?' · '+esc(Q.sentiment)+(Q.intensity?' '+Q.intensity:''):'')+'</div>'+
+    '<div>'+opsHTML(Q.ops||[])+'</div><div class="th" style="margin-top:4px">match '+(Q.match!=null?Math.round(Q.match*100)+'%':'–')+' · '+kept+' source words kept'+((Q.dropped&&Q.dropped.length)?', '+Q.dropped.length+' left out':'')+'</div>';
+  tip.style.display='block';
+});
+$('grid').addEventListener('mousemove',function(e){
+  if(tip.style.display==='none')return;
+  var w=tip.offsetWidth,h=tip.offsetHeight,x=e.clientX+16,y=e.clientY+18;
+  if(x+w>innerWidth-8)x=e.clientX-w-12;if(y+h>innerHeight-8)y=e.clientY-h-12;
+  tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px';
+});
+$('grid').addEventListener('mouseleave',function(){clearHL();tip.style.display='none'});
+
+// ---------- marking: drag over words, pick a type ----------
+var D=null,SEL=null,pop=$('pop'),isMac=/Mac/.test(navigator.platform),MODK=isMac?'⌘':'Ctrl';
+function popOpen(){return pop.style.display==='block'}
+function closePop(){pop.style.display='none';S.pend=null;S.edit=null;SEL=null;paintSel(-1,-1)}
+function paintSel(a,b,extra){
+  if(!CUR.mw)return;
+  CUR.mw.forEach(function(e,g){if(e)e.classList.toggle('psel',(a>=0&&g>=a&&g<=b)||(!!extra&&inSpans(extra,g)))});
+}
+// the working selection: parts the owner has built up (others) plus the one a Shift-click extends (act, from anchor)
+function selSpans(sel){return normSpans(sel.others.concat(sel.act?[sel.act]:[]))}
+function removeRange(sp,lo,hi){var o=[];sp.forEach(function(x){if(x[1]<lo||x[0]>hi){o.push(x);return}if(x[0]<lo)o.push([x[0],lo-1]);if(x[1]>hi)o.push([hi+1,x[1]])});return o}
+// what a click or drag does to the selection: Shift extends from the anchor, ⌘ (Ctrl) toggles words on or off
+function applyOp(sel,d){
+  var lo=Math.min(d.a,d.b),hi=Math.max(d.a,d.b);
+  if(d.mode==='ext'){var an=sel.anchor,e=d.b;return {others:sel.others,act:[Math.min(an,e),Math.max(an,e)],anchor:an}}
+  var cur=selSpans(sel);
+  if(inSpans(cur,d.a))return {others:removeRange(cur,lo,hi),act:null,anchor:d.a};
+  return {others:cur,act:[lo,hi],anchor:d.a};
+}
+var ADDHINT='<kbd>⇧</kbd>-click extends the selection; <kbd>'+MODK+'</kbd>-click or -drag adds or removes words, so a quote can have gaps.';
+function popText(s,sp){var t=spanText(s,sp),n=spanWords(sp);return '“'+esc(t.length>220?t.slice(0,200)+'…':t)+'” · '+n+' word'+(n===1?'':'s')+(sp.length>1?' in '+sp.length+' parts':'')}
+function typeButtons(cur){return TYPES.map(function(t){return '<button data-ty="'+t.id+'" aria-pressed="'+(cur===t.id)+'"><span class="sw2 ty-'+t.id+'"></span>'+t.id+' <kbd>'+t.key+'</kbd></button>'}).join('')}
+function placePop(g){
+  var el=CUR.mw&&CUR.mw[g];if(!el)return;
+  var r=el.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+  // beside the transcript column, not under the words: the next words to click sit right below the last one
+  var cell=el.closest('.cell'),cr=cell&&cell.getBoundingClientRect(),side=cr&&cr.right+8+w<=innerWidth-8;
+  var x=side?cr.right+8:Math.max(8,Math.min(innerWidth-w-8,r.left)),y=side?Math.max(8,Math.min(innerHeight-h-8,r.top-20)):r.bottom+8;
+  if(!side&&y+h>innerHeight-8)y=Math.max(8,r.top-h-8);
+  pop.style.left=x+'px';pop.style.top=y+'px';
+}
+function openPending(sel,at){
+  var sp=selSpans(sel);SEL=sel;S.pend={spans:sp};S.edit=null;var s=curSample();paintSel(-1,-1,sp);
+  pop.innerHTML='<div class="pt">'+popText(s,sp)+'</div><div class="tb"><button data-act="mark" class="mk1">Mark <kbd>↵</kbd></button>'+typeButtons(null)+'<button data-act="cancel">Cancel <kbd>Esc</kbd></button></div><div class="ft">Enter marks a finding with no type; 1–4 also set one. '+ADDHINT+'</div>';
+  pop.style.display='block';placePop(at==null?sp[sp.length-1][1]:at);pop.focus({preventScroll:true});
+}
+function openEdit(F,at,sel){
+  var fs=spansOf(F),last=fs[fs.length-1];
+  S.edit=F.uid;S.pend=null;paintSel(-1,-1);SEL=sel||{others:fs.slice(0,-1),act:last,anchor:last[0]};
+  pop.innerHTML='<div class="pt"><b>#'+F.n+' '+esc(tyn(F))+'</b> · '+popText(curSample(),spansOf(F))+'</div><div class="tb">'+typeButtons(F.type)+'<button data-ty="" aria-pressed="'+(!F.type)+'">no type <kbd>0</kbd></button><button data-act="del">Delete <kbd>⌫</kbd></button><button data-act="cancel">Close <kbd>Esc</kbd></button></div><div class="ft">'+ADDHINT+'</div>';
+  pop.style.display='block';placePop(at==null?F.g1:at);pop.focus({preventScroll:true});
+}
+function applyType(id){
+  var s=curSample();
+  if(S.pend){addSpansFinding(s,S.pend.spans,id);closePop();render();return}
+  var F=S.edit&&findF(S.edit);if(F){F.type=id||'';saveGold(s);closePop();render()}
+}
+function delEdit(){var s=curSample(),l=goldList(s.id),i=l.findIndex(function(f){return f.uid===S.edit});if(i>=0){l.splice(i,1);fsort(l);saveGold(s)}closePop();render()}
+function popKey(e){
+  if(e.key==='Escape'){closePop();e.preventDefault();return}
+  if(e.key==='Enter'){if(S.pend)applyType('');else closePop();e.preventDefault();return}
+  if(e.key==='0'&&S.edit){applyType('');e.preventDefault();return}
+  var t=TYPES.filter(function(x){return x.key===e.key})[0];
+  if(t){applyType(t.id);e.preventDefault();return}
+  if(S.edit&&(e.key==='Backspace'||e.key==='Delete')){delEdit();e.preventDefault()}
+}
+pop.addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  if('ty' in b.dataset)applyType(b.dataset.ty);else if(b.dataset.act==='mark')applyType('');else if(b.dataset.act==='del')delEdit();else closePop();
+});
+$('grid').addEventListener('mousedown',function(e){
+  if(S.mode!=='g'||e.button!==0)return;
+  var w=e.target.closest('.mw');if(!w)return;
+  e.preventDefault();
+  var tc=w.closest('[data-tog]');
+  if(tc){var ti0=+tc.dataset.tog,s0=curSample(),set0=rowSet(s0,ti0,CUR.A).a,t0=s0.turns[ti0],g0=+w.dataset.g;closePop();
+    D={tog:true,ti:ti0,a:g0,b:g0,state:!set0[g0-t0.g],orig:set0,moved:false,x:e.clientX,y:e.clientY};dragPaint();return}
+  var mode=(e.metaKey||(e.ctrlKey&&!isMac))?'tog':e.shiftKey?'ext':null;
+  if(mode&&!(SEL&&(S.pend||S.edit)))mode=null; // nothing selected yet: a modified click just starts one
+  if(!mode)closePop();
+  var g=+w.dataset.g;D={a:g,b:g,mode:mode,moved:false,fid:mode?null:(w.dataset.fid||null),x:e.clientX,y:e.clientY};
+  dragPaint();
+});
+function paintTog(){var t=CUR.s.turns[D.ti],lo=Math.min(D.a,D.b),hi=Math.max(D.a,D.b);
+  for(var k=0;k<t.words.length;k++){var g=t.g+k,st=(g>=lo&&g<=hi)?D.state:!!D.orig[k],el=CUR.mw[g];if(!el)continue;el.classList.toggle('in',st);el.classList.toggle('out',!st)}}
+function dragPaint(){
+  if(D.tog){paintTog();return}
+  if(D.mode)paintSel(-1,-1,selSpans(applyOp(SEL,D)));else paintSel(Math.min(D.a,D.b),Math.max(D.a,D.b));
+}
+function dragTo(x,y){
+  var el=document.elementFromPoint(x,y),w=el&&el.closest&&el.closest('.mw');if(!w)return;
+  var g=+w.dataset.g;
+  if(D.tog){var tt=CUR.s.turns[D.ti];if(g<tt.g||g>=tt.g+tt.words.length)return}
+  if(g!==D.b){D.b=g;D.moved=true;dragPaint()}
+}
+document.addEventListener('mousemove',function(e){
+  if(!D)return;D.x=e.clientX;D.y=e.clientY;dragTo(e.clientX,e.clientY);
+});
+setInterval(function(){ // scroll while a drag sits near the top or bottom edge
+  if(!D)return;var sc=$('scroller'),r=sc.getBoundingClientRect(),hd=document.querySelector('#grid .row.head'),top=r.top+(hd?hd.offsetHeight:0)+24;
+  if(D.y>r.bottom-36){sc.scrollTop+=22;dragTo(D.x,D.y)}else if(D.y<top){sc.scrollTop-=22;dragTo(D.x,D.y)}
+},30);
+document.addEventListener('mouseup',function(){
+  if(!D)return;var d=D;D=null;
+  if(d.tog){commitToggle(d);return}
+  if(d.mode){commitSel(applyOp(SEL,d),d.b);return}
+  if(!d.moved&&d.fid){var F=findF(d.fid);paintSel(-1,-1);if(F)openEdit(F);return}
+  var lo=Math.min(d.a,d.b),hi=Math.max(d.a,d.b);
+  openPending({others:[],act:[lo,hi],anchor:d.a});
+});
+function commitToggle(d){
+  var s=curSample(),A=CUR.A,t=s.turns[d.ti],lo=Math.min(d.a,d.b),hi=Math.max(d.a,d.b),n=t.words.length,cur=new Uint8Array(d.orig),k,R=ROWS[s.id];
+  for(var g=lo;g<=hi;g++)cur[g-t.g]=d.state?1:0;
+  var any=false;for(k=0;k<n;k++)if(cur[k])any=true;
+  if(R.v[d.ti]){ // decided: the gold in this row is the bright words
+    var g0=t.g,g1=g0+n-1,old=goldList(s.id).filter(function(f){return f.g0>=g0&&f.g1<=g1}),rest=goldList(s.id).filter(function(f){return !(f.g0>=g0&&f.g1<=g1)});
+    var nf=setRuns(g0,cur).map(function(r){var o=old.filter(function(f){return spansHit(spansOf(f),r[0],r[1])})[0];return mkFinding(s,[r],o?o.type:'')});
+    GOLD[s.id]=rest.concat(nf);fsort(GOLD[s.id]);saveGold(s);
+    if(!any){delete R.v[d.ti];delete R.d[d.ti]}
+    saveRows(s);
+  }else{
+    var same=true;for(k=0;k<n;k++)if((cur[k]?1:0)!==(A.cons[t.g+k]?1:0))same=false;
+    if(same)delete R.d[d.ti];else R.d[d.ti]=setRuns(t.g,cur);
+    saveRows(s);
+  }
+  render();
+}
+function commitSel(ns,at){
+  var s=curSample(),sp=selSpans(ns);
+  if(!sp.length){
+    if(S.pend){closePop();return}
+    say('A finding needs at least one word. Use Delete to remove the whole finding.');paintSel(-1,-1);return}
+  if(S.pend){openPending(ns,at);return}
+  var F=S.edit&&findF(S.edit);if(!F)return;
+  F.spans=sp;F.g0=sp[0][0];F.g1=sp[sp.length-1][1];F.text=spanText(s,sp);fsort(goldList(s.id));saveGold(s);
+  var u=F.uid;render();var F2=findF(u);if(F2)openEdit(F2,at,ns);
+}
+// survival markers: flash the finding; tooltip says why
+$('grid').addEventListener('click',function(e){var b=e.target.closest('.fm');if(b)flash(b.dataset.fid)});
+$('grid').addEventListener('mouseover',function(e){
+  var b=e.target.closest('.fm');if(!b)return;
+  var F=findF(b.dataset.fid),V=CUR.runs&&CUR.runs[+b.dataset.c]&&survive(CUR.s,CUR.runs[+b.dataset.c]),m=CUR.mods[+b.dataset.c];if(!F||!V)return;
+  var v=V.res[F.n-1],ci=clsInfo(v.cls);
+  tip.innerHTML='<div class="th"><b style="color:var(--fg)">Finding #'+F.n+'</b> · '+esc(tyn(F))+' · '+esc(m.label)+'</div><div>“'+esc(F.text.length>200?F.text.slice(0,180)+'…':F.text)+'”</div><div class="th" style="margin-top:4px"><b style="color:var(--fg)">'+ci[2]+' '+ci[1].toUpperCase()+'</b>: '+esc(whyText(F,v))+'. Click to find it in the transcript.</div>';
+  tip.style.display='block';
+});
+
+
+// ---------- rows: consensus, one-click gold, outliers ----------
+// A row is one transcript turn. Each model's kept words in it are compared with a consensus built by vote:
+// a word is in when more than half of the models kept it, plus short gaps (3 words or fewer) between consensus
+// words that at least two models kept, so the sentence stays whole. A model is "the odd one out" when its
+// words overlap the consensus by less than AGREE while most of the others agree with it.
+var AGREE=0.8,VPFX='qpl.rows.v1|',ROWS={},UNDO={};
+function vkey(s){return VPFX+s.id+'|'+sdata(s).fp}
+function loadRows(){LAB.samples.forEach(function(s){var o={v:{},f:{},d:{}};
+  try{var raw=localStorage.getItem(vkey(s));if(raw){var j=JSON.parse(raw);o.v=j.v||{};o.f=j.f||{};o.d=j.d||{}}}catch(e){storeOK=false}ROWS[s.id]=o})}
+function saveRows(s){autosave();try{var o=ROWS[s.id];
+  if(Object.keys(o.v).length||Object.keys(o.f).length||Object.keys(o.d).length)localStorage.setItem(vkey(s),JSON.stringify({sample:s.id,fp:sdata(s).fp,v:o.v,f:o.f,d:o.d}));
+  else localStorage.removeItem(vkey(s))}catch(e){storeOK=false}}
+function isKept(P,g){return P.q[g]>=0&&!P.dr[g]&&!P.ct[g]}
+function consensusOf(votes,g0,n,L){
+  var maj=Math.floor(L/2)+1,C=new Uint8Array(n),i,j,k;
+  for(i=0;i<n;i++)C[i]=votes[g0+i]>=maj?1:0;
+  i=0;while(i<n){if(C[i]){i++;continue}j=i;while(j<n&&!C[j])j++;
+    if(i>0&&j<n&&j-i<=3){var ok=true;for(k=i;k<j;k++)if(votes[g0+k]<2)ok=false;if(ok)for(k=i;k<j;k++)C[k]=1}
+    i=j}
+  return C;
+}
+function analyse(s,runs,preps){
+  var d=sdata(s),N=d.N,live=[];
+  preps.forEach(function(P,i){if(P&&runs[i]&&runUsable(runs[i]))live.push(i)});
+  var L=live.length,out={L:L,live:live,rows:{},cons:new Uint8Array(N),ncons:0};
+  if(L<3)return out;
+  var votes=new Uint8Array(N);
+  live.forEach(function(i){var P=preps[i];for(var g=0;g<N;g++)if(isKept(P,g))votes[g]++});
+  s.turns.forEach(function(t,ti){
+    var n=t.words.length;if(!n)return;
+    var any=false,k;for(k=0;k<n;k++)if(votes[t.g+k]){any=true;break}
+    if(!any)return;
+    var C=consensusOf(votes,t.g,n,L),nc=0;for(k=0;k<n;k++)nc+=C[k];
+    if(!nc)return;
+    for(k=0;k<n;k++)out.cons[t.g+k]=C[k];
+    var per={},agree=0;
+    live.forEach(function(i){var P=preps[i],inter=0,uni=0,kept=0;
+      for(k=0;k<n;k++){var kp=isKept(P,t.g+k);if(kp)kept++;if(kp&&C[k])inter++;if(kp||C[k])uni++}
+      var J=uni?inter/uni:1;per[i]={J:J,kept:kept,agree:J>=AGREE};if(per[i].agree)agree++});
+    out.rows[ti]={nc:nc,agree:agree,per:per,strong:agree*2>L&&agree>=2,unan:agree===L};
+    out.ncons++;
+  });
+  return out;
+}
+// what a row is judged against: the gold in it when there is any, else the consensus
+// what a row is judged against: the gold in it when there is any, else your edited draft, else the consensus
+function refSet(s,ti,A,noGold){
+  var t=s.turns[ti],n=t.words.length,a=new Uint8Array(n),any=false,R=ROWS[s.id],k;
+  if(!noGold){goldList(s.id).forEach(function(f){spansOf(f).forEach(function(x){for(var g=Math.max(x[0],t.g);g<=Math.min(x[1],t.g+n-1);g++){a[g-t.g]=1;any=true}})});
+    if(any)return {a:a,src:'gold'}}
+  if(R.d[ti]){R.d[ti].forEach(function(x){for(var g=Math.max(x[0],t.g);g<=Math.min(x[1],t.g+n-1);g++)a[g-t.g]=1});return {a:a,src:'your edit'}}
+  for(k=0;k<n;k++)a[k]=A.cons[t.g+k];
+  return {a:a,src:'consensus'};
+}
+// the words shown bright in a row: its gold once decided, otherwise the draft
+function rowSet(s,ti,A){return refSet(s,ti,A,!ROWS[s.id].v[ti])}
+function setRuns(g0,a){var o=[],x=null,y=null;for(var k=0;k<a.length;k++){if(a[k]){if(x===null)x=y=g0+k;else y=g0+k}else if(x!==null){o.push([x,y]);x=null}}if(x!==null)o.push([x,y]);return o}
+function deltaOf(s,ti,A,P){
+  var t=s.turns[ti],n=t.words.length,R=refSet(s,ti,A).a,miss=[],extra=[];
+  for(var k=0;k<n;k++){var kp=isKept(P,t.g+k);if(R[k]&&!kp)miss.push(k);else if(kp&&!R[k])extra.push(k)}
+  return {miss:miss,extra:extra};
+}
+function runsOf(ix){var o=[],a=null,b=null;ix.forEach(function(x){if(a!==null&&x===b+1)b=x;else{if(a!==null)o.push([a,b]);a=b=x}});if(a!==null)o.push([a,b]);return o}
+function ctxText(t,ix,pad){ // the missing words in their sentence, the words themselves underlined
+  return runsOf(ix).slice(0,4).map(function(r){var w=t.words,n=w.length,a=Math.max(0,r[0]-pad),b=Math.min(n-1,r[1]+3);
+    return (a>0?'…':'')+esc(w.slice(a,r[0]).join(' '))+(r[0]>a?' ':'')+'<u>'+esc(w.slice(r[0],r[1]+1).join(' '))+'</u>'+(b>r[1]?' ':'')+esc(w.slice(r[1]+1,b+1).join(' '))+(b<n-1?'…':'')}).join(' ')+(runsOf(ix).length>4?' …':'');
+}
+function turnGroups(s,ti,pick){ // findings for the words pick(g) accepts: contiguous runs, or one finding per group id
+  var t=s.turns[ti],by={},order=[];
+  for(var k=0;k<t.words.length;k++){var g=t.g+k,id=pick(g);if(id==null)continue;if(!by[id]){by[id]=[];order.push(id)}by[id].push(g)}
+  return order.map(function(id){var w=by[id],sp=[],a=w[0],b=w[0];for(var i=1;i<w.length;i++){if(w[i]===b+1)b=w[i];else{sp.push([a,b]);a=b=w[i]}}sp.push([a,b]);return sp});
+}
+function setTurnGold(s,ti,groups,verd){
+  var t=s.turns[ti],g0=t.g,g1=t.g+t.words.length-1,l=GOLD[s.id];
+  UNDO[s.id+'|'+ti]={gold:l.map(function(f){return JSON.parse(JSON.stringify(f))}),v:ROWS[s.id].v[ti]||null};
+  l=GOLD[s.id]=l.filter(function(f){return !(f.g0>=g0&&f.g1<=g1)});
+  groups.forEach(function(sp){l.push(mkFinding(s,sp,''))});
+  fsort(l);saveGold(s);ROWS[s.id].v[ti]=verd;saveRows(s);
+}
+function rowHelp(s,A){
+  var dec=0;Object.keys(A.rows).forEach(function(ti){if(ROWS[s.id].v[ti])dec++});
+  return '<div id="rowstat" style="margin-top:8px;font-size:12px;line-height:1.5"><b>Consensus.</b> '+(A.L<3?'Needs at least 3 models with a usable run; tick more models.':
+    'Bright words are the consensus, dim words are not. <b>Click</b> a word to switch it in or out and <b>drag</b> to switch a run the same way. <b>Accept</b> under a row makes what is bright the gold, or <b>★ Use as gold</b> in a model’s column takes that model’s words. Rows with no consensus are marked by hand as before. The <b>odd one out</b> can be flagged <b>⚑</b>: the Outliers panel lists what it missed. <b>N</b> jumps to the next row to decide. '+A.ncons+' rows have a consensus, '+dec+' decided.')+'</div>';
+}
+function rowBar(s,ti,A){
+  var r=A.rows[ti],R=ROWS[s.id],dec=R.v[ti],mods=visModels(),t=s.turns[ti],h='<div class="vbar" data-ti="'+ti+'">';
+  var set=rowSet(s,ti,A).a,nw=0,k;for(k=0;k<set.length;k++)nw+=set[k];
+  if(dec){var nm=dec.k==='consensus'?'consensus':(mods.filter(function(m){return m.id===dec.m})[0]||{label:dec.m}).label;
+    h+='<span class="done">✓ gold: '+esc(nm)+'</span> · '+nw+' word'+(nw===1?'':'s')+(UNDO[s.id+'|'+ti]?'<button data-vact="undo">Undo</button>':'')+'<span>click or drag words to switch them in or out</span>'}
+  else{
+    var ed=!!R.d[ti],add=0,rm=0;if(ed)for(k=0;k<set.length;k++){var c=A.cons[t.g+k]?1:0;if(set[k]&&!c)add++;if(!set[k]&&c)rm++}
+    h+='<b>Consensus</b> '+(r.unan?'all '+A.L+' agree':r.strong?r.agree+' of '+A.L+' agree':'models split ('+r.agree+' of '+A.L+')')+' · '+nw+' word'+(nw===1?'':'s')+
+      (ed?' · edited (+'+add+' −'+rm+')<button data-vact="reset">Reset</button>':'')+
+      (nw?'<button class="pri" data-vact="cons" title="'+(refSet(s,ti,A).src==='gold'?'Replaces your marks in this row. Undo is available.':'Makes the bright words the gold for this row.')+'">Accept'+(ed?' your version':'')+'</button>':'')+
+      '<span>click or drag words to switch them in or out</span>';
+  }
+  return h+'</div>';
+}
+function modelStrip(s,p,ti,A,ci,m,P){
+  var r=A.rows[ti],per=r.per[ci];if(!per||!P)return {};
+  var dec=ROWS[s.id].v[ti],ref=refSet(s,ti,A),dl=deltaOf(s,ti,A,P),odd=r.strong&&!per.agree,
+    fl=!!ROWS[s.id].f[p.id+'|'+ti+'|'+m.id],h='<div class="vm">';
+  h+=(dl.miss.length||dl.extra.length)
+    ?'<span title="Against the '+ref.src+': words this model left out (−) and added (+)">'+(dl.miss.length?'−'+dl.miss.length:'')+(dl.miss.length&&dl.extra.length?' ':'')+(dl.extra.length?'+'+dl.extra.length:'')+'</span>'
+    :'<span title="Same words as the '+ref.src+'">= '+ref.src+'</span>';
+  if(odd)h+='<span class="od">odd one out</span><button class="flg" data-vact="flag" data-m="'+esc(m.id)+'" aria-pressed="'+fl+'" title="Flag this as a problem: the Outliers panel lists what it missed">⚑ flag</button>';
+  if(per.kept>0)h+='<button class="gld" data-vact="model" data-ci="'+ci+'" aria-pressed="'+!!(dec&&dec.k==='model'&&dec.m===m.id)+'" title="Make this model’s words the gold for this row">★ Use as gold</button>';
+  return {html:h+'</div>',odd:odd};
+}
+function nextRow(){
+  var A=CUR.A,s=CUR.s;if(!A)return;
+  var ks=Object.keys(A.rows).map(Number).sort(function(a,b){return a-b}),cur=S.rowAt==null?-1:S.rowAt,
+    todo=ks.filter(function(ti){return !ROWS[s.id].v[ti]}),nx=todo.filter(function(ti){return ti>cur})[0];
+  if(nx==null)nx=todo[0];
+  if(nx==null){say('Every row with a consensus is decided.');return}
+  S.rowAt=nx;var row=$('grid').querySelector('.row.t[data-ti="'+nx+'"]');
+  if(row){var sc=$('scroller'),hd=document.querySelector('#grid .row.head'),r=row.getBoundingClientRect(),sr=sc.getBoundingClientRect();sc.scrollTop+=r.top-sr.top-(hd?hd.offsetHeight:0)-24;
+    row.classList.add('flashrow');setTimeout(function(){row.classList.remove('flashrow')},1200)}
+}
+$('grid').addEventListener('click',function(e){
+  var b=e.target.closest('[data-vact]');if(!b||S.mode!=='g'||!CUR.A)return;
+  var row=b.closest('.row.t'),ti=+row.dataset.ti,s=CUR.s,A=CUR.A,r=A.rows[ti],a=b.dataset.vact;S.rowAt=ti;
+  var tm=fmtT(s.turns[ti].start);
+  if(a==='cons'){var set=rowSet(s,ti,A).a,t0=s.turns[ti].g,ed=!!ROWS[s.id].d[ti];
+    var grs=setRuns(t0,set).map(function(x){return [x]});
+    if(!grs.length)return;
+    setTurnGold(s,ti,grs,{k:'consensus',e:ed?1:0});delete ROWS[s.id].d[ti];saveRows(s);
+    say('Row '+tm+': '+(ed?'your version':'the consensus')+' is the gold.')}
+  else if(a==='reset'){delete ROWS[s.id].d[ti];saveRows(s)}
+  else if(a==='model'){var ci=+b.dataset.ci,P=CUR.preps[ci];setTurnGold(s,ti,turnGroups(s,ti,function(g){return isKept(P,g)?P.q[g]:null}),{k:'model',m:CUR.mods[ci].id});
+    say('Row '+tm+': '+CUR.mods[ci].label+' is the gold.')}
+  else if(a==='undo'){var u=UNDO[s.id+'|'+ti];if(!u)return;GOLD[s.id]=u.gold;fsort(GOLD[s.id]);saveGold(s);
+    if(u.v)ROWS[s.id].v[ti]=u.v;else delete ROWS[s.id].v[ti];saveRows(s);delete UNDO[s.id+'|'+ti];say('Row '+tm+': undone.')}
+  else if(a==='flag'){var k=CUR.p.id+'|'+ti+'|'+b.dataset.m,f=ROWS[s.id].f;if(f[k])delete f[k];else f[k]=1;saveRows(s)}
+  render();
+});
+function renderOutliers(p,mods){
+  var det=$('otPanel'),stat={},items=[];
+  mods.forEach(function(m){stat[m.id]={m:m,rows:0,odd:0,flag:0,miss:0,extra:0}});
+  var any=false;
+  LAB.samples.forEach(function(s){
+    var runs=mods.map(function(m){return findRun(s.id,p.id,m.id)}),preps=runs.map(function(r){return r?prep(r,s):null}),A=analyse(s,runs,preps);
+    A.live.forEach(function(ci){var m=mods[ci];
+      Object.keys(A.rows).forEach(function(tk){var ti=+tk,r=A.rows[ti],per=r.per[ci],st=stat[m.id];any=true;st.rows++;
+        var fl=!!ROWS[s.id].f[p.id+'|'+ti+'|'+m.id];
+        if(r.strong&&!per.agree){st.odd++;var dl=deltaOf(s,ti,A,preps[ci]);st.miss+=dl.miss.length;st.extra+=dl.extra.length;
+          if(fl){st.flag++;items.push({s:s,ti:ti,m:m,dl:dl})}}
+        else if(fl){st.flag++;var d2=deltaOf(s,ti,A,preps[ci]);items.push({s:s,ti:ti,m:m,dl:d2})}
+      });
+    });
+  });
+  det.hidden=S.mode==='r';
+  if(!any){$('otSub').textContent='— needs 3 or more models';$('otBody').innerHTML='<div style="color:var(--mute);font-size:12.5px">Tick at least three models with a usable run.</div>';return}
+  var tot=0,flg=0;mods.forEach(function(m){tot+=stat[m.id].odd;flg+=stat[m.id].flag});
+  $('otSub').textContent='— '+tot+' odd one'+(tot===1?'':'s')+' out · '+flg+' flagged · '+p.label+' · all samples';
+  var h='<div class="lede">Rows where most models agree on the words and one does not (overlap with the consensus under '+Math.round(AGREE*100)+'%). If one model owns most of the odd ones out, that is a model problem; if they are spread evenly, look at the prompt. Words left out and added are counted against your gold in the row, or the consensus where you have not decided yet.</div>'+
+    '<table class="ov"><thead><tr><th>Model</th><th>rows compared</th><th>odd one out</th><th>flagged</th><th>words left out</th><th>words added</th></tr></thead><tbody>';
+  mods.forEach(function(m){var x=stat[m.id];h+='<tr><td>'+esc(m.label)+'</td><td>'+x.rows+'</td><td>'+x.odd+(x.rows?' · '+Math.round(100*x.odd/x.rows)+'%':'')+'</td><td>'+x.flag+'</td><td>'+x.miss+'</td><td>'+x.extra+'</td></tr>'});
+  h+='</tbody></table>';
+  if(items.length){
+    h+='<div style="margin-top:10px;font-weight:600;font-size:12.5px">Flagged: what the model left out (underlined) and added</div>';
+    items.slice(0,80).forEach(function(it){var t=it.s.turns[it.ti];
+      h+='<div class="otitem" data-s="'+esc(it.s.id)+'" data-ti="'+it.ti+'"><b>'+esc(it.m.label)+'</b> · '+esc(it.s.id)+' · '+fmtT(t.start)+' · '+
+        (it.dl.miss.length?'left out '+it.dl.miss.length+': '+ctxText(t,it.dl.miss,4):'left out nothing')+
+        (it.dl.extra.length?'<div class="ex">added '+it.dl.extra.length+': '+esc(runsOf(it.dl.extra).slice(0,3).map(function(r){return t.words.slice(r[0],r[1]+1).join(' ')}).join(' … '))+'</div>':'')+'</div>'});
+    if(items.length>80)h+='<div class="lede">and '+(items.length-80)+' more</div>';
+  }
+  $('otBody').innerHTML=h;
+}
+$('otBody').addEventListener('click',function(e){
+  var it=e.target.closest('.otitem');if(!it)return;
+  S.sample=it.dataset.s;S.mode='g';S.rowAt=+it.dataset.ti-1;render(true);
+  var row=$('grid').querySelector('.row.t[data-ti="'+it.dataset.ti+'"]');
+  if(row){var sc=$('scroller'),hd=document.querySelector('#grid .row.head'),r=row.getBoundingClientRect(),sr=sc.getBoundingClientRect();sc.scrollTop+=r.top-sr.top-(hd?hd.offsetHeight:0)-24;
+    row.classList.add('flashrow');setTimeout(function(){row.classList.remove('flashrow')},1500)}
+});
+// ---------- review: the judge's verdicts on what the owner did not mark ----------
+var REV=window.REVIEW||null,RPFX='qpl.review.v1|',RANS={},RUNDO={};
+if(REV&&REV.stub)$('stub').hidden=false;
+$('rvGrp').hidden=!REV;
+function rvS(s){return REV&&REV.samples&&REV.samples[s.id]||null}
+function rvOK(s){var r=rvS(s);return !!r&&r.fp===sdata(s).fp}
+function rkey(t,g0,g1){return t+g0+'-'+g1}
+function rstore(s){return RPFX+s.id+'|'+sdata(s).fp}
+function loadReview(){
+  LAB.samples.forEach(function(s){var m={},ok={};
+    try{var raw=localStorage.getItem(rstore(s));if(raw)m=JSON.parse(raw).answers||{}}catch(e){storeOK=false}
+    Object.keys(m).forEach(function(k){var a=m[k];if(a&&(a.a==='y'||a.a==='n'||a.a==='s'))ok[k]={a:a.a,uid:a.uid||null,added:!!a.added}});
+    RANS[s.id]=ok;RUNDO[s.id]=[]});
+}
+function saveReview(s){
+  try{var m=RANS[s.id]||{},k=rstore(s);
+    if(Object.keys(m).length)localStorage.setItem(k,JSON.stringify({sample:s.id,fp:sdata(s).fp,answers:m}));else localStorage.removeItem(k)}catch(e){storeOK=false}
+}
+function rvItems(s){ // every item of the sample: kept passages first, then possibly missed spans
+  var r=rvS(s);if(!r||!rvOK(s))return [];
+  var out=[];
+  (r.kept||[]).forEach(function(p){out.push({t:'k',g0:p.g0,g1:p.g1,v:p.v,by:p.by||{},key:rkey('k',p.g0,p.g1)})});
+  (r.missed||[]).forEach(function(p){out.push({t:'m',g0:p.g0,g1:p.g1,v:p.v,by:{},key:rkey('m',p.g0,p.g1)})});
+  return out;
+}
+// The effective answer. 'Valuable' is a finding in the gold set, so it only holds while that finding exists
+// (deleting it in the Mark view takes the answer back).
+function ans(s,it){var a=(RANS[s.id]||{})[it.key];if(!a)return null;
+  if(a.a==='y'){var F=(a.uid&&findG(s.id,a.uid))||exactG(s.id,it.g0,it.g1);return F?{a:'y',uid:F.uid,added:a.added}:null}
+  return a}
+function overGold(sid,it){var l=goldList(sid);for(var i=0;i<l.length;i++)if(spansHit(spansOf(l[i]),it.g0,it.g1))return true;return false}
+function rvShow(s,it){var a=ans(s,it);return !!(a&&a.a==='y')||!overGold(s.id,it)}
+function rvList(s){var all=rvItems(s),vis=all.filter(function(it){return rvShow(s,it)});return {all:all,vis:vis,hidden:all.length-vis.length}}
+function rvCounts(s){var L=rvList(s).vis,c={y:0,n:0,s:0,todo:0,total:L.length};L.forEach(function(it){var a=ans(s,it);if(!a)c.todo++;else c[a.a]++});return c}
+function rvAnswered(s){return rvItems(s).filter(function(it){var a=ans(s,it);return a&&a.a!=='s'}).length}
+function setAns(s,it,a){
+  var m=RANS[s.id]=RANS[s.id]||{},prev=ans(s,it);
+  if(prev&&prev.a==='y'&&a!=='y'&&prev.added){var l=goldList(s.id),i=l.findIndex(function(f){return f.uid===prev.uid});if(i>=0){l.splice(i,1);fsort(l);saveGold(s)}}
+  if(a==null)delete m[it.key];
+  else if(a==='y'){var F=exactG(s.id,it.g0,it.g1),added=false;
+    if(!F){F=addFinding(s,it.g0,it.g1,'');added=true}else if(prev&&prev.a==='y')added=!!prev.added;
+    m[it.key]={a:'y',uid:F.uid,added:added}}
+  else m[it.key]={a:a};
+  saveReview(s);
+}
+function nextActive(s,fromKey){
+  var L=rvList(s).vis,i=-1,k;for(k=0;k<L.length;k++)if(L[k].key===fromKey)i=k;
+  var order=L.slice(i+1).concat(L.slice(0,i+1));
+  for(k=0;k<order.length;k++)if(!ans(s,order[k]))return order[k].key;
+  for(k=0;k<order.length;k++){var a=ans(s,order[k]);if(a&&a.a==='s'&&order[k].key!==fromKey)return order[k].key}
+  return fromKey;
+}
+function rvAnswer(s,it,a){RUNDO[s.id].push(it.key);setAns(s,it,a);S.rvActive=nextActive(s,it.key);S.rvScroll=true;render()}
+function rvUndo(s,it){setAns(s,it,null);S.rvActive=it.key;S.rvScroll=true;render()}
+function rvUndoLast(s){
+  var st=RUNDO[s.id]||[],items=rvItems(s);
+  while(st.length){var k=st.pop(),it=items.filter(function(x){return x.key===k})[0];if(it&&ans(s,it)){rvUndo(s,it);say('Undid your last answer.');return}}
+  say('Nothing to undo in this sample (the undo list starts empty when the page loads).');
+}
+function activeKey(s,L){
+  if(S.rvSample===s.id&&S.rvActive&&L.some(function(x){return x.key===S.rvActive}))return S.rvActive;
+  S.rvSample=s.id;
+  for(var i=0;i<L.length;i++)if(!ans(s,L[i]))return S.rvActive=L[i].key;
+  return S.rvActive=L.length?L[0].key:null;
+}
+function rvKey(e){
+  var s=curSample();if(!rvOK(s)||!goldList(s.id).length)return false;
+  var k=e.key,L=rvList(s).vis,ak=activeKey(s,L),it=L.filter(function(x){return x.key===ak})[0];
+  if(k==='y'||k==='n'||k==='s'){if(it)rvAnswer(s,it,k);e.preventDefault();return true}
+  if(k==='u'){rvUndoLast(s);e.preventDefault();return true}
+  var d=(k==='ArrowDown'||k==='j')?1:(k==='ArrowUp'||k==='k')?-1:0;
+  if(d){var i=L.indexOf(it)+d;if(i>=0&&i<L.length){S.rvActive=L[i].key;S.rvScroll=true;render()}e.preventDefault();return true}
+  return false;
+}
+function rvInfoUpdate(){
+  var el=$('rvInfo'),s=curSample();if(!el)return;
+  if(!REV){el.textContent='';return}
+  if(!rvS(s)||!rvOK(s)){el.textContent='no judge output for this sample';return}
+  if(!goldList(s.id).length){el.textContent='locked until you mark a finding here';return}
+  var c=rvCounts(s);el.textContent=(c.y+c.n)+' answered, '+c.todo+' to do in this sample';
+}
+function rvWords(s,a,b,lead){
+  var d=sdata(s),out=[];
+  for(var i=Math.max(0,a);i<=Math.min(d.N-1,b);i++){
+    if(i>0&&d.turnOf[i]!==d.turnOf[i-1]&&(i>a||lead))out.push('<span class="tsep">'+esc(s.turns[d.turnOf[i]].speaker)+'</span>');
+    out.push(esc(d.W[i]));
+  }
+  return out.join(' ');
+}
+function rvChips(it){
+  if(it.t==='m')return '<span class="chip" title="no model kept this stretch">kept by no model</span>';
+  var by={};Object.keys(it.by).forEach(function(k){var pm=k.split('|');(by[pm[1]]=by[pm[1]]||[]).push(pm[0])});
+  return LAB.models.filter(function(m){return by[m.id]}).map(function(m){
+    var ps=by[m.id].map(function(pid){var P=LAB.prompts.filter(function(x){return x.id===pid})[0];return P?P.label:pid});
+    return '<span class="chip" title="'+esc(m.label+' kept it with: '+ps.join(', '))+'">'+esc(m.label)+(ps.length>1?'<sup>×'+ps.length+'</sup>':'')+'</span>'}).join('');
+}
+function rvPill(it){
+  var v=it.v;
+  if(!v)return '<span class="vp v-none" title="The judge call failed or has not run for this passage. Your answer still counts.">no judge verdict</span>';
+  if(it.t==='m')return '<span class="vp v-yes" title="The judge picked this span from the transcript">judge found this</span>';
+  return '<span class="vp v-'+v.valuable+'">judge: '+({yes:'valuable',maybe:'maybe valuable',no:'not valuable'})[v.valuable]+'</span>';
+}
+function rvCard(s,it,active){
+  var d=sdata(s),a=ans(s,it),t=s.turns[d.turnOf[it.g0]],v=it.v;
+  var before=rvWords(s,it.g0-40,it.g0-1,false),after=rvWords(s,it.g1+1,it.g1+30,true);
+  var sep=it.g0>0&&d.turnOf[it.g0]!==d.turnOf[it.g0-1]?'<span class="tsep">'+esc(t.speaker)+'</span> ':'';
+  var h='<article class="rc'+(active?' active':'')+(a?' done a-'+a.a:'')+'" data-rk="'+it.key+'"><div class="rch"><b style="color:var(--fg)">'+fmtT(t.start)+'</b><span>'+esc(t.speaker)+'</span><span>'+(it.g1-it.g0+1)+' words</span><span class="by">'+rvChips(it)+'</span><span class="spacer"></span>'+rvPill(it)+'</div>';
+  h+='<div class="rctx">'+(before?'<span class="cx">… '+before+'</span> ':'')+sep+'<mark class="rcp">'+rvWords(s,it.g0,it.g1,false)+'</mark>'+(after?' <span class="cx">'+after+' …</span>':'')+'</div>';
+  h+='<div class="rcj">'+(v?'<b>Why:</b> '+esc(v.value)+(v.kind?' <span style="color:var(--mute)">· '+esc(v.kind)+'</span>':''):'<b>The judge gave no answer for this one.</b>')+'</div>';
+  var res=!a?'':a.a==='y'?(a.added?'Added to your findings (no type).':'Already one of your findings.'):a.a==='n'?(it.t==='k'?'Counts as over-kept for the models above.':'Noted.'):'Skipped.';
+  h+='<div class="rca"><button class="yes" data-a="y" aria-pressed="'+!!(a&&a.a==='y')+'">Valuable <kbd>y</kbd></button><button class="no" data-a="n" aria-pressed="'+!!(a&&a.a==='n')+'">Not valuable <kbd>n</kbd></button><button data-a="s" aria-pressed="'+!!(a&&a.a==='s')+'">Skip <kbd>s</kbd></button>'+
+    (a?'<button data-a="undo">Undo</button><span class="res">'+res+'</span>':'')+'</div></article>';
+  return h;
+}
+function reviewHTML(s){
+  var h='<div class="rv"><h2>Review: what you did not mark</h2>';
+  if(!REV)return h+'<div class="rvlock"><b>There is no review.js next to this page.</b><br>Run <code>judge.py plan</code> for what a judge run would cost, then <code>judge.py run</code> (<code>--stub</code> gives fake verdicts, no API call), then <code>build.py</code> or <code>judge.py build</code> to write review.js beside data.js, and reload.</div></div>';
+  var r=rvS(s);
+  if(!r)return h+'<div class="rvlock"><b>The judge has not looked at this sample.</b> There is no judge output for '+esc(s.title)+' in review.js.</div></div>';
+  if(!rvOK(s))return h+'<div class="rvlock"><b>review.js belongs to a different version of this sample’s text.</b> Rebuild it with <code>judge.py build</code> or <code>build.py</code>.</div></div>';
+  var LI=rvList(s),n=goldList(s.id).length;
+  if(!n){
+    var k=LI.all.filter(function(x){return x.t==='k'}).length,m=LI.all.length-k;
+    return h+'<div class="rvlock"><h2>Review is locked for this sample</h2>Mark at least one finding of your own in this sample first. That keeps the judge’s opinion from steering what you mark: do your own pass, then see what the judge made of everything else.<div style="margin-top:8px;color:var(--mute)">'+k+' kept passage'+(k===1?'':'s')+' and '+m+' possibly missed span'+(m===1?'':'s')+' are waiting.</div><div style="margin-top:10px"><button class="btn" data-go="mark">Go to the Mark view <span class="keys">(g)</span></button></div></div></div>';
+  }
+  var L=LI.vis,ak=activeKey(s,L),c=rvCounts(s);
+  if(REV.stub||r.stub)h+='<div class="rvstub" role="alert">STUB JUDGE: these verdicts and reasons are fake placeholders made without a model. Do not read anything into them.</div>';
+  if(REV.data_generated&&LAB.generated&&REV.data_generated!==LAB.generated)h+='<div class="rvwarn">review.js was built from a different data.js than this page loaded. Rebuild it (<code>judge.py build</code>) so the “kept by” chips match the runs.</div>';
+  if(r.unresolved)h+='<div class="rvwarn">'+r.unresolved+' passage'+(r.unresolved===1?' has':'s have')+' no judge verdict (the call failed or has not run). You can still answer '+(r.unresolved===1?'it':'them')+'.</div>';
+  h+='<p class="lede">The judge model read every stretch that a model kept or that nobody kept, and says what research value it might have. It was not told which model kept what. Its opinion is only a prompt: your answer counts. <b>Valuable</b> adds the passage to your findings (no type). <b>Not valuable</b> on a kept passage counts as over-kept for each model that kept it, in the model columns and the Overview.</p>';
+  h+='<div class="rvprog"><b>'+(c.y+c.n)+' of '+c.total+' answered</b><span class="bar"><i style="width:'+Math.round(100*(c.y+c.n)/Math.max(1,c.total))+'%;background:var(--bar-sel)"></i></span><span>'+c.y+' valuable · '+c.n+' not valuable · '+c.s+' skipped · '+c.todo+' to do</span>'+
+    (LI.hidden?'<span style="color:var(--mute)" title="They overlap your findings, so they are valuable by definition.">'+LI.hidden+' overlap your findings and are not shown</span>':'')+'</div>';
+  var groups=[['k','Kept by a model, not in your marks'],['m','Possibly missed (nobody kept, you didn’t mark)']];
+  groups.forEach(function(g){
+    var items=L.filter(function(x){return x.t===g[0]}),done=items.filter(function(x){return ans(s,x)&&ans(s,x).a!=='s'}).length;
+    h+='<h2>'+g[1]+' <span style="color:var(--mute);font-weight:400;font-size:12.5px">'+done+' of '+items.length+' answered</span></h2>';
+    if(!items.length)h+='<div class="nodata">Nothing here'+(LI.hidden?' that does not overlap your findings':'')+'.</div>';
+    items.forEach(function(it){h+=rvCard(s,it,it.key===ak)});
+  });
+  return h+'</div>';
+}
+function renderReview(s,p,mods,runs,preps,d,resetScroll){
+  closePop();
+  var grid=$('grid');grid.style.minWidth='0';grid.classList.remove('mk');$('mkhelp').hidden=true;
+  grid.innerHTML=reviewHTML(s);
+  CUR={rows:[],s:s,mods:mods,runs:runs,preps:preps,d:d,mw:[]};
+  goldInfo();renderOverview(s,p,mods);renderPrompt();renderLegend();
+  if(resetScroll)$('scroller').scrollTop=0;
+  sizePre();
+  if(S.rvScroll){S.rvScroll=false;var el=grid.querySelector('.rc.active');if(el)el.scrollIntoView({block:'center'})}
+}
+$('grid').addEventListener('click',function(e){
+  if(S.mode!=='r')return;
+  var go=e.target.closest('[data-go]');if(go){S.mode='g';render(true);return}
+  var card=e.target.closest('.rc');if(!card)return;
+  var s=curSample(),it=rvItems(s).filter(function(x){return x.key===card.dataset.rk})[0];if(!it)return;
+  var b=e.target.closest('button[data-a]');
+  if(b){if(b.dataset.a==='undo')rvUndo(s,it);else rvAnswer(s,it,b.dataset.a);return}
+  if(S.rvActive!==it.key){var old=$('grid').querySelector('.rc.active');if(old)old.classList.remove('active');card.classList.add('active');S.rvActive=it.key;S.rvSample=s.id}
+});
+// over-kept: quotes of a run that sit inside passages the owner answered Not valuable.
+// Only passages the owner has answered count; a passage that overlaps the gold set is valuable by definition.
+function keptW(Q){return Q.g0<0?0:Math.max(0,Q.g1-Q.g0+1-(Q.dropped?Q.dropped.length:0)-(Q.cut?Q.cut.length:0))}
+function overkept(s,r){
+  var key=r.prompt+'|'+r.model,res={n:0,m:0,w:0,tw:0,has:false},qs={};
+  (r.quotes||[]).forEach(function(Q){qs[Q.id]=Q;res.tw+=keptW(Q)});
+  rvItems(s).forEach(function(it){
+    if(it.t!=='k'||!it.by[key])return;
+    var a=ans(s,it);if(!a||a.a==='s')return;
+    if(a.a==='n'&&overGold(s.id,it))return;
+    res.has=true;
+    it.by[key].forEach(function(id){res.m++;if(a.a==='n'){res.n++;if(qs[id])res.w+=keptW(qs[id])}});
+  });
+  return res;
+}
+function okTitle(o,sh){return o.n+' of this model’s '+o.m+' quotes inside passages you have answered were in passages you called Not valuable ('+pc(sh)+' of all its kept words). Only passages you have answered are counted.'}
+function ocount(pid,mid,all){
+  var t={n:0,m:0,w:0,tw:0,has:false},list=all?LAB.samples:[curSample()];
+  list.forEach(function(s){var r=findRun(s.id,pid,mid);if(!runUsable(r))return;var o=overkept(s,r);if(!o.has)return;t.n+=o.n;t.m+=o.m;t.w+=o.w;t.tw+=o.tw;t.has=true});
+  return t;
+}
+function overkeptMatrix(s,p,mods){
+  var h='<div><div style="margin-bottom:6px;color:var(--mute);font-size:12px">Over-kept (quotes you judged Not valuable)</div>';
+  if(!LAB.samples.some(function(x){return rvAnswered(x)>0}))
+    return h+'<div class="nodata">No review answers yet. Mark a finding, then press <b>r</b> (Review view).</div></div>';
+  h+='<table class="ov"><thead><tr><th>Prompt</th>';mods.forEach(function(m){h+='<th>'+esc(m.tag||m.label)+'</th>'});h+='</tr></thead><tbody>';
+  LAB.prompts.forEach(function(pp){h+='<tr class="'+(pp.id===p.id?'cur':'')+'"><td>'+esc(pp.label)+'</td>';
+    mods.forEach(function(m){
+      function line(o,label){if(!o.has)return '<small>'+label+' –</small>';var sh=o.tw?100*o.w/o.tw:0;
+        return '<small>'+label+'</small><b>'+o.n+' · '+pc(sh)+'</b>'}
+      var u=ocount(pp.id,m.id,false),a=ocount(pp.id,m.id,true),sh=a.tw?a.w/a.tw:0;
+      h+='<td class="fk hit" data-p="'+pp.id+'"'+(a.has?' style="background:hsl(0 60% 50% / '+Math.min(.3,sh*2).toFixed(2)+')"':'')+' title="'+esc('quotes of this model inside passages you called Not valuable, and their share of its kept words. Only answered passages count.')+'">'+line(u,'this sample')+line(a,'all samples')+'</td>'});
+    h+='</tr>'});
+  return h+'</tbody></table><div style="color:var(--mute);font-size:11.5px;margin-top:4px;max-width:46ch">N quotes · share of that model’s kept words. Counts only passages you have answered in the Review view: an unanswered passage counts for nothing, either way.</div></div>';
+}
+// review.json: {sample: [{kind, g0, g1, answer, text, judge, judge_value, by}], _meta}
+$('rvExp').addEventListener('click',function(){
+  var o={_meta:{judge_models:(REV&&REV.judge_models)||[],stub:!!(REV&&REV.stub),exported:new Date().toISOString()}},n=0;
+  LAB.samples.forEach(function(s){var arr=[];
+    rvItems(s).forEach(function(it){var a=ans(s,it);if(!a)return;
+      var e={kind:it.t==='k'?'kept':'missed',g0:it.g0,g1:it.g1,answer:a.a==='y'?'yes':a.a==='n'?'no':'skip',text:wordsText(s,it.g0,it.g1),
+        judge:it.v?it.v.valuable:null,judge_value:it.v?it.v.value:null};
+      if(it.t==='k')e.by=it.by;arr.push(e);n++});
+    if(arr.length)o[s.id]=arr});
+  var el=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(o,null,2)+'\n'],{type:'application/json'}));
+  el.href=u;el.download='review.json';document.body.appendChild(el);el.click();el.remove();setTimeout(function(){URL.revokeObjectURL(u)},2000);
+  say('Exported '+n+' review answer'+(n===1?'':'s')+' to review.json.');
+});
+$('rvImp').addEventListener('click',function(){$('rvFile').click()});
+$('rvFile').addEventListener('change',function(){
+  var f=this.files&&this.files[0],inp=this;if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    var o;try{o=JSON.parse(rd.result)}catch(e){say('Import failed: not valid JSON.');inp.value='';return}
+    var done=0,skipped=0,why={};function skip(r){skipped++;why[r]=(why[r]||0)+1}
+    Object.keys(o||{}).forEach(function(sid){
+      if(sid.charAt(0)==='_')return;
+      var s=LAB.samples.filter(function(x){return x.id===sid})[0],arr=o[sid];
+      if(!s||!Array.isArray(arr)){skip('unknown sample');return}
+      var items=rvItems(s);
+      arr.forEach(function(e){
+        var kind=e&&(e.kind==='kept'?'k':e.kind==='missed'?'m':null),a=e&&({yes:'y',no:'n',skip:'s'})[e.answer];
+        if(!kind||!a||!Number.isInteger(e.g0)||!Number.isInteger(e.g1)){skip('bad entry');return}
+        var it=items.filter(function(x){return x.key===rkey(kind,e.g0,e.g1)})[0];
+        if(!it){skip('not in this review.js');return}
+        if(typeof e.text==='string'&&e.text.replace(/\s+/g,' ').trim()!==wordsText(s,it.g0,it.g1)){skip('text differs from this data');return}
+        setAns(s,it,a);done++;
+      });
+    });
+    var w=Object.keys(why).map(function(k){return why[k]+' '+k}).join(', ');
+    say('Imported '+done+' review answer'+(done===1?'':'s')+(skipped?', '+skipped+' skipped ('+w+')':'')+'. “Yes” answers are findings too, so they are in gold.json as well.');
+    inp.value='';S.rvScroll=false;render();
+  };
+  rd.readAsText(f);
+});
+
+// ---------- go ----------
+buildPickers();loadGold();loadRows();loadReview();
+if(!S.models.size)S.models=new Set(LAB.models.map(function(m){return m.id}));
+applyTheme();render();
+window.__lab={S:S,render:render};
+})();
+</script>
+</body>
+</html>

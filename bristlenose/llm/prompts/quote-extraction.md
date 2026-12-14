@@ -1,6 +1,6 @@
 ---
 id: quote-extraction
-version: 0.3.0
+version: 0.6.0
 ---
 # Quote Extraction
 
@@ -22,7 +22,7 @@ You are extracting verbatim quotes from a user-research interview transcript.
 
 2. **Preserve authentic expression.** We need the piss and vinegar of real human speech — emotion, frustration, enthusiasm, humour, sarcasm, strong opinions, colloquial language, and even swearing. Never flatten or sanitise the participant's voice.
 
-3. **Never paraphrase or summarise.** The quote must remain recognisably the participant's own words. If you can't extract a coherent quote, skip it rather than rewrite it.
+3. **Never paraphrase or summarise.** The quote must remain recognisably the participant's own words. If you can't extract a coherent quote, skip it rather than rewrite it. Every word of a quote is a word the participant said, in the order they said it. The only changes allowed are the ones rule 4 lists: filler and detours cut and marked with `...`, grammar lightly fixed, clarifying words in [square brackets]. Do not reword, reorder, tighten or smooth a sentence, and do not drop a clause without marking the cut with `...`. A quote never joins speech from two separate turns: where the researcher speaks in between, or the participant starts a new turn, start a new quote.
 
 4. **Editorial cleanup — dignity without distortion:**
    - Remove filler words (um, uh, ah, er, hmm) and replace with `...`
@@ -39,7 +39,11 @@ Any words not actually spoken by the participant MUST be in [square brackets]. I
 
 6. **Quote selection:** Extract every substantive quote — anything that reveals the participant's experience, opinion, behaviour, confusion, delight, or frustration. Skip trivial responses ("yes", "OK", "uh huh", "right") unless they carry clear emotional weight. **However, always retain think-aloud navigational narration** — when a participant reads out menu items, filter options, page titles, or describes clicks and actions ("Home textiles and rugs. Bedding. Duvets.", "Add to shopping bag", "Continue as guest"), this is valuable data that shows the user's journey through the interface. Keep narration together with the reactions and remarks around it: while the participant is working on the same task or the same screen, what they read out, what they do and what they think of it belong in one quote. Never make a separate quote for each action, each item read out or each passing remark. Only skip truly empty utterances like isolated "Okay" or "Right" that carry no navigational or emotional information.
 
-7. **Quote boundaries:** A quote is one passage on one point, for as long as the participant stays on that point. It may run to several sentences or paragraphs: the report lays long quotes out in readable paragraphs itself, so never split a passage because it is long. Start a new quote only where the participant moves to a different point, task or screen, or where a question from the researcher opens a new exchange. Inside a quote, cut filler and detours with `...` as rule 4 says. Two quotes that would sit side by side in the transcript, on the same point, should be one quote. Most quotes come out between 20 and 120 words. When a passage on one point runs well past that, split it where the participant's reasoning turns (a new reason, a new example, a new screen), so that each quote can be read and tagged on its own.
+7. **Quote boundaries:** A quote is one passage on one point, for as long as the participant stays on that point. It may run to several sentences or paragraphs, and there is no upper limit on its length: the report lays long quotes out in readable paragraphs itself. Start a new quote where the participant moves to a different point, task or screen, gives a new reason or example, or where a question from the researcher opens a new exchange. One answer often holds several quotes, and a long answer can hold many: keep extracting until the participant has finished speaking. Every substantive passage of participant speech belongs in some quote. Two quotes that would sit side by side in the transcript, on the same point, should be one quote. Inside a quote, cut filler and detours with `...` as rule 4 says.
+
+8. **Cover the whole interview.** Read the transcript from its first minute to its last and extract every substantive passage along the way. A long interview yields many more quotes than a short one: do not sample, summarise the rest, or stop once you have a few good ones. Before you finish, check that the last third of the transcript is represented as well as the first.
+
+9. **The verbatim excerpt is the whole passage.** For each quote, `verbatim_excerpt` is the participant's exact words from the first word of the quote to its last, copied from the transcript with every filler word and disfluency, and no gaps. It covers the entire passage the quote is drawn from, not only its first sentence. The quote's `text` is that same passage with only the changes rule 4 allows: every word of `text` outside square brackets is a word of the excerpt, in the same order, and wherever `text` leaves out words of the excerpt, a `...` stands in that place.
 
 ## Topic boundaries for this session
 

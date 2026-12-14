@@ -22,7 +22,7 @@ Discovered during the FOSSDA demo dataset stress test (Apr 2026): 10 oral histor
 
 | Layer | Where | Lower bound | Upper bound |
 |-------|-------|-------------|-------------|
-| LLM prompt | `llm/prompts/quote-extraction.md` rule 7 | — | "1-5 sentences" (advisory) until 0.3.0; since 21 Nov 2026, one passage on one point, "most quotes between 20 and 120 words", split where the reasoning turns (`experiments/quote-cohesion/`) |
+| LLM prompt | `llm/prompts/quote-extraction.md` rule 7 | — | "1-5 sentences" (advisory) until 0.3.0; from 21 Nov 2026 (0.3.0), one passage on one point, "most quotes between 20 and 120 words", split where the reasoning turns (`experiments/quote-cohesion/`); **from 14 Dec 2026 (0.6.0) no upper limit**: a new quote starts at a new point, reason, example or researcher question, and the model keeps extracting until the participant has finished. Sonnet 5.5 read the 120-word line as a cap and dropped half the words (`experiments/quote-prompt-lab/REPORT-2026-12-14.md`) |
 | Post-extraction filter | `stages/s09_quote_extraction.py:231` | 5 words (hard drop) | **none** |
 | Data model | `models.py:271` (ExtractedQuote.text) | — | **none** |
 | LLM schema | `llm/structured.py:84` | — | **none** |

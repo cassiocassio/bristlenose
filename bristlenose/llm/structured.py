@@ -130,10 +130,11 @@ class ExtractedQuoteItem(BaseModel):
         default="",
         description=(
             "The EXACT original substring from the transcript that this quote "
-            "is based on, before any editorial cleanup. Copy-paste the "
-            "participant's words verbatim — including filler words, grammar "
-            "errors, and disfluencies. Must be a contiguous substring of the "
-            "transcript text."
+            "is based on, before any editorial cleanup, from the quote's first "
+            "word to its last (the whole passage, not only its first sentence). "
+            "Copy-paste the participant's words verbatim — including filler "
+            "words, grammar errors, and disfluencies. Must be a contiguous "
+            "substring of the transcript text."
         ),
     )
     topic_label: str = Field(description="The topic/screen this quote relates to")

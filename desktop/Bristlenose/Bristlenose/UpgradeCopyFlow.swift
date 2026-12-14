@@ -254,6 +254,11 @@ struct UpgradeCopyFlow {
         } catch {
             undo()
             host.removeCopyRow(row.id)
+            // Out of space mid-copy offers another place, as the check before it would:
+            // Try Again would only fill the same disk again.
+            if case let .noRoom(needed, available)? = error as? ProjectCopy.Failure {
+                throw Stop.noRoom(needed: needed, available: available)
+            }
             if let failure = error as? ProjectCopy.Failure { throw Stop.failed(failure) }
             if error is CancellationError { throw Stop.failed(.cancelled) }
             if case CopyMachinery.CopyError.alreadyInFlight = error {

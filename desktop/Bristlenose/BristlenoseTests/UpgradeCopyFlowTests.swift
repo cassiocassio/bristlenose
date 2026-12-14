@@ -279,6 +279,21 @@ struct UpgradeCopyFlowTests {
         #expect(listing(root) == ["Interviews"])
     }
 
+    /// Walk, 14 Dec 2026: the disk filled partway, and "Couldn't copy" with Try Again sent
+    /// the copy back to the same full disk, in a loop. Running out is the no-room case.
+    @Test func runningOutOfSpaceWhileCopyingOffersAnotherPlaceNotARetry() async throws {
+        let root = try scratch()
+        let host = Host()
+        host.copyFails = [.noRoom(needed: 318, available: 121)]
+        let screens = Screens([.copy])
+        screens.rooms = [.cancel]
+        #expect(await UpgradeCopyFlow(screens: screens, host: host)
+            .run(original: try original(in: root)) == .closed)
+        #expect(screens.shown == ["ask", "noRoom"])
+        #expect(host.rows.isEmpty && host.journal == nil)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["Interviews"])
+    }
+
     @Test func noRoomThenUpdateUpdatesTheOriginal() async throws {
         let host = Host()
         host.room = { _ in 0 }

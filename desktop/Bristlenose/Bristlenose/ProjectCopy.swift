@@ -166,27 +166,30 @@ enum ProjectCopy {
         }
     }
 
-    /// Bytes the copy will take on its destination volume. Beside the original on one APFS
-    /// volume a file on this Mac is cloned and costs nothing; a file that isn't on this Mac
-    /// counts at full size, since its arrival can't be predicted. The database is written
-    /// fresh by the backup, and once more by the update's own pre-upgrade copy.
-    nonisolated static func bytesNeeded(_ entries: [Entry], sameVolume: Bool) -> Int64 {
+    /// Bytes the copy will take on its destination volume. When the copy `clones` (beside
+    /// the original on one APFS volume) a file on this Mac costs nothing; a file that isn't
+    /// on this Mac counts at full size, since its arrival can't be predicted. The database
+    /// is written fresh by the backup, and once more by the update's own pre-upgrade copy.
+    nonisolated static func bytesNeeded(_ entries: [Entry], clones: Bool) -> Int64 {
         entries.reduce(Int64(0)) { sum, e in
             switch e.kind {
             case .directory, .symlink: return sum
             case .database: return sum + 2 * e.size
-            case .file: return sum + (sameVolume && !e.notHere ? 0 : e.size)
+            case .file: return sum + (clones && !e.notHere ? 0 : e.size)
             }
         }
     }
 
-    /// The space check, before anything is written.
+    /// The space check, before anything is written. One volume is not enough for a copy to
+    /// cost nothing: the volume must also clone (HFS+, exFAT and network shares don't).
     nonisolated static func checkRoom(
         _ entries: [Entry], source: URL, destinationParent: URL,
-        available: (URL) -> Int64? = CopyMachinery.availableBytes
+        available: (URL) -> Int64? = CopyMachinery.availableBytes,
+        volumeClones: (URL) -> Bool = CopyMachinery.volumeSupportsCloning
     ) throws {
-        let same = CopyMachinery.sourcesShareVolume(with: destinationParent, sources: [source])
-        let needed = bytesNeeded(entries, sameVolume: same)
+        let clones = CopyMachinery.sourcesShareVolume(with: destinationParent, sources: [source])
+            && volumeClones(destinationParent)
+        let needed = bytesNeeded(entries, clones: clones)
         guard let free = available(destinationParent) else { return }
         if free < needed { throw Failure.noRoom(needed: needed, available: free) }
     }
@@ -208,7 +211,9 @@ enum ProjectCopy {
         limit: TimeInterval = readLimit,
         isDataless: (URL) -> Bool = CopyMachinery.isDataless,
         isCancelled: () -> Bool = { false },
-        progress: (Double) -> Void = { _ in }
+        progress: (Double) -> Void = { _ in },
+        available: (URL) -> Int64? = CopyMachinery.availableBytes,
+        copyItem: (URL, URL) throws -> Void = { try FileManager.default.copyItem(at: $0, to: $1) }
     ) throws {
         let fm = FileManager.default
         let total = max(Double(entries.reduce(Int64(0)) { $0 + $1.size }), 1)
@@ -217,7 +222,7 @@ enum ProjectCopy {
             // The flow makes the staging folder first, so the copy's row has a folder to
             // stand on (one a crash left is removed before that).
             do { try fm.createDirectory(at: staging, withIntermediateDirectories: true) }
-            catch { throw Failure.system(error.localizedDescription) }
+            catch { throw writeFailure(error) }
             for e in entries {
                 if isCancelled() { throw Failure.cancelled }
                 let from = source.appendingPathComponent(e.relative)
@@ -225,20 +230,20 @@ enum ProjectCopy {
                 switch e.kind {
                 case .directory:
                     do { try fm.createDirectory(at: to, withIntermediateDirectories: true) }
-                    catch { throw Failure.system(error.localizedDescription) }
+                    catch { throw writeFailure(error) }
                 case .symlink:
-                    do { try fm.copyItem(at: from, to: to) }
-                    catch { throw Failure.system(error.localizedDescription) }
+                    do { try copyItem(from, to) }
+                    catch { throw writeFailure(error) }
                 case .database:
                     try fetchIfNeeded(from, isDataless: isDataless, limit: limit)
                     try backUpDatabase(from: from, to: to, isCancelled: isCancelled)
                 case .file:
                     try fetchIfNeeded(from, isDataless: isDataless, limit: limit)
                     if isCancelled() { throw Failure.cancelled }
-                    do { try fm.copyItem(at: from, to: to) }   // a clone on one APFS volume
+                    do { try copyItem(from, to) }   // a clone on one APFS volume
                     catch {
                         if !fm.fileExists(atPath: from.path) { throw Failure.recordingNotOnThisMac }
-                        throw Failure.system(error.localizedDescription)
+                        throw writeFailure(error)
                     }
                 }
                 done += e.size
@@ -246,8 +251,32 @@ enum ProjectCopy {
             }
         } catch {
             try? fm.removeItem(at: staging)
+            // The disk filled while copying (the check can't see what else is writing, and
+            // a volume can report room it doesn't have): the no-room case, measured now the
+            // half-made copy has gone, so the researcher is offered another place, not a retry.
+            if error is OutOfSpace {
+                throw Failure.noRoom(needed: bytesNeeded(entries, clones: false),
+                                     available: available(staging.deletingLastPathComponent()) ?? 0)
+            }
             throw error
         }
+    }
+
+    /// A write that failed because the disk is full, before it becomes `Failure.noRoom`.
+    private struct OutOfSpace: Error {}
+
+    /// The failure a write error becomes: out of space, or the system's own sentence.
+    nonisolated private static func writeFailure(_ error: Error) -> Error {
+        isOutOfSpace(error) ? OutOfSpace() : Failure.system(error.localizedDescription)
+    }
+
+    /// Cocoa's out-of-space error, or `ENOSPC` itself or beneath it.
+    nonisolated static func isOutOfSpace(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if ns.domain == NSCocoaErrorDomain, ns.code == CocoaError.fileWriteOutOfSpace.rawValue { return true }
+        if ns.domain == NSPOSIXErrorDomain, ns.code == Int(ENOSPC) { return true }
+        if let under = ns.userInfo[NSUnderlyingErrorKey] as? NSError { return isOutOfSpace(under) }
+        return false
     }
 
     /// Put the finished copy in place and give it its own study id. The rename is the moment
@@ -301,6 +330,7 @@ enum ProjectCopy {
             if rc == SQLITE_BUSY || rc == SQLITE_LOCKED { sqlite3_sleep(20) }
         } while rc == SQLITE_OK || rc == SQLITE_BUSY || rc == SQLITE_LOCKED
         sqlite3_backup_finish(backup)
+        if rc == SQLITE_FULL { throw OutOfSpace() }
         guard rc == SQLITE_DONE else { throw Failure.system(String(cString: sqlite3_errstr(rc))) }
         // The backup carries the original's write-ahead-log mode in its header; leave the
         // copy one self-contained file, with no side files to travel with it. The engine

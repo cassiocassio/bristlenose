@@ -642,6 +642,13 @@ final class CopyMachinery: ObservableObject {
         return values?.fileSize.map(Int64.init)
     }
 
+    /// Whether the volume holding `url` makes a copy a clone (APFS). HFS+, exFAT and most
+    /// network shares don't: a copy on one of them writes every byte. Unknown counts as no.
+    nonisolated static func volumeSupportsCloning(at url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.volumeSupportsFileCloningKey]))?
+            .volumeSupportsFileCloning ?? false
+    }
+
     nonisolated static func availableBytes(at url: URL) -> Int64? {
         let values = try? url.resourceValues(
             forKeys: [.volumeAvailableCapacityForImportantUsageKey]

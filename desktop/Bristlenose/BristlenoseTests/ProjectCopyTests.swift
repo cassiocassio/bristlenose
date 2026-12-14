@@ -134,8 +134,50 @@ struct ProjectCopyTests {
             .init(relative: ProjectCopy.databaseRelative, kind: .database, size: 10, notHere: false),
             .init(relative: "d", kind: .directory, size: 0, notHere: false),
         ]
-        #expect(ProjectCopy.bytesNeeded(e, sameVolume: true) == 500 + 20)
-        #expect(ProjectCopy.bytesNeeded(e, sameVolume: false) == 1_000 + 500 + 20)
+        #expect(ProjectCopy.bytesNeeded(e, clones: true) == 500 + 20)
+        #expect(ProjectCopy.bytesNeeded(e, clones: false) == 1_000 + 500 + 20)
+    }
+
+    /// Walk, 14 Dec 2026: a study on an HFS+ disk with 121 MB free passed the check for a
+    /// 318 MB copy beside it, because one volume was taken to mean a clone.
+    @Test func besideTheOriginalOnADiskThatCannotCloneCountsEveryByte() throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root); handles.all.forEach { sqlite3_close($0) } }
+        let source = try project(in: root)
+        let entries = try ProjectCopy.plan(source: source, isDataless: { _ in false })
+        let enoughForAClone = ProjectCopy.bytesNeeded(entries, clones: true)
+        #expect(enoughForAClone < ProjectCopy.bytesNeeded(entries, clones: false))
+        // The same room, on one volume: enough where the volume clones, short where it can't.
+        try ProjectCopy.checkRoom(entries, source: source, destinationParent: root,
+                                  available: { _ in enoughForAClone }, volumeClones: { _ in true })
+        #expect(throws: ProjectCopy.Failure.self) {
+            try ProjectCopy.checkRoom(entries, source: source, destinationParent: root,
+                                      available: { _ in enoughForAClone }, volumeClones: { _ in false })
+        }
+    }
+
+    /// The same walk: the disk filled partway through, and Try Again filled it again.
+    @Test func aDiskThatFillsWhileCopyingIsNoRoomAndLeavesNothing() throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(at: root); handles.all.forEach { sqlite3_close($0) } }
+        let source = try project(in: root)
+        let entries = try ProjectCopy.plan(source: source, isDataless: { _ in false })
+        let staging = root.appendingPathComponent(".Interviews copy.bristlenose-copy", isDirectory: true)
+        let full = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteOutOfSpace.rawValue,
+                           userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))])
+        do {
+            try ProjectCopy.copy(entries, from: source, into: staging, isDataless: { _ in false },
+                                 available: { _ in 7 }, copyItem: { _, _ in throw full })
+            Issue.record("a full disk must stop the copy")
+        } catch let failure as ProjectCopy.Failure {
+            #expect(failure == .noRoom(needed: ProjectCopy.bytesNeeded(entries, clones: false), available: 7))
+        }
+        #expect(!FileManager.default.fileExists(atPath: staging.path), "nothing half-made is left")
+        // ENOSPC alone, or beneath another error, is the same case; any other error is not.
+        #expect(ProjectCopy.isOutOfSpace(NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))))
+        #expect(ProjectCopy.isOutOfSpace(NSError(domain: "x", code: 1,
+            userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))])))
+        #expect(!ProjectCopy.isOutOfSpace(CocoaError(.fileWriteNoPermission)))
     }
 
     @Test func noRoomIsCheckedBeforeAnythingIsWritten() throws {

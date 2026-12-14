@@ -103,6 +103,11 @@ struct Project: Identifiable, Hashable, Codable {
     /// (`StudyMarker.copiedFrom`). Shown on the row's hover as where the copy
     /// came from (`CopyProvenance`). Nil for an original.
     var copiedFrom: String?
+    /// A copy Work on a Copy made, still waiting for its first open: the researcher's answer
+    /// ("work on a copy", so update the copy) is kept here until then, so a quit before the
+    /// copy opened doesn't ask again about the copy (owner, 14 Dec 2026). Taken, and cleared,
+    /// by the first start or run of the copy, so a later upgrade still asks.
+    var updatesOnFirstOpen: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, path, icon, position
@@ -120,6 +125,7 @@ struct Project: Identifiable, Hashable, Codable {
         case lastAnchor = "last_anchor"
         case studyID = "study_id"
         case copiedFrom = "copied_from"
+        case updatesOnFirstOpen = "updates_on_first_open"
     }
 
     // Custom coding for bookmarkData (Base64 string in JSON instead of byte array).
@@ -159,6 +165,7 @@ struct Project: Identifiable, Hashable, Codable {
         lastAnchor = try container.decodeIfPresent(String.self, forKey: .lastAnchor)
         studyID = try container.decodeIfPresent(String.self, forKey: .studyID)
         copiedFrom = try container.decodeIfPresent(String.self, forKey: .copiedFrom)
+        updatesOnFirstOpen = try container.decodeIfPresent(Bool.self, forKey: .updatesOnFirstOpen) ?? false
     }
 
     func encode(to encoder: Encoder) throws {
@@ -182,6 +189,7 @@ struct Project: Identifiable, Hashable, Codable {
         try container.encodeIfPresent(lastAnchor, forKey: .lastAnchor)
         try container.encodeIfPresent(studyID, forKey: .studyID)
         try container.encodeIfPresent(copiedFrom, forKey: .copiedFrom)
+        if updatesOnFirstOpen { try container.encode(true, forKey: .updatesOnFirstOpen) }
     }
 
     init(id: UUID, name: String, path: String,
@@ -665,7 +673,7 @@ final class ProjectIndex: ObservableObject {
         if original.folderId == nil {
             for i in folders.indices where folders[i].position >= below { folders[i].position += 1 }
         }
-        let project = Project(
+        var project = Project(
             id: id,
             name: uniqueName(name, excluding: nil),
             path: path,
@@ -680,6 +688,7 @@ final class ProjectIndex: ObservableObject {
             resourceIdentifier: Self.captureResourceIdentifier(for: path),
             schemaVersion: Project.currentSchemaVersion
         )
+        project.updatesOnFirstOpen = true
         let at = (projects.firstIndex { $0.id == original.id }).map { $0 + 1 } ?? projects.endIndex
         projects.insert(project, at: at)
         save()
@@ -872,6 +881,18 @@ final class ProjectIndex: ObservableObject {
     /// (same rule as `MCPTokenStore.accountKey` / `AgentActivity.samePath`)
     /// because `ServeManager.currentProjectPath` holds the spawn-time spelling
     /// while bookmark healing can respell `project.path`.
+    /// The answer a copy made by Work on a Copy keeps until its first open: true once, then
+    /// cleared, so the copy's first start or run updates it and nothing later inherits it.
+    func takeUpdatesOnFirstOpen(forPath path: String) -> Bool {
+        let key = ProjectCopy.pathKey(path)
+        guard let i = projects.firstIndex(where: {
+            $0.updatesOnFirstOpen && ProjectCopy.pathKey($0.path) == key
+        }) else { return false }
+        projects[i].updatesOnFirstOpen = false
+        save()
+        return true
+    }
+
     func agentAccess(forPath path: String) -> Bool {
         projects.first { AgentActivity.samePath($0.path, path) }?.agentAccess ?? false
     }

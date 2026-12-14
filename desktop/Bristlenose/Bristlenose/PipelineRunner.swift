@@ -2860,7 +2860,9 @@ final class PipelineRunner: ObservableObject {
         proc.environment?.merge(WhisperDownloadModel.shared.runEnvironment) { _, new in new }
         // The researcher's answer for this one run of this one study (never in
         // `childEnvironment`, so no other spawn inherits it).
-        if upgradeAnswers.remove(ProjectCopy.pathKey(project.path)) != nil {
+        // A copy's kept answer is always taken, so it never outlives the copy's first run.
+        let kept = projectIndex?.takeUpdatesOnFirstOpen(forPath: project.path) ?? false
+        if upgradeAnswers.remove(ProjectCopy.pathKey(project.path)) != nil || kept {
             proc.environment?[ServeManager.upgradeConsentVariable] =
                 ServeManager.upgradeConsentValue(forProjectPath: project.path)
         }

@@ -52,6 +52,38 @@ struct ServeUpgradeQuestionTests {
                 "used up: a restart asks again")
     }
 
+    /// A copy made by Work on a Copy keeps the answer on its row until it first opens
+    /// (owner, 14 Dec 2026): a quit before then doesn't ask again about the copy. The kept
+    /// answer is taken even when the in-memory one is there too, so it never outlives the
+    /// first start, and a later upgrade still asks.
+    @Test func aCopyKeepsItsAnswerUntilItsFirstStart() {
+        let (index, dir) = ProjectIndexTests.makeTempIndex()
+        defer { ProjectIndexTests.cleanup(dir) }
+        let original = index.addProject(name: "Interviews", path: "/Users/r/Studies/Interviews")
+        let copy = index.addCopy(of: original, name: "Interviews copy",
+                                 path: "/Users/r/Studies/Interviews copy")
+
+        // After a relaunch: a fresh list read from the file, a fresh serve, nothing in memory.
+        let relaunched = ProjectIndex(fileURL: dir.appendingPathComponent("projects.json"))
+        let m = manager()
+        m.takeKeptUpgradeAnswer = { relaunched.takeUpdatesOnFirstOpen(forPath: $0) }
+        #expect(!m.takeUpgradeAnswer(forProjectPath: original.path), "the original still asks")
+        #expect(m.takeUpgradeAnswer(forProjectPath: copy.path), "the copy's first start updates it")
+        #expect(!m.takeUpgradeAnswer(forProjectPath: copy.path), "used up: a later start asks")
+        let again = ProjectIndex(fileURL: dir.appendingPathComponent("projects.json"))
+        #expect(again.projects.allSatisfy { !$0.updatesOnFirstOpen }, "and the clearing was saved")
+
+        // Opened in the same session: the in-memory answer and the kept one go together.
+        let second = index.addCopy(of: original, name: "Interviews copy 2",
+                                   path: "/Users/r/Studies/Interviews copy 2")
+        let n = manager()
+        n.takeKeptUpgradeAnswer = { index.takeUpdatesOnFirstOpen(forPath: $0) }
+        n.answerNextStart(forProjectPath: second.path)
+        #expect(n.takeUpgradeAnswer(forProjectPath: second.path))
+        #expect(index.projects.first { $0.id == second.id }?.updatesOnFirstOpen == false,
+                "the kept answer went with it")
+    }
+
     /// Analyse asks the same question: the run's refusal is recognised by its own line, and
     /// only with the refusal's exit status.
     @Test func analyseRecognisesTheQuestion() {

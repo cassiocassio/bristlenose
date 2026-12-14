@@ -154,6 +154,7 @@ final class ServeFleet: ObservableObject {
         if let existing = managers[project] { return existing }
         let created = makeManager()
         created.agentAccessResolver = agentAccessResolver
+        created.takeKeptUpgradeAnswer = takeKeptUpgradeAnswer
         created.standbyPool = standby
         managers[project] = created
         created.onHandshakeDirty = { [weak self] in self?.syncHandshake() }
@@ -257,6 +258,12 @@ final class ServeFleet: ObservableObject {
     /// path. `syncHandshake` no longer uses it — see `agentAccessByID`.
     var agentAccessResolver: ((String) -> Bool)? {
         didSet { managers.values.forEach { $0.agentAccessResolver = agentAccessResolver } }
+    }
+
+    /// The answer a copy keeps until its first open, for every manager (see
+    /// `ServeManager.takeKeptUpgradeAnswer`).
+    var takeKeptUpgradeAnswer: ((String) -> Bool)? {
+        didSet { managers.values.forEach { $0.takeKeptUpgradeAnswer = takeKeptUpgradeAnswer } }
     }
 
     /// The same permission, keyed the way every other consumer keys it.

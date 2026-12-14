@@ -726,9 +726,15 @@ final class ServeManager: ObservableObject {
         upgradeAnswers.insert(ProjectCopy.pathKey(projectPath))
     }
 
-    /// Whether this start carries the answer; taking it uses it up.
+    /// Injected at app level: the answer a copy's sidebar entry keeps until its first open
+    /// (`ProjectIndex.takeUpdatesOnFirstOpen`). Taking it clears it.
+    var takeKeptUpgradeAnswer: ((String) -> Bool)?
+
+    /// Whether this start carries the answer; taking it uses it up. The kept answer is
+    /// always taken too, so it never outlives the copy's first start.
     func takeUpgradeAnswer(forProjectPath projectPath: String) -> Bool {
-        upgradeAnswers.remove(ProjectCopy.pathKey(projectPath)) != nil
+        let kept = takeKeptUpgradeAnswer?(projectPath) ?? false
+        return upgradeAnswers.remove(ProjectCopy.pathKey(projectPath)) != nil || kept
     }
 
     /// The value the engine matches against the study it opens: the output folder, the

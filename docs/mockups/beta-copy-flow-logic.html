@@ -251,7 +251,7 @@ const T=[
 
  ['OPEN','e7','DONE','approved','The copy updated, with its own pre-upgrade copy.','The copy’s report.'],
  ['OPEN','e8','DONE','mine','The copy is as copied; the original untouched.','The copy’s row shows the upgrade failure the rulebook already defines.'],
- ['OPEN','e12','ASK','mine','The copy exists, perhaps not yet updated.','Opening the copy may ask again (L2). Rare.'],
+ ['OPEN','e12','OPEN','approved','The copy exists, perhaps not yet updated. Built: its sidebar entry keeps the answer (updates_on_first_open in projects.json) until its first start or run takes it.','Opening the copy after relaunch updates it without asking: the researcher already chose to work on a copy (owner, 14 Dec). A copy made in Finder still asks.'],
  ['OPEN','e13','OPEN','mine','The copy’s engine keeps starting.','Nothing; the row shows it opening.'],
 
  ['DONE','e15','ASK','approved','Nothing.','Opening the original in this build asks again, every time (Q3, 13 Dec).',3],

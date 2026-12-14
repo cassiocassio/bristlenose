@@ -1,0 +1,214 @@
+<!doctype html>
+<!-- 2026-12-14 PROPOSED: three owner questions from the Work on a Copy walk (questions 1, 3 and 5 in the 14 Dec report). Quick-mode native approximation; awaiting owner review. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work on a Copy: three questions from the walk</title>
+<style>
+  :root{
+    --sf:-apple-system,"SF Pro Text",system-ui,sans-serif;
+    --mono:ui-monospace,Menlo,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;
+    --blue:#0A84FF; --orange:#FF9F0A; --red:#FF3B30;
+    --label:rgba(0,0,0,.85); --secondary:rgba(0,0,0,.5); --tertiary:rgba(0,0,0,.3);
+    --win:#fff; --sb:#f2f2f4; --sel:rgba(0,0,0,.07); --hair:rgba(0,0,0,.1);
+    --pop:rgba(246,246,246,.97); --btn:rgba(0,0,0,.06); --field:#fff; --row-alt:rgba(0,0,0,.025);
+  }
+  body.dark{
+    --label:rgba(255,255,255,.92); --secondary:rgba(255,255,255,.55); --tertiary:rgba(255,255,255,.32);
+    --win:#1e1e20; --sb:#2a2a2d; --sel:rgba(255,255,255,.1); --hair:rgba(255,255,255,.12);
+    --pop:rgba(44,44,46,.97); --btn:rgba(255,255,255,.12); --field:#1c1c1e; --row-alt:rgba(255,255,255,.03);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:var(--sf);color:#fff;-webkit-font-smoothing:antialiased;padding:28px 24px 90px;
+    background:radial-gradient(120% 120% at 20% 0%,#6a86b8,#3a4a6b 60%,#232a3d)}
+  body.dark{background:radial-gradient(120% 120% at 20% 0%,#2b3340,#1a1d24 60%,#0e1014)}
+  h1{font-size:19px;font-weight:600;margin:0 0 4px}
+  h2{font-size:16px;font-weight:600;margin:46px 0 6px}
+  .sub{font-size:12.5px;line-height:1.55;color:rgba(255,255,255,.78);max-width:82ch;margin:0 0 8px}
+  .sub b{color:#fff}
+  code{font-family:var(--mono);font-size:11.5px;background:rgba(255,255,255,.12);padding:1px 4px;border-radius:4px}
+  .chrome{display:flex;gap:8px;margin:14px 0 10px}
+  .chrome button{font:12px/1 var(--sf);padding:6px 11px;border-radius:7px;border:.5px solid rgba(255,255,255,.35);
+    background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+  .chrome button.on{background:#fff;color:#1d1d1f}
+  .key{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:12px;color:rgba(255,255,255,.72);margin:0 0 6px}
+  .key i{display:inline-block;width:24px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+  .key i.art{background:rgba(255,255,255,.9)}
+  .key i.com{border-left:3px solid rgba(255,255,255,.6);
+    background:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 3px,transparent 3px 6px)}
+
+  .row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+  .frame{flex:none}
+  .cap{font-family:var(--mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.66);margin:0 0 6px}
+  .cap b{color:#fff;font-weight:600}
+  .cap .rec{color:#9fe6a0}
+
+  /* window */
+  .win{width:560px;height:340px;background:var(--win);border-radius:11px;overflow:hidden;position:relative;
+    box-shadow:0 14px 38px rgba(0,0,0,.35);display:grid;grid-template-columns:186px 1fr;color:var(--label)}
+  .side{background:var(--sb);padding:34px 0 0;border-right:.5px solid var(--hair)}
+  .lights{position:absolute;left:12px;top:12px;display:flex;gap:7px}
+  .lights i{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+  .lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+  .sec{font-size:10px;font-weight:600;color:var(--tertiary);padding:6px 12px 4px}
+  .p{display:flex;gap:6px;align-items:center;height:28px;padding:0 12px;font-size:12.5px;white-space:nowrap;overflow:hidden}
+  .p .dot{width:14px;height:14px;border-radius:4px;background:var(--blue);opacity:.75;flex:none}
+  .p.sel{background:var(--sel);color:var(--blue);font-weight:500;margin:0 6px;border-radius:6px;padding:0 6px}
+  .detail{position:relative;display:flex;flex-direction:column}
+  .title{height:38px;display:flex;flex-direction:column;justify-content:center;padding-left:14px;border-bottom:.5px solid var(--hair)}
+  .title .t{font-size:13px;font-weight:600}
+  .title .s{font-size:10.5px;color:var(--secondary)}
+  .pane{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+  .cuv .sym{font-size:34px;color:var(--tertiary);line-height:1;margin-bottom:10px}
+  .cuv h4{font-size:14px;font-weight:600;margin:0 0 6px}
+  .cuv p{font-size:11.5px;line-height:1.4;color:var(--secondary);margin:0 auto 12px;max-width:300px}
+  .cuv .btns{display:flex;gap:8px;justify-content:center}
+  .pb{font:12px/1 var(--sf);padding:5px 11px;border-radius:6px;background:var(--btn);color:var(--label);border:.5px solid var(--hair);white-space:nowrap}
+  .pb.def{background:var(--blue);color:#fff;border-color:transparent}
+  .report{padding:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-content:start;width:100%}
+  .report div{border:.5px solid var(--hair);border-radius:8px;padding:10px 6px;font-size:18px;text-align:center}
+  .report div small{display:block;font-size:9.5px;color:var(--secondary);margin-top:2px}
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.18)}
+
+  /* alert (macOS 26 SwiftUI .alert: icon, bold title, body, stacked buttons) */
+  .alert{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:262px;background:var(--pop);
+    border-radius:14px;padding:18px 16px 14px;text-align:center;box-shadow:0 16px 40px rgba(0,0,0,.35);
+    border:.5px solid var(--hair);color:var(--label);z-index:3}
+  .alert .icon{width:52px;height:52px;border-radius:12px;margin:0 auto 10px;
+    background:linear-gradient(160deg,#5ac8fa,#0a60ff);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+  .alert h3{font:600 13px/1.3 var(--sf);margin:0 0 6px}
+  .alert p{font:11px/1.4 var(--sf);margin:0 0 12px}
+  .alert .b{display:block;width:100%;font:12px/1 var(--sf);padding:7px 0;border-radius:7px;margin-top:6px;
+    background:var(--btn);color:var(--label)}
+  .alert .b.def{background:var(--blue);color:#fff}
+
+  /* save panel sheet */
+  .panel{position:absolute;left:50%;top:38px;transform:translateX(-50%);width:440px;height:280px;background:var(--pop);
+    border-radius:0 0 11px 11px;box-shadow:0 14px 34px rgba(0,0,0,.35);border:.5px solid var(--hair);border-top:0;
+    display:grid;grid-template-columns:104px 1fr;color:var(--label);z-index:2;overflow:hidden}
+  .panel .ps{background:rgba(127,127,127,.08);padding:8px 0;font-size:10.5px}
+  .panel .ps div{padding:3px 10px;white-space:nowrap}
+  .panel .ps .on{background:var(--sel);border-radius:5px;margin:0 4px;padding:3px 6px}
+  .panel .ps .h{font-size:9px;font-weight:600;color:var(--tertiary);padding-top:6px}
+  .panel .pm{padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+  .panel .msg{font-size:10.5px;font-weight:600}
+  .panel .fld{display:flex;gap:6px;align-items:center;font-size:10.5px;justify-content:center}
+  .panel .fld span{border:.5px solid var(--hair);background:var(--field);border-radius:4px;padding:2px 6px;width:170px;text-align:left}
+  .panel .loc{font-size:10.5px;text-align:center;color:var(--secondary)}
+  .panel .list{flex:1;border:.5px solid var(--hair);border-radius:4px;font-size:10.5px;overflow:hidden}
+  .panel .list div{padding:3px 8px}
+  .panel .list div:nth-child(even){background:var(--row-alt)}
+  .panel .list .grey{color:var(--tertiary)}
+  .panel .foot{display:flex;justify-content:flex-end;gap:6px}
+  .panel .foot span{font-size:10.5px;padding:3px 10px;border-radius:5px;background:var(--btn)}
+  .panel .foot .def{background:var(--blue);color:#fff}
+
+  /* commentary: hatched edge band, never behind text */
+  .com{margin-top:16px;max-width:1150px;border:7px solid transparent;border-left:3px solid rgba(255,255,255,.6);
+    background:linear-gradient(#2f3b55,#2f3b55) padding-box,
+      repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 5px,transparent 5px 10px) border-box;
+    padding:12px 16px;font-size:12.5px;line-height:1.55;color:rgba(255,255,255,.88)}
+  body.dark .com{background:linear-gradient(#1c2028,#1c2028) padding-box,
+      repeating-linear-gradient(135deg,rgba(255,255,255,.2) 0 5px,transparent 5px 10px) border-box}
+  .com .lab{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  .com b{color:#fff}
+  .com ul{margin:6px 0;padding-left:18px}
+  .com table{border-collapse:collapse;margin:8px 0;font-size:12px}
+  .com td,.com th{border:.5px solid rgba(255,255,255,.25);padding:4px 8px;text-align:left;vertical-align:top}
+  .new{background:rgba(255,159,10,.25);border-radius:3px;padding:0 2px}
+</style></head>
+<body>
+<h1>Work on a Copy: three questions from the walk (14 Dec)</h1>
+<p class="sub">Questions 1, 3 and 5 from the walk report. Question 2 is settled: the name typed in the save panel names the <b>folder</b>, and the sidebar row keeps the project's own name. Question 4 (the panel's wording after no room on a disk you chose) is not drawn here. Native approximation, quick mode; every word in a frame is a shipped string unless it is marked <span class="new" style="color:#fff">like this</span>, which means new copy that needs your approval.</p>
+<div class="chrome"><button id="lt" class="on">Light</button><button id="dk">Dark</button></div>
+<div class="key"><span><i class="art"></i>What ships (the artefact)</span><span><i class="com"></i>Commentary (not the product)</span></div>
+
+<!-- ============================ Q1 ============================ -->
+<h2>1. A copy that was never opened asks the question again</h2>
+<p class="sub">You chose Work on a Copy, the copy finished, but its first start never happened before you quit (you were in another window or app, or the app crashed). After relaunch, selecting the copy asks about the copy.</p>
+<div class="row">
+  <div class="frame"><p class="cap"><b>A · today</b>: after relaunch, select the copy</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div><div class="p"><i class="dot"></i>Interviews</div><div class="p sel"><i class="dot"></i>Interviews copy</div><div class="p"><i class="dot"></i>Pilot study</div></div>
+      <div class="detail"><div class="title"><span class="t">Interviews copy</span><span class="s">8 Sessions · 28m</span></div><div class="pane"></div><div class="dim"></div>
+        <div class="alert"><div class="icon"></div><h3>Work on a copy of this project?</h3>
+          <p>This 0.50.0 beta will update “Interviews copy”, and earlier versions of Bristlenose won’t open it after that. A copy leaves the original as it is.</p>
+          <span class="b def">Work on a Copy</span><span class="b">Update This Project</span><span class="b">Cancel</span></div></div></div></div>
+  <div class="frame"><p class="cap"><b>B · proposed</b> <span class="rec">(recommended)</span>: the copy opens and updates</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div><div class="p"><i class="dot"></i>Interviews</div><div class="p sel"><i class="dot"></i>Interviews copy</div><div class="p"><i class="dot"></i>Pilot study</div></div>
+      <div class="detail"><div class="title"><span class="t">Interviews copy</span><span class="s">8 Sessions · 28m</span></div>
+        <div class="pane" style="align-items:flex-start"><div class="report"><div>8<small>sessions</small></div><div>28m<small>of sessions</small></div><div>80<small>quotes</small></div><div>16<small>themes</small></div></div></div></div></div></div>
+</div>
+<div class="com"><span class="lab">Commentary</span><br>
+<b>When it happens.</b> The answer you gave ("work on a copy, then update the copy") is held in memory for the copy's first start only. The start happens when the copy finishes, if its window is the front window and the copy is its only selected row. If you were elsewhere, it happens when you next look at the copy. Quitting or crashing before that loses the answer. That's rare on a fast disk (a 318 MB study copies in under a second) and likelier on a slow one (a network share, gigabytes of video).
+<ul>
+<li><b>A, leave it.</b> Nothing is wrong: the copy really is an old study, and Update This Project is the right answer. The cost is one puzzling moment ("didn't I just answer this?"), and Work on a Copy would copy the copy.</li>
+<li><b>B, remember the answer on the copy's row until its first start.</b> The answer is written into the sidebar entry the flow made (one new field in <code>projects.json</code>, registered as the rules require) and cleared once the copy has opened. No new words. It applies only to a copy this flow made. A copy you made in Finder still asks, because it might be your backup, and updating that without asking would be wrong.</li>
+</ul>
+<b>Recommend B</b>: you already said what you wanted, and the app shouldn't ask twice because it lost track. It's cheap. If you're unsure, A is safe and costs only a question.</div>
+
+<!-- ============================ Q3 ============================ -->
+<h2>3. Where the window lands after Cancel</h2>
+<p class="sub"><b>Do we know what had focus before? Yes, always.</b> The question is only asked about the project selected in the front window, so before every Cancel the original was selected. Today the window lands in one of two places, depending on how far the copy got:</p>
+<div class="row">
+  <div class="frame"><p class="cap"><b>A · today, Cancel at the question</b>: the original, blank</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div><div class="p sel"><i class="dot"></i>Interviews</div><div class="p"><i class="dot"></i>Pilot study</div></div>
+      <div class="detail"><div class="title"><span class="t">Interviews</span><span class="s">8 Sessions · 28m</span></div><div class="pane"></div></div></div></div>
+  <div class="frame"><p class="cap"><b>A′ · today, Cancel Copy or a failed copy</b>: nothing selected</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div><div class="p"><i class="dot"></i>Interviews</div><div class="p"><i class="dot"></i>Pilot study</div></div>
+      <div class="detail"><div class="title"><span class="t">Bristlenose</span></div>
+        <div class="pane cuv"><div><div class="sym">⇩</div><h4>Drop a folder of recordings or transcripts</h4><p>Bristlenose adds the folder as a project.</p></div></div></div></div></div>
+</div>
+<div class="row">
+  <div class="frame"><p class="cap"><b>C · proposed</b> <span class="rec">(recommended)</span>: every Cancel lands here</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div><div class="p sel"><i class="dot"></i>Interviews</div><div class="p"><i class="dot"></i>Pilot study</div></div>
+      <div class="detail"><div class="title"><span class="t">Interviews</span><span class="s">8 Sessions · 28m</span></div>
+        <div class="pane cuv"><div><div class="sym">⧉</div><h4>Work on a copy of this project?</h4>
+          <p>This 0.50.0 beta will update “Interviews”, and earlier versions of Bristlenose won’t open it after that. A copy leaves the original as it is.</p>
+          <div class="btns"><span class="pb def">Work on a Copy</span><span class="pb">Update This Project</span></div></div></div></div></div></div>
+</div>
+<div class="com"><span class="lab">Commentary</span><br>
+<b>What a Mac user expects.</b> Cancel puts you back where you were, so the original stays selected. Today that's only half true:
+<ul>
+<li><b>A, Cancel at the first question:</b> the original stays selected, but the pane is blank. The study can't open until it's updated, and nothing on screen says so or offers a way on. To get the question back you have to click away and click back.</li>
+<li><b>A′, Cancel Copy partway, a copy that failed, or Cancel at "Not enough disk space" after a copy began:</b> the flow had selected the copy's new row, and when the half-made copy is removed its row goes with it, leaving nothing selected. You lose your place. (I also saw this once after a no-room Cancel where no row should have existed. I'll check that before building.)</li>
+</ul>
+<b>Why not just reselect the original and ask again?</b> Selecting the original starts it, and starting it asks the question. Reasking straight after Cancel nags, and if you cancel again it loops.<br>
+<b>C, the proposal.</b> Every Cancel returns to the original, and its pane shows the question in place, with the same words and buttons, as a page rather than a modal dialog. Nothing pops up, Cancel means "not now", and the way on stays visible. <b>No new words</b>: every string is shipped. The native idiom is the stock empty-state view (<code>ContentUnavailableView</code>) with actions, the same view this window already uses for an unsuitable folder. One rule to build: on any Cancel, put the selection back on the original. The cheaper fallback is A after every Cancel (the original, blank): it keeps your place but also keeps the dead end.</div>
+
+<!-- ============================ Q5 ============================ -->
+<h2>5. A location inside the original is refused, with a reason</h2>
+<p class="sub">You agreed it should be refused with a reason. Today the panel silently comes back. Proposed: an alert over the save panel, the same way macOS refuses a place you can't write to. OK returns to the panel, which stays where you were.</p>
+<div class="row">
+  <div class="frame"><p class="cap"><b>Proposed</b>: Copy pressed inside “Interviews”</p>
+    <div class="win" style="height:360px"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div><div class="p sel"><i class="dot"></i>Interviews</div><div class="p"><i class="dot"></i>Pilot study</div></div>
+      <div class="detail"><div class="title"><span class="t">Interviews</span><span class="s">8 Sessions · 28m</span></div><div class="pane"></div></div>
+      <div class="panel"><div class="ps"><div class="h">Locations</div><div>Macintosh HD</div><div>Iona</div><div class="on">Studies</div></div>
+        <div class="pm"><div class="msg">There isn’t room beside the original. Choose another location for the copy.</div>
+          <div class="fld">Save As: <span>Interviews copy</span></div>
+          <div class="loc">▸ Interviews</div>
+          <div class="list"><div>bristlenose-output</div><div class="grey">p1.mp4</div><div class="grey">p2.mp4</div><div class="grey">p3.mp4</div></div>
+          <div class="foot"><span>Cancel</span><span class="def">Copy</span></div></div></div>
+      <div class="alert" style="top:58%;z-index:4"><div class="icon"></div>
+        <h3><span class="new">The copy can’t go inside “Interviews”.</span></h3>
+        <p><span class="new">A project’s folder can’t hold another project. Choose a place outside it.</span></p>
+        <span class="b def">OK</span></div></div></div>
+</div>
+<div class="com"><span class="lab">Commentary</span><br>
+<b>Mechanism.</b> The save panel asks the app to approve a place before it closes. Today the app quietly says no. Proposed: it says no with a reason, which the panel shows as this alert, and the panel stays open. The source folder and anything inside it count, so a subfolder such as <code>bristlenose-output</code> is refused too.<br>
+<b>Not proposed: greying the original out in the list</b> (the way Settings greys out the disk root). It would stop the mistake before it happens, but it gives no reason, and you asked for one.<br>
+<table><tr><th>New string (needs approval, then 21 locales)</th><th>Words</th></tr>
+<tr><td>title</td><td>The copy can’t go inside “{{name}}”.</td></tr>
+<tr><td>body</td><td>A project’s folder can’t hold another project. Choose a place outside it.</td></tr></table>
+<b>Question for you:</b> "a project inside a project" also arises outside this flow, for example dropping a folder that sits inside an existing project, or the other way round. Should the same refusal apply there? Not drawn. It would be its own change.</div>
+
+<script>
+  const lt=document.getElementById('lt'),dk=document.getElementById('dk');
+  lt.onclick=()=>{document.body.classList.remove('dark');lt.classList.add('on');dk.classList.remove('on')};
+  dk.onclick=()=>{document.body.classList.add('dark');dk.classList.add('on');lt.classList.remove('on')};
+</script>
+</body></html>

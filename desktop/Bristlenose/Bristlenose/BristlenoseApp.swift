@@ -303,6 +303,10 @@ struct BristlenoseApp: App {
                     serveFleet.agentAccessResolver = { [weak projectIndex] path in
                         projectIndex?.agentAccess(forPath: path) ?? false
                     }
+                    // A copy made by Work on a Copy keeps its answer until it first opens.
+                    serveFleet.takeKeptUpgradeAnswer = { [weak projectIndex] path in
+                        projectIndex?.takeUpdatesOnFirstOpen(forPath: path) ?? false
+                    }
                     // A sidecar booted before a study is chosen, so opening one skips the boot.
                     // Configured and scheduled once per process, like the observers below.
                     if !standbyScheduled {

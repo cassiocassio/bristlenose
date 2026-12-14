@@ -56,7 +56,11 @@ def test_undo_asks_the_focused_field_when_pressed() -> None:
 
 def test_redo_asks_the_focused_field_first() -> None:
     undo = _struct(_menu(), "UndoRedoMenuContent")
-    assert re.search(r"if !TextEditingFocus\.redo\(\) \{\s*bridgeHandler\.menuAction\(\"redo\"\)", undo)
+    # Redo has Undo's shape since the sidebar's history gained redo (11 Dec 2026): the
+    # route is asked in the Button's own action, and the field's case is one of its arms.
+    action = _button_action(undo, "Button(redoLabel")
+    assert "redoRoute(textEditing: TextEditingFocus.isEditing())" in action
+    assert "case .textField: TextEditingFocus.redo()" in action
 
 
 def test_both_command_delete_items_defer_to_a_focused_field_for_the_key() -> None:
@@ -78,9 +82,25 @@ def test_both_command_delete_items_defer_to_a_focused_field_for_the_key() -> Non
         assert text.count(f"windowCommands?.perform({act})") == 1, act
 
 
-def test_the_undo_route_has_a_text_field_case_ahead_of_the_others() -> None:
+def _resolve_body(route: str) -> str:
+    """The body of `static func resolve(...)` in one route enum, and no further."""
     store = (_MENU.parent / "UndoableRemovalStore.swift").read_text(encoding="utf-8")
-    resolve = store[store.index("static func resolve(") :]
+    enum = store[store.index(f"enum {route}") :]
+    resolve = enum[enum.index("static func resolve(") :]
+    return resolve[: resolve.index("\n    }\n")]
+
+
+def test_the_undo_route_has_a_text_field_case_ahead_of_the_others() -> None:
+    resolve = _resolve_body("EditUndoRoute")
     assert resolve.index("if textEditing { return .textField }") < resolve.index(
-        "if removalPending"
+        "if sidebarCanUndo"
+    )
+
+
+def test_the_redo_route_has_a_text_field_case_ahead_of_the_others() -> None:
+    # Redo's order used to be decided in the menu (`if !TextEditingFocus.redo()`), where
+    # the redo test above pinned it. It is decided here now, so it is pinned here.
+    resolve = _resolve_body("EditRedoRoute")
+    assert resolve.index("if textEditing { return .textField }") < resolve.index(
+        "if sidebarCanRedo"
     )

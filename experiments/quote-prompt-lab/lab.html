@@ -34,13 +34,27 @@
 }
 [hidden]{display:none!important}
 *{box-sizing:border-box}
-html{height:100%;background:var(--bg)}
-body{position:fixed;inset:0;margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+html{height:100%;min-height:100vh;background:var(--bg)}
+body{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button,select,input{font:inherit;color:inherit}
 select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* top bar */
-#top{flex:none;border-bottom:1px solid var(--line);background:var(--panel);padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+#app{flex:1;min-height:0;display:flex;flex-direction:row}
+#top{flex:none;width:224px;border-right:1px solid var(--line);background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;flex-wrap:nowrap;gap:16px;align-items:stretch;overflow-y:auto}
+#top .grp{flex-direction:column;align-items:flex-start;gap:5px}
+#top .seg{display:flex;flex-direction:column;width:100%}
+#top .seg button{white-space:normal;text-align:left;border-right:0;border-bottom:1px solid var(--line);padding:4px 9px}
+#top .seg button:last-child{border-bottom:0}
+#top #pickMode{flex-direction:row}
+#top #pickMode button{flex:1;padding:4px 4px;text-align:center;border-right:1px solid var(--line);border-bottom:0}
+#top #pickMode button:last-child{border-right:0}
+#top .models label{flex-wrap:wrap}
+#top .models{align-items:stretch}
+#top .models label{width:100%}
+#top .spacer{display:none}
+#top .btn{width:100%;text-align:left}
+#goldMsg{max-width:none}
 #top h1{font-size:14px;margin:0;font-weight:650;letter-spacing:.01em}
 .grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .grp>label.cap,.grp>.cap{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mute)}
@@ -59,7 +73,7 @@ select{background:var(--bg);border:1px solid var(--line);border-radius:6px;paddi
 #mkhelp>div{margin:0 0 6px}
 #legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);align-items:center}
 /* scroller */
-#scroller{flex:1;overflow:auto;position:relative;scroll-behavior:auto}
+#scroller{flex:1;min-width:0;overflow:auto;position:relative;scroll-behavior:auto}
 .pre{position:sticky;left:0;width:var(--vw,100%);padding:10px 14px 0}
 details.panel{border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-bottom:10px}
 details.panel>summary{cursor:pointer;padding:7px 12px;font-weight:600;list-style:none;display:flex;gap:10px;align-items:baseline}
@@ -247,6 +261,7 @@ table.ov td.fk b.best{color:var(--ok)} table.ov td.fk b.worst{color:var(--err)}
 <div id="fatal" hidden>Could not read <code>data.js</code>. Put it in the same folder as this page.</div>
 <div id="fixture" role="alert" hidden>FIXTURE DATA, NOT REAL MODEL OUTPUT</div>
 <div id="stub" role="alert" hidden>STUB JUDGE VERDICTS (review.js), NOT A MODEL'S OPINION</div>
+<div id="app">
 <div id="top">
   <h1>Quote prompt lab</h1>
   <div class="grp"><span class="cap">Sample</span><div class="seg" id="pickSample" role="radiogroup" aria-label="Sample"></div></div>
@@ -268,6 +283,7 @@ table.ov td.fk b.best{color:var(--ok)} table.ov td.fk b.worst{color:var(--err)}
     <div id="mkhelp" hidden></div>
   </div>
   <div id="grid"></div>
+</div>
 </div>
 <div id="tip" role="tooltip"></div>
 <div id="pop" role="dialog" aria-label="Finding" tabindex="-1"></div>

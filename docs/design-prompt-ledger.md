@@ -26,6 +26,7 @@ Where the rest lives: the text of each retired prompt version is in `bristlenose
 | What was tried | Where | Result | Basis |
 |---|---|---|---|
 | The brief aside taken out of the transcript and the participant's lines joined, wording unchanged | the transcript handed to quote extraction | Every model carries the quote through at 8 or 9 of the 10 places (from 0 to 5); no longer researcher turn crossed; no rise in unmarked cuts. The rule that picked the asides is not safe on its own: in a second study 7 of the researcher's 20 such lines are questions or prompts. A narrower rule takes out none of those and reaches 20 of the IKEA sessions' 30 asides; it has been counted, not run | measured: two entries below |
+| A sentence appended to the quote-extraction system prompt when the interface is not English: write each `researcher_context` in the interface language, never translate the quotes, keep every other field's values | quote extraction 0.6.0 (`quote_context_steer`) | Lead-ins follow the interface (27 of 27 Spanish with it, 16 of 16 English without); no quote translated, including a German interface on an English interview; no malformed reply in 18 calls. Kept: committed 15 Dec 2026 (owner) | measured: entry below |
 | A check on a quote-extraction reply: flag it when its last quote sits before a set share of the participant's words | the reply to each call | Any share from 50% to 90% flags the three replies on file that fall far short and none of 414 others (the lab's samples, and whole sessions of 500 words or more). It needs a floor on session length, and it has to count the participant's words, not all words | measured: entry below |
 
 ## The researcher's brief aside: one thought comes out as two quotes
@@ -180,6 +181,20 @@ What it does not show:
 6. What the pipeline does when the check trips (retry, warn or stop) is not decided, and nothing is built.
 
 **Count the participant's words, not all words, and give the check a floor.** On file, a reply that fell short sits under 45%, and a good one from a session of ordinary length never under 82%.
+
+## Lead-ins in the interface language
+
+### Measured: the interface-language sentence (8 and 15 Dec 2026)
+
+**Wording**, appended to quote extraction's system prompt only when the interface is not English (`_QUOTE_CONTEXT_STEER` in `bristlenose/llm/output_language.py`): "Write each researcher_context in {language} ({code}). Do not translate or alter the quotes themselves: a quote stays exactly as the participant said it, in the language they spoke. Every other field keeps the exact values the instructions above give." It is not the other stages' sentence (`_STEER`), which asks for every generated label in the language and would invite the model to translate the fixed values the code validates against.
+
+**15 Dec, prompt 0.6.0, `claude-sonnet-4-6` (the shipped Claude default), quote extraction only, $1.39 estimated.** Escuela demo session 1 with a Spanish interface, 6 calls with the sentence and 6 without; Talismanic session 1 (public test data) with a German interface and the sentence, 3 calls, and with an English interface (no sentence sent), 3 calls. Measured from the saved replies: no reply in the wrong shape in 18; every excerpt matches its transcript (209 of 209); topic labels, quote types and sentiments identical between the Spanish arms; lead-ins 27 of 27 Spanish with the sentence ("Cuando se le preguntó cómo se había sentido con el sacrificio económico de su familia"), 16 of 16 English without; on Talismanic every quote stayed English under the German interface, and one card in about sixteen had a lead-in in both arms, the same question ("Auf die Frage, ob der Begriff „Shopping Bag" …" and "When asked if 'shopping bag' is a normal term …").
+
+**Reported, 8 Dec, prompt 0.3.0, six full runs ($1.25 estimated):** lead-ins in the interface language 54 of 54 on Claude and ChatGPT, Spanish and Japanese; quotes verbatim 104 of 104; Claude on Spanish returned 3 of 6 replies in the wrong shape. The 15 Dec Spanish arms, with and without the sentence, returned none, so those failures were not the sentence's doing.
+
+**What it does not show:** one Spanish session and one English session, one model; no Japanese at 0.6.0; ChatGPT's current default already writes Spanish lead-ins unasked, so there the sentence changes nothing. That Talismanic session 1 gets almost no lead-ins at 0.6.0 on Sonnet 4.6 (it had 8 of 14 on 11 Dec, with Sonnet 5.5 and prompt 0.3.0) is a question for the quote prompt, not for this sentence. Full account: `docs/research/non-english-data-side-2026-12.md` §7.
+
+**Lesson:** when a change only fires for one setting, the control is the same input with that setting off, on the same prompt and model; a baseline from another day differed in two other ways at once.
 
 ## Scoring traps found on the way
 

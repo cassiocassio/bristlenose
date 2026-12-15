@@ -19,6 +19,7 @@ from bristlenose.llm.client import (
     UnreadableReplyError,
     failure_summary,
 )
+from bristlenose.llm.output_language import quote_context_steer
 from bristlenose.llm.prompts import get_prompt_template
 from bristlenose.llm.structured import QuoteExtractionResult, dropped_items
 from bristlenose.models import (
@@ -378,7 +379,8 @@ async def _extract_one_pass(
     _tmpl = get_prompt_template("quote-extraction")
 
     result = await llm_client.analyze(
-        system_prompt=_tmpl.system,
+        # Only the lead-ins follow the interface language; the quotes never do.
+        system_prompt=_tmpl.system + quote_context_steer(),
         user_prompt=_tmpl.user.format(
             topic_boundaries=boundaries_text,
             transcript_text=wrap_untrusted("transcript", transcript_text),

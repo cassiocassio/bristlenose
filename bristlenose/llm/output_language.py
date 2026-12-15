@@ -115,22 +115,66 @@ _STEER = (
 )
 
 
+def _language_for(locale: str | None) -> tuple[str, str] | None:
+    """``(language name, code)`` to ask for, or ``None`` to ask for nothing.
+
+    ``None`` for English and for any locale with no entry in
+    :data:`LANGUAGE_NAMES`: in both cases the prompt is left exactly as it
+    ships, which is the honest behaviour for "we do not know what to ask for".
+    """
+    code = locale if locale is not None else get_locale()
+    if code == "en" or code not in SUPPORTED_LOCALES:
+        return None
+    language = LANGUAGE_NAMES.get(code)
+    if language is None:
+        return None
+    return language, code
+
+
 def output_language_steer(locale: str | None = None) -> str:
     """The sentence to append to a generating stage's system prompt.
 
     Returns the empty string for English and for any locale with no entry in
-    :data:`LANGUAGE_NAMES` — in both cases the prompt is left exactly as it
-    ships, which is the honest behaviour for "we do not know what to ask for".
+    :data:`LANGUAGE_NAMES`.
 
     Args:
         locale: A locale code. Defaults to the process locale, which the CLI
             sets from ``--lang`` / ``BRISTLENOSE_LANG`` and the desktop sets
             from the language picker via the same environment variable.
     """
-    code = locale if locale is not None else get_locale()
-    if code == "en" or code not in SUPPORTED_LOCALES:
+    found = _language_for(locale)
+    if found is None:
         return ""
-    language = LANGUAGE_NAMES.get(code)
-    if language is None:
-        return ""
+    language, code = found
     return _STEER.format(language=language, code=code)
+
+
+#: Quote extraction's own sentence, not :data:`_STEER`. That stage returns the
+#: verbatim quotes and a set of fixed values (``quote_type``, ``sentiment``, a
+#: ``topic_label`` copied from a list) beside the one field a person reads as
+#: prose, so "every generated label" would invite the model to translate the
+#: values the code validates against. It names ``researcher_context`` and only
+#: that, says the quotes stay as spoken, and holds every other field to the
+#: instructions above it. Measured 8 and 15 Dec 2026 on the Spanish and Japanese
+#: demo interviews and a German interface on an English one, the last with prompt
+#: 0.6.0 (`docs/research/non-english-data-side-2026-12.md` §7, "Steering the
+#: lead-ins"): **do not reword it casually**, for the same reason as `_STEER`.
+_QUOTE_CONTEXT_STEER = (
+    "\n\nWrite each researcher_context in {language} ({code}). Do not translate "
+    "or alter the quotes themselves: a quote stays exactly as the participant "
+    "said it, in the language they spoke. Every other field keeps the exact "
+    "values the instructions above give."
+)
+
+
+def quote_context_steer(locale: str | None = None) -> str:
+    """The sentence quote extraction appends to its system prompt.
+
+    Same rules as :func:`output_language_steer`: the empty string for English
+    and for an unknown locale, so an English run sends the prompt as it ships.
+    """
+    found = _language_for(locale)
+    if found is None:
+        return ""
+    language, code = found
+    return _QUOTE_CONTEXT_STEER.format(language=language, code=code)

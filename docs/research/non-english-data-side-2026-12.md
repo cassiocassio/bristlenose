@@ -176,6 +176,48 @@ brackets on quote cards. Roles came out right in all 18 sessions.
   and an introducer's were not quoted. A Japanese address also survives, as it
   does in every language (out of scope).
 
+## 7. Steering the lead-ins (paid, 8 and 15 Dec 2026)
+
+The output-language sentence for quote extraction (`quote_context_steer` in
+`bristlenose/llm/output_language.py`) asks for each `researcher_context` in the
+interface language, says the quotes stay as spoken, and holds every other
+field to the prompt. It is sent only when the interface is not English. Run
+records are in the gitignored `trial-runs/s09-steer-2026-12-08/` and
+`trial-runs/s09-steer-2026-12-15/` (scripts `ab2.py`, `summary.py`).
+
+**8 Dec, prompt 0.3.0, six full runs, $1.25 estimated.** Lead-ins in the
+interface language 54 of 54 (Claude and ChatGPT, Spanish and Japanese); quotes
+verbatim 104 of 104. Claude on Spanish returned 3 of 6 quote-extraction replies
+in the wrong shape (`quotes (list_type)`), and one run lost a session's quotes,
+with no unsteered Claude run on that corpus to compare. On ChatGPT the sentence
+changed nothing: its current default already writes Spanish lead-ins unasked.
+
+**15 Dec, prompt 0.6.0, `claude-sonnet-4-6` (the shipped Claude default),
+quote extraction only, 18 calls, $1.39 estimated.**
+
+| Arm | Calls | Malformed | Quotes | Excerpt verbatim | Lead-ins |
+|---|---|---|---|---|---|
+| escuela s1, Spanish interface, with the sentence | 6 | 0 | 54 | 54 of 54 | 27, all Spanish |
+| escuela s1, Spanish interface, without | 6 | 0 | 54 | 54 of 54 | 16, all English |
+| Talismanic s1, German interface, with | 3 | 0 | 53 | 53 of 53 | 1, German |
+| Talismanic s1, English interface (no sentence) | 3 | 0 | 48 | 48 of 48 | 1, English |
+
+- **The malformed replies were not the sentence.** None in 12 Spanish calls,
+  with or without it.
+- **It does its job.** Spanish lead-ins with it, English without; quote text,
+  topic labels, quote types and sentiments match between the two arms.
+- **A mismatch translates nothing.** With a German interface on an English
+  interview every quote stayed English and every excerpt matched the
+  transcript; topic labels all came from the map.
+- **Lead-ins are rare on Talismanic s1 at prompt 0.6.0, with or without the
+  sentence:** one card in about sixteen, the same question in both arms
+  ("Auf die Frage, ob der Begriff „Shopping Bag" …" / "When asked if
+  'shopping bag' is a normal term …"). On 11 Dec the same session had lead-ins
+  on 8 of 14 cards, but with `claude-sonnet-5-5` and prompt 0.3.0, so this is a
+  question for the quote prompt, not for the sentence.
+- Cleaned-up quote text scores "joined" on about a third of the Talismanic
+  quotes in both arms: the prompt's own trimming with "…", not a change of words.
+
 ## What changed (5 Dec 2026)
 
 Word counting is now script-aware in three places, using `reading_length`
@@ -202,6 +244,4 @@ Word counting is now script-aware in three places, using `reading_length`
   that is not English. **Deferred by the owner, 5 Dec 2026:** it needs its
   own session with its own testing, it is not for the Mac app (which does not
   offer redaction), and it is not a priority now.
-- **Steer the lead-ins.** Add the output-language sentence to quote
-  extraction, measured on these same corpora so the verbatim count is shown
-  to hold (it is 103 of 103 unsteered).
+- ~~**Steer the lead-ins.**~~ Measured 8 and 15 Dec 2026; see §7.

@@ -56,7 +56,8 @@ SEARCH_LIMIT_CAP = 50
 SIGNALS_LIMIT_CAP = 25
 SIGNAL_QUOTES_PER_CARD = 3
 #: How search_quotes can order its matches (B3 of docs/design-mcp-session-roster.md).
-SEARCH_SORTS = ("time", "intensity", "strength")
+SEARCH_SORTS = ("time", "intensity", "strength", "shortest", "longest")
+_LENGTH_SORTS = ("shortest", "longest")
 _STRENGTH_BASIS = "strength: starred first, then signal strength, then intensity, then time"
 TOP_SIGNALS_IN_OVERVIEW = 5
 
@@ -740,6 +741,8 @@ def _tool_search_quotes(
     unknown_length = 0
     unknown_ids: list[str] = []
     spans: dict[int, tuple[float, float]] = {}
+    if sort in _LENGTH_SORTS and not timed:
+        spans = quote_times.speech_spans(db, project_id, candidates)
     if timed:
         # A quote of unknown length cannot be "under 30 seconds": it is left
         # out and counted, so an untimed project's empty answer says why.
@@ -766,6 +769,12 @@ def _tool_search_quotes(
         intensity = 0 if (q.id, q.sentiment) in deleted else q.intensity
         if sort == "intensity":
             return (-intensity, q.session_id, q.start_timecode)
+        if sort in _LENGTH_SORTS:
+            # A quote of unknown length is neither shortest nor longest: last
+            # either way, in time order.
+            length = _quote_seconds(spans[q.id])
+            by_length = 0.0 if length is None else (length if sort == "shortest" else -length)
+            return (length is None, by_length, q.session_id, q.start_timecode)
         if sort == "strength":
             key = (q.session_id, quote_dom_id(q.participant_id, q.start_timecode, q.ordinal))
             return (
@@ -776,7 +785,7 @@ def _tool_search_quotes(
 
     matched = sorted(candidates, key=_order)
     page = matched[offset : offset + limit]
-    if not timed:
+    if not spans:
         spans = quote_times.speech_spans(db, project_id, page)
     rows = [
         {
@@ -1232,15 +1241,17 @@ def create_mcp_server(
         case-insensitive substring of the quote's own words only, not its
         section, tags or theme: for a topic use section, tag, group or theme. Each quote
         carries timecode (its start), end_timecode and duration_seconds: the
-        length of the quote's source speech, not of a clip, null when the
-        transcript has no timing. min_duration_seconds / max_duration_seconds
+        time from the quote's first word to its last, which includes any
+        speech cut from the middle of it and none of the padding a clip
+        adds, null when the transcript has no timing. min_duration_seconds / max_duration_seconds
         keep quotes of that length in seconds; quotes of unknown length are
         left out, counted in duration_unknown_excluded and named (up to ten)
         in duration_unknown_quote_ids. A quote credited to a tag nobody in its
         session holds carries speaker_not_in_session: true. sort is time
-        (default), intensity, or strength (starred first, then the strength of
-        the signal a quote supports, then intensity, then time); the result
-        says which it used in sorted_by. Bristlenose does not judge how well
+        (default), intensity, strength (starred first, then the strength of
+        the signal a quote supports, then intensity, then time), or shortest
+        or longest by duration_seconds, with quotes of unknown length last;
+        the result says which it used in sorted_by. Bristlenose does not judge how well
         a quote reads. A participant code nobody holds is an error that
         lists the valid codes; a valid code with no quotes returns empty.
         group is a codebook group's name (for example a framework's "Mental

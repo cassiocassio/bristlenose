@@ -1555,6 +1555,20 @@ class TestQuoteTiming:
         assert rows["short"]["duration_seconds"] == 12.5
         assert rows["edge"]["duration_seconds"] == 30.0
 
+    def test_shortest_and_longest_order_by_length_with_unknown_last(self, db) -> None:
+        _seed_timed_quotes(db)
+
+        def names(how: str, **kw) -> list[str]:
+            found = _search(db, query="Login", sort=how, **kw)
+            assert found["sorted_by"] == how
+            return [q["text"].rsplit(", ", 1)[-1].rstrip(".") for q in found["quotes"]]
+
+        assert names("shortest") == ["short", "edge", "long", "zero", "reversed"]
+        assert names("longest") == ["long", "edge", "short", "zero", "reversed"]
+        # Ordered before the page is cut, and together with a length filter.
+        assert names("longest", limit=1) == ["long"]
+        assert names("longest", max_duration_seconds=30) == ["edge", "short"]
+
     def test_an_unknown_length_is_null_never_zero(self, db) -> None:
         _seed_timed_quotes(db)
         rows = self._by_text(_search(db, query="Login"))

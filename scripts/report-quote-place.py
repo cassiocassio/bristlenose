@@ -167,7 +167,8 @@ def report(db: Path) -> dict[str, object]:
     t_load = time.perf_counter() - t0
 
     quotes = con.execute(
-        "select project_id, session_id, participant_id, start_timecode, text from quotes "
+        "select project_id, session_id, participant_id, start_timecode, end_timecode, text "
+        "from quotes "
         "where start_timecode is not null"
     ).fetchall()
     con.close()
@@ -182,6 +183,7 @@ def report(db: Path) -> dict[str, object]:
     reasons: Counter[str] = Counter(p.reason for p in placed)
     ref: Counter[str] = Counter()
     moves: list[float] = []
+    end_ratios: list[float] = []
     orphaned = 0
     for q, p in zip(quotes, placed, strict=True):
         tokens, starts = everyone.get((q["project_id"], q["session_id"]), ([], []))
@@ -193,6 +195,20 @@ def report(db: Path) -> dict[str, object]:
         speakers_words = own(q)
         if p.speech_start is not None and speakers_words is not None:
             moves.append(p.speech_start - stored)
+            # The end, by the rule clips are cut with. The ratio is the words
+            # spoken from the found start to the found end over the words in
+            # the quote: well under 1 would be an end on an earlier repeat.
+            stored_end = float(q["end_timecode"] or stored)
+            end = qp.place_end(q["text"] or "", p.speech_start, stored_end, speakers_words)
+            ref["end asked"] += 1
+            if end is not None:
+                ref["end found"] += 1
+                ref["end stored short"] += end - stored_end > 0.5
+                ref["end stored late"] += stored_end - end > 2.0
+                spoken = sum(
+                    p.speech_start <= at < end for at in speakers_words.starts
+                )
+                end_ratios.append(spoken / max(1, len(words)))
             verdict = _tail(words, p.speech_start, speakers_words)
             if verdict:
                 ref["tail checked"] += 1
@@ -216,6 +232,7 @@ def report(db: Path) -> dict[str, object]:
         "reasons": reasons,
         "orphaned": orphaned,
         "moves": moves,
+        "end_ratios": end_ratios,
         "ref": ref,
         "ms_load": t_load * 1000,
         "ms_place": t_place * 1000,
@@ -265,6 +282,18 @@ def _print(label: str, r: dict[str, object]) -> None:
         print(f"  tail check ({d} placed quotes with unique last words):")
         print(f"    start is after the quote's own last words: {ref['tail after']}")
         print(f"    start is implausibly long before them:     {ref['tail far']}")
+    if ref["end asked"]:
+        d = ref["end asked"]
+        ratios = sorted(r["end_ratios"])  # type: ignore[call-overload]
+        print(f"  end ({d} placed quotes):")
+        print(f"    end found                          {_pct(ref['end found'], d)}")
+        print(f"    stored end over 0.5 s before it:   {ref['end stored short']}")
+        print(f"    stored end over 2 s after it:      {ref['end stored late']}")
+        if ratios:
+            print(
+                f"    words spoken over words quoted: min {ratios[0]:.2f}, "
+                f"median {ratios[len(ratios) // 2]:.2f}, max {ratios[-1]:.2f}"
+            )
     print(f"  time: {r['ms_load']:.0f} ms to read the words, {r['ms_place']:.0f} ms to place")
 
 

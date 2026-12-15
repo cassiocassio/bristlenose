@@ -196,9 +196,9 @@ def test_trim_to_cap_truncates_oldest(tmp_path: Path) -> None:
 def _write_runs(path: Path, *blocks: tuple[str, str, int]) -> None:
     """Write blocks of (run_id, stage, count) rows, in order."""
     with path.open("w", encoding="utf-8") as f:
-        for run_id, stage, count in blocks:
+        for run_id, stage_name, count in blocks:
             for i in range(count):
-                f.write(json.dumps({"run_id": run_id, "stage": stage, "i": i}) + "\n")
+                f.write(json.dumps({"run_id": run_id, "stage": stage_name, "i": i}) + "\n")
 
 
 def _rows(path: Path) -> list[dict[str, object]]:

@@ -250,7 +250,6 @@
     "locateMessage": "尋找「%@」的新位置",
     "onThisMac": "在這部 Mac 上",
     "projectIcon": "專案圖像",
-    "emptyStateHint": "將檔案夾拖移至此，或按 ⌘N",
     "newProjectSaveTitle": "\u5efa\u7acb\u5c08\u6848\u6a94\u6848\u593e",
     "newProjectSavePrompt": "\u5efa\u7acb",
     "newProjectSaveMessage_other": "\u4f60\u7684\u8a2a\u8ac7\u5c07\u62f7\u8c9d\u5230\u6b64\u6a94\u6848\u593e\u3002",

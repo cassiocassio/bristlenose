@@ -3781,8 +3781,9 @@ struct ContentView: View {
             // contains only the ForEach — desktop/CLAUDE.md's macOS-26 trap
             // (`Section + Button + ForEach.onMove + conditional Text` dropping
             // Section content when the list is empty) was about a Button
-            // *inside* the Section; the empty-state hint below stays outside
-            // it for the same reason.
+            // *inside* the Section. An empty sidebar shows nothing: the
+            // detail pane, File ▸ New Project and the `+` already say how to
+            // start (the "Drag a folder here" hint was removed 15 Dec 2026).
             Section {
                 ForEach(projectIndex.sidebarItems) { item in
                     switch item {
@@ -3798,22 +3799,6 @@ struct ContentView: View {
                 }
             } header: {
                 Text(i18n.t("desktop.chrome.projects"))
-            }
-
-            // Empty-state hint lives OUTSIDE the Section. Inside the Section,
-            // its conditional presence destabilised the ForEach.onMove
-            // identity contract — Section content (header, button, folder
-            // rows) silently dropped from the rendered List. Tightened to
-            // `projects.isEmpty && folders.isEmpty`: folders-only is an
-            // intentional setup state (user has filing-cabinet-laid-out
-            // their projects but not yet dropped interviews), not empty.
-            if projectIndex.projects.isEmpty && projectIndex.folders.isEmpty {
-                Text(i18n.t("desktop.chrome.emptyStateHint"))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 20)
-                    .listRowSeparator(.hidden)
             }
         }
         .accessibilityLabel(i18n.t("desktop.chrome.projects"))

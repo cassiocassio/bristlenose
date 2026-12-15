@@ -252,7 +252,6 @@
     "locateMessage": "Recherchez le nouvel emplacement de « %@ »",
     "onThisMac": "Sur ce Mac",
     "projectIcon": "Icône du projet",
-    "emptyStateHint": "Glissez un dossier ici ou appuyez sur ⌘N",
     "newProjectSaveTitle": "Cr\u00e9er le dossier du projet",
     "newProjectSavePrompt": "Cr\u00e9er",
     "newProjectSaveMessage_one": "Votre entretien est copi\u00e9 dans ce dossier.",

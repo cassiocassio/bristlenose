@@ -253,7 +253,6 @@
     "locateMessage": "Find the new location for \u201c%@\u201d",
     "onThisMac": "On this Mac",
     "projectIcon": "Project icon",
-    "emptyStateHint": "Drag a folder here or press \u2318N",
     "newProjectSaveTitle": "Create Project Folder",
     "newProjectSavePrompt": "Create",
     "newProjectSaveMessage_one": "Your interview is copied into this folder.",

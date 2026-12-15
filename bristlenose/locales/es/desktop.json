@@ -252,7 +252,6 @@
     "locateMessage": "Busca la nueva ubicación de “%@”",
     "onThisMac": "En este Mac",
     "projectIcon": "Icono del proyecto",
-    "emptyStateHint": "Arrastra una carpeta aquí o pulsa ⌘N",
     "newProjectSaveTitle": "Crear carpeta del proyecto",
     "newProjectSavePrompt": "Crear",
     "newProjectSaveMessage_one": "Tu entrevista se copiar\u00e1 en esta carpeta.",

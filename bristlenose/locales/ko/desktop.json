@@ -250,7 +250,6 @@
     "locateMessage": "“%@”의 새 위치 찾기",
     "onThisMac": "이 Mac에서",
     "projectIcon": "프로젝트 아이콘",
-    "emptyStateHint": "폴더를 여기로 드래그하거나 ⌘N을 누르세요",
     "newProjectSaveTitle": "\ud504\ub85c\uc81d\ud2b8 \ud3f4\ub354 \uc0dd\uc131",
     "newProjectSavePrompt": "\uc0dd\uc131",
     "newProjectSaveMessage_other": "\uc778\ud130\ubdf0\uac00 \uc774 \ud3f4\ub354\uc5d0 \ubcf5\uc0ac\ub429\ub2c8\ub2e4.",

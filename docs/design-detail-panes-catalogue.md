@@ -376,7 +376,7 @@ view isn't internationalised. `{{…}}` / `%d` / `%@` mark runtime-interpolated 
 | ~~N12~~ | Headline | `chrome.noProjectSelected` | No Project Selected |
 | ~~N12~~ | Body | `chrome.selectProject` | Select a project from the sidebar. |
 | ~~N12~~ | Button | `welcome.newProject` | New Project |
-| — | Empty-sidebar hint (**sidebar chrome, not a detail pane**) | `chrome.emptyStateHint` | Drag a folder here or press ⌘N — live at `ContentView.swift:1810`, guard `projects.isEmpty && folders.isEmpty` |
+| — | Empty-sidebar hint (**sidebar chrome, not a detail pane**) | ~~`chrome.emptyStateHint`~~ | Removed 15 Dec 2026 with its key in every locale (owner: the detail pane, File ▸ New Project and the `+` are clues enough). Was "Drag a folder here or press ⌘N" |
 
 ### Server status pages (in the webview)
 

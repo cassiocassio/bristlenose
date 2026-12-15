@@ -141,7 +141,7 @@ No full-width button row at the top of the sidebar (that's an iOS pattern).
 
 ### Empty state
 
-> **Status (shipped 2026-05-01, re-pointed 2026-07-15):** The drop-target + CTA empty-surface vision in this section moved out of the sidebar and into the detail pane. **The conclusion still holds: the full empty UX lives one column over.** The sidebar itself shows only `Text(i18n.t("desktop.chrome.emptyStateHint"))` at `ContentView.swift:1810` ("Drag a folder here or press ⌘N"). The four "ContentUnavailableView" mentions later in this doc are preserved as planning history.
+> **Status (shipped 2026-05-01, re-pointed 2026-07-15):** The drop-target + CTA empty-surface vision in this section moved out of the sidebar and into the detail pane. **The conclusion still holds: the full empty UX lives one column over.** The sidebar itself showed only a one-line hint ("Drag a folder here or press ⌘N") until 15 Dec 2026, when it was removed with its locale key: the detail pane, File ▸ New Project and the toolbar `+` already say how to start. An empty sidebar is now empty. The four "ContentUnavailableView" mentions later in this doc are preserved as planning history.
 >
 > The *implementation* has since been replaced: `WelcomeView` (commit `816ab65`, two variants + New-Project card + 3-step rail) → **`WelcomeHomeView`** (2026-07-15) — a single unparameterised view, no variants, no rail, no New-Project button; a golden-spiral of rotating teaching cells with the drop card as the sole action. Canonical spec: [design-welcome-screen.md](design-welcome-screen.md). TipKit first-project hint remains parked.
 

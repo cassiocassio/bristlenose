@@ -13,6 +13,14 @@
     stroke-width: max(1px, calc(var(--bn-icon-stem) * 1em));
 }
 
+/* Runtime-rendered macOS system symbol, coloured like the Lucide fallback. */
+.bn-icon-native {
+    background: currentColor;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
 /* The default box, at zero specificity: a control that sizes its own icon
    (`.bn-tp-nav svg { width: 6px }`) wins, and an icon given `px` keeps the
    width/height attributes it was drawn with. */

@@ -159,6 +159,9 @@ struct WebView: NSViewRepresentable {
         // The React SPA checks this to suppress NavBar/Footer/Header.
         var scripts = ["window.__BRISTLENOSE_EMBEDDED__ = true;"]
 
+        // Seed sidebar symbols before React renders. Missing symbols fall back to Lucide.
+        if let symbols = ReportSymbolImages.script() { scripts.append(symbols) }
+
         // This app draws the person picker natively, so the Sessions grid asks
         // for it over the bridge instead of opening the web one. A flag rather
         // than an assumption: an app without the native picker keeps the web

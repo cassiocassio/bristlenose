@@ -5,6 +5,25 @@ updated: 24 Oct 2026
 
 # Icon system: Lucide on the web, SF Symbols on the Mac
 
+**Accepted for the report, 15 Dec 2026:** the owner looked at the transcript
+gutter's Quotes, Discussion and Screens symbols in a running Debug build and
+had the product bridge below committed as it is. What stays open is the wider
+question from 8 Dec: the bridge and the sharper display-resolution Ask specimen
+use different rendering paths, and the shared approach for Ask and Sessions is
+not settled. The browser-wide prohibition and Mac web-interior entries below
+describe the earlier policy; ordinary browser and HTML export use of Lucide is
+unchanged.
+
+**Mac report object references, 7 Dec 2026:** the owner chose the sidebar's SF
+Symbols for the same objects inside the embedded Mac report. `ReportSymbolImages`
+asks AppKit for the sidebar's Quotes, Discussion and Screens symbols at runtime;
+`Icon.tsx` draws their in-memory masks using the surrounding CSS colour. It keeps
+Lucide if a symbol is unavailable, and browser and shareable HTML exports always
+use Lucide. This is a static image: native symbol effects and automatic baseline
+alignment do not cross the WebView seam. The owner reviewed sizing and baselines
+in the running app on 15 Dec; no pixel parity is asserted. The owner accepts the App Review
+licensing interpretation recorded in `experiments/ask-visual-parity/STRATEGY.md`.
+
 **Status: phases 1–3 shipped on `main` overnight 15–16 Oct 2026** (a8333739, 5696bb52, 450e3cee;
 unreleased). Every chrome icon the SPA drew for itself, as an SVG or a character, now
 goes through `components/Icon.tsx` and Lucide, with a stroke taken from the text's stem,
@@ -57,7 +76,8 @@ stem rule, below), and folds in `design-lens-system-audit.md` Phase 3.
 | HTML export | Inter when online, else system font | Lucide, inlined | One file | as browser |
 | Website + docs | site fonts | Lucide (27, `site.js`) | Inlined | ISC |
 
-Consequences. **SF Symbols can never appear in anything a browser engine draws**, even
+Historical consequences (the Mac WebView exception is under evaluation above).
+**SF Symbols can never appear in anything a browser engine draws**, even
 on a Mac, so the web needs its own set. **Lucide meets two typefaces**, Inter in a
 browser and SF Pro in the app. Their stems turn out to be the same (§ Weight), so one
 rule serves both. **The only thing we redistribute is Lucide**, whose ISC notice

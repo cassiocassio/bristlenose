@@ -31,6 +31,7 @@ import {
   ImageOff, Pin, RotateCcw, RotateCw, Search, Settings, SlidersHorizontal, Sparkle, Tag, TextQuote,
   TriangleAlert, Undo2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
+import { isExportMode } from "../utils/exportData";
 
 const ICONS = {
   /** A menu's current answer; accept. */
@@ -148,6 +149,19 @@ export function Icon({ name, size, px, className, label, decorative }: IconProps
   const classes = ["bn-icon", `bn-icon-${name}`, size && `bn-icon--${size}`, px && "bn-icon--px", className]
     .filter(Boolean)
     .join(" ");
+  const symbols = (window as unknown as { __BRISTLENOSE_REPORT_SYMBOLS__?: Record<string, Record<string, string>> })
+    .__BRISTLENOSE_REPORT_SYMBOLS__;
+  const nativeImage = !isExportMode() && ["quotes", "screens", "discussion"].includes(name)
+    ? symbols?.[name] : undefined;
+  const variants = nativeImage && [1, 2, 3].flatMap(scale => {
+    const image = nativeImage[String(scale)];
+    return image?.startsWith("data:image/png;base64,") ? [`url("${image}") ${scale}x`] : [];
+  });
+  if (variants?.length) {
+    return <span className={`${classes} bn-icon-native`}
+      style={{ maskImage: `image-set(${variants.join(", ")})`, ...(px ? { width: px, height: px } : {}) }}
+      {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": label })} />;
+  }
   return (
     <Glyph
       className={classes}

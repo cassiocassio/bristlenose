@@ -286,7 +286,10 @@ _CLOCK_FIELDS = ("minted_at",)
 
 def _digest(folder: Path) -> str:
     h = hashlib.sha256()
-    for p in sorted(folder.rglob("*")):
+    # Ordered by the path's parts as plain strings: sorting Path objects ignores case on
+    # Windows, so "north/" came before "Session Carol" there and the digest differed
+    # (CI windows-latest, 15 Dec 2026). Parts order is what a Mac sort of Paths gives.
+    for p in sorted(folder.rglob("*"), key=lambda q: q.relative_to(folder).parts):
         if p.is_file() and p.name != "fixture.json":
             data = p.read_bytes()
             if p.suffix == ".json":

@@ -133,7 +133,9 @@ final class BackgroundAssetsAcquirer: WhisperModelAcquirer {
     var isRunning: Bool { task != nil }
 
     /// The model directory the sidecar reads, and the marker that the app owns the model.
-    /// Nothing unless the chosen model is this pack's. The marker alone while an attempt runs
+    /// Nothing unless the chosen model is this pack's (always so on the store build, the only
+    /// build with Background Assets, since 8 Dec 2026; the guard stays in case the model choice
+    /// ever returns there). The marker alone while an attempt runs
     /// (the model is coming); with the directory only once a pack that this app has VERIFIED is
     /// on disk. An unverified pack (delivered by the system on its own, or left behind by a failed
     /// hash) gets neither, so a run that needs Whisper fetches it itself, as it always has, and

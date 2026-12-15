@@ -441,6 +441,11 @@ That is accepted for TestFlight, and the whole surface is a **trim / reduce /
 possibly remove entirely** candidate for the Mac App Store build — so localising
 it would be work on a surface that may not ship. Decide its fate first.
 
+**8 Dec 2026 — decided (owner):** off the App Store/TestFlight build, machinery kept
+(`898c7ac8f`, `DiagnosticsPreference.isAvailable`). It may come back to the store build
+once it is useful to a regular researcher; the English-only ruling above stands for the
+`.dmg` meanwhile, and would need revisiting before any return.
+
 This is worth writing down because it looks exactly like a defect and was
 surfaced as one. It is a different class from the project's accepted
 machine-seeded-pending-native-review standard: these strings were **never

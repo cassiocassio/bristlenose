@@ -1,8 +1,13 @@
 ---
 status: current
-last-trued: 2026-10-17
-trued-against: HEAD@main on 2026-10-17 (0645c6f4), § 6 and § 7 only; the rest as of 2026-09-20 (5d42f031)
+last-trued: 2026-12-15
+trued-against: HEAD@main on 2026-12-15 (898c7ac8f), the Diagnostics rows in the TL;DR, § 2, § 5 and § 7 only; § 6 and § 7 as of 2026-10-17 (0645c6f4); the rest as of 2026-09-20 (5d42f031)
 ---
+
+> **Changelog, 15 Dec 2026.** The Diagnostics preference is now channel-gated too: offered
+> only where `DistributionChannel.exposesDebugTools` (`DiagnosticsPreference.isAvailable`,
+> 8 Dec 2026), so nothing in Tier U reaches the App Store/TestFlight build. Rows below that
+> said "every channel" or "a TestFlight tester" are corrected in place.
 
 # Feature flags, build gates and mode switches — how each codebase gates a feature
 
@@ -27,7 +32,7 @@ it.*
 | **Which build** is this — dev, `.dmg` beta, App Store? | Compile-time condition | Swift | `#if DEBUG`, `DistributionChannel` |
 | **Who is hosting me** — CLI, desktop, export, Vite? | Runtime mode detection | Python + SPA | `_BRISTLENOSE_*` env, `isEmbedded()`, `isExportMode()`, `isDesktop()` |
 | Can I **fake a state** for QA on this machine? | Debug seed env var | Python + Swift | `BRISTLENOSE_DEBUG_*`, `BRISTLENOSE_FAKE_THUMBNAILS` |
-| Does the user want this **diagnostic surface**? | User preference | Swift | `DiagnosticsPreference` |
+| Does the user want this **diagnostic surface**? | User preference (offered only where `exposesDebugTools`) | Swift | `DiagnosticsPreference` |
 
 Two things that look like flags and are not: a **hidden CLI option**
 (`hidden=True`) is a compatibility or retirement gate, and a **configured but
@@ -133,8 +138,8 @@ enum DistributionChannel {
   override), internal QA windows (`SeamLabView`, `KeycapGalleryView`,
   `TypeParityHTML`, `ReviewGalleryView` + `ReviewGalleryRegistry` are whole
   files wrapped in `#if DEBUG`), the BuildInfo
-  footer overlay, `webView.isInspectable`, and Section 3 of the Diagnostics
-  menu.
+  footer overlay, and Section 3 of the Diagnostics menu. (`webView.isInspectable`
+  was here; it now follows the § 5 preference, `DiagnosticsPreference.isEnabled()`.)
 - **`DEVELOPER_ID_BETA`** — set as `SWIFT_ACTIVE_COMPILATION_CONDITIONS` in
   the Developer-ID `.dmg` configuration only. Gates the developer-tools tier:
   the read-only SQLAdmin panel, Shoal tuning controls, `/api/dev/info`.
@@ -152,7 +157,7 @@ which cannot distinguish a TestFlight tester from an App Review reviewer
 | Tier | Audience | Gate | Ships to |
 |---|---|---|---|
 | A — always-on | user | none | every channel |
-| U — user diagnostics | user | `showDiagnosticsMenu` preference | every channel |
+| U — user diagnostics | user | `showDiagnosticsMenu` preference, offered only where `DiagnosticsPreference.isAvailable` | `.dmg` beta + local DEBUG (off the App Store/TestFlight build since 8 Dec 2026) |
 | V — developer tools | developer | `DistributionChannel.exposesDebugTools` | `.dmg` beta + local DEBUG |
 | D — developer magic | nobody | `#if DEBUG` / build-time env | dev machines only |
 
@@ -263,11 +268,13 @@ switch is a supported setting; a seed is a QA tool.
 ## 5. User preferences that gate a surface — Swift
 
 `DiagnosticsPreference` (`DiagnosticsActions.swift`): key `showDiagnosticsMenu`,
-default `true` under `#if DEBUG` and `false` otherwise, read through
-`isEnabled()`. This is Tier U above: a shipped, off-by-default toggle the user
-owns. It is the right home for something a TestFlight tester should be able
+default `false` in every build, read through `isEnabled()`, which is
+`isAvailable && <stored value>`. This is Tier U above: an off-by-default toggle
+the user owns, shown only where `isAvailable` (the `.dmg` and Debug builds since
+8 Dec 2026). It is the right home for something a `.dmg` tester should be able
 to reach (the Diagnostics menu, `isInspectable` on the web view) that an
-ordinary user should not see by default.
+ordinary user should not see by default; TestFlight testers reach it again only
+if `isAvailable` is widened back to the store build.
 
 It is **not** a feature flag either: the feature is finished, the user
 decides. Confusing the two is how a parked feature ends up as a Settings
@@ -320,7 +327,7 @@ above is the pattern, kept as the worked example.
 |---|---|---|
 | ship a build with a feature switched off until the design is fixed | § 1 parked flag (SPA) or its § 6 sibling | `#if DEBUG`, an env var, commenting out |
 | keep a debug surface out of App Store review, provably | § 2 `DistributionChannel` / `#if DEBUG` | a runtime preference, a receipt check |
-| let TestFlight testers reach a diagnostic | § 5 preference (Tier U) | `#if DEBUG` (they can't build it) |
+| let `.dmg` testers reach a diagnostic (TestFlight too, if `isAvailable` is widened back) | § 5 preference (Tier U) | `#if DEBUG` (they can't build it) |
 | offer a parked feature to Diagnostics users too | a pure rule combining the § 6 flag and the § 5 preference (`CloudPlatform.zoomOffered(flag:diagnostics:)`); delete the flag when it ships (done for Zoom on 19 Nov 2026) | reading `DiagnosticsPreference` at the call site, or flipping the flag's default |
 | hide chrome the native shell already provides | § 3 `isEmbedded()` | a parked flag |
 | hide controls in an exported report | § 3 `isExportMode()` + `export.css` | a parked flag |

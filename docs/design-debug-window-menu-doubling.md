@@ -110,7 +110,7 @@ Two docs govern this. The audience-sort is authoritative:
 | Tier | Audience | Gate | Ships to |
 |---|---|---|---|
 | **A — Always-on** | user | none | every channel |
-| **U — User diagnostics** | user | `showDiagnosticsMenu` pref (off by default) | every channel |
+| **U — User diagnostics** | user | `showDiagnosticsMenu` pref (off by default) | every channel at this audit (19 Jul); `.dmg` + Debug only since 8 Dec 2026 |
 | **V — Developer tools** | developer | `DistributionChannel.exposesDebugTools` | Developer-ID `.dmg` beta + local DEBUG only — **never** App Store/TestFlight |
 | **D — Developer magic** | nobody | `#if DEBUG` / build-time env | dev machines only |
 

@@ -2,8 +2,8 @@
 status: built, on by default since 22 Oct 2026 (§8)
 date: 18 Oct 2026
 revised: 12 Nov 2026 (Settings pane, §4 amendment, §8); first revised 18 Oct 2026, after five reviews (§7)
-last-trued: 2026-11-18
-trued-against: main at 3ab16c5e9, 17 Nov 2026 (the Settings work of 12 Nov and the 17 Nov taste fixes; the download UX is owned by design-whisper-delivery.md §11, and its state machine by §6a, added 18 Nov 2026)
+last-trued: 2026-12-15 (§8's 8 Dec entry and the Settings lines only; the rest as of 2026-11-18)
+trued-against: main at 3ab16c5e9, 17 Nov 2026; the 8 Dec store-build lines against main on 15 Dec 2026 (the Settings work of 12 Nov and the 17 Nov taste fixes; the download UX is owned by design-whisper-delivery.md §11, and its state machine by §6a, added 18 Nov 2026)
 ---
 
 # Apple first, Whisper next: the first recordings on a new Mac
@@ -180,13 +180,16 @@ as Apple's model). Backend is a read-only line, *Apple silicon detected / MLX*, 
 Diagnostics; the Mac sidecar carries MLX only, so `overlayPreferences` exports only `mlx`
 and the macOS 15-25 picker offers Auto and MLX. Model stays behind Diagnostics, indented,
 and does not dim for the engine choice (Model, and the macOS 15-25 Backend picker, are
-locked while a download runs, so the progress cannot describe a model just changed). While
+locked while a download runs, so the progress cannot describe a model just changed).
+**8 Dec 2026:** the store build has no Model or Backend picker at all and always runs
+`large-v3-turbo`; see the 8 Dec entry below. While
 the status is being probed it reads *Checking for Whisper…*, and the pane re-fits when the
 status row appears or goes and when the engine choice changes. Row G's "write
 `whisperBackend = auto`" was never built: the stored preference stands, and only `mlx` goes
 out. The dimmed one-item pop-up below macOS 26 was never built either: those Macs, and any
 Mac with the flag off or the helper missing, get the macOS 15-25 pane (Backend Auto/MLX,
-Model, and the Whisper row shown even when on disk).
+Model, and the Whisper row shown even when on disk; on the store build, since 8 Dec 2026, the
+Whisper row alone).
 
 | Key | English | Status |
 |---|---|---|
@@ -321,10 +324,11 @@ no longer names a language or a cause (below).
   required-reason API. No `NSSpeechRecognitionUsageDescription` either: the trial measured
   no prompt, and Apple scopes that permission to server recognition.
 - **Settings** (amended 12 Nov 2026, see §4): with the flag on and macOS 26 or later,
-  *Transcribe with* (now *Transcription engine*) and the Whisper row; the engine and model pickers move behind the Diagnostics preference (still
-  reachable, because the model a run uses is still that preference). Below 26, or with the
-  flag off, the pane is as it shipped (less faster-whisper, since 12 Nov), so
-  `tests/test_interim_model_pickers.py` stands.
+  *Transcribe with* (now *Transcription engine*) and the Whisper row; the backend line and the model picker move behind the Diagnostics preference (the engine pop-up stays visible).
+  _Retired 8 Dec 2026: this said "still reachable, because the model a run uses is still
+  that preference". On the store build it no longer is: see the 8 Dec entry below._ Below 26, or with the
+  flag off, the pane is as it shipped (less faster-whisper, since 12 Nov; on the store build,
+  since 8 Dec, the Whisper row alone), so `tests/test_interim_model_pickers.py` stands.
 - **12 Nov 2026, the Settings pane.** The row is *Transcription engine* and its first item
   *Whisper*; *Whisper only* is removed (owner: it meant no transcription at all when Whisper
   failed and Apple's model was a viable stand-in), and a stored `whisperOnly` reads as the
@@ -335,6 +339,16 @@ no longer names a language or a cause (below).
   (which the Mac sidecar cannot run) can no longer make every run fail. A stored raw value
   this build does not know selects the default instead of a blank pop-up. Status probes
   run one at a time. Committed 13 Nov 2026; seen by the owner in dark mode on macOS 26 ("qa ok").
+- **8 Dec 2026, one model on the store build (owner).** The Background Assets pack holds only
+  `large-v3-turbo`, by design, and that is the model the App Store build offers (TestFlight is
+  the same build). No *tiny*, *small*, *medium* or *large-v3* there: the store build has no
+  Model or Backend picker on any macOS, and a model stored by an earlier build is ignored, so it
+  can neither choose a smaller model nor send the sidecar to Hugging Face for one
+  (`WhisperModelPreference`; `overlayPreferences` exports `large-v3-turbo` explicitly). The
+  Diagnostics menu is off the store build too (`DiagnosticsPreference.isAvailable`). The
+  Developer-ID `.dmg` and Debug builds keep both, unchanged: Model and Backend in the plain
+  Whisper layout (macOS 15-25, or 26+ with the flag off or the helper missing), Model behind
+  Diagnostics in the engine layout.
 - **§3 E was already there**: the Diagnostics panel always rendered the engine. What it
   lacked was Apple's fields; it now shows *Apple speech model*, the locale as *assumed* and
   the gate's verdict, and drops Whisper's rows.
@@ -368,7 +382,8 @@ when the cheap cache check says it is needed.
 - **Run the helper in its shipping position** once, a signed release or TestFlight build with
   the sidecar launching it, to confirm no prompt and no sandbox denial (it now ships
   everywhere). Only a standalone sandboxed launcher has been measured. Also owed: a manual
-  walk of the 12 Nov pane on macOS 26 with Diagnostics on.
+  walk of the 12 Nov pane on macOS 26 with Diagnostics on (a `.dmg` or Debug build: the store
+  build has no Diagnostics since 8 Dec 2026).
 - ~~**Two fetchers are still possible** in one case: a run on the Whisper path (*Whisper
   only*, or a language Apple lacks) while the app's job is downloading.~~ **Closed:** a run
   waits on the app's download (`whisperFetchEnvironment(pid:)` in Swift, which sets

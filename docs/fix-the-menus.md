@@ -17,7 +17,8 @@ wiring cookbook.
 - [x] **Move Check Health → Diagnostics menu** (28 Jul 2026). "Check Health"
   reads as a doctor-style diagnostics action, not top-level app chrome. Moved
   from the Bristlenose app menu to the **top** of Diagnostics ▸ Section 1 (ships
-  on every channel when the Diagnostics preference is on).
+  on the `.dmg` and Debug builds when the Diagnostics preference is on; off the
+  App Store/TestFlight build since 8 Dec 2026).
 - [x] **Wire Check Health → native Health window** (28 Jul 2026). Replaced the
   dead `menuAction("checkSystemHealth")` bridge dispatch with
   `openWindow(id: "health")`. The `health` `Window` scene (`DoctorReportView`)

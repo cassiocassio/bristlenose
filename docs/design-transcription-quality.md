@@ -61,7 +61,8 @@ piece of work.
 into the report as `window.__BRISTLENOSE_DIAGNOSTICS__`; in the browser, `serve --dev`).
 A browser Settings switch is still owed. It is diagnostic chrome, so it is English
 (`docs/design-i18n.md`, "Which surfaces are targets"). It is for the researcher who wants to
-know why a transcript looks thin, and for us during the TestFlight period. It is
+know why a transcript looks thin, and for us on the `.dmg` beta (the preference is off the
+App Store/TestFlight build since 8 Dec 2026). It is
 not a quality score in everyone's face.
 
 **Where.** Inside the slice that already opens under a session's row, below the

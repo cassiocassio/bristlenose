@@ -327,7 +327,8 @@ enum BristlenoseShared {
     }
 
     static func overlayPreferences(
-        into env: inout [String: String], defaults: UserDefaults = .standard
+        into env: inout [String: String], defaults: UserDefaults = .standard,
+        channel: DistributionChannel = .current
     ) {
         let (provider, model) = resolvedProviderModel(defaults: defaults)
         if let provider {
@@ -358,8 +359,12 @@ enum BristlenoseShared {
         if let backend = defaults.string(forKey: "whisperBackend"), backend == "mlx" {
             env["BRISTLENOSE_WHISPER_BACKEND"] = backend
         }
-        if let model = defaults.string(forKey: "whisperModel") {
-            env["BRISTLENOSE_WHISPER_MODEL"] = model
+        // The store build always says turbo, out loud: a model stored by an
+        // earlier build with a picker must not reach the run
+        // (`WhisperModelPreference`). Elsewhere, only a stored choice goes out.
+        if !WhisperModelPreference.isOffered(channel)
+            || defaults.string(forKey: WhisperModelPreference.key) != nil {
+            env["BRISTLENOSE_WHISPER_MODEL"] = WhisperModelPreference.effective(defaults, channel: channel)
         }
         // `BRISTLENOSE_WHISPER_LANGUAGE` is deliberately NOT set here. It used
         // to be derived from the UI preference — the comment that stood here

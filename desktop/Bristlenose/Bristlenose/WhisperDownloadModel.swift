@@ -598,15 +598,19 @@ final class WhisperDownloadModel: ObservableObject, WhisperAcquisitionEvents {
         WhisperAcquirerPicker.pick(
             osMajor: osMajor, channel: channel, killSwitchOn: killSwitchOn,
             backgroundAssetsUsable: backgroundAssetsUsable && compiledIn
-                && chosenModelIsPackModel(defaults))
+                && chosenModelIsPackModel(defaults, channel: channel))
     }
 
     /// The app's one pack is `large-v3-turbo`. Another model chosen in Settings, or a
     /// repo id, is not the app's to deliver (Python fetches it as it always has), so Background
-    /// Assets is neither used nor claimed for it. An unset preference is the default, turbo.
-    nonisolated static func chosenModelIsPackModel(_ defaults: UserDefaults = .standard) -> Bool {
-        let model = defaults.string(forKey: "whisperModel") ?? "large-v3-turbo"
-        return model == "large-v3-turbo" || model == "turbo"
+    /// Assets is neither used nor claimed for it. An unset preference is the default, turbo, and
+    /// on the store build the model is always turbo (`WhisperModelPreference`), so there this is
+    /// always true; it stays as the guard should the model choice ever return to that build.
+    nonisolated static func chosenModelIsPackModel(
+        _ defaults: UserDefaults = .standard, channel: DistributionChannel = .current
+    ) -> Bool {
+        let model = WhisperModelPreference.effective(defaults, channel: channel)
+        return model == WhisperModelPreference.packModel || model == "turbo"
     }
 
     /// Background Assets is built only into the store build with the flag on

@@ -1,11 +1,13 @@
 ---
-status: design for the first App Store submission (24 Nov 2026). Shipping tree decided 17 Nov (Tree B, the candidate) and MERGED INTO MAIN 18 Nov (`61e96dc29`, then the review fixes `1c4b7a1a0`) but in no signed build yet; the only signed evidence is the Tree A build 6532; not reviewed by App Review; D3 to D7 and D10 to D15 open, D8 partly (§11)
+status: design for the first App Store submission (24 Nov 2026). Shipping tree decided 17 Nov (Tree B, the candidate) and MERGED INTO MAIN 18 Nov (`61e96dc29`, then the review fixes `1c4b7a1a0`) and in signed store builds since 0.47.0 (6923, `BN_BA_WHISPER=1`; then 0.49.0 7297 and 7349); not yet seen working by App Review; D11 and D8's native read open, D16 decided 8 Dec 2026 (§11)
 date: 18 Nov 2026
-last-trued: 18 Nov 2026
-trued-against: main at `1c4b7a1a0` plus the uncommitted low-disk work of 18 Nov (§6a). "Tree B" below is now simply main; Tree A stays as the record of build 6532.
+last-trued: 15 Dec 2026 (the status line and D16 only; the body as of 18 Nov)
+trued-against: main at `1c4b7a1a0` plus the uncommitted low-disk work of 18 Nov (§6a); the status line and D16 against main on 15 Dec 2026. "Tree B" below is now simply main; Tree A stays as the record of build 6532.
 ---
 
 # How the Mac App Store build delivers and uses its Whisper speech model
+
+> **Trued 15 Dec 2026.** The store build now runs only the pack's model, `large-v3-turbo`, on every macOS: no Model or Backend picker, and a model stored by an earlier build is ignored (D16, 8 Dec 2026). Background Assets has been in signed store builds since 0.47.0 (6923); "in no signed build yet" in the banner below is history. Where the body says "the app's own model", on the store build that is the only model.
 
 > **Trued 18 Nov 2026.** The candidate ("Tree B") merged into main on 18 Nov, so every "not merged" and "main carries neither" below is history: main now has the Background Assets acquirer, verifier and extension, the release-script row and the package gate, the Hugging Face pin and the `runMustDefer` fix. Nothing here is in a signed build yet (the last signed build, 6533, predates the review fixes). The download UX changed the same day: a warning pill for a full disk, per-cause failure titles, no Retry for a full disk (§6a, mockup moments 8, 10, 11). Sections that still describe the pre-merge main are marked below with the date they changed; the originals are kept.
 
@@ -30,7 +32,7 @@ Until a candidate build exists and has been verified on TestFlight, every statem
 
 ## 1. Purpose and decision summary
 
-Bristlenose turns recordings of interviews into a report. Transcription quality decides the quality of everything after it: a wrong word becomes a wrong quote. The App Store build therefore uses **Whisper large-v3-turbo** (about 1.6 GB on disk), not a smaller model. A model that size should not be in the bundle every user downloads, so it arrives separately, as data.
+Bristlenose turns recordings of interviews into a report. Transcription quality decides the quality of everything after it: a wrong word becomes a wrong quote. The App Store build therefore uses **Whisper large-v3-turbo** (about 1.6 GB on disk), not a smaller model, and since 8 Dec 2026 offers no other: no model picker, and a model stored by an earlier build is ignored (`WhisperModelPreference`). Choosing a model stays in the Developer-ID `.dmg`. A model that size should not be in the bundle every user downloads, so it arrives separately, as data.
 
 | Decision | Choice | Reason |
 |---|---|---|
@@ -212,7 +214,7 @@ never stored as a fact.
 | From | Event | To, and what happens |
 |---|---|---|
 | unknown | launch check (consent, sidecar, once per process) | probe: missing, partial, onDisk, or failed |
-| unknown | Settings pane opens, model or backend changes | same probe (can run before the launch check) |
+| unknown | Settings pane opens, model or backend changes (a model or backend change: `.dmg` and Debug only since 8 Dec 2026, D16) | same probe (can run before the launch check) |
 | missing, partial | launch `autoStart`, room, not stopped, no run live | not answered: the size question; answered: downloading |
 | missing, partial | launch `autoStart`, free below 10 GB | nothing starts; **warning pill** (`lowDisk`) |
 | any | free space returns to 10 GB or more (app comes forward, a run starts) | pill goes; the launch decision is made again (`applyAutoStart`) |
@@ -306,7 +308,7 @@ All of this is by design or code reading, not observed under review conditions.
 
 ## 11. Owner decisions
 
-D1 and D2 were decided by the owner on 17 Nov 2026 and are recorded first. D8 (figure and translations, 17 Nov) and D9 are closed or part-closed (below); D3 to D7, D10 and D12 to D15 were closed or decided by the owner on 18 Nov 2026 (each line below ends with the outcome); D11 and the rest of D8 remain.
+D1 and D2 were decided by the owner on 17 Nov 2026 and are recorded first. D8 (figure and translations, 17 Nov) and D9 are closed or part-closed (below); D3 to D7, D10 and D12 to D15 were closed or decided by the owner on 18 Nov 2026 (each line below ends with the outcome); D11 and the rest of D8 remain. D16 was decided by the owner on 8 Dec 2026.
 
 1. **D1. Which tree ships. DECIDED 17 Nov 2026: Tree B, the candidate** (branch `ba-whisper-candidate-merged`, tip `ec45070fd`: the embed work, `bb60d1b0c`, the D2 row and gate, and main's 17 Nov taste fixes). Reason: Tree A alone fetches without the alert and records a system cancel as a Stop. Plan A for 24 Nov includes Background Assets; the candidate **merged into main on 18 Nov (`61e96dc29`)**; if Apple rejects, unwind to the Hugging Face path. Still owed: a candidate build, signed and verified on TestFlight, since no build contains it. The taste fixes (1.6 GB, 20 translated locales, "Stop", no stop note) are merged into this tip; the older tip `8f4fd1f25` still has the 1.5 GB English-only alert and the stop note.
 2. **D2. The `BN_BA_WHISPER=1` default. DECIDED 17 Nov 2026: yes.** `release.sh` sets it for the store lane, and the gate that fails when the extension is embedded and the adapter is not compiled in stays. Both are in main since 18 Nov (`release.sh` row, `check-pkg-shippable.sh` gate), in no build yet; the gate has not been run on a signed release archive.
@@ -323,6 +325,7 @@ D1 and D2 were decided by the owner on 17 Nov 2026 and are recorded first. D8 (f
 13. **D13. The store floor.** Keep macOS 15, and run the store build on a macOS 15 guest through TestFlight first. Alternative: raise the store floor to 26. **CLOSED 18 Nov 2026 (owner): policy, not a decision. The floor is macOS 15 and the download engine exists for it.**
 14. **D14. System pause and sleep.** Do not run the 60 second watchdog while the system reports a pause, and test a sleep during a download. Recommended. **DECIDED 18 Nov 2026 (owner): yes, and built the same day:** the watchdog's `SilenceClock` now uses `SuspendingClock` (a sleeping Mac is not silence; `ContinuousClock` kept counting) and resets on `NSWorkspace.didWakeNotification`; `SilenceClockTests`. A real lid-closed download is still untested.
 15. **D15. Sessions Apple kept.** Do not redo them with Whisper for 24 Nov; record the engine per session (D6). **CLOSED 18 Nov 2026 (owner): an edge case; the Apple engine was tested and is good enough. No redo.**
+16. **D16. One model on the store build. DECIDED 8 Dec 2026 (owner).** The pack holds only `large-v3-turbo` by design, and it is the only model the App Store build (and TestFlight) offers: no model or backend picker, and a model stored by an earlier build is ignored, so it cannot choose a smaller model or send the sidecar to Hugging Face for one (`WhisperModelPreference`). The Developer-ID `.dmg` keeps the choice.
 
 ### Owner decisions from the 17 Nov 2026 taste walk-through
 
@@ -379,8 +382,8 @@ All Background Assets evidence is from internal TestFlight on one Mac (macOS 27.
 | Transcript from the pack equals the Hugging Face transcript | One 45 s English clip, dev-signed sandbox run (E2). **Not compared on the store build.** | E2 |
 | The `.dmg` has no extension and no Background Assets keys | **Verified** on an evidence build. | E3 |
 | The store package passes its gates with the extension | **Verified** on an evidence build (the one red row was Xcode's export build number). | E3 |
-| Tree B (the candidate, now main) fixes, release row and gate | **Unit-tested only; in no build.** No candidate build has been signed or run on TestFlight. | E6 |
-| Default store archive uses Background Assets | **No.** Only with `BN_BA_WHISPER=1`. The candidate's `release.sh` sets it (D2); not yet seen in a release archive. | `build-all.sh` |
+| Tree B (the candidate, now main) fixes, release row and gate | **Unit-tested only; in no build.** No candidate build has been signed or run on TestFlight. _Superseded: main has been in signed store builds since 0.47.0 (6923), see `docs/release-log.md`._ | E6 |
+| Default store archive uses Background Assets | **No.** Only with `BN_BA_WHISPER=1`. The candidate's `release.sh` sets it (D2); not yet seen in a release archive. _Superseded: the release lane has set it since 0.47.0 (6923)._ | `build-all.sh` |
 | macOS 26.x, any behaviour | **Not verified.** The development-signed toy is killed on an unprovisioned guest. | E1 |
 | macOS 15 store build | **Not verified.** Never installed there. | E1, E9 |
 | macOS 15 `.dmg`: download by button | Observed (E9). Size alert, pill, transcription: **not observed**. | E9 |

@@ -1,8 +1,16 @@
 ---
 status: partial
-last-trued: 2026-07-28
-trued-against: working tree @main on 2026-07-28
+last-trued: 2026-12-15
+trued-against: HEAD@main on 2026-12-15 (898c7ac8f), the store-build gate only; the rest as of 2026-07-28
 ---
+
+> **Changelog, 15 Dec 2026.** Since 8 Dec 2026 (`898c7ac8f`) Tier U is **off the App
+> Store/TestFlight build**: no toggle, no menu, no Web Inspector there
+> (`DiagnosticsPreference.isAvailable`, which is `DistributionChannel.exposesDebugTools`).
+> The Developer-ID `.dmg` and Debug builds are unchanged. The owner may bring it back to the
+> store build once it is useful to a regular researcher, so the machinery is kept and that
+> one constant restores it. Sentences below that assumed "every channel" are corrected in
+> place; the App Store reasoning they carried is kept for that return.
 
 # Diagnostics vs developer tools — sorting debug affordances by audience
 
@@ -37,7 +45,8 @@ Phase-1 implementation notes (deltas from the plan below):
   `DoctorReportView`), which fetches `GET /api/doctor` — the local, non-network
   subset of `doctor.py` (`run_local_checks`) — and renders the checks as a
   native list using the shared `MessageKind` glyph/tint vocabulary. Ships on
-  every channel (behind the Diagnostics preference), so its `health` `Window`
+  the `.dmg` and Debug builds behind the Diagnostics preference (off the App Store/TestFlight build since 8 Dec 2026;
+  the scene is still compiled in everywhere), so its `health` `Window`
   scene carries `.commandsRemoved()`. See `docs/fix-the-menus.md`.
 - The DEBUG Shoal *tuning* window ("shoal" scene) was retitled **Shoal Tuner**
   so it can't be confused with the shipping Section-1 **Shoal Screensaver**
@@ -83,20 +92,20 @@ redundant with the About panel, which is the one home for build detail. Full
 copyable provenance is still available via "Copy Build Provenance" in the
 Diagnostics menu (Section 1) when a support call needs it.
 
-### Tier U — user diagnostics (ship everywhere, off-by-default preference)
+### Tier U — user diagnostics (`.dmg` + Debug, off-by-default preference; off the App Store/TestFlight build since 8 Dec 2026)
 Mostly **native Swift actions** (no sidecar surface). The one exception is Run
 Inspector, whose run-introspection endpoints ship in the public binary — they're
 `/api/`-token-authed + read-only, but that means they clear at the **App Store**
-security bar (Phase 2), not just the beta bar.
+security bar (Phase 2), not just the beta bar, if Tier U returns to the store build.
 
 | Item | Location today | Change |
 |---|---|---|
 | Reveal `.bristlenose/` in Finder | `DebugMenuActions.revealInternalDir` | Move to the pref-gated Diagnostics menu |
 | Open Log in Console | `DebugMenuActions.openLog` | Same |
 | Copy Build Provenance | `DebugMenuActions.copyBuildProvenance` | Same |
-| Web Inspector (`isInspectable`) | `WebView.swift:105/576` `#if DEBUG` | `isInspectable = showDiagnosticsMenu`. **NOT a menu item** — there's no public API to open a hosted WKWebView's inspector from a menu command (Safari's ⌥⌘I opens Safari's own). It's a side-effect of the toggle; surface it in the toggle's **helper text** ("…also enables the Web Inspector"), and users right-click ▸ Inspect Element. Per HIG (Menus), menu items are commands only — no instructional rows. |
+| Web Inspector (`isInspectable`) | `WebView.swift:105/576` `#if DEBUG` | `isInspectable = DiagnosticsPreference.isEnabled()` (the preference, and only where `isAvailable`). **NOT a menu item** — there's no public API to open a hosted WKWebView's inspector from a menu command (Safari's ⌥⌘I opens Safari's own). It's a side-effect of the toggle; surface it in the toggle's **helper text** ("…also enables the Web Inspector"), and users right-click ▸ Inspect Element. Per HIG (Menus), menu items are commands only — no instructional rows. |
 | **Run Inspector** (understand the run / why slow) | `RunInspectorView.swift` → `run-inspector` window; `/api/dev/*` | **Section 1, ships to everyone** — this is the "understand your run" tool. Endpoints are under `/api/` → already **token-authed + read-only + localhost**. Work (Phase 2): split its endpoints out of `/api/dev/*`, hold back `/api/dev/info` (system info, path-leaky) to devtools-only, and clear the shipped subset via `security-review` for the **App Store** bar (higher than the beta bar). Caveat: current `RunInspectorView` presentation is developer-raw; a friendlier "why was this slow" framing is optional polish, not a blocker. |
-| Shoal Screensaver — the animation only | new thin non-DEBUG window hosting `ShoalView(showsDebugControls: false, tuning: ShoalTuning())` (defaults = shipping `ShoalConfig` constants) | Add a pref-gated `shoal-view` window scene showing the animation at defaults, no inspector. **Beta-era, not a permanent user feature** (remove/revisit by GA). Rationale: the point is tester hardware feedback ("is this smooth on your M1/Intel?") — needs **TestFlight reach**, and a benign murmuration is not a §2.1 risk, so the pref is its safe home. Clean split confirmed: `ShoalView` already parametrises `showsDebugControls`, so the animation detaches from the tuning UI without refactor. |
+| Shoal Screensaver — the animation only | new thin non-DEBUG window hosting `ShoalView(showsDebugControls: false, tuning: ShoalTuning())` (defaults = shipping `ShoalConfig` constants) | Add a pref-gated `shoal-view` window scene showing the animation at defaults, no inspector. **Beta-era, not a permanent user feature** (remove/revisit by GA). Rationale: the point is tester hardware feedback ("is this smooth on your M1/Intel?") — needs **TestFlight reach** (lost 8 Dec 2026 with the rest of Tier U: `.dmg` testers only), and a benign murmuration is not a §2.1 risk, so the pref is its safe home. Clean split confirmed: `ShoalView` already parametrises `showsDebugControls`, so the animation detaches from the tuning UI without refactor. |
 
 ### Tier V — developer tools (Section 2; Developer-ID `.dmg` beta only)
 These appear as **Section 2 of the single Diagnostics menu**, only on builds
@@ -129,9 +138,9 @@ Its item list is the union of the sections this build qualifies for — the
 gates *compound inside the single menu*, they don't spawn a second menu:
 
 ```swift
-if showDiagnosticsMenu {
+if DiagnosticsPreference.isAvailable && showDiagnosticsMenu {
     CommandMenu("Diagnostics") {
-        // Section 1 — benign, every channel ("cute things")
+        // Section 1 — benign, .dmg + DEBUG ("cute things")
         DiagnosticsUserItems(...)              // Check Health, Reveal, Open Log,
                                                // Copy Provenance, Shoal animation
                                                // (Web Inspector = toggle side-effect,
@@ -157,13 +166,14 @@ What you see, by build (toggle on):
 
 | Build | Section 1 (cute) | Section 2 (devtools) | Section 3 (harness) |
 |---|---|---|---|
-| App Store / TestFlight | ✓ Check Health, Reveal, Log, Provenance, Shoal animation (+ Web Inspector enabled ambiently) | — | — |
+| App Store / TestFlight | — (no toggle, no menu, no Web Inspector, since 8 Dec 2026; until then Section 1: Check Health, Reveal, Log, Provenance, Shoal animation, and Web Inspector ambiently) | — | — |
 | Developer-ID `.dmg` beta | ✓ | ✓ SQL browser, Shoal tuning, `/dev/info` | — |
 | Local `#if DEBUG` | ✓ | ✓ | ✓ fake-state injectors, Type Parity, Ollama pill |
 
-The App-Store constraint holds automatically: a reviewer who flips the toggle
-gets Section 1 only — the SQL browser is `exposesDebugTools`-gated inside the
-menu, so it cannot appear on their build. Toggle off → no menu at all, every
+The App-Store constraint holds automatically: a reviewer never sees the toggle
+(`isAvailable` is false on the store build, since 8 Dec 2026). Before that, a
+reviewer who flipped it got Section 1 only — the SQL browser is
+`exposesDebugTools`-gated inside the menu, so it cannot appear on their build. Toggle off → no menu at all, every
 channel.
 
 ### Menu-item mechanics — mandatory when a diagnostics window is a `Window` scene
@@ -195,8 +205,9 @@ Two settled sub-decisions from the same audit:
 - `@AppStorage("showDiagnosticsMenu")`, default `false`, a single toggle in the
   **Appearance** settings tab (alongside the existing random-project-icons
   toggle — no new tab). Helper text: "…also enables the Web Inspector" (that's
-  where Web Inspector is disclosed — it's not a menu item). Ships in every
-  channel; disclosed + off-by-default is App-Store-legal (§2.3.1 targets
+  where Web Inspector is disclosed — it's not a menu item). Shown only where
+  `DiagnosticsPreference.isAvailable` (off the App Store/TestFlight build since 8 Dec 2026). The reasoning
+  stands for when it returns: disclosed + off-by-default is App-Store-legal (§2.3.1 targets
   *hidden / dormant / auto-activating* features — a visible user toggle is none
   of those).
 - **HIG discipline (verified against Menus, DocC).** Menu items are *commands*
@@ -237,7 +248,7 @@ Phase-2 split. Never set on App Store / TestFlight.
 - Move Reveal/Open-Log/Copy-Provenance **out** of the `#if DEBUG`
   `DebugMenuActions` file so they compile in Release (re-guard only the D
   members, or split the file).
-- Gate Web Inspector on the pref (`isInspectable = showDiagnosticsMenu`).
+- Gate Web Inspector on the pref (`isInspectable = DiagnosticsPreference.isEnabled()`).
 - Add the `shoal-view` window scene (non-DEBUG, `showsDebugControls: false`) —
   **with `.commandsRemoved()`** (it ships → the Window-menu leak is user-visible).
 - Delete the standalone `#if DEBUG CommandMenu("Debug")` — it's now Section 3
@@ -309,8 +320,9 @@ Three-way split of `routes/dev.py`:
 
 ## GA sunset — this menu is beta-era furniture
 
-The Diagnostics menu exists so a keen tester on any channel (TestFlight or the
-self-expiring `.dmg` alpha) has a sanctioned place to poke around. Most of it is
+The Diagnostics menu exists so a keen `.dmg` tester has a sanctioned place to
+poke around (TestFlight testers had it too until 8 Dec 2026; one constant,
+`DiagnosticsPreference.isAvailable`, brings it back to the store build). Most of it is
 **not** a permanent user feature. Review at the Beta → GA lifecycle gate
 (`project_lifecycle_stages`):
 

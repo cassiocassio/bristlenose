@@ -9,12 +9,15 @@ import SwiftUI
 /// Behind the Diagnostics preference sit a read-only line saying what was
 /// detected (the backend, MLX on Apple silicon: no choice, the Mac sidecar has
 /// only MLX) and the interim model picker. Off, the pane is as it shipped.
+/// The store build offers no backend or model choice in either layout: it runs
+/// MLX and `large-v3-turbo` (`WhisperModelPreference`, 8 Dec 2026).
 /// Which Whisper controls the Transcription pane carries. A decision the view
 /// makes, so a helper (desktop/CLAUDE.md § Testing).
 enum TranscriptionPaneLayout: Equatable {
     /// The engine pop-up, with Whisper's status and settings under it (macOS 26+).
     case engineChoice
     /// Whisper's backend, model and status rows: nothing to choose (macOS 15 to 25).
+    /// On the store build, the status row alone (`WhisperModelPreference.isOffered`).
     case whisperOnly
     /// A build that ships no Whisper: no control offers it.
     case noWhisper
@@ -31,7 +34,8 @@ struct TranscriptionSettingsView: View {
 
     @AppStorage("whisperBackend") private var backend: String = "auto"
     // Interim model picker: fix, don't grow (docs/design-pluggable-llm-routing.md §Interim model pickers).
-    @AppStorage("whisperModel") private var model: String = "large-v3-turbo"
+    // Not offered on the store build, which always runs turbo (`WhisperModelPreference`).
+    @AppStorage(WhisperModelPreference.key) private var model: String = WhisperModelPreference.packModel
     @AppStorage(ScreenTextPreference.key)
     private var readSharedScreens: Bool = ScreenTextPreference.defaultValue
     @AppStorage(BristlenoseFlags.appleSpeechKey) private var appleSpeechFlag: Bool = true
@@ -55,22 +59,29 @@ struct TranscriptionSettingsView: View {
             case .noWhisper:
                 EmptyView()
             case .engineChoice:
-                // Behind Diagnostics: what was detected (read-only) and the
-                // model a run uses, which is still this preference and so must
-                // stay reachable. They concern Whisper, so they sit indented in
-                // the engine card rather than as peers in cards of their own.
-                // They do not dim for the engine choice: Apple's choice still
-                // falls back to Whisper, which uses the model. (They are locked
-                // while a download runs.)
+                // Behind Diagnostics: what was detected (read-only) and, where
+                // the build offers a choice, the model. They concern Whisper, so
+                // they sit indented in the engine card rather than as peers in
+                // cards of their own. They do not dim for the engine choice:
+                // Apple's choice still falls back to Whisper, which uses the
+                // model. (They are locked while a download runs.) The store
+                // build has no model choice at all, whatever Diagnostics says
+                // (`WhisperModelPreference`, owner 8 Dec 2026).
                 EngineSection {
                     if DiagnosticsPreference.isAvailable && showDiagnostics {
                         detectedBackendRow
-                        modelPicker
+                        if WhisperModelPreference.isOffered() {
+                            modelPicker
+                        }
                     }
                 }
             case .whisperOnly:
-                backendSection
-                modelSection
+                // Backend and model are DMG/Debug choices; the store build runs
+                // MLX and turbo with nothing to pick (`WhisperModelPreference`).
+                if WhisperModelPreference.isOffered() {
+                    backendSection
+                    modelSection
+                }
                 // Whisper downloads in the background from launch, so its
                 // Download Now / Stop / status row is here without the Apple
                 // choice too. Download Now is not held by the 10 GB floor.

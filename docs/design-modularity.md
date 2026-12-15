@@ -96,6 +96,8 @@ Backend selection at runtime (`BRISTLENOSE_WHISPER_BACKEND=auto`) picks whicheve
 
 ### Transcription models (large, optional)
 
+> **Superseded for the Mac App Store build (trued 15 Dec 2026).** What shipped is one Background Assets pack, `large-v3-turbo`, downloaded on demand after a size question, and on the store build it is the only model: no model choice, no Essential tier, no "Use medium model" (D16, 8 Dec 2026). The pack lives in the system's container and reaches the sidecar through `BRISTLENOSE_WHISPER_MODEL_DIR`. See `docs/design-whisper-delivery.md` §1 and §11. The table and tiers below are the pre-build plan, kept as the record.
+
 | Model | Size | Acquisition (Mac) | Acquisition (CLI) |
 |---|---|---|---|
 | `small.en` | 461 MB | **Background Assets — Essential** (downloads before first launch) | HuggingFace on first transcription |
@@ -290,7 +292,7 @@ Proposed:
 
 ## Open questions
 
-- **Whisper base model choice.** `small.en` (English only, 461 MB) or `small` (multilingual, 480 MB)? For alpha friends, `small.en` is fine — they're English-speaking. For public beta with multi-language UI, default to `small` and offer `small.en` as a download for English-only users who want the ~5 % accuracy bump.
+- **Whisper base model choice.** _Closed for the store build 8 Dec 2026: `large-v3-turbo` only (`docs/design-whisper-delivery.md` §11 D16)._ `small.en` (English only, 461 MB) or `small` (multilingual, 480 MB)? For alpha friends, `small.en` is fine — they're English-speaking. For public beta with multi-language UI, default to `small` and offer `small.en` as a download for English-only users who want the ~5 % accuracy bump.
 - ~~**PII asset-pack Python-packages-as-data problem.**~~ **Closed 12 Sep 2026 by measurement.** The wheel-archive asset pack and its `sys.path` startup hook were designed for a ~100 MB dependency that measured **33 MB** in the built sidecar. The code is now simply bundled; only the 425 MB `en_core_web_lg` model is acquired on demand, and a model is data, which is what Background Assets is actually for. See [design-redact-pii.md](design-redact-pii.md).
 - **Snap optional extras.** Snap strict confinement makes `pip install --user` awkward. Either add every optional component to the snap base (defeats the point) or design a confinement-compatible opt-in mechanism. Defer to post-100-days.
 - **App Store reviewer stance on Background Assets for PII ML models.** Apple may flag a 500 MB spaCy model as "non-public ML model of user-controlled inference." Worth a spike before committing the public-beta design.

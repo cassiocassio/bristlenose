@@ -100,7 +100,8 @@ fails if one loses it, so the list below and the code stay in step.
 | `bristlenose/utils/hardware.py` `recommended_whisper_backend`, `recommended_whisper_model` | Whisper backend by chip + MLX; model size by RAM | catalogue transcription `BackendOption` + eligibility |
 | `bristlenose/stages/s05_transcribe.py` `_resolve_backend`, `MLX_REPO_FOR_MODEL` | `auto` → mlx / faster-whisper; short name → mlx-community repo | catalogue transcription `ModelOption.id` |
 | `desktop/…/LLMProvider.swift` `defaultModel`, `availableModels`, `OllamaCatalog` (`curated`, `recommendedTag`, `tagForRAM`) | desktop picker lists; the Ollama default by RAM (≥32 → 26b, else e4b, which `fits` dims under 16 GB; owner's tiers, 28 Nov 2026) | catalogue, read rather than mirrored |
-| `desktop/…/TranscriptionSettingsView.swift` `@AppStorage("whisperModel")` | desktop Whisper default | catalogue |
+| `desktop/…/TranscriptionSettingsView.swift` `@AppStorage(WhisperModelPreference.key)` | desktop Whisper picker; Developer-ID `.dmg` and Debug only since 8 Dec 2026 | catalogue |
+| `desktop/…/WhisperModelPreference.swift` `effective` | desktop Whisper default `large-v3-turbo`; the store build's one model, a stored choice ignored there (8 Dec 2026) | catalogue |
 
 The catalogue (`bristlenose/pipeline_view/catalogue.py` + `eligibility.py`) is
 not on this list: it is the **destination**. It already carries the curated
@@ -156,9 +157,9 @@ Every row below is a site that must be hand-edited when a model retires or a fac
 |---|---|---|
 | `config.py` `whisper_model` | default `large-v3-turbo` | transcription `BackendOption.models` default |
 | `s05_transcribe.py` `MLX_REPO_FOR_MODEL` / `_mlx_model_name` | hardcoded short → `mlx-community/...` repo map | `ModelOption.id` per transcription backend |
-| `s05_transcribe.py` `transcribe_mlx` | bakes `path_or_hf_repo`; **still ignores** `BRISTLENOSE_WHISPER_MODEL_DIR` (only faster-whisper reads it, checked 11 Oct 2026) | catalogue + host-aware / bundled-model resolution |
+| `s05_transcribe.py` `transcribe_mlx` | bakes `path_or_hf_repo`; **still ignores** `BRISTLENOSE_WHISPER_MODEL_DIR` (only faster-whisper reads it, checked 11 Oct 2026). _Superseded by the Background Assets work (merged 18 Nov 2026): the MLX path resolves it through `preflight/whisper.py` `local_model_dir`._ | catalogue + host-aware / bundled-model resolution |
 | `utils/hardware.py` `recommended_whisper_backend` / `recommended_whisper_model` | chip + MLX → backend; RAM → model size | catalogue transcription eligibility |
-| `TranscriptionSettingsView.swift:9` | desktop default `large-v3-turbo` | generated `models.json` |
+| `WhisperModelPreference.swift` `packModel` | desktop default `large-v3-turbo` (was `TranscriptionSettingsView.swift:9` until 8 Dec 2026) | generated `models.json` |
 | `pipeline_view/catalogue.py` transcription `BackendOption` | `models=[]` (no model-level granularity yet) | **THE home — populate it** |
 
 **E · Local (Ollama) model selection** — added 11 Oct 2026; six definitions, see [§Interim model pickers](#interim-model-pickers-fix-dont-grow)

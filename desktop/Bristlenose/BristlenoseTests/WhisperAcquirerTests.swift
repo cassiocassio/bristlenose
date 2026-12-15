@@ -787,13 +787,14 @@ final class VerdictQueue: @unchecked Sendable {
             channel: .appStoreOrTestFlight, killSwitchOn: true, defaults: defaults(model: model))
     }
 
-    /// The whole decision at the call site: Background Assets only for the pack's model, in a build
-    /// that has it, while it is usable.
-    @Test func onlyThePacksModelInABuildThatHasItGetsBackgroundAssets() {
+    /// The whole decision at the call site: on the store build the model is always the pack's, so
+    /// Background Assets is used whenever this build has it and it is usable, whatever an earlier
+    /// build stored (8 Dec 2026: no model choice on the store build).
+    @Test func theStoreBuildGetsBackgroundAssetsWhateverModelWasStored() {
         #expect(kind(model: nil) == .backgroundAssets, "unset is the default turbo")
         #expect(kind(model: "large-v3-turbo") == .backgroundAssets)
-        #expect(kind(model: "small") == .sidecarFetch, "another model is not the app's to deliver")
-        #expect(kind(model: "org/custom") == .sidecarFetch)
+        #expect(kind(model: "small") == .backgroundAssets, "a stored model is ignored on the store build")
+        #expect(kind(model: "org/custom") == .backgroundAssets)
         #expect(kind(model: nil, compiledIn: false) == .sidecarFetch, "this build has no adapter")
         #expect(kind(model: nil, usable: false) == .sidecarFetch, "it failed in this launch")
     }
@@ -828,8 +829,37 @@ final class VerdictQueue: @unchecked Sendable {
         }
         for no in ["small", "large-v3", "org/custom"] {
             d.set(no, forKey: "whisperModel")
-            #expect(WhisperDownloadModel.chosenModelIsPackModel(d) == false, "\(no)")
+            #expect(WhisperDownloadModel.chosenModelIsPackModel(d, channel: .developerID) == false, "\(no)")
+            #expect(WhisperDownloadModel.chosenModelIsPackModel(d, channel: .appStoreOrTestFlight) == true,
+                    "\(no) is ignored on the store build")
         }
+        d.removePersistentDomain(forName: suite)
+    }
+
+    /// One model on the store build, the stored choice elsewhere (8 Dec 2026).
+    @Test func theStoreBuildAlwaysRunsTurbo() {
+        let suite = "bn-model-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: suite)!
+        d.set("tiny", forKey: WhisperModelPreference.key)
+        #expect(WhisperModelPreference.isOffered(.appStoreOrTestFlight) == false)
+        #expect(WhisperModelPreference.effective(d, channel: .appStoreOrTestFlight) == "large-v3-turbo")
+        #expect(WhisperModelPreference.effective(d, channel: .developerID) == "tiny")
+        #expect(WhisperModelPreference.effective(d, channel: .debug) == "tiny")
+
+        // And the run hears it: the store build says turbo out loud, even with nothing stored.
+        var env: [String: String] = [:]
+        BristlenoseShared.overlayPreferences(into: &env, defaults: d, channel: .appStoreOrTestFlight)
+        #expect(env["BRISTLENOSE_WHISPER_MODEL"] == "large-v3-turbo")
+        env = [:]
+        BristlenoseShared.overlayPreferences(into: &env, defaults: d, channel: .developerID)
+        #expect(env["BRISTLENOSE_WHISPER_MODEL"] == "tiny")
+        d.removeObject(forKey: WhisperModelPreference.key)
+        env = [:]
+        BristlenoseShared.overlayPreferences(into: &env, defaults: d, channel: .developerID)
+        #expect(env["BRISTLENOSE_WHISPER_MODEL"] == nil, "nothing stored, nothing said, off the store build")
+        env = [:]
+        BristlenoseShared.overlayPreferences(into: &env, defaults: d, channel: .appStoreOrTestFlight)
+        #expect(env["BRISTLENOSE_WHISPER_MODEL"] == "large-v3-turbo")
         d.removePersistentDomain(forName: suite)
     }
 }

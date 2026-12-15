@@ -103,15 +103,15 @@ struct MenuCommands: Commands {
         }
 
         // Diagnostics menu — gated by the `showDiagnosticsMenu` preference
-        // (Appearance settings; off by default, on in local DEBUG builds), so
-        // a keen tester on ANY channel can opt into the poke-around tools.
+        // (Appearance settings; off by default in every build), offered only
+        // where `DiagnosticsPreference.isAvailable`: the Developer-ID .dmg and
+        // local DEBUG. Since 8 Dec 2026 the whole menu, toggle included, is off
+        // the App Store/TestFlight build; that one constant brings it back.
         // Contents compound by build inside the one menu: Section 1 (user
-        // diagnostics) ships everywhere; Section 2 (devtools — the SQLAdmin
-        // browser) only where `exposesDebugTools` (local DEBUG + Developer-ID
-        // .dmg beta, never App Store/TestFlight); Section 3 (fake-state
-        // harness) is `#if DEBUG` only. See docs/design-diagnostics-menu.md.
-        // Since 8 Dec 2026 the whole menu is off the App Store build
-        // (`DiagnosticsPreference.isAvailable`).
+        // diagnostics) wherever the menu shows; Section 2 (devtools — the
+        // SQLAdmin browser) only where `exposesDebugTools`; Section 3
+        // (fake-state harness) is `#if DEBUG` only. See
+        // docs/design-diagnostics-menu.md.
         if DiagnosticsPreference.isAvailable && showDiagnosticsMenu {
             CommandMenu("Diagnostics") {
                 DiagnosticsMenuContent(

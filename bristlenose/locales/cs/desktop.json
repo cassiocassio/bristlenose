@@ -1498,6 +1498,7 @@
     "anotherMac": "jiném Macu",
     "todayAt": "dnes v {{time}}",
     "newerRow": "Vyžaduje novější Bristlenose",
+    "needsUpdatingRow": "Vyžaduje aktualizaci",
     "developmentRow": "Aktualizováno vývojovou verzí",
     "titleRelease": "Otevřeno v Bristlenose {{version}}",
     "titleReleaseCLI": "Otevřeno v Bristlenose {{version}} pro příkazový řádek",

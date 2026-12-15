@@ -1367,6 +1367,7 @@
     "anotherMac": "另一部 Mac",
     "todayAt": "今天 {{time}}",
     "newerRow": "需要較新版本的 Bristlenose",
+    "needsUpdatingRow": "需要更新",
     "developmentRow": "已由開發版本更新",
     "titleRelease": "已由 Bristlenose {{version}} 開啟",
     "titleReleaseCLI": "已由命令列版 Bristlenose {{version}} 開啟",

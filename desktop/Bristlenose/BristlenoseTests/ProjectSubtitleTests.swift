@@ -25,7 +25,8 @@ import Testing
         lastRunAt: Date? = nil,
         missingCount: Int = 0,
         unanalysedCount: Int = 0,
-        importBatch: (done: Int, total: Int)? = nil
+        importBatch: (done: Int, total: Int)? = nil,
+        needsUpdating: Bool = false
     ) -> SubtitleVariant {
         ProjectSubtitle.resolve(
             availability: availability,
@@ -35,6 +36,7 @@ import Testing
             exportingReport: exportingReport,
             copy: copy,
             importBatch: importBatch,
+            needsUpdating: needsUpdating,
             lastRunAt: lastRunAt,
             missingCount: missingCount,
             unanalysedCount: unanalysedCount
@@ -60,6 +62,50 @@ import Testing
         #expect(resolve(addingCount: 2, exportingReport: true) == .addingInterviews(count: 2))
         #expect(resolve(availability: .cantFind(reason: .moved), exportingReport: true)
                 == .cantFind(reason: .moved))
+    }
+
+    // MARK: - Needs updating (owner, 14 Dec 2026)
+
+    /// A study this beta would update, asked about and not yet opened, says so on its row in
+    /// place of its other resting lines: its deltas, a stopped or partial run, nothing at all.
+    @Test func needsUpdatingTakesTheRestingLine() {
+        #expect(resolve(needsUpdating: true) == .needsUpdating)
+        #expect(resolve(pipelineState: .ready(aDate), missingCount: 2,
+                        needsUpdating: true) == .needsUpdating)
+        #expect(resolve(pipelineState: .stopped(stagesComplete: []), needsUpdating: true)
+                == .needsUpdating)
+        #expect(resolve(pipelineState: .ready(aDate)) == .placeholder, "and only when told")
+    }
+
+    /// What is happening now, and a failure that says more, keep their lines (review,
+    /// 14 Dec): a run, the acknowledgement of a drop onto the row, a failed run's door, and
+    /// an update that was accepted but whose server then failed to start.
+    @Test func needsUpdatingYieldsToActivityAndFailures() {
+        #expect(resolve(pipelineState: .running, needsUpdating: true) == .running)
+        #expect(resolve(pipelineState: .queued(position: 1), needsUpdating: true)
+                == .queued(position: 1))
+        #expect(resolve(addingCount: 2, needsUpdating: true) == .addingInterviews(count: 2))
+        #expect(resolve(exportingReport: true, needsUpdating: true) == .exportingReport)
+        #expect(resolve(pipelineState: .failed(.passthrough("x"), category: .unknown),
+                        needsUpdating: true)
+                == .failed(message: .passthrough("x"), category: .unknown))
+        #expect(resolve(availability: .cantFind(reason: .moved), needsUpdating: true)
+                == .cantFind(reason: .moved))
+        let crashedAfterUpdate = ProjectSubtitle.resolve(
+            availability: .ready, pipelineState: .ready(aDate), isStopping: false,
+            addingCount: nil, exportingReport: false, copy: nil, importBatch: nil,
+            needsUpdating: true, serveFailedToStart: true, lastRunAt: nil,
+            missingCount: 0, unanalysedCount: 0)
+        if case .failed = crashedAfterUpdate {} else {
+            Issue.record("a server that failed to start says so, got \(crashedAfterUpdate)")
+        }
+    }
+
+    /// The warning glyph, with no door: the label is the whole fact, and selecting the row
+    /// is the way on.
+    @Test func needsUpdatingIsAWarningWithNoDoor() {
+        #expect(SubtitleVariant.needsUpdating.glyphKind == .warning)
+        #expect(SubtitleVariant.needsUpdating.glyphAction == .none)
     }
 
     // MARK: - Tier 1 — availability outranks ALL activity (18 Jun ruling)

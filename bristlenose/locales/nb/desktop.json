@@ -1417,6 +1417,7 @@
     "anotherMac": "en annen Mac",
     "todayAt": "i dag kl. {{time}}",
     "newerRow": "Krever en nyere Bristlenose",
+    "needsUpdatingRow": "Må oppdateres",
     "developmentRow": "Oppdatert av en utviklingsversjon",
     "titleRelease": "Åpnet med Bristlenose {{version}}",
     "titleReleaseCLI": "Åpnet med Bristlenose {{version}} for kommandolinjen",

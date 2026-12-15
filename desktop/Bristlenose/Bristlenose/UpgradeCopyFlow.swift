@@ -534,3 +534,45 @@ enum CopyWriteProbe {
         }
     }
 }
+
+/// Where the window goes after Cancel at "Work on a copy of this project?": back where it was
+/// before the study that asked was selected (owner, 14 Dec 2026,
+/// `docs/mockups/beta-copy-needs-updating.html`). Never the study that asked, which would only
+/// ask again, nor another study waiting to be updated, which would ask at once and could pass
+/// the question back and forth; nothing that has gone from the sidebar meanwhile; with nothing
+/// left, no selection (the empty window's "Drop a folder…" pane).
+enum UpgradeCancelReturn {
+    static func selection(before: Set<SidebarSelection>, asked: UUID, projects: Set<UUID>,
+                          folders: Set<UUID>, needsUpdating: Set<UUID>) -> Set<SidebarSelection> {
+        before.filter { item in
+            switch item {
+            case .project(let id):
+                return id != asked && projects.contains(id) && !needsUpdating.contains(id)
+            case .folder(let id): return folders.contains(id)
+            }
+        }
+    }
+
+    /// Whether the window is still with the study that asked: selecting it, a row that has
+    /// gone (the copy's, after a copy failed or was cancelled), or nothing. Someone who chose
+    /// another row while a copy ran has moved on, and Cancel leaves them there.
+    static func stillWith(asked: UUID, selection: Set<SidebarSelection>,
+                          projects: Set<UUID>) -> Bool {
+        selection.allSatisfy { item in
+            if case .project(let id) = item { return id == asked || !projects.contains(id) }
+            return false
+        }
+    }
+
+    /// One selection change. The question's handler can run before or after the selection's
+    /// own in the same update; either way the selection before the current one is
+    /// recoverable: `from` if this change is already recorded, else the recorded `to`.
+    struct Change {
+        var from: Set<SidebarSelection> = []
+        var to: Set<SidebarSelection> = []
+
+        func before(current: Set<SidebarSelection>) -> Set<SidebarSelection> {
+            to == current ? from : to
+        }
+    }
+}

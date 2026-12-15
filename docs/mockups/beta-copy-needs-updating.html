@@ -1,0 +1,226 @@
+<!doctype html>
+<!-- 2026-12-14 BUILT (owner: "build it"): question 3 from the Work on a Copy walk, as the owner framed it on 14 Dec (the modal is the decision point; Cancel puts you back where you were; the row then reads "Needs updating"). Quick-mode native approximation; awaiting owner review. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work on a Copy: Cancel, and a row that needs updating</title>
+<style>
+  :root{
+    --sf:-apple-system,"SF Pro Text",system-ui,sans-serif;
+    --mono:ui-monospace,Menlo,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;
+    --blue:#0A84FF; --orange:#FF9F0A;
+    --label:rgba(0,0,0,.85); --secondary:rgba(0,0,0,.5); --tertiary:rgba(0,0,0,.3);
+    --win:#fff; --sb:#f2f2f4; --sel:rgba(0,0,0,.07); --hair:rgba(0,0,0,.1);
+    --pop:rgba(246,246,246,.97); --btn:rgba(0,0,0,.06); --track:rgba(0,0,0,.1);
+  }
+  body.dark{
+    --label:rgba(255,255,255,.92); --secondary:rgba(255,255,255,.55); --tertiary:rgba(255,255,255,.32);
+    --win:#1e1e20; --sb:#2a2a2d; --sel:rgba(255,255,255,.1); --hair:rgba(255,255,255,.12);
+    --pop:rgba(44,44,46,.97); --btn:rgba(255,255,255,.12); --track:rgba(255,255,255,.14);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:var(--sf);color:#fff;-webkit-font-smoothing:antialiased;padding:28px 24px 90px;
+    background:radial-gradient(120% 120% at 20% 0%,#6a86b8,#3a4a6b 60%,#232a3d)}
+  body.dark{background:radial-gradient(120% 120% at 20% 0%,#2b3340,#1a1d24 60%,#0e1014)}
+  h1{font-size:19px;font-weight:600;margin:0 0 4px}
+  h2{font-size:16px;font-weight:600;margin:42px 0 6px}
+  .sub{font-size:12.5px;line-height:1.55;color:rgba(255,255,255,.78);max-width:82ch;margin:0 0 8px}
+  .sub b{color:#fff}
+  code{font-family:var(--mono);font-size:11.5px;background:rgba(255,255,255,.12);padding:1px 4px;border-radius:4px}
+  .chrome{display:flex;gap:8px;margin:14px 0 10px}
+  .chrome button{font:12px/1 var(--sf);padding:6px 11px;border-radius:7px;border:.5px solid rgba(255,255,255,.35);
+    background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+  .chrome button.on{background:#fff;color:#1d1d1f}
+  .key{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:12px;color:rgba(255,255,255,.72);margin:0 0 6px}
+  .key i{display:inline-block;width:24px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+  .key i.art{background:rgba(255,255,255,.9)}
+  .key i.com{border-left:3px solid rgba(255,255,255,.6);
+    background:repeating-linear-gradient(135deg,rgba(255,255,255,.22) 0 3px,transparent 3px 6px)}
+
+  .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-top:14px}
+  .frame{flex:none}
+  .cap{font-family:var(--mono);font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.66);margin:0 0 6px}
+  .cap b{color:#fff;font-weight:600}
+
+  /* window */
+  .win{width:440px;height:300px;background:var(--win);border-radius:11px;overflow:hidden;position:relative;
+    box-shadow:0 14px 38px rgba(0,0,0,.35);display:grid;grid-template-columns:168px 1fr;color:var(--label)}
+  .side{background:var(--sb);padding:34px 0 0;border-right:.5px solid var(--hair)}
+  .lights{position:absolute;left:12px;top:12px;display:flex;gap:7px}
+  .lights i{width:11px;height:11px;border-radius:50%;background:#ff5f57}
+  .lights i:nth-child(2){background:#febc2e}.lights i:nth-child(3){background:#28c840}
+  .sec{font-size:10px;font-weight:600;color:var(--tertiary);padding:6px 12px 4px}
+  .p{display:flex;gap:7px;align-items:center;height:38px;padding:0 12px;white-space:nowrap;overflow:hidden}
+  .p .dot{width:16px;height:16px;border-radius:4px;background:var(--blue);opacity:.75;flex:none}
+  .p .tx{display:flex;flex-direction:column;min-width:0}
+  .p .n{font-size:12.5px}
+  .p .s{font-size:10.5px;color:var(--secondary);display:flex;gap:3px;align-items:center}
+  .p .warn{color:var(--orange);font-size:10px}
+  .p.sel{background:var(--sel);margin:0 6px;border-radius:6px;padding:0 6px}
+  .p.sel .n{color:var(--blue);font-weight:500}
+  .p.drop{outline:2px solid var(--blue);outline-offset:-2px;border-radius:6px;margin:0 6px;padding:0 6px}
+  .detail{position:relative;display:flex;flex-direction:column}
+  .title{height:38px;display:flex;flex-direction:column;justify-content:center;padding-left:14px;border-bottom:.5px solid var(--hair)}
+  .title .t{font-size:13px;font-weight:600}
+  .title .s{font-size:10.5px;color:var(--secondary)}
+  .pane{flex:1;display:flex;align-items:center;justify-content:center;padding:16px}
+  .report{padding:12px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px;align-content:start;width:100%}
+  .report div{border:.5px solid var(--hair);border-radius:8px;padding:10px 6px;font-size:17px;text-align:center}
+  .report div small{display:block;font-size:9.5px;color:var(--secondary);margin-top:2px}
+  .bar{width:150px;height:4px;border-radius:2px;background:var(--track);overflow:hidden;position:relative}
+  .bar i{position:absolute;top:0;bottom:0;width:40%;border-radius:2px;background:var(--blue);animation:slide 1.4s ease-in-out infinite}
+  @keyframes slide{0%{left:-40%}100%{left:100%}}
+  @media (prefers-reduced-motion:reduce){.bar i{animation:none;left:30%}}
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.18)}
+  .ghost{position:absolute;left:188px;top:150px;font-size:11px;padding:4px 8px;border-radius:6px;background:rgba(10,132,255,.85);color:#fff;
+    box-shadow:0 6px 16px rgba(0,0,0,.3);transform:rotate(-3deg)}
+
+  /* alert (macOS 26 SwiftUI .alert: icon, bold title, body, stacked buttons) */
+  .alert{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:236px;background:var(--pop);
+    border-radius:14px;padding:16px 14px 12px;text-align:center;box-shadow:0 16px 40px rgba(0,0,0,.35);
+    border:.5px solid var(--hair);color:var(--label);z-index:3}
+  .alert .icon{width:46px;height:46px;border-radius:11px;margin:0 auto 9px;
+    background:linear-gradient(160deg,#5ac8fa,#0a60ff);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+  .alert h3{font:600 12.5px/1.3 var(--sf);margin:0 0 6px}
+  .alert p{font:10.5px/1.4 var(--sf);margin:0 0 10px}
+  .alert .b{display:block;width:100%;font:11.5px/1 var(--sf);padding:7px 0;border-radius:7px;margin-top:5px;
+    background:var(--btn);color:var(--label)}
+  .alert .b.def{background:var(--blue);color:#fff}
+
+  /* commentary: hatched edge band, never behind text */
+  .com{margin-top:16px;max-width:1150px;border:7px solid transparent;border-left:3px solid rgba(255,255,255,.6);
+    background:linear-gradient(#2f3b55,#2f3b55) padding-box,
+      repeating-linear-gradient(135deg,rgba(255,255,255,.28) 0 5px,transparent 5px 10px) border-box;
+    padding:12px 16px;font-size:12.5px;line-height:1.55;color:rgba(255,255,255,.88)}
+  body.dark .com{background:linear-gradient(#1c2028,#1c2028) padding-box,
+      repeating-linear-gradient(135deg,rgba(255,255,255,.2) 0 5px,transparent 5px 10px) border-box}
+  .com .lab{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  .com b{color:#fff}
+  .com ul,.com ol{margin:6px 0;padding-left:20px}
+  .com table{border-collapse:collapse;margin:8px 0;font-size:12px}
+  .com td,.com th{border:.5px solid rgba(255,255,255,.25);padding:4px 8px;text-align:left;vertical-align:top}
+  .new{background:rgba(255,159,10,.28);border-radius:3px;padding:0 2px}
+</style></head>
+<body>
+<h1>Work on a Copy: Cancel, and a row that needs updating</h1>
+<p class="sub">Question 3 as you framed it on 14 Dec. The modal is the decision point and stays as it is. Cancel puts you back where you were, and afterwards the study's row says <b>Needs updating</b>. This only ever happens in the .dmg beta and Debug builds; the App Store build updates without asking. Native approximation, quick mode. Every word in a frame is a shipped string unless it is marked <span class="new" style="color:#fff">like this</span>, which means new copy that needs your approval.</p>
+<div class="chrome"><button id="lt" class="on">Light</button><button id="dk">Dark</button></div>
+<div class="key"><span><i class="art"></i>What ships (the artefact)</span><span><i class="com"></i>Commentary (not the product)</span></div>
+
+<!-- ============================ Route 1 ============================ -->
+<h2>1. A study that was already in the sidebar</h2>
+<p class="sub">“Interviews” was analysed before you installed this beta. You're reading “Pilot study” and click “Interviews”.</p>
+<div class="row">
+  <div class="frame"><p class="cap"><b>1 · before</b>: reading Pilot study</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Interviews</span></span></div>
+        <div class="p sel"><i class="dot"></i><span class="tx"><span class="n">Pilot study</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Diary study</span></span></div></div>
+      <div class="detail"><div class="title"><span class="t">Pilot study</span><span class="s">5 Sessions · 41m</span></div>
+        <div class="pane" style="align-items:flex-start;padding:0"><div class="report"><div>5<small>sessions</small></div><div>41m<small>of sessions</small></div><div>52<small>quotes</small></div><div>11<small>themes</small></div></div></div></div></div></div>
+  <div class="frame"><p class="cap"><b>2 · click Interviews</b>: the usual bar</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div>
+        <div class="p sel"><i class="dot"></i><span class="tx"><span class="n">Interviews</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Pilot study</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Diary study</span></span></div></div>
+      <div class="detail"><div class="title"><span class="t">Interviews</span><span class="s">8 Sessions · 28m</span></div>
+        <div class="pane"><div class="bar"><i></i></div></div></div></div></div>
+  <div class="frame"><p class="cap"><b>3 · the question</b>: unchanged</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div>
+        <div class="p sel"><i class="dot"></i><span class="tx"><span class="n">Interviews</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Pilot study</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Diary study</span></span></div></div>
+      <div class="detail"><div class="title"><span class="t">Interviews</span><span class="s">8 Sessions · 28m</span></div><div class="pane"></div></div>
+      <div class="dim"></div>
+      <div class="alert"><div class="icon"></div><h3>Work on a copy of this project?</h3>
+        <p>This 0.50.0 beta will update “Interviews”, and earlier versions of Bristlenose won’t open it after that. A copy leaves the original as it is.</p>
+        <span class="b def">Work on a Copy</span><span class="b">Update This Project</span><span class="b">Cancel</span></div></div></div>
+</div>
+<div class="row">
+  <div class="frame"><p class="cap"><b>4 · after Cancel</b>: back where you were</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Interviews</span><span class="s"><span class="warn">▲</span><span class="new">Needs updating</span></span></span></div>
+        <div class="p sel"><i class="dot"></i><span class="tx"><span class="n">Pilot study</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Diary study</span></span></div></div>
+      <div class="detail"><div class="title"><span class="t">Pilot study</span><span class="s">5 Sessions · 41m</span></div>
+        <div class="pane" style="align-items:flex-start;padding:0"><div class="report"><div>5<small>sessions</small></div><div>41m<small>of sessions</small></div><div>52<small>quotes</small></div><div>11<small>themes</small></div></div></div></div></div></div>
+  <div class="frame"><p class="cap"><b>5 · click Interviews again</b>: frames 2 and 3 again</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div>
+        <div class="p sel"><i class="dot"></i><span class="tx"><span class="n">Interviews</span><span class="s"><span class="warn">▲</span><span class="new">Needs updating</span></span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Pilot study</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Diary study</span></span></div></div>
+      <div class="detail"><div class="title"><span class="t">Interviews</span><span class="s">8 Sessions · 28m</span></div><div class="pane"></div></div>
+      <div class="dim"></div>
+      <div class="alert"><div class="icon"></div><h3>Work on a copy of this project?</h3>
+        <p>This 0.50.0 beta will update “Interviews”, and earlier versions of Bristlenose won’t open it after that. A copy leaves the original as it is.</p>
+        <span class="b def">Work on a Copy</span><span class="b">Update This Project</span><span class="b">Cancel</span></div></div></div>
+</div>
+<div class="com"><span class="lab">Commentary</span><br>
+<b>What changes from today.</b>
+<ol>
+<li><b>Frames 2 and 3 are today's behaviour.</b> The bar is the one every project switch shows. Then the study's server starts, sees the old format and refuses, and the modal appears over a blank pane. With the spare server the start takes about half a second (measured 5 Nov); the time to the refusal hasn't been measured.</li>
+<li><b>Cancel restores the previous selection</b>, so the content you were reading comes back (frame 4). Today the clicked row stays selected over a blank pane. If nothing was selected before, you land on the empty window's “Drop a folder…” pane.</li>
+<li><b>The row then reads “Needs updating”</b> with the warning glyph, the same orange triangle and caption as “Needs a newer Bristlenose”. It replaces the date until the study is updated or the app quits.</li>
+<li><b>Selecting it again asks again</b> (frame 5). That's how the code reads; it hasn't been walked yet.</li>
+<li><b>Work on a Copy or Update This Project clears the label.</b> The copy flow is unchanged.</li>
+</ol>
+<b>Two decisions for you:</b>
+<ul>
+<li><b>Does the label survive a relaunch?</b> The app only knows the study needs updating once it has tried to open it, and it keeps that in memory. <b>Recommend: memory only.</b> After a relaunch the row goes back to its date until it's clicked, which asks anyway. Saving the label in the project list would keep the warning, but it could be wrong if the study is updated somewhere else, for example by the command line, which never asks.</li>
+<li><b>Is the glyph clickable?</b> On “Needs a newer Bristlenose” and on a failed run, the glyph opens a details popover. <b>Recommend: a plain glyph here,</b> which departs from that sibling. The newer-study popover explains a dead end (which version made it, what to install). Here there's nothing to add to the label, and clicking the row brings back the question, which is the way on. Following the sibling would mean a popover repeating the modal's own sentence.</li>
+</ul></div>
+
+<!-- ============================ Route 2 ============================ -->
+<h2>2. A study dropped into the sidebar</h2>
+<p class="sub">You drop “Field visits”, an older study analysed by a release, onto the sidebar while reading “Pilot study”.</p>
+<div class="row">
+  <div class="frame"><p class="cap"><b>1 · drop</b>: the new row is selected</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div>
+        <div class="p sel"><i class="dot"></i><span class="tx"><span class="n">Field visits</span><span class="s">&nbsp;</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Interviews</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Pilot study</span></span></div></div>
+      <div class="detail"><div class="title"><span class="t">Field visits</span></div>
+        <div class="pane"><div class="bar"><i></i></div></div></div></div></div>
+  <div class="frame"><p class="cap"><b>2 · the question</b>: unchanged</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div>
+        <div class="p sel"><i class="dot"></i><span class="tx"><span class="n">Field visits</span><span class="s">&nbsp;</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Interviews</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Pilot study</span></span></div></div>
+      <div class="detail"><div class="title"><span class="t">Field visits</span></div><div class="pane"></div></div>
+      <div class="dim"></div>
+      <div class="alert"><div class="icon"></div><h3>Work on a copy of this project?</h3>
+        <p>This 0.50.0 beta will update “Field visits”, and earlier versions of Bristlenose won’t open it after that. A copy leaves the original as it is.</p>
+        <span class="b def">Work on a Copy</span><span class="b">Update This Project</span><span class="b">Cancel</span></div></div></div>
+  <div class="frame"><p class="cap"><b>3 · after Cancel</b>: the add is undone</p>
+    <div class="win"><div class="lights"><i></i><i></i><i></i></div>
+      <div class="side"><div class="sec">Projects</div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Interviews</span></span></div>
+        <div class="p sel"><i class="dot"></i><span class="tx"><span class="n">Pilot study</span></span></div>
+        <div class="p"><i class="dot"></i><span class="tx"><span class="n">Diary study</span></span></div></div>
+      <div class="detail"><div class="title"><span class="t">Pilot study</span><span class="s">5 Sessions · 41m</span></div>
+        <div class="pane" style="align-items:flex-start;padding:0"><div class="report"><div>5<small>sessions</small></div><div>41m<small>of sessions</small></div><div>52<small>quotes</small></div><div>11<small>themes</small></div></div></div></div></div></div>
+</div>
+<div class="com"><span class="lab">Commentary</span><br>
+<b>Cancel abandons the add</b>, as you described: the dropped row goes, the previous selection and its content come back, and the sidebar is as it was before the drop. No label, because there's no row to carry it.
+<ul>
+<li><b>Only a row the same drop made is removed.</b> Dropping a folder that's already in the sidebar selects its existing row. Cancel then behaves as in route 1: the row stays, labelled. The app has to remember which row the drop made, and forget it once you answer or move on.</li>
+<li><b>A drop onto an empty New Project row</b> turns that row into the study. As built (14 Dec), Cancel keeps it as the study's row, reading Needs updating, like a study that was already in the sidebar. Turning it back into the empty row would mean undoing its folder, name and study id, which is more machinery than this case earns.</li>
+<li><b>A study moved to a new place</b> and dropped from there re-points its existing row, so Cancel leaves it in the sidebar, labelled, as in route 1.</li>
+</ul>
+<b>Not changing:</b> the modal's words and buttons, the copy flow after Work on a Copy, and the App Store build, which never asks.<br>
+<table><tr><th>New string (needs approval, then 21 locales)</th><th>Words</th><th>Beside</th></tr>
+<tr><td><code>desktop.studyStartup.needsUpdatingRow</code></td><td>Needs updating</td><td>“Needs a newer Bristlenose” (<code>newerRow</code>)</td></tr></table>
+Everything else in these frames is shipped.</div>
+
+<script>
+  const lt=document.getElementById('lt'),dk=document.getElementById('dk');
+  lt.onclick=()=>{document.body.classList.remove('dark');lt.classList.add('on');dk.classList.remove('on')};
+  dk.onclick=()=>{document.body.classList.add('dark');dk.classList.add('on');lt.classList.remove('on')};
+</script>
+</body></html>

@@ -55,6 +55,9 @@ enum SidebarSubtitleText {
             // 240pt sidebar; German is the long one (the row truncates, the
             // popover says it whole).
             return i18n.t("desktop.pipeline.diagnostic.header.reportError")
+        case .needsUpdating:
+            // Beside "Needs a newer Bristlenose" (`newerRow`), the other half of the pair.
+            return i18n.t("desktop.studyStartup.needsUpdatingRow")
         case .stopping, .running, .queued, .stopped, .partial, .unreachable,
              .addingInterviews, .exportingReport, .preparingSignals, .copying, .importingBatch,
              .readingScreens, .codingQuotes, .copyCancelling, .waitingForWhisper:
@@ -229,7 +232,7 @@ enum SidebarSubtitleText {
         case .waitingForWhisper:
             return i18n.t("desktop.chrome.pipeline.waitingForWhisper")
         case .cantFind, .failed, .failedDiagnostic, .completedPartial, .reportError,
-             .runUsage, .autocodeEnded, .ready, .deltaOnly, .placeholder:
+             .needsUpdating, .runUsage, .autocodeEnded, .ready, .deltaOnly, .placeholder:
             return nil
         }
     }

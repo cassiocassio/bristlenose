@@ -1417,6 +1417,7 @@
     "anotherMac": "başka bir Mac",
     "todayAt": "bugün saat {{time}}",
     "newerRow": "Daha yeni bir Bristlenose gerekiyor",
+    "needsUpdatingRow": "Güncellenmesi gerekiyor",
     "developmentRow": "Bir geliştirme sürümü tarafından güncellendi",
     "titleRelease": "Bristlenose {{version}} ile açıldı",
     "titleReleaseCLI": "Komut satırı için Bristlenose {{version}} ile açıldı",

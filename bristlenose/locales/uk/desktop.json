@@ -1517,6 +1517,7 @@
     "anotherMac": "іншому Mac",
     "todayAt": "сьогодні о {{time}}",
     "newerRow": "Потрібна новіша версія Bristlenose",
+    "needsUpdatingRow": "Потрібно оновити",
     "developmentRow": "Оновлено збіркою для розробки",
     "titleRelease": "Відкрито в Bristlenose {{version}}",
     "titleReleaseCLI": "Відкрито в Bristlenose {{version}} для командного рядка",

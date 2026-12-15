@@ -707,6 +707,9 @@ final class ServeManager: ObservableObject {
     /// Whether the engine stopped to ask before updating this study (plan step 6).
     var asksBeforeUpgrade: Bool { instance.asksBeforeUpgrade }
 
+    /// The study stopped to ask and has not opened since: its row reads "Needs updating".
+    var needsUpdating: Bool { instance.needsUpdating }
+
     /// The window takes the question: true for the one caller that got it, so two windows
     /// on the study never both ask.
     func takeUpgradeQuestion() -> Bool {
@@ -1533,9 +1536,11 @@ final class ServeManager: ObservableObject {
             mcpInstanceID = nil
             dropHandshake()
             if status == StudyStartupRefusal.exitCode {
-                // A question, not a failure: the row stays as it was and the window asks.
+                // A question, not a failure: the window asks, and the row reads
+                // "Needs updating" until the study opens.
                 if instance.pendingStartupRefusal?.reason == .upgradeNeedsConsent {
                     instance.asksBeforeUpgrade = true
+                    instance.needsUpdating = true
                     state = .idle
                     return
                 }

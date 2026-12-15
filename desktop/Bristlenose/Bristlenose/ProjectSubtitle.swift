@@ -71,6 +71,11 @@ enum SubtitleVariant: Equatable {
     /// Copy details read the same record the row lit for; cleared by the
     /// window on its next successful render.
     case reportError(ReportCrash)
+    /// This beta or Debug build would update the study to a format no release opens, it
+    /// stopped to ask, and the study has not opened since: "Needs updating" (owner, 14 Dec
+    /// 2026, `docs/mockups/beta-copy-needs-updating.html`). Warning glyph, no door: selecting
+    /// the row asks again, which is the way on, and there is nothing more to disclose.
+    case needsUpdating
     /// A drop / Add-Files gesture is landing N interviews in THIS project — the
     /// pre-copy "Adding N interviews…" acknowledgement, held for a ~2 s floor so
     /// it can't flash-and-vanish on a near-instant clonefile copy, then it yields
@@ -224,6 +229,9 @@ extension SubtitleVariant {
             // The route, the error and the stack have no other home: the row
             // can't fit them and the context menu can't show them.
             return .diagnostics
+        case .needsUpdating:
+            // Glyph, no door: the label is the whole fact, and selecting the row asks again.
+            return .none
         case .cantFind:
             // Glyph, no door. The one fact — the volume or host name — is
             // already in the subtitle, so there is nothing to disclose, and
@@ -293,6 +301,9 @@ extension SubtitleVariant {
             return .warning
         case .unreachable(let reason):
             return reason.kind
+        case .needsUpdating:
+            // The study can't open until it is updated: not usable here, so warning.
+            return .warning
         case .cantFind:
             // "This project isn't usable" — warning by the 18 Jun rule, whose
             // discriminator is usability, not cause.
@@ -460,6 +471,7 @@ enum ProjectSubtitle {
         autocodeStopping: Bool = false,
         reportCrash: ReportCrash? = nil,
         startupRefusal: StudyStartupRefusal? = nil,
+        needsUpdating: Bool = false,
         serveFailedToStart: Bool = false,
         lastRunAt: Date?,
         missingCount: Int,
@@ -516,9 +528,11 @@ enum ProjectSubtitle {
             return .queued(position: position)
         case .stopped(_, let interrupted):
             if let reportCrash, ReportCrash.outranks(pipelineState) { return .reportError(reportCrash) }
+            if needsUpdating { return .needsUpdating }
             return .stopped(interrupted: interrupted)
         case .partial(let kind, _):
             if let reportCrash, ReportCrash.outranks(pipelineState) { return .reportError(reportCrash) }
+            if needsUpdating { return .needsUpdating }
             return .partial(transcribeOnly: kind == "transcribe-only")
         case .unreachable(let reason):
             return .unreachable(reason: reason)
@@ -526,7 +540,7 @@ enum ProjectSubtitle {
             // No verb-led activity — fall to the idle chain. `.scanning`'s
             // spinner lives in the title-line right slot, not the subtitle, so
             // it resolves the same as idle here.
-            return resolveIdle(
+            let idle = resolveIdle(
                 addingCount: addingCount,
                 exportingReport: exportingReport,
                 preparingSignals: preparingSignals,
@@ -543,6 +557,15 @@ enum ProjectSubtitle {
                 unanalysedCount: unanalysedCount,
                 databaseForked: databaseForked
             )
+            // The study stopped to ask before an update and hasn't opened since: a resting
+            // fact, so it takes the place of the row's other resting lines, never of an
+            // activity, a failure or a crash, which say what is happening now.
+            switch idle {
+            case .placeholder, .ready, .deltaOnly:
+                return needsUpdating ? .needsUpdating : idle
+            default:
+                return idle
+            }
         }
     }
 

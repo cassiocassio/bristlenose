@@ -36,10 +36,30 @@ struct ServeUpgradeQuestionTests {
         #expect(!m.asksBeforeUpgrade)
     }
 
+    /// Cancel takes the question, not the fact: the row reads "Needs updating" through a
+    /// Cancel and the next start that asks again, until the study opens (owner, 14 Dec 2026).
+    @Test func theRowNeedsUpdatingUntilTheStudyOpens() async throws {
+        let id = UUID()
+        let fleet = ServeFleet(makeManager: { ServeManager(resolvedMode: .success(.external(port: 9_997))) })
+        let m = fleet.manager(for: id)
+        #expect(fleet.needsUpdating.isEmpty)
+        try await refuse(m, line: #"@study-startup-refused {"reason": "upgrade_needs_consent"}"#)
+        #expect(fleet.needsUpdating == [id])
+        #expect(m.takeUpgradeQuestion(), "the window asks; the researcher cancels")
+        #expect(fleet.needsUpdating == [id], "Cancel leaves the label")
+        m.state = .starting
+        #expect(fleet.needsUpdating == [id], "selecting it again starts it, still not updated")
+        try await refuse(m, line: #"@study-startup-refused {"reason": "upgrade_needs_consent"}"#)
+        #expect(fleet.needsUpdating == [id])
+        m.state = .running(port: 9_997)
+        #expect(fleet.needsUpdating.isEmpty, "opened: updated, so the label goes")
+    }
+
     @Test func anotherRefusalStillFails() async throws {
         let m = manager()
         try await refuse(m, line: #"@study-startup-refused {"reason": "newer_study"}"#)
         #expect(!m.asksBeforeUpgrade)
+        #expect(!m.needsUpdating, "a newer study has its own row label")
         if case .failed = m.state {} else { Issue.record("expected a failure, got \(m.state)") }
     }
 

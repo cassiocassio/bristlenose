@@ -1367,6 +1367,7 @@
     "anotherMac": "다른 Mac",
     "todayAt": "오늘 {{time}}",
     "newerRow": "최신 Bristlenose 필요",
+    "needsUpdatingRow": "업데이트 필요",
     "developmentRow": "개발 빌드로 업데이트됨",
     "titleRelease": "Bristlenose {{version}}에서 열림",
     "titleReleaseCLI": "명령줄용 Bristlenose {{version}}에서 열림",

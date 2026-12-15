@@ -1417,6 +1417,7 @@
     "anotherMac": "een andere Mac",
     "todayAt": "vandaag om {{time}}",
     "newerRow": "Nieuwere Bristlenose nodig",
+    "needsUpdatingRow": "Moet worden bijgewerkt",
     "developmentRow": "Bijgewerkt door een ontwikkelversie",
     "titleRelease": "Geopend met Bristlenose {{version}}",
     "titleReleaseCLI": "Geopend met Bristlenose {{version}} voor de opdrachtregel",

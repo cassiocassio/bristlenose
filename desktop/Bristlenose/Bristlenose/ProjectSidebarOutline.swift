@@ -162,6 +162,9 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
     /// typed so a crash, and its clearing, re-run `updateNSViewController`.
     let reportCrash: (projectID: UUID, crash: ReportCrash)?
     var startupRefusals: [UUID: StudyStartupRefusal] = [:]
+    /// Projects whose study stopped to ask before an update and hasn't opened since
+    /// (`ServeFleet.needsUpdating`): their row reads "Needs updating".
+    var needsUpdating: Set<UUID> = []
     /// Projects whose report server failed to start (`ServeFleet.serveFailures`).
     var serveFailures: Set<UUID> = []
     /// Per-window "begin rename on the sole selected row", bumped by the
@@ -230,6 +233,7 @@ struct ProjectSidebarOutline: NSViewControllerRepresentable {
         controller.handshakeProjectPaths = handshakeProjectPaths
         controller.reportCrash = reportCrash
         controller.startupRefusals = startupRefusals
+        controller.needsUpdating = needsUpdating
         controller.serveFailures = serveFailures
         controller.exportingReportProjectID = exportingReportProjectID
         controller.preparingSignalsProjectID = preparingSignalsProjectID
@@ -420,6 +424,7 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
     /// representable's `reportCrash`.
     var reportCrash: (projectID: UUID, crash: ReportCrash)?
     var startupRefusals: [UUID: StudyStartupRefusal] = [:]
+    var needsUpdating: Set<UUID> = []
     var serveFailures: Set<UUID> = []
     /// See the representable's `exportingReportProjectID`.
     var exportingReportProjectID: UUID?
@@ -2432,6 +2437,7 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
             autocodeStopping: screenReading?.autocodeStopping[id] != nil,
             reportCrash: reportCrash.flatMap { $0.projectID == id ? $0.crash : nil },
             startupRefusal: startupRefusals[id],
+            needsUpdating: needsUpdating.contains(id),
             serveFailedToStart: serveFailures.contains(id),
             lastRunAt: project.lastPipelineRunAt,
             missingCount: projectIndex?.unanalysed[id]?.missingFiles.count ?? 0,

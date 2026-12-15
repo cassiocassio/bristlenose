@@ -406,3 +406,67 @@ struct UpgradeCopyFlowTests {
         #expect(dev.hasPrefix("This development build (0.52.3, build abc1234) will update “Interviews”"))
     }
 }
+
+/// Cancel at the question puts the window back where it was (owner, 14 Dec 2026).
+@Suite("Cancel goes back where you were")
+struct UpgradeCancelReturnTests {
+    let reading = UUID(), asked = UUID(), gone = UUID(), folder = UUID(), other = UUID()
+
+    private func back(_ before: Set<SidebarSelection>, projects: Set<UUID>,
+                      folders: Set<UUID> = [], needsUpdating: Set<UUID> = [])
+        -> Set<SidebarSelection> {
+        UpgradeCancelReturn.selection(before: before, asked: asked, projects: projects,
+                                      folders: folders, needsUpdating: needsUpdating)
+    }
+
+    @Test func backToWhatWasSelectedBefore() {
+        #expect(back([.project(reading)], projects: [reading, asked]) == [.project(reading)])
+    }
+
+    /// Never the study that asked, which would only ask again: a window restored at launch on
+    /// the old study has nothing before it, and lands on no selection.
+    @Test func neverTheStudyThatAsked() {
+        #expect(back([.project(asked)], projects: [asked]).isEmpty)
+    }
+
+    @Test func notWhatHasLeftTheSidebar() {
+        #expect(back([.project(reading), .project(gone), .folder(folder)],
+                     projects: [reading, asked], folders: [folder])
+                == [.project(reading), .folder(folder)])
+        #expect(back([.folder(UUID())], projects: [asked], folders: [folder]).isEmpty)
+    }
+
+    /// Two old studies, one selected after the other before the first had asked: going back
+    /// to the first would ask at once, and Cancel there would come back here (review, 14 Dec).
+    @Test func notAnotherStudyWaitingToBeUpdated() {
+        #expect(back([.project(other)], projects: [other, asked],
+                     needsUpdating: [other, asked]).isEmpty)
+    }
+
+    /// After a long copy fails or is cancelled, the window moves only if the researcher is
+    /// still with the study: not if they chose another row while it ran.
+    @Test func onlyWhileStillWithTheStudy() {
+        let copyRow = UUID()
+        let projects: Set<UUID> = [asked, reading]
+        #expect(UpgradeCancelReturn.stillWith(asked: asked, selection: [.project(asked)],
+                                              projects: projects))
+        #expect(UpgradeCancelReturn.stillWith(asked: asked, selection: [.project(copyRow)],
+                                              projects: projects), "the copy's row has gone")
+        #expect(UpgradeCancelReturn.stillWith(asked: asked, selection: [], projects: projects))
+        #expect(!UpgradeCancelReturn.stillWith(asked: asked, selection: [.project(reading)],
+                                               projects: projects))
+        #expect(!UpgradeCancelReturn.stillWith(asked: asked, selection: [.folder(folder)],
+                                               projects: projects))
+    }
+
+    /// The question's handler may run before or after the selection's own in one update:
+    /// both orders give the selection before the study that asked.
+    @Test func theSelectionBeforeWhicheverHandlerRunsFirst() {
+        let recorded = UpgradeCancelReturn.Change(from: [.project(reading)], to: [.project(asked)])
+        #expect(recorded.before(current: [.project(asked)]) == [.project(reading)])
+        let notYet = UpgradeCancelReturn.Change(from: [], to: [.project(reading)])
+        #expect(notYet.before(current: [.project(asked)]) == [.project(reading)])
+        #expect(UpgradeCancelReturn.Change().before(current: [.project(asked)]).isEmpty,
+                "restored at launch: nothing before")
+    }
+}

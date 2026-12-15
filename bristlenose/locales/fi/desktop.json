@@ -1417,6 +1417,7 @@
     "anotherMac": "toisella Macilla",
     "todayAt": "tänään klo {{time}}",
     "newerRow": "Vaatii uudemman Bristlenosen",
+    "needsUpdatingRow": "Vaatii päivityksen",
     "developmentRow": "Kehitysversion päivittämä",
     "titleRelease": "Avattu Bristlenose {{version}} -versiolla",
     "titleReleaseCLI": "Avattu komentorivin Bristlenose {{version}} -versiolla",

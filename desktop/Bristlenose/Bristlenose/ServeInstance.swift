@@ -43,7 +43,9 @@ final class ServeInstance: ObservableObject {
                 // the most specific confirmed project fact until a new
                 // startup refusal replaces it or admission succeeds.
                 if let refusal = message.startupRefusal { confirmedStartupRefusal = refusal }
-            case .running: confirmedStartupRefusal = nil
+            case .running:
+                confirmedStartupRefusal = nil
+                if needsUpdating { needsUpdating = false }
             case .idle, .starting: break
             }
         }
@@ -76,6 +78,13 @@ final class ServeInstance: ObservableObject {
     /// only by the refusal's exit, cleared by the next start and when the window has
     /// taken the question.
     @Published var asksBeforeUpgrade = false
+
+    /// The same refusal, kept after the question is answered with Cancel: the study has not
+    /// been updated, and its sidebar row reads "Needs updating" until it opens (owner, 14 Dec
+    /// 2026, `docs/mockups/beta-copy-needs-updating.html`). Unlike `asksBeforeUpgrade`, a new
+    /// start does not clear it; reaching `.running` does. Display state, in memory only: after
+    /// a relaunch the row is quiet until the study is selected again and asks again.
+    @Published var needsUpdating = false
 
     /// Bristlenose version from `/api/health`, shown in the About panel.
     @Published var serverVersion: String?

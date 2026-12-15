@@ -310,6 +310,13 @@ struct ContentView: View {
     /// (SignalsPreparing.RunStart); dropped when the run ends.
     @State private var signalsRunStarts: [UUID: SignalsPreparing.RunStart] = [:]
     @State private var selection: Set<SidebarSelection> = []
+    /// The last selection change, from and to: where Cancel at "Work on a copy of this
+    /// project?" puts the window back (owner, 14 Dec 2026). Kept as a pair so the answer
+    /// doesn't depend on whether this change's handler has run yet (`UpgradeCancelReturn`).
+    @State private var lastSelectionChange = UpgradeCancelReturn.Change()
+    /// The row a sidebar drop of an analysed study just added, while it is still the
+    /// selection: Cancel at that study's question undoes the add.
+    @State private var rowAddedByDrop: UUID?
     /// Tracks whether the project list sidebar column is visible.
     /// Used to gate sidebar-specific toolbar items — if the user has hidden
     /// the project list, don't compensate by moving project controls to the toolbar.
@@ -617,6 +624,8 @@ struct ContentView: View {
         let clean = thenAnalyse && pipelineRunner.takeCleanAfterUpgradeQuestion(id)
         guard let original = projectIndex.projects.first(where: { $0.id == id }) else { return }
         upgradeFlowRunning = true
+        let before = lastSelectionChange.before(current: selection)
+        let addedByDrop = rowAddedByDrop == id ? id : nil
         let host = AppUpgradeCopyHost(
             i18n: i18n, projectIndex: projectIndex, serveFleet: serveFleet,
             copyMachinery: copyMachinery, pipelineRunner: pipelineRunner,
@@ -626,6 +635,9 @@ struct ContentView: View {
                 screens: AppKitUpgradeCopyScreens(i18n: i18n), host: host
             ).run(original: original)
             upgradeFlowRunning = false
+            if outcome == .closed, !thenAnalyse {
+                returnAfterCancel(asked: id, to: before, removingDroppedRow: addedByDrop)
+            }
             guard thenAnalyse else { return }
             let target: Project?
             switch outcome {
@@ -638,6 +650,30 @@ struct ContentView: View {
             // A Re-analyse that stopped to ask is still a Re-analyse (review, 14 Dec).
             pipelineRunner.start(project: target, clean: clean)
         }
+    }
+
+    /// Cancel at the question for a study being opened: the window goes back where it was
+    /// (`UpgradeCancelReturn`), and a row that the same drop added goes again, so the sidebar
+    /// is as it was before the drop. A study already in the sidebar keeps its row, which
+    /// reads "Needs updating" (`ServeFleet.needsUpdating`). Analyse's question is not routed
+    /// here: Analyse was pressed on the study the window was already showing.
+    private func returnAfterCancel(asked id: UUID, to before: Set<SidebarSelection>,
+                                   removingDroppedRow added: UUID?) {
+        // Only while the window is still with the study that asked: someone who moved on
+        // during a long copy keeps where they went.
+        guard UpgradeCancelReturn.stillWith(asked: id, selection: selection,
+                                            projects: Set(projectIndex.projects.map(\.id)))
+        else { return }
+        if let added {
+            rowAddedByDrop = nil
+            serveFleet.discard(added)
+            projectIndex.removeProject(id: added)
+        }
+        selection = UpgradeCancelReturn.selection(
+            before: before, asked: id,
+            projects: Set(projectIndex.projects.map(\.id)),
+            folders: Set(projectIndex.folders.map(\.id)),
+            needsUpdating: serveFleet.needsUpdating)
     }
 
     /// The currently selected project (when exactly one project is selected).
@@ -1117,6 +1153,8 @@ struct ContentView: View {
             bridgeHandler.noteLiveResize(of: note.object as? NSWindow, live: false)
         }
         .onChange(of: selection) { oldSelection, newSelection in
+            lastSelectionChange = .init(from: oldSelection, to: newSelection)
+            if let added = rowAddedByDrop, newSelection != [.project(added)] { rowAddedByDrop = nil }
             // Switching the viewed project never cancels a background run — the
             // pipeline runs as an independent subprocess. (The cancel-on-switch
             // confirm modal was removed in A1; serialization of the async serve
@@ -2692,6 +2730,8 @@ struct ContentView: View {
             projectIndex.captureStudyID(id: project.id, folder: url)
             selection = [.project(project.id)]
             if LocateFlow.folderLooksAnalysed(url: url) {
+                // If this study asks before an update, Cancel undoes the add.
+                rowAddedByDrop = project.id
                 // Dropped folder already contains a Bristlenose project —
                 // re-open it instead of starting a fresh analysis. Skip
                 // inline rename mode: this is an adoption, not a creation,
@@ -3670,6 +3710,7 @@ struct ContentView: View {
                     bridgeHandler.reportCrash.map { (projectID: p.id, crash: $0) }
                 },
                 startupRefusals: serveFleet.startupRefusals,
+                needsUpdating: serveFleet.needsUpdating,
                 serveFailures: serveFleet.serveFailures,
                 renameRequest: renameRequest,
                 getInfoRequest: getInfoRequest,

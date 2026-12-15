@@ -49,6 +49,12 @@ final class ServeFleet: ObservableObject {
         managers.compactMapValues { $0.startupRefusal }
     }
 
+    /// Projects whose study this beta or Debug build would update and that have not opened
+    /// since it stopped to ask: their sidebar row reads "Needs updating".
+    var needsUpdating: Set<UUID> {
+        Set(managers.compactMap { id, manager in manager.needsUpdating ? id : nil })
+    }
+
     /// Projects whose report server failed to start (not a startup refusal,
     /// which has its own line): their sidebar row reads "Couldn’t open".
     var serveFailures: Set<UUID> {

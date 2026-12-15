@@ -291,6 +291,14 @@ struct ProjectRow: View {
             // disagree with it.
             diagnosticSubtitle(kind: .warning,
                                text: i18n.t("desktop.pipeline.diagnostic.header.reportError"))
+        case .needsUpdating:
+            // Unreachable on this row: it passes no `needsUpdating` (the flag is published to
+            // the AppKit sidebar, the shipped one). Drawn as that cell draws it: a plain
+            // warning glyph, no door.
+            subtitleText(prefix: MessageKind.warning.symbolName,
+                         prefixColor: MessageKind.warning.tint,
+                         text: i18n.t("desktop.studyStartup.needsUpdatingRow"),
+                         style: .secondary)
         case .stopped(interrupted: true):
             // Kept identical to the AppKit cell: "Interrupted" behind the warning glyph.
             subtitleText(prefix: MessageKind.warning.symbolName,
@@ -378,7 +386,7 @@ struct ProjectRow: View {
         case .waitingForWhisper:
             return i18n.t("desktop.chrome.pipeline.waitingForWhisper")
         case .cantFind, .failed, .failedDiagnostic, .completedPartial, .reportError,
-             .runUsage, .ready, .deltaOnly, .placeholder:
+             .needsUpdating, .runUsage, .ready, .deltaOnly, .placeholder:
             return nil
         }
     }
@@ -741,6 +749,8 @@ struct ProjectRow: View {
             return SidebarSubtitleText.completedPartialText(analysed, i18n: i18n)
         case .reportError:
             return i18n.t("desktop.pipeline.diagnostic.header.reportError")
+        case .needsUpdating:
+            return i18n.t("desktop.studyStartup.needsUpdatingRow")
         case .stopping, .running, .queued, .stopped, .partial, .unreachable,
              .addingInterviews, .exportingReport, .preparingSignals, .copying, .copyCancelling,
              .waitingForWhisper:

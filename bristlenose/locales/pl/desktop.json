@@ -1517,6 +1517,7 @@
     "anotherMac": "innym Macu",
     "todayAt": "dziś o {{time}}",
     "newerRow": "Wymaga nowszego Bristlenose",
+    "needsUpdatingRow": "Wymaga aktualizacji",
     "developmentRow": "Zaktualizowany przez wersję deweloperską",
     "titleRelease": "Otwarty w Bristlenose {{version}}",
     "titleReleaseCLI": "Otwarty w Bristlenose {{version}} dla wiersza poleceń",

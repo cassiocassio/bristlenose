@@ -38,7 +38,7 @@ import Testing
         case running, queued, stopped, partial, unreachable, addingInterviews, exportingReport
         case preparingSignals, runUsage
         case copying, importingBatch, readingScreens, codingQuotes, copyCancelling, waitingForWhisper
-        case ready, deltaOnly, placeholder, reportError, autocodeEnded
+        case ready, deltaOnly, placeholder, reportError, autocodeEnded, needsUpdating
     }
 
     /// Every case, once, with a representative payload.
@@ -70,6 +70,7 @@ import Testing
         .autocodeEnded(AutoCodeEndedLine(outcome: .failed, failureKind: "out_of_credit",
                                          frameworkID: "uxr", title: "UXR", processed: 48,
                                          total: 112, key: "uxr|t|failed")),
+        .needsUpdating,
     ]
 
     @Test("Every SubtitleVariant case is exercised by an exemplar")
@@ -296,6 +297,7 @@ private extension SubtitleVariant {
         case .placeholder:      return .placeholder
         case .reportError:      return .reportError
         case .autocodeEnded:    return .autocodeEnded
+        case .needsUpdating:    return .needsUpdating
         }
     }
 }

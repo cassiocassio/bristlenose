@@ -91,7 +91,7 @@ struct MiroSheetStatusTests {
         #expect(m.error == i18n.t(key))
     }
 
-    @Test("closing the sheet mid-load is a cancel, not an unreachable server", .timeLimit(.minutes(1)))
+    @Test("closing the sheet mid-load is a cancel, not an unreachable server", .timeLimit(.minutes(3)))
     func cancelledLoadLeavesNoError() async throws {
         let serve = try SilentServe()
         defer { serve.stop() }
@@ -127,7 +127,10 @@ struct MiroSheetStatusTests {
         #expect(m.busy == false)
     }
 
-    @Test("cancelling a board build mid-request is a cancel, not an error", .timeLimit(.minutes(1)))
+    // Three minutes, not one: in a full run on a 3-core runner or a macOS 15 guest the main
+    // actor is busy long enough that the whole exchange took more than a minute; alone it
+    // passes at once (15 Dec 2026). The limit still ends a wait the cancel never reaches.
+    @Test("cancelling a board build mid-request is a cancel, not an error", .timeLimit(.minutes(3)))
     func cancelledBuildLeavesNoError() async throws {
         let serve = try SilentServe()
         defer { serve.stop() }

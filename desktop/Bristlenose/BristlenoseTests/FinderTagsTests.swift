@@ -57,7 +57,10 @@ struct FinderTagsTests {
 
         let tags = try read(url)
         #expect(tags.map(\.name) == ["Red", "Project X", "Blue"])
-        #expect(tags.map(\.colour) == [0, 0, 0])
+        // CI builds the test host unsigned, so unsandboxed, and gets the colours
+        // (macOS 26 runner, 11 Dec 2026): both halves of the finding hold.
+        let sandboxed = ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
+        #expect(tags.map(\.colour) == (sandboxed ? [0, 0, 0] : [6, 0, 4]))
     }
 
     @Test func aFolderWithNoTagsReadsAsNone() throws {

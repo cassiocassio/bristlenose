@@ -530,9 +530,10 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - A Claude Desktop extension's id includes `author.name`: changing it installs a second copy (13 Nov 2026); "Unknown developer" on its Plugins row is not fixable by us (14 Nov 2026)
 - A rebuilt Debug app shows its OLD icon after an icon change (Dock, `NSApp.applicationIconImage`): the icon cache is keyed on path; `touch` + `lsregister -f` the `.app`
 
-**Tests, harnesses and verification** (15) — [full entries](gotchas.md#tests-harnesses-and-verification)
+**Tests, harnesses and verification** (16) — [full entries](gotchas.md#tests-harnesses-and-verification)
 
 - Changing `check-dmg-shippable.sh` or `check-pkg-shippable.sh`? Run its `test-check-*.sh` self-test in the same commit; a new required key needs a fixture value and a missing-key case.
+- A test past its `.timeLimit` stops the test host and every queued test goes unreported: a full run can queue the main actor for over a minute, so limits are 3 minutes
 - A whole-suite red where every failure took 0.000s may be the test HOST exiting, and the…
 - The same 0.000s red with `EXC_BAD_ACCESS` after a struct change can be a stale test bundle `build-for-testing` never rebuilt: check the `.xctest` timestamp, delete its intermediates
 - A Swift test that waits for an AppKit animation fails while the display is asleep or…

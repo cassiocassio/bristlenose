@@ -75,7 +75,7 @@ struct MiroSheetContractTests {
 
     // MARK: R79
 
-    @Test("a board that completes without a link is a failure, not Board ready", .timeLimit(.minutes(1)))
+    @Test("a board that completes without a link is a failure, not Board ready", .timeLimit(.minutes(3)))
     func completedWithoutALinkIsAnError() async throws {
         let serve = try MiroFakeServe()
         defer { serve.stop() }

@@ -337,9 +337,12 @@ struct SidebarOutlineDropAndRevealTests {
         // The flip runs about two seconds; the trigger is consumed when it ends.
         // Each of its steps is a main-actor sleep, so in the full suite on a
         // 4-core guest it took longer than a 6 s ceiling (20 Oct 2026). The
-        // loop returns as soon as the flip ends.
-        let deadline = Date().addingTimeInterval(30)
-        while rig.index.pendingIconReveal != nil, Date() < deadline {
+        // loop returns as soon as the flip ends. Bounded in looks, not seconds: a
+        // 30 s clock ran out on a queued main actor before the flip had its turns
+        // (macOS 15 guest, 24 Nov and 15 Dec 2026).
+        var looks = 1_200
+        while rig.index.pendingIconReveal != nil, looks > 0 {
+            looks -= 1
             try await Task.sleep(for: .milliseconds(50))
         }
         try #require(rig.index.pendingIconReveal == nil, "the reveal never finished")
@@ -562,15 +565,27 @@ struct SidebarOutlineDropAndRevealTests {
     private func nameInk(_ rig: OutlineRig, _ id: UUID) -> NSPoint? {
         guard let cell = cell(rig, id), let icon = cell.imageView,
               let rep = cell.bitmapImageRepForCachingDisplay(in: cell.bounds) else { return nil }
+        // Drawn in the normal style: where the app is frontmost (the CI runner,
+        // 11 Dec 2026) the selected row is emphasized and its name is white,
+        // which this dark-ink search cannot see. Only the position is measured.
+        let style = cell.backgroundStyle
+        cell.backgroundStyle = .normal
+        defer { cell.backgroundStyle = style }
         cell.cacheDisplay(in: cell.bounds, to: rep)
         let scale = CGFloat(rep.pixelsWide) / cell.bounds.width
         let startX = Int((icon.frame.maxX + 1) * scale)
         var left = Int.max, top = Int.max
         for py in 0..<rep.pixelsHigh {
             for px in startX..<rep.pixelsWide {
+                // Ink is opaque, not white, and grey or black: macOS 15 draws this name
+                // light grey (luminance 0.74, guest 15 Dec 2026) where 26 and 27 draw it
+                // near black. Not white leaves out the edit box's fill; grey leaves out
+                // anything coloured, such as a focus ring.
                 guard let c = rep.colorAt(x: px, y: py)?.usingColorSpace(.sRGB),
                       c.alphaComponent > 0.5,
-                      0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent < 0.35
+                      0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent < 0.85,
+                      max(c.redComponent, c.greenComponent, c.blueComponent)
+                        - min(c.redComponent, c.greenComponent, c.blueComponent) < 0.15
                 else { continue }
                 left = min(left, px)
                 top = min(top, py)

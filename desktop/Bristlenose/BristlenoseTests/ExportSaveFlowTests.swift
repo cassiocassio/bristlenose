@@ -560,7 +560,10 @@ struct ExportSaveFlowTests {
         rig.serve.hold = { _ in true }
         bridge.reportExportPressed()
         try await rig.export()
-        await rig.until { rig.serve.requested.count == 1 }
+        // Until the suite's limit, not 30 s: the second export must land while the first is
+        // pending at the server, and on a busy runner its request took longer than that
+        // (macOS 26 runner, 8 and 15 Dec 2026).
+        await rig.untilTimeLimit { rig.serve.requested.count == 1 }
         #expect(!bridge.reportExportPressed(), "a press while pending changes nothing")
         try await rig.export()
         try? await Task.sleep(for: .milliseconds(300))

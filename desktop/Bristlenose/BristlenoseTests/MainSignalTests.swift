@@ -16,7 +16,7 @@ struct MainSignalTests {
         #expect(s.fired)
     }
 
-    @Test("a signal fired during the wait wakes it", .timeLimit(.minutes(1)))
+    @Test("a signal fired during the wait wakes it", .timeLimit(.minutes(3)))
     func firedDuringTheWait() async {
         let s = MainSignal()
         let waiting = Task { await s.wait() }
@@ -26,7 +26,7 @@ struct MainSignalTests {
         #expect(s.fired)
     }
 
-    @Test("cancelling the waiting task ends the wait without the signal", .timeLimit(.minutes(1)))
+    @Test("cancelling the waiting task ends the wait without the signal", .timeLimit(.minutes(3)))
     func cancelEndsTheWait() async throws {
         let s = MainSignal()
         var returned = false
@@ -35,8 +35,11 @@ struct MainSignalTests {
         waiting.cancel()
         // Bounded so a wait that ignores the cancel fails here rather than hanging the run:
         // `.timeLimit` cancels a test and then waits for it, which is the case being tested.
-        let deadline = Date().addingTimeInterval(30)
-        while !returned, Date() < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        // Bounded in looks, not seconds: in a full run the main actor is busy for long
+        // stretches, and a 30 s clock ran out before the waiting task had been given a turn
+        // (macOS 15 guest, 15 Dec 2026; it passes alone).
+        var looks = 3_000
+        while !returned, looks > 0 { looks -= 1; try await Task.sleep(for: .milliseconds(10)) }
         #expect(returned, "a cancelled wait never returned")
         #expect(!s.fired)
     }

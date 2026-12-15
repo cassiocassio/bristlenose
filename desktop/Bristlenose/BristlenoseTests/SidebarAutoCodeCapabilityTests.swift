@@ -25,7 +25,12 @@ struct SidebarAutoCodeCapabilityTests {
         #expect(scripts.filter { $0 == Self.capability }.count == 1)
     }
 
-    @Test func theSwiftUISidebarSaysNothingSoThePageKeepsItsPopUp() {
+    // A disabled trait: on a Mac whose developer turned the AppKit sidebar on
+    // (`defaults write app.bristlenose BristlenoseAppKitSidebar 1`) the suite still reads it
+    // on, even after setting it off, so the test was red there and green on CI (15 Dec 2026).
+    @Test(.disabled(if: UserDefaults.standard.object(forKey: BristlenoseFlags.appKitSidebarKey) != nil,
+                    "this Mac has the AppKit sidebar flag set, which the suite reads through"))
+    func theSwiftUISidebarSaysNothingSoThePageKeepsItsPopUp() {
         let d = suite()
         // Unset is the shipping default.
         #expect(!WebView.reportUserScripts(authToken: nil, in: d).contains(Self.capability))

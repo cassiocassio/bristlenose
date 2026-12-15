@@ -115,7 +115,7 @@ struct FigJamSheetTests {
         #expect(!asked)
     }
 
-    @Test("closing the sheet while the file is built offers no save panel", .timeLimit(.minutes(1)))
+    @Test("closing the sheet while the file is built offers no save panel", .timeLimit(.minutes(3)))
     func cancelledMidBuild() async throws {
         let (m, _) = Self.model()
         var asked = false
@@ -139,7 +139,7 @@ struct FigJamSheetTests {
         #expect(m.step == .configure)
     }
 
-    @Test("a build stopped by closing the sheet says no error", .timeLimit(.minutes(1)))
+    @Test("a build stopped by closing the sheet says no error", .timeLimit(.minutes(3)))
     func cancelledBuildSaysNothing() async {
         let (m, _) = Self.model()
         var asked = false

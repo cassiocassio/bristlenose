@@ -77,7 +77,11 @@ fresh() {
 tag_gates_pass() {
     printf 'import sys\nsys.exit(0)\n' > "$WORK/repo/scripts/check-migrations-frozen.py"
     printf 'import sys\nsys.exit(0)\n' > "$WORK/repo/scripts/build-file-corpus.py"
-    mkdir -p "$WORK/repo/.venv/bin" && ln -s "$(command -v python3)" "$WORK/repo/.venv/bin/python"
+    # A wrapper, never a symlink: a later stub written with `>` follows a link and
+    # overwrote the first python3 on PATH (miniforge's, 15 Dec 2026).
+    mkdir -p "$WORK/repo/.venv/bin" \
+        && printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v python3)" > "$WORK/repo/.venv/bin/python" \
+        && chmod +x "$WORK/repo/.venv/bin/python"
 }
 
 # ---------------------------------------------------------------------------
@@ -743,7 +747,7 @@ eq "it took two asks"     2 "$(cat "$WORK/repo/list-n" 2>/dev/null)"
 # ---------------------------------------------------------------------------
 
 _stub_venv_python() {   # a sidecar python that records that it was asked to run
-    mkdir -p "$WORK/repo/.venv/bin"
+    mkdir -p "$WORK/repo/.venv/bin"; rm -f "$WORK/repo/.venv/bin/python"
     printf '#!/bin/sh\necho ran >> "$PWD/remedy-ran"\nexit 0\n' > "$WORK/repo/.venv/bin/python"
     chmod +x "$WORK/repo/.venv/bin/python"
 }
@@ -880,7 +884,7 @@ grep -q 'strict CI did not go green' "$WORK/out" && ok "names CI as the reason" 
 # ---------------------------------------------------------------------------
 
 _stub_generator() {   # <content-to-write>
-    mkdir -p "$WORK/repo/.venv/bin"
+    mkdir -p "$WORK/repo/.venv/bin"; rm -f "$WORK/repo/.venv/bin/python"
     printf '#!/bin/sh\nprintf "%%s\\n" "%s" > "$PWD/THIRD-PARTY-BINARIES.md"\nexit 0\n' "$1" \
         > "$WORK/repo/.venv/bin/python"
     chmod +x "$WORK/repo/.venv/bin/python"

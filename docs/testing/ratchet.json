@@ -1,7 +1,8 @@
 {
   "e2e_allowlist_entries": {
     "basis": "table rows in e2e/ALLOWLIST.md (prose mentions of CI-A* do not count)",
-    "ceiling": 4,
+    "ceiling": 5,
+    "raised": "4 to 5 on 15 Dec 2026 for CI-A5 (Linux WebKit media range checked by fetch), allowlisted by the owner",
     "why": "governed suppressions, but the register set 10 as the tooling threshold"
   },
   "gates_without_proof": {

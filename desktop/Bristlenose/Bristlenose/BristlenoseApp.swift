@@ -498,6 +498,14 @@ struct BristlenoseApp: App {
                 .tint(paletteAccent)
         }
         .defaultSize(width: WelcomeWindow.naturalContentWidth, height: WelcomeWindow.naturalContentHeight)
+        // Placed before it is shown: the remembered frame, or centred over the
+        // main window. Placing it after it appeared made it jump on every launch.
+        .defaultWindowPlacement { _, _ in
+            guard let (topLeft, size) = WelcomeWindowPlacement.currentPlacement() else {
+                return WindowPlacement()
+            }
+            return WindowPlacement(topLeft, size: size)
+        }
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .defaultLaunchBehavior(.suppressed)

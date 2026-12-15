@@ -1,4 +1,5 @@
 import AppKit
+import os
 import SwiftUI
 
 // MARK: - Welcome window (Model 2, design-welcome-screen.md, 3 Oct 2026)
@@ -94,20 +95,102 @@ struct WelcomeWindowContent: View {
     }
 }
 
-/// Gives the window a remembered frame. The very first open has nothing saved, so
-/// it is centred over the main window at the spiral's natural size. Every later
-/// open restores what the researcher left: it is their screen.
+/// Where Welcome opens. The very first open has nothing saved, so it is centred
+/// over the main window at the spiral's natural size; every later open restores
+/// what the researcher left, because it is their screen.
+///
+/// The decision is made BEFORE the window is shown, by the scene's
+/// `defaultWindowPlacement` (`BristlenoseApp`). Until 2 Dec 2026 it was made one
+/// runloop turn after the window appeared, so every launch drew Welcome at
+/// SwiftUI's default spot and size and then jumped it to the remembered frame.
+/// AppKit still owns the remembering: it writes the frame under
+/// `WelcomeWindow.frameAutosaveName` on every move and resize, and this reads it.
+enum WelcomeWindowPlacement {
+    /// The defaults key AppKit writes for `WelcomeWindow.frameAutosaveName`.
+    static let savedFrameKey = "NSWindow Frame " + WelcomeWindow.frameAutosaveName
+
+    /// The window frame in AppKit's saved-frame string ("x y w h sx sy sw sh ":
+    /// the window, then the screen it was saved on), or nil if it is not one.
+    static func parseSavedFrame(_ string: String) -> NSRect? {
+        let n = string.split(whereSeparator: \.isWhitespace).prefix(4).compactMap { Double($0) }
+        guard n.count == 4, n[2] > 0, n[3] > 0 else { return nil }
+        return NSRect(x: n[0], y: n[1], width: n[2], height: n[3])
+    }
+
+    /// The frame Welcome should open with, in AppKit screen coordinates (y up).
+    /// A saved frame wins while enough of it is on a connected screen to grab the
+    /// window by; otherwise the natural size, centred over `anchor` (the main
+    /// window) and kept whole on that window's screen.
+    static func targetFrame(saved: NSRect?, anchor: NSRect?,
+                            visibleFrames: [NSRect], naturalSize: CGSize) -> NSRect {
+        if let saved, visibleFrames.contains(where: {
+            let shown = $0.intersection(saved)
+            return shown.width >= 80 && shown.height >= 40
+        }) {
+            return saved
+        }
+        var frame = NSRect(origin: .zero, size: naturalSize)
+        let centre = anchor.map { NSPoint(x: $0.midX, y: $0.midY) }
+        let screen = centre.flatMap { c in visibleFrames.first { $0.contains(c) } } ?? visibleFrames.first
+        guard let screen else { return frame }
+        let c = centre ?? NSPoint(x: screen.midX, y: screen.midY)
+        frame.origin = NSPoint(x: c.x - frame.width / 2, y: c.y - frame.height / 2)
+        frame.origin.x = min(max(frame.minX, screen.minX), screen.maxX - frame.width)
+        frame.origin.y = min(max(frame.minY, screen.minY), screen.maxY - frame.height)
+        return frame
+    }
+
+    /// An AppKit frame as SwiftUI's `WindowPlacement` wants it: the top-left
+    /// corner measured down from the top of the primary screen, and the size.
+    static func placement(for frame: NSRect, primaryScreen: NSRect) -> (CGPoint, CGSize) {
+        (CGPoint(x: frame.minX, y: primaryScreen.maxY - frame.maxY), frame.size)
+    }
+
+    /// The target for this open, from the saved frame, the screens and the main
+    /// window as they are now. `excluding` is the Welcome window itself, once it
+    /// exists, so it is never its own anchor.
+    @MainActor static func currentTarget(excluding welcome: NSWindow? = nil) -> NSRect {
+        let saved = UserDefaults.standard.string(forKey: savedFrameKey).flatMap(parseSavedFrame)
+        let others = NSApp.orderedWindows.filter {
+            $0 !== welcome && $0.isVisible && $0.styleMask.contains(.titled)
+        }
+        // The main scene's windows carry its id as their identifier prefix; if
+        // that ever changes, the frontmost other titled window is the next best.
+        let anchor = others.first { $0.identifier?.rawValue.hasPrefix("main") == true } ?? others.first
+        return targetFrame(saved: saved, anchor: anchor?.frame,
+                           visibleFrames: NSScreen.screens.map(\.visibleFrame),
+                           naturalSize: CGSize(width: WelcomeWindow.naturalContentWidth,
+                                               height: WelcomeWindow.naturalContentHeight))
+    }
+
+    /// What the scene's `defaultWindowPlacement` returns. Nil off the main
+    /// thread (never seen; SwiftUI asks from the main thread), and then SwiftUI's
+    /// own default stands and the accessor below puts the window right.
+    static func currentPlacement() -> (CGPoint, CGSize)? {
+        guard Thread.isMainThread else { return nil }
+        return MainActor.assumeIsolated {
+            guard let primary = NSScreen.screens.first else { return nil }
+            return placement(for: currentTarget(), primaryScreen: primary.frame)
+        }
+    }
+}
+
+/// Keeps Welcome out of tab groups, takes over remembering its frame, and is
+/// the safety net for its placement: if the window did not open where
+/// `WelcomeWindowPlacement` meant it to, it is moved there (and logged, since
+/// that is the jump this placement exists to prevent).
 private struct WelcomeWindowFrameAccessor: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView { FrameView() }
     func updateNSView(_ nsView: NSView, context: Context) {}
 
     private final class FrameView: NSView {
+        private static let log = Logger(subsystem: "app.bristlenose", category: "welcome")
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window else { return }
-            // One runloop turn later: at this point SwiftUI has not finished placing
-            // and sizing the window, and its `defaultSize` would land on top of
-            // whatever frame we set now.
+            // One runloop turn later, once SwiftUI has finished placing and sizing
+            // the window, so the check below sees where it really is.
             Task { @MainActor in Self.adopt(window) }
         }
 
@@ -116,33 +199,18 @@ private struct WelcomeWindowFrameAccessor: NSViewRepresentable {
             // whatever "Prefer tabs" says.
             window.tabbingMode = .disallowed
             guard window.frameAutosaveName != WelcomeWindow.frameAutosaveName else { return }
-            // `setFrameUsingName` answers whether a saved frame existed; only then is
-            // the frame the researcher's rather than ours.
-            let restored = window.setFrameUsingName(WelcomeWindow.frameAutosaveName)
-            // False when another window still holds the name — then this one is
-            // simply not remembered, which is harmless; centring still applies.
-            _ = window.setFrameAutosaveName(WelcomeWindow.frameAutosaveName)
-            if !restored { centre(window) }
-        }
-
-        /// Centre over the main window it is opened beside — not the screen, which
-        /// is only the same place while that window sits at its default spot.
-        @MainActor private static func centre(_ window: NSWindow) {
-            let others = NSApp.orderedWindows.filter {
-                $0 !== window && $0.isVisible && $0.styleMask.contains(.titled)
+            // Read the target BEFORE taking the autosave name: taking it may write
+            // this window's current frame over the saved one.
+            let target = WelcomeWindowPlacement.currentTarget(excluding: window)
+            let off = max(abs(window.frame.minX - target.minX), abs(window.frame.maxY - target.maxY),
+                          abs(window.frame.width - target.width), abs(window.frame.height - target.height))
+            if off > 1 {
+                log.notice("welcome placement missed: opened at \(NSStringFromRect(window.frame), privacy: .public), wanted \(NSStringFromRect(target), privacy: .public)")
+                window.setFrame(target, display: true)
             }
-            // The main scene's windows carry its id as their identifier prefix; if
-            // that ever changes, the frontmost other titled window is the next best.
-            let anchor = others.first { $0.identifier?.rawValue.hasPrefix("main") == true } ?? others.first
-            guard let anchor, let screen = anchor.screen ?? window.screen else { window.center(); return }
-            var frame = window.frame
-            frame.origin = CGPoint(x: anchor.frame.midX - frame.width / 2,
-                                   y: anchor.frame.midY - frame.height / 2)
-            // Keep the whole window on the anchor's screen.
-            let visible = screen.visibleFrame
-            frame.origin.x = min(max(frame.minX, visible.minX), visible.maxX - frame.width)
-            frame.origin.y = min(max(frame.minY, visible.minY), visible.maxY - frame.height)
-            window.setFrame(frame, display: true)
+            // False when another window still holds the name — then this one is
+            // simply not remembered, which is harmless.
+            _ = window.setFrameAutosaveName(WelcomeWindow.frameAutosaveName)
         }
     }
 }

@@ -39,6 +39,7 @@ Sequential `CI-A1`, `CI-A2`, ... **Retired IDs are never reused** — this prese
 |---|---|---|---|---|---|
 | CI-A2 | `by-design` | `links.spec.ts` (`role=button` skip) | Interactive elements (modal openers, toggles) legitimately have no `href`; using `<a role="button">` is an intentional WAI-ARIA pattern. | n/a | pre-existing |
 | CI-A3 | `by-design` | `network.spec.ts` + `lenses-load-clean.spec.ts` (autocode status 404) | `GET /api/projects/*/autocode/*/status` returns 404 when no autocode job has been started for a framework — REST-correct ("resource absent"). No lens reads it on load since v1 `CodebookPanel.tsx` was deleted (`baa1aa0e`, 31 Aug 2026); the activity chip counts a 404 as a failed poll and ends the job after five. Changing the endpoint to 200+idle would be cosmetic churn on a working path. | n/a | 2026-04-18 (2026-07-07: shared by the every-lens-loads-clean spec) |
+| CI-A5 | `infra` | `report-gate.spec.ts` (media range on Linux WebKit) | Linux WebKit reports a `<video>` element's media response to Playwright as status 0, so on that runner the spec asks the same range with `fetch` and still asserts 206; Mac WebKit and Chromium keep the media-element check. | n/a | 2026-12-15 |
 
 ## Retired
 

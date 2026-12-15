@@ -308,7 +308,9 @@ function pc(x){return (x==null?'–':(Math.round(x*10)/10)+'%')}
 function money(x){return x==null?'–':'$'+x.toFixed(2)}
 
 // ---------- state ----------
-var S={sample:LAB.samples[0].id,prompt:LAB.prompts[0].id,models:new Set(LAB.models.map(function(m){return m.id})),mode:'h',theme:null,metric:'exact_pct',pview:'diff',pend:null,edit:null};
+// a model another script ran (extra) starts unticked: every ticked model votes in the consensus
+function startModels(){return LAB.models.filter(function(m){return !m.extra}).map(function(m){return m.id})}
+var S={sample:LAB.samples[0].id,prompt:LAB.prompts[0].id,models:new Set(startModels()),mode:'h',theme:null,metric:'exact_pct',pview:'diff',pend:null,edit:null};
 (function readHash(){
   try{var h=new URLSearchParams(location.hash.slice(1));
     if(h.get('s')&&LAB.samples.some(function(s){return s.id===h.get('s')}))S.sample=h.get('s');
@@ -1496,7 +1498,7 @@ $('rvFile').addEventListener('change',function(){
 
 // ---------- go ----------
 buildPickers();loadGold();loadRows();loadReview();
-if(!S.models.size)S.models=new Set(LAB.models.map(function(m){return m.id}));
+if(!S.models.size)S.models=new Set(startModels());
 applyTheme();render();
 window.__lab={S:S,render:render};
 })();

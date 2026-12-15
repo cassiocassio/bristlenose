@@ -39,7 +39,9 @@ against the previous one).
 ```
 { id: "sonnet-4-6", label: "Claude Sonnet 4.6", tag: "old claude", provider: "anthropic" }
 ```
-Column order is the order of `models`.
+Column order is the order of `models`. A model with `extra: true` was run by another script
+(`EXTRA_MODELS` in `run.py`): the page lists it but starts with it unticked, and every ticked
+model votes in the consensus.
 
 **Run** — one (sample, prompt, model) cell.
 ```

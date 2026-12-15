@@ -91,6 +91,16 @@ MODELS = [
     dict(id="gpt-6-1", label="ChatGPT 6.1 Terra", tag="new ChatGPT", provider="openai", model="gpt-6.1-terra"),
 ]
 
+# Models another script ran (run_mistral.py): the page shows them, this file never runs them. They are not in
+# MODELS on purpose. `all` loops over MODELS for every sample and prompt, so a row there would queue every missing
+# cell for that model, the private sample included, and `cell` would call it without that script's settings.
+# build.py lists them after MODELS and marks them `extra`; the page starts with them unticked, so they are in the
+# consensus only when someone ticks them.
+EXTRA_MODELS = [
+    dict(id="mistral-large-4", label="Mistral Large 4", tag="new Mistral", provider="anyllm"),
+    dict(id="mistral-medium-3-5", label="Mistral Medium 3.5", tag="new Mistral", provider="anyllm"),
+]
+
 
 def out_dir() -> Path:
     return OUT

@@ -321,6 +321,7 @@ def main() -> None:
     for p in lab.PROMPTS:
         prompts.append({**p, "text": (HERE / "prompts" / f"{p.get('file', p['id'])}.md").read_text(encoding="utf-8")})
     models = [{k: m[k] for k in ("id", "label", "tag", "provider")} for m in lab.MODELS]
+    models += [{**{k: m[k] for k in ("id", "label", "tag", "provider")}, "extra": True} for m in lab.EXTRA_MODELS]
     data = dict(generated=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 samples=list(samples.values()), prompts=prompts, models=models, runs=runs)
     (out / "data.js").write_text("window.LAB = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")

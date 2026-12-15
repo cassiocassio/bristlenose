@@ -33,6 +33,11 @@ def client() -> TestClient:
     return AuthTestClient(app)
 
 
+def last_word_ends_at(quote: Quote, first_end: float) -> float:
+    """When the quote's last word finishes, for words timed 0.3 s apart."""
+    return first_end + 0.3 * len(quote.text.split())
+
+
 class TestStartClipExtraction:
     def test_ffmpeg_missing_returns_422(self, client: TestClient) -> None:
         with patch(
@@ -174,6 +179,90 @@ class TestStartClipExtraction:
             resp = client.post("/api/projects/1/export/clips", json={"ids": ["q-p1-10-1"]})
         assert resp.status_code == 200
         assert [c.quote_id for c in built[0]] == ["q-p1-10-1"]
+
+    def test_a_clip_is_cut_by_the_spoken_pair_and_a_flat_pair_runs_to_its_paragraphs_end(
+        self, client: TestClient, tmp_path: Path,
+    ) -> None:
+        """The route hands the manifest when each quote is said. A stored pair with no
+        length and no words to find the end by is cut to the end of its paragraph, and a
+        correction covers the span the clip is cut by."""
+        from bristlenose.server.models import TranscriptSegment
+
+        db = client.app.state.db_factory()  # type: ignore[attr-defined]
+        try:
+            quotes = db.query(Quote).filter_by(project_id=1).order_by(Quote.start_timecode).all()
+            placed, flat = quotes[0], quotes[1]
+            seg = db.query(TranscriptSegment).filter_by(start_time=placed.start_timecode).one()
+            words = seg.text.split()
+            seg.words_json = json.dumps(
+                [{"t": w, "s": 10.0 if i == 0 else 11.1 + 0.3 * i, "e": 11.3 + 0.3 * i}
+                 for i, w in enumerate(words)])
+            last_word_ends = last_word_ends_at(placed, 11.3)
+            flat.end_timecode = flat.start_timecode
+            flat_para = db.query(TranscriptSegment).filter_by(start_time=flat.start_timecode).one()
+            flat_para_ends = flat_para.end_time
+            assert flat_para.words_json is None and flat_para_ends > flat.start_timecode
+            db.add(QuoteEdit(quote_id=placed.id, edited_text=placed.text + " indeed"))
+            db.flush()
+            (fix,) = clips_export._load_corrections(db, 1, "s1", 0.0, 20.0)
+            assert (fix.start, fix.end) == pytest.approx((11.4, last_word_ends_at(placed, 11.3)))
+            assert clips_export._load_corrections(db, 1, "s1", 100.0, 120.0) == []  # a clip elsewhere
+            ids = [f"q-p1-{int(placed.start_timecode)}", f"q-p1-{int(flat.start_timecode)}"]
+            db.commit()
+        finally:
+            db.close()
+
+        built: list[list[ClipSpec]] = []
+        real_build = clips_export.build_clip_manifest
+
+        def spy(*args, **kwargs):  # type: ignore[no-untyped-def]
+            built.append(real_build(*args, **kwargs))
+            return built[-1]
+
+        async def no_run(*args, **kwargs) -> None:  # type: ignore[no-untyped-def]
+            return None
+
+        media = ({"s1": (tmp_path / "s1.mp4", False)}, {"s1": 300.0})
+        with patch.object(clips_export.FFmpegBackend, "check_available", return_value=(True, "")), \
+                patch.object(clips_export, "_load_session_media", return_value=media), \
+                patch.object(clips_export, "_run_clip_extraction", no_run), \
+                patch.object(clips_export, "build_clip_manifest", spy):
+            resp = client.post("/api/projects/1/export/clips", json={"ids": ids})
+        assert resp.status_code == 200
+        spec, other = built[0]
+        assert spec.quote_id == ids[0] and spec.raw_start == 10.0
+        assert spec.start == pytest.approx(11.4 - 3.0)
+        assert spec.end == pytest.approx(last_word_ends + 2.0)
+        assert other.quote_id == ids[1]
+        assert (other.start, other.end) == pytest.approx((other.raw_start - 3.0, flat_para_ends + 2.0))
+        assert clips_export._jobs[1]["skipped_count"] == 0
+
+    def test_a_quote_with_no_length_and_no_paragraph_is_counted_as_skipped(
+        self, client: TestClient, tmp_path: Path,
+    ) -> None:
+        """Not cut as padding around nothing, and the status the page reads says so."""
+        db = client.app.state.db_factory()  # type: ignore[attr-defined]
+        try:
+            quotes = db.query(Quote).filter_by(project_id=1).order_by(Quote.start_timecode).all()
+            lost = quotes[1]
+            flat = {q.id: (q.start_timecode, q.end_timecode) for q in quotes}
+            flat[lost.id] = (lost.start_timecode, lost.start_timecode)
+            ids = [f"q-p1-{int(q.start_timecode)}" for q in quotes[:2]]
+        finally:
+            db.close()
+
+        async def no_run(*args, **kwargs) -> None:  # type: ignore[no-untyped-def]
+            return None
+
+        media = ({"s1": (tmp_path / "s1.mp4", False)}, {"s1": 300.0})
+        with patch.object(clips_export.FFmpegBackend, "check_available", return_value=(True, "")), \
+                patch.object(clips_export, "_load_session_media", return_value=media), \
+                patch.object(clips_export, "_run_clip_extraction", no_run), \
+                patch.object(clips_export, "_cut_spans", lambda *a, **k: flat):
+            resp = client.post("/api/projects/1/export/clips", json={"ids": ids})
+            assert resp.json()["total"] == 1
+            status = client.get("/api/projects/1/export/clips/status").json()
+        assert status["skipped_count"] == 1
 
     def test_no_ids_uses_featured_union(self, client: TestClient) -> None:
         """With no ids (legacy no-scope caller), the featured union still runs."""

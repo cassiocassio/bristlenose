@@ -265,3 +265,116 @@ def test_the_module_imports_nothing_that_reads_a_study() -> None:
     }
     calls = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
     assert "open" not in calls
+
+
+# ── the end ─────────────────────────────────────────────────────────────────
+#
+# The promise: a found end is when the quote's last word finishes, in the one
+# place its last words are said after its start; anything less sure is None,
+# and the caller keeps the stored end.
+
+LAST_WORD_ENDS = 105.0 + 12 * 0.5 + 0.3  # "settings." is the thirteenth word
+
+
+def _end(text: str, start: float, stored_end: float, rows, who: str = "p1"):  # type: ignore[no-untyped-def]
+    return qp.place_end(text, start, stored_end, qp.words_by_speaker(rows).get(who))
+
+
+def test_the_end_is_when_the_last_word_finishes() -> None:
+    text = "I'm just completely baffled by the settings."
+    assert _end(text, FIRST_WORD_AT, 107.0, SESSION) == pytest.approx(LAST_WORD_ENDS)
+
+
+def test_a_stored_end_that_stops_short_does_not_hide_the_last_words() -> None:
+    """The stored end is often before the last word; the search runs past it."""
+    text = "Okay. Well, look, most of all, I'm just completely baffled by the settings."
+    assert _end(text, 105.0, 105.0, SESSION) == pytest.approx(LAST_WORD_ENDS)
+
+
+def test_a_quote_with_a_cut_ends_on_its_last_run() -> None:
+    text = "Okay. Well, look ... just completely baffled by the settings."
+    assert _end(text, 105.0, 111.0, SESSION) == pytest.approx(LAST_WORD_ENDS)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "completely baffled by the [settings]",  # the last word is an editor's
+        "by the",  # too few closing words to be sure
+        "completely baffled ... by the settings",  # too few after the cut to confirm
+        "baffled by the settings and something never said",  # not what was said
+    ],
+)
+def test_an_end_that_cannot_be_known_is_none(text: str) -> None:
+    assert _end(text, FIRST_WORD_AT, 111.0, SESSION) is None
+
+
+def test_closing_words_said_twice_give_no_end() -> None:
+    rows = [_para("p1", 200.0, "it was fine I gave up in the end and then again I gave up in the end")]
+    assert _end("it was fine I gave up in the end", 200.0, 204.0, rows) is not None
+    assert _end("well I gave up in the end", 200.0, 204.0, rows) is None
+
+
+def test_the_same_words_said_before_the_start_are_not_the_end() -> None:
+    rows = [
+        _para("p1", 200.0, "I gave up in the end"),
+        _para("p1", 220.0, "I gave up in the end"),
+    ]
+    late = 220.0 + 5 * 0.5 + 0.3
+    assert _end("I gave up in the end", 220.0, 223.0, rows) == pytest.approx(late)
+
+
+def test_last_words_far_past_the_stored_end_are_not_looked_for() -> None:
+    rows = [
+        _para("p1", 200.0, "I liked the first page"),
+        _para("p1", 200.0 + qp.WINDOW_SECONDS + 20, "and then I gave up"),
+    ]
+    assert _end("I liked the first page ... and then I gave up", 200.0, 202.0, rows) is None
+
+
+def test_words_with_no_end_times_end_where_they_start() -> None:
+    said = "one two three four five"
+    rows = [("p1", json.dumps([{"t": w, "s": 10.0 + i} for i, w in enumerate(said.split())]))]
+    words = qp.words_by_speaker(rows)["p1"]
+    assert words.ends == words.starts
+    assert qp.place_end(said, 10.0, 12.0, words) == 14.0
+
+
+def test_an_end_that_is_not_after_the_start_is_none() -> None:
+    said = "one two three four five"
+    rows = [("p1", json.dumps([{"t": w, "s": 10.0, "e": 10.0} for w in said.split()]))]
+    assert qp.place_end(said, 10.0, 10.0, qp.words_by_speaker(rows)["p1"]) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ("I liked it ... and then I gave up.", ["and", "then", "i", "gave", "up"]),
+        ("It was [laughs] fine really", ["fine", "really"]),
+        ("So... yes it works", ["yes", "it", "works"]),
+        ("it works I think...", ["it", "works", "i", "think"]),
+    ],
+)
+def test_closing_words_stop_at_the_last_cut(text: str, want: list[str]) -> None:
+    assert qp.closing_words(text) == want
+
+
+def test_closing_words_said_early_with_the_real_ending_out_of_reach_give_no_end() -> None:
+    """The stored end is flat, so the search stops 30 s on; the quote runs past
+    it and says its closing words once on the way. Too few words were spoken
+    by that place for it to be the end."""
+    long_middle = " ".join(f"word{i}" for i in range(80))
+    spoken = f"well honestly I gave up in the end {long_middle} and honestly I gave up in the end"
+    rows = [_para("p1", 100.0, spoken)]
+    assert _end(spoken, 100.0, 100.0, rows) is None
+
+
+def test_closing_words_repeated_after_an_uncut_quote_are_not_its_end() -> None:
+    """The transcript has a filler the quote dropped, so the real ending does
+    not match, and the same closing words come again later."""
+    rows = [
+        _para("p1", 200.0, "I thought the page was um far too slow"),
+        _para("p1", 206.0, "and then a lot of other things happened in between here yes"),
+        _para("p1", 213.0, "the page was far too slow"),
+    ]
+    assert _end("I thought the page was far too slow", 200.0, 204.0, rows) is None

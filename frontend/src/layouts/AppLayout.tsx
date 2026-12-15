@@ -884,6 +884,11 @@ function AppShell() {
                         burned: s.burned_count ?? 0,
                         attempted: s.burn_attempted ?? 0,
                       })
+                    : status === "completed" && (s.skipped_count ?? 0) > 0
+                    ? i18n.t("export.clips.donePartial", {
+                        count: s.completed_count ?? 0,
+                        skipped: s.skipped_count,
+                      })
                     : null,
               };
             },

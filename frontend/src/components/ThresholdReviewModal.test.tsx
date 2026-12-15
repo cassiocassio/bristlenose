@@ -277,7 +277,7 @@ describe("ThresholdReviewModal", () => {
   // transcript at that moment, in a new tab or window so the review stays open.
   it("a row's timecode plays and its speaker opens the transcript over there", async () => {
     mockGetProposals.mockResolvedValue({
-      proposals: [makeProposal({ id: 1, confidence: 0.5 })],
+      proposals: [makeProposal({ id: 1, confidence: 0.5, start_timecode: 120, speech_start: 124.5 })],
       total: 1,
     });
     render(
@@ -295,8 +295,12 @@ describe("ThresholdReviewModal", () => {
     expect(timecode.classList.contains("timecode")).toBe(true);
     expect(timecode.getAttribute("href")).toMatch(/^#t=/);
     expect(timecode.getAttribute("target")).toBeNull();
+    // The time shown and played is when the quote is said, as on its card; the speaker's
+    // link stays on the paragraph.
+    expect(timecode.textContent).toBe("[02:04]");
+    expect(timecode.getAttribute("data-seconds")).toBe("124.5");
     const speaker = screen.getByTestId("bn-proposal-speaker-1");
-    expect(speaker.getAttribute("href")).toMatch(/^\/report\/sessions\/.+#t-\d+$/);
+    expect(speaker.getAttribute("href")).toMatch(/^\/report\/sessions\/.+#t-120$/);
     expect(speaker.getAttribute("target")).toBe("_blank");
   });
 

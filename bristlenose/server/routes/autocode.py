@@ -14,6 +14,7 @@ from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from bristlenose.config import load_settings
+from bristlenose.server import quote_times
 from bristlenose.server.autocode import (
     coding_ended,
     coding_started,
@@ -127,6 +128,9 @@ class ProposedTagOut(BaseModel):
     session_id: str
     speaker_code: str
     start_timecode: float
+    #: When the quote's first word is said: the time the row shows and plays
+    #: from, as its card does. ``start_timecode`` stays the key and the link.
+    speech_start: float
     quote_text: str
     tag_definition_id: int
     tag_name: str
@@ -990,10 +994,15 @@ def get_proposals(
             .order_by(ProposedTag.confidence.desc())
             .all()
         )
-        counted = _counted_quote_ids(db, project_id)
+        counted_quotes = analysis_quotes(db, project_id)
+        counted = {q.id for q in counted_quotes}
         rows: list[_ProposalRow] = [
             tuple(row) for row in proposals if row[0].quote_id in counted
         ]
+        listed = {row[0].quote_id for row in rows}
+        speech = quote_times.speech_starts(
+            db, project_id, [q for q in counted_quotes if q.id in listed],
+        )
 
         # Build colour_index lookup: position of each tag within its group
         group_ids = {row[8] for row in rows}  # TagDefinition.codebook_group_id
@@ -1015,6 +1024,7 @@ def get_proposals(
                 session_id=session_id,
                 speaker_code=participant_id,
                 start_timecode=start_tc,
+                speech_start=speech.get(p.quote_id, start_tc),
                 quote_text=quote_text,
                 tag_definition_id=p.tag_definition_id,
                 tag_name=tag_name,

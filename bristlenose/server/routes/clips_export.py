@@ -24,13 +24,14 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session as DbSession
 
 from bristlenose.i18n import get_locale
-from bristlenose.server import speaker_slots
+from bristlenose.server import quote_times, speaker_slots
 from bristlenose.server.clip_backend import FFmpegBackend
 from bristlenose.server.clip_manifest import (
     ClipSpec,
     _QuoteLike,
     build_clip_filename,
     build_clip_manifest,
+    clip_span,
     merge_adjacent_clips,
 )
 from bristlenose.server.clip_subtitles import (
@@ -199,10 +200,16 @@ def _quotes_to_quotelike(
     quotes: list[Quote],
     starred_ids: set[int],
     hero_ids: set[int],
+    spans: dict[int, tuple[float, float]] | None = None,
 ) -> list[_QuoteLike]:
-    """Convert ORM Quote rows to the _QuoteLike interface for manifest building."""
+    """Convert ORM Quote rows to the _QuoteLike interface for manifest building.
+
+    ``spans`` are when each quote is said; the clip is cut by them, and its
+    file is still named by the stored start, which is its key.
+    """
     result: list[_QuoteLike] = []
     for q in quotes:
+        said = (spans or {}).get(q.id)
         dom_id = quote_dom_id(q.participant_id, q.start_timecode, q.ordinal)
         result.append(_QuoteLike(
             quote_id=dom_id,
@@ -214,8 +221,42 @@ def _quotes_to_quotelike(
             text=q.text,
             is_starred=q.id in starred_ids,
             is_hero=q.id in hero_ids,
+            speech_start=said[0] if said else None,
+            speech_end=said[1] if said else None,
         ))
     return result
+
+
+def _cut_spans(
+    db: DbSession, project_id: int, quotes: list[Quote],
+) -> dict[int, tuple[float, float]]:
+    """``quote.id`` to the moment a clip of it is cut by: when it is said
+    (``quote_times.speech_spans``).
+
+    Where that pair has no length (an analysis that stored the end on the
+    start, and no words to find the end by), the cut runs to the end of the
+    paragraph the start falls in: the quote begins there and usually ends
+    there. A pair still without length is left as it is, and gets no clip.
+    """
+    spans = quote_times.speech_spans(db, project_id, quotes)
+    paragraphs: dict[str, list[tuple[float, float]]] = {}
+    for q in quotes:
+        start, end = spans[q.id]
+        if end > start:
+            continue
+        if q.session_id not in paragraphs:
+            paragraphs[q.session_id] = [
+                (row.start_time, row.end_time)
+                for row in db.query(TranscriptSegment.start_time, TranscriptSegment.end_time)
+                .join(SessionModel, SessionModel.id == TranscriptSegment.session_id)
+                .filter(SessionModel.project_id == project_id,
+                        SessionModel.session_id == q.session_id)
+                .order_by(TranscriptSegment.start_time)
+            ]
+        holding = [e for s, e in paragraphs[q.session_id] if s <= start + 0.01 and e > start]
+        if holding:
+            spans[q.id] = (start, holding[-1])
+    return spans
 
 
 def _load_segments(
@@ -275,25 +316,25 @@ def _load_corrections(
 ) -> list[Correction]:
     """The researcher's latest edit of each quote near ``[start, end]``.
 
-    Widened by ``CORRECTION_TAIL_SECONDS``: a quote's recorded end can fall
-    before its last words, so a quote ending just before the clip may still
-    have corrected words inside it.
+    A quote is where its clip is cut (``_cut_spans``), so a correction covers
+    the words the clip plays, not the stored pair it used to be cut by.
+    Widened by ``CORRECTION_TAIL_SECONDS``: where the words could not be
+    found the end is the recorded one, which can fall before the last words.
     """
     rows = (
         db.query(Quote, QuoteEdit.edited_text)
         .join(QuoteEdit, QuoteEdit.quote_id == Quote.id)
-        .filter(
-            Quote.project_id == project_id,
-            Quote.session_id == session_id,
-            Quote.end_timecode > start - CORRECTION_TAIL_SECONDS,
-            Quote.start_timecode < end,
-        )
+        .filter(Quote.project_id == project_id, Quote.session_id == session_id)
         .order_by(QuoteEdit.edited_at.desc())
         .all()
     )
+    spans = _cut_spans(db, project_id, list({quote.id: quote for quote, _ in rows}.values()))
     seen: set[int] = set()
     latest: list[Correction] = []
     for quote, edited in rows:
+        said_from, said_to = spans[quote.id]
+        if not (said_to > start - CORRECTION_TAIL_SECONDS and said_from < end):
+            continue
         # Mark seen before the no-op check, so an older edit can never stand
         # in for a newest one that reverts the quote to its original text.
         if quote.id in seen:
@@ -303,8 +344,8 @@ def _load_corrections(
             continue
         latest.append(Correction(
             speaker_code=quote.participant_id,
-            start=quote.start_timecode,
-            end=quote.end_timecode,
+            start=said_from,
+            end=said_to,
             original=quote.text,
             corrected=edited,
             quote_ref=quote_dom_id(quote.participant_id, quote.start_timecode, quote.ordinal),
@@ -776,7 +817,15 @@ async def start_clip_extraction(
             db, project_id, project_dir,
         )
 
-        quote_likes = _quotes_to_quotelike(combined_quotes, starred_ids, hero_ids)
+        quote_likes = _quotes_to_quotelike(
+            combined_quotes, starred_ids, hero_ids,
+            _cut_spans(db, project_id, combined_quotes),
+        )
+        # A quote with a recording whose end is still not after its start is
+        # not cut, and is counted with the clips that fail.
+        refused = sum(
+            1 for q in quote_likes if q.session_id in session_media and clip_span(q) is None
+        )
         specs = build_clip_manifest(
             quote_likes, speaker_map, session_media, session_durations,
             anonymise=anonymise,
@@ -816,7 +865,7 @@ async def start_clip_extraction(
             "progress": 0,
             "total": len(specs),
             "completed_count": 0,
-            "skipped_count": 0,
+            "skipped_count": refused,
             "current_clip": "",
             "output_dir": None,
         }

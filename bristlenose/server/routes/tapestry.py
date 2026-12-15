@@ -32,7 +32,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session, selectinload
 
 from bristlenose.output_paths import project_output_dir
-from bristlenose.server import speaker_slots
+from bristlenose.server import quote_times, speaker_slots
 from bristlenose.server.heading_names import HeadingNames
 from bristlenose.server.models import (
     ClusterQuote,
@@ -262,6 +262,9 @@ def get_tapestry(
         with_video = set(video_sessions(db)) if job is not None else set()
         result = []
         owed_ids: list[str] = []
+        said = quote_times.speech_spans(
+            db, project_id, [q for qs in by_session.values() for q in qs],
+        )
         for sess in sessions:
             colours = _scene_colours(out_dir, sess.session_id)
             spans = session_turns(sess, slots)
@@ -281,12 +284,14 @@ def get_tapestry(
                 strip=strip,
                 frames_key=frames_key,
                 sections=section_visits([(q.start_timecode, section_of.get(q.id)) for q in sq]),
-                quotes=[TapestryQuote(
-                    t0=q.start_timecode, t1=q.end_timecode,
+                # The bar is the moment the quote is said. The order and the
+                # section flags above stay on the stored start, the quote's key.
+                quotes=sorted([TapestryQuote(
+                    t0=said[q.id][0], t1=max(said[q.id]),
                     text=_clip(edited.get(q.id, q.text)),
                     sentiment=q.sentiment, intensity=q.intensity or 1,
                     section=section_of.get(q.id), theme=theme_of.get(q.id),
-                ) for q in sq],
+                ) for q in sq], key=lambda bar: bar.t0),
             ))
         # Frames taken for other turns (a paragraph split or moved, a speaker recoded since):
         # ask the job for a pass. It defers during a run and goes round again if busy.

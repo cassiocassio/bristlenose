@@ -115,6 +115,64 @@ def test_a_place_at_or_after_the_quotes_own_end_is_not_used(client: TestClient) 
     assert _rows(client)[QUOTE]["speech_start"] == STORED
 
 
+def test_a_clip_is_cut_by_when_the_quote_is_said_and_named_by_its_key(client: TestClient) -> None:
+    from pathlib import Path
+
+    from bristlenose.server import quote_times
+    from bristlenose.server.clip_manifest import build_clip_filename, build_clip_manifest
+    from bristlenose.server.routes.clips_export import _quotes_to_quotelike
+
+    db = client.app.state.db_factory()  # type: ignore[attr-defined]
+    try:
+        quote = db.query(Quote).filter_by(start_timecode=STORED).one()
+        said_from, said_to = quote_times.speech_spans(db, 1, [quote])[quote.id]
+        seg = db.query(TranscriptSegment).filter_by(start_time=STORED).one()
+        assert said_from == SAID
+        assert said_to == json.loads(seg.words_json)[len(quote.text.split())]["e"]
+        likes = _quotes_to_quotelike([quote], set(), set(), {quote.id: (said_from, said_to)})
+        (spec,) = build_clip_manifest(
+            likes, {}, {"s1": (Path("/m/v.mp4"), False)}, {"s1": 600.0},
+        )
+        assert (spec.start, spec.end) == (said_from - 3.0, said_to + 2.0)
+        assert "00m10" in build_clip_filename(spec, 1, False)
+
+        # An end that is not after the start: no clip, where there was a clip
+        # of the padding and nothing of the quote.
+        likes = _quotes_to_quotelike([quote], set(), set(), {quote.id: (SAID, SAID)})
+        assert build_clip_manifest(
+            likes, {}, {"s1": (Path("/m/v.mp4"), False)}, {"s1": 600.0},
+        ) == []
+    finally:
+        db.close()
+
+
+def test_the_tapestry_bar_and_the_autocode_review_row_say_it_too(client: TestClient) -> None:
+    from bristlenose.server.models import AutoCodeJob, ProposedTag, TagDefinition
+
+    db = client.app.state.db_factory()  # type: ignore[attr-defined]
+    try:
+        quote = db.query(Quote).filter_by(start_timecode=STORED).one()
+        seg = db.query(TranscriptSegment).filter_by(start_time=STORED).one()
+        last_word_ends = json.loads(seg.words_json)[len(quote.text.split())]["e"]
+        job = AutoCodeJob(project_id=1, framework_id="garrett", status="completed")
+        db.add(job)
+        db.flush()
+        tag = db.query(TagDefinition).first()
+        db.add(ProposedTag(job_id=job.id, quote_id=quote.id, tag_definition_id=tag.id,
+                           confidence=0.9, rationale="r"))
+        db.commit()
+    finally:
+        db.close()
+
+    (session,) = client.get("/api/projects/1/tapestry").json()["sessions"]
+    first = min(session["quotes"], key=lambda q: q["t0"])
+    assert (first["t0"], first["t1"]) == (SAID, last_word_ends)
+
+    body = client.get("/api/projects/1/autocode/garrett/proposals?min_confidence=0").json()
+    (row,) = [p for p in body["proposals"] if p["dom_id"] == QUOTE]
+    assert (row["start_timecode"], row["speech_start"]) == (STORED, SAID)
+
+
 def test_words_credited_to_another_speaker_are_used_when_the_speaker_has_none() -> None:
     """An old analysis that put every paragraph under one code."""
     app = create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://")

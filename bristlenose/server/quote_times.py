@@ -25,7 +25,19 @@ _T = TypeVar("_T")
 
 
 def speech_starts(db: DbSession, project_id: int, quotes: Iterable[Quote]) -> dict[int, float]:
-    """``quote.id`` to the time its first word is said, for every quote given.
+    """``quote.id`` to the time its first word is said, for every quote given."""
+    return {k: span[0] for k, span in speech_spans(db, project_id, quotes).items()}
+
+
+def speech_spans(
+    db: DbSession, project_id: int, quotes: Iterable[Quote],
+) -> dict[int, tuple[float, float]]:
+    """``quote.id`` to when its first word starts and its last word finishes.
+
+    Each half is the stored time where the words cannot be found, and the end
+    is looked for only from a start that was found. The pair can therefore be
+    a found start with a stored end; a caller that cuts by it checks that the
+    end is after the start.
 
     The words searched are the quote's own speaker's. Where the study credits
     that speaker with no timed words in the session (an old analysis that put
@@ -74,15 +86,20 @@ def speech_starts(db: DbSession, project_id: int, quotes: Iterable[Quote]) -> di
             ).get(_EVERYONE)
         return everyone[q.session_id]
 
-    out: dict[int, float] = {}
+    out: dict[int, tuple[float, float]] = {}
     for q in quotes:
-        placed = quote_place.place(q.text or "", q.start_timecode, words_for(q)).speech_start
+        words = words_for(q)
+        placed = quote_place.place(q.text or "", q.start_timecode, words).speech_start
         # A quote never starts at or after its own stored end: a place found
         # there is a wrong place, and the label, the glow and the assistant's
         # duration would all contradict the row.
         if placed is not None and q.end_timecode > q.start_timecode and placed >= q.end_timecode:
             placed = None
-        out[q.id] = q.start_timecode if placed is None else placed
+        if placed is None:
+            out[q.id] = (q.start_timecode, q.end_timecode)
+            continue
+        ended = quote_place.place_end(q.text or "", placed, q.end_timecode, words)
+        out[q.id] = (placed, q.end_timecode if ended is None else ended)
     return out
 
 

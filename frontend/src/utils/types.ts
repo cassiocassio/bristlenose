@@ -532,6 +532,8 @@ export interface ProposedTagResponse {
   session_id: string;
   speaker_code: string;
   start_timecode: number;
+  /** When the first word is said: the label and the seek (utils/quoteTime.ts). */
+  speech_start?: number;
   quote_text: string;
   tag_definition_id: number;
   tag_name: string;

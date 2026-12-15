@@ -66,6 +66,9 @@ AMBIGUOUS = "ambiguous"
 
 _BRACKETED = re.compile(r"\[[^\]]*\]")
 _TRAILS_OFF = re.compile(r"(\.\.\.|…)\W*$")
+_SPOKEN_FLOOR = 0.85
+_SPOKEN_CEILING = 1.4
+_ENDS_BRACKETED = re.compile(r"\[[^\]]*\]\W*$")
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,8 @@ class SpeakerWords:
 
     tokens: tuple[str, ...]
     starts: tuple[float, ...]
+    #: When each word finishes; its start where the transcript gives no end.
+    ends: tuple[float, ...] = ()
 
 
 def _norm(token: str) -> str:
@@ -118,7 +123,7 @@ def words_by_speaker(rows: Iterable[tuple[str, str | None]]) -> dict[str, Speake
     session. A paragraph with no word times, or with ones that cannot be read,
     contributes nothing.
     """
-    said: dict[str, list[tuple[float, str]]] = {}
+    said: dict[str, list[tuple[float, str, float]]] = {}
     for speaker, words_json in rows:
         if not words_json:
             continue
@@ -136,12 +141,17 @@ def words_by_speaker(rows: Iterable[tuple[str, str | None]]) -> dict[str, Speake
                 continue
             token = _norm(str(w.get("t", "")))
             if token:
-                said.setdefault(speaker, []).append((float(start), token))
+                end = w.get("e")
+                if isinstance(end, bool) or not isinstance(end, (int, float)) or end < start:
+                    end = start
+                said.setdefault(speaker, []).append((float(start), token, float(end)))
     out: dict[str, SpeakerWords] = {}
     for speaker, pairs in said.items():
         pairs.sort(key=lambda p: p[0])
         out[speaker] = SpeakerWords(
-            tokens=tuple(t for _, t in pairs), starts=tuple(s for s, _ in pairs)
+            tokens=tuple(p[1] for p in pairs),
+            starts=tuple(p[0] for p in pairs),
+            ends=tuple(p[2] for p in pairs),
         )
     return out
 
@@ -203,3 +213,76 @@ def _ends_before(text: str, at: int, words: SpeakerWords) -> bool:
         return tokens[i:i + TAIL_RUN] == tail
 
     return any(said(i) for i in range(lo, at)) and not any(said(i) for i in range(at, hi))
+
+
+def closing_words(text: str) -> list[str]:
+    """The quote's last run of spoken words: back to its last cut (" ... "),
+    bracketed insertion, or word that trails off. The mirror of
+    ``opening_words``."""
+    run: list[str] = []
+    for raw in reversed(_BRACKETED.sub(" [] ", text).split()):
+        word = _norm(raw)
+        if not word or (run and _TRAILS_OFF.search(raw)):
+            if run:
+                break
+            continue
+        run.append(word)
+    run.reverse()
+    return run
+
+
+def place_end(
+    text: str, speech_start: float, stored_end: float, words: SpeakerWords | None,
+) -> float | None:
+    """When the speaker finishes the last word of ``text``, or None.
+
+    Asked only for a quote whose start ``place`` found, with the same words.
+    The last words are looked for from the speech start to ``WINDOW_SECONDS``
+    past the stored end, and the answer is given only when they are said in
+    exactly one place there: a quote whose closing words recur gets None, and
+    the caller keeps the stored end.
+    """
+    if words is None or not words.tokens or len(words.ends) != len(words.tokens):
+        return None
+    if not (math.isfinite(speech_start) and math.isfinite(stored_end)):
+        return None
+    if _ENDS_BRACKETED.search(text):
+        # The quote's own last word is an editor's: the transcript's last
+        # matching word is not where the speaker finished.
+        return None
+    closing = closing_words(text)
+    quoted = sum(1 for raw in _BRACKETED.sub(" ", text).split() if _norm(raw))
+    uncut = len(closing) == quoted
+    closing = closing[-MAX_RUN:]
+    # Enough closing words that the place found can be confirmed: with fewer, a
+    # later repeat is the one survivor when a filler was cleaned out of the
+    # real ending ("was um too slow", then "was too slow" again).
+    if len(closing) < MIN_RUN + CONFIRM:
+        return None
+    tokens = words.tokens
+    lo = bisect.bisect_left(words.starts, speech_start)
+    hi = bisect.bisect_right(words.starts, max(stored_end, speech_start) + WINDOW_SECONDS)
+    last = closing[-1]
+    # ``j`` is the index of the quote's last word.
+    candidates = [j for j in range(lo, hi) if tokens[j] == last]
+    for n in range(2, len(closing) + 1):
+        want = closing[-n]
+        candidates = [j for j in candidates if j - n + 1 >= lo and tokens[j - n + 1] == want]
+        if not candidates:
+            return None
+        if n >= MIN_RUN and len(candidates) == 1:
+            j = candidates[0]
+            upto = min(len(closing), n + CONFIRM)
+            if j - upto + 1 < lo or tuple(tokens[j - upto + 1:j + 1]) != tuple(closing[-upto:]):
+                return None
+            # The words spoken from the start to here, against the words in
+            # the quote. Far fewer: these closing words are an earlier repeat
+            # and the real ending is out of reach. Far more, in a quote with
+            # no cut: a later repeat. Measured on 176 quotes of three public
+            # studies, 15 Dec 2026: never under 0.93, and 0.93 to 1.21 uncut.
+            spoken = j - lo + 1
+            if spoken < _SPOKEN_FLOOR * quoted or (uncut and spoken > _SPOKEN_CEILING * quoted):
+                return None
+            end = words.ends[j]
+            return end if end > speech_start else None
+    return None

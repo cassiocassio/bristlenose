@@ -13,6 +13,7 @@ import { getTagBg } from "../utils/colours";
 import { featureFlags } from "../utils/featureFlags";
 import { reportHref } from "../utils/reportHref";
 import { formatTimecode } from "../utils/format";
+import { speechStart } from "../utils/quoteTime";
 import { placeProps, windowPlace } from "../utils/contextPlace";
 import { isEmbedded } from "../utils/embedded";
 import { postOpenInNewWindow } from "../shims/bridge";
@@ -184,10 +185,11 @@ function SessionRows({ sessionId, items, zone, removing, onAccept, onDeny }: Ses
               open. The player is keyed by session: a speaker code is not unique across them. */}
           <td className="report-timecode">
             <TimecodeLink
-              seconds={p.start_timecode}
+              seconds={speechStart(p)}
+              paragraphSeconds={p.start_timecode}
               participantId={p.session_id}
               sessionId={p.session_id}
-              formatted={formatTimecode(p.start_timecode)}
+              formatted={formatTimecode(speechStart(p))}
             />
           </td>
           <td className="report-speaker">

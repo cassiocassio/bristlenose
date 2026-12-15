@@ -337,10 +337,11 @@ _KNOWN_ORPHANS: dict[str, _Block] = {
             "holds live keys (`clips.noClips`, `scope.*`), so it is not deletable "
             "wholesale.",
         leaves="""
-            clips.donePartial clips.noMedia clips.revealMac
+            clips.noMedia clips.revealMac
             copyQuotesCount_one copyQuotesCount_other
             exportingQuotes_other fromSessions_one fromSessions_other
-        """,  # 8 — `exporting` is read again by the Mac row (RE#20 #24)
+        """,  # 7 — `exporting` is read again by the Mac row (RE#20 #24); `clips.donePartial`
+        # by the clip export's chip, which says how many were skipped (15 Dec 2026)
     ),
     "desktop.welcome.": _Block(
         tag=DEAD,

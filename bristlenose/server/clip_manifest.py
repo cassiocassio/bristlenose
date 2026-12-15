@@ -238,6 +238,18 @@ class _QuoteLike:
     text: str
     is_starred: bool
     is_hero: bool
+    #: When the quote is said (``quote_times.speech_spans``); the clip is cut by
+    #: this pair. Left out, the stored pair is the cut.
+    speech_start: float | None = None
+    speech_end: float | None = None
+
+
+def clip_span(q: _QuoteLike) -> tuple[float, float] | None:
+    """The moment to cut for ``q``, or None when its end is not after its start:
+    a clip of such a pair is the padding and nothing of the quote."""
+    start = q.start_timecode if q.speech_start is None else q.speech_start
+    end = q.end_timecode if q.speech_end is None else q.speech_end
+    return (start, end) if end > start else None
 
 
 def build_clip_manifest(
@@ -267,7 +279,8 @@ def build_clip_manifest(
     Returns
     -------
     list[ClipSpec]
-        Deduplicated, padded clip specs (not yet merged).
+        Deduplicated, padded clip specs (not yet merged). A quote with no
+        media, or whose end is not after its start, has none.
     """
     seen: set[int] = set()
     specs: list[ClipSpec] = []
@@ -285,9 +298,10 @@ def build_clip_manifest(
         source_path, is_audio_only = media_info
         duration = session_durations.get(q.session_id, float("inf"))
 
-        padded_start, padded_end = apply_padding(
-            q.start_timecode, q.end_timecode, duration,
-        )
+        span = clip_span(q)
+        if span is None:
+            continue
+        padded_start, padded_end = apply_padding(span[0], span[1], duration)
 
         speaker_name = "" if anonymise else speaker_map.get(
             (q.session_id, q.participant_id), "",

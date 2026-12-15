@@ -11,8 +11,8 @@ data terms are read (experiments/mistral-default/README.md section C).
 Do NOT add these rows to MODELS in run.py: "run.py all" would then run the whole grid
 for them (including the private sample), and a plain "run.py cell" would lack the
 load_settings patch below and go to the saved OpenRouter model. The lab shows them
-through a display-only list in build.py instead (the lab session's plan, pending the
-owner's go). Always run Mistral cells through this wrapper.
+through a display-only list instead (EXTRA_MODELS in run.py, read by build.py, columns
+unticked by default; the lab session's plan, pending the owner's go). Always run Mistral cells through this wrapper.
 """
 import asyncio
 import sys

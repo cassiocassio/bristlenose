@@ -105,7 +105,7 @@ Read these with care. Mistral had no vote in the owner's marks, and each cell is
 4. Rerun one Large cell with the call log on.
 5. Check the console Usage page the next day: does it list the alias or a snapshot, and does the figure match the token estimate?
 6. Try a self-hosted endpoint through any-llm with a custom base URL.
-7. The lab session adds the two rows to its `MODELS` list as non-voting columns and rebuilds, when the owner says so.
+7. The lab session shows the two models as non-voting columns through a display-only list (`EXTRA_MODELS` in the lab's `run.py`, read by `build.py`, columns unticked by default), never as rows in `MODELS`: `run.py all` would queue 108 paid Mistral cells, 24 on the private sample. Applied only when the owner says so.
 
 ## Estimated spend
 

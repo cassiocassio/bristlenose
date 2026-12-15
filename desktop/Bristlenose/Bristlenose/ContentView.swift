@@ -871,101 +871,114 @@ struct ContentView: View {
         }
     }
 
-    private var splitViewCore: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            // On the column, not the split view: there it is inert (AppKit
-            // reported min 140, no max). The range is also what
-            // `restingColumnWidth` trusts.
-            sidebarWithFooter
-                .navigationSplitViewColumnWidth(
-                    min: SidebarAutoCollapse.columnMin,
-                    ideal: SidebarAutoCollapse.columnIdeal,
-                    max: SidebarAutoCollapse.columnMax
-                )
-                // `+⌄` in the sidebar's title bar: New Project / New Folder…, a
-                // plain menu as in NetNewsWire so New Folder is discovered by the
-                // click that looks for New Project (toolbar rev 3, 3 Oct 2026;
-                // design-desktop-nav-toolbar-rearrangement.md §3.3). On the
-                // column, not on `projectList`: that view is only rendered on the
-                // SwiftUI sidebar path, so attached there (the New Folder
-                // button's slot since Phase 1) it never showed on the AppKit
-                // outline — measured 3 Oct, no item before the split-view
-                // separator. Shown only while the column is: with the sidebar
-                // hidden SwiftUI keeps a column's items beside the toggle, but
-                // the new row would land somewhere the researcher can't see —
-                // NetNewsWire's + likewise goes with its sidebar (owner, 3 Oct).
-                // File ▸ New Project / New Folder stay available either way.
-                .toolbar {
-                    if SidebarToggle.isVisible(columnVisibility) {
-                        ToolbarItem(placement: .automatic) {
-                            Menu {
-                                Button(i18n.t("desktop.menu.file.newProject")) { createNewProject() }
-                                Button(i18n.t("desktop.menu.file.newFolder")) { createNewFolder() }
-                            } label: {
-                                // `Label` + `.help`: VoiceOver name, tooltip and the
-                                // toolbar's Icon-and-Text mode from one string.
-                                Label(i18n.t("desktop.toolbar.add"), systemImage: "plus")
-                            }
-                            .help(i18n.t("desktop.toolbar.add"))
+    // The two columns are their own properties: as one expression, the split view
+    // took Xcode 26.3's type-checker past its limit ("unable to type-check this
+    // expression in reasonable time"), the compiler on macOS 15 (15 Dec 2026).
+    private var sidebarColumn: some View {
+        // On the column, not the split view: there it is inert (AppKit
+        // reported min 140, no max). The range is also what
+        // `restingColumnWidth` trusts.
+        sidebarWithFooter
+            .navigationSplitViewColumnWidth(
+                min: SidebarAutoCollapse.columnMin,
+                ideal: SidebarAutoCollapse.columnIdeal,
+                max: SidebarAutoCollapse.columnMax
+            )
+            // `+⌄` in the sidebar's title bar: New Project / New Folder…, a
+            // plain menu as in NetNewsWire so New Folder is discovered by the
+            // click that looks for New Project (toolbar rev 3, 3 Oct 2026;
+            // design-desktop-nav-toolbar-rearrangement.md §3.3). On the
+            // column, not on `projectList`: that view is only rendered on the
+            // SwiftUI sidebar path, so attached there (the New Folder
+            // button's slot since Phase 1) it never showed on the AppKit
+            // outline — measured 3 Oct, no item before the split-view
+            // separator. Shown only while the column is: with the sidebar
+            // hidden SwiftUI keeps a column's items beside the toggle, but
+            // the new row would land somewhere the researcher can't see —
+            // NetNewsWire's + likewise goes with its sidebar (owner, 3 Oct).
+            // File ▸ New Project / New Folder stay available either way.
+            .toolbar {
+                if SidebarToggle.isVisible(columnVisibility) {
+                    ToolbarItem(placement: .automatic) {
+                        Menu {
+                            Button(i18n.t("desktop.menu.file.newProject")) { createNewProject() }
+                            Button(i18n.t("desktop.menu.file.newFolder")) { createNewFolder() }
+                        } label: {
+                            // `Label` + `.help`: VoiceOver name, tooltip and the
+                            // toolbar's Icon-and-Text mode from one string.
+                            Label(i18n.t("desktop.toolbar.add"), systemImage: "plus")
                         }
+                        .help(i18n.t("desktop.toolbar.add"))
                     }
                 }
+            }
+    }
+
+    private var detailColumn: some View {
+        detail
+            .toolbar {
+                toolbarLeading
+                toolbarTrailing
+            }
+            // Native window title + subtitle (Mail/Notes pattern): title =
+            // the project (scope), subtitle = session count · total time.
+            // `.navigationTitle` on the detail column drives NSWindow.title;
+            // `.navigationSubtitle` drives NSWindow.subtitle. The old custom
+            // `.navigation` ToolbarItem + `WindowTitleManager` workaround is
+            // gone — the duplicate title item it dodged no longer exists,
+            // and forcing `titleVisibility = .hidden` was what suppressed
+            // the native subtitle.
+            .navigationTitle(windowTitle)
+            // Width the detail actually has. With the projects column
+            // showing this yields its width (window − detail), which is
+            // what the auto-collapse decision uses for the expand test —
+            // see `SidebarAutoCollapse`. Not updated while the column is
+            // hidden, so the value survives a collapse for the way back;
+            // readings no resting column could give (mount, animation
+            // frames) are ignored — `restingColumnWidth`. A resting reading
+            // is also what gives a column up: seen at rest, it is no longer
+            // ours (`autoCollapsed(afterReading:)`).
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                widths.detail = width
+                let resting = SidebarAutoCollapse.restingColumnWidth(
+                    splitWidth: widths.split,
+                    detailWidth: width,
+                    sidebarVisible: SidebarToggle.isVisible(columnVisibility)
+                )
+                // `widths.lastSidebar` is a reference box (no body re-evaluation per
+                // frame); a @State write re-evaluates this body even for the same value,
+                // so `sidebarAutoCollapsed` below is only written when it changes.
+                if let resting, resting != widths.lastSidebar { widths.lastSidebar = resting }
+                let collapsed = SidebarAutoCollapse.autoCollapsed(
+                    afterReading: resting, was: sidebarAutoCollapsed)
+                if collapsed != sidebarAutoCollapsed { sidebarAutoCollapsed = collapsed }
+                SidebarFitTrace.note(
+                    "detail geometry", split: widths.split, detail: widths.detail, lastSidebar: widths.lastSidebar,
+                    floor: DetailFloor.resolve(webMinWidth: bridgeHandler.detailMinWidth,
+                                               showingReport: detailPaneKind == .report),
+                    visibility: columnVisibility, autoCollapsed: sidebarAutoCollapsed)
+            }
+            // Subtitle composition lives in `WindowSubtitle.swift` — it has
+            // to observe `liveData` itself to tick during a run, and its
+            // precedence rules are testable decisions, not view code.
+            .modifier(WindowSubtitleModifier(
+                liveData: pipelineRunner.liveData,
+                projectID: selectedProject?.id,
+                isRunning: isSelectedProjectRunning,
+                narratesRun: isKeyWindow,
+                folder: subtitleFolder,
+                countSubtitle: countSubtitle,
+                i18n: i18n
+            ))
+    }
+
+    // The split view and its fit cascade; `splitViewCore` adds the window's
+    // own modifiers. Two properties for the same type-checker reason as above.
+    private var splitViewFitted: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            sidebarColumn
         } detail: {
-            detail
-                .toolbar {
-                    toolbarLeading
-                    toolbarTrailing
-                }
-                // Native window title + subtitle (Mail/Notes pattern): title =
-                // the project (scope), subtitle = session count · total time.
-                // `.navigationTitle` on the detail column drives NSWindow.title;
-                // `.navigationSubtitle` drives NSWindow.subtitle. The old custom
-                // `.navigation` ToolbarItem + `WindowTitleManager` workaround is
-                // gone — the duplicate title item it dodged no longer exists,
-                // and forcing `titleVisibility = .hidden` was what suppressed
-                // the native subtitle.
-                .navigationTitle(windowTitle)
-                // Width the detail actually has. With the projects column
-                // showing this yields its width (window − detail), which is
-                // what the auto-collapse decision uses for the expand test —
-                // see `SidebarAutoCollapse`. Not updated while the column is
-                // hidden, so the value survives a collapse for the way back;
-                // readings no resting column could give (mount, animation
-                // frames) are ignored — `restingColumnWidth`. A resting reading
-                // is also what gives a column up: seen at rest, it is no longer
-                // ours (`autoCollapsed(afterReading:)`).
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                    widths.detail = width
-                    let resting = SidebarAutoCollapse.restingColumnWidth(
-                        splitWidth: widths.split,
-                        detailWidth: width,
-                        sidebarVisible: SidebarToggle.isVisible(columnVisibility)
-                    )
-                    // `widths.lastSidebar` is a reference box (no body re-evaluation per
-                    // frame); a @State write re-evaluates this body even for the same value,
-                    // so `sidebarAutoCollapsed` below is only written when it changes.
-                    if let resting, resting != widths.lastSidebar { widths.lastSidebar = resting }
-                    let collapsed = SidebarAutoCollapse.autoCollapsed(
-                        afterReading: resting, was: sidebarAutoCollapsed)
-                    if collapsed != sidebarAutoCollapsed { sidebarAutoCollapsed = collapsed }
-                    SidebarFitTrace.note(
-                        "detail geometry", split: widths.split, detail: widths.detail, lastSidebar: widths.lastSidebar,
-                        floor: DetailFloor.resolve(webMinWidth: bridgeHandler.detailMinWidth,
-                                                   showingReport: detailPaneKind == .report),
-                        visibility: columnVisibility, autoCollapsed: sidebarAutoCollapsed)
-                }
-                // Subtitle composition lives in `WindowSubtitle.swift` — it has
-                // to observe `liveData` itself to tick during a run, and its
-                // precedence rules are testable decisions, not view code.
-                .modifier(WindowSubtitleModifier(
-                    liveData: pipelineRunner.liveData,
-                    projectID: selectedProject?.id,
-                    isRunning: isSelectedProjectRunning,
-                    narratesRun: isKeyWindow,
-                    folder: subtitleFolder,
-                    countSubtitle: countSubtitle,
-                    i18n: i18n
-                ))
+            detailColumn
         }
         .background(SidebarDeselectMonitor { selection = [] })
         // The fold is a step of the report's fit cascade, after the minimap.
@@ -1033,6 +1046,11 @@ struct ContentView: View {
                 applySidebarAutoCollapse()
             }
         }
+    }
+
+    // The window's hooks, in three properties for the type-checker on Xcode 26.3.
+    private var splitViewWindowed: some View {
+        splitViewFitted
         .overlay(alignment: .bottomTrailing) {
             // Compact build-info diagnostic — Debug only by default; Release
             // exposure gated on a custom build flag so internal/ad-hoc archives
@@ -1152,6 +1170,10 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) { note in
             bridgeHandler.noteLiveResize(of: note.object as? NSWindow, live: false)
         }
+    }
+
+    private var splitViewSelectionHooks: some View {
+        splitViewWindowed
         .onChange(of: selection) { oldSelection, newSelection in
             lastSelectionChange = .init(from: oldSelection, to: newSelection)
             if let added = rowAddedByDrop, newSelection != [.project(added)] { rowAddedByDrop = nil }
@@ -1224,6 +1246,10 @@ struct ContentView: View {
         // Keep Project ▸ Stop Analysis (⌘.) enablement current as runs
         // start/stop for the selected project (selection-time sync lives in
         // applySelectionChange; `state` is low-frequency, unlike liveData).
+    }
+
+    private var splitViewCore: some View {
+        splitViewSelectionHooks
         .onChange(of: pipelineRunner.state) { old, new in
             updateSelectedProjectRunState()
             scheduleReportReloadOnCompletion(old: old, new: new)

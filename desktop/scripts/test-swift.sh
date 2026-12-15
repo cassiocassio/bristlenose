@@ -176,12 +176,20 @@ SIGNING=()
 DD=()
 [ -n "${BN_DERIVED_DATA:-}" ] && DD=(-derivedDataPath "$BN_DERIVED_DATA")
 
+# On macOS 15, Xcode 26.3's asset compiler crashes on the Icon Composer icon
+# (AssetCatalogAgent, IBPlatformToolFailureException; CI and the macOS 15 guest
+# since the v1 icon landed, 5 Dec 2026). The test build leaves it out and takes
+# the AppIcon.appiconset beside it. Only the test build: a shipped build is made
+# on a newer macOS, and its flattened AppIcon.icns is what macOS 15 shows.
+ICON=()
+[ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ] && ICON=('EXCLUDED_SOURCE_FILE_NAMES=$(inherited) AppIcon.icon')
+
 [ "$QUIET" -eq 1 ] || echo "==> building test bundle"
 build_rc=0
 env "$BYPASS_A" "$BYPASS_B" xcodebuild build-for-testing \
     -scheme Bristlenose -configuration Debug -destination "$DEST" \
     -project "$PROJECT_DIR/Bristlenose.xcodeproj" \
-    ${SIGNING[@]+"${SIGNING[@]}"} ${DD[@]+"${DD[@]}"} \
+    ${SIGNING[@]+"${SIGNING[@]}"} ${DD[@]+"${DD[@]}"} ${ICON[@]+"${ICON[@]}"} \
     "$BYPASS_A" "$BYPASS_B" > "$BUILD_LOG" 2>&1 || build_rc=$?
 if [ "$build_rc" -ne 0 ]; then
   echo "BUILD FAILED (xcodebuild exit $build_rc)" >&2

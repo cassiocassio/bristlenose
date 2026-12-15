@@ -1669,7 +1669,7 @@ struct PipelineRunnerQueueTests {
         let gate = Gate()
         let rig = Rig(manifestRead: { url in
             gate.calls += 1
-            while !gate.open { try? await Task.sleep(for: .milliseconds(20)) }
+            while !gate.open { await pauseIgnoringCancellation(milliseconds: 20) }
             return await PipelineRunner.parseManifest(at: url)
         })
         defer { gate.open = true; rig.cleanUp() }
@@ -1839,6 +1839,6 @@ private actor LadderGate {
     private var isOpen = false
     func open() { isOpen = true }
     func wait() async {
-        while !isOpen { try? await Task.sleep(for: .milliseconds(5)) }
+        while !isOpen { await pauseIgnoringCancellation(milliseconds: 5) }
     }
 }

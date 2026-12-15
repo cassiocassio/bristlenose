@@ -315,7 +315,7 @@ final class FakeAdapter: WhisperPackAdapter, @unchecked Sendable {
         case .hangIgnoringCancel:
             // A system call that never notices cancellation: only `release()` lets it go.
             while true {
-                try? await Task.sleep(for: .milliseconds(20))
+                await pauseIgnoringCancellation(milliseconds: 20)
                 lock.lock(); let r = released; lock.unlock()
                 if r { return }
             }
@@ -338,7 +338,7 @@ final class FakeAdapter: WhisperPackAdapter, @unchecked Sendable {
         while true {
             lock.lock(); let held = removeHeld; lock.unlock()
             if !held { break }
-            try? await Task.sleep(for: .milliseconds(10))
+            await pauseIgnoringCancellation(milliseconds: 10)
         }
         lock.lock(); removesFinished += 1; lock.unlock()
     }

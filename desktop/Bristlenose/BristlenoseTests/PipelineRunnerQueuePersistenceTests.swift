@@ -231,7 +231,7 @@ struct PipelineRunnerQueuePersistenceTests {
             await rig.runner.restoreQueue(
                 from: store, index: rig.index,
                 evidence: { _ in
-                    while !release { try? await Task.sleep(for: .milliseconds(10)) }
+                    while !release { await pauseIgnoringCancellation(milliseconds: 10) }
                     return .init(studyIDOnDisk: nil, inputs: .present)
                 }
             )

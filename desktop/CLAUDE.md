@@ -530,7 +530,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - A Claude Desktop extension's id includes `author.name`: changing it installs a second copy (13 Nov 2026); "Unknown developer" on its Plugins row is not fixable by us (14 Nov 2026)
 - A rebuilt Debug app shows its OLD icon after an icon change (Dock, `NSApp.applicationIconImage`): the icon cache is keyed on path; `touch` + `lsregister -f` the `.app`
 
-**Tests, harnesses and verification** (16) — [full entries](gotchas.md#tests-harnesses-and-verification)
+**Tests, harnesses and verification** (17) — [full entries](gotchas.md#tests-harnesses-and-verification)
 
 - Changing `check-dmg-shippable.sh` or `check-pkg-shippable.sh`? Run its `test-check-*.sh` self-test in the same commit; a new required key needs a fixture value and a missing-key case.
 - A test past its `.timeLimit` stops the test host and every queued test goes unreported: a full run can queue the main actor for over a minute, so limits are 3 minutes
@@ -539,6 +539,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - A Swift test that waits for an AppKit animation fails while the display is asleep or…
 - The GitHub macOS runners give the test process a 1024×768 @1x screen, and `orderFront`…
 - A timed read runs at its timer's priority (`PipelineRunner.timedRead`): on the 3-core runners default-priority work starves 8–18 s while higher-priority work runs on time; reproduce in a 3-CPU guest, measure with an in-process probe, not `sample`
+- A fake that ignores cancellation suspends through `pauseIgnoringCancellation`, never `try? await Task.sleep` in a loop (it spins once cancelled), and a semaphore is waited on with `waitOffThePool`: on 3 CPUs two spinners and one blocked wait took the whole pool for 70 s (15 Dec 2026)
 - `-only-testing` needs the trailing `()` for a Swift Testing test
 - Getting a measured VALUE out of a Swift test: only a file works, and the file must land…
 - A Swift test that spins `RunLoop.main.run(until:)` freezes every SwiftUI animation at…

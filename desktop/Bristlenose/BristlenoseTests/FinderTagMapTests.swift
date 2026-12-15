@@ -179,7 +179,7 @@ struct FinderTagMapTests {
             return FinderTagReader.tags(atPath: path)
         }
         rig.index.scheduleFinderTagRead()
-        await Task.detached { gate.entered.wait() }.value
+        await waitOffThePool(gate.entered)
         try write(["Green\n2"], to: dir)
         rig.index.scheduleFinderTagRead()
         rig.index.scheduleFinderTagRead()

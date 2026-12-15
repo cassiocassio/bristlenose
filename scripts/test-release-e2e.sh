@@ -67,6 +67,19 @@ fresh() {
       && git commit -q --allow-empty -m init ) 2>/dev/null
 }
 
+# The tag step runs the migration and file-format freeze gates before its
+# provenance check (12 Dec 2026). They need the real tree, which the sandbox is
+# not, so cases 21-23 make them pass and test what follows them; the gates
+# themselves are pinned by tests/test_file_format_freeze.py and
+# tests/test_schema_rules.py. Without this those cases failed on the missing
+# scripts and never reached the provenance verdict they assert. Only those
+# cases: others (35-37, 44) own the sandbox's interpreter.
+tag_gates_pass() {
+    printf 'import sys\nsys.exit(0)\n' > "$WORK/repo/scripts/check-migrations-frozen.py"
+    printf 'import sys\nsys.exit(0)\n' > "$WORK/repo/scripts/build-file-corpus.py"
+    mkdir -p "$WORK/repo/.venv/bin" && ln -s "$(command -v python3)" "$WORK/repo/.venv/bin/python"
+}
+
 # ---------------------------------------------------------------------------
 
 head_ "1 · happy path — every step succeeds"
@@ -420,6 +433,7 @@ grep -q '"step":"run","status":"completed"' "$WORK/repo/.release/5.0.0/events.js
 
 head_ "21 · the tag refuses a HEAD the strict verdict does not name"
 fresh
+tag_gates_pass
 steps <<'EOF'
 tag|tag + push|hard|1m||HARD: publishes|__TAG__
 EOF
@@ -433,6 +447,7 @@ grep -q 'refusing (moved)' "$WORK/repo/.release/6.0.0/logs/tag.1.log" \
 
 head_ "22 · the tag lands when HEAD is exactly the validated commit"
 fresh
+tag_gates_pass
 ( cd "$WORK" && git init -q --bare origin.git ) 2>/dev/null
 ( cd "$WORK/repo" && git remote add origin "$WORK/origin.git" && git push -q origin HEAD ) 2>/dev/null
 steps <<'EOF'
@@ -448,6 +463,7 @@ eq "tag step ok"              ok "$(status_of 7.0.0 tag)"
 
 head_ "23 · no recorded ci-sha refuses — an unverified HEAD must not publish"
 fresh
+tag_gates_pass
 steps <<'EOF'
 tag|tag + push|hard|1m||HARD: publishes|__TAG__
 EOF

@@ -570,7 +570,19 @@ struct ExportSaveFlowTests {
         // What ended the first export, for a red on the macOS 26 runner that this Mac and
         // the macOS 15 guest never show (8 and 15 Dec 2026): its connection, or an alert.
         let evidence = "pending \(rig.coordinator.hasPendingReportExport), server saw \(rig.serve.requested.map { $0.query ?? "?" }), connections \(rig.serve.connectionEvents), alerts \(rig.alertsSaid)"
-        #expect(bridge.isExportingReport, "the dropped press cleared the first export's line: \(evidence)")
+        // On macOS 26, cancelling a download that has made no request yet can take the pending
+        // export's connection with it: the first export then fails on its own with -1005, its
+        // alert says so, and its line goes with it. That is the platform, not the dropped press,
+        // and why a real press is refused before its request (`dropsExportPress`); this test
+        // drives the backstop in `adoptDownload` directly. Measured in a 3-CPU macOS 26.6.2
+        // guest, 15 Dec 2026: 8 of 180 failed with a second download dropped (same URL or not),
+        // 0 of 180 with none. Only that outcome is tolerated; a line cleared while the first
+        // export is still alive fails as before.
+        let firstLostItsConnection = rig.alertsSaid.contains { $0.contains("NSURLErrorDomain error -1005") }
+        withKnownIssue("macOS 26 dropped the pending export's connection with the cancelled download", isIntermittent: true) {
+            #expect(bridge.isExportingReport, "the dropped press cleared the first export's line: \(evidence)")
+        } when: { firstLostItsConnection }
+        if firstLostItsConnection { return }
         rig.serve.release()
         await rig.until { rig.saved != nil }
         #expect(!bridge.isExportingReport)

@@ -9,11 +9,11 @@
 
 | suite | kind | size | what the number counts | source |
 |---|---|---|---|---|
-| `pytest` | python unit/integration | 11660 | collected (expands parametrize — authoritative) | `tests/` |
-| `vitest` | frontend unit | 247 files | test files | `frontend/src/**/*.test.*` |
+| `pytest` | python unit/integration | 12719 | collected (expands parametrize — authoritative) | `tests/` |
+| `vitest` | frontend unit | 253 files | test files | `frontend/src/**/*.test.*` |
 | `figjam-plugin` | figjam plugin unit | 3 files | test files | `figjam-plugin/src/**/*.test.*` |
-| `BristlenoseTests` | swift unit | 3564 in 286 files | declared — a floor; parameterised cases expand at runtime | `desktop/Bristlenose/BristlenoseTests/` |
-| `playwright` | browser e2e | 13 files | spec files | `e2e/tests/ (button-labels.spec.ts, console.spec.ts, export-file-url.spec.ts, lens-datum.spec.ts, lenses-load-clean.spec.ts, links.spec.ts, network.spec.ts, no-horizontal-overflow.spec.ts, perf-gate.spec.ts, perf-stress.spec.ts, quote-paragraphs.spec.ts, search.spec.ts, windows-scaling.spec.ts)` |
+| `BristlenoseTests` | swift unit | 3802 in 309 files | declared — a floor; parameterised cases expand at runtime | `desktop/Bristlenose/BristlenoseTests/` |
+| `playwright` | browser e2e | 14 files | spec files | `e2e/tests/ (button-labels.spec.ts, console.spec.ts, export-file-url.spec.ts, lens-datum.spec.ts, lenses-load-clean.spec.ts, links.spec.ts, network.spec.ts, no-horizontal-overflow.spec.ts, perf-gate.spec.ts, perf-stress.spec.ts, quote-paragraphs.spec.ts, report-gate.spec.ts, search.spec.ts, windows-scaling.spec.ts)` |
 
 **Ingest formats: 27** (audio 10, docx 1, subtitle_srt 1, subtitle_vtt 1, video 14) — from `models.ALL_EXTENSIONS`. Do not restate this number in prose; link here. It was simultaneously 16 and 27 in two docs on 2 Sep 2026, one of which named the other as its single source.
 
@@ -128,6 +128,7 @@
 - **Default shell:** GitHub default (`bash -e`, no pipefail) — no piped steps
   - `ci` · calls `./.github/workflows/ci.yml`
   - `build` · on `ubuntu-latest`
+    - Migrations frozen — gate, **hard**
   - `publish` · on `ubuntu-latest`
   - `github-release` · on `ubuntu-latest`
   - `verify-pypi` · on `ubuntu-latest`
@@ -147,6 +148,7 @@
 - **Default shell:** GitHub default (`bash -e`, **no pipefail**). Piped steps below report the LAST stage's exit status, not the command's — check each is not load-bearing. (This is what hid 16 compile errors behind a green Mac Build, 20 May – 2 Sep 2026.)
   - piped: _Resolve snap path_
   - `build` · on `ubuntu-latest`
+    - Migrations frozen — gate, **hard**
   - `publish-edge` · on `ubuntu-latest`
   - `publish-stable` · on `ubuntu-latest`
   - `explain-failure` · on `ubuntu-latest`
@@ -196,5 +198,6 @@ Two scripts, two certificates, two channels. Neither covers the other.
 - `PreToolUse:Bash -> block-private-add.sh`
 - `PreToolUse:Edit|Write|MultiEdit -> block-env-edits.sh`
 - `PreToolUse:Edit|Write|MultiEdit -> swift-native-first.sh`
+- `PreToolUse:Edit|Write|MultiEdit -> persisted-format-reminder.sh`
 - `PostToolUse:Edit|Write -> jq`
 - `PostToolUse:Edit|Write|MultiEdit -> frontend-stale-reminder.sh`

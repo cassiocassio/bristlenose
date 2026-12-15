@@ -8,11 +8,11 @@
         "runner": "pytest",
         "source": "tests/",
         "suite": "pytest",
-        "tests": 11660
+        "tests": 12719
       },
       {
         "basis": "test files",
-        "files": 247,
+        "files": 253,
         "kind": "frontend unit",
         "runner": "vitest",
         "source": "frontend/src/**/*.test.*",
@@ -30,19 +30,19 @@
       },
       {
         "basis": "declared \u2014 a floor; parameterised cases expand at runtime",
-        "files": 286,
+        "files": 309,
         "kind": "swift unit",
         "runner": "xcodebuild",
         "source": "desktop/Bristlenose/BristlenoseTests/",
         "suite": "BristlenoseTests",
-        "tests": 3564
+        "tests": 3802
       },
       {
         "basis": "spec files",
-        "files": 13,
+        "files": 14,
         "kind": "browser e2e",
         "runner": "playwright",
-        "source": "e2e/tests/ (button-labels.spec.ts, console.spec.ts, export-file-url.spec.ts, lens-datum.spec.ts, lenses-load-clean.spec.ts, links.spec.ts, network.spec.ts, no-horizontal-overflow.spec.ts, perf-gate.spec.ts, perf-stress.spec.ts, quote-paragraphs.spec.ts, search.spec.ts, windows-scaling.spec.ts)",
+        "source": "e2e/tests/ (button-labels.spec.ts, console.spec.ts, export-file-url.spec.ts, lens-datum.spec.ts, lenses-load-clean.spec.ts, links.spec.ts, network.spec.ts, no-horizontal-overflow.spec.ts, perf-gate.spec.ts, perf-stress.spec.ts, quote-paragraphs.spec.ts, report-gate.spec.ts, search.spec.ts, windows-scaling.spec.ts)",
         "suite": "playwright",
         "tests": null
       }
@@ -223,6 +223,7 @@
         "PreToolUse:Bash -> block-private-add.sh",
         "PreToolUse:Edit|Write|MultiEdit -> block-env-edits.sh",
         "PreToolUse:Edit|Write|MultiEdit -> swift-native-first.sh",
+        "PreToolUse:Edit|Write|MultiEdit -> persisted-format-reminder.sh",
         "PostToolUse:Edit|Write -> jq",
         "PostToolUse:Edit|Write|MultiEdit -> frontend-stale-reminder.sh"
       ],
@@ -265,7 +266,7 @@
         "basis": "spec files",
         "kind": "browser e2e",
         "runner": "playwright",
-        "source": "e2e/tests/ (button-labels.spec.ts, console.spec.ts, export-file-url.spec.ts, lens-datum.spec.ts, lenses-load-clean.spec.ts, links.spec.ts, network.spec.ts, no-horizontal-overflow.spec.ts, perf-gate.spec.ts, perf-stress.spec.ts, quote-paragraphs.spec.ts, search.spec.ts, windows-scaling.spec.ts)",
+        "source": "e2e/tests/ (button-labels.spec.ts, console.spec.ts, export-file-url.spec.ts, lens-datum.spec.ts, lenses-load-clean.spec.ts, links.spec.ts, network.spec.ts, no-horizontal-overflow.spec.ts, perf-gate.spec.ts, perf-stress.spec.ts, quote-paragraphs.spec.ts, report-gate.spec.ts, search.spec.ts, windows-scaling.spec.ts)",
         "suite": "playwright"
       }
     ],
@@ -805,7 +806,15 @@
             "calls": null,
             "id": "build",
             "job_colour": "hard",
-            "notable_steps": [],
+            "notable_steps": [
+              {
+                "colour": "hard",
+                "is_gate": true,
+                "name": "Migrations frozen",
+                "piped": false,
+                "runs_tests": false
+              }
+            ],
             "runs_on": "ubuntu-latest"
           },
           {
@@ -885,7 +894,15 @@
             "calls": null,
             "id": "build",
             "job_colour": "hard",
-            "notable_steps": [],
+            "notable_steps": [
+              {
+                "colour": "hard",
+                "is_gate": true,
+                "name": "Migrations frozen",
+                "piped": false,
+                "runs_tests": false
+              }
+            ],
             "runs_on": "ubuntu-latest"
           },
           {

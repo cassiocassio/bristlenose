@@ -1445,6 +1445,8 @@
     "copyPermissionMessage": "To put the copy beside “{{folder}}”, Bristlenose needs your permission to use this folder.",
     "chooseAnotherLocation": "Choose Another Location…",
     "copyNoRoomBeside": "There isn’t room beside the original. Choose another location for the copy.",
+    "copyNoRoomOnDisk": "There isn’t enough room on this disk. Choose another location for the copy.",
+    "copyInsideOriginal": "You can’t put a project inside another project’s folder.",
     "copyChooseLocation": "Choose another location for the copy.",
     "copyFailedTitle": "Couldn’t copy “{{name}}”",
     "copyCauseNotOnThisMac": "One of its recordings wasn’t found on this Mac.",

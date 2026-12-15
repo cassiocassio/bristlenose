@@ -33,6 +33,7 @@ final class AppUpgradeCopyHost: UpgradeCopyHost {
     }
 
     var noRoomMessage: String { t("copyNoRoomBeside") }
+    var noRoomOnDiskMessage: String { t("copyNoRoomOnDisk") }
 
     func cannotWriteMessage(_ systemSentence: String) -> String {
         systemSentence + " " + t("copyChooseLocation")

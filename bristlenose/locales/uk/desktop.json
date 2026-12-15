@@ -1540,6 +1540,8 @@
     "copyPermissionMessage": "Щоб розмістити копію поруч із «{{folder}}», Bristlenose потрібен ваш дозвіл на використання цієї папки.",
     "chooseAnotherLocation": "Вибрати інше місце…",
     "copyNoRoomBeside": "Поруч з оригіналом немає місця. Виберіть інше місце для копії.",
+    "copyNoRoomOnDisk": "На цьому диску недостатньо місця. Виберіть інше місце для копії.",
+    "copyInsideOriginal": "Не можна помістити проєкт у папку іншого проєкту.",
     "copyChooseLocation": "Виберіть інше місце для копії.",
     "copyFailedTitle": "Не вдалося скопіювати «{{name}}»",
     "copyCauseNotOnThisMac": "Одного з його записів не знайдено на цьому Mac.",

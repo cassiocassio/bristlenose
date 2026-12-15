@@ -1440,6 +1440,8 @@
     "copyPermissionMessage": "Pour placer la copie à côté de « {{folder}} », Bristlenose a besoin de votre autorisation pour utiliser ce dossier.",
     "chooseAnotherLocation": "Choisir un autre emplacement…",
     "copyNoRoomBeside": "Il n’y a pas assez de place à côté de l’original. Choisissez un autre emplacement pour la copie.",
+    "copyNoRoomOnDisk": "Il n’y a pas assez de place sur ce disque. Choisissez un autre emplacement pour la copie.",
+    "copyInsideOriginal": "Vous ne pouvez pas placer un projet dans le dossier d’un autre projet.",
     "copyChooseLocation": "Choisissez un autre emplacement pour la copie.",
     "copyFailedTitle": "Impossible de copier « {{name}} »",
     "copyCauseNotOnThisMac": "L’un de ses enregistrements est introuvable sur ce Mac.",

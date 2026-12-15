@@ -135,7 +135,9 @@ struct UpgradeCopyFlow {
                 switch await screens.noRoom(needed: needed, available: available) {
                 case .elsewhere:                                                // ROOM × Choose Another Location…
                     back = .noRoom(needed, available)
-                    step = .choosingLocation(message: host.noRoomMessage, dest, back: back)
+                    // Beside the original, or on the disk chosen in the panel (owner, 15 Dec).
+                    let message = dest.inPlace ? host.noRoomOnDiskMessage : host.noRoomMessage
+                    step = .choosingLocation(message: message, dest, back: back)
                 case .update:                                                   // ROOM × Update
                     host.updateOriginal(original)
                     return .updated
@@ -145,7 +147,8 @@ struct UpgradeCopyFlow {
 
             case .choosingLocation(let message, let dest, let from):
                 guard let chosen = await screens.chooseLocation(
-                    message: message, name: dest.folderName, near: dest.parent
+                    message: message, name: dest.folderName, near: dest.parent,
+                    refusingInside: source
                 ) else {
                     switch from {                                               // WHERE × Cancel
                     case .noRoom(let n, let a): step = .noRoom(needed: n, available: a, dest)
@@ -154,10 +157,9 @@ struct UpgradeCopyFlow {
                     continue
                 }
                 // Never inside the original: its next analysis would take in the copy's
-                // recordings too. The panel comes back, as for a name that exists.
-                let src = source.standardizedFileURL.path
-                let at = chosen.standardizedFileURL.path
-                if at == src || at.hasPrefix(src + "/") {
+                // recordings too. The panel refuses it with a reason and stays open; this is
+                // the backstop, and the panel comes back, as for a name that exists.
+                if CopyPlace.isInside(chosen, original: source) {
                     step = .choosingLocation(message: message, dest, back: from)
                     continue
                 }
@@ -292,8 +294,10 @@ protocol UpgradeCopyScreens {
     /// The open panel, opened on `folder`, with Allow. Nil for Cancel.
     func askPermission(for folder: URL) async -> URL?
     func noRoom(needed: Int64, available: Int64) async -> NoRoomAnswer
-    /// The save panel. Nil for Cancel.
-    func chooseLocation(message: String, name: String, near folder: URL) async -> URL?
+    /// The save panel, which refuses a place inside `original` with a reason and stays open.
+    /// Nil for Cancel.
+    func chooseLocation(message: String, name: String, near folder: URL,
+                        refusingInside original: URL) async -> URL?
     /// "Couldn't copy …"; true for Try Again.
     func couldNotCopy(name: String, cause: String) async -> Bool
 }
@@ -312,6 +316,8 @@ enum WriteProbe: Equatable {
 protocol UpgradeCopyHost {
     func questionMessage(for original: Project) -> String
     var noRoomMessage: String { get }
+    /// The panel again, after the place chosen in it had no room either.
+    var noRoomOnDiskMessage: String { get }
     func cannotWriteMessage(_ systemSentence: String) -> String
     func causeSentence(_ failure: ProjectCopy.Failure) -> String
     var alreadyCopyingSentence: String { get }
@@ -372,6 +378,8 @@ enum UpgradeCopyText {
         "copyAllow": "Allow",
         "chooseAnotherLocation": "Choose Another Location…",
         "copyNoRoomBeside": "There isn’t room beside the original. Choose another location for the copy.",
+        "copyNoRoomOnDisk": "There isn’t enough room on this disk. Choose another location for the copy.",
+        "copyInsideOriginal": "You can’t put a project inside another project’s folder.",
         "copyChooseLocation": "Choose another location for the copy.",
         "copySaveButton": "Copy",
         "copyFailedTitle": "Couldn’t copy “{{name}}”",
@@ -450,13 +458,18 @@ struct AppKitUpgradeCopyScreens: UpgradeCopyScreens {
         }
     }
 
-    func chooseLocation(message: String, name: String, near folder: URL) async -> URL? {
+    func chooseLocation(message: String, name: String, near folder: URL,
+                        refusingInside original: URL) async -> URL? {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = name
         panel.directoryURL = folder
         panel.prompt = t("copySaveButton")
         panel.message = message
+        // The panel's delegate is weak: held here until the panel has closed.
+        let refusal = InsideOriginalRefusal(original: original, reason: t("copyInsideOriginal"))
+        panel.delegate = refusal
+        defer { withExtendedLifetime(refusal) {} }
         return await present(panel)
     }
 
@@ -477,6 +490,37 @@ struct AppKitUpgradeCopyScreens: UpgradeCopyScreens {
             response = panel.runModal()
         }
         return response == .OK ? panel.url : nil
+    }
+}
+
+/// Where a copy may go: never the original's folder or anything inside it, since the
+/// original's next analysis would take in the copy's recordings too.
+enum CopyPlace {
+    static func isInside(_ chosen: URL, original: URL) -> Bool {
+        let src = original.standardizedFileURL.path
+        let at = chosen.standardizedFileURL.path
+        return at == src || at.hasPrefix(src + "/")
+    }
+}
+
+/// The save panel asks its delegate to approve a place before it closes. Refusing with an
+/// error is macOS's own way to say no with a reason: the panel shows it in an alert, OK
+/// returns to the panel, and it stays where the researcher was (owner, 15 Dec 2026:
+/// "You can't put a project inside another project's folder.").
+@MainActor
+final class InsideOriginalRefusal: NSObject, NSOpenSavePanelDelegate {
+    let original: URL
+    let reason: String
+
+    init(original: URL, reason: String) {
+        self.original = original
+        self.reason = reason
+    }
+
+    func panel(_ sender: Any, validate url: URL) throws {
+        guard CopyPlace.isInside(url, original: original) else { return }
+        throw NSError(domain: "app.bristlenose.copy-place", code: 1,
+                      userInfo: [NSLocalizedDescriptionKey: reason])
     }
 }
 

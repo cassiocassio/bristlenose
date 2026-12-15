@@ -31,7 +31,10 @@ struct UpgradeCopyFlowTests {
         func noRoom(needed: Int64, available: Int64) async -> NoRoomAnswer {
             shown.append("noRoom"); return rooms.removeFirst()
         }
-        func chooseLocation(message: String, name: String, near folder: URL) async -> URL? {
+        var refusing: URL?
+        func chooseLocation(message: String, name: String, near folder: URL,
+                            refusingInside original: URL) async -> URL? {
+            refusing = original
             shown.append("save:\(name):\(message)"); return locations.removeFirst()
         }
         func couldNotCopy(name: String, cause: String) async -> Bool {
@@ -53,6 +56,7 @@ struct UpgradeCopyFlowTests {
 
         func questionMessage(for original: Project) -> String { "question" }
         var noRoomMessage: String { "no room" }
+        var noRoomOnDiskMessage: String { "no room on disk" }
         func cannotWriteMessage(_ s: String) -> String { s + " + choose" }
         func causeSentence(_ f: ProjectCopy.Failure) -> String {
             switch f {
@@ -235,6 +239,22 @@ struct UpgradeCopyFlowTests {
         #expect(StudyMarker.read(folder: dest) != "22222222-2222-2222-2222-222222222222")
     }
 
+    /// A place chosen in the panel with no room either: the panel comes back saying so about
+    /// that disk, not about the original's (owner, 15 Dec 2026).
+    @Test func noRoomOnTheChosenDiskSaysSo() async throws {
+        let root = try scratch()
+        let other = try scratch()
+        let host = Host()
+        host.room = { _ in 0 }
+        let screens = Screens([.copy])
+        screens.rooms = [.elsewhere, .elsewhere, .cancel]
+        screens.locations = [other.appendingPathComponent("Elsewhere"), nil]
+        #expect(await UpgradeCopyFlow(screens: screens, host: host).run(original: try original(in: root)) == .closed)
+        #expect(screens.shown == ["ask", "noRoom", "save:Interviews copy:no room", "noRoom",
+                                  "save:Elsewhere:no room on disk", "noRoom"])
+        #expect(listing(other).isEmpty, "nothing was written")
+    }
+
     @Test func aChosenNameThatExistsIsNeverReplaced() async throws {
         let root = try scratch()
         let other = try scratch()
@@ -307,6 +327,8 @@ struct UpgradeCopyFlowTests {
         #expect(await UpgradeCopyFlow(screens: screens, host: host).run(original: source) == .closed)
         #expect(screens.shown == ["ask", "noRoom", "save:Interviews copy:no room",
                                   "save:Interviews copy:no room", "noRoom"])
+        #expect(screens.refusing?.standardizedFileURL.path == URL(fileURLWithPath: source.path).standardizedFileURL.path,
+                "the panel is told what to refuse")
         #expect(!FileManager.default.fileExists(atPath: inside.path))
         #expect(host.rows.isEmpty && host.journal == nil)
     }
@@ -468,5 +490,32 @@ struct UpgradeCancelReturnTests {
         #expect(notYet.before(current: [.project(asked)]) == [.project(reading)])
         #expect(UpgradeCancelReturn.Change().before(current: [.project(asked)]).isEmpty,
                 "restored at launch: nothing before")
+    }
+}
+
+/// The save panel refuses a place inside the original with the owner's reason (15 Dec 2026),
+/// and lets everything else through, including a sibling whose name starts the same.
+@MainActor
+@Suite("A copy never goes inside the original")
+struct InsideOriginalRefusalTests {
+    let original = URL(fileURLWithPath: "/Users/r/Studies/Interviews")
+
+    @Test func insideIsRefusedWithTheReason() {
+        let refusal = InsideOriginalRefusal(original: original, reason: "the reason")
+        for place in ["/Users/r/Studies/Interviews", "/Users/r/Studies/Interviews/Interviews copy",
+                      "/Users/r/Studies/Interviews/bristlenose-output/x"] {
+            do {
+                try refusal.panel(NSObject(), validate: URL(fileURLWithPath: place))
+                Issue.record("\(place) should be refused")
+            } catch {
+                #expect(error.localizedDescription == "the reason")
+            }
+        }
+    }
+
+    @Test func outsideIsAllowed() throws {
+        let refusal = InsideOriginalRefusal(original: original, reason: "the reason")
+        try refusal.panel(NSObject(), validate: URL(fileURLWithPath: "/Users/r/Studies/Interviews copy"))
+        try refusal.panel(NSObject(), validate: URL(fileURLWithPath: "/Volumes/Iona/Interviews"))
     }
 }

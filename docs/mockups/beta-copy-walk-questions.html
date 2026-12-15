@@ -162,7 +162,7 @@
         <div class="pane cuv"><div><div class="sym">⇩</div><h4>Drop a folder of recordings or transcripts</h4><p>Bristlenose adds the folder as a project.</p></div></div></div></div></div>
 </div>
 <div class="row">
-  <div class="frame"><p class="cap"><b>C · proposed</b> <span class="rec">(recommended)</span>: every Cancel lands here</p>
+  <div class="frame"><p class="cap"><b>C · not built</b> (owner, 15 Dec: the main content area is not a fallback for buttons and copy): every Cancel lands here</p>
     <div class="win"><div class="lights"><i></i><i></i><i></i></div>
       <div class="side"><div class="sec">Projects</div><div class="p sel"><i class="dot"></i>Interviews</div><div class="p"><i class="dot"></i>Pilot study</div></div>
       <div class="detail"><div class="title"><span class="t">Interviews</span><span class="s">8 Sessions · 28m</span></div>
@@ -177,7 +177,7 @@
 <li><b>A′, Cancel Copy partway, a copy that failed, or Cancel at "Not enough disk space" after a copy began:</b> the flow had selected the copy's new row, and when the half-made copy is removed its row goes with it, leaving nothing selected. You lose your place. (I also saw this once after a no-room Cancel where no row should have existed. I'll check that before building.)</li>
 </ul>
 <b>Why not just reselect the original and ask again?</b> Selecting the original starts it, and starting it asks the question. Reasking straight after Cancel nags, and if you cancel again it loops.<br>
-<b>C, the proposal.</b> Every Cancel returns to the original, and its pane shows the question in place, with the same words and buttons, as a page rather than a modal dialog. Nothing pops up, Cancel means "not now", and the way on stays visible. <b>No new words</b>: every string is shipped. The native idiom is the stock empty-state view (<code>ContentUnavailableView</code>) with actions, the same view this window already uses for an unsuitable folder. One rule to build: on any Cancel, put the selection back on the original. The cheaper fallback is A after every Cancel (the original, blank): it keeps your place but also keeps the dead end.</div>
+<b>C, the proposal (not built; what was built instead is in <code>beta-copy-needs-updating.html</code>: Cancel restores the earlier selection and the row reads Needs updating).</b> Every Cancel returns to the original, and its pane shows the question in place, with the same words and buttons, as a page rather than a modal dialog. Nothing pops up, Cancel means "not now", and the way on stays visible. <b>No new words</b>: every string is shipped. The native idiom is the stock empty-state view (<code>ContentUnavailableView</code>) with actions, the same view this window already uses for an unsuitable folder. One rule to build: on any Cancel, put the selection back on the original. The cheaper fallback is A after every Cancel (the original, blank): it keeps your place but also keeps the dead end.</div>
 
 <!-- ============================ Q5 ============================ -->
 <h2>5. A location inside the original is refused, with a reason</h2>

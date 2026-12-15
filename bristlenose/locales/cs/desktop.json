@@ -1521,6 +1521,8 @@
     "copyPermissionMessage": "Aby mohl Bristlenose umístit kopii vedle „{{folder}}“, potřebuje vaše svolení k použití této složky.",
     "chooseAnotherLocation": "Vybrat jiné umístění…",
     "copyNoRoomBeside": "Vedle originálu není místo. Vyberte pro kopii jiné umístění.",
+    "copyNoRoomOnDisk": "Na tomto disku není dost místa. Vyberte pro kopii jiné umístění.",
+    "copyInsideOriginal": "Projekt nelze umístit do složky jiného projektu.",
     "copyChooseLocation": "Vyberte pro kopii jiné umístění.",
     "copyFailedTitle": "„{{name}}“ nelze zkopírovat",
     "copyCauseNotOnThisMac": "Jedna z jeho nahrávek nebyla na tomto Macu nalezena.",

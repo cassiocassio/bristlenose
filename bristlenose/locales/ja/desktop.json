@@ -1390,6 +1390,8 @@
     "copyPermissionMessage": "コピーを「{{folder}}」の隣に置くには、このフォルダを使用する許可が Bristlenose に必要です。",
     "chooseAnotherLocation": "別の場所を選択…",
     "copyNoRoomBeside": "元のプロジェクトの隣に十分な空きがありません。コピーの保存先として別の場所を選択してください。",
+    "copyNoRoomOnDisk": "このディスクには十分な空きがありません。コピーの保存先として別の場所を選択してください。",
+    "copyInsideOriginal": "プロジェクトを別のプロジェクトのフォルダ内に置くことはできません。",
     "copyChooseLocation": "コピーの保存先として別の場所を選択してください。",
     "copyFailedTitle": "「{{name}}」をコピーできませんでした",
     "copyCauseNotOnThisMac": "収録の1つがこの Mac に見つかりませんでした。",

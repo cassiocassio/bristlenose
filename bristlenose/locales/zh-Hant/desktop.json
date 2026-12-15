@@ -1390,6 +1390,8 @@
     "copyPermissionMessage": "若要將副本放在「{{folder}}」旁邊，Bristlenose 需要你允許它使用此檔案夾。",
     "chooseAnotherLocation": "選擇其他位置…",
     "copyNoRoomBeside": "原始專案旁沒有足夠的空間。請為副本選擇其他位置。",
+    "copyNoRoomOnDisk": "此磁碟上沒有足夠的空間。請為副本選擇其他位置。",
+    "copyInsideOriginal": "無法將專案放在另一個專案的檔案夾內。",
     "copyChooseLocation": "請為副本選擇其他位置。",
     "copyFailedTitle": "無法拷貝「{{name}}」",
     "copyCauseNotOnThisMac": "在此 Mac 上找不到它的其中一個錄製檔案。",

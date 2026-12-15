@@ -1440,6 +1440,8 @@
     "copyPermissionMessage": "For å legge kopien ved siden av «{{folder}}» trenger Bristlenose tillatelse fra deg til å bruke denne mappen.",
     "chooseAnotherLocation": "Velg en annen plassering…",
     "copyNoRoomBeside": "Det er ikke plass ved siden av originalen. Velg en annen plassering for kopien.",
+    "copyNoRoomOnDisk": "Det er ikke nok plass på denne disken. Velg en annen plassering for kopien.",
+    "copyInsideOriginal": "Du kan ikke legge et prosjekt i mappen til et annet prosjekt.",
     "copyChooseLocation": "Velg en annen plassering for kopien.",
     "copyFailedTitle": "Kunne ikke kopiere «{{name}}»",
     "copyCauseNotOnThisMac": "Et av opptakene ble ikke funnet på denne Macen.",

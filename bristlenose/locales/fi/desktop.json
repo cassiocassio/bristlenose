@@ -1440,6 +1440,8 @@
     "copyPermissionMessage": "Jotta kopio voidaan sijoittaa kohteen ”{{folder}}” viereen, Bristlenose tarvitsee luvan käyttää tätä kansiota.",
     "chooseAnotherLocation": "Valitse toinen sijainti…",
     "copyNoRoomBeside": "Alkuperäisen vieressä ei ole tilaa. Valitse kopiolle toinen sijainti.",
+    "copyNoRoomOnDisk": "Tällä levyllä ei ole tarpeeksi tilaa. Valitse kopiolle toinen sijainti.",
+    "copyInsideOriginal": "Projektia ei voi sijoittaa toisen projektin kansioon.",
     "copyChooseLocation": "Valitse kopiolle toinen sijainti.",
     "copyFailedTitle": "Kohdetta ”{{name}}” ei voitu kopioida",
     "copyCauseNotOnThisMac": "Yhtä sen tallenteista ei löytynyt tästä Macista.",

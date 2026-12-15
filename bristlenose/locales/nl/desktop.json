@@ -1440,6 +1440,8 @@
     "copyPermissionMessage": "Om de kopie naast “{{folder}}” te zetten, heeft Bristlenose je toestemming nodig om deze map te gebruiken.",
     "chooseAnotherLocation": "Kies een andere locatie…",
     "copyNoRoomBeside": "Er is geen ruimte naast het origineel. Kies een andere locatie voor de kopie.",
+    "copyNoRoomOnDisk": "Er is niet genoeg ruimte op deze schijf. Kies een andere locatie voor de kopie.",
+    "copyInsideOriginal": "Je kunt een project niet in de map van een ander project zetten.",
     "copyChooseLocation": "Kies een andere locatie voor de kopie.",
     "copyFailedTitle": "Kan “{{name}}” niet kopiëren",
     "copyCauseNotOnThisMac": "Een van de opnamen is niet gevonden op deze Mac.",

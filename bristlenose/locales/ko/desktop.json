@@ -1390,6 +1390,8 @@
     "copyPermissionMessage": "“{{folder}}” 옆에 사본을 두려면 Bristlenose가 이 폴더를 사용할 수 있도록 허용해야 합니다.",
     "chooseAnotherLocation": "다른 위치 선택…",
     "copyNoRoomBeside": "원본 옆에 공간이 부족합니다. 사본을 저장할 다른 위치를 선택하십시오.",
+    "copyNoRoomOnDisk": "이 디스크에 공간이 부족합니다. 사본을 저장할 다른 위치를 선택하십시오.",
+    "copyInsideOriginal": "프로젝트를 다른 프로젝트의 폴더 안에 둘 수 없습니다.",
     "copyChooseLocation": "사본을 저장할 다른 위치를 선택하십시오.",
     "copyFailedTitle": "“{{name}}”을(를) 복사할 수 없음",
     "copyCauseNotOnThisMac": "녹화 파일 중 하나를 이 Mac에서 찾을 수 없습니다.",

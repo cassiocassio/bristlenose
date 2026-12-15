@@ -1440,6 +1440,8 @@
     "copyPermissionMessage": "Um die Kopie neben „{{folder}}“ abzulegen, benötigt Bristlenose Ihre Erlaubnis, diesen Ordner zu verwenden.",
     "chooseAnotherLocation": "Anderen Ort wählen…",
     "copyNoRoomBeside": "Neben dem Original ist nicht genug Platz. Wählen Sie einen anderen Ort für die Kopie.",
+    "copyNoRoomOnDisk": "Auf diesem Volume ist nicht genug Platz. Wählen Sie einen anderen Ort für die Kopie.",
+    "copyInsideOriginal": "Ein Projekt kann nicht im Ordner eines anderen Projekts liegen.",
     "copyChooseLocation": "Wählen Sie einen anderen Ort für die Kopie.",
     "copyFailedTitle": "„{{name}}“ konnte nicht kopiert werden",
     "copyCauseNotOnThisMac": "Eine seiner Aufnahmen wurde auf diesem Mac nicht gefunden.",

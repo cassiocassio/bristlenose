@@ -1440,6 +1440,8 @@
     "copyPermissionMessage": "Kopyayı “{{folder}}” klasörünün yanına koymak için Bristlenose’un bu klasörü kullanma izninize ihtiyacı var.",
     "chooseAnotherLocation": "Başka Bir Konum Seç…",
     "copyNoRoomBeside": "Orijinalin yanında yer yok. Kopya için başka bir konum seçin.",
+    "copyNoRoomOnDisk": "Bu diskte yeterli yer yok. Kopya için başka bir konum seçin.",
+    "copyInsideOriginal": "Bir projeyi başka bir projenin klasörüne koyamazsınız.",
     "copyChooseLocation": "Kopya için başka bir konum seçin.",
     "copyFailedTitle": "“{{name}}” kopyalanamadı",
     "copyCauseNotOnThisMac": "Kayıtlarından biri bu Mac’te bulunamadı.",

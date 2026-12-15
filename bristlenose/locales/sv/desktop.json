@@ -1440,6 +1440,8 @@
     "copyPermissionMessage": "För att lägga kopian bredvid ”{{folder}}” behöver Bristlenose ditt tillstånd att använda den här mappen.",
     "chooseAnotherLocation": "Välj en annan plats…",
     "copyNoRoomBeside": "Det finns inte plats bredvid originalet. Välj en annan plats för kopian.",
+    "copyNoRoomOnDisk": "Det finns inte tillräckligt med plats på den här disken. Välj en annan plats för kopian.",
+    "copyInsideOriginal": "Du kan inte lägga ett projekt i ett annat projekts mapp.",
     "copyChooseLocation": "Välj en annan plats för kopian.",
     "copyFailedTitle": "Det gick inte att kopiera ”{{name}}”",
     "copyCauseNotOnThisMac": "En av inspelningarna hittades inte på den här Macen.",

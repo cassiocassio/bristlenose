@@ -513,6 +513,24 @@ struct InsideOriginalRefusalTests {
         }
     }
 
+    /// The original held through a symlink, the panel answering with the real path.
+    @Test func insideThroughASymlinkIsRefused() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("inside-link-\(UUID().uuidString)")
+        let real = root.appendingPathComponent("CloudStorage/Studies/Interviews")
+        try fm.createDirectory(at: real, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let link = root.appendingPathComponent("Dropbox")
+        try fm.createSymbolicLink(at: link, withDestinationURL: root.appendingPathComponent("CloudStorage"))
+        let viaLink = link.appendingPathComponent("Studies/Interviews")
+        let realCopy = URL(fileURLWithPath: ScanSelection.realPath(real.path)).appendingPathComponent("Interviews copy")
+        #expect(CopyPlace.isInside(realCopy, original: viaLink))
+        #expect(CopyPlace.isInside(viaLink.appendingPathComponent("Interviews copy"),
+                                   original: URL(fileURLWithPath: ScanSelection.realPath(real.path))))
+        #expect(!CopyPlace.isInside(URL(fileURLWithPath: ScanSelection.realPath(root.path))
+            .appendingPathComponent("CloudStorage/Studies/Interviews copy"), original: viaLink))
+    }
+
     @Test func outsideIsAllowed() throws {
         let refusal = InsideOriginalRefusal(original: original, reason: "the reason")
         try refusal.panel(NSObject(), validate: URL(fileURLWithPath: "/Users/r/Studies/Interviews copy"))

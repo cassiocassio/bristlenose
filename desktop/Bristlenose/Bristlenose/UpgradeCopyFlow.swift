@@ -496,10 +496,16 @@ struct AppKitUpgradeCopyScreens: UpgradeCopyScreens {
 /// Where a copy may go: never the original's folder or anything inside it, since the
 /// original's next analysis would take in the copy's recordings too.
 enum CopyPlace {
-    static func isInside(_ chosen: URL, original: URL) -> Bool {
-        let src = original.standardizedFileURL.path
+    /// Compared with symlinks resolved on both sides: the panel hands back a real path
+    /// (`~/Library/CloudStorage/Dropbox/…`) while the sidebar may hold the original through
+    /// a link (`~/Dropbox/…`), and a plain comparison let the copy in (review, 15 Dec 2026).
+    /// The chosen place need not exist yet, so its parent is resolved and its name kept.
+    nonisolated static func isInside(_ chosen: URL, original: URL) -> Bool {
         let at = chosen.standardizedFileURL.path
-        return at == src || at.hasPrefix(src + "/")
+        let atKeys = [at, ProjectCopy.pathKey(at)]
+        let src = original.standardizedFileURL.path
+        let srcKeys = [src, ScanSelection.realPath(src), ProjectCopy.pathKey(src)]
+        return atKeys.contains { at in srcKeys.contains { at == $0 || at.hasPrefix($0 + "/") } }
     }
 }
 

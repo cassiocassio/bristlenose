@@ -22,7 +22,8 @@ Lucide if a symbol is unavailable, and browser and shareable HTML exports always
 use Lucide. This is a static image: native symbol effects and automatic baseline
 alignment do not cross the WebView seam. The owner reviewed sizing and baselines
 in the running app on 15 Dec; no pixel parity is asserted. The owner accepts the App Review
-licensing interpretation recorded in `experiments/ask-visual-parity/STRATEGY.md`.
+licensing interpretation recorded in `experiments/ask-visual-parity/STRATEGY.md`
+on the `ask-spike` branch (moved off `main` with the rest of the Ask work, 15 Dec 2026).
 
 **Status: phases 1–3 shipped on `main` overnight 15–16 Oct 2026** (a8333739, 5696bb52, 450e3cee;
 unreleased). Every chrome icon the SPA drew for itself, as an SVG or a character, now

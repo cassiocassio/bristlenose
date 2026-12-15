@@ -489,7 +489,7 @@ describe("Dashboard featured quote", () => {
       featured_quotes: [
         {
           dom_id: "q-p1-123", text: "It took three weeks", participant_id: "p1", session_id: "s1",
-          speaker_name: "Jordan", start_timecode: 123.6, speech_start: 127.2, end_timecode: 130,
+          speaker_name: "Jordan", start_timecode: 123.6, speech_start: 127.2, end_timecode: 130, speech_end: 141.5,
           sentiment: null, intensity: 1,
           researcher_context: null, rank: 1, has_media: true, is_starred: false, is_hidden: false,
         },
@@ -500,6 +500,7 @@ describe("Dashboard featured quote", () => {
     const link = container.querySelector(".bn-featured-quote a.timecode")!;
     expect(link.textContent).toBe("[02:07]");
     expect(link.getAttribute("data-seconds")).toBe("127.2");
+    expect(link.getAttribute("data-end-seconds")).toBe("141.5");
     expect(container.querySelector(".bn-featured-quote .speaker-link")?.getAttribute("href")).toBe(
       "/report/sessions/s1#t-123",
     );

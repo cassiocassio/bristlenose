@@ -43,6 +43,8 @@ export interface FeaturedQuoteResponse {
   start_timecode: number;
   /** When the first word is said: the label and the seek (utils/quoteTime.ts). */
   speech_start?: number;
+  /** When the last word finishes: where the glow stops (utils/quoteTime.ts). */
+  speech_end?: number;
   end_timecode: number;
   sentiment: string | null;
   intensity: number;
@@ -127,6 +129,8 @@ export interface QuoteResponse {
   start_timecode: number;
   /** When the first word is said: the label and the seek (utils/quoteTime.ts). */
   speech_start?: number;
+  /** When the last word finishes: where the glow stops (utils/quoteTime.ts). */
+  speech_end?: number;
   end_timecode: number;
   sentiment: string | null;
   intensity: number;

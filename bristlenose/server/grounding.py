@@ -127,6 +127,9 @@ class CorpusQuote:
     starred: bool = False
     where: str = ""
     start_timecode: float = 0.0
+    #: When the first word is said: the time a surface shows and plays.
+    #: ``start_timecode`` is the stored one the id is built from.
+    speech_start: float = 0.0
 
 
 @dataclass
@@ -255,7 +258,7 @@ def assemble_corpus_context(
     project = db.query(Project).filter_by(id=project_id).first()
     project_name = project.name if project else f"project {project_id}"
 
-    from bristlenose.server import speaker_slots
+    from bristlenose.server import quote_times, speaker_slots
     from bristlenose.server.heading_names import HeadingNames
 
     headings = HeadingNames.load(db, project_id)
@@ -297,6 +300,8 @@ def assemble_corpus_context(
         for quote_pk, tag_name in tag_rows:
             tags_by_pk.setdefault(quote_pk, []).append(tag_name)
 
+    speech = quote_times.speech_starts(db, project_id, all_quotes)
+
     def _corpus_quote(q: Quote, where: str) -> CorpusQuote:
         return CorpusQuote(
             dom_id=quote_dom_id(q.participant_id, q.start_timecode, q.ordinal),
@@ -308,6 +313,7 @@ def assemble_corpus_context(
             starred=q.id in starred_pks,
             where=where,
             start_timecode=q.start_timecode,
+            speech_start=speech.get(q.id, q.start_timecode),
         )
 
     # Grouping joins, mirroring routes/quotes.py.

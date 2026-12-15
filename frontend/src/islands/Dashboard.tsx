@@ -34,7 +34,7 @@ import { useSpeakersChanged } from "../hooks/useSpeakersChanged";
 import { SpeakerPickerTrigger } from "../components/SpeakerPickerTrigger";
 import { conjunctionList } from "../utils/listFormat";
 import { formatDurationHuman, formatFinderDate, formatFinderFilename, formatTimecode } from "../utils/format";
-import { speechStart } from "../utils/quoteTime";
+import { speechEnd, speechStart } from "../utils/quoteTime";
 import type {
   CoverageResponse,
   DashboardResponse,
@@ -499,7 +499,7 @@ function FeaturedQuote({ quote }: { quote: FeaturedQuoteResponse }) {
           <TimecodeLink
             seconds={speechStart(quote)}
             paragraphSeconds={quote.start_timecode}
-            endSeconds={quote.end_timecode}
+            endSeconds={speechEnd(quote)}
             participantId={quote.participant_id}
             sessionId={quote.session_id}
           />

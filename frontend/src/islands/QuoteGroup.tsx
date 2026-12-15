@@ -23,7 +23,7 @@ import { isExportMode } from "../utils/exportData";
 import { useMomentOnPaint } from "../utils/perfMoment";
 import { featureFlags } from "../utils/featureFlags";
 import { formatTimecode, stripSmartQuotes } from "../utils/format";
-import { speechStart } from "../utils/quoteTime";
+import { speechEnd, speechStart } from "../utils/quoteTime";
 import { deriveTagVisibility, isBadgeHidden } from "../utils/tagVisibility";
 import { NewBadge } from "../components/NewBadge";
 import { QuoteCard } from "./QuoteCard";
@@ -336,7 +336,7 @@ export function QuoteGroup({
         domId: q.dom_id,
         timecode: formatTimecode(speechStart(q)),
         seconds: speechStart(q),
-        endSeconds: q.end_timecode,
+        endSeconds: speechEnd(q),
         participantId: q.participant_id,
         previewText: stripSmartQuotes(
           store.edits[q.dom_id] || q.text,

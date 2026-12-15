@@ -51,6 +51,7 @@ def _quote_payload(quote: CorpusQuote) -> dict[str, object]:
         "starred": quote.starred,
         "where": quote.where,
         "start_timecode": quote.start_timecode,
+        "speech_start": quote.speech_start,
     }
 
 

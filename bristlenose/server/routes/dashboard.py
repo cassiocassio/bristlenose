@@ -95,6 +95,8 @@ class FeaturedQuoteResponse(BaseModel):
     end_timecode: float
     #: When the first word is said: the label and the seek (``quote_times``).
     speech_start: float
+    #: When the last word finishes: where the card's glow stops.
+    speech_end: float
     sentiment: str | None
     intensity: int
     researcher_context: str | None
@@ -578,7 +580,7 @@ def get_dashboard(
         ) if featured_ids else []
         state_by_qid: dict[int, QuoteState] = {s.quote_id: s for s in states}
 
-        speech = quote_times.speech_starts(db, project_id, featured)
+        speech = quote_times.speech_spans(db, project_id, featured)
         featured_responses: list[FeaturedQuoteResponse] = []
         for rank, q in enumerate(featured):
             state = state_by_qid.get(q.id)
@@ -595,7 +597,8 @@ def get_dashboard(
                     speaker_name=display_name,
                     start_timecode=q.start_timecode,
                     end_timecode=q.end_timecode,
-                    speech_start=speech.get(q.id, q.start_timecode),
+                    speech_start=speech[q.id][0],
+                    speech_end=speech[q.id][1],
                     sentiment=q.sentiment,
                     intensity=q.intensity,
                     researcher_context=q.researcher_context,

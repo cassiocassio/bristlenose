@@ -160,6 +160,7 @@ class TestQuoteFields:
             "dom_id", "text", "verbatim_excerpt", "participant_id",
             "session_id", "speaker_name", "start_timecode", "end_timecode",
             "speech_start",
+            "speech_end",
             "sentiment", "intensity", "researcher_context", "quote_type",
             "topic_label", "is_starred", "is_hidden", "edited_text",
             "researcher_breaks",

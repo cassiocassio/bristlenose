@@ -49,7 +49,7 @@ import {
 const selectHiddenAndFrameworks = (s: SidebarState) => ({ hiddenTagGroups: s.hiddenTagGroups, disabledFrameworks: s.disabledFrameworks });
 import { apiGet, getCodebook } from "../utils/api";
 import { formatTimecode } from "../utils/format";
-import { speechStart } from "../utils/quoteTime";
+import { speechEnd, speechStart } from "../utils/quoteTime";
 import type { SearchTerm } from "../utils/searchMatch";
 import { deriveTagVisibility, isBadgeHidden, type TagGroupMeta } from "../utils/tagVisibility";
 import type { QuoteResponse, QuotesListResponse } from "../utils/types";
@@ -325,7 +325,7 @@ export function useQuoteCards(host: ReportQuotes, scope: string[]) {
       const q = byId.get(d);
       return q ? [{
         domId: d, timecode: formatTimecode(speechStart(q)), seconds: speechStart(q),
-        endSeconds: hasMedia ? q.end_timecode : undefined,
+        endSeconds: hasMedia ? speechEnd(q) : undefined,
         participantId: q.participant_id, previewText: store.edits[d] ?? q.text, hasMedia,
       }] : [];
     }), [byId, store.edits]);

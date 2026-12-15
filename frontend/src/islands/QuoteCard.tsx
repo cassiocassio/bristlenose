@@ -30,7 +30,7 @@ import {
 import type { TagVocabularyGroup, TagPick } from "../components";
 import type { ModeratorQuestionResponse, ProposedTagBrief, QuoteResponse, TranscriptSegmentResponse } from "../utils/types";
 import { formatTimecode } from "../utils/format";
-import { speechStart } from "../utils/quoteTime";
+import { speechEnd, speechStart } from "../utils/quoteTime";
 import { getTagBg } from "../utils/colours";
 import { isExportMode } from "../utils/exportData";
 import { reportHref } from "../utils/reportHref";
@@ -878,7 +878,7 @@ export function QuoteCard({
             <TimecodeLink
               seconds={speechStart(quote)}
               paragraphSeconds={quote.start_timecode}
-              endSeconds={quote.end_timecode}
+              endSeconds={speechEnd(quote)}
               participantId={quote.participant_id}
               sessionId={sessionId}
               data-testid={`bn-quote-${domId}-timecode`}

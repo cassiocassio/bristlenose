@@ -287,7 +287,7 @@ class TestDashboardFeaturedQuotes:
         fq = data["featured_quotes"][0]
         expected = {
             "dom_id", "text", "participant_id", "session_id",
-            "speaker_name", "start_timecode", "end_timecode", "speech_start",
+            "speaker_name", "start_timecode", "end_timecode", "speech_start", "speech_end",
             "sentiment", "intensity", "researcher_context",
             "rank", "has_media", "is_starred", "is_hidden",
         }

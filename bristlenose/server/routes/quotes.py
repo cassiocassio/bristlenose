@@ -79,6 +79,9 @@ class QuoteResponse(BaseModel):
     #: recording opens. ``start_timecode`` stays the key and the paragraph.
     #: Equal to it when the word cannot be found (``quote_times``).
     speech_start: float
+    #: When its last word finishes: where the card's glow stops. The stored end
+    #: where the words cannot be found.
+    speech_end: float
     sentiment: str | None
     intensity: int
     researcher_context: str | None
@@ -372,7 +375,7 @@ def _build_quote_response(
     proposed_map: dict[int, list[ProposedTagBrief]],
     speaker_map: dict[tuple[str, str], str],
     breaks_map: dict[int, list[int]] | None = None,
-    speech: dict[int, float] | None = None,
+    speech: dict[int, tuple[float, float]] | None = None,
 ) -> QuoteResponse:
     """Build a QuoteResponse from a Quote row and pre-loaded state maps."""
     state = state_map.get(quote.id)
@@ -387,7 +390,8 @@ def _build_quote_response(
         ),
         start_timecode=quote.start_timecode,
         end_timecode=quote.end_timecode,
-        speech_start=(speech or {}).get(quote.id, quote.start_timecode),
+        speech_start=(speech or {}).get(quote.id, (quote.start_timecode, 0.0))[0],
+        speech_end=(speech or {}).get(quote.id, (0.0, quote.end_timecode))[1],
         sentiment=quote.sentiment,
         intensity=quote.intensity,
         researcher_context=quote.researcher_context,
@@ -446,7 +450,7 @@ def get_quotes(
             _load_researcher_state(db, project_id, quote_ids)
         )
         breaks_map = quote_breaks.resolved(db, quote_by_id, edit_map)
-        speech = quote_times.speech_starts(db, project_id, all_quotes)
+        speech = quote_times.speech_spans(db, project_id, all_quotes)
 
         # Resolve speaker names
         speaker_map = _resolve_speaker_names(db, project_id)

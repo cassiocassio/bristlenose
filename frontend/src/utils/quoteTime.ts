@@ -8,6 +8,11 @@
  * the field (a test, a style-guide specimen) shows its stored start.
  * Design: docs/design-quote-play-from.md §5.2.
  */
+/** Where a quote's glow stops: when its last word finishes, else its stored end. */
+export function speechEnd(q: { end_timecode: number; speech_end?: number | null }): number {
+  return q.speech_end ?? q.end_timecode;
+}
+
 export function speechStart(q: { start_timecode: number; speech_start?: number | null }): number {
   return q.speech_start ?? q.start_timecode;
 }

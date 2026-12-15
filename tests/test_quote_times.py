@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 from bristlenose.server import quote_times
 from bristlenose.server.app import create_app
 from bristlenose.server.models import Quote, TranscriptSegment
+from bristlenose.utils.timecodes import format_timecode
 from tests.conftest import AuthTestClient
 
 _FIXTURE_DIR = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
@@ -67,6 +68,12 @@ def test_the_row_says_when_the_quote_is_said_and_keeps_its_key(client: TestClien
     row = _rows(client)[QUOTE]
     assert row["speech_start"] == SAID
     assert row["start_timecode"] == STORED  # the id above is built from this
+    # Where the glow stops: the last word's end, which is not the stored end.
+    last_word_ends = round(SAID + 0.3 * (len(row["text"].split()) - 1) + 0.25, 2)
+    assert row["speech_end"] == last_word_ends != row["end_timecode"]
+    (featured,) = [f for f in client.get("/api/projects/1/dashboard").json()["featured_quotes"]
+                   if f["dom_id"] == QUOTE]
+    assert featured["speech_end"] == last_word_ends
 
 
 def test_a_quote_that_cannot_be_placed_says_its_stored_start(client: TestClient) -> None:
@@ -93,12 +100,35 @@ def test_the_csv_the_board_and_the_assistant_say_the_same_time(client: TestClien
                  for q in col.quotes if q.text.startswith("I found the dashboard")]
         found = _tool_search_quotes(db, 1, "dashboard pretty", None, None, None, None, None,
                                     False, 10, 0)
+        quote = db.query(Quote).filter_by(start_timecode=STORED).one()
+        seg = db.query(TranscriptSegment).filter_by(start_time=STORED).one()
+        last_word_ends = json.loads(seg.words_json)[len(quote.text.split())]["e"]
+        spoken_for = round(last_word_ends - SAID, 1)
+        assert spoken_for != round(quote.end_timecode - quote.start_timecode, 1)
+        just_fits, too_long = (
+            _tool_search_quotes(db, 1, "dashboard pretty", None, None, None, None, None,
+                                False, 10, 0, max_duration_seconds=limit)["quotes"]
+            for limit in (spoken_for, spoken_for - 0.1)
+        )
+        from bristlenose.server.grounding import assemble_corpus_context
+
+        cited = assemble_corpus_context(db, 1).quotes_by_id[QUOTE]
     finally:
         db.close()
     assert [(c.start_timecode, c.speech_start) for c in cards] == [(STORED, SAID)]
     # A clip's file name stays on the stored second.
     assert cards[0].link_url == "https://x.example/c/s1-p1-10.mp4"
     assert [(q["quote_id"], q["timecode"]) for q in found["quotes"]] == [(QUOTE, said)]
+    # Its end and its length are of the words said, and a length filter uses them.
+    (row,) = found["quotes"]
+    assert row["duration_seconds"] == spoken_for
+    assert row["end_timecode"] == format_timecode(last_word_ends)
+    assert [q["quote_id"] for q in just_fits] == [QUOTE] and too_long == []
+    # The in-app assistant's cited quote: the key, and the time to show.
+    assert (cited.start_timecode, cited.speech_start) == (STORED, SAID)
+    from bristlenose.server.routes.chat_lens import _quote_payload
+
+    assert _quote_payload(cited)["speech_start"] == SAID
 
     featured = client.get("/api/projects/1/dashboard").json()["featured_quotes"]
     assert [f["speech_start"] for f in featured if f["dom_id"] == QUOTE] == [SAID]

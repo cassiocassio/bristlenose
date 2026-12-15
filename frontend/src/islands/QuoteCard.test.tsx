@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import type { BreaksChange } from "../hooks/useCropEdit";
 import { QuoteCard } from "./QuoteCard";
 import { ANCHOR_SELECTORS } from "../hooks/useAnchorReporter";
@@ -763,6 +763,14 @@ describe("QuoteCard: the time shown is when the quote is said", () => {
     const link = screen.getByTestId("bn-quote-q-p1-26-timecode");
     expect(link.textContent).toBe("[00:29]");
     expect(link).toHaveAttribute("data-seconds", "29.4");
+  });
+
+  it("stops the glow when the last word finishes, or at the stored end when that is unknown", () => {
+    renderCard({ ...PLACED, end_timecode: 31, speech_end: 44.2 }, { hasMedia: true });
+    expect(screen.getByTestId("bn-quote-q-p1-26-timecode")).toHaveAttribute("data-end-seconds", "44.2");
+    cleanup();
+    renderCard({ ...PLACED, end_timecode: 31 }, { hasMedia: true });
+    expect(screen.getByTestId("bn-quote-q-p1-26-timecode")).toHaveAttribute("data-end-seconds", "31");
   });
 
   it("keeps the card's id and its transcript link on the stored start", () => {

@@ -552,11 +552,14 @@ def _signal_strength_by_quote_id(db: Any, project_id: int) -> dict[tuple[str, st
     return best
 
 
-def _quote_seconds(q: Any) -> float | None:
+def _quote_seconds(span: tuple[float, float]) -> float | None:
     """The length of a quote's source speech, in seconds to one decimal; None
-    when unknown. The importer writes 0.0 when a transcript has no timing, so
-    an end that is not after the start means "unknown", never "0 seconds"."""
-    length = round(q.end_timecode - q.start_timecode, 1)
+    when unknown. ``span`` is when the quote is said (``quote_times.speech_spans``):
+    its first word to its last where the words are found, the stored times
+    where they are not. The importer writes 0.0 when a transcript has no
+    timing, so an end that is not after the start means "unknown", never
+    "0 seconds"."""
+    length = round(span[1] - span[0], 1)
     # Rounded BEFORE the test, so a span under a twentieth of a second reads as
     # unknown, never as "0.0 seconds".
     return length if length > 0 else None
@@ -736,12 +739,14 @@ def _tool_search_quotes(
     timed = min_duration_seconds is not None or max_duration_seconds is not None
     unknown_length = 0
     unknown_ids: list[str] = []
+    spans: dict[int, tuple[float, float]] = {}
     if timed:
         # A quote of unknown length cannot be "under 30 seconds": it is left
         # out and counted, so an untimed project's empty answer says why.
+        spans = quote_times.speech_spans(db, project_id, candidates)
         kept = []
         for q in candidates:
-            length = _quote_seconds(q)
+            length = _quote_seconds(spans[q.id])
             if length is None:
                 unknown_length += 1
                 if len(unknown_ids) < 10:  # named, so no second search is needed to find them
@@ -771,7 +776,8 @@ def _tool_search_quotes(
 
     matched = sorted(candidates, key=_order)
     page = matched[offset : offset + limit]
-    speech = quote_times.speech_starts(db, project_id, page)
+    if not timed:
+        spans = quote_times.speech_spans(db, project_id, page)
     rows = [
         {
             "quote_id": quote_dom_id(q.participant_id, q.start_timecode, q.ordinal),
@@ -780,13 +786,15 @@ def _tool_search_quotes(
             "session_id": q.session_id,
             # When the first word is said, as the report shows it. The id above
             # holds the stored second, which can differ: the id is a key.
-            "timecode": format_timecode(speech.get(q.id, q.start_timecode)),
-            # An end at or before the start is no end at all: null, so a row
-            # never says a quote finished before it began.
+            "timecode": format_timecode(spans[q.id][0]),
+            # When the last word finishes. An end at or before the start is no
+            # end at all: null, so a row never says a quote finished before it
+            # began.
             "end_timecode": (
-                format_timecode(q.end_timecode) if _quote_seconds(q) is not None else None
+                format_timecode(spans[q.id][1])
+                if _quote_seconds(spans[q.id]) is not None else None
             ),
-            "duration_seconds": _quote_seconds(q),
+            "duration_seconds": _quote_seconds(spans[q.id]),
             # A researcher-removed badge is curation: report no sentiment.
             "sentiment": None if (q.id, q.sentiment) in deleted else q.sentiment,
             # Intensity belongs to a sentiment: with the badge removed there is

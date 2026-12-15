@@ -150,8 +150,9 @@ describe("PlayerContext", () => {
     act(() => playerSeekTo("p1", 20));
 
     expect(openSpy).toHaveBeenCalledOnce();
-    expect(mockWin.postMessage).toHaveBeenCalledOnce();
-    expect(mockWin.postMessage).toHaveBeenCalledWith(
+    // One message beside the opening (see "a player left open by a reload").
+    expect(mockWin.postMessage).toHaveBeenCalledTimes(2);
+    expect(mockWin.postMessage).toHaveBeenLastCalledWith(
       expect.objectContaining({ type: "bristlenose-seek", pid: "p1", t: 20 }),
       window.location.origin,
     );
@@ -984,11 +985,14 @@ describe("PlayerContext: a seek made while the player is opening", () => {
       return null;
     }
     renderProvider(<Consumer />);
+    // Seeks sent after the one that opens the window. That first one also goes
+    // in a message, for a player a reloaded tab left open (its own test below).
     const seeks = () =>
       mockWin.postMessage.mock.calls
         .map((c) => c[0] as { type?: string; t?: number })
         .filter((m) => m.type === "bristlenose-seek")
-        .map((m) => m.t);
+        .map((m) => m.t)
+        .slice(1);
     const ready = async () => {
       await act(async () => {
         postPlayerMessage({ type: "bristlenose-ready", src: null });
@@ -1060,8 +1064,9 @@ describe("PlayerContext: a seek made while the player is opening", () => {
     p.mockWin.closed = false; // the same stand-in serves as the next window
     p.seek("p1", 30); // opens again, at 30
     expect(openSpy).toHaveBeenCalledTimes(2);
+    expect(p.seeks()).toEqual([20, 30]); // 30 is the second opening's own message
     await p.ready();
-    expect(p.seeks()).toEqual([20]);
+    expect(p.seeks()).toEqual([20, 30]);
   });
 
   it("sends a quote from another recording again too", async () => {
@@ -1077,9 +1082,22 @@ describe("PlayerContext: a seek made while the player is opening", () => {
       .map((c) => c[0] as { type?: string; src?: string; t?: number })
       .filter((m) => m.type === "bristlenose-seek");
     expect(sent.map((m) => [m.src, m.t])).toEqual([
+      ["/media/session1.mp4", 10],
       ["/media/session2.mp4", 20],
       ["/media/session2.mp4", 20],
     ]);
+  });
+
+  it("says the opening seek in a message too, for a player left open by a reload", () => {
+    // After the report tab reloads it holds no window, so the click takes the
+    // open branch; `window.open` on the existing player only changes its
+    // address fragment, which that page read once. The message is the seek.
+    const p = setup();
+    p.seek("p1", 10);
+    expect(p.mockWin.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "bristlenose-seek", pid: "p1", t: 10 }),
+      window.location.origin,
+    );
   });
 
   it("sends nothing from a tab that opened no player", async () => {

@@ -150,7 +150,7 @@ Before the last two rules, 3 of 400 placements were wrong (one opened 2.2 s late
 
 The moderated analyses are the same under all three. The middle row keeps the guard against another speaker's identical words wherever the study knows who spoke.
 
-**A suspected third lost click is not one.** A stand-in page suggested that after the report tab reloads with the player left open, the first timecode click is lost. In the real report it is not: measured 15 Dec on a public study in WebKit and Chromium, a different quote and the same quote both land, and the player window is seen to receive the seek message. Not measured in the Mac app's web view.
+**A third lost click, after a reload.** When the report tab reloads with the player left open, the next timecode click did nothing: the reloaded tab holds no window, so it opens the player by name, and on a player that is already open that only changes the address fragment, which the player page reads once at load. Measured 15 Dec on a public study, on a freshly started server, in WebKit and Chromium: a different quote and the same quote both stayed where the viewer had left the recording. The fix says the opening seek in a message as well; with it all four cases land. This paragraph first said the opposite. That reading was taken on a dev server still serving an older copy of the page code, with the fix in it, after the fix had been taken out of the files; the same staleness was caught and confirmed later the same day. A browser measurement of a page change is taken on a server started after the change.
 
 Neither check is ground truth: both read the same word times as the rule (the report's docstring says how each is built). The hand-labelled set of step 5 is the first independent one.
 

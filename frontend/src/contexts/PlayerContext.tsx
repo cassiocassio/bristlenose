@@ -473,6 +473,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       pendingSeekRef.current = null;
       _hasPlayer = !!win;
       postPlayerState(!!win, false);
+      // The name may belong to a player left open by this tab before it
+      // reloaded. `window.open` then only changes that page's address
+      // fragment, which it read once at load, so the seek must also be said
+      // in a message. A window that really is new has no listener yet and
+      // loses these; its address and its `bristlenose-ready` carry them.
+      if (win) {
+        try {
+          win.postMessage(msg, window.location.origin);
+        } catch {
+          // a window still on about:blank can refuse the target origin
+        }
+        void deliverSubtitles(uri);
+      }
     } else {
       if (awaitingReadyRef.current) pendingSeekRef.current = msg;
       playerWinRef.current.postMessage(msg, window.location.origin);

@@ -110,6 +110,10 @@ def test_the_csv_the_board_and_the_assistant_say_the_same_time(client: TestClien
                                 False, 10, 0, max_duration_seconds=limit)["quotes"]
             for limit in (spoken_for, spoken_for - 0.1)
         )
+        # A page sorted by length carries the same spoken times: the sort works
+        # its spans out for every match and the rows reuse them.
+        (by_length,) = _tool_search_quotes(db, 1, "dashboard pretty", None, None, None, None,
+                                           None, False, 10, 0, sort="shortest")["quotes"]
         from bristlenose.server.grounding import assemble_corpus_context
 
         cited = assemble_corpus_context(db, 1).quotes_by_id[QUOTE]
@@ -124,6 +128,7 @@ def test_the_csv_the_board_and_the_assistant_say_the_same_time(client: TestClien
     assert row["duration_seconds"] == spoken_for
     assert row["end_timecode"] == format_timecode(last_word_ends)
     assert [q["quote_id"] for q in just_fits] == [QUOTE] and too_long == []
+    assert (by_length["timecode"], by_length["duration_seconds"]) == (said, spoken_for)
     # The in-app assistant's cited quote: the key, and the time to show.
     assert (cited.start_timecode, cited.speech_start) == (STORED, SAID)
     from bristlenose.server.routes.chat_lens import _quote_payload

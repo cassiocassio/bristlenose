@@ -507,6 +507,41 @@ describe("Dashboard featured quote", () => {
   });
 });
 
+describe("Dashboard: a featured quote's other two readers of its time", () => {
+  const featured = (hasMedia: boolean) => ({
+    ...baseDashboard,
+    featured_quotes: [
+      {
+        dom_id: "q-p1-123", text: "It took three weeks", participant_id: "p1", session_id: "s1",
+        speaker_name: "Jordan", start_timecode: 123.6, speech_start: 127.2, end_timecode: 130,
+        sentiment: null, intensity: 1,
+        researcher_context: null, rank: 1, has_media: hasMedia, is_starred: false, is_hidden: false,
+      },
+    ],
+  });
+
+  it("labels a quote with no recording by when it is said", async () => {
+    mockFetch(featured(false));
+    const { container } = render(<Dashboard projectId="1" />);
+    await waitFor(() => expect(container.querySelector(".bn-featured-quote .timecode")).not.toBeNull());
+    expect(container.querySelector(".bn-featured-quote .timecode")?.textContent).toContain("02:07");
+  });
+
+  it("opens the recording there when the card's body is clicked", async () => {
+    const seekTo = vi.fn();
+    (window as unknown as { seekTo?: unknown }).seekTo = seekTo;
+    try {
+      mockFetch(featured(true));
+      const { container } = render(<Dashboard projectId="1" />);
+      await waitFor(() => expect(container.querySelector(".bn-featured-quote")).not.toBeNull());
+      fireEvent.click(container.querySelector(".bn-featured-quote .quote-text, .bn-featured-quote")!);
+      expect(seekTo).toHaveBeenCalledWith("p1", 127.2);
+    } finally {
+      delete (window as unknown as { seekTo?: unknown }).seekTo;
+    }
+  });
+});
+
 // BR-10: the "Moderated by" line was written by the server, in English, in every language.
 describe("Dashboard — moderator and observer lines follow the language", () => {
   const people = {

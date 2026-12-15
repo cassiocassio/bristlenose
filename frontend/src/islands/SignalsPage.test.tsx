@@ -776,6 +776,30 @@ describe("SignalsPage", () => {
     expect(quoteEl.hasAttribute("data-arrived")).toBe(true);
   });
 
+  // A regression here shows the paragraph's time on Signals while every other lens shows the
+  // quote's (docs/design-quote-play-from.md). One case per data shape the page reads.
+  it("a sentiment quote row shows when the quote is said", async () => {
+    const data = structuredClone(mockSentimentData);
+    (data.signals[0].quotes[0] as { speechStart?: number }).speechStart = 104.6;
+    (window as unknown as Record<string, unknown>).BRISTLENOSE_ANALYSIS = data;
+    mockFetchCodebookSignals(emptyCbData);
+    render(<SignalsPage projectId="1" />);
+    await waitFor(() => expect(screen.getAllByTestId("bn-signal-card")).toHaveLength(1));
+    const row = screen.getByText("This is so frustrating").closest(".quote-row")!;
+    expect(row.querySelector(".timecode")?.textContent).toContain("01:44");
+  });
+
+  it("a tag-signal quote row shows when the quote is said", async () => {
+    const data = structuredClone(mockCbData);
+    const quote = data.codebooks[0].signals[0].quotes[0];
+    quote.speech_start = quote.start_seconds + 4.6;
+    mockFetchCodebookSignals(data);
+    render(<SignalsPage projectId="1" />);
+    await waitFor(() => expect(screen.getAllByTestId("bn-signal-card")).toHaveLength(2));
+    const row = screen.getByText(quote.text).closest(".quote-row")!;
+    expect(row.querySelector(".timecode")?.textContent).toContain("02:05");
+  });
+
   it("expands signal card quotes on toggle click", async () => {
     mockFetchCodebookSignals(mockCbData);
     render(<SignalsPage projectId="1" />);

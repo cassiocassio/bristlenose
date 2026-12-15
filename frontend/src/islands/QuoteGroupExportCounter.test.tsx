@@ -6,7 +6,7 @@
  * Quotes lens that draws it.
  */
 
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { FocusProvider } from "../contexts/FocusContext";
@@ -61,7 +61,7 @@ function makeQuote(overrides: Partial<QuoteResponse> = {}): QuoteResponse {
 
 
 
-function renderGroup(quotes: QuoteResponse[]) {
+function renderGroup(quotes: QuoteResponse[], hasMedia = false) {
   function Wrapper() {
     return createElement(
       PlayerProvider,
@@ -78,7 +78,7 @@ function renderGroup(quotes: QuoteResponse[]) {
           quotes,
           tagVocabulary: [],
           tagGroupMap: {},
-          hasMedia: false,
+          hasMedia,
           hasModerator: false,
         }),
       ),
@@ -105,6 +105,20 @@ describe("the hidden-quotes counter in an exported report", () => {
     initFromQuotes(quotes, true);
     renderGroup(quotes);
     expect(document.querySelector(".bn-hidden-badge")).not.toBeNull();
+  });
+
+  it("lists a hidden quote by when it is said, start and end", () => {
+    const said = [makeQuote(), makeQuote({
+      dom_id: "q-p1-40", start_timecode: 40, end_timecode: 48, speech_start: 43.6, speech_end: 55.2,
+      is_hidden: true,
+    })];
+    initFromQuotes(said, true);
+    renderGroup(said, true);
+    fireEvent.click(document.querySelector(".bn-hidden-toggle")!);
+    const link = document.querySelector(".bn-hidden-item .timecode")!;
+    expect(link.textContent).toBe("[00:43]");
+    expect(link.getAttribute("data-seconds")).toBe("43.6");
+    expect(link.getAttribute("data-end-seconds")).toBe("55.2");
   });
 
   it("is not drawn in an export, even if a hidden quote reaches it", () => {

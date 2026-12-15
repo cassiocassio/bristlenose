@@ -137,7 +137,8 @@ function csvEsc(v: string): string {
   return v;
 }
 
-function buildCsvString(
+/** The Mac menu's Copy as CSV. Exported for its test. */
+export function buildCsvString(
   quoteIds: string[] | null,
   store: ReturnType<typeof getQuotesSnapshot>,
 ): string {

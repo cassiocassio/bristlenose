@@ -1,5 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { useReportQuotes } from "./quoteCardHost";
+import { createElement, type ReactNode } from "react";
+import { useQuoteCards, useReportQuotes } from "./quoteCardHost";
+import { FocusProvider } from "../contexts/FocusContext";
 import { resetStore } from "../contexts/QuotesContext";
 import { apiGet, getCodebook } from "../utils/api";
 import type { ProposedTagBrief, QuoteResponse } from "../utils/types";
@@ -76,5 +78,29 @@ describe("useReportQuotes", () => {
       expect(result.current.store.proposedTags["q-P1-120"]).toEqual([PROPOSAL]),
     );
     expect(mockApiGet).toHaveBeenCalledTimes(2);
+  });
+});
+
+// The hidden-quotes counter of the Screens and Discussion lenses reads its rows here.
+describe("useQuoteCards: the hidden-quotes counter's rows", () => {
+  beforeEach(() => {
+    resetStore();
+    vi.clearAllMocks();
+    mockGetCodebook.mockResolvedValue({ all_tag_names: [], groups: [] } as never);
+  });
+
+  it("gives a quote's start and end as when it is said", async () => {
+    mockApiGet.mockResolvedValue(
+      quotesResponse(makeQuote({ speech_start: 123.4, speech_end: 131.8 })) as never,
+    );
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(FocusProvider, null, children);
+    const { result } = renderHook(() => {
+      const host = useReportQuotes("test");
+      return { host, cards: useQuoteCards(host, []) };
+    }, { wrapper });
+    await waitFor(() => expect(result.current.host.loaded).toBe(true));
+    const [row] = result.current.cards.counterItems(["q-P1-120"], true);
+    expect(row).toMatchObject({ timecode: "02:03", seconds: 123.4, endSeconds: 131.8 });
   });
 });

@@ -825,8 +825,8 @@ private struct FindMenuContent: View {
 
         // Search *filters* on exactly one lens — Quotes. The toolbar control
         // is shown on Sessions, Codebook and Signals too (toolbar rev 3), but
-        // inert there, and focusing an inert field is worse than a dimmed menu
-        // item. So the whole family stays lens-scoped, the shape the View menu
+        // dimmed there (3 Dec 2026), and focusing an inert field is worse than a
+        // dimmed menu item. So the whole family stays lens-scoped, the shape the View menu
         // already uses three times: "a live-but-inert menu item is worse than a
         // dimmed one."
         //

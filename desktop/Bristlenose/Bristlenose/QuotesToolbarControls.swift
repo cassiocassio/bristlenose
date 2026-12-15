@@ -16,10 +16,10 @@ import SwiftUI
 /// capsule read as a grey pill inside macOS 26's glass pill).
 ///
 /// Shown on every lens that will have search (Quotes, Sessions, Codebook,
-/// Signals); it only *filters* on Quotes. Elsewhere it is present and inert,
-/// placeholder unchanged — accepted 3 Oct 2026 while multi-lens search is
-/// built, instead of a disabled button that was the one grey thing in the
-/// toolbar.
+/// Signals); it only *filters* on Quotes. Elsewhere the magnifier is dimmed
+/// (owner, 3 Dec 2026), matching Edit ▸ Find: from 3 Oct it was present and
+/// inert, and a field you could type into that did nothing read as broken. The
+/// item stays in place on every lens so the toolbar never changes shape.
 
 /// Raises the `visibilityPriority` of the `NSToolbarItem` this view is hosted
 /// in. Apple: "When a toolbar doesn't have enough space to fit all of its
@@ -169,6 +169,7 @@ struct QuotesSearchToolbarControl: View {
                 // Interpolated rather than given its own key — the symbol needs no
                 // translation, and the label already has one in all 21 locales.
                 .help("\(i18n.t("desktop.toolbar.search")) (⌘F)")
+                .disabled(!onQuotes)
             }
         }
         // Surface store-originated query changes (Cmd+E, findNext, All Quotes

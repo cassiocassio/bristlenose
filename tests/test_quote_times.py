@@ -139,6 +139,28 @@ def test_the_csv_the_board_and_the_assistant_say_the_same_time(client: TestClien
     assert [f["speech_start"] for f in featured if f["dom_id"] == QUOTE] == [SAID]
 
 
+def test_shortest_orders_by_the_words_said_not_by_the_stored_pair(client: TestClient) -> None:
+    """Two quotes whose spoken lengths and stored lengths rank opposite ways."""
+    from bristlenose.server.mcp_server import _tool_search_quotes
+
+    db = client.app.state.db_factory()  # type: ignore[attr-defined]
+    try:
+        timed = db.query(Quote).filter_by(start_timecode=STORED).one()
+        other = db.query(Quote).filter_by(start_timecode=26.0).one()
+        spoken = quote_times.speech_spans(db, 1, [timed])[timed.id]
+        said_for, stored_for = spoken[1] - spoken[0], timed.end_timecode - timed.start_timecode
+        assert abs(said_for - stored_for) > 1.0
+        # The other quote has no word times: its length is its stored pair, set between the two.
+        other.end_timecode = other.start_timecode + (said_for + stored_for) / 2
+        db.commit()
+        found = _tool_search_quotes(db, 1, None, None, None, None, None, None, False, 50, 0,
+                                    sort="shortest")["quotes"]
+    finally:
+        db.close()
+    order = [q["quote_id"] for q in found if q["quote_id"] in (QUOTE, "q-p1-26")]
+    assert order == ([QUOTE, "q-p1-26"] if said_for < stored_for else ["q-p1-26", QUOTE])
+
+
 def test_a_place_at_or_after_the_quotes_own_end_is_not_used(client: TestClient) -> None:
     db = client.app.state.db_factory()  # type: ignore[attr-defined]
     try:

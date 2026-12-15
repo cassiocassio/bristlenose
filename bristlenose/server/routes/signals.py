@@ -41,7 +41,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from bristlenose.server import speaker_slots
+from bristlenose.server import quote_times, speaker_slots
 from bristlenose.server.active_codebooks import active_project_groups
 from bristlenose.server.autocode import of_applied_jobs
 from bristlenose.server.heading_names import HeadingNames, section_anchor, theme_anchor
@@ -105,6 +105,9 @@ class TagSignalQuote(BaseModel):
     participant_id: str
     session_id: str
     start_seconds: float
+    #: When the first word is said: the label and the seek. Put on at the
+    #: route's edge and never stored (`quote_times.attach_to_signals`).
+    speech_start: float | None = None
     intensity: int
     tag_names: list[str] = []
     segment_index: int = -1
@@ -518,6 +521,8 @@ class _SentimentSignalQuoteOut(_CamelModel):
     pid: str
     session_id: str
     start_seconds: float
+    #: As `TagSignalQuote.speech_start`.
+    speech_start: float | None = None
     intensity: int
     segment_index: int
 
@@ -740,14 +745,14 @@ def get_sentiment_analysis(
         for s in result.signals:
             all_pids.update(s.participants)
 
-        return SentimentSignalsResponse(
+        return quote_times.attach_to_signals(db, project_id, SentimentSignalsResponse(
             signals=[_serialize_sentiment_signal(s, shared.anchors) for s in result.signals],
             section_matrix=_serialize_sentiment_matrix(result.section_matrix),
             theme_matrix=_serialize_sentiment_matrix(result.theme_matrix),
             total_participants=result.total_participants,
             sentiments=result.sentiments,
             participant_ids=_natural_sort_pids(all_pids),
-        )
+        ))
     finally:
         db.close()
 
@@ -994,7 +999,7 @@ def get_tag_analysis(
         for s in signals:
             signal_pids.update(s.participants)
 
-        return TagSignalsResponse(
+        return quote_times.attach_to_signals(db, project_id, TagSignalsResponse(
             signals=[
                 _serialize_signal(s, colour_sets, shared.total_participants, shared.anchors)
                 for s in signals
@@ -1006,7 +1011,7 @@ def get_tag_analysis(
             participant_ids=_natural_sort_pids(signal_pids),
             source_breakdown=breakdown,
             trade_off_note=_TRADE_OFF_NOTE,
-        )
+        ))
     finally:
         db.close()
 
@@ -1110,7 +1115,9 @@ def get_stored_signal_snapshot(project_id: int, request: Request) -> StoredSigna
             quote_reference_for_row(q) for q in speaker_slots.analysis_quotes(db, project_id)
         )
         return StoredSignalSnapshotResponse(
-            snapshot=filter_snapshot_to_counted(snapshot_payload(snapshot), counted),
+            snapshot=quote_times.attach_to_signals(
+                db, project_id, filter_snapshot_to_counted(snapshot_payload(snapshot), counted),
+            ),
             source=snapshot.source,
             computed_at=snapshot.computed_at.isoformat(),
             # An empty report (a study with nothing to show yet) is not the
@@ -1242,7 +1249,8 @@ async def materialise_completed_signal_snapshot(
             elaborate=True,
             project_dir=project_dir,
         )
-        payload = result.model_dump(mode="json")
+        # The answer as the engine made it: a stored report holds no derived time.
+        payload = quote_times.strip_from_signals(result.model_dump(mode="json"))
         # A snapshot is the reader's frozen last-good report.  The elaboration
         # layer deliberately returns cache hits on a provider failure, which is
         # right for an interactive reader but not sufficient to replace this
@@ -1294,12 +1302,17 @@ async def get_codebook_analysis(
     elaborate: bool = Query(default=False),
 ) -> CodebookSignalsListResponse:
     """Compute live analysis for legacy callers; it never persists a snapshot."""
-    return await _build_codebook_analysis(
+    result = await _build_codebook_analysis(
         project_id,
         request,
         top_n=top_n,
         elaborate=elaborate,
     )
+    db = _get_db(request)
+    try:
+        return quote_times.attach_to_signals(db, project_id, result)
+    finally:
+        db.close()
 
 
 # ---------------------------------------------------------------------------

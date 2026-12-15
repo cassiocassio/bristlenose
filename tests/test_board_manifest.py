@@ -25,6 +25,7 @@ from bristlenose.board_manifest import FORMAT, VERSION, build_manifest, to_json
 from bristlenose.board_palette import FIGJAM_TOKEN_HEX
 from bristlenose.server.export_core import ExportableQuote
 from bristlenose.server.miro_export import build_figjam_manifest
+from bristlenose.utils.timecodes import parse_timecode
 
 
 def _card(text: str, pid: str = "p1", session: str = "s1", start: float = 10.0,
@@ -50,10 +51,12 @@ def _export_quote(text: str, *, section: str = "Checkout", theme: str = "",
                   code: str = "p2", name: str = "Jane Secret",
                   source_file: str = "jane-doe.mov", timecode: str = "0:30",
                   session: str = "s1") -> ExportableQuote:
+    seconds = float(parse_timecode(timecode))
     return ExportableQuote(
         text=text, participant_code=code, participant_name=name, section=section,
         theme=theme, sentiment="frustration", tags="", starred=False,
         timecode=timecode, session=session, source_file=source_file,
+        start_seconds=seconds, speech_seconds=seconds,
     )
 
 
@@ -159,6 +162,21 @@ def test_no_name_and_no_name_bearing_filename_reaches_the_bytes(monkeypatch):
     low = out.lower()
     assert "jane" not in low and "secret" not in low and "jane-doe" not in low
     assert "— P2 · 00:30" in json.loads(out)["frames"][0]["columns"][0]["quotes"][0]["attribution"]
+
+
+def test_a_figjam_sticky_says_when_the_quote_is_said(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The label is the speech start; the clip's name stays on the stored second."""
+    import dataclasses
+
+    placed = dataclasses.replace(_export_quote("I gave up at the payment page"), speech_seconds=34.2)
+    monkeypatch.setattr("bristlenose.server.miro_export.extract_quotes_for_export",
+                        lambda *a, **k: [placed])
+    monkeypatch.setattr("bristlenose.server.miro_export.load_pauses", lambda *a, **k: {})
+    monkeypatch.setattr("bristlenose.server.miro_export.session_languages", lambda *a, **k: {})
+    out = build_figjam_manifest(None, 1, "Renfe", None, clips_base="https://drive.example.com/c")
+    (quote,) = out["frames"][0]["columns"][0]["quotes"]
+    assert quote["attribution"] == "— P2 · 00:34"
+    assert quote["clip_url"].endswith("/s1-p2-30.mp4")
 
 
 # ── the server builder: words, title, clip links ─────────────────────────────

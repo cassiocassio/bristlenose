@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from bristlenose.output_paths import project_output_dir
-from bristlenose.server import speaker_slots
+from bristlenose.server import quote_times, speaker_slots
 from bristlenose.server.db import refuse_if_changed_elsewhere
 from bristlenose.server.export_core import pick_featured_quotes
 from bristlenose.server.grounding import quote_dom_id
@@ -93,6 +93,8 @@ class FeaturedQuoteResponse(BaseModel):
     speaker_name: str
     start_timecode: float
     end_timecode: float
+    #: When the first word is said: the label and the seek (``quote_times``).
+    speech_start: float
     sentiment: str | None
     intensity: int
     researcher_context: str | None
@@ -576,6 +578,7 @@ def get_dashboard(
         ) if featured_ids else []
         state_by_qid: dict[int, QuoteState] = {s.quote_id: s for s in states}
 
+        speech = quote_times.speech_starts(db, project_id, featured)
         featured_responses: list[FeaturedQuoteResponse] = []
         for rank, q in enumerate(featured):
             state = state_by_qid.get(q.id)
@@ -592,6 +595,7 @@ def get_dashboard(
                     speaker_name=display_name,
                     start_timecode=q.start_timecode,
                     end_timecode=q.end_timecode,
+                    speech_start=speech.get(q.id, q.start_timecode),
                     sentiment=q.sentiment,
                     intensity=q.intensity,
                     researcher_context=q.researcher_context,

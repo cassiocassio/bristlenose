@@ -40,6 +40,12 @@ describe("buildLeanQuotesText", () => {
     expect(out).toBe("I was confused by the dashboard\tp1\tAlice\t01:10");
   });
 
+  it("gives the time the card shows: when the quote is said", () => {
+    initFromQuotes([makeQuote({ speech_start: 74.6 })]);
+    const out = buildLeanQuotesText(getQuotesSnapshot(), ["q-p1-1"], false);
+    expect(out).toBe("I was confused by the dashboard\tp1\tAlice\t01:14");
+  });
+
   // PII boundary: anonymise must drop the display-name column entirely, while
   // keeping the participant code. A silent regression here leaks names into
   // every Miro/Slides paste — exactly the kind of failure unit tests exist for.

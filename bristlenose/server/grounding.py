@@ -69,6 +69,8 @@ INVARIANTS: tuple[str, ...] = (
     "When the data carries a coverage note, the analysis has not finished: "
     "state how much it covers in the answer (\"based on 6 of 10 sessions\"), "
     "and know that quotes may not belong to any section or theme yet.",
+    "A quote's id is an opaque key. Cite it exactly as given and never read "
+    "a time out of it: where a quote's time is given, that is its time.",
 )
 
 

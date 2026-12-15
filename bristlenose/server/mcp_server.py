@@ -32,6 +32,7 @@ import time
 from collections.abc import Callable
 from typing import Any, TypeVar, cast
 
+from bristlenose.server import quote_times
 from bristlenose.server.grounding import (
     INVARIANTS,
     SIGNAL_LENSES,
@@ -770,13 +771,16 @@ def _tool_search_quotes(
 
     matched = sorted(candidates, key=_order)
     page = matched[offset : offset + limit]
+    speech = quote_times.speech_starts(db, project_id, page)
     rows = [
         {
             "quote_id": quote_dom_id(q.participant_id, q.start_timecode, q.ordinal),
             "text": edited.get(q.id, q.text),  # researcher's edit wins; never truncated
             "participant": q.participant_id,
             "session_id": q.session_id,
-            "timecode": format_timecode(q.start_timecode),
+            # When the first word is said, as the report shows it. The id above
+            # holds the stored second, which can differ: the id is a key.
+            "timecode": format_timecode(speech.get(q.id, q.start_timecode)),
             # An end at or before the start is no end at all: null, so a row
             # never says a quote finished before it began.
             "end_timecode": (

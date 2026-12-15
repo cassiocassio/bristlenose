@@ -41,6 +41,7 @@ from bristlenose.board_layout import (
     BoardStrings,
     Column,
     attribution,
+    label_time,
     quote_colour,
     quote_part_texts,
     quote_sort_key,
@@ -108,7 +109,7 @@ def build_manifest(
                     # (`board_layout.split_quote`); the plugin draws each as a
                     # sticky and puts the attribution on the last.
                     "parts": quote_part_texts(q.text, split, q.pauses, q.language),
-                    "attribution": attribution(q.participant_id, q.start_timecode),
+                    "attribution": attribution(q.participant_id, label_time(q)),
                     "colour": token,
                     "clip_url": q.link_url,
                 })

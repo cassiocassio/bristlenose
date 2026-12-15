@@ -14,6 +14,7 @@ import { NavBar } from "../components/NavBar";
 import { Footer } from "../components/Footer";
 import { PanelErrorBoundary } from "../components/PanelErrorBoundary";
 import { formatTimecode } from "../utils/format";
+import { speechStart } from "../utils/quoteTime";
 import { FeedbackModal } from "../components/FeedbackModal";
 import { ListIcon, SidebarLayout, sidebarAnimations } from "../components/SidebarLayout";
 import { Tooltip } from "../components/Tooltip";
@@ -155,7 +156,7 @@ function buildCsvString(
     const text = store.edits[q.dom_id] ?? q.text;
     const tags = (store.tags[q.dom_id] ?? q.tags).map((t) => t.name).join("; ");
     return [
-      csvEsc(formatTimecode(q.start_timecode)),
+      csvEsc(formatTimecode(speechStart(q))),
       csvEsc(text),
       csvEsc(q.speaker_name),
       csvEsc(q.topic_label),

@@ -4,7 +4,10 @@ import { formatTimecode } from "../utils/format";
 import { momentPlace, placeProps } from "../utils/contextPlace";
 
 interface TimecodeLinkProps {
+  /** The time shown and where the recording opens. */
   seconds: number;
+  /** The paragraph's time, for the transcript link, when it differs: a quote's stored start. */
+  paragraphSeconds?: number;
   endSeconds?: number;
   participantId: string;
   /** The session the moment is in, so the Mac's right-click can offer its transcript. Without it
@@ -16,6 +19,7 @@ interface TimecodeLinkProps {
 
 export function TimecodeLink({
   seconds,
+  paragraphSeconds,
   endSeconds,
   participantId,
   sessionId,
@@ -46,7 +50,7 @@ export function TimecodeLink({
       data-seconds={seconds}
       {...(endSeconds !== undefined && { "data-end-seconds": endSeconds })}
       onClick={playerCtx ? handleClick : undefined}
-      {...placeProps(momentPlace("play", sessionId, seconds, participantId))}
+      {...placeProps(momentPlace("play", sessionId, paragraphSeconds ?? seconds, participantId, seconds))}
       data-testid={testId}
     >
       <span className="timecode-bracket">[</span>

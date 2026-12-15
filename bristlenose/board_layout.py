@@ -107,6 +107,9 @@ class QuoteCard:
     start_timecode: float
     sentiment: str | None = None
     link_url: str | None = None  # optional clip link
+    #: When the first word is said: the time a sticky shows. `start_timecode` orders the
+    #: column and stays the key. None means not known, and the label falls back to it.
+    speech_start: float | None = None
     #: The speaker's pauses inside the quote (`quote_pauses`), which tell a split where to fall.
     pauses: Mapping[int, float] | None = None
     #: The session's spoken language, whose `break_rules` the split follows.
@@ -605,6 +608,11 @@ def fit_miro_sticky(body: str, rest: str) -> str:
     return cut(lo)
 
 
+def label_time(q: QuoteCard) -> float:
+    """The time a board shows for a quote: when it is said, else its stored start."""
+    return q.start_timecode if q.speech_start is None else q.speech_start
+
+
 def attribution(participant_id: str, timecode: float) -> str:
     """The italic line under a quote: ``— P2 · 00:22``. One copy for every board."""
     return f"— {participant_id.upper()} · {fmt_timecode(timecode)}"
@@ -729,7 +737,7 @@ def _build_frame(
     header_h = STICKY_W * ASPECT.get(shape, RECT_ASPECT)
     bottom = FRAMES_Y + FRAME_PAD + header_h
     for col in columns:
-        sets = [(q, quote_parts(q.text, attribution(q.participant_id, q.start_timecode), split, shape,
+        sets = [(q, quote_parts(q.text, attribution(q.participant_id, label_time(q)), split, shape,
                                 q.pauses, q.language))
                 for q in sorted(col.quotes, key=quote_sort_key)]
         col_w = max([STICKY_W] + [set_extent(parts)[0] for _, parts in sets])
@@ -747,7 +755,7 @@ def _build_frame(
                 stickies.append(Sticky(
                     x=cx + k * SET_STAGGER, y=sy + top, width=part.width, height=part.height,
                     colour=quote_colour(q, colour_by), text=part.text,
-                    participant_id=q.participant_id, timecode=q.start_timecode, link_url=q.link_url,
+                    participant_id=q.participant_id, timecode=label_time(q), link_url=q.link_url,
                     attributed=part.attributed, set_id=set_id,
                 ))
             sy += set_extent(parts)[1] + GAP_Y

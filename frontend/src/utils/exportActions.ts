@@ -29,6 +29,7 @@ import { toast } from "./toast";
 import { getSubtitlePrefs } from "./subtitlePrefs";
 import { announce } from "./announce";
 import { formatTimecode } from "./format";
+import { speechStart } from "./quoteTime";
 import type { QuotesState } from "../contexts/QuotesContext";
 
 /** The 11 rich export columns, by i18n key, in ExportableQuote field order. */
@@ -74,8 +75,8 @@ export function buildLeanQuotesText(
     if (!q) continue;
     const text = store.edits[q.dom_id] ?? q.edited_text ?? q.text;
     const cells = anonymise
-      ? [text, q.participant_id, formatTimecode(q.start_timecode)]
-      : [text, q.participant_id, q.speaker_name, formatTimecode(q.start_timecode)];
+      ? [text, q.participant_id, formatTimecode(speechStart(q))]
+      : [text, q.participant_id, q.speaker_name, formatTimecode(speechStart(q))];
     rows.push(cells.map(tsvEsc).join("\t"));
   }
   return rows.join("\n");

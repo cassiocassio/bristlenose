@@ -30,9 +30,11 @@ from bristlenose.server.miro_export import (
 # ── _clip_url: scheme allowlist (ASSUMPTION A5) ──────────────────────────────
 
 
-def _q(timecode: str = "0:10", session: str = "s1", participant_code: str = "p1"):
+def _q(start_seconds: float = 10.0, session: str = "s1", participant_code: str = "p1"):
+    # The label says a later time than the stored start, as a placed quote's does.
     return types.SimpleNamespace(
-        session=session, participant_code=participant_code, timecode=timecode
+        session=session, participant_code=participant_code, timecode="0:14",
+        start_seconds=start_seconds, speech_seconds=14.0,
     )
 
 
@@ -40,6 +42,8 @@ def test_clip_url_accepts_https():
     url = _clip_url("https://drive.example.com/clips", _q())
     assert url is not None
     assert url.startswith("https://drive.example.com/clips/")
+    # The stored second, not the label's: clips already uploaded keep their names.
+    assert url.endswith("/s1-p1-10.mp4")
 
 
 def test_clip_url_accepts_http():
@@ -144,6 +148,8 @@ def test_build_columns_egresses_code_not_name(monkeypatch):
         timecode="0:30",
         session="s1",
         source_file="x.mp4",
+        start_seconds=30.0,
+        speech_seconds=30.0,
     )
     monkeypatch.setattr(
         "bristlenose.server.miro_export.extract_quotes_for_export",

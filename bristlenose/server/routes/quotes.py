@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from bristlenose.server import quote_breaks, speaker_slots
+from bristlenose.server import quote_breaks, quote_times, speaker_slots
 from bristlenose.server.autocode import of_applied_jobs
 from bristlenose.server.grounding import quote_dom_id
 from bristlenose.server.heading_names import HeadingNames
@@ -75,6 +75,10 @@ class QuoteResponse(BaseModel):
     speaker_name: str
     start_timecode: float
     end_timecode: float
+    #: When the quote's first word is said: what the card shows and where the
+    #: recording opens. ``start_timecode`` stays the key and the paragraph.
+    #: Equal to it when the word cannot be found (``quote_times``).
+    speech_start: float
     sentiment: str | None
     intensity: int
     researcher_context: str | None
@@ -368,6 +372,7 @@ def _build_quote_response(
     proposed_map: dict[int, list[ProposedTagBrief]],
     speaker_map: dict[tuple[str, str], str],
     breaks_map: dict[int, list[int]] | None = None,
+    speech: dict[int, float] | None = None,
 ) -> QuoteResponse:
     """Build a QuoteResponse from a Quote row and pre-loaded state maps."""
     state = state_map.get(quote.id)
@@ -382,6 +387,7 @@ def _build_quote_response(
         ),
         start_timecode=quote.start_timecode,
         end_timecode=quote.end_timecode,
+        speech_start=(speech or {}).get(quote.id, quote.start_timecode),
         sentiment=quote.sentiment,
         intensity=quote.intensity,
         researcher_context=quote.researcher_context,
@@ -440,6 +446,7 @@ def get_quotes(
             _load_researcher_state(db, project_id, quote_ids)
         )
         breaks_map = quote_breaks.resolved(db, quote_by_id, edit_map)
+        speech = quote_times.speech_starts(db, project_id, all_quotes)
 
         # Resolve speaker names
         speaker_map = _resolve_speaker_names(db, project_id)
@@ -474,7 +481,7 @@ def get_quotes(
                 quotes=[
                     _build_quote_response(
                         q, state_map, edit_map, tags_map, badges_map,
-                        proposed_map, speaker_map, breaks_map,
+                        proposed_map, speaker_map, breaks_map, speech,
                     )
                     for q in quotes
                 ],
@@ -499,7 +506,7 @@ def get_quotes(
                 quotes=[
                     _build_quote_response(
                         q, state_map, edit_map, tags_map, badges_map,
-                        proposed_map, speaker_map, breaks_map,
+                        proposed_map, speaker_map, breaks_map, speech,
                     )
                     for q in quotes
                 ],
@@ -522,7 +529,7 @@ def get_quotes(
         uncategorised = [
             _build_quote_response(
                 q, state_map, edit_map, tags_map, badges_map,
-                proposed_map, speaker_map, breaks_map,
+                proposed_map, speaker_map, breaks_map, speech,
             )
             for q in uncat_quotes
         ]
@@ -532,7 +539,7 @@ def get_quotes(
         unjoined = [
             _build_quote_response(
                 q, state_map, edit_map, tags_map, badges_map,
-                proposed_map, speaker_map, breaks_map,
+                proposed_map, speaker_map, breaks_map, speech,
             )
             for q in loose
         ]

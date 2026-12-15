@@ -41,7 +41,7 @@ def _width(jpg: Path) -> int:
 def test_a_same_second_pair_is_two_keys_on_the_board(tmp_path: Path) -> None:
     """The board names quotes by DOM id: a second quote in the second is its own key, and a
     hidden one is hidden under that key (R86)."""
-    from bristlenose.server.models import Quote, QuoteState
+    from bristlenose.server.models import Quote, QuoteState, TranscriptSegment
     from bristlenose.server.routes import screens_export as se
 
     fixture = Path(__file__).parent / "fixtures" / "smoke-test" / "input"
@@ -54,8 +54,17 @@ def test_a_same_second_pair_is_two_keys_on_the_board(tmp_path: Path) -> None:
                        text="the second half", quote_type=first.quote_type, topic_label="")
         db.add(second)
         db.commit()
+        # Word times in which the first quote starts after a lead-in: its label
+        # moves, and its key on the board must not.
+        seg = db.query(TranscriptSegment).filter_by(speaker_code="p1", start_time=10.0).one()
+        seg.words_json = json.dumps(
+            [{"t": w, "s": 10.0 if i == 0 else 11.1 + 0.3 * i, "e": 11.3 + 0.3 * i}
+             for i, w in enumerate(seg.text.split())])
+        db.commit()
         quotes = se._quotes_by_dom_id(db, 1)
         assert quotes["q-p1-10"].quote_id == first.id
+        assert quotes["q-p1-10"].speech_seconds == pytest.approx(11.4)
+        assert se._attribution(quotes["q-p1-10"]).endswith("00:11")
         assert quotes["q-p1-10-1"].quote_id == second.id
         db.add(QuoteState(quote_id=second.id, is_hidden=True))
         db.commit()
@@ -152,6 +161,7 @@ def _screens(n: int) -> list[dict]:
 class _Q:
     def __init__(self, dom: str) -> None:
         self.text, self.participant_code, self.timecode, self.sentiment = "said", "p1", f"0:{dom[-1]:0>2}", ""
+        self.start_seconds = self.speech_seconds = float(dom[-1])
 
 
 def _job() -> dict:

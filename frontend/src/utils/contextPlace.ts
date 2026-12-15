@@ -52,12 +52,17 @@ export function placeProps(place: ContextPlace | null): { "data-bn-place"?: stri
   return place && isEmbedded() ? { "data-bn-place": JSON.stringify(place) } : {};
 }
 
-/** A moment in a session: a timecode, a speaker badge, a journey label. */
+/** A moment in a session: a timecode, a speaker badge, a journey label.
+ *
+ *  `seconds` is the paragraph's time, for the transcript link. `mediaSeconds` is where the
+ *  recording opens; for a quote that is when its first word is said, a little later
+ *  (utils/quoteTime.ts). Left out, the two are one moment. */
 export function momentPlace(
   click: ContextPlace["click"],
   sessionId: string | null | undefined,
   seconds: number,
   mediaKey: string | null,
+  mediaSeconds: number = seconds,
 ): ContextPlace | null {
   if (!sessionId && !mediaKey) return null;
   return {
@@ -65,7 +70,7 @@ export function momentPlace(
     verb: "show",
     dest: "transcript",
     path: sessionId ? `/report/sessions/${sessionId}#t-${Math.floor(seconds)}` : "",
-    media: mediaKey ? { key: mediaKey, seconds } : null,
+    media: mediaKey ? { key: mediaKey, seconds: mediaSeconds } : null,
   };
 }
 

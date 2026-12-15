@@ -34,6 +34,7 @@ import { useSpeakersChanged } from "../hooks/useSpeakersChanged";
 import { SpeakerPickerTrigger } from "../components/SpeakerPickerTrigger";
 import { conjunctionList } from "../utils/listFormat";
 import { formatDurationHuman, formatFinderDate, formatFinderFilename, formatTimecode } from "../utils/format";
+import { speechStart } from "../utils/quoteTime";
 import type {
   CoverageResponse,
   DashboardResponse,
@@ -443,7 +444,7 @@ function CompactSessionsTable({ sessions }: { sessions: DashboardSessionResponse
 
 function FeaturedQuote({ quote }: { quote: FeaturedQuoteResponse }) {
   const playerCtx = useContext(PlayerContext);
-  const timecodeStr = formatTimecode(quote.start_timecode);
+  const timecodeStr = formatTimecode(speechStart(quote));
   // The transcript's paragraph ids are `t-<seconds>` (TranscriptPage); the session is the path.
   const anchor = `t-${Math.floor(quote.start_timecode)}`;
 
@@ -454,7 +455,7 @@ function FeaturedQuote({ quote }: { quote: FeaturedQuoteResponse }) {
     // Try video seek first.
     const seekFn = playerCtx?.seekTo ?? (window.seekTo ? seekToGlobal : null);
     if (quote.has_media && seekFn) {
-      seekFn(quote.participant_id, quote.start_timecode);
+      seekFn(quote.participant_id, speechStart(quote));
       return;
     }
 
@@ -496,7 +497,8 @@ function FeaturedQuote({ quote }: { quote: FeaturedQuoteResponse }) {
       <div className="bn-featured-footer">
         {quote.has_media ? (
           <TimecodeLink
-            seconds={quote.start_timecode}
+            seconds={speechStart(quote)}
+            paragraphSeconds={quote.start_timecode}
             endSeconds={quote.end_timecode}
             participantId={quote.participant_id}
             sessionId={quote.session_id}

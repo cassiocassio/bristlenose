@@ -1,7 +1,7 @@
 """Shared extraction layer for quote exports (CSV, XLSX, clips, future Miro).
 
 Provides:
-- ``ExportableQuote`` — flat dataclass with all 11 export columns.
+- ``ExportableQuote`` — flat dataclass: the export columns, and the quote's two start times.
 - ``extract_quotes_for_export()`` — single query joining the full quote graph.
 - ``pick_featured_quotes()`` — select top quotes for dashboard / clip extraction.
 - ``csv_safe()`` — defence against CSV formula injection (CWE-1236).
@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 from sqlalchemy.orm import Session as DbSession
 
-from bristlenose.server import speaker_slots
+from bristlenose.server import quote_times, speaker_slots
 from bristlenose.server.grounding import parse_quote_dom_id
 from bristlenose.server.heading_names import HeadingNames
 from bristlenose.server.models import (
@@ -140,9 +140,15 @@ class ExportableQuote:
     sentiment: str
     tags: str
     starred: bool
+    #: When the quote's first word is said, as the card shows it (`quote_times`).
     timecode: str
     session: str
     source_file: str
+    #: The stored start: the quote's key, and the second in a clip's file name. Never the label.
+    start_seconds: float
+    #: `timecode` as a number, for a board's label. A consumer reads these two; it never
+    #: parses `timecode` back.
+    speech_seconds: float
     #: The quote's row, for a board that times its words (`miro_export.load_pauses`); not one of
     #: the export columns, which `quotes_export` lists by name.
     quote_id: int = 0
@@ -197,6 +203,7 @@ def extract_quotes_for_export(
     edits_map = _load_edits(db, quote_db_ids)
     state_map = _load_states(db, quote_db_ids)
     names = HeadingNames.load(db, project_id)
+    speech = quote_times.speech_starts(db, project_id, quotes)
     section_map = _load_sections(db, quote_db_ids, names)
     theme_map = _load_themes(db, quote_db_ids, names)
     tags_map = _load_tags(db, quote_db_ids)
@@ -241,9 +248,11 @@ def extract_quotes_for_export(
                 sentiment=q.sentiment or "",
                 tags=tags_str,
                 starred=starred,
-                timecode=format_timecode(q.start_timecode),
+                timecode=format_timecode(speech.get(q.id, q.start_timecode)),
                 session=q.session_id,
                 source_file=source_file,
+                start_seconds=q.start_timecode,
+                speech_seconds=speech.get(q.id, q.start_timecode),
                 quote_id=q.id,
                 ordinal=q.ordinal,
             )

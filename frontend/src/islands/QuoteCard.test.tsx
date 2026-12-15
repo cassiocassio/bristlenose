@@ -68,6 +68,7 @@ function renderCard(
     exhaustedBelow?: boolean;
     contextAbove?: TranscriptSegmentResponse[];
     contextBelow?: TranscriptSegmentResponse[];
+    hasMedia?: boolean;
   } = {},
 ) {
   const quote = makeQuote(overrides);
@@ -83,7 +84,7 @@ function renderCard(
       isEdited={false}
       tagVocabulary={[]}
       sessionId="s1"
-      hasMedia={false}
+      hasMedia={extra.hasMedia ?? false}
       hasModerator={true}
       proposedTags={[]}
       flashingTags={new Set()}
@@ -744,5 +745,36 @@ describe("QuoteCard — the reopened-study anchor (decision #182)", () => {
     const { container } = renderCard();
     const card = container.querySelector(ANCHOR_SELECTORS.quotes);
     expect(card?.id).toBe("q-p1-26");
+  });
+});
+
+// The card shows when the quote is said; its id and its transcript link stay on the paragraph's
+// time, which is the quote's key (docs/design-quote-play-from.md §5.2).
+describe("QuoteCard: the time shown is when the quote is said", () => {
+  const PLACED = { start_timecode: 26, speech_start: 29.4 };
+
+  it("labels a quote with no recording by its speech start", () => {
+    const { container } = renderCard(PLACED);
+    expect(container.querySelector(".timecode")?.textContent).toContain("00:29");
+  });
+
+  it("labels and seeks a quote with a recording by its speech start", () => {
+    renderCard(PLACED, { hasMedia: true });
+    const link = screen.getByTestId("bn-quote-q-p1-26-timecode");
+    expect(link.textContent).toBe("[00:29]");
+    expect(link).toHaveAttribute("data-seconds", "29.4");
+  });
+
+  it("keeps the card's id and its transcript link on the stored start", () => {
+    const { container } = renderCard(PLACED, { hasMedia: true });
+    expect(container.querySelector("#q-p1-26")).not.toBeNull();
+    const hrefs = [...container.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    expect(hrefs.some((h) => h?.endsWith("/report/sessions/s1#t-26"))).toBe(true);
+    expect(hrefs.some((h) => h?.includes("#t-29"))).toBe(false);
+  });
+
+  it("shows the stored start for a row that carries no speech start", () => {
+    const { container } = renderCard({ start_timecode: 26 });
+    expect(container.querySelector(".timecode")?.textContent).toContain("00:26");
   });
 });

@@ -483,6 +483,27 @@ describe("Dashboard featured quote", () => {
       "/report/sessions/s1#t-123",
     );
   });
+  it("shows and plays a quote from when it is said, and links its speaker to its paragraph", async () => {
+    mockFetch({
+      ...baseDashboard,
+      featured_quotes: [
+        {
+          dom_id: "q-p1-123", text: "It took three weeks", participant_id: "p1", session_id: "s1",
+          speaker_name: "Jordan", start_timecode: 123.6, speech_start: 127.2, end_timecode: 130,
+          sentiment: null, intensity: 1,
+          researcher_context: null, rank: 1, has_media: true, is_starred: false, is_hidden: false,
+        },
+      ],
+    });
+    const { container } = render(<Dashboard projectId="1" />);
+    await waitFor(() => expect(container.querySelector(".bn-featured-quote a.timecode")).not.toBeNull());
+    const link = container.querySelector(".bn-featured-quote a.timecode")!;
+    expect(link.textContent).toBe("[02:07]");
+    expect(link.getAttribute("data-seconds")).toBe("127.2");
+    expect(container.querySelector(".bn-featured-quote .speaker-link")?.getAttribute("href")).toBe(
+      "/report/sessions/s1#t-123",
+    );
+  });
 });
 
 // BR-10: the "Moderated by" line was written by the server, in English, in every language.

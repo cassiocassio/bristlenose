@@ -42,6 +42,13 @@ describe("context places", () => {
     });
   });
 
+  it("a quote's moment links to its paragraph and plays from its first word", () => {
+    expect(momentPlace("play", "s3", 754.6, "p2", 757.2)).toMatchObject({
+      path: "/report/sessions/s3#t-754",
+      media: { key: "p2", seconds: 757.2 },
+    });
+  });
+
   it("a moment with neither a session nor a recording has no place", () => {
     expect(momentPlace("play", undefined, 12, null)).toBeNull();
   });

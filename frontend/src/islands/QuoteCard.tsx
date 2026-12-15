@@ -30,6 +30,7 @@ import {
 import type { TagVocabularyGroup, TagPick } from "../components";
 import type { ModeratorQuestionResponse, ProposedTagBrief, QuoteResponse, TranscriptSegmentResponse } from "../utils/types";
 import { formatTimecode } from "../utils/format";
+import { speechStart } from "../utils/quoteTime";
 import { getTagBg } from "../utils/colours";
 import { isExportMode } from "../utils/exportData";
 import { reportHref } from "../utils/reportHref";
@@ -720,7 +721,7 @@ export function QuoteCard({
     disabledTagNames && disabledTagNames.size > 0
       ? [...allTagNames, ...disabledTagNames]
       : allTagNames;
-  const timecodeStr = formatTimecode(quote.start_timecode);
+  const timecodeStr = formatTimecode(speechStart(quote));
   const isActive = crop.mode !== "idle";
 
   // ── Render quote text area ──────────────────────────────────────────
@@ -875,7 +876,8 @@ export function QuoteCard({
             featureFlags.quoteContextExpansion && onExpandAbove && onExpandBelow;
           const timecodeEl = hasMedia ? (
             <TimecodeLink
-              seconds={quote.start_timecode}
+              seconds={speechStart(quote)}
+              paragraphSeconds={quote.start_timecode}
               endSeconds={quote.end_timecode}
               participantId={quote.participant_id}
               sessionId={sessionId}

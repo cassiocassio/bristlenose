@@ -58,6 +58,8 @@ def _quotes(n: int, section: str = "Checkout") -> list[ExportableQuote]:
             timecode=f"0:{10 + i:02d}",
             session="s1",
             source_file="x.mp4",
+            start_seconds=10.0 + i,
+            speech_seconds=10.0 + i,
         )
         for i in range(n)
     ]

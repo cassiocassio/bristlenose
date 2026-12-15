@@ -39,7 +39,6 @@ from bristlenose.server.routes.screens import (
     screens_enabled,
 )
 from bristlenose.server.scene_strips import video_sessions
-from bristlenose.utils.timecodes import parse_timecode
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +67,7 @@ def _hidden_dom_ids(db: Any, project_id: int) -> set[str]:
 
 def _quotes_by_dom_id(db: Any, project_id: int) -> dict[str, ExportableQuote]:
     """Every export row by its quote's DOM id, the key the board's journey names quotes by."""
-    return {quote_dom_id(q.participant_code, parse_timecode(q.timecode), q.ordinal): q
+    return {quote_dom_id(q.participant_code, q.start_seconds, q.ordinal): q
             for q in extract_quotes_for_export(db, project_id)}
 
 
@@ -283,7 +282,7 @@ _miro_jobs: dict[int, dict[str, Any]] = {}
 def _attribution(q: Any) -> str:
     from bristlenose.board_layout import attribution
 
-    return attribution(q.participant_code, parse_timecode(q.timecode))
+    return attribution(q.participant_code, q.speech_seconds)
 
 
 def _run_miro_sync(job: dict[str, Any], token: str, title: str, out_dir: Path,

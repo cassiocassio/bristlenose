@@ -53,7 +53,6 @@ from bristlenose.i18n import plural_in, t_in
 from bristlenose.miro_render_svg import render_html
 from bristlenose.server.export_core import ExportableQuote, extract_quotes_for_export
 from bristlenose.utils.safe_url import is_safe_url
-from bristlenose.utils.timecodes import parse_timecode
 
 logger = logging.getLogger(__name__)
 
@@ -71,24 +70,6 @@ def board_strings(locale: str) -> BoardStrings:
         themes=t_in(locale, "common.quotes.themes"),
         quote_count=lambda n: plural_in(locale, "common.miro.boardQuoteCount", n),
     )
-
-
-def _parse_timecode(s: str) -> float:
-    """'m:ss' or 'h:mm:ss' -> seconds, via the canonical parser.
-
-    This is the EXPORT edge: ``q.timecode`` is Bristlenose's own
-    ``format_timecode`` output (``export_core.py``), not a string from a Miro
-    board. The hand-rolled version returned 0.0 for *any* failure and accepted
-    any number of colon-separated parts. A refusal — reachable only at the
-    declared >99 h limit — still yields 0.0 so the sticky is kept, but it is
-    logged, and ``_clip_url`` declines to build a link to a clip that cannot
-    exist at that position.
-    """
-    try:
-        return parse_timecode(s)
-    except (ValueError, AttributeError, TypeError):
-        logger.warning("board_export_timecode_unparseable | raw=%r", s)
-        return 0.0
 
 
 def clips_base_ok(base: str) -> bool:
@@ -115,12 +96,9 @@ def _clip_url(base: str, q: ExportableQuote) -> str | None:
         # Don't echo the user-supplied value into the log (log-injection guard).
         logger.warning("Ignoring clips_base for Miro links: not an http(s) URL")
         return None
-    start = _parse_timecode(q.timecode)
-    if start == 0.0 and q.timecode.strip() not in ("00:00", "0:00", "00:00:00"):
-        # The parser refused the timecode and fell back to 0.0 — a link to
-        # `…-0.mp4` would be a well-formed URL to a clip that does not exist.
-        return None
-    fname = f"{q.session}-{q.participant_code}-{int(start)}.mp4"
+    # The stored start, never the label: a clip's file name is a key in the
+    # researcher's own storage, and links to clips already uploaded must hold.
+    fname = f"{q.session}-{q.participant_code}-{int(q.start_seconds)}.mp4"
     return f"{base.rstrip('/')}/{fname}"
 
 
@@ -207,7 +185,8 @@ def build_columns(db: Session, project_id: int, quote_ids: list[str] | None,
             text=q.text,
             participant_id=q.participant_code,
             session_id=q.session,
-            start_timecode=_parse_timecode(q.timecode),
+            start_timecode=q.start_seconds,
+            speech_start=q.speech_seconds,
             sentiment=(q.sentiment or None),
             link_url=_clip_url(clips_base, q),
             pauses=pauses.get(q.quote_id),

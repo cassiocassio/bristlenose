@@ -3,6 +3,10 @@ import { vi } from "vitest";
 import { PlayerContext } from "../contexts/PlayerContext";
 import { TimecodeLink } from "./TimecodeLink";
 
+// A link carries its place only inside the Mac app (utils/contextPlace.ts).
+let mockEmbedded = false;
+vi.mock("../utils/embedded", () => ({ isEmbedded: () => mockEmbedded }));
+
 describe("TimecodeLink", () => {
   it("renders formatted timecode", () => {
     render(
@@ -62,6 +66,34 @@ describe("TimecodeLink", () => {
   });
 
   // --- Player context integration ---
+
+  it("shows and seeks its own time, whatever the paragraph's", () => {
+    const seekTo = vi.fn();
+    render(
+      <PlayerContext.Provider value={{ seekTo, sendCommand: vi.fn() }}>
+        <TimecodeLink seconds={29.4} paragraphSeconds={26} participantId="p1" data-testid="tc" />
+      </PlayerContext.Provider>,
+    );
+    const link = screen.getByTestId("tc");
+    expect(link.textContent).toBe("[00:29]");
+    expect(link).toHaveAttribute("data-seconds", "29.4");
+    fireEvent.click(link);
+    expect(seekTo).toHaveBeenCalledWith("p1", 29.4);
+  });
+
+  it("its place links to the paragraph and plays from its own time", () => {
+    mockEmbedded = true;
+    try {
+      render(
+        <TimecodeLink seconds={29.4} paragraphSeconds={26} participantId="p1" sessionId="s1" data-testid="tc" />,
+      );
+      const place = JSON.parse(screen.getByTestId("tc").getAttribute("data-bn-place")!);
+      expect(place.path).toBe("/report/sessions/s1#t-26");
+      expect(place.media).toEqual({ key: "p1", seconds: 29.4 });
+    } finally {
+      mockEmbedded = false;
+    }
+  });
 
   it("calls seekTo on click when PlayerProvider is present", () => {
     const seekTo = vi.fn();

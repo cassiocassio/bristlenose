@@ -41,6 +41,8 @@ export interface FeaturedQuoteResponse {
   session_id: string;
   speaker_name: string;
   start_timecode: number;
+  /** When the first word is said: the label and the seek (utils/quoteTime.ts). */
+  speech_start?: number;
   end_timecode: number;
   sentiment: string | null;
   intensity: number;
@@ -123,6 +125,8 @@ export interface QuoteResponse {
   session_id: string;
   speaker_name: string;
   start_timecode: number;
+  /** When the first word is said: the label and the seek (utils/quoteTime.ts). */
+  speech_start?: number;
   end_timecode: number;
   sentiment: string | null;
   intensity: number;
@@ -586,6 +590,8 @@ export interface TagSignalQuote {
   participant_id: string;
   session_id: string;
   start_seconds: number;
+  /** When the first word is said: the label and the seek (utils/quoteTime.ts). */
+  speech_start?: number | null;
   intensity: number;
   tag_names: string[];
   segment_index: number;
@@ -707,6 +713,8 @@ export interface SentimentSignalQuote {
   pid: string;
   sessionId: string;
   startSeconds: number;
+  /** When the first word is said: the label and the seek (utils/quoteTime.ts). */
+  speechStart?: number | null;
   intensity: number;
   segmentIndex: number;
 }
@@ -960,6 +968,8 @@ export interface UnifiedQuote {
   pid: string;
   sessionId: string;
   startSeconds: number;
+  /** When the first word is said: the label and the seek (utils/quoteTime.ts). */
+  speechSeconds?: number;
   intensity: number;
   tagNames: string[];
   colourSet: string;

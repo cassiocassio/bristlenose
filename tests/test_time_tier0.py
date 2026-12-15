@@ -68,12 +68,16 @@ class TestMiroTimecodes:
         assert fmt_timecode(330) == "05:30"
         assert parse_timecode(fmt_timecode(6000)) == 6000.0
 
-    def test_export_parser_reads_fractional_seconds(self) -> None:
-        """`miro_export._parse_timecode` returned 0.0 for ANY failure,
-        including a VTT-style fractional second."""
-        from bristlenose.server.miro_export import _parse_timecode
-        assert _parse_timecode("00:01:23.456") == pytest.approx(83.456)
-        assert _parse_timecode("1:40:00") == 6000.0
+    def test_the_board_export_parses_no_label_back(self) -> None:
+        """`miro_export._parse_timecode` turned the exported label back into a
+        start and a clip file name, and returned 0.0 for any failure. An
+        exported quote now carries both numbers (`start_seconds`,
+        `speech_seconds`), so there is nothing to parse."""
+        import bristlenose.server.miro_export as miro_export
+        import bristlenose.server.routes.screens_export as screens_export
+        for module in (miro_export, screens_export):
+            assert not hasattr(module, "_parse_timecode")
+            assert not hasattr(module, "parse_timecode")
 
 
 # ── T0-4 / T0-5: one duration formatter ───────────────────────────────────

@@ -214,6 +214,7 @@ function adaptSentimentSignals(data: SentimentSignalsData): UnifiedSignal[] {
       pid: q.pid,
       sessionId: q.sessionId,
       startSeconds: q.startSeconds,
+      speechSeconds: q.speechStart ?? q.startSeconds,
       intensity: q.intensity,
       tagNames: [],
       colourSet: "",
@@ -247,6 +248,7 @@ function adaptCodebookSignals(data: CodebookSignalsListResponse): UnifiedSignal[
           pid: q.participant_id,
           sessionId: q.session_id,
           startSeconds: q.start_seconds,
+          speechSeconds: q.speech_start ?? q.start_seconds,
           intensity: q.intensity,
           tagNames: q.tag_names || [],
           colourSet: s.colour_set || cb.colour_set,
@@ -875,7 +877,7 @@ function EvidenceAssertions({
               compact
               href={source ? transcriptHrefFor(source) : undefined}
               place={source
-                ? momentPlace("navigate", source.sessionId, source.startSeconds, source.sessionId)
+                ? momentPlace("navigate", source.sessionId, source.startSeconds, source.sessionId, source.speechSeconds)
                 : undefined}
             />
           </li>
@@ -935,7 +937,8 @@ function QuoteBlock({
         {/* The timecode plays the video, as everywhere else; the speaker badge goes to the
             transcript at that moment. */}
         <TimecodeLink
-          seconds={quote.startSeconds}
+          seconds={quote.speechSeconds ?? quote.startSeconds}
+          paragraphSeconds={quote.startSeconds}
           participantId={quote.pid}
           sessionId={quote.sessionId}
         />
@@ -958,7 +961,7 @@ function QuoteBlock({
                   name={speakerNames.get(speakerNameKey(quote.sessionId, quote.pid))}
                   role="participant"
                   href={transcriptHref}
-                  place={momentPlace("navigate", quote.sessionId, quote.startSeconds, quote.sessionId)}
+                  place={momentPlace("navigate", quote.sessionId, quote.startSeconds, quote.sessionId, quote.speechSeconds)}
                 />
               </span>
             </>

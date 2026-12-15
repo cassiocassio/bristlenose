@@ -571,21 +571,29 @@ struct SidebarOutlineDropAndRevealTests {
         let style = cell.backgroundStyle
         cell.backgroundStyle = .normal
         defer { cell.backgroundStyle = style }
+        // And in plain black: the macOS 26 runner tints the selected name accent blue
+        // even in the normal style (its bitmap, 15 Dec 2026), which the grey-ink rule
+        // below leaves out on purpose so a focus ring is not taken for the name.
+        let ink = cell.textField?.textColor
+        cell.textField?.textColor = .black
+        defer { cell.textField?.textColor = ink }
         cell.cacheDisplay(in: cell.bounds, to: rep)
         let scale = CGFloat(rep.pixelsWide) / cell.bounds.width
         let startX = Int((icon.frame.maxX + 1) * scale)
         var left = Int.max, top = Int.max
         for py in 0..<rep.pixelsHigh {
             for px in startX..<rep.pixelsWide {
-                // Ink is opaque, not white, and grey or black: macOS 15 draws this name
-                // light grey (luminance 0.74, guest 15 Dec 2026) where 26 and 27 draw it
-                // near black. Not white leaves out the edit box's fill; grey leaves out
-                // anything coloured, such as a focus ring.
-                guard let c = rep.colorAt(x: px, y: py)?.usingColorSpace(.sRGB),
-                      c.alphaComponent > 0.5,
-                      0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent < 0.85,
-                      max(c.redComponent, c.greenComponent, c.blueComponent)
-                        - min(c.redComponent, c.greenComponent, c.blueComponent) < 0.15
+                // Ink, read as it shows over white: not white, and grey or black. macOS 15
+                // draws this name light grey (luminance 0.74, guest 15 Dec 2026), and in a
+                // key window it is dark ink at part opacity on a clear ground, so the pixel
+                // is composited before it is judged. Not white leaves out the edit box's
+                // fill; grey leaves out anything coloured, such as a focus ring.
+                guard let c = rep.colorAt(x: px, y: py)?.usingColorSpace(.sRGB) else { continue }
+                let a = c.alphaComponent
+                let r = c.redComponent * a + 1 - a
+                let g = c.greenComponent * a + 1 - a
+                let b = c.blueComponent * a + 1 - a
+                guard 0.3 * r + 0.59 * g + 0.11 * b < 0.85, max(r, g, b) - min(r, g, b) < 0.15
                 else { continue }
                 left = min(left, px)
                 top = min(top, py)

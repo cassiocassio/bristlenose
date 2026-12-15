@@ -99,18 +99,30 @@ video { flex: 1; width: 100%; min-height: 0; background: #000; }
     return h ? (h < 10 ? '0' : '') + h + ':' + mm : mm;
   }
 
+  // The time to start at once the recording has loaded; null when nothing is
+  // loading. One value, so the latest request wins: until 15 Dec 2026 each
+  // load's listener kept its own time, and a second quote clicked while the
+  // first was still loading played the first.
+  var pendingSeconds = null;
+
+  video.addEventListener('loadeddata', function() {
+    if (pendingSeconds === null) return;
+    video.currentTime = pendingSeconds;
+    pendingSeconds = null;
+    video.play().catch(function() {});
+  });
+
   function loadAndSeek(pid, fileUri, seconds) {
     currentPid = pid;
     if (fileUri !== currentUri) {
       currentUri = fileUri;
       attachSubtitlesIfCurrent();  // drops the previous recording's track
+      pendingSeconds = seconds;
       video.src = fileUri;
-      video.addEventListener('loadeddata', function onLoad() {
-        video.removeEventListener('loadeddata', onLoad);
-        video.currentTime = seconds;
-        video.play().catch(function() {});
-      });
       video.load();
+    } else if (pendingSeconds !== null) {
+      // Still loading this recording: the listener above goes to the new time.
+      pendingSeconds = seconds;
     } else {
       video.currentTime = seconds;
       video.play().catch(function() {});
@@ -287,6 +299,7 @@ video { flex: 1; width: 100%; min-height: 0; background: #000; }
   });
 
   video.addEventListener('error', function() {
+    pendingSeconds = null;  // nothing is loading any more
     status.className = 'error';
     status.textContent = 'Cannot play this format \u2014 try converting to .mp4';
   });

@@ -971,3 +971,121 @@ describe("PlayerContext subtitles", () => {
     _resetSubtitlePrefsForTests();
   });
 });
+
+// ── A seek made while the player is still opening ────────────────────────
+
+describe("PlayerContext: a seek made while the player is opening", () => {
+  function setup() {
+    const mockWin = { closed: false, postMessage: vi.fn(), focus: vi.fn() };
+    openSpy.mockReturnValue(mockWin as unknown as Window);
+    let seek: (pid: string, seconds: number) => void = () => {};
+    function Consumer() {
+      seek = usePlayer().seekTo;
+      return null;
+    }
+    renderProvider(<Consumer />);
+    const seeks = () =>
+      mockWin.postMessage.mock.calls
+        .map((c) => c[0] as { type?: string; t?: number })
+        .filter((m) => m.type === "bristlenose-seek")
+        .map((m) => m.t);
+    const ready = async () => {
+      await act(async () => {
+        postPlayerMessage({ type: "bristlenose-ready", src: null });
+        await Promise.resolve();
+      });
+    };
+    return { seek: (pid: string, s: number) => act(() => seek(pid, s)), seeks, ready, mockWin };
+  }
+
+  it("sends the second quote again, once, when the player says it is ready", async () => {
+    const p = setup();
+    p.seek("p1", 10); // opens the window at 10
+    p.seek("p1", 20); // posted before the player can listen
+    expect(p.seeks()).toEqual([20]);
+
+    await p.ready();
+    expect(p.seeks()).toEqual([20, 20]);
+
+    await p.ready(); // the viewer reloads the player window
+    expect(p.seeks()).toEqual([20, 20]);
+  });
+
+  it("sends the latest of several, not the first", async () => {
+    const p = setup();
+    p.seek("p1", 10);
+    p.seek("p1", 20);
+    p.seek("p1", 30);
+    await p.ready();
+    expect(p.seeks()).toEqual([20, 30, 30]);
+  });
+
+  it("sends nothing again when only one quote was clicked", async () => {
+    const p = setup();
+    p.seek("p1", 10);
+    await p.ready();
+    expect(p.seeks()).toEqual([]);
+  });
+
+  it("does not replay a seek made after the player was ready", async () => {
+    const p = setup();
+    p.seek("p1", 10);
+    await p.ready();
+    p.seek("p1", 20);
+    await p.ready(); // a reload of the player
+    expect(p.seeks()).toEqual([20]);
+  });
+
+  it("owes nothing once the player is seen running, ready or not", async () => {
+    // A player window that outlived a reload of this tab is reused by name
+    // and never says ready; its first time update is the proof it heard us.
+    const p = setup();
+    p.seek("p1", 10);
+    p.seek("p1", 20);
+    act(() => postPlayerMessage({ type: "bristlenose-timeupdate", pid: "p1", seconds: 20, playing: true }));
+    await p.ready();
+    expect(p.seeks()).toEqual([20]);
+  });
+
+  it("owes nothing to a player that was closed before it was ready", async () => {
+    vi.useFakeTimers();
+    const p = setup();
+    p.seek("p1", 10);
+    p.seek("p1", 20);
+    p.mockWin.closed = true;
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    vi.useRealTimers();
+    p.mockWin.closed = false; // the same stand-in serves as the next window
+    p.seek("p1", 30); // opens again, at 30
+    expect(openSpy).toHaveBeenCalledTimes(2);
+    await p.ready();
+    expect(p.seeks()).toEqual([20]);
+  });
+
+  it("sends a quote from another recording again too", async () => {
+    (window as unknown as Record<string, unknown>).BRISTLENOSE_VIDEO_MAP = {
+      p1: "/media/session1.mp4",
+      p2: "/media/session2.mp4",
+    };
+    const p = setup();
+    p.seek("p1", 10);
+    p.seek("p2", 20);
+    await p.ready();
+    const sent = p.mockWin.postMessage.mock.calls
+      .map((c) => c[0] as { type?: string; src?: string; t?: number })
+      .filter((m) => m.type === "bristlenose-seek");
+    expect(sent.map((m) => [m.src, m.t])).toEqual([
+      ["/media/session2.mp4", 20],
+      ["/media/session2.mp4", 20],
+    ]);
+  });
+
+  it("sends nothing from a tab that opened no player", async () => {
+    const p = setup();
+    await p.ready();
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(p.seeks()).toEqual([]);
+  });
+});

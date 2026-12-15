@@ -166,6 +166,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // WebVTT once fetched (dropped when the popout closes, so a re-open picks
   // up corrections made since).
   const lastUriRef = useRef<string | null>(null);
+  // A window this tab has just opened and not yet heard from. A seek posted
+  // before its page can listen is lost, so the latest one is kept here and
+  // sent again, once, when the player says it is ready. Until 15 Dec 2026 a
+  // second quote clicked while the player was opening played the first.
+  const awaitingReadyRef = useRef(false);
+  const pendingSeekRef = useRef<{ type: string; pid: string; src: string; t: number } | null>(null);
   const subtitleCacheRef = useRef<Map<string, { text: string; language: string | null }>>(
     new Map(),
   );
@@ -463,9 +469,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         "width=720,height=480,resizable=yes,scrollbars=no",
       );
       playerWinRef.current = win;
+      awaitingReadyRef.current = !!win;
+      pendingSeekRef.current = null;
       _hasPlayer = !!win;
       postPlayerState(!!win, false);
     } else {
+      if (awaitingReadyRef.current) pendingSeekRef.current = msg;
       playerWinRef.current.postMessage(msg, window.location.origin);
       playerWinRef.current.focus();
       // An already-open player: send this recording's subtitles now. A new
@@ -486,6 +495,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!d || typeof d.type !== "string") return;
 
       if (d.type === "bristlenose-ready") {
+        // Only for a window this tab opened and has not heard from: the
+        // player says ready again when the viewer reloads it, and every
+        // open report tab hears that.
+        const pending = awaitingReadyRef.current ? pendingSeekRef.current : null;
+        awaitingReadyRef.current = false;
+        pendingSeekRef.current = null;
+        const win = playerWinRef.current;
+        // Safe to send twice: the player keeps only the latest time.
+        if (pending && win && !win.closed) win.postMessage(pending, window.location.origin);
         pushSubtitleSetting();
         // The recording the player actually loaded (after a reload that is
         // the one in its URL, not necessarily our last seek), and the last
@@ -498,6 +516,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // The viewer switched subtitles with the player's own CC control.
         setSubtitlePref("playerSubtitles", !!d.show);
       } else if (d.type === "bristlenose-timeupdate" && d.pid) {
+        // The player is running, so it heard us: nothing is owed. This also
+        // covers a player window that outlived a reload of this tab, which
+        // is reused without ever saying ready. Not covered: a reused window
+        // that is playing and is sent to a different page can report its old
+        // time once more before the new page loads, and a quote clicked in
+        // that moment is lost as before.
+        awaitingReadyRef.current = false;
+        pendingSeekRef.current = null;
         const playing = d.playing !== undefined ? d.playing : true;
         updateGlow(d.pid, d.seconds, playing);
         if (typeof d.seconds === "number") setPlayerTime({ pid: String(d.pid), seconds: d.seconds });

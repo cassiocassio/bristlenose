@@ -591,7 +591,14 @@ struct SidebarOutlineDropAndRevealTests {
                 top = min(top, py)
             }
         }
-        guard left != .max else { return nil }
+        guard left != .max else {
+            // What the search saw, for a red on a runner this Mac cannot imitate: the
+            // macOS 26 runner found no name even drawn in the normal style (15 Dec 2026).
+            if let png = rep.representation(using: .png, properties: [:]) {
+                Attachment.record(png, named: "name-ink-not-found-\(rep.pixelsWide)x\(rep.pixelsHigh)-style\(style.rawValue).png")
+            }
+            return nil
+        }
         return NSPoint(x: CGFloat(left) / scale, y: CGFloat(top) / scale)
     }
 

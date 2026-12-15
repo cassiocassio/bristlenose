@@ -567,7 +567,10 @@ struct ExportSaveFlowTests {
         #expect(!bridge.reportExportPressed(), "a press while pending changes nothing")
         try await rig.export()
         try? await Task.sleep(for: .milliseconds(300))
-        #expect(bridge.isExportingReport, "the dropped press cleared the first export's line")
+        // What ended the first export, for a red on the macOS 26 runner that this Mac and
+        // the macOS 15 guest never show (8 and 15 Dec 2026): its connection, or an alert.
+        let evidence = "pending \(rig.coordinator.hasPendingReportExport), server saw \(rig.serve.requested.map { $0.query ?? "?" }), connections \(rig.serve.connectionEvents), alerts \(rig.alertsSaid)"
+        #expect(bridge.isExportingReport, "the dropped press cleared the first export's line: \(evidence)")
         rig.serve.release()
         await rig.until { rig.saved != nil }
         #expect(!bridge.isExportingReport)

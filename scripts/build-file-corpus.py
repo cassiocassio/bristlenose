@@ -117,6 +117,30 @@ if kind == "sessions":
             p.write_text(text, encoding="utf-8")
         t = 1767225600 + i * 86400  # fixed, distinct: ingest orders by date
         os.utime(p, (t, t))
+        if os.name == "nt":
+            # Ingest reads the creation time there (st_ctime), which utime cannot set, so
+            # each run saw its own clock and the two runs differed (CI windows-latest,
+            # 15 Dec 2026). SetFileTime pins it to the same value.
+            import ctypes
+            from ctypes import wintypes
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            k32.CreateFileW.restype = wintypes.HANDLE
+            k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                                        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD,
+                                        wintypes.HANDLE]
+            k32.SetFileTime.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p,
+                                        ctypes.c_void_p]
+            k32.CloseHandle.argtypes = [wintypes.HANDLE]
+            # FILE_WRITE_ATTRIBUTES, share all, OPEN_EXISTING
+            h = k32.CreateFileW(str(p), 0x100, 7, None, 3, 0, None)
+            if h in (None, ctypes.c_void_p(-1).value):
+                raise OSError(ctypes.get_last_error(), "CreateFileW", str(p))
+            ticks = int(t) * 10_000_000 + 116_444_736_000_000_000  # 100 ns since 1601
+            ft = wintypes.FILETIME(ticks & 0xFFFFFFFF, ticks >> 32)
+            ok = k32.SetFileTime(h, ctypes.byref(ft), None, None)
+            k32.CloseHandle(h)
+            if not ok:
+                raise OSError(ctypes.get_last_error(), "SetFileTime", str(p))
     import bristlenose.stages.s01_ingest as ing
     import bristlenose.session_registry as sr
 

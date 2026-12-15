@@ -34,11 +34,22 @@ state is still evidenced, the day is not.
 
 | File | Last edit | Lifecycle |
 | --- | --- | --- |
+| `about-window-directions.html` | 5 Dec 2026 | *unreviewed* — added by `bfb08af5c`; registered 15 Dec 2026 so the gate holds, not yet classified against the code |
+| `beta-copy-after-the-choice.html` | 12 Dec 2026 | PROPOSED 12 Dec 2026 · approved by the owner · built on `main` 15 Dec 2026 as Work on a Copy (`docs/design-schema-evolution.md` plan step 6), not yet released — what follows each answer |
+| `beta-copy-before-upgrade.html` | 12 Dec 2026 | PROPOSED 12 Dec 2026 · approved by the owner · built on `main` 15 Dec 2026 as Work on a Copy (`docs/design-schema-evolution.md` plan step 6), not yet released — the offer of a copy before a beta updates a study |
+| `beta-copy-flow-logic.html` | 14 Dec 2026 | PROPOSED 13 Dec 2026 · approved by the owner · built on `main` 15 Dec 2026 as Work on a Copy (`docs/design-schema-evolution.md` plan step 6), not yet released — the states, events and sequence behind the screens |
+| `beta-copy-needs-updating.html` | 15 Dec 2026 | PROPOSED 15 Dec 2026 · approved by the owner · built on `main` 15 Dec 2026 as Work on a Copy (`docs/design-schema-evolution.md` plan step 6), not yet released — Cancel goes back where you were; the row reads “needs updating” |
+| `beta-copy-walk-questions.html` | 15 Dec 2026 | PROPOSED 14 Dec 2026 · approved by the owner · built on `main` 15 Dec 2026 as Work on a Copy (`docs/design-schema-evolution.md` plan step 6), not yet released — the owner's walk questions and their answers |
 | `mcp-lab.html` | 14 Nov 2026 | SANDPIT — an instrument, not a design: researcher prompts run against the MCP tools on a synthetic study, with the real output beside each prompt and a comment box. Regenerate with `experiments/mcp-lab/run_lab.py`; tool calls are chosen by hand, not by a live model. |
 | `multi-mac-draft-recovery.html` | 28 Oct 2026 | PROPOSED — recovery disclosure and copy separation within the existing status popover; the illustrated reader is not implemented or approved to ship. |
 | `multi-mac-study.html` | 27 Oct 2026 | PARKED — historical full N-Mac/version-choice exploration; not the sequential v1 build target and not shipped. |
 | `multi-mac-v1-guards.html` | 27 Oct 2026 | PROPOSED — reduced enforced-lock review aid; warning-only comparisons are historical and do not authorise release. The optional reader remains deferred and unshipped. |
+| `newer-study-refusal.html` | 12 Dec 2026 | PROPOSED 12 Dec 2026 · approved by the owner · built on `main` 15 Dec 2026 as Work on a Copy (`docs/design-schema-evolution.md` plan step 6), not yet released — the refusal of a study written by a newer build |
 | `paywall-iap-fixes.html` | 25 Nov 2026 | PROPOSED 25 Nov 2026 · IMPLEMENTED 25 Nov 2026 — owner approved all four; price leads, plan name shown, trial length from StoreKit worded by the `trialDays` plural, Ask to Buy says to press Analyse again. Since 27 Nov the sheet is 540 pt, not the mockup's 460, and a footnote link row too wide for it stacks (`b9d015bd0`) |
+| `screens-board-layout-alternatives.html` | 5 Dec 2026 | *unreviewed* — added by `c443f3fe6`; registered 15 Dec 2026 so the gate holds, not yet classified against the code |
+| `screens-shot-zoom-grid.html` | 5 Dec 2026 | *unreviewed* — added by `e37b973bb`; registered 15 Dec 2026 so the gate holds, not yet classified against the code |
+| `sessions-removed-or-missing-mac-row.html` | 11 Dec 2026 | *unreviewed* — added by `37537303c`; registered 15 Dec 2026 so the gate holds, not yet classified against the code |
+| `sidebar-finder-tags.html` | 5 Dec 2026 | *unreviewed* — added by `0e097ebeb`; registered 15 Dec 2026 so the gate holds, not yet classified against the code |
 | `study-startup-refusal.html` | 28 Oct 2026 | PROPOSED — reuses native failure row/popover/unavailable patterns for reduced startup refusal; source review clean after accurate heading/details-toggle fixes. Visual inspection blocked by browser policy; owner approval pending. No production UX wiring. |
 
 ## analysis

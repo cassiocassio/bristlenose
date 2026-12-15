@@ -1,0 +1,5 @@
+# Files a test or a release gate hashes must have the same bytes on every checkout.
+# Without this a Windows checkout turns their line endings into CRLF, and every
+# released migration reads as edited (CI windows-latest, 15 Dec 2026).
+bristlenose/server/alembic/versions/*.py text eol=lf
+tests/fixtures/** -text

@@ -378,7 +378,10 @@ def test_serve_says_one_sentence_for_a_file_that_is_not_a_study(
     assert "wasn't made by Bristlenose" in out
 
 
-@pytest.mark.parametrize("folder", ["Round #2", "what? why", "50% done"])
+_NOT_WINDOWS = pytest.mark.skipif(sys.platform == "win32", reason="Windows file names cannot hold a ?")
+
+
+@pytest.mark.parametrize("folder", ["Round #2", pytest.param("what? why", marks=_NOT_WINDOWS), "50% done"])
 def test_an_old_study_in_a_folder_with_uri_characters_upgrades(tmp_path: Path, folder: str) -> None:
     """The read-only probe and the copy open the file by URI (N197's trap, 10 Dec 2026).
 
@@ -445,6 +448,7 @@ def test_a_newer_build_upgrading_meanwhile_keeps_its_copy(
     assert sc.dump(db) == study_before
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows refuses to rename a folder with an open file")
 def test_a_study_whose_folder_moved_while_opening_is_refused_untouched(tmp_path: Path) -> None:
     """A Re-analyse restore can swap the study's folder after the engine opened it.
 
@@ -632,6 +636,8 @@ def test_a_commit_while_the_copy_is_checked_is_copied_again(
         assert conn.execute("select count(*) from quote_tags").fetchone()[0] == 2
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="Windows has no mode bits; the copy takes the folder's access, like the database")
 def test_the_copy_is_readable_only_by_its_owner(tmp_path: Path) -> None:
     """The copy holds participant names and every quote, like the database (review,
     11 Dec 2026: it was created at the umask, readable by every account)."""

@@ -200,7 +200,7 @@ def _register_history() -> list[tuple[str, dict[str, dict]]]:
         return []
     out = []
     for sha in shas:
-        text = subprocess.run(["git", "-C", str(ROOT), "show", f"{sha}:{REGISTER.relative_to(ROOT)}"],
+        text = subprocess.run(["git", "-C", str(ROOT), "show", f"{sha}:{REGISTER.relative_to(ROOT).as_posix()}"],
                               capture_output=True, text=True, timeout=30, check=True).stdout
         out.append((sha[:10], json.loads(text)["migrations"]))
     return out

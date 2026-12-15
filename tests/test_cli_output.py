@@ -9,6 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+
 from bristlenose.cli import (
     _COMMANDS,
     _find_open_port,
@@ -70,6 +72,7 @@ class TestMaybeInjectRun:
 
 
 class TestReportEntryURL:
+    @pytest.mark.skipif(sys.platform == "win32", reason="a Linux file path, mode bits")
     def test_linux_browser_launch_uses_private_redirect(self, monkeypatch) -> None:
         from html import unescape
         from urllib.parse import unquote, urlsplit

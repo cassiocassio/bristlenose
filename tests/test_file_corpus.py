@@ -76,7 +76,7 @@ def _today_run(fixture: Path, tmp_path: Path):  # noqa: ANN202
     reg = SessionRegistry.load(out)
     sessions = reg.apply(group_into_sessions(files), inp)
     reg.settle_starts(sessions, inp)
-    today = {str(f.path.relative_to(inp)): s.session_id for s in sessions for f in s.files}
+    today = {f.path.relative_to(inp).as_posix(): s.session_id for s in sessions for f in s.files}
     return old, _meta(fixture)["result"], reg, sessions, today, inp
 
 
@@ -87,7 +87,7 @@ def _unchanged_groups(expected: dict, sessions, inp: Path) -> list[tuple[str, st
         old_groups.setdefault(sid, set()).add(name)
     pairs = []
     for s in sessions:
-        names = {str(f.path.relative_to(inp)) for f in s.files}
+        names = {f.path.relative_to(inp).as_posix() for f in s.files}
         olds = {expected["sid_by_file"][n] for n in names}
         if len(olds) == 1 and old_groups[next(iter(olds))] == names:
             pairs.append((next(iter(olds)), s.session_id))
@@ -124,13 +124,13 @@ def test_a_regrouped_session_keeps_its_recordings_number(
     _old, expected, _reg, sessions, _today, inp = _today_run(fixture, tmp_path)
     media = {".mp4", ".m4a", ".mov", ".wav", ".mp3"}
     for s in sessions:
-        names = [str(f.path.relative_to(inp)) for f in s.files]
+        names = [f.path.relative_to(inp).as_posix() for f in s.files]
         anchors = [n for n in names if Path(n).suffix in media] or names
         olds = {expected["sid_by_file"][n] for n in anchors}
         if len(olds) == 1:
             old_sid = next(iter(olds))
             holders = [t for t in sessions
-                       if any(expected["sid_by_file"][str(f.path.relative_to(inp))] == old_sid
+                       if any(expected["sid_by_file"][f.path.relative_to(inp).as_posix()] == old_sid
                               for f in t.files)]
             if len(holders) == 1:
                 assert s.session_id == old_sid, (

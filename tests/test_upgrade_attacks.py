@@ -43,9 +43,9 @@ def _snapshot(root: Path) -> dict[str, str]:
         if p.name in _ALLOWED_TRACES or (p.name.endswith("-wal") and p.stat().st_size == 0):
             continue
         if p.is_symlink():
-            out[str(p.relative_to(root))] = "link:" + os.readlink(p)
+            out[p.relative_to(root).as_posix()] = "link:" + os.readlink(p)
         elif p.is_file():
-            out[str(p.relative_to(root))] = hashlib.sha256(p.read_bytes()).hexdigest()
+            out[p.relative_to(root).as_posix()] = hashlib.sha256(p.read_bytes()).hexdigest()
     return out
 
 
@@ -94,6 +94,7 @@ def _probe_in_a_child(out: Path, timeout: float = 20) -> str:
 # --- admission: special and odd files where a versioned file should be ------------------
 
 
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no named pipes on this platform")
 def test_a_fifo_where_the_events_log_should_be_does_not_hang_the_probe(tmp_path: Path) -> None:
     _project, out = _study(tmp_path)
     os.mkfifo(out / ".bristlenose" / "pipeline-events.jsonl")
@@ -271,6 +272,7 @@ def test_a_read_only_old_study_is_refused_with_one_sentence_and_left_as_it_was(
     assert _snapshot(out) == before or leftovers == [], (result, leftovers)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod cannot make a Windows folder read-only")
 def test_a_study_whose_folder_cannot_hold_a_copy_is_not_upgraded(tmp_path: Path) -> None:
     project, out = _study(tmp_path, OLDEST)
     state = out / ".bristlenose"

@@ -46,6 +46,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -256,6 +257,9 @@ def build(kind: str, tag: str | Path, dest: Path) -> dict:
                                      check=True, capture_output=True).stdout
             subprocess.run(["tar", "-x", "-C", str(tree)], input=archive, check=True)
         env = {"PATH": "/usr/bin:/bin", "HOME": tmp, "PYTHONDONTWRITEBYTECODE": "1"}
+        if os.name == "nt":  # Path.home() reads USERPROFILE there, never HOME
+            env["USERPROFILE"] = tmp
+            env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", r"C:\Windows")
         r = subprocess.run([sys.executable, "-I", "-c", _DRIVER, str(tree), kind, str(work)],
                            capture_output=True, text=True, env=env, cwd=tmp, timeout=300)
         if r.returncode != 0:
@@ -290,7 +294,7 @@ def _digest(folder: Path) -> str:
                 if isinstance(obj, dict):
                     data = json.dumps({k: ("<clock>" if k in _CLOCK_FIELDS else v)
                                        for k, v in obj.items()}, sort_keys=True).encode()
-            h.update(str(p.relative_to(folder)).encode() + b"\0" + data)
+            h.update(p.relative_to(folder).as_posix().encode() + b"\0" + data)
     return h.hexdigest()
 
 

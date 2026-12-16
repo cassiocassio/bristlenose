@@ -1856,8 +1856,10 @@ struct ContentView: View {
     /// The Discussion lens's "Add your guide…" on the Mac (plan §4): a native
     /// open panel, the file copied into the project's guide folder, then
     /// **Analyse** — which resumes, so only the discussion stage runs and
-    /// nothing the researcher edited is lost. Busy pipeline: the copy still
-    /// lands, and the sidebar offers Analyse once the run is free.
+    /// nothing the researcher edited is lost. Another study running: this one
+    /// queues behind it. This study running: it runs again when that run ends
+    /// (`PipelineRunner.analyseForNewGuide`); until 16 Dec 2026 the copy
+    /// landed and nothing said so.
     private func chooseDiscussionGuide() {
         guard let project = selectedProject, !project.path.isEmpty else { return }
         let panel = NSOpenPanel()
@@ -1887,8 +1889,7 @@ struct ContentView: View {
                     }
                     return
                 }
-                if SidebarOutlineController.pipelineIsFree(pipelineRunner.state[project.id]) {
-                    pipelineRunner.start(project: project)
+                if pipelineRunner.analyseForNewGuide(project) {
                     // The guide tab says "Reading your guide…" until the run ends;
                     // the report reloads then (finished, failed or stopped), which
                     // clears it. Name only, never the path.

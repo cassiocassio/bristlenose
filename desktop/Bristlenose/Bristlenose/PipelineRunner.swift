@@ -430,6 +430,76 @@ final class PipelineRunner: ObservableObject {
 
     func takeWaitingForCopy(_ id: UUID) -> Bool { waitingForCopy.remove(id) != nil }
 
+    /// Studies owed one more run when their live run ends: a discussion guide
+    /// chosen while the study was being analysed (`ContentView`'s
+    /// `chooseDiscussionGuide`). Starting a live study does nothing
+    /// (`.alreadyLive`), so until 16 Dec 2026 the guide landed in the folder and
+    /// nothing said so. The run that follows resumes, so it costs the
+    /// Discussion stage at most.
+    ///
+    /// Once, not a loop: taken as it starts. A run the researcher stopped, or
+    /// one that failed, drops it, since a stop means stop and a failure would
+    /// recur; the guide is newer than the discussion record then, so the
+    /// sidebar still offers Analyse (`hasWorkToDo`). Not kept across Quit, for
+    /// the same reason.
+    private(set) var owedRunAfterLive: Set<UUID> = []
+
+    func runAgainWhenLiveRunEnds(_ id: UUID) { owedRunAfterLive.insert(id) }
+
+    /// Analyse for a guide just put in the folder: start it, queue it, or owe
+    /// it to the run already going. True when a run will read the guide, so
+    /// the guide tab can say it is being read.
+    @discardableResult
+    func analyseForNewGuide(_ project: Project) -> Bool {
+        switch state[project.id] {
+        case .running, .scanning:
+            runAgainWhenLiveRunEnds(project.id)
+            return true
+        case .queued:
+            return true // the queued run reads it
+        default:
+            let outcome = start(project: project)
+            return outcome == .started || outcome == .queued
+        }
+    }
+
+    /// What an owed run does when its study's state changes: still waiting
+    /// while a run is live or queued, starts once the run ended with its work
+    /// done, and is dropped when it was stopped, failed or can't be reached.
+    enum OwedRun: Equatable { case wait, start, drop }
+
+    nonisolated static func owedRun(for state: PipelineState?) -> OwedRun {
+        switch state ?? .idle {
+        case .scanning, .running, .queued: return .wait
+        case .ready, .partial, .completedPartial, .idle: return .start
+        case .stopped, .failed, .failedWithDiagnostic, .unreachable: return .drop
+        }
+    }
+
+    /// Level, not edge, as the Whisper re-run: checked on every state change,
+    /// acted on a turn later (never inside `didSet`).
+    private func startOwedRuns() {
+        guard !owedRunAfterLive.isEmpty else { return }
+        var due: [UUID] = []
+        for id in owedRunAfterLive {
+            switch Self.owedRun(for: state[id]) {
+            case .wait: continue
+            case .start: due.append(id)
+            case .drop: owedRunAfterLive.remove(id)
+            }
+        }
+        guard !due.isEmpty else { return }
+        due.forEach { owedRunAfterLive.remove($0) }
+        Task { @MainActor [weak self] in
+            guard let self, let projects = self.projectIndex?.projects else { return }
+            for id in due {
+                guard let project = projects.first(where: { $0.id == id }) else { continue }
+                Self.logger.info("re-running for a guide chosen mid-run project=\(id.uuidString, privacy: .public)")
+                self.start(project: project)
+            }
+        }
+    }
+
     /// Answers waiting for their run, by project path; one-shot, as `ServeManager`'s.
     private var upgradeAnswers: Set<String> = []
 
@@ -441,6 +511,7 @@ final class PipelineRunner: ObservableObject {
         didSet {
             syncSleepAssertion()
             rerunWaitingProjectsIfWhisperIsReady()
+            startOwedRuns()
         }
     }
 

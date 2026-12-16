@@ -54,6 +54,12 @@ behaviour goes missing; those are the ones this plan exists to stop.*
 2. **Zero or one guide per project — DECIDED 3 Oct 2026.** One slot: adding
    fills it, replacing overwrites it, removing empties it. No guide history,
    no multiple guides per study.
+   **Amended 16 Dec 2026 (owner): Change… adds, the newest wins.** The slot is
+   the newest file in the folder, not the only one: the Mac's Change… copies
+   the new guide in beside the old ones (a same-named file is overwritten),
+   the stage reads the newest and reports the rest, and the guide tab names
+   the file it read. Asked against moving the old guides to the Trash or into
+   a subfolder; kept as built, so no researcher's file is moved.
 3. **Where the guide file lives — DECIDED 3 Oct 2026: a reserved subfolder** beside the recordings.
    Reasoning kept: It must survive **Re-analyse, which runs with
    `--clean` and deletes the whole output folder** — database and `.bristlenose/`
@@ -611,6 +617,11 @@ overrides keyed on durable ids, never on labels.
   guide folder — reusing one of any case, replacing a same-named file, stamping
   it with the current time so the watcher reads it as newer than the record —
   then starts Analyse if the pipeline is free. The drop target is not built.
+  **16 Dec 2026:** a guide chosen while the study itself was being analysed
+  landed and nothing ran or said so (starting a live study is `.alreadyLive`).
+  It now owes the study one more run when the live one ends
+  (`PipelineRunner.analyseForNewGuide`), dropped if that run is stopped or
+  fails; behind another study's run it queues. `PipelineRunnerOwedRunTests`.
   The folder name and
   formats are pinned against the pipeline's by
   `tests/test_discussion_guide_parity.py`.

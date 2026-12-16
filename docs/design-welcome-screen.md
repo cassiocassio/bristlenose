@@ -134,15 +134,15 @@ So the rotating content is seen **when you visit home** (first run / after closi
 
 | # | Tool | Line | Illustration / image | CTA | Link |
 |---|---|---|---|---|---|
-| 1 | AutoCode | Let AutoCode propose tags across every quote — you Accept or Deny. | `.autocode` ✅ | AI helps tag → | `/docs/use-codebooks.html` |
-| 2 | Codebooks | Build a codebook, or start from a ready-made framework. | `.manualTags` ✅ | Code by hand → **+** Research frameworks → | `/docs/tag-for-meaning.html` **+** `/docs/codebook-frameworks.html` |
-| 3 | Tag | Select one or more quotes, and press `t` to tag them with a code from your codebook. | `.tag` ✅ | Manual tagging → | `/docs/tag-for-meaning.html` |
+| 1 | AutoCode | Let AutoCode propose tags across every quote — you Accept or Deny. | `.autocode` ✅ | AI helps tag → | `/docs/use-codebooks.html#autocode` |
+| 2 | Codebooks | Build a codebook, or start from a ready-made framework. | `.manualTags` ✅ | Code by hand → **+** Research frameworks → | `/docs/use-codebooks.html#create-and-edit-your-own` **+** `/docs/codebook-frameworks.html` |
+| 3 | Tag | Select one or more quotes, and press `t` to tag them with a code from your codebook. | `.tag` ✅ | Manual tagging → | `/docs/use-codebooks.html#tag-by-hand` |
 | 4 | Star & hide | Select one or more quotes, then press `s` to star or `h` to hide. | `.starHide` ✅ | Keyboard shortcuts → | `/docs/keyboard-shortcuts.html` |
 | 5 | Video clips | Turn selected quotes into video clips. | `.clips` ✅ | Export options → | `/docs/export-clips.html` |
-| 6 | Session timeline | Video-editing style timeline of each interview: what happened, when | `.timeline` ✅ | Read a session → | `/docs/read-transcripts.html` — interim; `session-timeline.html` is written and parked until its screenshots exist |
-| 7 | Send to Miro | Send quotes to a Miro board. | `.miro` ✅ | Connect to Miro → | `/docs/send-to-miro.html` |
-| 8 | Connect an AI agent | Chat to your data from Claude Code, Claude Desktop, or any MCP agent. | `.agentChat` ✅ | Connect an agent… **+** Learn more → | **Settings ▸ MCP Agents (in-app)** **+** `/docs/connect-an-agent.html` |
-| 9 | Ingest | Drop a folder of recordings or transcripts — Bristlenose transcribes, analyses and reports back. | `.ingest` ✅ | Import options → | `/docs/first-analysis.html` |
+| 6 | Session timeline | Video-editing style timeline of each interview: what happened, when. | `.timeline` ✅ | Read a session → | `/docs/read-transcripts.html` — interim; `session-timeline.html` is written and parked until its screenshots exist |
+| 7 | Send to Miro | Send quotes to a Miro or FigJam board. | `.miro` ✅ | Connect to Miro → | `/docs/miro-app.html` |
+| 8 | Connect an AI agent | Chat to your data from Claude, ChatGPT, or any MCP agent. | `.agentChat` ✅ | Connect an agent… **+** Learn more → | **Settings ▸ MCP Agents (in-app)** **+** `/docs/connect-an-agent.html` |
+| 9 | Ingest | Drop a folder of recordings or transcripts, or connect to Teams, Meet or Zoom and import — Bristlenose transcribes, analyses and reports back. | `.ingest` ✅ | Import options → | `/docs/import-recordings.html` |
 
 **Two slots carry two CTAs** (`linkLabel2` / `href2` on `SlotItem`), for different reasons:
 - **Codebooks** — two honest entry points to the same feature: build one by hand, or start from a supplied framework.

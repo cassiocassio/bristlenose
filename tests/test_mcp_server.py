@@ -2243,3 +2243,148 @@ def test_delivery_coverage_counts_from_the_overlay_and_the_ingest_facts(tmp_path
         "analysis": "stopped", "sessions_readable": 2, "sessions_total": 2,
         "sessions_with_quotes": 1,
     }
+
+
+class TestPeopleSplit:
+    """"How many participants said X" is a count of people, and total_matched
+    counts quotes: one participant can give every one of them. The split is
+    over everything matched, and names the participants with no match."""
+
+    def _three_participants(self, db) -> None:
+        """s1 keeps p1 and its four quotes; s2 adds p2 (two quotes, one of them
+        frustration) and p3 (no quotes), with a moderator of its own."""
+        from bristlenose.server.models import Session as SessionModel
+        from bristlenose.server.speaker_slots import renumber
+
+        second = SessionModel(project_id=1, session_id="s2", session_number=2)
+        db.add(second)
+        db.flush()
+        for code, role in (("m1", "researcher"), ("p2", "participant"), ("p3", "participant")):
+            db.add(SessionSpeaker(session_id=second.id, speaker_code=code, speaker_role=role))
+        for start, feeling in ((30.0, "frustration"), (90.0, "delight")):
+            db.add(Quote(
+                project_id=1, session_id="s2", participant_id="p2", start_timecode=start,
+                end_timecode=start + 8, text=f"A second participant on the dashboard at {start}.",
+                quote_type="screen_specific", sentiment=feeling, intensity=2,
+            ))
+        renumber(db, 1)
+        db.commit()
+
+    def test_people_are_counted_apart_from_quotes(self, db) -> None:
+        self._three_participants(db)
+        result = _search(db)
+        people = result["participants"]
+        assert result["total_matched"] == 6
+        assert people["considered"] == 3 and people["with_a_match"] == 2
+        assert [(p["code"], p["sessions"], p["quotes"]) for p in people["matched"]] == [
+            ("p1", ["s1"], 4), ("p2", ["s2"], 2),
+        ]
+        assert people["matched"][0]["sentiments"] == {
+            "confusion": 1, "frustration": 2, "delight": 1,
+        }
+        assert people["without_a_match"] == [{"code": "p3", "sessions": ["s2"]}]
+        assert "quotes_from_no_participant" not in people
+
+    def test_the_split_is_over_everything_matched_not_the_page(self, db) -> None:
+        self._three_participants(db)
+        result = _search(db, limit=1)
+        assert result["returned"] == 1
+        assert [p["quotes"] for p in result["participants"]["matched"]] == [4, 2]
+
+    def test_a_filter_moves_people_from_matched_to_without(self, db) -> None:
+        self._three_participants(db)
+        people = _search(db, sentiment="delight")["participants"]
+        assert [(p["code"], p["quotes"], p["sentiments"]) for p in people["matched"]] == [
+            ("p1", 1, {"delight": 1}), ("p2", 1, {"delight": 1}),
+        ]
+        people = _search(db, query="second participant")["participants"]
+        assert [p["code"] for p in people["matched"]] == ["p2"]
+        assert [p["code"] for p in people["without_a_match"]] == ["p1", "p3"]
+        assert people["considered"] == 3
+
+    def test_a_session_or_a_speaker_narrows_who_was_considered(self, db) -> None:
+        """Nobody the search did not look at is reported as having no match."""
+        self._three_participants(db)
+        people = _search(db, session="s2")["participants"]
+        assert people["considered"] == 2
+        assert [p["code"] for p in people["without_a_match"]] == ["p3"]
+        people = _search(db, participant="p3")["participants"]
+        assert people["considered"] == 1 and people["matched"] == []
+        assert people["without_a_match"] == [{"code": "p3", "sessions": ["s2"]}]
+
+    def test_moderators_are_in_neither_list(self, db) -> None:
+        self._three_participants(db)
+        people = _search(db)["participants"]
+        codes = [p["code"] for p in people["matched"] + people["without_a_match"]]
+        assert codes == ["p1", "p2", "p3"]
+
+    def test_a_removed_badge_counts_as_no_sentiment(self, db) -> None:
+        from bristlenose.server.models import DeletedBadge
+
+        quote = db.query(Quote).filter_by(project_id=1, sentiment="delight").one()
+        db.add(DeletedBadge(quote_id=quote.id, sentiment="delight"))
+        db.commit()
+        (p1,) = _search(db)["participants"]["matched"]
+        assert p1["sentiments"] == {"confusion": 1, "frustration": 2, "none": 1}
+
+    def test_a_quote_nobody_holds_is_counted_for_no_one(self, db) -> None:
+        db.add(Quote(
+            project_id=1, session_id="s1", participant_id="p9", start_timecode=200.0,
+            end_timecode=205.0, text="Credited to a tag nobody holds.",
+            quote_type="screen_specific", sentiment="confusion", intensity=1,
+        ))
+        db.commit()
+        result = _search(db)
+        people = result["participants"]
+        assert result["total_matched"] == 5
+        assert people["quotes_from_no_participant"] == 1
+        assert [(p["code"], p["quotes"]) for p in people["matched"]] == [("p1", 4)]
+        assert people["considered"] == 1
+
+    def test_the_count_agrees_with_the_overview(self, db) -> None:
+        self._three_participants(db)
+        overview = _tool_get_project_overview(db, 1, None)
+        assert _search(db)["participants"]["considered"] == overview["participants"]["count"]
+
+    def test_codes_sort_by_number(self, db) -> None:
+        from bristlenose.server.mcp_server import _code_order
+
+        assert sorted(["p10", "p2", "p?", "p1"], key=_code_order) == ["p1", "p2", "p10", "p?"]
+
+    def test_the_agent_is_told_to_count_people(self) -> None:
+        text = build_instructions()
+        for phrase in ("count people and not quotes", "your reading", "on neither side"):
+            assert phrase in text
+
+    def test_two_unidentified_participants_are_two_people(self, db) -> None:
+        """Two p? are not known to be the same person, so they never merge."""
+        from bristlenose.server.models import Session as SessionModel
+        from bristlenose.server.speaker_slots import renumber
+
+        for number in (2, 3):
+            added = SessionModel(project_id=1, session_id=f"s{number}", session_number=number)
+            db.add(added)
+            db.flush()
+            db.add(SessionSpeaker(
+                session_id=added.id, speaker_code="m1", speaker_role="participant",
+            ))
+        renumber(db, 1)
+        db.commit()
+        people = _search(db)["participants"]
+        assert people["considered"] == 3
+        # ...and the overview's total is the same three, one denominator.
+        assert _tool_get_project_overview(db, 1, None)["participants"]["count"] == 3
+        assert people["without_a_match"] == [
+            {"code": "p?", "sessions": ["s2"], "slot_code": "m1"},
+            {"code": "p?", "sessions": ["s3"], "slot_code": "m1"},
+        ]
+
+    def test_the_lists_run_in_code_order(self, db) -> None:
+        from bristlenose.server.models import Session as SessionModel
+
+        self._three_participants(db)
+        second = db.query(SessionModel).filter_by(session_id="s2").one()
+        db.add(SessionSpeaker(session_id=second.id, speaker_code="p10", speaker_role="participant"))
+        db.commit()
+        people = _search(db)["participants"]
+        assert [p["code"] for p in people["without_a_match"]] == ["p3", "p10"]

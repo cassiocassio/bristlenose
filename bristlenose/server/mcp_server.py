@@ -172,6 +172,19 @@ def build_instructions() -> str:
         "Present findings in the shape of the report's signal cards: where "
         "it happens, which group or sentiment, and how many quotes and "
         "participants.\n\n"
+        "When asked how many participants said, felt or agreed with "
+        "something, count people and not quotes: search_quotes returns "
+        "`participants` with every result, counted over everything matched. "
+        "Answer in its shape: how many of the participants considered have a "
+        "matching quote, by code, and which have none. Find the topic by "
+        "section, theme, tag or group before a text query, which matches "
+        "literal words only and misses anyone who put it differently; say "
+        "which you used. Whether a participant agrees or disagrees is your "
+        "reading of their quotes and not a stored fact, so cite the quotes "
+        "each reading rests on; the per-person sentiment counts are a pointer "
+        "to where to read, not the answer. A participant with no matching "
+        "quote gave no evidence on it: report them as that, on neither "
+        "side.\n\n"
         "Start with get_project_overview (cheap orientation; it also lists "
         "valid framework ids). Use search_quotes for evidence, get_signals "
         "for concentration patterns, and get_framework to reason inside the "
@@ -475,7 +488,13 @@ def _tool_get_project_overview(db: Any, project_id: int, last_run: dict[str, Any
         # gate the name maps use: the desktop switch wins both ways).
         "names_withheld": _mcp_anonymise_active(project),
         "participants": {
-            "count": sum(1 for c in speakers if c.startswith("p")),
+            # People, by the key search_quotes counts them with: two
+            # unidentified participants are two, though they share one row
+            # (p?) in the list below.
+            "count": len({
+                _person_key(slot) for slot in all_slots
+                if not speaker_slots.is_team(slot.row)
+            }),
             "speakers": [
                 {"code": code, "role": role, **(
                     {"name": speaker_names[code]} if code in speaker_names else {}
@@ -564,6 +583,89 @@ def _quote_seconds(span: tuple[float, float]) -> float | None:
     # Rounded BEFORE the test, so a span under a twentieth of a second reads as
     # unknown, never as "0.0 seconds".
     return length if length > 0 else None
+
+
+def _person_key(slot: Any) -> tuple[str, ...]:
+    """One key per person. An identity code is one person across the study; a
+    speaker nobody has identified (``p?``) is one per session, since two of
+    them are not known to be the same."""
+    if slot.code.endswith("?"):
+        return (slot.code, slot.session_id, slot.slot_code.lower())
+    return (slot.code,)
+
+
+def _code_order(code: str) -> tuple[str, int, str]:
+    """p2 before p10: a code sorts by its letter, then its number."""
+    digits = "".join(ch for ch in code if ch.isdigit())
+    return (code[:1], int(digits) if digits else 10**9, code)
+
+
+def _people_split(
+    slots: list[Any],
+    matched: list[Any],
+    deleted: set[tuple[int, str]],
+    participant: str | None,
+    session: str | None,
+) -> dict[str, Any]:
+    """Who the matched quotes belong to, and which participants have none.
+
+    Counted over EVERYTHING matched, never the page. A person is a slot's
+    identity code (a participant in two sessions is one person); a
+    participant nobody has identified is one person per session, since two of
+    them are not known to be the same. Only participants as they are now
+    count: a moderator's or observer's slot is in neither list, and a quote
+    whose tag nobody in its session holds belongs to nobody.
+    """
+    from bristlenose.server import speaker_slots
+
+    by_tag: dict[tuple[str, str], Any] = {}
+    people: dict[tuple[str, ...], dict[str, Any]] = {}
+    for slot in slots:
+        by_tag[(slot.session_id, slot.slot_code.lower())] = slot
+        if speaker_slots.is_team(slot.row):
+            continue
+        # The people a match was possible for: the sessions and the speaker
+        # the search was scoped to, so "no match" never names someone the
+        # search did not look at.
+        if session and slot.session_id.lower() != session.lower():
+            continue
+        if participant and slot.slot_code.lower() != participant.lower():
+            continue
+        entry = people.setdefault(
+            _person_key(slot),
+            {"code": slot.code, "sessions": [], "quotes": 0, "sentiments": {}},
+        )
+        if slot.session_id not in entry["sessions"]:
+            entry["sessions"].append(slot.session_id)
+        if slot.slot_code != slot.code:
+            entry.setdefault("slot_code", slot.slot_code)
+    unattributed = 0
+    for q in matched:
+        slot = by_tag.get((q.session_id, q.participant_id.lower()))
+        found = people.get(_person_key(slot)) if slot is not None else None
+        if found is None:
+            unattributed += 1
+            continue
+        entry = found
+        entry["quotes"] += 1
+        # A removed badge is no sentiment, as the rows report it.
+        felt = None if (q.id, q.sentiment) in deleted else q.sentiment
+        key = felt or "none"
+        entry["sentiments"][key] = entry["sentiments"].get(key, 0) + 1
+    ordered = sorted(people.values(), key=lambda e: (_code_order(e["code"]), e["sessions"]))
+    with_match = [e for e in ordered if e["quotes"]]
+    split: dict[str, Any] = {
+        "considered": len(ordered),
+        "with_a_match": len(with_match),
+        "matched": with_match,
+        "without_a_match": [
+            {k: v for k, v in e.items() if k in ("code", "sessions", "slot_code")}
+            for e in ordered if not e["quotes"]
+        ],
+    }
+    if unattributed:
+        split["quotes_from_no_participant"] = unattributed
+    return split
 
 
 def _tool_search_quotes(
@@ -655,6 +757,9 @@ def _tool_search_quotes(
     all_quotes, hidden, starred, edited, deleted = _curation_maps(db, project_id)
     visible = [q for q in all_quotes if q.id not in hidden]
     visible_pks = {q.id for q in visible}
+    from bristlenose.server import speaker_slots
+
+    slots = speaker_slots.project_slots(db, project_id)
 
     if participant:
         # An empty result for a code nobody holds looks exactly like a
@@ -662,10 +767,8 @@ def _tool_search_quotes(
         # (never the gated name map, which is empty under Anonymise): every
         # slot's identity code and transcript tag, plus any tag a visible
         # quote carries, so quotes a renamed code left behind stay findable.
-        from bristlenose.server import speaker_slots
-
         known = {
-            slot.slot_code.lower() for slot in speaker_slots.project_slots(db, project_id)
+            slot.slot_code.lower() for slot in slots
         } | {q.participant_id.lower() for q in visible}
         if participant.lower() not in known:
             # The filter compares the transcript TAG quotes carry, so that is
@@ -819,9 +922,7 @@ def _tool_search_quotes(
     if rows:
         # A quote credited to a tag nobody in its session holds (a renamed or
         # swapped code's leftover) says so itself.
-        from bristlenose.server import speaker_slots as _slots
-
-        held = {(s.session_id, s.slot_code.lower()) for s in _slots.project_slots(db, project_id)}
+        held = {(s.session_id, s.slot_code.lower()) for s in slots}
         for row, q in zip(rows, page, strict=True):
             if (q.session_id, q.participant_id.lower()) not in held:
                 row["speaker_not_in_session"] = True
@@ -836,6 +937,9 @@ def _tool_search_quotes(
         "project": _project_identity(project),
         "sorted_by": _STRENGTH_BASIS if sort == "strength" else sort,
         "total_matched": len(matched),
+        # People, not quotes: one participant can give several of the quotes
+        # counted above. Over everything matched, not this page.
+        "participants": _people_split(slots, matched, deleted, participant, session),
         "returned": len(rows),
         "offset": offset,
         "has_more": offset + limit < len(matched),
@@ -1259,7 +1363,15 @@ def create_mcp_server(
         lists groups_matched with their framework. An unknown group is an
         error listing this project's groups. session scopes to one session
         (such as "s2"): a speaker tag like m1 restarts in every session, so
-        use it with participant to read one speaker's words."""
+        use it with participant to read one speaker's words. total_matched
+        counts quotes, not people. participants counts people over everything
+        matched, not the page: considered is how many participants the search
+        looked at (every participant in the sessions searched, or the one
+        named), matched lists each one with a matching quote (code, sessions,
+        quotes, and those quotes by sentiment), without_a_match lists the
+        rest, and quotes_from_no_participant counts matched quotes that
+        belong to none of them (a speaker tag no participant in the session
+        holds). Count people from these fields, never by counting rows."""
         return _run(
             "search_quotes", project_id,
             lambda db: _tool_search_quotes(

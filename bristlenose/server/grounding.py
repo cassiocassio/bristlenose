@@ -71,6 +71,13 @@ INVARIANTS: tuple[str, ...] = (
     "and know that quotes may not belong to any section or theme yet.",
     "A quote's id is an opaque key. Cite it exactly as given and never read "
     "a time out of it: where a quote's time is given, that is its time.",
+    "A count of quotes is not a count of people: one participant can give "
+    "several quotes on the same thing. To say how many participants said "
+    "something, count the distinct speakers who said it (a code is one "
+    "speaker within its session) and name them; give the number of "
+    "participants it is out of only where the data states one, and never "
+    "work that total out from the quotes you can see. A participant with no "
+    "quote on a topic gave no evidence on it: count them on neither side.",
 )
 
 

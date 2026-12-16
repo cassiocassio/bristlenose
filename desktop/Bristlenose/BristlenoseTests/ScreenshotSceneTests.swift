@@ -34,6 +34,10 @@ final class ScreenshotSceneTests: XCTestCase {
     func testOpenPlayerParses() throws {
         XCTAssertEqual(try ScreenshotScene.load(from: write(withOpen("player"))).parseOpen(), .player)
     }
+    func testOpenSizeDecodes() throws {
+        let j = good.replacingOccurrences(of: "\"appearance\":\"dark\"", with: "\"appearance\":\"dark\",\"openSize\":{\"width\":949,\"height\":560}")
+        XCTAssertEqual(try ScreenshotScene.load(from: write(j)).openSize, ScreenshotScene.Size(width: 949, height: 560))
+    }
     func testOpenAbsentIsNil() throws {
         XCTAssertNil(try ScreenshotScene.load(from: write(good)).parseOpen())
     }

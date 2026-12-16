@@ -34,6 +34,9 @@ struct ScreenshotScene: Codable, Equatable {
     /// Fixed provider statuses for the Settings board, keyed by provider id (`anthropic`,
     /// `openai`, `google`, `azure`, `local`), value `online` or `notSetUp`. Display only.
     var llmStatuses: [String: String]?
+    /// Size, in points, to give the window `open` creates (the window's own size is otherwise
+    /// whatever the app last remembered, so a shot would vary from run to run).
+    var openSize: Size?
 
     init(projectsIndex: String, project: String, lens: String, place: String? = nil,
          window: Size, appearance: Appearance, hideDebugChrome: Bool = true, open: String? = nil) {
@@ -54,6 +57,7 @@ struct ScreenshotScene: Codable, Equatable {
         hideDebugChrome = try c.decodeIfPresent(Bool.self, forKey: .hideDebugChrome) ?? true
         open = try c.decodeIfPresent(String.self, forKey: .open)
         llmStatuses = try c.decodeIfPresent([String: String].self, forKey: .llmStatuses)
+        openSize = try c.decodeIfPresent(Size.self, forKey: .openSize)
     }
 
     /// What `open` asks for, parsed. Nil means no in-app state.
@@ -177,15 +181,32 @@ struct ScreenshotScene: Codable, Equatable {
     func writeOpenedWindows(excluding main: NSWindow?) {
         guard let path = ProcessInfo.processInfo.environment[Self.environmentKey] else { return }
         let dir = URL(fileURLWithPath: path).deletingLastPathComponent()
+        let others = NSApp.windows.filter { $0 !== main && $0.isVisible && $0.frame.width > 200 }
+        if let size = openSize, let w = others.first {
+            var f = w.frame
+            f.size = NSSize(width: size.width, height: size.height)
+            w.setFrame(f, display: true)
+            w.center()
+        }
         var titles: [String] = []
-        for (n, w) in NSApp.windows.filter({ $0 !== main && $0.isVisible && $0.frame.width > 200 }).enumerated() {
+        for (n, w) in others.enumerated() {
             titles.append(w.title)
             writeShot(of: w, to: dir.appendingPathComponent("scene-shot-\(n).png"))
         }
-        if let data = try? JSONSerialization.data(withJSONObject: titles) {
-            try? data.write(to: dir.appendingPathComponent("scene-windows.json"), options: .atomic)
+        // The scene's subject is the window it opened, else the main one. Make it key so the real
+        // capture draws it active (coloured traffic lights); an inactive window draws grey.
+        let subject = others.first ?? main
+        subject?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        let payload: [String: Any] = ["windows": titles, "key": subject?.title ?? ""]
+        // Written after a beat so the key change has drawn before a script reads the file.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            if let data = try? JSONSerialization.data(withJSONObject: payload) {
+                try? data.write(to: dir.appendingPathComponent("scene-windows.json"), options: .atomic)
+            }
         }
     }
+
 
     func writeReady(frame: CGRect?, environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard let path = environment[Self.environmentKey] else { return }

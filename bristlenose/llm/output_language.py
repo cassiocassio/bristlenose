@@ -29,17 +29,20 @@ before this existed. That makes the rollout a no-op for most users, keeps the
 `prompt_sha` cohort baselines comparable for them, and means a study in any
 language mixture behaves exactly as it did while the UI is English.
 
-**Three stages use this, and that is not the whole set of generated text.**
-Known gaps, recorded here because the next reader will otherwise assume it is:
+**Three stages use this, and quote extraction has its own sentence.**
+`s09_quote_extraction` writes `ExtractedQuote.researcher_context`, the bracketed
+lead-in on every quote card, in the same call that returns the verbatim quotes,
+so it gets :func:`quote_context_steer` rather than :data:`_STEER`: only the
+lead-ins follow the interface language. Until 8 Dec 2026 that stage was
+unsteered, and a Spanish report carried English lead-ins under Spanish
+sections. Measured 8 and 15 Dec 2026 before it shipped
+(`docs/research/non-english-data-side-2026-12.md` §7): lead-ins in the interface
+language, every quote still verbatim, a German interface on an English
+interview translated nothing.
 
-- **`s09_quote_extraction` is unsteered and writes prose the researcher reads.**
-  `ExtractedQuote.researcher_context` is model-authored ("When asked about the
-  settings page") and rendered in brackets on every quote card, so a steered
-  Spanish run shows Spanish sections and themes with English lead-ins on the
-  cards beneath them. Not steered here **because it is untested and that stage
-  also carries the verbatim quotes**, which must never be altered; adding an
-  instruction to the stage that extracts evidence deserves its own measurement
-  rather than an assumption that the "do not translate the quotes" clause holds.
+That is still not the whole set of generated text. Known gap, recorded here
+because the next reader will otherwise assume it is:
+
 - **Four serve-time generators are unsteered**: signal names and elaborations,
   AutoCode rationales, codebook definitions and chat answers. They run per
   request rather than per run, so they take the UI language *current when the

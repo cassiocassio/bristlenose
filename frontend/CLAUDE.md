@@ -125,7 +125,7 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 - Speaker role: the moderator's stored role is `"researcher"`, never `"moderator"`.
 - In an export, a SERVER_ONLY route's data is absent and an old export never runs new code: read names from an embedded route.
 
-**Testing and verification** (33) — [full entries](gotchas.md#testing-and-verification)
+**Testing and verification** (34) — [full entries](gotchas.md#testing-and-verification)
 
 - Vitest blanks every CSS import, `?raw` too, unless `test.css.include` lists it; outside `fs.allow` it is "Denied ID".
 - To read a module-level store from the page under `serve --dev`, `import()` of its Vite URL gives a SECOND…
@@ -152,6 +152,7 @@ Long entries from this section are indexed under **Gotchas** below (theme: Archi
 - An `act(() => wait)` that lets a fetch resolve ends with the effect's first frame still unrun: settle twice.
 - Safari `getBoundingClientRect()` during smooth scroll
 - jsdom reports EVERY `getBoundingClientRect()` as all-zero — so a geometry test that doesn…
+- jsdom has no `isContentEditable`, so a contenteditable never counts as editing in a test: define it on the element, and pair every "not an edit" case with an "is an edit" one.
 - jsdom's `documentElement.scrollHeight` is 0, so an "at the bottom of the page" check is true in every test: stub it.
 - Testing-library…
 - A React `onKeyDown` that calls `preventDefault()` without `stopPropagation()` still reaches document-level…

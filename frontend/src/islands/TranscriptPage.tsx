@@ -52,6 +52,7 @@ import { isEmbedded } from "../utils/embedded";
 import { PreloadSessionsSidebar } from "../components/DeferredSessionsSidebar";
 import { isExportMode } from "../utils/exportData";
 import { redo, undo } from "../contexts/UndoStore";
+import { CARET_ONLY_ATTR } from "../utils/editing";
 import { copyTranscriptSelection } from "../utils/transcriptCopy";
 import { drawsCapital } from "../utils/sentenceStart";
 import {
@@ -496,9 +497,12 @@ export function TranscriptPage({ projectId: _projectId, sessionId }: TranscriptP
   const onTranscriptKey = useCallback(
     (e: React.KeyboardEvent<HTMLElement>) => {
       const mod = e.metaKey || e.ctrlKey;
-      // The page's own ⌘Z stands down inside editable text, so the report's
-      // undo is reached from here.
-      if (mod && e.key.toLowerCase() === "z") {
+      // In a browser the page's own ⌘Z stands down inside editable text, so the
+      // report's undo is reached from here. In the Mac app ⌘Z is left to
+      // Edit ▸ Undo, which takes a newer sidebar step first and names what it
+      // undoes; the body is caret-only, so the app keeps the menu items while
+      // the caret is here (design-undo.md G3).
+      if (mod && e.key.toLowerCase() === "z" && !isEmbedded()) {
         e.preventDefault();
         void (e.shiftKey ? redo() : undo());
         return;
@@ -1050,6 +1054,7 @@ export function TranscriptPage({ projectId: _projectId, sessionId }: TranscriptP
         className="transcript-body"
         ref={bodyRef}
         data-testid="transcript-body"
+        {...(paragraphEditing ? { [CARET_ONLY_ATTR]: "" } : {})}
         // A drag across paragraphs copies the house transcript format —
         // Markdown, and rich text for Word — not the page's markup.
         onCopy={(e) => bodyRef.current && copyTranscriptSelection(e, bodyRef.current)}

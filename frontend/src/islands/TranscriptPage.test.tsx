@@ -154,6 +154,7 @@ import {
   postParagraphSplit,
 } from "../utils/api";
 import { screenRef } from "./screens/screenModel";
+import { CARET_ONLY_ATTR } from "../utils/editing";
 import { navigateTo } from "../shims/navigation";
 
 // The gutter's marks navigate through the shim (utils/quotesLink.ts): the page renders without a router here.
@@ -839,6 +840,34 @@ describe("TranscriptPage — the person picker (design-people.md §J8.7)", () =>
   });
 });
 
+
+describe("TranscriptPage — ⌘Z in the editable transcript (design-undo.md G3)", () => {
+  afterEach(() => {
+    mockEmbedded = false;
+  });
+
+  it("in a browser the transcript takes ⌘Z and ⇧⌘Z itself", async () => {
+    mockedGetTranscript.mockResolvedValue(mockData);
+    render(<TranscriptPage projectId="1" sessionId="s1" />);
+    const body = await screen.findByTestId("transcript-body");
+    // false: the handler called preventDefault and ran the report's undo.
+    expect(fireEvent.keyDown(body, { key: "z", metaKey: true })).toBe(false);
+    expect(fireEvent.keyDown(body, { key: "z", ctrlKey: true, shiftKey: true })).toBe(false);
+  });
+
+  it("in the Mac app ⌘Z is left to Edit ▸ Undo, and the body tells the app it is not an edit", async () => {
+    mockEmbedded = true;
+    mockedGetTranscript.mockResolvedValue(mockData);
+    render(<TranscriptPage projectId="1" sessionId="s1" />);
+    const body = await screen.findByTestId("transcript-body");
+    // true: not prevented, so WebKit hands the key to the menu, which routes
+    // it sidebar-first and names it.
+    expect(fireEvent.keyDown(body, { key: "z", metaKey: true })).toBe(true);
+    expect(fireEvent.keyDown(body, { key: "z", metaKey: true, shiftKey: true })).toBe(true);
+    // Without this the app would hide the Edit items while the caret is here.
+    expect(body.hasAttribute(CARET_ONLY_ATTR)).toBe(true);
+  });
+});
 
 describe("TranscriptPage — split and join (design-transcript-editing.md, stage 1)", () => {
   const bodyOf = (i: number) =>

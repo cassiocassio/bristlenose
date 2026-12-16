@@ -40,7 +40,7 @@ import { sidebarAnimations } from "../components/SidebarLayout";
 import { toggleInspector } from "../contexts/InspectorStore";
 import { toggleFocusMode } from "../contexts/FocusModeStore";
 import { toggleSubtitlePref } from "../utils/subtitlePrefs";
-import { isEditing } from "../utils/editing";
+import { isEditing, isEditingForShell } from "../utils/editing";
 import { isEmbedded } from "../utils/embedded";
 import {
   postContextTarget,
@@ -955,7 +955,7 @@ export function useKeyboardShortcuts({
     const embedded = isEmbedded();
 
     const handleFocusChange = () => {
-      const nowEditing = isEditing();
+      const nowEditing = isEditingForShell();
       if (nowEditing && !wasEditing) {
         postEditingStarted(document.activeElement?.tagName ?? "unknown");
         wasEditing = true;

@@ -21,6 +21,7 @@ import {
   setSearchQuery,
   initFromQuotes,
 } from "../contexts/QuotesContext";
+import { CARET_ONLY_ATTR } from "../utils/editing";
 import { tagToken } from "../utils/searchTokens";
 import { resetSidebarStore } from "../contexts/SidebarStore";
 import { resetInspectorStore } from "../contexts/InspectorStore";
@@ -1610,6 +1611,58 @@ describe("the Mac app hears when an edit ends", () => {
     });
     document.removeEventListener("focusout", silence, true);
 
+    expect(types()).toEqual(["editing-started", "editing-ended"]);
+    unmount();
+  });
+});
+
+describe("the Mac app is told only of edits that take typing (design-undo.md G3)", () => {
+  type Posted = { type: string };
+  let posted: Posted[];
+
+  beforeEach(() => {
+    mockEmbedded = true;
+    posted = [];
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage: (m: Posted) => posted.push(m) } },
+    };
+  });
+
+  afterEach(() => {
+    mockEmbedded = false;
+    delete (window as unknown as Record<string, unknown>).webkit;
+    document.body.querySelectorAll("[data-test-editor]").forEach((el) => el.remove());
+  });
+
+  const types = () => posted.map((m) => m.type).filter((t) => t.startsWith("editing-"));
+  const region = (caretOnly: boolean) => {
+    const el = document.createElement("div");
+    el.contentEditable = "true";
+    // jsdom has no isContentEditable; WebKit says true for both regions.
+    Object.defineProperty(el, "isContentEditable", { value: true });
+    el.tabIndex = 0;
+    el.setAttribute("data-test-editor", "");
+    if (caretOnly) el.setAttribute(CARET_ONLY_ATTR, "");
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it("a caret-only region (the transcript) is not an edit, so Edit ▸ Undo stays", () => {
+    const { unmount } = renderWithProviders();
+    const el = region(true);
+    act(() => el.focus());
+    expect(document.activeElement).toBe(el);
+    expect(types()).toEqual([]);
+    unmount();
+  });
+
+  it("an ordinary editable region still is, and leaving it for the transcript ends the edit", () => {
+    const { unmount } = renderWithProviders();
+    const typed = region(false);
+    const transcript = region(true);
+    act(() => typed.focus());
+    expect(types()).toEqual(["editing-started"]);
+    act(() => transcript.focus());
     expect(types()).toEqual(["editing-started", "editing-ended"]);
     unmount();
   });

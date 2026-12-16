@@ -1,7 +1,7 @@
 ---
 status: living
-last-trued: 2026-12-11
-trued-against: HEAD@main on 2026-12-11 (f820f1abe)
+last-trued: 2026-12-16
+trued-against: HEAD@main on 2026-12-16 (322caa31d), plus the G3 fix
 ---
 
 # Undo in Bristlenose: principles, inventory, routing
@@ -147,7 +147,7 @@ by `SidebarUndoHistoryTests.aNewReportActClearsTheSidebarsHistory` and
   undoes the removal first, though the re-star is newer. In one history (Finder,
   `NSUndoManager`) the removal would have cleared the redo list. Gap G2, **fixed
   11 Dec 2026** for Edit ▸ Redo (see G2).
-- **⌘Z inside the transcript editor on the Mac skips the sidebar.** See §3.3 and gap G3.
+- **⌘Z inside the transcript editor on the Mac skipped the sidebar.** See §3.3 and gap G3, **fixed 16 Dec 2026**.
 - **Multi-window.** The sidebar's history is app-wide and each window has its own
   report history. A new act in window B's report clears sidebar steps made from
   window A. That is consistent (one sidebar, shown in both windows), but it is a
@@ -269,7 +269,8 @@ difference. Owner question Q4.
 
 **Not met:** undoing a removal re-selects the restored rows in *every* window,
 not just the one where ⌘Z was pressed (`BristlenoseApp.swift:395-401` posts one
-notification; each window's `CV:1343-1347` sets `selection = restored`). Gap G4.
+notification; each window's `CV:1343-1347` sets `selection = restored`). Gap G4,
+**parked 16 Dec 2026** (see G4).
 
 ### P10. Show the result — Apple guidance (cited)
 
@@ -469,7 +470,7 @@ never a wrong act.
 | State (first that matches) | Edit ▸ Undo title | ⌘Z does | Edit ▸ Redo title | ⇧⌘Z does |
 |---|---|---|---|---|
 | A native field has the keyboard (Quotes search, an inline rename, a Settings field) | Undo | the field's own `undoManager` (`TEF:43-47`); never falls through | Redo | the field's redo (`TEF:51-55`) |
-| The report's web editor has focus (`isEditing`, `BH:1448-1452`) | **items absent** | WebKit's text undo, through the responder chain — except in the transcript editor (§3.3) | **absent** | WebKit's text redo |
+| The report's web editor has focus (`isEditing`, `BH:1448-1452`; never the transcript body since 16 Dec, §3.3) | **items absent** | WebKit's text undo, through the responder chain | **absent** | WebKit's text redo |
 | Sidebar history not empty | the sidebar's label, e.g. Undo Remove “Pilot 3” (`URS:152`) | `URS.undo()` | the sidebar's redo label, else the report's | sidebar first, else report (`EditRedoRoute`) |
 | Report can undo | the report's label, e.g. Undo Star | `URS.dropRedo()`, then `menuAction("undo")` → `bn:menu-action` → `US.undo()` (`MC:789-792`; `USync:37-45`) | the report's redo label | `menuAction("redo")` |
 | Nothing | Undo, dimmed | — | Redo, dimmed | — |
@@ -510,20 +511,40 @@ when not embedded (`USync:47-66`):
 The browser's own Edit menu does not know our labels; the only feedback is the
 change itself. No e2e spec covers undo (`e2e/tests/`).
 
-### 3.3 The exception: the transcript editor
+### 3.3 The transcript editor (G3, fixed 16 Dec 2026)
 
-`TP:496-505` handles any mod+Z inside the editable transcript (paragraph editing,
-the body is `contentEditable`, `TP:1066`): it always calls `preventDefault` and
-`US.undo()` or `redo()`, with no embedded check and no `canUndo` check. Its
-comment says the page's own ⌘Z stands down inside editable text, so the report's
-undo is reached from here.
+The transcript body is one `contentEditable` region (`TP`, the `<section
+className="transcript-body">`) that takes a caret so Return splits and Backspace
+joins; typing, pasting, cutting and dropping are refused (`beforeinput`, `TP:486-496`).
+Its key handler, `onTranscriptKey`, treats mod+Z by surface:
 
-**Read from code, not exercised, on the Mac:** the transcript body is
-contenteditable, so `isEditing()` is true and the page posts `editing-started`;
-Edit ▸ Undo and Redo leave the menu (`MC:781`); ⌘Z reaches the web view; this
-handler undoes the report's newest entry. That skips a newer sidebar step, does
-not drop the sidebar's redo, and the menu names nothing. In a browser the same
-handler is right. Gap G3.
+- **In a browser** it takes mod+Z and mod+Shift+Z itself: `preventDefault` and
+  `US.undo()` / `redo()`, because `UndoSync` stands down inside editable text
+  (§3.2). Unchanged.
+- **In the Mac app** it leaves the key alone (`!isEmbedded()` on the mod+Z branch),
+  so WebKit hands it to Edit ▸ Undo, which routes sidebar-first and names the act
+  (§3.1).
+
+For that to work the Edit items must be in the menu while the caret is in the
+transcript. The body carries `data-caret-only` (`CARET_ONLY_ATTR`,
+`frontend/src/utils/editing.ts`), and the bridge's editing signal uses
+`isEditingForShell()`, which is `isEditing()` less a caret-only region
+(`hooks/useKeyboardShortcuts.ts`, `handleFocusChange`). So the app never hears
+`editing-started` for the transcript body; a real field inside it (the speaker
+picker's name box) still counts. `isEditing()` itself is unchanged, so bare-key
+report shortcuts stay off in the transcript as before.
+
+Side effects of the transcript no longer counting as an edit for the shell, both
+intended: a run's end may reload the report while the caret is there (nothing typed
+there can be lost), and a right-click there gets the report's own menu items and
+Reload Report (`ReportContextMenu.apply`, `isEditing`).
+
+Pinned by `islands/TranscriptPage.test.tsx` ("⌘Z in the editable transcript",
+browser and app) and `hooks/useKeyboardShortcuts.test.ts` ("the Mac app is told only
+of edits that take typing"); each test fails with its half of the fix removed
+(mutation-checked 16 Dec). **Not exercised in the built app:** that WebKit passes an
+unprevented ⌘Z from a focused contenteditable on to the SwiftUI Edit menu is the
+same path every other lens uses, but no one has pressed it in the transcript yet.
 
 ### 3.4 The export
 
@@ -568,8 +589,10 @@ is recalled, not measured.
 | Finder | Tag colour, colour, ⌘Z takes back only the second, ⌘Z the first; Redo steps forward; the Edit menu names each act | owner, 11 Dec 2026 (`f820f1abe`; `design-finder-tags.md` §Undo) |
 | Finder | Its Edit-menu wording for tags, in all 21 of our locales ("Undo Add Tag “Red”") | lifted from Finder's string tables, 11 Dec 2026 (`f820f1abe`) |
 
-**Not measured here.** A Finder, Mail, Notes and Photos pass was planned for this
-audit; the computer-use access request went unanswered, so nothing was run.
+**Not measured here, and parked 16 Dec 2026** (owner's by-Christmas sort;
+`100days.md` "Captured for triage", 16 Dec block). A Finder, Mail, Notes and Photos
+pass was planned for this audit; the computer-use access request went unanswered,
+so nothing was run.
 What those apps do is well known but unrecorded here, so it is left as questions
 to measure, not facts:
 
@@ -627,11 +650,13 @@ Ranked by what a researcher loses, then by how often it happens.
   (`EditRedoRoute`, `SidebarUndoHistoryTests`: the sequence above, and redo of
   report steps undone after the sidebar act). Chosen because it needs no new
   bridge message and no SPA change. **What it leaves:** the report's redo list
-  itself is not cleared, so a redo that bypasses the Edit menu (the transcript
-  editor's own key handler, G3) can still replay a pre-sidebar step; and the
-  allowance is app-wide while each window's report has its own list. If G3 is
-  fixed by routing the transcript's keys through the menu, the first goes; the
-  bridge `clearRedo()` above remains the fix at the source if either bites.
+  itself is not cleared, so a redo that bypasses the Edit menu could still replay
+  a pre-sidebar step; and the allowance is app-wide while each window's report has
+  its own list. The first went with G3 (16 Dec): on the Mac nothing but the menu
+  reaches the report's redo now. The second, **per-window redo, is parked
+  16 Dec 2026** (owner's by-Christmas sort; `100days.md` "Captured for triage",
+  16 Dec block). The bridge `clearRedo()` above remains the fix at the source if
+  it bites.
 
 **G3. ⌘Z in the Mac transcript editor bypasses the Edit menu.**
 - *Failure:* in paragraph editing, Edit ▸ Undo is gone from the menu and ⌘Z
@@ -644,6 +669,10 @@ Ranked by what a researcher loses, then by how often it happens.
   menu items stay and route normally. Pin with a vitest for the embedded case and
   a Mac walk.
 - *Owner:* no.
+- **Fixed 16 Dec 2026, as proposed** (§3.3): in the app the handler leaves mod+Z
+  to the menu, and the body is `data-caret-only`, so the bridge never reports it
+  as an edit and the Edit items stay. Vitest-pinned for both surfaces; the Mac
+  walk is still owed (QA in §3.3).
 
 **G4. Undoing a removal changes the selection in every window.**
 - *Failure:* two windows on two studies; remove a study in A, ⌘Z: window B also
@@ -655,6 +684,9 @@ Ranked by what a researcher loses, then by how often it happens.
   their selection. `sidebarRowsRemovedAgain` (`CV:1337-1341`) is right as it is:
   every window must let go of removed rows.
 - *Owner:* no.
+- **Parked 16 Dec 2026** by the owner's by-Christmas sort (not in the Christmas
+  DMG; `100days.md` "Captured for triage", 16 Dec block, with per-window redo and
+  the §4.2 measurements).
 
 **G5. Most sidebar acts are still off the sidebar's history.**
 - *Failure:* rename, Move to, drag reorder, Choose Icon, New Folder and New

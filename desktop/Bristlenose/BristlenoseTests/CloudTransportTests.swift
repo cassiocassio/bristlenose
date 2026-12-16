@@ -132,9 +132,12 @@ final class StubURLProtocol: URLProtocol {
 
         if (300...399).contains(stub.status), let location = stub.headers["Location"],
            let next = URL(string: location) {
+            // No `urlProtocolDidFinishLoading` after a redirect: the loading system starts a
+            // fresh load for `next`, and a finish here could end the task with no file and
+            // no error, which traps inside `download(for:)` on macOS 15 (a 3-CPU 15.7.3
+            // guest, 16 Dec 2026: the test host crashed and every queued test went red).
             client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: next),
                                 redirectResponse: response)
-            client?.urlProtocolDidFinishLoading(self)
             return
         }
 

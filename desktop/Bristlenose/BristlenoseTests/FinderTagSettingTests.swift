@@ -111,8 +111,10 @@ struct FinderTagSettingTests {
         rig.index.setFinderTagColour(6, on: true, projectID: stuck.id)
         rig.index.setFinderTagColour(4, on: true, projectID: fine.id)
         // A deadline, not an await on the write: if the healthy write were
-        // stuck behind the hung one, awaiting it would hang the suite.
-        let deadline = Date().addingTimeInterval(5)
+        // stuck behind the hung one, awaiting it would hang the suite. Long,
+        // because each write starts on the main actor, and a full run on a
+        // 3-CPU macOS 15 guest kept it from starting for more than 5 s (16 Dec 2026).
+        let deadline = Date().addingTimeInterval(90)
         while stored(fineDir).isEmpty, Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
         #expect(stored(fineDir) == ["\(FinderTagColour.labelName(4))\n4"])
         #expect(stored(stuckDir) == [])

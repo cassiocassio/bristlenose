@@ -530,7 +530,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - A Claude Desktop extension's id includes `author.name`: changing it installs a second copy (13 Nov 2026); "Unknown developer" on its Plugins row is not fixable by us (14 Nov 2026)
 - A rebuilt Debug app shows its OLD icon after an icon change (Dock, `NSApp.applicationIconImage`): the icon cache is keyed on path; `touch` + `lsregister -f` the `.app`
 
-**Tests, harnesses and verification** (17) — [full entries](gotchas.md#tests-harnesses-and-verification)
+**Tests, harnesses and verification** (18) — [full entries](gotchas.md#tests-harnesses-and-verification)
 
 - Changing `check-dmg-shippable.sh` or `check-pkg-shippable.sh`? Run its `test-check-*.sh` self-test in the same commit; a new required key needs a fixture value and a missing-key case.
 - A test past its `.timeLimit` stops the test host and every queued test goes unreported: a full run can queue the main actor for over a minute, so limits are 3 minutes
@@ -546,6 +546,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - A verification sweep run before all the edits have landed reports clean, because there…
 - Verifying Swift while another session edits the same tree is not verification — isolate
 - `StubURLProtocol` redirects arrive with NO headers, and the adapters' fetches never…
+- A fake `URLProtocol` that finishes with no response and no error (as `StubURLProtocol` did after a redirect) traps `download(for:)` on macOS 15 and takes the whole test host down
 - A new Swift Testing suite that drives `StubURLProtocol` must be nested inside…
 - "The test runner hung before establishing connection" is a modal dialog at launch — the…
 - A shared working tree hides missing commits — and `main` not building is invisible from…

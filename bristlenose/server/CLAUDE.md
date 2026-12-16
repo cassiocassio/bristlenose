@@ -31,7 +31,7 @@ bristlenose/server/
   codebook_sync.py — renames installed framework rows in place after a YAML rewording (AutoCode resolves the model's answers against the ROWS, so a rename in the YAML alone drops every proposal for that tag); runs at startup, before AutoCode, on import relink
   grounding.py    — SHARED CORE for assistant surfaces (chat lens + MCP)
   heading_names.py — a section's or theme's name as the researcher sees it (renames applied) + its id anchor; every surface that prints one reads it here
-  chat_lens.py    — in-app cited question box (see docs/design-chat-lens.md)
+  chat_lens.py    — in-app cited question box, RETIRED 16 Dec 2026 (lab page only; Ask on the ask-spike branch replaces it; docs/design-chat-lens.md is history)
   mcp_server.py   — the MCP tools (imports the `mcp` SDK at load: 275 ms; see below)
   mcp_mount.py    — the /mcp mount, built on its FIRST REQUEST so a serve start does not import the SDK
   static/         — Vite build output (React Router SPA bundle)
@@ -40,7 +40,8 @@ bristlenose/server/
 ## Assistant surfaces: `grounding.py` is the shared core
 
 Two features let a model reason over a project: the **in-app chat lens**
-(`chat_lens.py` + `routes/chat_lens.py`) and the **MCP endpoint**
+(`chat_lens.py` + `routes/chat_lens.py`; retired 16 Dec 2026, see the layout
+note above) and the **MCP endpoint**
 (`mcp_server.py`, for external agents). Both ground themselves in
 `grounding.py` — corpus assembly, citation validation, the model-facing
 `INVARIANTS`, and curated signal detection. **Do not grow a parallel

@@ -1,11 +1,20 @@
 ---
-status: parked
+status: retired
 last-trued: 2026-10-14
 trued-against: HEAD@main (6562c7be) on 2026-10-14
 ---
 
 # Chat lens — a cited question box inside Bristlenose
 
+> **Retired 16 Dec 2026 (owner).** This question box, the flag-gated lab page at
+> `/chat-lens`, is not the in-app assistant and will not be developed further.
+> The in-app assistant is Ask, built separately on the `ask-spike` branch and
+> deferred on 16 Dec 2026 as a medium-term feature. Read this document as
+> history: do not plan from it, and do not measure Ask by what this box does.
+> Its code (`chat_lens.py`, `routes/chat_lens.py`, the lab page) is still in the
+> tree and no decision has been taken to delete it; `grounding.py` stays, since
+> the MCP tools use it.
+>
 > **Parked 4 Oct 2026.** For the foreseeable future the MCP extension *is* the
 > chat lens: asking the report happens in the researcher's own agent (Claude,
 > ChatGPT), and rebuilding Claude in the app waits until Bristlenose adds more

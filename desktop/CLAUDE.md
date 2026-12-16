@@ -431,7 +431,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - SwiftUI List inter-row gap steals drops from per-row `.dropDestination` modifiers
 - AppKit `NSOutlineView` mode rows: fire click side-effects from…
 
-**SwiftUI and AppKit mechanics** (24) — [full entries](gotchas.md#swiftui-and-appkit-mechanics)
+**SwiftUI and AppKit mechanics** (25) — [full entries](gotchas.md#swiftui-and-appkit-mechanics)
 
 - A row of buttons in a `ContentUnavailableView` actions slot is split equally and ellipsized — `.fixedSize(horizontal: true, vertical: false)` on the row; see `docs/design-control-labels.md`…
 - `@ObservedObject` in a `Commands` struct is unreliable AND expensive
@@ -457,6 +457,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - macOS SwiftUI `.tint()` — five traps around palette-aware theming
 - A grouped Form's keyline cannot be hidden (`.listRowSeparator(.hidden)` is a no-op there): put a control's status in the control's own row, under the stock labelled Picker
 - Stretched `NSHostingView` content is centred unless it fills (`.frame(maxWidth: .infinity, alignment: .leading)`); the project cell's status line is built only by `ProjectStatusLine.make`
+- Text in an `NSMenuItem.view` is a stock label, never `NSString.draw`: drawn by hand, `disabledControlTextColor` came out paler than AppKit's dimmed titles and all but vanished on 15 in Dark (11 Dec 2026)
 
 **Sandbox, files and cloud** (15) — [full entries](gotchas.md#sandbox-files-and-cloud)
 
@@ -530,7 +531,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - A Claude Desktop extension's id includes `author.name`: changing it installs a second copy (13 Nov 2026); "Unknown developer" on its Plugins row is not fixable by us (14 Nov 2026)
 - A rebuilt Debug app shows its OLD icon after an icon change (Dock, `NSApp.applicationIconImage`): the icon cache is keyed on path; `touch` + `lsregister -f` the `.app`
 
-**Tests, harnesses and verification** (18) — [full entries](gotchas.md#tests-harnesses-and-verification)
+**Tests, harnesses and verification** (19) — [full entries](gotchas.md#tests-harnesses-and-verification)
 
 - Changing `check-dmg-shippable.sh` or `check-pkg-shippable.sh`? Run its `test-check-*.sh` self-test in the same commit; a new required key needs a fixture value and a missing-key case.
 - A test past its `.timeLimit` stops the test host and every queued test goes unreported: a full run can queue the main actor for over a minute, so limits are 3 minutes
@@ -550,6 +551,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - A new Swift Testing suite that drives `StubURLProtocol` must be nested inside…
 - "The test runner hung before establishing connection" is a modal dialog at launch — the…
 - A shared working tree hides missing commits — and `main` not building is invisible from…
+- A Tart guest can run a stale copy of a binary replaced in its `--dir` share (error -10825, "built for macOS 27.0" from a rebuilt-for-15 binary): give the new build a new path
 
 ## Wiring menu actions (bridge handler cookbook)
 

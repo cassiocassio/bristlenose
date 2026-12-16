@@ -620,8 +620,16 @@ overrides keyed on durable ids, never on labels.
   **16 Dec 2026:** a guide chosen while the study itself was being analysed
   landed and nothing ran or said so (starting a live study is `.alreadyLive`).
   It now owes the study one more run when the live one ends
-  (`PipelineRunner.analyseForNewGuide`), dropped if that run is stopped or
-  fails; behind another study's run it queues. `PipelineRunnerOwedRunTests`.
+  (`PipelineRunner.analyseForNewGuide`); behind another study's run it queues,
+  and while the study is still being scanned it starts at once. Reviewed the
+  same day (`2c2c4cefd`): the owed run is dropped at the Stop click (`cancel`),
+  not read from the end state, because a Stop that loses the race to a clean
+  exit ends "finished" and an attached orphan ends `.idle` however it ended; a
+  failed or idle end drops it too, and the sidebar's Analyse still offers the
+  guide. It starts as `.automatic`, so a run's end raises no paywall and no
+  notifications question. Known gap: a guide chosen for a queued study that is
+  then stopped leaves "Reading your guide…" up until the report next reloads.
+  `PipelineRunnerOwedRunTests`.
   The folder name and
   formats are pinned against the pipeline's by
   `tests/test_discussion_guide_parity.py`.

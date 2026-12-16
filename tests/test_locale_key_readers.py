@@ -409,10 +409,12 @@ _KNOWN_ORPHANS: dict[str, _Block] = {
     "desktop.toolbar.": _Block(
         tag=DEAD,
         why="`53e8d7aa` — \"sessions popover 3/3: remove the embedded sessions sidebar "
-            "and dropdown\". Four labels for controls that are no longer drawn.",
+            "and dropdown\". Three labels for controls that are no longer drawn. "
+            "`searchShortcut` left on 16 Dec 2026: the toolbar magnifier's tooltip "
+            "reads it, because zh-Hant writes the shortcut in full-width brackets.",
         leaves="""
-            searchShortcut showSessions sidebar tab
-        """,  # 4
+            showSessions sidebar tab
+        """,  # 3
     ),
     "enums.speakerRole.": _Block(
         tag=DEAD,

@@ -130,6 +130,11 @@ struct QuotesSearchToolbarControl: View {
     @State private var debounce: Task<Void, Never>?
     @State private var echo = QuotesSearchEcho()
     @FocusState private var focused: Bool
+    /// The next expand takes the caret: set by the magnifier and ⌘F, the two
+    /// ways the researcher asks to type. An expand the store causes (⌘E, find
+    /// next, a lens switch back to a filtered Quotes) shows the term and leaves
+    /// focus where it was, as Safari's ⌘E does.
+    @State private var focusOnExpand = false
     /// The suggestions row ↩ would choose, by id (a row's position moves as
     /// new rows arrive; its id names its subject). Nil means the first row.
     @State private var highlightID: String?
@@ -162,13 +167,15 @@ struct QuotesSearchToolbarControl: View {
             if expanded {
                 field
             } else {
-                Button { expanded = true } label: {
+                Button {
+                    focusOnExpand = true
+                    expanded = true
+                } label: {
                     Label(i18n.t("desktop.toolbar.search"), systemImage: "magnifyingglass")
                 }
-                // ⌘F is wired now (12 Sep 2026), so the tooltip advertises it.
-                // Interpolated rather than given its own key — the symbol needs no
-                // translation, and the label already has one in all 21 locales.
-                .help("\(i18n.t("desktop.toolbar.search")) (⌘F)")
+                // Its own key, not the label with " (⌘F)" appended: zh-Hant
+                // writes the shortcut in full-width brackets.
+                .help(i18n.t("desktop.toolbar.searchShortcut"))
                 .disabled(!onQuotes)
             }
         }
@@ -194,13 +201,21 @@ struct QuotesSearchToolbarControl: View {
             if let h = highlightID, !rowIDs.contains(h) { highlightID = nil }
         }
         .onChange(of: menuOpen) { _, open in openMouse = open ? NSEvent.mouseLocation : nil }
-        .onChange(of: focused) { _, isFocused in if !isFocused { selectedToken = nil } }
-        // Edit ▸ Find (⌘F). Both assignments are load-bearing: when collapsed,
-        // `expanded` renders the field and its `.task` takes focus; when already
-        // expanded, `.task` does not re-fire, so `focused` is the only thing that
-        // returns the caret to a field the user has clicked away from. Setting
-        // `focused` while collapsed is a harmless no-op — the field isn't there.
+        // A field left empty folds back to the magnifier, as Mail's does.
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused {
+                selectedToken = nil
+                collapseIfEmpty()
+            }
+        }
+        // Edit ▸ Find (⌘F). Each assignment is load-bearing: when collapsed,
+        // `expanded` renders the field and its `.task` takes focus because
+        // `focusOnExpand` asks it to; when already expanded, `.task` does not
+        // re-fire, so `focused` is the only thing that returns the caret to a
+        // field the user has clicked away from. Setting `focused` while
+        // collapsed is a harmless no-op — the field isn't there.
         .onChange(of: bridgeHandler.focusSearchRequests) { _, _ in
+            focusOnExpand = true
             expanded = true
             focused = true
         }
@@ -231,6 +246,7 @@ struct QuotesSearchToolbarControl: View {
                     Image(systemName: "magnifyingglass")
                         .foregroundStyle(.secondary)
                         .font(.system(size: 12))
+                        .accessibilityHidden(true)  // the field says "search field"
                     // Tokens sit before the text, as in Mail (§5), in a strip that
                     // scrolls past a cap so three people do not push the rest of
                     // the toolbar into `»`.
@@ -239,6 +255,7 @@ struct QuotesSearchToolbarControl: View {
                         .textFieldStyle(.plain)
                         .frame(width: 150)
                         .focused($focused)
+                        .accessibilityAddTraits(.isSearchField)
                         .onChange(of: text) { _, newValue in
                             if newValue == seeded { seeded = nil; return }  // the code wrote it
                             seeded = nil
@@ -272,12 +289,17 @@ struct QuotesSearchToolbarControl: View {
                         }
                     // Always laid out, shown only with text: adding it on the
                     // first character widened the whole item by its width.
+                    // A 20 pt hit area around the 12 pt glyph: the glyph alone
+                    // was a target smaller than the HIG's floor.
                     Button(action: clear) {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                             .font(.system(size: 12))
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .help(i18n.t("desktop.toolbar.searchClear"))
                     .accessibilityLabel(i18n.t("desktop.toolbar.searchClear"))
                     .opacity(isEmpty ? 0 : 1)
                     .disabled(isEmpty)
@@ -299,7 +321,8 @@ struct QuotesSearchToolbarControl: View {
                 // so a re-expand mid-typing can't clobber an in-flight keystroke.
                 .task {
                     if text.isEmpty { seed(bridgeHandler.quotesSearchQuery) }
-                    focused = true
+                    if focusOnExpand { focused = true }
+                    focusOnExpand = false
                 }
     }
 
@@ -488,7 +511,10 @@ struct QuotesStarredToggle: View {
             get: { bridgeHandler.quotesViewMode == "starred" },
             set: { on in bridgeHandler.menuAction(on ? "starredQuotesOnly" : "showAllQuotes") }
         )) {
-            Label(i18n.t("desktop.menu.view.starredQuotesOnly"), systemImage: "star")
+            // Filled when on, as Mail's flag filter is: the recessed
+            // background alone is faint in the glass toolbar.
+            Label(i18n.t("desktop.menu.view.starredQuotesOnly"),
+                  systemImage: bridgeHandler.quotesViewMode == "starred" ? "star.fill" : "star")
         }
         .toggleStyle(.button)
         .tint(.secondary)

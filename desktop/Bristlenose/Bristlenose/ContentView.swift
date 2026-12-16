@@ -1856,8 +1856,10 @@ struct ContentView: View {
     /// The Discussion lens's "Add your guide…" on the Mac (plan §4): a native
     /// open panel, the file copied into the project's guide folder, then
     /// **Analyse** — which resumes, so only the discussion stage runs and
-    /// nothing the researcher edited is lost. Busy pipeline: the copy still
-    /// lands, and the sidebar offers Analyse once the run is free.
+    /// nothing the researcher edited is lost. Another study running: this one
+    /// queues behind it. This study running: it runs again when that run ends
+    /// (`PipelineRunner.runAgainWhenLiveRunEnds`); until 16 Dec 2026 the copy
+    /// landed and nothing said so.
     private func chooseDiscussionGuide() {
         guard let project = selectedProject, !project.path.isEmpty else { return }
         let panel = NSOpenPanel()
@@ -1887,8 +1889,18 @@ struct ContentView: View {
                     }
                     return
                 }
-                if SidebarOutlineController.pipelineIsFree(pipelineRunner.state[project.id]) {
-                    pipelineRunner.start(project: project)
+                let reading: Bool
+                switch pipelineRunner.state[project.id] {
+                case .running, .scanning:
+                    pipelineRunner.runAgainWhenLiveRunEnds(project.id)
+                    reading = true
+                case .queued:
+                    reading = true // the queued run reads it
+                default:
+                    let outcome = pipelineRunner.start(project: project)
+                    reading = outcome == .started || outcome == .queued
+                }
+                if reading {
                     // The guide tab says "Reading your guide…" until the run ends;
                     // the report reloads then (finished, failed or stopped), which
                     // clears it. Name only, never the path.
@@ -3480,7 +3492,10 @@ struct ContentView: View {
                     Button { bridgeHandler.menuAction("toggleRightPanel") } label: {
                         Label(i18n.t("desktop.toolbar.tags"), systemImage: "sidebar.right")
                     }
-                    .help(i18n.t("desktop.toolbar.showTags"))
+                    // Show or Hide, as the View menu's row says: the web
+                    // panel's state arrives through `panel-state`.
+                    .help(i18n.t(bridgeHandler.rightPanelOpen
+                                 ? "desktop.toolbar.hideTags" : "desktop.toolbar.showTags"))
                 }
             }
 
@@ -3514,7 +3529,8 @@ struct ContentView: View {
                     Button { bridgeHandler.menuAction("toggleInspectorPanel") } label: {
                         Label(i18n.t("desktop.toolbar.heatmap"), systemImage: "square.grid.2x2")
                     }
-                    .help(i18n.t("desktop.toolbar.showHeatmap"))
+                    .help(i18n.t(bridgeHandler.inspectorOpen
+                                 ? "desktop.toolbar.hideHeatmap" : "desktop.toolbar.showHeatmap"))
                 }
             }
 

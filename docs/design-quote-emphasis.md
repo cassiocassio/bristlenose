@@ -1,5 +1,7 @@
 # Quote emphasis — bold, italic and highlight inside a quote
 
+**Parked 16 Dec 2026.** Owner ruling, 16 Dec: everything outside Notebook and Ask ships in the DMG by Christmas or is parked. This plan is still at Phase 0 with D1–D9 open, so it is parked and filed in the maintainer's backlog for triage. Pick it up from Phase 0 (the mockup) and the decisions in §7; nothing below has started.
+
 _Experiment plan, 7 Dec 2026. Nothing here is built or approved. It traces where a quote's words go today, proposes how emphasis would travel with them, and lists the owner's decisions. Per the R114 UX gate, no implementation starts before a mockup is reviewed and approved; and this is a new feature in the reliability phase, so its timing is the owner's call too._
 
 ## 1. The ask

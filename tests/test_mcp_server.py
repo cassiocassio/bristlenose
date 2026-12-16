@@ -2388,3 +2388,32 @@ class TestPeopleSplit:
         db.commit()
         people = _search(db)["participants"]
         assert [p["code"] for p in people["without_a_match"]] == ["p3", "p10"]
+
+    def test_a_participant_in_two_sessions_is_one_person(self, db) -> None:
+        """p1 comes back for a second session: one person, both sessions, and
+        the quotes of both counted together."""
+        from bristlenose.server.models import Session as SessionModel
+        from bristlenose.server.speaker_slots import renumber
+
+        second = SessionModel(project_id=1, session_id="s2", session_number=2)
+        db.add(second)
+        db.flush()
+        db.add(SessionSpeaker(session_id=second.id, speaker_code="p1", speaker_role="participant"))
+        db.add(Quote(
+            project_id=1, session_id="s2", participant_id="p1", start_timecode=60.0,
+            end_timecode=70.0, text="Back for a second session.", quote_type="screen_specific",
+            sentiment="confusion", intensity=1,
+        ))
+        renumber(db, 1)
+        db.commit()
+        result = _search(db)
+        people = result["participants"]
+        assert result["total_matched"] == 5
+        assert people["considered"] == 1 and people["with_a_match"] == 1
+        assert [(p["code"], p["sessions"], p["quotes"]) for p in people["matched"]] == [
+            ("p1", ["s1", "s2"], 5),
+        ]
+        assert _tool_get_project_overview(db, 1, None)["participants"]["count"] == 1
+        # One session searched: still that one person, with that session's quote.
+        (only,) = _search(db, session="s2")["participants"]["matched"]
+        assert (only["sessions"], only["quotes"]) == (["s2"], 1)

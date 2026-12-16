@@ -1,9 +1,11 @@
 ---
-status: proposed (parked — the beta takes almost no new features)
-last-trued: 2026-12-11
+status: parked 16 Dec 2026 (built behind the flag, off in every build; not in the Christmas DMG)
+last-trued: 2026-12-16
 ---
 
 # macOS Finder tags in the Mac sidebar
+
+> **Parked 16 Dec 2026 (owner).** Everything outside Notebook and Ask either ships in the DMG by Christmas or is parked; this is parked, filed in `docs/private/100days.md` "Captured for triage" (16 Dec block). The code stays on `main` behind `BristlenoseFinderTags`, which is off in every build: `BristlenoseFlags.finderTags` reads `UserDefaults.bool` and the sidebar's `@AppStorage` defaults to `false`, nothing registers a default for it, and the committed scheme's `-BristlenoseFinderTags YES` argument is disabled (scheme arguments apply to Xcode's Run action only, never to an archive). Open when it is picked up again: the reserve-or-grow caption layout (reserve was built), a hand check in the app and with VoiceOver, keyboard access in the colour row, and the Feedback to Apple on `NSMenu.palette` (`docs/research/nsmenu-palette-macos27/README.md`).
 
 Researchers colour their study folders in Finder. This lets the Mac sidebar show and
 set those colours, in both directions, using Finder's own metadata. Sidebar folders,

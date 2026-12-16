@@ -437,11 +437,13 @@ final class PipelineRunner: ObservableObject {
     /// nothing said so. The run that follows resumes, so it costs the
     /// Discussion stage at most.
     ///
-    /// Once, not a loop: taken as it starts. A run the researcher stopped, or
-    /// one that failed, drops it, since a stop means stop and a failure would
-    /// recur; the guide is newer than the discussion record then, so the
-    /// sidebar still offers Analyse (`hasWorkToDo`). Not kept across Quit, for
-    /// the same reason.
+    /// Once, not a loop: taken as it starts. Stop drops it at the click
+    /// (`cancel`), not by reading the end state: a Stop that loses the race to
+    /// a clean exit ends "finished", and an attached orphan ends "idle" however
+    /// it ended (review, 16 Dec 2026). A run that ends failed, stopped or idle
+    /// drops it too, since a failure would recur. The guide is newer than the
+    /// discussion record then, so the sidebar still offers Analyse
+    /// (`hasWorkToDo`). Not kept across Quit, for the same reason.
     private(set) var owedRunAfterLive: Set<UUID> = []
 
     func runAgainWhenLiveRunEnds(_ id: UUID) { owedRunAfterLive.insert(id) }
@@ -452,7 +454,7 @@ final class PipelineRunner: ObservableObject {
     @discardableResult
     func analyseForNewGuide(_ project: Project) -> Bool {
         switch state[project.id] {
-        case .running, .scanning:
+        case .running:
             runAgainWhenLiveRunEnds(project.id)
             return true
         case .queued:
@@ -465,14 +467,15 @@ final class PipelineRunner: ObservableObject {
 
     /// What an owed run does when its study's state changes: still waiting
     /// while a run is live or queued, starts once the run ended with its work
-    /// done, and is dropped when it was stopped, failed or can't be reached.
+    /// done, and is dropped when it was stopped, failed, ended idle (an orphan's
+    /// end, whatever happened to it) or can't be reached.
     enum OwedRun: Equatable { case wait, start, drop }
 
     nonisolated static func owedRun(for state: PipelineState?) -> OwedRun {
         switch state ?? .idle {
         case .scanning, .running, .queued: return .wait
-        case .ready, .partial, .completedPartial, .idle: return .start
-        case .stopped, .failed, .failedWithDiagnostic, .unreachable: return .drop
+        case .ready, .partial, .completedPartial: return .start
+        case .idle, .stopped, .failed, .failedWithDiagnostic, .unreachable: return .drop
         }
     }
 
@@ -495,7 +498,11 @@ final class PipelineRunner: ObservableObject {
             for id in due {
                 guard let project = projects.first(where: { $0.id == id }) else { continue }
                 Self.logger.info("re-running for a guide chosen mid-run project=\(id.uuidString, privacy: .public)")
-                self.start(project: project)
+                // Automatic: it fires at the run's end, a moment the researcher
+                // did not choose, so it raises no paywall and no notification
+                // question. Held by the subscription, it is not kept; the
+                // sidebar's Analyse is.
+                self.start(project: project, origin: .automatic)
             }
         }
     }
@@ -2418,6 +2425,8 @@ final class PipelineRunner: ObservableObject {
     /// resume — then SIGTERM and SIGKILL if the run does not end
     /// (`cancelLadder`).
     func cancel(project: Project) {
+        // Stop means stop, whatever end state the run then reads.
+        owedRunAfterLive.remove(project.id)
         // A run this app can't signal: nothing is sent, so nothing may read
         // "Stopping…" — a progress left by an earlier run of ours would.
         if isForeignRunning(project.id) {

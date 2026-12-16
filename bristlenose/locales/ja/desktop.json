@@ -1498,7 +1498,6 @@
     "preparing": "録音を準備中",
     "callsTooltip": "入力 {{input}} · 出力 {{output}}",
     "footnote": "定価に基づく米ドル建ての推定です。実際の請求はプロバイダから届きます。",
-    "notCounted_other": "集計外：時間がかかりすぎて停止した呼び出し {{count}} 件。",
     "billingLink": "{{provider}} の請求と使用状況",
     "fasterThanRealTime": "リアルタイムより高速",
     "thisMac": "この Mac",

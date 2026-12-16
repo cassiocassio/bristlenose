@@ -1498,7 +1498,6 @@
     "preparing": "녹음 준비 중",
     "callsTooltip": "입력 {{input}} · 출력 {{output}}",
     "footnote": "정가 기준 미국 달러 추정치입니다. 실제 청구는 제공업체에서 합니다.",
-    "notCounted_other": "집계 제외: 너무 오래 걸려 중단된 호출 {{count}}건.",
     "billingLink": "{{provider}} 청구 및 사용량",
     "fasterThanRealTime": "실시간보다 빠름",
     "thisMac": "이 Mac",

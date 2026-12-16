@@ -1555,8 +1555,6 @@
     "preparing": "S'estan preparant els enregistraments",
     "callsTooltip": "{{input}} d'entrada · {{output}} de sortida",
     "footnote": "Estimació a preu de tarifa, en dòlars dels EUA. La factura real te la fa el proveïdor.",
-    "notCounted_one": "No comptada: 1 crida aturada perquè durava massa.",
-    "notCounted_other": "No comptades: {{count}} crides aturades perquè duraven massa.",
     "billingLink": "{{provider}}: facturació i ús",
     "fasterThanRealTime": "Més ràpid que en temps real",
     "thisMac": "Aquest Mac",

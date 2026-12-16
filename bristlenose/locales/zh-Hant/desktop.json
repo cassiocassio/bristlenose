@@ -1498,7 +1498,6 @@
     "preparing": "正在準備錄音",
     "callsTooltip": "輸入 {{input}} · 輸出 {{output}}",
     "footnote": "以定價估算，單位為美元。實際帳單以你的供應商為準。",
-    "notCounted_other": "未計入：{{count}} 次呼叫因執行過久而停止。",
     "billingLink": "{{provider}} 帳單與用量",
     "fasterThanRealTime": "比即時更快",
     "thisMac": "這部 Mac",

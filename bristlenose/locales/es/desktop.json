@@ -1555,8 +1555,6 @@
     "preparing": "Preparando grabaciones",
     "callsTooltip": "{{input}} de entrada · {{output}} de salida",
     "footnote": "Estimación a precio de tarifa, en dólares estadounidenses. La factura real la emite tu proveedor.",
-    "notCounted_one": "Sin contar: 1 llamada detenida por tardar demasiado.",
-    "notCounted_other": "Sin contar: {{count}} llamadas detenidas por tardar demasiado.",
     "billingLink": "Facturación y uso de {{provider}}",
     "fasterThanRealTime": "Más rápido que en tiempo real",
     "thisMac": "Este Mac",

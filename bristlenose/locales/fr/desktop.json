@@ -1555,8 +1555,6 @@
     "preparing": "Préparation des enregistrements",
     "callsTooltip": "{{input}} en entrée · {{output}} en sortie",
     "footnote": "Estimation au prix catalogue, en dollars américains. La facture réelle est celle de votre fournisseur.",
-    "notCounted_one": "Non compté : 1 appel arrêté, car il durait trop longtemps.",
-    "notCounted_other": "Non comptés : {{count}} appels arrêtés, car ils duraient trop longtemps.",
     "billingLink": "{{provider}}\u00a0: facturation et utilisation",
     "fasterThanRealTime": "Plus rapide que le temps réel",
     "thisMac": "Ce Mac",

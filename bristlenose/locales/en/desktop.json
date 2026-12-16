@@ -1561,8 +1561,6 @@
     "preparing": "Preparing recordings",
     "callsTooltip": "{{input}} in · {{output}} out",
     "footnote": "List-price estimate, in US dollars. Your provider has the bill.",
-    "notCounted_one": "Not counted: 1 call stopped after running too long.",
-    "notCounted_other": "Not counted: {{count}} calls stopped after running too long.",
     "billingLink": "{{provider}} billing and usage",
     "fasterThanRealTime": "Faster than real time",
     "thisMac": "This Mac",

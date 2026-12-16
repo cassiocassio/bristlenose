@@ -248,3 +248,113 @@ struct GetInfoWindowTabResizeTests {
         #expect(GetInfoModel(project: q).tab == .project, "another study opens on Project")
     }
 }
+
+/// The polish that ships in the DMG (orchestrator, 16 Dec 2026): the glass
+/// goes once a torn-off window is opaque, the platter follows the system's
+/// box edge, and no tab title is cut short in any language.
+@MainActor
+@Suite(.serialized) struct GetInfoPolishTests {
+    private func project(_ tag: String) -> Project {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bn-getinfo-\(tag)-\(UUID().uuidString)")
+        return Project(id: UUID(), name: "\(tag)-\(UUID().uuidString.prefix(6))", path: root.path,
+                       icon: "drop.fill", createdAt: Date(), lastOpened: Date())
+    }
+
+    private func i18n(_ locale: String, localesDirectory: URL? = nil) throws -> I18n {
+        let i18n = I18n()
+        i18n.configure(localesDirectory: try localesDirectory ?? #require(I18n.findLocalesDirectory()))
+        i18n.setLocale(locale)
+        return i18n
+    }
+
+    /// The window's own glass: a direct child of the container. SwiftUI's
+    /// controls draw materials of their own further down; those are not it.
+    private static func effectViews(in view: NSView?) -> Int {
+        view?.subviews.filter { $0 is NSVisualEffectView }.count ?? 0
+    }
+
+    @Test func aTornOffWindowDropsTheGlassOnceItIsOpaque() async throws {
+        let p = project("Glass")
+        let i18n = try i18n("en")
+        let host = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 600, height: 600), styleMask: [.titled],
+                            backing: .buffered, defer: false)
+        host.isReleasedWhenClosed = false
+        let anchor = NSView(frame: NSRect(x: 20, y: 400, width: 240, height: 28))
+        host.contentView!.addSubview(anchor)
+        host.orderFrontRegardless()
+        defer { host.close() }
+        GetInfoPresenter.shared.popoverBehavior = .applicationDefined
+        defer { GetInfoPresenter.shared.popoverBehavior = .transient }
+        GetInfoPresenter.shared.show(project: p, anchor: anchor.bounds, of: anchor, i18n: i18n) { m in m.projectProvider = { p } }
+        defer { GetInfoPresenter.shared.close(projectID: p.id) }
+        let popover = try #require(GetInfoPresenter.shared.popover)
+        let window = try #require(GetInfoPresenter.shared.detachableWindow(for: popover))
+        window.makeKeyAndOrderFront(nil)
+        popover.close()
+        #expect(Self.effectViews(in: window.contentView) == 1, "the glass is there to fade from")
+        #expect(!window.isOpaque)
+        try await Task.sleep(nanoseconds: UInt64((GetInfoView.tearOffFade + 0.6) * 1_000_000_000))
+        #expect(Self.effectViews(in: window.contentView) == 0, "glass still drawn after the fade")
+        #expect(window.isOpaque)
+    }
+
+    @Test func aWindowOpenedFromTheMenuNeverHasTheGlass() throws {
+        let p = project("NoGlass")
+        GetInfoPresenter.shared.show(project: p, anchor: .zero, of: NSView(), i18n: try i18n("en")) { _ in }
+        defer { GetInfoPresenter.shared.close(projectID: p.id) }
+        let window = try #require(NSApp.windows.first { $0.title.hasPrefix(p.name) })
+        #expect(Self.effectViews(in: window.contentView) == 0)
+        #expect(window.isOpaque)
+    }
+
+    /// Read from the running system, so it is a box edge somewhere in the
+    /// top of the tab control, not a fallback.
+    @Test func theBoxEdgeIsReadFromTheSystem() {
+        let top = GroupedTabBoxProbe.boxTop()
+        #expect(top != nil)
+        #expect((6...16).contains(top ?? 0), "box edge at \(String(describing: top))")
+    }
+
+    private func segmentedWidth(_ i18n: I18n) -> CGFloat {
+        let titles = ["tabProject", "tabUsage", "tabPerformance"].map { i18n.t("desktop.getInfo.\($0)") }
+        return NSSegmentedControl(labels: titles, trackingMode: .selectOne, target: nil, action: nil).fittingSize.width
+    }
+
+    private func windowWidth(_ i18n: I18n, _ tag: String) async throws -> CGFloat {
+        let p = project(tag)
+        GetInfoPresenter.shared.show(project: p, anchor: .zero, of: NSView(), i18n: i18n) { _ in }
+        defer { GetInfoPresenter.shared.close(projectID: p.id) }
+        try await Task.sleep(nanoseconds: 400_000_000)
+        return try #require(NSApp.windows.first { $0.title.contains(p.name) }, "\(tag): no window").frame.width
+    }
+
+    @Test func everyLanguagesTabTitlesFit() async throws {
+        for locale in I18n.supportedLocales.sorted() where locale != "zh-Hant-HK" {
+            let i18n = try i18n(locale)
+            let width = try await windowWidth(i18n, "Tabs-\(locale)")
+            // The pane's insets either side: 16 pt of window margin, 10 of pane padding.
+            #expect(width >= segmentedWidth(i18n) + 2 * (16 + 10) - 1, "\(locale): window \(width)")
+        }
+    }
+
+    /// No shipped language is long enough to need the floor today, so prove
+    /// it with one that is.
+    @Test func aLongTabTitleWidensThePane() async throws {
+        let real = try #require(I18n.findLocalesDirectory())
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("bn-getinfo-locales-\(UUID().uuidString)")
+        try FileManager.default.copyItem(at: real, to: dir)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("en/desktop.json")
+        let long = String(repeating: "Performance ", count: 8).trimmingCharacters(in: .whitespaces)
+        var text = try String(contentsOf: file, encoding: .utf8)
+        let before = text
+        text = text.replacingOccurrences(of: "\"tabPerformance\": \"Performance\"", with: "\"tabPerformance\": \"\(long)\"")
+        try #require(text != before, "the en tab title moved")
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        let i18n = try i18n("en", localesDirectory: dir)
+        let natural = segmentedWidth(i18n)
+        try #require(natural > GetInfoView.paneWidth + 60, "not long enough to need the floor: \(natural)")
+        let width = try await windowWidth(i18n, "LongTab")
+        #expect(width >= natural + 2 * (16 + 10) - 1, "window \(width) for tabs \(natural) wide")
+    }
+}

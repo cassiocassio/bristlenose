@@ -142,49 +142,64 @@ final class GetInfoPresenter: NSObject, NSPopoverDelegate, NSWindowDelegate {
         // The popover's glass, under a window-background fill that a tear-off
         // fades in over `GetInfoView.tearOffFade`, so the change of kind (a
         // glance becomes a window kept open) is seen, not jumped. Both cover
-        // the title bar too (full-size content, clear window), and the fill
-        // shows under the content while the frame moves between tabs.
+        // the title bar too (full-size content), and the fill shows under the
+        // content while the frame moves between tabs. Once the fill is opaque
+        // the glass goes and the window turns opaque: left in place, the blur
+        // went on sampling the desktop under a window that showed none of it
+        // (review, 5 Dec 2026). A window opened straight from the menu has no
+        // popover to fade from, so it never gets the glass.
         let size = contentSize ?? view.fittingSize
-        let glass = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        glass.material = .popover
-        glass.blendingMode = .behindWindow
-        glass.state = .active
-        let fill = NSBox(frame: glass.bounds)
+        let container = NSView(frame: NSRect(origin: .zero, size: size))
+        let glass: NSVisualEffectView? = fromPopover ? NSVisualEffectView(frame: container.bounds) : nil
+        if let glass {
+            glass.material = .popover
+            glass.blendingMode = .behindWindow
+            glass.state = .active
+            glass.autoresizingMask = [.width, .height]
+            container.addSubview(glass)
+        }
+        let fill = NSBox(frame: container.bounds)
         fill.boxType = .custom
         fill.borderWidth = 0
         fill.fillColor = .windowBackgroundColor
         fill.autoresizingMask = [.width, .height]
         fill.alphaValue = fromPopover ? 0 : 1
-        glass.addSubview(fill)
-        glass.addSubview(view)
+        container.addSubview(fill)
+        container.addSubview(view)
         let root = NSViewController()
-        root.view = glass
+        root.view = container
         root.addChild(host)
         let w = GetInfoWindow(contentRect: NSRect(origin: .zero, size: size),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                          backing: .buffered, defer: false)
         w.titlebarAppearsTransparent = true
-        w.isOpaque = false
-        w.backgroundColor = .clear
         w.contentViewController = root
-        let top = (w.contentLayoutGuide as? NSLayoutGuide)?.topAnchor ?? glass.topAnchor
-        let foot = view.bottomAnchor.constraint(equalTo: glass.bottomAnchor)
+        let top = (w.contentLayoutGuide as? NSLayoutGuide)?.topAnchor ?? container.topAnchor
+        let foot = view.bottomAnchor.constraint(equalTo: container.bottomAnchor)
         NSLayoutConstraint.activate([
             view.topAnchor.constraint(equalTo: top),
-            view.leadingAnchor.constraint(equalTo: glass.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: glass.trailingAnchor),
+            view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
         ])
         foot.isActive = model.tab == .project
         // The popover's content plus the title bar the window adds above it.
         w.setFrame(Self.frame(for: size, in: w), display: false)
-        if fromPopover {
+        if let glass {
+            w.isOpaque = false
+            w.backgroundColor = .clear
+            let settle = { [weak w] in
+                fill.alphaValue = 1
+                glass.removeFromSuperview()
+                w?.backgroundColor = .windowBackgroundColor
+                w?.isOpaque = true
+            }
             DispatchQueue.main.async {
-                if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { fill.alphaValue = 1; return }
-                NSAnimationContext.runAnimationGroup { ctx in
+                if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { settle(); return }
+                NSAnimationContext.runAnimationGroup({ ctx in
                     ctx.duration = GetInfoView.tearOffFade
                     ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     fill.animator().alphaValue = 1
-                }
+                }, completionHandler: settle)
             }
         }
         w.title = i18n.t("desktop.getInfo.windowTitle", ["name": model.project.name])

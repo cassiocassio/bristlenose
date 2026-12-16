@@ -234,6 +234,7 @@ struct GetInfoView: View {
     @EnvironmentObject private var i18n: I18n
     @Environment(\.getInfoInWindow) private var inWindow
     @State private var usageFloor: CGFloat = 0
+    @State private var tabsFloor: CGFloat = 0
 
     /// A card-sized change of state: 200 ms, ease-out, the duration
     /// `docs/design-motion.md` gives a card or modal appearing (R4, R7, R8).
@@ -242,8 +243,10 @@ struct GetInfoView: View {
 
     /// One width for every tab, so a tab switch changes only the height
     /// (owner, 5 Dec 2026): a 470 pt window, chosen by eye across studies.
-    /// Never narrower than the Usage table in the current language, measured
-    /// hidden (`usageFloor`): no language squeezes its labels or figures.
+    /// Never narrower than the Usage table or the tab strip in the current
+    /// language, each measured hidden (`usageFloor`, `tabsFloor`): no language
+    /// squeezes its labels or figures, and no tab title is cut short
+    /// (`docs/design-control-labels.md`). Other labels wrap.
     /// File names truncate (user data may); the path folds its middle folders.
     static let paneWidth: CGFloat = 412
 
@@ -253,6 +256,13 @@ struct GetInfoView: View {
     /// The grouped box's own fill is darker and lets more show through (owner
     /// review, 5 Dec 2026; chosen from four on real glass).
     static var platter: some View { Color(nsColor: .controlBackgroundColor).opacity(0.7) }
+
+    /// How far below the grouped TabView's top its box's edge is drawn, read
+    /// once from a stock grouped TabView rendered off screen. It follows the
+    /// system's control height: 11 pt on macOS 15 (a 22 pt tab control), 10 pt
+    /// on macOS 27 (measured 16 Dec 2026), where the fixed 11 left the
+    /// platter's corners a point inside the box. 11 if the read finds no edge.
+    static let boxTop: CGFloat = MainActor.assumeIsolated { GroupedTabBoxProbe.boxTop() } ?? 11
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -275,15 +285,16 @@ struct GetInfoView: View {
             // Behind the whole box, not each tab's content: on the content it
             // left a band under the tabs, a rim at the edges, and in the
             // popover the glass still showed below a short tab (owner's
-            // screenshots, 5 Dec 2026). The box starts halfway down the tab
-            // control (22 pt high at the regular size).
+            // screenshots, 5 Dec 2026). The box starts partway down the tab
+            // control, where depends on the system's control height
+            // (`boxTop`).
             .background {
                 GetInfoView.platter
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .padding(.top, 11)
+                    .padding(.top, GetInfoView.boxTop)
             }
             .fixedSize(horizontal: true, vertical: !inWindow || model.tab != .project)
-            .environment(\.getInfoPaneWidth, max(GetInfoView.paneWidth, usageFloor))
+            .environment(\.getInfoPaneWidth, max(GetInfoView.paneWidth, usageFloor, tabsFloor))
             // The Usage table at its natural size, never drawn: its width in
             // this language is the floor for every tab's width.
             .background(alignment: .topLeading) {
@@ -292,6 +303,22 @@ struct GetInfoView: View {
                     .hidden()
                     .accessibilityHidden(true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { usageFloor = $0.rounded(.up) }
+            }
+            // The tab titles at their natural size, drawn as the stock
+            // segmented control the grouped tabs are: the box is wider than
+            // the pane, so a pane this wide always holds them.
+            .background(alignment: .topLeading) {
+                Picker("", selection: .constant(GetInfoModel.Tab.project)) {
+                    Text(i18n.t("desktop.getInfo.tabProject")).tag(GetInfoModel.Tab.project)
+                    Text(i18n.t("desktop.getInfo.tabUsage")).tag(GetInfoModel.Tab.usage)
+                    Text(i18n.t("desktop.getInfo.tabPerformance")).tag(GetInfoModel.Tab.performance)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .hidden()
+                .accessibilityHidden(true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsFloor = $0.rounded(.up) }
             }
             HStack {
                 Spacer()
@@ -351,6 +378,8 @@ struct GetInfoView: View {
         HStack(spacing: 4) {
             if let kind = line.kind {
                 Image(systemName: kind.symbolName).foregroundStyle(kind.tint).imageScale(.small)
+                    .accessibilityLabel(kindWord(kind))
+                    .accessibilityHidden(kindWord(kind).isEmpty)
             }
             if line.running {
                 ShimmerText(text: line.text, rest: .secondary, font: .subheadline,
@@ -358,6 +387,16 @@ struct GetInfoView: View {
             } else {
                 Text(line.text).font(.subheadline).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    /// The word a screen reader says for a state icon: a warning or an error
+    /// is news the line's text may not carry; the other kinds are decoration.
+    private func kindWord(_ kind: MessageKind) -> String {
+        switch kind {
+        case .warning: return i18n.t("desktop.providerProblem.kind.warning")
+        case .error: return i18n.t("desktop.providerProblem.kind.error")
+        default: return ""
         }
     }
 
@@ -724,6 +763,10 @@ struct GetInfoProjectPane: View {
         HStack(spacing: 6) {
             Image(systemName: warning ? MessageKind.warning.symbolName : "doc")
                 .foregroundStyle(warning ? MessageKind.warning.tint : .secondary).imageScale(.small)
+                // Spoken as "Warning" before the name; the plain file icon
+                // says nothing the row does not.
+                .accessibilityLabel(warning ? i18n.t("desktop.providerProblem.kind.warning") : "")
+                .accessibilityHidden(!warning)
             // From the end: platforms put the title and date first and a fixed
             // tail last ("-Meeting Recording.mp4"), so the end is what to lose.
             Text(name).lineLimit(1).truncationMode(.tail).foregroundStyle(warning ? .secondary : .primary)
@@ -733,6 +776,8 @@ struct GetInfoProjectPane: View {
         .help(tip ?? name)
         .frame(height: 18)
         .accessibilityElement(children: .combine)
+        // Why it was not used, which sighted readers get from the tooltip.
+        .accessibilityHint(warning ? (tip ?? "") : "")
     }
 
     @ViewBuilder private var agentsSection: some View {
@@ -908,6 +953,11 @@ struct GetInfoUsagePane: View {
                 if data.runRows.isEmpty, !running {
                     Text(i18n.t("desktop.getInfo.noUsage")).font(.subheadline).foregroundStyle(.secondary).padding(.top, 6)
                 }
+                // The CLI's run summary says the same (`_print_pipeline_summary`).
+                if data.notCountedCalls > 0 {
+                    Text(i18n.plural("desktop.getInfo.notCounted", count: data.notCountedCalls))
+                        .font(.subheadline).foregroundStyle(.secondary).padding(.top, 10)
+                }
                 Text(i18n.t("desktop.getInfo.footnote")).font(.subheadline).foregroundStyle(.secondary).padding(.top, 10)
                 if let p = data.provider, let link = p.links.billing ?? p.links.console {
                     Link(i18n.t("desktop.getInfo.billingLink", ["provider": p.displayName]), destination: link)
@@ -953,11 +1003,6 @@ struct GetInfoUsageTable: View {
                     Text("–"); Text("–")
                 }
             }
-                // The CLI's run summary says the same (`_print_pipeline_summary`).
-                if data.notCountedCalls > 0 {
-                    Text(i18n.plural("desktop.getInfo.notCounted", count: data.notCountedCalls))
-                        .font(.subheadline).foregroundStyle(.secondary).padding(.top, 10)
-                }
             ForEach(data.runRows) { usageRow($0) }
             Divider().gridCellUnsizedAxes(.horizontal)
             totalRow(i18n.t("desktop.getInfo.analysis"), data.analysisTokens, data.analysisCost, bold: false)
@@ -1146,5 +1191,39 @@ struct GetInfoPerformancePane: View {
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
+    }
+}
+
+/// Reads where a stock grouped TabView draws its box's top edge: renders one
+/// off screen, in light mode on white, and finds the first dark row in a
+/// column clear of the tabs. Run once (`GetInfoView.boxTop`).
+@MainActor
+enum GroupedTabBoxProbe {
+    static func boxTop() -> CGFloat? {
+        let probe = TabView {
+            Color.clear.frame(width: 300, height: 60).tabItem { Text("A") }
+        }
+        .tabViewStyle(.grouped)
+        .fixedSize()
+        .background(Color.white)
+        let host = NSHostingView(rootView: probe)
+        host.frame.size = host.fittingSize
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        defer { window.contentView = nil }
+        guard host.bounds.width > 40, let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / host.bounds.width
+        let x = Int(30 * scale)   // left of the centred tab, right of the corner
+        for y in 0..<min(rep.pixelsHigh, Int(40 * scale)) {
+            guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+            if c.alphaComponent > 0.05, (c.redComponent + c.greenComponent + c.blueComponent) / 3 < 0.97 {
+                return (CGFloat(y) / scale).rounded(.down)
+            }
+        }
+        return nil
     }
 }

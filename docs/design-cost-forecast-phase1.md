@@ -176,7 +176,7 @@ Three independently mergeable slices. Each leaves `main` shippable.
 
 **Rows.** A row may carry `length_basis` (`session` | `study`), `input_tokens_fixed`, `input_tokens_per_1k`, `output_tokens_fixed`, `output_tokens_per_1k` and `length_sample_count`. Session rows fit one session's tokens (all its calls) against its length; study rows (s10, s11, s11b) fit a run's tokens against the study's total. The line is Theil-Sen (median of pairwise slopes): least squares let two s09 calls that stalled to the deadline, logged with a fraction of their output, double every two-minute session's forecast. Fewer than three sessions, or one length, falls back to the median; a study stage measured on one study is tokens in proportion to its length; a negative slope falls back and a negative intercept goes through zero. Coefficients only: no session's length, minimum or maximum is written, and `assert_no_identifiers` refuses length keys.
 
-**Precedence.** With lengths known, a fitted shipped row outranks the project's own median for its stage, because a local median is calibrated to that project's interview length. Local medians still answer for any stage with no fit, and for everything when lengths are unknown. A per-stage correction learned from the local log is the follow-up (TODO).
+**Precedence.** With lengths known, a fitted shipped row outranks the project's own median for its stage, because a local median is calibrated to that project's interview length. Local medians still answer for any stage with no fit, and for everything when lengths are unknown. A per-stage correction learned from the local log is parked (`docs/private/100days.md`, Captured for triage, 16 Dec).
 
 **No length.** A caller without lengths, or a row without a fit, gets exactly the previous behaviour: median × session count.
 
@@ -184,15 +184,17 @@ Three independently mergeable slices. Each leaves `main` shippable.
 
 | cohort | runs | by length | shipped until 8 Dec |
 |---|---|---|---|
-| `gpt-6.1-terra` (ChatGPT default), 4 studies | 14 | 0.73-1.12x | 0.32-2.57x |
+| `gpt-terra/6` (ChatGPT default `gpt-6.1-terra`), 4 studies | 14 | 0.73-1.12x | 0.32-2.57x |
 | `claude-sonnet/4` (Claude default) | 12 | 0.79-1.37x | 0.10-1.47x |
 | `gemini-hydrogen/4` (Gemini default), FOSSDA only, in-sample | 2 | 0.88-0.91x | 0.75-1.03x |
 | pooled `*`, serving `gpt-5.6-terra` / `gpt-6-luna` / `gpt-6.2-sol` | 24 | 0.65-1.80x | 0.08-1.21x |
 | `claude-sonnet/4` rows serving Sonnet 5.5 | 4 | 0.95-3.30x | 0.20-0.32x |
 
-ChatGPT's set B is held out of its rows and lands 0.81-1.07x. The pooled cohort gained discussion-stage rows, which it never had, so picker models no longer forecast those stages as free. Sonnet 5.5 has no rows of its own and reads high on the single long S3 session; a `claude-sonnet/5` cohort is open. Whole forecasts in the tests (including the speaker pass `analyze` never makes): ChatGPT 0.89x, 1.23x, 1.17x and 1.08x on the four studies, Gemini 0.99x and 0.95x, 3.8 Flash 0.91x.
+ChatGPT's set B is held out of its rows and lands 0.81-1.07x. The pooled cohort gained discussion-stage rows, which it never had, so picker models no longer forecast those stages as free. Sonnet 5.5 has no rows of its own and reads high on the single long S3 session; a `claude-sonnet/5` cohort is parked. Since `21a4ded1d` (8 Dec) OpenAI tier names key by tier and major, so `gpt-5.6-terra` now takes the `gpt-terra/6` rows rather than the pooled ones; the pooled line above was measured before that and has not been re-run. Whole forecasts in the tests (including the speaker pass `analyze` never makes): ChatGPT 0.89x, 1.23x, 1.17x and 1.08x on the four studies, Gemini 0.99x and 0.95x, 3.8 Flash 0.91x.
 
-**Refit.** From each cohort's own corpus with `--merge`, and the pooled rows with `--pooled` over all of `trial-runs/` minus non-shipping settings, killed runs, ChatGPT's set B and failed outputs. The `gpt-4o/4` rows were left as they were (its corpus has shrunk below two of its stages' sample floor).
+**Refit.** From each cohort's own corpus with `--merge`, and the pooled rows with `--pooled` over all of `trial-runs/` minus non-shipping settings, killed runs, ChatGPT's set B and failed outputs. The `gpt-4o/4` rows were left as they were (its corpus has shrunk below two of its stages' sample floor); fitting them is parked.
+
+**Status (16 Dec 2026).** By the owner's by-Christmas sort, the Gemini refit after a paid check on the three short studies (talismanic, escuela, sapporo; about $0.80-1.00 estimated) ships in the DMG; the paid run waits on the owner's yes, and until it runs Gemini stays calibrated on FOSSDA only and tokens stay the default usage display. Parked in `docs/private/100days.md` (Captured for triage): the per-stage correction from the project log, `analyze` pricing the speaker pass it never makes (`s05b`), Sonnet 5.5 rows, and the unfitted `gpt-4o/4` rows.
 
 ## Verification plan
 

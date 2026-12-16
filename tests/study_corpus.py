@@ -238,6 +238,10 @@ MINTED: dict[tuple[str, str], str] = {
     ("sessions", "first_imported_at"): "a migration stamps sessions that had no import time",
     ("tag_overview_states", "updated_at"): "029 seeds its rows with the time it ran",
     ("study_format", "written_at"): "an upgrade records when it changed the format",
+    # The build is read per process, and a dev checkout's "-dirty" flag is `git status` at
+    # that moment: a parallel test writing in the tree made one upgrade record
+    # "856ca7f-dirty" and its reference "856ca7f" (ubuntu 3.12 CI, 16 Dec 2026).
+    ("study_format", "build"): "an upgrade records the build that ran it",
 }
 
 

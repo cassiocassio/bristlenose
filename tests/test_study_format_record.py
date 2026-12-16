@@ -19,6 +19,20 @@ OLDEST = sc.fixtures()[0]
 NEWEST = sc.fixtures()[-1]
 
 
+@pytest.fixture(autouse=True)
+def _fresh_build_lookup():
+    """Each test reads the build itself. ``build_sha`` is cached for the process, so a
+    first call made under another test's environment (a ``PATH`` with no git) or on a
+    loaded runner stayed "unknown" for every later test on that worker: the record
+    held no build and the checkout no longer read as ``source`` (ubuntu 3.13 CI, 16 Dec
+    2026)."""
+    from bristlenose._build import build_sha
+
+    build_sha.cache_clear()
+    yield
+    build_sha.cache_clear()
+
+
 def _record(db: Path) -> dict[str, str] | None:
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
@@ -252,3 +266,23 @@ def test_a_second_process_that_finds_the_study_upgraded_leaves_the_record(
         engine.dispose()
     record = _record(db)
     assert record is not None and record["build"] == "the-winner"
+
+
+def test_a_slow_status_keeps_the_build(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``git status`` walking a large tree on a loaded runner can outlast its timeout; the
+    SHA, already read, is kept without ``-dirty`` rather than lost."""
+    import subprocess
+
+    from bristlenose import _build
+
+    real = subprocess.run
+
+    def run(cmd, *args, **kwargs):
+        if "status" in cmd:
+            raise subprocess.TimeoutExpired(cmd, kwargs.get("timeout", 0))
+        return real(cmd, *args, **kwargs)
+
+    head = real(["git", "-C", str(sc.ROOT), "rev-parse", "--short", "HEAD"],
+                capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    monkeypatch.setattr(subprocess, "run", run)
+    assert _build._from_git() == (head, "")

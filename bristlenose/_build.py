@@ -43,20 +43,26 @@ def _from_git() -> tuple[str, str] | None:
         if result.returncode != 0 or not result.stdout.strip():
             return None
         sha = result.stdout.strip()
-        # Dirty flag: uncommitted changes mean the build differs from the SHA.
-        # Without this, a rebuild from a working tree with uncommitted fixes
-        # reports the same bare SHA as a build from clean HEAD — making the
-        # banner useless for telling "did my rebuild take?" apart.
+    except (OSError, subprocess.SubprocessError):
+        return None
+    # Dirty flag: uncommitted changes mean the build differs from the SHA.
+    # Without this, a rebuild from a working tree with uncommitted fixes
+    # reports the same bare SHA as a build from clean HEAD — making the
+    # banner useless for telling "did my rebuild take?" apart. A status that
+    # fails or is slow keeps the SHA: walking a large tree on a loaded CI
+    # runner took longer than the SHA lookup's 2 s, and losing the SHA with it
+    # recorded no build at all (ubuntu 3.13 CI, 16 Dec 2026).
+    try:
         dirty = subprocess.run(
             ["git", "-C", str(repo), "status", "--porcelain"],
             capture_output=True,
             text=True, encoding="utf-8", errors="replace",
-            timeout=2,
+            timeout=10,
         )
-        if dirty.returncode == 0 and dirty.stdout.strip():
-            sha += "-dirty"
     except (OSError, subprocess.SubprocessError):
-        return None
+        return sha, ""
+    if dirty.returncode == 0 and dirty.stdout.strip():
+        sha += "-dirty"
     return sha, ""
 
 

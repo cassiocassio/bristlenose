@@ -14,6 +14,14 @@ struct GetInfoData: Equatable {
     var afterRows: [UsageRow] = []
     var models: [String] = []
     var provider: LLMProvider?
+    /// The newest run's calls cut off at the deadline, which no row counts.
+    var cancelledCalls = 0
+
+    /// Said under the table only for a completed run: a stop or a failure
+    /// cancels calls too, and those were not stopped for running too long.
+    var notCountedCalls: Int {
+        newest?.outcome == "completed" ? cancelledCalls : 0
+    }
 
     /// Every tab describes the newest attempt, as the sidebar row does (owner,
     /// 4 Dec 2026).
@@ -48,6 +56,7 @@ struct GetInfoData: Equatable {
         if let newest = d.runs.last {
             d.runRows = LLMCallsReader.runRows(calls, runId: newest.runId)
             d.models = LLMCallsReader.models(calls, runId: newest.runId)
+            d.cancelledCalls = LLMCallsReader.cancelledCalls(calls, runId: newest.runId)
             if let since = newest.started { d.afterRows = LLMCallsReader.afterRunRows(calls, since: since) }
             d.provider = calls.last { $0.runId == newest.runId }?.system.flatMap(LLMProvider.init(rawValue:))
                 ?? newest.cause?.llmProvider
@@ -944,6 +953,11 @@ struct GetInfoUsageTable: View {
                     Text("–"); Text("–")
                 }
             }
+                // The CLI's run summary says the same (`_print_pipeline_summary`).
+                if data.notCountedCalls > 0 {
+                    Text(i18n.plural("desktop.getInfo.notCounted", count: data.notCountedCalls))
+                        .font(.subheadline).foregroundStyle(.secondary).padding(.top, 10)
+                }
             ForEach(data.runRows) { usageRow($0) }
             Divider().gridCellUnsizedAxes(.horizontal)
             totalRow(i18n.t("desktop.getInfo.analysis"), data.analysisTokens, data.analysisCost, bold: false)

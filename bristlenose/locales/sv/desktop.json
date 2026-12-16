@@ -1555,6 +1555,8 @@
     "preparing": "Förbereder inspelningar",
     "callsTooltip": "{{input}} in · {{output}} ut",
     "footnote": "Uppskattning till listpris, i amerikanska dollar. Den faktiska fakturan kommer från din leverantör.",
+    "notCounted_one": "Inte medräknat: 1 anrop stoppades eftersom det tog för lång tid.",
+    "notCounted_other": "Inte medräknat: {{count}} anrop stoppades eftersom de tog för lång tid.",
     "billingLink": "{{provider}}: fakturering och användning",
     "fasterThanRealTime": "Snabbare än realtid",
     "thisMac": "Den här datorn",

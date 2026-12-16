@@ -61,6 +61,10 @@ struct LLMCallRecord: Equatable {
     let outputTokens: Int
     /// nil when the model has no price on record (an Azure deployment, a local model).
     let costUSD: Double?
+    /// The call was cut off before it answered (`outcome: "cancelled"`): in a
+    /// completed run, a quote pass stopped at its deadline. It logged no
+    /// tokens, so the sums leave it out though the provider may bill it.
+    var cancelled = false
 }
 
 /// A Usage row: one shipped stage (or a post-run job) and its sums.
@@ -136,8 +140,15 @@ enum LLMCallsReader {
                 system: o["gen_ai.system"] as? String,
                 inputTokens: int("gen_ai.usage.input_tokens"),
                 outputTokens: int("gen_ai.usage.output_tokens"),
-                costUSD: (o["cost_usd_actual_estimate"] as? NSNumber)?.doubleValue)
+                costUSD: (o["cost_usd_actual_estimate"] as? NSNumber)?.doubleValue,
+                cancelled: (o["outcome"] as? String) == "cancelled")
         }
+    }
+
+    /// The run's own calls cut off before they answered, which its sums leave
+    /// out. The serve's calls are not the run's, as in `runRows`.
+    static func cancelledCalls(_ calls: [LLMCallRecord], runId: String) -> Int {
+        calls.filter { $0.runId == runId && $0.cancelled && !$0.stage.hasPrefix("serve_") }.count
     }
 
     /// The run's own rows, in pipeline order. A stage the map does not know

@@ -1225,6 +1225,8 @@
  "desktop.getInfo.menuItem": "68910c",
  "desktop.getInfo.noUsage": "e8878c",
  "desktop.getInfo.notAnalysedYet": "36bf1d",
+ "desktop.getInfo.notCounted_one": "3a81b9",
+ "desktop.getInfo.notCounted_other": "3edd5b",
  "desktop.getInfo.notUsed": "dccafe",
  "desktop.getInfo.notUsedCount_one": "bdb7a7",
  "desktop.getInfo.notUsedCount_other": "95964e",

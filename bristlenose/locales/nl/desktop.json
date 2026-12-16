@@ -1555,6 +1555,8 @@
     "preparing": "Opnamen voorbereiden",
     "callsTooltip": "{{input}} in · {{output}} uit",
     "footnote": "Schatting tegen catalogusprijs, in Amerikaanse dollars. De echte rekening komt van je aanbieder.",
+    "notCounted_one": "Niet meegeteld: 1 aanroep gestopt omdat die te lang duurde.",
+    "notCounted_other": "Niet meegeteld: {{count}} aanroepen gestopt omdat ze te lang duurden.",
     "billingLink": "{{provider}}: facturering en gebruik",
     "fasterThanRealTime": "Sneller dan realtime",
     "thisMac": "Deze Mac",

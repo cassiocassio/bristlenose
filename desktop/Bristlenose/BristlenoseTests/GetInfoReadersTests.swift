@@ -13,9 +13,9 @@ struct GetInfoReadersTests {
 
     private static func call(_ run: String, _ stage: String, _ ts: String = "2026-11-21T10:46:00.000Z",
                              model: String = "claude-sonnet-4-6", inTok: Int = 100, outTok: Int = 10,
-                             cost: Double? = 0.01) -> String {
+                             cost: Double? = 0.01, outcome: String = "ok") -> String {
         var o: [String: Any] = ["run_id": run, "stage": stage, "ts": ts, "gen_ai.request.model": model,
-                                "gen_ai.system": "anthropic",
+                                "gen_ai.system": "anthropic", "outcome": outcome,
                                 "gen_ai.usage.input_tokens": inTok, "gen_ai.usage.output_tokens": outTok]
         if let cost { o["cost_usd_actual_estimate"] = cost }
         return String(data: try! JSONSerialization.data(withJSONObject: o), encoding: .utf8)!
@@ -38,6 +38,32 @@ struct GetInfoReadersTests {
         #expect(cluster.calls == 2)
         #expect(cluster.tokens == 220)
         #expect(abs((cluster.costUSD ?? 0) - 0.05) < 1e-9)
+    }
+
+    /// A call cut off at the deadline logs no tokens; the Usage pane says how
+    /// many the sums leave out, as the CLI's run summary does.
+    @Test func cutOffCallsAreTheRunsOwnCancelledCalls() {
+        let calls = LLMCallsReader.parse([
+            Self.call("r1", "s09_quote_extraction", inTok: 0, outTok: 0, cost: nil, outcome: "cancelled"),
+            Self.call("r1", "s09_quote_extraction", inTok: 0, outTok: 0, cost: nil, outcome: "cancelled"),
+            Self.call("r1", "s09_quote_extraction"),
+            Self.call("r1", "s09_quote_extraction", outcome: "error"),
+            Self.call("r0", "s09_quote_extraction", outcome: "cancelled"),        // an older run
+            Self.call("r1", "serve_chat_lens", outcome: "cancelled"),             // the report's, not the run's
+        ])
+        #expect(LLMCallsReader.cancelledCalls(calls, runId: "r1") == 2)
+    }
+
+    @Test func theNoteIsForACompletedRunOnly() {
+        var d = GetInfoData()
+        d.cancelledCalls = 2
+        d.runs = [RunRecord(runId: "r1", outcome: "completed")]
+        #expect(d.notCountedCalls == 2)
+        // A stop or a failure cancels calls too: not "stopped for running too long".
+        for outcome in ["cancelled", "failed", nil] as [String?] {
+            d.runs = [RunRecord(runId: "r1", outcome: outcome)]
+            #expect(d.notCountedCalls == 0)
+        }
     }
 
     @Test func anUnknownStageStillCountsAsOther() {

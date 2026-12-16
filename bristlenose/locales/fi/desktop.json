@@ -1555,6 +1555,8 @@
     "preparing": "Valmistellaan tallenteita",
     "callsTooltip": "{{input}} sisään · {{output}} ulos",
     "footnote": "Arvio listahinnoin, Yhdysvaltain dollareina. Todellisen laskun lähettää palveluntarjoajasi.",
+    "notCounted_one": "Ei laskettu: 1 kutsu pysäytettiin, koska se kesti liian kauan.",
+    "notCounted_other": "Ei laskettu: {{count}} kutsua pysäytettiin, koska ne kestivät liian kauan.",
     "billingLink": "{{provider}}: laskutus ja käyttö",
     "fasterThanRealTime": "Reaaliaikaa nopeammin",
     "thisMac": "Tämä Mac",

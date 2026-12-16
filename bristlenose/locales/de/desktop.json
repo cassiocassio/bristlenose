@@ -1555,6 +1555,8 @@
     "preparing": "Aufnahmen werden vorbereitet",
     "callsTooltip": "{{input}} Eingabe · {{output}} Ausgabe",
     "footnote": "Schätzung zum Listenpreis in US-Dollar. Die tatsächliche Rechnung stellt Ihr Anbieter.",
+    "notCounted_one": "Nicht gezählt: 1 Aufruf, abgebrochen, weil er zu lange lief.",
+    "notCounted_other": "Nicht gezählt: {{count}} Aufrufe, abgebrochen, weil sie zu lange liefen.",
     "billingLink": "{{provider}}: Abrechnung und Nutzung",
     "fasterThanRealTime": "Schneller als Echtzeit",
     "thisMac": "Dieser Mac",

@@ -1555,6 +1555,8 @@
     "preparing": "Forbereder optagelser",
     "callsTooltip": "{{input}} ind · {{output}} ud",
     "footnote": "Anslået ud fra listepris i amerikanske dollars. Din udbyder har den faktiske regning.",
+    "notCounted_one": "Ikke talt med: 1 kald stoppet, fordi det tog for lang tid.",
+    "notCounted_other": "Ikke talt med: {{count}} kald stoppet, fordi de tog for lang tid.",
     "billingLink": "{{provider}}: fakturering og forbrug",
     "fasterThanRealTime": "Hurtigere end realtid",
     "thisMac": "Denne Mac",

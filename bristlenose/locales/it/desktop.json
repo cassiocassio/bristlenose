@@ -1555,6 +1555,8 @@
     "preparing": "Preparazione delle registrazioni",
     "callsTooltip": "{{input}} in ingresso · {{output}} in uscita",
     "footnote": "Stima a prezzo di listino, in dollari USA. La fattura effettiva è quella del tuo fornitore.",
+    "notCounted_one": "Non conteggiata: 1 chiamata interrotta perché durava troppo.",
+    "notCounted_other": "Non conteggiate: {{count}} chiamate interrotte perché duravano troppo.",
     "billingLink": "Fatturazione e utilizzo di {{provider}}",
     "fasterThanRealTime": "Più veloce del tempo reale",
     "thisMac": "Questo Mac",

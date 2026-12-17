@@ -37,7 +37,6 @@ Each active feature branch gets its own **git worktree** — a full working copy
 | Directory | Branch | Kind | Purpose |
 |-----------|--------|------|---------|
 | `bristlenose/` | `main` | — | Main repo, releases, hotfixes — and where work happens by default (solo trunk) |
-| `bristlenose_branch ba-whisper-build/` | `ba-whisper-build` | feature | Background Assets delivery of the Whisper model, built dark and reversible in parallel with a learn spike |
 | `bristlenose_branch ask-spike/` | `ask-spike` | spike | The in-app research agent ("Ask"): a native chat panel that drives the report, on Apple Intelligence and on Claude with the researcher's key. Never merged to main |
 | `bristlenose_branch notebook-lens/` | `notebook-lens` | feature | The Notebook lens: one editable page per project, prose between live evidence, exported and shared. Plan `docs/design-notebook.md` |
 | `.claude/worktrees/<name>/` | detached | — | **Agent-session worktrees** (`isolation: worktree`). Ephemeral, never registered here. The two live at the 22 Aug audit were **still there on 4 Sep**, clean, at 32 MB and 393 MB — "auto-removed when unchanged" did not fire in a month, so they were removed by hand. Check `git worktree list` rather than assuming they clear themselves |
@@ -127,7 +126,7 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 | `main` | `bristlenose/` | `origin/main` (push via `origin/main:wip` until release time) |
 | `tower-of-hanoi` | `bristlenose_branch tower-of-hanoi/` | local only |
 | `spike` | `bristlenose_branch spike/` | local only |
-| `ba-whisper-build` | `bristlenose_branch ba-whisper-build/` | local only |
+| `ba-whisper-build` _(closed)_ | _removed by 17 Dec 2026_ | local only — merged into main (`61e96dc29`, 18 Nov 2026); branch ref kept |
 | `ask-spike` | `bristlenose_branch ask-spike/` | local only |
 | `notebook-lens` | `bristlenose_branch notebook-lens/` | local only |
 | `claude/debug-menu-instrumentation-4r9npy` _(merged)_ | _(worktree removed)_ | `origin/...` — merged to main 28 Jun 2026 (`252c1ce3`) |
@@ -206,12 +205,12 @@ Feature branches are pushed to GitHub for backup without triggering releases (on
 
 ---
 
-### `ba-whisper-build`
+### `ba-whisper-build` (closed — merged 18 Nov 2026)
 
 **Kind:** feature — Background Assets (BA) delivery of the Whisper model for the Mac App Store build, built dark and reversible in parallel with a separate learn spike (`claude/ba-whisper-spike-8a2c97`, a throwaway toy outside the repo)
-**Status:** Just started
+**Status:** Closed. Merged into main 18 Nov 2026 (`61e96dc29`, via `ba-whisper-candidate-merged`); `ba-whisper-build`, `ba-whisper-candidate` and `ba-whisper-embed` are ancestors of main, and `ba-whisper-candidate-merged` has no commit main lacks by patch-id (checked 17 Dec 2026). Branch refs kept
 **Started:** 16 Nov 2026
-**Worktree:** `/Users/cassio/Code/bristlenose_branch ba-whisper-build/`
+**Worktree:** _removed by 17 Dec 2026_ (was `/Users/cassio/Code/bristlenose_branch ba-whisper-build/`, 4.7 GB); `git worktree list` no longer registers it
 **Remote:** local only (push when ready)
 
 **What it does:** Python resolver and host-owns guard so the Mac's MLX path can load the model from a directory; additive release gates for a downloader extension; a pack-build script; a Swift acquirer seam and a BA adapter behind a kill switch; and, after the owner's go, the extension target and release-lane split. The plan and brief are in the private handoffs area (gitignored). Nothing merges to main before the owner's go/no-go gates (Wed 18 and Fri 20 Nov 2026).

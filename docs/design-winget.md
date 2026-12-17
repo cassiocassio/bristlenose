@@ -1,8 +1,150 @@
 ---
-status: plan v2 — steps 1 and 2 done; step 3 submitted 9 Oct 2026 (microsoft/winget-pkgs#449372), validation passed the same morning, still awaiting a moderator on 12 Oct (verify reads it overdue, past the 72 h budget); 0.37.0's installer built on the tag and attached 12 Oct, its submission held behind #449372; step 5's verify half (follower channel, after-winget holds) built, its submission half not
-last-trued: 2026-10-12
-trued-against: HEAD@main on 2026-10-12
+status: current — the single home for winget (past, present, future). winget serves 0.36.0 only (merged 11 Nov 2026); nothing submitted since; the next submission rides with the Mac App Store version and the website flip waits on a code-signing certificate
+last-trued: 2026-12-17
+trued-against: HEAD@main on 2026-12-17 (8ff2b4a4a); microsoft/winget-pkgs and the GitHub Releases read with `gh` the same day
 ---
+
+## Changelog
+
+- _2026-12-17_ — made this the single home for winget: new **Status quo**, **Planned**
+  and **Ideal future** sections at the top, gathered from the release log, the
+  hardware-testing doc (§3.3, §3.4), the channel-lag doc, the Windows port doc, the
+  19 Nov real-Windows record, `scripts/project.conf`, the workflows, the website
+  repo's switch, the hold branches and the maintainer's notes. Everything below
+  "History and mechanics" is the earlier plan, kept whole; dated notes mark where it
+  has gone stale (Certum not bought, step 3 merged, the 0.47.0 sequence moved to the
+  App Store version). `docs/release-winget.md` stays the runbook.
+- _2026-10-12_ — trued up: step 3 and the front matter record 0.37.0 (installer built on
+  the tag and attached, hash matched, submission held behind #449372, which verify reads
+  overdue); marked the third review's bare-name finding fixed, with the `safe_which`
+  app-alias VM check as its follow-up; added `hf_xet` to "What exists"; the Goal uses the
+  runbook's `--id … -e` form. Anchors: "winget and nvidia-smi on windows: never run one
+  from the current directory", "silence huggingface_hub's first-download warnings, and
+  bundle hf_xet on windows", windows-installer.yml run 38286075052.
+
+# Bristlenose on winget
+
+winget is the Windows package manager's catalogue, and the planned Windows channel for
+the Bristlenose **command-line tool** (Windows is the CLI plus the report in a browser,
+`bristlenose serve`; there is no Windows desktop app). This page is the one place that
+says where winget stands, what is decided, and where it could go. The per-release
+procedure is [`docs/release-winget.md`](release-winget.md), the runbook; it is linked,
+not merged in.
+
+**The Mac app comes first.** winget follows the Mac App Store version and waits on a
+Windows code-signing certificate, which itself waits until after the App Store. No
+winget work is scheduled ahead of that.
+
+## Status quo
+
+What is true today. Checked 17 Dec 2026 unless a fact carries its own date.
+
+| Fact | Source |
+|---|---|
+| **winget serves one version: 0.36.0.** The catalogue's `manifests/b/Bristlenose/Bristlenose/` holds a single `0.36.0` folder. | `gh api repos/microsoft/winget-pkgs/contents/manifests/b/Bristlenose/Bristlenose`, checked 17 Dec 2026 |
+| **The only PR ever opened is the first one.** microsoft/winget-pkgs#449372, opened 9 Oct 2026 07:09 UTC, merged 11 Nov 2026 01:30 UTC (labels Moderator-Approved, Publish-Pipeline-Succeeded). The new-package wait was about 33 days, and included one moderator bounce (4 Nov: drop `DisplayVersion`), fixed with schema 1.28.0 and a `PrivacyUrl` in `64a935740`. No other Bristlenose PR exists, open or closed. | `gh pr view 449372` and `gh pr list --search Bristlenose`, checked 17 Dec 2026; `TODO.md:242` |
+| **The latest release is 0.49.0**, so winget is 13 minor versions behind. | `bristlenose/__init__.py:110`; tag `v0.49.0` |
+| **Installers on GitHub Releases: 0.36.0 and 0.37.0 only.** No `setup-x64.exe` on v0.38.0 through v0.49.0. 0.37.0's was attached on 12 Oct and never submitted (held behind #449372, then overtaken). Its artefact (run 38286075052) expires **10 Jan 2027**; it may lapse, since winget needs no unbroken run of versions. | `gh release view` per tag, checked 17 Dec 2026; `docs/release-winget.md:75`; `docs/design-windows-linux-hardware-testing.md` §3.3 |
+| **A 0.46.0 rehearsal installer exists, unattached and unsubmitted**: run 44420596704 (18 Nov), SHA-256 `EDE0BDA4…BC82799`, artefact kept until 16 Feb 2027. It is *the* 0.46.0 installer: never dispatch `v0.46.0` again. | `docs/design-windows-linux-hardware-testing.md` §3.3 |
+| **`windows-installer.yml` has never run on v0.47.0, v0.48.0 or v0.49.0.** Its last run on `main` was green (28 Nov, run 46130247712). Two Dependabot PR runs since (5 and 15 Dec, `setup-node` 7.2.0) failed; not investigated here. | `gh run list --workflow windows-installer.yml`, checked 17 Dec 2026 |
+| **No release step builds or submits it.** `release.sh` does not dispatch the workflow, `release.yml` has no Windows job, and the workflow's header still says "Not yet a release gate". The build, attach and `komac submit` are by hand. | `.github/workflows/windows-installer.yml:10-11`; `grep -i windows .github/workflows/release.yml` (no hits), 17 Dec 2026 |
+| **winget is a follower channel** in `release.sh verify`: reported under *following*, never in the exit code, `pending` only with an open PR, `overdue` past 72 h. | `scripts/project.conf:75-82`; `docs/design-channel-version-lag.md` §5.2 |
+| **Unsigned.** Every winget user meets SmartScreen's "Windows protected your PC / Unknown publisher" (winget applies the Mark of the Web itself, measured 8 Oct 2026). The Certum certificate planned for November 2026 was **not bought**; on 5 Dec 2026 the owner deferred it to a February 2027 reminder, App Store first. | § Signing below; the maintainer's notes |
+| **The website still leads Windows with the PowerShell one-liner.** `windows-install.json` in the website repo has `"mode": "script"` and `"winget_min_version": "0.47.0"`; its `deploy.sh` refuses `mode: winget` until `scripts/winget-ready.py` (website repo) sees winget serve 0.47.0 or newer. Website commits `bf94754`, `3b5abfc`. | website repo, read 17 Dec 2026 |
+| **Parked user-facing docs.** `after-winget/0.36.0` holds the drafts that make winget the lead Windows route, here (`00c83766d`, INSTALL.md and README) and in the website repo (`bfcd776`, install page and homepage), both 8 Oct 2026. `after-pypi/0.47.0-start-menu` holds a Start-menu entry for the installer (`4594bd4e6`, `5746a3187`, 19 Nov), needed before any download-button route (mockup `docs/mockups/windows-install-cta.html`, awaiting the owner's approval). `README.md:365` still calls the PowerShell line "the interim". | `git log main..<branch>` in both repos, 17 Dec 2026 |
+| **What a current installer carries that 0.36.0 lacks**: the silent-uninstall refusal that never waits on a hidden dialog (`4b506104f`, 9 Nov; **unproven on Windows**), the Hugging Face and Xet first-run warnings silenced (0.37.0), schema 1.28.0 with `PrivacyUrl` and a tag-pinned `LicenseUrl`, and the constraints re-locked for `msvc-runtime` (`a96abd211`, 28 Nov). All are in `v0.49.0`. | `git merge-base --is-ancestor`, 17 Dec 2026 |
+| **The live 0.36.0 installs from the catalogue** with `winget install --id Bristlenose.Bristlenose -e --source winget`; the bare `winget install Bristlenose.Bristlenose` failed on Server 2025 (`0x8a15005e`, msstore), so every page uses the long form (website `af39143`). | `docs/windows-real-run-2026-11-19.md:28`, `:38-40` |
+| **`packaging/windows/winget-accept.ps1`** (the guest acceptance script, written 19 Nov 2026) has no recorded run anywhere. | `docs/release-winget.md` step 3a; `docs/design-windows-linux-hardware-testing.md` §3.3 |
+| **Test machines.** aella (disposable AWS Server 2025 desktops, x64) and benbecula's VirtualBox Windows 10 22H2 and 11 26H2 VMs (still used 28 Nov, `9a6a2ec05`). The Windows 11 evaluation expires **7 Jan 2027**; the Windows 10 VM ships no winget. | `docs/design-windows-linux-hardware-testing.md` §1; `TODO.md:243` |
+| **Still open from the reviews and runs**: a VM check that `safe_which('winget')` finds the App Execution Alias; dependency hashes; an `[InstallDelete]` rollback on failures other than a running exe; two installs coexisting on one PATH; 0.36.0's `serve` crashing on a database a newer version migrated (a downgrade problem, not winget's); the human SmartScreen click-through on a client desktop; a winget.exe that printed success and never exited. | § Reviews below; `TODO.md:243` |
+
+## Planned
+
+Decided and waiting. Each item says what it waits on.
+
+1. **The next winget version is the Mac App Store version.** Owner, 18 Nov 2026:
+   0.47.0 to the App Store and winget together, "parity by process, not by coinciding
+   dates" (`docs/design-windows-linux-hardware-testing.md` §3.4). Owner, 20 Nov 2026:
+   no winget PR for 0.47.0; "the winget PR is made from the version also submitted to
+   the App Store" (`docs/release-log.md:140`, `a702733fc`). The App Store submission
+   became 0.49.0 (7297 rejected by the automated pass on 1 Dec, resubmitted as 7349 the
+   same day, Waiting for Review per CLAUDE.md's current status). So the next winget
+   submission is **0.49.0 from tag `v0.49.0`** unless Apple's outcome moves the App
+   Store to a later version, which then goes to winget instead. *Inferred from the two
+   rulings, not stated in these words. Note: store build 7349 was cut from
+   `7088e44f7`, after the tag; winget always builds from the tag.*
+   **Waits on:** the App Store version being settled.
+2. **Signing before winget leads anything.** A Certum Open Source Code Signing
+   certificate, signed by hand with SimplySign on a Windows machine before each attach
+   (no CI support). **Waits on:** the owner's February 2027 reminder, after the App
+   Store. Whether the next PR goes up unsigned, as 0.36.0 did, or waits for the
+   certificate is not recorded as decided; the website flip (item 5) is what the
+   certificate unblocks.
+3. **The submission sequence**, the ten steps of `docs/design-windows-linux-hardware-testing.md`
+   §3.4 retargeted from 0.47.0 to the App Store version: dispatch
+   `windows-installer.yml` on the tag **once**; download the artefact and check hash
+   and URLs; run `winget-accept.ps1` from a desktop session as a normal user
+   (uninstall-while-running must not be skipped); sign, once there is a certificate;
+   attach and re-hash the public download; `komac submit --dry-run`, then submit; time
+   the PR from submit to merge (the first measured *update*); rename both
+   `after-winget/0.36.0` branches to the new version; when winget serves it **and**
+   the App Store listing is public, land both and drop `README.md:365`'s "interim"
+   line in the same change; after merge, `winget search`/`upgrade`/`list`/`uninstall`.
+   Mechanics: `docs/release-winget.md` steps 1–7.
+4. **Then automate** (step 5 of the road below), after that version merges: the release
+   workflow calls `windows-installer.yml` through its existing `workflow_call` and
+   attaches the `.exe`; `winget-releaser` submits, with a classic token, behind a
+   GitHub environment that needs the owner's click at least until
+   uninstall-while-running is proven on a published version; the workflow's
+   "not yet a release gate" header is updated.
+   **Waits on:** one merged version after 0.36.0.
+5. **The website flip**: `"mode": "winget"` in the website's `windows-install.json`,
+   deployed from a clean worktree; `winget-ready.py` already guards it.
+   **Waits on:** winget serving ≥ 0.47.0, and a signed installer (or the owner
+   accepting SmartScreen again).
+6. **Measure, then write the cadence sentence.** Once a second version merges, decide
+   whether `INSTALL.md` and the website's install page carry one standing sentence on
+   winget's lag (`docs/design-channel-version-lag.md` §5.3 item 2), and re-tune
+   `WINGET_BUDGET_HOURS=72`, which was sized to the new-package queue
+   (`scripts/project.conf:78-82`).
+
+## Ideal future
+
+**Not decided.** The end state the decisions above point towards, gathered from the
+plan's step 6, the hardware-testing doc and the channel-lag doc. None of it is
+scheduled.
+
+- **Every release reaches winget on its own**, signed, within hours of the tag, the
+  same version the App Store carries, so the website can say "Mac: App Store.
+  Windows: winget." Peers' version updates merge in 1–4 h
+  (`docs/design-channel-version-lag.md` §3); ours is unmeasured.
+- **No SmartScreen dialog**, once a signed publisher has built reputation.
+- **The PowerShell one-liner retired as the lead route**, with a Start-menu entry and,
+  if the owner approves the mockup, a download button beside the winget line.
+- **Machine scope or an MSI for IT and Intune**, a **native Arm build** once
+  ctranslate2 publishes a win_arm64 wheel, and a **shared FFmpeg** to roughly halve
+  the size (the road's step 6).
+- **GPU support** in the winget build, or a guided "add GPU support" step; an open
+  owner question (`docs/design-windows-linux-hardware-testing.md` §7 item 1).
+- **PII redaction in the frozen build**, by downloading the spaCy model to a data
+  folder and loading it by path (§ Decisions, PII redaction).
+- **Dependency hashes** in the build (`--require-hashes`), not only pins.
+- **A published per-channel availability record** ("winget: 0.49.0") rendered on the
+  website: Option B of `docs/design-channel-version-lag.md` §4, deferred until a real
+  user could be misled by docs running ahead of a channel.
+
+---
+
+# History and mechanics
+
+The plan as written from 5 Oct 2026 and trued through 12 Oct, kept whole. Where the
+present differs, the Status quo above wins; dated notes mark the main drifts. Until
+17 Dec 2026 the front matter read: *plan v2 — steps 1 and 2 done; step 3 submitted
+9 Oct 2026 (microsoft/winget-pkgs#449372), validation passed the same morning, still
+awaiting a moderator on 12 Oct (verify reads it overdue, past the 72 h budget); 0.37.0's
+installer built on the tag and attached 12 Oct, its submission held behind #449372;
+step 5's verify half (follower channel, after-winget holds) built, its submission half
+not.*
 
 > **Trued 9 Oct 2026.** "What exists" is shipped with 0.36.0, not unreleased; the
 > Inno 7 and antivirus worries in step 3 did not happen; step 5's pending state is
@@ -14,18 +156,6 @@ trued-against: HEAD@main on 2026-10-12
 > **Trued again 12 Oct 2026.** 0.37.0's installer is built and attached, its submission
 > held behind #449372 (step 3); the bare-name `winget` and `nvidia-smi` launches from
 > the third review are fixed (§ Reviews); the spec bundles `hf_xet`.
-
-## Changelog
-
-- _2026-10-12_ — trued up: step 3 and the front matter record 0.37.0 (installer built on
-  the tag and attached, hash matched, submission held behind #449372, which verify reads
-  overdue); marked the third review's bare-name finding fixed, with the `safe_which`
-  app-alias VM check as its follow-up; added `hf_xet` to "What exists"; the Goal uses the
-  runbook's `--id … -e` form. Anchors: "winget and nvidia-smi on windows: never run one
-  from the current directory", "silence huggingface_hub's first-download warnings, and
-  bundle hf_xet on windows", windows-installer.yml run 38286075052.
-
-# Bristlenose on winget
 
 **Goal.** `winget install --id Bristlenose.Bristlenose -e` on a Windows machine with no Python gives a
 working `bristlenose` in a new terminal; `winget upgrade` replaces it in place;
@@ -71,7 +201,7 @@ page is the plan and the reasoning.
 
 winget accepts unsigned installers. An unsigned one meets SmartScreen's
 "Windows protected your PC … Unknown publisher" on first run (seen on the test box,
-5 Oct), and PyInstaller builds attract antivirus false positives. Options for Martin,
+5 Oct), and PyInstaller builds attract antivirus false positives. Options for the maintainer,
 who signs as a private individual:
 
 - **Microsoft Artifact Signing** (ex-Trusted Signing, ~$10/month): public-trust
@@ -114,6 +244,9 @@ reopened. **Decision (8 Oct 2026): buy the Certum certificate next month (Novemb
 up unsigned, accepting the SmartScreen screen for early users, and signed builds take
 over from the first release after the certificate arrives.
 
+*17 Dec 2026: not bought. The owner deferred it on 5 Dec 2026 to a February 2027
+reminder, with the App Store first; see Planned, item 2.*
+
 ## What exists (on main since 5 Oct 2026; shipped as the 0.36.0 installer)
 
 - `packaging/windows/bristlenose-win.spec` — the PyInstaller spec (fork of the Mac
@@ -138,7 +271,7 @@ over from the first release after the certificate arrives.
     the `winget` install method gives "reinstall with winget" fix text, never `pip`;
   - the PII refusal in a frozen Windows build speaks Windows.
 - `doctor --self-test` checks the Windows transcription engine (ctranslate2,
-  faster-whisper, the VAD model, ffmpeg from `tools\`).
+  faster-whisper, the VAD model, FFmpeg from `tools\`).
 - Contract tests in `tests/test_windows_packaging.py`: constraints match
   pyproject, the manifest's ProductCode is the Inno AppId, templates use only
   what the build fills, the smoke fixture is where `smoke.ps1` looks.
@@ -255,12 +388,15 @@ falls back to the download page instead of installing Ollama with winget.
    verify 0.36.0` reads it `overdue` (past the 72 h budget). 0.37.0's installer was
    built on the tag (run 38286075052), attached to the release, and its public hash
    matched the manifest; its submission is held until #449372 merges, then goes in as
-   a version update (`docs/release-winget.md` step 4a).* With Komac or `wingetcreate`: one version per PR, sign
+   a version update (`docs/release-winget.md` step 4a).* *11 Nov 2026: #449372 merged
+   (about 33 days), after the `DisplayVersion` bounce of 4 Nov. 0.37.0 was never
+   submitted; the next submission is the App Store version (Planned, item 1).* With Komac or `wingetcreate`: one version per PR, sign
    Microsoft's CLA on the PR (a click-through, no country restriction), days in the
    new-package moderator queue. The plan expected a Defender false-positive cycle
    (microsoft.com/wdsi/filesubmission, then `@wingetbot run`); 0.36.0 drew none.
 4. **Signing** (Certum): buy in November 2026 (see *Signing*); a manual SimplySign
-   step per release from then on.
+   step per release from then on. *17 Dec 2026: not bought; deferred to February
+   2027 (Planned, item 2).*
 5. **Automate** after one or two accepted versions: `winget-releaser` (classic PAT with
    `public_repo` + `workflow`, a winget-pkgs fork). *The verify half is built:
    winget is a follower channel (`CHANNELS_FOLLOW="winget"`, a 72-hour budget) whose
@@ -269,6 +405,8 @@ falls back to the download page instead of installing Ollama with winget.
    winget the lead route wait on `after-winget/<version>` branches here and in the
    website repo, and `release.sh verify` reports each one as `wait` until winget
    serves that version or a later one (`docs/design-channel-version-lag.md` §8).*
+   *17 Dec 2026: the submission half is still unbuilt; only 0.36.0 has been accepted.
+   The shape it takes is Planned, item 4.*
 6. **Later, if earned:** machine scope for IT/Intune, a native Arm build once
    ctranslate2 publishes one, a shared FFmpeg build to roughly halve the size.
 

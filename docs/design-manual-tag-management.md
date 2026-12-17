@@ -122,6 +122,26 @@ a large, separate feature, and an import would need a third `QuoteTag.source`); 
 than group ▸ tag; per-tag colours and a tag description field; reordering tags within a group
 (no sort order is stored); multi-selecting groups.
 
+## Backlog gathered here (17 Dec 2026)
+
+Every open backlog item about the usability and UX of making and managing tags by hand now lives
+in this doc, so the area can be weighed at once (owner, 17 Dec 2026). The backlog keeps one line
+pointing here. AutoCode, frameworks and their uninstall lifecycle stay where they are; so does tag
+overload (`docs/design-tag-overload.md`), whose phase 1 is the deck-of-cards below. None of it is
+in the by-Christmas DMG unless the owner pulls a piece forward (scope ruling, 16 Dec 2026).
+
+| # | Item | What it asks | Where it stands |
+|---|---|---|---|
+| A | **Multi-select of codes and code groups** in the Codebook lens | A selection model, so Codes ▸ Merge Codes (withdrawn from the macOS menu 28 Jul 2026; commented out in `MenuCommands.swift`) can name a source and a target | The five single-target Codes commands went live 20 Sep 2026 through a focus cursor (`CodebookFocusStore`, `7e2159b2`), not a selection. Merge is the one command that still needs selection. This is MVP pieces 1 and 4 above |
+| B | **Drag a tag onto a quote** to apply it | Drag a tag badge onto a quote card | Not built. Sidebar assign shipped (`docs/design-sidebar-tag-assign.md`) |
+| C | **Tag from the transcript page** | Apply user tags directly in the transcript view | Not built |
+| D | **Tag sidebar: AutoTags and Manual modes** | A tab-style switch at the top of the tag sidebar: tagging by hand and reaching for auto-tags are different activities (owner, 23 Nov 2026), though they share rows, filters, counts and solo. It also fixes the AutoCode overview's "34 tags" reading as the whole sidebar when hand-made tags are present | A future design iteration. Mockup and owner's go first. Open: where Sentiment lives (machine-applied, never reviewed, its own bar colours since `ee2472c52`). Mockup it grew from: `docs/mockups/tag-sidebar-autocode-histogram.html` |
+| E | **Drag to reorder codebook frameworks** | Researchers order framework sections by priority, kept per project | Not built (no sort order is stored) |
+| F | **Shared manual codebooks** (owner: "a total gimme", 1 Nov 2026) | (1) a codebook shared across a folder of projects, by an explicit share (copies) or subscribe (keeps in step); (2) a per-install library of manual tags, groups and whole frameworks. Subscribed tags behave like Figma symbols: a rename in one project changes it everywhere, and detaching is a conscious act | After v1. Rules: a tag's identity is its row, never its name; groups carry meaning; manual always outranks auto; colour is the default signal, the group shows on demand. A researcher's vocabulary can carry client context, so a library that leaves a project folder is sensitive data. Scope, origins and clash rules: `docs/design-tag-provenance-and-clashes.md` §3 D, §5; its in-project name-lookup fixes come first |
+| G | **Manual tags after a codebook uninstall** (options left open 1 Nov 2026) | Today an uninstall keeps hand-applied tags silently under the researcher's same-named tag. Options: (1) a visible "kept from <codebook>" group; (2) one line in the uninstall sheet with the count of quotes that keep their tags; (3) a distinct look and priority for manual tags; (4) a clash helper at install, "looks like a tag you have", merge by choice; (5) the group on demand in the picker when two same-named tags are offered; (6) same-named hand and auto tags stacked like overlapping cards, click to expand | After v1; none needed for beta (the in-project loss is closed). Weigh with F and `design-tag-provenance-and-clashes.md` §3 C, D, E. Option 6 is the tag-overload deck-of-cards (`design-tag-overload.md` §2) |
+| H | **Tag namespace uniqueness and an import merge strategy** | Flat namespace, clash detection, provenance (user, framework, AutoCode) | Overlaps F, G and stretch 7 (import). Provenance rules: `design-tag-provenance-and-clashes.md` |
+| I | **Canonical tag colour as schema** | Persist `colour_set` / `colour_index` on `TagDefinition` so a colour survives reordering, and drop the client-side colour computation | Not built. "Per-tag colours" is out of this plan's scope above; this is about keeping the group's colour stable, not choosing one per tag |
+
 ## What the academic packages exchange
 
 The REFI-QDA standard has two formats: Codebook Exchange (`.qdc`, launched March 2018) and

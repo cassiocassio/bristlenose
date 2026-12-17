@@ -340,7 +340,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 
 **The full entries — the incident, the measurement, the fix — are in [`gotchas.md`](gotchas.md), by theme.** Read the theme's section before working in that area. This index is the rule and the tell, nothing more: one line per entry, same order as the file. Add a new gotcha to `gotchas.md` and its headline here.
 
-**Serve lifecycle and the bridge** (28) — [full entries](gotchas.md#serve-lifecycle-and-the-bridge)
+**Serve lifecycle and the bridge** (29) — [full entries](gotchas.md#serve-lifecycle-and-the-bridge)
 
 - A profile of the app needs a rendered report, and the dev-server flag leaves the bridge dead: a study with no report shows a native pane, and the external server gives the app no token, so `ready` never posts and signposts never end.
 - "Picking up Signals…" is the idle tier's status for a first report being built, derived…
@@ -370,6 +370,7 @@ Three shared Xcode schemes: **Bristlenose** (default; the bundled sidecar, what 
 - Two writers on one reference, and the order between them decided by whether a sidecar…
 - `ServeManager.start()` MUST reset `authToken` (and `serverVersion`) — `handleLine`'s…
 - Zombie cleanup is delegated to the sidecar (Apr 2026, A6 redesign)
+- A run's end state is not the researcher's intent: cancel follow-on work in `cancel(project:)`, never by reading `.stopped`/`.idle` (a lost Stop race ends `.ready`, an orphan ends `.idle`); a start at a run's end passes `origin: .automatic`
 
 **Sidebar, toolbar and window layout** (30) — [full entries](gotchas.md#sidebar-toolbar-and-window-layout)
 

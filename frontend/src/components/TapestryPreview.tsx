@@ -24,8 +24,10 @@ interface Props {
   width: number;
   /** Whether a turn is the team's: the server's answer, else the displayed code's letter. */
   isTeam: (turn: TapestrySession["turns"][number]) => boolean;
-  /** Open the timeline (or, once open, close it: the strip stays under the pointer while it
-   *  fades, so a double-click must not fall through to the row). `all` = Option-click; `seconds`
+  /** Open the timeline (or close it: until the timeline is drawn the strip stays under the
+   *  pointer, so a double-click closes rather than falling through to the row; once it is drawn
+   *  the strip has no height and no pointer, and landTapestry keeps the timeline from taking the
+   *  second click). `all` = Option-click; `seconds`
    *  is the moment under the pointer, which the timeline opens on (owner, 17 Oct 2026). */
   onToggle: (all: boolean, seconds: number) => void;
 }

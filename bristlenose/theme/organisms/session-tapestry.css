@@ -59,6 +59,23 @@
 .bn-session-journey .bn-journey-sep { transition: opacity var(--bn-transition-fast); }
 .bn-sessions-row.bn-tapestry-open .bn-session-journey .bn-journey-sep { opacity: 0; }
 .bn-sessions-row.bn-tapestry-open .bn-session-journey .bn-journey-label { visibility: hidden; }
+/* Once the timeline is drawn, the hidden chain and the faded strip give up their height, so the
+   row is no taller than what it still shows. Zero height, not out of flow: the chain wraps on the
+   same lines in the same place, so the words fly from where they were drawn. Gated on the svg, not
+   on the open class, so a first open waiting on the lazy chunk does not pull the rows below up and
+   push them down again. data-tp-full (utils/tapestryMotion.ts) gives the height back: for a
+   measurement as it opens (the strip's clips leave from where the strip was drawn, the rows below
+   from where they were), and for the whole fold, whose slice takes it in a negative top margin.
+   The strip goes at once rather than fading where it has moved to. pointer-events: what overhangs
+   the zero height lies over the slice's top lane and must not take its clicks (the row's click
+   opens the transcript; the strip's toggles the timeline). */
+.bn-sessions-row.bn-tapestry-open:not([data-tp-full]):has(+ .bn-tapestry .bn-tapestry-svg) :is(.bn-session-journey, .bn-tapestry-preview) {
+    height: 0;
+    padding-bottom: 0;
+    overflow: visible;
+    pointer-events: none;
+    transition: none;
+}
 /* While the strip's clips spring into the participant lane, the lane itself waits. */
 .bn-tp-landing :is(.bn-tp-clip-ppt, .bn-tp-strip-ppt, .bn-tp-clip-edge.ppt, .bn-tp-clip-label.on-ppt) { visibility: hidden; }
 /* What is in flight: over the page, clipped to the timeline's visible width only. */

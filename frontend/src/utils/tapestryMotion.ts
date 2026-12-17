@@ -162,7 +162,7 @@ function flyWords(row: Element, svg: SVGSVGElement, clip: DOMRect, dir: "out" | 
 }
 
 /** The strip's clips spring into the participant lane. */
-function morphLane(preview: SVGSVGElement, svg: SVGSVGElement, scroll: HTMLElement) {
+function morphLane(preview: SVGSVGElement, svg: SVGSVGElement, scroll: HTMLElement, pr: DOMRect) {
   const clips = preview.querySelector(".bn-tp-pv-clips");
   const track = preview.querySelector(".bn-tp-pv-track");
   const pptY = Number(svg.dataset.pptY);
@@ -170,8 +170,7 @@ function morphLane(preview: SVGSVGElement, svg: SVGSVGElement, scroll: HTMLEleme
   const sPerPx = Number(svg.dataset.sPerPx);
   const pvPxPerSec = Number(preview.dataset.pxPerSec);
   const x0 = Number(preview.dataset.x0);
-  if (!clips || !track || !(pptH > 0) || !(sPerPx > 0) || !(pvPxPerSec > 0)) return;
-  const pr = track.getBoundingClientRect();
+  if (!clips || !track || !(pptH > 0) || !(sPerPx > 0) || !(pvPxPerSec > 0) || !(pr.height > 0)) return;
   const sr = svg.getBoundingClientRect();
   const clip = scroll.getBoundingClientRect();
   const layer = flightLayer(clip);
@@ -208,6 +207,18 @@ function morphLane(preview: SVGSVGElement, svg: SVGSVGElement, scroll: HTMLEleme
   }, 320);
 }
 
+/** The row's closed height comes back while `fn` runs (the stylesheet sheds the chain's and the
+ *  strip's height once the timeline is drawn: session-tapestry.css). Returns how much came back.
+ *  `keep` leaves it back, for the fold; otherwise it goes again before anything paints. */
+function atFullHeight(row: HTMLElement, keep: boolean, fn?: () => void): number {
+  const short = row.getBoundingClientRect().height;
+  row.dataset.tpFull = "";
+  const regained = row.getBoundingClientRect().height - short;
+  fn?.();
+  if (!keep) delete row.dataset.tpFull;
+  return regained;
+}
+
 interface Land {
   row: HTMLElement;
   slice: HTMLElement;
@@ -217,7 +228,18 @@ interface Land {
 
 /** The open animation. Returns at once; everything it starts cleans up after itself. */
 export function landTapestry({ row, slice, svg, preview }: Land): void {
+  // The click that opened it may be the first of a double-click: the second must not land on
+  // the timeline now under the pointer (a jump to the transcript). Before the motion check, as
+  // the timeline is under the pointer either way.
+  slice.style.pointerEvents = "none";
+  window.setTimeout(() => { slice.style.pointerEvents = ""; }, 500);
   if (!motionAllowed(slice)) return;
+  // The strip's clips leave from where the strip was drawn, and the rows below start from where
+  // they were: both measured with the row at the height it had closed.
+  let stripAt = null as DOMRect | null;
+  const regained = atFullHeight(row, false, () => {
+    stripAt = preview?.querySelector(".bn-tp-pv-track")?.getBoundingClientRect() ?? null;
+  });
   const scroll = svg.closest<HTMLElement>(".bn-tapestry-scroll") ?? slice;
   const view = scroll.getBoundingClientRect();
   const gutter = Number(preview?.dataset.x0) || 82;
@@ -225,14 +247,16 @@ export function landTapestry({ row, slice, svg, preview }: Land): void {
     Math.round(60 + Math.max(0, Math.min(1, (x - scroll.scrollLeft - gutter) / Math.max(1, view.width - gutter))) * 150);
   const xOf = (el: Element) => bbox(el as SVGGraphicsElement)?.x ?? 0;
 
-  // The slice unfolds; rows below move down with it.
+  // The slice unfolds; rows below move down with it. Its bottom margin starts at the height the
+  // row has just shed, so the rows below set off from where they were, with the slice's top (and
+  // so every flag the words fly to) already in place.
   const h = slice.getBoundingClientRect().height;
   const mb = getComputedStyle(slice).marginBottom;
   slice.style.overflow = "hidden";
-  slice.animate([{ height: "0px", marginBottom: "0px" }, { height: `${h}px`, marginBottom: mb }],
+  slice.animate([{ height: "0px", marginBottom: `${regained}px` }, { height: `${h}px`, marginBottom: mb }],
     { duration: 220, easing: SETTLE }).onfinish = () => { slice.style.overflow = ""; };
 
-  if (preview) morphLane(preview, svg, scroll);
+  if (preview && stripAt) morphLane(preview, svg, scroll, stripAt);
 
   const land = (el: Element, keyframes: Keyframe[], delay: number, origin: string, easing = SPRING, duration = 260) => {
     setBox(el, origin);
@@ -274,6 +298,13 @@ export function landTapestry({ row, slice, svg, preview }: Land): void {
 export function foldTapestry({ row, slice, svg }: Omit<Land, "preview">): Promise<void> {
   if (!motionAllowed(slice)) return Promise.resolve();
   const scroll = svg.closest<HTMLElement>(".bn-tapestry-scroll") ?? slice;
+  // Open, the row has shed the chain's and the strip's height (session-tapestry.css). Give it back
+  // now and let a negative top margin on the slice take it, so nothing moves yet; the margin folds
+  // to 0 with the height, so the fold ends at the closed row's height with nothing below jumping.
+  // Set inline as well as in the first keyframe: the fold waits 100 ms, and the words measure
+  // their flags before it starts.
+  const regained = atFullHeight(row, true);
+  slice.style.marginTop = `${-regained}px`;
   const back = flyWords(row, svg, scroll.getBoundingClientRect(), "in", () => 20);
   // The arrows come back as the words land.
   window.setTimeout(() => row.querySelectorAll<HTMLElement>(".bn-session-journey .bn-journey-sep")
@@ -282,7 +313,10 @@ export function foldTapestry({ row, slice, svg }: Omit<Land, "preview">): Promis
   const h = slice.getBoundingClientRect().height;
   const mb = getComputedStyle(slice).marginBottom;
   slice.style.overflow = "hidden";
-  const fold = slice.animate([{ height: `${h}px`, marginBottom: mb }, { height: "0px", marginBottom: "0px" }],
+  const fold = slice.animate([
+    { height: `${h}px`, marginTop: `${-regained}px`, marginBottom: mb },
+    { height: "0px", marginTop: "0px", marginBottom: "0px" },
+  ],
     { duration: 220, delay: 100, easing: SETTLE, fill: "forwards" });
   return new Promise((resolve) => {
     let settled = false;
@@ -292,9 +326,11 @@ export function foldTapestry({ row, slice, svg }: Omit<Land, "preview">): Promis
       resolve();
       // Hand the chain back to the stylesheet once the row has re-rendered closed; clearing it
       // first would hide the words for a frame under the open row's rule.
-      requestAnimationFrame(() => requestAnimationFrame(() =>
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        delete row.dataset.tpFull;
         row.querySelectorAll<HTMLElement>(".bn-session-journey .bn-journey-label, .bn-session-journey .bn-journey-sep")
-          .forEach((el) => { el.style.visibility = ""; el.style.opacity = ""; })));
+          .forEach((el) => { el.style.visibility = ""; el.style.opacity = ""; });
+      }));
     };
     let pending = 2;
     const step = () => { pending -= 1; if (pending === 0) done(); };

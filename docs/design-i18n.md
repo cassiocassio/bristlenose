@@ -627,7 +627,7 @@ The words researchers see constantly. Getting these right determines whether the
 Buttons, modals, keyboard shortcuts — functional UI that users interact with but don't "read".
 
 - Modal headings: "Export report", "Keyboard Shortcuts", "How is Bristlenose working for you?"
-- Modal content: "Download a self-contained HTML file...", "Anonymise participants", "Remove participant names, keep codes..."
+- Modal content: "Download a self-contained HTML file...", "Anonymise participants", "Remove participant names, keep codes..." _(Proposed ruling, 13 Dec 2026, not built: the web switch will use the Mac strings "Anonymise" / "Remove participant names"; "Anonymise participants" is dead wording. See `docs/design-anonymise-global.md`.)_
 - Search: "Filter quotes…" (placeholder), "Clear search", "Search tags…"
 - Keyboard shortcut descriptions (15 strings): "Next quote", "Previous quote", "Toggle select", etc.
 - Transcript: "Show previous/next transcript segment", "Copy folder path"

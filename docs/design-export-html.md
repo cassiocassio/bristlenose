@@ -195,7 +195,7 @@ onboarding was really confusing.
 +---------------------------------------------------+
 ```
 
-Note: "Anonymise participants" renamed to "Remove participant names from labels" — the old label is a procurement blocker (overpromises).
+Note: "Anonymise participants" renamed to "Remove participant names from labels" — the old label is a procurement blocker (overpromises). _(Proposed ruling, 13 Dec 2026, not built: the label settles as "Anonymise" / "Remove participant names" on every surface; the overpromising risk is carried by the hint. See `docs/design-anonymise-global.md`.)_
 
 ### Stage 4: Branding footer (post-beta)
 

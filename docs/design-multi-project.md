@@ -562,7 +562,7 @@ Person linking creates a back-channel from anonymised speaker codes to named ide
 
 **Design constraints:**
 1. Export must strip all person link references — the export artifact is self-contained with no breadcrumbs back to linked identities
-2. The cross-project People tab must respect per-project anonymisation settings. If Project A has anonymisation enabled, show "p3 (Project A)" not "Sarah Chen (Project A)" even in cross-project views
+2. The cross-project People tab must respect per-project anonymisation settings. If Project A has anonymisation enabled, show "p3 (Project A)" not "Sarah Chen (Project A)" even in cross-project views _(Proposed ruling, 13 Dec 2026, not built: anonymisation is one global preference, not per-project, so this applies to the People tab as the same setting. See `docs/design-anonymise-global.md`.)_
 3. When a researcher opens a single project for client work, linked-person data from other projects must be invisible. Cross-project views are only accessible from the home screen / project library, never from within an open project's UI
 4. Document this re-identification risk explicitly — researchers under IRB/ethics board approval need to understand that person linking fundamentally weakens anonymisation guarantees
 

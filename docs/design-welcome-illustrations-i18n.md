@@ -57,8 +57,14 @@ The Design of Everyday Things · Usability Engineering · Thematic Analysis · E
 usability-test-03.mp4 · interview-with-anna.m4a · usability-test-03.vtt ·
 Discovery call - Transcript.docx · 2026-01-15 14.30.12 Usability study
 → filenames are research data; a local name (anna → per-locale) and a local date order matter.
+→ spelled as a researcher there would type them: accents and native script kept, never
+  folded to ASCII ("Erstgespräch", "Вводный звонок"; 15 locales were ASCII until 17 Dec 2026).
+  The folder prefix keeps Zoom's seconds, or `_ZOOM_LOCAL_DIR_RE` would not match it.
 
 ## ClipsIllustrationView — 2 (in this pack via `menu.quotes.extractClips` + `clipsIllustration.subtitle`)
+Example clip names (`welcome.examples.clipName1-3`) are exactly what the exporter writes: a
+spoken phrase run through `extract_gist` then `safe_filename` (`clip_manifest.py`), so lowercase,
+punctuation and apostrophes dropped, native script kept. Regenerate them that way; don't hand-type.
 
 ## WelcomeIllustrationHTML (the five tool webviews + signal + quote) — ~57
 Chrome: Signal · Concentration · Agreement · Intensity · Participant · Satisfaction ·

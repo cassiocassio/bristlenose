@@ -16,6 +16,13 @@ trued-against: HEAD@main on 2026-10-15
 
 ## Changelog
 
+- _2026-12-17_ — recorded the Mac app's no-bounce decision under the scroll model
+  (§"Variants table", after the superseded `scroll: pane` plan): what it fixes, what it
+  gives up, and why per-pane scrolling is not owed. One paragraph only; nothing else
+  re-checked, so `last-trued` stays at 15 Oct. Anchors: `bristlenose/theme/templates/report.css`
+  (`html[data-embedded="true"]` overscroll rule); commits "experiment: no rubber-band
+  bounce in the mac app's webview" and "no webview bounce: mark the overscroll rule as
+  kept, not an experiment".
 - _2026-10-15_ — trued up the sidebar passages: the variants table gains a panel-header
   column and a Screens row, names `CodebookV2Sidebar` and the Signals lens, and records
   that Sessions has no web left panel on the Mac (closes S4); §"TOC sidebar" marked
@@ -290,6 +297,23 @@ Analysis's private wrapper (and its 24px double-gutter) dies; a future lens
 needing a fixed bottom panel gets the variant for free. Shadow/focus-ring
 clipping at the scroller edge is handled with the negative-margin + matching
 padding idiom the tag sidebar already uses.
+
+**No scroll bounce in the Mac app (kept 17 Dec 2026).** Because every lens
+scrolls the body and the side panels, rail, minimap and inspector are sticky
+inside it, WebKit's rubber-band at the top or bottom carried the whole webview
+as one sheet, chrome and all, beside a native sidebar that bounces on its own:
+the clearest tell that the window is a web view. `templates/report.css` sets
+`overscroll-behavior: none` on `html[data-embedded="true"]` and everything in
+it, so nothing in the web part bounces and a panel that reaches its end no
+longer hands the scroll on to the page. Browser and export keep their engine's
+default. Tried as an experiment on 6 Dec, kept by the owner on 17 Dec as the
+steadier app. What it gives up: the native ideal, where the lens content
+bounces and the chrome does not (Mail), needs each pane to be its own scroller
+with `overscroll-behavior: contain`, which reverses this section's body-scroll
+model, so it is not owed. If that geometry ever changes for another reason,
+every reader of the window's scroll position moves with it: `scrollToLand`,
+`Minimap`, `readingAnchor`, `useScrollSpy`, `useAnchorReporter`, the Discussion
+lens and the transcript page, plus keyboard paging and `print.css`.
 
 ### The h1 scheme (built 25 Jul, `5c611310`)
 

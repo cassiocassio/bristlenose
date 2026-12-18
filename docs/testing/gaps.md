@@ -188,6 +188,16 @@ would have failed its first CI run, which is the 3 Sep incident repeating one
 minor version later. The stamp now records which run produced the number, so the
 first question after a failure has an answer in the file.
 
+**At a ceiling of 0 the floor still bites, from the other side (16 Dec 2026).** A
+laxer release can no longer fool the ratchet, but a stricter one fails it on unchanged
+source. The push run on `ba6088636` resolved mypy 2.4.1 and passed. The scheduled run
+on the same commit, 17 hours later (`49885448606`), resolved **2.5.0** and found one
+new error: `routes/autocode.py` built its typed rows with `tuple(row)`, which 2.5.0
+reads as `tuple[object, ...]`. The fix was a `cast` in the code, not a ceiling edit.
+Until mypy is pinned exactly, expect each mypy release to turn up as a red scheduled
+run with no commit behind it. The first question is then "which mypy did this run
+resolve?" (`Successfully installed` in the job log).
+
 Two things the first real run taught, both worth more than the fix. The
 self-test's one environment-dependent case — `run()` inherited the process
 environment, so *"a CI-authority metric is skipped outside CI"* ran with

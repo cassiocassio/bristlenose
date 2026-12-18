@@ -7,7 +7,7 @@ import logging
 import math
 from collections.abc import Callable
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, field_validator, model_validator
@@ -997,7 +997,7 @@ def get_proposals(
         counted_quotes = analysis_quotes(db, project_id)
         counted = {q.id for q in counted_quotes}
         rows: list[_ProposalRow] = [
-            tuple(row) for row in proposals if row[0].quote_id in counted
+            cast(_ProposalRow, tuple(row)) for row in proposals if row[0].quote_id in counted
         ]
         listed = {row[0].quote_id for row in rows}
         speech = quote_times.speech_starts(

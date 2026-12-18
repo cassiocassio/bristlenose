@@ -141,7 +141,7 @@ sibling. Each cell is its own status check.
 | `gate-proofs` | Yes | A manual proof that a gate *can* fail ages; flags any older than 180 days |
 | `ratchet` | Yes | Numbers that may not rise (`docs/testing/ratchet.json`) |
 | `manpage` | Yes | `man/bristlenose.1` must match `__version__` |
-| `mypy` | **No** | 239 errors — a project, not a commit. Held at a ceiling by the ratchet instead of awaiting promotion |
+| `mypy` | **No** | The cell is soft, and the `ratchet` cell holds its count at a ceiling of 0, so a new error fails CI there. On 3 Sep 2026 it was 239 errors, a project rather than a commit, which is why it was ratcheted instead of awaiting promotion |
 
 ### supply-chain
 

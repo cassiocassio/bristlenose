@@ -439,6 +439,7 @@ struct AppKitUpgradeCopyScreens: UpgradeCopyScreens {
 
     func askPermission(for folder: URL) async -> URL? {
         let panel = NSOpenPanel()
+        panel.adoptHostAppearance()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false

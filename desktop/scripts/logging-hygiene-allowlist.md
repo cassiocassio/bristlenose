@@ -139,3 +139,15 @@ holds digests, not keys, and is not interpolated here either.
 The pattern pins the full call through its closing parenthesis.
 
 <!-- ci-allowlist: HYG-7 --> log\.notice\("llm-refusal \\\(line\.kind, privacy: \.public\) on \\\(provider\.rawValue, privacy: \.public\): this sidecar was not given that provider's key: not recorded"\)[[:space:]]*$
+
+## HYG-8 — the anonymise switch's state, not a credential
+
+`ServeManager.swift` (the anonymise push to a running serve) logs whether the
+switch is on or OFF at `privacy: .public` when the push is skipped because the
+serve has not yet given the app its token. The only interpolation is that
+two-way literal; the message says "token" because the absence of one is the
+reason, and the token itself is never in scope of the call.
+
+The pattern pins the full call through its closing parenthesis.
+
+<!-- ci-allowlist: HYG-8 --> log\.error\("anonymise push \(\\\(on \? "on" : "OFF", privacy: \.public\)\) skipped — no auth token"\)[[:space:]]*$

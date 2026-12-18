@@ -1210,7 +1210,7 @@ enum GroupedTabBoxProbe {
         host.frame.size = host.fittingSize
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
-        window.appearance = NSAppearance(named: .aqua)
+        window.appearance = AppAppearance.nsAppearance(for: "light")   // measured in light, always
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         defer { window.contentView = nil }

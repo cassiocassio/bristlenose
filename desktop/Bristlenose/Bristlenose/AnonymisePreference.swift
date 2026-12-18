@@ -95,7 +95,7 @@ extension AnonymisePreference {
         guard body["key"] as? String == "anonymise",
               let number = body["value"] as? NSNumber,
               CFGetTypeID(number) == CFBooleanGetTypeID() else {
-            anonymiseLog.debug("set-preference refused: \(String(describing: body["key"]), privacy: .public)")
+            anonymiseLog.debug("set-preference refused: \(String(describing: body["key"]), privacy: .private)")
             return false
         }
         defaults.set(number.boolValue, forKey: key)

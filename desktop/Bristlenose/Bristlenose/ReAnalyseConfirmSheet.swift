@@ -26,14 +26,15 @@ import SwiftUI
 /// about a real loss — implementing the picture literally while breaking its
 /// purpose. Added deliberately, 19 Aug 2026.
 ///
-/// **The buttons follow the HIG, and did not at first.** Cancel led *and* held
-/// `.defaultAction` while the confirm button carried `role: .destructive` —
-/// three departures with one cause. Apple's alert guidance: don't make Cancel
-/// the default; place the default on the trailing side; and reserve the
-/// destructive style for actions people did *not* deliberately choose, Empty
-/// Trash being their example of the case this sheet is in. Corrected 22 Aug
-/// 2026. Pixels before and after:
-/// `docs/mockups/reanalyse-sheet-pixels.html`.
+/// **The buttons.** Cancel leads and takes Escape; Re-analyse trails and takes
+/// Return, and Cancel is never the default (22 Aug 2026, pixels in
+/// `docs/mockups/reanalyse-sheet-pixels.html`). **Re-analyse is red when it
+/// destroys the researcher's work** (owner, 18 Dec 2026, like Calendar's
+/// "Delete Only This Event"): when the list counts something, or when the count
+/// could not be taken, since that may be a loss too. When the sheet only warns
+/// about cost (nothing counted, decision #314) it stays the blue default: red
+/// over nothing to lose would cry wolf. Only the colour changes; the order and
+/// the keys are the same either way.
 ///
 /// **No folder paths, no `--clean`, no mention of an output directory.** A
 /// researcher should never need a model of where Bristlenose keeps its working
@@ -94,6 +95,15 @@ struct ReAnalyseConfirmSheet: View {
     /// bug, or as a threat (N130, decision #314). Pure, so a test can hold it.
     static func drawsLossList(_ counts: CurationCounts) -> Bool {
         !counts.isEmpty
+    }
+
+    /// Whether the Re-analyse button is drawn red: something of the
+    /// researcher's would be lost, or the count failed and might hide a loss.
+    /// Not for a real zero, where the sheet only asks about cost. Pure, so a
+    /// test can hold it.
+    static func confirmIsDestructive(_ counts: CurationCounts?) -> Bool {
+        guard let counts else { return true }
+        return drawsLossList(counts)
     }
 
     /// One line per kind, zero-count kinds omitted — a "0 tags" line is noise
@@ -159,24 +169,25 @@ struct ReAnalyseConfirmSheet: View {
 
             HStack {
                 Spacer()
-                // Cancel leads and takes Escape. Deliberately NOT the default —
-                // the HIG's alert guidance says not to make Cancel the default
-                // button, and offers "give no button the default" as the way to
-                // stop people dismissing on Return without reading. It does not
-                // offer "put the default on Cancel", which is what this sheet
-                // did until 22 Aug 2026.
+                // Cancel leads and takes Escape, and is never the default: the
+                // HIG says not to make Cancel the default button. This sheet did
+                // until 22 Aug 2026.
                 Button(i18n.t("common.buttons.cancel"), action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                // The default, on the trailing side, and NOT destructive-styled.
-                // The researcher chose Re-analyse… from a menu, so this button
-                // performs their original intent — Apple's own Empty Trash case,
-                // where the convenience of Return-to-confirm outweighs restating
-                // that the action destroys. The destructive style is reserved
-                // for actions people did not deliberately choose.
-                // `AccountsSettingsView`'s Disconnect confirmation had already
-                // applied this rule; this sheet was the outlier of three.
-                Button(i18n.t("desktop.menu.project.reAnalyseConfirm"), action: onConfirm)
-                    .keyboardShortcut(.defaultAction)
+                // The default, trailing, on Return. Red when it destroys work
+                // (see the type's note); a custom sheet, so the red fill is
+                // asked for rather than left to the role, as in
+                // `DeleteSessionSheet`.
+                if Self.confirmIsDestructive(counts) {
+                    Button(i18n.t("desktop.menu.project.reAnalyseConfirm"),
+                           role: .destructive, action: onConfirm)
+                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
+                        .tint(.red)
+                } else {
+                    Button(i18n.t("desktop.menu.project.reAnalyseConfirm"), action: onConfirm)
+                        .keyboardShortcut(.defaultAction)
+                }
             }
             .padding(.top, 4)
         }

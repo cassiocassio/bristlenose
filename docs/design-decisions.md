@@ -486,8 +486,11 @@ revised 2 Feb 2024):
    sheet the role alone isn't relied on: ask for the fill
    (`role: .destructive`, `.keyboardShortcut(.defaultAction)`,
    `.buttonStyle(.borderedProminent)`, `.tint(.red)`), as `DeleteSessionSheet`
-   does. Re-analyse and Accounts ▸ Disconnect still follow the old reading and
-   are unrevisited.
+   does. Revisited the same day: Re-analyse is red when its list counts a loss
+   or the count could not be taken, and the blue default when it only warns
+   about cost (decision #314), the order and keys unchanged; Accounts ▸
+   Disconnect stays blue, because it removes only Bristlenose's saved sign-in
+   and nothing of the researcher's work.
 
 The Re-analyse sheet broke all three, and all three followed from breaking the
 first — `.keyboardShortcut(.defaultAction)` sat on Cancel, so the accent fill
@@ -496,8 +499,8 @@ Fixed in `ReAnalyseConfirmSheet.swift`.
 
 **Two confirmations already conformed and are the pattern to copy:**
 `ContentView.swift`'s Locate-error alert (default on the action) and
-`AccountsSettingsView.swift`'s Disconnect (destructive role deliberately
-omitted, with the Empty Trash reasoning in a comment). Both are native
+`AccountsSettingsView.swift`'s Disconnect (destructive role omitted; since
+18 Dec 2026 the reason is that nothing of the researcher's is lost). Both are native
 `.alert`s, so AppKit places their buttons. The Re-analyse sheet hand-rolls its
 row — which is how it drifted out of a convention it never opted into, and is
 the tell to watch for in any future custom sheet.

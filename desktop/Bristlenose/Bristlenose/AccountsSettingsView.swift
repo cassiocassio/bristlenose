@@ -103,11 +103,11 @@ struct AccountsSettingsView: View {
                 set: { if !$0 { pendingDisconnect = nil } }),
             presenting: pendingDisconnect
         ) { section in
-            // **No `role: .destructive`.** The researcher clicked Disconnect…;
-            // this button performs their original intent, and Apple reserves
-            // the destructive style for actions people did *not* deliberately
-            // choose — Empty Trash is their own counter-example. Dropping it
-            // also restores Return-to-confirm.
+            // **No `role: .destructive`.** Red is for a click that destroys the
+            // researcher's work (owner, 18 Dec 2026), and this one does not:
+            // it removes only Bristlenose's saved sign-in, and signing in again
+            // restores everything. So it stays the blue default on Return, and
+            // Cancel keeps Escape.
             Button(i18n.t("desktop.accounts.disconnectConfirm")) {
                 disconnect(section)
                 pendingDisconnect = nil

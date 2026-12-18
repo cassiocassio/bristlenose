@@ -27,6 +27,15 @@ struct ReAnalyseDecisionTests {
         #expect(ReAnalyseConfirmSheet.drawsLossList(CurationCounts(removedBadges: 1)))
     }
 
+    /// Owner, 18 Dec 2026: Re-analyse is red when it destroys work, and when
+    /// an unreadable count might hide a loss; blue when only cost is at stake.
+    @Test func theConfirmIsRedOnlyWhenWorkMayBeLost() {
+        #expect(ReAnalyseConfirmSheet.confirmIsDestructive(nil))
+        #expect(ReAnalyseConfirmSheet.confirmIsDestructive(CurationCounts(tags: 3)))
+        #expect(ReAnalyseConfirmSheet.confirmIsDestructive(CurationCounts(starredQuotes: 1)))
+        #expect(!ReAnalyseConfirmSheet.confirmIsDestructive(CurationCounts.none))
+    }
+
     @Test func theRebuildLineIsNeverDrawnForAZeroCountOfInterviews() {
         #expect(!ReAnalyseConfirmSheet.drawsRebuildLine(sessionCount: 0))
         #expect(ReAnalyseConfirmSheet.drawsRebuildLine(sessionCount: 1))

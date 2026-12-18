@@ -16,6 +16,7 @@ import { _resetExportCache } from "../utils/exportData";
 import { getUndoState, redo, resetUndoStore, undo } from "../contexts/UndoStore";
 import { resetSpeakerNameQueue } from "../utils/speakerNames";
 import { loadTapestryView, resetTapestryViews } from "../utils/tapestryScale";
+import { resetSignalWorkingStore, setSignalWorkingOpen } from "../contexts/SignalWorkingStore";
 
 // SessionsTable uses useNavigate (journey deep-links) — provide a Router.
 const render = (ui: Parameters<typeof rtlRender>[0]) =>
@@ -1857,6 +1858,17 @@ describe("the row's trash", () => {
       expect(container.querySelector(".bn-session-delete-reserved")).toBeNull();
     } finally {
       resetConditionStore();
+    }
+  });
+
+  it("is offered with the Signals metrics chart left open, a reading preference and not work", async () => {
+    mockFetchResponses();
+    setSignalWorkingOpen(true);
+    try {
+      render(<SessionsTable projectId="1" />);
+      expect(await screen.findByRole("button", { name: "Delete Session 2" })).toBeTruthy();
+    } finally {
+      resetSignalWorkingStore();
     }
   });
 });

@@ -92,7 +92,6 @@ const STRIP_POLL_LIMIT = 400;
 import { TapestryPlaygroundToggle } from "../components/TapestryPlaygroundToggle";
 import { Icon } from "../components/Icon";
 import { useActivityJobs } from "../contexts/ActivityStore";
-import { useSignalWorkingOpen } from "../contexts/SignalWorkingStore";
 // Dev-only (`serve --dev`): nudge the tapestry's type and padding along the existing ladders.
 const TapestryPlayground = lazy(() =>
   import("../components/TapestryPlayground").then((m) => ({ default: m.TapestryPlayground })),
@@ -243,10 +242,12 @@ export function SessionsTable({
   // Delete Session's browser confirmation; the Mac app draws its own sheet.
   const [deleting, setDeleting] = useState<{ id: string; number: number } | null>(null);
   // While a run, paid work or unfinished work is going on the study the trash isn't drawn
-  // (the mockup's busy frame); the server refuses then anyway.
+  // (the mockup's busy frame); the server refuses then anyway. Signals generating its cards
+  // is known only to its own page, so that case is the server's refusal, which says why.
+  // (`useSignalWorkingOpen` is the cards' metrics-chart preference, not work: gating on it
+  // hid the trash for good for anyone who left the chart open.)
   const runInProgress = useRunInProgress();
   const jobs = useActivityJobs();
-  const signalsWorking = useSignalWorkingOpen();
   const jobsBusy = [...jobs.values()].some((j) => j.type === "autocode" || j.type === "catchup");
   // The grid: read on open, again after a run (once more if that fails) and after a speaker
   // write. A superseded read never overwrites a newer one's answer, either way.
@@ -551,7 +552,6 @@ export function SessionsTable({
   const deleteBusy = !(
     !runInProgress &&
     !jobsBusy &&
-    !signalsWorking &&
     sessions.every((s) => (s.state ?? "readable") === "readable")
   );
   const askDelete = (sess: SessionResponse) => {

@@ -228,8 +228,11 @@ owner.
   field (`tests/fixtures/context-target-contract.json`). Delete Session… comes last, after the row's
   Open Transcript items, and is dimmed (no action) while `busy`.
 - **Busy** on the page is: a pipeline run in progress (the condition poll's `latest.state`,
-  `useRunInProgress`), an AutoCode or catch-up job in the activity store, Signals working, or any
-  row not yet readable. The trash is not drawn then, its box kept (`bn-session-delete-reserved`,
+  `useRunInProgress`), an AutoCode or catch-up job in the activity store, or any
+  row not yet readable. Signals generating its cards is not on the list: only the Signals page
+  knows it, so that case is the serve's refusal, whose alert says why. Until 18 Dec 2026 the list
+  read `useSignalWorkingOpen`, which is the cards' metrics-chart preference, not work: anyone who
+  left the chart open never saw the trash, on any study, across relaunches. The trash is not drawn then, its box kept (`bn-session-delete-reserved`,
   hidden) so the file cell doesn't reflow when the work ends; the serve refuses anyway. A run was
   missing from this list until 18 Dec 2026: past transcription every row is readable, so the trash
   showed and the serve refused with a bare "wasn't deleted".

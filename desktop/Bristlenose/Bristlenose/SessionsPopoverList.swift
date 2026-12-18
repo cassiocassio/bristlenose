@@ -336,7 +336,7 @@ final class SessionRowCellView: NSTableCellView {
     static let titleFont = NSFont.systemFont(ofSize: 13)           // SwiftUI .body on macOS
     static let nameFont = NSFont.systemFont(ofSize: 13)
     static let subtitleFont = NSFont.systemFont(ofSize: 10)        // SwiftUI .caption
-    /// The system's italic for the unnamed placeholder — the "PowerPoint title"
+    /// The system's italic for the unnamed placeholder — the "placeholder title"
     /// convention (`person-badge.css .unnamed`): muted colour alone does not
     /// survive palettes where muted is chromatic; the italic is the
     /// palette-independent half of the cue.

@@ -27,7 +27,7 @@ interface EditableTextProps {
   committedClassName?: string;
   /**
    * Shown (muted/italic via `placeholderClassName`) when the field is empty and
-   * not being edited — a display-only hint, like a PowerPoint title placeholder.
+   * not being edited — a display-only hint, like a slide's title placeholder.
    * It is never the edit buffer and never the commit baseline: clicking to edit
    * opens an empty field, and committing an untouched placeholder is a no-op.
    */

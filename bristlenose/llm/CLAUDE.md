@@ -27,7 +27,7 @@ def call_anthropic(prompt: str) -> str:
     ...
 ```
 
-The cost moves from boot to first-use, where the user is already engaged with the app. Same total work, vastly better perceived performance — Sketch / Linear / modern Photoshop pattern, not 2003-Photoshop "warming up your filters" pattern.
+The cost moves from boot to first-use, where the user is already engaged with the app. Same total work, vastly better perceived performance — the pattern modern apps use, not a splash screen "warming up" everything at launch.
 
 **Convention:** any new provider, any new heavy library, any new optional backend — defer the import. Module-top `import anthropic` in new code is a review reject.
 

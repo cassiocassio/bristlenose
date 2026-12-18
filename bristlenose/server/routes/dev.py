@@ -722,7 +722,7 @@ _CODEBOOK_LAB_HTML = r"""<!doctype html>
 </head>
 <body>
 <h1>Codebook lab <span class="pill">experiment</span></h1>
-<div class="muted">Ugly throwaway sandbox. Nothing is saved. The editable entry below is the same shape as a framework codebook (YAML). Real workflow/UX is TBD (Figma). Uses your configured LLM provider.</div>
+<div class="muted">Ugly throwaway sandbox. Nothing is saved. The editable entry below is the same shape as a framework codebook (YAML). Real workflow/UX is TBD. Uses your configured LLM provider.</div>
 <div class="warn">Manual tags are the default — you know what your tag means; the machine doesn't. <b>Rejecting</b> a proposed quote isn't a button: you <b>edit the entry</b> (tighten <i>apply when</i>, or add to <i>not this</i>) and press <b>Process again</b> to watch it drop out. Synthesise is just an optional starting draft.</div>
 
 <div class="wrap">

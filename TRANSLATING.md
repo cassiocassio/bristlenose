@@ -33,7 +33,7 @@ Start with **common**, **settings**, and **enums** — these are what users see 
 Weblate includes a project glossary with two kinds of terms:
 
 - **Apple standard terminology** — Save, Cancel, Delete, Settings, etc. must match the platform conventions for your language (sourced from [Apple's localisation resources](https://applelocalization.com/))
-- **QDA domain terms** — Codebook, Quotes, Sessions, Signals, Codes. These follow established conventions from ATLAS.ti, MAXQDA, and NVivo in each language
+- **QDA domain terms** — Codebook, Quotes, Sessions, Signals, Codes. These follow the terms qualitative researchers already use in each language
 
 The glossary prevents inconsistent translations of these standard terms.
 

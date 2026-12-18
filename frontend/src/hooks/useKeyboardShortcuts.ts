@@ -583,7 +583,7 @@ export function useKeyboardShortcuts({
 
       // \ or ⌘. / Ctrl+. — toggle both sidebars (quotes tab only).
       // `§` is an ISO-layout alias: it's the unmodified top-left key on Apple
-      // British and the closest thing a Mac has to Photoshop's Tab. It stays a
+      // British and the closest thing a Mac has to a hide-all-panels key. It stays a
       // web-layer alias rather than the advertised binding because US ANSI has
       // no § key at all (⌥6) — the menu advertises ⌘⌥\ (German layouts type \ as
       // ⇧⌥7, which `typedChar` accepts here, but the menu chord cannot be pressed).
@@ -634,7 +634,7 @@ export function useKeyboardShortcuts({
         }
       }
 
-      // / — focus search (the GitHub / Gmail key). In the Mac app the field is
+      // / — focus search (the web's usual search key). In the Mac app the field is
       // the native toolbar capsule and the web SearchBox is not rendered, so
       // `.search-input` is absent and focusSearchInput() would do nothing: ask
       // the shell instead, which focuses it as ⌘F does. The capsule is live on
@@ -710,7 +710,7 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // j/k — the DOM-order list cursor (Gmail / GitHub / Linear lineage).
+      // j/k — the DOM-order list cursor (the usual web list-cursor keys).
       // Deliberately *not* geometric: these mean "next item in reading order"
       // whatever the layout, and they're what the native Quotes menu's
       // Next/Previous Quote drive. Two coherent models, not one compromised

@@ -1,6 +1,6 @@
 ---
 status: partial
-last-trued: 2026-10-18 (ninth pass — Zoom on a Pro account: first fetch, and the fixes it and a review drove)
+last-trued: 2026-12-18 (tenth pass, Zoom's review status only: approved and shipped; the rest stands as of 2026-10-18)
 trued-against: HEAD@main 2878f68e
 ---
 
@@ -884,7 +884,7 @@ So the order stands as **Teams → Zoom → Meet**, on unchanged reasoning — T
   and no Pro account to test on (status note, 4 Sep 2026) — then Google, no longer conditional (§5).
   _Superseded 17 Oct 2026:_ Zoom is a Diagnostics beta, registered with Development credentials,
   review not yet submitted, and signed in live on a Basic account; a Pro account is still needed
-  to fetch a recording (status note, 17 Oct 2026).
+  to fetch a recording (status note, 17 Oct 2026). _Corrected 18 Dec 2026:_ Zoom approved the beta share on 9 Nov (the Production client ID went into the bundle; commit "zoom import: the production public client id in the bundle, now zoom has approved the beta share"), and Zoom import shipped on for everyone on 19 Nov ("zoom import ships on for everyone"). The owner reports every Zoom submission made and approved (18 Dec 2026).
 
 **Three changes from the 28 Jul staircase**, all from the 14 Aug pass:
 
@@ -1398,7 +1398,7 @@ must comply with a Brand Guidelines and Partner Guide obtained from
 `brand@zoom.us`. ~~Today's exposure is nil — the menu item is withheld behind
 `BristlenoseFlags.cloudImportZoom` —~~ _Corrected 17 Oct 2026:_ the exposure is
 no longer nil — Zoom is offered to anyone with the Diagnostics menu on (`3f91d03c`),
-and is kept out of the docs, the About page and release notes until Zoom's review —
+and is kept out of the docs, the About page and release notes until Zoom's review (_Corrected 18 Dec 2026:_ Zoom approved the beta share on 9 Nov (the Production client ID went into the bundle; commit "zoom import: the production public client id in the bundle, now zoom has approved the beta share"), and Zoom import shipped on for everyone on 19 Nov ("zoom import ships on for everyone"). The owner reports every Zoom submission made and approved (18 Dec 2026). The store-listing gate has allowed naming Zoom import since then, commit "store-listing gate: a description may name Zoom import now that it ships on for everyone") —
 but the claim should be corrected before anyone builds on it. **Do not build a Zoom sign-in button on the assumption that
 a spec exists to comply with.** Either ask Zoom in writing or ship a
 vendor-neutral button with the name in text.
@@ -1503,9 +1503,9 @@ Service (Zoom Marks clause) and `brand.zoom.com`.
   - **Microsoft Publisher Verification** — free, and "verified in minutes" once the business-identity check clears; that check is the slow part. It gates consent from tenants other than our own, so Teams import is not broken today, it is un-shippable to anyone else.
   - **Google sensitive-scope verification** — also free (no assessment, no assessor, no fee) but **weeks** of review, justification and a demo video, because the listing needs a Calendar events scope (`calendar.events.owned.readonly` since 2 Nov 2026, narrowed from `calendar.events.readonly`) and the Meet conference-records scope and both are sensitive (`5cf82309`).
 
-  - **Zoom app review** — _added 17 Oct 2026._ Not submitted. Until it clears, the Development credentials sign in the owner's own account and may fail for anyone else. The review asks for a technical design document, scope minimisation, OWASP Top 10 testing and manual penetration testing (§5).
+  - **Zoom app review** — _added 17 Oct 2026._ Not submitted. _Corrected 18 Dec 2026:_ Zoom approved the beta share on 9 Nov (the Production client ID went into the bundle; commit "zoom import: the production public client id in the bundle, now zoom has approved the beta share"), and Zoom import shipped on for everyone on 19 Nov ("zoom import ships on for everyone"). The owner reports every Zoom submission made and approved (18 Dec 2026). Until it clears, the Development credentials sign in the owner's own account and may fail for anyone else. The review asks for a technical design document, scope minimisation, OWASP Top 10 testing and manual penetration testing (§5).
 
-  So they are one item to start, not two — and **Google sets the date**, being the longer pole by an order of magnitude. Neither is started, and nor is Zoom's (17 Oct 2026).
+  So they are one item to start, not two — and **Google sets the date**, being the longer pole by an order of magnitude. Neither is started, and nor is Zoom's (17 Oct 2026). _Corrected 18 Dec 2026:_ Zoom approved the beta share on 9 Nov (the Production client ID went into the bundle; commit "zoom import: the production public client id in the bundle, now zoom has approved the beta share"), and Zoom import shipped on for everyone on 19 Nov ("zoom import ships on for everyone"). The owner reports every Zoom submission made and approved (18 Dec 2026).
 - **Microsoft Publisher Verification is a prerequisite** (§3) — a Partner Center account and a verified domain, not just a form. **One precondition worth checking before starting rather than after:** Microsoft's own requirements say apps registered *using a Microsoft account* cannot be publisher-verified. If our Entra registration was made with an MSA rather than a work account in the tenant, it must be re-registered with a **new client ID** — free today, since no client ID is baked into anything in `desktop/`, and expensive the moment a cohort tester holds a stored grant. _18 Oct 2026: the ID is now baked (§9's status block), so this check moved from cheap to costly. **Confirmed the same day** on the registration's Overview page: its directory is the `bristlenose.onmicrosoft.com` tenant, and the page offers *Add MPN ID to verify publisher*, which it does not offer a personal-account registration. No re-registration is needed; the remaining gate is Publisher Verification itself._
 - Three APIs that will change underneath us.
 - ~~**i18n — now realised debt, not a future cost.** The shipped window is hardcoded English throughout.~~ **Paid, 16 Aug 2026 (`49ec8a50`)** — 120 `desktop.cloudImport.*` keys across the 21 full locale directories, CLDR plurals on the count-bearing strings, `zh-Hant-HK` inheriting rather than pinned. Two vendor-mandated button strings remain, and §9a says to look those up rather than machine-translate them. _**Reopened and closed the same day, 18 Aug 2026.** Settings ▸ Accounts shipped hardcoded English throughout — 20 strings plus the pane title, the only one of six Settings tabs not reading `i18n.t` — and was paid by `d0478b15`: 21 `desktop.accounts.*` keys across all 21 full locales. [i18n-defects.md](i18n-defects.md) rows 1–2 struck._

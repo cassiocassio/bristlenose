@@ -1973,8 +1973,8 @@ struct ContentView: View {
                         // get twelve windows and one or two serves — the rest
                         // start when you look at them. Which is why the folder
                         // command needs no "are you sure" dialog counting
-                        // servers at you: Finder, InDesign and Photoshop all let
-                        // you select-all-and-open without a word, and the cost
+                        // servers at you: Finder lets you select-all-and-open
+                        // without a word, and the cost
                         // should be ours to manage.
                         //
                         // `design-workspace.md`'s memory model already said this

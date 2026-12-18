@@ -514,7 +514,7 @@ _GMEET_TAIL_RE = re.compile(
 # normalise differently and become **two sessions**: the video re-transcribed by
 # Whisper, and a phantom media-less session holding the transcript.
 #
-# That is the exact workflow it breaks. Neither Dovetail nor Marvin trusts the
+# That is the exact workflow it breaks. Research tools generally don't trust the
 # platforms' transcripts either — everyone reprocesses — but a researcher who
 # fetches the Teams transcript by hand gets *accurate speaker names* out of it,
 # which is a real time saver and the reason to do it at all. Splitting the pair

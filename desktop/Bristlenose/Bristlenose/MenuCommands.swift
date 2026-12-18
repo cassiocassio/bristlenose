@@ -26,7 +26,7 @@ import WebKit
 ///
 /// Menu item labels are translated via `I18n` (reads from shared JSON locale files).
 /// `CommandMenu` titles stay in English — SwiftUI resolves `LocalizedStringKey`
-/// from `.lproj` bundles, not runtime JSON. Matches ATLAS.ti/MAXQDA precedent.
+/// from `.lproj` bundles, not runtime JSON.
 struct MenuCommands: Commands {
     let serveManager: ServeManager
     let projectIndex: ProjectIndex
@@ -1996,7 +1996,7 @@ private struct VideoMenuContent: View {
     /// with the report in front ← → would stop moving through quotes and Space
     /// would stop typing spaces. The player has no text to type into. Chosen
     /// 29 Sep 2026: ← → 5 s and ⌥← ⌥→ 30 s (QuickTime's arrows, the player's
-    /// own jumps), YouTube's ⇧, ⇧. for speed and C for subtitles (no Mac
+    /// own jumps), the web video players' ⇧, ⇧. for speed and C for subtitles (no Mac
     /// player has a well-known key for them), Space, and fn-F for full screen
     /// like the rest of the app. Volume has the Mac's own keys. player.html
     /// binds the same keys for the browser.

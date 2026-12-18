@@ -1440,7 +1440,7 @@ The Analysis lens is called Signals, its cards were redrawn, and PII redaction f
 - **The report keeps its reading measure when the window narrows.** Panels give way in a deliberate order — the Mac sidebar first — instead of squeezing the text.
 - **Provider defaults are current again.** ChatGPT moves off a May-2024 model, Gemini's two picker models are retired for new users (the default was already broken), and Claude's default returns to the model that passes our tool schema on real transcripts. ChatGPT requests now use structured outputs, so the response shape is guaranteed rather than asked for.
 - **Doctor stops blaming your Python version for a corrupt model pack.**
-- **Better words in more places.** The codebook is `kod kitabı` in Turkish — the term MAXQDA's own Turkish UI uses — and stops reading as a person rather than a book in Russian and Ukrainian. The Codes menu no longer says "Install Codebook" in twenty languages that never wanted it.
+- **Better words in more places.** The codebook is `kod kitabı` in Turkish — the term Turkish researchers already use — and stops reading as a person rather than a book in Russian and Ukrainian. The Codes menu no longer says "Install Codebook" in twenty languages that never wanted it.
 - **Settings ▸ AI sizes to the provider you picked** instead of holding a fixed height for the tallest one.
 
 **Fixed**
@@ -1778,7 +1778,7 @@ A large release — codebooks you can switch on and off, a shareable offline rep
 
 **0.14.1** — _24 Mar 2026_
 
-- French, German, Korean locales — machine-translated across all 8 namespace files, cross-checked against Apple and ATLAS.ti glossaries
+- French, German, Korean locales — machine-translated across all 8 namespace files, cross-checked against Apple's glossaries and established research terminology
 - Contextual left-panel labels — desktop toolbar shows Contents/Codes/Signals per tab
 - Tags sidebar shortcut (`⌘⌥T`), keyboard shortcuts design doc
 

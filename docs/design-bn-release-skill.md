@@ -158,6 +158,10 @@ as big ones, and bullets narrated the investigation. Aim for about 60% of that.
   most one sentence. A significant one gets two to four.
 - **Keep caveats a user acts on** — what isn't covered yet, whether existing
   projects need re-running.
+- **Name no competitor.** Not as the source of a term or as a comparison;
+  "the term Turkish researchers already use", not "the term MAXQDA uses".
+  Integrations we offer are named as usual (`docs/glossary.md` §"Other
+  products' names").
 - **No rhetorical beats.** No "Worse, …", "That cost more than disk.", or
   principles stated for their own sake ("identity is proven rather than guessed").
 

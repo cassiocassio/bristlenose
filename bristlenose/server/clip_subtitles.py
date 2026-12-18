@@ -206,7 +206,7 @@ def _split_cjk(chunk: str) -> list[str]:
 
     Latin text is returned whole. Japanese and Chinese become one character
     each, with a run of Latin letters or digits inside them kept whole
-    (``Figmaで`` → ``Figma``, ``で``), closing punctuation joined to the
+    (``PDFで`` → ``PDF``, ``で``), closing punctuation joined to the
     character before and an opening bracket to the character after.
     """
     if not _CJK_CHAR.search(chunk):

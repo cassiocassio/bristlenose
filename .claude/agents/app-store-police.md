@@ -243,6 +243,7 @@ Cite the **exact section number** on every finding. Reviewers do this, so you do
 - Description doesn't mention features that aren't in the build
 - No beta language ("coming soon", "in beta") in release metadata
 - No competitor names in keywords (gets §2.3.7'd)
+- No competitor names in the bundle either: strings, codebooks, prompts, or comments in bundled source (§5.2.1, other companies' trademarks). Names of integrations we offer are fine. The house rule and examples are in `docs/glossary.md` §"Other products' names". Grep the bundle's text for Dovetail, Marvin, Condens, NVivo, ATLAS.ti and MAXQDA before upload; "in Dovetail" shipped in the 0.49.0 store build's default codebook
 
 ### §2.5.1 — Non-public APIs
 - Private symbols from system frameworks? Rejected — and ASC's scan reads **every** Mach-O, so a vendored wheel's `.so`/`.dylib` that imports an unused private AppKit or Foundation symbol fails the upload as surely as your own call. Every C symbol carries a leading `_` in Mach-O, so the underscore proves nothing: list each bundled library's imports from Apple frameworks (`nm -u -m "$lib" | grep -E 'from (AppKit|Foundation|CoreFoundation|Accelerate)'`) and check them against the public SDK headers. Accelerate is the one that has actually bitten: plain BLAS names from scipy rejected build 7297 (BOT § Mach-O sanity has the check). Prune a stack the app never uses (a GUI toolkit carried in by the interpreter is the usual one) rather than calling it dead code.

@@ -65,8 +65,8 @@ enum SidebarToggle {
 /// projects column (native) and the two web panels (Contents/Tags), which
 /// otherwise take three separate keystrokes.
 ///
-/// Lineage is Photoshop's Tab rather than Figma's Show/Hide UI: Figma can get
-/// away with a bare toggle because its panels are always both present, whereas
+/// This is a hide-all that remembers, not a bare toggle: a bare toggle works
+/// only when both panels are always present, whereas
 /// here mixed arrangements are normal, so hiding **stashes** and showing puts
 /// back what you had. The stash for the web pair lives in `SidebarStore`; the
 /// projects column deliberately has none — it is binary, and "Show All

@@ -490,10 +490,10 @@ export function anySidebarOpen(): boolean {
  * Close both content sidebars, remembering the arrangement so
  * `showAllSidebars()` can put back exactly what was there.
  *
- * The stash is what makes this a Photoshop-style hide-all rather than a plain
+ * The stash is what makes this a hide-all that remembers rather than a plain
  * toggle. Without it, "TOC open, tags closed → hide → show" hands back BOTH —
- * you gain a sidebar you never had. Figma gets away with a bare toggle because
- * its panels are always both present; mixed arrangements are the norm here.
+ * you gain a sidebar you never had. A bare toggle works only when both panels
+ * are always present; mixed arrangements are the norm here.
  *
  * No-ops when nothing is open, so a stray second Hide can't overwrite a good
  * stash with an empty one.

@@ -110,6 +110,12 @@ Flag deviations — these terms were researched from ATLAS.ti, MAXQDA, and
 academic QDA literature. "Verbatim" for French quotes is especially important
 (not "citations").
 
+Researching terms in those tools is fine. **Writing their names where a translator
+or user reads them is not**: flag a competitor's name in a locale string, a
+`glossary.csv` note, or `TRANSLATING.md`, and suggest "established QDA convention"
+instead. Keep the detailed evidence in `docs/i18n-reviews/`, which does not ship
+(`docs/glossary.md` §"Other products' names").
+
 Also check:
 - Badge sentiment translations match the canonical list (frustration,
   confusion, delight, trust, indifference, resignation, curiosity)

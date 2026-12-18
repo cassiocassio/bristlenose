@@ -158,7 +158,7 @@ groups:
           The participant explicitly references other products or general
           expectations about how software works. Look for "I expected the
           cart to be in the top right like on every other site," "in
-          Gmail you can just," "usually there's a search bar at the top,"
+          my email you can just," "usually there's a search bar at the top,"
           "every other app lets you swipe to delete," "I assumed it would
           work like [other product]."
         not_this: >

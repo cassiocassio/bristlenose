@@ -139,7 +139,7 @@ PII redaction is **opt-in** and available from the command line: enable it with 
 
 Person names in clear context (~90% recall), email addresses, phone numbers in standard formats, credit card numbers, US Social Security numbers, UK NHS numbers, IBAN codes, and IP addresses.
 
-**Deliberately excluded:** location names — redacting these destroys research data (e.g. "Oxford Street IKEA" becomes "[ADDRESS] IKEA").
+**Deliberately excluded:** location names — redacting these destroys research data (e.g. "the shop on Oxford Street" becomes "the shop on [ADDRESS]").
 
 ### What PII redaction misses
 

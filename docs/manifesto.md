@@ -10,9 +10,9 @@ Not because people don't value it. Because the tooling assumes you're either a f
 
 **The professional UXR tool market has bifurcated:**
 
-On one side: enterprise SaaS platforms (Dovetail, UserTesting, Medallia, Qualtrics) that take months to get through procurement, cost per-seat prices that assume dedicated research teams, try to own all your user data, and bundle every CX/NPS/survey feature imaginable. Even a 10-person research team at a bank spends months getting approval.
+On one side: enterprise SaaS platforms that take months to get through procurement, cost per-seat prices that assume dedicated research teams, try to own all your user data, and bundle every CX/NPS/survey feature imaginable. Even a 10-person research team at a bank spends months getting approval.
 
-On the other side: nothing. The PM does three interviews, takes notes in Google Docs, maybe drops quotes into a Miro board, and that's "the research." Not because they're lazy or don't care — because the gap between free-form notes and proper analysis tooling is a cliff, not a ramp.
+On the other side: nothing. The PM does three interviews, takes notes in a doc, maybe drops quotes onto a whiteboard, and that's "the research." Not because they're lazy or don't care — because the gap between free-form notes and proper analysis tooling is a cliff, not a ramp.
 
 ## What got lost
 
@@ -22,7 +22,7 @@ You read the transcript. You pick a quote. You handwrite it onto a sticky note. 
 
 Then you look at a wall of 1,000 stickies and your brain knows where to put it — because your motor system, your spatial reasoning, and your semantic understanding were all engaged simultaneously while you wrote. That's not a metaphor. That's embodied cognition. The friction was the feature.
 
-Digital tools lost all of this. Highlight a quote in Dovetail, drag it to a tag. You've moved text from one container to another. You haven't *thought* about it. The grunt work disappeared, but so did the thinking that was hidden inside the grunt work.
+Digital tools lost all of this. Highlight a quote in a research tool, drag it to a tag. You've moved text from one container to another. You haven't *thought* about it. The grunt work disappeared, but so did the thinking that was hidden inside the grunt work.
 
 Stickies and Sharpies were a better methodology in every way — except that the result wasn't a shareable digital artefact. It didn't persist, didn't travel, and couldn't be "collaborated" on. So it died.
 

@@ -19,7 +19,7 @@ author_bio: >
   Research Leaders codebooks (Garrett, Norman), which focus on designed
   artefacts and specific interaction-design theories, these tags
   reflect the practical vocabulary used by working UX researchers on
-  sticky notes, in Dovetail, and in affinity diagrams.
+  sticky notes and in affinity diagrams.
 
 author_links: []
 
@@ -583,8 +583,8 @@ groups:
           The participant describes learning through trial and error,
           exploration, or improvisation. Look for "I taught myself,"
           "I just played around until," "I figured it out by,"
-          "nobody showed me," "I watched YouTube videos," "I googled
-          it."
+          "nobody showed me," "I watched some videos," "I looked
+          it up."
         not_this: >
           If other people helped, consider social influence. If formal
           training was involved, this tag doesn't apply. Self-taught

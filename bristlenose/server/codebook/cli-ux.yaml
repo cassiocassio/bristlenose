@@ -101,7 +101,7 @@ groups:
       - name: search-engine-fallback
         definition: >
           The participant gives up on first-party docs and searches the
-          open web — Stack Overflow, blog posts, AI chat, GitHub issues.
+          open web — Q&A sites, blog posts, AI chat, issue trackers.
         apply_when: >
           The participant opens a browser tab and types the command name,
           error message, or task description into a search engine. Often
@@ -475,16 +475,16 @@ groups:
 
       - name: llm-as-docs
         definition: >
-          The participant uses an LLM (ChatGPT, Claude, Copilot, local
-          model) as the primary documentation surface — instead of, or
+          The participant uses an LLM (a chat assistant, an editor's
+          built-in assistant, a local model) as the primary documentation surface — instead of, or
           before, the tool's own docs.
         apply_when: >
           The participant alt-tabs to a chat interface, types the task
           or error message into an LLM, and runs the returned command.
           Includes IDE-integrated LLMs that surface commands.
         not_this: >
-          Search-engine-fallback is the older pattern (Stack Overflow
-          via Google). LLM-as-docs is specifically the conversational
+          Search-engine-fallback is the older pattern (a Q&A site
+          via a search engine). LLM-as-docs is specifically the conversational
           surface. Worth separating because the failure modes are
           different (hallucinated flags, outdated syntax).
 
@@ -494,7 +494,7 @@ groups:
           source community for help instead of (or after) consulting
           docs.
         apply_when: >
-          The participant says "let me ask in Slack," opens a forum
+          The participant says "let me ask in the team chat," opens a forum
           post, comments on a GitHub issue, or describes a past
           incident resolved by asking someone.
         not_this: >
@@ -543,7 +543,7 @@ groups:
           The participant pastes a token into a command, then thinks
           about whether it's now in shell history. Or wrestles with
           `--password-stdin`, `read -s`, GPG-encrypted env files,
-          1Password CLI shims.
+          password-manager CLI shims.
         not_this: >
           Generic credential setup isn't this — it's onboarding. The
           tag is about friction or anxiety at the secret-handling

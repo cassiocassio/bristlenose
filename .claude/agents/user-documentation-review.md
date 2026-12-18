@@ -123,6 +123,12 @@ For each `help.*`, `configReference.*`, and `export.*` key in English:
 # Check 5: Accuracy and staleness
 
 Flag:
+- **Competitor or other product names used as a reference point (major).**
+  Another product may be named only for an integration we offer, a provider we
+  call, or a format we match so our output works there. Flag "in Dovetail",
+  "MAXQDA's term", "like Photoshop's Tab" and the like, in docs, release notes,
+  codebooks, locale strings and shipped code comments. Rule and rewrites:
+  `docs/glossary.md` §"Other products' names".
 - Claims about feature counts that may have changed ("7 sentiment
   categories" — verify against enums.json)
 - Version numbers that may be stale

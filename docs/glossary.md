@@ -81,6 +81,25 @@ Fixed taxonomy. Do not add new categories without research justification.
 | **Ollama** | Local, local models (as a proper noun) | `"ollama"` / `"local"` | "Ollama" when referring to the tool. "Local models" or "local (Ollama)" when describing the mode. |
 | **any-llm** | AnyLLM, Any-LLM, any_llm, anyllm (in prose) | `"anyllm"` | Mozilla AI's library, lowercase as its makers write it, also at the start of a sentence. Name it only where the thing meant is the library (the provider option, install, credit). An account, a key or a bill belongs to the provider behind it: "Mistral rejected the key", never "any-llm rejected the key". |
 
+### Other products' names (competitors, tools, trademarks)
+
+**Name another product only when Bristlenose works with it, and the name tells the reader something they can use.** That covers:
+
+- **an integration we offer**: Miro, FigJam, the Figma plugin, Zoom, Teams, Meet;
+- **a provider we call**: Claude, ChatGPT, Gemini, Ollama;
+- **a format or behaviour we match so our output works there**, where the name explains why we chose it: "a CSV that pastes into Miro, Mural or Lucidspark", "Otter and Rev number speakers past nine", "a WhatsApp video is named by when the message was sent", "iCloud, Dropbox and OneDrive placeholders".
+
+**Never as a reference point.** Dovetail, Marvin, Condens, NVivo, ATLAS.ti, MAXQDA and their peers, and any other product named only for comparison or precedent ("like Photoshop's Tab", "the Gmail key", "Figma gets away with…"). Naming one, even approvingly, implies we offer the same thing or modelled ourselves on it, and it uses someone else's trademark in our product. Describe the practice instead:
+
+| Don't write | Write |
+|---|---|
+| the vocabulary researchers use in Dovetail | the vocabulary working UX researchers use |
+| the term MAXQDA's Turkish UI uses | the term Turkish researchers already use |
+| ATLAS.ti/MAXQDA convention | established QDA convention |
+| YouTube's ⇧, ⇧. keys | the speed keys web video players use |
+
+**Where it applies:** everything that ships or that a user, translator or reviewer reads: the app, CLI, codebooks, LLM prompts, locale strings and `glossary.csv` notes, store metadata, README, CHANGELOG, SECURITY, TRANSLATING, the website, **and code comments in `bristlenose/`, `frontend/src/` and `desktop/`, which ship in the bundle**. Apple's own apps are the platform, not competitors, so "Finder's shape" or "the Final Cut precedent" may stay. Prior-art research in `docs/design-*.md`, `docs/research/` and `experiments/` may name anyone: it never ships. Found 18 Dec 2026, when "in Dovetail" in the default UXR codebook went out in the 0.49.0 store build.
+
 ---
 
 ## Platforms, vendors and architectures

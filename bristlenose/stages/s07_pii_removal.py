@@ -465,8 +465,8 @@ _ENTITY_MAP: dict[str, str] = {
     "EMAIL_ADDRESS": "[EMAIL]",
     # NOTE: We intentionally omit LOCATION. Presidio's LOCATION fires on any
     # named place (cities, shops, landmarks) which is almost never PII in
-    # user-research transcripts and destroys valuable data ("Oxford Street
-    # IKEA" → "[ADDRESS] IKEA"). The ADDRESS entity below catches structured
+    # user-research transcripts and destroys valuable data ("the shop on
+    # Oxford Street" → "the shop on [ADDRESS]"). The ADDRESS entity below catches structured
     # postal addresses, which *are* PII.
     "ADDRESS": "[ADDRESS]",
     "CREDIT_CARD": "[CARD]",

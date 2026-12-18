@@ -2858,8 +2858,8 @@ final class SidebarOutlineController: NSViewController, NSOutlineViewDataSource,
 
     private func buildFolderMenu(_ menu: NSMenu, folderID id: UUID) {
         // Plural, Safari's shape for a bookmark folder — and **no confirmation**,
-        // deliberately. Researchers select-all-and-open in Finder, InDesign and
-        // Photoshop without being asked, and a dialog counting servers at them
+        // deliberately. Researchers select-all-and-open in Finder without being
+        // asked, and a dialog counting servers at them
         // would offload our resource management onto them. Lazy sidecar start is
         // what makes it honest: twelve windows, one or two serves, the rest
         // starting when they are looked at.

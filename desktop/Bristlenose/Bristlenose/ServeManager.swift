@@ -227,7 +227,7 @@ final class ServeManager: ObservableObject {
     /// route and for the same reason as `onScreensProgress`. Called only with
     /// an answer: the preference off, or what the serve said. A serve that is
     /// not running (a restart, a boot) says nothing, so a window on the Screens
-    /// lens is not moved off it by an Anonymise restart.
+    /// lens is not moved off it by a settings restart.
     var onScreensAvailability: ((Bool) -> Void)?
 
     /// Bearer token for localhost API access control.
@@ -348,6 +348,59 @@ final class ServeManager: ObservableObject {
             } else if status != 200 || echoed != readable {
                 Self.scopeLog.error(
                     "agent-scope PUT not honoured — status=\(status, privacy: .public) echoed=\(String(describing: echoed), privacy: .public) wanted=\(readable, privacy: .public)")
+            }
+        }.resume()
+    }
+
+    /// Where `setAnonymise` sends its PUT: on the terms of `agentScopeURL`, and
+    /// never to an external server. That one is a developer's own CLI serve,
+    /// not hosted, so the PUT would write the CLI's `preferences.json`; the two
+    /// channels' stores do not sync (docs/design-user-preferences.md).
+    var preferencesURL: URL? {
+        if case .external? = mode { return nil }
+        guard case .running(let port) = state, process != nil else { return nil }
+        return URL(string: "http://127.0.0.1:\(port)/api/preferences")
+    }
+
+    /// The PUT `setAnonymise` sends, apart so a test can read it.
+    nonisolated static func anonymiseRequest(url: URL, token: String, on: Bool) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["anonymise": on])
+        return request
+    }
+
+    /// Did the serve take the value? A 200 whose echo resolves to what was sent.
+    nonisolated static func anonymiseHonoured(status: Int, data: Data?, wanted: Bool) -> Bool {
+        let echoed = data
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            .flatMap { $0["anonymise"] as? Bool }
+        return status == 200 && echoed == wanted
+    }
+
+    /// Tell this serve the Anonymise preference (`PUT /api/preferences`). A
+    /// hosted serve records the pushed value, which wins over the start-time
+    /// `BRISTLENOSE_MCP_ANONYMISE`, so a change reaches its exports and its
+    /// agents without a restart. Modelled on `setAgentScope`: loud on a missing
+    /// token and on an echo that disagrees, because a serve left on "names
+    /// included" after the researcher chose otherwise is the failure this call
+    /// exists to prevent. It self-heals: every fleet sync re-pushes.
+    func setAnonymise(_ on: Bool) {
+        guard let url = preferencesURL else { return }
+        guard let token = authToken else {
+            log.error("anonymise push (\(on ? "on" : "OFF", privacy: .public)) skipped — no auth token")
+            return
+        }
+        let request = Self.anonymiseRequest(url: url, token: token, on: on)
+        URLSession.shared.dataTask(with: request) { data, response, error in
+            let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+            if let error {
+                Self.scopeLog.error("preferences PUT failed: \(error.localizedDescription, privacy: .public)")
+            } else if !Self.anonymiseHonoured(status: status, data: data, wanted: on) {
+                Self.scopeLog.error(
+                    "preferences PUT not honoured — status=\(status, privacy: .public) wanted anonymise=\(on, privacy: .public)")
             }
         }.resume()
     }

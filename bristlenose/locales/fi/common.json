@@ -296,8 +296,10 @@
     "heading": "Vie raportti",
     "subtitle": "Luo itsenäisen raportin, jonka kuka tahansa voi avata selaimessa. Vastaanottajat voivat katsella ja hakea, mutta eivät muokata.",
     "languageLabel": "Kieli:",
-    "anonymise": "Poista osallistujien nimet nimikkeistä",
-    "anonymiseHint": "Poistaa nimet metatiedoista, tiedostonimistä ja puhujanimikkeistä. Säilyttää osallistujakoodit (p1, p2). Moderaattorien nimet säilytetään. Sitaattitekstin sisällä mainittuja nimiä EI poisteta.",
+    "anonymise": "Anonymisoi",
+    "anonymiseHint": "Poista osallistujien nimet",
+    "namesRemoved": "Osallistujien nimet poistettu",
+    "namesIncluded": "Osallistujien nimet mukana",
     "exporting": "Viedään…",
     "exportFailed": "Vienti epäonnistui",
     "revealFailed": "Kansiota ei voitu näyttää.",
@@ -366,7 +368,6 @@
       "copyFailed": "Kuvakaappauksia ei voitu kopioida leikepöydälle.",
       "none": "Vietäviä näyttöjä ei vielä ole"
     },
-    "savePanelMessage": "Valitse, mihin raportti tallennetaan.",
     "saveFailedAlert": "Vientiä ei voitu tallentaa."
   },
   "miro": {

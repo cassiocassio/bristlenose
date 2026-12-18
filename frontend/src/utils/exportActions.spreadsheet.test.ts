@@ -10,7 +10,7 @@ function downloadUrl(format: "csv" | "xlsx"): URL {
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
     href = this.href;
   });
-  saveQuotesSpreadsheet(1, ["q-p1-10"], ((k: string) => k) as never, false, format);
+  saveQuotesSpreadsheet(1, ["q-p1-10"], ((k: string) => k) as never, format);
   return new URL(href);
 }
 
@@ -20,6 +20,10 @@ describe("saveQuotesSpreadsheet", () => {
     expect(url.pathname).toBe(`/api/projects/1/export/quotes.${format}`);
     expect(url.searchParams.get("lang")).toBe(i18n.language);
     expect(url.searchParams.get("lang")).toBeTruthy();
+  });
+
+  it("never sends anonymise: the server applies the researcher-wide preference", () => {
+    expect(downloadUrl("csv").searchParams.has("anonymise")).toBe(false);
   });
 
   it("still sends the quotes and the headings", () => {

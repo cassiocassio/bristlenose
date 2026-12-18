@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ExportDialog } from "../ExportDialog";
 import i18n from "../../i18n";
+import { _resetAnonymiseForTests, applyHostAnonymise } from "../../contexts/AnonymiseStore";
 
 vi.mock("../../utils/exportData", () => ({ isExportMode: vi.fn(() => false) }));
 
@@ -15,6 +16,7 @@ describe("ExportDialog", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en");
     hrefs = [];
+    _resetAnonymiseForTests();
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
       hrefs.push(this.getAttribute("href") ?? "");
     });
@@ -38,5 +40,24 @@ describe("ExportDialog", () => {
     render(<ExportDialog open onClose={vi.fn()} />);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter" });
     expect(hrefs).toHaveLength(1);
+  });
+
+  it("states which way names go in place of a checkbox, and leaves the choice to the server", () => {
+    applyHostAnonymise(true);
+    render(<ExportDialog open onClose={vi.fn()} />);
+    expect(screen.getByTestId("bn-export-anonymise-line").textContent).toBe(
+      i18n.t("export.namesRemoved"),
+    );
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: i18n.t("buttons.export") }));
+    expect(hrefs[0]).not.toContain("anonymise");
+  });
+
+  it("says names are included when the preference is off", () => {
+    applyHostAnonymise(false);
+    render(<ExportDialog open onClose={vi.fn()} />);
+    expect(screen.getByTestId("bn-export-anonymise-line").textContent).toBe(
+      i18n.t("export.namesIncluded"),
+    );
   });
 });

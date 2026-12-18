@@ -296,8 +296,10 @@
     "heading": "Exportera rapport",
     "subtitle": "Skapar en fristående rapport som vem som helst kan öppna i en webbläsare. Mottagare kan visa och söka men inte redigera.",
     "languageLabel": "Spr\u00e5k:",
-    "anonymise": "Ta bort deltagarnamn från etiketter",
-    "anonymiseHint": "Tar bort namn från metadata, filnamn och talaretiketter. Behåller deltagarkoder (p1, p2). Moderatornamn bevaras. Namn som nämns i citattexten tas INTE bort.",
+    "anonymise": "Anonymisera",
+    "anonymiseHint": "Ta bort deltagarnamn",
+    "namesRemoved": "Deltagarnamn borttagna",
+    "namesIncluded": "Deltagarnamn medtagna",
     "exporting": "Exporterar…",
     "exportFailed": "Exporten misslyckades",
     "revealFailed": "Mappen kunde inte visas.",
@@ -366,7 +368,6 @@
       "copyFailed": "Det gick inte att lägga skärmbilderna i urklipp.",
       "none": "Inga skärmar att exportera än"
     },
-    "savePanelMessage": "Välj var rapporten ska sparas.",
     "saveFailedAlert": "Exporten kunde inte sparas."
   },
   "miro": {

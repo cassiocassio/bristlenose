@@ -296,8 +296,10 @@
     "heading": "Rapport exporteren",
     "subtitle": "Maakt een zelfstandig rapport dat iedereen in een browser kan openen. Ontvangers kunnen bekijken en zoeken, maar niet bewerken.",
     "languageLabel": "Taal:",
-    "anonymise": "Namen van deelnemers uit labels verwijderen",
-    "anonymiseHint": "Verwijdert namen uit metadata, bestandsnamen en sprekerlabels. Behoudt deelnemercodes (p1, p2). Namen van moderators blijven behouden. Namen die in de citaattekst voorkomen, worden NIET verwijderd.",
+    "anonymise": "Anonimiseer",
+    "anonymiseHint": "Verwijder namen van deelnemers",
+    "namesRemoved": "Namen van deelnemers verwijderd",
+    "namesIncluded": "Namen van deelnemers opgenomen",
     "exporting": "Exporteren…",
     "exportFailed": "Export mislukt",
     "revealFailed": "De map kon niet worden getoond.",
@@ -366,7 +368,6 @@
       "copyFailed": "De schermafbeeldingen konden niet naar het klembord worden gekopieerd.",
       "none": "Nog geen schermen om te exporteren"
     },
-    "savePanelMessage": "Kies waar je het rapport wilt bewaren.",
     "saveFailedAlert": "De export kon niet worden bewaard."
   },
   "miro": {

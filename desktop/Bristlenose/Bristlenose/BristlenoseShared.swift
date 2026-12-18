@@ -410,6 +410,10 @@ enum BristlenoseShared {
         // per-project DB flag entirely, so desktop behaviour is purely the
         // global preference (decided 1 Aug 2026 — the per-project switch was
         // the over-build). The CLI never sets it and keeps DB semantics.
+        // Since 18 Dec 2026 this is only the value a serve STARTS with: a
+        // change is pushed live (`ServeFleet.pushAnonymise`, which a hosted
+        // serve ranks above this variable) and never restarts a serve, so
+        // `ServeEnvStaleness.fingerprint` leaves it out.
         env["BRISTLENOSE_MCP_ANONYMISE"] =
             defaults.bool(forKey: "mcpAnonymise") ? "1" : "0"
         if let endpoint = defaults.string(forKey: "azureEndpoint"), !endpoint.isEmpty {

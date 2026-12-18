@@ -296,8 +296,10 @@
     "heading": "Exportar relatório",
     "subtitle": "Cria um relatório independente que qualquer pessoa pode abrir em um navegador. Os destinatários podem visualizar e buscar, mas não podem editar.",
     "languageLabel": "Idioma:",
-    "anonymise": "Remover nomes de participantes dos rótulos",
-    "anonymiseHint": "Remove nomes de metadados, nomes de arquivos e rótulos de falantes. Mantém os códigos de participantes (p1, p2). Os nomes dos moderadores são preservados. Nomes mencionados dentro do texto das citações NÃO são removidos.",
+    "anonymise": "Anonimizar",
+    "anonymiseHint": "Remover nomes dos participantes",
+    "namesRemoved": "Nomes dos participantes removidos",
+    "namesIncluded": "Nomes dos participantes incluídos",
     "exporting": "Exportando…",
     "exportFailed": "Falha na exportação",
     "revealFailed": "Não foi possível mostrar a pasta.",
@@ -366,7 +368,6 @@
       "copyFailed": "Não foi possível copiar as capturas de tela para a área de transferência.",
       "none": "Ainda não há telas para exportar"
     },
-    "savePanelMessage": "Escolha onde salvar o relatório.",
     "saveFailedAlert": "Não foi possível salvar a exportação."
   },
   "miro": {

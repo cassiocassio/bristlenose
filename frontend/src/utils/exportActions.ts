@@ -14,9 +14,11 @@
  *   3. Save as Spreadsheet — rich 11-column CSV / XLSX download
  *   4. Extract Video Clips — ffmpeg background job
  *
- * `anonymise` strips participant *names* (display names) from every export;
- * participant codes (p1, p2) are kept. On the web it rides the Export Report
- * modal checkbox; on macOS it's the global menu toggle, threaded here.
+ * Anonymise (withhold participant *names*, keep codes p1, p2) is one
+ * researcher-wide preference the server resolves for every download, so these
+ * actions never send it (docs/design-user-preferences.md). The clipboard is built
+ * here, so it reads `AnonymiseStore`; every action says which way it went with
+ * `anonymiseStatusLine`.
  *
  * @module exportActions
  */
@@ -28,6 +30,8 @@ import { addJob, getJobs, newJobId, removeJob } from "../contexts/ActivityStore"
 import { toast } from "./toast";
 import { getSubtitlePrefs } from "./subtitlePrefs";
 import { announce } from "./announce";
+import { isEmbedded } from "./embedded";
+import { anonymiseStatusLine, getAnonymise } from "../contexts/AnonymiseStore";
 import { formatTimecode } from "./format";
 import { speechStart } from "./quoteTime";
 import type { QuotesState } from "../contexts/QuotesContext";
@@ -61,12 +65,13 @@ function tsvEsc(v: string): string {
  * Build the LEAN clipboard payload — one tab-separated row per quote:
  * quote · participant code · display name · timecode. Tuned for pasting
  * into Miro / PowerPoint / a slide, distinct from the rich spreadsheet set.
- * When `anonymise`, the display-name column is dropped (code is kept).
+ * When `anonymise`, the display-name cell is left blank (the code is kept), so
+ * a paste lands in the same columns either way.
  */
 export function buildLeanQuotesText(
   store: QuotesState,
   ids: string[],
-  anonymise = false,
+  anonymise: boolean,
 ): string {
   const byId = new Map(store.quotes.map((q) => [q.dom_id, q]));
   const rows: string[] = [];
@@ -74,9 +79,8 @@ export function buildLeanQuotesText(
     const q = byId.get(id);
     if (!q) continue;
     const text = store.edits[q.dom_id] ?? q.edited_text ?? q.text;
-    const cells = anonymise
-      ? [text, q.participant_id, formatTimecode(speechStart(q))]
-      : [text, q.participant_id, q.speaker_name, formatTimecode(speechStart(q))];
+    const name = anonymise ? "" : q.speaker_name;
+    const cells = [text, q.participant_id, name, formatTimecode(speechStart(q))];
     rows.push(cells.map(tsvEsc).join("\t"));
   }
   return rows.join("\n");
@@ -92,16 +96,17 @@ export async function copyQuotesToClipboard(
   store: QuotesState,
   ids: string[],
   t: TFunction,
-  anonymise = false,
 ): Promise<number> {
   if (ids.length === 0) {
     toast(t("export.noQuotesMatch"), undefined, "info");
     return 0;
   }
+  // Read once: the text and the line beside it must agree.
+  const anonymise = getAnonymise();
   const text = buildLeanQuotesText(store, ids, anonymise);
   try {
     await navigator.clipboard.writeText(text);
-    toast(t("export.quotesCopied", { count: ids.length }));
+    toast(`${t("export.quotesCopied", { count: ids.length })}\n${anonymiseStatusLine(t, anonymise)}`);
     return ids.length;
   } catch (err) {
     console.error("[exportActions] Copy failed:", err);
@@ -125,7 +130,6 @@ export function saveQuotesSpreadsheet(
   projectId: number | string,
   ids: string[],
   t: TFunction,
-  anonymise = false,
   format: SpreadsheetFormat = "xlsx",
 ): void {
   if (ids.length === 0) {
@@ -138,14 +142,16 @@ export function saveQuotesSpreadsheet(
     // The sentiments are written in the report's language, as the headings are.
     lang: i18n.language,
   });
-  if (anonymise) params.set("anonymise", "true");
   const a = document.createElement("a");
   a.href = `/api/projects/${projectId}/export/quotes.${format}?${params.toString()}`;
   a.download = "";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+  // In the Mac app the save panel carries the line; a browser download has no panel.
+  if (!isEmbedded()) toast(anonymiseStatusLine(t), undefined, "info");
 }
+
 
 /**
  * Kick off the ffmpeg clip-extraction background job. `ids` is the scope
@@ -156,10 +162,9 @@ export function saveQuotesSpreadsheet(
 export async function extractVideoClips(
   ids: string[] | null,
   t: TFunction,
-  anonymise = false,
 ): Promise<void> {
   try {
-    const result = await startClipExtraction(anonymise, ids, getSubtitlePrefs().burnSubtitles);
+    const result = await startClipExtraction(ids, getSubtitlePrefs().burnSubtitles);
     if (result.total === 0) {
       toast(t("export.clips.noClips"), undefined, "info");
       return;
@@ -176,10 +181,13 @@ export async function extractVideoClips(
     // line below lands in the same frame and would replace it, so the spoken line
     // carries the notices too, then the progress.
     const notices = [
+      // The server's answer for this export, not the page's cached one.
+      anonymiseStatusLine(t, typeof result.anonymised === "boolean" ? result.anonymised : undefined),
       result.pii_warning ? t("export.clips.piiWarning") : null,
       result.burn_unavailable ? t("export.clips.burnUnavailable") : null,
     ].filter((n): n is string => n !== null);
-    if (notices.length > 0) toast(notices.join("\n"), 6000, "warning");
+    const warned = result.pii_warning || result.burn_unavailable;
+    toast(notices.join("\n"), warned ? 6000 : undefined, warned ? "warning" : "info");
     const progress = t("export.clips.progress", { progress: 0, total: result.total });
     announce([...notices, progress].join(". "));
   } catch (err: unknown) {

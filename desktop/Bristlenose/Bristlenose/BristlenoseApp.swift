@@ -331,8 +331,8 @@ struct BristlenoseApp: App {
                     serveFleet.nameByID = { [weak projectIndex] id in
                         projectIndex?.projects.first { $0.id == id }?.name
                     }
-                    // A sidecar bakes provider, model, key, anonymise and
-                    // consent into its environment at spawn. One notification,
+                    // A sidecar bakes provider, model, key and consent into
+                    // its environment at spawn (Anonymise is pushed instead). One notification,
                     // N sidecars — the action is a fan-out, not a restart.
                     // Exposure follows turning Agent Access ON — a deliberate
                     // act with a visible control — never fronting a window,
@@ -365,6 +365,16 @@ struct BristlenoseApp: App {
                         ) { _ in
                             Task { @MainActor in serveFleet.applyEnvChange() }
                         }
+                    }
+                    // Anonymise is pushed, never restarted for: on a change from
+                    // any writer (popover, Settings, a report's own switch), PUT
+                    // it to every running serve and tell every window's report.
+                    // Once per process (`beginObserving` ignores a second call).
+                    AnonymisePreference.beginObserving { on in
+                        serveFleet.pushAnonymise()
+                        NotificationCenter.default.post(
+                            name: .bristlenoseAnonymiseChanged, object: nil,
+                            userInfo: ["anonymise": on])
                     }
                     pipelineRunner.setProjectIndex(projectIndex)
                     if pipelineRunner.subscriptionGate == nil {

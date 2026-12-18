@@ -2138,7 +2138,11 @@ def put_agent_settings(
     app's own setting, and on a preferences file that cannot be saved over."""
     import os
 
-    from bristlenose.preferences import PreferencesNotWritableError, write_preference
+    from bristlenose.preferences import (
+        PreferencesNotWritableError,
+        carrier_overrides_file,
+        write_preference,
+    )
 
     db = _get_db(request)
     try:
@@ -2147,6 +2151,8 @@ def put_agent_settings(
         db.close()
     if os.environ.get("_BRISTLENOSE_HOSTED_BY_DESKTOP") == "1":
         raise HTTPException(status_code=409, detail="Anonymise is set in the app's Settings")
+    if carrier_overrides_file():
+        raise HTTPException(status_code=409, detail="BRISTLENOSE_MCP_ANONYMISE is set where this server started, and it decides Anonymise")
     try:
         write_preference("anonymise", data.anonymise)
     except PreferencesNotWritableError as exc:

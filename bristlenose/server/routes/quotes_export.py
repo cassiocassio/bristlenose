@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from starlette.responses import Response
 
+from bristlenose.preferences import resolve_anonymise
 from bristlenose.server.export_core import (
     ExportableQuote,
     attachment_disposition,
@@ -129,7 +130,7 @@ async def export_quotes_csv(
     request: Request,
     project_id: int,
     quote_ids: str | None = Query(None, description="Comma-separated DOM IDs"),
-    anonymise: bool = Query(False),
+    anonymise: bool | None = Query(None, description="Omit to use the Anonymise preference"),
     headers: str | None = Query(None, alias="col_headers",
                                 description="Comma-separated translated column headers"),
     lang: str | None = Query(None, description="The report's language, for the sentiment words"),
@@ -139,7 +140,9 @@ async def export_quotes_csv(
     try:
         project = _check_project(db, project_id)
         ids = parse_quote_ids(quote_ids)
-        quotes = extract_quotes_for_export(db, project_id, ids, anonymise=anonymise)
+        quotes = extract_quotes_for_export(
+            db, project_id, ids, anonymise=resolve_anonymise(anonymise)
+        )
 
         if not quotes:
             raise HTTPException(status_code=404, detail="No quotes match the filter")
@@ -176,7 +179,7 @@ async def export_quotes_xlsx(
     request: Request,
     project_id: int,
     quote_ids: str | None = Query(None, description="Comma-separated DOM IDs"),
-    anonymise: bool = Query(False),
+    anonymise: bool | None = Query(None, description="Omit to use the Anonymise preference"),
     headers: str | None = Query(None, alias="col_headers",
                                 description="Comma-separated translated column headers"),
     lang: str | None = Query(None, description="The report's language, for the sentiment words"),
@@ -186,7 +189,9 @@ async def export_quotes_xlsx(
     try:
         project = _check_project(db, project_id)
         ids = parse_quote_ids(quote_ids)
-        quotes = extract_quotes_for_export(db, project_id, ids, anonymise=anonymise)
+        quotes = extract_quotes_for_export(
+            db, project_id, ids, anonymise=resolve_anonymise(anonymise)
+        )
 
         if not quotes:
             raise HTTPException(status_code=404, detail="No quotes match the filter")

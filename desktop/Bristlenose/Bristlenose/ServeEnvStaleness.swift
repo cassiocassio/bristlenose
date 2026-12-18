@@ -4,9 +4,17 @@ import Foundation
 /// What to do with each running sidecar when a preference or the consent
 /// state changes.
 ///
-/// A sidecar bakes its provider, model, API key, anonymise and consent settings
-/// into its environment **at spawn time**. Change any of them and every running
-/// sidecar is stale until it restarts.
+/// A sidecar bakes its provider, model, API key and consent settings into its
+/// environment **at spawn time**. Change any of them and every running sidecar
+/// is stale until it restarts.
+///
+/// **Anonymise is not one of them since 18 Dec 2026.** It still rides the spawn
+/// env (`BRISTLENOSE_MCP_ANONYMISE`) as the value a serve starts with, but a
+/// change is pushed to every running serve (`ServeFleet.pushAnonymise`,
+/// `PUT /api/preferences`), its switch posts no `.bristlenosePrefsChanged`, and
+/// `fingerprint` leaves it out, so toggling it never restarts a serve or
+/// interrupts paid work. The Anonymise reasoning below is the history of the
+/// exposed arm, which stays for the other settings.
 ///
 /// Today that is handled by `restartIfRunning()` restarting the fronted serve
 /// and `drainParked()` killing the one background sidecar that can exist — and
@@ -103,12 +111,16 @@ enum ServeEnvStaleness {
         return .restartOnNextFront
     }
 
+    /// Variables a running serve is told live rather than restarted for, so a
+    /// difference in them never makes a booting serve stale.
+    static let pushedLive: Set<String> = ["BRISTLENOSE_MCP_ANONYMISE"]
+
     /// A digest of a sidecar env, for "was it spawned with the env it would get
     /// now?". Leaves out the `_`-prefixed variables, which are per-spawn
-    /// plumbing (the MCP token, the host handshake), and hashes the rest so no
-    /// API key is kept in the clear.
+    /// plumbing (the MCP token, the host handshake), and `pushedLive`, and
+    /// hashes the rest so no API key is kept in the clear.
     static func fingerprint(_ env: [String: String]) -> String {
-        let lines = env.filter { !$0.key.hasPrefix("_") }
+        let lines = env.filter { !$0.key.hasPrefix("_") && !pushedLive.contains($0.key) }
             .sorted { $0.key < $1.key }
             .map { "\($0.key)=\($0.value)" }
             .joined(separator: "\n")

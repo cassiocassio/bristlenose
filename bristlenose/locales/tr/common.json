@@ -296,8 +296,10 @@
     "heading": "Raporu dışa aktar",
     "subtitle": "Herkesin bir tarayıcıda açabileceği bağımsız bir rapor oluşturur. Alıcılar görüntüleyip arama yapabilir ancak düzenleyemez.",
     "languageLabel": "Dil:",
-    "anonymise": "Etiketlerden katılımcı adlarını kaldır",
-    "anonymiseHint": "Meta verilerden, dosya adlarından ve konuşmacı etiketlerinden adları çıkarır. Katılımcı kodlarını (p1, p2) korur. Moderatör adları saklanır. Alıntı metni içinde geçen adlar KALDIRILMAZ.",
+    "anonymise": "Anonimleştir",
+    "anonymiseHint": "Katılımcı adlarını kaldır",
+    "namesRemoved": "Katılımcı adları kaldırıldı",
+    "namesIncluded": "Katılımcı adları dahil",
     "exporting": "Dışa aktarılıyor…",
     "exportFailed": "Dışa aktarma başarısız oldu",
     "revealFailed": "Klasör gösterilemedi.",
@@ -366,7 +368,6 @@
       "copyFailed": "Ekran görüntüleri panoya kopyalanamadı.",
       "none": "Henüz dışa aktarılacak ekran yok"
     },
-    "savePanelMessage": "Raporun kaydedileceği yeri seçin.",
     "saveFailedAlert": "Dışa aktarma kaydedilemedi."
   },
   "miro": {

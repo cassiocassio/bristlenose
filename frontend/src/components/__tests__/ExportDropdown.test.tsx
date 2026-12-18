@@ -6,6 +6,7 @@ import { initFromQuotes, resetStore } from "../../contexts/QuotesContext";
 import { FocusProvider } from "../../contexts/FocusContext";
 import type { QuoteResponse } from "../../utils/types";
 import { featureFlags, resetFeatureFlags } from "../../utils/featureFlags";
+import { _resetAnonymiseForTests, applyHostAnonymise } from "../../contexts/AnonymiseStore";
 
 // Mock API
 vi.mock("../../utils/api", () => ({
@@ -91,6 +92,8 @@ function renderDropdown(initialEntry = "/report/quotes/", figjam = false) {
 }
 
 beforeEach(() => {
+  _resetAnonymiseForTests();
+  applyHostAnonymise(false);
   resetStore();
   vi.clearAllMocks();
 });
@@ -290,10 +293,9 @@ describe("ExportDropdown", () => {
 
     await waitFor(() => {
       expect(startClipExtraction).toHaveBeenCalledOnce();
-      // anonymise=false, then the explicit All id set (not the legacy union).
-      const [anon, ids] = (startClipExtraction as unknown as { mock: { calls: unknown[][] } })
+      // The explicit All id set (not the legacy union); no anonymise, which is the server's.
+      const [ids] = (startClipExtraction as unknown as { mock: { calls: unknown[][] } })
         .mock.calls[0];
-      expect(anon).toBe(false);
       expect(ids).toEqual(["q-p1-1", "q-p1-2"]);
     });
   });

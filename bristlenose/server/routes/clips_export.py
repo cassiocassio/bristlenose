@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session as DbSession
 
 from bristlenose.i18n import get_locale
+from bristlenose.preferences import resolve_anonymise
 from bristlenose.server import quote_times, speaker_slots
 from bristlenose.server.clip_backend import FFmpegBackend
 from bristlenose.server.clip_manifest import (
@@ -703,7 +704,8 @@ async def _run_clip_extraction(
 
 
 class ClipStartRequest(BaseModel):
-    anonymise: bool = False
+    # None = the researcher-wide Anonymise (docs/design-user-preferences.md).
+    anonymise: bool | None = None
     # DOM-style quote ids (q-{participant}-{int(start)}) to clip. When present,
     # exactly these quotes are cut — this is the scope picker (Selected/Starred/
     # All) handing over its chosen set. When None (legacy no-scope caller, e.g.
@@ -726,6 +728,9 @@ class ClipStartResponse(BaseModel):
     # Homebrew's build, or no H.264 encoder it knows). The clips and their .vtt
     # files are still made.
     burn_unavailable: bool = False
+    #: The Anonymise this export applied, resolved once, so the line beside it
+    #: ("Participant names removed / included") is the server's answer, not a guess.
+    anonymised: bool | None = None
 
 
 class ClipStatusResponse(BaseModel):
@@ -760,7 +765,7 @@ async def start_clip_extraction(
     Clips the quotes named in ``body.ids`` (the Selected/Starred/All scope
     picker). With no ids, falls back to the legacy starred ∪ featured union.
     """
-    anonymise = body.anonymise if body else False
+    anonymise = resolve_anonymise(body.anonymise if body else None)
     burn_requested = body.burn_subtitles if body else False
 
     # Check FFmpeg availability
@@ -833,7 +838,7 @@ async def start_clip_extraction(
         specs = merge_adjacent_clips(specs)
 
         if not specs:
-            return ClipStartResponse(status="no_clips", total=0)
+            return ClipStartResponse(status="no_clips", total=0, anonymised=anonymise)
 
         # Determine timecode format
         max_duration = max(session_durations.values()) if session_durations else 0
@@ -880,6 +885,7 @@ async def start_clip_extraction(
         )
 
         return ClipStartResponse(
+            anonymised=anonymise,
             status="started",
             total=len(specs),
             job_id=job_id,

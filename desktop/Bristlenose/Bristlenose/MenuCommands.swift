@@ -700,11 +700,11 @@ private struct FileMenuContent: View {
         }
         .disabled(!bridgeHandler.canDispatch || bridgeHandler.activeTab != .screens)
 
-        // "Export Anonymised…" was removed here on 28 Jul 2026: anonymise is a
-        // checkbox on the export save panel itself (`ExportAccessoryView`, attached
-        // as the NSSavePanel accessoryView in `WebView.swift`), so a second menu
-        // item offering the same choice was redundant — one command, one dialog,
-        // the option lives in the dialog. Export Report… now stands alone here:
+        // "Export Anonymised…" was removed here on 28 Jul 2026, and Anonymise is
+        // not in this menu: since 18 Dec 2026 it is one researcher-wide
+        // preference, set in the toolbar export popover and Settings ▸ General
+        // (owner ruling: nowhere else). The save panel only says which way it
+        // is (`AnonymiseStatus`). Export Report… stands alone here:
         // the File menu carries the whole-report export; per-quote destinations
         // (Miro, clips, spreadsheets) live in the Quotes menu.
 
@@ -1891,8 +1891,8 @@ private struct QuotesMenuContent: View {
         // a keyboard- and VoiceOver-reachable path (the popover is a convenience;
         // the menu bar is the canonical, accessible surface). Native submenus
         // give scope/format pickers proper keyboard nav + VoiceOver for free.
-        // TODO: surface the global Anonymise toggle here too (needs a shared
-        // persisted-flag decision) and retire the legacy copyAsCSV item below.
+        // Anonymise is deliberately absent: it lives in the export popover and
+        // Settings, nowhere else (owner ruling, 18 Dec 2026).
         Menu(i18n.t("desktop.menu.quotes.copyQuotes"), systemImage: "doc.on.clipboard") {
             Button(i18n.t("desktop.menu.quotes.copyScopeAll",
                           ["count": String(bridgeHandler.totalQuoteCount)])) {
@@ -1962,13 +1962,6 @@ private struct QuotesMenuContent: View {
             .disabled(!FigJamSheet.offered(hasKeyWindow: windowCommands != nil,
                                            runningPort: bridgeHandler.reportServerPort))
         }
-
-        Divider()
-
-        Button(i18n.t("desktop.menu.quotes.copyAsCSV"), systemImage: "doc.on.clipboard") {
-            bridgeHandler.menuAction("copyAsCSV")
-        }
-        .disabled(!hasSelection)
     }
 }
 

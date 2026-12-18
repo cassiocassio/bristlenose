@@ -204,3 +204,155 @@ def test_the_module_never_reads_the_instance_database() -> None:
     """The preference is not in the free-to-rebuild instance DB."""
     source = Path(preferences.__file__).read_text(encoding="utf-8")
     assert "bristlenose.db" not in source
+
+
+# ── Slice 2: every export follows the preference when the caller says nothing ──
+
+
+def _named_client() -> AuthTestClient:
+    from bristlenose.server.models import Person
+
+    app = create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://")
+    db = app.state.db_factory()
+    try:
+        for person in db.query(Person).all():
+            person.full_name = "Zelda Quixote"
+            person.short_name = "Zelda"
+        db.commit()
+    finally:
+        db.close()
+    return AuthTestClient(app)
+
+
+def _csv_names(client: AuthTestClient, query: str = "") -> list[str]:
+    import csv
+    import io
+
+    text = client.get(f"/api/projects/1/export/quotes.csv{query}").text.lstrip("﻿")
+    rows = list(csv.reader(io.StringIO(text)))
+    col = rows[0].index("Participant name")
+    return [row[col] for row in rows[1:]]
+
+
+class TestExportsFollowThePreference:
+    def test_the_spreadsheet_names_participants_by_default(self) -> None:
+        assert set(_csv_names(_named_client())) == {"Zelda Quixote"}
+
+    def test_the_spreadsheet_withholds_names_when_stored_on(self) -> None:
+        write_preference("anonymise", True)
+        assert set(_csv_names(_named_client())) == {""}
+
+    def test_an_explicit_choice_still_wins(self) -> None:
+        write_preference("anonymise", True)
+        assert set(_csv_names(_named_client(), "?anonymise=false")) == {"Zelda Quixote"}
+
+    def test_the_xlsx_withholds_names_when_stored_on(self) -> None:
+        import io
+
+        from openpyxl import load_workbook
+
+        write_preference("anonymise", True)
+        body = _named_client().get("/api/projects/1/export/quotes.xlsx").content
+        cells = [c.value for row in load_workbook(io.BytesIO(body)).active.iter_rows() for c in row]
+        assert "Zelda" not in cells
+
+    def test_the_mac_push_governs_a_hosted_serve(self, monkeypatch) -> None:
+        client = _named_client()
+        monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+        monkeypatch.setenv("BRISTLENOSE_MCP_ANONYMISE", "0")
+        assert client.put("/api/preferences", json={"anonymise": True}).json() == {
+            "anonymise": True, "hosted": True,
+        }
+        assert set(_csv_names(client)) == {""}
+        assert not preferences_path().exists()
+
+    def test_the_html_report_embeds_what_it_was_exported_with(self) -> None:
+        from starlette.requests import Request
+
+        from bristlenose.server.routes import export as export_mod
+
+        app = _named_client().app
+        captured: dict = {}
+        orig = export_mod._build_export_html
+
+        def spy(data: dict, css: str) -> str:
+            captured.update(data)
+            return orig(data, css)
+
+        write_preference("anonymise", True)
+        req = Request({"type": "http", "app": app, "headers": [], "method": "GET",
+                       "path": "/", "query_string": b""})
+        export_mod._build_export_html = spy  # type: ignore[assignment]
+        try:
+            export_mod.export_report(1, req, anonymise=None, locale="")
+        finally:
+            export_mod._build_export_html = orig  # type: ignore[assignment]
+        assert captured["anonymised"] is True
+        assert "Zelda" not in json.dumps(captured["endpoints"])
+
+    def test_clips_follow_the_preference_when_the_body_says_nothing(self) -> None:
+        from unittest.mock import patch
+
+        write_preference("anonymise", True)
+        seen: list[bool] = []
+
+        def manifest(*args, anonymise: bool, **kwargs):
+            seen.append(anonymise)
+            return []
+
+        with patch(
+            "bristlenose.server.routes.clips_export.FFmpegBackend.check_available",
+            return_value=(True, ""),
+        ), patch("bristlenose.server.routes.clips_export.build_clip_manifest", manifest):
+            resp = _named_client().post("/api/projects/1/export/clips", json={"ids": ["q-p1-10"]})
+        assert resp.json()["status"] == "no_clips"
+        assert seen == [True]
+
+
+class TestPreferencesApi:
+    def test_get_reports_the_resolved_value(self) -> None:
+        client = _named_client()
+        assert client.get("/api/preferences").json() == {"anonymise": False, "hosted": False}
+        write_preference("anonymise", True)
+        assert client.get("/api/preferences").json()["anonymise"] is True
+
+    def test_put_on_the_cli_stores_it_for_every_study(self) -> None:
+        a, b = _named_client(), _named_client()
+        assert a.put("/api/preferences", json={"anonymise": True}).json()["anonymise"] is True
+        assert b.get("/api/preferences").json()["anonymise"] is True
+
+    def test_put_refuses_a_file_it_cannot_save_over(self) -> None:
+        _write_raw("{broken")
+        assert _named_client().put(
+            "/api/preferences", json={"anonymise": False}
+        ).status_code == 409
+
+    def test_a_push_beats_the_start_time_carrier(self, monkeypatch) -> None:
+        monkeypatch.setenv("_BRISTLENOSE_HOSTED_BY_DESKTOP", "1")
+        monkeypatch.setenv("BRISTLENOSE_MCP_ANONYMISE", "1")
+        client = _named_client()
+        assert client.put("/api/preferences", json={"anonymise": False}).json()["anonymise"] is False
+        assert resolve_anonymise() is False
+
+
+class TestAdversarialFixes:
+    def test_a_file_in_another_encoding_is_damaged_not_a_crash(self) -> None:
+        preferences_path().parent.mkdir(parents=True, exist_ok=True)
+        preferences_path().write_bytes(b'{"anonymise": false, "note": "caf\xe9"}')
+        assert resolve_anonymise() is True
+        client = _named_client()
+        assert client.get("/api/projects/1/export/quotes.csv").status_code == 200
+        assert client.put("/api/preferences", json={"anonymise": False}).status_code == 409
+
+    def test_a_deeply_nested_file_is_damaged_not_a_crash(self) -> None:
+        _write_raw("[" * 100000)
+        assert resolve_anonymise() is True
+
+    def test_the_cli_refuses_a_switch_its_environment_would_override(self, monkeypatch) -> None:
+        monkeypatch.setenv("BRISTLENOSE_MCP_ANONYMISE", "0")
+        client = _named_client()
+        assert client.put("/api/preferences", json={"anonymise": True}).status_code == 409
+        assert client.put(
+            "/api/projects/1/agent-settings", json={"anonymise": True}
+        ).status_code == 409
+        assert not preferences_path().exists()

@@ -74,11 +74,11 @@ struct MCPAgentsSettingsView: View {
     /// "gone next time the pane opens" is literal rather than approximately
     /// true. Deliberately not persisted: a receipt is about what you just did.
     @State private var revokedThisSession: Set<UUID> = []
-    /// Global Anonymise for agents. Rides the serve env
-    /// (`BRISTLENOSE_MCP_ANONYMISE`, injected by `overlayPreferences`) and
-    /// applies via the prefs-changed serve restart — the same lifecycle as
-    /// every other Settings preference.
-    @AppStorage("mcpAnonymise") private var mcpAnonymise = false
+    /// The one Anonymise preference: every export and what agents see. The
+    /// same key as the export popover and Settings ▸ General. A change is
+    /// pushed to every running serve (`AnonymisePreference`, `ServeFleet.pushAnonymise`)
+    /// and never restarts one; `BRISTLENOSE_MCP_ANONYMISE` carries it only at spawn.
+    @AppStorage(AnonymisePreference.key) private var mcpAnonymise = false
 
     enum AgentClient: String, CaseIterable, Identifiable {
         case claudeDesktop, claudeCode, chatgptCodex, generic
@@ -348,8 +348,8 @@ struct MCPAgentsSettingsView: View {
                 Spacer(minLength: Spacing.group)
                 // Global, off by default (= names accompany codes, matching
                 // the export surfaces' default). Same strings as Export: one
-                // word for one concept. Applies via the prefs-changed serve
-                // restart.
+                // word for one concept. Pushed live to every running serve by
+                // the app-level observer: no serve restart, so no post here.
                 Toggle(isOn: $mcpAnonymise) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(i18n.t("desktop.menu.quotes.anonymise"))
@@ -360,9 +360,6 @@ struct MCPAgentsSettingsView: View {
                 }
                 .toggleStyle(.switch)
                 .fixedSize()
-                .onChange(of: mcpAnonymise) {
-                    NotificationCenter.default.post(name: .bristlenosePrefsChanged, object: nil)
-                }
             }
 
             Picker("", selection: $client) {

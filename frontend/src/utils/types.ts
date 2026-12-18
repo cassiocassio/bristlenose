@@ -437,6 +437,8 @@ export interface ClipJobStartResponse {
   burn_unavailable?: boolean;
   /** This export's own id, which every status read repeats (RE#38). */
   job_id?: string | null;
+  /** The Anonymise the server applied to this export (a serve older than the field omits it). */
+  anonymised?: boolean | null;
 }
 
 export interface ClipJobStatus {

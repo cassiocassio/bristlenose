@@ -296,8 +296,10 @@
     "heading": "Exporta l'informe",
     "subtitle": "Crea un informe autònom que qualsevol pot obrir en un navegador. Els destinataris el poden veure i cercar, però no editar.",
     "languageLabel": "Idioma:",
-    "anonymise": "Elimina els noms dels participants de les etiquetes",
-    "anonymiseHint": "Elimina els noms de les metadades, els noms de fitxer i les etiquetes dels parlants. Conserva els codis dels participants (p1, p2). Els noms dels moderadors es conserven. Els noms esmentats dins del text de les cites NO s'eliminen.",
+    "anonymise": "Anonimitza",
+    "anonymiseHint": "Elimina els noms dels participants",
+    "namesRemoved": "Noms dels participants eliminats",
+    "namesIncluded": "Noms dels participants inclosos",
     "exporting": "S'està exportant…",
     "exportFailed": "L'exportació ha fallat",
     "revealFailed": "No s’ha pogut mostrar la carpeta.",
@@ -366,7 +368,6 @@
       "copyFailed": "No s’han pogut copiar les captures de pantalla al porta-retalls.",
       "none": "Encara no hi ha pantalles per exportar"
     },
-    "savePanelMessage": "Tria on vols desar l'informe.",
     "saveFailedAlert": "No s'ha pogut desar l'exportació."
   },
   "miro": {

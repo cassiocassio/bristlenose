@@ -11,7 +11,10 @@ import WebKit
 /// - R75: an export the server answered with an error was offered to the save
 ///   panel and written to disk as though it were the report.
 /// - R74: ticking Anonymise in the save panel cancelled the save and put up a
-///   second save panel for the anonymised copy.
+///   second save panel for the anonymised copy. The panel's switch and its
+///   refetch were removed on 18 Dec 2026 (Anonymise is one preference, set in
+///   the export popover and Settings); the panel now carries only the line
+///   saying which way it is.
 /// - R76: Export Report pressed again before the panel came up put up a
 ///   second save panel.
 /// A loopback HTTP server standing in for serve. A download cannot go through
@@ -26,6 +29,10 @@ private final class FakeServe: @unchecked Sendable {
     /// Answers held until `release()`: an export still building for as long
     /// as the test needs, not for a fixed delay a held main actor can outlast.
     var hold: (URL) -> Bool = { _ in false }
+    /// Answers whose head goes at once and whose body is held until
+    /// `release()`: a download that has reached its save panel and is still
+    /// arriving, so an export stays pending after the panel.
+    var holdBody: (URL) -> Bool = { _ in false }
     private var held: [() -> Void] = []
     private var released = false
     private(set) var requested: [URL] = []
@@ -108,6 +115,12 @@ private final class FakeServe: @unchecked Sendable {
         }
         if hold(url), !released {
             held.append(answer)
+        } else if holdBody(url), !released {
+            connection.send(content: Data(head.utf8), completion: .contentProcessed { _ in })
+            held.append {
+                connection.send(content: Data(body.utf8),
+                                completion: .contentProcessed { _ in connection.cancel() })
+            }
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay(url), execute: answer)
         }
@@ -148,7 +161,9 @@ private final class ExportRig {
     var panels = 0
     var alerts: [NSAlert] = []
     /// What the researcher does at the panel: by default, Save as offered.
-    var atPanel: (ExportAccessoryController?) -> Void = { _ in }
+    var atPanel: (NSSavePanel) -> Void = { _ in }
+    /// The panels offered, so a test can read what they said.
+    var offered: [NSSavePanel] = []
 
     init() throws {
         serve = try FakeServe()
@@ -160,12 +175,15 @@ private final class ExportRig {
         // Weak, not unowned: a test that gave up leaves its download in
         // WebKit's hands, and the panel it reaches late must not take the
         // test host down with it (an unowned rig did, 24 Oct 2026).
-        coordinator.chooseSaveDestination = { [weak self] _, accessory in
+        coordinator.chooseSaveDestination = { [weak self] panel in
             guard let self else { return nil }
             self.panels += 1
-            self.atPanel(accessory)
+            self.offered.append(panel)
+            self.atPanel(panel)
             return self.destination
         }
+        // Never the app's own defaults: the test host is the real app's container.
+        coordinator.anonymiseIsOn = { false }
         coordinator.showAlert = { [weak self] in self?.alerts.append($0) }
     }
 
@@ -302,36 +320,28 @@ struct ExportSaveFlowTests {
                 "the alert came from somewhere other than the status check")
     }
 
-    // MARK: - R74
+    // MARK: - R74, after the save panel's switch was removed
 
-    @Test func tickingAnonymiseSavesOnceToTheChosenPlace() async throws {
-        let rig = try ExportRig(); defer { rig.cleanup() }
-        rig.atPanel = { $0?.anonymise = true }
-        try await rig.export()
-        await rig.untilTimeLimit { rig.saved == "<html>ANONYMISED</html>" || rig.panels > 1 }
-        try? await Task.sleep(for: .milliseconds(300))
+    /// The save panel says which way Anonymise is, as the preference stands,
+    /// and offers no switch: the serve resolves the preference, so the file and
+    /// the line agree, and one Save is one request (no refetch).
+    @Test func thePanelSaysWhichWayAnonymiseIsAndSavesOnce() async throws {
+        for on in [false, true] {
+            let rig = try ExportRig(); defer { rig.cleanup() }
+            rig.coordinator.anonymiseIsOn = { on }
+            try await rig.export()
+            await rig.until { rig.saved != nil }
 
-        #expect(rig.panels == 1, "a second save panel asked again")
-        #expect(rig.saved == "<html>ANONYMISED</html>")
-        #expect(rig.serve.requested.last?.query?.contains("anonymise=true") == true)
-        #expect(rig.serve.requested.last?.query?.contains("locale=en") == true,
-                "the anonymised request dropped the export's other parameters")
-        #expect(rig.alerts.isEmpty)
-    }
-
-    @Test func anAnonymisedCopyTheServerRefusesIsSaidAndNotSaved() async throws {
-        let rig = try ExportRig(); defer { rig.cleanup() }
-        rig.serve.status = { $0.query?.contains("anonymise=true") == true ? 500 : 200 }
-        rig.atPanel = { $0?.anonymise = true }
-        try await rig.export()
-        await rig.untilTimeLimit { !rig.alerts.isEmpty || rig.saved != nil || rig.panels > 1 }
-        try? await Task.sleep(for: .milliseconds(300))
-
-        #expect(rig.serve.requested.count == 2, "the anonymised copy was never asked for")
-        #expect(rig.panels == 1)
-        #expect(rig.saved == nil)
-        #expect(rig.alerts.count == 1)
-        #expect(rig.alerts.first?.informativeText == HTTPURLResponse.localizedString(forStatusCode: 500))
+            #expect(rig.panels == 1)
+            #expect(rig.offered.first?.message
+                    == (on ? "common.export.namesRemoved" : "common.export.namesIncluded"),
+                    "the panel's line did not follow the preference (on=\(on))")
+            #expect(rig.offered.first?.accessoryView == nil, "the save panel grew a control again")
+            #expect(rig.serve.requested.count == 1, "one Save asked the server twice")
+            #expect(rig.serve.requested.first?.query?.contains("anonymise") == false,
+                    "the app put Anonymise back on the URL; the serve resolves it")
+            #expect(rig.alerts.isEmpty)
+        }
     }
 
     // MARK: - R76
@@ -362,7 +372,7 @@ struct ExportSaveFlowTests {
         await rig.until { rig.saved != nil && !rig.coordinator.hasPendingReportExport }
 
         var cancelled = false
-        rig.coordinator.chooseSaveDestination = { _, _ in rig.panels += 1; cancelled = true; return nil }
+        rig.coordinator.chooseSaveDestination = { _ in rig.panels += 1; cancelled = true; return nil }
         try await rig.export()
         await rig.until { cancelled }
 
@@ -457,8 +467,8 @@ struct ExportSaveFlowTests {
         #expect(!bridge.isExportingReport)
     }
 
-    /// A second press after the panel, while the saved copy is still being
-    /// fetched, is dropped — and so is its "Exporting…", at once, not after
+    /// A second press after the panel, while the saved copy is still
+    /// arriving, is dropped — and so is its "Exporting…", at once, not after
     /// the fallback (review of ce125ffc). Pressed through the link, as the
     /// app does: refused before its request, it cannot take the export in
     /// flight down with it, which a started-and-cancelled download did on
@@ -467,12 +477,12 @@ struct ExportSaveFlowTests {
         let rig = try ExportRig(); defer { rig.cleanup() }
         let bridge = rig.coordinator.bridgeHandler
         bridge.reportExportStartPatience = .seconds(60)
-        rig.atPanel = { $0?.anonymise = true }
-        rig.serve.hold = { $0.query?.contains("anonymise=true") == true }
+        // The body is held, so the export is still arriving after its panel.
+        rig.serve.holdBody = { _ in true }
         try await rig.loadReportPage()
         bridge.reportExportPressed()
         try await rig.export()
-        await rig.until { rig.serve.requested.count == 2 }
+        await rig.until { rig.panels == 1 }
         #expect(!bridge.isExportingReport, "precondition: the panel has been and gone")
 
         #expect(bridge.reportExportPressed())
@@ -491,13 +501,13 @@ struct ExportSaveFlowTests {
         // export's connection went when the dropped one was cancelled.
         try? await Task.sleep(for: .milliseconds(300))
         let served = "server saw \(rig.serve.requested.map { $0.query ?? "?" }), connections \(rig.serve.connectionEvents)"
-        #expect(rig.serve.requested.count == 2, "the dropped press reached the server: \(served)")
+        #expect(rig.serve.requested.count == 1, "the dropped press reached the server: \(served)")
         #expect(rig.panels == 1, "the dropped press put up a save panel")
         #expect(rig.alerts.isEmpty, "the dropped press's own download failed: \(rig.alertsSaid); \(served)")
         #expect(rig.coordinator.hasPendingReportExport,
                 "precondition: the first export is still in flight (alerts: \(rig.alertsSaid); \(served))")
-        // The dropped press leaves the first export alone: its anonymised copy
-        // lands where the one panel chose, and nothing asks again or alerts.
+        // The dropped press leaves the first export alone: it lands where the
+        // one panel chose, and nothing asks again or alerts.
         rig.serve.release()
         // Wait for the export in flight to end AND for one of the outcomes
         // asserted below — the file, a second panel or an alert — then judge.
@@ -512,12 +522,12 @@ struct ExportSaveFlowTests {
         // and what the server saw of each connection.
         await rig.untilTimeLimit {
             !rig.coordinator.hasPendingReportExport
-                && (rig.saved == "<html>ANONYMISED</html>" || rig.panels > 1 || !rig.alerts.isEmpty)
+                && (rig.saved == "<html>NAMED</html>" || rig.panels > 1 || !rig.alerts.isEmpty)
         }
         // Give a late panel or alert time to land, so a pass is not a race.
         try? await Task.sleep(for: .milliseconds(300))
         let servedAfter = "server saw \(rig.serve.requested.map { $0.query ?? "?" }), connections \(rig.serve.connectionEvents)"
-        #expect(rig.saved == "<html>ANONYMISED</html>",
+        #expect(rig.saved == "<html>NAMED</html>",
                 "the export in flight never landed (alerts: \(rig.alertsSaid), panels: \(rig.panels); \(servedAfter))")
         #expect(rig.panels == 1, "the dropped press put up a save panel")
         #expect(rig.alerts.isEmpty, "a dropped press is not a failure: \(rig.alertsSaid); \(servedAfter)")
@@ -604,35 +614,5 @@ struct ExportSaveFlowTests {
         }
         #expect(!bridge.isExportingReport, "a press whose script failed kept Exporting… up")
         withExtendedLifetime(webView) {}
-    }
-
-    /// Ticking Anonymise hands the pending export to the refetch: a press
-    /// while it is fetched is still a second press.
-    @Test func aPressWhileTheAnonymisedCopyIsFetchedAsksNothing() async throws {
-        let rig = try ExportRig(); defer { rig.cleanup() }
-        rig.atPanel = { $0?.anonymise = true }
-        // Hold the anonymised copy up until the second press is in.
-        rig.serve.hold = { $0.query?.contains("anonymise=true") == true }
-        try await rig.loadReportPage()
-        try await rig.export()
-        await rig.until { rig.serve.requested.count == 2 }
-        // Through the link, as the app presses: a started-and-cancelled
-        // download here is the one macOS 26 lets take the copy down with it.
-        try await rig.pressExportLink()
-        try? await Task.sleep(for: .milliseconds(300))
-        #expect(rig.serve.requested.count == 2, "the second press reached the server")
-        rig.serve.release()
-        await rig.until { rig.saved == "<html>ANONYMISED</html>" }
-        try? await Task.sleep(for: .milliseconds(500))
-
-        #expect(rig.panels == 1)
-        #expect(rig.saved == "<html>ANONYMISED</html>")
-
-        // Saved: the export is over, and the next press asks again.
-        await rig.until { !rig.coordinator.hasPendingReportExport }
-        rig.atPanel = { _ in }
-        try await rig.export()
-        await rig.until { rig.panels == 2 }
-        #expect(rig.panels == 2, "the anonymised export never let go")
     }
 }

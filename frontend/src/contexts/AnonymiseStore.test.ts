@@ -1,0 +1,127 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import {
+  _resetAnonymiseForTests,
+  anonymiseStatusLine,
+  applyHostAnonymise,
+  getAnonymise,
+  loadAnonymise,
+  setAnonymise,
+} from "./AnonymiseStore";
+import { copyQuotesToClipboard } from "../utils/exportActions";
+import { getQuotesSnapshot, initFromQuotes, resetStore } from "./QuotesContext";
+import type { QuoteResponse } from "../utils/types";
+import { _resetEmbeddedCache } from "../utils/embedded";
+
+const w = window as unknown as Record<string, unknown>;
+
+function quote(): QuoteResponse {
+  return {
+    dom_id: "q-p1-1", text: "It was hidden", verbatim_excerpt: "", participant_id: "p1",
+    session_id: "s1", speaker_name: "Alice", start_timecode: 70, end_timecode: 80,
+    sentiment: null, intensity: 1, researcher_context: null, quote_type: "screen_specific",
+    topic_label: "Dashboard", is_starred: false, is_hidden: false, edited_text: null, tags: [],
+    deleted_badges: [], proposed_tags: [], segment_index: 0,
+  } as QuoteResponse;
+}
+
+function respond(body: unknown, ok = true) {
+  return vi.fn().mockResolvedValue({ ok, json: async () => body });
+}
+
+beforeEach(() => {
+  _resetAnonymiseForTests();
+  _resetEmbeddedCache();
+  resetStore();
+  delete w.__BRISTLENOSE_EMBEDDED__;
+  delete w.BRISTLENOSE_EXPORT;
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("AnonymiseStore", () => {
+  it("loads the value the serve resolves", async () => {
+    vi.stubGlobal("fetch", respond({ anonymise: true, hosted: false }));
+    await loadAnonymise();
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("keeps what it had when the read fails", async () => {
+    applyHostAnonymise(true);
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    await loadAnonymise();
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("on the CLI, stores the switch with the serve and takes its echo", async () => {
+    const fetchMock = respond({ anonymise: true, hosted: false });
+    vi.stubGlobal("fetch", fetchMock);
+    expect(await setAnonymise(true)).toBe(true);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/preferences");
+    expect(fetchMock.mock.calls[0][1].method).toBe("PUT");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ anonymise: true });
+    expect(getAnonymise()).toBe(true);
+  });
+
+  it("puts the old value back when the serve refuses", async () => {
+    vi.stubGlobal("fetch", respond({ detail: "no" }, false));
+    expect(await setAnonymise(true)).toBe(false);
+    expect(getAnonymise()).toBe(false);
+  });
+
+  it("in the Mac app, asks the app and never the serve", async () => {
+    const post = vi.fn();
+    w.__BRISTLENOSE_EMBEDDED__ = true;
+    w.webkit = { messageHandlers: { navigation: { postMessage: post } } };
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await setAnonymise(true);
+    expect(post).toHaveBeenCalledWith({ type: "set-preference", key: "anonymise", value: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    delete w.webkit;
+  });
+
+  it("in an exported file, is the value it was exported with", async () => {
+    w.BRISTLENOSE_EXPORT = { anonymised: true, endpoints: {}, health: {} };
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    // getExportData caches its first read, so take fresh modules for this page.
+    vi.resetModules();
+    const fresh = await import("./AnonymiseStore");
+    await fresh.loadAnonymise();
+    expect(fresh.getAnonymise()).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("names the status line both ways", () => {
+    const t = ((k: string) => k) as never;
+    expect(anonymiseStatusLine(t, true)).toBe("export.namesRemoved");
+    expect(anonymiseStatusLine(t, false)).toBe("export.namesIncluded");
+  });
+});
+
+describe("the clipboard follows the preference", () => {
+  it("withholds names before the value is known, and says so", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText: write } });
+    initFromQuotes([quote()]);
+    await copyQuotesToClipboard(getQuotesSnapshot(), ["q-p1-1"], ((k: string) => k) as never);
+    expect(write.mock.calls[0][0]).not.toContain("Alice");
+  });
+
+  it("withholds names when it is on, with no argument from the caller", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText: write } });
+    initFromQuotes([quote()]);
+    applyHostAnonymise(true);
+    await copyQuotesToClipboard(getQuotesSnapshot(), ["q-p1-1"], ((k: string) => k) as never);
+    expect(write.mock.calls[0][0]).toBe("It was hidden\tp1\t\t01:10");
+  });
+
+  it("names them when it is off", async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText: write } });
+    initFromQuotes([quote()]);
+    applyHostAnonymise(false);
+    await copyQuotesToClipboard(getQuotesSnapshot(), ["q-p1-1"], ((k: string) => k) as never);
+    expect(write.mock.calls[0][0]).toContain("Alice");
+  });
+});

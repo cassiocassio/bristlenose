@@ -6,6 +6,7 @@ import { redirectHashToPathname } from "./utils/hashRedirect";
 import { applySavedZoom } from "./utils/zoom";
 import { applySavedDisplayPrefs } from "./contexts/DisplayPrefsStore";
 import { applySavedFocusMode } from "./contexts/FocusModeStore";
+import { loadAnonymise, watchAnonymise } from "./contexts/AnonymiseStore";
 
 // Initialise i18next — must be imported before any component that uses useTranslation.
 import { desktopEnReady } from "./i18n";
@@ -39,6 +40,9 @@ const appRoot = document.getElementById("bn-app-root");
 if (appRoot) {
   // Hash redirect only in serve mode — export uses hash router
   if (!isExportMode()) redirectHashToPathname();
+  // The researcher-wide Anonymise, for the clipboard and the status line.
+  void loadAnonymise();
+  watchAnonymise();
   const mount = () => createRoot(appRoot).render(<RouterProvider router={router} />);
   // On the Mac, mount once the English desktop strings are in (desktopEnReady).
   if (desktopEnReady) void desktopEnReady.then(mount);

@@ -279,8 +279,10 @@
     "heading": "보고서 내보내기",
     "subtitle": "누구나 브라우저에서 열 수 있는 독립 실행형 보고서를 만듭니다. 수신자는 보고 검색할 수 있지만 편집할 수 없습니다.",
     "languageLabel": "\uc5b8\uc5b4:",
-    "anonymise": "라벨에서 참가자 이름 제거",
-    "anonymiseHint": "메타데이터, 파일 이름 및 발화자 라벨에서 이름을 제거합니다. 코드(p1, p2)는 유지됩니다. 진행자 이름은 보존됩니다. 인용문 텍스트 내의 이름은 제거되지 않습니다.",
+    "anonymise": "익명화",
+    "anonymiseHint": "참가자 이름 제거",
+    "namesRemoved": "참가자 이름 제거됨",
+    "namesIncluded": "참가자 이름 포함됨",
     "exporting": "내보내는 중…",
     "exportFailed": "내보내기 실패",
     "revealFailed": "폴더를 표시할 수 없습니다.",
@@ -342,7 +344,6 @@
       "copyFailed": "스크린샷을 클립보드에 복사하지 못했습니다.",
       "none": "아직 내보낼 화면이 없습니다"
     },
-    "savePanelMessage": "\ubcf4\uace0\uc11c\ub97c \uc800\uc7a5\ud560 \uc704\uce58\ub97c \uc120\ud0dd\ud558\uc138\uc694.",
     "saveFailedAlert": "\ub0b4\ubcf4\ub0b4\uae30\ub97c \uc800\uc7a5\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4."
   },
   "miro": {

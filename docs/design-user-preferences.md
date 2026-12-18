@@ -1,5 +1,5 @@
 ---
-status: slice 1 built on main (18 Dec 2026); slices 2-5 proposed
+status: slices 1-5 built on main (18 Dec 2026), local commits, not pushed
 ---
 
 # User preferences: where a researcher-wide choice lives
@@ -155,6 +155,55 @@ the line beside it.
 
 **Owed by the banner copy:** `README.md`, `man/bristlenose.1`, and the website's
 `docs-src/cli.md`.
+
+## Slices 2-5 as built (18 Dec 2026)
+
+**Server.** The export routes (HTML report, quotes CSV and XLSX, clips) default to
+`anonymise=None` and resolve in the route; an explicit value still wins. `GET/PUT
+/api/preferences` (`routes/preferences.py`): the CLI's PUT writes the file; a hosted
+serve's PUT records the app's push (`set_host_anonymise`), which the resolver reads
+after an override and before the start-time carrier. The HTML export embeds
+`anonymised`, a snapshot; `ClipStartResponse.anonymised` echoes what clips applied.
+
+**SPA.** `AnonymiseStore` (boot read of `/api/preferences`, re-read on focus, the app's
+`preferencesChanged` bridge action, the export's snapshot). Names are withheld until a
+value is known, so a copy before the boot read cannot name anyone. The Export menu has
+the switch (`menuitemcheckbox`, Mac strings through `common.export.anonymise` /
+`anonymiseHint`); in the app's web view it posts `set-preference` to the bridge. Every
+export says `common.export.namesRemoved` / `namesIncluded`: the copy toast, the clips
+toast (from the server's echo), the browser spreadsheet toast, the Export Report
+dialog footnote (which replaced its checkbox). The clipboard keeps the name column,
+blank. No client sends `anonymise`.
+
+**Mac.** `AnonymisePreference.swift`: the popover, Settings ▸ General and MCP Agents bind
+`mcpAnonymise`; a KVO observer pushes `PUT /api/preferences` to every running serve
+and tells each window; every fleet sync pushes again (echo-checked, like
+`setAgentScope`); an External Server is never pushed to. The env carrier stays as the
+cold-start value but no longer restarts a serve. The save panel's message is the line.
+
+**Removals.** `ExportAccessoryView` and the R74 re-fetch; the dialog checkbox and
+`initialAnonymise`; Copy as CSV (menu item, bridge case, `buildCsvString`, which named
+everyone always); the payload `anonymise`; the keys `common.export.savePanelMessage`
+and `desktop.menu.quotes.copyAsCSV`.
+
+**Register.** `tests/test_anonymise_surface_register.py` classifies every route that
+sends quotes out (follows the preference, or carries no names) from `app.openapi()`,
+and pins that no bridge action reads anonymise from its payload.
+
+**Found by the adversarial pass and fixed.** A file in another encoding, or nested past
+the recursion limit, crashed every export instead of counting as damaged. On the CLI a
+`BRISTLENOSE_MCP_ANONYMISE` in the serve's environment overrode the file, so the switch
+silently stayed put: both PUTs now refuse with 409 and the menu says so.
+
+**Open for the owner.**
+- The exposed-serve eager restart and the restart-before-exposure (`ServeEnvStaleness`,
+  `ServeFleet`) existed for Anonymise; kept, comments updated. Retire them?
+- The short line drops the old hint's caveat (names spoken inside quotes stay;
+  moderators keep theirs). SECURITY.md still says it.
+- Under Anonymise, MCP withholds team names too, where exports keep them (slice 1
+  behaviour, unchanged).
+- On a hosted serve, a browser holding the bearer can PUT a value that lasts until the
+  next fleet sync (20 s).
 
 ## Rejected, with reasons
 

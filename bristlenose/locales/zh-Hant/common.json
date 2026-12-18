@@ -279,8 +279,10 @@
     "heading": "匯出報告",
     "subtitle": "建立可供任何人在瀏覽器中開啟的獨立報告。收件者可檢視與搜尋，但無法編輯。",
     "languageLabel": "\u8a9e\u8a00\uff1a",
-    "anonymise": "從標籤中移除參與者姓名",
-    "anonymiseHint": "從中繼資料、檔案名稱與發言者標籤中移除姓名。保留參與者代碼（p1、p2）。主持人姓名會予以保留。引述文字中提及的姓名「不會」被移除。",
+    "anonymise": "匿名化",
+    "anonymiseHint": "移除參與者姓名",
+    "namesRemoved": "已移除參與者姓名",
+    "namesIncluded": "已包含參與者姓名",
     "exporting": "正在匯出⋯",
     "exportFailed": "匯出失敗",
     "revealFailed": "無法顯示檔案夾。",
@@ -342,7 +344,6 @@
       "copyFailed": "無法將螢幕截圖拷貝到剪貼板。",
       "none": "目前沒有可匯出的畫面"
     },
-    "savePanelMessage": "請選擇儲存報告的位置。",
     "saveFailedAlert": "無法儲存匯出內容。"
   },
   "miro": {

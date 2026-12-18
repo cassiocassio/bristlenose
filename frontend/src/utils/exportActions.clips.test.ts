@@ -12,11 +12,14 @@ import { toast } from "./toast";
 import { announce } from "./announce";
 import { extractVideoClips } from "./exportActions";
 import { _resetSubtitlePrefsForTests, setSubtitlePref } from "./subtitlePrefs";
+import { _resetAnonymiseForTests, applyHostAnonymise } from "../contexts/AnonymiseStore";
 
 const t = ((key: string) => key) as unknown as Parameters<typeof extractVideoClips>[1];
 const start = vi.mocked(startClipExtraction);
 
 beforeEach(() => {
+  _resetAnonymiseForTests();
+  applyHostAnonymise(false);
   localStorage.clear();
   _resetSubtitlePrefsForTests();
   start.mockReset();
@@ -28,27 +31,27 @@ describe("extractVideoClips — burn-in", () => {
   it("does not ask for burned copies by default", async () => {
     start.mockResolvedValue({ total: 2, pii_warning: false } as never);
     await extractVideoClips(["q1"], t);
-    expect(start).toHaveBeenCalledWith(false, ["q1"], false);
+    expect(start).toHaveBeenCalledWith(["q1"], false);
   });
 
   it("asks for burned copies when the preference is on", async () => {
     setSubtitlePref("burnSubtitles", true);
     start.mockResolvedValue({ total: 2, pii_warning: false } as never);
     await extractVideoClips(["q1"], t);
-    expect(start).toHaveBeenCalledWith(false, ["q1"], true);
+    expect(start).toHaveBeenCalledWith(["q1"], true);
   });
 
   it("tells the researcher when this ffmpeg cannot burn", async () => {
     setSubtitlePref("burnSubtitles", true);
     start.mockResolvedValue({ total: 2, pii_warning: false, burn_unavailable: true } as never);
     await extractVideoClips(["q1"], t);
-    expect(toast).toHaveBeenCalledWith("export.clips.burnUnavailable", 6000, "warning");
+    expect(toast).toHaveBeenCalledWith("export.namesIncluded\nexport.clips.burnUnavailable", 6000, "warning");
   });
 
   it("keeps the privacy warning when both notices apply", async () => {
     setSubtitlePref("burnSubtitles", true);
     start.mockResolvedValue({ total: 2, pii_warning: true, burn_unavailable: true } as never);
-    await extractVideoClips(["q1"], t, true);
+    await extractVideoClips(["q1"], t);
     // One toast replaces the last, so a second call would erase the first.
     expect(toast).toHaveBeenCalledOnce();
     expect(vi.mocked(toast).mock.calls[0][0]).toContain("export.clips.piiWarning");
@@ -57,11 +60,33 @@ describe("extractVideoClips — burn-in", () => {
 
   it("speaks the notices as well as the progress, since the progress line replaces the toast's", async () => {
     start.mockResolvedValue({ total: 2, pii_warning: true } as never);
-    await extractVideoClips(["q1"], t, true);
+    await extractVideoClips(["q1"], t);
     expect(announce).toHaveBeenCalledOnce();
     const spoken = vi.mocked(announce).mock.calls[0][0];
     expect(spoken).toContain("export.clips.piiWarning");
     expect(spoken).toContain("export.clips.progress");
+  });
+});
+
+describe("extractVideoClips — anonymise", () => {
+  it("never sends it: the server applies the researcher-wide preference", async () => {
+    start.mockResolvedValue({ total: 2, pii_warning: false } as never);
+    await extractVideoClips(["q1"], t);
+    expect(start.mock.calls[0]).toEqual([["q1"], false]);
+  });
+
+  it("says what the server applied, over what the page last heard", async () => {
+    start.mockResolvedValue({ total: 2, pii_warning: false, anonymised: true } as never);
+    await extractVideoClips(["q1"], t);
+    expect(toast).toHaveBeenCalledWith("export.namesRemoved", undefined, "info");
+  });
+
+  it("says which way the names went, even with no other notice", async () => {
+    applyHostAnonymise(true);
+    start.mockResolvedValue({ total: 2, pii_warning: false } as never);
+    await extractVideoClips(["q1"], t);
+    expect(toast).toHaveBeenCalledWith("export.namesRemoved", undefined, "info");
+    applyHostAnonymise(false);
   });
 });
 
@@ -95,9 +120,9 @@ describe("extractVideoClips — what a refused start says", () => {
   it("both notices are a warning, one per line", async () => {
     setSubtitlePref("burnSubtitles", true);
     start.mockResolvedValue({ total: 2, pii_warning: true, burn_unavailable: true } as never);
-    await extractVideoClips(["q1"], t, true);
+    await extractVideoClips(["q1"], t);
     expect(toast).toHaveBeenCalledWith(
-      "export.clips.piiWarning\nexport.clips.burnUnavailable",
+      "export.namesIncluded\nexport.clips.piiWarning\nexport.clips.burnUnavailable",
       6000,
       "warning",
     );

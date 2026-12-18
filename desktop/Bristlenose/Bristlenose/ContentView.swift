@@ -1125,6 +1125,15 @@ struct ContentView: View {
                   Self.soleProject(in: selection) == id else { return }
             bridgeHandler.projectRenamed(name)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .bristlenoseAnonymiseChanged)) { note in
+            // The Anonymise preference changed (any writer): this window's
+            // report updates its switch and line at once. Only a live report:
+            // one that loads later reads the value from its serve, which the
+            // app has already been told.
+            guard bridgeHandler.canDispatch,
+                  let on = note.userInfo?["anonymise"] as? Bool else { return }
+            bridgeHandler.menuAction("preferencesChanged", payload: ["anonymise": on])
+        }
         .onReceive(NotificationCenter.default.publisher(for: .bristlenosePaletteChanged)) { _ in
             // Colour-palette picker changed — apply live to the report webview
             // (runtime data-color-theme swap, no serve restart).
@@ -4644,8 +4653,9 @@ struct ContentView: View {
 ///
 /// Every item dispatches through `bridgeHandler.menuAction(_:payload:)`, which
 /// the web layer (`AppLayout` `bn:menu-action`) routes into `utils/exportActions`
-/// — the single source of truth shared with the SPA dropdown. The `anonymise`
-/// flag rides the payload so it applies to whichever export the user picks.
+/// — the single source of truth shared with the SPA dropdown. Anonymise rides
+/// no payload: it is the researcher-wide preference (`AnonymisePreference`),
+/// pushed to the serve, which resolves it for whichever export the user picks.
 ///
 /// Parked (future ideas, not shown): PowerPoint quote slides. (Send to Miro is
 /// now shipped — the "Send to Miro…" row below; see docs/design-miro-bridge.md.)
@@ -4677,8 +4687,8 @@ struct ExportMenuButton: View {
     }
 }
 
-/// Contents of the export popover. Holds the (non-persisted) Anonymise state,
-/// renders the grouped action rows, and dismisses the popover after a pick.
+/// Contents of the export popover. Shows the Anonymise preference, renders the
+/// grouped action rows, and dismisses the popover after a pick.
 private struct ExportPopoverContent: View {
     @ObservedObject var bridgeHandler: BridgeHandler
     @ObservedObject var i18n: I18n
@@ -4687,19 +4697,17 @@ private struct ExportPopoverContent: View {
     let dismiss: () -> Void
 
     /// Global Anonymise — strips participant *names* (display names) from every
-    /// export; participant codes (p1, p2) are kept. Deliberately not persisted:
-    /// the popover is recreated each open, so it defaults off and a researcher
-    /// never ships an unexpectedly-anonymised export.
-    @State private var anonymise = false
+    /// export and from what agents see; participant codes (p1, p2) are kept.
+    /// Persisted and sticky (owner ruling, 18 Dec 2026; this reversed the old
+    /// "deliberately not persisted" rule): the same `mcpAnonymise` key as
+    /// Settings, pushed to every serve, and the switch shows its state on every
+    /// open. Every surface that sends names out says which way it is.
+    @AppStorage(AnonymisePreference.key) private var anonymise = false
 
-    private var payload: [String: Any] { ["anonymise": anonymise] }
-
-    /// Dispatch a canonical export action, merging any per-action extras (e.g.
-    /// the spreadsheet `format`) onto the global payload (currently `anonymise`).
+    /// Dispatch a canonical export action with any per-action extras (e.g. the
+    /// spreadsheet `format`). No `anonymise`: the serve resolves the preference.
     private func dispatch(_ action: String, _ extra: [String: Any] = [:]) {
-        var p = payload
-        for (key, value) in extra { p[key] = value }
-        bridgeHandler.menuAction(action, payload: p)
+        bridgeHandler.menuAction(action, payload: extra)
         dismiss()
     }
 

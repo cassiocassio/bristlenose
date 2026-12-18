@@ -13,8 +13,6 @@ import { Header } from "../components/Header";
 import { NavBar } from "../components/NavBar";
 import { Footer } from "../components/Footer";
 import { PanelErrorBoundary } from "../components/PanelErrorBoundary";
-import { formatTimecode } from "../utils/format";
-import { speechStart } from "../utils/quoteTime";
 import { FeedbackModal } from "../components/FeedbackModal";
 import { ListIcon, SidebarLayout, sidebarAnimations } from "../components/SidebarLayout";
 import { Tooltip } from "../components/Tooltip";
@@ -56,6 +54,7 @@ import {
   postQuoteEditsState,
 } from "../shims/bridge";
 import { toggleFocusMode, useFocusMode } from "../contexts/FocusModeStore";
+import { applyHostAnonymise } from "../contexts/AnonymiseStore";
 import { setQuoteEdits, toggleQuoteEdits, useQuoteEdits } from "../contexts/QuoteEditsStore";
 import { getDisplayPrefs, setDisplayPref, subscribeDisplayPrefs, normaliseDensity, type Layout } from "../contexts/DisplayPrefsStore";
 import { useSubtitlePrefs } from "../utils/subtitlePrefs";
@@ -128,46 +127,6 @@ import { asPhrase } from "../utils/searchMatch";
 import { ZOOM_STEP, applyZoom, getZoom } from "../utils/zoom";
 import { clearReportRetry } from "../utils/reportRetry";
 
-// ── CSV helpers (shared with Toolbar — duplicated to avoid coupling) ─────
-
-function csvEsc(v: string): string {
-  if (v.includes(",") || v.includes('"') || v.includes("\n")) {
-    return `"${v.replace(/"/g, '""')}"`;
-  }
-  return v;
-}
-
-/** The Mac menu's Copy as CSV. Exported for its test. */
-export function buildCsvString(
-  quoteIds: string[] | null,
-  store: ReturnType<typeof getQuotesSnapshot>,
-): string {
-  const header = [
-    i18n.t("toolbar.csvTimecode"),
-    i18n.t("toolbar.csvQuote"),
-    i18n.t("toolbar.csvParticipant"),
-    i18n.t("toolbar.csvTopic"),
-    i18n.t("toolbar.csvSentiment"),
-    i18n.t("toolbar.csvTags"),
-  ];
-  const quotes = quoteIds
-    ? store.quotes.filter((q) => quoteIds.includes(q.dom_id))
-    : store.quotes;
-  const rows = quotes.map((q) => {
-    const text = store.edits[q.dom_id] ?? q.text;
-    const tags = (store.tags[q.dom_id] ?? q.tags).map((t) => t.name).join("; ");
-    return [
-      csvEsc(formatTimecode(speechStart(q))),
-      csvEsc(text),
-      csvEsc(q.speaker_name),
-      csvEsc(q.topic_label),
-      csvEsc(q.sentiment ?? ""),
-      csvEsc(tags),
-    ].join(",");
-  });
-  return [header.join(","), ...rows].join("\n");
-}
-
 // Behind featureFlags.figjamExport, so it is fetched only when the flag is on —
 // and then after first paint, not with it.
 const FigJamExportPanel = lazy(() =>
@@ -219,7 +178,6 @@ function openDocs(url: string): void {
 function AppShell() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportAnonymise, setExportAnonymise] = useState(false);
   const [miroOpen, setMiroOpen] = useState(false);
   const [figjamOpen, setFigjamOpen] = useState(false);
   const projectId = useProjectId();
@@ -228,15 +186,15 @@ function AppShell() {
     [],
   );
   const triggerReportDownload = useCallback(
-    (anonymise: boolean) => {
+    () => {
       // Bake the researcher's current UI language into the export so the
       // offline report reads in the language they wrote it in — not the
       // recipient's browser language (there's no server on file:// to inject it).
       // Normalise via resolveBrowserLang: i18n.language can be a raw region tag
       // (en-US / en-GB) that isSupportedLocale rejects, which would silently drop
       // the bake and fall back to the recipient's browser — the exact bug this fixes.
+      // No `anonymise`: the server applies the researcher-wide preference.
       const params = new URLSearchParams();
-      if (anonymise) params.set("anonymise", "true");
       params.set("locale", resolveBrowserLang(i18n.language) ?? "en");
       const a = document.createElement("a");
       a.href = `/api/projects/${projectId}/export?${params.toString()}`;
@@ -641,13 +599,10 @@ function AppShell() {
           // The native menu reaches here too: no partial report while a first
           // analysis is still delivering (the server refuses it as well).
           if (isReportPartial()) break;
-          // Global Anonymise toggle (macOS menu) rides the payload; the web
-          // dropdown sends no payload and surfaces anonymise via the modal.
-          const anon = (payload as { anonymise?: boolean } | undefined)?.anonymise ?? false;
+          // Anonymise is the server's, never a payload field (design-user-preferences.md).
           if (isEmbeddedDesktop()) {
-            triggerReportDownload(anon);
+            triggerReportDownload();
           } else {
-            setExportAnonymise(anon);
             setExportOpen(true);
           }
           break;
@@ -657,31 +612,14 @@ function AppShell() {
           // Dispatched by the macOS native menu for parity with the web dropdown.
           setMiroOpen(true);
           break;
-        case "copyAsCSV": {
-          const snap2 = getQuotesSnapshot();
-          const focused = focusedIdBridgeRef.current;
-          const selected = selectedIdsBridgeRef.current;
-          const ids = selected.size > 0 ? Array.from(selected) : focused ? [focused] : null;
-          if (!ids || ids.length === 0) {
-            toast(i18n.t("toolbar.noQuotesSelected"), undefined, "info");
-            break;
-          }
-          const csv2 = buildCsvString(ids, snap2);
-          navigator.clipboard
-            .writeText(csv2)
-            .then(() => toast(i18n.t("toolbar.csvCopied", { count: ids.length })))
-            .catch(() => toast(i18n.t("toolbar.csvFailed"), undefined, "error"));
-          break;
-        }
         // ── Canonical quote-export actions (shared with the SPA dropdown via
         //    utils/exportActions, so the macOS native menu and web behave
         //    identically). Selection → focused → all quotes. ──────────────
         case "copyQuotes": {
           const snap = getQuotesSnapshot();
           const p = payload as
-            | { anonymise?: boolean; scope?: "all" | "selected" | "starred" }
+            | { scope?: "all" | "selected" | "starred" }
             | undefined;
-          const anon = p?.anonymise ?? false;
           // Scopes operate within the *visible* set ("all" = quotes on screen,
           // excluding hidden/filtered). "selected" uses the live selection;
           // "starred" = visible & starred. Default (no scope) = all visible.
@@ -691,7 +629,7 @@ function AppShell() {
           else if (p?.scope === "starred")
             ids = visible.filter((q) => snap.starred[q.dom_id]).map((q) => q.dom_id);
           else ids = visible.map((q) => q.dom_id);
-          void copyQuotesToClipboard(snap, ids, i18n.t, anon);
+          void copyQuotesToClipboard(snap, ids, i18n.t);
           break;
         }
         // The card menu's Copy Quote: the right-clicked card, or the selection it sits in.
@@ -700,26 +638,31 @@ function AppShell() {
           if (!domId) break;
           const sel = selectedIdsBridgeRef.current;
           const ids = sel.has(domId) ? Array.from(sel) : [domId];
-          void copyQuotesToClipboard(getQuotesSnapshot(), ids, i18n.t, false);
+          void copyQuotesToClipboard(getQuotesSnapshot(), ids, i18n.t);
           break;
         }
         case "saveSpreadsheet": {
           // Spreadsheet exports everything on screen (all visible quotes), not
           // the current selection — the rich sheet is the full-dataset export.
           const snap = getQuotesSnapshot();
-          const p = payload as { anonymise?: boolean; format?: "csv" | "xlsx" } | undefined;
-          const anon = p?.anonymise ?? false;
+          const p = payload as { format?: "csv" | "xlsx" } | undefined;
           const format = p?.format === "csv" ? "csv" : "xlsx";
           const ids = getVisibleQuotes(snap).map((q) => q.dom_id);
-          saveQuotesSpreadsheet(projectId, ids, i18n.t, anon, format);
+          saveQuotesSpreadsheet(projectId, ids, i18n.t, format);
           break;
         }
         case "extractClips": {
           // Native menu has no clip scope submenu yet — pass null for the
           // legacy union. When the native submenu lands it will carry a scope
           // like copyQuotes above and hand over an explicit id set here.
-          const anon = (payload as { anonymise?: boolean } | undefined)?.anonymise ?? false;
-          void extractVideoClips(null, i18n.t, anon);
+          void extractVideoClips(null, i18n.t);
+          break;
+        }
+        // The Mac app's Anonymise changed (popover, Settings, MCP Agents): it
+        // carries the value so the next copy agrees before any read returns.
+        case "preferencesChanged": {
+          const v = (payload as { anonymise?: unknown } | undefined)?.anonymise;
+          if (typeof v === "boolean") applyHostAnonymise(v);
           break;
         }
         case "exportScreens":
@@ -1141,7 +1084,7 @@ function AppShell() {
       )}
       <FeedbackModal open={feedbackOpen} onClose={closeFeedback} health={health} />
       <Suspense fallback={null}>
-        <ExportDialog open={exportOpen} onClose={toggleExport} initialAnonymise={exportAnonymise} />
+        <ExportDialog open={exportOpen} onClose={toggleExport} />
       </Suspense>
       {featureFlags.figjamExport && (
         <Suspense fallback={null}>

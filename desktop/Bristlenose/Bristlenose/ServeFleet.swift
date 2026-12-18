@@ -429,7 +429,9 @@ final class ServeFleet: ObservableObject {
     /// serve still reading shared screens after Read shared screens went off.
     /// A serve still booting restarts if its spawn env differs from the env it
     /// would get now (R35): nothing re-checks when it reaches `.running`, so a
-    /// key, provider or Anonymise change made while a study opened was lost. A
+    /// key or provider change made while a study opened was lost. (Anonymise is
+    /// not one of these since 18 Dec 2026: it is pushed, never restarted for,
+    /// and left out of the fingerprint; see `pushAnonymise`.) A
     /// screens restart spawns with an explicit `BRISTLENOSE_SCREEN_TEXT=0`,
     /// which is what tells the server to delete what it read.
     func applyEnvChange(defaults: UserDefaults = .standard) {
@@ -487,10 +489,11 @@ final class ServeFleet: ObservableObject {
 
     /// Is this project reachable by an agent right now?
     ///
-    /// EVERY member of the exposed set deserves the eager restart, not one
-    /// arbitrary member: an in-scope serve left on the old environment keeps
-    /// answering with real participant names after the researcher turned
-    /// Anonymise on, unattended, until someone fronts its window.
+    /// EVERY member of the exposed set gets the eager restart, not one
+    /// arbitrary member: an in-scope serve left on the old environment answers
+    /// agents unattended until someone fronts its window. (Written for
+    /// Anonymise, which since 18 Dec 2026 is pushed instead and no longer posts
+    /// a preferences change; the arm still serves every other env change.)
     func isExposed(_ project: UUID) -> Bool {
         guard let path = managers[project]?.currentProjectPath else { return false }
         return handshakeProjectPaths.contains(path)
@@ -504,6 +507,26 @@ final class ServeFleet: ObservableObject {
     /// How the readable gate reaches a serve. A test records the calls rather
     /// than PUTting to a port.
     var applyAgentScope: (ServeManager, Bool) -> Void = { $0.setAgentScope(readable: $1) }
+
+    /// How the Anonymise preference reaches a serve, and where it is read. A
+    /// test records the calls and supplies the value rather than PUTting to a
+    /// port or reading the app's defaults.
+    var applyAnonymise: (ServeManager, Bool) -> Void = { $0.setAnonymise($1) }
+    var anonymiseValue: () -> Bool = { AnonymisePreference.isOn() }
+
+    /// Push the Anonymise preference to every running serve. Called when the
+    /// preference changes (the app-level observer) and on every sync, as the
+    /// agent-scope gate is sent: a sync follows each serve reaching `.running`
+    /// (its first health read), so a serve that was down or booting when the
+    /// researcher changed it, and a failed push, are put right within one poll.
+    /// Never a restart: the serve resolves the pushed value at each export and
+    /// agent call (docs/design-user-preferences.md slice 3).
+    func pushAnonymise() {
+        let on = anonymiseValue()
+        for manager in managers.values where manager.runningPort != nil {
+            applyAnonymise(manager, on)
+        }
+    }
 
     /// How the sidebar's name reaches a serve. A test records the calls rather
     /// than PATCHing a port. A stored change is announced so the window showing
@@ -557,7 +580,9 @@ final class ServeFleet: ObservableObject {
 
         // A study that became readable while marked stale (N191, sweep 2): its
         // environment went stale in a background window with its access off,
-        // so it is still on the OLD Anonymise (and key, and provider) setting.
+        // so it is still on the OLD key and provider (and, before 18 Dec 2026,
+        // Anonymise, which is now pushed on every sync and never makes a serve
+        // stale).
         // Turning its access on from another window, or re-ticking it in
         // Settings where no content window is fronted, never fronts it, so
         // `front()` would restart it only when someone clicked its window,
@@ -623,6 +648,9 @@ final class ServeFleet: ObservableObject {
             guard let name = nameByID?(id) else { continue }
             applyProjectName(id, manager, name)
         }
+
+        // Anonymise, on the same terms: every running serve, every sync.
+        pushAnonymise()
     }
 
     /// Mirror the facts that are about the app rather than a sidecar.

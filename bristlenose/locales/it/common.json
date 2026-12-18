@@ -296,8 +296,10 @@
     "heading": "Esporta report",
     "subtitle": "Crea un report autonomo che chiunque può aprire in un browser. I destinatari possono visualizzare e cercare, ma non modificare.",
     "languageLabel": "Lingua:",
-    "anonymise": "Rimuovi i nomi dei partecipanti dalle etichette",
-    "anonymiseHint": "Elimina i nomi dai metadati, dai nomi dei file e dalle etichette degli interlocutori. Mantiene i codici dei partecipanti (p1, p2). I nomi dei moderatori vengono conservati. I nomi citati all'interno del testo delle citazioni NON vengono rimossi.",
+    "anonymise": "Anonimizza",
+    "anonymiseHint": "Rimuovi i nomi dei partecipanti",
+    "namesRemoved": "Nomi dei partecipanti rimossi",
+    "namesIncluded": "Nomi dei partecipanti inclusi",
     "exporting": "Esportazione…",
     "exportFailed": "Esportazione non riuscita",
     "revealFailed": "Impossibile mostrare la cartella.",
@@ -366,7 +368,6 @@
       "copyFailed": "Impossibile copiare le immagini negli appunti.",
       "none": "Non ci sono ancora schermate da esportare"
     },
-    "savePanelMessage": "Scegli dove salvare il report.",
     "saveFailedAlert": "Impossibile salvare l'esportazione."
   },
   "miro": {

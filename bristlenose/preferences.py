@@ -7,8 +7,9 @@ Where it lives depends on who hosts the serve:
 
 - **CLI and its browser SPA**: ``user_config_dir()/preferences.json``, read on every
   resolve, so every serve on the machine (one per study) sees a change at once.
-- **The Mac app**: UserDefaults is the truth, and the value reaches the serve as
-  ``BRISTLENOSE_MCP_ANONYMISE`` until the push path lands. A hosted serve never reads
+- **The Mac app**: UserDefaults is the truth. The serve starts with it in
+  ``BRISTLENOSE_MCP_ANONYMISE``, and the app pushes every change, and again on each
+  fleet sync, to ``PUT /api/preferences`` (``set_host_anonymise``). A hosted serve never reads
   the file: the Mac passes the real ``HOME``, so a dev sidecar could otherwise find the
   researcher's CLI choice and obey it instead of the app's.
 
@@ -39,6 +40,26 @@ _ANONYMISE = "anonymise"
 _TRUTHY = {"1", "true", "yes", "on"}
 
 
+#: The value the Mac app last pushed to this serve (``PUT /api/preferences``), or
+#: ``None`` before the first push. Process-wide because grounding and the MCP tools
+#: have no app to read it from; the Mac re-pushes on every fleet sync, so a serve
+#: restart loses nothing.
+_host_anonymise: bool | None = None
+
+
+def carrier_overrides_file() -> bool:
+    """On the CLI's serve, ``BRISTLENOSE_MCP_ANONYMISE`` in its environment wins over
+    the file, so a change written there would not apply. Callers refuse it instead of
+    reporting a switch that silently stays where it was."""
+    return not _hosted() and os.environ.get("BRISTLENOSE_MCP_ANONYMISE") is not None
+
+
+def set_host_anonymise(value: bool | None) -> None:
+    """Record the Mac app's Anonymise for this hosted serve (``None`` clears it)."""
+    global _host_anonymise
+    _host_anonymise = value
+
+
 class PreferencesNotWritableError(Exception):
     """The file cannot be updated without losing what is in it."""
 
@@ -62,12 +83,14 @@ def _load() -> dict[str, Any] | None:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         return {}
-    except OSError:
+    # UnicodeDecodeError is a ValueError: a file saved in another encoding is damaged,
+    # not a reason for every export to fail.
+    except (OSError, ValueError):
         logger.warning("preferences_unreadable path=%s", path, exc_info=True)
         return None
     try:
         data = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         logger.warning("preferences_unparsable path=%s", path)
         return None
     if (
@@ -116,13 +139,16 @@ def write_preference(key: str, value: Any) -> None:
 def resolve_anonymise(override: bool | None = None) -> bool:
     """Whether participant names are withheld, for this operation.
 
-    In order: an explicit ``override`` (scripts, tests); the Mac's carrier
-    ``BRISTLENOSE_MCP_ANONYMISE`` when set, which wins both ways; a hosted serve with
-    no carrier is off; the stored preference; off. A damaged file resolves as on:
+    In order: an explicit ``override`` (scripts, tests); on a hosted serve, the value
+    the Mac last pushed; the Mac's start-time carrier ``BRISTLENOSE_MCP_ANONYMISE``
+    when set, which wins both ways; a hosted serve with neither is off; the stored
+    preference; off. A damaged file resolves as on:
     only someone who chose has a file, so it fails toward not sending names.
     """
     if override is not None:
         return override
+    if _hosted() and _host_anonymise is not None:
+        return _host_anonymise
     carrier = os.environ.get("BRISTLENOSE_MCP_ANONYMISE")
     if carrier is not None:
         return carrier.strip().lower() in _TRUTHY

@@ -118,8 +118,8 @@ struct ServeFleetLifecycleTests {
         fleet.applyEnvChange()
 
         // `a` is reachable by an agent with nobody watching, so it goes now —
-        // the exception that makes lazy safe. Turn Anonymise on and it must not
-        // keep serving real names out of a window no one is looking at.
+        // the exception that makes lazy safe: an agent must not go on reading
+        // it on the old environment out of a window no one is looking at.
         #expect(fleet.staleProjects.contains(Self.a) == false)
         // `b` is only reachable by looking at it, so it waits rather than
         // costing a cold report remount nobody asked for.
@@ -203,7 +203,7 @@ struct ServeFleetLifecycleTests {
     }
 
     /// R35: a setting changed while a study is opening — a new key, a
-    /// provider switch, Anonymise — must reach it. The serve baked its env at
+    /// provider switch — must reach it (Anonymise is pushed instead). The serve baked its env at
     /// spawn, and nothing re-checks when it reaches `.running`, so it restarts
     /// now. This test used to be `aStartingServeThatReadsNothingIsLeftAlone`,
     /// which pinned the bug: the change was dropped, the serve booted on the

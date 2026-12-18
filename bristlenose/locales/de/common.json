@@ -296,8 +296,10 @@
     "heading": "Bericht exportieren",
     "subtitle": "Erstellt einen eigenständigen Bericht, den jeder im Browser öffnen kann. Empfänger können ansehen und durchsuchen, aber nicht bearbeiten.",
     "languageLabel": "Sprache:",
-    "anonymise": "Teilnehmernamen aus Beschriftungen entfernen",
-    "anonymiseHint": "Entfernt Namen aus Metadaten, Dateinamen und Sprecherbezeichnungen. Behält Codes (p1, p2) bei. Moderatorennamen bleiben erhalten. Namen im Zitattext werden NICHT entfernt.",
+    "anonymise": "Anonymisieren",
+    "anonymiseHint": "Teilnehmernamen entfernen",
+    "namesRemoved": "Teilnehmernamen entfernt",
+    "namesIncluded": "Teilnehmernamen enthalten",
     "exporting": "Wird exportiert…",
     "exportFailed": "Export fehlgeschlagen",
     "revealFailed": "Der Ordner konnte nicht angezeigt werden.",
@@ -366,7 +368,6 @@
       "copyFailed": "Die Bildschirmfotos konnten nicht in die Zwischenablage gelegt werden.",
       "none": "Noch keine Bildschirme zum Exportieren"
     },
-    "savePanelMessage": "W\u00e4hlen Sie, wo der Bericht gespeichert werden soll.",
     "saveFailedAlert": "Der Export konnte nicht gespeichert werden."
   },
   "miro": {

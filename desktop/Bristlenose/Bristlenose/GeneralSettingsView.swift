@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Settings tab for app-level behaviour — currently just where new projects go.
+/// Settings tab for app-level behaviour: where new projects go, notifications,
+/// Anonymise, and news.
 ///
 /// **Why a pane of its own.** The others are chrome (Appearance), the engines
 /// (LLM Provider, Transcription), the services you have signed into (Accounts),
@@ -59,6 +60,12 @@ struct GeneralSettingsView: View {
     /// `NewsPreferences.newsRow` / `countsRow`, which know about a managed
     /// value. Swift-only: neither posts `.bristlenosePrefsChanged` (the serve
     /// never reads them, and that notification restarts it).
+    /// Anonymise: the one researcher-wide preference for every export and for
+    /// what agents see (`AnonymisePreference`), the same key the export popover
+    /// and Settings ▸ MCP Agents bind. Posts nothing: the app-level observer
+    /// pushes a change to every running serve, never restarting one.
+    @AppStorage(AnonymisePreference.key) private var anonymise = false
+
     @AppStorage(NewsPreferences.enabledKey) private var newsStored = true
     @AppStorage(NewsPreferences.countsKey) private var countsStored = false
 
@@ -106,6 +113,16 @@ struct GeneralSettingsView: View {
                     Button(i18n.t("settings.general.notifyOpenSystemSettings")) {
                         Self.openNotificationSettings()
                     }
+                }
+            }
+
+            // Anonymise, the stock switch row with a secondary line as the news
+            // switches below are built, in the export popover's words.
+            Section {
+                Toggle(isOn: $anonymise) {
+                    Text(i18n.t("desktop.menu.quotes.anonymise"))
+                    Text(i18n.t("desktop.menu.quotes.anonymiseHint"))
+                        .foregroundStyle(.secondary)
                 }
             }
 

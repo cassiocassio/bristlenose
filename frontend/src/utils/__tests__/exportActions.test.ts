@@ -46,13 +46,13 @@ describe("buildLeanQuotesText", () => {
     expect(out).toBe("I was confused by the dashboard\tp1\tAlice\t01:14");
   });
 
-  // PII boundary: anonymise must drop the display-name column entirely, while
-  // keeping the participant code. A silent regression here leaks names into
-  // every Miro/Slides paste — exactly the kind of failure unit tests exist for.
-  it("drops the display name when anonymise=true, keeping the code", () => {
+  // PII boundary: anonymise blanks the display-name cell while keeping the
+  // participant code, and keeps the column so a paste lands in the same columns
+  // either way. A silent regression here leaks names into every Miro/Slides paste.
+  it("blanks the display name when anonymise=true, keeping the code and the column", () => {
     initFromQuotes([makeQuote({ speaker_name: "Alice" })]);
     const out = buildLeanQuotesText(getQuotesSnapshot(), ["q-p1-1"], true);
-    expect(out).toBe("I was confused by the dashboard\tp1\t01:10");
+    expect(out).toBe("I was confused by the dashboard\tp1\t\t01:10");
     expect(out).not.toContain("Alice");
   });
 

@@ -289,8 +289,10 @@
     "heading": "レポートを書き出す",
     "subtitle": "ブラウザで誰でも開けるスタンドアロンレポートを作成します。受信者は閲覧・検索できますが、編集はできません。",
     "languageLabel": "\u8a00\u8a9e\uff1a",
-    "anonymise": "ラベルから参加者名を削除",
-    "anonymiseHint": "メタデータ、ファイル名、話者ラベルから名前を取り除きます。参加者コード (p1、p2) は保持されます。モデレーター名は保持されます。発言テキスト内に出てくる名前は削除されません。",
+    "anonymise": "匿名化",
+    "anonymiseHint": "参加者名を削除",
+    "namesRemoved": "参加者名を削除済み",
+    "namesIncluded": "参加者名を含む",
     "exporting": "書き出し中…",
     "exportFailed": "書き出しに失敗しました",
     "revealFailed": "フォルダを表示できませんでした。",
@@ -356,7 +358,6 @@
       "copyFailed": "スクリーンショットをクリップボードにコピーできませんでした。",
       "none": "書き出せる画面はまだありません"
     },
-    "savePanelMessage": "\u30ec\u30dd\u30fc\u30c8\u306e\u4fdd\u5b58\u5148\u3092\u9078\u3093\u3067\u304f\u3060\u3055\u3044\u3002",
     "saveFailedAlert": "\u30a8\u30af\u30b9\u30dd\u30fc\u30c8\u3092\u4fdd\u5b58\u3067\u304d\u307e\u305b\u3093\u3067\u3057\u305f\u3002"
   },
   "miro": {

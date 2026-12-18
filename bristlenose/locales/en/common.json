@@ -296,8 +296,10 @@
     "heading": "Export report",
     "subtitle": "Creates a standalone report that anyone can open in a browser. Recipients can view and search but cannot edit.",
     "languageLabel": "Language:",
-    "anonymise": "Remove participant names from labels",
-    "anonymiseHint": "Strips participant names from metadata, filenames, and speaker labels, leaving codes (p1, p2). Moderators and observers keep their names. Names spoken inside quotes are NOT removed.",
+    "anonymise": "Anonymise",
+    "anonymiseHint": "Remove participant names",
+    "namesRemoved": "Participant names removed",
+    "namesIncluded": "Participant names included",
     "exporting": "Exporting…",
     "exportFailed": "Export failed",
     "revealFailed": "Couldn’t show the folder.",
@@ -366,7 +368,6 @@
       "copyFailed": "Couldn\u2019t put the screenshots on the clipboard.",
       "none": "No screens to export yet"
     },
-    "savePanelMessage": "Choose where to save the report.",
     "saveFailedAlert": "The export could not be saved."
   },
   "miro": {

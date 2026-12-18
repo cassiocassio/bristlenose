@@ -886,12 +886,11 @@ export async function streamElaborations(
  * (starred ∪ featured union), used by callers that don't offer a scope yet.
  */
 export function startClipExtraction(
-  anonymise = false,
   ids: string[] | null = null,
   burnSubtitles = false,
 ): Promise<ClipJobStartResponse> {
+  // No `anonymise`: the server applies the researcher-wide preference.
   return apiPost<ClipJobStartResponse>("/export/clips", {
-    anonymise,
     ...(ids != null ? { ids } : {}),
     ...(burnSubtitles ? { burn_subtitles: true } : {}),
   });

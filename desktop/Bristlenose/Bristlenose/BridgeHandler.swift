@@ -1597,6 +1597,14 @@ final class BridgeHandler: ObservableObject {
                 Self.log.error("report-pref refused: no key")
             }
 
+        case "set-preference":
+            // The report's own Anonymise switch, embedded: it asks the app,
+            // which owns the preference (UserDefaults), and never PUTs to its
+            // serve. Only `anonymise` with a Bool; anything else changes nothing.
+            // The app-level observer then pushes to every serve and tells every
+            // window, this one included.
+            AnonymisePreference.acceptBridgeMessage(body, defaults: defaults)
+
         case "lens-availability":
             // Equality-guarded: the SPA posts on each project's first poll and
             // on every change, and the rail and View menu rebuild on any assign.

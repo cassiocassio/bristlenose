@@ -296,8 +296,10 @@
     "heading": "Eksportér rapport",
     "subtitle": "Opretter en selvstændig rapport, som alle kan åbne i en browser. Modtagere kan se og søge, men ikke redigere.",
     "languageLabel": "Sprog:",
-    "anonymise": "Fjern deltagernavne fra etiketter",
-    "anonymiseHint": "Fjerner navne fra metadata, filnavne og taleretiketter. Bevarer deltagerkoder (p1, p2). Moderatornavne bevares. Navne, der nævnes i citatteksten, fjernes IKKE.",
+    "anonymise": "Anonymisér",
+    "anonymiseHint": "Fjern deltagernavne",
+    "namesRemoved": "Deltagernavne fjernet",
+    "namesIncluded": "Deltagernavne medtaget",
     "exporting": "Eksporterer…",
     "exportFailed": "Eksport mislykkedes",
     "revealFailed": "Mappen kunne ikke vises.",
@@ -366,7 +368,6 @@
       "copyFailed": "Skærmbillederne kunne ikke lægges i udklipsholderen.",
       "none": "Ingen skærme at eksportere endnu"
     },
-    "savePanelMessage": "Vælg, hvor rapporten skal gemmes.",
     "saveFailedAlert": "Eksporten kunne ikke gemmes."
   },
   "miro": {

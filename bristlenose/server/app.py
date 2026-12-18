@@ -57,6 +57,7 @@ from bristlenose.server.routes.figjam import router as figjam_router
 from bristlenose.server.routes.health import router as health_router
 from bristlenose.server.routes.miro import router as miro_router
 from bristlenose.server.routes.pipeline import router as pipeline_router
+from bristlenose.server.routes.preferences import router as preferences_router
 from bristlenose.server.routes.quotes import router as quotes_router
 from bristlenose.server.routes.quotes_export import router as quotes_export_router
 from bristlenose.server.routes.reanalyse import router as reanalyse_router
@@ -446,6 +447,7 @@ def create_app(
     app.state.report_gate_disabled = report_gate_disabled
 
     app.include_router(health_router)
+    app.include_router(preferences_router)
     app.include_router(doctor_router)
     app.include_router(analysis_router)
     app.include_router(autocode_router)

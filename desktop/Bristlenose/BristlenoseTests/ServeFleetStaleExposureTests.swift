@@ -4,6 +4,9 @@ import Testing
 
 /// N191 (sweep 2, MCP-2): a study that sat in a background window with Agent
 /// Access off was only marked "restart when fronted" when Anonymise went on.
+/// (Anonymise is pushed live since 18 Dec 2026 and no longer makes a serve
+/// stale; the rule stands for every setting that still rides the spawn env —
+/// a key, a provider, consent — and the rig below changes one of those.)
 /// Turning its access on afterwards (from another window's sidebar, or by
 /// re-ticking it in Settings, where no content window is fronted) made it
 /// readable by agents, with real names, until its own window was clicked.
@@ -38,7 +41,8 @@ struct ServeFleetStaleExposureTests {
     }
 
     /// `a` fronted and `b` in a background window, both running, neither
-    /// shared; Anonymise has just gone on, so `b` is marked stale.
+    /// shared; a setting the serve bakes in has just changed, so `b` is
+    /// marked stale.
     private static func rig(exposed: Bool = false) throws -> Rig {
         let fleet = ServeFleet(screenReading: ScreenReadingStore(), makeManager: {
             ServeManager(resolvedMode: .success(.external(port: restartPort)))
@@ -111,9 +115,9 @@ struct ServeFleetStaleExposureTests {
         // Before the restart lands: the old serve, still on the old environment,
         // is neither named in the handshake nor opened.
         #expect(rig.scope.opened(Self.b) == false,
-                "the gate opened on a serve still holding the old Anonymise setting")
+                "the gate opened on a serve still holding the old setting")
         #expect(handshakeNames(rig, Self.b) == false,
-                "the handshake named a serve still holding the old Anonymise setting")
+                "the handshake named a serve still holding the old setting")
         #expect(rig.fleet.staleProjects.contains(Self.b) == false, "the stale mark was left in place")
 
         await settle(b, to: .running(port: Self.restartPort))
@@ -145,10 +149,10 @@ struct ServeFleetStaleExposureTests {
     }
 
     /// REV-2: the hold covered only restarts `syncHandshake` started itself.
-    /// An exposed study restarted by a settings change (Anonymise on) is torn
+    /// An exposed study restarted by a settings change is torn
     /// down in a Task, and until it is gone its old serve still reads
     /// `.running` with the old token: a sync in that gap named it and re-opened
-    /// its gate, so an agent could read the un-anonymised quotes.
+    /// its gate, so an agent read it on the old setting.
     @Test func anExposedStudyRestartedBySettingsIsNotOfferedWhileItRestarts() async throws {
         let rig = try Self.rig(exposed: true)
         defer { try? FileManager.default.removeItem(at: rig.dir) }
@@ -250,7 +254,7 @@ struct ServeFleetStaleExposureTests {
     @Test func aCurrentStudyGivenAccessIsOpenedAtOnceWithoutARestart() async throws {
         let rig = try Self.rig()
         defer { try? FileManager.default.removeItem(at: rig.dir) }
-        // A third study that arrived after Anonymise went on, so it was
+        // A third study that arrived after the setting changed, so it was
         // spawned on the current environment and was never marked.
         let c = UUID()
         let manager = rig.fleet.manager(for: c)

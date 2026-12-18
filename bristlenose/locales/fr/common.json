@@ -296,8 +296,10 @@
     "heading": "Exporter le rapport",
     "subtitle": "Crée un rapport autonome que n'importe qui peut ouvrir dans un navigateur. Les destinataires peuvent consulter et rechercher, mais pas modifier.",
     "languageLabel": "Langue\u202f:",
-    "anonymise": "Supprimer les noms des participants des libellés",
-    "anonymiseHint": "Supprime les noms des métadonnées, noms de fichiers et libellés de locuteurs. Conserve les codes (p1, p2). Les noms des modérateurs sont préservés. Les noms dans le texte des citations NE sont PAS supprimés.",
+    "anonymise": "Anonymiser",
+    "anonymiseHint": "Retirer les noms des participants",
+    "namesRemoved": "Noms des participants retirés",
+    "namesIncluded": "Noms des participants inclus",
     "exporting": "Exportation en cours…",
     "exportFailed": "L'exportation a échoué",
     "revealFailed": "Impossible d’afficher le dossier.",
@@ -366,7 +368,6 @@
       "copyFailed": "Impossible de copier les captures d’écran dans le presse-papiers.",
       "none": "Aucun écran à exporter pour l’instant"
     },
-    "savePanelMessage": "Choisissez où enregistrer le rapport.",
     "saveFailedAlert": "L'exportation n'a pas pu être enregistrée."
   },
   "miro": {

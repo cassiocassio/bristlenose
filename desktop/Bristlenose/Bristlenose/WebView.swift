@@ -366,15 +366,10 @@ struct WebView: NSViewRepresentable {
         /// Clears `popoutWindow` when the player closes by any route.
         var popoutCloseObserver: NSObjectProtocol?
 
-        /// Per-download original request URL — used to detect HTML report
-        /// downloads (path component) and to build the alternate
-        /// `?anonymise=…` URL when the user toggles in the panel.
+        /// Per-download original request URL — used to detect HTML report and
+        /// quotes-spreadsheet downloads (path component), whose panels carry
+        /// the Anonymise status line.
         @MainActor private var pendingRequestURL: [ObjectIdentifier: URL] = [:]
-
-        /// Where the researcher already chose to save a download that was
-        /// re-fired after they changed Anonymise in the save panel (R74). Its
-        /// destination is decided; the panel is not shown again.
-        @MainActor private var chosenDestination: [ObjectIdentifier: URL] = [:]
 
         /// The Export Report download in flight, from the click until it is
         /// saved, cancelled or fails. Another Export Report while it is pending
@@ -392,16 +387,18 @@ struct WebView: NSViewRepresentable {
         @MainActor private var droppedDownloads: Set<ObjectIdentifier> = []
 
         /// The pending export has not reached its save panel yet, so the
-        /// row's "Exporting…" is its own (#24). False for an anonymised
-        /// refetch, whose panel has already been answered.
+        /// row's "Exporting…" is its own (#24).
         @MainActor private var reportExportAwaitingPanel = false
 
         /// Run the save panel and return where to save, or nil for Cancel. A
-        /// seam so a test can stand in for the researcher; the accessory's
-        /// controller is passed so it can tick Anonymise.
-        @MainActor var chooseSaveDestination: (NSSavePanel, ExportAccessoryController?) -> URL? = { panel, _ in
+        /// seam so a test can stand in for the researcher (and read the panel).
+        @MainActor var chooseSaveDestination: (NSSavePanel) -> URL? = { panel in
             panel.runModal() == .OK ? panel.url : nil
         }
+
+        /// Where the save panel's Anonymise line reads the preference. A seam so
+        /// a test never reads or writes the app's own defaults.
+        @MainActor var anonymiseIsOn: () -> Bool = { AnonymisePreference.isOn() }
 
         /// Show an alert. A seam so a test can see one without a modal loop.
         @MainActor var showAlert: (NSAlert) -> Void = { _ = $0.runModal() }
@@ -792,7 +789,6 @@ struct WebView: NSViewRepresentable {
             let id = ObjectIdentifier(download)
             let requestURL = pendingRequestURL[id] ?? response.url
             defer { pendingRequestURL.removeValue(forKey: id) }
-            let alreadyChosen = chosenDestination.removeValue(forKey: id)
             // The server has answered: the panel, or the failure, is what the
             // researcher sees next, so the row stops saying "Exporting…" (#24).
             if pendingReportExport === download {
@@ -805,17 +801,10 @@ struct WebView: NSViewRepresentable {
             // here as `export.json`), so without this the panel offered the
             // server's error and saved it as the report (R75).
             if let status = Self.failedStatus(of: response) {
-                log.error("export download refused: HTTP \(status, privacy: .public) path=\(requestURL?.path ?? "?", privacy: .public) refetch=\(alreadyChosen != nil, privacy: .public)")
+                log.error("export download refused: HTTP \(status, privacy: .public) path=\(requestURL?.path ?? "?", privacy: .public)")
                 reportExportEnded(download)
                 completionHandler(nil)
                 showSaveFailed(detail: HTTPURLResponse.localizedString(forStatusCode: status))
-                return
-            }
-
-            // The anonymised copy of an export whose place was chosen in the
-            // panel that asked for it (R74): no second panel.
-            if let alreadyChosen {
-                completionHandler(alreadyChosen)
                 return
             }
 
@@ -835,25 +824,20 @@ struct WebView: NSViewRepresentable {
                 panel.directoryURL = dir
             }
 
-            // HTML report from /api/.../export → attach anonymise toggle.
-            // Detect by URL path so blob: fallbacks (browsers, dev paths
-            // that haven't migrated) don't accidentally show the accessory.
-            let isHTMLReport = Self.isHTMLReportURL(requestURL)
-            var controller: ExportAccessoryController?
-            var initialAnonymise = false
-            if isHTMLReport {
-                initialAnonymise = Self.anonymiseFlag(in: requestURL)
-                let c = ExportAccessoryController(initial: initialAnonymise)
-                controller = c
-                panel.accessoryView = ExportAccessory.makeView(
-                    controller: c,
-                    label: i18n.t("common.export.anonymise"),
-                    hint: i18n.t("common.export.anonymiseHint")
-                )
-                panel.message = i18n.t("common.export.savePanelMessage")
+            // The HTML report and the quotes spreadsheets send participant
+            // data out, so their panel says which way Anonymise is: one
+            // read-only line, in the panel's message. It replaces the report's
+            // old "Choose where to save the report.", which said only what the
+            // panel is for. No control here: the preference is set in the
+            // export popover and Settings, nowhere else (owner ruling,
+            // 18 Dec 2026), and the serve resolves it, so the line and the
+            // file read the same value. Detected by URL path, so a blob: the
+            // SPA built gets no line it cannot vouch for.
+            if AnonymiseStatus.applies(to: requestURL) {
+                panel.message = AnonymiseStatus.line(i18n, on: anonymiseIsOn())
             }
 
-            guard let chosen = chooseSaveDestination(panel, controller) else {
+            guard let chosen = chooseSaveDestination(panel) else {
                 reportExportEnded(download)
                 completionHandler(nil)
                 return
@@ -863,38 +847,6 @@ struct WebView: NSViewRepresentable {
                 chosen.deletingLastPathComponent(),
                 forExt: chosen.pathExtension.lowercased()
             )
-
-            // Mid-panel anonymise toggle: this download is the other copy, so
-            // drop it and fetch the one asked for, as a download to the place
-            // already chosen. It was a page load until 20 Oct 2026, which put
-            // up a second save panel after the researcher had clicked Save, and
-            // could replace the report with an error page (R74).
-            if isHTMLReport, let c = controller, c.anonymise != initialAnonymise {
-                completionHandler(nil)
-                guard let original = requestURL,
-                      let alternate = Self.urlWithAnonymise(c.anonymise, basedOn: original),
-                      let webView = self.webView else {
-                    // This download is the copy they turned down; never save
-                    // it in place of the one they asked for.
-                    log.error("export: the \(c.anonymise ? "anonymised" : "named", privacy: .public) copy could not be fetched")
-                    reportExportEnded(download)
-                    showSaveFailed(detail: nil)
-                    return
-                }
-                webView.startDownload(using: URLRequest(url: alternate)) { [weak self] refetch in
-                    guard let self else { return }
-                    // The export is still pending: it is this copy now.
-                    // (The first copy's end may have cleared it already.)
-                    if self.pendingReportExport == nil || self.pendingReportExport === download {
-                        self.pendingReportExport = refetch
-                    }
-                    let refetchID = ObjectIdentifier(refetch)
-                    self.chosenDestination[refetchID] = chosen
-                    self.pendingRequestURL[refetchID] = alternate
-                    refetch.delegate = self
-                }
-                return
-            }
 
             completionHandler(chosen)
         }
@@ -928,11 +880,10 @@ struct WebView: NSViewRepresentable {
                                   resumeData: Data?) {
             let nsError = error as NSError
             // A download that ends before its destination is decided leaves
-            // its entries behind, and an ObjectIdentifier is only an address:
-            // a later download could inherit a chosen place.
+            // its entry behind, and an ObjectIdentifier is only an address:
+            // a later download could inherit its request URL.
             Task { @MainActor in
                 self.reportExportEnded(download)
-                self.chosenDestination.removeValue(forKey: ObjectIdentifier(download))
                 self.pendingRequestURL.removeValue(forKey: ObjectIdentifier(download))
                 // A download we dropped ourselves ends quietly, whatever the
                 // code: -999 after its connection was up, -1005 before.
@@ -1010,28 +961,6 @@ struct WebView: NSViewRepresentable {
         private static func isHTMLReportURL(_ url: URL?) -> Bool {
             guard let url else { return false }
             return url.path.hasSuffix("/export")
-        }
-
-        /// Read `?anonymise=true` from a URL's query string.
-        private static func anonymiseFlag(in url: URL?) -> Bool {
-            guard let url,
-                  let comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-                return false
-            }
-            return comps.queryItems?.first(where: { $0.name == "anonymise" })?.value == "true"
-        }
-
-        /// Build the alternate URL with the given anonymise flag set or removed.
-        private static func urlWithAnonymise(_ on: Bool, basedOn url: URL) -> URL? {
-            guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-                return nil
-            }
-            var items = (comps.queryItems ?? []).filter { $0.name != "anonymise" }
-            if on {
-                items.append(URLQueryItem(name: "anonymise", value: "true"))
-            }
-            comps.queryItems = items.isEmpty ? nil : items
-            return comps.url
         }
 
         // MARK: - WKUIDelegate

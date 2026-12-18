@@ -28,6 +28,8 @@ import { isReportPartial, useLenses } from "../contexts/ConditionStore";
 import { Icon } from "./Icon";
 import { toggleSubtitlePref, useSubtitlePrefs } from "../utils/subtitlePrefs";
 import { featureFlags } from "../utils/featureFlags";
+import { setAnonymise, useAnonymise } from "../contexts/AnonymiseStore";
+import { toast } from "../utils/toast";
 
 // ── Icon ──────────────────────────────────────────────────────────────────
 
@@ -77,6 +79,8 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
   // The toolbar morphs with the lens: Screens gets its own export (docs/design-screens-export.md §7).
   const onScreens = isScreensTab(location.pathname);
   const { burnSubtitles } = useSubtitlePrefs();
+  // Researcher-wide and sticky: every export and every agent follows it.
+  const anonymise = useAnonymise();
 
   // ── Quote count (only compute on Quotes tab) ─────────────────────────
 
@@ -113,8 +117,8 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
 
   // ── Handlers ──────────────────────────────────────────────────────────
   // Behaviour lives in utils/exportActions so the macOS native menu (via
-  // AppLayout's bridge handlers) invokes the identical logic. Anonymise is
-  // false here — on the web it rides the Export Report modal checkbox.
+  // AppLayout's bridge handlers) invokes the identical logic. Anonymise is the
+  // switch at the top of this menu; the server and the clipboard read it.
 
   const runScoped = useCallback(
     (action: "copy" | "spreadsheet" | "clips", ids: string[]) => {
@@ -244,6 +248,30 @@ export function ExportDropdown({ onExportReport, onSendToMiro, onSendToFigJam }:
           className="export-dropdown-menu"
           data-testid="export-dropdown-menu"
         >
+          {/* A setting, not an action: toggling leaves the menu open, as burn-in does. */}
+          <li
+            role="menuitemcheckbox"
+            aria-checked={anonymise}
+            tabIndex={-1}
+            className="export-dropdown-item"
+            data-testid="export-anonymise"
+            onClick={() => {
+              // A refused write puts the switch back; say so (frontend gotcha: a failed write says why).
+              void setAnonymise(!anonymise).then((ok) => {
+                if (!ok) toast(t("sync.saveRefused"), undefined, "error");
+              });
+            }}
+            onKeyDown={suppressKeyScroll}
+          >
+            <span className="export-dropdown-check" aria-hidden="true">
+              {anonymise && <Icon name="check" size="menu" decorative />}
+            </span>
+            {t("export.anonymise")}
+          </li>
+          <li role="none" className="export-dropdown-hint">
+            {t("export.anonymiseHint")}
+          </li>
+          <li role="separator" className="export-dropdown-separator" />
           {onQuotes && (
             <>
               {renderScopeGroup("copy", t("export.copyQuotes"), t("export.pasteHint"))}

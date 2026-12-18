@@ -573,7 +573,7 @@ def _build_export_html(
 def export_report(
     project_id: int,
     request: Request,
-    anonymise: bool = Query(default=False),
+    anonymise: bool | None = Query(default=None, description="Omit to use the Anonymise preference"),
     locale: str = Query(default=""),
 ) -> Response:
     """Export the project as a self-contained HTML report.
@@ -596,6 +596,10 @@ def export_report(
                 else "The analysis is still running; export when it has finished."
             ),
         )
+    from bristlenose.preferences import resolve_anonymise
+
+    # Omitted = the researcher-wide preference, resolved once for the whole file.
+    anonymised = resolve_anonymise(anonymise)
     from bristlenose.server.export_core import attachment_disposition
     from bristlenose.server.routes.codebook import get_codebook as _get_codebook_handler
     from bristlenose.server.routes.dashboard import (
@@ -755,7 +759,7 @@ def export_report(
     _drop_empty_speakers(endpoints)
 
     # --- Anonymise if requested ---
-    if anonymise:
+    if anonymised:
         _anonymise_data(endpoints)
 
     export_data: dict[str, Any] = {
@@ -765,6 +769,8 @@ def export_report(
         # this offline so the report reads in the language it was written in,
         # not the recipient's browser language.
         "locale": locale or None,
+        # What this file was exported with: a snapshot, never a live preference.
+        "anonymised": anonymised,
         # The chrome strings for that language and everything it falls back to,
         # embedded rather than bundled.  The export build no longer inlines any
         # locale JSON, so this is the only copy the offline report has — see

@@ -326,8 +326,10 @@
     "heading": "Exportovat zprávu",
     "subtitle": "Vytvoří samostatnou zprávu, kterou může kdokoli otevřít v prohlížeči. Příjemci mohou prohlížet a vyhledávat, ale nemohou upravovat.",
     "languageLabel": "Jazyk:",
-    "anonymise": "Odebrat jména účastníků ze štítků",
-    "anonymiseHint": "Odstraní jména z metadat, názvů souborů a označení mluvčích. Zachová kódy účastníků (p1, p2). Jména moderátorů jsou zachována. Jména zmíněná v textu citátů NEJSOU odstraněna.",
+    "anonymise": "Anonymizovat",
+    "anonymiseHint": "Odebrat jména účastníků",
+    "namesRemoved": "Jména účastníků odebrána",
+    "namesIncluded": "Jména účastníků zahrnuta",
     "exporting": "Exportování…",
     "exportFailed": "Export se nezdařil",
     "revealFailed": "Složku se nepodařilo zobrazit.",
@@ -410,7 +412,6 @@
       "copyFailed": "Snímky obrazovky se nepodařilo zkopírovat do schránky.",
       "none": "Zatím nejsou žádné obrazovky k exportu"
     },
-    "savePanelMessage": "Vyberte, kam zprávu uložit.",
     "saveFailedAlert": "Export se nepodařilo uložit."
   },
   "miro": {

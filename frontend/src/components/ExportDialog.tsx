@@ -1,7 +1,9 @@
 /**
  * ExportDialog — modal for exporting a self-contained HTML report.
  *
- * Triggered from the NavBar export button.  Options: anonymise checkbox.
+ * Triggered from the NavBar export button.  Options: language. Anonymise is the
+ * researcher-wide preference, set in the Export menu; the footnote says which way
+ * this file will go (docs/design-user-preferences.md).
  * Calls the server export endpoint and triggers a file download.
  *
  * @module ExportDialog
@@ -13,6 +15,7 @@ import { Dialog } from "./Dialog";
 import { PanelErrorBoundary } from "./PanelErrorBoundary";
 import { useProjectId } from "../hooks/useProjectId";
 import { isExportMode } from "../utils/exportData";
+import { anonymiseStatusLine, useAnonymise } from "../contexts/AnonymiseStore";
 import { resolveBrowserLang } from "../i18n/LocaleStore";
 import { LOCALE_LABELS } from "../i18n/localeLabels";
 import { SUPPORTED_LOCALES, type Locale } from "../i18n";
@@ -20,14 +23,12 @@ import { SUPPORTED_LOCALES, type Locale } from "../i18n";
 interface ExportDialogProps {
   open: boolean;
   onClose: () => void;
-  /** Pre-select the anonymise checkbox when opening (e.g. from Export Anonymised menu). */
-  initialAnonymise?: boolean;
 }
 
-export function ExportDialog({ open, onClose, initialAnonymise = false }: ExportDialogProps) {
+export function ExportDialog({ open, onClose }: ExportDialogProps) {
   const { t, i18n } = useTranslation();
   const projectId = useProjectId();
-  const [anonymise, setAnonymise] = useState(false);
+  const anonymise = useAnonymise();
   // Defaults to the researcher's own language, which is what the export has
   // baked since 30c5c2f7. Stated rather than silent so they can SEE which
   // language they are about to hand a client — a researcher running the UI in
@@ -38,7 +39,6 @@ export function ExportDialog({ open, onClose, initialAnonymise = false }: Export
   // Reset state when opening. Escape, focus and the page behind are Dialog's.
   useEffect(() => {
     if (open) {
-      setAnonymise(initialAnonymise);
       setExportLocale(resolveBrowserLang(i18n.language) ?? "en");
       setError(null);
     }
@@ -53,8 +53,8 @@ export function ExportDialog({ open, onClose, initialAnonymise = false }: Export
     setError(null);
     // Bake the researcher's current UI language, normalised to a supported token
     // (see AppLayout.triggerReportDownload).
+    // No `anonymise`: the server applies the preference the footnote states.
     const params = new URLSearchParams();
-    if (anonymise) params.set("anonymise", "true");
     params.set("locale", exportLocale);
     const url = `/api/projects/${projectId}/export?${params.toString()}`;
     const a = document.createElement("a");
@@ -64,7 +64,7 @@ export function ExportDialog({ open, onClose, initialAnonymise = false }: Export
     a.click();
     document.body.removeChild(a);
     onClose();
-  }, [anonymise, exportLocale, onClose, projectId]);
+  }, [exportLocale, onClose, projectId]);
 
   if (isExportMode()) return null;
 
@@ -104,21 +104,10 @@ export function ExportDialog({ open, onClose, initialAnonymise = false }: Export
                     ))}
                   </select>
                 </span>
-                <span />
-                <label className="bn-export-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={anonymise}
-                    onChange={(e) => setAnonymise(e.target.checked)}
-                  />
-                  <span>
-                    {t("export.anonymise")}
-                    <small className="bn-export-hint">
-                      {t("export.anonymiseHint")}
-                    </small>
-                  </span>
-                </label>
               </div>
+              <p className="bn-modal-subtitle" data-testid="bn-export-anonymise-line">
+                {anonymiseStatusLine(t, anonymise)}
+              </p>
               {error && (
                 <p className="bn-export-error" role="alert">
                   {error}

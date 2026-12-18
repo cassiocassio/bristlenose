@@ -330,8 +330,10 @@
     "heading": "Eksportuj raport",
     "subtitle": "Tworzy samodzielny raport, który każdy może otworzyć w przeglądarce. Odbiorcy mogą przeglądać i wyszukiwać, ale nie mogą edytować.",
     "languageLabel": "J\u0119zyk:",
-    "anonymise": "Usuń nazwiska uczestników z etykiet",
-    "anonymiseHint": "Usuwa nazwiska z metadanych, nazw plików i etykiet mówców. Zachowuje kody uczestników (p1, p2). Nazwiska moderatorów są zachowane. Nazwiska wspomniane w treści cytatów NIE są usuwane.",
+    "anonymise": "Anonimizuj",
+    "anonymiseHint": "Usuń imiona i nazwiska uczestników",
+    "namesRemoved": "Imiona i nazwiska uczestników usunięte",
+    "namesIncluded": "Imiona i nazwiska uczestników uwzględnione",
     "exporting": "Eksportowanie…",
     "exportFailed": "Eksport nie powiódł się",
     "revealFailed": "Nie udało się pokazać folderu.",
@@ -417,7 +419,6 @@
       "copyFailed": "Nie udało się skopiować zrzutów ekranu do schowka.",
       "none": "Nie ma jeszcze ekranów do eksportu"
     },
-    "savePanelMessage": "Wybierz miejsce zapisania raportu.",
     "saveFailedAlert": "Nie udało się zapisać wyeksportowanego raportu."
   },
   "miro": {

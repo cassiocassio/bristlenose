@@ -1,6 +1,11 @@
 {
   "_policy": "A gate whose red nobody has seen is unproven, not passing. Automated proofs are derived from the test-<name> naming convention; this file records the ones that convention cannot see. Enforced by scripts/check-gate-proofs.py; the unproven COUNT is held by the ratchet metric `gates_without_proof`.",
   "declared": {
+    "check-study-stamps": {
+      "evidence": "intact: 14 passed. Each failure exit turned to 0 alone, each caught: a study main can't open (return 1) 6 failed; a study it couldn't read (return 3) 5 failed; finding no study (return 3) 1 failed. Restored: 14 passed.",
+      "how": "tests/test_check_study_stamps.py, which builds sidebars and studies in tmp_path and runs the gate's main(); mutated locally under PYTHONDONTWRITEBYTECODE=1, then restored",
+      "observed": "2026-12-18"
+    },
     "check-accelerate-imports": {
         "evidence": "intact: 42 passed, 0 failed, 0 skipped. Three one-change mutations, each alone, each 41 passed and 1 failed with the failure on 'plain BLAS import from Accelerate' only: the nm filter '(from Accelerate)' matching nothing, the gate's offending-import 'exit 1' turned to 'exit 0', and check-pkg-shippable.sh row 6h's call made to succeed whatever the gate says. Restored: 42 passed. The case matches the row's ✗ line with the name _cblas_sgemm, so a usage error or a wrong row cannot pass it. Covers under-rejection only: the intact fixture app imports nothing from Accelerate, so dropping the '$' filter or the MLX BNNS allowlist would survive it. Over-rejection rests on 5abd4844e's own runs (7324's archive and .pkg pass; with the allowlist emptied it fails on MLX's three names), second-hand here. The harness has no CI caller; it is run by hand",
         "how": "desktop/scripts/test-check-pkg-shippable.sh, case 'plain BLAS import from Accelerate' (a dylib calling cblas_sgemm) and its positive control; mutated a scratch copy of desktop/scripts, never the tree, and ran the copied harness against each mutation",

@@ -169,6 +169,47 @@ def test_a_waiting_standby_can_always_be_stopped(standby, sig: str) -> None:
     assert p.wait(timeout=20) != 0
 
 
+_SIGINT_ON_ANOTHER_THREAD = """
+import signal, sys, threading, time
+from bristlenose import standby
+
+def poke() -> None:
+    while not standby_waiting.is_set():
+        time.sleep(0.05)
+    time.sleep(0.5)
+    signal.pthread_kill(threading.get_ident(), signal.SIGINT)
+
+standby_waiting = threading.Event()
+real_print = print
+def marking_print(*a, **k):
+    real_print(*a, **k)
+    if a and a[0] == standby.READY_LINE:
+        standby_waiting.set()
+standby.print = marking_print
+threading.Thread(target=poke, daemon=True).start()
+standby.await_claim()
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no pthread_kill; console Ctrl+C reaches the main thread")
+def test_a_sigint_that_lands_on_another_thread_still_stops_a_waiting_standby() -> None:
+    """The kernel may hand SIGINT to any thread. Landing on one a library started, it left
+    the main thread blocked in ``readline()`` with the handler never run, and the standby
+    could not be stopped (macOS CI, Python 3.14, 18 Dec 2026)."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", _SIGINT_ON_ANOTHER_THREAD], stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=_env(), **_child_kwargs())
+    try:
+        assert p.wait(timeout=60) == 130
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait(timeout=10)
+        for pipe in (p.stdin, p.stdout, p.stderr):
+            if pipe:
+                pipe.close()
+
+
 @pytest.mark.parametrize(
     "line",
     [

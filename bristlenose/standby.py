@@ -45,6 +45,29 @@ def parse_claim(line: str) -> tuple[Path, str]:
     return Path(project), token
 
 
+def _wait_for_input() -> None:
+    """Return once stdin has something to read, waking often enough to be stopped.
+
+    Python runs a signal's handler only on the main thread, when it next executes. The
+    kernel may deliver SIGINT to any thread, and if it lands on one a library started,
+    the main thread sat in ``readline()`` and never ran it: the standby could not be
+    stopped (macOS CI on 3.14, reproduced with a thread that signals itself, 18 Dec
+    2026). Waking every half second runs the handler. Windows can't select on a pipe,
+    so there it reads as before; only the Mac hosts a standby.
+    """
+    if sys.platform == "win32":
+        return
+    import select
+
+    while True:
+        try:
+            ready, _, _ = select.select([sys.stdin], [], [], 0.5)
+        except (OSError, ValueError):
+            return  # not a selectable stream: readline() decides
+        if ready:
+            return
+
+
 def await_claim() -> Path:
     """Warm the imports, announce readiness, and wait for the study. Exits 0 if stdin closes."""
     # The two modules `serve` imports after it knows the study: the cost this exists to pay early.
@@ -55,6 +78,7 @@ def await_claim() -> Path:
     print(READY_LINE, flush=True)
     startup_trace.mark("standby-ready")
     try:
+        _wait_for_input()
         line = sys.stdin.readline()
     except KeyboardInterrupt:
         raise SystemExit(130) from None

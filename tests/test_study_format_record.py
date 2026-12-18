@@ -83,8 +83,11 @@ def test_a_new_study_records_the_build_that_made_it(tmp_path: Path) -> None:
     db = _new_study(tmp_path)
     record = _record(db)
     assert record is not None
+    # A build that cannot name itself records "" (study_format.write_record), as on
+    # the Windows runner when `git rev-parse` failed (CI, 18 Dec 2026).
+    expected_build = "" if build_sha() == "unknown" else build_sha()
     assert (record["version"], record["build"], record["head"]) == (
-        __version__, build_sha(), sc.head_revision())
+        __version__, expected_build, sc.head_revision())
     assert _application_id(db) == APPLICATION_ID
 
 
@@ -188,6 +191,23 @@ def test_a_checkout_is_a_development_build(monkeypatch: pytest.MonkeyPatch) -> N
 
     monkeypatch.setenv(DESKTOP_CHANNEL_ENV, "made-up")
     assert writer_channel() == "source"
+
+
+def test_a_checkout_stays_a_development_build_when_git_is_slow(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """``git rev-parse`` timed out on a loaded machine and a checkout read as ``pip``
+    (full suite and Windows CI, 18 Dec 2026): the answer comes from the tree."""
+    from bristlenose import _build
+    from bristlenose.utils.install_channel import DESKTOP_CHANNEL_ENV, writer_channel
+
+    monkeypatch.delenv(DESKTOP_CHANNEL_ENV, raising=False)
+    monkeypatch.setattr(_build, "_from_git", lambda: None)
+    _build.build_sha.cache_clear()
+    try:
+        assert _build.build_sha() == "unknown"
+        assert writer_channel() == "source"
+    finally:
+        _build.build_sha.cache_clear()
 
 
 def test_an_installed_build_names_its_installer(monkeypatch: pytest.MonkeyPatch) -> None:

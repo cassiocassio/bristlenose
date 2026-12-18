@@ -40,14 +40,26 @@ def writer_channel() -> str:
     mac = os.environ.get(DESKTOP_CHANNEL_ENV, "")
     if mac in DESKTOP_CHANNELS:
         return mac
-    from bristlenose._build import _from_generated, build_sha
+    from bristlenose._build import _from_generated
 
-    if _from_generated() is None and build_sha() != "unknown":
+    if _from_generated() is None and _in_a_checkout():
         return "source"
     from bristlenose.doctor_fixes import detect_install_method
 
     method = detect_install_method()
     return method if method in ("snap", "rpm") else install_channel()
+
+
+def _in_a_checkout() -> bool:
+    """Whether this package is imported from a git checkout (a development build).
+
+    Asked of the tree, not of git: ``git rev-parse`` has a time limit, and on a loaded
+    machine it ran out, so a checkout read as ``pip`` (full suite and Windows CI, 18 Dec
+    2026). ``.git`` is a folder in a clone and a file in a worktree.
+    """
+    import bristlenose
+
+    return (Path(bristlenose.__file__).resolve().parent.parent / ".git").exists()
 
 
 def install_channel() -> str:

@@ -66,7 +66,10 @@ The 18 Dec repair used step 4 on five studies: four found first, and a fifth nes
 - **Two copies of one branch's app** share that branch's sidebar file, as two copies of main always have.
 - **`route-c-phase1`** carries a plain-numbered `013`, colliding with main's released `013`. It must be renumbered before it lands; any study it upgraded looks normal and silently skipped a change.
 
+## Owner decisions
+
+- **Debug `main` keeps the shared sidebar** (owner, 18 Dec 2026). A `main` Debug build sees the real studies, and with an unreleased migration it offers Work on a Copy before upgrading one. Only other branches get a sidebar of their own.
+
 ## Owner choices still open
 
-1. **Should Debug `main` keep its own sidebar too?** Today it shares, so a `main` Debug build sees real studies (and, with an unreleased migration, offers Work on a Copy). Keeping it apart would protect the store sidebar from all development builds, at the cost of the current main-build workflow.
-2. **Update in place for a draft?** The question offers Work on a Copy or updating the project. Recommended: keep both, so the rule is "never silently", and a deliberate experiment is still possible.
+1. **Update in place for a draft?** The question offers Work on a Copy or updating the project. Recommended: keep both, so the rule is "never silently", and a deliberate experiment is still possible.

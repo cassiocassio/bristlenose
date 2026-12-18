@@ -185,11 +185,11 @@ struct PendingDeleteSession: Identifiable {
     let preview: DeletionPreview
 }
 
-/// `ReAnalyseConfirmSheet`'s sibling: same layout and size. One rule differs on purpose (owner,
-/// 17 Dec 2026): **no default button**. A delete of a participant's session sends files to the
-/// Trash, so Return does nothing here and the researcher reads the list, then clicks Delete.
-/// Cancel takes Escape. Delete is not destructive-styled: the researcher chose it (the HIG's
-/// Empty Trash case, as the sibling's note explains).
+/// `ReAnalyseConfirmSheet`'s sibling: same layout and size. **Delete is the default and red, as
+/// Calendar's "Delete Only This Event"** (owner, 18 Dec 2026): Return deletes, and the solid red says
+/// what Return will do. Cancel is grey and takes Escape. Until 18 Dec it had no default and no red,
+/// from a reading of the HIG ("red only for what people didn't choose") that Apple's own Tahoe
+/// alerts don't follow (`docs/design-decisions.md` § Destructive confirmations).
 struct DeleteSessionSheet: View {
     let preview: DeletionPreview
     let onCancel: () -> Void
@@ -238,10 +238,15 @@ struct DeleteSessionSheet: View {
                 Button(i18n.t("common.buttons.cancel"), action: onCancel)
                     .keyboardShortcut(.cancelAction)
                     .disabled(working)
-                Button(i18n.t("common.buttons.delete")) {
+                Button(i18n.t("common.buttons.delete"), role: .destructive) {
                     working = true
                     onConfirm()
                 }
+                .keyboardShortcut(.defaultAction)
+                // The role is for VoiceOver and a native alert's styling; this is a custom
+                // sheet, so the red fill is asked for rather than left to the role.
+                .buttonStyle(.borderedProminent)
+                .tint(.red)
                 .disabled(working)
             }
             .padding(.top, 4)

@@ -476,11 +476,18 @@ revised 2 Feb 2024):
    Return without reading, Apple's answer is to give *no* button the default —
    not to move the default onto Cancel.
 2. **The default button goes on the trailing side.** Cancel sits leading.
-3. **The destructive style is for actions people did _not_ deliberately
-   choose.** Empty Trash is Apple's own counter-example: the person chose it, so
-   the alert does not restyle the button, and Return-to-confirm is the greater
-   convenience. A confirmation reached from a menu item ending in an ellipsis is
-   always this case.
+3. ~~**The destructive style is for actions people did _not_ deliberately
+   choose.**~~ **Overturned 18 Dec 2026 (owner).** Apple's own apps on Tahoe
+   draw a chosen deletion red: Calendar's "Delete Only This Event" is a solid
+   red default button, TextEdit's Delete in its keep-or-delete sheet is pale red
+   beside a blue Save. So a button that deletes the researcher's work is red,
+   whether or not they chose it, and when the delete is what the sheet is about
+   it is also the default, so Return does it and the red says so. In a custom
+   sheet the role alone isn't relied on: ask for the fill
+   (`role: .destructive`, `.keyboardShortcut(.defaultAction)`,
+   `.buttonStyle(.borderedProminent)`, `.tint(.red)`), as `DeleteSessionSheet`
+   does. Re-analyse and Accounts ▸ Disconnect still follow the old reading and
+   are unrevisited.
 
 The Re-analyse sheet broke all three, and all three followed from breaking the
 first — `.keyboardShortcut(.defaultAction)` sat on Cancel, so the accent fill

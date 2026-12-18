@@ -121,15 +121,16 @@ new session, which costs a run: honest under "the folder is the study".
 
 - Sessions grid: a grey trash on hover and focus at the row's right; hidden in an export.
   - **In the Mac app it is the real SF Symbol `trash`**, by the path the lens icons already take (`78ab7a14b`, `ReportSymbolImages.swift` → `window.__BRISTLENOSE_REPORT_SYMBOLS__` → `Icon.tsx`, a mask painted in the text colour). The browser falls back to Lucide `Trash2`, as a new `delete` concept in `Icon.tsx`. Two changes to that path: its list is keyed by sidebar lens, so it takes a symbol name for a non-lens icon; and it draws at 15 pt for the transcript gutter, so the grid's size goes with the name.
-- Mac: "Delete Session…" on the row's context menu too; one sheet, no default button,
-  not red (HIG: the researcher chose it).
+- Mac: "Delete Session…" on the row's context menu too; one sheet. **Delete is the default and
+  solid red, Cancel grey, as Calendar's "Delete Only This Event"** (owner, 18 Dec 2026). It had no
+  default and no red until then, from a reading of the HIG that Apple's own Tahoe alerts don't follow.
 - **Native on the Mac, everything but the row's icon** (checked 18 Dec 2026; owner: "good", 18 Dec):
   - **The context menu is already native:** `ReportContextMenu.swift` builds an `NSMenu` from the
     place the page reports (`frontend/src/utils/contextPlace.ts`, a session's number or filename
     already gives Open Transcript). Delete Session… is one more command there, and dims the
     native way while busy.
   - **The confirmation is a SwiftUI sheet**, sibling `ReAnalyseConfirmSheet.swift`: same layout,
-    same no-default buttons, its icon `Image(systemName: "trash")` at the sibling's size 26,
+    Delete the red default (above), its icon `Image(systemName: "trash")` at the sibling's size 26,
     `.secondary`. The row's trash, the menu item and Project ▸ Delete Session… all open it: the
     web page asks through the bridge, and never draws a confirmation of its own inside the app.
   - **The bin notice is a SwiftUI sheet** too, `Image(systemName: "folder")`, Show in Finder and OK.
@@ -206,7 +207,7 @@ owner.
    refusing while busy; a start finishes an unfinished delete before it imports.
 4. Web: the row trash (SF Symbol in the app, Lucide in the browser), a `ConfirmDialog` in the browser,
    the bridge to the native sheet in the app; locale keys in all 21 locales.
-5. Mac: `DeleteSessionSheet` (sibling of `ReAnalyseConfirmSheet`, no default button), the context-menu
+5. Mac: `DeleteSessionSheet` (sibling of `ReAnalyseConfirmSheet`; Delete the red default since 18 Dec), the context-menu
    command, the bin notice sheet.
 
 **As built (18 Dec 2026), where the surfaces settled a detail the plan left open:**

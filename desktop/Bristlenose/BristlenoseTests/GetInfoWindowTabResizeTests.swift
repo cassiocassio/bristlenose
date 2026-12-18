@@ -293,7 +293,13 @@ struct GetInfoWindowTabResizeTests {
         popover.close()
         #expect(Self.effectViews(in: window.contentView) == 1, "the glass is there to fade from")
         #expect(!window.isOpaque)
-        try await Task.sleep(nanoseconds: UInt64((GetInfoView.tearOffFade + 0.6) * 1_000_000_000))
+        // The glass goes in the fade's completion handler, which a full suite's busy main
+        // thread runs late (it failed twice there with a fixed fade + 0.6 s, passing alone):
+        // wait for it, up to a deadline that still fails if it never goes.
+        let deadline = Date().addingTimeInterval(GetInfoView.tearOffFade + 10)
+        while Self.effectViews(in: window.contentView) != 0, Date() < deadline {
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
         #expect(Self.effectViews(in: window.contentView) == 0, "glass still drawn after the fade")
         #expect(window.isOpaque)
     }

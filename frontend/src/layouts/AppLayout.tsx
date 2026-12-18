@@ -688,16 +688,17 @@ function AppShell() {
         case "screensCopyFailed":
           toast(i18n.t("export.screens.copyFailed"), undefined, "error");
           break;
-        case "allQuotes":
-          // Explicit "All Quotes" command — full reset (search + tokens + tags + mode).
+        case "clearAllFilters":
+          // View ▸ Clear All Filters — full reset (search + tokens + tags + mode).
+          // View ▸ All Quotes is view-only, like the toolbar star (owner, 16 Dec 2026).
           setSearchQuery("");
           clearSearchTokens();
           setTagFilter(EMPTY_TAG_FILTER);
           setViewMode("all");
           break;
         case "showAllQuotes":
-          // Star toggle off — view mode only, preserves a typed search query
-          // (star and search are orthogonal filters that compose).
+          // View ▸ All Quotes and the star toggle off — view mode only, keeps a
+          // typed search query (star and search are orthogonal filters that compose).
           setViewMode("all");
           break;
         case "starredQuotesOnly":

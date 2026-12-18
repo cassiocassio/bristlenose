@@ -1183,9 +1183,12 @@ private struct ViewMenuContent: View {
         // closure ignores the new value and dispatches the action (the SPA owns
         // the state, mirrored back via `quotes-filter`). Tag filtering moved to
         // the tag sidebar (View ▸ Show Tags) — the old Filter by Tag item is gone.
+        // Both only switch the view, as the toolbar star does: a typed search
+        // and the tag filter stay. The reset is Clear All Filters below (owner,
+        // 16 Dec 2026; until then All Quotes was the reset).
         Toggle(i18n.t("desktop.menu.view.allQuotes"), isOn: Binding(
             get: { bridgeHandler.quotesViewMode == "all" },
-            set: { _ in bridgeHandler.menuAction("allQuotes") }
+            set: { _ in bridgeHandler.menuAction("showAllQuotes") }
         ))
         .disabled(bridgeHandler.commandTab != .quotes)
 
@@ -1194,6 +1197,14 @@ private struct ViewMenuContent: View {
             set: { _ in bridgeHandler.menuAction("starredQuotesOnly") }
         )) {
             Label(i18n.t("desktop.menu.view.starredQuotesOnly"), systemImage: "star")
+        }
+        .disabled(bridgeHandler.commandTab != .quotes)
+
+        // Search text, people and tags in the field, the tag filter, and
+        // Starred: everything back to the whole report. Live on Quotes whether
+        // or not a filter is on, because the tag filter is not mirrored here.
+        Button(i18n.t("desktop.menu.view.clearAllFilters")) {
+            bridgeHandler.menuAction("clearAllFilters")
         }
         .disabled(bridgeHandler.commandTab != .quotes)
 

@@ -8,6 +8,8 @@ trued-against: HEAD@main (f599d8b1c) on 2026-11-15
 
 ## Changelog
 
+- _2026-12-18_ — added "In the Mac app, dialogs are native where they can be; the codebook's
+  stay web for now" (owner).
 - _2026-09-20_ — added "The content-nav tint stays; the native sidebar material
   is not a target".
 - _2026-09-20_ — trued up: the `Local-first` guiding principle reframed —
@@ -772,6 +774,24 @@ detail", not the menu bar's "Timeline Detail".
 pull-down opens on mouse-down; and picks toggle against the state at the click
 rather than setting it. Both are in TODO.md (18 Oct) for the owner.
 Mockup: `docs/mockups/transcript-timeline-native-menu.html`.
+
+## In the Mac app, dialogs are native where they can be; the codebook's stay web for now
+
+_18 Dec 2026 (owner: "leave those web (for the moment)")._
+
+**A dialog Bristlenose raises in the Mac app is a SwiftUI sheet when it can be, and the page
+asks for it through the bridge.** The Re-analyse confirmation (`ReAnalyseConfirmSheet.swift`) is the
+sibling, and Delete Session is planned the same way (`docs/design-delete-session.md` §Surfaces):
+native sheets get SF Symbols, the system's buttons and keyboard handling for free. The report's
+right-click menu is already native (`ReportContextMenu.swift`), and so are Export Report, Send to
+Miro, Send to FigJam and Send Feedback (`MiroSheet`, `FigJamSheet`, `FeedbackSheet`, opened from
+`ContentView.swift`; checked 18 Dec 2026: the web toolbar that opens the web panels is not drawn in
+the app, and no Swift sends the page's `sendToMiro` bridge action, whose comment says it does).
+
+**For the moment these stay drawn by the web inside the app:** the codebook's confirmations
+(delete tag, delete group, merge, name taken: `ConfirmDialog` in `CodebookAuthoring.tsx`), the
+codebook uninstall sheet (`CodebookV2UninstallSheet.tsx`) and the AutoCode review
+(`ThresholdReviewModal.tsx`). Revisit when the codebook surfaces are next worked on; not before.
 
 ## The Display control: one reading width, Focus Mode persists, Break on (4 Nov 2026)
 

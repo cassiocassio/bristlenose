@@ -68,8 +68,5 @@ The 18 Dec repair used step 4 on five studies: four found first, and a fifth nes
 
 ## Owner decisions
 
+- **A draft keeps both answers** (owner, 18 Dec 2026). When a branch build would apply a draft migration to a real study, it offers Work on a Copy and updating the project. The rule is never without asking, and a deliberate experiment on a scratch study stays possible.
 - **Debug `main` keeps the shared sidebar** (owner, 18 Dec 2026). A `main` Debug build sees the real studies, and with an unreleased migration it offers Work on a Copy before upgrading one. Only other branches get a sidebar of their own.
-
-## Owner choices still open
-
-1. **Update in place for a draft?** The question offers Work on a Copy or updating the project. Recommended: keep both, so the rule is "never silently", and a deliberate experiment is still possible.

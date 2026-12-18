@@ -54,6 +54,7 @@ from bristlenose.server.models import (
     SessionSpeaker,
     SourceFile,
     TagDefinition,
+    TagPromptDecision,
     ThemeGroup,
     ThemeQuote,
     TopicBoundary,
@@ -2967,6 +2968,10 @@ def _cleanup_stale_data(
         # the quote, or the quote's delete fails on the foreign key.
         db.query(AutoCodeSentQuote).filter(
             AutoCodeSentQuote.quote_id.in_(stale_quote_ids)
+        ).delete(synchronize_session="fetch")
+        # So does a tag-builder accept or reject: a rejection doesn't pin its quote.
+        db.query(TagPromptDecision).filter(
+            TagPromptDecision.quote_id.in_(stale_quote_ids)
         ).delete(synchronize_session="fetch")
 
         # Delete join rows

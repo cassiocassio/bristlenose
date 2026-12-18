@@ -107,6 +107,26 @@ class TestPruneHelper:
             "transcripts-raw/README.txt", "transcripts-raw/s1.txt", "transcripts-raw/s12.txt",
         ]
 
+    def test_a_removed_interviews_scene_strip_and_turn_frames_go(self, tmp_path: Path) -> None:
+        """Serve writes these (since 0.38.0), after the prune list was drawn up, and the frames
+        are the participant's screens. Named through their writers' own folder helpers, so a
+        move of either folder fails here rather than leaving the files behind (found 18 Dec 2026
+        reviewing Delete Session)."""
+        from bristlenose.server.scene_strips import strips_dir
+        from bristlenose.server.tapestry_turns import frames_dir
+
+        for folder in (strips_dir(tmp_path), frames_dir(tmp_path)):
+            folder.mkdir(parents=True)
+            for sid in ("s1", "s2"):
+                (folder / f"{sid}.json").write_text("{}", encoding="utf-8")
+
+        removed = prune_stale_session_files(tmp_path, ["s1"])
+
+        assert sorted(removed) == sorted([strips_dir(tmp_path) / "s2.json",
+                                          frames_dir(tmp_path) / "s2.json"])
+        assert (strips_dir(tmp_path) / "s1.json").exists()
+        assert (frames_dir(tmp_path) / "s1.json").exists()
+
     def test_an_output_folder_with_no_session_dirs_is_fine(self, tmp_path: Path) -> None:
         assert prune_stale_session_files(tmp_path, ["s1"]) == []
 

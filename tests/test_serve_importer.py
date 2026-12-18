@@ -669,6 +669,49 @@ class TestReimportRemovedSession:
         assert registered == {"s1"}
         assert db.query(AutoCodeSentQuote).count() == 1
 
+    def test_a_withdrawn_quote_takes_its_tag_builder_decisions(
+        self, db: Session, tmp_path: Path,
+    ) -> None:
+        """A tag-builder accept or reject points at its quote, so it goes with the quote.
+        Until 18 Dec 2026 it didn't, and with foreign keys on, removing a session whose
+        quotes had a decision failed the whole import (found reviewing Delete Session)."""
+        from bristlenose.server.models import TagPromptDecision
+
+        _write_pipeline_output(tmp_path, [{
+            "screen_label": "Login", "description": "", "display_order": 1,
+            "quotes": [
+                _make_quote("s1", "p1", 10.0, "Login was easy"),
+                _make_quote("s2", "p1", 15.0, "Login was confusing"),
+            ],
+        }], [])
+        import_project(db, tmp_path)
+        group = CodebookGroup(name="UX", colour_set="ux")
+        db.add(group)
+        db.flush()
+        tag = TagDefinition(codebook_group_id=group.id, name="confusion")
+        db.add(tag)
+        db.flush()
+        for (qid,) in db.query(Quote.id):
+            db.add(TagPromptDecision(tag_definition_id=tag.id, quote_id=qid, decision="reject",
+                                     reason="not about login"))
+        db.commit()
+
+        _write_pipeline_output(tmp_path, [{
+            "screen_label": "Login", "description": "", "display_order": 1,
+            "quotes": [_make_quote("s1", "p1", 10.0, "Login was easy")],
+        }], [])
+        _run_left_out(db, "s2")
+        import_project(db, tmp_path)
+
+        decided = {
+            sid for (sid,) in db.query(Quote.session_id).join(
+                TagPromptDecision, TagPromptDecision.quote_id == Quote.id,
+            )
+        }
+        assert decided == {"s1"}
+        assert db.query(TagPromptDecision).count() == 1
+        assert {s for (s,) in db.query(SessionModel.session_id)} == {"s1"}
+
     def test_removed_session_cleans_join_rows(
         self, db: Session, tmp_path: Path,
     ) -> None:

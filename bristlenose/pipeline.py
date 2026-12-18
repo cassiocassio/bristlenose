@@ -1326,6 +1326,10 @@ _PER_SESSION_DIRS = (
     ".bristlenose/intermediate/transcription-quality",
     ".bristlenose/intermediate/screen-text",
     ".bristlenose/intermediate/screen-text/stills",
+    # serve's, not the pipeline's, and a removed interview's go all the same (the frames
+    # are the participant's screens)
+    ".bristlenose/intermediate/scene-strips",
+    ".bristlenose/intermediate/turn-frames",
     ".bristlenose/temp",
 )
 _PER_SESSION_FILE_RE = re.compile(r"^(?:transcript_)?(s\d+)(?:[._]|$)")

@@ -1,0 +1,327 @@
+"""Delete Session, attacked: odd files, repeats, races and studies that won't open.
+
+The happy path and the crash recovery are in ``test_session_deletion.py``; this file
+tries to break the delete (an overnight probe, 18 Dec 2026). Scratch studies only, and a
+fake Trash: nothing here touches a real study or the real Trash.
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import stat
+import threading
+from pathlib import Path
+
+import pytest
+
+from bristlenose import session_deletion as sd
+from tests.test_session_deletion import (
+    CANARY,
+    _build_study,
+    _client,
+    _db,
+    _fake_trash,
+    _files_holding,
+)
+
+
+@pytest.fixture()
+def study(tmp_path: Path):
+    """The three-session study of ``test_session_deletion.py``, imported, with a fake Trash."""
+    from bristlenose.server.importer import import_project
+    from bristlenose.server.models import Quote, QuoteState
+
+    project, sid_of = _build_study(tmp_path)
+    engine, factory = _db(project)
+    db = factory()
+    try:
+        import_project(db, project)
+        # The researcher's work on the session to be deleted: a row that points at its quote.
+        beta_q = db.query(Quote).filter_by(session_id=sid_of["beta.vtt"]).first()
+        db.add(QuoteState(quote_id=beta_q.id, is_starred=True))
+        db.commit()
+    finally:
+        db.close()
+        engine.dispose()
+    yield project, sid_of, tmp_path / "Trash"
+
+
+def _db_file(project: Path) -> Path:
+    return project / "bristlenose-output" / ".bristlenose" / "bristlenose.db"
+
+
+def _fk_violations(project: Path) -> list[tuple]:
+    con = sqlite3.connect(_db_file(project))
+    try:
+        return con.execute("PRAGMA foreign_key_check").fetchall()
+    finally:
+        con.close()
+
+
+def _delete(project: Path, sid: str, trash_dir: Path, **kw) -> sd.Outcome:
+    return sd.delete(project, sid, sd.prepare(project, sid).digest,
+                     trash=_fake_trash(trash_dir), **kw)
+
+
+# ── repeats and races ──────────────────────────────────────────────────
+
+
+def test_the_same_session_twice_is_refused_the_second_time(study) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    digest = sd.prepare(project, beta).digest
+    sd.delete(project, beta, digest, trash=_fake_trash(trash_dir))
+    with pytest.raises(sd.DeletionRefusedError) as e:
+        sd.delete(project, beta, digest, trash=_fake_trash(trash_dir))
+    assert e.value.code == sd.REFUSE_UNKNOWN
+
+
+def test_two_deletes_at_once_one_wins_and_the_other_is_refused(study, monkeypatch) -> None:
+    project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "has_system_trash", lambda: True)
+    monkeypatch.setattr(sd, "system_trash", _fake_trash(trash_dir))
+    beta = sid_of["beta.vtt"]
+    with _client(project) as client:
+        digest = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()["digest"]
+        codes: list[int] = []
+        go = threading.Barrier(2)
+
+        def post() -> None:
+            go.wait()
+            r = client.post(f"/api/projects/1/sessions/{beta}/delete", json={"digest": digest})
+            codes.append(r.status_code)
+
+        threads = [threading.Thread(target=post) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    assert sorted(codes) == [200, 409]
+    assert _fk_violations(project) == []
+    assert _files_holding(project, CANARY) == []
+
+
+def test_two_different_sessions_at_once_both_go(study, monkeypatch) -> None:
+    project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "has_system_trash", lambda: True)
+    monkeypatch.setattr(sd, "system_trash", _fake_trash(trash_dir))
+    alpha, beta = sid_of["alpha.vtt"], sid_of["beta.vtt"]
+    with _client(project) as client:
+        digests = {s: client.get(f"/api/projects/1/sessions/{s}/deletion").json()["digest"]
+                   for s in (alpha, beta)}
+        codes: dict[str, int] = {}
+        go = threading.Barrier(2)
+
+        def post(sid: str) -> None:
+            go.wait()
+            r = client.post(f"/api/projects/1/sessions/{sid}/delete",
+                            json={"digest": digests[sid]})
+            codes[sid] = r.status_code
+
+        threads = [threading.Thread(target=post, args=(s,)) for s in (alpha, beta)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        left = {s["session_id"] for s in client.get("/api/projects/1/sessions").json()["sessions"]}
+    # The second may be refused as changed (the first rewrote the registry), never half done.
+    assert codes[alpha] == 200 or codes[beta] == 200
+    for sid, code in codes.items():
+        assert (sid in left) == (code != 200)
+    assert _fk_violations(project) == []
+
+
+# ── odd source files ───────────────────────────────────────────────────
+
+
+def test_a_session_whose_file_is_already_gone_still_goes(study) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    (project / "beta.vtt").unlink()
+    preview = sd.prepare(project, beta)
+    assert preview.refusal is None
+    outcome = sd.delete(project, beta, preview.digest, trash=_fake_trash(trash_dir))
+    assert outcome.trashed == [] and outcome.binned == []
+    assert beta not in sd.known_sessions(project / "bristlenose-output")
+    assert _files_holding(project, CANARY) == []
+
+
+def test_a_symlinked_file_trashes_the_link_and_leaves_its_target(study, tmp_path) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    target = elsewhere / "beta.vtt"
+    (project / "beta.vtt").replace(target)
+    (project / "beta.vtt").symlink_to(target)
+    preview = sd.prepare(project, beta)
+    assert [f.rel for f in preview.files] == ["beta.vtt"]
+    sd.delete(project, beta, preview.digest, trash=_fake_trash(trash_dir))
+    assert not (project / "beta.vtt").is_symlink()
+    assert target.is_file()  # outside the study: the researcher's, not ours to move
+
+
+def test_a_read_only_file_still_moves(study) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    (project / "beta.vtt").chmod(stat.S_IRUSR)
+    _delete(project, beta, trash_dir)
+    assert (trash_dir / "beta.vtt").exists()
+
+
+def test_a_read_only_folder_moves_nothing_and_deletes_nothing(study, tmp_path) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    sub = project / "locked"
+    sub.mkdir()
+    (project / "beta.vtt").replace(sub / "beta.vtt")
+    preview = sd.prepare(project, beta)
+    if [f.rel for f in preview.files] != ["locked/beta.vtt"]:
+        pytest.skip("ingest did not keep the session's id across the move")
+    sub.chmod(stat.S_IRUSR | stat.S_IXUSR)
+    try:
+        with pytest.raises(sd.DeletionFailedError) as e:
+            sd.delete(project, beta, preview.digest, trash=_fake_trash(trash_dir))
+        assert not e.value.stranded
+        assert (sub / "beta.vtt").exists()
+        assert beta in sd.known_sessions(project / "bristlenose-output")
+    finally:
+        sub.chmod(stat.S_IRWXU)
+
+
+@pytest.mark.parametrize("name", [
+    "Ünïcødé interview.vtt", "it's “quoted”.vtt", "\U0001f9d7 climb.vtt", "日本語.vtt",
+])
+def test_an_odd_file_name_goes_and_comes_back_by_name(study, name) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    (project / "beta.vtt").replace(project / name)
+    preview = sd.prepare(project, beta)
+    if [f.rel for f in preview.files] != [name]:
+        pytest.skip("ingest did not keep the session's id across the rename")
+    outcome = sd.delete(project, beta, preview.digest, trash=_fake_trash(trash_dir))
+    assert outcome.trashed == [name]
+    assert (trash_dir / name).exists()
+
+
+# ── busy refusals ──────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("kind", ["autocode", "signals"])
+def test_route_refuses_while_any_paid_pass_works(study, kind) -> None:
+    from bristlenose.server import busy
+
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    with _client(project) as client:
+        digest = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()["digest"]
+        with busy.working(kind):
+            shown = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()
+            r = client.post(f"/api/projects/1/sessions/{beta}/delete", json={"digest": digest})
+    assert shown["refusal"] == sd.REFUSE_BUSY
+    assert r.status_code == 409 and r.json()["detail"] == sd.REFUSE_BUSY
+    assert (project / "beta.vtt").exists()
+
+
+# ── what is left behind ────────────────────────────────────────────────
+
+
+def test_no_row_points_at_a_deleted_quote_or_session(study) -> None:
+    project, sid_of, trash_dir = study
+    _delete(project, sid_of["beta.vtt"], trash_dir)
+    assert _fk_violations(project) == []
+    _delete(project, sid_of["alpha.vtt"], trash_dir)
+    _delete(project, sid_of["gamma.vtt"], trash_dir)
+    assert _fk_violations(project) == []
+
+
+def test_a_re_added_file_comes_back_as_a_new_session(study) -> None:
+    from bristlenose.session_registry import SessionRegistry
+    from bristlenose.stages.s01_ingest import ingest
+
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    _delete(project, beta, trash_dir)
+    (trash_dir / "beta.vtt").replace(project / "beta.vtt")
+    out = project / "bristlenose-output"
+    sessions = SessionRegistry.load(out).apply(ingest(project), project)
+    back = next(s for s in sessions if s.files[0].path.name == "beta.vtt")
+    assert back.session_id != beta  # a new session, never the deleted one revived
+
+
+def test_pre_upgrade_copies_go_with_the_session(study) -> None:
+    from bristlenose.server.study_format import backup_path, record_path
+
+    project, sid_of, trash_dir = study
+    copy = backup_path(_db_file(project), "0001_old")
+    copy.write_bytes(_db_file(project).read_bytes())
+    record_path(copy).write_text("{}", encoding="utf-8")
+    _delete(project, sid_of["beta.vtt"], trash_dir)
+    assert not copy.exists() and not record_path(copy).exists()
+
+
+def test_pre_upgrade_copies_go_with_the_last_session(study) -> None:
+    from bristlenose.server.study_format import backup_path
+
+    project, sid_of, trash_dir = study
+    copy = backup_path(_db_file(project), "0001_old")
+    copy.write_bytes(_db_file(project).read_bytes())
+    for sid in sorted(sid_of.values()):
+        _delete(project, sid, trash_dir)
+    assert not copy.exists()
+
+
+# ── a database that will not open ─────────────────────────────────────
+
+
+def test_a_damaged_database_refuses_before_any_file_moves(study) -> None:
+    """The CLI opens the database itself; its refusal must come before the files move.
+
+    Found 18 Dec 2026: the file went to the Trash, the outputs were purged, and then the
+    database refused, leaving the rows and a journal that every later start retried.
+    """
+    from bristlenose.server.study_format import NotAStudyError
+
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+    preview = sd.prepare(project, beta)
+    db = _db_file(project)
+    for side in (db.with_name(db.name + "-wal"), db.with_name(db.name + "-shm")):
+        side.unlink(missing_ok=True)
+    db.write_bytes(b"SQLite format 3\x00" + os.urandom(4096))
+    inter = project / "bristlenose-output" / ".bristlenose" / "intermediate"
+    quotes_before = (inter / "extracted_quotes.json").read_bytes()
+    with pytest.raises(NotAStudyError):
+        sd.delete(project, beta, preview.digest, trash=_fake_trash(trash_dir))
+    assert (project / "beta.vtt").exists()
+    assert not (trash_dir / "beta.vtt").exists()
+    assert (inter / "extracted_quotes.json").read_bytes() == quotes_before
+    assert not (project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME).exists()
+
+
+def test_the_cli_says_the_database_sentence_and_moves_nothing(study, monkeypatch) -> None:
+    from typer.testing import CliRunner
+
+    from bristlenose.cli import app
+
+    project, sid_of, trash_dir = study
+    monkeypatch.setattr(sd, "has_system_trash", lambda: True)
+    monkeypatch.setattr(sd, "system_trash", _fake_trash(trash_dir))
+    db = _db_file(project)
+    real_prepare = sd.prepare
+
+    def damage_then_prepare(*a, **k):
+        preview = real_prepare(*a, **k)
+        for side in (db.with_name(db.name + "-wal"), db.with_name(db.name + "-shm")):
+            side.unlink(missing_ok=True)
+        db.write_bytes(b"SQLite format 3\x00" + os.urandom(4096))
+        return preview
+
+    # Damaged after the CLI's start-up checks, which is when only the delete itself can notice.
+    monkeypatch.setattr(sd, "prepare", damage_then_prepare)
+    r = CliRunner().invoke(app, ["delete-session", str(project), sid_of["beta.vtt"], "--yes"])
+    assert r.exit_code == 2, r.output
+    assert "can't read this study's database" in r.output
+    assert "Traceback" not in r.output
+    assert (project / "beta.vtt").exists()

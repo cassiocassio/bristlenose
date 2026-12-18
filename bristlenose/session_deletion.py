@@ -416,7 +416,9 @@ def delete(
 
     ``trash`` None sends every file to the bin folder (a CLI without the Mac's Trash).
     ``db_factory`` is the serve's own session factory; without it the study's database is
-    opened here (the CLI), and upgraded under the rulebook like any opening.
+    opened here (the CLI), and upgraded under the rulebook like any opening, before any
+    file moves: a database that won't open raises its own refusal (``init_db``'s) with
+    nothing changed, never after the files have gone.
     Raises :class:`DeletionRefusedError` with nothing changed, or :class:`DeletionFailedError` with
     every moved file moved back.
     """
@@ -426,6 +428,40 @@ def delete(
     if digest != preview.digest:
         raise DeletionRefusedError(REFUSE_CHANGED)
     output_dir = output_dir_of(project_dir)
+    engine = None
+    if db_factory is None:
+        # Found 18 Dec 2026: a damaged database was opened only after the move, so the
+        # files went to the Trash, the outputs were purged and the rows stayed.
+        engine, db_factory = _open_study_db(output_dir)
+    try:
+        return _delete_opened(project_dir, output_dir, session_id, preview, trash, db_factory)
+    finally:
+        if engine is not None:
+            engine.dispose()
+
+
+def _open_study_db(output_dir: Path) -> tuple[Any, Callable[[], Any] | None]:
+    """Open the study's database for a delete, or ``(None, None)`` when it was never made."""
+    db_file = output_dir / ".bristlenose" / "bristlenose.db"
+    if not db_file.is_file():
+        return None, None
+    from sqlalchemy.orm import sessionmaker
+
+    from bristlenose.server.db import get_engine, init_db, sqlite_url
+
+    engine = get_engine(sqlite_url(db_file))
+    try:
+        init_db(engine)
+    except BaseException:
+        engine.dispose()
+        raise
+    return engine, sessionmaker(bind=engine)
+
+
+def _delete_opened(
+    project_dir: Path, output_dir: Path, session_id: str, preview: Preview,
+    trash: TrashFn | None, db_factory: Callable[[], Any] | None,
+) -> Outcome:
     journal: dict[str, Any] = {
         "version": JOURNAL_VERSION, "session_id": session_id, "state": "moving", "moves": [],
     }

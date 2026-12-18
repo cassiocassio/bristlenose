@@ -3094,8 +3094,19 @@ def delete_session(
     import time
 
     started = time.perf_counter()
+    from bristlenose.server.db import StudyIsNewerError, StudyUpgradeNeedsConsentError
+    from bristlenose.server.study_format import NotAStudyError, StudyUpgradeError
+
     try:
         outcome = sd.delete(project_dir, sid, preview.digest, trash=trash)
+    except StudyIsNewerError as exc:
+        _refuse_newer_study(exc)
+    except StudyUpgradeNeedsConsentError as exc:
+        _ask_before_upgrade(exc)
+    except (StudyUpgradeError, NotAStudyError) as exc:
+        # The database wouldn't open, and nothing moved: the delete opens it first.
+        _say(MessageKind.ERROR, str(exc))
+        raise typer.Exit(2) from None
     except sd.DeletionRefusedError:
         _say(MessageKind.ERROR, "The session's files changed while you were asked. "
              "Nothing was deleted.")

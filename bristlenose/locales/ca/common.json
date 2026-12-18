@@ -165,6 +165,17 @@
     "deleteSessionBinNotice_one": "{{count}} fitxer no s’ha pogut moure a la Paperera, així que s’ha mogut a la carpeta «Deleted by Bristlenose» del projecte.",
     "deleteSessionBinNotice_other": "{{count}} fitxers no s’han pogut moure a la Paperera, així que s’han mogut a la carpeta «Deleted by Bristlenose» del projecte.",
     "deleteSessionFailed": "No s’ha eliminat la sessió {{number}}. No s’ha canviat res.",
+    "deleteSessionNotDeleted": "No s’ha eliminat la sessió {{number}}",
+    "deleteSessionWhy": {
+      "run_in_progress": "S’està analitzant l’estudi. Torna-ho a provar quan l’anàlisi hagi acabat.",
+      "work_in_progress": "AutoCode o Senyals està treballant en aquest estudi. Torna-ho a provar quan hagi acabat.",
+      "files_changed": "Els seus fitxers han canviat des que se t’ha preguntat, així que no s’ha mogut res. Torna-ho a provar per veure’ls tal com són ara.",
+      "unfinished_delete": "No s’ha pogut acabar una eliminació anterior. Bristlenose ho torna a provar la propera vegada que s’obre l’estudi.",
+      "delete_in_progress": "S’està eliminant una altra sessió d’aquest estudi. Torna-ho a provar d’aquí a un moment.",
+      "unknown_session": "Ja no és en aquest estudi.",
+      "files_not_moved": "Els seus fitxers no s’han pogut moure a la Paperera, així que no s’ha canviat res.",
+      "files_stranded": "No s’han pogut moure tots els seus fitxers a la Paperera, i alguns no s’han pogut tornar al seu lloc. Bristlenose ho torna a provar la propera vegada que s’obre l’estudi."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 cita editada",
       "editedQuotes_other": "{{count}} cites editades",

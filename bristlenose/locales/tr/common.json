@@ -165,6 +165,17 @@
     "deleteSessionBinNotice_one": "{{count}} dosya Çöp Sepeti’ne taşınamadığı için projedeki “Deleted by Bristlenose” klasörüne taşındı.",
     "deleteSessionBinNotice_other": "{{count}} dosya Çöp Sepeti’ne taşınamadığı için projedeki “Deleted by Bristlenose” klasörüne taşındı.",
     "deleteSessionFailed": "{{number}}. oturum silinmedi. Hiçbir şey değişmedi.",
+    "deleteSessionNotDeleted": "{{number}}. oturum silinmedi",
+    "deleteSessionWhy": {
+      "run_in_progress": "Çalışma analiz ediliyor. Analiz bitince yeniden deneyin.",
+      "work_in_progress": "AutoCode veya Sinyaller bu çalışma üzerinde çalışıyor. Bitince yeniden deneyin.",
+      "files_changed": "Oturumun dosyaları size sorulduktan sonra değişti, bu yüzden hiçbir şey taşınmadı. Dosyaları şimdiki hâlleriyle görmek için yeniden deneyin.",
+      "unfinished_delete": "Önceki bir silme işlemi tamamlanamadı. Bristlenose, çalışma bir sonraki açıldığında yeniden dener.",
+      "delete_in_progress": "Bu çalışmadan başka bir oturum siliniyor. Biraz sonra yeniden deneyin.",
+      "unknown_session": "Oturum artık bu çalışmada değil.",
+      "files_not_moved": "Oturumun dosyaları Çöp Sepeti’ne taşınamadı, bu yüzden hiçbir şey değişmedi.",
+      "files_stranded": "Oturumun dosyalarının hepsi Çöp Sepeti’ne taşınamadı ve bazıları yerine geri konamadı. Bristlenose, çalışma bir sonraki açıldığında yeniden dener."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 düzenlenmiş alıntı",
       "editedQuotes_other": "{{count}} düzenlenmiş alıntı",

@@ -155,6 +155,17 @@
     "deleteSessionBinNotice_one": "{{count}} fichier n’a pas pu aller dans la Corbeille, il a donc été déplacé dans le dossier « Deleted by Bristlenose » du projet.",
     "deleteSessionBinNotice_other": "{{count}} fichiers n’ont pas pu aller dans la Corbeille, ils ont donc été déplacés dans le dossier « Deleted by Bristlenose » du projet.",
     "deleteSessionFailed": "L’entretien {{number}} n’a pas été supprimé. Rien n’a changé.",
+    "deleteSessionNotDeleted": "L’entretien {{number}} n’a pas été supprimé",
+    "deleteSessionWhy": {
+      "run_in_progress": "L’étude est en cours d’analyse. Réessayez une fois l’analyse terminée.",
+      "work_in_progress": "AutoCode ou Signaux travaille sur cette étude. Réessayez une fois le travail terminé.",
+      "files_changed": "Ses fichiers ont changé depuis la demande, donc rien n’a été déplacé. Réessayez pour les voir tels qu’ils sont maintenant.",
+      "unfinished_delete": "Une suppression précédente n’a pas pu être terminée. Bristlenose réessaie à la prochaine ouverture de l’étude.",
+      "delete_in_progress": "Un autre entretien est en cours de suppression dans cette étude. Réessayez dans un instant.",
+      "unknown_session": "Il ne fait plus partie de cette étude.",
+      "files_not_moved": "Ses fichiers n’ont pas pu être placés dans la Corbeille, donc rien n’a changé.",
+      "files_stranded": "Ses fichiers n’ont pas tous pu être placés dans la Corbeille, et certains n’ont pas pu être remis en place. Bristlenose réessaie à la prochaine ouverture de l’étude."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 verbatim modifié",
       "editedQuotes_other": "{{count}} verbatim modifiés",

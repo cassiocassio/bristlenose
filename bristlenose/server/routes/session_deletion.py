@@ -157,7 +157,10 @@ def post_delete(
                 )
     except sd.DeletionRefusedError as exc:
         raise HTTPException(status_code=409, detail=exc.code) from None
-    except sd.DeletionFailedError:
+    except sd.DeletionFailedError as exc:
+        if exc.stranded:
+            logger.warning("a session's files couldn't be moved, nor all put back", exc_info=True)
+            raise HTTPException(status_code=500, detail="files_stranded") from None
         logger.warning("a session's files couldn't be moved; nothing was deleted", exc_info=True)
         raise HTTPException(status_code=500, detail="files_not_moved") from None
     # Every open window polls the condition and refetches its lenses when this moves.

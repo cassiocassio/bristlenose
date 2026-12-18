@@ -44,11 +44,15 @@ export const ALL_LENSES: Lenses = Object.fromEntries(LENS_IDS.map((id) => [id, t
 interface ConditionState {
   dataVersion: number | null;
   lenses: Lenses;
+  /** A pipeline run is in progress (the condition's latest run). Delete Session waits for it. */
+  runInProgress: boolean;
 }
 
 const POLL_INTERVAL_MS = 3000;
 
-let state: ConditionState = { dataVersion: null, lenses: ALL_LENSES };
+const INITIAL: ConditionState = { dataVersion: null, lenses: ALL_LENSES, runInProgress: false };
+
+let state: ConditionState = INITIAL;
 const listeners = new Set<() => void>();
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlight = false;
@@ -75,6 +79,12 @@ function readLenses(raw: unknown): Lenses {
 
 const sameLenses = (a: Lenses, b: Lenses) => LENS_IDS.every((id) => a[id] === b[id]);
 
+/** `condition.latest.state` is `"in_progress"` (`run_condition.RunStateEnum`). */
+function readRunInProgress(raw: unknown): boolean {
+  const latest = raw && typeof raw === "object" ? (raw as { latest?: unknown }).latest : null;
+  return !!latest && typeof latest === "object" && (latest as { state?: unknown }).state === "in_progress";
+}
+
 async function pollOnce(): Promise<void> {
   if (inFlight || activeProjectId === null || isHidden()) return;
   const projectId = activeProjectId;
@@ -82,19 +92,20 @@ async function pollOnce(): Promise<void> {
   try {
     const resp = await fetch(`/api/projects/${projectId}/condition`, { headers: authHeaders() });
     if (!resp.ok) return; // 401 from a serve restarted under the page, 404 with no project: silent
-    const body = (await resp.json()) as { data_version?: unknown; lenses?: unknown };
+    const body = (await resp.json()) as { data_version?: unknown; lenses?: unknown; condition?: unknown };
     if (activeProjectId !== projectId) return; // switched mid-flight
 
     const version = typeof body.data_version === "number" ? body.data_version : null;
     const lenses = readLenses(body.lenses);
+    const runInProgress = readRunInProgress(body.condition);
     const prev = state;
     const versionMoved = prev.dataVersion !== null && version !== null && version !== prev.dataVersion;
     const lensesChanged = !sameLenses(prev.lenses, lenses);
 
-    if (version !== prev.dataVersion || lensesChanged) {
+    if (version !== prev.dataVersion || lensesChanged || runInProgress !== prev.runInProgress) {
       // Keep the lenses object when it is unchanged, so a version-only move
       // does not re-render everything that reads useLenses.
-      setState({ dataVersion: version, lenses: lensesChanged ? lenses : prev.lenses });
+      setState({ dataVersion: version, lenses: lensesChanged ? lenses : prev.lenses, runInProgress });
     }
     if (versionMoved) bumpRefreshKey();
     if (lensesChanged || !postedOnce) {
@@ -136,7 +147,7 @@ export function startConditionPolling(projectId: string): void {
   if (activeProjectId === projectId) return;
   activeProjectId = projectId;
   postedOnce = false;
-  setState({ dataVersion: null, lenses: ALL_LENSES });
+  setState(INITIAL);
   if (!visibilityListenerInstalled && typeof document !== "undefined") {
     document.addEventListener("visibilitychange", handleVisibilityChange);
     visibilityListenerInstalled = true;
@@ -159,7 +170,7 @@ export function resetConditionStore(): void {
   stopConditionPolling();
   inFlight = false;
   postedOnce = false;
-  setState({ dataVersion: null, lenses: ALL_LENSES });
+  setState(INITIAL);
 }
 
 const subscribe = (l: () => void) => {
@@ -172,6 +183,12 @@ const subscribe = (l: () => void) => {
 /** Which lenses can be selected now. Every lens until the server says otherwise. */
 export function useLenses(): Lenses {
   return useSyncExternalStore(subscribe, () => state.lenses);
+}
+
+/** True while a pipeline run is in progress. False until the first poll answers, and in an
+ *  export: the serve refuses a delete during a run anyway, so this only hides a doomed trash. */
+export function useRunInProgress(): boolean {
+  return useSyncExternalStore(subscribe, () => state.runInProgress);
 }
 
 /** True while a first analysis is still delivering: some lens is withheld.

@@ -52,6 +52,8 @@ JOURNAL_VERSION = 1
 REFUSE_UNKNOWN = "unknown_session"
 REFUSE_RUNNING = "run_in_progress"
 REFUSE_BUSY = "work_in_progress"
+#: Another delete is going on in this serve (its own refusal: the wording differs from a paid pass).
+REFUSE_DELETING = "delete_in_progress"
 REFUSE_CHANGED = "files_changed"
 REFUSE_UNFINISHED = "unfinished_delete"
 
@@ -71,7 +73,14 @@ class DeletionRefusedError(Exception):
 
 
 class DeletionFailedError(Exception):
-    """A file would go neither to the Trash nor to the bin folder; the others were moved back."""
+    """A file would go neither to the Trash nor to the bin folder; the others were moved back.
+
+    ``stranded`` is True when some couldn't be: the journal stays, and the next start tries again.
+    """
+
+    def __init__(self, message: str, *, stranded: bool = False) -> None:
+        super().__init__(message)
+        self.stranded = stranded
 
 
 @dataclass(frozen=True)
@@ -272,13 +281,17 @@ def prepare(
     output_dir = output_dir_of(project_dir)
     known = known_sessions(output_dir)
     refusal: str | None = None
+    kinds = list(busy_kinds)
     if session_id not in known:
         refusal = REFUSE_UNKNOWN
+    elif "delete" in kinds:
+        # Before the journal check: a delete in flight has written its own journal.
+        refusal = REFUSE_DELETING
     elif _journal_path(output_dir).exists():
         refusal = REFUSE_UNFINISHED
     elif _run_in_progress(output_dir):
         refusal = REFUSE_RUNNING
-    elif list(busy_kinds):
+    elif kinds:
         refusal = REFUSE_BUSY
     files = _session_files(project_dir, output_dir, session_id) if refusal != REFUSE_UNKNOWN else []
     return Preview(
@@ -432,7 +445,9 @@ def delete(
         if _undo_moves(journal["moves"]):
             # Some files couldn't be put back: keep the journal, so the next start tries
             # again and the folder isn't read as the whole session.
-            raise DeletionFailedError(f"{exc}; some files could not be moved back") from exc
+            raise DeletionFailedError(
+                f"{exc}; some files could not be moved back", stranded=True,
+            ) from exc
         _journal_path(output_dir).unlink(missing_ok=True)
         raise DeletionFailedError(str(exc)) from exc
     journal["state"] = "purging"

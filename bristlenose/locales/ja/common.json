@@ -157,6 +157,17 @@
     "deleteSessionAddedLater": "分析後に追加",
     "deleteSessionBinNotice_other": "{{count}} 個のファイルをゴミ箱に移動できなかったため、プロジェクト内の「Deleted by Bristlenose」フォルダに移動しました。",
     "deleteSessionFailed": "セッション {{number}} は削除されませんでした。何も変更されていません。",
+    "deleteSessionNotDeleted": "セッション {{number}} は削除されませんでした",
+    "deleteSessionWhy": {
+      "run_in_progress": "調査を分析中です。分析が終わってからもう一度お試しください。",
+      "work_in_progress": "AutoCode またはシグナルがこの調査を処理中です。終わってからもう一度お試しください。",
+      "files_changed": "確認後にこのセッションのファイルが変わったため、何も移動していません。もう一度お試しいただくと、現在のファイルが表示されます。",
+      "unfinished_delete": "以前の削除を完了できませんでした。次に調査を開いたときに Bristlenose がもう一度試します。",
+      "delete_in_progress": "この調査から別のセッションを削除しています。少し待ってからもう一度お試しください。",
+      "unknown_session": "このセッションはもうこの調査にありません。",
+      "files_not_moved": "このセッションのファイルをゴミ箱に移動できなかったため、何も変更されていません。",
+      "files_stranded": "このセッションのファイルをすべてゴミ箱に移動できず、一部は元に戻せませんでした。次に調査を開いたときに Bristlenose がもう一度試します。"
+    },
     "deleteSessionLoss": {
       "editedQuotes_other": "編集した発言 {{count}} 件",
       "tags_other": "タグ {{count}} 件",

@@ -145,6 +145,17 @@
     "deleteSessionAddedLater": "분석 후에 추가됨",
     "deleteSessionBinNotice_other": "파일 {{count}}개를 휴지통으로 옮길 수 없어서 프로젝트의 “Deleted by Bristlenose” 폴더로 옮겼습니다.",
     "deleteSessionFailed": "세션 {{number}}이(가) 삭제되지 않았습니다. 아무것도 변경되지 않았습니다.",
+    "deleteSessionNotDeleted": "세션 {{number}}이(가) 삭제되지 않았습니다",
+    "deleteSessionWhy": {
+      "run_in_progress": "연구를 분석하는 중입니다. 분석이 끝난 후 다시 시도하세요.",
+      "work_in_progress": "AutoCode 또는 시그널이 이 연구를 작업하는 중입니다. 끝난 후 다시 시도하세요.",
+      "files_changed": "확인한 후 이 세션의 파일이 바뀌어서 아무것도 이동하지 않았습니다. 다시 시도하면 현재 파일을 볼 수 있습니다.",
+      "unfinished_delete": "이전 삭제를 마무리하지 못했습니다. 다음에 연구를 열 때 Bristlenose가 다시 시도합니다.",
+      "delete_in_progress": "이 연구에서 다른 세션을 삭제하는 중입니다. 잠시 후 다시 시도하세요.",
+      "unknown_session": "이 세션은 더 이상 이 연구에 없습니다.",
+      "files_not_moved": "이 세션의 파일을 휴지통으로 옮길 수 없어서 아무것도 변경되지 않았습니다.",
+      "files_stranded": "이 세션의 파일을 모두 휴지통으로 옮기지 못했고, 일부는 원래 위치로 되돌리지 못했습니다. 다음에 연구를 열 때 Bristlenose가 다시 시도합니다."
+    },
     "deleteSessionLoss": {
       "editedQuotes_other": "편집한 인용문 {{count}}개",
       "tags_other": "태그 {{count}}개",

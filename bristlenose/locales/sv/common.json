@@ -186,6 +186,17 @@
     "deleteSessionBinNotice_one": "{{count}} fil kunde inte flyttas till Papperskorg, så den flyttades till mappen ”Deleted by Bristlenose” i projektet.",
     "deleteSessionBinNotice_other": "{{count}} filer kunde inte flyttas till Papperskorg, så de flyttades till mappen ”Deleted by Bristlenose” i projektet.",
     "deleteSessionFailed": "Session {{number}} raderades inte. Inget ändrades.",
+    "deleteSessionNotDeleted": "Session {{number}} raderades inte",
+    "deleteSessionWhy": {
+      "run_in_progress": "Studien analyseras. Försök igen när analysen är klar.",
+      "work_in_progress": "AutoCode eller Signaler arbetar med den här studien. Försök igen när det är klart.",
+      "files_changed": "Dess filer har ändrats sedan du tillfrågades, så inget flyttades. Försök igen för att se dem som de är nu.",
+      "unfinished_delete": "En tidigare radering kunde inte slutföras. Bristlenose försöker igen nästa gång studien öppnas.",
+      "delete_in_progress": "En annan session raderas från den här studien. Försök igen om en stund.",
+      "unknown_session": "Den finns inte längre i den här studien.",
+      "files_not_moved": "Dess filer kunde inte flyttas till Papperskorg, så inget ändrades.",
+      "files_stranded": "Alla dess filer kunde inte flyttas till Papperskorg, och några kunde inte läggas tillbaka. Bristlenose försöker igen nästa gång studien öppnas."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 redigerat citat",
       "editedQuotes_other": "{{count}} redigerade citat",

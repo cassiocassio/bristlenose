@@ -165,6 +165,17 @@
     "deleteSessionBinNotice_one": "{{count}} ficheiro não pôde ir para o Lixo, por isso foi movido para a pasta “Deleted by Bristlenose” no projeto.",
     "deleteSessionBinNotice_other": "{{count}} ficheiros não puderam ir para o Lixo, por isso foram movidos para a pasta “Deleted by Bristlenose” no projeto.",
     "deleteSessionFailed": "A sessão {{number}} não foi eliminada. Nada foi alterado.",
+    "deleteSessionNotDeleted": "A sessão {{number}} não foi eliminada",
+    "deleteSessionWhy": {
+      "run_in_progress": "O estudo está a ser analisado. Tente novamente quando a análise terminar.",
+      "work_in_progress": "O AutoCode ou o Sinais está a trabalhar neste estudo. Tente novamente quando terminar.",
+      "files_changed": "Os ficheiros da sessão mudaram desde a pergunta, por isso nada foi movido. Tente novamente para os ver como estão agora.",
+      "unfinished_delete": "Não foi possível terminar uma eliminação anterior. O Bristlenose tenta novamente da próxima vez que o estudo for aberto.",
+      "delete_in_progress": "Está a ser eliminada outra sessão deste estudo. Tente novamente dentro de momentos.",
+      "unknown_session": "Já não faz parte deste estudo.",
+      "files_not_moved": "Não foi possível mover os ficheiros da sessão para o Lixo, por isso nada foi alterado.",
+      "files_stranded": "Nem todos os ficheiros da sessão puderam ser movidos para o Lixo, e alguns não puderam voltar ao sítio. O Bristlenose tenta novamente da próxima vez que o estudo for aberto."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 citação editada",
       "editedQuotes_other": "{{count}} citações editadas",

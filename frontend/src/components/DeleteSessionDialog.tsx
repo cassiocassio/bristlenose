@@ -18,8 +18,10 @@ import { Dialog } from "./Dialog";
 import { toast } from "../utils/toast";
 import { bumpRefreshKey } from "../contexts/LastRunStore";
 import {
+  DeletionFailed,
   LOSS_KEYS,
   deleteSession,
+  deletionFailureWords,
   getDeletionPreview,
   type DeletionPreview,
 } from "../utils/sessionDeletion";
@@ -36,8 +38,10 @@ export function DeleteSessionDialog({ sessionId, sessionNumber, onClose }: Props
   const [working, setWorking] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
-  const failed = () =>
-    toast(t("sessions.deleteSessionFailed", { number: sessionNumber }), undefined, "error");
+  const failed = (code: string | null = null) => {
+    const { title, message } = deletionFailureWords(t, sessionNumber, code);
+    toast(message, undefined, "error", title ? { title } : undefined);
+  };
 
   useEffect(() => {
     let live = true;
@@ -45,8 +49,9 @@ export function DeleteSessionDialog({ sessionId, sessionNumber, onClose }: Props
       (p) => {
         if (!live) return;
         if (p.refusal) {
-          // A run or an AutoCode pass began after the row drew its trash.
-          failed();
+          // A run or an AutoCode pass began after the row drew its trash, or another window
+          // deleted the session first.
+          failed(p.refusal);
           onClose();
           return;
         }
@@ -80,9 +85,9 @@ export function DeleteSessionDialog({ sessionId, sessionNumber, onClose }: Props
           toast(t("sessions.deleteSessionBinNotice", { count: outcome.binned.length }), undefined, "info");
         }
       },
-      () => {
+      (err: unknown) => {
         onClose();
-        failed();
+        failed(err instanceof DeletionFailed ? err.code : null);
       },
     );
   };

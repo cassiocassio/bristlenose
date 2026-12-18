@@ -306,6 +306,26 @@ def test_refusals(study) -> None:
     project, sid_of, _ = study
     assert sd.prepare(project, "s99").refusal == sd.REFUSE_UNKNOWN
     assert sd.prepare(project, sid_of["beta.vtt"], busy_kinds=["autocode"]).refusal == sd.REFUSE_BUSY
+    # Another delete in flight is its own reason, even once it has written its journal.
+    out = project / "bristlenose-output"
+    (out / ".bristlenose" / sd.JOURNAL_NAME).write_text("{}", encoding="utf-8")
+    assert sd.prepare(project, sid_of["beta.vtt"], busy_kinds=["delete"]).refusal == sd.REFUSE_DELETING
+    assert sd.prepare(project, sid_of["beta.vtt"]).refusal == sd.REFUSE_UNFINISHED
+
+
+def test_a_move_that_cannot_be_put_back_says_so(study, monkeypatch) -> None:
+    project, sid_of, trash_dir = study
+    beta = sid_of["beta.vtt"]
+
+    def refuse(path: Path) -> Path:
+        raise OSError("refused")
+
+    monkeypatch.setattr(sd, "_move_to_bin", lambda *a: (_ for _ in ()).throw(OSError("read-only")))
+    monkeypatch.setattr(sd, "_undo_moves", lambda moves: ["beta.vtt"])
+    with pytest.raises(sd.DeletionFailedError) as e:
+        sd.delete(project, beta, sd.prepare(project, beta).digest, trash=refuse)
+    assert e.value.stranded
+    assert (project / "bristlenose-output" / ".bristlenose" / sd.JOURNAL_NAME).exists()
 
 
 def test_a_crash_while_moving_is_undone_at_the_next_start(study) -> None:
@@ -627,6 +647,20 @@ def test_route_refuses_while_autocode_works(study) -> None:
             r = client.post(f"/api/projects/1/sessions/{beta}/delete", json={"digest": digest})
         assert r.status_code == 409 and r.json()["detail"] == sd.REFUSE_BUSY
     assert (project / "beta.vtt").exists()
+
+
+def test_route_names_a_move_that_could_not_be_put_back(study, monkeypatch) -> None:
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    with _client(project) as client:
+        digest = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()["digest"]
+        for stranded, code in ((True, "files_stranded"), (False, "files_not_moved")):
+            def fail(*a, stranded=stranded, **k):
+                raise sd.DeletionFailedError("x", stranded=stranded)
+
+            monkeypatch.setattr(sd, "delete", fail)
+            r = client.post(f"/api/projects/1/sessions/{beta}/delete", json={"digest": digest})
+            assert r.status_code == 500 and r.json()["detail"] == code
 
 
 def test_serve_start_finishes_a_cut_off_delete(study, monkeypatch) -> None:

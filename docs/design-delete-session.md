@@ -218,13 +218,21 @@ owner.
   `delete-session`; `BridgeHandler.askDeleteSession` (also reached from the context menu) is
   observed by `DeleteSessionPresentation` in `DeleteSessionSheet.swift`, which reads the preview,
   shows the sheet, posts the delete and then the bin notice. A preview refused (a run started) or
-  a failed delete shows `deleteSessionFailed` as an alert.
+  a failed delete shows an alert titled `deleteSessionNotDeleted` with the reason
+  `deleteSessionWhy.<code>` beneath (a toast with the same title in the browser); a code with no
+  sentence, or no answer at all, falls back to `deleteSessionFailed`. The codes are Python's
+  (`REFUSE_*`, the route's `files_not_moved`), and `tests/test_session_deletion_wording.py` holds
+  the sentences to them (18 Dec 2026).
 - **The context menu learns of the row from the page**: a Sessions row carries
   `data-bn-session-row` (`{id, busy}`, app only), read into the right-click target's new `session`
   field (`tests/fixtures/context-target-contract.json`). Delete Session… comes last, after the row's
   Open Transcript items, and is dimmed (no action) while `busy`.
-- **Busy** on the page is: an AutoCode or catch-up job in the activity store, Signals working, or
-  any row not yet readable. The trash is not drawn then; the serve refuses anyway.
+- **Busy** on the page is: a pipeline run in progress (the condition poll's `latest.state`,
+  `useRunInProgress`), an AutoCode or catch-up job in the activity store, Signals working, or any
+  row not yet readable. The trash is not drawn then, its box kept (`bn-session-delete-reserved`,
+  hidden) so the file cell doesn't reflow when the work ends; the serve refuses anyway. A run was
+  missing from this list until 18 Dec 2026: past transcription every row is readable, so the trash
+  showed and the serve refused with a bare "wasn't deleted".
 - **Refresh**: the POST bumps the serve's data version, so every window's condition poll refetches;
   the window that deleted refetches at once (the web dialog calls `bumpRefreshKey`, the Mac sheet
   sends the `sessionDeleted` menu action).

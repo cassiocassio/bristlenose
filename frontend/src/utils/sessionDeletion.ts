@@ -54,8 +54,38 @@ export async function deleteSession(sessionId: string, digest: string): Promise<
     headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ digest }),
   });
-  if (!resp.ok) throw new Error(`POST ${path} ${resp.status}`);
+  if (!resp.ok) {
+    // 409 carries a refusal code, 500 `files_not_moved`; anything else names nothing.
+    let code: string | null = null;
+    try {
+      const detail = ((await resp.json()) as { detail?: unknown }).detail;
+      if (typeof detail === "string") code = detail;
+    } catch {
+      // Not JSON: no reason to give.
+    }
+    throw new DeletionFailed(`POST ${path} ${resp.status}`, code);
+  }
   return (await resp.json()) as DeleteOutcome;
+}
+
+/** A delete the serve answered with a reason (`session_deletion.REFUSE_*`, `files_not_moved`). */
+export class DeletionFailed extends Error {
+  constructor(message: string, readonly code: string | null) {
+    super(message);
+  }
+}
+
+/** What a refused or failed delete says: a title (no full stop, as `ToastOptions` asks), and the reason when the code has one.
+ *  A code with no sentence (or none at all) falls back to the one-line failure. The codes are
+ *  Python's; `tests/test_session_deletion_wording.py` checks each has its sentence. */
+export function deletionFailureWords(
+  t: (key: string, opts?: Record<string, unknown>) => string,
+  sessionNumber: number,
+  code: string | null,
+): { title: string | null; message: string } {
+  const why = code ? t(`sessions.deleteSessionWhy.${code}`, { defaultValue: "" }) : "";
+  if (!why) return { title: null, message: t("sessions.deleteSessionFailed", { number: sessionNumber }) };
+  return { title: t("sessions.deleteSessionNotDeleted", { number: sessionNumber }), message: why };
 }
 
 /** The loss lines' keys, in the Re-analyse sheet's order (zero counts are left out). */

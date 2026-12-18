@@ -32,6 +32,7 @@ import {
 } from "../utils/personPicker";
 import type { SparklineItem } from "../components/Sparkline";
 import { PlayerContext } from "../contexts/PlayerContext";
+import { useRunInProgress } from "../contexts/ConditionStore";
 import { apiGet, getPeople, isSessionScopedCode } from "../utils/api";
 import {
   PEOPLE_CHANGED_EVENT,
@@ -241,8 +242,9 @@ export function SessionsTable({
   const [reloadKey, setReloadKey] = useState(0);
   // Delete Session's browser confirmation; the Mac app draws its own sheet.
   const [deleting, setDeleting] = useState<{ id: string; number: number } | null>(null);
-  // While paid or unfinished work runs on the study the trash isn't drawn (the
-  // mockup's busy frame); the server refuses then anyway.
+  // While a run, paid work or unfinished work is going on the study the trash isn't drawn
+  // (the mockup's busy frame); the server refuses then anyway.
+  const runInProgress = useRunInProgress();
   const jobs = useActivityJobs();
   const signalsWorking = useSignalWorkingOpen();
   const jobsBusy = [...jobs.values()].some((j) => j.type === "autocode" || j.type === "catchup");
@@ -547,6 +549,7 @@ export function SessionsTable({
   const { sessions, source_folder_uri } = data;
   // Busy: the trash isn't drawn, and the Mac menu's Delete Session… is dimmed.
   const deleteBusy = !(
+    !runInProgress &&
     !jobsBusy &&
     !signalsWorking &&
     sessions.every((s) => (s.state ?? "readable") === "readable")
@@ -1290,6 +1293,12 @@ function SessionRow({
       </div>
       <div className="bn-sessions-cell bn-cell-file" role="cell">
         {sourceEl}
+        {readable && onDelete && deleteBusy && (
+          // Its place is kept, so the file cell doesn't reflow when the work finishes.
+          <span className="bn-session-delete bn-session-delete-reserved" aria-hidden="true">
+            <Icon name="delete" decorative />
+          </span>
+        )}
         {readable && onDelete && !deleteBusy && (
           <button
             type="button"

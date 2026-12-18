@@ -131,6 +131,8 @@
 .bn-session-delete:hover { color: var(--bn-colour-text); }
 .bn-session-delete:focus-visible { outline: 2px solid var(--bn-colour-accent); outline-offset: 1px; }
 .bn-session-delete .bn-icon { width: 15px; height: 15px; }
+/* While work runs the trash is withheld, its box kept so the row doesn't reflow. */
+.bn-session-delete.bn-session-delete-reserved { visibility: hidden; cursor: default; }
 
 /* Its browser confirmation: the measured sheet, as the codebook's uninstall one. */
 .bn-delete-session-sheet { max-width: 28rem; }

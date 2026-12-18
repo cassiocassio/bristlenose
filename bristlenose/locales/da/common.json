@@ -186,6 +186,17 @@
     "deleteSessionBinNotice_one": "{{count}} fil kunne ikke flyttes til Papirkurv, så den blev flyttet til mappen “Deleted by Bristlenose” i projektet.",
     "deleteSessionBinNotice_other": "{{count}} filer kunne ikke flyttes til Papirkurv, så de blev flyttet til mappen “Deleted by Bristlenose” i projektet.",
     "deleteSessionFailed": "Session {{number}} blev ikke slettet. Intet blev ændret.",
+    "deleteSessionNotDeleted": "Session {{number}} blev ikke slettet",
+    "deleteSessionWhy": {
+      "run_in_progress": "Studiet bliver analyseret. Prøv igen, når analysen er færdig.",
+      "work_in_progress": "AutoCode eller Signaler arbejder på dette studie. Prøv igen, når det er færdigt.",
+      "files_changed": "Dens filer er ændret, siden du blev spurgt, så intet blev flyttet. Prøv igen for at se dem, som de er nu.",
+      "unfinished_delete": "En tidligere sletning kunne ikke gøres færdig. Bristlenose prøver igen, næste gang studiet åbnes.",
+      "delete_in_progress": "En anden session bliver slettet fra dette studie. Prøv igen om et øjeblik.",
+      "unknown_session": "Den er ikke længere i dette studie.",
+      "files_not_moved": "Dens filer kunne ikke flyttes til Papirkurv, så intet blev ændret.",
+      "files_stranded": "Ikke alle dens filer kunne flyttes til Papirkurv, og nogle kunne ikke lægges tilbage. Bristlenose prøver igen, næste gang studiet åbnes."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 redigeret citat",
       "editedQuotes_other": "{{count}} redigerede citater",

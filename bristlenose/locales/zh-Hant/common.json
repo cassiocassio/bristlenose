@@ -153,6 +153,17 @@
     "deleteSessionAddedLater": "分析後加入",
     "deleteSessionBinNotice_other": "有 {{count}} 個檔案無法移到垃圾桶，所以已移到專案中的「Deleted by Bristlenose」檔案夾。",
     "deleteSessionFailed": "場次 {{number}} 未刪除。沒有任何變更。",
+    "deleteSessionNotDeleted": "場次 {{number}} 未刪除",
+    "deleteSessionWhy": {
+      "run_in_progress": "正在分析這個研究。分析完成後再試一次。",
+      "work_in_progress": "AutoCode 或訊號正在處理這個研究。完成後再試一次。",
+      "files_changed": "詢問你之後，這個場次的檔案有變更，所以沒有移動任何東西。再試一次就能看到目前的檔案。",
+      "unfinished_delete": "先前的刪除無法完成。下次開啟研究時，Bristlenose 會再試一次。",
+      "delete_in_progress": "正在從這個研究刪除另一個場次。請稍後再試一次。",
+      "unknown_session": "這個場次已不在這個研究中。",
+      "files_not_moved": "無法將這個場次的檔案移到垃圾桶，所以沒有任何變更。",
+      "files_stranded": "無法將這個場次的檔案全部移到垃圾桶，有些也無法放回原處。下次開啟研究時，Bristlenose 會再試一次。"
+    },
     "deleteSessionLoss": {
       "editedQuotes_other": "已編輯的引述 {{count}} 則",
       "tags_other": "標籤 {{count}} 個",

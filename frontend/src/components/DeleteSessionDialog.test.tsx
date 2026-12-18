@@ -106,12 +106,38 @@ describe("Delete Session's browser confirmation", () => {
     expect(await screen.findByText(/couldn’t count your stars, tags and edits on this session/)).toBeTruthy();
   });
 
-  it("a refusal closes it and says the session wasn't deleted", async () => {
-    stub(preview({ refusal: "work_in_progress" }));
+  it("a refusal closes it and says why the session wasn't deleted", async () => {
+    stub(preview({ refusal: "run_in_progress" }));
     const onClose = vi.fn();
     render(<DeleteSessionDialog sessionId="s3" sessionNumber={3} onClose={onClose} />);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(toast.mock.calls[0][0]).toBe("Session 3 wasn’t deleted. Nothing was changed.");
+    expect(toast.mock.calls[0][0]).toBe("The study is being analysed. Try again when the analysis has finished.");
+    expect(toast.mock.calls[0][3]).toEqual({ title: "Session 3 wasn’t deleted" });
     expect(posted).toEqual([]);
+  });
+
+  it("a delete the serve refuses says the reason its answer named", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.endsWith("/deletion")) return Promise.resolve({ ok: true, json: async () => preview() });
+      return Promise.resolve({ ok: false, status: 409, json: async () => ({ detail: "files_changed" }) });
+    }));
+    const onClose = vi.fn();
+    render(<DeleteSessionDialog sessionId="s3" sessionNumber={3} onClose={onClose} />);
+    fireEvent.click(await screen.findByTestId("bn-delete-session-confirm"));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0][0]).toMatch(/^Its files changed since you were asked, so nothing was moved/);
+    expect(toast.mock.calls[0][3]).toEqual({ title: "Session 3 wasn’t deleted" });
+  });
+
+  it("an answer that names no reason falls back to the one line", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      if (url.endsWith("/deletion")) return Promise.resolve({ ok: true, json: async () => preview() });
+      return Promise.resolve({ ok: false, status: 502, json: async () => { throw new Error("not json"); } });
+    }));
+    render(<DeleteSessionDialog sessionId="s3" sessionNumber={3} onClose={() => {}} />);
+    fireEvent.click(await screen.findByTestId("bn-delete-session-confirm"));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0][0]).toBe("Session 3 wasn’t deleted. Nothing was changed.");
+    expect(toast.mock.calls[0][3]).toBeUndefined();
   });
 });

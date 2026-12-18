@@ -165,6 +165,17 @@
     "deleteSessionBinNotice_one": "{{count}} file non è potuto andare nel Cestino, quindi è stato spostato nella cartella “Deleted by Bristlenose” del progetto.",
     "deleteSessionBinNotice_other": "{{count}} file non sono potuti andare nel Cestino, quindi sono stati spostati nella cartella “Deleted by Bristlenose” del progetto.",
     "deleteSessionFailed": "La sessione {{number}} non è stata eliminata. Non è cambiato nulla.",
+    "deleteSessionNotDeleted": "La sessione {{number}} non è stata eliminata",
+    "deleteSessionWhy": {
+      "run_in_progress": "Lo studio è in fase di analisi. Riprova quando l’analisi è terminata.",
+      "work_in_progress": "AutoCode o Segnali sta lavorando su questo studio. Riprova quando ha terminato.",
+      "files_changed": "I suoi file sono cambiati da quando ti è stato chiesto, quindi non è stato spostato nulla. Riprova per vederli come sono ora.",
+      "unfinished_delete": "Non è stato possibile completare un’eliminazione precedente. Bristlenose riprova alla prossima apertura dello studio.",
+      "delete_in_progress": "È in corso l’eliminazione di un’altra sessione da questo studio. Riprova tra un momento.",
+      "unknown_session": "Non fa più parte di questo studio.",
+      "files_not_moved": "Non è stato possibile spostare i suoi file nel Cestino, quindi non è cambiato nulla.",
+      "files_stranded": "Non è stato possibile spostare tutti i suoi file nel Cestino, e alcuni non sono stati rimessi al loro posto. Bristlenose riprova alla prossima apertura dello studio."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 citazione modificata",
       "editedQuotes_other": "{{count}} citazioni modificate",

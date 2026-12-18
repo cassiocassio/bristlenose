@@ -185,6 +185,17 @@
     "deleteSessionBinNotice_many": "{{count}} souboru nešlo přesunout do Koše, a tak bylo přesunuto do složky „Deleted by Bristlenose“ v projektu.",
     "deleteSessionBinNotice_other": "{{count}} souborů nešlo přesunout do Koše, a tak bylo přesunuto do složky „Deleted by Bristlenose“ v projektu.",
     "deleteSessionFailed": "Sezení {{number}} nebylo smazáno. Nic se nezměnilo.",
+    "deleteSessionNotDeleted": "Sezení {{number}} nebylo smazáno",
+    "deleteSessionWhy": {
+      "run_in_progress": "Studie se právě analyzuje. Zkuste to znovu, až analýza skončí.",
+      "work_in_progress": "Na této studii právě pracuje AutoCode nebo Signály. Zkuste to znovu, až skončí.",
+      "files_changed": "Jeho soubory se od dotazu změnily, a tak se nic nepřesunulo. Zkuste to znovu, abyste je viděli tak, jak jsou teď.",
+      "unfinished_delete": "Dřívější mazání se nepodařilo dokončit. Bristlenose to zkusí znovu při příštím otevření studie.",
+      "delete_in_progress": "Z této studie se právě maže jiné sezení. Zkuste to znovu za chvíli.",
+      "unknown_session": "Už není součástí této studie.",
+      "files_not_moved": "Jeho soubory nešlo přesunout do Koše, a tak se nic nezměnilo.",
+      "files_stranded": "Ne všechny jeho soubory šlo přesunout do Koše a některé se nepodařilo vrátit zpět. Bristlenose to zkusí znovu při příštím otevření studie."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 upravený citát",
       "editedQuotes_few": "{{count}} upravené citáty",

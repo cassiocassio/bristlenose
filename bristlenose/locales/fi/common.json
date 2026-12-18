@@ -165,6 +165,17 @@
     "deleteSessionBinNotice_one": "{{count}} tiedostoa ei voitu siirtää Roskakoriin, joten se siirrettiin projektin kansioon ”Deleted by Bristlenose”.",
     "deleteSessionBinNotice_other": "{{count}} tiedostoa ei voitu siirtää Roskakoriin, joten ne siirrettiin projektin kansioon ”Deleted by Bristlenose”.",
     "deleteSessionFailed": "Istuntoa {{number}} ei poistettu. Mitään ei muutettu.",
+    "deleteSessionNotDeleted": "Istuntoa {{number}} ei poistettu",
+    "deleteSessionWhy": {
+      "run_in_progress": "Tutkimusta analysoidaan. Yritä uudelleen, kun analyysi on valmis.",
+      "work_in_progress": "AutoCode tai Signaalit käsittelee tätä tutkimusta. Yritä uudelleen, kun se on valmis.",
+      "files_changed": "Sen tiedostot ovat muuttuneet kysymisen jälkeen, joten mitään ei siirretty. Yritä uudelleen nähdäksesi ne nykyisessä muodossaan.",
+      "unfinished_delete": "Aiempaa poistoa ei voitu viimeistellä. Bristlenose yrittää uudelleen, kun tutkimus avataan seuraavan kerran.",
+      "delete_in_progress": "Tästä tutkimuksesta poistetaan parhaillaan toista istuntoa. Yritä hetken kuluttua uudelleen.",
+      "unknown_session": "Se ei ole enää tässä tutkimuksessa.",
+      "files_not_moved": "Sen tiedostoja ei voitu siirtää Roskakoriin, joten mitään ei muutettu.",
+      "files_stranded": "Kaikkia sen tiedostoja ei voitu siirtää Roskakoriin, eikä osaa voitu palauttaa. Bristlenose yrittää uudelleen, kun tutkimus avataan seuraavan kerran."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 muokattu sitaatti",
       "editedQuotes_other": "{{count}} muokattua sitaattia",

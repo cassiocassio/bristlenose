@@ -189,6 +189,17 @@
     "deleteSessionBinNotice_many": "{{count}} plików nie dało się przenieść do Kosza, więc przeniesiono je do folderu „Deleted by Bristlenose” w projekcie.",
     "deleteSessionBinNotice_other": "{{count}} pliku nie dało się przenieść do Kosza, więc przeniesiono je do folderu „Deleted by Bristlenose” w projekcie.",
     "deleteSessionFailed": "Sesja {{number}} nie została usunięta. Nic się nie zmieniło.",
+    "deleteSessionNotDeleted": "Sesja {{number}} nie została usunięta",
+    "deleteSessionWhy": {
+      "run_in_progress": "Badanie jest właśnie analizowane. Spróbuj ponownie, gdy analiza się zakończy.",
+      "work_in_progress": "AutoCode lub Sygnały pracują nad tym badaniem. Spróbuj ponownie, gdy skończą.",
+      "files_changed": "Jej pliki zmieniły się od pytania, więc nic nie zostało przeniesione. Spróbuj ponownie, aby zobaczyć je w obecnej postaci.",
+      "unfinished_delete": "Nie udało się dokończyć wcześniejszego usuwania. Bristlenose spróbuje ponownie przy następnym otwarciu badania.",
+      "delete_in_progress": "Z tego badania jest właśnie usuwana inna sesja. Spróbuj ponownie za chwilę.",
+      "unknown_session": "Nie należy już do tego badania.",
+      "files_not_moved": "Nie udało się przenieść jej plików do Kosza, więc nic się nie zmieniło.",
+      "files_stranded": "Nie wszystkie jej pliki udało się przenieść do Kosza, a niektórych nie udało się przywrócić. Bristlenose spróbuje ponownie przy następnym otwarciu badania."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 edytowany cytat",
       "editedQuotes_few": "{{count}} edytowane cytaty",

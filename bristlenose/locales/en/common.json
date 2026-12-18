@@ -165,6 +165,17 @@
     "deleteSessionBinNotice_one": "{{count}} file couldn’t go to the Trash, so it was moved to the “Deleted by Bristlenose” folder in the project.",
     "deleteSessionBinNotice_other": "{{count}} files couldn’t go to the Trash, so they were moved to the “Deleted by Bristlenose” folder in the project.",
     "deleteSessionFailed": "Session {{number}} wasn’t deleted. Nothing was changed.",
+    "deleteSessionNotDeleted": "Session {{number}} wasn’t deleted",
+    "deleteSessionWhy": {
+      "run_in_progress": "The study is being analysed. Try again when the analysis has finished.",
+      "work_in_progress": "AutoCode or Signals is working on this study. Try again when it has finished.",
+      "files_changed": "Its files changed since you were asked, so nothing was moved. Try again to see them as they are now.",
+      "unfinished_delete": "An earlier delete couldn’t be finished. Bristlenose tries again when the study next opens.",
+      "delete_in_progress": "Another session is being deleted from this study. Try again in a moment.",
+      "unknown_session": "It’s no longer in this study.",
+      "files_not_moved": "Its files couldn’t be moved to the Trash, so nothing was changed.",
+      "files_stranded": "Its files couldn’t all be moved to the Trash, and some couldn’t be put back. Bristlenose tries again when the study next opens."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 edited quote",
       "editedQuotes_other": "{{count}} edited quotes",

@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { SessionsTable } from "./SessionsTable";
+import { resetConditionStore, startConditionPolling, stopConditionPolling } from "../contexts/ConditionStore";
 import { SENTIMENT_ORDER } from "../utils/sentimentOrder";
 import { _resetEmbeddedCache } from "../utils/embedded";
 import { _resetExportCache } from "../utils/exportData";
@@ -1826,5 +1827,36 @@ describe("the row's trash", () => {
     render(<SessionsTable projectId="1" />);
     await screen.findByText("#1");
     expect(screen.queryByRole("button", { name: /^Delete Session/ })).toBeNull();
+  });
+
+  it("is withheld while a run is in progress, its place kept so the row doesn't reflow", async () => {
+    mockFetchResponses();
+    const base = (globalThis.fetch as ReturnType<typeof vi.fn>).getMockImplementation() as (
+      url: string,
+    ) => Promise<unknown>;
+    let state = "in_progress";
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
+      url.endsWith("/condition")
+        ? Promise.resolve({
+            ok: true,
+            json: async () => ({ data_version: 1, lenses: {}, condition: { latest: { state } } }),
+          })
+        : base(url),
+    );
+    startConditionPolling("1");
+    try {
+      const { container } = render(<SessionsTable projectId="1" />);
+      await screen.findByText("#1");
+      await waitFor(() => expect(container.querySelectorAll(".bn-session-delete-reserved").length).toBe(2));
+      expect(screen.queryByRole("button", { name: /^Delete Session/ })).toBeNull();
+      // The run ends: the trash comes back in the same place.
+      state = "completed";
+      stopConditionPolling();
+      startConditionPolling("1"); // polls at once rather than in 3 s
+      await waitFor(() => expect(screen.getByRole("button", { name: "Delete Session 2" })).toBeTruthy());
+      expect(container.querySelector(".bn-session-delete-reserved")).toBeNull();
+    } finally {
+      resetConditionStore();
+    }
   });
 });

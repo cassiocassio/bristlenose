@@ -176,6 +176,17 @@
     "deleteSessionBinNotice_one": "{{count}} Datei konnte nicht in den Papierkorb, deshalb wurde sie in den Ordner „Deleted by Bristlenose“ im Projekt bewegt.",
     "deleteSessionBinNotice_other": "{{count}} Dateien konnten nicht in den Papierkorb, deshalb wurden sie in den Ordner „Deleted by Bristlenose“ im Projekt bewegt.",
     "deleteSessionFailed": "Interview {{number}} wurde nicht gelöscht. Nichts wurde geändert.",
+    "deleteSessionNotDeleted": "Interview {{number}} wurde nicht gelöscht",
+    "deleteSessionWhy": {
+      "run_in_progress": "Die Studie wird gerade analysiert. Versuchen Sie es erneut, wenn die Analyse abgeschlossen ist.",
+      "work_in_progress": "AutoCode oder Signale arbeiten gerade an dieser Studie. Versuchen Sie es erneut, wenn sie fertig sind.",
+      "files_changed": "Seine Dateien haben sich seit der Rückfrage geändert, deshalb wurde nichts verschoben. Versuchen Sie es erneut, um sie im aktuellen Stand zu sehen.",
+      "unfinished_delete": "Ein früheres Löschen konnte nicht abgeschlossen werden. Bristlenose versucht es beim nächsten Öffnen der Studie erneut.",
+      "delete_in_progress": "Gerade wird ein anderes Interview aus dieser Studie gelöscht. Versuchen Sie es gleich noch einmal.",
+      "unknown_session": "Es ist nicht mehr Teil dieser Studie.",
+      "files_not_moved": "Seine Dateien konnten nicht in den Papierkorb gelegt werden, deshalb wurde nichts geändert.",
+      "files_stranded": "Nicht alle seine Dateien konnten in den Papierkorb gelegt werden, und einige ließen sich nicht zurücklegen. Bristlenose versucht es beim nächsten Öffnen der Studie erneut."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 bearbeitetes Zitat",
       "editedQuotes_other": "{{count}} bearbeitete Zitate",

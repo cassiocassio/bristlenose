@@ -155,6 +155,17 @@
     "deleteSessionBinNotice_one": "{{count}} archivo no se pudo trasladar a la Papelera, así que se ha movido a la carpeta «Deleted by Bristlenose» del proyecto.",
     "deleteSessionBinNotice_other": "{{count}} archivos no se pudieron trasladar a la Papelera, así que se han movido a la carpeta «Deleted by Bristlenose» del proyecto.",
     "deleteSessionFailed": "No se ha eliminado la sesión {{number}}. No ha cambiado nada.",
+    "deleteSessionNotDeleted": "No se ha eliminado la sesión {{number}}",
+    "deleteSessionWhy": {
+      "run_in_progress": "Se está analizando el estudio. Vuelve a intentarlo cuando haya terminado el análisis.",
+      "work_in_progress": "AutoCode o Señales está trabajando en este estudio. Vuelve a intentarlo cuando haya terminado.",
+      "files_changed": "Sus archivos han cambiado desde que se te preguntó, así que no se ha movido nada. Vuelve a intentarlo para verlos tal como están ahora.",
+      "unfinished_delete": "No se ha podido terminar una eliminación anterior. Bristlenose lo vuelve a intentar la próxima vez que se abra el estudio.",
+      "delete_in_progress": "Se está eliminando otra sesión de este estudio. Vuelve a intentarlo dentro de un momento.",
+      "unknown_session": "Ya no está en este estudio.",
+      "files_not_moved": "Sus archivos no se han podido trasladar a la Papelera, así que no ha cambiado nada.",
+      "files_stranded": "No se han podido trasladar todos sus archivos a la Papelera, y algunos no se han podido devolver a su sitio. Bristlenose lo vuelve a intentar la próxima vez que se abra el estudio."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 cita editada",
       "editedQuotes_other": "{{count}} citas editadas",

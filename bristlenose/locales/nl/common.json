@@ -186,6 +186,17 @@
     "deleteSessionBinNotice_one": "{{count}} bestand kon niet naar de Prullenmand, dus het is verplaatst naar de map “Deleted by Bristlenose” in het project.",
     "deleteSessionBinNotice_other": "{{count}} bestanden konden niet naar de Prullenmand, dus ze zijn verplaatst naar de map “Deleted by Bristlenose” in het project.",
     "deleteSessionFailed": "Sessie {{number}} is niet verwijderd. Er is niets gewijzigd.",
+    "deleteSessionNotDeleted": "Sessie {{number}} is niet verwijderd",
+    "deleteSessionWhy": {
+      "run_in_progress": "Het onderzoek wordt geanalyseerd. Probeer het opnieuw als de analyse klaar is.",
+      "work_in_progress": "AutoCode of Signalen is bezig met dit onderzoek. Probeer het opnieuw als dat klaar is.",
+      "files_changed": "De bestanden zijn gewijzigd sinds de vraag, dus er is niets verplaatst. Probeer het opnieuw om ze te zien zoals ze nu zijn.",
+      "unfinished_delete": "Een eerdere verwijdering kon niet worden afgerond. Bristlenose probeert het opnieuw als het onderzoek de volgende keer opent.",
+      "delete_in_progress": "Er wordt een andere sessie uit dit onderzoek verwijderd. Probeer het zo opnieuw.",
+      "unknown_session": "De sessie hoort niet meer bij dit onderzoek.",
+      "files_not_moved": "De bestanden konden niet naar de Prullenmand, dus er is niets gewijzigd.",
+      "files_stranded": "Niet alle bestanden konden naar de Prullenmand, en sommige konden niet worden teruggezet. Bristlenose probeert het opnieuw als het onderzoek de volgende keer opent."
+    },
     "deleteSessionLoss": {
       "editedQuotes_one": "1 bewerkt citaat",
       "editedQuotes_other": "{{count}} bewerkte citaten",

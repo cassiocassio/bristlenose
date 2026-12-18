@@ -81,17 +81,38 @@ enum SessionDeletionAPI {
     }
 
     static func preview(_ sessionID: String, identity: Identity) async -> DeletionPreview? {
-        guard let data = await request("deletion", sessionID, body: nil, identity: identity) else { return nil }
+        guard let (data, status) = await request("deletion", sessionID, body: nil, identity: identity),
+              status == 200 else { return nil }
         return try? JSONDecoder().decode(DeletionPreview.self, from: data)
     }
 
-    static func delete(_ sessionID: String, digest: String, identity: Identity) async -> DeletionOutcome? {
-        let body = try? JSONSerialization.data(withJSONObject: ["digest": digest])
-        guard let body, let data = await request("delete", sessionID, body: body, identity: identity) else { return nil }
-        return try? JSONDecoder().decode(DeletionOutcome.self, from: data)
+    enum DeleteResult: Equatable {
+        case deleted(DeletionOutcome)
+        /// The serve's reason when it gave one (a 409's `REFUSE_*` code, a 500's
+        /// `files_not_moved`); nil for no answer or one that names nothing.
+        case failed(code: String?)
     }
 
-    private static func request(_ leaf: String, _ sessionID: String, body: Data?, identity: Identity) async -> Data? {
+    static func delete(_ sessionID: String, digest: String, identity: Identity) async -> DeleteResult {
+        let body = try? JSONSerialization.data(withJSONObject: ["digest": digest])
+        guard let body, let (data, status) = await request("delete", sessionID, body: body, identity: identity)
+        else { return .failed(code: nil) }
+        if status == 200, let outcome = try? JSONDecoder().decode(DeletionOutcome.self, from: data) {
+            return .deleted(outcome)
+        }
+        return .failed(code: failureCode(data))
+    }
+
+    /// FastAPI's `{"detail": "<code>"}`; anything else names no reason.
+    static func failureCode(_ data: Data) -> String? {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["detail"] as? String
+    }
+
+    /// The body and status of an answer from the current serve; nil for no answer, or one
+    /// overtaken by a project switch.
+    private static func request(
+        _ leaf: String, _ sessionID: String, body: Data?, identity: Identity
+    ) async -> (Data, Int)? {
         guard isSessionID(sessionID), let (port, token) = await identity(),
               let url = URL(string: "http://127.0.0.1:\(port)/api/projects/\(projectID)/sessions/\(sessionID)/\(leaf)")
         else { return nil }
@@ -109,11 +130,10 @@ enum SessionDeletionAPI {
                 log.notice("delete-session \(leaf, privacy: .public): overtaken by a project switch")
                 return nil
             }
-            guard status == 200 else {
+            if status != 200 {
                 log.error("delete-session \(leaf, privacy: .public) failed — HTTP \(status, privacy: .public)")
-                return nil
             }
-            return data
+            return (data, status)
         } catch {
             log.error("delete-session \(leaf, privacy: .public) transport error")
             return nil
@@ -139,6 +159,22 @@ enum DeleteSessionWording {
     /// With no files left to move, the sentence doesn't promise a move.
     static func bodyKey(_ preview: DeletionPreview) -> String {
         preview.files.isEmpty ? "common.sessions.deleteSessionBodyNoFiles" : "common.sessions.deleteSessionBody"
+    }
+
+    /// A refused or failed delete's alert: the title, and the reason when the code has one. A
+    /// code with no sentence (or none at all) falls back to the one-line failure as the title.
+    /// The codes are Python's; `tests/test_session_deletion_wording.py` checks each has its
+    /// sentence. `t` returns the key itself on a miss (`I18n.t`).
+    static func failure(
+        number: Int, code: String?, t: (String, [String: String]) -> String
+    ) -> (title: String, message: String?) {
+        let vars = ["number": String(number)]
+        if let code {
+            let key = "common.sessions.deleteSessionWhy.\(code)"
+            let why = t(key, vars)
+            if why != key { return (t("common.sessions.deleteSessionNotDeleted", vars), why) }
+        }
+        return (t("common.sessions.deleteSessionFailed", vars), nil)
     }
 }
 
@@ -271,6 +307,11 @@ struct DeleteSessionBinNoticeSheet: View {
 
 // MARK: - Presentation
 
+struct DeleteSessionFailure: Equatable {
+    let number: Int
+    let code: String?
+}
+
 /// The three outcomes of a Delete Session, hung on the window as one modifier so
 /// `ContentView.body` grows by one line.
 struct DeleteSessionPresentation: ViewModifier {
@@ -280,7 +321,7 @@ struct DeleteSessionPresentation: ViewModifier {
 
     @State private var confirm: PendingDeleteSession?
     @State private var binNotice: DeleteSessionBinNotice?
-    @State private var failedNumber: Int?
+    @State private var failure: DeleteSessionFailure?
 
     func body(content: Content) -> some View {
         content
@@ -301,32 +342,41 @@ struct DeleteSessionPresentation: ViewModifier {
                     .environmentObject(i18n)
             }
             .alert(
-                failedNumber.map { i18n.t("common.sessions.deleteSessionFailed", ["number": String($0)]) } ?? "",
-                isPresented: Binding(get: { failedNumber != nil }, set: { if !$0 { failedNumber = nil } })
+                failureWords?.title ?? "",
+                isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
             ) {
                 Button(i18n.t("common.buttons.ok"), role: .cancel) {}
+            } message: {
+                if let message = failureWords?.message { Text(message) }
             }
+    }
+
+    private var failureWords: (title: String, message: String?)? {
+        failure.map { f in DeleteSessionWording.failure(number: f.number, code: f.code) { i18n.t($0, $1) } }
     }
 
     @MainActor private func begin(_ sessionID: String) async {
         guard confirm == nil else { return }
         guard let preview = await SessionDeletionAPI.preview(sessionID, identity: identity) else {
-            failedNumber = Int(sessionID.dropFirst()) ?? 0
+            failure = DeleteSessionFailure(number: Int(sessionID.dropFirst()) ?? 0, code: nil)
             return
         }
-        if preview.refusal != nil {
-            // A run or a paid pass began after the row drew its trash.
-            failedNumber = preview.session_number
+        if let refusal = preview.refusal {
+            // A run or a paid pass began after the row drew its trash, or another window
+            // deleted the session first.
+            failure = DeleteSessionFailure(number: preview.session_number, code: refusal)
             return
         }
         confirm = PendingDeleteSession(preview: preview)
     }
 
     @MainActor private func finish(_ preview: DeletionPreview) async {
-        let outcome = await SessionDeletionAPI.delete(preview.session_id, digest: preview.digest, identity: identity)
+        let result = await SessionDeletionAPI.delete(preview.session_id, digest: preview.digest, identity: identity)
         confirm = nil
-        guard let outcome else {
-            failedNumber = preview.session_number
+        guard case .deleted(let outcome) = result else {
+            if case .failed(let code) = result {
+                failure = DeleteSessionFailure(number: preview.session_number, code: code)
+            }
             return
         }
         // This window re-reads at once; the others at their next condition poll.

@@ -43,4 +43,30 @@ struct DeleteSessionSheetTests {
         let p = try JSONDecoder().decode(DeletionPreview.self, from: Data(json.utf8))
         #expect(p.loss == nil && p.files == [.init(path: "a.mov", added_later: true)] && p.digest == "abc")
     }
+
+    /// A refusal's code picks its sentence; a code with none, or no code, says the one line.
+    /// `t` stands in for `I18n.t`, which returns the key itself on a miss.
+    @Test func aRefusalSaysWhyAndAnUnknownCodeFallsBack() {
+        let table = [
+            "common.sessions.deleteSessionNotDeleted": "Session {{number}} wasn’t deleted",
+            "common.sessions.deleteSessionWhy.run_in_progress": "The study is being analysed.",
+            "common.sessions.deleteSessionFailed": "Session {{number}} wasn’t deleted. Nothing was changed.",
+        ]
+        let t: (String, [String: String]) -> String = { key, vars in
+            vars.reduce(table[key] ?? key) { $0.replacingOccurrences(of: "{{\($1.key)}}", with: $1.value) }
+        }
+        let run = DeleteSessionWording.failure(number: 6, code: "run_in_progress", t: t)
+        #expect(run.title == "Session 6 wasn’t deleted" && run.message == "The study is being analysed.")
+        for code in ["no_such_code", nil] as [String?] {
+            let words = DeleteSessionWording.failure(number: 6, code: code, t: t)
+            #expect(words.title == "Session 6 wasn’t deleted. Nothing was changed." && words.message == nil)
+        }
+    }
+
+    /// A refused or failed POST carries its reason as FastAPI's `detail`.
+    @Test func theFailureCodeIsTheAnswersDetail() {
+        #expect(SessionDeletionAPI.failureCode(Data(#"{"detail":"files_changed"}"#.utf8)) == "files_changed")
+        #expect(SessionDeletionAPI.failureCode(Data("not json".utf8)) == nil)
+        #expect(SessionDeletionAPI.failureCode(Data(#"{"detail":[{"loc":"x"}]}"#.utf8)) == nil)
+    }
 }

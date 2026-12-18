@@ -3100,9 +3100,14 @@ def delete_session(
         _say(MessageKind.ERROR, "The session's files changed while you were asked. "
              "Nothing was deleted.")
         raise typer.Exit(1) from None
-    except sd.DeletionFailedError:
-        _say(MessageKind.ERROR, "A file of the session couldn't be moved, so nothing was "
-             "deleted. Check that the study's folder can be written to.")
+    except sd.DeletionFailedError as exc:
+        if exc.stranded:
+            _say(MessageKind.ERROR, "A file of the session couldn't be moved, and some that had "
+                 "moved couldn't be put back. Bristlenose tries again the next time it opens "
+                 "this study.")
+        else:
+            _say(MessageKind.ERROR, "A file of the session couldn't be moved, so nothing was "
+                 "deleted. Check that the study's folder can be written to.")
         raise typer.Exit(1) from None
     from bristlenose.pipeline import _print_step
 

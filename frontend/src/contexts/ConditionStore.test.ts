@@ -10,6 +10,7 @@ import {
   resetConditionStore,
   startConditionPolling,
   useLenses,
+  useRunInProgress,
 } from "./ConditionStore";
 import { resetLastRunStore, useLastRun } from "./LastRunStore";
 import { toast } from "../utils/toast";
@@ -110,5 +111,41 @@ describe("ConditionStore — lens readiness", () => {
     startConditionPolling("1");
     await tick(0);
     expect(result.current).toEqual({ ...ALL_LENSES, quotes: false });
+  });
+});
+
+describe("ConditionStore — a run in progress", () => {
+  // A run starting or ending moves neither the data version nor the lenses: only the
+  // condition's own state says so, and Delete Session's trash follows it.
+  it("follows the latest run's state both ways while the version stands still", async () => {
+    const at = (state: string) =>
+      respond({ data_version: 3, lenses: ALL_LENSES, condition: { latest: { state } } });
+    fetchMock
+      .mockResolvedValueOnce(at("completed"))
+      .mockResolvedValueOnce(at("in_progress"))
+      .mockResolvedValueOnce(at("in_progress"))
+      .mockResolvedValueOnce(at("completed"));
+    const { result } = renderHook(() => useRunInProgress());
+    startConditionPolling("1");
+    await tick(0);
+    expect(result.current).toBe(false);
+    await tick();
+    expect(result.current).toBe(true);
+    await tick();
+    expect(result.current).toBe(true);
+    await tick();
+    expect(result.current).toBe(false);
+  });
+
+  it("reads no run, or no condition at all, as not in progress", async () => {
+    fetchMock
+      .mockResolvedValueOnce(respond({ data_version: 1, lenses: ALL_LENSES, condition: { latest: null } }))
+      .mockResolvedValueOnce(respond({ data_version: 1, lenses: ALL_LENSES }));
+    const { result } = renderHook(() => useRunInProgress());
+    startConditionPolling("1");
+    await tick(0);
+    expect(result.current).toBe(false);
+    await tick();
+    expect(result.current).toBe(false);
   });
 });

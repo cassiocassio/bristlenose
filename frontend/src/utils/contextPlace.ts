@@ -132,6 +132,31 @@ export interface ContextTarget {
   /** The link under the pointer, if any: one into this report (its href is a loopback address
    *  that dies with the serve, so the app takes out Copy Link and Share) or one out of it. */
   link: "internal" | "external" | null;
+  /** A Sessions-grid row: the menu's Delete Session…, dimmed while `busy`. */
+  session: ContextSession | null;
+}
+
+/** A Sessions-grid row under the pointer (docs/design-delete-session.md). */
+export interface ContextSession {
+  id: string;
+  /** A run, an AutoCode pass or Signals is working, or a row is still being analysed. */
+  busy: boolean;
+}
+
+/** Spread onto a Sessions-grid row: `<div {...sessionRowProps(id, busy)}>`. Mac app only. */
+export function sessionRowProps(id: string, busy: boolean): { "data-bn-session-row"?: string } {
+  return isEmbedded() ? { "data-bn-session-row": JSON.stringify({ id, busy }) } : {};
+}
+
+function readSession(el: Element | null): ContextSession | null {
+  const raw = el?.closest("[data-bn-session-row]")?.getAttribute("data-bn-session-row");
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as ContextSession;
+    return typeof v.id === "string" && typeof v.busy === "boolean" ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Whether a non-empty text selection reaches into `el`. */
@@ -191,5 +216,5 @@ export function readContextTarget(
           place: playable(readPlace(cardEl.querySelector(".speaker [data-bn-place]"))),
         }
       : null;
-  return { seq, place, here, card, link: linkKind(target) };
+  return { seq, place, here, card, link: linkKind(target), session: readSession(target) };
 }

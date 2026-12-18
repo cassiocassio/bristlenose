@@ -70,7 +70,7 @@ import { TapestryPreview } from "../components/TapestryPreview";
 import { mergeTapestry, withoutStripState } from "../utils/tapestryMerge";
 import { diagnosticsEnabled } from "../utils/diagnostics";
 import { SENTIMENT_ORDER } from "../utils/sentimentOrder";
-import { momentPlace, placeProps, sessionPlace } from "../utils/contextPlace";
+import { momentPlace, placeProps, sessionPlace, sessionRowProps } from "../utils/contextPlace";
 import type { TranscriptionQuality } from "../components/TranscriptionDiagnostics";
 import { handoverClass, useLensRead } from "../hooks/useLensRead";
 
@@ -80,6 +80,9 @@ import { handoverClass, useLensRead } from "../hooks/useLensRead";
 // The timeline slice: lazy, because this island is on the first-paint path and
 // a slice is only drawn once a row is opened.
 const SessionTapestry = lazy(() => import("../components/SessionTapestry"));
+const DeleteSessionDialog = lazy(() =>
+  import("../components/DeleteSessionDialog").then((m) => ({ default: m.DeleteSessionDialog })),
+);
 const TranscriptionDiagnostics = lazy(() => import("../components/TranscriptionDiagnostics"));
 /** Scene strips arrive after the report: while serve says they are pending, poll /tapestry from
  *  5 s apart, backing off to 30 s, for a few hours (a 4K capture decodes at minutes per hour). */
@@ -87,6 +90,8 @@ const stripPollDelay = (attempt: number) => Math.min(30_000, 5_000 * 1.5 ** atte
 const STRIP_POLL_LIMIT = 400;
 import { TapestryPlaygroundToggle } from "../components/TapestryPlaygroundToggle";
 import { Icon } from "../components/Icon";
+import { useActivityJobs } from "../contexts/ActivityStore";
+import { useSignalWorkingOpen } from "../contexts/SignalWorkingStore";
 // Dev-only (`serve --dev`): nudge the tapestry's type and padding along the existing ladders.
 const TapestryPlayground = lazy(() =>
   import("../components/TapestryPlayground").then((m) => ({ default: m.TapestryPlayground })),
@@ -234,6 +239,13 @@ export function SessionsTable({
   // Bumped after a moderator or observer write lands: a pick or a new person
   // can renumber identities (m2 → m1), which only the server knows.
   const [reloadKey, setReloadKey] = useState(0);
+  // Delete Session's browser confirmation; the Mac app draws its own sheet.
+  const [deleting, setDeleting] = useState<{ id: string; number: number } | null>(null);
+  // While paid or unfinished work runs on the study the trash isn't drawn (the
+  // mockup's busy frame); the server refuses then anyway.
+  const jobs = useActivityJobs();
+  const signalsWorking = useSignalWorkingOpen();
+  const jobsBusy = [...jobs.values()].some((j) => j.type === "autocode" || j.type === "catchup");
   // The grid: read on open, again after a run (once more if that fails) and after a speaker
   // write. A superseded read never overwrites a newer one's answer, either way.
   const { reload: reloadSessions, handingOver } = useLensRead<SessionsListResponse>({
@@ -533,6 +545,19 @@ export function SessionsTable({
   }
 
   const { sessions, source_folder_uri } = data;
+  // Busy: the trash isn't drawn, and the Mac menu's Delete Session… is dimmed.
+  const deleteBusy = !(
+    !jobsBusy &&
+    !signalsWorking &&
+    sessions.every((s) => (s.state ?? "readable") === "readable")
+  );
+  const askDelete = (sess: SessionResponse) => {
+    if (isEmbedded()) {
+      postProjectAction("delete-session", { session_id: sess.session_id });
+    } else {
+      setDeleting({ id: sess.session_id, number: sess.session_number });
+    }
+  };
 
   // Pre-pipeline / no-sessions cases are server-failure-page territory,
   // not SPA territory — see docs/private/handoffs/generic-failure-surface.md.
@@ -809,6 +834,8 @@ export function SessionsTable({
             onPickerOpen={openPicker}
             onPickerClose={() => setPickerKey(null)}
             onPickerChoose={applyPickerChoice}
+            onDelete={isExportMode() ? undefined : () => askDelete(sess)}
+            deleteBusy={deleteBusy}
           />,
           open && ts ? (
             <div key={`${sess.session_id}-tapestry`} className="bn-tapestry" role="row"
@@ -857,6 +884,15 @@ export function SessionsTable({
           ];
         })}
       </div>
+      {deleting && (
+        <Suspense fallback={null}>
+          <DeleteSessionDialog
+            sessionId={deleting.id}
+            sessionNumber={deleting.number}
+            onClose={() => setDeleting(null)}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }
@@ -889,7 +925,14 @@ function SessionRow({
   tapestryOpen,
   onToggleTapestry,
   preview,
+  onDelete,
+  deleteBusy = false,
 }: {
+  /** Delete Session: the row's trash and, in the Mac app, its context-menu item. Undefined in
+   *  an export, where neither exists. */
+  onDelete?: () => void;
+  /** Work is running on the study: the trash isn't drawn and the menu item is dimmed. */
+  deleteBusy?: boolean;
   /** The closed timeline strip, drawn under the row's cells (components/TapestryPreview.tsx). */
   preview?: React.ReactNode;
   /** undefined = this session has no timeline; true/false = its disclosure state. */
@@ -1023,6 +1066,7 @@ function SessionRow({
       className={`bn-sessions-row${tapestryOpen ? " bn-tapestry-open" : ""}`}
       data-session={readable ? session_id : undefined}
       aria-disabled={readable ? undefined : true}
+      {...(readable && onDelete ? sessionRowProps(session_id, deleteBusy) : {})}
       role="row"
       onClick={onRowClick}
     >
@@ -1244,7 +1288,23 @@ function SessionRow({
       <div className="bn-sessions-cell bn-cell-duration bn-session-duration" role="cell">
         {readable || duration_seconds > 0 ? formatDurationHuman(duration_seconds) : null}
       </div>
-      <div className="bn-sessions-cell bn-cell-file" role="cell">{sourceEl}</div>
+      <div className="bn-sessions-cell bn-cell-file" role="cell">
+        {sourceEl}
+        {readable && onDelete && !deleteBusy && (
+          <button
+            type="button"
+            className="bn-session-delete"
+            aria-label={t("sessions.deleteSessionAria", { number: session_number })}
+            data-testid={`bn-session-delete-${session_id}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete();
+            }}
+          >
+            <Icon name="delete" decorative />
+          </button>
+        )}
+      </div>
       {readable && preview}
     </div>
   );

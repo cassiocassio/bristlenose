@@ -85,7 +85,7 @@ describe("readContextTarget", () => {
     const place = momentPlace("play", "s3", 754, "p2");
     const host = el(`<a${attr(place)}><span id="inner">[12:34]</span></a>`);
     const read = readContextTarget(host.querySelector("#inner"), 7, "/report/quotes/", always);
-    expect(read).toEqual({ seq: 7, place, here: false, card: null, link: null });
+    expect(read).toEqual({ seq: 7, place, here: false, card: null, link: null, session: null });
   });
 
   it("says when the moment's transcript is the page showing", () => {

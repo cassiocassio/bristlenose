@@ -183,7 +183,8 @@
       "showInQuotes": "Показати в цитатах",
       "openQuotesInNewWindow": "Відкрити цитати в новому вікні",
       "goToSection": "Перейти до розділу",
-      "copyQuote": "Скопіювати цитату"
+      "copyQuote": "Скопіювати цитату",
+      "deleteSession": "Вилучити сесію…"
     },
     "video": {
       "title": "\u0412\u0456\u0434\u0435\u043e",

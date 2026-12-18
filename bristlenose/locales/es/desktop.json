@@ -179,7 +179,8 @@
       "showInQuotes": "Mostrar en Citas",
       "openQuotesInNewWindow": "Abrir Citas en nueva ventana",
       "goToSection": "Ir a la sección",
-      "copyQuote": "Copiar cita"
+      "copyQuote": "Copiar cita",
+      "deleteSession": "Eliminar sesión…"
     },
     "video": {
       "title": "V\u00eddeo",

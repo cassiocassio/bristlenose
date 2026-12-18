@@ -44,7 +44,7 @@ if TYPE_CHECKING:  # imported lazily at runtime; mypy still resolves the name
 # Known commands — used by _maybe_inject_run() to detect bare directory arguments
 _COMMANDS = {
     "run", "transcribe", "analyze", "analyse", "render", "doctor", "help", "configure", "use",
-    "serve", "status", "codebooks", "pipeline",
+    "serve", "status", "codebooks", "pipeline", "delete-session",
 }
 
 
@@ -1768,6 +1768,7 @@ def run(
         output_dir = input_dir / "bristlenose-output"
 
     _refuse_unsafe_study(output_dir)
+    _finish_cut_off_delete(input_dir, output_dir)
 
     # A hard crash runs no handler, so the previous run's report may still be
     # sitting in a stashed backup with nothing pointing at it. Recover it BEFORE
@@ -2258,6 +2259,7 @@ def transcribe(
         output_dir = input_dir / "bristlenose-output"
 
     _refuse_unsafe_study(output_dir)
+    _finish_cut_off_delete(input_dir, output_dir)
 
     settings_kwargs: dict[str, object] = {
         "output_dir": output_dir,
@@ -3003,6 +3005,114 @@ def status(
 
     _print_project_status(project_status, output_dir=output_dir, verbose=verbose)
     _report_stashed_output(output_dir)
+
+
+def _finish_cut_off_delete(input_dir: Path, output_dir: Path) -> None:
+    """A Delete Session a crash cut off is undone or finished before a run scans the folder.
+
+    Otherwise a run would read a half-moved session's remaining files as the session. Only for
+    the study's own output folder: the journal lives there.
+    """
+    from bristlenose.session_deletion import finish_unfinished, output_dir_of
+
+    try:
+        same = output_dir.resolve() == output_dir_of(input_dir).resolve()
+    except OSError:
+        return
+    if same:
+        finish_unfinished(input_dir)
+
+
+@app.command(name="delete-session")
+def delete_session(
+    project_dir: Annotated[
+        Path,
+        typer.Argument(help="The study's folder (the one with the recordings)."),
+    ],
+    session: Annotated[
+        str,
+        typer.Argument(help="The session to delete: its number (3) or id (s3)."),
+    ],
+    yes: Annotated[
+        bool,
+        typer.Option("-y", "--yes", help="Delete without asking."),
+    ] = False,
+) -> None:
+    """Delete one session: its transcript, quotes and your work on it, and move its files to the Trash.
+
+    No model is called and no analysis runs. A file the Trash won't take is moved to a
+    "Deleted by Bristlenose" folder in the study instead, which Bristlenose never reads.
+    """
+    from bristlenose import session_deletion as sd
+    from bristlenose.stages.s12_render_output import read_pipeline_metadata
+
+    _refuse_missing_folder(project_dir)
+    project_dir = project_dir.absolute()
+    output_dir = sd.output_dir_of(project_dir)
+    if not output_dir.is_dir():
+        _say(MessageKind.ERROR, f"No analysis found in {_text(project_dir)}.")
+        raise typer.Exit(1)
+    sid = session if session.startswith("s") else f"s{session}"
+    _refuse_unsafe_study(output_dir)
+    # A delete a crash cut off is finished (or undone) before another starts.
+    sd.finish_unfinished(project_dir)
+    preview = sd.prepare(project_dir, sid)
+    if preview.refusal == sd.REFUSE_UNKNOWN:
+        _say(MessageKind.ERROR, f"There's no session {session} in this study.")
+        raise typer.Exit(1)
+    if preview.refusal == sd.REFUSE_RUNNING:
+        _say(MessageKind.ERROR, "An analysis is running on this study. "
+             "Delete the session once it has finished.")
+        raise typer.Exit(1)
+    if preview.refusal is not None:
+        _say(MessageKind.ERROR, "Bristlenose can't delete the session now. Try again shortly.")
+        raise typer.Exit(1)
+    name = read_pipeline_metadata(output_dir).get("project_name") or project_dir.name
+    trash = sd.system_trash if sd.has_system_trash() else None
+    where = "the Trash" if trash is not None else f"the \u201c{sd.DELETED_DIR_NAME}\u201d folder"
+    if not yes:
+        if not _stdin_is_a_terminal():
+            _say(MessageKind.ERROR, f"Deleting session {preview.session_number} can't be undone "
+                 "from Bristlenose. Add --yes to delete it.")
+            raise typer.Exit(2)
+        n = preview.session_number
+        what = ["transcript", count_noun(preview.quotes, "quote")]
+        if preview.counts is not None:
+            what += preview.counts.lines()
+        console.print(f"Session {n} of \u201c{name}\u201d: {', '.join(what)}.", markup=False)
+        if preview.counts is None:
+            console.print("Bristlenose couldn't count your work on this session; "
+                          "deleting it discards whatever there is.")
+        if preview.files:
+            console.print(f"Moves to {where}:", markup=False)
+            for f in preview.files:
+                note = "  (added after analysis)" if f.set_aside else ""
+                console.print(f"  {f.rel}{note}", markup=False)
+        if not typer.confirm(f"Delete session {n}?", default=False):
+            console.print("Nothing changed.")
+            raise typer.Exit(0)
+    import time
+
+    started = time.perf_counter()
+    try:
+        outcome = sd.delete(project_dir, sid, preview.digest, trash=trash)
+    except sd.DeletionRefusedError:
+        _say(MessageKind.ERROR, "The session's files changed while you were asked. "
+             "Nothing was deleted.")
+        raise typer.Exit(1) from None
+    except sd.DeletionFailedError:
+        _say(MessageKind.ERROR, "A file of the session couldn't be moved, so nothing was "
+             "deleted. Check that the study's folder can be written to.")
+        raise typer.Exit(1) from None
+    from bristlenose.pipeline import _print_step
+
+    _print_step(f"Deleted session {preview.session_number}", time.perf_counter() - started)
+    if outcome.binned and trash is not None:
+        n = len(outcome.binned)
+        console.print(
+            f"{count_noun(n, 'file')} couldn\u2019t go to the Trash, so "
+            f"{'it was' if n == 1 else 'they were'} moved to the "
+            f"\u201c{sd.DELETED_DIR_NAME}\u201d folder in the project.", markup=False)
 
 
 def _say_carry_incomplete(output_dir: Path, *, indent: str = "") -> None:
@@ -3926,7 +4036,7 @@ def help_cmd(
         _help_workflows()
     elif topic in (
         "run", "transcribe", "analyze", "analyse", "render", "doctor", "help",
-        "serve", "status", "use", "configure", "codebooks", "pipeline",
+        "serve", "status", "use", "configure", "codebooks", "pipeline", "delete-session",
     ):
         import subprocess
         import sys
@@ -3947,6 +4057,7 @@ def _help_overview() -> None:
     console.print("  analyze           LLM analysis on existing transcripts")
     console.print("  serve             Open a previous report in your browser, no analysis")
     console.print("  status            Show what a project has done so far (read-only)")
+    console.print("  delete-session    Delete one session; its files go to the Trash")
     console.print("  use               Choose which AI provider runs the analysis")
     console.print("  configure         Store an API key and make that provider current")
     console.print("  doctor            Check dependencies and configuration")
@@ -4007,6 +4118,11 @@ def _help_commands() -> None:
     console.print("[bold]bristlenose status[/bold] <project-dir>")
     console.print("  Show which stages a project has finished. Read-only, no LLM calls.")
     console.print("  -v, --verbose           Per-session detail")
+    console.print()
+    console.print("[bold]bristlenose delete-session[/bold] <project-dir> <session>")
+    console.print("  Delete one session (its number, 3, or id, s3) from the study: its transcript,")
+    console.print("  quotes and your work on it. Its files go to the Trash. Asks first.")
+    console.print("  -y, --yes               Don't ask")
     console.print()
     console.print("[bold]bristlenose codebooks[/bold]")
     console.print("  List the codebook frameworks available to AutoCode (--codebook=<id>).")

@@ -179,7 +179,8 @@
       "showInQuotes": "In Zitaten zeigen",
       "openQuotesInNewWindow": "Zitate in neuem Fenster öffnen",
       "goToSection": "Zum Abschnitt",
-      "copyQuote": "Zitat kopieren"
+      "copyQuote": "Zitat kopieren",
+      "deleteSession": "Interview löschen…"
     },
     "video": {
       "title": "Video",

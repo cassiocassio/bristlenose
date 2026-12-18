@@ -38,6 +38,10 @@ bristlenose \- user-research transcription and quote extraction engine
 .I project-dir
 .RB [ \-v ]
 .br
+.B bristlenose delete-session
+.I project-dir session
+.RB [ \-\-yes ]
+.br
 .B bristlenose doctor
 .RB [ \-\-fetch ]
 .RB [ \-\-self\-test ]
@@ -146,6 +150,17 @@ Show pipeline status for a project. Reads the manifest and prints which stages
 are complete, partial, or pending, with session counts and intermediate file
 validation. Accepts either the input directory or the output directory.
 No LLM calls, no network — purely offline. Use \fB\-v\fR for per-session detail.
+.TP
+.B delete-session \fIproject-dir session\fR
+Delete one session from a study: its transcript, its quotes and the work done on
+them, and everything Bristlenose made from it. \fIsession\fR is its number
+(\fB3\fR) or id (\fBs3\fR). The files it was made from (recordings, tracks,
+transcripts, a chat log in its Zoom folder) are moved to the Trash; a file the
+Trash won't take, or every file where there is no Trash, is moved to a
+\fIDeleted by Bristlenose\fR folder at the top of the study, which Bristlenose
+never reads. No model is called and no analysis runs. Asks first, listing what
+goes; \fB\-\-yes\fR skips the question, and without a terminal it is required.
+Refused while an analysis is running on the study.
 .TP
 .B doctor
 Check runtime dependencies and show tailored fix instructions. Tests FFmpeg,

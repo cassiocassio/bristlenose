@@ -62,6 +62,13 @@ struct ContextCard: Codable, Hashable {
 }
 
 /// One right-click's `context-target` message.
+/// A Sessions-grid row under the pointer. `busy`: a run, an AutoCode pass or Signals is
+/// working, or a row is still being analysed, so Delete Session… is dimmed.
+struct ContextSession: Codable, Equatable {
+    let id: String
+    let busy: Bool
+}
+
 struct ContextTarget: Codable, Equatable {
     /// A link into this report (its href is a loopback address that dies with
     /// the serve) or out of it.
@@ -78,13 +85,17 @@ struct ContextTarget: Codable, Equatable {
     let here: Bool
     let card: ContextCard?
     let link: Link?
+    /// A Sessions-grid row: Delete Session…. Absent from a page that predates it.
+    let session: ContextSession?
 
-    init(seq: Int, place: ContextPlace?, here: Bool = false, card: ContextCard? = nil, link: Link? = nil) {
+    init(seq: Int, place: ContextPlace?, here: Bool = false, card: ContextCard? = nil,
+         link: Link? = nil, session: ContextSession? = nil) {
         self.seq = seq
         self.place = place
         self.here = here
         self.card = card
         self.link = link
+        self.session = session
     }
 
     /// Nil for a body this build cannot read in full.

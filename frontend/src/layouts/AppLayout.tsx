@@ -120,7 +120,7 @@ import { resolveBrowserLang } from "../i18n/LocaleStore";
 import { isEditing } from "../utils/editing";
 import { hostShowsAutoCode, isEmbedded } from "../utils/embedded";
 import { isReportPartial, startConditionPolling } from "../contexts/ConditionStore";
-import { useLastRun } from "../contexts/LastRunStore";
+import { bumpRefreshKey, useLastRun } from "../contexts/LastRunStore";
 import { getExportData } from "../utils/exportData";
 import { DEFAULT_HEALTH_RESPONSE, type HealthResponse } from "../utils/health";
 import { asPhrase } from "../utils/searchMatch";
@@ -665,6 +665,11 @@ function AppShell() {
           if (typeof v === "boolean") applyHostAnonymise(v);
           break;
         }
+        // The Mac app's Delete Session sheet deleted one: every lens re-reads now,
+        // rather than at the next condition poll (the serve's data version moved).
+        case "sessionDeleted":
+          bumpRefreshKey();
+          break;
         case "exportScreens":
           void exportScreens(i18n.t);
           break;

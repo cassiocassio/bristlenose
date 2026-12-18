@@ -183,7 +183,8 @@
       "showInQuotes": "Pokaż w Cytatach",
       "openQuotesInNewWindow": "Otwórz Cytaty w nowym oknie",
       "goToSection": "Przejdź do sekcji",
-      "copyQuote": "Kopiuj cytat"
+      "copyQuote": "Kopiuj cytat",
+      "deleteSession": "Usuń sesję…"
     },
     "video": {
       "title": "Wideo",

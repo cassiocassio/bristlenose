@@ -104,6 +104,55 @@
 
 .bn-sessions-row[data-session]:hover { background: var(--bn-colour-hover); }
 
+/* Delete Session: the row's trash (docs/mockups/missing-recordings-keep-sessions.html §3).
+   Grey, after the filename at the row's right, drawn on hover and keyboard focus like
+   the name pencil; opacity only, so VoiceOver and Tab still reach it at rest. The Mac
+   app hands it the SF Symbol trash (Icon.tsx, `bn-icon-native`). */
+.bn-sessions-row .bn-cell-file:has(> .bn-session-delete) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--bn-space-sm);
+}
+.bn-cell-file > :first-child { min-width: 0; }
+.bn-session-delete {
+    all: unset;
+    flex: none;
+    cursor: pointer;
+    color: var(--bn-colour-muted);
+    opacity: 0;
+    line-height: 1;
+    padding: var(--bn-space-xs);
+    border-radius: var(--bn-radius-sm);
+    transition: opacity var(--bn-transition-fast);
+}
+.bn-sessions-row:hover .bn-session-delete,
+.bn-session-delete:focus-visible { opacity: 1; }
+.bn-session-delete:hover { color: var(--bn-colour-text); }
+.bn-session-delete:focus-visible { outline: 2px solid var(--bn-colour-accent); outline-offset: 1px; }
+.bn-session-delete .bn-icon { width: 15px; height: 15px; }
+
+/* Its browser confirmation: the measured sheet, as the codebook's uninstall one. */
+.bn-delete-session-sheet { max-width: 28rem; }
+.bn-delete-session-title {
+    font-size: var(--bn-text-heading);
+    font-weight: var(--bn-weight-strong);
+    margin: 0 0 var(--bn-space-md);
+}
+.bn-delete-session-lead,
+.bn-delete-session-header {
+    font-size: var(--bn-text-label);
+    margin: 0 0 var(--bn-space-sm);
+}
+.bn-delete-session-lead { color: var(--bn-colour-muted); }
+.bn-delete-session-list {
+    margin: 0 0 var(--bn-space-md);
+    padding-left: var(--bn-space-lg);
+    font-size: var(--bn-text-label);
+}
+.bn-delete-session-files { overflow-wrap: anywhere; }
+.bn-delete-session-note { color: var(--bn-colour-muted); }
+
 /* A first analysis delivers sessions one by one (docs/design-progressive-
    lenses.md §2). A row not readable yet keeps its geometry and shows what
    ingest knew, in muted text (treatment A, §7), and is not a destination: it

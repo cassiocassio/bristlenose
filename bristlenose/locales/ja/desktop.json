@@ -177,7 +177,8 @@
       "showInQuotes": "発言で表示",
       "openQuotesInNewWindow": "発言を新しいウインドウで開く",
       "goToSection": "セクションへ移動",
-      "copyQuote": "発言をコピー"
+      "copyQuote": "発言をコピー",
+      "deleteSession": "セッションを削除…"
     },
     "video": {
       "title": "\u30d3\u30c7\u30aa",

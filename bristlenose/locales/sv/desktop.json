@@ -179,7 +179,8 @@
       "showInQuotes": "Visa i Citat",
       "openQuotesInNewWindow": "Öppna Citat i nytt fönster",
       "goToSection": "Gå till avsnitt",
-      "copyQuote": "Kopiera citat"
+      "copyQuote": "Kopiera citat",
+      "deleteSession": "Radera session…"
     },
     "video": {
       "title": "Video",

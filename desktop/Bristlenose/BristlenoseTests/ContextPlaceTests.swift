@@ -166,6 +166,11 @@ struct ContextPlaceContractTests {
             #expect(target.seq == wire["seq"] as? Int)
             #expect((target.place != nil) == !(wire["place"] is NSNull))
             #expect((target.card != nil) == !(wire["card"] is NSNull))
+            #expect((target.session != nil) == !(wire["session"] is NSNull))
+            if let session = wire["session"] as? [String: Any] {
+                #expect(target.session == ContextSession(id: session["id"] as? String ?? "",
+                                                         busy: session["busy"] as? Bool ?? false))
+            }
         }
     }
 }

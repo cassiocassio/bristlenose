@@ -29,7 +29,7 @@ import {
   Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, CircleX, Download,
   CircleCheck, ExternalLink, Eye, EyeOff, Folder, GalleryHorizontal, Info, LayoutGrid, List, Minus, Moon, Pencil, Play, Plus,
   ImageOff, Pin, RotateCcw, RotateCw, Search, Settings, SlidersHorizontal, Sparkle, Tag, TextQuote,
-  TriangleAlert, Undo2, X, ZoomIn, ZoomOut, type LucideIcon,
+  Trash2, TriangleAlert, Undo2, X, ZoomIn, ZoomOut, type LucideIcon,
 } from "lucide-react";
 import { isExportMode } from "../utils/exportData";
 
@@ -57,6 +57,8 @@ const ICONS = {
   /** Export (pick, 15 Oct 2026: download over share). */
   export: Download,
   folder: Folder,
+  /** Delete Session: the row's trash. The Mac app draws the SF Symbol `trash` instead. */
+  delete: Trash2,
   tag: Tag,
   /** The contents rail: a bulleted list. */
   contents: List,
@@ -151,7 +153,7 @@ export function Icon({ name, size, px, className, label, decorative }: IconProps
     .join(" ");
   const symbols = (window as unknown as { __BRISTLENOSE_REPORT_SYMBOLS__?: Record<string, Record<string, string>> })
     .__BRISTLENOSE_REPORT_SYMBOLS__;
-  const nativeImage = !isExportMode() && ["quotes", "screens", "discussion"].includes(name)
+  const nativeImage = !isExportMode() && ["quotes", "screens", "discussion", "delete"].includes(name)
     ? symbols?.[name] : undefined;
   const variants = nativeImage && [1, 2, 3].flatMap(scale => {
     const image = nativeImage[String(scale)];

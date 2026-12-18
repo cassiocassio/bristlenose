@@ -64,6 +64,7 @@ from bristlenose.server.routes.reanalyse import router as reanalyse_router
 from bristlenose.server.routes.runs import router as runs_router
 from bristlenose.server.routes.screens import router as screens_router
 from bristlenose.server.routes.screens_export import router as screens_export_router
+from bristlenose.server.routes.session_deletion import router as session_deletion_router
 from bristlenose.server.routes.sessions import router as sessions_router
 from bristlenose.server.routes.signals import router as analysis_router
 from bristlenose.server.routes.tag_overview import router as tag_overview_router
@@ -460,6 +461,7 @@ def create_app(
     app.include_router(quotes_export_router)
     app.include_router(runs_router)
     app.include_router(sessions_router)
+    app.include_router(session_deletion_router)
     app.include_router(tapestry_router)
     app.include_router(tag_overview_router)
     app.include_router(screens_router)
@@ -1380,6 +1382,16 @@ def _import_on_startup(
             logger.info("A first analysis is in progress: sessions import as it delivers them")
             import_readable_sessions(db, project_dir, set())
             return True
+        # A Delete Session a crash cut off is undone or finished first, so the
+        # import below sees the study as the researcher left it.
+        from bristlenose.session_deletion import finish_unfinished
+
+        try:
+            finish_unfinished(project_dir, session_factory)
+        except Exception:
+            # The study still opens; the journal stays and every delete refuses until a
+            # start can finish it.
+            logger.exception("could not finish a Delete Session that was cut off")
         import_project(db, project_dir)
     except Exception:
         logger.exception("Failed to import project from %s", project_dir)

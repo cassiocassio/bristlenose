@@ -63,7 +63,7 @@ class TestMaybeInjectRun:
 
     def test_all_commands_in_set(self) -> None:
         """Sanity check: all expected commands are in _COMMANDS."""
-        expected = {"run", "transcribe", "analyze", "analyse", "render", "doctor", "help", "configure", "use", "serve", "status", "codebooks", "pipeline"}
+        expected = {"run", "transcribe", "analyze", "analyse", "render", "doctor", "help", "configure", "use", "serve", "status", "codebooks", "pipeline", "delete-session"}
         assert _COMMANDS == expected
 
 # ---------------------------------------------------------------------------

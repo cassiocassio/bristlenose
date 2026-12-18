@@ -179,7 +179,8 @@
       "showInQuotes": "Näytä Sitaateissa",
       "openQuotesInNewWindow": "Avaa Sitaatit uudessa ikkunassa",
       "goToSection": "Siirry osioon",
-      "copyQuote": "Kopioi sitaatti"
+      "copyQuote": "Kopioi sitaatti",
+      "deleteSession": "Poista istunto…"
     },
     "video": {
       "title": "Video",

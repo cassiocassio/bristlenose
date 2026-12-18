@@ -179,7 +179,8 @@
       "showInQuotes": "Alıntılarda Göster",
       "openQuotesInNewWindow": "Alıntıları Yeni Pencerede Aç",
       "goToSection": "Bölüme Git",
-      "copyQuote": "Alıntıyı Kopyala"
+      "copyQuote": "Alıntıyı Kopyala",
+      "deleteSession": "Oturumu Sil…"
     },
     "video": {
       "title": "Video",

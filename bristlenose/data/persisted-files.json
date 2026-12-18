@@ -749,6 +749,64 @@
    "since": "0.15.18"
   },
   {
+   "id": "session-deletion-journal",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/session-deletion.json"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "Delete Session's journal: which files it moved and where, written before the first move and after each, removed when the delete is done. A start that finds it undoes the moves or finishes the purge (session_deletion.finish_unfinished); one it cannot read is set aside (session-deletion-set-aside).",
+   "version": {
+    "field": "version",
+    "current": 1,
+    "constant": "bristlenose.session_deletion:JOURNAL_VERSION",
+    "on_newer": "refuse"
+   },
+   "older_build_on_newer": "ignored by a build without Delete Session, which never reads it; the moves it records stay where they went",
+   "since": "0.50.0"
+  },
+  {
+   "id": "session-deletion-set-aside",
+   "scope": "study",
+   "root": "output",
+   "paths": [
+    ".bristlenose/session-deletion.unreadable"
+   ],
+   "kind": "record",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [],
+   "purpose": "A Delete Session journal no start could read, renamed and kept for a person to look at; nothing reads it again.",
+   "version": null,
+   "older_build_on_newer": "ignored",
+   "since": "0.50.0"
+  },
+  {
+   "id": "deleted-by-bristlenose",
+   "scope": "study",
+   "root": "output-parent",
+   "paths": [
+    "Deleted by Bristlenose/**"
+   ],
+   "kind": "researcher-work",
+   "written_by": [
+    "python"
+   ],
+   "read_by": [],
+   "purpose": "Where Delete Session moves a session's files when the Trash refuses them (or a CLI without the system Trash). Never overwritten; the scan skips it at the top of the folder, in Python and Swift (tests/fixtures/scan-selection-contract.json).",
+   "version": null,
+   "older_build_on_newer": "read as an ordinary subfolder by a build without Delete Session, so its files would be analysed again",
+   "since": "0.50.0"
+  },
+  {
    "id": "user-config",
    "scope": "machine",
    "root": "config",

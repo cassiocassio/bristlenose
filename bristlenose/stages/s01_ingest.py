@@ -123,6 +123,11 @@ class UnsuitableInputDirError(ValueError):
 #: literal is repeated in `cli.py` (six sites) — worth one shared constant,
 #: but that is a separate sweep, not this one.
 OUTPUT_DIR_NAME = "bristlenose-output"
+#: Where Delete Session puts a file that wouldn't go to the Trash, at the top of
+#: the project folder (``session_deletion.py``). Never walked: a deleted session's
+#: recording must not come back as a new one at the next Analyse. Skipped by the
+#: Mac's ``ScanSelection`` too (``tests/fixtures/scan-selection-contract.json``).
+DELETED_DIR_NAME = "Deleted by Bristlenose"
 
 _MAX_SCAN_DEPTH = 3
 
@@ -343,6 +348,9 @@ def _scan_entries(
                 # document *about* the study, never a session of it. A .docx
                 # in there would otherwise be ingested as a transcript.
                 if depth == 0 and is_guide_folder(entry):
+                    continue
+                # What Delete Session moved aside (``DELETED_DIR_NAME``).
+                if depth == 0 and entry.name == DELETED_DIR_NAME:
                     continue
                 if depth + 1 < _MAX_SCAN_DEPTH:
                     # Marked only once walked: a folder too deep to walk here

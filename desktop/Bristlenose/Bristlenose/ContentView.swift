@@ -1567,6 +1567,15 @@ struct ContentView: View {
             )
             .environmentObject(i18n)
         }
+        .modifier(DeleteSessionPresentation(
+            bridgeHandler: bridgeHandler,
+            identity: { [serveManager] in
+                guard let serveManager, let port = serveManager.runningPort,
+                      let token = serveManager.authToken else { return nil }
+                return (port: port, token: token)
+            },
+            i18n: i18n
+        ))
         .sheet(item: $spotlightConfirm) { state in
             SpotlightConfirmSheet(
                 project: state.project,

@@ -183,7 +183,8 @@
       "showInQuotes": "Zobrazit v Citátech",
       "openQuotesInNewWindow": "Otevřít Citáty v novém okně",
       "goToSection": "Přejít na sekci",
-      "copyQuote": "Kopírovat citát"
+      "copyQuote": "Kopírovat citát",
+      "deleteSession": "Smazat sezení…"
     },
     "video": {
       "title": "Video",

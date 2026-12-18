@@ -60,6 +60,12 @@
       "readable": ["a.mp4"]
     },
     {
+      "name": "deleted-by-bristlenose-folder",
+      "files": ["a.mp4", "Deleted by Bristlenose/p3/b.mp4", "Deleted by Bristlenose/c.vtt", "p1/Deleted by Bristlenose/d.mp4"],
+      "selected": ["a.mp4", "p1/Deleted by Bristlenose/d.mp4"],
+      "readable": ["a.mp4", "p1/Deleted by Bristlenose/d.mp4"]
+    },
+    {
       "name": "nested-guide-folder-is-walked",
       "files": ["p1/Discussion guide/x.docx"],
       "selected": ["p1/Discussion guide/x.docx"],

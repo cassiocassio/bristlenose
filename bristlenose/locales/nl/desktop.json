@@ -179,7 +179,8 @@
       "showInQuotes": "Toon in Citaten",
       "openQuotesInNewWindow": "Open Citaten in nieuw venster",
       "goToSection": "Ga naar sectie",
-      "copyQuote": "Kopieer citaat"
+      "copyQuote": "Kopieer citaat",
+      "deleteSession": "Verwijder sessie…"
     },
     "video": {
       "title": "Video",

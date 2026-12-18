@@ -19,12 +19,15 @@
   "targets": [
     {"what": "a timecode link", "pathname": "/report/quotes/",
      "html": "<a id=\"t\" href=\"#t=754\" data-bn-place='{\"click\":\"play\",\"verb\":\"show\",\"dest\":\"transcript\",\"path\":\"/report/sessions/s3#t-754\",\"media\":{\"key\":\"p2\",\"seconds\":754.5}}'>[12:34]</a>",
-     "wire": {"seq": 1, "here": false, "card": null, "link": "internal",
+     "wire": {"seq": 1, "here": false, "card": null, "link": "internal", "session": null,
               "place": {"click": "play", "verb": "show", "dest": "transcript", "path": "/report/sessions/s3#t-754", "media": {"key": "p2", "seconds": 754.5}}}},
     {"what": "a quote card's body", "pathname": "/report/quotes/",
      "html": "<blockquote id=\"q-s3-754\" class=\"quote-card starred\"><span id=\"t\">words</span><span class=\"speaker\"><a href=\"/report/sessions/s3#t-754\" data-bn-place='{\"click\":\"navigate\",\"verb\":\"show\",\"dest\":\"transcript\",\"path\":\"/report/sessions/s3#t-754\",\"media\":null}'>p2</a></span></blockquote>",
-     "wire": {"seq": 2, "here": false, "link": null, "place": null,
+     "wire": {"seq": 2, "here": false, "link": null, "place": null, "session": null,
               "card": {"domId": "q-s3-754", "starred": true, "unstar": true, "count": 0,
-                       "place": {"click": "navigate", "verb": "show", "dest": "transcript", "path": "/report/sessions/s3#t-754", "media": null}}}}
+                       "place": {"click": "navigate", "verb": "show", "dest": "transcript", "path": "/report/sessions/s3#t-754", "media": null}}}},
+    {"what": "a Sessions-grid row, with work running", "pathname": "/report/sessions/",
+     "html": "<div class=\"bn-sessions-row\" data-session=\"s2\" data-bn-session-row='{\"id\":\"s2\",\"busy\":true}'><div><span id=\"t\">Bob</span></div></div>",
+     "wire": {"seq": 3, "here": false, "card": null, "link": null, "place": null, "session": {"id": "s2", "busy": true}}}
   ]
 }

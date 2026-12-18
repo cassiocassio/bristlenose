@@ -179,7 +179,8 @@
       "showInQuotes": "Afficher dans Verbatim",
       "openQuotesInNewWindow": "Ouvrir Verbatim dans une nouvelle fenêtre",
       "goToSection": "Aller à la section",
-      "copyQuote": "Copier le verbatim"
+      "copyQuote": "Copier le verbatim",
+      "deleteSession": "Supprimer l’entretien…"
     },
     "video": {
       "title": "Vid\u00e9o",

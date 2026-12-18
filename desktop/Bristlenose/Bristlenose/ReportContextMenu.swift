@@ -68,6 +68,7 @@ enum ReportContextMenu {
         case newWindow(WindowPlace)
         case star, hide, addTag
         case copyQuote(String)
+        case deleteSession(String)
         case reload
     }
 
@@ -141,7 +142,13 @@ enum ReportContextMenu {
                 at += 1
             }
             for (title, command) in group {
-                menu.insertItem(makeItem(title, command, receiver, action), at: at)
+                let item = makeItem(title, command, receiver, action)
+                if !isAvailable(command, target: target) {
+                    // Dimmed the native way: no action, so autoenabling disables it too.
+                    item.action = nil
+                    item.isEnabled = false
+                }
+                menu.insertItem(item, at: at)
                 at += 1
             }
         }
@@ -178,9 +185,23 @@ enum ReportContextMenu {
         plural: (String, Int) -> String = { key, _ in key }
     ) -> [Group] {
         guard let target else { return [] }
-        if let place = target.place { return placeGroups(place, here: target.here, t: t) }
-        if let card = target.card { return cardGroups(card, t: t, plural: plural) }
-        return []
+        var groups: [Group] = []
+        if let place = target.place {
+            groups = placeGroups(place, here: target.here, t: t)
+        } else if let card = target.card {
+            groups = cardGroups(card, t: t, plural: plural)
+        }
+        // Anywhere on a Sessions row, last (docs/design-delete-session.md).
+        if let session = target.session {
+            groups.append([(t("desktop.menu.context.deleteSession"), .deleteSession(session.id))])
+        }
+        return groups
+    }
+
+    /// Delete Session… dims while work runs on the study; everything else is always available.
+    static func isAvailable(_ command: Command, target: ContextTarget?) -> Bool {
+        if case .deleteSession = command { return target?.session?.busy == false }
+        return true
     }
 
     /// §9.4, one row per target: the click first, then the same in a new

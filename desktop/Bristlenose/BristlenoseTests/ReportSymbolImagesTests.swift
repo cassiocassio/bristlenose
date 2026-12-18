@@ -10,7 +10,7 @@ import Testing
         #expect(script.hasPrefix(prefix))
         let json = String(script.dropFirst(prefix.count).dropLast())
         let images = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: [String: String]])
-        #expect(Set(images.keys) == Set(["quotes", "screens", "discussion"]))
+        #expect(Set(images.keys) == Set(["quotes", "screens", "discussion", "delete"]))
         for variants in images.values {
           #expect(Set(variants.keys) == Set(["1", "2", "3"]))
           var previousWidth = 0

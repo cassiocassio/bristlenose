@@ -129,6 +129,8 @@ SERVER_ONLY_PATH_TEMPLATES: frozenset[str] = frozenset(
         # Whether a session needs a paid re-analysis, and its cost: an act, and
         # an exported report cannot start a run (§J7 R3).
         "/projects/{project_id}/sessions/{session_id}/reanalyse",
+        # Delete Session's confirmation: there is nothing to delete offline.
+        "/projects/{project_id}/sessions/{session_id}/deletion",
         "/projects/{project_id}/miro/auth-url",
         "/projects/{project_id}/miro/status",
         "/projects/{project_id}/miro/board/status",  # a board build's progress; live only

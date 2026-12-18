@@ -177,7 +177,8 @@
       "showInQuotes": "인용문에서 보기",
       "openQuotesInNewWindow": "새 윈도우에서 인용문 열기",
       "goToSection": "섹션으로 이동",
-      "copyQuote": "인용 복사"
+      "copyQuote": "인용 복사",
+      "deleteSession": "세션 삭제…"
     },
     "video": {
       "title": "\ube44\ub514\uc624",

@@ -329,6 +329,7 @@ bristlenose run interviews --no-serve               # finish without starting th
 bristlenose analyze interviews/bristlenose-output/transcripts-raw/   # skip transcription, run LLM analysis
 bristlenose serve interviews                             # open a previous report (no analysis)
 bristlenose status interviews                            # check project status (read-only)
+bristlenose delete-session interviews 3                  # delete session 3; its files go to the Trash
 bristlenose doctor                                       # check dependencies
 bristlenose configure claude                             # store an API key in your credential store
 bristlenose codebooks                                    # list AutoCode framework templates

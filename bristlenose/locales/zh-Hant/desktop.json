@@ -177,7 +177,8 @@
       "showInQuotes": "在引述中顯示",
       "openQuotesInNewWindow": "在新視窗中打開引述",
       "goToSection": "前往區段",
-      "copyQuote": "拷貝引述"
+      "copyQuote": "拷貝引述",
+      "deleteSession": "刪除場次⋯"
     },
     "video": {
       "title": "\u5f71\u7247",

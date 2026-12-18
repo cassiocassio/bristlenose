@@ -1757,3 +1757,74 @@ describe("SessionsTable sentiment sparkline", () => {
     ]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Delete Session: the row's trash (docs/design-delete-session.md)
+// ---------------------------------------------------------------------------
+
+describe("the row's trash", () => {
+  afterEach(() => {
+    delete (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__;
+    delete (window as unknown as Record<string, unknown>).webkit;
+    _resetEmbeddedCache();
+  });
+
+  it("is on every row, named for its session, and opens the confirmation in the browser", async () => {
+    mockFetchResponses();
+    const base = (globalThis.fetch as ReturnType<typeof vi.fn>).getMockImplementation() as (
+      url: string,
+    ) => Promise<unknown>;
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
+      url.endsWith("/deletion")
+        ? Promise.resolve({ ok: false, status: 503, json: async () => ({}) })
+        : base(url),
+    );
+    render(<SessionsTable projectId="1" />);
+    await screen.findByText("#1");
+    const trash = screen.getByRole("button", { name: "Delete Session 2" });
+    expect(screen.getByRole("button", { name: "Delete Session 1" })).toBeTruthy();
+    fireEvent.click(trash);
+    // The dialog reads its preview: the browser's confirmation is the web's.
+    await waitFor(() =>
+      expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.some(
+        ([url]) => String(url).endsWith("/sessions/s2/deletion"),
+      )).toBe(true),
+    );
+  });
+
+  it("asks the Mac app for its native sheet when embedded", async () => {
+    (window as unknown as Record<string, unknown>).__BRISTLENOSE_EMBEDDED__ = true;
+    _resetEmbeddedCache();
+    const postMessage = vi.fn();
+    (window as unknown as Record<string, unknown>).webkit = {
+      messageHandlers: { navigation: { postMessage } },
+    };
+    mockFetchResponses();
+    render(<SessionsTable projectId="1" />);
+    await screen.findByText("#1");
+    fireEvent.click(screen.getByRole("button", { name: "Delete Session 2" }));
+    expect(postMessage).toHaveBeenCalledWith({
+      type: "project-action", action: "delete-session", data: { session_id: "s2" },
+    });
+    expect((globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.some(
+      ([url]) => String(url).includes("/deletion"),
+    )).toBe(false);
+  });
+
+  it("is not drawn while a row is still being analysed", async () => {
+    (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+      if (url.includes("/sessions")) {
+        const [a, b] = sessionsResponse.sessions;
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ ...sessionsResponse, sessions: [a, { ...b, state: "processing" }] }),
+        });
+      }
+      if (url.includes("/people")) return Promise.resolve({ ok: true, json: async () => peopleResponse });
+      return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
+    });
+    render(<SessionsTable projectId="1" />);
+    await screen.findByText("#1");
+    expect(screen.queryByRole("button", { name: /^Delete Session/ })).toBeNull();
+  });
+});

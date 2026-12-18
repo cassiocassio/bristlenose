@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en" data-color-theme="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Missing recordings keep their sessions · Bristlenose mockups</title>
+<style>
+/* Page chrome: the real Bristlenose web tokens, as in reanalyse-nothing-to-lose.html.
+   Native macOS artefacts (row, popover, sheet, menu) are transcribed approximations,
+   no --bn-* tokens; the sheet metrics come from reanalyse-sheet-pixels.html. */
+:root {
+  color-scheme: light dark;
+  --bn-font-body: "Inter", "Segoe UI Variable", system-ui, -apple-system, sans-serif;
+  --bn-font-mono: ui-monospace, Menlo, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  --bn-text-micro:.6rem; --bn-text-badge:.72rem; --bn-text-caption:.75rem;
+  --bn-text-label:.8125rem; --bn-text-body:.9375rem; --bn-text-heading:1.125rem; --bn-text-title:1.375rem;
+  --bn-weight-normal:420; --bn-weight-emphasis:490; --bn-weight-strong:700;
+  --bn-space-xs:.15rem; --bn-space-sm:.35rem; --bn-space-md:.75rem; --bn-space-lg:1.5rem; --bn-space-xl:2rem;
+  --bn-radius-sm:3px; --bn-radius-md:6px; --bn-radius-lg:8px; --bn-radius-pill:999px;
+}
+:root, [data-color-theme="default"] {
+  --bn-colour-bg: light-dark(#ffffff,#111111);
+  --bn-colour-text: light-dark(#1a1a1a,#e5e7eb);
+  --bn-colour-muted: light-dark(#6b7280,#9ca3af);
+  --bn-colour-border: light-dark(#e5e7eb,#2d2d2d);
+  --bn-colour-accent: light-dark(#007aff,#0a84ff);
+  --bn-colour-quote-bg: light-dark(#f9fafb,#1a1a1a);
+  --bn-colour-badge-bg: light-dark(#f3f4f6,#252525);
+  --bn-colour-badge-text: light-dark(#374151,#d1d5db);
+  --bn-colour-border-hover: light-dark(#d1d5db,#3a3a3a);
+  --bn-off-track: light-dark(#c7ccd1,#3a3f45);
+  --sys-orange: light-dark(#c93400,#ff9f0a);
+  --sys-red: light-dark(#d70015,#ff453a);
+  --sys-green: light-dark(#248a3d,#30d158);
+}
+[data-color-theme="edo"] {
+  --bn-colour-bg: light-dark(#fdfbf7,#1a1816);
+  --bn-colour-text: light-dark(#1b2230,#e8e3d6);
+  --bn-colour-muted: light-dark(#4a698a,#7ba8a0);
+  --bn-colour-border: light-dark(#d4c9a8,#2d2820);
+  --bn-colour-accent: light-dark(#0f5c9e,#4d9fe0);
+  --bn-colour-quote-bg: light-dark(#f0e9d8,#211e18);
+  --bn-colour-badge-bg: light-dark(#e8dfc9,#2d2820);
+  --bn-colour-badge-text: light-dark(#2d3654,#c4b898);
+  --bn-colour-border-hover: light-dark(#b8ad91,#4a4030);
+  --bn-off-track: light-dark(#c9bd9c,#4a4030);
+}
+* { box-sizing:border-box; }
+html,body { margin:0; padding:0; }
+body { background:var(--bn-colour-bg); color:var(--bn-colour-text); font-family:var(--bn-font-body);
+  font-size:var(--bn-text-body); line-height:1.5; -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1120px; margin:0 auto; padding:clamp(1.25rem,3vw,3rem) clamp(1rem,3vw,2rem) 6rem; }
+.masthead { border-bottom:1px solid var(--bn-colour-border); padding-bottom:var(--bn-space-lg); margin-bottom:var(--bn-space-lg); }
+.eyebrow { font-size:var(--bn-text-caption); letter-spacing:.08em; text-transform:uppercase; color:var(--bn-colour-muted); font-weight:490; }
+.masthead h1 { font-size:clamp(1.5rem,4vw,2rem); margin:.35rem 0 .5rem; font-weight:490; }
+.masthead p { color:var(--bn-colour-muted); max-width:78ch; margin:.4rem 0; }
+.masthead b, .comm b { color:var(--bn-colour-text); font-weight:490; }
+code { font-family:var(--bn-font-mono); font-size:.9em; background:var(--bn-colour-badge-bg); padding:.05rem .3rem; border-radius:var(--bn-radius-sm); color:var(--bn-colour-badge-text); }
+.controls { display:flex; gap:.4rem; align-items:center; margin-bottom:var(--bn-space-lg); flex-wrap:wrap; }
+.controls .lbl { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); text-transform:uppercase; letter-spacing:.05em; margin-right:.3rem; }
+.pbtn { font:inherit; font-size:var(--bn-text-label); font-weight:490; padding:.28rem .7rem; border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-pill); background:var(--bn-colour-bg); color:var(--bn-colour-text); cursor:pointer; }
+.pbtn.on { background:var(--bn-colour-accent); border-color:var(--bn-colour-accent); color:#fff; }
+.key { display:flex; gap:1.4rem; flex-wrap:wrap; font-size:var(--bn-text-label); color:var(--bn-colour-muted);
+  border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-md); padding:.7rem 1rem; margin-bottom:var(--bn-space-xl); }
+.key b { font-weight:490; color:var(--bn-colour-text); }
+.key .sw-a { display:inline-block; width:26px; height:13px; border:1px solid var(--bn-colour-border-hover); border-radius:2px; background:var(--bn-colour-bg); vertical-align:-2px; margin-right:.4rem; }
+.key .sw-c { display:inline-block; width:26px; height:13px; border-radius:2px; vertical-align:-2px; margin-right:.4rem;
+  background:repeating-linear-gradient(135deg,var(--bn-colour-border) 0 3px,transparent 3px 6px); border:1px solid var(--bn-colour-border); }
+.key .sw-n { display:inline-block; padding:0 .35rem; border-radius:3px; font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); background:light-dark(#fff4d6,#3a3010); color:light-dark(#7a5200,#ffd479); margin-right:.4rem; }
+.toc { font-size:var(--bn-text-label); color:var(--bn-colour-muted); margin:0 0 var(--bn-space-xl); }
+.toc a { color:var(--bn-colour-accent); text-decoration:none; margin-right:1rem; }
+.sec-head { margin:3rem 0 .9rem; }
+.sec-head h2 { font-size:var(--bn-text-title); font-weight:490; margin:0 0 .2rem; }
+.sec-head .sub { color:var(--bn-colour-muted); font-size:var(--bn-text-label); margin:0; max-width:78ch; }
+.frame { border:1px solid var(--bn-colour-border-hover); border-radius:var(--bn-radius-lg); overflow:hidden; background:var(--bn-colour-quote-bg); margin-bottom:.9rem; }
+.frame-bar { display:flex; align-items:center; gap:.45rem; padding:.5rem .8rem; background:var(--bn-colour-badge-bg); border-bottom:1px solid var(--bn-colour-border); flex-wrap:wrap; }
+.frame-bar .tl { width:10px; height:10px; border-radius:50%; background:var(--bn-off-track); }
+.frame-bar .cap { margin-left:.5rem; font-size:var(--bn-text-badge); font-family:var(--bn-font-mono); color:var(--bn-colour-muted); }
+.frame-bar .st { margin-left:auto; font-size:var(--bn-text-badge); font-family:var(--bn-font-mono); padding:0 .45rem; border-radius:3px; }
+.st.shipped { background:light-dark(#e3f4e8,#12301b); color:var(--sys-green); }
+.st.proposed { background:light-dark(#fff4d6,#3a3010); color:light-dark(#7a5200,#ffd479); }
+.st.today { background:light-dark(#fde7e9,#3a1416); color:var(--sys-red); }
+.frame-body { padding:1.9rem 1.4rem; display:flex; justify-content:center; gap:2.4rem; flex-wrap:wrap; align-items:flex-start; }
+.col { display:flex; flex-direction:column; align-items:center; gap:.6rem; }
+.stage-note { font-family:var(--bn-font-mono); font-size:var(--bn-text-micro); color:var(--bn-colour-muted); text-transform:uppercase; letter-spacing:.06em; text-align:center; }
+/* Commentary: hatching only in the edge band, never behind text. */
+.comm { margin:0 0 2.4rem; padding:1rem 1.2rem; border:7px solid transparent; border-left:3px solid var(--bn-colour-accent);
+  background:linear-gradient(var(--bn-colour-bg),var(--bn-colour-bg)) padding-box,
+    repeating-linear-gradient(135deg,var(--bn-colour-border) 0 5px,transparent 5px 10px) border-box; }
+.comm .tag { font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); text-transform:uppercase; letter-spacing:.08em; color:var(--bn-colour-accent); font-weight:490; }
+.comm h3 { font-size:var(--bn-text-label); font-weight:490; margin:.9rem 0 .3rem; }
+.comm p, .comm li { font-size:var(--bn-text-label); color:var(--bn-colour-muted); max-width:80ch; margin:.35rem 0; }
+.comm ul, .comm ol { padding-left:1.2rem; margin:.3rem 0; }
+.comm .warn { color:var(--sys-orange); font-weight:490; }
+.new { background:light-dark(#fff4d6,#3a3010); color:light-dark(#7a5200,#ffd479); border-radius:2px; padding:0 .15rem; }
+table.m { border-collapse:collapse; font-size:var(--bn-text-badge); margin:.6rem 0 .2rem; width:100%; }
+table.m th, table.m td { text-align:left; padding:.35rem .7rem .35rem 0; border-bottom:1px solid var(--bn-colour-border); vertical-align:top; }
+table.m th { color:var(--bn-colour-text); font-weight:490; }
+table.m td { color:var(--bn-colour-muted); }
+table.m td b { color:var(--bn-colour-text); font-weight:490; }
+/* states x events */
+table.se { border-collapse:collapse; font-size:var(--bn-text-badge); width:100%; background:var(--bn-colour-bg); }
+table.se th, table.se td { border:1px solid var(--bn-colour-border); padding:.45rem .55rem; vertical-align:top; text-align:left; }
+table.se thead th { background:var(--bn-colour-badge-bg); font-weight:490; }
+table.se tbody th { font-weight:490; width:15%; background:var(--bn-colour-badge-bg); }
+table.se td .t, table.se td .a { display:block; }
+table.se td .t { color:var(--bn-colour-muted); }
+table.se td .a { margin-top:.25rem; color:var(--bn-colour-text); }
+table.se .lost { color:var(--sys-red); font-weight:490; }
+table.se .ok { color:var(--sys-green); font-weight:490; }
+table.se .ux { color:light-dark(#7a5200,#ffd479); font-weight:490; }
+table.se .na { color:var(--bn-colour-muted); }
+
+/* ══════════ ARTEFACT: native macOS approximations ══════════ */
+.mac { font-family:-apple-system,"SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; color-scheme:light; color:rgba(0,0,0,.85); }
+/* sidebar row (ProjectCellSpec: 46pt two-line, icon col 20pt, title 13, subtitle 10-11) */
+.sb { width:250px; background:#ececee; border-radius:10px; padding:8px; box-shadow:0 0 0 .5px rgba(0,0,0,.14); }
+.sbrow { display:flex; gap:6px; align-items:flex-start; padding:6px 8px; border-radius:6px; }
+.sbrow.sel { background:rgba(0,0,0,.08); }
+.sbrow .ic { width:20px; height:20px; flex:none; color:#0a84ff; margin-top:1px; }
+.sbrow .tx { flex:1; min-width:0; }
+.sbrow .t1 { font-size:13px; line-height:16px; }
+.sbrow .t2 { font-size:11px; line-height:14px; color:rgba(0,0,0,.5); display:flex; align-items:center; gap:4px; }
+.sbrow .warn-g { width:11px; height:11px; color:#ff9f0a; flex:none; }
+.sbrow .t1.dim, .sbrow .ic.dim { opacity:.45; }
+/* popover (ProjectFilesPopover: 360pt, 16pt inset) */
+.pop { width:360px; background:rgba(246,246,246,.97); border-radius:11px; padding:16px;
+  box-shadow:0 12px 34px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.14); display:flex; flex-direction:column; gap:10px; position:relative; }
+.pop::before { content:""; position:absolute; left:-7px; top:22px; border:7px solid transparent; border-right-color:rgba(246,246,246,.97); border-left:0; }
+.pop .hd { display:flex; align-items:center; gap:8px; }
+.pop .hd .ti { font-size:13px; font-weight:600; flex:1; }
+.sbtn { font:inherit; font-size:11px; height:20px; padding:0 9px; border-radius:5px; border:.5px solid rgba(0,0,0,.18); background:rgba(0,0,0,.06); color:rgba(0,0,0,.85); }
+.pop .sec { display:flex; flex-direction:column; gap:5px; }
+.pop .sl { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:500; }
+.pop .sl svg { width:11px; height:11px; }
+.pop .f { display:flex; align-items:center; gap:8px; font-size:12px; }
+.pop .f .d { width:11px; height:13px; color:rgba(0,0,0,.45); flex:none; }
+.pop .f .n { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pop .f .s { font-size:10px; color:rgba(0,0,0,.3); }
+.pop .ft { font-size:10.5px; color:rgba(0,0,0,.5); padding-top:1px; }
+.gl-warn { color:#ff9f0a; } .gl-info { color:#0a84ff; }
+/* sheet (ReAnalyseConfirmSheet metrics) */
+.win { width:520px; border-radius:10px; overflow:hidden; background:#f6f6f6; box-shadow:0 22px 60px rgba(0,0,0,.30), 0 0 0 .5px rgba(0,0,0,.16); position:relative; }
+.win-tb { height:38px; display:flex; align-items:center; gap:8px; padding:0 13px; background:#e9e9e9; border-bottom:.5px solid rgba(0,0,0,.13); }
+.win-tb i { width:12px; height:12px; border-radius:50%; display:block; }
+.win-tb .r { background:#ff5f57; } .win-tb .y { background:#febc2e; } .win-tb .g { background:#28c840; }
+.win-tb .t { margin-left:6px; font-size:13px; font-weight:590; color:rgba(0,0,0,.75); }
+.win-body { height:380px; background:#fff; }
+.win-dim { position:absolute; inset:38px 0 0 0; background:rgba(0,0,0,.20); }
+.win .msheet { position:absolute; top:14px; left:50%; transform:translateX(-50%); }
+.msheet { width:420px; padding:22px; display:flex; flex-direction:column; align-items:flex-start; gap:14px; border-radius:10px; background:#ececec;
+  box-shadow:0 16px 44px rgba(0,0,0,.32), 0 0 0 .5px rgba(0,0,0,.18); }
+.msheet .icn { width:26px; height:26px; color:rgba(0,0,0,.5); }
+.msheet .icn svg { width:100%; height:100%; display:block; }
+.msheet .ttl { font-size:13px; line-height:16px; font-weight:600; margin:0; }
+.msheet .sub { font-size:12px; line-height:15px; margin:0; color:rgba(0,0,0,.5); }
+.msheet .loss { display:flex; flex-direction:column; gap:3px; padding:2px 0; }
+.msheet .loss .hd2 { font-size:12px; line-height:15px; font-weight:500; }
+.msheet .loss .ln { font-size:12px; line-height:15px; padding-left:12px; color:rgba(0,0,0,.5); }
+.msheet .btns { align-self:stretch; display:flex; justify-content:flex-end; gap:10px; padding-top:4px; }
+.mbtn { font:inherit; font-size:13px; line-height:1; height:22px; min-width:66px; padding:0 13px; border-radius:6px; border:.5px solid rgba(0,0,0,.20); background:#fff; color:rgba(0,0,0,.85); box-shadow:0 .5px 1px rgba(0,0,0,.10); }
+.mbtn.def { background:#007aff; border-color:transparent; color:#fff; box-shadow:0 .5px 1.5px rgba(0,0,0,.22); }
+.newcopy { outline:1.5px dashed #d9a400; outline-offset:2px; border-radius:2px; }
+/* context menu */
+.cmenu { width:270px; background:rgba(240,240,240,.97); border-radius:7px; padding:5px; font-size:13px;
+  box-shadow:0 10px 30px rgba(0,0,0,.25), 0 0 0 .5px rgba(0,0,0,.18); }
+.cmenu .it { padding:3px 10px; border-radius:4px; }
+.cmenu .it.hi { background:#0a64d6; color:#fff; }
+.cmenu .sep { height:1px; background:rgba(0,0,0,.1); margin:5px 8px; }
+/* sessions grid stand-in (web) */
+.grid { width:560px; background:var(--bn-colour-bg); border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-md); font-family:var(--bn-font-body); color:var(--bn-colour-text); color-scheme:light; }
+.grow { display:grid; grid-template-columns:44px 1fr 90px 64px; gap:.6rem; padding:.55rem .8rem; border-bottom:1px solid var(--bn-colour-border); font-size:var(--bn-text-label); align-items:center; }
+.grow:last-child { border-bottom:0; }
+.grow .id { color:var(--bn-colour-accent); font-weight:490; }
+.grow .fn { color:var(--bn-colour-accent); }
+.grow .fn.plain { color:var(--bn-colour-muted); }
+.grow.hdr { font-size:var(--bn-text-caption); color:var(--bn-colour-muted); font-weight:490; }
+.grow.hover { background:var(--bn-colour-badge-bg); }
+.badge { font-family:var(--bn-font-mono); font-size:var(--bn-text-badge); background:var(--bn-colour-badge-bg); color:var(--bn-colour-badge-text); padding:.05rem .4rem; border-radius:var(--bn-radius-sm); }
+/* quote card stand-in (web) */
+.qc { width:360px; background:var(--bn-colour-bg); border:1px solid var(--bn-colour-border); border-radius:var(--bn-radius-md); padding:.8rem .9rem; font-size:var(--bn-text-body); color-scheme:light; color:var(--bn-colour-text); }
+.qc .tc { font-family:var(--bn-font-mono); font-size:var(--bn-text-label); color:var(--bn-colour-accent); margin-right:.35rem; }
+.qc .tc.plain { color:var(--bn-colour-muted); }
+.qc .meta { margin-top:.45rem; display:flex; gap:.4rem; align-items:center; font-size:var(--bn-text-caption); color:var(--bn-colour-muted); }
+.qc .star { color:#e0a100; }
+/* terminal */
+.term { width:640px; background:#1d1f21; color:#d7dadf; border-radius:9px; padding:14px 16px; font-family:var(--bn-font-mono); font-size:12.5px; line-height:1.55; white-space:pre; box-shadow:0 14px 40px rgba(0,0,0,.3); }
+.term .p { color:#8fbf7f; } .term .dim { color:#8a9099; } .term .y { color:#e8c36a; } .term .g { color:#7fd18b; }
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+
+/* Delete Session (17 Dec): a fifth grid column for the row's trash, shown on hover/focus */
+.grow.del { grid-template-columns:44px 1fr 90px 64px 22px; }
+.grow .rt { color:var(--bn-colour-muted); opacity:0; justify-self:end; }
+.grow .rt.lucide { width:15px; height:15px; }
+.grow .rt:has(.sf-trash-row) { display:flex; }
+.grow .rt.lucide svg { width:100%; height:100%; display:block; }
+/* The SF Symbol `trash`, drawn by AppKit at 13 pt (row) and 26 pt (sheet, the size ReAnalyseConfirmSheet.swift gives its icon), 1x-3x, the way
+   desktop/Bristlenose/Bristlenose/ReportSymbolImages.swift draws the lens icons; painted like
+   .bn-icon-native (bristlenose/theme/atoms/icon.css). macOS 27.0 (26A428), 18 Dec 2026. */
+.sf-trash-row { width:15px; height:17px; background:currentColor; mask-repeat:no-repeat; mask-position:center; mask-size:contain; -webkit-mask-repeat:no-repeat; -webkit-mask-position:center; -webkit-mask-size:contain; -webkit-mask-image:-webkit-image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAARCAYAAAACCvahAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAD6ADAAQAAAABAAAAEQAAAAD7LtDQAAABGElEQVQ4Ea2SP2oCURCHNzYGogjmAkkTvICYWlKIRdJ5BG8guYqmC7mCWFnYCjYGxHYRJX8KUZNgbDTfz7y3LLtZN7AOfMy8eTPzm6frOAnsJKI3Rz5v7tb414i6ULpGZgFDwwu+Bf+yR6rqvspL4j+V7doPFJybhiL+DSbmfIq/gbY5b/ENcG1ziYMGPMEzRFmHizvowiZlqvr4KYzAhQ8Yww4GkIYeSEwDNuDYZsWfkIEClOEKKnABVTiDL9DAvfmbpZYFTZWSNcXKabAEPPM3W+VvbvUjWbPNUj7YnFg5uLa2iF1bb9a7otaOfbPWXsIK9L45aNg7hJrJeXZL1PNO4eCeVDOc/s1IVR+L/kupBpmRu4bj2A89BkasVCRI2gAAAABJRU5ErkJggg==") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAiCAYAAABIiGl0AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAACQAAAAAQAAAJAAAAABAAKgAgAEAAAAAQAAAB6gAwAEAAAAAQAAACIAAAAAxLqLhAAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAllJREFUWAntVjkvRUEYfXaxSxA01CKEQiHRoFBQKfUa0aoU/AaVqPRqP4CIRCIRsSSC6sVSIfYgnBNzvLnX3PvGc4nCl5x359vn+2Z5k0r90y91IO8LeSph2wGUhHxewZ8DeyF5IuwYolwCTBKFFegaAC/yqbgOkdIAK10DjgGbCsEMAvXAAjAOJEL9iMIqt2OiDRmbrRibgCo/wLmZIiPmOkbRmVEURxmE5WyTqAuDNjHWlxuK1ARwrV3UaoTV+LpsniFfBq6NXeBzAS5q4yQhn7Wz2RVPQNEN9AE9wCqwAeRKk3Bk6+eBK2ARiKVpaFnhTKxVduUjTBinxmXq2lw3xrDCcuBRqrX4AozDZ7bR0nNDaqMpnqVOpeIS86YSzWGwKQbfKSANqJphjE+BdoCkST9gzI31ieISy5lOnD0vCFEVBqyqzAik03VabuTOaqlzJdaWtyvmeimoiRn4SEc7kib9pcQyljMDMSArdE2U+h9LzLUiKcE7l/mVPJGKw632SawJfmuNw62OS1xqik+kYjuxKlGCTJPfR4m0+tZEtROrEiX4kcQviHoP8B5XhT6Jn2DPK5KU0xrTMXyWfVqtydFf3dLRpCxAUedSDgqgoHGtlg0TyE9xAknJ/NnEOss+rZYNC8q6xvZDgA4itUgtO4LiEOA/EmkX2AH45CXtA3zBiDRhxZE863cJFtyho1kt3QYrxn/ArY5eY70aR+Do8/a247eA6TSCE1thj6OC8s21DnDz8WjdAb5UB0O+UOjf6+tk27HNBwAvFLbdF5wkl6oZ+KePDrwB0NOcHj4wFxwAAAAASUVORK5CYII=") 2x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC0AAAAzCAYAAAADxoFxAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAADYAAAAAQAAANgAAAABAAKgAgAEAAAAAQAAAC2gAwAEAAAAAQAAADMAAAAATXUs3QAAAAlwSFlzAAAhOAAAITgBRZYxYAAABMBJREFUaAXtmDurnUUUhrdR4x0TCWKMGlEMBkIgldcmijaCGhBBG/Ef+ANiehuR1FrbmGBhISmCN4yNhaAYUNIFvESTeL/r8+ycFybj/i5779kR5Cx4z8yZWTPzzjtr1jfnTCbrtq7A/0uBi5bczsWM3wauBZeArvn+oO8s+AL8CpayrkXGTLoDp0fALjBE+k98JH0cvAk+Bb+BC2qq+zL4Fvw9B87g+yrYDTylhcwjXcQeZ9BT4ErwC/gYnAZuYJZtptGT8UT2gY/ASfANmNsWJf0oK122ttprlIfA16CL9Cb6ngSOcwP3g8PggpK+hQU3AO0V8D4YilHvz91A0jeAy8FCloXnHbyxGPAldS/akKlqNuYJL7r2NE3Vi6nIUFap+yXQFRqZf9aYIeJ/ZXBZ1jF9B53bwdBkxnNI3Ev9VjCk9p34XA20a8BdYIu/dJiET4ET4LsOn2mzF0pnVfuvoQjvgofAeVYrfRu9PwJVtC8ZwglMbasyL2Xy9u/UheJ5Il7c86wmfYBe05LtN4KHgebn9y3gZKuwB5j0ZqBYnwHz+E/gQ3AMjLa9eCZEjlK/avTI+R3fYIjvE9d7EfgR6rS+C/dDMcoLpAqrMOc1PMLFtJjUOHO9OM7qLEmrck36JtrMCIn7zHHdWrtlOUa/28E2cCmIWRfxNQQXJv19ZqVMqiqaJs/xy0GwE5R3wzvxErC8AsTc4H7guK1ppNQn4yXs07U3fS6j9NNMbjq6D3i8sceo7AWWPqhi5uUHwT5wfRopJR0eP1PvVdlxcbZemxPEXDzHlzYvjlb3JXWlPOc1mfjpdz1V9MLFDJv4qrJq91ofaSfIrlUjE2dC+1xcMvWG4lOWIe1mzcGxcm7TXNZM/7/KPtI6exmjSp1B3JSmUmNJ6yepLtJ+wJYmXV7GOk9L2g2NJW2GUKScENWpeR9yik2U9pM+pPTY8AhpY7ZU2jsR0s2UDuk6V0exeZWuSTdXui+m84By0bExbXjUpMuL2FxpX1yluXhiumzvqieMckLxK/N0s5jO5HU+jtIhE7+uMjEt6TKmJZ0vYnOlZ6U8lR4bHhLrCo+k3iZKlzFdX8Tk6bFK6ye5vo9LE6VL0vWjKaTHZo9srg6PMnss/fZAlOkX0VKrlc5FDJlzXt0/y/BIGtW7zB7NSGeBOqbzoBob0wmPlSvtZzyk6+wRpc0KY/J0skdfTDdRuvyMm6dLckl5Hm/Zzq8zLWFUK908PMoHU30RXdxTGKO0WcP3hZvLOKpTK0mvPOVFabPHkOmTXFwr3Tx7lDFdX8TE9JiLmHh2c7NiOhtqkqfLmK4vohuq/3SSlPnb9ry3bZO0bRKWmHXNOE94GWr2KUav5Zvf5VTGdP1geodB4jjwIxQ7RMV/tlgao9ppcAScBcdA5jWeo7KZw00tbSpxBqiCym0CLW0rk30AnP8UuAcMWnbZ5eil8cg0N1D/A2bascQP53NezVBM2Ewbun4MkXbcCZCn5H7qderTZxEzNJ4B29cGn6RMOK01zS6GYtpRr4M9wCzxLHgCeJTZCNW5zXy9BShAhDtK/SvQxHwovQ28JMbeKvAe8+4GTU3iz4NPgDHegrgX+3PwAkiIUF23dQWWUuAfOEtrLK9nd84AAAAASUVORK5CYII=") 3x); mask-image:image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAARCAYAAAACCvahAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAD6ADAAQAAAABAAAAEQAAAAD7LtDQAAABGElEQVQ4Ea2SP2oCURCHNzYGogjmAkkTvICYWlKIRdJ5BG8guYqmC7mCWFnYCjYGxHYRJX8KUZNgbDTfz7y3LLtZN7AOfMy8eTPzm6frOAnsJKI3Rz5v7tb414i6ULpGZgFDwwu+Bf+yR6rqvspL4j+V7doPFJybhiL+DSbmfIq/gbY5b/ENcG1ziYMGPMEzRFmHizvowiZlqvr4KYzAhQ8Yww4GkIYeSEwDNuDYZsWfkIEClOEKKnABVTiDL9DAvfmbpZYFTZWSNcXKabAEPPM3W+VvbvUjWbPNUj7YnFg5uLa2iF1bb9a7otaOfbPWXsIK9L45aNg7hJrJeXZL1PNO4eCeVDOc/s1IVR+L/kupBpmRu4bj2A89BkasVCRI2gAAAABJRU5ErkJggg==") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAiCAYAAABIiGl0AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAACQAAAAAQAAAJAAAAABAAKgAgAEAAAAAQAAAB6gAwAEAAAAAQAAACIAAAAAxLqLhAAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAllJREFUWAntVjkvRUEYfXaxSxA01CKEQiHRoFBQKfUa0aoU/AaVqPRqP4CIRCIRsSSC6sVSIfYgnBNzvLnX3PvGc4nCl5x359vn+2Z5k0r90y91IO8LeSph2wGUhHxewZ8DeyF5IuwYolwCTBKFFegaAC/yqbgOkdIAK10DjgGbCsEMAvXAAjAOJEL9iMIqt2OiDRmbrRibgCo/wLmZIiPmOkbRmVEURxmE5WyTqAuDNjHWlxuK1ARwrV3UaoTV+LpsniFfBq6NXeBzAS5q4yQhn7Wz2RVPQNEN9AE9wCqwAeRKk3Bk6+eBK2ARiKVpaFnhTKxVduUjTBinxmXq2lw3xrDCcuBRqrX4AozDZ7bR0nNDaqMpnqVOpeIS86YSzWGwKQbfKSANqJphjE+BdoCkST9gzI31ieISy5lOnD0vCFEVBqyqzAik03VabuTOaqlzJdaWtyvmeimoiRn4SEc7kib9pcQyljMDMSArdE2U+h9LzLUiKcE7l/mVPJGKw632SawJfmuNw62OS1xqik+kYjuxKlGCTJPfR4m0+tZEtROrEiX4kcQviHoP8B5XhT6Jn2DPK5KU0xrTMXyWfVqtydFf3dLRpCxAUedSDgqgoHGtlg0TyE9xAknJ/NnEOss+rZYNC8q6xvZDgA4itUgtO4LiEOA/EmkX2AH45CXtA3zBiDRhxZE863cJFtyho1kt3QYrxn/ArY5eY70aR+Do8/a247eA6TSCE1thj6OC8s21DnDz8WjdAb5UB0O+UOjf6+tk27HNBwAvFLbdF5wkl6oZ+KePDrwB0NOcHj4wFxwAAAAASUVORK5CYII=") 2x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC0AAAAzCAYAAAADxoFxAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAADYAAAAAQAAANgAAAABAAKgAgAEAAAAAQAAAC2gAwAEAAAAAQAAADMAAAAATXUs3QAAAAlwSFlzAAAhOAAAITgBRZYxYAAABMBJREFUaAXtmDurnUUUhrdR4x0TCWKMGlEMBkIgldcmijaCGhBBG/Ef+ANiehuR1FrbmGBhISmCN4yNhaAYUNIFvESTeL/r8+ycFybj/i5779kR5Cx4z8yZWTPzzjtr1jfnTCbrtq7A/0uBi5bczsWM3wauBZeArvn+oO8s+AL8CpayrkXGTLoDp0fALjBE+k98JH0cvAk+Bb+BC2qq+zL4Fvw9B87g+yrYDTylhcwjXcQeZ9BT4ErwC/gYnAZuYJZtptGT8UT2gY/ASfANmNsWJf0oK122ttprlIfA16CL9Cb6ngSOcwP3g8PggpK+hQU3AO0V8D4YilHvz91A0jeAy8FCloXnHbyxGPAldS/akKlqNuYJL7r2NE3Vi6nIUFap+yXQFRqZf9aYIeJ/ZXBZ1jF9B53bwdBkxnNI3Ev9VjCk9p34XA20a8BdYIu/dJiET4ET4LsOn2mzF0pnVfuvoQjvgofAeVYrfRu9PwJVtC8ZwglMbasyL2Xy9u/UheJ5Il7c86wmfYBe05LtN4KHgebn9y3gZKuwB5j0ZqBYnwHz+E/gQ3AMjLa9eCZEjlK/avTI+R3fYIjvE9d7EfgR6rS+C/dDMcoLpAqrMOc1PMLFtJjUOHO9OM7qLEmrck36JtrMCIn7zHHdWrtlOUa/28E2cCmIWRfxNQQXJv19ZqVMqiqaJs/xy0GwE5R3wzvxErC8AsTc4H7guK1ppNQn4yXs07U3fS6j9NNMbjq6D3i8sceo7AWWPqhi5uUHwT5wfRopJR0eP1PvVdlxcbZemxPEXDzHlzYvjlb3JXWlPOc1mfjpdz1V9MLFDJv4qrJq91ofaSfIrlUjE2dC+1xcMvWG4lOWIe1mzcGxcm7TXNZM/7/KPtI6exmjSp1B3JSmUmNJ6yepLtJ+wJYmXV7GOk9L2g2NJW2GUKScENWpeR9yik2U9pM+pPTY8AhpY7ZU2jsR0s2UDuk6V0exeZWuSTdXui+m84By0bExbXjUpMuL2FxpX1yluXhiumzvqieMckLxK/N0s5jO5HU+jtIhE7+uMjEt6TKmJZ0vYnOlZ6U8lR4bHhLrCo+k3iZKlzFdX8Tk6bFK6ye5vo9LE6VL0vWjKaTHZo9srg6PMnss/fZAlOkX0VKrlc5FDJlzXt0/y/BIGtW7zB7NSGeBOqbzoBob0wmPlSvtZzyk6+wRpc0KY/J0skdfTDdRuvyMm6dLckl5Hm/Zzq8zLWFUK908PMoHU30RXdxTGKO0WcP3hZvLOKpTK0mvPOVFabPHkOmTXFwr3Tx7lDFdX8TE9JiLmHh2c7NiOhtqkqfLmK4vohuq/3SSlPnb9ry3bZO0bRKWmHXNOE94GWr2KUav5Zvf5VTGdP1geodB4jjwIxQ7RMV/tlgao9ppcAScBcdA5jWeo7KZw00tbSpxBqiCym0CLW0rk30AnP8UuAcMWnbZ5eil8cg0N1D/A2bascQP53NezVBM2Ewbun4MkXbcCZCn5H7qderTZxEzNJ4B29cGn6RMOK01zS6GYtpRr4M9wCzxLHgCeJTZCNW5zXy9BShAhDtK/SvQxHwovQ28JMbeKvAe8+4GTU3iz4NPgDHegrgX+3PwAkiIUF23dQWWUuAfOEtrLK9nd84AAAAASUVORK5CYII=") 3x); }
+.sf-trash-sheet { width:29px; height:34px; background:currentColor; mask-repeat:no-repeat; mask-position:center; mask-size:contain; -webkit-mask-repeat:no-repeat; -webkit-mask-position:center; -webkit-mask-size:contain; -webkit-mask-image:-webkit-image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB0AAAAiCAYAAACjv9J3AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAHaADAAQAAAABAAAAIgAAAADewhs8AAACQUlEQVRIDeVWSytFURS+3s8SShgYmEgojMQAEzOlFH/ByMRYfoSxX2BiREbuwJQMSERRSBiS9+P73P2xz7l7s++jkFXfXXuv51nrrL3vSST+CxVkUGgFbDuA8pjPK/bnwGFMnvN2DBEuASbwYQW6WuBbCqm0BlFOgSpgHzgCbCrGpg+oBOaBaSBnGkIEVseERYCLxiGkzaZLGZcVxgWOfZmRHYM/O/QU6X3G37fTnK0RsY3N2li8xazZ3nZLbi9bzabUY/ME+QHAbkSIlfiGJB/yGWWzK12GkAPBahuAM+ACyJa64MgZ2AFugS3AS3PQsLJZr0WY4sbEqYubuwaJxqTqFMvql3F5hEiKl9rh15X02mjtpFOQLXx4JRKjWK8CmuxOrJNAI0Di0JE4QPfvK+snNOkAfHgWRf1YjAD1RtALPgjYk05VWpUUhibl06oq+sVJOlWlStW1iP2vT8p7uiTyyJ+beKWah+D2ylCODK22KfhnutRKctll3V452kl9d2vekuZSqXzVtUhnQgfpznipokgQbHjRk7JuL+/JF4A3iv7kFcyXlHJenY8AKeNK6cS2MKHea0jSBzoakl/wOaWfjPXEIUllQ/8fSaqHDR6kP1vpl+21vxxYoUhtUZu2oeB37a4xSIK3AVdmvwq+YdZk8lMcS+VfLkLFIzDhN/lSs278h11WrsuBdifGeBLcd/UZkzTGb6MeI1WcNCOXoBtCHnRWy29dHodQ0IdYAzImVrkHMKkChXC+xyWgCfjn9Ab17KxRQ+Q+RwAAAABJRU5ErkJggg==") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADoAAABECAYAAADQkyaZAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAACQAAAAAQAAAJAAAAABAAKgAgAEAAAAAQAAADqgAwAEAAAAAQAAAEQAAAAAj2McXAAAAAlwSFlzAAAWJQAAFiUBSVIk8AAABTFJREFUaAXtWs3rVUUYvkqmkUWJP6ISFalIMVoZBRJ9LFy5kmgR1H/Qyo3kHxARBK4UUaGNf0GUC9cRRC4siIKUWpkoin35UfY8cV567nPneGbunXvP/eEZeJnzzjzzfs/MPffe0WhoQwSGCAwRGCKwuAismYMqytzT0Ar6dRk67gBzBfQN6EvQ36Clbnth3beguzPQT1i7H7S07U1Ydhs0i5O69p1l9PRBGHWxopN0+DpoE6hKe6CKlNGI2dxmsr4A/ynoso2n2Mcx+FZDMf8oHg6AjsfAMvQfwAgtu6/Ar53CsM9MztEpZCSXTGNMSpCX2BmA/kkBO8Y+t3mXa9P5bC1HXc7v+SaMIX2dyx0DlzDVBJUo7QN73zia+mT0DCJ+GPREQeR3Aqun7g/gefGXtqex4AVZdAnP54TveuSV9AmIh2Fno2A9QVfbMz9K8l4fa6nS3TqGWH0MT+qNbnbK0UMA3XbgKuFZfR+Brrq9qT1KzEOgxxrww+h/bJ7ZcR9wT/bVvobip0T5Pjyfb/jf0N+QuaJHBoOXf+zVW0Wr64O5B8MW9s/lqEiVrq+jML3I+X653kEL5H3/MYudLcdRCnFhrqxTUSUAX0L8RHXbkqpqO7oNWl4Dtb0VPYI5vumsgNray5h4vmUyFeAsR1vkTQz73bp7AjEa7cDYXyCW+snEPIe+A3Ger258DfPGE5/zPBNe90nwW0CcD9ItlYD/P5SbUT/JUpHlSRx7l1+peKNju5rBzeifdQD4V5sxHoAvJuZdb3Y2cx11gSxBbzdlgNeTN7/KnCd+gyxKne686rS5XTo39jytox5ZClVHI7NjyjIYXafyYqnrre5oTumqYWpwGJnT6zqVF2vn7qhHrqt0tQTDyJx+6Rz1yNIJnrjR/K6L8a5eHVV5sW7he7QrozRMjQ5Du3pd00vplu5ROjRN+fbuqO/RrtKlo2o0+Zymweklo+5oX6W78D2ayqhnQLOTk01i9BBzeZx3vZ4AYpIt9wNDzh7lT313REtp6dJJ/bTUi6MeuVTp0kc1rtRRx6usiN/cM+qOusIwRI1zwwPT1jt+ae9ROqDGle5Rd1SDFsHxAHsCAjfR19yjFK7GueETym3A8SoroO6onx2Bm+hzHf0TK/kyHM2P+RhX49zwwLT1XgGp1zR3tHpG+Uavb/MMUMrZWqWrAdPAuM7qjlKZC/XoEqMGlmZU8SqHcqO5TrcpcBN9bulyoe8HV0qMGqiGc66rKV7lxDrO+5duc3HUhabuUjXQ91wY3NZ3OeqBpS79gNIm97/xkoy6o66YAnWPquH3NKKZVLzKibVT708KmMXRroyq4WHsvXrFa2XEGg+sBz5wyb7E0dI9Ou/SnZujLtgjzEhqyWmGklG2QQ1Mrxl1Rxddur3t0VRGNROaIUtektUKUDkBdn0e+MAl+5I96oJdMRXoL81+9LOs9e+pLk/xKicMd32+PnDJ3i/gJKgZ9MMoVbongH0JxJ8kjjTromOW3ge9CzoL+h6k7TQY/tLGX9o/1InmeSZHE/Jah97DTPyKxf5UK3I+E4dN/8clamYp3fiPQ4m+WbCur6h0Sxz91azcAz7nb+S2bGr2FVt5yfhq7GZI4mGi5XsMvJ6W1ZSJICbjEEj18nmvYDof9Vu3TjAAPETeMOA18D+DqLx2o31PglZM8C/gt4P0ywCDzMbyROWbv0d30fzbs7mRt5pK/ujJWW6dg3lm1kHtgBjek7wL5+30Tei4ADoJSv2vAcNDGyIwRGCIwCqJwL8nMquhlq81OQAAAABJRU5ErkJggg==") 2x, url("data:image/png;base64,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") 3x); mask-image:image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB0AAAAiCAYAAACjv9J3AAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAHaADAAQAAAABAAAAIgAAAADewhs8AAACQUlEQVRIDeVWSytFURS+3s8SShgYmEgojMQAEzOlFH/ByMRYfoSxX2BiREbuwJQMSERRSBiS9+P73P2xz7l7s++jkFXfXXuv51nrrL3vSST+CxVkUGgFbDuA8pjPK/bnwGFMnvN2DBEuASbwYQW6WuBbCqm0BlFOgSpgHzgCbCrGpg+oBOaBaSBnGkIEVseERYCLxiGkzaZLGZcVxgWOfZmRHYM/O/QU6X3G37fTnK0RsY3N2li8xazZ3nZLbi9bzabUY/ME+QHAbkSIlfiGJB/yGWWzK12GkAPBahuAM+ACyJa64MgZ2AFugS3AS3PQsLJZr0WY4sbEqYubuwaJxqTqFMvql3F5hEiKl9rh15X02mjtpFOQLXx4JRKjWK8CmuxOrJNAI0Di0JE4QPfvK+snNOkAfHgWRf1YjAD1RtALPgjYk05VWpUUhibl06oq+sVJOlWlStW1iP2vT8p7uiTyyJ+beKWah+D2ylCODK22KfhnutRKctll3V452kl9d2vekuZSqXzVtUhnQgfpznipokgQbHjRk7JuL+/JF4A3iv7kFcyXlHJenY8AKeNK6cS2MKHea0jSBzoakl/wOaWfjPXEIUllQ/8fSaqHDR6kP1vpl+21vxxYoUhtUZu2oeB37a4xSIK3AVdmvwq+YdZk8lMcS+VfLkLFIzDhN/lSs278h11WrsuBdifGeBLcd/UZkzTGb6MeI1WcNCOXoBtCHnRWy29dHodQ0IdYAzImVrkHMKkChXC+xyWgCfjn9Ab17KxRQ+Q+RwAAAABJRU5ErkJggg==") 1x, url("data:image/png;base64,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") 2x, url("data:image/png;base64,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") 3x); }
+.msheet .icn.sf-trash-sheet { width:29px; height:34px; color:rgba(0,0,0,.5); }
+/* The SF Symbol `folder`, drawn the same way at 26 pt. */
+.sf-folder-sheet { background:currentColor; mask-repeat:no-repeat; mask-position:center; mask-size:contain; -webkit-mask-repeat:no-repeat; -webkit-mask-position:center; -webkit-mask-size:contain; -webkit-mask-image:-webkit-image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACMAAAAdCAYAAAAgqdWEAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAI6ADAAQAAAABAAAAHQAAAACFZWd6AAABi0lEQVRIDe2WzSqGQRTHHx8bFAqxEOVjY2el3IArkIVbeK0slFIssGOh3IKFi7CXSBQlOxtfO5Fvv8NMnaaZ6fGYN5s59Wtmzpn5z5nzPvWeosjmr0CD31104++HJhV/YX4Jj8pX12kL6jvwAZ8eJJElCD2CUDpbQ8om8cz8znDP+K5iu8w7IKm5L5SfYQg2YAHewFoPk02YNY4HxnPQe0woOMhD5dw+bME1BO2ViBzoC+74SVKqZitYdbxCo1ff41ZGhMXaIPahisiE2cdQ2uS+EZiHdliHRfCafWWrN5rOOYeU3LWnJZv1wplL5svQ5fj/srzg8CocG5HOmJiujHyodp1yHEN30mgf6WRilTlkY01vTjS/RcdbkVgyZxwS6mGjPtFGn/O/fDmZUOVzZXJlQhUI+fM389vKuK1F6HxVv1ff/ZlsDzNQ9ZaS5wbNPnvf99L9bzrBK03TNkjTcwMpTSoyDCtG9DQmPk0wZbsQ05IWdzyWjMRm4ACeICZWNSb9s+hPQbZSFfgCLwmYaJnzP9cAAAAASUVORK5CYII=") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEYAAAA6CAYAAAANzi8+AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAACQAAAAAQAAAJAAAAABAAKgAgAEAAAAAQAAAEagAwAEAAAAAQAAADoAAAAAOC3k0AAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAvhJREFUaAXtm02oTVEUx5/PfKTIRy8xkyQhSSRlxsDAhDIRJpgyMpIZmSsicwbK7JUoTISihJLCECHkK1+//+C+dquzzr17X6977rFW/XvnrP211u/ss8853f1GRsKCQBAIAkEgCDSFwKSMQJZQdxMaRTNr2v2h7BN6hO6i76iVtpKsxpASztVr2hxFk1GrbCPZfES5QGz9a/Qxvy1kZpDIy38ApQPpOX2tGhY4dWvMAZK4UJGI1o2n6EdF2XR8S5FmmsBa+4rjBDqH3tvCJp3XgblCoDuTYHVL7UC3Ep93uJCCk0hwq+w3Ts1GLdKaURNl6ltxv0G6oFfRE9SXvaB15zbQ3yMFve2njZ5KaT+DPNYFuYzmoWL7TMs0CT2dSkyP+Fco7WvQx4+JZ05JMmpjg19U2hHtdIVOobfI9juo87PE4lrdGqOAU9O6ocT6MY23DC1GWqjrxqe4b1P/ins72oPS9yk9PPTSqvUny+yVXJDVunmVdxOSzWmXF2ZK0KvTFv8lErFP1NVecv8TGDGwYNy38akesS7+uZTrPUUvcnUflF26mdBirR0XUfqS+sGM6MZeCuY4Axw0gzTtdDkBbUb30MPc4EpvpbW5Aw2w/pqSsUvB6FE7LDatJNDSW0nfTEUDlgTZZxt9K2VbKZhGfxlnU6hoUHorVXTVLleAca5ngAkwDgHHHTMmwDgEHHfMmADjEHDcMWMCjEPAcceMCTAOAccdMybAOAQcd8yYAOMQcNwxYwKMQ8Bxx4wJMA4Bx103Y+xWstlOH8PknmWCtTmOF9eBsb8ErBtvNbwHNgebY0+Z3aBWum3iDufD9EObTXI9jp8mp322Uue87nel61Ta2qnI3w3oNjqNHqAvqOmmO0L7erahY2gKSu1metLr8SgVv6F01rTpeKxXEFX1DrcUjDZerqhKOMd3iMrauNyW2aL/b9jSDYC956rqa3/JeaRNN4KjzTZahOvWJ4obY7+I5B26j86gvegZCgsCQSAIBIGmEfgL2hWfs7xve+cAAAAASUVORK5CYII=") 2x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGkAAABXCAYAAAAH8mvnAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAADYAAAAAQAAANgAAAABAAKgAgAEAAAAAQAAAGmgAwAEAAAAAQAAAFcAAAAAD4m/awAAAAlwSFlzAAAhOAAAITgBRZYxYAAABOtJREFUeAHtnV+IVVUYxSczKyL/RH+QSDEUmxwpgyJBMF8SAgPBh0DBJwOxdx+EoEB6naTopSBfop58sB7EIEUQwZcGnZ7KqAb8i46ahWnaWkN3OJz5tu595vsuc+asDxb33D37rL3Pb91z7rl3dM/AgEoEREAEREAEREAEREAERKCPBB5wGGspPN6EVkJPQY9DOb530e8f6Ar0M3QMOgmxXeVEYC18jkKE6qWf4LUZUjkQ2A2PO5BXOHWfL+H9MKRqSIAB1aFGPOflb1HDOXZ6t5dx9HwfiQjF8hzFWM91mniDgz/Yx4B6oY1hzFcbzHXW7JJzF9Y72CXY+BWa02swHsfRdgriIyGniu83vBMcgualOlXab2L7A2gY+rvS3onNkpB2gcgnCSrn0P4edADiDUVu8Xb9HYgBLM7Y6TL6HIZ4F8jt29BMqRuYCOd0ERqB+MLqe+3HiL1LUPXxKtqXT3M2vEE4lPCvjtWWbZ7tR6Dt0Fyob/UjRrIgve80gwfh81liDGvctrSdwTGtc2J0Xxu+gVtgBu+7Z1mHPYlxrLHb0sZL39YyDM16/2nA4+14yfta7sjb0JGXjLaEkDNPBrUmF0DTftZELjU1y9hvNfoch6xx29rGG5573R2bWErOAoKp1wU0PFNvdH7+Bvy2QK9BS6H50EPQTCu+p+bUJnT6Nqdjkz7Wq/d8E6NZus+jOK6XoA+ha5DFi238QiCsrEEVko37BTSfhSxm/KBfcgWzR0i0WgMqpAQsNL8NWczYNpjebXo/sQZUSGmmPFt+gSxuDDC7iu80sp3VkeEcTWBYmGg3mxWSicWt8Y+EU1FIUd8rrcLk9kKvQ48lJjobmv/FQfwOfQHtg3j2VItfAFiV883/5H4RIfFV8gPEX0V0ofihe/j/A/24dsD10Go/znsacbnbjKG7ElCV8o7qE8/tiJCWeU6wRV5hxx0R0kz8yqYfWYcdd0RI/QDSqTEibhw+BUH+Gr1rVfLPBorYRIQ0hhlQKicCutw5gYy0UUiRdJ28FZITyEgbhRRJ18lbITmBjLRRSJF0nbwVkhPISBuFFEnXyVshOYGMtFFIkXSdvBWSE8hIG4UUSdfJWyE5gYy0UUiRdJ28FZITyEgbhRRJ18lbITmBjLRRSJF0nbwVkhPISBuFFEnXyVshOYGMtFFIkXSdvBWSE8hIG4UUSdfJWyE5gYy0UUiRdJ28FZITyEgbhRRJ18lbITmBjLRRSJF0nbwVkhPISBuFFEnXyXu6IeUuH+Y03dbZpPgULR1QEtJ1A9ECtHENHZVNgAsAW5VahMPqW7SK4bjhwP/Oyb/2orIJcGUYqyyWVr+JtpIzKbWUJxfXUE0lwJVhNkxtnmhJsUx0z2/+HF15La2Li5UvzrfpTE8uYVNn1Xv+ZBQFLsvSG6T+OIqfDUUN3DLfRzDfj6A6o95zrhNeVCVLBHwH51uQtfLHi2gfgY5AJyCeXVzBqkvFP+mwAnoLevoeBx66BivH/RrqvSL02IwFX9ChxQH+ghRQMwbfhKZTMX9XITV6kZ4Dt7Abhko+k5s7scX3J51ReQy4jE/qM9Mk1IgNLt35PaSg0gy4KNRX0LNQ4/L4SucVjL4RWg89Dz0B8euQkg/K6D4rin8EhXe2v0GHIa5WdhpSiYAIiIAIiIAIiIAIiIAItIfAfzkWxGsTAP5dAAAAAElFTkSuQmCC") 3x); mask-image:image-set(url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACMAAAAdCAYAAAAgqdWEAAAAAXNSR0IArs4c6QAAADhlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAAqACAAQAAAABAAAAI6ADAAQAAAABAAAAHQAAAACFZWd6AAABi0lEQVRIDe2WzSqGQRTHHx8bFAqxEOVjY2el3IArkIVbeK0slFIssGOh3IKFi7CXSBQlOxtfO5Fvv8NMnaaZ6fGYN5s59Wtmzpn5z5nzPvWeosjmr0CD31104++HJhV/YX4Jj8pX12kL6jvwAZ8eJJElCD2CUDpbQ8om8cz8znDP+K5iu8w7IKm5L5SfYQg2YAHewFoPk02YNY4HxnPQe0woOMhD5dw+bME1BO2ViBzoC+74SVKqZitYdbxCo1ff41ZGhMXaIPahisiE2cdQ2uS+EZiHdliHRfCafWWrN5rOOYeU3LWnJZv1wplL5svQ5fj/srzg8CocG5HOmJiujHyodp1yHEN30mgf6WRilTlkY01vTjS/RcdbkVgyZxwS6mGjPtFGn/O/fDmZUOVzZXJlQhUI+fM389vKuK1F6HxVv1ff/ZlsDzNQ9ZaS5wbNPnvf99L9bzrBK03TNkjTcwMpTSoyDCtG9DQmPk0wZbsQ05IWdzyWjMRm4ACeICZWNSb9s+hPQbZSFfgCLwmYaJnzP9cAAAAASUVORK5CYII=") 1x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEYAAAA6CAYAAAANzi8+AAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAACQAAAAAQAAAJAAAAABAAKgAgAEAAAAAQAAAEagAwAEAAAAAQAAADoAAAAAOC3k0AAAAAlwSFlzAAAWJQAAFiUBSVIk8AAAAvhJREFUaAXtm02oTVEUx5/PfKTIRy8xkyQhSSRlxsDAhDIRJpgyMpIZmSsicwbK7JUoTISihJLCECHkK1+//+C+dquzzr17X6977rFW/XvnrP211u/ss8853f1GRsKCQBAIAkEgCDSFwKSMQJZQdxMaRTNr2v2h7BN6hO6i76iVtpKsxpASztVr2hxFk1GrbCPZfES5QGz9a/Qxvy1kZpDIy38ApQPpOX2tGhY4dWvMAZK4UJGI1o2n6EdF2XR8S5FmmsBa+4rjBDqH3tvCJp3XgblCoDuTYHVL7UC3Ep93uJCCk0hwq+w3Ts1GLdKaURNl6ltxv0G6oFfRE9SXvaB15zbQ3yMFve2njZ5KaT+DPNYFuYzmoWL7TMs0CT2dSkyP+Fco7WvQx4+JZ05JMmpjg19U2hHtdIVOobfI9juo87PE4lrdGqOAU9O6ocT6MY23DC1GWqjrxqe4b1P/ins72oPS9yk9PPTSqvUny+yVXJDVunmVdxOSzWmXF2ZK0KvTFv8lErFP1NVecv8TGDGwYNy38akesS7+uZTrPUUvcnUflF26mdBirR0XUfqS+sGM6MZeCuY4Axw0gzTtdDkBbUb30MPc4EpvpbW5Aw2w/pqSsUvB6FE7LDatJNDSW0nfTEUDlgTZZxt9K2VbKZhGfxlnU6hoUHorVXTVLleAca5ngAkwDgHHHTMmwDgEHHfMmADjEHDcMWMCjEPAcceMCTAOAccdMybAOAQcd8yYAOMQcNwxYwKMQ8Bxx4wJMA4Bx103Y+xWstlOH8PknmWCtTmOF9eBsb8ErBtvNbwHNgebY0+Z3aBWum3iDufD9EObTXI9jp8mp322Uue87nel61Ta2qnI3w3oNjqNHqAvqOmmO0L7erahY2gKSu1metLr8SgVv6F01rTpeKxXEFX1DrcUjDZerqhKOMd3iMrauNyW2aL/b9jSDYC956rqa3/JeaRNN4KjzTZahOvWJ4obY7+I5B26j86gvegZCgsCQSAIBIGmEfgL2hWfs7xve+cAAAAASUVORK5CYII=") 2x, url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGkAAABXCAYAAAAH8mvnAAAAAXNSR0IArs4c6QAAAGxlWElmTU0AKgAAAAgABAEaAAUAAAABAAAAPgEbAAUAAAABAAAARgEoAAMAAAABAAIAAIdpAAQAAAABAAAATgAAAAAAAADYAAAAAQAAANgAAAABAAKgAgAEAAAAAQAAAGmgAwAEAAAAAQAAAFcAAAAAD4m/awAAAAlwSFlzAAAhOAAAITgBRZYxYAAABOtJREFUeAHtnV+IVVUYxSczKyL/RH+QSDEUmxwpgyJBMF8SAgPBh0DBJwOxdx+EoEB6naTopSBfop58sB7EIEUQwZcGnZ7KqAb8i46ahWnaWkN3OJz5tu595vsuc+asDxb33D37rL3Pb91z7rl3dM/AgEoEREAEREAEREAEREAERKCPBB5wGGspPN6EVkJPQY9DOb530e8f6Ar0M3QMOgmxXeVEYC18jkKE6qWf4LUZUjkQ2A2PO5BXOHWfL+H9MKRqSIAB1aFGPOflb1HDOXZ6t5dx9HwfiQjF8hzFWM91mniDgz/Yx4B6oY1hzFcbzHXW7JJzF9Y72CXY+BWa02swHsfRdgriIyGniu83vBMcgualOlXab2L7A2gY+rvS3onNkpB2gcgnCSrn0P4edADiDUVu8Xb9HYgBLM7Y6TL6HIZ4F8jt29BMqRuYCOd0ERqB+MLqe+3HiL1LUPXxKtqXT3M2vEE4lPCvjtWWbZ7tR6Dt0Fyob/UjRrIgve80gwfh81liDGvctrSdwTGtc2J0Xxu+gVtgBu+7Z1mHPYlxrLHb0sZL39YyDM16/2nA4+14yfta7sjb0JGXjLaEkDNPBrUmF0DTftZELjU1y9hvNfoch6xx29rGG5573R2bWErOAoKp1wU0PFNvdH7+Bvy2QK9BS6H50EPQTCu+p+bUJnT6Nqdjkz7Wq/d8E6NZus+jOK6XoA+ha5DFi238QiCsrEEVko37BTSfhSxm/KBfcgWzR0i0WgMqpAQsNL8NWczYNpjebXo/sQZUSGmmPFt+gSxuDDC7iu80sp3VkeEcTWBYmGg3mxWSicWt8Y+EU1FIUd8rrcLk9kKvQ48lJjobmv/FQfwOfQHtg3j2VItfAFiV883/5H4RIfFV8gPEX0V0ofihe/j/A/24dsD10Go/znsacbnbjKG7ElCV8o7qE8/tiJCWeU6wRV5hxx0R0kz8yqYfWYcdd0RI/QDSqTEibhw+BUH+Gr1rVfLPBorYRIQ0hhlQKicCutw5gYy0UUiRdJ28FZITyEgbhRRJ18lbITmBjLRRSJF0nbwVkhPISBuFFEnXyVshOYGMtFFIkXSdvBWSE8hIG4UUSdfJWyE5gYy0UUiRdJ28FZITyEgbhRRJ18lbITmBjLRRSJF0nbwVkhPISBuFFEnXyVshOYGMtFFIkXSdvBWSE8hIG4UUSdfJWyE5gYy0UUiRdJ28FZITyEgbhRRJ18lbITmBjLRRSJF0nbwVkhPISBuFFEnXyXu6IeUuH+Y03dbZpPgULR1QEtJ1A9ECtHENHZVNgAsAW5VahMPqW7SK4bjhwP/Oyb/2orIJcGUYqyyWVr+JtpIzKbWUJxfXUE0lwJVhNkxtnmhJsUx0z2/+HF15La2Li5UvzrfpTE8uYVNn1Xv+ZBQFLsvSG6T+OIqfDUUN3DLfRzDfj6A6o95zrhNeVCVLBHwH51uQtfLHi2gfgY5AJyCeXVzBqkvFP+mwAnoLevoeBx66BivH/RrqvSL02IwFX9ChxQH+ghRQMwbfhKZTMX9XITV6kZ4Dt7Abhko+k5s7scX3J51ReQy4jE/qM9Mk1IgNLt35PaSg0gy4KNRX0LNQ4/L4SucVjL4RWg89Dz0B8euQkg/K6D4rin8EhXe2v0GHIa5WdhpSiYAIiIAIiIAIiIAIiIAItIfAfzkWxGsTAP5dAAAAAElFTkSuQmCC") 3x); }
+.msheet .icn.sf-folder-sheet { width:35px; height:29px; color:rgba(0,0,0,.5); }
+.grow.hover .rt, .grow.focus .rt { opacity:1; }
+.grow.focus .rt { outline:2px solid var(--bn-colour-accent); outline-offset:2px; border-radius:3px; }
+.grow .fn.txt { color:var(--bn-colour-text); }
+.grow.dimmed .rt { opacity:0; }
+.cmenu .it.dim { color:rgba(0,0,0,.3); }
+.msheet .files { display:flex; flex-direction:column; gap:3px; }
+.msheet .files .hd2 { font-size:12px; line-height:15px; font-weight:500; }
+.msheet .files .ln { font-size:12px; line-height:15px; padding-left:12px; color:rgba(0,0,0,.5); }
+.msheet .files .ln em { font-style:normal; color:rgba(0,0,0,.35); }
+.msheet .btns.split { justify-content:space-between; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="masthead">
+  <div class="eyebrow">Mockup · desktop + CLI · plan step 3a · 17 Dec 2026 · for the owner's review</div>
+  <h1>A missing recording keeps its session</h1>
+  <p>What a researcher meets when some of a study's recordings aren't there, once a run no longer removes those
+     sessions (your step 3a ruling, 11 Dec). Grounded in a reproduction on a copy of the Rockclimbing trial study:
+     today a run with one recording away removed that session, its 12 quotes and its star, and with them the
+     pre-upgrade copy it had just made. Putting the recording back restored nothing.</p>
+  <p><b>The run side of 3a needs no new words.</b> The session stays, its timecodes go plain (built), and the row
+     keeps its shipped "2 files missing". New words are needed in two places only: the Re-analyse confirmation (§2)
+     and Delete Session (§3). §4 is an option I don't recommend yet.</p>
+</div>
+
+<div class="controls">
+  <span class="lbl">Page palette</span>
+  <button class="pbtn on" onclick="setPal('default', this)">Default</button>
+  <button class="pbtn" onclick="setPal('edo', this)">Edo</button>
+</div>
+
+<div class="key">
+  <span><span class="sw-a"></span><b>Artefact</b>: product pixels only (native parts are approximations).</span>
+  <span><span class="sw-c"></span><b>Commentary</b>: hatched edge. Why, and what to decide.</span>
+  <span><span class="sw-n">dashed</span><b>New copy</b>: a dashed outline in a frame marks words that are not a shipped string.</span>
+</div>
+
+<p class="toc"><a href="#table">0 · States × events</a><a href="#analyse">1 · Analyse</a><a href="#reanalyse">2 · Re-analyse</a><a href="#remove">3 · Delete Session</a><a href="#drive">4 · Drive option</a><a href="#strings">Strings</a><a href="#decide">Decisions</a></p>
+
+<!-- ══════════ 0 · states x events ══════════ -->
+<div class="sec-head" id="table">
+  <h2>0 · Where a recording can be, and what each event does to its session</h2>
+  <p class="sub">Grey line: today, checked in code and by the reproduction. Black line: with 3a. Red is a loss of the researcher's work; amber is a place this page proposes words.</p>
+</div>
+
+<table class="se">
+<thead><tr>
+  <th>Recording is…</th><th>Report opens</th><th>Analyse (any start, automatic ones included)</th><th>Re-analyse…</th><th>Comes back, same file</th><th>Comes back re-encoded or trimmed</th>
+</tr></thead>
+<tbody>
+<tr><th>Here</th>
+  <td><span class="t">Plays.</span><span class="a">Same.</span></td>
+  <td><span class="t">Cached, nothing paid again.</span><span class="a">Same.</span></td>
+  <td><span class="t">Transcribed again; counted loss in the sheet.</span><span class="a">Same.</span></td>
+  <td class="na">n/a</td><td class="na">n/a</td></tr>
+<tr><th>Gone from the folder<br><span style="font-weight:400;color:var(--bn-colour-muted)">deleted for space, retention policy, moved, renamed outside</span></th>
+  <td><span class="t">Kept. Timecodes plain (built 11 Dec).</span><span class="a">Same.</span></td>
+  <td><span class="t lost">Session removed with its quotes, stars, tags, edits and the pre-upgrade copies.</span><span class="a ok">Kept, analysed from its saved transcript; its quotes stay in sections and themes. No new words.</span></td>
+  <td><span class="t lost">Its transcript is discarded and can't be made again.</span><span class="a ux">Analysed again from its saved transcript; the sheet says so (§2).</span></td>
+  <td><span class="t lost">If already removed: a new session, paid again, curation gone.</span><span class="a ok">Matched by content, plays again. No words.</span></td>
+  <td><span class="t">A new session beside the old one: the participant appears twice.</span><span class="a">Same. "Locate recording…" is the named later answer, not drawn here.</span></td></tr>
+<tr><th>On a drive that isn't connected<br><span style="font-weight:400;color:var(--bn-colour-muted)">Mac: a linked subfolder; CLI: input on the drive, output elsewhere</span></th>
+  <td><span class="t">As "gone". The Mac's file scan skips a broken link without a word.</span><span class="a">As "gone". §4 option: say which drive.</span></td>
+  <td><span class="t lost">As "gone": removed.</span><span class="a ok">As "gone": kept.</span></td>
+  <td><span class="t lost">As "gone".</span><span class="a ux">As "gone" (§2).</span></td>
+  <td><span class="t">As "gone".</span><span class="a ok">Plays again when the drive mounts.</span></td>
+  <td class="na">As "gone".</td></tr>
+<tr><th>Online-only<br><span style="font-weight:400;color:var(--bn-colour-muted)">iCloud, Dropbox, OneDrive placeholder</span></th>
+  <td><span class="t">Counts as here; downloaded to play.</span><span class="a">Same.</span></td>
+  <td><span class="t">Downloaded when read; a timeout fails that file, retryable. Nothing removed (built).</span><span class="a">Same.</span></td>
+  <td><span class="t">As Analyse.</span><span class="a">Same.</span></td>
+  <td class="na">n/a</td><td class="na">n/a</td></tr>
+<tr><th>Whole project folder away<br><span style="font-weight:400;color:var(--bn-colour-muted)">drive unplugged, share down</span></th>
+  <td><span class="t">Refused: "“Field drive” isn’t connected. Reconnect to continue." Back on mount (built).</span><span class="a">Same.</span></td>
+  <td><span class="t">Refused at the button and again at spawn (built).</span><span class="a">Same.</span></td>
+  <td><span class="t">Refused (built).</span><span class="a">Same.</span></td>
+  <td><span class="t">Row comes back on mount (built).</span><span class="a">Same.</span></td>
+  <td class="na">n/a</td></tr>
+<tr><th>Pulled out mid-run</th>
+  <td colspan="5"><span class="t">Nothing reacts: availability is read only at spawn. Whether the run then fails or treats sessions as missing is <b>not traced</b>; it needs a hand test with a real drive.</span><span class="a">With 3a a missing-at-read session is kept either way, so the worst case becomes a failed run, not a loss.</span></td></tr>
+</tbody>
+</table>
+
+<div class="comm"><span class="tag">Commentary</span>
+  <p>The automatic starts matter because they run with nobody looking: a run queued before Quit and restored at launch (a queued Re-analyse keeps its <code>--clean</code> and doesn't ask again), a cloud import landing, files dropped on the study, a guide added, the run after Work on a Copy, the re-run once Whisper arrives, a retry after a subscription hold. None checks for missing recordings today. With 3a none needs to, because none can remove a session.</p>
+  <p>Delete Session is a column of its own, in §3: it is the only act left that removes a session.</p>
+</div>
+
+<!-- ══════════ 1 · Analyse ══════════ -->
+<div class="sec-head" id="analyse">
+  <h2>1 · Adding one interview while two recordings are gone</h2>
+  <p class="sub">The likeliest way to lose work today: the researcher deleted two recordings for disk space, then drops in a ninth interview. The row and popover are shipped pixels and stay exactly as they are.</p>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">sidebar row + files popover · before the run · identical today and with 3a</span><span class="st shipped">shipped, no change</span></div>
+  <div class="frame-body">
+    <div class="mac" style="display:flex;gap:14px;align-items:flex-start">
+      <div class="sb">
+        <div class="sbrow"><svg class="ic" viewBox="0 0 20 20"><path fill="currentColor" d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l1.6 1.6h7.4A1.5 1.5 0 0 1 18 7.1v7.4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5z" opacity=".85"/></svg>
+          <div class="tx"><div class="t1">Fishkeeping</div><div class="t2">20 interviews</div></div></div>
+        <div class="sbrow sel"><svg class="ic" viewBox="0 0 20 20"><path fill="currentColor" d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l1.6 1.6h7.4A1.5 1.5 0 0 1 18 7.1v7.4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5z" opacity=".85"/></svg>
+          <div class="tx"><div class="t1">Rockclimbing</div><div class="t2"><svg class="warn-g" viewBox="0 0 12 12"><path fill="currentColor" d="M6 .8 11.6 10.6H.4z"/><rect x="5.4" y="4" width="1.2" height="3.6" fill="#fff"/><rect x="5.4" y="8.4" width="1.2" height="1.2" fill="#fff"/></svg>2 files missing</div></div></div>
+        <div class="sbrow"><svg class="ic" viewBox="0 0 20 20"><path fill="currentColor" d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l1.6 1.6h7.4A1.5 1.5 0 0 1 18 7.1v7.4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5z" opacity=".85"/></svg>
+          <div class="tx"><div class="t1">IKEA with uxfriends</div><div class="t2">5 interviews</div></div></div>
+      </div>
+      <div class="pop">
+        <div class="hd"><span class="ti">Missing files</span><button class="sbtn">Analyse</button></div>
+        <div class="sec">
+          <div class="sl"><svg class="gl-warn" viewBox="0 0 12 12"><path fill="currentColor" d="M6 .8 11.6 10.6H.4z"/></svg>2 missing</div>
+          <div class="f"><svg class="d" viewBox="0 0 11 13"><path fill="none" stroke="currentColor" d="M1 .5h6l3.5 3.5v8.5H1z"/></svg><span class="n">Climbing Research S2.mov</span></div>
+          <div class="f"><svg class="d" viewBox="0 0 11 13"><path fill="none" stroke="currentColor" d="M1 .5h6l3.5 3.5v8.5H1z"/></svg><span class="n">Climbing Research S5.mov</span></div>
+          <div class="ft">These files are no longer in the project folder.</div>
+        </div>
+        <div class="sec">
+          <div class="sl"><svg class="gl-info" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5.4" fill="currentColor"/></svg>+1 unanalysed</div>
+          <div class="f"><svg class="d" viewBox="0 0 11 13"><path fill="none" stroke="currentColor" d="M1 .5h6l3.5 3.5v8.5H1z"/></svg><span class="n">Climbing Research S9.mov</span><span class="s">612 MB</span></div>
+          <div class="ft">These files were added after the last analysis.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">Sessions lens after the run (simplified stand-in for the grid) · left: today · right: with 3a</span><span class="st shipped">3a's report half built 11 Dec</span></div>
+  <div class="frame-body">
+    <div class="col">
+      <div class="grid">
+        <div class="grow hdr"><span>#</span><span>File</span><span>Start</span><span>Duration</span></div>
+        <div class="grow"><span class="id">#2</span><span class="fn">Climbing Research S1.mov</span><span>12 Jan</span><span>38 min</span></div>
+        <div class="grow"><span class="id">#4</span><span class="fn">Climbing Research S3.mov</span><span>14 Jan</span><span>44 min</span></div>
+        <div class="grow"><span class="id">#5</span><span class="fn">Climbing Research S4.mov</span><span>15 Jan</span><span>40 min</span></div>
+        <div class="grow"><span class="id">#9</span><span class="fn">Climbing Research S9.mov</span><span>16 Dec</span><span>47 min</span></div>
+      </div>
+      <div class="stage-note">today: #3 and #6 are gone, with their work</div>
+    </div>
+    <div class="col">
+      <div class="grid">
+        <div class="grow hdr"><span>#</span><span>File</span><span>Start</span><span>Duration</span></div>
+        <div class="grow"><span class="id">#2</span><span class="fn">Climbing Research S1.mov</span><span>12 Jan</span><span>38 min</span></div>
+        <div class="grow"><span class="id">#3</span><span class="fn plain">Climbing Research S2.mov</span><span>13 Jan</span><span>41 min</span></div>
+        <div class="grow"><span class="id">#4</span><span class="fn">Climbing Research S3.mov</span><span>14 Jan</span><span>44 min</span></div>
+        <div class="grow"><span class="id">#5</span><span class="fn">Climbing Research S4.mov</span><span>15 Jan</span><span>40 min</span></div>
+        <div class="grow"><span class="id">#6</span><span class="fn plain">Climbing Research S5.mov</span><span>15 Jan</span><span>36 min</span></div>
+        <div class="grow"><span class="id">#9</span><span class="fn">Climbing Research S9.mov</span><span>16 Dec</span><span>47 min</span></div>
+      </div>
+      <div class="stage-note">3a: #3 and #6 stay; their file names and timecodes are plain text</div>
+    </div>
+  </div>
+  <div class="frame-body" style="padding-top:0">
+    <div class="col">
+      <div class="qc"><span class="tc">[04:12]</span>I only trust the auto-belay after I've watched someone else fall on it.<div class="meta"><span class="badge">p1</span><span>Session 2</span></div></div>
+      <div class="stage-note">recording here: the timecode plays</div>
+    </div>
+    <div class="col">
+      <div class="qc"><span class="tc plain">[17:40]</span>The grading is a lie at every gym, you learn your own scale.<div class="meta"><span class="badge">p2</span><span>Session 3</span><span class="star">★</span></div></div>
+      <div class="stage-note">recording missing: plain text, star kept</div>
+    </div>
+  </div>
+</div>
+
+<div class="comm"><span class="tag">Commentary</span>
+  <p>Nothing in these frames is new. Before the run the row already warns, and with 3a that warning is the whole story: Analyse is safe, so it needs no gate, no sheet and no "are you sure". After the run the row keeps saying "2 files missing" for as long as they are, which is true. You ruled this quiet ("missing is quiet information, not a warning glyph on the row" in the report), and it stays quiet.</p>
+  <p>The left frame is what the reproduction showed. The footer "These files are no longer in the project folder." stays accurate for every cause in the table except a linked subfolder on an unplugged drive, which is §4.</p>
+  <p class="warn">Not drawn, because it doesn't change: Analyse on a study with only missing files and nothing new isn't offered (only Re-analyse is). That is shipped behaviour.</p>
+</div>
+
+<!-- ══════════ 2 · Re-analyse ══════════ -->
+<div class="sec-head" id="reanalyse">
+  <h2>2 · Re-analyse… with two recordings gone</h2>
+  <p class="sub">Your ruling: Re-analyse stays destructive, never discards a transcript it can't make again, and the confirmation says so. Same eight-session study, same two recordings away.</p>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">Project ▸ Re-analyse… · left: today · right: proposed</span><span class="st proposed">2 new strings</span></div>
+  <div class="frame-body">
+    <div class="col">
+      <div class="mac"><div class="win">
+        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Rockclimbing</span></div>
+        <div class="win-body"></div><div class="win-dim"></div>
+        <div class="msheet">
+          <div class="icn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></div>
+          <p class="ttl">Re-analyse “Rockclimbing”?</p>
+          <p class="sub">Bristlenose will transcribe and analyse all 8 interviews again from scratch.</p>
+          <div class="loss"><span class="hd2">Your work on this study will be discarded:</span>
+            <span class="ln">3 edited quotes</span><span class="ln">6 tags</span><span class="ln">4 starred quotes</span></div>
+          <div class="btns"><button class="mbtn">Cancel</button><button class="mbtn def">Re-analyse</button></div>
+        </div>
+      </div></div>
+      <div class="stage-note">today: "all 8" is untrue, and 2 transcripts are lost</div>
+    </div>
+    <div class="col">
+      <div class="mac"><div class="win">
+        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Rockclimbing</span></div>
+        <div class="win-body"></div><div class="win-dim"></div>
+        <div class="msheet">
+          <div class="icn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></div>
+          <p class="ttl">Re-analyse “Rockclimbing”?</p>
+          <p class="sub newcopy">Bristlenose will transcribe and analyse 6 interviews again from scratch.</p>
+          <p class="sub newcopy">2 interviews have no recording in the project folder, so Bristlenose will analyse them again from their saved transcripts.</p>
+          <div class="loss"><span class="hd2">Your work on this study will be discarded:</span>
+            <span class="ln">3 edited quotes</span><span class="ln">6 tags</span><span class="ln">4 starred quotes</span></div>
+          <div class="btns"><button class="mbtn">Cancel</button><button class="mbtn def">Re-analyse</button></div>
+        </div>
+      </div></div>
+      <div class="stage-note">proposed: counts what each line is true of</div>
+    </div>
+  </div>
+</div>
+
+<div class="comm"><span class="tag">Commentary</span>
+  <p>Two keys, both in the sheet's existing voice (a count, then what happens). The first is the shipped rebuild line without "all", which is only true when every recording is here, so <code>reAnalyseRebuild</code> keeps its words for that case and the new one serves the partial case. When every recording is gone (a retention policy, say), the rebuild line isn't drawn, the same rule the sheet already uses for a zero, and the second line reads "8 interviews have no recording…".</p>
+  <p>Considered and not drawn: keeping "all 8 … from scratch" and adding the second line under it. The two sentences contradict each other.</p>
+  <p>The loss list doesn't change. A saved transcript is the pipeline's transcript; the researcher's transcript edits on those two sessions are still counted in "edited transcript lines" and still discarded, as for every other session. If you want those kept for sessions with no recording, that's a ruling, not a wording.</p>
+  <p>The CLI's <code>run --clean</code> carries the same rule and prints nothing new: it already says nothing before it starts. Whether it should name the two sessions in its summary is open decision 7's territory.</p>
+</div>
+
+<!-- ══════════ 3 · Delete Session (redrawn 17 Dec to docs/design-delete-session.md) ══════════ -->
+<div class="sec-head" id="remove">
+  <h2>3 · Delete Session…</h2>
+  <p class="sub">Your rulings of 17 Dec: it is Delete, it moves every file the session was made from to the Trash, a file that can't go there goes to a “Deleted by Bristlenose” folder in the project, and it is one gesture and one confirmation. The plan behind these frames: <code>docs/design-delete-session.md</code>.</p>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">Mac app · #3 hovered (recording missing), #6 keyboard focus · SF Symbol trash · 600 px</span><span class="st proposed">1 new control</span></div>
+  <div class="frame-body">
+    <div class="col" style="position:relative">
+      <div class="grid" style="width:600px"><div class="grow del hdr"><span>#</span><span>File</span><span>Start</span><span>Duration</span><span></span></div><div class="grow del "><span class="id">#2</span><span class="fn ">Climbing Research S1.mov</span><span>12 Jan</span><span>38 min</span><span class="rt" role="img" aria-label="Delete Session 2"><span class="sf-trash-row"></span></span></div><div class="grow del hover"><span class="id">#3</span><span class="fn plain">Climbing Research S2.mov</span><span>13 Jan</span><span>41 min</span><span class="rt" role="img" aria-label="Delete Session 3"><span class="sf-trash-row"></span></span></div><div class="grow del "><span class="id">#4</span><span class="fn ">Climbing Research S3.mov</span><span>14 Jan</span><span>44 min</span><span class="rt" role="img" aria-label="Delete Session 4"><span class="sf-trash-row"></span></span></div><div class="grow del "><span class="id">#5</span><span class="fn txt">Climbing Research S4.vtt</span><span>15 Jan</span><span>40 min</span><span class="rt" role="img" aria-label="Delete Session 5"><span class="sf-trash-row"></span></span></div><div class="grow del focus"><span class="id">#6</span><span class="fn ">Climbing Research S5.mov</span><span>16 Jan</span><span>39 min</span><span class="rt" role="img" aria-label="Delete Session 6"><span class="sf-trash-row"></span></span></div></div>
+      <div class="stage-note">#3 grey: recording missing · #5 plain: a transcript, nothing to play · trash only on hover or focus</div>
+    </div>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">the same rows in the browser report · Lucide&#8217;s trash, no SF Symbols off the Mac</span><span class="st shipped">no new words</span></div>
+  <div class="frame-body">
+    <div class="col" style="position:relative">
+      <div class="grid" style="width:600px"><div class="grow del hdr"><span>#</span><span>File</span><span>Start</span><span>Duration</span><span></span></div><div class="grow del "><span class="id">#2</span><span class="fn ">Climbing Research S1.mov</span><span>12 Jan</span><span>38 min</span><span class="rt lucide" role="img" aria-label="Delete Session 2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div><div class="grow del hover"><span class="id">#3</span><span class="fn plain">Climbing Research S2.mov</span><span>13 Jan</span><span>41 min</span><span class="rt lucide" role="img" aria-label="Delete Session 3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div><div class="grow del "><span class="id">#4</span><span class="fn ">Climbing Research S3.mov</span><span>14 Jan</span><span>44 min</span><span class="rt lucide" role="img" aria-label="Delete Session 4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div><div class="grow del "><span class="id">#5</span><span class="fn txt">Climbing Research S4.vtt</span><span>15 Jan</span><span>40 min</span><span class="rt lucide" role="img" aria-label="Delete Session 5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div><div class="grow del focus"><span class="id">#6</span><span class="fn ">Climbing Research S5.mov</span><span>16 Jan</span><span>39 min</span><span class="rt lucide" role="img" aria-label="Delete Session 6"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div></div>
+      <div class="stage-note">#3 grey: recording missing · #5 plain: a transcript, nothing to play · trash only on hover or focus</div>
+    </div>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">Mac · right-click #3 · the same act, the row's other door</span><span class="st proposed">1 new item</span></div>
+  <div class="frame-body">
+    <div class="col" style="position:relative">
+      <div class="grid" style="width:600px"><div class="grow del hdr"><span>#</span><span>File</span><span>Start</span><span>Duration</span><span></span></div><div class="grow del "><span class="id">#2</span><span class="fn ">Climbing Research S1.mov</span><span>12 Jan</span><span>38 min</span><span class="rt" role="img" aria-label="Delete Session 2"><span class="sf-trash-row"></span></span></div><div class="grow del hover"><span class="id">#3</span><span class="fn plain">Climbing Research S2.mov</span><span>13 Jan</span><span>41 min</span><span class="rt" role="img" aria-label="Delete Session 3"><span class="sf-trash-row"></span></span></div><div class="grow del "><span class="id">#4</span><span class="fn ">Climbing Research S3.mov</span><span>14 Jan</span><span>44 min</span><span class="rt" role="img" aria-label="Delete Session 4"><span class="sf-trash-row"></span></span></div><div class="grow del "><span class="id">#5</span><span class="fn txt">Climbing Research S4.vtt</span><span>15 Jan</span><span>40 min</span><span class="rt" role="img" aria-label="Delete Session 5"><span class="sf-trash-row"></span></span></div><div class="grow del focus"><span class="id">#6</span><span class="fn ">Climbing Research S5.mov</span><span>16 Jan</span><span>39 min</span><span class="rt" role="img" aria-label="Delete Session 6"><span class="sf-trash-row"></span></span></div></div>
+      <div class="mac cmenu" style="position:absolute;left:52px;top:84px">
+        <div class="it">Open Transcript</div>
+        <div class="it">Open Transcript in New Window</div>
+        <div class="sep"></div>
+        <div class="it hi newcopy">Delete Session…</div>
+      </div>
+      <div style="height:40px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">the confirmation · left: curated, a set-aside copy too · right: nothing curated</span><span class="st proposed">5 new strings, 11 reused</span></div>
+  <div class="frame-body">
+    <div class="col">
+      <div class="mac"><div class="win">
+        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Rockclimbing</span></div>
+        <div class="win-body" style="height:380px"></div><div class="win-dim"></div>
+        <div class="msheet">
+          <div class="icn sf-trash-sheet" aria-hidden="true"></div>
+          <p class="ttl newcopy">Delete Session 3 from “Rockclimbing”?</p>
+          <p class="sub newcopy">Its transcript and its 12 quotes are deleted from this study, and the files it was made from are moved to the Trash.</p>
+          <div class="loss"><span class="hd2 newcopy">Your work on this session will be discarded:</span><span class="ln">1 starred quote</span><span class="ln">2 tags</span><span class="ln">1 renamed speaker</span></div><div class="files"><span class="hd2 newcopy">Moved to the Trash:</span><span class="ln">Climbing Research S2.mov</span><span class="ln">Climbing Research S2.vtt</span><span class="ln">Climbing Research S2 (1).mov <em class="newcopy">· added after analysis</em></span></div>
+          <div class="btns"><button class="mbtn">Cancel</button><button class="mbtn">Delete</button></div>
+        </div>
+      </div></div>
+      <div class="stage-note">no default button · neither red · Return does nothing, Esc cancels</div>
+    </div>
+    <div class="col">
+      <div class="mac"><div class="win">
+        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Rockclimbing</span></div>
+        <div class="win-body" style="height:300px"></div><div class="win-dim"></div>
+        <div class="msheet">
+          <div class="icn sf-trash-sheet" aria-hidden="true"></div>
+          <p class="ttl newcopy">Delete Session 3 from “Rockclimbing”?</p>
+          <p class="sub newcopy">Its transcript and its 12 quotes are deleted from this study, and the files it was made from are moved to the Trash.</p>
+          <div class="files"><span class="hd2 newcopy">Moved to the Trash:</span><span class="ln">Climbing Research S2.mov</span></div>
+          <div class="btns"><button class="mbtn">Cancel</button><button class="mbtn">Delete</button></div>
+        </div>
+      </div></div>
+      <div class="stage-note">no work list when nothing is counted (N130's rule)</div>
+    </div>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">while Analyse or AutoCode runs on this study · the trash is gone, the item dimmed</span><span class="st shipped">no new words</span></div>
+  <div class="frame-body">
+    <div class="col" style="position:relative">
+      <div class="grid" style="width:600px"><div class="grow del hdr"><span>#</span><span>File</span><span>Start</span><span>Duration</span><span></span></div><div class="grow del "><span class="id">#2</span><span class="fn ">Climbing Research S1.mov</span><span>12 Jan</span><span>38 min</span><span class="rt" role="img" aria-label="Delete Session 2"><span class="sf-trash-row"></span></span></div><div class="grow del hover dimmed"><span class="id">#3</span><span class="fn plain">Climbing Research S2.mov</span><span>13 Jan</span><span>41 min</span><span class="rt" role="img" aria-label="Delete Session 3"><span class="sf-trash-row"></span></span></div><div class="grow del "><span class="id">#4</span><span class="fn ">Climbing Research S3.mov</span><span>14 Jan</span><span>44 min</span><span class="rt" role="img" aria-label="Delete Session 4"><span class="sf-trash-row"></span></span></div></div>
+      <div class="mac cmenu" style="position:absolute;left:52px;top:84px">
+        <div class="it">Open Transcript</div>
+        <div class="it">Open Transcript in New Window</div>
+        <div class="sep"></div>
+        <div class="it dim">Delete Session…</div>
+      </div>
+      <div style="height:40px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">after Delete, only when a file couldn't go to the Trash</span><span class="st proposed">1 new string, 2 reused</span></div>
+  <div class="frame-body">
+    <div class="col">
+      <div class="mac"><div class="win">
+        <div class="win-tb"><i class="r"></i><i class="y"></i><i class="g"></i><span class="t">Rockclimbing</span></div>
+        <div class="win-body" style="height:220px"></div><div class="win-dim"></div>
+        <div class="msheet">
+          <div class="icn sf-folder-sheet" aria-hidden="true"></div>
+          <p class="ttl newcopy">1 file couldn’t go to the Trash, so it was moved to the “Deleted by Bristlenose” folder in the project.</p>
+          <div class="btns split"><button class="mbtn">Show in Finder</button><button class="mbtn def">OK</button></div>
+        </div>
+      </div></div>
+      <div class="stage-note">when every file went to the Trash, nothing is shown: the row leaving is the answer</div>
+    </div>
+  </div>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">terminal · the CLI's form</span><span class="st proposed">new command, English by design</span></div>
+  <div class="frame-body">
+<div class="term"><span class="p">$</span> bristlenose delete-session interviews/ 3
+Session 3: transcript, 12 quotes, 1 starred, 2 tags.
+Moves to the Trash:
+  Climbing Research S2.mov
+  Climbing Research S2.vtt
+Delete session 3? [y/N] <span class="y">y</span>
+<span class="g">✓</span> Deleted session 3                                        <span class="dim">0.4s</span>
+</div>
+  </div>
+</div>
+
+<div class="comm"><span class="tag">Commentary</span>
+  <h3>Why this shape</h3>
+  <ul>
+    <li><b>Delete, not Remove.</b> Apple's split: Remove takes a thing out of a container and it still exists (Remove from Sidebar); Delete destroys it. The session is destroyed. Matches the codebook's "Delete group".</li>
+    <li><b>The buttons.</b> Cancel and Delete, <b>neither default and neither red</b>. HIG, Alerts: the destructive style is for "a destructive action people didn't deliberately choose" (its example: Empty Trash isn't red), and "avoid making any button the default button" when you want people to read. Delete reuses the shipped <code>buttons.delete</code>.</li>
+    <li><b>The row's trash</b> is the SF Symbol <code>trash</code> in the Mac app, drawn by AppKit and handed to the page the way the lens icons are (<code>78ab7a14b</code>; HIG, Context menus: "use the same icons as the system"), and Lucide&#8217;s trash in the browser, grey, at the row's right, shown on hover and keyboard focus like the sidebar's hover ×, and reachable by VoiceOver when not shown. Not the red minus circle (iPhone edit mode), not × (cancel/close here). No control in an exported report. It is the browser's only door: the right-click menu is the Mac's.</li>
+    <li><b>Not in the toolbar's sessions popover.</b> It is a chooser: one click goes to the session and closes it, and a confirmation would close it too.</li>
+    <li><b>The file list</b> names every file the session was made from, set-aside copies too (otherwise the next Analyse would make one a new, paid session). It is what the plan's preview step returns; Delete re-checks it and refuses if the folder changed in between.</li>
+    <li><b>Grey filename only for a missing recording</b> (#3). A session made from a transcript (#5) has nothing to play by nature and stays in text colour.</li>
+    <li><b>Busy:</b> while a run, AutoCode or Signals pass is working on this study, the item dims (HIG: menus dim, never hide) and the trash isn't drawn. No sentence explains it; the sidebar row already says the study is analysing.</li>
+    <li><b>The bin folder</b> is the rare case, and the only one that says anything after. Show in Finder reuses <code>showInFinder</code>.</li>
+  </ul>
+  <h3>After Delete</h3>
+  <p>The row leaves at once, the study's interview count drops by one, and its quotes leave every section and theme. No model is called. Finder's Put Back is the undo for the files; putting one back makes it a new session at the next Analyse. Deleting the last session: same sheet; what the empty study then shows is unchecked.</p>
+  <h3>Grey and reappearing (§1's rows)</h3>
+  <p>A missing recording's filename is grey and not a link (built 11 Dec for the link; the grey is new CSS on the shipped span). When the file comes back to where it was, the report should turn it blue again without a reopen: the Mac's folder watcher asks the server to re-check which recordings are present. No new words.</p>
+</div>
+
+<!-- ══════════ 4 · drive option ══════════ -->
+<div class="sec-head" id="drive">
+  <h2>4 · Option, not recommended yet: say which drive the missing recordings are on</h2>
+  <p class="sub">For the one case the row gets wrong: every missing file was last seen on a volume that isn't mounted (a linked subfolder on the Mac). The row would reuse the shipped project-level phrase.</p>
+</div>
+
+<div class="frame">
+  <div class="frame-bar"><span class="tl"></span><span class="tl"></span><span class="tl"></span>
+    <span class="cap">sidebar row + files popover · missing files last seen on /Volumes/Field drive</span><span class="st proposed">1 new string, 1 reused</span></div>
+  <div class="frame-body">
+    <div class="mac" style="display:flex;gap:14px;align-items:flex-start">
+      <div class="sb">
+        <div class="sbrow sel"><svg class="ic" viewBox="0 0 20 20"><path fill="currentColor" d="M2 5.5A1.5 1.5 0 0 1 3.5 4h4l1.6 1.6h7.4A1.5 1.5 0 0 1 18 7.1v7.4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5z" opacity=".85"/></svg>
+          <div class="tx"><div class="t1">Rockclimbing</div><div class="t2"><svg class="warn-g" viewBox="0 0 12 12"><path fill="currentColor" d="M6 .8 11.6 10.6H.4z"/></svg>Field drive not connected</div></div></div>
+      </div>
+      <div class="pop">
+        <div class="hd"><span class="ti">Missing files</span></div>
+        <div class="sec">
+          <div class="sl"><svg class="gl-warn" viewBox="0 0 12 12"><path fill="currentColor" d="M6 .8 11.6 10.6H.4z"/></svg>2 missing</div>
+          <div class="f"><svg class="d" viewBox="0 0 11 13"><path fill="none" stroke="currentColor" d="M1 .5h6l3.5 3.5v8.5H1z"/></svg><span class="n">Climbing Research S2.mov</span></div>
+          <div class="f"><svg class="d" viewBox="0 0 11 13"><path fill="none" stroke="currentColor" d="M1 .5h6l3.5 3.5v8.5H1z"/></svg><span class="n">Climbing Research S5.mov</span></div>
+          <div class="ft newcopy">These files are on “Field drive”, which isn’t connected.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="comm"><span class="tag">Commentary</span>
+  <p><b>Why not now.</b> On the Mac a project's recordings and its analysis live in one folder, so "the drive is unplugged" is almost always the whole-folder case, which is built and safe. The partial case needs a linked subfolder, which is rare. And with 3a nothing is at stake while the drive is out: the sessions stay, and play again when it mounts. The words would be accurate but would earn their keep only after a researcher trips on it.</p>
+  <p><b>Where it would matter more is the CLI</b>, where <code>--output</code> can put the analysis on the laptop and the recordings on the drive. There an unplugged drive makes the run stop with "No supported files found in input directory.", which is safe but unhelpful. A better sentence there is a CLI change, English by design, and can be its own small item.</p>
+</div>
+
+<!-- ══════════ strings ══════════ -->
+<div class="sec-head" id="strings">
+  <h2>String plan</h2>
+  <p class="sub">Every new word on this page. Each is an English value for 21 locales, so each needs your approval before a key exists.</p>
+</div>
+<table class="m">
+  <tr><th>Key (proposed)</th><th>English</th><th>Where</th><th>Section</th></tr>
+  <tr><td><code>desktop.chrome.reAnalyseRebuildSome_one/_other</code></td><td>Bristlenose will transcribe and analyse 1 interview / {{count}} interviews again from scratch.</td><td>Re-analyse sheet, when some recordings are missing</td><td>2</td></tr>
+  <tr><td><code>desktop.chrome.reAnalyseFromTranscript_one/_other</code></td><td>1 interview has no recording in the project folder, so Bristlenose will analyse it again from its saved transcript. / {{count}} interviews have no recording in the project folder, so Bristlenose will analyse them again from their saved transcripts.</td><td>Re-analyse sheet</td><td>2</td></tr>
+  <tr><td><code>desktop.menu.context.deleteSession</code></td><td>Delete Session…</td><td>Session row menu (Mac); the menu bar (R2)</td><td>3</td></tr>
+  <tr><td><code>sessions.deleteSessionAria</code></td><td>Delete Session {{number}}</td><td>The row's trash, its accessible name and tooltip (web)</td><td>3</td></tr>
+  <tr><td><code>sessions.deleteSessionTitle</code></td><td>Delete Session {{number}} from “{{project}}”?</td><td>The confirmation (Mac sheet and browser dialog)</td><td>3</td></tr>
+  <tr><td><code>sessions.deleteSessionBody_one/_other</code></td><td>Its transcript and its {{count}} quotes are deleted from this study, and the files it was made from are moved to the Trash.</td><td>The confirmation</td><td>3</td></tr>
+  <tr><td><code>sessions.deleteSessionLossHeader</code></td><td>Your work on this session will be discarded:</td><td>Above the reused counts</td><td>3</td></tr>
+  <tr><td><code>sessions.deleteSessionFilesHeader</code></td><td>Moved to the Trash:</td><td>Above the file list</td><td>3</td></tr>
+  <tr><td><code>sessions.deleteSessionAddedLater</code></td><td>added after analysis</td><td>Beside a set-aside copy in the list</td><td>3</td></tr>
+  <tr><td><code>sessions.deleteSessionBinNotice_one/_other</code></td><td>1 file couldn’t go to the Trash, so it was moved to the “Deleted by Bristlenose” folder in the project. / {{count}} files couldn’t go to the Trash, so they were moved to the “Deleted by Bristlenose” folder in the project.</td><td>After Delete, only then</td><td>3</td></tr>
+  <tr><td><code>desktop.chrome.filesPopover.missingOnVolumeFooter</code></td><td>These files are on “{{volume}}”, which isn’t connected.</td><td>Files popover (option only)</td><td>4</td></tr>
+  <tr><td>CLI <code>delete-session</code> output</td><td>as drawn in §3</td><td>Terminal; English by design, and a fourth surface to true (README, man page, website <code>cli.md</code>)</td><td>3</td></tr>
+</table>
+<p style="font-size:var(--bn-text-label);color:var(--bn-colour-muted)">Reused unchanged: <code>reAnalyseConfirmTitle</code>, <code>reAnalyseRebuild</code>, <code>reAnalyseLossHeader</code>, the nine <code>reAnalyseLoss.*</code> plurals, <code>menu.project.reAnalyseConfirm</code>, <code>menu.context.openTranscript</code>, <code>…InNewWindow</code>, <code>missingFilesSubtitle</code>, <code>missingSubtitle</code>, <code>filesPopover.missingTitle</code>, <code>missingFooter</code>, <code>unanalysedSubtitle</code>, <code>unanalysedSheetFooter</code>, <code>availability.notConnected</code>, <code>dashboard.coverageSession</code>, <code>buttons.cancel</code>, <code>buttons.delete</code>, <code>buttons.ok</code>, <code>showInFinder</code>. Key homes are a guess at the namespace: the sheet is drawn by the web on both surfaces only if the build says so; a native sheet takes <code>desktop.chrome.*</code>.</p>
+
+<!-- ══════════ decisions ══════════ -->
+<div class="sec-head" id="decide">
+  <h2>Decisions for you</h2>
+</div>
+<table class="m">
+  <tr><th>#</th><th>Question</th><th>My recommendation</th></tr>
+  <tr><td><b>A</b></td><td>Build the run side of 3a now, with no new words (§1)? It is the fix for the loss; the rest of this page can follow.</td><td>Yes. It needs no approval of wording and closes the loss on every path, automatic starts and the CLI included.</td></tr>
+  <tr><td><b>B</b></td><td>The Re-analyse wording (§2): approve the two lines, or redraft?</td><td>Approve as drawn. Without it, 3a's Re-analyse half still works but the sheet's "all 8 … from scratch" is untrue.</td></tr>
+  <tr><td><b>R1</b></td><td>The buttons: Cancel and Delete with no default and neither red (HIG), or Delete red as you first asked.</td><td>No default, not red. The HIG's own case, and Re-analyse (which discards more) isn't red either.</td></tr>
+  <tr><td><b>R2</b></td><td>The menu bar home for Delete Session…, which HIG wants (your D9). The grid has no selection, so it needs a session in front.</td><td>Project ▸ Delete Session…, enabled on a session's transcript page, dimmed elsewhere.</td></tr>
+  <tr><td><b>R3</b></td><td>Should Re-analyse lose its default button too, so the two sheets match?</td><td>Yes: it discards more, and a deliberate click is as fair there.</td></tr>
+  <tr><td><b>R4</b></td><td>The five owner decisions in <code>docs/design-delete-session.md</code>: order against 3a's run side, the researcher's clip exports, set-aside Re-analyse trees, the CLI without PyObjC, generated prose.</td><td>As recommended there; the first is the one that changes the build order.</td></tr>
+  <tr><td><b>D</b></td><td>The drive option (§4).</td><td>Not now. Revisit if a researcher trips on it; do the CLI sentence as its own small item.</td></tr>
+</table>
+
+</div>
+<script>
+function setPal(p, btn) {
+  document.documentElement.setAttribute('data-color-theme', p);
+  document.querySelectorAll('.controls .pbtn').forEach(b => b.classList.toggle('on', b === btn));
+}
+</script>
+</body>
+</html>

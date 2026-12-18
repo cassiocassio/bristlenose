@@ -35,6 +35,10 @@ enum ScanSelection {
     /// `OUTPUT_DIR_NAME` — never walked, at any depth.
     static let outputDirName = "bristlenose-output"
 
+    /// `DELETED_DIR_NAME`: where Delete Session puts a file that wouldn't go to
+    /// the Trash, at the top of the project folder. Never walked.
+    static let deletedDirName = "Deleted by Bristlenose"
+
     /// The extensions `classify_file` reads (`ALL_EXTENSIONS`, without the dot).
     /// The folder watcher's set minus its companions — pinned against
     /// `ALL_EXTENSIONS` by `tests/test_accepted_extension_parity.py`.
@@ -169,6 +173,8 @@ enum ScanSelection {
                     if depth == 0 && name.lowercased() == DiscussionGuide.folderName.lowercased() {
                         continue
                     }
+                    // What Delete Session moved aside, at the top only.
+                    if depth == 0 && name == ScanSelection.deletedDirName { continue }
                     if depth + 1 < ScanSelection.maxDepth {
                         seen.insert(real)
                         scanDir(entry, depth: depth + 1)

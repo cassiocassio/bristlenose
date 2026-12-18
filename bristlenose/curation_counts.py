@@ -91,8 +91,13 @@ def db_path(output_dir: Path) -> Path:
     return output_dir / ".bristlenose" / "bristlenose.db"
 
 
-def read(output_dir: Path) -> CurationCounts | None:
-    """The study's curation, or None when it could not be counted."""
+def read(output_dir: Path, session_id: str | None = None) -> CurationCounts | None:
+    """The study's curation, or None when it could not be counted.
+
+    With ``session_id``, only the work Delete Session would discard: that
+    session's quotes and transcript, and the names typed for people no other
+    session has. A theme name is the study's, so it counts zero there.
+    """
     path = db_path(output_dir)
     try:
         path.stat()
@@ -110,14 +115,14 @@ def read(output_dir: Path) -> CurationCounts | None:
     except sqlite3.Error:
         return None
     try:
-        return _counts(conn)
+        return _counts(conn, session_id)
     except sqlite3.Error:
         return None
     finally:
         conn.close()
 
 
-def _counts(conn: sqlite3.Connection) -> CurationCounts:
+def _counts(conn: sqlite3.Connection, session_id: str | None = None) -> CurationCounts:
     tables = {row[0] for row in conn.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'"
     )}
@@ -148,45 +153,66 @@ def _counts(conn: sqlite3.Connection) -> CurationCounts:
         "SELECT COUNT(*) FROM session_speakers ss JOIN sessions x ON x.id = ss.session_id "
         f"WHERE ss.evidence = 'pick' AND x.project_id = {pid}"
     ) if "evidence" in speaker_cols else "SELECT 0"
+    # One session's (Delete Session): a quote or a transcript row of it, a pick in
+    # it, and a typed name only for a person who appears in no other session. The
+    # id is bound, never formatted in: it came over HTTP.
+    params: tuple[str, ...] = ()
+    q_in = x_in = ""
+    if session_id is not None:
+        params = (session_id,)
+        q_in = " AND q.session_id = ?"
+        x_in = " AND x.session_id = ?"
+        picks_sql = picks_sql if picks_sql == "SELECT 0" else picks_sql + x_in
+        if renamed_sql != "SELECT 0":
+            renamed_sql = renamed_sql.replace(
+                f"AND x.project_id = {pid})",
+                f"AND x.project_id = {pid} AND x.session_id = ?) AND NOT EXISTS "
+                "(SELECT 1 FROM session_speakers s2 JOIN sessions y ON y.id = s2.session_id "
+                f"WHERE s2.person_id = p.id AND y.project_id = {pid} AND y.session_id != ?)",
+            )
 
-    def count(table: str, sql: str) -> int:
+    def count(table: str, sql: str, *, scoped: str = "") -> int:
         # A table the schema lacks is an older schema: nothing of that kind to
         # lose. Anything else that fails raises, and the whole read is None.
+        # ``scoped`` is the session condition, added when one session is counted.
         if table not in tables:
             return 0
-        return int(conn.execute(sql).fetchone()[0])
+        if session_id is not None and scoped:
+            sql += scoped
+        bound = params * sql.count("?")
+        return int(conn.execute(sql, bound).fetchone()[0])
 
     return CurationCounts(
         edited_quotes=count("quote_edits", (
             "SELECT COUNT(*) FROM quote_edits e JOIN quotes q ON q.id = e.quote_id "
             f"WHERE q.project_id = {pid}"
-        )),
+        ), scoped=q_in),
         tags=count("quote_tags", (
             "SELECT COUNT(*) FROM quote_tags t JOIN quotes q ON q.id = t.quote_id "
             f"WHERE {human_tag}q.project_id = {pid}"
-        )),
+        ), scoped=q_in),
         starred_quotes=count("quote_states", (
             "SELECT COUNT(*) FROM quote_states s JOIN quotes q ON q.id = s.quote_id "
             f"WHERE s.is_starred = 1 AND q.project_id = {pid}"
-        )),
+        ), scoped=q_in),
         renamed_speakers=count("session_speakers", renamed_sql),
-        named_themes=count("heading_edits", (
+        named_themes=0 if session_id is not None else count("heading_edits", (
             f"SELECT COUNT(*) FROM heading_edits WHERE project_id = {pid}"
         )),
         hidden_quotes=count("quote_states", (
             "SELECT COUNT(*) FROM quote_states s JOIN quotes q ON q.id = s.quote_id "
             f"WHERE s.is_hidden = 1 AND q.project_id = {pid}"
-        )),
+        ), scoped=q_in),
         transcript_edits=count("transcript_layout_edits", (
             "SELECT COUNT(*) FROM transcript_layout_edits e JOIN sessions x ON x.id = e.session_id "
             f"WHERE x.project_id = {pid}"
-        )),
+        ), scoped=x_in),
         # A voice the researcher chose a person for (evidence 'pick'): the
         # pipeline's own matches carry other evidence.
         speaker_picks=count("session_speakers", picks_sql),
         removed_badges=count("deleted_badges", (
             "SELECT COUNT(*) FROM deleted_badges d JOIN quotes q ON q.id = d.quote_id "
             f"WHERE q.project_id = {pid}"
-        )),
+        ), scoped=q_in),
         sessions=count("sessions", f"SELECT COUNT(*) FROM sessions WHERE project_id = {pid}"),
     )

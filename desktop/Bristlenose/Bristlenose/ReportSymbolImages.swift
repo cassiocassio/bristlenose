@@ -5,12 +5,16 @@ import Foundation
 @MainActor
 enum ReportSymbolImages {
     static func script() -> String? {
-        let names: [(String, Tab)] = [("quotes", .quotes), ("screens", .screens),
-                                     ("discussion", .discussion)]
+        // The lenses' own symbols, then the Sessions row's trash (Delete Session).
+        let names: [(String, String)] = [
+            ("quotes", LensItem.systemImage(for: .quotes)),
+            ("screens", LensItem.systemImage(for: .screens)),
+            ("discussion", LensItem.systemImage(for: .discussion)),
+            ("delete", "trash"),
+        ]
         var symbols: [String: [String: String]] = [:]
-        for (key, tab) in names {
-            guard let source = NSImage(systemSymbolName: LensItem.systemImage(for: tab),
-                                       accessibilityDescription: nil),
+        for (key, symbolName) in names {
+            guard let source = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil),
                   // The transcript gutter and search use 15 px. Ask AppKit for
                   // that optical size, rather than shrinking a display-size glyph.
                   let configured = source.withSymbolConfiguration(.init(pointSize: 15, weight: .regular)) else { continue }

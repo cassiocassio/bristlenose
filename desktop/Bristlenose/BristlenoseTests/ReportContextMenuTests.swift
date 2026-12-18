@@ -119,6 +119,28 @@ struct ReportContextMenuTests {
         #expect(titles(m) == ["play", "—", "openTranscript", "openTranscriptInNewWindow"])
     }
 
+    /// Delete Session… comes last, after the row's own place items, anywhere on the row.
+    @Test func aSessionRowOffersDeleteSessionLast() {
+        let m = linkMenu
+        apply(m, ContextTarget(seq: 1, place: place(.navigate, .open, path: "/report/sessions/s3",
+                                                     media: .init(key: "s3", seconds: 0)),
+                               link: .inReport, session: ContextSession(id: "s3", busy: false)))
+        #expect(titles(m) == ["openTranscript", "openTranscriptInNewWindow", "—", "play", "—", "deleteSession"])
+        #expect(commands(m).last == .deleteSession("s3"))
+        let item = m.items.first { ReportContextMenu.command(of: $0) == .deleteSession("s3") }
+        #expect(item?.isEnabled == true && item?.action != nil)
+    }
+
+    /// While work runs it is dimmed, the native way, not hidden: no action, so autoenabling
+    /// cannot turn it back on.
+    @Test func aSessionRowWhileWorkRunsDimsDeleteSession() {
+        let m = pageMenu
+        apply(m, ContextTarget(seq: 1, place: nil, session: ContextSession(id: "s3", busy: true)))
+        let item = m.items.first { ReportContextMenu.command(of: $0) == .deleteSession("s3") }
+        #expect(item != nil)
+        #expect(item?.action == nil && item?.isEnabled == false)
+    }
+
     /// A thumbnail is an image, not a link: its Copy Image, Copy Subject, Look Up
     /// and Share stay (D2), after ours.
     @Test func aSessionThumbnailKeepsTheImageItems() {

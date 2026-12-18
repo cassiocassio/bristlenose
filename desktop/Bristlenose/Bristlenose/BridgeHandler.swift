@@ -202,6 +202,21 @@ final class BridgeHandler: ObservableObject {
     /// The sidebar learns of it from the database, which the folder watcher
     /// does not see change, so ContentView rescans the project.
     @Published private(set) var speakersRecodedRequests = 0
+    /// Delete Session was asked for, by the row's trash (`project-action`
+    /// `delete-session`) or the row's context menu. `DeleteSessionPresentation`
+    /// observes it; `seq` makes a second ask for the same session a change.
+    @Published private(set) var deleteSessionAsk: DeleteSessionAsk?
+    struct DeleteSessionAsk: Equatable {
+        let seq: Int
+        let sessionID: String
+    }
+    func askDeleteSession(_ sessionID: String) {
+        guard SessionDeletionAPI.isSessionID(sessionID) else {
+            Self.log.error("delete-session refused: not a session id")
+            return
+        }
+        deleteSessionAsk = DeleteSessionAsk(seq: (deleteSessionAsk?.seq ?? 0) + 1, sessionID: sessionID)
+    }
     /// This window's page asked for the native feedback sheet: the status
     /// page's "Send feedback", or Help ▸ Send Feedback with this report's popout
     /// player in front. A counter the window observes, as `chooseGuideRequests`
@@ -1986,6 +2001,9 @@ final class BridgeHandler: ObservableObject {
 
         case "speakers-recoded":
             speakersRecodedRequests += 1
+
+        case "delete-session":
+            askDeleteSession(data?["session_id"] as? String ?? "")
 
         case "reveal-in-finder":
             // Reveal a folder (highlighted in its parent) in Finder. Sandbox-safe:

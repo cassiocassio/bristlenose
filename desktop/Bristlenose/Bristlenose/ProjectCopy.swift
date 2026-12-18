@@ -107,6 +107,10 @@ enum ProjectCopy {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: output.path, isDirectory: &isDirectory),
               isDirectory.boolValue else { return nil }
+        // Never through a link: the mark would land in whatever folder it points at.
+        if (try? output.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+            return false
+        }
         let named = destination.appendingPathComponent(outputFolder, isDirectory: true).path
         do {
             try Data((named + "\n").utf8).write(
@@ -178,7 +182,16 @@ enum ProjectCopy {
             let rel = relative.isEmpty ? name : "\(relative)/\(name)"
             if leftOut.contains(rel) { continue }
             let url = dir.appendingPathComponent(name)
-            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
+            var values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
+            // A link on the way to the database (the output folder, `.bristlenose`, the file)
+            // is copied through, never as a link: a copy holding the link would share the
+            // original's database, and updating "the copy" would update the original
+            // (review, 18 Dec 2026). Any other link, a recording's, stays a link.
+            if values?.isSymbolicLink == true, Self.isOnTheWayToTheDatabase(rel) {
+                values = try? url.resolvingSymlinksInPath()
+                    .resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
+                guard values != nil else { throw Failure.system(unreadable(url)) }
+            }
             if values?.isSymbolicLink == true {
                 out.append(Entry(relative: rel, kind: .symlink, size: 0, notHere: false))
             } else if values?.isDirectory == true {
@@ -191,6 +204,11 @@ enum ProjectCopy {
                 ))
             }
         }
+    }
+
+    /// Whether `relative` is the database or a folder holding it.
+    nonisolated static func isOnTheWayToTheDatabase(_ relative: String) -> Bool {
+        relative == databaseRelative || databaseRelative.hasPrefix(relative + "/")
     }
 
     /// Bytes the copy will take on its destination volume. When the copy `clones` (beside

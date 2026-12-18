@@ -211,6 +211,34 @@ struct UpgradeCopyFlowTests {
         #expect(written.trimmingCharacters(in: .whitespacesAndNewlines) == output.path)
     }
 
+    /// Codex's review, 18 Dec 2026: an output folder that is a link (kept on another disk,
+    /// say) was copied as the link, so the copy shared the original's database, the mark
+    /// landed in the original, and updating "the copy" updated the original.
+    @Test func anOutputFolderThatIsALinkIsCopiedNotLinked() async throws {
+        let root = try scratch()
+        let fm = FileManager.default
+        let original = try original(in: root)
+        let output = URL(fileURLWithPath: original.path).appendingPathComponent(ProjectCopy.outputFolder)
+        let elsewhere = root.appendingPathComponent("output kept elsewhere", isDirectory: true)
+        try fm.moveItem(at: output, to: elsewhere)
+        try fm.createSymbolicLink(at: output, withDestinationURL: elsewhere)
+
+        let outcome = await UpgradeCopyFlow(screens: Screens([.copy]), host: Host()).run(original: original)
+        guard case .copied(_, let destination) = outcome else {
+            Issue.record("expected a copy, got \(outcome)"); return
+        }
+        let copied = destination.appendingPathComponent(ProjectCopy.outputFolder)
+        #expect((try copied.resourceValues(forKeys: [.isSymbolicLinkKey])).isSymbolicLink != true,
+                "the copy's output folder is its own")
+        let copiedDB = destination.appendingPathComponent(ProjectCopy.databaseRelative)
+        #expect(fm.fileExists(atPath: copiedDB.path))
+        #expect(ScanSelection.realPath(copiedDB.path)
+                != ScanSelection.realPath(elsewhere.appendingPathComponent(".bristlenose/bristlenose.db").path))
+        #expect(!fm.fileExists(atPath: elsewhere.appendingPathComponent(ProjectCopy.upgradeCopyMarker).path),
+                "no answer lands in the original")
+        #expect(fm.fileExists(atPath: copied.appendingPathComponent(ProjectCopy.upgradeCopyMarker).path))
+    }
+
     @Test func aStudyNeverAnalysedGetsNoMark() throws {
         let root = try scratch()
         let bare = root.appendingPathComponent("Bare", isDirectory: true)

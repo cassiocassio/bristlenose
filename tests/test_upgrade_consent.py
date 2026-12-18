@@ -176,6 +176,76 @@ def test_a_mark_naming_another_folder_is_no_answer(
     assert db.read_bytes() == before
 
 
+def test_a_mark_from_another_day_is_no_answer(mac, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """A mark found long after the copy was made (its first upgrade failed, or a released
+    build worked in the copy first) answered another moment: a later beta asks again."""
+    import os
+    import time
+
+    from bristlenose.server.db import (
+        UPGRADE_COPY_MARK_LIFETIME,
+        UPGRADE_COPY_MARKER,
+        StudyUpgradeNeedsConsentError,
+    )
+
+    mac("dmg")
+    _project, db = _old_study(tmp_path)
+    tree = db.parent.parent
+    mark = tree / UPGRADE_COPY_MARKER
+    mark.write_text(str(tree), encoding="utf-8")
+    old = time.time() - UPGRADE_COPY_MARK_LIFETIME - 60
+    os.utime(mark, (old, old))
+    with pytest.raises(StudyUpgradeNeedsConsentError):
+        _open(db)
+
+
+def test_the_mark_is_spent_even_when_the_upgrade_fails(
+        mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    """It answers one attempt. Left behind by a failed upgrade, it would let a build weeks
+    later upgrade the copy, with all the work done in it since, without a word (review)."""
+    from bristlenose.server import db as dbmod
+    from bristlenose.server.study_format import StudyUpgradeError
+
+    mac("dmg")
+    _project, db = _old_study(tmp_path)
+    tree = db.parent.parent
+    mark = tree / dbmod.UPGRADE_COPY_MARKER
+    mark.write_text(str(tree), encoding="utf-8")
+    before = _revision(db)
+
+    def fail(engine, back_up_first: bool = False) -> None:  # type: ignore[no-untyped-def]
+        raise StudyUpgradeError("failed on purpose")
+
+    monkeypatch.setattr(dbmod, "run_migrations", fail)
+    with pytest.raises(StudyUpgradeError):
+        _open(db)
+    assert not mark.exists()
+    assert _revision(db) == before
+
+
+def test_the_mark_covers_the_tree_a_crashed_run_set_aside(
+        mac, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    """The answer in the environment covers the set-aside tree; the mark must too, or the
+    serve's gate asks about it and the copy asks again (both reviews, 18 Dec 2026)."""
+    import shutil
+
+    from bristlenose.server.db import UPGRADE_COPY_MARKER, refuse_an_unconsented_upgrade
+    from bristlenose.utils.output_backup import backup_path_for
+
+    mac("dmg")
+    _project, db = _old_study(tmp_path)
+    tree = db.parent.parent
+    aside = backup_path_for(tree)
+    shutil.copytree(tree, aside)
+    (tree / UPGRADE_COPY_MARKER).write_text(str(tree), encoding="utf-8")
+    refuse_an_unconsented_upgrade(tree)   # raises if either tree would ask
+    # A run on the copy set the tree aside, mark and all, then crashed before writing a
+    # database of its own: the set-aside tree's mark still answers for it.
+    shutil.move(str(tree / UPGRADE_COPY_MARKER), str(aside / UPGRADE_COPY_MARKER))
+    shutil.rmtree(tree / ".bristlenose")
+    refuse_an_unconsented_upgrade(tree)
+
+
 def test_the_mac_writes_the_mark_the_engine_reads() -> None:
     """One file name in two languages: Work on a Copy writes it (Swift), the engine reads
     it. A rename on one side would bring the second question back with every test green."""

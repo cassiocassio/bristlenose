@@ -429,27 +429,61 @@ UPGRADE_COPY_MARKER = ".bristlenose-upgrade-copy"
 The researcher chose to work on a copy so that the copy could be upgraded: the mark is
 that answer, kept with the study, so no start of the copy asks the question again. It
 counts only in the folder it names (a copy of the copy made in Finder is a study like any
-other) and is deleted once an upgrade of the study succeeds, so it answers one upgrade.
+other), counts for a day, and is deleted as the upgrade it answered starts, so it answers one.
 """
 
 
+UPGRADE_COPY_MARK_LIFETIME = 24 * 60 * 60
+"""Seconds a mark answers for. The copy is opened the moment it is made; a mark found
+later (the first upgrade failed, or a released build worked in the copy first) is an
+answer given for another moment, and a later beta asks again (review, 18 Dec 2026)."""
+
+
+def _upgrade_copy_marks(tree: Path) -> list[Path]:
+    """The marks that speak for ``tree``: its own, and, for the tree a crashed run set
+    aside, the mark of the output folder it was set aside from (moved with it, or not)."""
+    from bristlenose.utils.output_backup import backup_path_for
+
+    resolved = tree.resolve()
+    marks = [resolved / UPGRADE_COPY_MARKER]
+    name = resolved.name
+    if name.startswith(".") and name.endswith("-previous"):
+        output = resolved.parent / name[1:-len("-previous")]
+        if backup_path_for(output) == resolved:
+            marks.append(output / UPGRADE_COPY_MARKER)
+    return marks
+
+
 def is_upgrade_copy(tree: Path) -> bool:
-    """Whether the output folder ``tree`` carries Work on a Copy's mark, made for it."""
-    try:
-        written = (tree / UPGRADE_COPY_MARKER).read_text(encoding="utf-8").strip()
-        return bool(written) and Path(written).resolve() == tree.resolve()
-    except (OSError, ValueError):
-        return False
+    """Whether ``tree`` carries Work on a Copy's mark, made for this copy, recently."""
+    import time
+
+    from bristlenose.utils.output_backup import backup_path_for
+
+    resolved = tree.resolve()
+    for mark in _upgrade_copy_marks(tree):
+        try:
+            if time.time() - mark.stat().st_mtime > UPGRADE_COPY_MARK_LIFETIME:
+                continue
+            written = mark.read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            continue
+        if not written:
+            continue
+        named = Path(written).resolve()
+        if resolved in (named, backup_path_for(named)):
+            return True
+    return False
 
 
-def _clear_upgrade_copy_mark(db_path: Path) -> None:
-    """The upgrade the mark answered is done: a later one asks as for any study."""
-    mark = db_path.resolve().parent.parent / UPGRADE_COPY_MARKER
-    try:
-        mark.unlink(missing_ok=True)
-    except OSError:
-        logger.warning("could not delete %s after the upgrade", UPGRADE_COPY_MARKER,
-                       exc_info=True)
+def _spend_upgrade_copy_mark(db_path: Path) -> None:
+    """The mark answers one attempt: gone before the upgrade runs, whatever happens."""
+    tree = db_path.resolve().parent.parent
+    for mark in _upgrade_copy_marks(tree):
+        try:
+            mark.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("could not delete %s", UPGRADE_COPY_MARKER, exc_info=True)
 
 
 BRANCH_COPY_MARKER = ".bristlenose-branch-copy"
@@ -858,9 +892,9 @@ def init_db(engine: Engine) -> None:
             raise StudyUpgradeNeedsConsentError(
                 "This build would update the study to a format no released Bristlenose "
                 "can open, so it asks first.")
-        _upgrade(engine)
         if db_file is not None:
-            _clear_upgrade_copy_mark(db_file)
+            _spend_upgrade_copy_mark(db_file)
+        _upgrade(engine)
     # Last, and only once the study is open: a refusal above leaves every copy (R10).
     path = engine.url.database
     if path and path != ":memory:":

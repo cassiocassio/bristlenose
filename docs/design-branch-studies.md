@@ -53,7 +53,7 @@ For a study already stamped with a revision main doesn't know (the scan's "unkno
 
 Never just reset `alembic_version` and leave the branch's tables: that lies about the schema, and the next upgrade may fail or skip a step. It was the recovery `/new-branch` recommended until 18 Dec 2026.
 
-The 18 Dec repair of the four studies used step 4. `notebook-lens` had added `projects.analysis_gen`, `notebooks` and `notebook_blocks`, and the notebooks held only test typing. Each study's backup is a `…-backup-20261218-before-notebook-unstamp` folder beside it.
+The 18 Dec repair used step 4 on five studies: four found first, and a fifth nested one (`quote-timecode-clicks/projects/project-ikea`) that the widened scan found later the same day. `notebook-lens` had added `projects.analysis_gen`, `notebooks` and `notebook_blocks`, and the notebooks held only test typing. Each study's backup is a `…-backup-20261218-before-notebook-unstamp` folder beside it; where the backup holds a whole output folder, its `.bristlenose` is renamed `.bristlenose-before-unstamp` so no scan or build takes the backup for a study, and a `RESTORE.txt` says how to put it back.
 
 ## Not covered
 

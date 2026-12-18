@@ -325,3 +325,29 @@ def test_the_cli_says_the_database_sentence_and_moves_nothing(study, monkeypatch
     assert "can't read this study's database" in r.output
     assert "Traceback" not in r.output
     assert (project / "beta.vtt").exists()
+
+
+def test_route_refuses_while_an_analysis_runs(study, monkeypatch) -> None:
+    """The run itself is read by ``run_condition`` (its own tests); here, that the delete heeds it."""
+    project, sid_of, _ = study
+    beta = sid_of["beta.vtt"]
+    with _client(project) as client:
+        digest = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()["digest"]
+        monkeypatch.setattr(sd, "_run_in_progress", lambda output_dir: True)
+        shown = client.get(f"/api/projects/1/sessions/{beta}/deletion").json()
+        r = client.post(f"/api/projects/1/sessions/{beta}/delete", json={"digest": digest})
+    assert shown["refusal"] == sd.REFUSE_RUNNING
+    assert r.status_code == 409 and r.json()["detail"] == sd.REFUSE_RUNNING
+    assert (project / "beta.vtt").exists()
+
+
+def test_an_unreadable_run_condition_refuses_as_running(study, monkeypatch) -> None:
+    import bristlenose.run_condition as rc
+
+    project, sid_of, _ = study
+
+    def broken(*a, **k):
+        raise ValueError("garbled events")
+
+    monkeypatch.setattr(rc, "read_condition", broken)
+    assert sd.prepare(project, sid_of["beta.vtt"]).refusal == sd.REFUSE_RUNNING

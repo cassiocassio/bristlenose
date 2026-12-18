@@ -14,6 +14,7 @@ Smoke fixture: one participant, four quotes. ``q-p1-10`` (confusion) and
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
 
@@ -39,10 +40,13 @@ _ALL = ("q-p1-10", "q-p1-26", "q-p1-46", "q-p1-66")
 
 
 @pytest.fixture()
-def client() -> TestClient:
+def client() -> Iterator[TestClient]:
     clips_export._jobs.clear()
     app = create_app(project_dir=_FIXTURE_DIR, dev=True, db_url="sqlite://")
-    return AuthTestClient(app)
+    yield AuthTestClient(app)
+    # The clip tests leave a "running" job for project 1 in module state; the next
+    # test in this worker to start a clip export would get a 409.
+    clips_export._jobs.clear()
 
 
 def _hide(client: TestClient, *ids: str, hidden: bool = True) -> None:

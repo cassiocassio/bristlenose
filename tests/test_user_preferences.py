@@ -293,6 +293,9 @@ class TestExportsFollowThePreference:
     def test_clips_follow_the_preference_when_the_body_says_nothing(self) -> None:
         from unittest.mock import patch
 
+        from bristlenose.server.routes import clips_export
+
+        clips_export._jobs.clear()  # a job another test left for project 1 would be a 409
         write_preference("anonymise", True)
         seen: list[bool] = []
 

@@ -35,10 +35,26 @@ The clones live outside `~/Code` because the code backup copies `~/Code` file by
 
 ### Landing a branch's migration
 
-Before a branch with drafts merges, merge main into it and, for each draft:
+Before a branch with drafts merges, all from main's checkout, with `--repo <worktree>`:
 
-1. Give it a new random id (`python3 -c "import secrets; print(secrets.token_hex(6))"`), set `down_revision` to main's head (or the draft before it), and delete the `PROVISIONAL = True` line.
-2. Run `tests/test_schema_rules.py`, `tests/test_no_provisional_migrations.py` and the corpus tests.
+1. Merge main into the branch and commit.
+2. `.venv/bin/python scripts/land-migrations.py mark --repo <worktree>` adds `PROVISIONAL = True` to any draft that lacks it (a migration made before 18 Dec 2026, like `notebook-lens`'s `030` and `031`, or written by hand). Commit.
+3. `.venv/bin/python scripts/land-migrations.py land --repo <worktree>` (`--dry-run` first to see the plan). Each marked draft, in chain order, gets a new random id and the next number after main's newest, the first points at main's head, and the mark goes. Commit.
+4. Run `tests/test_schema_rules.py`, `tests/test_no_provisional_migrations.py` and the corpus tests.
+
+Both steps change only the migrations folder, and refuse, changing nothing, when:
+- main isn't an ancestor of the branch (copying main's files in doesn't count);
+- the checkout is main, or already part of it;
+- the folder holds anything git doesn't have, ignored and untracked files included;
+- a file there doesn't read as one migration: no `revision` at module level, a name set twice or in a tuple, not UTF-8, a bare carriage return;
+- the branch changed one of main's migrations;
+- the drafts don't form one chain, or two files claim one revision (`route-c-phase1`'s `013`);
+- a draft's id is in main's register of shipped migrations (`land` only);
+- a draft carries no mark (`land` only), which is also what a second `land` finds.
+
+Each result is loaded with Alembic's own loader before anything is written, and must show the planned heads and drafts. `land` lists every other line that still names an old id, untracked files included, for you to change by hand. A failure partway (a full disk) prints what was done and the command that puts the folder back, and exits 2.
+
+Tried on 18 Dec 2026 on a scratch copy of `notebook-lens`'s migrations with main merged in: they landed as `032_notebook.py` and `033_notebook_block_card.py` after main's `031`, and four corpus studies (0.9.4 to 0.49.0) opened through the real upgrade path with every row kept, while a copy of a study the branch had stamped `030` was refused as newer.
 
 The branch's clones are then at revisions nothing knows. They are clones: delete them and run `branch-studies.sh make` again. **Never renumber a migration that reached anyone else's machine** (R2), and never keep a draft's id while moving its parent: a study at that id would look up to date while missing main's migrations.
 
@@ -57,7 +73,7 @@ The 18 Dec repair used step 4 on five studies: four found first, and a fifth nes
 
 ## Not covered
 
-- **A branch's existing migrations.** `new-migration.py` marks only migrations it makes. A migration a branch already has (`notebook-lens`, `route-c-phase1`) carries no `PROVISIONAL = True` until someone adds the line by hand, and until then a real study a main Debug build last wrote upgrades without asking. Add the line to every unmerged branch migration when main is merged in.
+- **A branch's existing migrations** (`notebook-lens`, `route-c-phase1`) carry no `PROVISIONAL = True` until someone runs `land-migrations.py mark` on the branch, and until then a real study a main Debug build last wrote upgrades without asking. Nothing runs it for you: do it when main is merged in.
 - **Old branch binaries.** A Debug app or sidecar built before this change shares the sidebar and migrates in place. Merge main into a branch and rebuild before opening a study with it.
 - **A path you pass by hand.** `bristlenose serve ~/Documents/…` from a worktree reaches whatever it is given, and a source build doesn't ask. The draft mark makes the Mac ask; the CLI trusts its operator.
 - **The MCP handshake** is still one file per container, so the last build to front a serve is what agents reach, a branch build included.

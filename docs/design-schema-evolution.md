@@ -304,7 +304,7 @@ Every test below runs in the default `pytest` (not behind `slow`), so CI and the
 
 ### Adding a migration, step by step
 
-1. `.venv/bin/python scripts/new-migration.py "what it does"`: a file with a random id, the head as its parent, and the obligations in its header. On a branch it is a draft (`PROVISIONAL = True`); before the branch merges, give it a new id after main's head and delete that line (`docs/design-branch-studies.md` § Landing a branch's migration).
+1. `.venv/bin/python scripts/new-migration.py "what it does"`: a file with a random id, the head as its parent, and the obligations in its header. On a branch it is a draft (`PROVISIONAL = True`); before the branch merges, `scripts/land-migrations.py land` gives it a new id after main's head and deletes that line (`docs/design-branch-studies.md` § Landing a branch's migration).
 2. Additive only (R3): a new table, or a column that is nullable or has a `server_default`. Guard every step, because it also runs after `create_all()` on a new study. Plain SQL and Alembic operations; never import `bristlenose` (R5).
 3. Make the same change in `models.py`, with the same server default, so a new study and an upgraded one agree.
 4. If an existing value changes meaning, add a `CONVERSIONS` entry with a verifier, and check every reader of the old meaning, the Mac's SQL readers included.

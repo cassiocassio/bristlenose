@@ -126,8 +126,8 @@ def main() -> int:
                     encoding="utf-8")
     print(f"wrote {path.relative_to(ROOT)} (revision {rev}, after {heads[0]})")
     if provisional:
-        print(f"  a draft of branch {branch!r}: before it merges, give it a new id after "
-              "main's head and delete PROVISIONAL (docs/design-branch-studies.md)")
+        print(f"  a draft of branch {branch!r}: before it merges, merge main in and run "
+              "scripts/land-migrations.py land (docs/design-branch-studies.md)")
     return 0
 
 

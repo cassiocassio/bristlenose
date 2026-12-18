@@ -60,7 +60,9 @@ _REQUIRED = (
     "id", "scope", "root", "paths", "kind", "written_by", "read_by", "purpose",
     "version", "older_build_on_newer", "since",
 )
-_WRITERS = {"python", "swift", "report", "mcp-helper"}
+# "dev-script": a repository script run on a development machine, never shipped
+# (scripts/branch-studies.sh writes the branch-copy marker).
+_WRITERS = {"python", "swift", "report", "mcp-helper", "dev-script"}
 
 
 def _register() -> dict:

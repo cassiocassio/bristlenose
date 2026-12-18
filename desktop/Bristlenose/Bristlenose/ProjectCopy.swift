@@ -395,10 +395,10 @@ struct ProjectCopyJournal: Codable, Equatable {
 
     static let filename = "project-copy.json"
 
+    /// Beside this scope's sidebar: a copy a branch build left half-made names a row only
+    /// that branch's sidebar holds, so a `main` launch must not read it and clear it.
     static var defaultURL: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Bristlenose")
-            .appendingPathComponent(filename)
+        SidebarScope.current.supportDirectory().appendingPathComponent(filename)
     }
 
     static func write(_ journal: ProjectCopyJournal, to url: URL = defaultURL) throws {

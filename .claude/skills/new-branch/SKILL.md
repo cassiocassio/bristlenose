@@ -363,41 +363,24 @@ rm -f "/Users/cassio/Code/bristlenose_branch $CLEAN/.claude/setup-incomplete"
 
 If `--no-tests` was passed, leave the sentinel in place and say so — the env is built but unverified.
 
-## Step 9: Symlink trial-runs (non-critical)
+## Step 9: Give the branch its own trial studies (non-critical)
 
-`trial-runs/` is **partially tracked** — `trial-runs/fossda-opensource/perf-baselines/…` is in git, so every fresh worktree already has a *real* `trial-runs/` dir holding just `fossda-opensource/`. A blanket `ln -s main/trial-runs trial-runs` therefore can't work: the dir already exists, so it would either be refused or nest as `trial-runs/trial-runs`. **So symlink per-entry** — link each of main's `trial-runs/` children into the worktree's real dir, skipping anything already present (the tracked `fossda-opensource`, or links from a previous run). This makes every gitignored project in main reachable from the worktree via the normal relative path (`trial-runs/<project>`), **with no copies** — the whole point is to reuse one set of (large, video-bearing) trial data across worktrees.
+`trial-runs/` is **partially tracked** (`trial-runs/fossda-opensource/perf-baselines/…` is in git), so every fresh worktree already has a *real* `trial-runs/` holding just `fossda-opensource/`. Every other entry of main's `trial-runs/` becomes a link to **the branch's own APFS clone** of it, made by `scripts/branch-studies.sh`:
 
 ```bash
 WORKTREE="/Users/cassio/Code/bristlenose_branch $0"
-MAIN_TRIAL="/Users/cassio/Code/bristlenose/trial-runs"
-TRIAL="$WORKTREE/trial-runs"
-/bin/mkdir -p "$TRIAL"
-made=0; skipped=0
-if [ -d "$MAIN_TRIAL" ]; then
-  for src in "$MAIN_TRIAL"/*; do
-    [ -e "$src" ] || continue                       # empty-glob guard
-    dst="$TRIAL/${src##*/}"                         # builtin, not $(basename) — basename hits the PATH/hash gremlin mid-loop (observed 3 Jul 2026: silent "command not found" → empty name → falsely "skipped 34", worktree left without trial-runs)
-    if [ -e "$dst" ] || [ -L "$dst" ]; then
-      skipped=$((skipped+1))                        # tracked fossda-opensource, or already linked
-    else
-      /bin/ln -s "$src" "$dst" && made=$((made+1)) || echo "✗ failed to link $(basename "$src")"
-    fi
-  done
-  echo "✓ trial-runs: symlinked $made project(s) from main, skipped $skipped (tracked/existing)"
-else
-  echo "ℹ no trial-runs/ in main — nothing to symlink"
-fi
+"/Users/cassio/Code/bristlenose/scripts/branch-studies.sh" make "$0" "$WORKTREE"
 ```
 
-Per-entry, not a blanket symlink: the tracked `fossda-opensource` real dir is left untouched, every other (gitignored) project becomes reachable via `trial-runs/<project>`, and `./scripts/dev.sh` works. The links match the `trial-runs/*` gitignore, so they never show up as worktree changes. (`*` skips dotfiles, so `.DS_Store` is excluded; loose recordings get linked too, harmlessly — a symlink is a few bytes.)
+The clones live in `~/bn-branch-studies/<branch>-<hash>/` (`scripts/branch-studies.sh where <branch>` prints it), outside `~/Code`, because the code backup copies `~/Code` file by file and would store every clone in full (about 43 GB a branch). A clone shares its blocks with main's study, so it costs only what the branch writes. Each clone carries a `.bristlenose-branch-copy` naming its own folder, so the upgrade check doesn't offer Work on a Copy on it; a copy of the clone made anywhere else is a real study again. An entry the script can't clone safely (a link, an open database, a link out of the study) is skipped and named: it stays out of the worktree rather than shared.
 
-> ⚠️ **Shared-db caveat — only bites branches that add an Alembic migration.** Each project's serve DB lives *inside* the project at `bristlenose-output/.bristlenose/bristlenose.db`, so a symlinked project shares **one** db across every worktree. For ordinary branches that's exactly what you want. But a branch that adds a migration (a new `bristlenose/server/alembic/versions/NNN_*.py`) will — the first time it runs `bristlenose serve` against a shared project — upgrade that db to *its* head. After that, any worktree/main *without* the migration fails to reopen the project: `CommandError: Can't locate revision 'NNN'` (verified — `bristlenose/server/db.py` runs `alembic upgrade head` on every serve startup). Recovery is one **lossless** command — it resets only the version marker; data and the extra tables are untouched:
-> ```bash
-> # reset to the revision main's code is on (currently 001 — check main's alembic/versions/)
-> sqlite3 "<project>/bristlenose-output/.bristlenose/bristlenose.db" \
->   "UPDATE alembic_version SET version_num='001';"      # or: alembic stamp <main-head>
-> ```
-> If you're QA-ing a migration-bearing branch and would rather not migrate a shared db at all, serve a project you won't also serve from main, or `ditto` that one project into the worktree as a real dir. Once the branch merges, main carries the migration too and the divergence disappears.
+**Why not links to main's studies, as this step did until 18 Dec 2026:** a study's database lives inside it, so a link shares one database between every worktree. A branch that adds a migration upgrades it to a revision main has never heard of, and main and every release then refuse the study for good. Four studies were locked that way, 3–8 Dec 2026 (`docs/design-branch-studies.md`). Resetting `alembic_version` by hand is **not** a recovery: it leaves the branch's tables and columns in place and lies about the schema. The way back is the study's `pre-upgrade-from-*.sqlite` copy, or the repair in that doc.
+
+The script prints one line per study it skipped and exits 1 if it skipped any: a study on another drive (a clone works only within one volume), a study whose database is open (quit Bristlenose and stop any serve, then run it again), or a study with a link that leads back into main's studies. Re-running is safe: it leaves what is already in place. On a worktree made before 18 Dec, which still links to main's studies, run `convert` instead of `make`.
+
+Check free space first: at 98% full, even shared blocks leave little room for what a branch writes. The script prints free space before and after.
+
+**The sidebar is the branch's own, too.** A Debug build from any branch but `main` keeps a sidebar of its own, empty at first launch (`SidebarScope.swift`): drag studies into it from the clones' folder. It never shows the researcher's real studies.
 
 Then symlink the gitignored desktop binaries from main, so Xcode's Copy Resources phase finds them when the user opens the worktree's `Bristlenose.xcodeproj` and Cmd+R's. Without these, the .app builds without ffmpeg/ffprobe and the pipeline can't probe video files. Each link is gated on existence, so worktrees on machines that have never run `desktop/scripts/fetch-ffmpeg.sh` in main don't error.
 

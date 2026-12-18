@@ -414,23 +414,74 @@ def _answered_for(db_path: Path | None) -> bool:
     return tree in (answered, backup_path_for(answered))
 
 
+BRANCH_COPY_MARKER = ".bristlenose-branch-copy"
+"""The file ``scripts/branch-studies.sh`` leaves in each study it clones for a branch.
+
+A branch's clone is already a copy nobody else reads, so Work on a Copy would only copy
+the copy. One sits in the output folder and one in the folder holding it, so it survives
+deleting ``bristlenose-output`` to analyse from scratch. Each holds the path of its own
+folder and counts only there: a clone copied anywhere else is a real study again.
+"""
+
+
+def is_branch_copy(folder: Path) -> bool:
+    """Whether ``folder`` carries a branch-copy mark made for this very folder."""
+    try:
+        written = (folder / BRANCH_COPY_MARKER).read_text(encoding="utf-8").strip()
+        return bool(written) and Path(written).resolve() == folder.resolve()
+    except (OSError, ValueError):
+        return False
+
+
+def _is_branch_copy(db_path: Path | None) -> bool:
+    if db_path is None:
+        return False
+    tree = db_path.resolve().parent.parent
+    return any(is_branch_copy(folder) for folder in (tree, tree.parent))
+
+
 def upgrade_needs_consent(db_path: Path | None, revision: str | None) -> bool:
     """Whether this build must ask before upgrading the study from ``revision``.
 
     Only a ``.dmg`` beta or a Debug build asks; only when the upgrade includes a
     migration no release has shipped (an upgrade a store build would make the same way
     needs no question); never twice, so not when a beta or development build already
-    changed the study; never once the researcher has answered.
+    changed the study, unless this upgrade adds a branch's draft migration; never once
+    the researcher has answered; never in a branch's own clone (``BRANCH_COPY_MARKER``).
     """
     from bristlenose.server.study_format import read_last_writer
     from bristlenose.utils.install_channel import writer_channel
 
     if _answered_for(db_path) or writer_channel() not in ASKING_CHANNELS:
         return False
-    writer = read_last_writer(db_path) if db_path is not None else None
-    if writer is not None and writer.channel in _UNRELEASED_WRITERS:
+    if _is_branch_copy(db_path):
         return False
-    return bool(_unreleased_from(revision))
+    ahead = _unreleased_from(revision)
+    if not ahead:
+        return False
+    drafts = provisional_revisions()
+    if drafts.intersection(ahead) and revision not in drafts:
+        # A branch's draft migration (docs/design-branch-studies.md) onto a study that
+        # isn't already that branch's copy: ask even when a development build wrote it
+        # last, because main renumbers the draft and no build but this branch's would
+        # ever open the study again.
+        return True
+    writer = read_last_writer(db_path) if db_path is not None else None
+    return not (writer is not None and writer.channel in _UNRELEASED_WRITERS)
+
+
+def provisional_revisions() -> set[str]:
+    """The migrations this build ships as a branch's drafts (``PROVISIONAL = True``).
+
+    ``scripts/new-migration.py`` marks a migration made off ``main``; before the branch
+    merges, its author gives it a new id after main's head and deletes the mark, and
+    ``tests/test_no_provisional_migrations.py`` fails on main while any mark is left.
+    """
+    from alembic.script import ScriptDirectory
+
+    script = ScriptDirectory.from_config(_alembic_config())
+    return {r.revision for r in script.walk_revisions()
+            if getattr(r.module, "PROVISIONAL", False) is True}
 
 
 def refuse_an_unconsented_upgrade(output_dir: Path) -> None:

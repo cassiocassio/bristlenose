@@ -790,6 +790,25 @@
    "since": "0.50.0"
   },
   {
+   "id": "branch-copy-marker",
+   "scope": "study",
+   "root": "output-parent",
+   "paths": [
+    ".bristlenose-branch-copy"
+   ],
+   "kind": "record",
+   "written_by": [
+    "dev-script"
+   ],
+   "read_by": [
+    "python"
+   ],
+   "purpose": "A one-line file scripts/branch-studies.sh writes in each clone it makes for a branch worktree, in the clone's folder, each output folder and the folder holding it, naming the folder it sits in. The clone is already a copy, so the upgrade check offers no Work on a Copy for it; a mark naming another folder (a clone copied elsewhere) counts for nothing (db.is_branch_copy, docs/design-branch-studies.md). Development machines only.",
+   "version": null,
+   "older_build_on_newer": "unversioned: an older build ignores it",
+   "since": null
+  },
+  {
    "id": "deleted-by-bristlenose",
    "scope": "study",
    "root": "output-parent",
@@ -979,7 +998,8 @@
    "scope": "machine",
    "root": "app-support",
    "paths": [
-    "projects.json"
+    "projects.json",
+    "branches/*/projects.json"
    ],
    "kind": "researcher-work",
    "written_by": [
@@ -988,7 +1008,7 @@
    "read_by": [
     "swift"
    ],
-   "purpose": "The Mac sidebar: projects, folders, order, names and icons.",
+   "purpose": "The Mac sidebar: projects, folders, order, names and icons. A Debug build from any branch but main keeps its own, in branches/<slug>/ (SidebarScope.swift, docs/design-branch-studies.md).",
    "version": {
     "field": "schemaVersion",
     "current": 1,
@@ -1028,7 +1048,9 @@
    "paths": [
     "pids/*.pid",
     "run-queue.lock",
-    "project-copy.json"
+    "project-copy.json",
+    "branches/*/run-queue.lock",
+    "branches/*/project-copy.json"
    ],
    "kind": "record",
    "written_by": [
@@ -1134,6 +1156,8 @@
     "llmValidation_*_lastCheckedAt",
     "llmValidation_*_status",
     "news.*",
+    "runQueue.v1.branch.*",
+    "selectedProjectID.branch.*",
     "welcome.rotator.*"
    ],
    "variable_keys": {
@@ -1187,6 +1211,12 @@
     },
     "ZoomOAuth.swift": {
      "key": "its two Zoom override keys, read through a helper"
+    },
+    "RunQueueStore.swift": {
+     "defaultsKey": "runQueue.v1, or runQueue.v1.branch.* in a branch's Debug build (SidebarScope)"
+    },
+    "ContentView.swift": {
+     "SidebarScope.current.defaultsKey(": "selectedProjectID, or selectedProjectID.branch.* in a branch's Debug build"
     }
    }
   },

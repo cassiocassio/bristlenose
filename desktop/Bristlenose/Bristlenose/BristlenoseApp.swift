@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // when ServeManager finishes its own resolve, so emit "?" here and
         // let the per-launch ServeManager line carry the sidecar slot.
         appLog.info("BuildInfo: \(BuildInfo.current.oneLine(sidecar: "?"), privacy: .public)")
+        appLog.info("Sidebar: \(SidebarScope.current.summary, privacy: .public)")
 
         // One seam for light/dark. Every window, panel, alert, menu and popover
         // the app creates inherits `NSApp.appearance` — so no individual surface

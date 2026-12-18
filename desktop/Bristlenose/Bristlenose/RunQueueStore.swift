@@ -23,14 +23,19 @@ final class DefaultsRunQueueStore: RunQueueStoring {
 
     private let defaults: UserDefaults
     private let lock: RunQueueLock?
+    /// `runQueue.v1`, scoped: a branch build's queue names rows only its own sidebar
+    /// holds (SidebarScope), so it is kept apart from `main`'s.
+    let defaultsKey: String
 
-    init(defaults: UserDefaults, lock: RunQueueLock?) {
+    init(defaults: UserDefaults, lock: RunQueueLock?,
+         scope: SidebarScope = .shared) {
         self.defaults = defaults
         self.lock = lock
+        self.defaultsKey = scope.defaultsKey(Self.key)
     }
 
     func load() -> PersistedRunQueue? {
-        guard let data = defaults.data(forKey: Self.key) else { return nil }
+        guard let data = defaults.data(forKey: defaultsKey) else { return nil }
         guard let queue = try? JSONDecoder().decode(PersistedRunQueue.self, from: data),
               queue.schema == PersistedRunQueue.currentSchema else {
             log.error("run queue: the saved queue could not be read — not restored")
@@ -41,7 +46,7 @@ final class DefaultsRunQueueStore: RunQueueStoring {
 
     func save(_ queue: PersistedRunQueue) {
         do {
-            defaults.set(try JSONEncoder().encode(queue), forKey: Self.key)
+            defaults.set(try JSONEncoder().encode(queue), forKey: defaultsKey)
         } catch {
             log.error("run queue: could not save the queue: \(error.localizedDescription, privacy: .public)")
         }
@@ -54,15 +59,15 @@ final class DefaultsRunQueueStore: RunQueueStoring {
     /// process would be refused by its own first.
     @MainActor static let live: DefaultsRunQueueStore? = {
         guard !KeychainHelper.isUnderTestHost else { return nil }
-        let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask
-        ).first!.appendingPathComponent("Bristlenose")
+        // The lock beside this scope's sidebar: a branch build and a main build each
+        // keep a queue of their own, so each may run with the other open.
+        let support = SidebarScope.current.supportDirectory()
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         guard let lock = RunQueueLock(url: support.appendingPathComponent("run-queue.lock")) else {
             log.notice("run queue: no queue lock (another copy of the app holds it, or see the error above) — this copy neither restores nor keeps the queue")
             return nil
         }
-        return DefaultsRunQueueStore(defaults: .standard, lock: lock)
+        return DefaultsRunQueueStore(defaults: .standard, lock: lock, scope: .current)
     }()
 }
 

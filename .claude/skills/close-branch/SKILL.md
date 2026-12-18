@@ -264,6 +264,27 @@ osascript -e 'tell application "Finder" to set label index of (POSIX file "/User
 
 If this fails (directory gone, headless environment), warn but continue.
 
+## Step 6.5: The branch's studies and sidebar
+
+The branch's trial studies are APFS clones in `~/bn-branch-studies/<branch>-<hash>/` (made by `/new-branch` Step 9, `docs/design-branch-studies.md`). A clone can hold work that exists nowhere else: a notebook, an edit, an export made while testing. So show what is there, then ask:
+
+```bash
+DIR="$(/Users/cassio/Code/bristlenose/scripts/branch-studies.sh where "$0")"
+[ -d "$DIR" ] && /bin/ls -lt "$DIR" | head -20 && /usr/bin/du -sh "$DIR"
+```
+
+> "Move the branch's study clones (`$DIR`) to the Trash? Main's studies are not affected. [Y/n]"
+
+If yes: `scripts/branch-studies.sh remove "$0"` (Finder's Trash, so it can be put back). If no, or the folder is missing, note it and carry on. Worktrees made before 18 Dec 2026 have links to main's studies instead: nothing to remove, the links go with the archive.
+
+Then check that nothing this branch ran left a study main can't open. Run it **from main's checkout**; it refuses on any other branch, whose code would vouch for its own migrations:
+
+```bash
+cd /Users/cassio/Code/bristlenose && .venv/bin/python scripts/check-study-stamps.py --quiet
+```
+
+Exit 3 means it couldn't check everything (a sidebar or study it couldn't read, a folder that isn't there, a drive that is away): name each, and say the check is incomplete rather than clean. Exit 1 names each study stamped with a revision main doesn't know: report them to the user, don't repair anything here (the repair is in `docs/design-branch-studies.md` § Repair, and needs the owner's yes per study). The branch's Debug build kept its own sidebar in the app's container, `…/Application Support/Bristlenose/branches/<slug>/`: a few KB, left in place. Say so in the Step 9 report; the user can delete it from Finder.
+
 ## Step 7: Detach worktree from git
 
 Check if the worktree is still registered (`git worktree list`). If not, just run `git worktree prune` and skip ahead.

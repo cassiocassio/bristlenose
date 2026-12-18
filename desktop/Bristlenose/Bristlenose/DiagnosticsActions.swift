@@ -86,6 +86,7 @@ enum DiagnosticsActions {
             "  app build : \(GeneratedBuildInfo.gitBranch) @ \(sha) · \(GeneratedBuildInfo.configuration) · built \(GeneratedBuildInfo.buildDate)",
             "  sandbox   : \(GeneratedBuildInfo.sandboxEnabled)  ·  hardened runtime: \(GeneratedBuildInfo.hardenedRuntimeEnabled)",
             "  sidecar   : \(serveManager.mode?.logDescription ?? "—")",
+            "  sidebar   : \(SidebarScope.current.summary)",
             "  serving   : version \(serveManager.serverVersion ?? "—")",
         ]
         if let path = serveManager.currentProjectPath {

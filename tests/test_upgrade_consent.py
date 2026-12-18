@@ -269,3 +269,124 @@ def test_serve_asks_before_crash_recovery_moves_anything(
         create_app(project_dir=project)
     assert db.is_file(), "the set-aside report was moved before the question"
     assert not project_output_dir(project).exists()
+
+
+
+def _sequential_released(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pretend only the plain-numbered migrations are released, as before main's first
+    random-id migration ships, so these tests don't depend on what the next release adds."""
+    from bristlenose.server import released_revisions
+    from bristlenose.server.db import known_revisions
+
+    monkeypatch.setattr(released_revisions, "RELEASED",
+                        frozenset(r for r in known_revisions()[0] if r.isdigit()))
+
+
+def _last_written_by(db: Path, channel: str) -> None:
+    con = sqlite3.connect(db)
+    con.execute("create table study_format (id integer primary key, version text, build text, "
+                "head text, channel text, written_at text)")
+    con.execute("insert into study_format values (1, '0.50.0', 'x', '029', ?, '')", (channel,))
+    con.commit()
+    con.close()
+
+
+@pytest.mark.parametrize("last", ["debug", "source"])
+def test_a_branch_draft_asks_even_after_a_development_build(
+        last: str, mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    """A study a main Debug build last wrote is no branch's copy: a branch build adding its
+    draft migration must ask, or it locks the study out of main for good (the 3-8 Dec 2026
+    notebook-lens studies, docs/design-branch-studies.md)."""
+    from bristlenose.server import db as db_module
+    from bristlenose.server.db import known_revisions, upgrade_needs_consent
+
+    _sequential_released(monkeypatch)
+    mac("debug")
+    _project, db = _old_study(tmp_path)
+    _last_written_by(db, last)
+    _known, head = known_revisions()
+    assert not upgrade_needs_consent(db, "029"), "without a draft, never twice holds"
+    monkeypatch.setattr(db_module, "provisional_revisions", lambda: {head})
+    assert upgrade_needs_consent(db, "029")
+
+
+def test_a_study_already_at_a_draft_is_the_branchs_copy(
+        mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    """From one draft to the next asks nothing: the study is already the branch's."""
+    from alembic.script import ScriptDirectory
+
+    from bristlenose.server import db as db_module
+    from bristlenose.server.db import _alembic_config, known_revisions, upgrade_needs_consent
+
+    _sequential_released(monkeypatch)
+    mac("debug")
+    _project, db = _old_study(tmp_path)
+    _last_written_by(db, "debug")
+    _known, head = known_revisions()
+    before = ScriptDirectory.from_config(_alembic_config()).get_revision(head).down_revision
+    assert isinstance(before, str) and not before.isdigit(), "needs two random-id revisions"
+    monkeypatch.setattr(db_module, "provisional_revisions", lambda: {head, before})
+    assert not upgrade_needs_consent(db, before)
+    monkeypatch.setattr(db_module, "provisional_revisions", lambda: {head})
+    assert upgrade_needs_consent(db, before), "at a main revision, a draft on top must ask"
+
+
+def test_a_branch_clone_never_asks_and_a_copy_of_one_does(
+        mac, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # type: ignore[no-untyped-def]
+    """scripts/branch-studies.sh marks each clone with its own path. Copying a copy
+    protects nothing; a clone copied elsewhere is a real study again."""
+    import shutil
+
+    from bristlenose.server import db as db_module
+    from bristlenose.server.db import BRANCH_COPY_MARKER, known_revisions, upgrade_needs_consent
+
+    _sequential_released(monkeypatch)
+    mac("debug")
+    project, db = _old_study(tmp_path)
+    _known, head = known_revisions()
+    monkeypatch.setattr(db_module, "provisional_revisions", lambda: {head})
+    assert upgrade_needs_consent(db, "029")
+    (project / BRANCH_COPY_MARKER).write_text(f"{project}\n", encoding="utf-8")
+    assert not upgrade_needs_consent(db, "029")
+    (project / BRANCH_COPY_MARKER).write_text("", encoding="utf-8")
+    assert upgrade_needs_consent(db, "029"), "an empty mark names no folder"
+
+    (project / BRANCH_COPY_MARKER).write_text(f"{project}\n", encoding="utf-8")
+    elsewhere = tmp_path / "Documents" / "study"
+    shutil.copytree(project, elsewhere)
+    moved_db = elsewhere / db.relative_to(project)
+    assert upgrade_needs_consent(moved_db, "029")
+
+
+def test_provisional_revisions_reads_the_mark_the_generator_writes(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The real reader, on a real Alembic folder, not a stand-in."""
+    from alembic.config import Config
+
+    from bristlenose.server import db as db_module
+
+    gen_spec = importlib.util.spec_from_file_location("new_migration_c",
+                                                      ROOT / "scripts" / "new-migration.py")
+    assert gen_spec and gen_spec.loader
+    gen = importlib.util.module_from_spec(gen_spec)
+    gen_spec.loader.exec_module(gen)
+    versions = tmp_path / "alembic" / "versions"
+    versions.mkdir(parents=True)
+    (tmp_path / "alembic" / "script.py.mako").write_text("", encoding="utf-8")
+    (versions / "001_base.py").write_text(
+        'revision = "001"\ndown_revision = None\nbranch_labels = None\ndepends_on = None\n',
+        encoding="utf-8")
+    monkeypatch.setattr(gen, "VERSIONS", versions)
+    monkeypatch.setattr(gen, "ROOT", tmp_path)
+    monkeypatch.setattr(gen, "_branch", lambda: "notebook-lens")
+    monkeypatch.setattr(sys, "argv", ["new-migration.py", "a draft"])
+    assert gen.main() == 0
+
+    def config() -> Config:
+        cfg = Config()
+        cfg.set_main_option("script_location", str(tmp_path / "alembic"))
+        return cfg
+
+    monkeypatch.setattr(db_module, "_alembic_config", config)
+    [draft] = db_module.provisional_revisions()
+    assert draft != "001"

@@ -288,7 +288,10 @@ struct ContentView: View {
     /// `.active` when a sibling window is, `.inactive` when the app itself
     /// isn't — so this is per-window without any AppKit plumbing.
     @Environment(\.controlActiveState) private var controlActiveState
-    @AppStorage("selectedProjectID") private var persistedProjectID: String = ""
+    // Scoped like the sidebar it points into (SidebarScope): a branch build's
+    // selection names a row only its own sidebar holds.
+    @AppStorage(SidebarScope.current.defaultsKey("selectedProjectID"))
+    private var persistedProjectID: String = ""
     @AppStorage("aiConsentVersion") private var consentVersion: Int = 0
     /// Selection binding for the List — uses `SidebarSelection` enum so both
     /// projects and folders are selectable. UUID-based to survive field mutations.

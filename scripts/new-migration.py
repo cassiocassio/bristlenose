@@ -15,6 +15,7 @@ from __future__ import annotations
 import ast
 import re
 import secrets
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -55,7 +56,7 @@ revision = "{rev}"
 down_revision = "{down}"
 branch_labels = None
 depends_on = None
-
+{provisional}
 
 def _has_table(table: str) -> bool:
     return table in sa.inspect(op.get_bind()).get_table_names()
@@ -82,6 +83,25 @@ def _attr(path: Path, name: str) -> object:
     return None
 
 
+# Off main, a migration is a branch's draft (docs/design-branch-studies.md): a study it
+# upgrades opens in no build but that branch's, so the Mac asks before every such upgrade
+# (db.upgrade_needs_consent), and tests/test_no_provisional_migrations.py keeps it off main.
+PROVISIONAL_BLOCK = """
+# A branch's draft: renumber after main's head and delete this line before merging
+# (docs/design-branch-studies.md § Landing a branch's migration).
+PROVISIONAL = True
+"""
+
+
+def _branch() -> str:
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--abbrev-ref", "HEAD"],
+                             capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return "unknown"
+    return out.stdout.strip() or "unknown"
+
+
 def main() -> int:
     if len(sys.argv) != 2 or not sys.argv[1].strip():
         print(__doc__)
@@ -98,10 +118,16 @@ def main() -> int:
     slug = re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")[:40]
     path = VERSIONS / f"{ordinal:03d}_{slug}.py"
     rev = secrets.token_hex(6)
+    branch = _branch()
+    provisional = "" if branch == "main" else PROVISIONAL_BLOCK
     path.write_text(TEMPLATE.format(title=title[0].upper() + title[1:], rev=rev,
-                                    down=heads[0], today=date.today().isoformat()),
+                                    down=heads[0], today=date.today().isoformat(),
+                                    provisional=provisional),
                     encoding="utf-8")
     print(f"wrote {path.relative_to(ROOT)} (revision {rev}, after {heads[0]})")
+    if provisional:
+        print(f"  a draft of branch {branch!r}: before it merges, give it a new id after "
+              "main's head and delete PROVISIONAL (docs/design-branch-studies.md)")
     return 0
 
 

@@ -240,6 +240,7 @@ without provoking the real thing.
 | `BRISTLENOSE_DEBUG_DIAGNOSTIC_FIXTURE=<scenario>` | Swift | overrides a project's pipeline state with a synthesised summary (`DiagnosticFixture.swift`) |
 | `BRISTLENOSE_DEBUG_ALPHA_DAYS=<n>` | Swift | pretend N days remain on the alpha build; `-1` = expired (`AlphaBuild.swift`) |
 | `BRISTLENOSE_DEBUG_OLLAMA_PHASE`, `BRISTLENOSE_DEBUG_OLLAMA_TAG` | Swift | drive the Ollama setup pill through states |
+| `BRISTLENOSE_DEBUG_SIDEBAR=<name>` | Swift | use the sidebar of a branch named `<name>` (`main` or `shared`: the shared one), to check a branch scope from a `main` build (`SidebarScope.swift`, `docs/design-branch-studies.md`) |
 | `BRISTLENOSE_DEV_EXTERNAL_PORT`, `BRISTLENOSE_DEV_SIDECAR_PATH` | Swift | sidecar resolution escape hatch (`SidecarMode`) — set by the three Xcode schemes |
 | `BRISTLENOSE_FAKE_THUMBNAILS=1` | Python | thumbnail placeholders on every session, for layout work (`s12_render/dashboard.py`) |
 | `BRISTLENOSE_DEBUG_500=1` | Python | only honoured when `dev`; renders the debug 500 page |

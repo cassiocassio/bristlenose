@@ -468,10 +468,9 @@ final class ProjectIndex: ObservableObject {
         if let fileURL {
             self.fileURL = fileURL
         } else {
-            let appSupport = FileManager.default.urls(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask
-            ).first!.appendingPathComponent("Bristlenose")
+            // A branch's Debug build keeps its own sidebar (SidebarScope), so it never
+            // sees, opens or upgrades the studies main and the releases read.
+            let appSupport = SidebarScope.current.supportDirectory()
 
             // Create the directory if it doesn't exist.
             try? FileManager.default.createDirectory(
